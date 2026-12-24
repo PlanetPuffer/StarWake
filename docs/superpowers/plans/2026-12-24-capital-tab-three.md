@@ -6,7 +6,7 @@ engines no longer make the ship come more often, and what is bought are things t
 1. `src/sim/capitalstate.js`: the defences are sold two levels; `TOUGHER`, the engines' tenth, on every part and not the hull bar;
    `guards`, what the ship puts out; the odds by level go.
 2. `src/sim/capitalguard.js`, test first: shield plates in the way of the enemy's shells, gun platforms on the ship's own cover
-   guns' code, decoys for bombers and missiles. `world.js` gets a few lines, `fleetjobs.js` and `broadside.js` one place each.
+   guns' code, decoys for bombers. `world.js` gets a few lines, `fleetjobs.js` and `broadside.js` one place each.
 3. The shapes, all in `src/gen/shipkit/guards.js`; drawn by `src/render/capitalguards.js`, in flight and in the tab.
 4. The tab's words and bars; one line in the comms the first time each is lost, or decoys go out.
 5. **Tuned by measuring** (`fleetwar.mjs --levels`), each improvement alone and all together: at most 5 points more battles won by an

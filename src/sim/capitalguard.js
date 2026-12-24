@@ -1,9 +1,9 @@
 // What a navy's capital puts out round itself once it is improved (docs/superpowers/specs/2026-12-23-capital-tab-design.md,
 // §4), working by itself: two shield plates off the flank that faces the enemy's capital, in the way of its shells and its
 // bombers' fire; two gun platforms that fire on the enemies near them; and decoys, thrown as its bombers close in, that they
-// and their missiles go for (they draw them off and shoot nothing down). Plates and platforms are solid as a hull is, so
-// nothing passes them, your own shots too, which do them no harm; each breaks, for the rest of the battle. `cap.guards` lists
-// them for the view (render/capitalguards.js, which draws them) and the world's solid hulls. It draws from no stream.
+// go for (missiles are not drawn). Plates and platforms are solid as a hull is, so nothing passes them, your own shots too,
+// which do them no harm; each breaks, for the rest of the battle. `cap.guards` lists them for the view
+// (render/capitalguards.js, which draws them) and the world's solid hulls. It draws from no stream.
 import { Quaternion, Vector3 } from 'three';
 import { hullOf, hullPoint, shipHit, toLocal } from './boss.js';
 import { lanePoint, shellAt, stopShell } from './broadside.js';
@@ -43,9 +43,8 @@ export const DECOY_NEAR = 450;
 export const DECOY_GAP = 45;
 /** One burns this long, or until something hits it… */
 export const DECOY_TIME = 9;
-/** …the enemy's bombers this near it going for it, and its missiles this near. */
+/** …the enemy's bombers this near it going for it. */
 export const DECOY_REACH = 700;
-export const DECOY_PULL = 260;
 const DECOY_SIZE = 6, DECOY_SPEED = 75, DECOY_DRAG = 0.8; // it slows to this share of its speed a second
 const FUSE = 2;            // a missile goes off this near it (the world's MISSILE_FUSE)
 const FAN = 0.5;           // they spread this far (radians) from one another
@@ -177,9 +176,9 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     emit({ type: 'decoysOut', id: cap.id, pos: mouth(0, new Vector3()), first: first('decoys') });
   }
 
-  /** The burning decoy nearest `pos` within `reach`, or null. */
-  function nearestDecoy(pos, reach) {
-    let best = null, d = reach;
+  /** The burning decoy nearest `pos`, if one is within DECOY_REACH, or null. */
+  function nearestDecoy(pos) {
+    let best = null, d = DECOY_REACH;
     for (const g of guards) {
       if (g.kind !== 'decoy') continue;
       const far = g.flight.position.distanceTo(pos);
@@ -202,20 +201,16 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
       g.flight.position.addScaledVector(g.flight.velocity, dt);
     }
     clear();
-    for (const e of sim.enemies) if (e.alive && e.bomber === cap && !e.task.lure?.alive) e.task.lure = nearestDecoy(e.flight.position, DECOY_REACH);
+    for (const e of sim.enemies) if (e.alive && e.bomber === cap && !e.task.lure?.alive) e.task.lure = nearestDecoy(e.flight.position);
     const met = (from, to, pad) => guards.find((g) => g.kind === 'decoy' && g.alive && segmentSphereHit(from, to, g.flight.position, g.radius + pad) !== null);
     const theirs = (shot) => shot.owner === 'enemy' && shot.side && hostile(shot.side, cap.side);
     sim.ordnance.forEachActive((o) => {
       if (o.kind !== 'missile' || !theirs(o)) return;
       const g = met(o.prev, o.pos, FUSE);
-      if (g) {
-        g.alive = false;
-        emit({ type: 'ordnanceHit', targetId: null, pos: g.flight.position.clone() });
-        sim.ordnance.kill(o);
-      } else if (o.target?.mount?.host === cap) {
-        const lure = nearestDecoy(o.pos, DECOY_PULL);
-        if (lure) [o.target, o.targetId] = [lure, lure.id];
-      }
+      if (!g) return;
+      g.alive = false;
+      emit({ type: 'ordnanceHit', targetId: null, pos: g.flight.position.clone() });
+      sim.ordnance.kill(o);
     });
     sim.projectiles.forEachActive((b) => {
       const g = theirs(b) ? met(b.prev, b.pos, b.radius) : null;

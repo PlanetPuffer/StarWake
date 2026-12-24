@@ -1,6 +1,6 @@
 // What your capital puts out round itself once its defences and engines are improved (src/sim/capitalguard.js; the capital
 // tab's design, §4): plates in the way of the enemy's shells, platforms that fire on what comes near, decoys that draw its
-// bombers and missiles; each breaks for the rest of the battle, and none of it is there as built.
+// bombers; each breaks for the rest of the battle, and none of it is there as built.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
@@ -152,19 +152,21 @@ test('it throws its decoys as a bomber closes in, a few times a battle with a wa
   assert.equal(of(ours, 'decoy').length, 0, `each burns out in ${DECOY_TIME} s`);
 });
 
-test('a missile on its way to a part of it turns to a decoy near it, and goes off there with it', () => {
+test('a missile on its way to a part of it is not drawn off by a decoy near it, but goes off on one in its way', () => {
   const sim = quiet('compact'), { ours } = capitalsOf(sim), e = raider(sim, ours), mark = e.task.mark;
   fly(sim, 0.2);
-  const decoys = of(ours, 'decoy');
-  assert.equal(decoys.length, DECOYS);
-  const d = decoys[0], from = d.flight.position.clone().add(new Vector3(0, 120, 0));
+  assert.equal(of(ours, 'decoy').length, DECOYS);
   e.alive = false;
-  const o = sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', side: 'hegemony', pos: from, vel: new Vector3(0, -90, 0), damage: 20, life: 6, target: mark, targetId: mark.id, turnRate: 4, speed: 90 });
-  const hull = mark.dmg.hull;
-  fly(sim, 3);
-  assert.ok(!o.active);
-  assert.ok(of(ours, 'decoy').length < DECOYS, 'one went with it');
-  assert.equal(mark.dmg.hull, hull);
+  const missile = (d, off, vel) => sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', side: 'hegemony', pos: d.flight.position.clone().add(off), vel, damage: 20, life: 6, target: mark, targetId: mark.id, turnRate: 0, speed: 90 });
+  const by = missile(of(ours, 'decoy')[0], new Vector3(0, 60, 0), new Vector3(0, 90, 0));
+  fly(sim, 0.5);
+  assert.ok(by.active);
+  assert.equal(by.targetId, mark.id, 'it holds its mark');
+  sim.ordnance.kill(by);
+  const into = missile(of(ours, 'decoy')[0], new Vector3(0, 12, 0), new Vector3(0, -90, 0));
+  fly(sim, 0.2);
+  assert.ok(!into.active);
+  assert.equal(of(ours, 'decoy').length, DECOYS - 1, 'one went with it');
 });
 
 test('all it has out goes with it when it falls, and nothing is said of it', () => {
