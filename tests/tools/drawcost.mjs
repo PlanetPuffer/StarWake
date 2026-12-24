@@ -3,6 +3,9 @@
 // processor in drawing, with nothing drawn differently (the graphics chip's side is gpuframe.mjs's, a whole second of
 // play heat.mjs's).
 //
+// `placed` is the matrices a frame composes from a place, turn and size, and those it multiplies. A checkout named by its
+// folder is built there, over its dist/.
+//
 //   --scenes a,b     gamepage.mjs's (default fullbattle,battle,space); each is measured as it stands and again turned
 //                    `away`, the way it faces behind it          --html a=x.html,...   (default: this checkout's build)
 //   --rounds N       rounds, the builds in turn (default 6)      --frames N            frames a reading (default 120)
@@ -55,7 +58,7 @@ o.html ??= [['now', builtPage()]];
 
 const counts = process.platform === 'darwin' && spawnSync('cc', [join(root, 'tests/tools/cpuwork.c'), '-o', counter]).status === 0;
 /** The instructions process `pid` has run, in millions; NaN where they cannot be read. */
-const instructions = (pid) => (counts ? Number(execFileSync(counter, [String(pid)], { encoding: 'utf8' }).split(' ')[0]) / 1e6 : NaN);
+const instructions = (pid) => (counts ? Number(execFileSync(counter, [String(pid)], { encoding: 'utf8' })) / 1e6 : NaN);
 
 /** Page code: `frames` animation frames, each doing `what`. */
 const run = (tab, what, frames) => tab.evaluate(`(async () => {

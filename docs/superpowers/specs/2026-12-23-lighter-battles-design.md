@@ -206,7 +206,7 @@ wholly out of sight has none of its pieces placed or looked at. The figures are 
 fight held still and drawn over and over, before and after in turn, 1728 by 1000 at 2x on High. `away` is the same place
 facing the other way.
 
-| Scene | Matrices worked out to place things | Instructions a drawing, all the page's threads | That saving, of a whole frame's |
+| Scene | Matrices made from a place, turn and size | Instructions a drawing, all the page's threads | That saving, of a whole frame's |
 |---|---|---|---|
 | Full battle, facing it | 1,065 → 569 | 11.8 → 11.3 million, 4% fewer | 2% |
 | Full battle, away | 1,005 → 464 | 8.0 → 7.2 million, **10%** fewer | 3% |
@@ -243,8 +243,8 @@ What was ruled on the way:
 
 **Proof that nothing drawn changed:** the pictures of all 55 of `gpuframe`'s scenes are the same as `main`'s to the last
 bit, and so are 30 more in each of 18 of them with the fight going on and the ship thrown round by up to 137° between
-frames (`gpuframe --turns`). `tests/outofsight.test.js` draws every kind of ship, all eight bosses, a raid, a city, a squadron and a brood
-through turning cameras beside what three alone would draw: the same pieces in the same places.
+frames (`gpuframe --turns`). `tests/outofsight.test.js` draws the raiders that fly on their own, all eight
+bosses, a raid, a city, squadrons (one led by a Shepherd, one by an Ironclad) and a brood at each stage through turning cameras beside what three alone would draw: the same pieces in the same places.
 
 **Next, if more is wanted:** three also places every hidden object, every frame. There are some 200 in a full battle (the
 effects' pools, looks kept ready), about 40% of what is still placed facing away.

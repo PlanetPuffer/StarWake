@@ -83,8 +83,12 @@ function place(piece, on) {
  */
 export function passOver(scene, ships) {
   const passed = [];
-  scene.onBeforeRender = (renderer, _, camera) => {
+  const undo = () => {
+    for (const mesh of passed) mesh.visible = true;
     passed.length = 0;
+  };
+  scene.onBeforeRender = (renderer, _, camera) => {
+    undo(); // of a drawing that failed part way
     _sight.setFromProjectionMatrix(_view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); // as three takes it
     for (const { mesh } of ships.values()) {
       if (mesh.children.length === 0) continue; // only a pose: what draws it is elsewhere
@@ -97,8 +101,5 @@ export function passOver(scene, ships) {
       }
     }
   };
-  scene.onAfterRender = () => {
-    for (const mesh of passed) mesh.visible = true;
-    passed.length = 0;
-  };
+  scene.onAfterRender = undo;
 }

@@ -134,10 +134,13 @@ for (const [what, make, fly] of [
   ['a raid on a capital ship', () => capitalRaid(), (sim) => sim.benchPilot(sim)],
   ['a city, its ground targets lit', () => citySurface(), (sim) => sim.benchPilot?.(sim) ?? pilot(sim)],
   ['a squadron sector', () => squadronSim({ number: 12, wing: 4, level: 5 }), pilot],
-  ['a Bloom pilot with a brood', () => squadronSim({ side: 'bloom', number: 8, wing: 0 }), pilot],
+  ['a Shepherd in a squadron sector', () => squadronSim({ number: 8, wing: 2, hull: 'shepherd' }), pilot],
+  ['an Ironclad in a squadron sector', () => squadronSim({ side: 'hegemony', number: 8, wing: 2, hull: 'ironclad' }), pilot],
+  ['a Bloom pilot with a brood', () => squadronSim({ side: 'bloom', number: 8, wing: 0, brood: 3, tier: ['rookie', 'regular', 'veteran'] }), pilot],
 ]) test(`${what} is drawn just as three alone draws it`, () => {
   const sim = make(), stage = staged(sim);
   sim.invincible = true;
+  if (what.includes('brood')) assert.equal(sim.wing.filter((ship) => ship.brood).length, 3, 'no brood came');
   for (let i = 0; i < 6; i++) {
     for (let n = 0; n < 60; n++) stage.step(fly);
     lookRound(stage, `${what} at ${i}`);
@@ -190,6 +193,15 @@ test('with a squadron round you, turning about, not a third of the matrices thre
   } finally {
     THREE.Matrix4.prototype.compose = compose;
   }
+});
+
+test('a ship passed over by a drawing that failed part way is drawn by the next that sees it', () => {
+  const piece = block(), { scene, mesh, camera } = lone(piece);
+  mesh.position.set(EDGE + 30, 0, -100);
+  scene.updateMatrixWorld();
+  scene.onBeforeRender(null, scene, camera, null); // and never ends
+  mesh.position.x = 0;
+  assert.ok(drawn(scene, camera).has(piece));
 });
 
 test('a ship hidden by its owner stays hidden, and one hidden while out of sight is not brought back', () => {
