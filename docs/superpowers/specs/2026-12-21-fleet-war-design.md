@@ -513,9 +513,10 @@ Rulings, and where it leaves the design:
 - **The lanes go dark unfired** if either capital falls before the first shell leaves.
 - **The last shells at a beaten capital** glow for two seconds as well: laid 5 s before the window closes, not 3, and
   landing when they did.
-- **The wrecks are scenery**: you, shots and ships pass through them. A solid one would drift where the bombers' runs and
-  the fighters' lines lead, and none of them steer round it. The sim keeps no hulks in a battle, which also gives it time
-  back. The one your Wake raises goes; the one a capital flies into shrinks away. Creatures' wrecks do not stay.
+- **The wrecks are scenery**: you, shots and ships pass through them. Twelve solid ones that never go would lie across
+  the bombers' and fighters' lines for the whole battle, for ships to steer round or crash into, and you too. The sim
+  keeps no hulks in a battle. The one your Wake raises goes; the one a capital flies into shrinks away. Creatures' wrecks
+  do not stay.
 - **Raids get neither**: a raided capital fires no broadsides, and its wrecks are the solid hulks they were.
 - **§10's cuts were not needed.**
 
