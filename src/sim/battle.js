@@ -4,7 +4,7 @@
 // its bays down launch fewer of its fighters and bombers. Bombers of both sides fly bombing runs at the other's parts,
 // which only they and you can break. The numbers, a fleet ship's fitting and the guns' scale; what the fleets are and
 // what each ship goes for is fleetjobs.js; the world flies it (see world.js openBattle). Pure: it draws nothing.
-import { BAY, CAPITALS, ENGINE, silenced } from './capitalraid.js';
+import { BAY, CAPITALS, ENGINE, silenced, works } from './capitalraid.js';
 import { GUN_FLOOR } from './capitalfight.js';
 
 /** The capital side `side` fights a battle in: its own (CAPITALS), the Meridian standing in for a side with none yet. */
@@ -63,13 +63,13 @@ export const LEADER_HULL = 1.5;
 /** Whether part `p` (of a capital's) is one of its defences: its turrets and its side's special, not a bay or an engine. */
 export const isDefence = (p) => p.role !== BAY && p.role !== ENGINE;
 
-/** The share of capital `cap`'s defences down, by their hull (0 with none): a silenced gun counts as down. */
+/** The share of capital `cap`'s defences down, by their hull (0 with none): a silenced gun counts as down, and what is under repair. */
 export function defencesDown(cap) {
   let all = 0, down = 0;
   for (const p of cap.parts) {
     if (!isDefence(p)) continue;
     all += p.dmg.hullMax;
-    if (!p.alive || silenced(p)) down += p.dmg.hullMax;
+    if (!works(p) || silenced(p)) down += p.dmg.hullMax;
   }
   return all > 0 ? down / all : 0;
 }

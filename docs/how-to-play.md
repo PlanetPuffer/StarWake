@@ -273,6 +273,13 @@ with their dossier. **Reset progress** asks before it clears
 everything but your encounters and your ships' mastery and perks. Progress
 and each ship's loadout are saved in the browser.
 
+In a fleet battle you can also pay for repairs to your capital. Land on it once something of it is broken, and the bay
+panel puts forward the repair worth most: `0` buys it, `-` shows the next. What shields a section (its emitters, its
+batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you
+launch, and comes back at half its hull; a patch gives 2% of the hull bar at once. Until they are done the part stands
+weak and does nothing, and if the enemy breaks it again the repair is lost and half its price comes back. Three a battle,
+one at a time, the second at half as much again and the third at twice the price. The rival never repairs.
+
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line
 at the top left names the sector's number, its environment and its seed, with the

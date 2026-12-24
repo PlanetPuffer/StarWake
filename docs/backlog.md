@@ -2091,3 +2091,10 @@ it), and add new deferred findings here in the PR that defers them.
 - `mines.mjs theirs` flies hands who never boost away and hands who always do; a person is between. The model takes the first.
 - A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is). Circled
   120 to 300 out for a minute at sector 5, a tender's took 3 hull at most (none before); a mortar's were not measured.
+
+## Fleet war build 5: repairs in a battle (battle-repairs)
+
+- **A shield repair is nearly always stopped** (about 1 in 20 finished, by the scripted pilots) as the rival's strikers go
+  there first; more hull while the crews work barely helps. A repair that is worth fighting for wants its own idea.
+- **A pair of bays repaired moves nothing** measurable (0 to 0.003 of a bar) at 940 in sector 8: price, or what it sends.
+- **A bay under repair shows no crew**, only low fire and stuttering lights: there is nowhere at its mouth to stand one.
