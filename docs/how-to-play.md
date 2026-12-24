@@ -306,6 +306,12 @@ for about twenty seconds, taking 2.5% of your full shield and hull for each seco
 you are in it, and holding your shield down. It burns everyone alike, so a raider
 that follows you across it burns too; the rest of the sector is clear.
 
+In an asteroid belt, a wreck field or beside a ringed giant, from sector 3, a
+**comet** may cross in the middle of a fight. The comms say which side it passes
+on, and the radar draws its trail. **Boost is free in the trail**: the gauge fills
+while you boost, for raiders too. The lump of ice at its head is solid, and it
+breaks the rocks in its way.
+
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past
 the ceiling to meet the boss back in space. The ground targets are optional;
@@ -362,7 +368,8 @@ environment type, `T` rebuild this sector with the next twist (then none), `Y` r
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
 carry (what is left banks with the run), `Tab+B` call a beacon wing without
-spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` a solar flare. Using any of
+spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` a solar flare in a star
+corona or a comet anywhere else. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), changes nothing about what a run earns:
 a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe with the frame counter

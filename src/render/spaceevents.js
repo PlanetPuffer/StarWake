@@ -266,7 +266,7 @@ function createFlare(sim, root, poseOf) {
   };
 }
 
-/** The comet's lump, about 1 in radius: craggy, its ice white where it is bare and dark where dust lies on it. */
+/** The comet's lump, about 1 in radius: craggy, its ice pale where it is bare and dark where dust lies on it. */
 function lumpGeometry(seed) {
   const g = mergeVertices(new THREE.IcosahedronGeometry(1, 16).deleteAttribute('uv').deleteAttribute('normal')), noise = createNoise3D(createRng(seed)), pos = g.attributes.position;
   const colors = new Float32Array(pos.count * 3), v = new THREE.Vector3();
@@ -275,7 +275,7 @@ function lumpGeometry(seed) {
     const big = fbm3(noise, x * 1.4, y * 1.4, z * 1.4, { octaves: 2 }), crag = 1 - Math.abs(fbm3(noise, x * 2.4 + 7, y * 2.4, z * 2.4, { octaves: 3 })) * 2;
     v.multiplyScalar(0.95 + big * 0.36 + crag * 0.07);
     pos.setXYZ(i, v.x * 1.12, v.y * 0.88, v.z);
-    const ice = 0.13 + 0.82 * ease(0, 0.16, fbm3(noise, x * 2 + 20, y * 2, z * 2, { octaves: 4 }));
+    const ice = 0.07 + 0.36 * ease(0, 0.16, fbm3(noise, x * 2 + 20, y * 2, z * 2, { octaves: 4 }));
     colors.set([ice * 0.86, ice * 0.95, ice], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -289,7 +289,7 @@ function createComet(sim, root) {
   group.name = 'comet';
   root.add(group);
   const { u, lay } = createGas(group, 'comet');
-  const ice = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, emissive: 0xa9c4d6, emissiveIntensity: 0.38, transparent: true, opacity: 0 });
+  const ice = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, emissive: 0xa9c4d6, emissiveIntensity: 0.75, transparent: true, opacity: 0 });
   ice.onBeforeCompile = (shader) => { // its own glow lights the ice, not the dust, so it is a comet under any star
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;');
   };

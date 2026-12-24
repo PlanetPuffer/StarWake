@@ -200,3 +200,30 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
   wingmen), damage taken in the sector against the same one without: fights on ×1.06 (0.91 to 1.19 by setting; the flare
   itself 0.04% of a full ship, 4.3% at worst), keeps out ×1.05 (nothing), sits in it ×1.31 (33%, 45% at worst). Raiders are
   in it 0% to 1% of their time while you are not, 34% to 63% when you sit in it.
+
+### PR 3: the comet (`comet`)
+
+A second kind on the flare's code: `src/sim/spaceevents.js` (its course, its trail, the gauge), `src/render/spaceevents.js`
+(the gas and streaks shared, its lump), the band in `src/ui/radarmodel.js` and `radar.js`. Tests beside the flare's. `Tab+P`
+brings one anywhere but a corona; `npm run shot -- comet` steps through it. Rulings:
+
+- **The gift was not worth it as designed, for one reason: the trail came too late.** It started 1,740 units off and
+  passed about 22 s after its line, when the fight had moved on. Its speed, its lump and the 230 stand; what changed:
+
+  | | As designed | As built |
+  |---|---|---|
+  | Passes you | about 22 s after its line | 8 s after it, the warning §1 gives |
+  | Trail, across | 120 at the head, 260 at the end | 200 and 400 |
+  | Trail, long | 1,000 | 1,600 |
+  | Where it passes | any side | ahead of you, where you see it; another way with something in its way there |
+
+- **It comes up out of the dark** over 2.5 s, 640 units back along its course, not in from the sector's edge. Its trail
+  works from then on, and it is gone once the trail's end has left the sector, about 48 s in all.
+- **In the trail** the gauge fills at your ship's own rate while you boost, and at once when you stop, with no wait. A raider's does too. A wingman's
+  boost never runs out as it is, and most raiders' hardly does, so the gift is mostly yours.
+- **The lump is a rock under way** to everything: shots stop on it, a crash hurts by how fast you and it meet, passing it
+  close pays as any rock does, and everyone steers round it. It breaks rocks and big wrecks' hulks in its way.
+- **Its course is laid clear** of planets and the star's heat by its whole trail, and of derelict hulks and capital ships,
+  where they will be, by 40. With no room it looks again each second.
+- **It makes no sound of its own.** §2 gives it none.
+- **It is pale, grey-blue**, its light its own, so it reads as ice under any star.
