@@ -4641,6 +4641,25 @@ export const SCENARIOS = {
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
     },
   },
+  skies: {
+    describe: "every planet's clouds from low down, among them and above them, and its war further off; High and then Low (BIOMES=ocean,city for some of them; add --gpu)",
+    steps: ({ side, sector }) => {
+      const at = (x, up, z) => `{ x: ${x}, y: starwake.sim.terrain.mean + ${up}, z: ${z} }`;
+      const smoke = "(() => { const m = starwake.gfx.scene.getObjectByName('far war'); if (!m) throw new Error('no far war'); const { aAt } = m.geometry.attributes; return [aAt.getX(0), aAt.getZ(0)]; })()";
+      const views = [
+        ['low', LOOK(at(0, 170, 600), at(100, 280, 0))],
+        ['among', LOOK(at(0, 480, 600), at(-300, 470, 0))],
+        ['above', LOOK(at(0, 740, 900), at(0, 330, 0))], // LOOK stands your ship behind the camera: any higher and it leaves for orbit
+        ['war', LOOK(`((s) => (${at('s[0] * 0.4', 230, 's[1] * 0.4')}))(${smoke})`, `((s) => (${at('s[0]', 420, 's[1]')}))(${smoke})`)],
+      ];
+      const shots = (biome, as) => views.flatMap(([name, look]) => [{ call: look }, { shot: `${biome}-${name}${as}` }]);
+      const biomes = process.env.BIOMES?.split(',') ?? ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien'];
+      return [
+        ...launchRun(side, Math.max(sector, 9)), ...invincible,
+        ...biomes.flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')]),
+      ];
+    },
+  },
   'ground-lit': {
     describe: "ground targets from their shaded side: every convoy paint on every ground, the brood, and a fixed target and a guard of each (sector 9 up; tests/tools/groundlit.mjs measures them)",
     steps: ({ side, sector }) => {
