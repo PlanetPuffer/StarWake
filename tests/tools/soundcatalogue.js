@@ -234,6 +234,8 @@ export function catalogue() {
     twice('Missiles and secondaries', 'Mine dropper, a mine waking', 'A mine arms or goes after someone', 'mineArm'),
     ...ABILITY_IDS.map((id) => twice('Abilities', ITEMS[id].name, 'You use it', id)),
     ...modules(),
+    twice('Modules and shields', 'Switchblade, wings folding', 'Its wings snap back: a boost, or flat out', 'wingsFold'),
+    entry('Modules and shields', 'Switchblade, wings opening', 'Its wings swing open, on the brake or under easy throttle, and lock', 2.4, [0, 1.2].flatMap((at) => [[at, 'wingsOpen'], [at + 0.45, 'wingsLock']])),
     twice('Modules and shields', 'Cloak dropping', 'Your cloak ends', 'uncloak'),
     twice('Modules and shields', `${ITEMS.nova.name} breaking`, 'Your nova shield breaks', 'nova'),
     twice('Modules and shields', `${ITEMS.refractor.name} turning a shot back`, 'A bolt is turned back', 'refract'),

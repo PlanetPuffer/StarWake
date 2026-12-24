@@ -181,6 +181,22 @@ export const POWER_SOUNDS = Object.freeze({
     k.burst(t, 0.4, 0.13, 'lowpass', 200, 5200, out, { a: 0.3 });
     k.tone('sine', 147, 587, t, 0.42, 0.08, out, { a: 0.3 });
     k.burst(t + 0.36, 0.03, 0.08, 'highpass', 4000, 3000, out); }),
+  /** A Switchblade's wings folding: two quick clicks, and a short hiss rising. */
+  wingsFold: power(0.34, (k, t, out) => {
+    for (const [d, f] of [[0, 1500], [0.07, 1950]]) {
+      k.burst(t + d, 0.018, 0.16, 'bandpass', f * 1.6, f, out, { q: 1.6 });
+      k.clang(f * 0.6, t + d, 0.05, 0.03, out);
+    }
+    k.burst(t + 0.09, 0.24, 0.09, 'bandpass', 1500, 5200, out, { q: 1.1, a: 0.04 }); }),
+  /** And opening: a hydraulic push, */
+  wingsOpen: power(0.44, (k, t, out) => {
+    k.burst(t, 0.42, 0.13, 'bandpass', 320, 820, out, { q: 1.5, a: 0.12 });
+    k.buzz('sawtooth', 52, 92, 2, 1.1, t, 0.42, 0.06, out, { a: 0.1, slide: 0.4 }); }),
+  /** which ends in one deep clunk as they lock. */
+  wingsLock: power(0.3, (k, t, out) => {
+    k.tone('thump', 118, 40, t, 0.26, 0.5, out);
+    k.burst(t, 0.03, 0.16, 'lowpass', 1500, 500, out);
+    k.clang(270, t, 0.2, 0.05, out); }),
   /** Hands at work: a hum, and three turns of a wrench. */
   repair: power(2.92, (k, t, out) => {
     k.tone('triangle', 147, 196, t, 2.9, 0.09, out, { a: 0.3, hold: 1.4 });

@@ -18,7 +18,7 @@ import { mergeHeard } from './voices/heard.js';
 import { mergeCapitals } from './capitalstate.js';
 import { mergeVoyage, newVoyage } from './voyage.js';
 
-export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter', 'switchblade'];
+export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'switchblade', 'shepherd', 'ironclad', 'grafter'];
 
 /** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
 export const RANKS = [10, 30, 60];
