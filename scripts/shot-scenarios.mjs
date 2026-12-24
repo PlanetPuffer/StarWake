@@ -3957,18 +3957,22 @@ export const SCENARIOS = {
     },
   },
   'capital-tab': {
-    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark, whole)",
+    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; an improvement on offer, once bought, the second still closed, all of them, and one asleep; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark, whole)",
     steps: ({ side }) => {
-      const left = (parts) => ({ call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: parts } })}; starwake.progress.credits = 18420; return 'ok'; })()` });
+      const left = (parts, levels = {}, won = 0) => ({ call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: parts, levels } })}; starwake.progress.warsWon = { '${side}': ${won} }; starwake.progress.credits = 18420; return 'ok'; })()` });
       const tab = (id) => ({ click: `#dock-tab-${id}` });
-      const again = (parts, shot) => [tab('shop'), left(parts), tab('capital'), { wait: 1200 }, { shot }]; // the tab draws what it is opened on
+      const again = (parts, shot, levels, won, pick) => [tab('shop'), left(parts, levels, won), tab('capital'), ...(pick ? [{ click: `.cap-part.${pick}` }] : []), { wait: 1200 }, { shot }]; // the tab draws what it is opened on
+      const every = { bays: 2, engines: 2, decks: 2 };
       const open = [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }];
       if (side === 'bloom') return [...open, tab('capital'), { wait: 1200 }, { shot: 'whole' }];
       return [
         ...open, tab('capital'), { wait: 1200 }, { shot: 'whole' },
         ...again(['bays', 'defences'], 'hurt'),
-        { click: '.cap-told .cap-fix' }, { wait: 900 }, { shot: 'fixing' }, { wait: 5000 }, { shot: 'fixed' },
+        { click: '.cap-told .cap-buy' }, { wait: 900 }, { shot: 'fixing' }, { wait: 5000 }, { shot: 'fixed' },
         ...again(['bays', 'defences', 'engines', 'decks'], 'all-broken'),
+        ...again([], 'offered', {}, 0, 'bays'), { click: '.cap-told .cap-buy' }, { wait: 1200 }, { shot: 'bought-one' },
+        ...again([], 'second-open', { engines: 1, decks: 1 }, 1, 'engines'),
+        ...again([], 'all-bought', every, 1, 'decks'), ...again(['bays', 'engines'], 'asleep', every, 1, 'bays'),
         ...launchFromDock(1), left(['bays', 'defences']),
         { call: `starwake.showRunOver(${JSON.stringify({ ...RUN_OVERS.lost, credits: 480, war: null, word: null, capital: { design: side === 'compact' ? 'meridian' : 'bastion', broken: ['bays', 'defences'] } })}, { still: true }) ?? 'ok'` },
         { wait: 300 }, { shot: 'run-over' }, { call: `(() => {
@@ -4532,6 +4536,15 @@ export const SCENARIOS = {
   'capital-rest': {
     describe: "your own capital (--side compact: the Meridian, hegemony: the Bastion) at rest, no enemy near: 600, 220 and 55 off its lit flank and 450 off its shaded one",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...OWN_CAPITAL(side), ...STATE_SHOTS('rest', MINE, 'sim.killAllEnemies();')],
+  },
+  'capital-improved': {
+    describe: "your own capital in flight plain, improved once and improved twice in each part (--side compact: the Meridian, hegemony: the Bastion): 600, 220 and 55 off its lit flank and 450 off its shaded one",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      ...[['plain', {}], ['once', { bays: 1, engines: 1, decks: 1 }], ['all', { bays: 2, engines: 2, decks: 2 }]].flatMap(([name, levels]) => [
+        { call: `(starwake.run.home.levels = ${JSON.stringify(levels)}, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 4000 }, ...STATE_SHOTS(name, MINE, 'sim.killAllEnemies();'),
+      ]),
+    ],
   },
   'capital-stations': {
     describe: "battle stations: your own capital with an enemy 80 off its hull (and on watch, with one 500 off), then the other side's in a raid",

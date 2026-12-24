@@ -2169,3 +2169,11 @@ it), and add new deferred findings here in the PR that defers them.
 - On Low the ground's far edge shows as a line against the sky, on lava most of all, as it did before: the clear fog is laid
   on unfilmed while the sky is filmed. `filmed` (`fog.js`) on the clear fog's colour there would join them, a change to how
   every planet looks on Low.
+
+## The capital's improvements (`capital-tab-two`)
+
+- **Bought orders take a flying pilot far over the battle's limits**, on any ship: an average one wins 84 to 89% with three
+  (64% with none, the limit 62%), a weak one 52 to 61%. `tests/battlemodel.test.js` holds battles without orders only.
+- Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
+  (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
+- An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.

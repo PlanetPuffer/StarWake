@@ -1,5 +1,5 @@
 // What the hangar's Capital tab and the run's end say of your capital ship (src/ui/capitalmodel.js; the capital tab's
-// design, §8): its four parts whole or broken, what a broken one costs you and what fixing it does, and the run-over
+// design, §8): its four parts whole, broken or improved, what a broken one costs you, what an improvement does and when it is sold, and the run-over
 // screen's one line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,18 +8,21 @@ import { summaryModel } from '../src/ui/summarymodel.js';
 import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
 
-const flying = (side, broken = [], credits = 5000) => ({ ...startingProgress(1), side, credits, capitals: broken.length ? { [side]: { broken } } : {} });
+const flying = (side, broken = [], credits = 5000, levels = {}) => ({ ...startingProgress(1), side, credits, capitals: { [side]: { broken, levels } } });
+const DEFENCES = { id: 'defences', name: 'Defences', line: 'Nothing to fix.', then: null, fix: null, improve: null }; // none sold yet
 
 test("flying for no side there is no capital ship, and the tab says how to have one", () => {
   assert.deepEqual(capitalTab(flying(null), null), { design: null, note: 'Choose a side to have a capital ship.' });
 });
 
-test('a whole ship: its name, four whole parts, nothing to fix and no word of crews', () => {
+test('a whole ship: its name, four whole parts, an improvement on offer for three of them, and no word of crews', () => {
   for (const [side, design, name] of [['compact', 'meridian', 'Meridian'], ['hegemony', 'bastion', 'Bastion']]) {
     const m = capitalTab(flying(side), null);
     assert.deepEqual([m.design, m.name, m.sub, m.fixAll], [design, name, null, null]);
     assert.deepEqual(m.parts.map((p) => [p.id, p.name, p.state]), [['bays', 'Bays', 'Whole'], ['defences', 'Defences', 'Whole'], ['engines', 'Engines', 'Whole'], ['decks', 'Decks', 'Whole']]);
-    assert.deepEqual(m.chosen, { id: 'bays', name: 'Bays', line: 'Nothing to fix.', fix: null });
+    assert.deepEqual(m.parts.map((p) => [p.level, p.most]), [[0, 2], [0, 0], [0, 2], [0, 2]]);
+    assert.deepEqual(m.chosen, { id: 'bays', name: 'Bays', line: 'Ships taken aboard are ready in 4 seconds, not 9.', then: null, fix: null, improve: { price: 5000, afford: true, locked: false } });
+    assert.deepEqual(capitalTab(flying(side), 'defences').chosen, DEFENCES);
   }
 });
 
@@ -27,7 +30,7 @@ test('a broken part says what it costs you and what its fix does; the tab opens 
   const m = capitalTab(flying('compact', ['defences']), null);
   assert.equal(m.sub, 'Clear two sectors and crews mend the defences.');
   assert.deepEqual(m.parts.filter((p) => p.broken).map((p) => [p.id, p.state]), [['defences', 'Broken']]);
-  assert.deepEqual(m.chosen, { id: 'defences', name: 'Defences', line: 'Its shields and guns start your next battle damaged.', fix: { price: 800, afford: true } });
+  assert.deepEqual(m.chosen, { id: 'defences', name: 'Defences', line: 'Its shields and guns start your next battle damaged.', then: null, fix: { price: 800, afford: true }, improve: null });
   assert.equal(m.fixAll, null, 'one broken: its own button does');
   const line = (id) => capitalTab(flying('compact', [id]), id).chosen.line;
   assert.equal(line('bays'), 'You can send one order fewer each sector.');
@@ -40,7 +43,31 @@ test('two or more broken: Fix all is their price together; the part chosen stays
   assert.equal(m.sub, 'Clear two sectors and crews mend the bays.');
   assert.deepEqual(m.fixAll, { price: 2400, afford: false });
   assert.deepEqual([m.chosen.id, m.chosen.fix], ['decks', { price: 800, afford: true }]);
-  assert.equal(capitalTab(flying('hegemony', ['bays', 'decks']), 'engines').chosen.line, 'Nothing to fix.', 'a whole one may be chosen too');
+  assert.equal(capitalTab(flying('hegemony', ['bays', 'decks']), 'engines').chosen.improve.price, 5000, 'a whole one may be chosen, and improved, too');
+});
+
+test('improvements: the first on offer, the second once a war is won for that side, what each does, and a part finished', () => {
+  const chosen = (id, level, over = {}) => capitalTab({ ...flying('hegemony', [], 12000, { [id]: level }), ...over }, id).chosen;
+  const won = { warsWon: { hegemony: 1 } };
+  for (const [id, first, second] of [
+    ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
+    ['engines', 'It joins four attack sectors in five, not three.', 'It joins every squadron sector.'],
+    ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
+  ]) {
+    assert.deepEqual([chosen(id, 0).line, chosen(id, 0).improve], [first, { price: 5000, afford: true, locked: false }]);
+    assert.deepEqual([chosen(id, 1).line, chosen(id, 1).then, chosen(id, 1).improve], [second, 'Opens when you win a war for the Hegemony.', { price: 10000, afford: true, locked: true }]);
+    assert.deepEqual([chosen(id, 1, won).line, chosen(id, 1, won).then, chosen(id, 1, won).improve], [second, null, { price: 10000, afford: true, locked: false }]);
+    assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [second, first, null]);
+  }
+  assert.equal(chosen('bays', 0, { credits: 4999 }).improve.afford, false);
+  assert.deepEqual(capitalTab(flying('compact', [], 0, { bays: 1, decks: 2 }), null).parts.map((p) => [p.state, p.level]), [['Improved once', 1], ['Whole', 0], ['Whole', 0], ['Finished', 2]]);
+});
+
+test('a broken part is fixed before it is improved, and what was bought for it waits', () => {
+  const m = capitalTab(flying('compact', ['bays'], 90000, { bays: 1 }), null);
+  assert.deepEqual([m.parts[0].state, m.parts[0].level], ['Broken', 1]);
+  assert.deepEqual([m.chosen.line, m.chosen.then, m.chosen.improve], ['You can send one order fewer each sector.', 'What you improved here works again once it is whole.', null]);
+  assert.equal(m.chosen.fix.price, 800);
 });
 
 test("the Bloom's Hive-ark heals itself: shown, with nothing to fix", () => {

@@ -1510,6 +1510,19 @@ stills; not flown by a person.
 - [ ] With the bays broken, `Bays broken` in the bay panel once you have sent all you may: clear enough?
 - [ ] On your phone: the five tabs in one row, easy to press?
 
+## Improving your capital ship (capital-tab-two)
+
+`npm run shot -- capital-tab --side compact` (or `hegemony`) steps through the tab, `-- capital-improved` through the ship in
+flight plain, improved once and improved twice. Seen as stills from headless Chrome; no improvement has been flown by a person.
+
+- [ ] The tab: plain what an improvement does, what it costs and which you have?
+- [ ] A second one still closed: is "Opens when you win a war for the Compact." enough to know why?
+- [ ] In flight: do you see what you bought on your own ship, and does it look built on, not stuck on?
+- [ ] Landing and lifting off between a landing deck and its crane: does it feel in the way? Nothing there can be hit.
+- [ ] 5,000 and 10,000: do they come at the right pace?
+- [ ] With the bays improved, your fleet's hurt ships are back sooner in every battle: do you notice?
+- [ ] A pilot shot down who `GOT OUT`, with no pod to fetch: is it clear the ward has them?
+
 ## The solar flare (space-events-two)
 
 `npm run shot -- flare` steps through it, and `Tab+P` in flight brings one now. Seen as stills and a film from headless

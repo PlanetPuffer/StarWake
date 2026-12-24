@@ -15,6 +15,10 @@
 // `duels` odds, else lost, and puts out about as many pilots a side as the sim measured for that play
 // (tests/tools/duelfight.mjs): `theirs` of theirs and `yours` of yours on the mean, two a side at most.
 //
+// With mates picked and your capital improved to `levels` (the capital tab, §4), each mate who flies a squadron sector is
+// shot down in it at `mates` odds: where your capital stands with its ward, home at once and out one run; else a third
+// broken up and the rest burned, their pods unfetched. The rates are assumptions, on the high side of what the sim shows.
+//
 // Of those met, `spared` asked for quarter and were let go: every one who asks, at tests/tools/parleyrates.mjs's rate. They
 // may be any of them, shot down or not had they never asked (six in ten who ask would have been, measured in the sim), so
 // a let go replaces whatever came of them (story.js QUARTER). A steady one sworn to you,
@@ -38,9 +42,9 @@ import { flightIn } from './flightkit.js';
 // A fleet battle (from sector 7, see battleroute.js) is won at `battles` odds: ordinary play wins more than it loses
 // (unaided the battle is even, and your play tips it: tests/battlemodel.test.js), weak play loses more. Lost, the
 // sector is not cleared but the run goes on (fleet battles PR 4); a battle brings no flight (it has no waves).
-export const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65, duels: 0.55, theirs: 0.8, yours: 0.13, spared: 0.12 });
-export const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35, duels: 0.3, theirs: 0.4, yours: 0.12, spared: 0.05 });
-export const STRONG = Object.freeze({ reach: [6, 14], downs: 0.8, killedBy: 0.2, battles: 0.8, duels: 0.7, theirs: 1.4, yours: 0.1, spared: 0.25 });
+export const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65, duels: 0.55, theirs: 0.8, yours: 0.13, spared: 0.12, mates: 0.15 });
+export const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35, duels: 0.3, theirs: 0.4, yours: 0.12, spared: 0.05, mates: 0.25 });
+export const STRONG = Object.freeze({ reach: [6, 14], downs: 0.8, killedBy: 0.2, battles: 0.8, duels: 0.7, theirs: 1.4, yours: 0.1, spared: 0.25, mates: 0.1 });
 const PICKED = 3; // your mates picked
 /** The share of calls taken and fought to a downing, an assumption: tests/tools/parleyrates.mjs has most hit in time. */
 const ONE_ON_ONE_TAKEN = 0.7;
@@ -103,10 +107,22 @@ function logOf(met, play, rng, died, sector, seed) {
   return log;
 }
 
-/** One run banked into `progress`, reaching sector `reach` (picks and outcomes from `rng`): the progress after it, the names met, and each fight with named rivals (`fights`: `{ sector, duel, theirs, mates }`, the leader first). */
-export function fly(progress, rng, reach, play, squadron = () => []) {
+/** What a squadron sector of `run` logs of the mates who flew it (`levels`: see above), for a pilot flown as `play`. */
+function matesOf(run, play, levels) {
+  const { squadron, yours } = sectorOptions(run).sector, log = {};
+  if (levels === null || run.mix.kind !== 'squadron') return log;
+  for (const m of flyingMates(squadron, run.mix)) {
+    const rng = createRng(run.seed).fork(`mate ${run.sector} ${m.id}`); // its own draws: the war flies as it did without
+    if (!rng.chance(play.mates)) continue;
+    log[m.id] = { downed: yours.ward && run.mix.capital ? { how: 'gotOut', fetched: true, by: 'other' } : { how: rng.chance(1 / 3) ? 'brokeUp' : 'burned', by: 'other' }, killedYou: false, kills: 0 };
+  }
+  return log;
+}
+
+/** One run banked into `progress`, reaching sector `reach` (picks and outcomes from `rng`): the progress after it, the names met, and each fight with named rivals (`fights`: `{ sector, duel, theirs, mates }`, the leader first). `levels`: your capital's, whose mates may be shot down (see above); null, none is. */
+export function fly(progress, rng, reach, play, squadron = () => [], levels = null) {
   const c = progress.war.campaign;
-  let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', progress.side, {}, lineFor(c, progress.side), castFor(c, progress.side), squadron(c));
+  let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', progress.side, {}, lineFor(c, progress.side), castFor(c, progress.side), squadron(c), '', null, null, [], { broken: [], levels: levels ?? {} });
   const names = new Set();
   const fights = [];
   let duels = 0, log_ = {};
@@ -121,7 +137,7 @@ export function fly(progress, rng, reach, play, squadron = () => []) {
     const flight = flightIn(run), met = flight?.pilots ?? [];
     if (met.length > 0) fights.push({ sector: run.sector, duel: false, theirs: met, mates: flyingMates(sectorOptions(run).sector.squadron, run.mix) });
     for (const p of met) names.add(p.id);
-    const log = logOf(met, play, rng, died, run.sector, run.seed);
+    const log = { ...logOf(met, play, rng, died, run.sector, run.seed), ...matesOf(run, play, levels) };
     log_ = log;
     if (!run.battle || died) return sim(!died, log, null, flight);
     const won = rng.chance(play.battles);
@@ -135,16 +151,17 @@ export function fly(progress, rng, reach, play, squadron = () => []) {
 }
 
 /**
- * Campaign `seed` flown to its end (at most `cap` runs) by `play`, its progress first passed through `invest`: `{ runs,
+ * Campaign `seed` flown to its end (at most `cap` runs) by `play`, its progress first passed through `invest`, `squadron`
+ * and `levels` as fly takes them: `{ runs,
  * won, moves, names }`, `moves` each run's `[line before, line after]` from the Compact's view, `names` the named pilots
  * each run met.
  */
-export function campaign(seed, play, cap = 40, invest = (p) => p) {
+export function campaign(seed, play, cap = 40, invest = (p) => p, squadron = undefined, levels = null) {
   const rng = createRng(seed).fork('war pace');
   let progress = invest({ ...startingProgress(seed), side: 'compact' });
   const moves = [], names = [];
   for (let n = 1; n <= cap; n++) {
-    const r = fly(progress, rng, rng.int(...play.reach), play);
+    const r = fly(progress, rng, rng.int(...play.reach), play, squadron, levels);
     const w = r.summary.war;
     moves.push([w.from, w.to]);
     names.push(r.names);
