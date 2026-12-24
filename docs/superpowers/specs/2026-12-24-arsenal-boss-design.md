@@ -285,7 +285,9 @@ A reader told nothing of what the pictures show (a fresh reviewing session, not 
 
 # Built
 
-**PR 1, the hull** (`arsenal-hull`, 2026-12-24). In no run, and not among the bosses yet.
+## PR 1: the hull (§2, §9)
+
+In no run, and not among the bosses yet.
 
 - **`src/gen/warships/arsenal.js`**: shape A, as approved: its plan (every fitting's name, place, way and size, and where it
   burns) and its drawing. **`fittings.js`** beside it: what the other three warships can take up: a bank of doors, a hatch, a twin
@@ -308,4 +310,35 @@ A reader told nothing of what the pictures show (a fresh reviewing session, not 
   (2.5 to 3.1 more over several runs: the warships' ruling allows 3). Budget 12.
 - **Lightness**: half its pixels over 32 under two skies and over 25 under the dimmest star, the rule of §1.
 - **Left for later PRs**: breaking in two (PR 5), the Ghost's veil (its PR 1), a simpler ship for far off (none is needed for the
-  cost). Making its shape takes about a third of a second, once: PR 3 must do it a slice at a time behind the jump, as `kitbuild.js` does.
+  cost), leaving its flames undrawn out of sight (`flameReach`, with the other ships' new hulls). Making its shape takes about a third of a second, once: PR 3 must do it a slice at a time behind the jump, as `kitbuild.js` does.
+
+## PR 2: the boss weights (§10)
+
+`src/sim/run.js`: `BOSS_DRAW` (today's eight), `drawBoss` (one number of the stream the plain draw used) and `bossMean`.
+The route's cards, a rank's extra card and a run's first sector draw through it; the difficulty model (`bossSoak`,
+`cost`) and both credit models average by it. `bossPool` still lists every boss a sector knows, weight 0 included.
+
+Measured: 30,000 runs flown to sector 8 by random card picks; the share of the bosses met.
+
+| Boss | Sector 4 before | Sector 4 after | Sector 8 before | Sector 8 after |
+|---|---|---|---|---|
+| Carrier | 24% | 30% | 12% | 20% |
+| Dreadnought | 25% | 32% | 12% | 21% |
+| Leviathan | 23% | 12% | 13% | 7% |
+| Ringfort | 29% | 26% | 13% | 15% |
+| Maelstrom | | | 13% | 8% |
+| Ovarch | | | 13% | 7% |
+| Prism | | | 13% | 8% |
+| Ironmaw | | | 12% | 14% |
+
+The model's boss time, stock and fully upgraded: sector 4, 72 to 74 s and 55 to 57 s; sector 8, 84 to 85 s and 58 to
+60 s.
+
+Rulings:
+- The table of weights is `BOSS_DRAW`, as `BOSS_WEIGHT` is already the pay's (`bosspay.js`).
+- "Never the same one twice running" is the rule as it was: a sector with no boss between two lets one come again.
+- With that rule the heavy bosses are met a little less than their bare weights say, more so where the pool is small.
+  The model averages by the bare weights.
+- The encounters guide's Found line is left as it was (`The boss of about half the sectors from N`): it was never a
+  share of the bosses, and reads less true of a rare one. New words are the owner's.
+- For PR 3: the guide would give a boss at weight 0 the same Found line, though it is never drawn.
