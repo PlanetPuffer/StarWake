@@ -11,6 +11,7 @@ const FOE = { energy: 1.49, kinetic: 1.5, explosive: 0.827, acid: 1.13 };
 export const SHEET = Object.freeze({
   blaster: [0.656, 0.634],
   turretShot: 0.721,
+  stolenShot: (heavy) => (heavy ? 0.5 : 0.9),
   scatter: [0.938, 0.884],
   rail: [0.814, 0.759],
   needle: [1.16, 1.01],
@@ -59,6 +60,10 @@ export const SHEET = Object.freeze({
   regrow: 0.607,
   acidspit: 0.937,
   shed: 0.853,
+  tendril: 0.7,
+  tendrilCreak: 0.7,
+  gunGrown: 0.8,
+  gunEaten: 0.8,
   foe: (kind) => FOE[kind],
   hit,
   hitYou: (shield) => (shield ? 1.15 : 0.855),

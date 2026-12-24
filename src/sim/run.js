@@ -793,6 +793,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
     brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
+    rack: ship === 'grafter' ? NONE : null, // the guns a Grafter has stolen this run, as it wears them (see rack.js), or null while none has flown
     seeds: NONE, // the kinds of the seed pods collected, hatched as the run banks
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     incursionStanding: 0, // the standing its cleared Bloom incursions have earned at ×1, which INCURSION_PAY adds to
@@ -853,7 +854,7 @@ export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
 export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds', 'rack'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -919,6 +920,7 @@ export function advanceRun(run, sim, card) {
     ...run,
     brood: settled(run.brood, sim, true),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
+    rack: sim.rack?.guns ?? run.rack ?? null,
     mastery: creditMastery(run, sim),
     planet: card.planet,
     spaceWaves: card.spaceWaves ?? null,
@@ -1007,6 +1009,7 @@ export function foldLeg(run, sim, leg) {
     radio: { ...run.radio, ...sim.radio?.carried },
     brood: settled(run.brood, sim, false),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
+    rack: sim.rack?.guns ?? run.rack ?? null,
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -1068,6 +1071,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
       seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
+      rack: run.rack,
     },
     surface,
   };

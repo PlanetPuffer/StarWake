@@ -16,7 +16,7 @@ import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { broodWave } from '../../src/sim/brood.js';
 import { rankPerks } from '../../src/sim/ranks.js';
 import { KINDS_HELD, MIXES, REGROWN_AT, REGROWN_PRESENCE, heldAt } from '../broodbands.js';
-import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, overBoss, pilot, rankFor, regrownIn, sectorWaves } from '../curvekit.js';
+import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, racksOf, overBoss, pilot, rankFor, regrownIn, sectorWaves } from '../curvekit.js';
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
@@ -87,7 +87,7 @@ function measure(of, gunned, ref_, at) {
 
 for (const [slot, held] of slots.flatMap((k) => heldAt(k).filter((h) => !TIMES || h.mix.capital).map((h) => [h.mix.capital ? `${k}+ark` : k, h]))) {
   const flights = [
-    ...flownBy('bloom').map((ship) => ({ fit: ship, stock: flying(ship, 1, 1, 'bloom'), maxed: flying(ship, 5, 1, 'bloom'), gunned: flying(ship, 5, 5, 'bloom'), lift: 0, ref: ref.stock ?? ref })),
+    ...flownBy('bloom').flatMap((ship) => racksOf(ship).map((rack) => ({ ship, rack, at: (level, guns) => flying(ship, level, guns, 'bloom', [], { rack }) }))).map(({ ship, rack, at }) => ({ fit: rack === 'usual' ? ship : `${ship}, ${rack} guns`, stock: at(1, 1), maxed: at(5, 1), gunned: at(5, 5), lift: 0, ref: ref.stock ?? ref })),
     ...abilitiesOf('bloom').map((ability) => ['pulse', { ability }, [ability]]).concat([...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])]
       .map(([primary, fit]) => [primary, fit, [primary, fit.shield, fit.secondary].filter(Boolean)])).map(([primary, fit, ids]) => ({
       fit: [primary, fit.shield, fit.secondary, fit.ability].filter(Boolean).join('+'), lift: rankPerks(rankFor(ids)).allyElites, ref,

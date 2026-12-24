@@ -3405,7 +3405,7 @@ const FITTED = (ship, primary, secondaries, modules = []) => `(() => {
   const p = starwake.progress, at = (id) => ({ id, level: 5 });
   for (const id of ${JSON.stringify([primary, ...secondaries, ...modules])}) p.items[id] = 5;
   p.items.bulwark = 5;
-  p.fleet['${ship}'] = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, mounts: 3 }, secondarySlots: ${secondaries.length}, moduleSlots: ${Math.max(1, modules.length)} };
+  p.fleet['${ship}'] = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, mounts: 3, sap: 3 }, secondarySlots: ${secondaries.length}, moduleSlots: ${Math.max(1, modules.length)} };
   p.ship = '${ship}';
   localStorage.setItem('starwake:progress', JSON.stringify(p));
   localStorage.setItem('starwake:loadouts', JSON.stringify({ '${ship}': { primary: at('${primary}'), secondarySlots: ${secondaries.length}, secondaries: ${JSON.stringify(secondaries)}.map(at), shield: at('bulwark'), moduleSlots: ${Math.max(1, modules.length)}, modules: ${JSON.stringify(modules)}.map(at) } }));
@@ -3445,7 +3445,52 @@ const hullShots = (chosen, sector) => HULLS.flatMap(({ side = chosen, ...h }) =>
   { call: `(() => { Storage.prototype.setItem = () => {}; setTimeout(() => { localStorage.clear(); location.reload(); }, 0); return 'again'; })()` }, { wait: 2500 },
 ]);
 
+/** What your Grafter wears: `guns`, each `[kind, side]` or null, in that side's paint, as brought from the last sector. */
+const WEARS = (guns) => `(() => {
+  const sim = starwake.sim;
+  for (const e of sim.enemies) e.alive = false;
+  const paints = (window.__paints ??= {}), paint = (side) => paints[side] ??= (() => { const e = sim.spawnEnemy('dart', sim.player.flight.position.clone().setY(5000), undefined, 7, { side }); e.alive = false; return e.palette; })();
+  sim.rack.guns = ${JSON.stringify(guns)}.map((g) => g && { kind: g[0], paint: paint(g[1]) });
+  for (const m of sim.rack.mounts) m.cool = 3; // none fires in the first pictures
+  starwake.advance(1 / 60);
+  return 'wearing ' + sim.rack.guns.map((g) => g?.kind ?? 'none').join(', ');
+})()`;
+/** The middle one of the ships held ahead is hurt enough to tear, or (`hurt` false) whole again. */
+const TORN = (hurt) => `(() => { const { e } = window.__held[Math.floor(window.__held.length / 2)]; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * ${hurt ? 0.4 : 1}; e.disarmed = false; return 'pull ' + starwake.sim.rack.pull.toFixed(2) + ', wearing ' + starwake.sim.rack.guns.map((g) => g?.kind ?? 'none').join(', '); })()`;
+const NONE_HELD = `(() => { for (const { e } of window.__held ?? []) e.alive = false; window.__held = []; return 'clear'; })()`;
+const YOUR_HULL = (share) => `(() => { const d = starwake.sim.player.dmg; d.shield = d.shieldMax * ${share}; d.hull = d.hullMax * ${share}; return 'hull at ${share}'; })()`;
+const grafterViews = (name) => [
+  { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${name}-chase` },
+  { call: FROM(2.7, 0.9, -0.4) }, { shot: `${name}-right` },
+  { call: FROM(-1.5, 1.1, 2.5) }, { shot: `${name}-front` },
+  { call: FROM(-1.4, 1.8, -2.3) }, { shot: `${name}-behind` },
+  { call: FROM(1.6, -2, -1) }, { shot: `${name}-below` },
+];
+
 export const SCENARIOS = {
+  grafter: {
+    describe: "the Bloom's Grafter: its Shop card and Loadout, then under a dark and a bright sky, High and Low, from the chase camera and all round with no stolen gun and with three, its tendril taking hold, pulling and reeling a gun in, the guns firing, and hurt",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE('bloom') }, { wait: 400 }, { call: FITTED('grafter', 'pulse', ['seeker', 'mines'], ['drone', 'repair']) }, { wait: 2500 },
+      { click: '#screen' }, { wait: 900 }, // it knows its side by now
+      { click: '#dock-tab-loadout' }, { wait: 900 }, { shot: 'dock-loadout' }, { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 900 }, { shot: 'dock-shop' },
+      ...launchFromDock(sector), ...invincible,
+      ...['high', 'low'].flatMap((quality) => [
+        { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` }, { wait: 1500 },
+        ...[['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
+          { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), 'true') },
+          { call: STARLIT }, { call: WEARS([null, null, null]) }, { call: DARTS_AHEAD(60) }, { call: HOLD_FOR(1) }, ...grafterViews(`${sky}-${quality}-bare`),
+          { call: TORN(true) }, { call: HOLD_FOR(0.08) }, { call: HUD_BACK }, { call: TORN(true) }, { shot: `${sky}-${quality}-tear-1` },
+          { call: HOLD_FOR(0.3) }, { shot: `${sky}-${quality}-tear-2` }, { call: FROM(-2.2, 1.6, 0.6) }, { shot: `${sky}-${quality}-tear-2-side` },
+          { call: HUD_BACK }, { call: HOLD_FOR(0.4) }, { shot: `${sky}-${quality}-tear-3` }, { call: HOLD_FOR(0.45) }, { shot: `${sky}-${quality}-tear-4` },
+          { call: NONE_HELD }, { call: WEARS([['repeater', 'compact'], ['cannon', 'hegemony'], ['lance', 'compact']]) }, { call: HOLD_FOR(1) }, ...grafterViews(`${sky}-${quality}-three`),
+          { call: DARTS_AHEAD(230) }, { call: HOLD_FOR(2.2) }, { call: HUD_BACK }, { shot: `${sky}-${quality}-firing` },
+          { call: NONE_HELD }, { call: WEARS([['launcher', 'hegemony'], ['launcher', 'compact'], ['launcher', 'hegemony']]) }, { call: HOLD_FOR(0.8) }, { call: HUD_BACK }, { shot: `${sky}-${quality}-launchers` },
+          { call: YOUR_HULL(0.15) }, { call: HOLD_FOR(2) }, { shot: `${sky}-${quality}-hurt-chase` }, { call: FROM(-1.4, 1.8, -2.3) }, { shot: `${sky}-${quality}-hurt-behind` }, { call: YOUR_HULL(1) },
+        ]),
+      ]),
+    ],
+  },
   hulls: {
     describe: 'the Wayfarer with two loadouts and the Ironclad: the dock, and in flight at cruise, boost, braking and in a fight',
     steps: ({ side, sector }) => hullShots(side, sector),

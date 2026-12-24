@@ -182,6 +182,20 @@ test('a wake raises the nearest fresh wreck as a fusion on your side, at its hul
   assert.ok(ofType(again, 'abilityRefused').length > 0, 'a raised wreck never rises again, nor the one it was');
 });
 
+test('a wake raises a ship whose gun a Grafter tore off with its gun again', () => {
+  const sim = fitted('wakewreck');
+  const e = landed(placeAhead(sim, sim.spawnEnemy('strafer', new Vector3()), 220));
+  e.disarmed = true;
+  kill(sim, e);
+  run(sim, 3 * DT, press(sim));
+  const [w] = live(sim, (s) => s.woken);
+  assert.ok(w && !w.disarmed);
+  const foe = landed(placeAhead(sim, sim.spawnEnemy('dart', new Vector3()), 300));
+  foe.dmg.hull = foe.dmg.hullMax = 1e6;
+  const events = run(sim, 8, () => { placeAhead(sim, foe, 300); return controls(sim); });
+  assert.ok(ofType(events, 'shot').some((s) => s.id === w.id), 'and fires it');
+});
+
 test('a wake ends early once what it raised is killed', () => {
   const sim = fitted('wakewreck');
   const e = landed(placeAhead(sim, sim.spawnEnemy('dart', new Vector3()), 220));
