@@ -207,12 +207,12 @@ through it. Only thin torn struts, cables and the mast stand farther out, and sh
 
 | | |
 |---|---|
-| GPU a frame, High, ratio 2, 1728x1000 | GPUHIGH |
-| The same, Low | GPULOW |
+| GPU a frame, High, ratio 2, 1728x1000 | 5.6 ms with all of it in view, 5.3 close by, 5.3 inside; the plain boxes before: 5.1, 5.1, 4.9. The budget is 12 |
+| The same, Low | 2.0, 1.1 and 1.1 ms; before: 1.8, 0.9 and 0.8 |
 | Drawing | about 117,000 triangles, 9 pieces that are each left out when out of view |
 | Building it, in the jump | about 0.1 s of work in steps of a few ms, on a busy machine; 0.76 s in the try-out |
 | Its light, as you drop in | about 0.15 s of work, 3 ms a frame, done as the drop ends |
-| The jump | JUMPS |
+| The jump | no frame lost in eight jumps to a sector with one, four on High and four on Low |
 
 **Rulings:**
 

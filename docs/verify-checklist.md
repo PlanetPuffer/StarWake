@@ -1487,6 +1487,18 @@ Tab+D in flight puts one in this sector. Seen as stills and a film; not flown by
 - [ ] As you drop in near one, on Low as well: does its light visibly change in the first second?
 - [ ] On the MacBook: a few minutes inside it, does it run hotter than an ordinary sector?
 
+## The Grafter (grafter-one)
+
+The Bloom's ship: 3,000 credits at rank 3 (Shift+C in the dock gives credits). `npm run shot -- grafter` steps through it.
+Checked in headless Chrome on one Mac; not flown by hand, and its sounds measured, not listened to.
+
+- [ ] Close on a hurt ship: do the lids opening tell you that you are near enough, and is the tear plain at full speed?
+- [ ] Does going in for a gun feel worth the risk, once all three places are full too?
+- [ ] An enemy without its gun: do you notice that it no longer fires?
+- [ ] Do the stolen guns' green shots read as yours? Are they too quiet, or too much, beside your own gun?
+- [ ] The three marks over your shield and hull: do you know which guns you wear without looking at the ship?
+- [ ] Are your own secondaries plain from the chase camera, under three stolen guns?
+
 ## Arrows, labels and warnings (hud-warnings)
 
 `npm run shot -- hud-warnings --gpu --fonts` shows a wave, a fleet battle, a boss and every warning at once. Seen as
