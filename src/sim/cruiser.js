@@ -4,9 +4,9 @@ import { forwardOf } from './flight.js';
 export const CRUISERS_ON = 1;       // 0: none (the baseline)
 export const PD_ON = 1;
 export const SHOT_ON = 1; // each side's job
-export const LAMP_HULL = 75;
-export const BREECH_HULL = 190;
-export const RAM_HULL = 95;
+export const LAMP_HULL = 100;
+export const BREECH_HULL = 420;
+export const RAM_HULL = 210;
 export const TWIN_HULL = 45; // hull at multiplier 1
 export const LAMP_EVERY = 3;
 export const LAMP_REACH = 600;
