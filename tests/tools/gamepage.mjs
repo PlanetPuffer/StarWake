@@ -365,6 +365,8 @@ export const SCENES = {
   tornado: STORM('spouts', '{ x: s.x + 150, y: s.y + 60, z: s.z }', '{ x: s.x, y: s.y + 110, z: s.z }'),
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
+  clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
+  smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
   city: SURFACE('city', 60),
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport

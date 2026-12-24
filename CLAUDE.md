@@ -107,10 +107,10 @@ when the way of working changes (edit it in a PR like any other file).
   bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,
   fleetwar, warrivals, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, mines, minefield, messages,
   radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
-  ironclad, nightjar, scatter, hulls,
+  ironclad, nightjar, scatter, hulls, cruisers,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, capital-repair, capital-tab, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
-  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks, snare, dead-ship, flare, grafter)
+  capital-doors, capital-repair, capital-tab, capital-improved, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
+  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks, snare, dead-ship, flare, grafter, skies)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
@@ -168,9 +168,9 @@ when the way of working changes (edit it in a PR like any other file).
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
   [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
-  [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt]`: whole fleet battles flown by nobody or by the fleet war's three
+  [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt] [--levels '{"bays":2}']`: whole fleet battles flown by nobody or by the fleet war's three
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
-  when, with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`), for tuning a battle or an order's price (see that file);
+  when, with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`) or improved (`--levels`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
   [--pictures <dir>] [--budget] [--press] [--live]`: every sound of the game, and of the sound design's page, measured in
@@ -225,8 +225,8 @@ when the way of working changes (edit it in a PR like any other file).
   is open with the owner. The first thing a new coordinating session reads.
 - `docs/build-rules.md`: the rules every build follows, with its tiers. A build agent reads it first.
 - `docs/superpowers/specs/`: designs, each with a "Built" section per merged PR. `docs/superpowers/plans/`: plans.
-- `docs/backlog.md`: deferred findings and older owner questions. `docs/verify-checklist.md`: things for the owner
-  to look at in a browser. `docs/feature-ideas.md`: the owner's picks.
+- `docs/backlog.md`: deferred findings and older owner questions. `docs/verify/`: things for the owner to look at in a
+  browser, one file a PR (see `docs/verify/README.md`; older ones are in `docs/verify-checklist.md`). `docs/feature-ideas.md`: the owner's picks.
 
 ## Two roles
 
@@ -268,6 +268,7 @@ when the way of working changes (edit it in a PR like any other file).
 - **Short reports:** a build reports in at most 25 lines (see `docs/build-brief.md`); the rest is in the PR body.
 - **Changelog fragments:** builds write `changes/<branch>.md`, not `CHANGELOG.md` directly, so parallel PRs do not
   conflict. Fold them when cutting a release.
+- **Checklist fragments:** likewise, builds write `docs/verify/<slug>.md`, not `docs/verify-checklist.md`.
 - **Do not poll.** Background agents and `npm run test:queue` notify when done.
 
 ## Build tools into the codebase

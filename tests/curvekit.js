@@ -36,7 +36,7 @@ import { SHIPS, SHIP_IDS, shipStats } from '../src/sim/progress.js';
 import { DRONE } from '../src/sim/pack.js';
 import { FLANK } from '../src/sim/batteries.js';
 import { STOLEN as STOLEN_GUNS, TENDRIL } from '../src/sim/rack.js';
-import { FINALE_PAY, SECTOR_CREDITS, bossPool, difficulty, packOf, pickRole, planWaves, surfaceMix } from '../src/sim/run.js';
+import { FINALE_PAY, SECTOR_CREDITS, bossMean, bossPool, difficulty, packOf, pickRole, planWaves, surfaceMix } from '../src/sim/run.js';
 import { FLIER_GAP, WAVE_GAP, planLanding } from '../src/sim/landingforce.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
@@ -1513,8 +1513,8 @@ export function raidCost(s, player, holder, { side = null, fireEvery = CAPITAL_P
 }
 
 /**
- * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool and `looks` looks each: `work`, host and
- * parts, and `pool`, for how long each lasts (see bossSeconds): its `soft` work (its shield and its parts, which never
+ * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool by each boss's weight (BOSS_DRAW) and
+ * `looks` looks each: `work`, host and parts, and `pool`, for how long each lasts (see bossSeconds): its `soft` work (its shield and its parts, which never
  * harden, and what a prism's shards have), its `hull` that hardens with the kind's multiplier on it, `mul`, its knee and
  * free share, and the `seals` its hull stops at.
  */
@@ -1527,7 +1527,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
     const whole = soak(role, 1, kind), hard = ((1 - broken) * hull) / mul;
     return { role, work: whole + parts, soft: whole + parts - hard, hull, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
   });
-  return { work: pool.reduce((n, b) => n + b.work, 0) / pool.length, pool };
+  return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };
 }
 
 /**
@@ -1567,7 +1567,7 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
   work = (work * hull) / waves.plans;
   exposure = (exposure * hull) / waves.plans;
   const bossWork = (boss.work ?? boss) * hull;
-  const bossTime = boss.pool ? boss.pool.reduce((n, b) => n + bossSeconds(b, hull, bossDps), 0) / boss.pool.length : bossWork / bossDps;
+  const bossTime = boss.pool ? bossMean(boss.pool.map((b) => b.role), (_, i) => bossSeconds(boss.pool[i], hull, bossDps)) : bossWork / bossDps;
   const perSlot = waves.perSlot * damage;
   const hullsPerSlot = Object.entries(waves.perSlotBy).reduce((n, [k, v]) => n + (v * damage) / player.against(k === 'none' ? null : k), 0);
   return {
@@ -1580,7 +1580,7 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
 /**
  * What a cleared sector `s` `held` (see sectorWaves) pays `player` in credits, as the model has it: the
  * waves' points (each ship's POINTS, an elite's ELITE_POINTS times), the clear bonus, the boss's whole take (bossPay,
- * averaged over the pool) and SECTOR_CREDITS, the points at ÷ 10. Of each wave's ships the pilot kills its share of
+ * averaged over the pool by their weights) and SECTOR_CREDITS, the points at ÷ 10. Of each wave's ships the pilot kills its share of
  * the damage on them, the wing the rest (its kills at WING_SHARE, or in full in a squadron sector, with no combo) but
  * your capital's turrets' share, which pays nothing. The
  * pilot's kills come one each kill time (a ship's soak over the pilot's damage per second, as the wing kills others
@@ -1619,6 +1619,6 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
       }
     }
   }
-  const boss = finale ? 0 : bossPool(s).reduce((n, b) => n + bossPay(b, s), 0) / bossPool(s).length;
+  const boss = finale ? 0 : bossMean(bossPool(s), (b) => bossPay(b, s));
   return Math.floor((points / waves.plans + CLEAR_BONUS * s) / 10) + boss + SECTOR_CREDITS;
 }

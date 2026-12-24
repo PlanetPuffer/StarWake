@@ -86,7 +86,9 @@ const isTest = (p) => /^tests\/[^/]+\.test\.js$/.test(p);
 const tests = (letter) => [...status].filter(([p, s]) => s === letter && isTest(p)).map(([p]) => p);
 const list = (paths) => (paths.length ? `${paths.length}: ${paths.map((p) => p.slice('tests/'.length)).join(', ')}` : 'none');
 const fragment = [...status].some(([p, s]) => s !== 'D' && /^changes\/(?!README).*\.md$/.test(p));
-const checklist = /^\+- \[[ x]\] /m.test(git('diff', '-U0', base, head, '--', 'docs/verify-checklist.md'));
+const checklist = /^\+- \[[ x]\] /m.test(git('diff', '-U0', base, head, '--',
+  'docs/verify-checklist.md', // branches cut before docs/verify/ still have their lines here
+  'docs/verify/*.md', ':(exclude)docs/verify/README.md'));
 
 let related;
 const { tree, done } = checkout(head);
