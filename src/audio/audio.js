@@ -1,32 +1,33 @@
-// The game's sound, all of it synthesized with Web Audio: the music (planned in music.js), the held sounds (the engine, the
-// wind, a burner's fire, the lance's charge, the beam carbine, the warp tunnel) and every sound made once and let go
-// (sounds.js), played through the mix (mix.js).
+// The game's sound, all of it synthesized with Web Audio: the music (written in score.js, played by band.js), the held
+// sounds (the engine, the wind, a burner's fire, the lance's charge, the beam carbine, the warp tunnel) and every sound
+// made once and let go (sounds.js), played through the mix (mix.js).
 //
 // createAudio owns whether any of it exists, and whether it is awake. While the sound is off there is no AudioContext at
 // all (so a silent tab is no source in the system's volume mixer), and every sound is a no-op. Turning it on builds the
 // context then, on that click or key; turning it off closes it. It is awake while the game is played, and in a menu from a
-// sound of the menu's own until LINGER seconds after it; never on a hidden tab. Asleep, the context is suspended and the
+// sound of the menu's own until LINGER seconds after it, or till a lost run's music has ended; never on a hidden tab. Asleep, the context is suspended and the
 // music's timer stopped: nothing runs. Without an AudioContext (or if it refuses to start) the sound stays silent behind
 // the same interface, so the game never has to check.
 
 import { TUNNEL } from './arrivals.js';
+import { createBand } from './band.js';
 import { LINES } from './fight.js';
 import { createKit } from './kit.js';
 import { createMix } from './mix.js';
-import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
-import { BAND, BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
+import { SECTOR } from './score.js';
+import { BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { gainsOf, silent } from './volume.js';
 
 const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
 const MUSIC_TICK = 25;          // ms between scheduler ticks
-const LAYER_FADE = STEPS * STEP_DUR / 3; // layers fade over about a bar
 const LINGER = 2;               // s awake after a menu's last sound
 const TRY_GAP = 0.15;           // s between two sounds of a slider being dragged
 const FADED = 8;                // a fade's time constants to nothing
 const NOOP = () => {};
-/** The sounds told what to do every frame, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setIntensity'];
+const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
+/** What is told to the held sounds and the music, rather than made once. */
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'drumFill', 'endMusic'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -40,10 +41,10 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
   let sound = null; // the built sound, while it is on
   let inPlay = false; // between resume() and suspend()
   let hidden = false;
-  let menu = null; // what a menu is making heard, 'dock' (its own sounds) or 'music', until it has lingered
+  let menu = null; // what a menu is making heard, 'dock' (its own sounds), 'music' or a run's 'ending' (both), until it has lingered
   let forget = NOOP; // cancels the timer that ends it
   let awake = false; // whether the sound was, when last settled
-  let music = null; // this sector's music, played again by a sound built mid-sector
+  let music = null, scene = QUIET, hurt = false; // this sector's music, where it stands and your hull: for a sound built mid-sector
   function start() {
     if (sound || silent(audio.volume) || typeof Ctx !== 'function') return;
     let ctx;
@@ -54,6 +55,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     }
     sound = buildSound(ctx, every);
     if (music) sound.setMusic(music.seed, music.environment);
+    sound.setScene(scene);
+    sound.setHurt(hurt);
   }
   /** Built if it should be, and awake or asleep as things now stand. */
   function settle() {
@@ -62,15 +65,16 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     const wakes = Boolean(sound && heard && !hidden);
     sound?.hear(gainsOf(audio.volume), heard, wakes && !awake);
     awake = wakes;
-    if (wakes) sound.wake(audio.volume.music > 0 && heard !== 'dock');
+    if (wakes) sound.wake(audio.volume.music > 0 && (heard === 'play' || heard === 'music'));
     else sound?.sleep();
   }
   /** Awake in a menu for `what`, `seconds` long, and a little after. */
   function stir(what, seconds) {
     forget();
-    menu = what;
+    const left = menu === 'ending' ? sound.ending() : 0; // heard out, whatever is pressed over it
+    menu = left > 0 ? 'ending' : what;
     settle();
-    forget = later(() => { menu = null; settle(); }, (seconds + LINGER) * 1000);
+    forget = later(() => { menu = null; settle(); }, Math.max(seconds + LINGER, left) * 1000);
   }
   function setPlaying(on) {
     forget();
@@ -82,6 +86,14 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     volume,
     resume: () => setPlaying(true),
     suspend: () => setPlaying(false),
+    /** The run is over, its summary up: what the music ends on is heard out, under the sounds of what the run gained. */
+    finish() {
+      const left = sound?.ending() ?? 0;
+      if (left === 0) return setPlaying(false);
+      inPlay = false;
+      menu = 'ending';
+      return stir('ending', 0);
+    },
     setHidden(on) {
       hidden = on;
       settle();
@@ -91,6 +103,16 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
       music = { seed, environment };
       sound?.setMusic(seed, environment);
       settle(); // its timer, had there been no music till now
+    },
+    /** Where the music stands (score.js), from the next bar line or beat; null, it falls silent. */
+    setScene(state) {
+      scene = state;
+      sound?.setScene(state);
+    },
+    /** Your hull is nearly gone, or is not. */
+    setHurt(on) {
+      hurt = on;
+      sound?.setHurt(on);
     },
     setVolume(next) {
       audio.volume = next;
@@ -143,72 +165,9 @@ function repeat(fn, ms) {
 function buildSound(ctx, every) {
   const kit = createKit(ctx), mix = createMix(ctx, ctx.destination);
 
-  // The music: one gain per layer, so the band can thin out and fill in.
-  const band = ctx.createGain();
-  band.gain.value = BAND;
-  band.connect(mix.bus('music'));
-  let intensity = 'calm';
-  const layer = {};
-  for (const [name, level] of Object.entries(layerGains(intensity))) {
-    layer[name] = ctx.createGain();
-    layer[name].gain.value = level;
-    layer[name].connect(band);
-  }
-  const padTone = ctx.createBiquadFilter();
-  padTone.type = 'lowpass';
-  padTone.frequency.value = 1100;
-  padTone.connect(layer.pad);
-  const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-  /** One note per voice: the pad swells under the bar, the arpeggio plucks, the bass growls, the drums tap. */
-  const voices = {
-    pad(n, t) {
-      const len = n.length * STEP_DUR;
-      for (const detune of [-7, 7]) {
-        const o = ctx.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = hz(n.midi);
-        o.detune.value = detune;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.03, t + len * 0.35);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + len * 1.05);
-        o.connect(g).connect(padTone);
-        o.start(t);
-        o.stop(t + len * 1.1);
-      }
-    },
-    arp(n, t) {
-      kit.tone('triangle', hz(n.midi), hz(n.midi), t, 0.22, 0.09, layer.arp);
-    },
-    bass(n, t) {
-      const f = ctx.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.setValueAtTime(900, t);
-      f.frequency.exponentialRampToValueAtTime(160, t + n.length * STEP_DUR);
-      f.connect(layer.bass);
-      kit.tone('sawtooth', hz(n.midi), hz(n.midi), t, n.length * STEP_DUR, 0.16, f);
-    },
-    kick(n, t) {
-      kit.tone('sine', 130, 42, t, 0.2, 0.5, layer.kick);
-    },
-    hat(n, t) {
-      kit.burst(t, 0.035, 0.06, 'highpass', 8000, 6000, layer.hat);
-    },
-  };
-  let plan = null;
-  const playing = { seed: null, environment: null }; // what `plan` was made from
-  function setLayers(at) {
-    const gains = layerGains(intensity);
-    for (const name of Object.keys(layer)) layer[name].gain.setTargetAtTime(gains[name], at, LAYER_FADE);
-  }
-  const scheduler = createScheduler({
-    now: () => ctx.currentTime,
-    stepDur: STEP_DUR,
-    lookahead: MUSIC_LOOKAHEAD,
-    play(i, t) {
-      for (const n of notesAt(plan, Math.floor(i / STEPS), i % STEPS, intensity)) voices[n.voice](n, t);
-    },
-  });
+  const band = createBand(kit, mix.bus('music'));
+  const queue = () => band.run(ctx.currentTime + MUSIC_LOOKAHEAD, ctx.currentTime);
+  const playing = { seed: null, environment: null }; // whose music it is
   let stopTicking = null;
 
   const held = ctx.createGain();
@@ -391,7 +350,7 @@ function buildSound(ctx, every) {
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
       ctx.resume().catch(NOOP);
-      if (plays && plan) stopTicking ??= every(scheduler.tick, MUSIC_TICK);
+      if (plays && playing.environment) stopTicking ??= every(queue, MUSIC_TICK);
       else this.still();
     },
     /** Asked whatever the context says it is: one just made is not yet running, but will be. */
@@ -460,15 +419,15 @@ function buildSound(ctx, every) {
     setMusic(seed, environment) {
       if (seed === playing.seed && environment === playing.environment) return;
       Object.assign(playing, { seed, environment });
-      plan = planMusic(seed, environment);
-      scheduler.start();
+      band.start(seed, environment, ctx.currentTime);
     },
-    /** 'calm', 'fight' or 'lift' (see music.js intensityFor); layers fade to it over about a bar. */
-    setIntensity(next) {
-      if (next === intensity) return;
-      intensity = next;
-      setLayers(ctx.currentTime);
-    },
+    setScene: band.set,
+    setHurt: band.hurt,
+    /** Neither is made unheard, nor kept for later. */
+    drumFill() { if (stopTicking) band.fill(); },
+    endMusic(won, side) { if (stopTicking) band.end(won, side); },
+    /** Seconds the music's ending has yet to run. */
+    ending: () => band.ending(ctx.currentTime),
     close() {
       this.still();
       ctx.close().catch(NOOP);

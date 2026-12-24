@@ -46,11 +46,11 @@ import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
+import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
-import { intensityFor } from './audio/music.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
@@ -109,7 +109,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar();
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. */
@@ -541,7 +541,7 @@ function frame(dt, alpha, interval = null) {
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
   audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
-  audio.setIntensity(intensityFor(sim.phase));
+  conduct(events, sim);
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
@@ -612,10 +612,10 @@ function releaseControls() {
   sim.cancelHolds();
 }
 
-function stopPlaying() {
+function stopPlaying(hush = audio.suspend) {
   loop.setPaused(true);
   releaseControls();
-  audio.suspend();
+  hush();
 }
 
 /** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
@@ -832,7 +832,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump') stopPlaying();
+  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump') stopPlaying(audio.finish);
   jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   panel.close(); // pagehide can come with the tuning panel or the dock open

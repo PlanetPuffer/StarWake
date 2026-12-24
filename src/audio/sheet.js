@@ -120,5 +120,8 @@ export const BEAM_CARBINE = Object.freeze([0.498, 0.456]);
 export const at = (entry, x = 0) => (Array.isArray(entry) ? entry[0] + (entry[1] - entry[0]) * x : entry);
 /** How loud sound `name` plays, asked with `a` and `b`, its own first arguments. */
 export const levelOf = (name, a, b) => (typeof SHEET[name] === 'function' ? SHEET[name](a, b) : at(SHEET[name], a));
-/** The band's level into the mix's music bus, and the held sounds' (the engine and its like) into yours. */
-export const BAND = 1, HELD = 1.1;
+/** The held sounds' level (the engine and its like) into the mix's bus of yours. */
+export const HELD = 1.1;
+/** Each layer of the band's own loudness (band.js), under what its scene asks of it (score.js); and your heart's, heard over it. */
+export const BAND = Object.freeze({ drone: 0.5, pad: 1, choir: 1, brass: 1, tune: 1, strings: 1, arp: 1, bass: 1.5, kick: 0.8, hat: 1, taiko: 0.5, tick: 1, heart: 0.6 });
+export const HEART = 1;

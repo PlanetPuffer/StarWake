@@ -38,7 +38,7 @@ export const SILENT_SOUNDS = Object.freeze({
     k.tone('thump', 88, 44, t + 0.42, 0.5, 0.22, out); } },
 });
 
-const MUSIC = 'the music takes its step or ends on it (PR 5 of the sound design)';
+const MUSIC = 'the music takes its step or ends on it (conductor.js)', FILL = 'the drums fill to the bar line (conductor.js)';
 const DUEL_MUSIC = "the duel's music takes it (PR 6 of the sound design)";
 const STORM = "the storm's tells are PR 6 of the sound design";
 const ASKED = 'what asked for it is heard (its ability, sounded as it starts)';
@@ -52,7 +52,7 @@ const HEARD = 'what it does is heard: the shots, hits and blasts of it';
 export const QUIET = Object.freeze({
   despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
   waveStart: 'its ships are heard as they come (arrivals.js)', warp: 'your jump is heard part by part, as it is seen (arrivals.js createJumpEar)',
-  waveClear: "the kill that clears it has its third knock; the drums' fill is PR 5 of the sound design", sectorClear: MUSIC, bossPhase: MUSIC,
+  waveClear: FILL, sectorClear: MUSIC, bossPhase: MUSIC,
   battleOpen: MUSIC, battleOver: MUSIC, duelOver: DUEL_MUSIC, formUp: DUEL_MUSIC,
   playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
@@ -66,7 +66,7 @@ export const QUIET = Object.freeze({
   reaverArrive: 'its jump in is heard (warpIn)', rogueRaid: 'their jumps in are heard (warpIn)', courierArrive: 'its jump in is heard (warpIn)', convoyArrive: 'its jump in is heard (warpIn)',
   refit: "a refit is heard as you pick it (fit), a change of ship as you make it (shipBought); another ship's is its fusing", orderAway: 'the order was heard as you gave it, and the HUD says it', podAboard: SPOKEN,
   fighterDocked: "one of the fleet's, all battle long: only your wing's docking is heard", fightersLost: 'the bay they were in is heard blowing up; the HUD says how many', repairLost: SHOWN, repairStopped: SHOWN,
-  landing: NONE, landed: NONE, launch: NONE, bayClear: SHOWN, orderRefunded: SHOWN, reservesOut: MUSIC, enemyAnswers: SPOKEN,
+  landing: NONE, landed: NONE, launch: NONE, bayClear: SHOWN, orderRefunded: SHOWN, reservesOut: FILL, enemyAnswers: SPOKEN,
   podFetched: SPOKEN, pilotDown: 'its explosion is heard; the radio says who', pilotPulls: SPOKEN, flightBreaks: SPOKEN, oath: SPOKEN,
   helped: SPOKEN, helpCall: SPOKEN, rescue: SPOKEN, tailWarned: SPOKEN, distress: SPOKEN,
   quarterAsked: SPOKEN, quarterGiven: SPOKEN, quarterRefused: SPOKEN, calledOut: SPOKEN, challengeTaken: SPOKEN, challengePassed: SPOKEN, challengeOff: SPOKEN, challengeWon: SPOKEN, rivalHolds: SPOKEN,

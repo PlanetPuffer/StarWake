@@ -1,0 +1,223 @@
+// The players: a voice for each instrument the score names (score.js), a gain for each layer of them, and the hand that
+// gives them their notes a little ahead of the clock. What changes waits for the bar line, or the beat. A stage's change
+// fades its layers; a new scene is played at a second desk while the first one's last notes ring out and fade, so nothing
+// ever cuts and nothing old sounds against the new.
+import { STEPS, planMusic } from './music.js';
+import * as SCORE from './score.js';
+import { BAND, HEART } from './sheet.js';
+
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+const CLEAR = 15000, MUFFLED = 750; // Hz: the band as it is, and with your hull nearly gone
+const HEARTBEAT = 1.05, SECOND = 0.24; // s: from a beat of your heart to the next, and to its second knock
+const STEPPED = 1.6, LEFT = 1.6, ENDED = 0.8; // s of a fade: a stage's change; a scene left for another; one left for its ending
+const SOON = 0.05; // s from being asked for to the first note, so it is never late
+
+const same = (a, b) => a === b || (Boolean(a && b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
+
+/** The band on `kit`, out to `out`, playing from `score` (score.js, or the sound design's page's own). */
+export function createBand(kit, out, score = SCORE) {
+  const { ctx, tone, burst, about } = kit;
+  const gain = (level, to) => {
+    const g = ctx.createGain();
+    g.gain.value = level;
+    g.connect(to);
+    return g;
+  };
+  const through = (type, f, q, to) => {
+    const b = ctx.createBiquadFilter();
+    b.type = type;
+    b.frequency.value = f;
+    if (q) b.Q.value = q;
+    b.connect(to);
+    return b;
+  };
+  const muffle = through('lowpass', CLEAR, 0, out);
+  const fills = gain(BAND.taiko, muffle), yours = gain(HEART, out); // a fill is heard whatever plays; your own heart is never muffled
+
+  /** A great drum: its skin falls onto its note, with a second ring over it (a small speaker plays that one), and the stick. */
+  function taiko(loud, t, to) {
+    const f = 74 * about(0.03);
+    tone('thump', f * 1.9, f, t, 0.35 + 0.35 * loud, 0.5 * loud, to, { slide: 0.07 });
+    tone('triangle', f * 3.2, f * 1.6, t, 0.16 + 0.1 * loud, 0.2 * loud, to, { slide: 0.05 });
+    burst(t, 0.05, 0.22 * loud, 'lowpass', 900 + 1500 * loud, 300, to);
+  }
+  function heart(loud, t, to) {
+    tone('thump', 78, 44, t, 0.24, 0.42 * loud, to, { a: 0.012, slide: 0.12 });
+    tone('triangle', 150, 90, t, 0.1, 0.06 * loud, to, { a: 0.01 });
+  }
+  /** Two saws a little apart, rising over `rise` of the note and falling as the next one rises, through `to`: chords that never break. */
+  function swell(midi, t, len, peak, rise, to, spread) {
+    for (const d of [-spread, spread]) tone('sawtooth', hz(midi), hz(midi), t, len, peak, to, { a: len * rise, rel: len * rise, detune: d });
+  }
+  /** Brass: the harder it is blown the brighter, so its filter opens as it swells and closes as it dies. */
+  function blown(midis, t, len, vel, to, { top, peak, rise }) {
+    const f = ctx.createBiquadFilter(), p = f.frequency;
+    f.type = 'lowpass';
+    f.Q.value = 0.9;
+    p.setValueAtTime(180, t);
+    p.linearRampToValueAtTime(180 + top * vel, t + rise + 0.06);
+    p.exponentialRampToValueAtTime(260, t + len);
+    f.connect(to);
+    for (const m of midis) for (const d of [-6, 6]) tone('sawtooth', hz(m), hz(m), t, len, peak * vel, f, { a: rise, hold: len * 0.45, detune: d });
+  }
+  /** An open "ah": the three pitches a throat rings at, so a note is only two oscillators. */
+  function throat(to) {
+    const g = ctx.createGain();
+    for (const [f, q, level] of [[620, 5, 1], [1080, 7, 0.55], [2650, 9, 0.16]]) g.connect(through('bandpass', f, q, gain(level, to)));
+    return g;
+  }
+
+  /** A desk: every layer of the band, silent till `level` says, and its voices, each playing note `n` from `t` for `len` seconds. */
+  function createDesk() {
+    const all = gain(0, muffle), layer = Object.fromEntries(Object.keys(BAND).map((name) => [name, gain(0, all)]));
+    const padTone = through('lowpass', 1100, 0, layer.pad), droneTone = through('lowpass', 260, 0.8, layer.drone), stringTone = through('lowpass', 2400, 0.7, layer.strings);
+    const choirThroat = throat(layer.choir), moanThroat = throat(layer.tune);
+    return { all, layer, voices: {
+      drone(n, t, len) { for (const [m, p] of [[n.midi, 0.05], [n.midi + 12, 0.05], [n.midi + 19, 0.03]]) swell(m, t, len, p, 0.2, droneTone, 5); },
+      pad(n, t, len) { for (const m of n.midi) swell(m, t, len, 0.022, 0.35, padTone, 7); },
+      choir(n, t, len) { for (const m of n.midi) swell(m, t, len, 0.1, 0.22, choirThroat, 11); },
+      brasses(n, t, len) { blown(n.midi, t, len, n.vel, layer.brass, { top: 1250, peak: 0.075, rise: 0.09 }); },
+      brass(n, t, len) { blown([n.midi, n.midi + 12], t, len, n.vel, layer.tune, { top: 1100, peak: 0.062, rise: 0.05 }); },
+      horn(n, t, len) { blown([n.midi], t, len * 1.05, n.vel * 0.8, layer.tune, { top: 1000, peak: 0.13, rise: 0.08 }); },
+      pluck(n, t, len) {
+        tone('triangle', hz(n.midi), hz(n.midi), t, 0.2 + len * 0.6, 0.15 * n.vel, layer.tune);
+        tone('sawtooth', hz(n.midi), hz(n.midi), t, 0.12, 0.05 * n.vel, layer.tune);
+      },
+      moan(n, t, len) {
+        for (const d of [-14, 12]) tone('sawtooth', hz(n.midi), hz(n.to), t, len, 0.12 * n.vel, moanThroat, { a: len * 0.35, hold: len * 0.2, detune: d });
+        tone('sine', hz(n.midi), hz(n.to), t, len, 0.07 * n.vel, layer.tune, { a: len * 0.35, hold: len * 0.2 });
+      },
+      string(n, t) { tone('sawtooth', hz(n.midi), hz(n.midi), t, 0.13, 0.33 * n.vel, stringTone, { a: 0.006, detune: (about(1) - 1) * 6 }); },
+      arp(n, t) { tone('triangle', hz(n.midi), hz(n.midi), t, 0.22, 0.09, layer.arp); },
+      bass(n, t, len) {
+        const f = through('lowpass', 900, 0, layer.bass);
+        f.frequency.setValueAtTime(900, t);
+        f.frequency.exponentialRampToValueAtTime(160, t + len);
+        tone('sawtooth', hz(n.midi), hz(n.midi), t, len, 0.16 * n.vel, f);
+      },
+      kick(n, t) { tone('sine', 130, 42, t, 0.2, 0.5, layer.kick); },
+      hat(n, t) { burst(t, 0.035, 0.06, 'highpass', 8000, 6000, layer.hat); },
+      taiko(n, t) { taiko(n.vel, t, layer.taiko); },
+      metal(n, t) {
+        for (const [f, p] of [[2130, 0.08], [3470, 0.05]]) tone('sine', f, f, t, 0.05, p * n.vel, layer.tick);
+        burst(t, 0.03, 0.13 * n.vel, 'bandpass', 5200, 4200, layer.tick, { q: 2 });
+      },
+      heart(n, t) { heart(n.vel, t, layer.heart); },
+    } };
+  }
+  const desks = [createDesk(), createDesk()];
+  let desk = desks[0]; // the one playing
+
+  /** The desk's layers go to `layers` (one not named, silent) from `t`, over `seconds`. */
+  function level(layers, t, seconds) {
+    for (const [name, g] of Object.entries(desk.layer)) g.gain.setTargetAtTime((layers[name] ?? 0) * BAND[name], t, seconds / 3);
+  }
+  /** On to the other desk at `t`, playing `layers`; this one fades over `seconds`. */
+  function turnOver(layers, t, seconds) {
+    desk.all.gain.setTargetAtTime(0, t, seconds / 3);
+    desk = desks[desk === desks[0] ? 1 : 0];
+    level(layers, t, 0.03);
+    desk.all.gain.setTargetAtTime(1, t, 0.01);
+  }
+
+  let plan = null, state = null; // the sector's music, and what is playing of it (null: nothing)
+  let next; // what comes in at the next bar (see `set`); undefined: no change
+  let last = null; // the ending to play from the next beat, `{ won, side }`
+  let fill = null; // a fill asked for ('due') or being played ('on')
+  let hurt = false, beat = 0; // your hull nearly gone, and the clock time of your heart's next beat
+  let bar = 0, step = 0, at = Infinity; // where the players are, and the clock time of their next step (never, until it starts)
+  let ends = 0; // the clock time the last ending is out
+
+  /** What is asked for comes in at this step. */
+  function enter() {
+    const layers = next ? score.partOf(next).layers : {};
+    if (state && next && next.scene === state.scene && step === 0) level(layers, at, STEPPED);
+    else {
+      turnOver(layers, at, LEFT);
+      bar = step = 0;
+    }
+    state = next;
+    next = undefined;
+  }
+  /** The ending is played, all of it queued here; what comes after it waits till it is nearly out. */
+  function end() {
+    const { bpm, beats } = score.ENDING, dur = 60 / bpm, notes = score.endingFor(plan, last.won, last.side);
+    turnOver(Object.fromEntries(notes.map(([, , name]) => [name, 1])), at, ENDED);
+    for (const [on, length, , v, n] of notes) desk.voices[v]({ vel: 0.9, ...n }, at + on * dur, length * dur);
+    if (next === undefined) next = state;
+    state = last = fill = null;
+    step = 0;
+    ends = at + (beats + 2) * dur;
+    at += beats * dur;
+  }
+  /** The fill's drums on this step: from the beat after it was asked for to the bar line, and one on it. `entered`: a change came in here. */
+  function filling(entered) {
+    if (step === 0 && (fill === 'on' || (fill === 'due' && entered))) {
+      taiko(1, at, fills);
+      fill = null;
+      return;
+    }
+    if (fill === 'due' && step % 4 === 0) fill = 'on';
+    const hard = fill === 'on' ? score.struck(score.FILL, step) : 0;
+    if (hard) taiko(hard, at, fills);
+  }
+  return {
+    /** The sector's music (music.js planMusic), from its first bar at `t`; whatever was playing fades. */
+    start(seed, environment, t) {
+      plan = planMusic(seed, environment);
+      if (next === undefined) next = state;
+      state = last = fill = null;
+      step = 0;
+      at = t + SOON;
+    },
+    /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. */
+    set(to) { next = same(to, state) ? undefined : to; },
+    /** The drums fill what is left of the bar. */
+    fill() { if (state) fill ??= 'due'; },
+    /** The fight is over, `won` or lost to `side`: its ending from the next beat (score.js endingFor), then what is asked for. */
+    end(won, side) { if (state) last = { won, side }; },
+    /** Your hull is nearly gone: the band goes under water and your heart is heard, so the warnings and the hits stand clear. */
+    hurt(on) {
+      if (on === hurt) return;
+      hurt = on;
+      muffle.frequency.setTargetAtTime(on ? MUFFLED : CLEAR, ctx.currentTime, 0.4);
+    },
+    /** Queue every note due before `until`. After a stall it goes on from `clock` rather than playing what it missed. */
+    run(until, clock) {
+      if (at < clock) at = clock + SOON;
+      while (at < until) {
+        if (last && step % 4 === 0) {
+          end();
+          continue;
+        }
+        const entering = next !== undefined && (step === 0 || (next !== null && score.partOf(next).now && step % 4 === 0));
+        if (entering) enter();
+        if (!state) {
+          at += SOON;
+          continue;
+        }
+        filling(entering);
+        const dur = 60 / score.partOf(state).bpm / 4;
+        for (const n of score.scoreAt(plan, state, bar, step)) {
+          if ((n.layer === 'heart' && hurt) || (n.layer === 'taiko' && fill === 'on')) continue; // your own heart, and the fill, in their place
+          desk.voices[n.v](n, at, (n.length ?? 1) * dur);
+        }
+        if (++step === STEPS) {
+          step = 0;
+          bar++;
+        }
+        at += dur;
+      }
+      if (!hurt || !state) return;
+      if (beat < clock) beat = clock + SOON;
+      for (; beat < until; beat += HEARTBEAT) {
+        heart(1, beat, yours);
+        heart(0.6, beat + SECOND, yours);
+      }
+    },
+    /** Seconds from `t` till the last ending is heard out. */
+    ending: (t) => Math.max(0, ends - t),
+    /** Each layer's gains, to hear one alone (tests/tools/soundcheck.mjs --layers). */
+    layers: Object.fromEntries(Object.keys(BAND).map((name) => [name, desks.map((d) => d.layer[name])])),
+  };
+}
