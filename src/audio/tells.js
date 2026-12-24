@@ -1,7 +1,8 @@
-// How long each tell the sim sends lasts, so its growl (fight.js) is as long: read from the numbers the ship flies by.
+// How long each tell the sim sends lasts, so its growl (fight.js), or the weather's (silent.js), is as long: read from the numbers the ship flies by.
 import { BUZZ_TELL, RAIL, ROLE_STATS, TOWER_AIM } from '../sim/ai.js';
 import { BEAMS } from '../sim/boss.js';
 import { WARN } from '../sim/dreadnought.js';
+import { GEYSER_TELL, GUST_TELL, ROCK_TELL } from '../sim/hazards.js';
 
 const CHARGE = 1.2; // s; a leviathan's charge has no tell of its own: the growl that opens it
 
@@ -17,6 +18,9 @@ export function tellSeconds(ev, ship) {
     case 'jawsOpen': return ROLE_STATS.ironmaw.jaws.tell;
     case 'sawRev': return BUZZ_TELL;
     case 'tractorCue': return ROLE_STATS.tether.tractor.aim;
+    case 'gustTell': return GUST_TELL;
+    case 'geyserTell': return GEYSER_TELL;
+    case 'rockTell': return ROCK_TELL;
     default: return CHARGE;
   }
 }

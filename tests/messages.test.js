@@ -26,12 +26,12 @@ const HOMES = [
   [{ type: 'shieldDown' }, ['reticle']],
   [{ type: 'playerDestroyed', by: CALLSIGN }, ['centre']],
   [{ type: 'boundary', inside: false }, ['centre']],
-  [{ type: 'waveStart', index: 9, total: 10 }, ['centre']],
-  [{ type: 'waveStart', index: 9, total: 10, elite: true }, ['centre']],
-  [{ type: 'waveStart', index: 9, total: 10, ambush: true }, ['centre']],
-  [{ type: 'waveStart', index: 9, total: 10, finale: true }, ['centre']],
-  [{ type: 'waveStart', index: 9, total: 10, finale: true, elite: true }, ['centre']],
-  ...['station', 'escort', 'rearguard', 'ahead', 'left', 'right', 'behind'].map((from) => [{ type: 'waveStart', index: 9, total: 10, from }, ['centre']]),
+  [{ type: 'waveStart', index: 9, total: 10 }, ['say']], // the goal line counts it: only read out
+  [{ type: 'waveStart', index: 9, total: 10, elite: true }, ['say']],
+  [{ type: 'waveStart', index: 9, total: 10, ambush: true }, ['news', 'say']],
+  [{ type: 'waveStart', index: 9, total: 10, finale: true }, ['say']],
+  [{ type: 'waveStart', index: 9, total: 10, finale: true, elite: true }, ['say']],
+  ...['station', 'escort', 'rearguard', 'ahead', 'left', 'right'].map((from) => [{ type: 'waveStart', index: 9, total: 10, from }, ['news', 'say']]),
   [{ type: 'bounty', credits: 100000, name: 'VEX' }, ['news']],
   [{ type: 'bounty', credits: 120 }, ['news']],
   [{ type: 'rogueRaid' }, ['news']],
@@ -432,6 +432,40 @@ test('spoken: at most one line in 2 s, the lightest dropped; joined counts, pick
   say(b, { type: 'stationWarn', share: 0.5 });
   listen(3);
   assert.deepEqual(heard.slice(1), ['WAVE 2/4'], 'the lighter of the two is dropped');
+});
+
+test('a wave starting puts up no card, and a screen reader hears it once', () => {
+  for (const [ev, heard] of [
+    [{}, 'WAVE 2/4'],
+    [{ elite: true }, 'ELITE WAVE 2/4'],
+    [{ finale: true }, 'FINAL WAVE 2/4'],
+    [{ finale: true, elite: true }, 'ELITE FINAL WAVE 2/4'],
+    [{ ambush: true }, 'AMBUSH · WAVE 2/4'],
+    [{ from: 'left' }, 'ATTACK 2/4 · FROM THE LEFT'],
+  ]) {
+    const b = createBoard(), said = [];
+    let seq = 0;
+    say(b, { type: 'waveStart', index: 1, total: 4, ...ev });
+    for (let t = 0; t < 8; t += 0.1) {
+      b.step(0.1);
+      assert.equal(b.centre, null);
+      if (b.spoken.seq !== seq) { seq = b.spoken.seq; said.push(b.spoken.text); }
+    }
+    assert.deepEqual(said, [heard]);
+  }
+});
+
+test('a wave is still heard when a card or the radio speaks in the same breath', () => {
+  const b = createBoard(), said = [];
+  let seq = 0;
+  b.show(arrivalMessage(simOf({ sector: 5, twist: 'ambush' }))); // an ambush's first wave comes with the sector
+  say(b, { type: 'waveStart', index: 0, total: 4, ambush: true });
+  b.show({ voice: { name: 'Hawser', text: 'Here they come.', talk: null, weight: 1 } });
+  for (let t = 0; t < 8; t += 0.1) {
+    b.step(0.1);
+    if (b.spoken.seq !== seq) { seq = b.spoken.seq; said.push(b.spoken.text); }
+  }
+  assert.deepEqual(said, ['Hawser: Here they come.. AMBUSH · WAVE 1/4']);
 });
 
 test('the log gives up news first, then the oldest voice, never the last line, until it fits', () => {

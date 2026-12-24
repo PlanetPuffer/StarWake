@@ -77,7 +77,7 @@ test('the same seed gives the same event', () => {
   }
 });
 
-test('no kind of sector always has one: under half do, a corona a flare, the rest a comet more often, in a wave between the first and the last; none before sector 3, nor in a nebula', () => {
+test('no kind of sector always has one: at most three in five of those that may do, a corona a flare, the rest a comet more often, in a wave between the first and the last; none before sector 3, nor in a nebula', () => {
   for (const side of ['compact', 'hegemony', null, 'bloom']) for (const environment of ['corona', 'belt', 'wrecks', 'ringed']) {
     const n = { flare: 0, comet: 0 };
     for (let seed = 0; seed < 600; seed++) {
@@ -90,7 +90,7 @@ test('no kind of sector always has one: under half do, a corona a flare, the res
       assert.ok(e.wave === 1 || e.wave === 2);
     }
     const all = n.flare + n.comet;
-    assert.ok(all > 90 && all < 300, `${side} ${environment}: ${all} of 600`);
+    assert.ok(all > 90 && all < 365, `${side} ${environment}: ${all} of 600`);
     if (environment === 'corona') assert.equal(n.comet, 0);
     else assert.ok(n.flare > 0.15 * all && n.comet > n.flare, `${side} ${environment}: ${JSON.stringify(n)}`);
   }

@@ -9,17 +9,14 @@ import { STAR_HEAT_RANGE, thinned } from '../gen/scene.js';
 import { bodyClearance } from './bodyclear.js';
 import { hullGap, hullOf } from './boss.js';
 
-/**
- * **The one switch**: whether a run's sectors have dead ships. Off until the wreck is whole (the spec's build plan, step
- * 4): until then one comes only by its debug key or a shot scenario.
- */
-export const DEAD_SHIPS_OUT = false;
 /** They come from this sector… */
 export const DEAD_SHIP_FROM = 3;
-/** …in this share of the sectors that may have one… */
-export const ODDS = 1 / 6;
-/** …and in this share of the wreck fields. */
-export const FIELD_ODDS = 1 / 3;
+/**
+ * …in this share of the sectors that may have one, by whose pilot flies there, and in FIELD_TIMES that of the wreck fields: a navy's
+ * flies far fewer sectors that may, and half of all runs are to meet one by sector 10 whoever flies (tests/tools/spaceevents.mjs --meet).
+ */
+export const ODDS = Object.freeze({ navy: 0.6, none: 0.25, bloom: 0.26 });
+export const FIELD_TIMES = 1.6;
 
 /** Its hull is at least this far from where you drop in (and less than twice it, so you see it). */
 export const START_ROOM = 300;

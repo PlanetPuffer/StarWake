@@ -61,7 +61,7 @@ export function cutMesh(root, cells, scorch = SCORCH) {
   root.traverse((o) => {
     if (!hullPart(o, root)) return;
     const m = frameMatrix(o, root, new THREE.Matrix4());
-    parts.push({ geometry: o.geometry, matrix: m, normal: new THREE.Matrix3().getNormalMatrix(m), color: o.material.color, paintOf: o.userData.paintOf });
+    parts.push({ geometry: o.geometry, matrix: m, order: m.determinant() < 0 ? [0, 2, 1] : [0, 1, 2], normal: new THREE.Matrix3().getNormalMatrix(m), color: o.material.color, paintOf: o.userData.paintOf });
   });
   const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const corner = (g, t, k) => (g.index ? g.index.getX(t * 3 + k) : t * 3 + k);
@@ -82,7 +82,7 @@ export function cutMesh(root, cells, scorch = SCORCH) {
   for (const o of owners) for (const k of o) if (k !== NONE) counts[k]++;
   const out = counts.map((n) => (n ? { pos: new Float32Array(n * 9), normal: new Float32Array(n * 9), color: new Float32Array(n * 9), at: 0 } : null));
   const scorched = (color) => _color.setRGB(Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b)).multiplyScalar(scorch);
-  parts.forEach(({ geometry: g, matrix, normal, color, paintOf }, i) => {
+  parts.forEach(({ geometry: g, matrix, order, normal, color, paintOf }, i) => {
     const p = g.attributes.position, nm = g.attributes.normal;
     if (!paintOf) scorched(color); // one colour a material, or a colour a triangle
     owners[i].forEach((k, t) => {
@@ -90,7 +90,7 @@ export function cutMesh(root, cells, scorch = SCORCH) {
       if (paintOf) { paintOf(t, _paint); scorched(_paint); }
       const b = out[k], center = cells[k].center, shade = range(SCORCH_SPREAD);
       for (let v = 0; v < 3; v++) {
-        const c = corner(g, t, v), at = b.at + v * 3;
+        const c = corner(g, t, order[v]), at = b.at + v * 3;
         _a.fromBufferAttribute(p, c).applyMatrix4(matrix).sub(center).toArray(b.pos, at);
         if (nm) _n.fromBufferAttribute(nm, c).applyMatrix3(normal).normalize().toArray(b.normal, at);
         b.color[at] = _color.r * shade; b.color[at + 1] = _color.g * shade; b.color[at + 2] = _color.b * shade;

@@ -47,8 +47,8 @@ function drawBody(k, { hull, trim, dark, stripe, window: win }, gappy) {
   // the reactor block: stepped hulls, plated, its bells, four long radiators
   k.loft([{ p: V(0, 0, 222), w: 40, h: 34 }, { p: V(0, 0, 230), w: 62, h: 50 }, { p: V(0, 0, 268), w: 66, h: 54 }, { p: V(0, 0, 276), w: 50, h: 42 }, { p: V(0, 0, 300), w: 44, h: 36 }], hull, { split: 2 });
   for (const s of [1, -1]) {
-    k.plates(V(s * 33.2, s > 0 ? -18 : 18, 232), V(0, 0, 1), V(0, s, 0), 34, 36, { hex: hull, du: 12, dv: 9, miss: gappy });
-    k.plates(V(s * 22, s * 27.2, 232), V(0, 0, 1), V(-s, 0, 0), 34, 44, { hex: hull, du: 12, dv: 9, miss: gappy });
+    k.plates(V(s * 33.2, s > 0 ? -18 : 18, 232), V(0, s, 0), V(0, 0, 1), 36, 34, { hex: hull, du: 9, dv: 12, miss: gappy });
+    k.plates(V(s * 22, s * 27.2, 232), V(-s, 0, 0), V(0, 0, 1), 44, 34, { hex: hull, du: 9, dv: 12, miss: gappy });
   }
   for (const [x, y] of [[-12, -8], [12, -8], [0, 10]]) k.loft([{ p: V(x, y, 298), w: 9, h: 9, c: 3 }, { p: V(x, y, 304), w: 12, h: 12, c: 3.5 }, { p: V(x, y, 316), w: 20, h: 20, c: 6 }], dark, { cap: false });
   for (const a of RADIATORS) {

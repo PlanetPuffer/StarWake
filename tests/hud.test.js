@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, runLabel, phaseLabel, bossBar, bossTags, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, chargeState, dangerous } from '../src/ui/hud.js';
 import { gaugeText } from '../src/ui/deckmodel.js';
 import { slotHint, twistNote } from '../src/ui/messages.js';
-import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
+import { arrivalSaid, cardSaid, newsSaid, readOut } from './messagekit.js';
 
-/** A wave's card, as it starts. */
-const wave = (ev) => cardSaid({ type: 'waveStart', ...ev });
+/** What is read out as a wave starts. */
+const wave = (ev) => readOut({ type: 'waveStart', ...ev });
 import { createSim } from '../src/sim/world.js';
 import { BOSS_FORMS } from '../src/sim/boss.js';
 import { SEAL_TIME, createStaying, seal } from '../src/sim/staying.js';
@@ -298,7 +298,8 @@ test('an ace is called as it arrives, by name and hull', () => {
 
 test('a wave says an ambush or an elite wave as it starts; a bounty says what the ace paid', () => {
   assert.equal(wave({ index: 1, total: 3 }), 'WAVE 2/3');
-  assert.equal(wave({ index: 0, total: 3, ambush: true }), 'AMBUSH / Wave 1/3');
+  assert.equal(wave({ index: 0, total: 3, ambush: true }), 'AMBUSH · WAVE 1/3');
+  assert.equal(newsSaid({ type: 'waveStart', index: 0, total: 3, ambush: true }), 'AMBUSH'); // the goal line does not say it
   assert.equal(wave({ index: 2, total: 3, elite: true }), 'ELITE WAVE 3/3');
   assert.equal(newsSaid({ type: 'bounty', name: 'VEX', credits: 300 }), 'BOUNTY · VEX DOWN · +300 CREDITS');
 });
@@ -307,8 +308,8 @@ test('a wave says an ambush or an elite wave as it starts; a bounty says what th
 test("a boss-less sector's final wave says itself as it starts and on the phase line; its arrival leaves NO BOSS to the route card", () => {
   const sim = createSim({ seed: 11, sector: { number: 3, boss: null, hull: null, score: 0, slot: 0 } });
   assert.equal(arrivalSaid(sim).card, `SECTOR 3 / ${placeLabel(sim)}`);
-  assert.equal(wave({ index: 2, total: 3, finale: true }), 'FINAL WAVE / Elite-led');
-  assert.equal(wave({ index: 2, total: 3, finale: true, elite: true }), 'ELITE FINAL WAVE');
+  assert.equal(wave({ index: 2, total: 3, finale: true }), 'FINAL WAVE 3/3');
+  assert.equal(wave({ index: 2, total: 3, finale: true, elite: true }), 'ELITE FINAL WAVE 3/3');
   const at = (waveIndex, extra = {}) => phaseLabel({ phase: 'wave', waveIndex, waveTotal: 3, finale: true, ...extra });
   assert.equal(at(1), 'WAVE 2/3');
   assert.equal(at(2), 'FINAL WAVE 3/3');

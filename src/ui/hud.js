@@ -40,7 +40,7 @@ export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
 import { homeGround } from '../sim/territory.js';
 import { TARGET_RANGE } from '../sim/targeting.js';
-import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
+import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText, waveName } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -764,8 +764,8 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
       const last = sim.waveIndex === sim.waveTotal - 1;
-      const elite = sim.twist === 'elite' && last ? 'ELITE ' : '', final = sim.finale && last ? 'FINAL ' : ''; // a boss-less sector's final wave
-      return `${elite}${final}WAVE ${sim.waveIndex + 1}/${sim.waveTotal}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
+      const name = waveName(sim.waveIndex, sim.waveTotal, { elite: sim.twist === 'elite' && last, final: sim.finale && last }); // final: a boss-less sector's
+      return `${name}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
     case 'boss': return 'BOSS';
     case 'formup': return `FORM UP · THEIR SQUADRON IN ${clock(sim.phaseTimer)}`;
@@ -1751,6 +1751,8 @@ export function createHud(root) {
       messages.show(message);
       if (message?.reticle?.flash) deck.shieldWarning();
     },
+    /** The comms give up lines until they stand clear (see fit): update does it whenever something has moved. */
+    fit,
     /** A close scatter kill gave the boost back: its bar flashes. */
     boostRefill() {
       deck.boostRefill();

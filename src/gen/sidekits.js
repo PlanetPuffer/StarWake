@@ -1,11 +1,11 @@
 // Each side's look (see docs/superpowers/specs/2026-11-26-sides-design.md §4): the shared raider roles as a side
 // builds them. A side's kit is its shape language: the Compact's long, symmetrical hulls with an azure stripe, swept
 // blade wings and ring-shaped emitters; the Hegemony's angular hulls with layered armour down the flanks, forward
-// prongs and terraced decks trimmed in bronze; a rogue's a sound airframe of either kit's, its patching in panels and
+// prongs and terraced decks trimmed in orange; a rogue's a sound airframe of either kit's, its patching in panels and
 // paint: a replaced panel in Compact ivory, a plate of Hegemony graphite, hazard stripes and its bounty's ring. Each role has one frame here, which lays out what the
 // role works by (its guns and gun mounts, a saw's mount, a scavenger's maw, a pulse drone's emitter, a rammer's spike
-// and glowing core) and dresses it in a kit. These are the only looks the shared roles have: shipplan.js has no design
-// of its own for them. The paint is sidepaints.js's.
+// and glowing core) and dresses it in a kit. The sim flies, hits and breaks up what is planned here; what is drawn is the
+// ship kit's (shipkit/raiders.js, oddraiders.js), in sidepaints.js's paint. shipplan.js has no design for these roles.
 // Axes: forward = -Z, up = +Y, right = +X. Mirrored parts are listed once (x > 0).
 
 import { SINK, cannon, pair, part } from './parts.js';
@@ -83,7 +83,7 @@ const hegemony = {
     parts.push(part('panel', 'chamfer', [chord * 0.1, chord * 0.16, chord * 0.7], [span, y, z + chord * 0.2], { mirror: true, material: 'accent' }));
     return [span, y, z + chord * 0.2];
   },
-  tower(parts, { z, w, l, top, eyes = 0 }) { // two terraced decks, each lipped in bronze
+  tower(parts, { z, w, l, top, eyes = 0 }) { // two terraced decks, each lipped in its trim
     const h1 = w * 0.4, h2 = w * 0.36, z2 = z + l * 0.2;
     const bridge = part('bridge', 'chamfer', [w, h1, l], [0, top + h1 / 2 - SINK, z], { taper: [0.8, 1] });
     const top1 = top + h1 - SINK;
@@ -96,11 +96,11 @@ const hegemony = {
     visor(parts, eyes, w * 0.8, top + h1 * 0.6, z - l / 2 - 0.01);
     return bridge;
   },
-  emitter(parts, at, d, { mirror = false } = {}) { // a square bronze frame lit inside by a thinner one
+  emitter(parts, at, d, { mirror = false } = {}) { // a square frame lit inside by a thinner one
     square(parts, at, d, d * 0.12, 'accent', mirror);
     square(parts, at, d * 0.8, d * 0.04, 'glow', mirror);
   },
-  engine(parts, [x, y, z], rad, len, { mirror = x > 0 } = {}) { // a square housing, a bronze collar, a slot of a nozzle
+  engine(parts, [x, y, z], rad, len, { mirror = x > 0 } = {}) { // a square housing, a collar, a slot of a nozzle
     parts.push(
       part('engine', 'chamfer', [rad * 2.2, rad * 1.9, len], [x, y, z], { mirror, material: 'dark', taper: [0.85, 0.85] }),
       part('engine', 'chamfer', [rad * 2.5, rad * 2.2, len * 0.18], [x, y, z - len * 0.38], { mirror, material: 'accent' }),
@@ -495,7 +495,7 @@ export const TETHER_ARM = 0.36;
 
 /**
  * The Tether (the Hegemony's own, see sim/sides.js OWN_SIDE): a broad armoured spine, its two cannons side by side
- * under a squared nose, a clamp arm (a breakable `tetherarm` part) reaching forward from each front corner on a bronze
+ * under a squared nose, a clamp arm (a breakable `tetherarm` part) reaching forward from each front corner on a
  * shoulder, a terraced tower and stub wings aft, twin engines.
  */
 function tetherFrame(r, kit) {
