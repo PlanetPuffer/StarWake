@@ -18,9 +18,9 @@ export async function page() {
 }
 
 /** A browser with the game launched for `side` and held: `{ p (the page), close }`. */
-export async function open({ side = 'compact', width = 1280, height = 720, seed = 7, sector = 8 } = {}) {
+export async function open({ side = 'compact', width = 1280, height = 720, seed = 7, sector = 8, ratio = 1 } = {}) {
   const html = await page(), browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: ratio, serviceWorkers: 'block' });
   await context.route('**/*', (route) => {
     const url = route.request().url();
     if (url === ADDRESS) return route.fulfill({ body: html, contentType: 'text/html' });

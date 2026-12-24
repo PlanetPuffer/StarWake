@@ -125,7 +125,7 @@ function patch(shader) {
 export function hullMaterial({ fill = 0.14, rim = 0x10141a, window = 1 } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap(), vertexColors: true, side: THREE.DoubleSide });
   m.userData.u = {
-    uFill: { value: fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: window }, uTime: { value: 0 }, uDead: { value: 0 },
+    uFill: { value: fill }, uFire: { value: 1.3 }, uLamp: { value: 0.75 }, uWindow: { value: window }, uTime: { value: 0 }, uDead: { value: 0 },
     uRim: { value: new THREE.Color(rim) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4()) }, uKeep: { value: new THREE.Vector4(-1e3, 1e3, 0, 0) },
   };
   m.onBeforeCompile = patch;

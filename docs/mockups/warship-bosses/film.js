@@ -55,7 +55,7 @@ const FILMS = {
         w.clear(); w.S.cast = null;
         [[-1e3, -34], [-34, 82], [82, 1e3]].forEach(([z0, z1], i) => { const key = `c${i}`; w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false, bridge: 'bare' }, key); for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) m.visible = m.visible && m.position.z > z0 + 14 && m.position.z < z1 - 14 && !/^bay[0-9]/.test(n); w.hurt(key, [...TORN, [44, -4, 62, 20], [44, -4, -62, 20]]); });
       });
-      const g = ease(clamp((t - 0.8) / 5)), fires = [];
+      const g = 1.7 * ease(clamp((t - 0.8) / 5.2)), fires = [];
       [[-1e3, -34, [34, -18, -60], [0.26, 0.24, 0.4]], [-34, 82, [-8, 8, 4], [-0.12, 0.07, -0.28]], [82, 1e3, [-26, -12, 64], [0.2, -0.3, 0.36]]].forEach(([z0, z1, pos, rot], i) => {
         const key = `c${i}`, s = w.S.ships[key], open = clamp((t - 0.7) * 4);
         s.position.copy(w.at(pos.map((v) => v * g))); s.quaternion.copy(w.S.turn).multiply(new w.THREE.Quaternion().setFromEuler(new w.THREE.Euler(rot[0] * g, rot[1] * g, rot[2] * g, 'YXZ')));
@@ -64,7 +64,7 @@ const FILMS = {
         if (open) fires.push({ key, wind: [0.2, 0.5, 0.7], k: 2.6, tongues: cut.flatMap((z) => [[12, 8, z, 26], [-16, -4, z, 22], [2, 16, z, 30]]), trails: cut.map((z) => [0, 14, z, 40 + 60 * t]) });
       });
       w.burn(fires, t);
-      for (const [k, p, s] of [[0.2, [20, 20, 40], 0.9], [0.4, [30, 0, -60], 1.1], [0.6, [0, 6, -34], 2], [0.72, [0, 4, 82], 1.9], [1.5, [10, 10, -10], 1.2], [2.4, [-20, 0, 60], 1]]) at(`c4${k}`, t > k, () => w.boom(p, s));
+      for (const [k, p, s] of [[0.2, [62, 10, 40], 1.0], [0.4, [62, 4, -60], 1.2], [0.6, [64, 10, -34], 2.4], [0.72, [64, 8, 82], 2.2], [1.5, [62, 24, -20], 1.4], [2.4, [60, 6, 70], 1.2]]) at(`c4${k}`, t > k, () => w.boom(p, s));
       return { me: along([[0, 250, 80, -150], [5, 330, 96, -90]], t), look: along([[0, 0, 14, -10], [5, 0, 0, -10]], t), fov: 60 };
     } },
   ],
@@ -113,7 +113,7 @@ const FILMS = {
         w.clear(); w.S.cast = null;
         [[-1e3, -50], [-50, 60], [60, 1e3]].forEach(([z0, z1], i) => { const key = `d${i}`; w.put('dreadnought', [0, 0, 0], [0, 0, 0], { bare: true }, key); for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) m.visible = m.visible && m.position.z > z0 + 16 && m.position.z < z1 - 16 && !/^(slab1|cheek|gun1[12])/.test(n); w.hurt(key, [[44, 20, -38, 18], [44, 20, 16, 17], [-44, 20, -92, 14], [30, -10, 60, 16]]); });
       });
-      const g = ease(clamp((t - 0.8) / 5)), fires = [];
+      const g = 1.7 * ease(clamp((t - 0.8) / 5.2)), fires = [];
       [[-1e3, -50, [40, -16, -66], [0.3, 0.2, 0.5]], [-50, 60, [-6, 6, 0], [-0.1, 0.06, -0.26]], [60, 1e3, [-32, 14, 70], [-0.24, -0.3, 0.32]]].forEach(([z0, z1, pos, rot], i) => {
         const key = `d${i}`, s = w.S.ships[key], open = clamp((t - 0.7) * 4);
         s.position.copy(w.at(pos.map((v) => v * g))); s.quaternion.copy(w.S.turn).multiply(new w.THREE.Quaternion().setFromEuler(new w.THREE.Euler(rot[0] * g, rot[1] * g, rot[2] * g, 'YXZ')));
@@ -122,7 +122,7 @@ const FILMS = {
         if (open) fires.push({ key, wind: [0.2, 0.5, 0.7], k: 2.6, tongues: cut.flatMap((z) => [[12, 8, z, 26], [-16, -8, z, 22], [2, 20, z, 32]]), trails: cut.map((z) => [0, 16, z, 40 + 60 * t]) });
       });
       w.burn(fires, t);
-      for (const [k, p, s] of [[0.15, [18, 0, -160], 1], [0.4, [30, 10, -90], 1.1], [0.6, [0, 6, -50], 2], [0.72, [0, 4, 60], 1.9], [1.5, [10, 20, 0], 1.2], [2.4, [-20, 0, 90], 1]]) at(`d4${k}`, t > k, () => w.boom(p, s));
+      for (const [k, p, s] of [[0.15, [26, 0, -160], 1.1], [0.4, [58, 10, -90], 1.2], [0.6, [64, 6, -50], 2.4], [0.72, [64, 4, 60], 2.2], [1.5, [62, 24, 0], 1.4], [2.4, [60, 0, 90], 1.2]]) at(`d4${k}`, t > k, () => w.boom(p, s));
       return { me: along([[0, 240, 84, -190], [4.8, 330, 90, -120]], t), look: along([[0, 0, 10, -20], [4.8, 0, 0, -10]], t), fov: 60 };
     } },
   ],

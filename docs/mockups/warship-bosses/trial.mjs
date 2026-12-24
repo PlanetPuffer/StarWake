@@ -62,8 +62,10 @@ patch('sim/boss.js',
   ['{ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15', '{ at: 0.65, cooldown: Infinity, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 9'],
   ['closes: 250', 'closes: 420']);
 patch('sim/world.js',
-  ['damage: tuning.enemyBoltDamage * damageScale(ship), owner', "damage: tuning.enemyBoltDamage * (ship.role === 'broadside' ? [0, 1.3, 1, 0.8][globalThis.TRIAL_FORM] : 1) * damageScale(ship), owner"],
+  ['damage: tuning.enemyBoltDamage * damageScale(ship), owner', "damage: tuning.enemyBoltDamage * (ship.role === 'broadside' ? [0, 1.8, 1.1, 0.8][globalThis.TRIAL_FORM] : 1) * damageScale(ship), owner"],
   ['life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,\n        damageKind: fireOf(ship)', "life: ENEMY_BOLT_LIFE, radius: ship.role === 'broadside' ? 3 : BOLT_RADIUS,\n        damageKind: fireOf(ship)"], // great shells
+  // More guns, each slower, so a longer fight costs about what today's does.
+  ['ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));', "ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire * (e.role === 'turret' ? [0, 1, 1.3, 2][globalThis.TRIAL_FORM] : 1) : 1));"],
   ['const pay = bossPay(role, sim.sector ?? 1);', `const pay = bossPay(role, sim.sector ?? 1), at = sim.curve ?? sim.sector ?? 1;
       globalThis.TRIAL_FORM = at >= 8 ? 3 : at >= 4 ? 2 : 1;
       const form = (${JSON.stringify(FORMS)})[role]?.[globalThis.TRIAL_FORM];`],

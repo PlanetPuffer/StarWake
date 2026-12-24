@@ -94,10 +94,14 @@ function brow(k) {
 /** The lance: a barrel of four rails from the hull's heart out past the bow, coils round it; shut away while its cheeks stand. */
 function lance(k, bare) {
   const Y = -0.3;
-  k.box([2.7, 2.7, 1.4], [0, Y, -12.7], { paint: 'dark', both: false, section: 'belt', nose: [0.86, 0.86] });
+  // Its breech: a stepped housing built out of the bow, and a cradle under and over the first half of the barrel.
+  k.box([4.4, 4.0, 1.6], [0, Y, -12.8], { paint: 'body', both: false, section: 'belt', nose: [0.84, 0.84] });
+  k.box([3.3, 3.2, 1.7], [0, Y, -14.0], { paint: 'dark', both: false, section: 'belt', nose: [0.84, 0.84] });
+  for (const s of [1, -1]) k.box([0.8, 0.5, 5.4], [0, Y + s * 1.5, -16.4], { paint: 'body', both: false, nose: [0.7, 0.5], cut: 0.12 });
+  k.box([0.42, 0.7, 5.0], [1.5, Y, -16.2], { paint: 'patch', both: true, nose: [0.6, 0.6], cut: 0.1 });
   for (const [x, y] of [[0.62, 0.62], [0.62, -0.62]]) k.box([0.34, 0.34, 9.0], [x, Y + y, -17.2], { paint: 'metal', both: true, cut: 0.08 });
   for (let i = 0; i < 6; i++) { // coils: a dark ring in four plates, a light in each
-    const z = -13.9 - i * 1.35, w = 1.14 - i * 0.045;
+    const z = -14.9 - i * 1.17, w = 1.14 - i * 0.045;
     for (const s of [1, -1]) k.box([w * 1.5, 0.34, 0.5], [0, Y + s * w, z], { paint: i % 2 ? 'body' : 'dark', both: false, cut: 0.08 });
     k.box([0.34, w * 1.5, 0.5], [w, Y, z], { paint: i % 2 ? 'body' : 'dark', both: true, cut: 0.08 });
     for (const s of [1, -1]) lamp(k, [0.5, 0.1, 0.16], [0, Y + s * (w + 0.18), z]);
@@ -133,8 +137,8 @@ export function slab(k, side = 1, long = 60) {
   k.box([0.4, 3.3, L - 0.3], [0, 0, 0], { paint: 'patch', both: false, rot: [0, 0, lean], cut: 0.12 });
   for (let i = 0; i < n; i++) {
     const z = -L / 2 + (i + 0.5) * l;
-    k.box([0.3, 1.5, l + 0.12], [side * (0.42 + 0.05 * (i % 2)), 0.86, z - 0.1], { paint: i === 1 ? 'patch' : 'body', both: false, rot: [0, 0, lean], nose: [0.8, 0.86], cut: 0.12 });
-    k.box([0.3, 1.7, l - 0.05], [side * (0.2 + 0.06 * ((i + 1) % 2)), -0.8 - 0.14 * (i % 2), z + 0.12], { paint: i === 0 ? 'patch' : 'body', both: false, rot: [0, 0, lean], tail: [0.8, 0.84], cut: 0.12 });
+    k.box([0.3, 1.5, l + 0.12], [side * (0.42 + 0.05 * (i % 2)), 0.86, z - 0.1], { paint: 'body', both: false, rot: [0, 0, lean], nose: [0.8, 0.86], cut: 0.12 });
+    k.box([0.3, 1.7, l - 0.05], [side * (0.2 + 0.06 * ((i + 1) % 2)), -0.8 - 0.14 * (i % 2), z + 0.12], { paint: 'patch', both: false, rot: [0, 0, lean], tail: [0.8, 0.84], cut: 0.12 });
     k.box([0.1, 0.14, l * 0.6], [side * 0.44, 0.02, z], { paint: 'dark', both: false, rot: [0, 0, lean], cut: 0 });
     for (const [x, y] of [[0.76, 1.36], [0.34, -1.4]]) for (const d of [-0.34, 0, 0.34]) k.box([0.1, 0.12, 0.12], [side * x, y, z + d * l], { paint: 'metal', both: false, cut: 0 });
   }
