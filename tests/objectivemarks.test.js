@@ -231,3 +231,24 @@ test("a boss's tag follows its hull from frame to frame: soft, hardened, sealed 
   staying.hard = false;
   assert.deepEqual(said(), [true, '', false]);
 });
+
+test("the satellite that holds a recording is boxed in view within your guns' reach, and nothing of it is drawn else", async () => {
+  const { root, draw } = await hudFor();
+  const run0 = { ...createRun(7, [], 'wayfarer', 'compact'), sector: 5, planet: false, twist: null, capital: null, battle: null, voyage: { heard: 0, done: 0, rank: 2, opened: 0, openedIn: 0, waiting: [] } };
+  const sim = createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(7), side: 'compact' }) });
+  const { amber } = sim.voyage, marks = () => shown(root, '.recording-mark').length;
+  sim.player.flight.position.set(0, 0, 0);
+  for (const [z, n, where] of [[-300, 1, 'ahead'], [-790, 1, 'as far as your guns reach'], [-810, 0, 'past it'], [300, 0, 'behind you']]) {
+    amber.pos.set(0, 0, z);
+    draw(sim);
+    assert.equal(marks(), n, where);
+  }
+  amber.pos.set(0, 0, -300);
+  draw(sim);
+  assert.equal(marks(), 1);
+  amber.alive = false;
+  draw(sim);
+  assert.equal(marks(), 0, 'broken open');
+  draw(interceptSim());
+  assert.equal(marks(), 0, 'a sector with none');
+});

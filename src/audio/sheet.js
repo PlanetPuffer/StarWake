@@ -94,6 +94,7 @@ export const SHEET = Object.freeze({
   lungeTell: 1.1,
   siren: 1.2,
   hail: 1.1,
+  recording: 1,
   gateChime: 1.15,
   dropship: 0.8,
   arrival: (kind) => IN[kind],

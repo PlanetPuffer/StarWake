@@ -1,0 +1,136 @@
+// The story of the Starwake in ordinary runs (docs/superpowers/specs/2026-12-23-starwake-story-design.md): recordings in
+// drifting satellites, four a chapter, always the next in order, and what opens a chapter. Here is what is saved of it,
+// what a run carries from sector to sector (run.js), and a sector's part (world.js): the one satellite that holds a
+// recording, and when what it says is heard. The words are voyagewords.js's. A sector reads it only for the comms and
+// what is drawn: nothing in a fight does, and it draws from streams of its own. (story.js is the rivals' and their oaths'.)
+import { createRng, hashSeed } from '../core/rng.js';
+import { standingRank } from './sides.js';
+import { CHAPTERS, RECORDINGS } from './voyagewords.js';
+
+/**
+ * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
+ * nothing of it. A build that adds a chapter's sector turns it (the design's build plan).
+ */
+export const CHAPTERS_OUT = 1;
+/** Recordings a chapter. */
+export const EACH = 4;
+/** The rank that opens chapter `n` (1 the first): 2, 4, 6, 8, 10. */
+export const rankFor = (n) => 2 * n;
+
+/** At most this many recordings are opened in a run… */
+export const RUN_MOST = 2;
+/** …none before this sector, one sector in two then holding one… */
+export const HOLD_FROM = 2, HOLD_ODDS = 0.5;
+/** …and from this one every sector does, until the run's first is opened. */
+export const HOLD_SURE = 4;
+
+/** An opened recording is heard once the comms have been quiet this long, or after this long whatever is said… */
+export const CLEAR_AIR = 3, WAIT_MOST = 20;
+/** …and has the comms this long. */
+export const PLAY_TIME = 7;
+/** An exchange with a line still to come holds the air this long at most. */
+const TALK_MOST = 8;
+
+/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done. */
+export const newVoyage = () => ({ heard: 0, done: 0 });
+
+/** The same from whatever was saved: whole counts within the story, no chapter done with a recording of it unheard. */
+export function mergeVoyage(saved) {
+  const count = (n, most) => (Number.isInteger(n) ? Math.min(most, Math.max(0, n)) : 0);
+  const heard = count(saved?.heard, RECORDINGS.length);
+  return { heard, done: count(saved?.done, Math.floor(heard / EACH)) };
+}
+
+/** The rank the story goes by: your highest standing with any side, or all your ships' mastery added up on the same ladder, whichever is more. */
+export function voyageRank({ standing, mastery }) {
+  const flown = Object.values(mastery).reduce((n, m) => n + m.points, 0);
+  return standingRank(Math.max(flown, ...Object.values(standing).map((s) => s.points)));
+}
+
+/** What a run takes of the story at launch from `progress`: what you have heard, and your rank. */
+export const voyageFor = (progress) => ({ ...progress.voyage, rank: voyageRank(progress) });
+
+/** Whether chapter `n` is open at `rank` with `done` chapters done: out, your rank enough and the one before it done. */
+export const chapterOpen = (n, { rank, done }, out = CHAPTERS_OUT) => n <= out && rank >= rankFor(n) && done >= n - 1;
+
+/** The recording that comes next (its place in RECORDINGS), or null while its chapter is not open. */
+export function nextRecording({ heard, done, rank }, out = CHAPTERS_OUT) {
+  return heard < RECORDINGS.length && chapterOpen(Math.floor(heard / EACH) + 1, { rank, done }, out) ? heard : null;
+}
+
+/** A run's story as it launches with `carried` (voyageFor's): none opened yet, none waiting to be heard. */
+export const launchVoyage = (carried) => (carried ? { ...carried, opened: 0, openedIn: 0, waiting: [] } : null);
+
+/** The recording a satellite of the run's sector holds (its place in RECORDINGS), or null: see the odds above; never in a raid or a fleet battle, nor twice in a sector. */
+export function recordingHere({ seed, sector, capital, battle, voyage }, out = CHAPTERS_OUT) {
+  if (!voyage || capital || battle || sector < HOLD_FROM || voyage.opened >= RUN_MOST || voyage.openedIn === sector) return null;
+  const sure = sector >= HOLD_SURE && voyage.opened === 0;
+  return sure || createRng(hashSeed(seed, 'recording', sector)).chance(HOLD_ODDS) ? nextRecording(voyage, out) : null;
+}
+
+/** What the run brings its sector of the story (createVoyage's `story`), or null for nothing. */
+export function voyageHere(run) {
+  const holds = recordingHere(run), waiting = run.voyage?.waiting ?? [];
+  return holds !== null || waiting.length > 0 ? { holds, waiting } : null;
+}
+
+/** The run's story after what `sim` did with it. */
+export function voyageAfter({ voyage, sector }, sim) {
+  const now = sim.voyage;
+  if (!voyage || !now) return voyage ?? null;
+  const next = { ...voyage, waiting: [...now.waiting] };
+  return now.opened ? { ...next, heard: voyage.heard + 1, opened: voyage.opened + 1, openedIn: sector } : next;
+}
+
+/** What is saved once a run that ends with `voyage` banks: every recording opened, heard out or not. */
+export function bankVoyage(saved = newVoyage(), voyage) {
+  return voyage ? { heard: Math.max(saved.heard, voyage.heard), done: Math.max(saved.done, voyage.done) } : saved;
+}
+
+/**
+ * The story in a sector: `story` as voyageHere gives it, `satellites` the sector's derelicts, one of which (`amber`,
+ * drawn by `rng`) holds the recording. The world says what is broken open (`open`) and every event (`saw`), and steps it;
+ * it emits `recording` (`index`, its place in RECORDINGS) as one is heard. `waiting` are those opened and not yet heard
+ * out, which the next sector takes on.
+ */
+export function createVoyage(sim, { story, satellites, rng, emit }) {
+  const { holds } = story, waiting = [...story.waiting];
+  const amber = holds !== null && satellites.length > 0 ? rng.pick(satellites) : null;
+  let opened = false, spokeAt = sim.time, talk = null, since = sim.time, until = null;
+  const held = () => sim.radio.holdSmall(waiting.length > 0);
+  held();
+  return {
+    amber,
+    waiting,
+    get opened() { return opened; },
+    /** Satellite `a` broken open by you. */
+    open(a) {
+      if (a !== amber) return;
+      opened = true;
+      if (waiting.length === 0) since = sim.time;
+      waiting.push(holds);
+      held();
+    },
+    /** An event of the sector's: a line on the radio takes the air. */
+    saw(ev) {
+      if (ev.type !== 'callout') return;
+      spokeAt = sim.time;
+      if (ev.talk?.last === false) talk = ev.talk.id;
+      else if (ev.talk?.id === talk) talk = null; // another's line in the middle of it does not end it
+    },
+    step() {
+      if (waiting.length === 0 || !sim.player.alive) return;
+      if (until === null) {
+        const quiet = sim.time - spokeAt >= (talk !== null ? TALK_MOST : CLEAR_AIR);
+        if (!quiet && sim.time - since < WAIT_MOST) return;
+        until = sim.time + PLAY_TIME;
+        emit({ type: 'recording', index: waiting[0] });
+      } else if (sim.time >= until) {
+        waiting.shift();
+        until = null;
+        since = sim.time;
+        held();
+      }
+    },
+  };
+}

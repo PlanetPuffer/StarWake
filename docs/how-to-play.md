@@ -154,6 +154,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   your carry if it has room, or goes to your stock when the run ends. Every
   boss delivers one as it falls, straight into your carry (or, with no room,
   your stock).
+- From rank 2 with any side (or 30 mastery over all your ships), one of those satellites may blink slowly in amber: it
+  holds a **recording** from the ship that first came this way. Shoot it open to hear it in the comms, or leave it: it
+  comes again. The dock's **Log** tab, open mid-run too, keeps every one you have opened.
 - A **wing beacon** calls two **wingmen**, who warp in behind you ("WING ON
   STATION · 40 S") in an azure livery on your own ship designs, each with a
   callsign. They are not drones: each fights whatever shot at it first, then
@@ -270,7 +273,7 @@ bosses); a raider's entry gains an Elite badge once you shoot down one of its
 elites. Flying for a side, its rival's **pilots** have a page too (flying for the
 Bloom, both navies'): each pilot's ship by name, and the chosen one flying it,
 with their dossier. **Reset progress** asks before it clears
-everything but your encounters and your ships' mastery and perks. Progress
+everything but your encounters, your log and your ships' mastery and perks. Progress
 and each ship's loadout are saved in the browser.
 
 In a fleet battle you can also pay for repairs to your capital. Land on it once something of it is broken, and the bay

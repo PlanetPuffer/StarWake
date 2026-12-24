@@ -3607,7 +3607,62 @@ const grafterViews = (name) => [
   { call: FROM(1.6, -2, -1) }, { shot: `${name}-below` },
 ];
 
+/**
+ * You held `off` from the satellite that holds a recording, its lit side partly toward you, looking just past it, until its light is `lit` seconds into its
+ * beat (render/satellites.js); nothing else flies.
+ */
+const AT_RECORDING = (off, lit = 0.9) => `(() => {
+  const { sim } = starwake, { amber } = sim.voyage, f = sim.player.flight, V = f.position.constructor;
+  sim.invincible = true;
+  sim.phaseTimer = Infinity;
+  const sun = new V(...(sim.plan.star?.pos ?? [0, 1e4, 0])).sub(amber.pos).normalize(), home = amber.pos.clone().negate();
+  const back = home.addScaledVector(sun, -home.dot(sun)).normalize().addScaledVector(sun, 0.4).normalize(), side = new V(0, 1, 0).cross(back).normalize();
+  const at = amber.pos.clone().addScaledVector(back, ${off}), to = amber.pos.clone().addScaledVector(side, ${off} * 0.12).addScaledVector(new V(0, 1, 0), -${off} * 0.06);
+  const M = starwake.gfx.camera.matrix.constructor, turn = f.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0)));
+  for (let i = 0; i < 480 && (i < 90 || Math.abs((sim.time % 3.6) - ${lit}) > 0.02); i++) {
+    ${CLEAR_FIELD}
+    f.position.copy(at);
+    f.quaternion.copy(turn);
+    f.velocity.set(0, 0, 0);
+    starwake.aim.reset(turn);
+    starwake.advance(1 / 60);
+  }
+  return 'ok';
+})()`;
+/** That satellite broken open by a shot of yours. */
+const OPEN_RECORDING = `(() => {
+  const { sim } = starwake, { amber } = sim.voyage, from = amber.pos.clone();
+  from.y += amber.radius + 5;
+  sim.projectiles.spawn({ pos: from, vel: from.clone().set(0, -420, 0), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  starwake.advance(1 / 60);
+  return sim.voyage.opened ? 'opened' : 'FAIL: not opened';
+})()`;
+
 export const SCENARIOS = {
+  recordings: {
+    describe: "the Starwake's story: the amber light on a dead satellite from 1100, 500 and 130 off and dark between beats, its recording in the comms alone and over the pilots' lines, and the Log in the hangar with nothing, some and all of the first chapter (--size 390x844: on a phone)",
+    steps: ({ side }) => {
+      const told = (heard) => JSON.stringify({ heard, done: 0, rank: 2, opened: 0, openedIn: 0, waiting: [] });
+      const sector = (heard) => `{ territory: ${JSON.stringify(fillTerritory('yours', side, 'hegemony'))}, mix: { kind: 'solo' }, planet: false, twist: null, boss: null, capital: null, battle: null, voyage: ${told(heard)} }`;
+      const log = (points, heard, shot) => [
+        { click: '#dock-tab-shop' }, { call: `(() => { starwake.progress.standing = { '${side}': { points: ${points} } }; starwake.progress.voyage = { heard: ${heard}, done: 0 }; return 'ok'; })()` },
+        { click: '#dock-tab-log' }, { wait: 500 }, { shot },
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+        ...log(0, 0, 'log-none'), ...log(30, 2, 'log-some'), ...log(30, 4, 'log-all'),
+        ...launchFromDock(4), ...invincible,
+        { call: JUMP(4, sector(2), 'starwake.sim.voyage?.amber') },
+        { call: FLY_UNTIL('sim.time > 1') }, QUIET(6),
+        { call: AT_RECORDING(1100) }, { wait: 400 }, { shot: 'far' },
+        { call: AT_RECORDING(500) }, { wait: 400 }, { shot: 'middle' },
+        { call: AT_RECORDING(130) }, { wait: 400 }, { shot: 'near' },
+        { call: AT_RECORDING(130, 2.6) }, { wait: 400 }, { shot: 'dark' },
+        { call: OPEN_RECORDING }, { call: FLY_UNTIL(`document.querySelector('.voice.recording')`) }, QUIET(1), { wait: 400 }, { shot: 'heard' },
+        { call: INJECT(JSON.stringify([LINE('Xenon', 'He is on your six, lead.'), LINE('Fletcher', 'Splash one.')])) }, { wait: 500 }, { shot: 'heard-over' },
+      ];
+    },
+  },
   grafter: {
     describe: "the Bloom's Grafter: its Shop card and Loadout, then under a dark and a bright sky, High and Low, from the chase camera and all round with no stolen gun and with three, its tendril taking hold, pulling and reeling a gun in, the guns firing, and hurt",
     steps: ({ sector }) => [

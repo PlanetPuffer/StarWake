@@ -272,6 +272,32 @@ test("the lance's rock pass reaches a derelict on its line, as a structure, as a
 
 // ---------- drawn ----------
 
+test('the one with a recording has a slow amber light, seen from afar, and no white one; broken, neither', async () => {
+  const { PerspectiveCamera } = await import('three');
+  const { amberAt, createSatellites } = await import('../src/render/satellites.js');
+  const plain = createSatellites(createSim({ seed: 9, environment: 'belt' }));
+  const sim = createSim({ seed: 9, environment: 'belt', sector: { number: 2, boss: 'carrier', hull: null, score: 0, slot: 0, twist: null, voyage: { holds: 0, waiting: [] } } });
+  const view = createSatellites(sim), camera = new PerspectiveCamera();
+  assert.equal(view.object.children.length, plain.object.children.length + 1, 'one mesh more, and only here');
+  const light = view.object.children.at(-1), { amber } = sim.voyage;
+  const lit = Array.from({ length: 72 }, (_, i) => amberAt(i / 10));
+  assert.ok(Math.max(...lit) > 0.99 && lit.filter((x) => x === 0).length > 30, 'it swells, and is dark half the time');
+  camera.position.copy(amber.pos).add(new Vector3(0, 0, 100));
+  view.update(0.9, camera);
+  assert.equal(light.visible, true);
+  assert.ok(light.position.distanceTo(amber.pos) <= amber.radius);
+  const near = light.scale.x;
+  camera.position.z += 1500;
+  view.update(0.9, camera);
+  assert.ok(light.scale.x > near, 'its glow holds its size on the screen far off');
+  view.update(2.5, camera);
+  assert.equal(light.visible, false, 'dark between');
+  amber.alive = false;
+  view.update(0.9, camera);
+  assert.equal(light.visible, false);
+  view.dispose();
+});
+
 test("the rocks' view gives a derelict no slot and counts none: every rock instance is a rock", async () => {
   const { Matrix4, Quaternion: Q } = await import('three');
   const { createAsteroids } = await import('../src/render/asteroids.js');
