@@ -603,6 +603,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       arrives and the gate opens, with no boss warning. Does the bigger final wave feel like a climax, not a slog?
 - [ ] After two boss-less sectors in a row, every ordinary card of the next warp names a boss.
 - [ ] Encounters: a boss's Found line reads `The boss of about half the sectors from N; the route card says which`.
+- [ ] Boss weights: over a few runs, do the Carrier and Dreadnought come often enough, and the Leviathan, Maelstrom,
+      Ovarch and Prism seldom enough without feeling gone?
 
 ## Planet flow (planet-flow)
 
@@ -1521,6 +1523,19 @@ stills; not flown by a person.
 - [ ] With the bays broken, `Bays broken` in the bay panel once you have sent all you may: clear enough?
 - [ ] On your phone: the five tabs in one row, easy to press?
 
+## Improving your capital ship (capital-tab-two)
+
+`npm run shot -- capital-tab --side compact` (or `hegemony`) steps through the tab, `-- capital-improved` through the ship in
+flight plain, improved once and improved twice. Seen as stills from headless Chrome; no improvement has been flown by a person.
+
+- [ ] The tab: plain what an improvement does, what it costs and which you have?
+- [ ] A second one still closed: is "Opens when you win a war for the Compact." enough to know why?
+- [ ] In flight: do you see what you bought on your own ship, and does it look built on, not stuck on?
+- [ ] Landing and lifting off between a landing deck and its crane: does it feel in the way? Nothing there can be hit.
+- [ ] 5,000 and 10,000: do they come at the right pace?
+- [ ] With the bays improved, your fleet's hurt ships are back sooner in every battle: do you notice?
+- [ ] A pilot shot down who `GOT OUT`, with no pod to fetch: is it clear the ward has them?
+
 ## The solar flare (space-events-two)
 
 `npm run shot -- flare` steps through it, and `Tab+P` in flight brings one now. Seen as stills and a film from headless
@@ -1532,3 +1547,33 @@ Chrome; not flown by a person.
 - [ ] Cutting across it with a raider behind you: does it follow, and does it burn?
 - [ ] The hiss: loud enough under the guns and the music, and gone the moment you are out?
 - [ ] Is it worth flying near at all, at 2.5% a second?
+
+## Rank 10's words (story-rank-ten)
+
+Read and tested only, not flown. Needs Grand Marshal (400 standing) with the side flown, and a rival met.
+
+- [ ] Do the rivals' words about your rank read plainly, and not too often (at most twice a run)?
+- [ ] In the dock, rank 10 in the Shop's ladder: "Rivals speak of your rank when they meet you", with nothing coming.
+
+## The cruisers' looks (cruisers-one)
+
+`Tab+M` in flight steps through both, whole, hurt and breaking up; `npm run shot -- cruisers` takes the pictures. Seen as stills from
+headless Chrome; not flown round by a person.
+
+- [ ] The Vigil's four guns: do they look built into the hull, and is it plain which are guns and which are lamps?
+- [ ] The Bombard's guns on its cheeks and shoulders: the same?
+- [ ] Flying round each: does any side look bare or unfinished?
+- [ ] The break-up as it moves: three small blasts, two big ones, three pieces drifting apart. Too quick, too slow?
+- [ ] The Bombard without the fifth gun under its chin: a fair side to come in from, or a hole?
+
+## New clouds and signs of war (planet-clouds)
+
+`npm run shot -- skies --gpu` shows every planet's, and `L` in flight goes round the planets. Seen as stills and a film from
+headless Chrome; not flown by a person.
+
+- [ ] Fly down through a cloud: does it feel like one, and does the air clear soon enough to pick a target?
+- [ ] Fighting level with the clouds: do they ever hide a raider so long that it annoys?
+- [ ] The smoke, flashes and tracer: do you notice them, and do you ever take them for something to go and shoot?
+- [ ] A city at night: do the clouds show enough, and is the war round it too much with the lights?
+- [ ] An alien world's veils: right for it?
+- [ ] On the MacBook, a few minutes over the sea on High: any hotter than before?

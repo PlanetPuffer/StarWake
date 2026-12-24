@@ -7,6 +7,7 @@
 // dust softly where it meets the ground, and, the first time, the billows' noise into a small 3D texture.
 import * as THREE from 'three';
 import { STORM_SHAPE, STORM_TOP, TORNADO, stormGap } from '../sim/hazards.js';
+import { filmed } from './fog.js';
 import { DUST, sunDirection } from './surface.js';
 
 export const STORM_FOG = [20, 160];  // the fog's near and far inside a wall…
@@ -26,17 +27,6 @@ const f = (v) => v.toFixed(5);
  * and the puffs go by.
  */
 export const dustDepth = (gap) => 1 - THREE.MathUtils.smoothstep(gap, EDGE[1], EDGE[0]);
-
-/**
- * `color` as the film curve shows it (three's ACES, at an exposure of 1). On High the whole picture goes through the curve;
- * on Low each material does and three then lays its fog over the result, so there the fog must be given its colour as seen
- * to meet a sky that is not.
- */
-export function filmed({ r, g, b }) {
-  const k = 1 / 0.6, curve = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
-  const x = curve(k * (0.59719 * r + 0.35458 * g + 0.04823 * b)), y = curve(k * (0.07600 * r + 0.90834 * g + 0.01566 * b)), z = curve(k * (0.02840 * r + 0.13383 * g + 0.83777 * b));
-  return new THREE.Color(1.60475 * x - 0.53108 * y - 0.07367 * z, -0.10208 * x + 1.10813 * y - 0.00605 * z, -0.00327 * x - 0.07276 * y + 1.07602 * z);
-}
 
 /** `funnel`'s radius (see sim/hazards.js funnelRadius) as GLSL, a share of its scale at the share of its height `k` names. */
 export const funnelRadiusGLSL = ({ waist, foot, footTo, flare, flareFrom }, k) =>

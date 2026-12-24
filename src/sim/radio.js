@@ -135,7 +135,7 @@ const fill = (text, named) => text.replace(/\{(\w+)\}/g, (_, k, at) => {
 /** The calls whose words may be quoted on the run-over screen: what a mate who came home said of a thing done. */
 const QUOTED = new Set(['clear', 'bossDown', 'rival', 'count', 'streak', 'spree']);
 /** What the radio keeps over a run beside what was said and who has spoken (see createRadio's `notes`). */
-const NOTES = Object.freeze(['warded', 'hailedIn', 'exchangedIn', 'tauntedIn', 'lastSaid', 'quotes', 'word']);
+const NOTES = Object.freeze(['warded', 'hailedIn', 'exchangedIn', 'tauntedIn', 'rankedIn', 'lastSaid', 'quotes', 'word']);
 
 /** A callsign as a name said on the radio: KITE as Kite. */
 export const nameOf = (callsign) => callsign.charAt(0) + callsign.slice(1).toLowerCase();
@@ -155,7 +155,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
   const times = [];      // when each line of the last minute was said
   let quietUntil = -Infinity; // an exchange's turns, and the quiet after it
   // Kept over the run (see NOTES): the ward's call made, the sector (its number) of the centre hail and of the exchange,
-  // each mate's last line, what may be quoted as the run ends, and a rival's word on your death.
+  // the sectors whose hail spoke of your rank, each mate's last line, what may be quoted as the run ends, and a rival's word on your death.
   const notes = Object.fromEntries(NOTES.filter((k) => air[k] !== undefined).map((k) => [k, structuredClone(air[k])]));
   const streaks = new Map();
   const clear = (since, priority, gap, time) => time - since.at >= gap || (priority > since.priority && time - since.at >= CUT_GAP);

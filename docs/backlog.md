@@ -2156,3 +2156,23 @@ it), and add new deferred findings here in the PR that defers them.
   goal's last line (hud-top). No screen the owner names is one; fewer cards, as the enemy's roster has there, would do.
 - The names over ships stay 11 and 12 px on a 2K monitor, where the panels' words grow to 15. If they read small there,
   scale them, and the widths `src/ui/hud.js` reckons them at (`LABEL_CHAR`), with the window as the panels are.
+
+## New clouds and signs of war (planet-clouds)
+
+- `npm run gpuframe -- --scenes clouds,smoke,rocky,city --html before=…,after=…` once on a quiet machine: the figures in the
+  spec were taken beside other builds. No heat run was made.
+- From inside a cloud over a desert, a wall of dust or a tornado further off keeps its clear-air haze (`storm.js` sets `uFog`
+  before `surface.js` closes the fog), so it can stand out where the ground beside it is lost.
+- From above the clouds, see-through things under one (a city's lamps, a wall of dust) are drawn over it: the clouds are one
+  draw and cannot be sorted among them.
+- On Low the ground's far edge shows as a line against the sky, on lava most of all, as it did before: the clear fog is laid
+  on unfilmed while the sky is filmed. `filmed` (`fog.js`) on the clear fog's colour there would join them, a change to how
+  every planet looks on Low.
+
+## The capital's improvements (`capital-tab-two`)
+
+- **Bought orders take a flying pilot far over the battle's limits**, on any ship: an average one wins 84 to 89% with three
+  (64% with none, the limit 62%), a weak one 52 to 61%. `tests/battlemodel.test.js` holds battles without orders only.
+- Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
+  (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
+- An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.

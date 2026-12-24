@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GEYSER, GEYSER_TELL, ROCK_TELL, SPOUT, boulderRadius, gustStrength } from '../sim/hazards.js';
 import { radialFog } from './fog.js';
+import { standingOrder } from './skyclouds.js';
 import { createStorms, funnelRadiusGLSL } from './storm.js';
 
 const FIRE = new THREE.Color(0xff7a2a);
@@ -123,10 +124,12 @@ export function createHazards(sim, root, scene) {
     dust: 0,
     update(dt, time, camera, quality) {
       if (storms) this.dust = storms.update(time, camera, quality);
+      const order = standingOrder(sim.terrain, camera.position.y);
       for (const { v, crack, fire } of vents) {
         const glow = v.phase === 'tell' ? 1 - v.timer / GEYSER_TELL : v.phase === 'burn' ? 1 : 0;
         crack.material.color.copy(CRACK).lerp(FIRE, glow).multiplyScalar(1 + 2 * glow);
         fire.visible = v.phase === 'burn';
+        fire.renderOrder = order;
         if (fire.visible) {
           fire.material.opacity = 0.55 + 0.25 * Math.sin(time * 31 + v.x);
           fire.scale.set(1 + 0.12 * Math.sin(time * 23 + v.z), 1, 1 + 0.12 * Math.cos(time * 19 + v.x));
@@ -134,6 +137,7 @@ export function createHazards(sim, root, scene) {
       }
       for (const { p, funnel, spray } of spouts) {
         funnel.position.set(p.x, p.y, p.z);
+        funnel.renderOrder = spray.renderOrder = order;
         funnel.material.uniforms.uTime.value = time;
         spray.position.set(p.x, p.y + 0.4, p.z);
         spray.scale.setScalar(SPOUT.radius * (1 + 0.08 * Math.sin(time * 5 + p.x)));

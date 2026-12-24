@@ -387,3 +387,16 @@ handling and its wake can be judged first. What PR 7 must not miss:
 4. Should the last chapter wait for rank 10, about 32 runs for a new pilot? *Pick: yes, as you said.*
 
 Answered: the story *(Owner: "I like the story")*, its theme (beacons, not lamps), and the ship's shape (the heavy).
+
+## Built
+
+### PR 2: rank 10's words
+
+- The perk reads "Rivals speak of your rank when they meet you", and is on. The Shop no longer says it is coming.
+- A rival's hail may speak of it: 40 lines in the two navies' and a rookie's voices, true to what is between you (nothing, a
+  score, a side once shared, your nemesis, an oath). It stands in place of the hail's line, never as well.
+- How rare *(Ruling)*: at most one a sector and two a run. It competes with the other lines, so most first meetings say it
+  and not all. One you let go, with only that between you, never says it, and an exchange not yet heard still goes first.
+- Only hails: no other call speaks of your rank. No callsign is said: your pilot has none. The fact is `rankKnown`
+  (`voices/facts.js`), outside `FACTS`, which is the squad's.
+- No rank part waits on anything now, so the "coming with" machinery is gone from `ranks.js` and the Shop.

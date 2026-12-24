@@ -22,6 +22,8 @@ import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
 import { createSnareView } from './snare.js';
 import { createDeadShipView } from './deadship.js';
+import { createCruisers } from './cruiser.js';
+import { createCruiserShow } from './cruisershow.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
@@ -119,7 +121,7 @@ export function* buildView(sim, gfx) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
@@ -143,6 +145,7 @@ export function* buildView(sim, gfx) {
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
   if (sim.deadShip) root.add(createDeadShipView(sim.deadShip));
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserShow = createCruiserShow(cruisers);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
   const lostPods = createLostPods(root);
@@ -216,6 +219,8 @@ export function* buildView(sim, gfx) {
 
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
+    cruiserShow.update(dt);
+    cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
@@ -257,6 +262,7 @@ export function* buildView(sim, gfx) {
   return {
     scene,
     effects,
+    cruisers,
     poseOf,
     /** On screen from now on, in place of the view that was. */
     enter() {
@@ -275,6 +281,8 @@ export function* buildView(sim, gfx) {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);
     },
+    /** The next of the cruisers, stood ahead of you to look at (a debug key); returns what it is. */
+    nextCruiser: () => cruiserShow.next(sim.player.flight),
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();
@@ -322,6 +330,7 @@ export function* buildView(sim, gfx) {
       lostPods.dispose();
       capitals.dispose();
       capitalFight.dispose();
+      cruisers.dispose();
       world.dispose();
       landmark?.dispose();
       hazards?.dispose();

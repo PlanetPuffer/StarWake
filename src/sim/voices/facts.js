@@ -66,6 +66,9 @@ const atFront = (air) => (air.line ?? 0) / LINE_END;
 /** The kills mate `w` has: those on their record at launch, the run's since, and this sector's. */
 export const killsOf = (sim, air, w) => (w.mate.kills ?? 0) + (air.met[w.mate.id]?.kills ?? 0) + sim.pilotLog[w.mate.id].kills;
 
+/** Whether your rank is one rivals speak of (ranks.js: Grand Marshal of the side you fly for), for onair.js. */
+export const rankKnown = (sim) => sim.ship.perks?.known === true;
+
 /**
  * What a call about rival `pilot` carries: their callsign, their id, for the line to name, the friend of the speaker
  * they killed and the title of your nemesis, and whom they are sworn to here (`after`, story.js; 'you' for you).
