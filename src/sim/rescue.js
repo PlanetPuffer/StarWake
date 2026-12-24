@@ -47,6 +47,10 @@ export function createRescue(sim, { bringIn, open, arena, fetched, gone, emit })
       }
       pods.push({ mate: w.mate, ship: w.id, callsign: w.callsign, pos, state: 'adrift' });
     },
+    /** Squadron mate's ship `w` is lost and your capital's ward has them already (see world.js downPilot): nothing to fetch. */
+    took(w) {
+      pods.push({ mate: w.mate, ship: w.id, callsign: w.callsign, pos: w.flight.position.clone(), state: 'home' });
+    },
     /** The pod of ship `ship` that a shuttle may be sent for now: one at a time. Null with none. */
     canFetch: (ship) => (pods.some((p) => p.state === 'called' || p.state === 'aboard') ? null : pods.find((p) => p.ship === ship && p.state === 'adrift') ?? null),
     /** `pod`'s shuttle never left the bay. */

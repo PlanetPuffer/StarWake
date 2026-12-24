@@ -316,3 +316,21 @@ Version: a minor bump when the first step ships.
 ## Not settled by this
 
 Anything a person has flown; every damage and hull number above, until step 2's, 3's and steps 5 to 7's hands have flown them; whether a fight that is right for scripted hands feels right to a person; how the walkers sound; how it reads on a 2K monitor.
+
+## Built: steps 8 and 9, new clouds and signs of war
+
+Drawing only: nothing in the sim changed. `src/render/skybake.js` draws the clouds' pictures on the GPU as a surface loads, `skyclouds.js` hangs them, `farwar.js` is the war, `surface.js` puts both over the ground. `npm run shot -- skies --gpu` shows every planet's from low down, among them and above them, and its war, on High and Low.
+
+**Clouds.** 20 to 46 by planet (rock 30, ice 28, desert 20, lava 46, ocean 40, city 36, alien 26), half on Low, all in one draw where there were 120. Each has a flat base, a torn top, a lit side and a shaded one, and from above or below shows its top or its underside. Rulings:
+
+- **The thin high cloud** is worked out once onto a picture and read by the sky itself, so it adds no layer to draw.
+- **An alien world's veils** (not drawn for the owner before) are thin curtains that hang in threads, lit in the colour of its own sky and ending in teal, or in violet where the sky is green.
+- **A city's clouds take its palette's sky**, by day and by dusk, with a little of its lamps on their undersides. Section 4 asked for dark cover: it is dark over the dark palettes only, and pale under a pale sky.
+- **In a cloud the air closes in**, to about 600 in the middle of one, so flying down through one feels like it. This is the picture alone: unlike a wall of dust, it hides you from nobody. It is never darker than the air outside, and a wall of dust overrules it. A wall seen from inside a cloud does not haze over with it (`docs/backlog.md`).
+- **They are drawn over the sea and the far war and under everything else see-through**, smoke first, since nearly all of it is nearer. A waterspout and a vent's fire go under them once you are above their feet; a city's lights and a wall of dust do not, and show through a cloud over them.
+- **They cast no shade on the ground**, so nothing darkens a target. `groundlit`'s limits hold on the six grounds it measures (all but the ocean).
+- **Their feet are 350 to 680 over the plain**, over every target and most fights, under the ceiling of 900.
+
+**Signs of war**, on any surface with targets (a Bloom pilot's own ground is one): two or three columns of smoke, seven places where flashes go off in the haze, three from which tracer goes up now and then, one draw. Most stand one way, the front's, with a column behind you. Every part of it stays outside the arena however wide it is, a column leaning in on the wind stands further out for it, and a test holds that on forty seeds a planet. It is drawn behind the clouds, and goes with them in a wall of dust. A city gets these and nothing more.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, best of 7 with other builds running, so read the differences only: **the quiet machine section 5 asks step 8 for is still to come.** High: from 0.2 fewer to 0.3 more on the seven planets, 0.4 more looking down through a planet's whole field of clouds, the most of any scene being 7.0 of the 12 allowed. Low: from 0.2 fewer to 0.1 more. Loading a planet took from nothing to 50 ms more, on a busy machine. Not measured: heat.

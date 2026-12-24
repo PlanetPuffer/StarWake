@@ -10,6 +10,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createSurfaceWorld } = await import('../src/render/surface.js');
+const noBake = () => () => {}; // nothing is drawn here (see gfx.bake)
 const { createView } = await import('../src/render/view.js');
 const { createSim } = await import('../src/sim/world.js');
 const { SURFACE } = await import('../src/gen/terrain.js');
@@ -40,7 +41,7 @@ const groundMaterial = (root) => root.children.find((m) => m.isMesh && m.geometr
 test('a chunk is built for anything drawn short of the fog, wherever the camera is in its cell', () => {
   const sim = surfaceSim('rocky');
   const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-  const world = createSurfaceWorld(sim, root, scene);
+  const world = createSurfaceWorld(sim, root, scene, noBake);
   const start = sim.player.flight.position;
   // Across a cell and on: the chunks a frame wants are the ones round where the camera is then.
   for (let k = 0; k <= 40; k++) {
@@ -59,7 +60,7 @@ test('a chunk is built for anything drawn short of the fog, wherever the camera 
 
 test("a city's view draws the sim's own rail", () => {
   const vertices = (sim) => {
-    const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene()), camera = new THREE.PerspectiveCamera();
+    const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), noBake), camera = new THREE.PerspectiveCamera();
     camera.position.copy(sim.player.flight.position);
     for (let f = 0; f < 200; f++) world.update(f / 60, camera, 'high');
     let n = 0;
@@ -74,7 +75,7 @@ test("a city's view draws the sim's own rail", () => {
 test('each frame hands the ground and the sea the time and the quality', () => {
   const sim = surfaceSim('ocean');
   const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-  const world = createSurfaceWorld(sim, root, scene);
+  const world = createSurfaceWorld(sim, root, scene, noBake);
   camera.position.copy(sim.player.flight.position);
   const ground = groundUniforms(groundMaterial(root));
   const sea = root.children.find((m) => m.isMesh && m.material.isShaderMaterial && m.material.uniforms.uFine).material.uniforms;
@@ -88,7 +89,7 @@ test('each frame hands the ground and the sea the time and the quality', () => {
 test('lava is fogged by distance and its glow pulses with the time', () => {
   const sim = surfaceSim('lava');
   const root = new THREE.Group(), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-  const world = createSurfaceWorld(sim, root, scene);
+  const world = createSurfaceWorld(sim, root, scene, noBake);
   camera.position.copy(sim.player.flight.position);
   const lava = root.children.find((m) => m.isMesh && m.material.isMeshBasicMaterial && m.position.y === sim.terrain.plan.liquid.level);
   assert.ok(lava, 'no lava plane at the liquid level');
@@ -104,7 +105,7 @@ test('lava is fogged by distance and its glow pulses with the time', () => {
 test('a still frame redrawn after a quality change shows that quality: the paused view takes it, as a frame would', () => {
   const sim = surfaceSim('ocean');
   let renders = 0;
-  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() { renders++; } };
+  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() { renders++; }, bake: noBake };
   const view = createView(sim, gfx);
   view.frame(1 / 60, 1, new THREE.Quaternion());
   const meshes = [];
@@ -122,7 +123,7 @@ test('a still frame redrawn after a quality change shows that quality: the pause
 
 test("a city's ground keeps its streets off its pads and its landmark's foot", () => {
   const sim = createSim({ seed: 4, environment: 'belt', surface: { biome: 'city' }, sector: { number: 8, boss: 'carrier', hull: null, score: 0, slot: 0 } });
-  const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene());
+  const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), noBake);
   const plots = groundUniforms(groundMaterial(root)).uPlots.value.filter((v) => v.z > 0).map((v) => [v.x, v.y]);
   const want = [...sim.terrain.pads.map((p) => [p.x, p.z]), [sim.landmark.x, sim.landmark.z]];
   assert.ok(sim.terrain.pads.length >= 6, `${sim.terrain.pads.length} pads`);
@@ -134,7 +135,7 @@ test('a surface with ruins draws them once, in the ground material, every piece 
   let seed = 1;
   while (createSim({ seed, surface: { biome: 'desert' } }).ruins === null) seed++;
   const sim = createSim({ seed, surface: { biome: 'desert' } });
-  const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene());
+  const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), noBake);
   const ground = groundMaterial(root);
   // Of the ground material's meshes with no index (the props' and the ruins'), one holds every piece and no more.
   const ruins = root.children.filter((m) => m.isMesh && m.material === ground && !m.geometry.index).find((m) => {
@@ -154,7 +155,7 @@ test("an alien world's fog is thinner, so its stalk groves show at distance; it 
   const { BIOMES } = await import('../src/gen/terrain.js');
   for (const biome of BIOMES) {
     const sim = surfaceSim(biome), scene = new THREE.Scene();
-    const world = createSurfaceWorld(sim, new THREE.Group(), scene);
+    const world = createSurfaceWorld(sim, new THREE.Group(), scene, noBake);
     const { near, far } = scene.fog;
     assert.equal(far, SURFACE.fog[1], `${biome}'s fog ends past the chunks it streams`);
     if (biome === 'alien') assert.ok(near >= SURFACE.fog[0] + 250, `the alien fog starts at ${near}`);

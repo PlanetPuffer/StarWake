@@ -20,6 +20,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { toHire } from './baykit.js';
+import { capitalPerks } from '../src/sim/capitalstate.js';
 import { isDefence } from '../src/sim/battle.js';
 import { matesAt } from './handskit.js';
 import { newWar } from '../src/sim/campaign.js';
@@ -53,15 +54,15 @@ function shipAt(level, side, rank = 0) {
   });
 }
 
-/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS. */
-export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [] } = {}) {
+/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS, `levels` what your capital is improved to (capitalstate.js). */
+export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [], levels = {} } = {}) {
   const rival = side === 'compact' ? 'hegemony' : 'compact', kit = BATTLE_PILOTS[hands], item = (id) => ({ id, level: kit.level });
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(kit?.level ?? 0, side, rank),
     loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: secondary ? [item(secondary)] : [], shield: item('standard'), modules: [] } : {}),
     sector: {
       number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival },
-      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit ? matesAt(side, 'regular', 2, seed) : [], hires,
+      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit ? matesAt(side, 'regular', 2, seed) : [], hires, yours: capitalPerks({ broken: [], levels }),
       pilots: kit ? { cast: castFor(newWar(seed).campaign, side), due: [], forced: false } : null, // the war's rivals: unaided, none
     },
   });

@@ -13,6 +13,7 @@ const { createSim } = await import('../src/sim/world.js');
 const { planLife, solidsOf, keepsOf, shuttleAt, COUNTS, KINDS, VARIANT } = await import('../src/render/citylayout.js');
 const { createCityLife, craftGeometry, COLOURS } = await import('../src/render/citylife.js');
 const { createSurfaceWorld } = await import('../src/render/surface.js');
+const noBake = () => () => {}; // nothing is drawn here (see gfx.bake)
 const { buildingsGeometry, setLook, withWindows } = await import('../src/render/buildings.js');
 const { LOOKS, cityLook } = await import('../src/render/palettes.js');
 const { controls, run } = await import('./simkit.js');
@@ -181,7 +182,7 @@ test('a frame only sets uniforms: no object, geometry, material or buffer is mad
 test('the sim cannot tell: a city flown with its life built runs as one without', () => {
   const state = (sim) => JSON.stringify([sim.player.flight.position, sim.enemies.map((e) => [e.id, e.alive, e.flight.position]), sim.props.length, sim.clearings, sim.domes.map((d) => [d.strain, d.up])]);
   const a = citySim(2), b = citySim(2);
-  const world = createSurfaceWorld(b, new THREE.Group(), new THREE.Scene()), camera = new THREE.PerspectiveCamera();
+  const world = createSurfaceWorld(b, new THREE.Group(), new THREE.Scene(), noBake), camera = new THREE.PerspectiveCamera();
   assert.equal(state(a), state(b), 'building the view changed the sim');
   const make = (sim) => () => controls(sim, { throttle: 1, fire: true });
   for (let k = 0; k < 6; k++) {
@@ -194,7 +195,7 @@ test('the sim cannot tell: a city flown with its life built runs as one without'
 });
 
 test('a surface city draws its life, redraws it in the next palette and frees it', () => {
-  const sim = cities[0].sim, root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene());
+  const sim = cities[0].sim, root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), noBake);
   const lives = () => root.children.filter((o) => o.name === 'city life');
   assert.equal(lives().length, 1);
   const first = lives()[0];
@@ -283,7 +284,7 @@ test('a cycling sign always has another colour to turn to', () => {
 });
 
 test("on low quality the road's pools are only where its lamps are, every 80", () => {
-  const sim = cities[0].sim, root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene()), camera = new THREE.PerspectiveCamera();
+  const sim = cities[0].sim, root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), noBake), camera = new THREE.PerspectiveCamera();
   const ground = root.children.find((m) => m.isMesh && m.geometry.index && m.geometry.attributes.position.count === 33 * 33).material;
   const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
   ground.onBeforeCompile(shader);

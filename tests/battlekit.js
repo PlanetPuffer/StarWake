@@ -20,12 +20,12 @@ export function flying(side, rank = 0) {
  * A fleet battle sector `number` of `seed`, in the battle arena, you flying for `side` (at `rank`) against `rival`:
  * as a run would build it (see run.js sectorOptions), your `squadron` (handskit.js matesAt) with you and `hires` (the same)
  * to hire, invincible unless `mortal`; `repairs`, the battle's own terms for them (see battlerepairs.js REPAIR_TERMS);
- * `broken`, the parts of your capital that are (see capitalstate.js).
+ * `broken`, the parts of your capital that are, and `levels`, those improved (see capitalstate.js).
  */
-export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false, squadron = [], hires = [], repairs, broken = [] } = {}) {
+export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false, squadron = [], hires = [], repairs, broken = [], levels = {} } = {}) {
   const sim = createSim({
     seed, environment: 'belt', loadout: mergeLoadout({}), ship: flying(side, rank),
-    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival, repairs }, territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron, hires, yours: capitalPerks(broken) },
+    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival, repairs }, territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron, hires, yours: capitalPerks({ broken, levels }) },
   });
   sim.invincible = !mortal;
   return sim;

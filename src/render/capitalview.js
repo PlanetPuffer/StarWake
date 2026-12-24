@@ -1,7 +1,8 @@
 // Your capital ship in the hangar's Capital tab (docs/superpowers/specs/2026-12-23-capital-tab-design.md, §8), as a show
 // for the dock's preview to play (see preview.js): the game's own model of it lying still, seen from above its left side
 // with its nose to the left. What is broken is gone, dark and burning as a battle leaves it (see breach.js), on the side
-// seen; what is fixed is worked on for a moment by its crew, and its fire goes out.
+// seen; what is fixed is worked on for a moment by its crew, and its fire goes out. What is improved is built on it (see
+// capitallook.js), its lights out while its part is broken.
 import * as THREE from 'three';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { RAIDER_FINISH } from '../gen/palettes.js';
@@ -79,15 +80,16 @@ export function burningOf(cap, broken) {
 }
 
 /**
- * The ship of `design` with its `broken` parts, on screen: a show (`{ scene, camera, model, frame(dt, width, height),
+ * The ship of `design` with its `broken` parts, improved to `levels`, on screen: a show (`{ scene, camera, model, frame(dt, width, height),
  * dispose() }`, see preview.js), `model` what its places are measured on; and `mend(broken)`, those left broken now:
  * what was fixed is worked on and goes out. A part newly broken needs a new view: `mend` is false.
  * `compile(scene, camera)` readies its shaders.
  */
-export function createCapitalView({ design, broken, compile = () => {} }) {
+export function createCapitalView({ design, broken, levels = {}, compile = () => {} }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 1, 10000), model = new THREE.Group();
   scene.add(...previewLights(), model);
   const cap = shipOf(design), outline = outlineOf(cap.hull);
+  cap.improved = { levels, dark: broken };
   // What the ship's own drawing reads of a sector: this one ship, nobody by it, and the time.
   const sim = { time: 0, capitals: [cap], enemies: [], wing: [], finisher: null, ship: { side: cap.side }, player: { alive: false, side: cap.side, flight: { position: new THREE.Vector3(1e6, 0, 0) } } };
   const capitals = createCapitals(sim, model, null), palette = { ...cap.plan.partColors, ...(cap.plan.living ? { finish: 'flesh', glare: 0.4 } : RAIDER_FINISH) };
@@ -132,6 +134,7 @@ export function createCapitalView({ design, broken, compile = () => {} }) {
       sim.time += dt;
       if (fixedAt !== null && sim.time - fixedAt >= FIXING) {
         for (const part of cap.parts) part.mending = false;
+        capitals.setDark(cap.id, down);
         fixedAt = null;
       }
       draw();
