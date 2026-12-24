@@ -61,7 +61,7 @@ export function turret(k, side, [x, y, z], n, { out = 1, u = 1, name = `turret${
   k.move([x, y, z], (s) => ({ turn: [0, out * t(s).yaw, 0] }), () => { // hung under the belly, it turns about its own up (sim/pivots.js)
     if (side === 'compact') { // a round dome, a hoop at its foot
       k.drum([x, 0], (out > 0 ? [[0, 0.66, 'accent'], [0.12, 0.68, 'body'], [0.42, 0.58, 'body'], [0.66, 0.34, 'body'], [0.72, 0.001, 'body']] : [[-0.72, 0.001, 'body'], [-0.66, 0.34, 'body'], [-0.42, 0.58, 'body'], [-0.12, 0.68, 'accent'], [0, 0.66, 'accent']]).map(([h, r, p]) => [h * u, Math.max(r * u, 0.001), Math.max(r * u, 0.001), p]), { seg: 14, both: false, stand: [base + out * 0.14 * u, z] });
-    } else if (side === 'hegemony') { // a slab-sided house, its roof edged in bronze
+    } else if (side === 'hegemony') { // a slab-sided house, its roof edged in its trim
       k.box([1.3 * u, 0.56 * u, 1.35 * u], [x, y - out * 0.02 * u, z + 0.1 * u], { both: false, nose: [0.72, 0.8], cut: 0.12 * u });
       k.box([0.8 * u, 0.06 * u, 0.7 * u], [x, y + out * 0.28 * u, z + 0.2 * u], { both: false, paint: 'accent' });
     } else { // a rogue's: a bare mount behind a bent shield

@@ -2183,3 +2183,10 @@ it), and add new deferred findings here in the PR that defers them.
 - Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
   (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
 - An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.
+
+## The common enemy fighters (`enemy-looks-one`)
+
+- A kit ship's parts give new small arrays for their poses every frame (`shipkit/motion.js` `set`): 18 raiders make about
+  33 KB a frame, in 0.02 ms. Writing into kept vectors means changing every `move` of the kit, so it waits for a pass of its own.
+- A frigate's missiles leave the sim's racks, up to a unit from the drawn ones; joining them needs what bolts have (`joinOf`).
+- The snare's stripe (`src/render/snare.js`) is still the Hegemony's old bronze.

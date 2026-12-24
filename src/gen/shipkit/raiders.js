@@ -141,7 +141,7 @@ function rammer(k, side) {
     }, { far: true });
     engine(k, [0.27, 0, 1.68], 0.27, 0.27, 0.8, { long: 1.2 });
   } else if (side === 'hegemony') {
-    // A pair of jaws like an anvil, a bronze edge on each, standing open until it closes on you.
+    // A pair of jaws like an anvil, an edge of trim on each, standing open until it closes on you.
     const core = k.hull([[-1.0, 0.7, 0.4, 0.4], [0.2, 0.8, 0.5, 0.48], [1.05, 0.68, 0.4, 0.4]], { section: 'belt', paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['lamp', 'dark'] });
     for (const up of [1, -1]) k.move([0, up * 0.42, -0.1], (s) => ({ turn: [up * 0.26 * (1 - s.act), 0, 0] }), () => {
       const t = (a, b) => (up > 0 ? [a, b] : [b, a]);
@@ -190,7 +190,7 @@ function sniper(k, side) {
     k.move([0.2, 0, 0.7], (s) => ({ turn: [0, 0.95 * (1 - s.act), 0] }), () => k.wing([[0.2, 0, 0.55, 1.05, 0.07], [0.95, 0, 0.75, 1.0, 0.03]], { paint: 'accent' }), { far: true });
     engine(k, [0, 0, 1.95], 0.25, 0.25, 1.2, { long: 1.3 });
   } else if (side === 'hegemony') {
-    k.move([0, y, 0], runs, () => { // two rails, bronze clamps, the charge in the slot between them
+    k.move([0, y, 0], runs, () => { // two rails, clamps in its trim, the charge in the slot between them
       for (const dy of [0.15, -0.15]) k.box([0.17, 0.13, 3.2], [0, y + dy, -1.28], { cut: 0.03, paint: 'metal' });
       k.box([0.06, 0.12, 2.9], [0, y, -1.3], { paint: 'lamp', cut: 0 });
       for (const z of [-2.55, -1.85, -1.15]) k.box([0.3, 0.5, 0.17], [0, y, z], { paint: 'accent', cut: 0.04 });
@@ -501,7 +501,6 @@ const GUNS = {
   dart: { compact: [[0.15, -0.18, -0.6]], hegemony: [[0.16, -0.2, -0.65]], rogue: [[0.15, -0.2, -0.62]] },
   strafer: { compact: [[3.05, 0, -0.7]], hegemony: [[3.05, 0, -0.7]], rogue: [[3.05, 0, -0.7]] },
   sniper: { compact: [[0, -0.26, -2.9]], hegemony: [[0, -0.26, -2.9]], rogue: [[0, -0.26, -2.9]] },
-  frigate: { compact: [[1.8, 0.64, -1], [1.8, -0.64, -1]], hegemony: [[1.8, 0.31, -1], [1.8, -0.31, -1]], rogue: [[1.8, 0, -1]] },
 };
 /** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
 const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7 };

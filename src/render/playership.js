@@ -223,12 +223,11 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       }
       if (!plan.guns.some((g) => Math.hypot(g[0] - local.x, g[1] - local.y) < SAME_GUN)) return out.copy(local);
       let best = null, least = Infinity;
-      if (!shown) return out.copy(local);
-      for (const m of variants[shown].built.muzzles) {
+      for (const m of variants[shown]?.built.muzzles ?? []) {
         const d = (m[0] * scale - local.x) ** 2 + (m[1] * scale - local.y) ** 2;
         if (d < least) { least = d; best = m; }
       }
-      return out.fromArray(best).multiplyScalar(scale);
+      return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
     },
     /** Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. */
     lod(camera, heightPx) {

@@ -14,6 +14,7 @@ import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
+import { raidersAhead } from './raidersahead.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
@@ -826,7 +827,7 @@ export function createActors(sim, root) {
       }
       // Who is known to be coming too, so its arrival mid-fight finds its ship built.
       for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
-      wantRaiders([...sim.waves.flat(), ...(sim.mission?.attacks ?? []).flatMap((a) => a.groups), ...(sim.landing ? [{ role: 'dropship' }] : [])], sim.raiders);
+      wantRaiders(raidersAhead(sim, read), sim.raiders);
       for (let hurry = false; pending(hurry) > 0;) {
         buildSlices(BUILD_MS);
         hurry = yield;

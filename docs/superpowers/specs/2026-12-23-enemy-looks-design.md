@@ -248,13 +248,15 @@ Approved with the design; each pick below stands.
 | `src/gen/shipkit/raiderparts.js`, `raiders.js` | the mockup's drawings, moved: `drawRaider(kit, { role, side, abreast })`, `RAIDER_ROLES` |
 | `src/render/kitbuild.js` | `raiderOf(plan, builder)`, `raiderSpec(role, side, { abreast, growth })`, `wantRaiders(groups, holder)`: a shape is built once, near and far, and shared |
 | `src/render/raiderlook.js` | paint, fill, rings, and how the edge, lamps and glow rise with distance |
+| `src/render/raidersahead.js` | `raidersAhead(sim, opened)`: every raider a sector is known to bring |
 | `src/render/raidertells.js` | what each role's moving parts show, read off its `ai` |
 
-`playership.js` draws them beside your ships, with the same handle. `actors.js` asks for every raider of the sector's waves, an escort's attackers and a landing's dropships as the sector is made, so they are built in the jump; whatever is not planned starts as its far version.
+`playership.js` draws them beside your ships, with the same handle. `actors.js` asks for every raider known to come as the sector is made (its waves, an escort's attackers, a landing's dropships, a battle's fleets, a raided capital's scramble, a boss's or a relay's darts), so they are built in the jump; whatever else comes starts as its far version.
 
 What differs from the design:
 
-- **The Hegemony's bands are orange** (`sidepaints.js`), not bronze: the owner's word on the ships you fly, for its raiders too.
+- **The Hegemony's bands are orange**, not bronze: the owner's word on the ships you fly, for its raiders too. `sidepaints.js` takes two of the three paints your own Hegemony ships wear (`palettes.js` `wornPaints`). It is clear of the hostile red and the amber type colour; the orange of the lamps on what fires missiles and mines is nearer.
+- **A frigate's missiles leave the sim's racks**, up to about a unit from the drawn ones: every other gun is drawn where it fires.
 - **A rogue wears one to three rings**, by its bounty, as its plan has them; the drawings had one. Far off they are one, to stay in the budget.
 - **A gunboat with its deck turrets abreast** has a wider Compact deck; a belly turret turns the way the sim turns it, which the mockup had mirrored.
 - **The far version comes in by size on screen** (80 pixels across, as your ships'), not at 120 off: on a screen 1,440 pixels high a dart's from about 50 off, a gunboat's from about 140.

@@ -1,8 +1,9 @@
 // What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
-import { MINE_GAP } from '../sim/ai.js';
+import { MINE_GAP, ROLE_STATS } from '../sim/ai.js';
 
 const COMES = 0.8;     // a ship flying with no raider's mind (one of your wing) has its guns out this long after a shot (s)
+const RESTS = ROLE_STATS.sniper.lance.rest[0] - 0.1; // only a shot has a sniper wait this long or more (s), a frame of it gone
 const LIDS = 1.2;      // a frigate's lids lift over this long before it can launch (s)
 const ROLL = 0.5;      // a minelayer's next mine rolls up at this share of the way a second once a pass is over
 const LAND_FROM = 150, LANDED = 60; // a dropship's engines stand on end, its legs and ramp down, between these heights over the ground…
@@ -20,7 +21,7 @@ const TELLS = {
   rammer(out, { ship }) { out.act = ship.ai?.charge ?? 0; },
   sniper(out, { ship, own }, sim, since, dt, kick) { // its barrel runs out as it charges, and is thrown back by the shot
     const { ai } = ship, aims = ai?.mode === 'aim';
-    if (own.locked && !aims) own.loosed = sim.time;
+    if (own.locked && !aims && ai.timer >= RESTS) own.loosed = sim.time; // stunned or blind, it lost its aim and did not shoot
     own.locked = aims && ai.locked;
     out.act = aims ? ai.charge : 0;
     out.kick = kick(sim.time - (own.loosed ?? -Infinity));

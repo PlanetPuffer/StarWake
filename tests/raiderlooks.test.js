@@ -21,7 +21,9 @@ import { createActors } from '../src/render/actors.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { get, isKitPlan, kitScale, peek, pending, raiderSpec, specOf } from '../src/render/kitbuild.js';
 import { raiderLook, raiderPaints } from '../src/render/raiderlook.js';
+import { raidersAhead } from '../src/render/raidersahead.js';
 import { raiderTell } from '../src/render/raidertells.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 
 stubCanvas();
 const drawn = [];
@@ -117,8 +119,9 @@ test('its paint is its builder’s, its lamps its type’s; a dark one is lifted
   for (const role of RAIDER_ROLES) for (const side of RAIDER_SIDES) for (let seed = 0; seed < 6; seed++) {
     const palette = pickSidePalette(createRng(seed), side, role), { paints, dark } = raiderPaints(palette);
     assert.equal(paints.lamp.getHex(), new THREE.Color(palette.glow).getHex());
-    assert.equal(dark, luminance(paints.body) < 0.2 && dark, `${side} ${role}`);
-    assert.ok(luminance(paints.body) > (side === 'rogue' ? 0.02 : 0.05), `${side} ${role}: ${luminance(paints.body)}`);
+    assert.equal(dark, side !== 'compact', `${side} ${role}`);
+    if (dark) for (const [slot, least] of [['body', 1.05], ['dark', 1.5]]) assert.ok(luminance(paints[slot]) > luminance(new THREE.Color(palette[slot])) * least, `${side} ${role}: its ${slot} no lighter than its paint`);
+    assert.equal(shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0].material.userData.u.uFill.value, dark ? 0.3 : 0.12, 'the share of its paint it gives off');
     if (!dark) assert.deepEqual(paints.accent.toArray(), new THREE.Color(palette.accent).toArray());
   }
 });
@@ -169,9 +172,13 @@ test('what its moving parts tell: each by what the sim says it is about to do', 
   assert.equal(act('rammer', { charge: 0.4 }), 0.4);
   assert.deepEqual([act('frigate', { timer: 4 }), act('frigate', { timer: 0.6 }), act('frigate', { timer: -2 })], [0, 0.5, 1]);
   const sniper = { mode: 'aim', charge: 0.5, locked: false };
-  const shots = told(flying('sniper', sniper), sim, { steps: 4, each: (i) => { if (i === 1) Object.assign(sniper, { locked: true, charge: 1 }); if (i === 2) Object.assign(sniper, { mode: 'move', charge: 0, locked: false }); } });
+  const shots = told(flying('sniper', sniper), sim, { steps: 4, each: (i) => { if (i === 1) Object.assign(sniper, { locked: true, charge: 1 }); if (i === 2) Object.assign(sniper, { mode: 'move', charge: 0, locked: false, timer: ROLE_STATS.sniper.lance.rest[0] - DT }); } });
   assert.deepEqual(shots.map((s) => s.act), [0.5, 1, 0, 0]);
   assert.ok(shots[1].kick === 0 && shots[2].kick === 1 && shots[3].kick > 0, 'thrown back as it looses');
+  for (const [why, timer] of [['stunned', -0.1], ['its sight of you lost', 1]]) {
+    const ai = { mode: 'aim', charge: 0.9, locked: true, timer: -0.1 };
+    assert.equal(told(flying('sniper', ai), sim, { steps: 3, each: (i) => { if (i === 1) Object.assign(ai, { mode: 'move', charge: 0, locked: false, timer }); } }).at(-1).kick, 0, `${why}, it did not shoot`);
+  }
   const layer = { mode: 'lay', gap: 0.9 };
   const mines = told(flying('minelayer', layer), sim, { steps: 200, each: (i) => { layer.gap = i < 120 ? 0.9 - ((i * DT) % 0.9) : 0; layer.mode = i < 120 ? 'lay' : 'run'; } });
   for (let i = 1; i < mines.length; i++) assert.ok(mines[i].spin >= mines[i - 1].spin - 1e-9, `its mines run back at ${i}`);
@@ -201,6 +208,17 @@ test('the raiders a sector brings are built before they come: near and far, a gu
     gunboat: raiderSpec('gunboat', 'rogue'), 'gunboat abreast': raiderSpec('gunboat', 'rogue', { abreast: true }), 'a fusion’s host': raiderSpec('dart', 'compact', { growth: true }),
     'the holder’s': raiderSpec('rammer', 'hegemony'), 'an escort’s attackers': raiderSpec('minelayer', 'rogue'),
   })) for (const fine of [true, false]) assert.ok(peek(spec, fine), `${name}: not built ${fine ? 'near' : 'far'}`);
+});
+
+test('a battle’s fleets, a raided capital’s scramble and a boss’s fighters are known from the first step', () => {
+  const sim = { waves: [], raiders: 'rogue', ship: { side: 'compact' } }, of = (...events) => raidersAhead(sim, events).map((g) => `${g.host ?? g.side ?? sim.raiders} ${g.role}${g.host ? ' grown' : ''}`);
+  assert.deepEqual(of(), ['rogue dart']);
+  const battle = of({ type: 'battleOpen' });
+  for (const side of ['compact', 'hegemony']) for (const role of ['dart', 'strafer', 'frigate', 'gunboat']) assert.ok(battle.includes(`${side} ${role}`), `${side} ${role}`);
+  const raid = of({ type: 'capitalRaid', side: 'hegemony' });
+  for (const role of ['strafer', 'dart', 'minelayer', 'sniper']) assert.ok(raid.includes(`hegemony ${role}`), role);
+  const ark = of({ type: 'capitalRaid', side: 'bloom' });
+  for (const role of ['strafer', 'dart']) assert.ok(ark.includes(`hegemony ${role} grown`), `a fusion ${role}`);
 });
 
 test('only what draws it is new: every raider’s plan says who built it, and a creature or a ship of the odd kind is none of these', () => {
