@@ -54,7 +54,7 @@ export function createKit({ fine = true } = {}) {
     if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
     tris.push({ p: here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c], uv, slot: slotOf(slot), hot, part, round });
   };
-  /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both` ('left': only that). */
+  /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both`. */
   const put = (list, both, map = (p) => p, ends = [], wound = 0) => {
     const mid = [0, 1, 2].map((k) => list.reduce((s, t) => s + t[0][k] + t[1][k] + t[2][k], 0) / (3 * list.length));
     const out = ([a, b, c]) => { const [u, v, w] = [sub(a, mid), sub(b, mid), sub(c, mid)], n = cross(v, w); return u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; };
@@ -62,7 +62,7 @@ export function createKit({ fine = true } = {}) {
     const faced = (wound || list.reduce((s, t) => s + out(t), 0)) < 0 ? list.map(turned) : list;
     for (const [a, b, c, slot, uv, hot] of [...faced, ...ends.map((t) => (out(t) < 0 ? turned(t) : t))]) {
       const [A, B, C] = [map(a), map(b), map(c)];
-      if (both !== 'left') tri(A, B, C, slot, uv, hot);
+      tri(A, B, C, slot, uv, hot);
       if (both) { const m = ([x, y, z]) => [-x, y, z]; tri(m(A), m(C), m(B), slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]], here ? on : twin(on)); }
     }
   };
@@ -214,7 +214,7 @@ export function createKit({ fine = true } = {}) {
    * An engine's bell whose mouth is at `z`: a collar, petals drawn in to a lip, and a throat you look down with its fire
    * at the bottom. `w`, `h` its half width and height; `ring` its shape. Its flame leaves from just inside the lip.
    */
-  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16, vanes = [0.5, 2.59, 4.71] } = {}) {
+  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16 } = {}) {
     const m = Math.min(w, h), l = m * long, lip = ring === 'round' ? 0.86 : 0.9, wall = m * 0.12;
     const at = (zz, k, paint, hot) => [zz, w * k, h * k, paint, hot], inn = (zz, k, paint, hot) => [zz, Math.max(0.001, w * k - wall), Math.max(0.001, h * k - wall), paint, hot];
     drum([x, y], [at(z - l * 1.25, 0.8, collar), at(z - l * 1.25, 1.04, collar), at(z - l * 0.78, 1.04, collar), at(z - l * 0.72, 0.9, collar)], { ring, seg, both });
@@ -230,7 +230,7 @@ export function createKit({ fine = true } = {}) {
         const f = z - m * depth * 0.62, pw = w * lip - wall, ph = h * lip - wall;
         if (ring !== 'round') for (const dy of [-0.34, 0.34]) box([pw * 1.96, m * 0.09, m * 0.24], [x, y + ph * dy, f], { paint: 'soot', both, cut: 0 }); // or slats, across a flat mouth
         else drum([x, y], [[f - m * 0.3, pw * 0.3, ph * 0.3, 'soot'], [f, pw * 0.3, ph * 0.3, 'soot'], [f + m * 0.16, 0.001, 0.001, 'soot']], { ring, seg: 10, both });
-        for (const a of ring === 'round' ? vanes : []) box([pw * 0.72, m * 0.07, m * 0.1], [x + Math.cos(a) * pw * 0.62, y + Math.sin(a) * ph * 0.62, f], { paint: 'soot', rot: [0, 0, a], both, cut: 0 });
+        for (const a of ring === 'round' ? [0.5, 2.59, 4.71] : []) box([pw * 0.72, m * 0.07, m * 0.1], [x + Math.cos(a) * pw * 0.62, y + Math.sin(a) * ph * 0.62, f], { paint: 'soot', rot: [0, 0, a], both, cut: 0 });
       });
     });
   }

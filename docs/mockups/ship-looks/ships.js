@@ -32,64 +32,32 @@ export function overgrow(k, spots, rng) {
 }
 
 /**
- * The Wayfarer, the ship you start in: a pod slung between two engine booms, the booms' fins joined over its tail by a
- * tailplane in the side's colour, so from behind it is a goalpost round two fires. A bush plane's shape: honest, easy
- * to mend, one cowling panel off another ship. Its own motion: the pod's stern splits open, top and bottom, as a brake.
+ * The Wayfarer: a swallow. A round cabin at the front of a thick body, two canards by the nose, and its width at the stern:
+ * a broad forked tail with its tips turned down, its guns in the tail's leading edge, and across the back of it one wide,
+ * thin fire. Its own motion: the canards fold back at speed, and the lips round the fire open to brake, the lower one wide, the upper a little, since racks stand behind it.
  */
 function wayfarer(k) {
-  const pod = k.hull([
-    [-2.14, 0.13, 0.09, 0.1, 0, -0.17], [-1.98, 0.22, 0.15, 0.16, 0, -0.16], [-1.2, 0.4, 0.28, 0.3, 0, -0.07], [-0.3, 0.5, 0.4, 0.38, 0, 0],
-    [0.7, 0.5, 0.42, 0.38, 0, 0], [0.98, 0.47, 0.4, 0.34, 0, 0.01],
-  ], { section: 'fold', paint: (z, s) => (z < -1.98 || s > 4 ? 'dark' : 'body'), cuts: [-1.72], ends: ['dark', 'soot'] });
-  k.plate(pod, [-1.9, -1.62], [-3.4, 3.4], { rise: 0.012, paint: 'accent' }); // the nose band
-  canopy(k, [[-1.55, 0.1, 0.05, 0.1, 0, 0.12], [-1.15, 0.27, 0.27, 0.12, 0, 0.18], [-0.6, 0.31, 0.36, 0.12, 0, 0.25], [-0.05, 0.22, 0.2, 0.12, 0, 0.32]], [-1.18, -0.62]);
-  // Behind it the spine: an air scoop, louvres.
-  k.hull([[-0.12, 0.2, 0.12, 0.1, 0, 0.42], [0.02, 0.24, 0.17, 0.1, 0, 0.42], [0.6, 0.22, 0.13, 0.1, 0, 0.42], [0.96, 0.12, 0.03, 0.1, 0, 0.4]], { section: 'block', ends: ['soot', 'body'] });
-  vents(k, pod, [0.35, 0.9], [1.12, 1.9], 5, { both: true });
-  // The stern, two halves that open on the brake; within, a ram and a lamp.
-  k.hull([[0.9, 0.36, 0.27, 0.24, 0, 0.02], [1.2, 0.3, 0.2, 0.18, 0, 0.02]], { section: 'block', paint: 'soot' });
-  k.box([0.3, 0.05, 0.05], [0, 0.03, 1.21], { paint: 'lamp', both: false });
-  for (const up of [1, -1]) k.move([0, 0.02 + up * 0.36, 0.98], (s) => ({ turn: [-up * 0.95 * s.brake, 0, 0] }), () => {
-    const t = up > 0 ? 0.385 : 0.005, b = up > 0 ? 0.005 : 0.325, t1 = up > 0 ? 0.24 : 0.005, b1 = up > 0 ? 0.005 : 0.2;
-    k.hull([[0.985, 0.46, t, b, 0, 0.02], [1.38, 0.34, t1, b1, 0, 0.03], [1.42, 0.3, t1 * 0.8, b1 * 0.8, 0, 0.03]], { section: 'block', paint: up > 0 ? 'body' : 'dark' });
-    if (up > 0) k.box([0.34, 0.04, 0.2], [0, 0.35, 1.16], { paint: 'accent', both: false, rot: [0.35, 0, 0] });
-  });
-  // A dark belly pack, the retracted skids along it.
-  k.box([0.5, 0.16, 1.8], [0, -0.42, 0.05], { paint: 'dark', nose: [0.5, 0.6], both: false });
-  k.box([0.07, 0.07, 1.5], [0.31, -0.42, 0.1], { paint: 'metal' });
-  // The wing: a thick bridge from pod to boom, then a plain, slightly drooped panel out to its gun and its tip.
-  k.wing([[0.4, -0.02, -0.62, 0.78, 0.26], [0.8, 0.0, -0.5, 0.82, 0.24]]);
-  const outer = k.wing([[1.2, 0.02, -0.42, 0.62, 0.2], [1.98, -0.06, -0.14, 0.56, 0.14], [2.24, -0.09, -0.05, 0.7, 0.12], [2.5, -0.115, 0.06, 0.66, 0.07]], { paint: (i) => (i === 2 ? 'accent' : 'body') });
-  flap(k, [[1.36, 0.01, 0.58, 0.98, 0.13], [1.95, -0.055, 0.52, 0.88, 0.1]], (s) => -0.55 * s.roll - 0.2 * s.pitch, { paint: 'dark' });
-  k.box([0.16, 0.2, 0.5], [2.11, -0.08, 0.2], { paint: 'dark' }); // the gun's clamp, round the wing
-  // The booms: an engine in each, its intake ahead of the wing.
-  const bx = 0.98, by = 0.06, boom = k.hull([[-0.86, 0.29, 0.29, 0.29, bx, by], [-0.74, 0.35, 0.35, 0.35, bx, by], [0.1, 0.39, 0.39, 0.39, bx, by], [1.2, 0.385, 0.385, 0.385, bx, by], [1.78, 0.36, 0.36, 0.36, bx, by]],
-    { section: 'round', smooth: true, steps: 3, both: true, paint: (z) => (z < -0.74 ? 'accent' : 'body'), ends: [null, 'dark'] });
-  k.drum([bx, by], [[-0.8, 0.001, 0.001, 'metal'], [-0.62, 0.11, 0.11, 'soot'], [-0.62, 0.2, 0.2, 'soot'], [-0.88, 0.25, 0.25, 'accent'], [-0.86, 0.29, 0.29]], { seg: 16 });
-  for (const z of [0.42, 1.16]) for (const s of [[0, 8], [-8, 0]]) k.plate(boom, [z, z + 0.05], s, { rise: 0.012, paint: 'dark', both: true });
-  k.plate(boom, [-0.32, 0.4], [-1.2, 3.4], { rise: 0.02, paint: 'patch', both: 'left' }); // the panel that came off another ship
-  k.plate(boom, [0.5, 1.1], [2.2, 3.7], { rise: 0.02, paint: 'dark', both: true });
-  k.bell([bx, by, 2.26], 0.4, 0.4, { collar: 'dark', long: 1.15 });
-  // The tail: a fin up from each boom with its rudder, the tailplane across their heads, tilting whole.
-  const top = 0.86;
-  k.fin([[-0.1, -0.16], [0.36, 0.22], [top - 0.42, 0.36], [top - 0.42, 0.62], [-0.1, 0.62]], 0.1, [bx, 0.44, 0.98], 0, { paint: 'accent' });
-  k.move([bx, 0.6, 1.6], (s) => ({ turn: [0, 0.5 * s.yaw, 0] }), () => k.fin([[-0.02, 0.63], [top - 0.46, 0.63], [top - 0.46, 0.9], [-0.02, 0.86]], 0.07, [bx, 0.44, 0.98], 0, { paint: 'dark' }));
-  k.move([0, top, 1.46], (s) => ({ turn: [-0.42 * s.pitch, 0, 0] }), () => {
-    k.wing([[0, top, 1.28, 1.8, 0.1], [bx + 0.02, top, 1.28, 1.86, 0.1], [bx + 0.24, top + 0.02, 1.46, 1.82, 0.05]], { paint: (i, c) => (c > 0.75 ? 'dark' : 'accent') });
-  }, { name: 'tailplane' });
-  k.detail(() => {
-    k.box([0.14, 0.1, 0.34], [bx, top, 1.44], { paint: 'dark' }); // the tailplane's hinges
-    k.rod([-0.3, 0.36, 0.1], [-0.34, 0.86, 0.28], 0.014, { r1: 0.006, paint: 'metal' }); // its aerial, on one side only
-  });
-  const unit = 0.75;
+  const body = k.hull([[-2.42, 0.1, 0.07, 0.09, 0, -0.1], [-2.24, 0.2, 0.14, 0.16, 0, -0.09], [-1.4, 0.38, 0.28, 0.3, 0, -0.03], [-0.4, 0.48, 0.38, 0.36, 0, 0], [0.8, 0.5, 0.36, 0.32, 0, 0], [1.75, 0.5, 0.2, 0.18, 0, 0]], { section: 'fold', paint: (z, s) => (z < -2.24 || s > 4 ? 'dark' : 'body'), cuts: [-1.98], ends: ['dark', 'dark'] });
+  k.plate(body, [-2.14, -1.88], [-3.4, 3.4], { rise: 0.012, paint: 'accent' });
+  canopy(k, [[-1.75, 0.1, 0.05, 0.1, 0, 0.14], [-1.35, 0.26, 0.26, 0.12, 0, 0.2], [-0.8, 0.3, 0.34, 0.12, 0, 0.25], [-0.2, 0.2, 0.18, 0.12, 0, 0.32]], [-1.38, -0.82]);
+  k.plate(body, [0.0, 0.22], [-1.6, 1.6], { rise: 0.02, paint: 'accent' });
+  vents(k, body, [1.2, 1.6], [-0.9, 0.9], 4);
+  // Intakes in the shoulders, their lips in the side's colour.
+  k.hull([[-0.72, 0.12, 0.2, 0.18, 0.5, -0.04], [-0.56, 0.17, 0.24, 0.22, 0.52, -0.04], [0.6, 0.24, 0.22, 0.2, 0.58, -0.02], [1.4, 0.24, 0.1, 0.1, 0.66, 0]], { section: 'block', both: true, ends: ['soot', 'body'], paint: (z) => (z < -0.56 ? 'accent' : 'body') });
+  const span = [[0.3, 0, -0.75, 1.72, 0.4], [0.95, 0, -0.1, 1.72, 0.34], [1.72, -0.03, 0.5, 1.78, 0.2]];
+  const tail = k.wing(span, { paint: (i, c) => (c < 0.1 ? 'dark' : 'body') });
+  k.wing([[1.71, -0.03, 0.49, 1.78, 0.2], [2.16, -0.36, 0.8, 1.86, 0.11], [2.36, -0.54, 1.02, 1.56, 0.05]], { paint: (i, c) => (i === 1 || c > 0.8 ? 'accent' : 'body') });
+  flap(k, [[1.12, 0, 1.68, 2.02, 0.16], [1.68, -0.02, 1.74, 2.04, 0.12]], (s) => -0.5 * s.roll - 0.2 * s.pitch, { paint: 'dark' });
+  k.hull([[0.8, 0.96, 0.12, 0.12, 0, 0], [1.3, 0.98, 0.19, 0.18, 0, 0], [1.78, 0.95, 0.175, 0.165, 0, 0]], { section: 'block', paint: 'dark', ends: [null, 'soot'] });
+  k.bell([0, 0, 2.08], 0.86, 0.155, { ring: 'slot', both: false, long: 2.2, depth: 1.6, collar: 'dark', lean: 0.1, open: 0.25 });
+  for (const up of [1, -1]) k.move([0, up * 0.2, 1.36], (s) => ({ turn: [-up * ((up > 0 ? 0.2 : 0.9) * s.brake + 0.1 * s.boost) - 0.2 * s.pitch, 0, 0] }), () => k.box([1.84, 0.05, 0.58], [0, up * 0.205, 1.65], { both: false, paint: up > 0 ? 'body' : 'dark', cut: 0.018, tail: [0.94, 1] }));
+  k.fin([[0, 0], [0.5, 0.5], [0.5, 0.84], [0, 0.76]], 0.09, [0.92, 0.12, 0.9], 0.24, { paint: 'body' });
+  k.move([0.98, 0.3, 1.64], (s) => ({ turn: [0, 0.4 * s.yaw, 0] }), () => k.fin([[0.05, 0.76], [0.49, 0.85], [0.49, 1.04], [0.05, 0.98]], 0.07, [0.92, 0.12, 0.9], 0.24, { paint: 'accent' }));
+  k.move([0.38, -0.14, -1.5], (s) => ({ turn: [-0.3 * s.pitch + 0.5 * s.brake, 0.4 - 0.8 * Math.max(0, s.speed * 0.5 + s.boost * 0.5 - s.brake), 0] }), () => k.wing([[0.26, -0.13, -1.8, -1.22, 0.12], [1.08, -0.18, -1.38, -1.08, 0.05]], { paint: (i, c) => (c > 0.7 ? 'accent' : 'body') }), { name: 'canard', far: true });
   return {
-    flame: 1.13, guns: [{ at: [2.11, -0.08, -0.66], u: 0.78 }],
-    secondary: [{ at: outer(1.56, 0.42), u: 0.62, pair: true }, { at: [0, 0.55, 0.42], u: 0.62 }, { at: [0, -0.49, 0.72], u: 0.62, dir: -1 }],
-    hardpoints: {
-      unit,
-      shield: { tip: outer(1.86, 0.45), edge: [outer(1.3, 0.12), outer(1.95, 0.12)], flank: { at: [0.5, 0, 0.1], h: 0.3, d: 0.5, yaw: 0 }, collar: { at: [0, 0, 0.92], hw: 0.5, hh: 0.42 } },
-      module: [-1, 1].map((s) => ({ at: [s * bx, by + 0.38, 0.25], dir: 1 })),
-    },
+    flame: 1.13, guns: [{ at: [1.79, 0.0, -0.12], u: 0.68 }],
+    secondary: [{ at: tail(1.25, 0.3), u: 0.48, pair: true, low: 0.75, flare: 0.04 }, { at: [0, 0.35, 0.68], u: 0.6 }, { at: [0.71, 0.19, 0.95], u: 0.42, pair: true, low: 0.7, flare: 0.02 }],
+    hardpoints: { unit: 0.75, shield: { tip: tail(1.6, 0.5), edge: [tail(0.7, 0.12), tail(1.5, 0.12)], flank: { at: [0.5, 0, 0.3], h: 0.3, d: 0.5, yaw: 0 }, collar: { at: [0, 0, 0.9], hw: 0.5, hh: 0.36 } }, module: [-1, 1].map((s) => ({ at: [s * 0.55, 0.2, -0.22], dir: 1 })) },
   };
 }
 
@@ -208,81 +176,6 @@ function interceptor(k) {
       unit: 0.49,
       shield: { tip: on(1.7, 0.4), edge: [on(1.2, 0.1), on(1.8, 0.1)], flank: { at: [0.5, 0, 0.5], h: 0.12, d: 0.5, yaw: 0 }, collar: { at: [0, 0, 1.3], hw: 0.5, hh: 0.28 } },
       module: [-1, 1].map((s) => ({ at: [s * 0.24, 0.2, 0.2], dir: 1 })),
-    },
-  };
-}
-
-/**
- * The fork, drawn as an Interceptor and not chosen; kept while the owner decides whether it replaces another ship. Two long spars, thin as knives and tall as fins, reach forward either
- * side of nothing; behind the gap the pilot sits on the nose of the one great engine that runs through the middle. The
- * guns fire out of the spars' points. Its own motion: the spars close on the engine at speed and stand open to brake.
- */
-function fork(k) {
-  // The engine, its nose the cabin.
-  const body = k.hull([[-1.2, 0.012, 0.012, 0.012, 0, -0.02], [-0.6, 0.16, 0.16, 0.15, 0, 0], [0.1, 0.29, 0.3, 0.27, 0, 0], [0.9, 0.36, 0.36, 0.35, 0, 0], [1.6, 0.38, 0.38, 0.38, 0, 0]], { section: 'round', smooth: true, steps: 4, paint: (z, s) => (Math.abs(s) > 5 ? 'dark' : 'body'), ends: ['dark', 'dark'] });
-  canopy(k, [[-0.78, 0.04, 0.03, 0.05, 0, 0.07], [-0.45, 0.14, 0.15, 0.08, 0, 0.13], [-0.05, 0.15, 0.17, 0.08, 0, 0.18], [0.45, 0.06, 0.06, 0.08, 0, 0.28]], [-0.4], { w: 0.025 });
-  for (const z of [0.55, 1.22]) k.plate(body, [z, z + 0.07], [-8, 8], { rise: 0.012, paint: 'dark' });
-  k.drum([0, 0], [[1.36, 0.38, 0.38, 'dark'], [1.4, 0.42, 0.42, 'dark'], [1.64, 0.42, 0.42, 'dark'], [1.68, 0.38, 0.38, 'dark']], { both: false });
-  k.bell([0, 0, 2.38], 0.42, 0.42, { both: false, long: 1.5, depth: 1, seg: 24, collar: 'dark', vanes: [0.52, 1.57, 2.62, 3.67, 4.71, 5.76] });
-  // The arms: two flat wings that carry each spar, their back edges its elevons.
-  const px = 0.84, lean = 0.3;
-  k.wing([[0.2, 0, 0.0, 1.35, 0.17], [0.62, 0.0, 0.18, 1.3, 0.13]], { paint: (i, c) => (c < 0.2 ? 'dark' : 'body') });
-  // A spar: a knife on its edge, leaning in at the top, the gun's barrels through its point.
-  const spar = (rows, o) => k.hull(rows.map(([z, w, t, b, dy = 0]) => [z, w, t, b, px, dy]), { rot: [0, 0, lean], pivot: [px, 0, 0], both: true, ...o });
-  let arm;
-  k.move([0.6, 0, 0.75], (s) => ({ slide: [0.12 * s.brake - 0.17 * Math.max(0, s.speed * 0.4 + s.boost * 0.6 - s.brake), 0, 0], turn: [-0.05 * s.roll, 0.09 * s.brake, 0] }), (part) => {
-    arm = part;
-    k.wing([[0.5, 0, 0.26, 1.2, 0.1], [0.86, 0, 0.26, 1.2, 0.1]], { paint: 'dark' });
-    const h = spar([[-1.72, 0.13, 0.13, 0.13, -0.05], [-1.2, 0.16, 0.2, 0.2, -0.03], [-0.4, 0.16, 0.28, 0.28, 0], [0.9, 0.14, 0.36, 0.38, 0], [1.72, 0.09, 0.5, 0.52, 0], [2.06, 0.04, 0.52, 0.56, 0]],
-      { section: [[0, 1], [0.35, 0.96], [1, 0.3], [1, -0.3], [0.35, -0.96], [0, -1]], paint: (z, s) => (z > 1.72 ? 'accent' : 'body'), ends: ['dark', 'accent'] });
-    k.plate(h, [-0.1, 0.75], [1.2, 2.8], { rise: 0.012, paint: 'patch', both: true });
-    k.plate(h, [-0.98, -0.88], [0, 5], { rise: 0.01, paint: 'accent', both: true });
-    k.detail(() => k.plate(h, [1.0, 1.5], [2.1, 2.9], { rise: 0.012, paint: 'dark', both: true }));
-    k.move([px, 0, 1.94], (s) => ({ turn: [-0.35 * s.pitch - 0.3 * s.roll, 0.55 * s.brake + 0.2 * s.yaw, 0] }), () => k.wing([[px + 0.08, 0.02, 1.0, 1.7, 0.07], [px + 0.62, -0.08, 1.5, 1.86, 0.03]], { paint: (i, c) => (c > 0.7 ? 'accent' : 'body') }));
-  }, { name: 'spar', far: true });
-  const top = (z, y) => [px - Math.sin(lean) * y, Math.cos(lean) * y, z];
-  return {
-    flame: 1, guns: [{ at: [px, -0.05, -2.26], u: 0.46, on: arm, foot: 0.4 }],
-    secondary: [{ at: top(0.35, 0.28), u: 0.38, pair: true, on: arm, foot: 0.5 }, { at: [0, 0.32, 0.86], u: 0.42, foot: 0.4 }, { at: [px + 0.24, 0.06, 1.2], u: 0.32, pair: true, on: arm }],
-    hardpoints: {
-      unit: 0.49,
-      shield: { tip: top(-0.4, 0.27), edge: [top(-1.2, 0.18), top(0.6, 0.3)], flank: { at: [px + 0.15, 0, 0.2], h: 0.22, d: 0.6, yaw: 0 }, collar: { at: [0, 0, 1.1], hw: 0.4, hh: 0.4 } },
-      module: [-1, 1].map((s) => ({ at: [s * 0.5, 0.07, 0.8], dir: 1 })),
-    },
-  };
-}
-
-/**
- * The swallow, drawn as an Interceptor and not chosen; kept while the owner decides whether it replaces another ship. A needle of a body, two canards near its nose, and all its width at the
- * stern: a flat, forked tail with its tips turned down, and across the whole of it one wide, thin fire. Its own motion:
- * the canards fold back along the nose at speed and stand up square to brake.
- */
-function swallow(k) {
-  const body = k.hull([[-2.5, 0.015, 0.015, 0.015, 0, -0.03], [-1.9, 0.09, 0.09, 0.08, 0, -0.02], [-1.0, 0.19, 0.2, 0.17, 0, 0], [0.0, 0.25, 0.26, 0.21, 0, 0], [0.9, 0.3, 0.22, 0.18, 0, 0], [1.6, 0.36, 0.1, 0.1, 0, 0]], { section: 'fold', paint: (z, s) => (s > 4 ? 'dark' : z < -2.05 ? 'metal' : 'body'), cuts: [-2.05], ends: ['dark', 'dark'] });
-  k.plate(body, [-1.98, -1.86], [-6, 6], { rise: 0.01, paint: 'accent' });
-  canopy(k, [[-1.4, 0.03, 0.02, 0.06, 0, 0.12], [-0.95, 0.12, 0.13, 0.08, 0, 0.16], [-0.5, 0.13, 0.14, 0.08, 0, 0.19], [0.0, 0.05, 0.04, 0.08, 0, 0.24]], [-0.92], { w: 0.025 });
-  k.plate(body, [0.05, 1.25], [-0.8, 0.8], { rise: 0.03, paint: 'accent' });
-  // Intakes along its flanks, long and shut to a slit.
-  k.hull([[-0.25, 0.05, 0.12, 0.1, 0.25, -0.02], [-0.12, 0.08, 0.14, 0.12, 0.27, -0.02], [0.6, 0.14, 0.13, 0.12, 0.32, -0.01], [1.2, 0.16, 0.06, 0.08, 0.4, 0]], { section: 'block', both: true, ends: ['soot', 'body'] });
-  // The tail: thick at the root where the engine lies in it, forked, its tips turned down.
-  const span = [[0.2, 0, -0.3, 1.64, 0.26], [0.8, 0, 0.36, 1.64, 0.22], [1.26, -0.02, 0.78, 1.7, 0.12]];
-  const tail = k.wing(span, { paint: (i, c) => (c < 0.12 ? 'dark' : 'body') });
-  k.wing([[1.25, -0.02, 0.77, 1.7, 0.12], [1.66, -0.34, 1.1, 1.86, 0.06], [1.79, -0.46, 1.26, 1.72, 0.03]], { paint: (i, c) => (i === 1 || c > 0.8 ? 'accent' : 'body') });
-  // One fire, right across it, under a lip that lifts to boost and drops to brake.
-  k.hull([[0.85, 0.78, 0.08, 0.08, 0, 0], [1.25, 0.8, 0.15, 0.14, 0, 0], [1.65, 0.78, 0.14, 0.13, 0, 0]], { section: 'block', paint: 'dark', ends: [null, 'soot'] });
-  k.bell([0, 0, 1.89], 0.72, 0.125, { ring: 'slot', both: false, long: 2.2, depth: 1.8, collar: 'dark', lean: 0.1, open: 0.25 });
-  for (const up of [1, -1]) k.move([0, up * 0.16, 1.27], (s) => ({ turn: [-up * (0.7 * s.brake + 0.1 * s.boost) - 0.2 * s.pitch, 0, 0] }), () => k.box([1.5, 0.04, 0.52], [0, up * 0.165, 1.53], { both: false, paint: up > 0 ? 'body' : 'dark', cut: 0.012, tail: [0.94, 1] }));
-  // A low fin either side of the fire, and the canards.
-  k.fin([[0, 0], [0.4, 0.5], [0.4, 0.78], [0, 0.72]], 0.05, [0.88, 0.08, 0.95], 0.35, { paint: 'body' });
-  k.move([0.96, 0.2, 1.63], (s) => ({ turn: [0, 0.4 * s.yaw, 0] }), () => k.fin([[0.05, 0.72], [0.39, 0.79], [0.39, 0.92], [0.05, 0.88]], 0.04, [0.88, 0.08, 0.95], 0.35, { paint: 'accent' }));
-  k.move([0.2, 0.0, -1.0], (s) => ({ turn: [-0.35 * s.pitch + 0.9 * s.brake, 0.62 - 1.2 * Math.max(0, s.speed * 0.5 + s.boost * 0.5 - s.brake), 0] }), () => k.wing([[0.14, 0.0, -1.24, -0.74, 0.07], [0.86, 0.03, -0.86, -0.62, 0.03]], { paint: (i, c) => (c > 0.72 ? 'accent' : 'body') }), { name: 'canard', far: true });
-  return {
-    flame: 1, guns: [{ at: [0.42, -0.05, -0.62], u: 0.46, foot: 0.34 }],
-    secondary: [{ at: tail(1.05, 0.45), u: 0.4, pair: true, low: 0.75 }, { at: [0, 0.22, 0.5], u: 0.4, foot: 0.4 }, { at: tail(0.62, 0.4), u: 0.32, pair: true, low: 0.75 }],
-    hardpoints: {
-      unit: 0.49,
-      shield: { tip: tail(1.2, 0.5), edge: [tail(0.6, 0.12), tail(1.2, 0.12)], flank: { at: [0.3, 0, 0.3], h: 0.14, d: 0.5, yaw: 0 }, collar: { at: [0, 0, 0.8], hw: 0.36, hh: 0.24 } },
-      module: [-1, 1].map((s) => ({ at: [s * 0.4, 0.12, 0.8], dir: 1 })),
     },
   };
 }
@@ -526,72 +419,4 @@ function shepherd(k) {
   };
 }
 
-/** The swallow as the Wayfarer: the same bird grown up, a broad round cabin, a thick tail, its guns in its shoulders. */
-function swallowWayfarer(k) {
-  const body = k.hull([[-2.42, 0.1, 0.07, 0.09, 0, -0.1], [-2.24, 0.2, 0.14, 0.16, 0, -0.09], [-1.4, 0.38, 0.28, 0.3, 0, -0.03], [-0.4, 0.48, 0.38, 0.36, 0, 0], [0.8, 0.5, 0.36, 0.32, 0, 0], [1.75, 0.5, 0.2, 0.18, 0, 0]], { section: 'fold', paint: (z, s) => (z < -2.24 || s > 4 ? 'dark' : 'body'), cuts: [-1.98], ends: ['dark', 'dark'] });
-  k.plate(body, [-2.14, -1.88], [-3.4, 3.4], { rise: 0.012, paint: 'accent' });
-  canopy(k, [[-1.75, 0.1, 0.05, 0.1, 0, 0.14], [-1.35, 0.26, 0.26, 0.12, 0, 0.2], [-0.8, 0.3, 0.34, 0.12, 0, 0.25], [-0.2, 0.2, 0.18, 0.12, 0, 0.32]], [-1.38, -0.82]);
-  k.plate(body, [0.0, 0.22], [-1.6, 1.6], { rise: 0.02, paint: 'accent' });
-  vents(k, body, [1.2, 1.6], [-0.9, 0.9], 4);
-  // Intakes in the shoulders, their lips in the side's colour.
-  k.hull([[-0.72, 0.12, 0.2, 0.18, 0.5, -0.04], [-0.56, 0.17, 0.24, 0.22, 0.52, -0.04], [0.6, 0.24, 0.22, 0.2, 0.58, -0.02], [1.4, 0.24, 0.1, 0.1, 0.66, 0]], { section: 'block', both: true, ends: ['soot', 'body'], paint: (z) => (z < -0.56 ? 'accent' : 'body') });
-  const span = [[0.3, 0, -0.75, 1.72, 0.4], [0.95, 0, -0.1, 1.72, 0.34], [1.72, -0.03, 0.5, 1.78, 0.2]];
-  const tail = k.wing(span, { paint: (i, c) => (c < 0.1 ? 'dark' : 'body') });
-  k.wing([[1.71, -0.03, 0.49, 1.78, 0.2], [2.16, -0.36, 0.8, 1.86, 0.11], [2.36, -0.54, 1.02, 1.56, 0.05]], { paint: (i, c) => (i === 1 || c > 0.8 ? 'accent' : 'body') });
-  flap(k, [[1.12, 0, 1.68, 2.02, 0.16], [1.68, -0.02, 1.74, 2.04, 0.12]], (s) => -0.5 * s.roll - 0.2 * s.pitch, { paint: 'dark' });
-  k.hull([[0.8, 0.96, 0.12, 0.12, 0, 0], [1.3, 0.98, 0.19, 0.18, 0, 0], [1.78, 0.95, 0.175, 0.165, 0, 0]], { section: 'block', paint: 'dark', ends: [null, 'soot'] });
-  k.bell([0, 0, 2.08], 0.86, 0.155, { ring: 'slot', both: false, long: 2.2, depth: 1.6, collar: 'dark', lean: 0.1, open: 0.25 });
-  for (const up of [1, -1]) k.move([0, up * 0.2, 1.36], (s) => ({ turn: [-up * (0.7 * s.brake + 0.1 * s.boost) - 0.2 * s.pitch, 0, 0] }), () => k.box([1.84, 0.05, 0.58], [0, up * 0.205, 1.65], { both: false, paint: up > 0 ? 'body' : 'dark', cut: 0.018, tail: [0.94, 1] }));
-  k.fin([[0, 0], [0.5, 0.5], [0.5, 0.84], [0, 0.76]], 0.09, [0.92, 0.12, 0.9], 0.24, { paint: 'body' });
-  k.move([0.98, 0.3, 1.64], (s) => ({ turn: [0, 0.4 * s.yaw, 0] }), () => k.fin([[0.05, 0.76], [0.49, 0.85], [0.49, 1.04], [0.05, 0.98]], 0.07, [0.92, 0.12, 0.9], 0.24, { paint: 'accent' }));
-  k.move([0.38, -0.14, -1.5], (s) => ({ turn: [-0.3 * s.pitch + 0.5 * s.brake, 0.4 - 0.8 * Math.max(0, s.speed * 0.5 + s.boost * 0.5 - s.brake), 0] }), () => k.wing([[0.26, -0.13, -1.8, -1.22, 0.12], [1.08, -0.18, -1.38, -1.08, 0.05]], { paint: (i, c) => (c > 0.7 ? 'accent' : 'body') }), { name: 'canard', far: true });
-  return {
-    flame: 1.13, guns: [{ at: [1.0, 0.15, -0.84], u: 0.7 }],
-    secondary: [{ at: tail(1.48, 0.42), u: 0.54, pair: true, low: 0.75, flare: 0.06 }, { at: [0, 0.35, 0.68], u: 0.6 }, { at: [0, -0.32, 0.35], u: 0.6, dir: -1 }],
-    hardpoints: { unit: 0.75, shield: { tip: tail(1.6, 0.5), edge: [tail(0.7, 0.12), tail(1.5, 0.12)], flank: { at: [0.5, 0, 0.3], h: 0.3, d: 0.5, yaw: 0 }, collar: { at: [0, 0, 0.9], hw: 0.5, hh: 0.36 } }, module: [-1, 1].map((s) => ({ at: [s * 0.6, 0.2, 0.6], dir: 1 })) },
-  };
-}
-
-/** The fork, bigger: `r` its engine's girth, `px` how far out its spars stand, `w` and `h` how much thicker and deeper they are. */
-function forkAs(k, { r, px, w, h, z, slab = false, guns, secondary, flame, unit }) {
-  const sec = slab ? 'block' : 'round', soft = slab ? {} : { smooth: true, steps: 4 }, lean = slab ? 0.16 : 0.3;
-  const body = k.hull([[-1.62 * z, r * 0.3, r * 0.2, r * 0.24, 0, -0.08], [-1.42 * z, r * 0.52, r * 0.4, r * 0.44, 0, -0.06], [-0.4 * z, r * 0.86, r * 0.8, r * 0.76, 0, 0], [0.7 * z, r, r, r * 0.94, 0, 0], [1.5 * z, r, r, r, 0, 0]], { section: sec, ...soft, paint: (zz, s) => (zz < -1.42 * z || Math.abs(s) > (slab ? 3.5 : 5) ? 'dark' : 'body'), ends: ['dark', 'dark'] });
-  k.plate(body, [-1.3 * z, -1.1 * z], [-3, 3], { rise: 0.012, paint: 'accent' });
-  if (slab) { k.hull([[-1.0, 0.24, 0.04, 0.1, 0, r * 0.66], [-0.66, 0.36, 0.24, 0.1, 0, r * 0.72], [0.0, 0.36, 0.24, 0.1, 0, r * 0.8], [0.4, 0.26, 0.08, 0.1, 0, r * 0.86]], { section: 'block', paint: (zz, s) => (s > 1.4 || zz < -0.66 ? 'body' : 'accent') }); k.box([0.5, 0.07, 0.06], [0, r * 0.66 + 0.18, -0.76], { paint: 'glass', both: false, rot: [-0.55, 0, 0] }); }
-  else canopy(k, [[-1.12, 0.1, 0.05, 0.1, 0, 0.18], [-0.72, 0.25, 0.25, 0.12, 0, 0.24], [-0.2, 0.28, 0.31, 0.12, 0, 0.3], [0.35, 0.18, 0.15, 0.12, 0, 0.38]], [-0.74, -0.22]);
-  for (const a of [0.62 * z, 1.18 * z]) k.plate(body, [a, a + 0.09], [-8, 8], { rise: 0.014, paint: 'dark' });
-  const ring = slab ? { ring: 'square' } : { seg: 24, vanes: [0.52, 1.57, 2.62, 3.67, 4.71, 5.76] }, e = 1.5 * z;
-  k.drum([0, 0], [[e - 0.2, r, r, 'dark'], [e - 0.14, r * 1.12, r * 1.12, 'dark'], [e + 0.14, r * 1.12, r * 1.12, 'dark'], [e + 0.2, r, r, 'dark']], { both: false, ...(slab && { ring: 'square' }) });
-  k.bell([0, 0, e + r * 1.7], r * 1.08, r * 1.08, { both: false, long: 1.3, depth: 1, collar: 'dark', ...ring });
-  k.wing([[r * 0.6, 0, -0.2, 1.3 * z, 0.24 * w], [px - 0.22, 0, 0, 1.25 * z, 0.2 * w]], { paint: (i, c) => (c < 0.2 ? 'dark' : 'body') });
-  let arm;
-  k.move([px - 0.24, 0, 0.75], (s) => ({ slide: [0.12 * s.brake - 0.17 * Math.max(0, s.speed * 0.4 + s.boost * 0.6 - s.brake), 0, 0], turn: [-0.05 * s.roll, 0.07 * s.brake, 0] }), (part) => {
-    arm = part;
-    k.wing([[px - 0.34, 0, 0.1, 1.15 * z, 0.14 * w], [px, 0, 0.1, 1.15 * z, 0.14 * w]], { paint: 'dark' });
-    const spar = k.hull([[-1.62, 0.14, 0.14, 0.14, -0.05], [-1.15, 0.17, 0.2, 0.2, -0.03], [-0.4, 0.17, 0.27, 0.27, 0], [0.8, 0.155, 0.32, 0.33, 0], [1.55, 0.11, 0.42, 0.42, 0], [1.9, 0.06, 0.44, 0.46, 0]].map(([zz, a, t, b, dy]) => [zz * z, a * w, t * h, b * h, px, dy]),
-      { section: [[0, 1], [0.35, 0.96], [1, slab ? 0.6 : 0.3], [1, slab ? -0.6 : -0.3], [0.35, -0.96], [0, -1]], rot: [0, 0, lean], pivot: [px, 0, 0], both: true, paint: (zz) => (zz > 1.55 * z ? 'accent' : 'body'), ends: ['dark', 'accent'] });
-    k.plate(spar, [-0.1, 0.75], [1.2, 2.8], { rise: slab ? 0.05 : 0.012, paint: slab ? 'dark' : 'patch', both: slab || 'left' });
-    k.plate(spar, [-0.98 * z, -0.84 * z], [0, 5], { rise: 0.012, paint: 'accent', both: true });
-    k.detail(() => k.plate(spar, [1.0 * z, 1.4 * z], [2.1, 2.9], { rise: 0.012, paint: 'dark', both: true }));
-    k.move([px, 0, 1.7 * z], (s) => ({ turn: [-0.35 * s.pitch - 0.3 * s.roll, 0.5 * s.brake + 0.2 * s.yaw, 0] }), () => k.wing([[px + 0.1 * w, 0.02, 0.7 * z, 1.5 * z, 0.12 * w], [px + 0.1 * w + 0.78, -0.1, 1.2 * z, 1.6 * z, 0.05 * w]], { paint: (i, c) => (c > 0.7 ? 'accent' : 'body') }));
-  }, { name: 'spar', far: true });
-  const top = (zz, y) => [px - Math.sin(lean) * y, Math.cos(lean) * y, zz];
-  return {
-    flame, guns: guns(arm), secondary: secondary(arm, top),
-    hardpoints: { unit, shield: { tip: top(-0.4, 0.27 * h), edge: [top(-1.2, 0.2 * h), top(0.6, 0.3 * h)], flank: { at: [px + 0.16 * w, 0, 0.2], h: 0.3, d: 0.6, yaw: 0 }, collar: { at: [0, 0, 1.0], hw: r, hh: r } }, module: [-1, 1].map((s) => ({ at: [s * (r + 0.1), 0.12 * w, 0.7], dir: 1 })) },
-  };
-}
-const forkWayfarer = (k) => forkAs(k, {
-  r: 0.5, px: 1.16, w: 1.5, h: 1.3, z: 1.02, flame: 1.13, unit: 0.75,
-  guns: (on) => [{ at: [1.16, -0.05, -2.2], u: 0.64, on }],
-  secondary: (on, top) => [{ at: top(0.35, 0.36), u: 0.54, pair: true, on, foot: 0.5, flare: 0.02 }, { at: [0, 0.45, 0.86], u: 0.6, foot: 0.4 }, { at: [0, -0.46, 0.6], u: 0.6, dir: -1, foot: 0.4 }],
-});
-const forkGunship = (k) => forkAs(k, {
-  r: 0.76, px: 1.62, w: 2.7, h: 2.0, z: 1.2, slab: true, flame: 1.37, unit: 1.14,
-  guns: (on) => [{ at: [1.62, -0.05, -2.62], u: 0.95, on }, { at: [0.44, -0.3, -2.1], u: 0.46 }],
-  secondary: (on, top) => [{ at: top(0.3, 0.54), u: 0.78, pair: true, on, foot: 0.5, flare: 0.02 }, { at: [0, 0.74, 0.92], u: 0.85 }, { at: [0, -0.72, 0.6], u: 0.85, dir: -1 }],
-});
-
-/** What the owner is choosing from beside DRAW, by name; whatever is not taken is deleted. */
-export const TRIES = { fork, swallow, swallowWayfarer, forkWayfarer, forkGunship };
 export const DRAW = { wayfarer, interceptor, gunship, tendership, nightjar, mattock, shepherd, ironclad };

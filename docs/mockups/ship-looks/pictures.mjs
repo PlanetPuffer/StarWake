@@ -1,4 +1,4 @@
-// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|sides|hurts|lineup|far|outlines|cost|interceptors|replacements|bare]
+// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|sides|hurts|lineup|far|outlines|cost|bare]
 // Drawn on the GPU with the game's own renderer code. `bare`: the pictures with no words on them, for a fresh eye.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ const bytes = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 const load = (primary, ...secondaries) => ({ primary, secondaries: secondaries.map((x) => (Array.isArray(x) ? { id: x[0], charges: x[1] } : null)) });
 /** Two loadouts for each ship, by turns through the arsenal. */
 const LOADOUTS = {
-  wayfarer: { 'Rail driver, seekers, swarm pod': load('rail', ['seeker', 4], ['swarm', 1]), 'Scatter gun, flak, EMP': load('scatter', ['flak', 2], ['emp', 1]) },
+  wayfarer: { 'Rail driver, seekers, swarm pod, mines': load('rail', ['seeker', 4], ['swarm', 1], ['mines', 5]), 'Scatter gun, flak, EMP, lance': load('scatter', ['flak', 2], ['emp', 1], ['lance', 1]) },
   interceptor: { 'Needle gun, seekers, EMP': load('needlegun', ['seeker', 4], ['emp', 1]), 'Beam carbine, swarm pod, lance': load('beamcarbine', ['swarm', 2], ['lance', 1]) },
   gunship: { 'Mass driver, siege mortar, mines': load('massdriver', ['siegemortar', 2], ['mines', 5]), 'Scatter gun, flak, seekers': load('scatter', ['flak', 2], ['seeker', 4]) },
   tendership: { 'Arc caster, mines, swarm pod': load('arccaster', ['mines', 5], ['swarm', 2]), 'Pulse blasters, seekers, EMP': load('pulse', ['seeker', 4], ['emp', 1]) },
@@ -57,38 +57,6 @@ function sheet(id, bare) {
     Object.entries(LOADOUTS[id]).map(([label, loadout]) => ({ h: 470, label, size: 21, eye: [0, 4.4, 10.4], aim: [0, 0.05, -0.2], fov: 27 * near, ships: shipOf(id, { loadout, length: 1 }) })),
     [{ h: 330, label: 'Today', ...quarter(1.1), ships: shipOf(id, { old: true, loadout: undefined }) }, { h: 330, label: 'New: from ahead', eye: [6.6 * near, 3.6 * near, -8.4 * near], aim: [0, -0.1, 0], fov: 32, sunAt: [0.55, 0.7, -0.45], ships: shipOf(id, { length: 1.4 }) }, { h: 330, label: 'New: a quarter of its hull', ...quarter(1.0 * near), ships: shipOf(id, { hurt: 3, length: 1 }) }],
   ], 1200, bare);
-}
-
-/** The three Interceptors the owner chose the blade from: each big, then as you fly it, cruising and boosting, and from above; then two loadouts. */
-const THREE_WAYS = { blade: 'A, the blade', fork: 'B, the fork', swallow: 'C, the swallow' };
-function interceptors() {
-  return layout(Object.entries(THREE_WAYS).flatMap(([design, label]) => {
-    const it = (o) => shipOf('interceptor', { design, ...o, state: { speed: 0.6, ...o?.state } });
-    return [
-      [{ h: 680, size: 34, label, eye: [-4.2, 3.0, 5.6], aim: [0, -0.1, 0.35], fov: 32, ships: it() }],
-      [{ h: 390, size: 22, label: 'Cruising', ...chase(23), ships: it() }, { h: 390, size: 22, label: 'Boosting', ...chase(27), ships: it({ length: 5.6, state: { boost: 1, speed: 1 } }) }, { h: 390, size: 22, label: 'From above', eye: [0, 14, 0.11], aim: [0, 0, 0.1], fov: 24, ships: it({ length: 1 }) }],
-      Object.entries(LOADOUTS.interceptor).map(([label, loadout]) => ({ h: 400, size: 22, label, eye: [2.6, 3.6, 6.6], aim: [0.1, 0, -0.1], fov: 30, ships: it({ loadout, length: 1 }) })),
-    ];
-  }), 1200, false);
-}
-
-/** The swallow and the fork in place of another ship: the Wayfarer as it is, then each as the Wayfarer; the three beside the blade; the fork as the Gunship. */
-function replacements() {
-  const it = (id, design, o) => shipOf(id, { design, ...o, state: { speed: 0.6, ...o?.state } }), boost = { length: 5.6, state: { boost: 1, speed: 1 } };
-  const above = (fov) => ({ eye: [0, 14, 0.11], aim: [0, 0, 0.1], fov }), big = (k, fov) => ({ eye: [-5.2 * k, 3.8 * k, 6.8 * k], aim: [0, -0.1, 0.35], fov });
-  const three = [['The blade (Interceptor)', 'interceptor'], ['The swallow', 'wayfarer', 'swallowWayfarer'], ['The fork', 'wayfarer', 'forkWayfarer']];
-  const row = (h, size, tiles) => tiles.map((t) => ({ h, size, ...t }));
-  return layout([
-    ...[['The Wayfarer as it is'], ['The SWALLOW as the Wayfarer', 'swallowWayfarer'], ['The FORK as the Wayfarer', 'forkWayfarer']].flatMap(([label, design]) => [
-      row(640, 42, [{ label, ...big(1, 31), ships: it('wayfarer', design) }]),
-      row(380, 26, [{ label: 'Cruising', ...chase(27), ships: it('wayfarer', design) }, { label: 'Boosting', ...chase(27), ships: it('wayfarer', design, boost) }, { label: 'From above', ...above(27), ships: it('wayfarer', design, { length: 1 }) }]),
-      row(380, 26, Object.entries(LOADOUTS.wayfarer).map(([label, loadout]) => ({ label, eye: [2.9, 4, 7.2], aim: [0.1, 0, -0.1], fov: 33, ships: it('wayfarer', design, { loadout, length: 1 }) }))),
-    ]),
-    row(330, 26, three.map(([label, id, design]) => ({ label, ...chase(26), ships: it(id, design) }))),
-    row(330, 26, three.map(([, id, design]) => ({ ...above(27), ships: it(id, design, { length: 1 }) }))),
-    row(430, 30, [['The Gunship as it is'], ['The FORK as the Gunship', 'forkGunship']].map(([label, design]) => ({ label, ...big(1.2, 33), ships: it('gunship', design) }))),
-    row(300, 22, [['As it is, from behind', undefined, chase(33)], ['Fork, from behind', 'forkGunship', chase(33)], ['As it is, above', undefined, above(33)], ['Fork, above', 'forkGunship', above(33)]].map(([label, design, view]) => ({ label, ...view, ships: it('gunship', design, { length: 1.6 }) }))),
-  ], 1200, false);
 }
 
 /** The arsenal: each primary, then each secondary, on the Wayfarer from behind; last, racks spent. */
@@ -136,8 +104,8 @@ function far() {
 const outlines = (from) => layout([0, 4].map((i) => Object.keys(LOADOUTS).slice(i, i + 4).map((id) => ({ h: 60, flat: true, label: undefined, ratio: 1, ...(from === 'top' ? { eye: [0, 13, 0.01], aim: [0, 0, 0], fov: 36 } : chase(30)), ships: shipOf(id) }))), 4 * 60 + 3 * GAP, true);
 
 /** Films `page`'s ship to `to`, its frames handed to ffmpeg as they are drawn. */
-async function film(page, id, to, design) {
-  const seconds = await page.evaluate((o) => { window.shipLooks.film.start(o); return window.shipLooks.film.seconds; }, { id, design, side: SIDE[id], shade: SHADE[id], loadout: Object.values(LOADOUTS[id])[0], w: 1080, h: 1080, zoom: 0.46 });
+async function film(page, id, to) {
+  const seconds = await page.evaluate((o) => { window.shipLooks.film.start(o); return window.shipLooks.film.seconds; }, { id, side: SIDE[id], shade: SHADE[id], loadout: Object.values(LOADOUTS[id])[0], w: 1080, h: 1080, zoom: 0.46 });
   const encoder = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(RATE), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', to], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((ok, no) => encoder.on('exit', (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())));
   for (let i = 0; i < seconds * RATE; i++) {
@@ -168,8 +136,6 @@ try {
     const jobs = Object.fromEntries([...ids.flatMap((id) => [[id, { loadout: most(id) }], [`${id}, far`, { loadout: most(id), fine: false }], [`${id}, today`, { old: true }]].map(([name, o]) => [name, [{ id, side: 'compact', ...o }]])), ['nine today', nine({ old: true })], ['nine new', nine({ loadout: typical })], ['nine far', nine({ loadout: typical, fine: false })], ['empty sky', []]]);
     for (const [name, ships] of Object.entries(jobs)) console.log(name, JSON.stringify(await page.evaluate((s) => window.shipLooks.cost(s), ships)));
   }
-  if (what === 'interceptors') { await save('interceptors', interceptors()); for (const design of Object.keys(THREE_WAYS)) await film(page, 'interceptor', join(out, `interceptor-${design}.mp4`), design); }
-  if (what === 'replacements') await save('replacements', replacements());
   if (what === 'far') await save('far', far());
   if (what === 'outlines') { await save('outlines', outlines()); await save('outlines-top', outlines('top')); }
   for (const id of ids) {
