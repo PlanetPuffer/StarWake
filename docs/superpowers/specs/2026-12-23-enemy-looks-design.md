@@ -237,3 +237,27 @@ Approved with the design; each pick below stands.
 2. **Pieces only come off the gunboat and the missile frigate.** My pick: yes. Smaller ones die before it shows, and the dropship got too easy.
 3. **The Ringfort in one grey paint**, in place of the raiders' five. My pick: yes; the five all came out dark.
 4. **The mine tender is a little harder to find against a nebula than today.** My pick: leave it, it stands still and its mines light up; the other choice is brighter lamps.
+
+## Built
+
+### Steps 1 and 2: the glow's dial and the common fighters
+
+| Module | What it holds |
+|---|---|
+| `src/render/kitflames.js` | `flameMesh(...).userData.glow(wide, back)`: how wide the glow is, and how far it stands behind the ship (0 at its nozzles, 1 a radius behind); `flameReach` takes both into its sphere |
+| `src/gen/shipkit/raiderparts.js`, `raiders.js` | the mockup's drawings, moved: `drawRaider(kit, { role, side, abreast })`, `RAIDER_ROLES` |
+| `src/render/kitbuild.js` | `raiderOf(plan, builder)`, `raiderSpec(role, side, { abreast, growth })`, `wantRaiders(groups, holder)`: a shape is built once, near and far, and shared |
+| `src/render/raiderlook.js` | paint, fill, rings, and how the edge, lamps and glow rise with distance |
+| `src/render/raidertells.js` | what each role's moving parts show, read off its `ai` |
+
+`playership.js` draws them beside your ships, with the same handle. `actors.js` asks for every raider of the sector's waves, an escort's attackers and a landing's dropships as the sector is made, so they are built in the jump; whatever is not planned starts as its far version.
+
+What differs from the design:
+
+- **The Hegemony's bands are orange** (`sidepaints.js`), not bronze: the owner's word on the ships you fly, for its raiders too.
+- **A rogue wears one to three rings**, by its bounty, as its plan has them; the drawings had one. Far off they are one, to stay in the budget.
+- **A gunboat with its deck turrets abreast** has a wider Compact deck; a belly turret turns the way the sim turns it, which the mockup had mirrored.
+- **The far version comes in by size on screen** (80 pixels across, as your ships'), not at 120 off: on a screen 1,440 pixels high a dart's from about 50 off, a gunboat's from about 140.
+- **A fusion has four lumps**, not your ships' seven, and none on a moving part.
+- The old raider frames' drawing stays for group 2, which still uses it.
+

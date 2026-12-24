@@ -34,8 +34,8 @@ const planOf = (role, side, seed = 3, bounty = 1) => (role === 'dropship' ? plan
 const triangles = (b) => b.geometry.attributes.position.count / 3 + b.flames.index.count / 3;
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
-// The design's triangles for each (its "What it costs" table), the dearest builder's, and a twentieth more.
-const MOST = { dart: [2894, 1064], strafer: [3532, 1588], rammer: [2280, 964], sniper: [1734, 924], minelayer: [3956, 2012], frigate: [4852, 2852], gunboat: [5132, 2476], dropship: [7962, 3572] };
+// The design's triangles for each (its "Cost" table), the dearest builder's, and a twentieth more.
+const MOST = { dart: [2944, 1052], strafer: [3532, 1580], rammer: [2284, 964], sniper: [1734, 930], minelayer: [3956, 2012], frigate: [4852, 2852], gunboat: [5132, 2476], dropship: [7962, 3540] };
 
 test('each is two draws, inside its triangles, near and far', (t) => {
   for (const { role, side, abreast, name } of every()) {
@@ -153,7 +153,7 @@ test('near, its glow is as its engines burn; far off it stands behind the ship, 
 
 /** What `ship` shows after `steps` frames, `each` called before each. */
 function told(ship, sim, { since = Infinity, steps = 1, each = () => {} } = {}) {
-  const entry = { ship, own: {} }, out = {}, kick = (age) => (age >= 0 && age < 0.2 ? 1 - age * 5 : 0);
+  const entry = { ship, own: {}, mesh: { userData: { raider: ship.plan.role } } }, out = {}, kick = (age) => (age >= 0 && age < 0.2 ? 1 - age * 5 : 0);
   const seen = [];
   for (let i = 0; i < steps; i++) { each(i); Object.assign(out, { act: 0, spin: 0, kick: 0 }); raiderTell(out, entry, sim, since, DT, kick); sim.time += DT; seen.push({ ...out }); }
   return seen;

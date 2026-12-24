@@ -214,14 +214,14 @@ test("a rogue's graphite plate lies along its flank, fore and aft, turned to the
 
 test("each side's paint: its own hull, trim and engines; its lights and rim its role's type colour", () => {
   const paints = {
-    compact: { body: [0xdcd8cc], accent: 0x2f6db5 },
-    hegemony: { body: [0x3a3f47, 0x565d68], accent: 0xe07a24 }, // orange
-    rogue: { body: [0x1c1d21], accent: 0xffd23a },
+    compact: { body: [0xdcd8cc], accent: [0x2f6db5] },
+    hegemony: { body: [0x3a424e, 0x454e5a], accent: [0xe8863a, 0xde7e36] }, // orange
+    rogue: { body: [0x1c1d21], accent: [0xffd23a] },
   };
   for (const side of RAIDER_SIDES) for (const role of ROLES) for (let seed = 0; seed < 8; seed++) {
     const p = pickSidePalette(createRng(seed), side, role), at = `${side} ${role} ${seed}`;
     assert.ok(paints[side].body.includes(p.body), `${at}: body ${p.body.toString(16)}`);
-    assert.equal(p.accent, paints[side].accent, at);
+    assert.ok(paints[side].accent.includes(p.accent), at);
     assert.equal(p.glow, typeColor(role).hex, at);
     assert.equal(p.rim, typeColor(role).hex, at);
     assert.equal(p.finish, 'clean', at);
@@ -233,6 +233,8 @@ test("each side's paint: its own hull, trim and engines; its lights and rim its 
   assert.equal(rogue.mark, 0xe0242c, 'red bounty rings');
   assert.equal(rogue.patch, 0xdcd8cc, 'its replaced panels in Compact ivory');
   assert.equal(rogue.scrap, 0x565d68, 'its bolted-on plates in Hegemony graphite');
+  const hue = (hex) => { const [r, g, b] = [hex >> 16, (hex >> 8) & 255, hex & 255], most = Math.max(r, g, b); return (60 * (g - b)) / (most - Math.min(r, g, b)); }; // of a warm colour, in degrees
+  for (const accent of paints.hegemony.accent) for (const lamp of ['dart', 'rammer']) assert.ok(Math.abs(hue(accent) - hue(typeColor(lamp).hex)) > 10, `its orange ${accent.toString(16)} reads as a ${lamp}'s lamps`);
   const hues = new Set(Array.from({ length: 20 }, (_, s) => pickSidePalette(createRng(s), 'hegemony', 'dart').body));
   assert.equal(hues.size, 2, 'both graphites');
 });

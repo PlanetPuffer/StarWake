@@ -102,6 +102,20 @@ const PILOTS = (seeds) => SPACE('belt', 1, `{
   });
   for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
+/** You and a full field of the common fighters ahead of you, every kind that flies in space, the sides that build them in turn: the nearest 45 off, times `far`. */
+const RAIDERS = (far) => SPACE('belt', 4, `{
+  const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+  s.killAllEnemies();
+  const roles = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'], pose = [];
+  for (let i = 0; ; i++) {
+    const at = new V((i % 4) * 18 - 27, Math.floor(i / 4) * 18 - 9, -(45 + ((i * 3) % 4) * 10)).multiplyScalar(${far}).applyQuaternion(f.quaternion).add(f.position);
+    const e = s.spawnEnemy(roles[i % 7], at.clone(), f.quaternion.clone(), 100 + i, { side: ['compact', 'hegemony', 'rogue'][i % 3] });
+    if (!e) break; // the field is full
+    pose.push([e, at]);
+  }
+  if (pose.length < 8) throw new Error('only ' + pose.length + ' raiders');
+  for (let step = 0; step < 30; step++) { for (const [e, at] of pose) { e.arrival = 0; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
+
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -143,6 +157,8 @@ export const SCENES = {
       const pose = all.map((e, i) => [e, f.position.clone().add(new V((i % 6) * 14 - 35, Math.floor(i / 6) * 9 - 12, -(45 + (i % 4) * 14)).applyQuaternion(f.quaternion))]);
       for (let k = 0; k < 30; k++) { for (const [e, p] of pose) { e.arrival = 0; e.flight.position.copy(p); e.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
     }`,
+  raiders: RAIDERS(1),
+  raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
     sw.progress.fleet.shepherd = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, hangar: 5 }, secondarySlots: 1, moduleSlots: 1 };
     sw.run.ship = 'shepherd';

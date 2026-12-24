@@ -121,6 +121,9 @@ when the way of working changes (edit it in a PR like any other file).
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
 - `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three stolen
   guns, the four stolen guns, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
+- `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`:
+  the common enemy fighters by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
+  another checkout's beside them, on the GPU, for a change to their drawings, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running

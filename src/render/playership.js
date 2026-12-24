@@ -50,7 +50,7 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  */
 export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null } = {}) {
   const spec = specOf(plan, builder), scale = kitScale(plan);
-  const raider = raiderOf(plan) && raiderLook(plan, palette);
+  const role = raiderOf(plan)?.role ?? null, raider = role && raiderLook(plan, palette);
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState();
@@ -143,6 +143,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
 
   group.userData = {
     kit: true,
+    /** Which raider it is (gen/shipkit/raiders.js), or null. */
+    raider: role,
     state,
     get version() { return shown; },
     /** Its moving parts eased over `dt` toward what `asked` of it (see flightWant; kick and spin as they are). */

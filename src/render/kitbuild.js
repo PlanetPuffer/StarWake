@@ -137,7 +137,7 @@ function* buildRaider({ raider: role, side, abreast, growth }, fine) {
   const k = createKit({ fine }), made = drawRaider(k, { role, side, abreast }), middle = middleOf(role), [least, most] = ROLE_RADIUS[role];
   yield;
   if (growth) {
-    const rng = createRng(5).fork(`growth ${role}`), bare = k.finish({ shade: false }), u = LUMP * middle;
+    const rng = createRng(5).fork(`growth ${role}`), bare = yield* k.finishSteps({ shade: false }), u = LUMP * middle;
     const spots = spotsOn(bare, rng, { count: LUMPS, apart: 0.8 * u, unit: u / 2, fixed: true, faces: (n) => n.y > 0.2 });
     bare.dispose();
     k.place([0, 0, 0], u, () => overgrow(k, spots.map((at) => at.divideScalar(u)), rng));
