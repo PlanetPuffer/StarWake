@@ -4,7 +4,8 @@
 // for what happened: the pilots' voices, with the news above them. `messageFor` says where an event's words go, and the
 // board holds what is showing, stepped by dt; hud.js draws it. Pure.
 //
-// The one way in is `hud.show(message)`: a message is `{ centre?, news?, kit?, reticle?, boss?, voice? }`. A pilot's
+// The one way in is `hud.show(message)`: a message is `{ centre?, news?, kit?, reticle?, boss?, voice?, say? }` (`say`:
+// read out and not shown). A pilot's
 // line on the radio is a `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally
 // `side`, `foe`, `rival`, `talk: { id, last }`, `hail` (the centre first, then the voices) and `echo` (the Bloom's, under
 // the lost pilot's name). A recording out of a satellite (the story's, sim/voyage.js) is in the voices too, with a mark of
@@ -215,7 +216,7 @@ export const slotMessage = (slot, loadout, ship) => ({ kit: kit(slotHint(slot, l
 export const swapMessage = (id) => ({ centre: chapter(SHIPS[id].name.toUpperCase(), { under: 'Ready' }) });
 
 /**
- * What a twist does, said once as the sector arrives; an ambush says itself with its wave instead ('' then, or with
+ * What a twist does, said once as the sector arrives; an ambush says itself as its wave starts instead ('' then, or with
  * none).
  */
 export function twistNote(twist) {
@@ -271,17 +272,23 @@ export function arrivalGoal(sim) {
   return n > 0 ? waves : 'ARRIVING';
 }
 
-/** A wave starting (a waveStart event): an ambush and an elite wave say so, an attack where it comes from. */
-function waveCard(ev) {
-  const count = `${ev.index + 1}/${ev.total}`;
+/** A wave's name, as the goal line and the screen reader have it. */
+export const waveName = (index, total, { elite = false, final = false } = {}) => `${elite ? 'ELITE ' : ''}${final ? 'FINAL ' : ''}WAVE ${index + 1}/${total}`;
+
+/** Where an attack on a mission comes from (a waveStart event's `from`). */
+const ATTACK_FROM = Object.freeze({ station: 'ON THE STATION', escort: 'ITS ESCORT', rearguard: 'ITS REARGUARD', ahead: 'FROM AHEAD', left: 'FROM THE LEFT', right: 'FROM THE RIGHT' });
+
+/**
+ * A wave starting (a waveStart event): the goal line counts it, so it is only read out. What that line does not carry, a
+ * mission's attack and where it comes from, or an ambush, is news as well.
+ */
+function waveStarted(ev) {
   if (ev.from) {
-    const under = ev.from === 'station' ? 'On the station' : ev.from === 'escort' || ev.from === 'rearguard' ? `Its ${ev.from}`
-      : ev.from === 'ahead' ? 'From ahead' : `From the ${ev.from}`;
-    return chapter(`ATTACK ${count}`, { under });
+    const line = `ATTACK ${ev.index + 1}/${ev.total} · ${ATTACK_FROM[ev.from]}`;
+    return { news: news('plain', line), say: line };
   }
-  if (ev.finale) return ev.elite ? chapter('ELITE FINAL WAVE') : chapter('FINAL WAVE', { under: 'Elite-led' });
-  if (ev.ambush) return chapter('AMBUSH', { under: `Wave ${count}` });
-  return chapter(`${ev.elite ? 'ELITE ' : ''}WAVE ${count}`);
+  const name = waveName(ev.index, ev.total, { elite: ev.elite, final: ev.finale });
+  return ev.ambush ? { news: news('bad', 'AMBUSH'), say: `AMBUSH · ${name}` } : { say: name };
 }
 
 /** What a landing force's ship is called as it goes down (a beachhead with its burner or its gun, whichever was last). */
@@ -496,7 +503,7 @@ export function messageFor(ev, sim) {
     case 'shieldDown': return { reticle: { key: 'shields', text: 'SHIELDS DOWN', seconds: 1.5, flash: true } };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { weight: DEATH, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
     case 'boundary': return ev.inside ? null : { centre: danger('TURN BACK', { under: 'Leaving the sector' }) };
-    case 'waveStart': return sim.duel || sim.snare ? null : { centre: waveCard(ev) };
+    case 'waveStart': return sim.duel || sim.snare ? null : waveStarted(ev);
     case 'bounty':
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)
         : news('money', rogueBounties([ev.credits]), { key: 'rogue bounty', value: ev.credits, join: rogueBounties }) };
@@ -669,7 +676,7 @@ const SPEAK_GAP = 2;
  * (`seq` counts them). `version` moves whenever something to draw changes.
  */
 export function createBoard() {
-  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null, hailedIn;
+  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null, hailedIn, owed = null;
   const told = new Set(); // the cards said once a sector (their `once`)
   const board = { centre: null, news: [], kit: [], voices: [], reticle: [], boss: null, spoken: { text: '', seq: 0 }, version: 0 };
   const changed = () => { board.version++; };
@@ -808,6 +815,7 @@ export function createBoard() {
       if (!message) return;
       if (message.centre) offer({ ...message.centre });
       for (const item of [message.news ?? []].flat()) addNews(item);
+      if (message.say) owed = message.say; // words on no card or line of their own
       if (message.kit) addLine(board.kit, message.kit, KIT_MAX, KIT_TIME, false);
       if (message.voice) {
         // An answer while the hail's card is still up (it waited its turn): the hail goes to the log first, as said.
@@ -875,11 +883,12 @@ export function createBoard() {
         board.boss = null;
         changed();
       }
-      if (pending && clockNow - spokeAt >= SPEAK_GAP) {
-        board.spoken.text = pending.text;
+      if ((pending || owed) && clockNow - spokeAt >= SPEAK_GAP) {
+        // What is owed (a wave begun) goes with the line, whatever else won it; a line it already holds is said once.
+        board.spoken.text = [owed?.includes(pending?.text) ? null : pending?.text, owed].filter(Boolean).join('. ');
         board.spoken.seq++;
         spokeAt = clockNow;
-        pending = null;
+        pending = owed = null;
       }
     },
     /** The log gives up a line: the oldest news, else the oldest pilot's line, a recording only for the newest of those (the dock's Log has it), never the last. Whether one went. */
@@ -900,7 +909,7 @@ export function createBoard() {
       board.kit = [];
       board.voices = [];
       board.reticle = [];
-      waiting = held = pending = null;
+      waiting = held = pending = owed = null;
       changed();
     },
   });

@@ -432,7 +432,7 @@ test('the messages: a defend arrives saying so, an attack says it is on the stat
     assert.match(said.card, /^SECTOR \d+ · .+ \/ DEFEND$/);
     assert.deepEqual([said.goal, said.news], ['HOLD THE STATION 2:30', []]);
   }
-  assert.equal(cardSaid({ type: 'waveStart', index: 1, total: 4, from: 'station' }), 'ATTACK 2/4 / On the station');
+  assert.equal(newsSaid({ type: 'waveStart', index: 1, total: 4, from: 'station' }), 'ATTACK 2/4 · ON THE STATION');
   assert.equal(newsSaid({ type: 'stationHeld', saved: 3, total: 3 }), 'STATION HELD');
   assert.equal(newsSaid({ type: 'stationLost' }), 'STATION LOST · NO BONUS · KILL PAY HALVED');
   assert.equal(newsSaid({ type: 'stationWarn', share: 0.5 }), 'STATION AT 50%');
