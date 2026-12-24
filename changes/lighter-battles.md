@@ -1,3 +1,4 @@
 ### Changed
 
-- **Fleet battles run lighter.** The fight itself takes your computer about a third less work at its fullest, and nothing in how it plays or looks has changed.
+- **Fleet battles run lighter.** At its fullest, working out the fight takes your computer about a quarter less time.
+  Nothing in how it plays or looks has changed.

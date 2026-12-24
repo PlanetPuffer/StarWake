@@ -1,8 +1,8 @@
 # Lighter battles
 
 The biggest fleet battles cost too much to run. This is what they cost, why, and how to make them lighter with nothing
-changed in how anything plays or looks. **Measured and planned only: nothing here is built on `main`.** The tries are on
-the branch `lighter-battles-try`, for the build to take from.
+changed in how anything plays or looks. PR 1 (the step) is built: see [Built: PR 1](#built-pr-1-the-step), whose numbers
+stand where they differ from the plan's. PR 2 (the frame) is not.
 
 **Why now.** `tests/fleetperf.test.js` times "a full fleet battle with everything bought out too" against the prism's
 fight, twice at most. In the loaded queue it read 2.00 and 2.11 and failed. The limit is never loosened.
@@ -162,3 +162,38 @@ None is worth it.
 - The graphics chip in the full battle today, and at the 2K monitor's size.
 - Browsers other than Chrome.
 - How much of the failure under load is recompiling and how much garbage.
+
+## Built: PR 1, the step
+
+A, C and D, on a `main` with the fleet war's build 6 (#363) in it. Every figure is against that `main`.
+
+| Where | The step | Against the prism (limit 2) |
+|---|---|---|
+| Instructions, seeds 7 to 9 | 5.85 → 3.82 million, 35% fewer | the prism's within 1% |
+| The Mac, load 9 to 12, seeds 7, 1 and 2 | 29 to 31% cheaper | 1.82 → 1.23, 1.60 → 1.07, 1.93 → 1.24 |
+| GitHub, seeds 7, 1 and 2 | 24 to 26% cheaper | 2.37 → **1.81**, 2.03 → 1.58, 2.45 → **1.87** |
+| GitHub, seeds 3, 4 and 5 | 25 to 28% cheaper | 1.88 → 1.39, 1.68 → 1.25, 1.89 → 1.42 |
+| GitHub, nothing bought, seeds 7 and 3 | 23 and 27% cheaper | 2.00 → 1.54, 2.20 → 1.63 |
+
+**The target (1.6) is met on the Mac, where the timing tests run. On GitHub two of six seeds of the bought-out battle miss
+it**, and all six are under the limit of 2, which three were not.
+
+What was ruled on the way:
+
+- **B is left out.** With #363 big wrecks no longer drift in a fleet battle, and B saved nothing there (3.88 million
+  instructions a step without it, 3.94 with). It would still pay in sectors where wrecks drift, which are far from the limit.
+- **One layout, for the ships a sector has many of.** Every field a ship gains late was found by flying all of `simtrace`'s
+  fights with a note taken of each: some 85, twice what the try had named. Naming them all undid the gain: **from 128 fields in
+  the literal V8 no longer shares its layout**, and the step then took 7% fewer instructions, not 35%. So what only a one-off ship has (a
+  sector's boss, its freighter, a station, a courier) is not named, and the layout has 113 fields.
+  `tests/shipshape.test.js` holds both: it fails when a ship gains a field the layout lacks, and at 128. It flies six kinds
+  of sector, not all. A field added to `makeShip`'s list is a word on one line; `mending` (#372) is there already.
+- **The counts mean what they did.** A ship passed over on its distance is still counted, so `fleetperf`'s counted test
+  still fails with a broad phase undone.
+- **`avoidance` was tried twice and left out**, both exact. Searching the grid by the path's own box, not the ball round
+  it, saved nothing. Finding a hull's near solids once a path, not once a point, saved 1 to 4%, too little for its code.
+  Nothing left in the step is large: its dearest function is 12%, its own loops.
+- **The prism's fight** read up to 7% slower here and 1 to 3% faster on GitHub. `main` against itself read up to 3% slower
+  for the copy loaded second, so the tool leans that way on the Mac.
+
+**Proof:** all 95 of `simtrace`'s fights, three seeds each, 40 s, the same to the last bit.
