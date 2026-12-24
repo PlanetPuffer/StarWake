@@ -1,6 +1,6 @@
 // The rocky, the ice and the lava planet's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's.
 // gen/relicsland.js says where each stands and what it is solid with: whatever is drawn here has its solid there.
-import { DAM, DIGGER, DISH, DRILL, HATCHES, HULL, POSTS, TORN_WALL, WALL_WIDE, bowlAt, mastOf, towerAt, webOf } from '../relicsland.js';
+import { DAM, DIGGER, DISH, DRILL, HATCHES, HULL, POSTS, TORN_WALL, TOWERS, WALL_WIDE, bowlAt, mastOf, radiusOf, towerAt, webOf } from '../relicsland.js';
 
 const TAU = Math.PI * 2;
 const SNOW = 'bar'; // the one paint that shows no panels: a relic has no kill bars, and render/relics.js gives it the snow's white
@@ -26,6 +26,8 @@ function gallery(k, y, r) {
 }
 /** An upright drum: `rows` [height, radius, the paint of the band over it]. */
 const upright = (k, rows, o = {}) => k.drum([0, 0], rows.map(([y, r, paint]) => [y, r, r, paint]), { both: false, seg: 24, stand: [0, 0], ...o });
+/** A round tower as wide as its `rows` are (see TOWERS): `bands` [height, the paint over it] up its face, then its mouth's own [height, radius, paint]. */
+const round = (k, rows, bands, mouth) => upright(k, [...bands.map(([y, paint]) => [y, radiusOf(rows, y), paint]), ...mouth]);
 /** Dark window slits, `n` along from `a` to `b`, facing out along `yaw`. */
 const slits = (k, a, b, n, w, h, yaw, both = false) => each(n, (i) => k.box([0.08, h, w], mix(a, b, n > 1 ? i / (n - 1) : 0.5), { paint: 'soot', cut: 0, both, rot: [0, yaw, 0] }));
 
@@ -82,6 +84,7 @@ export const LAND_SHAPES = {
     for (const z of [0.6, 2.6]) k.box([8.4, 0.5, 0.4], [0, 3.5, z], { paint: 'dark', both: false });
     k.drum([0, 0], [[4.0, 2.7, 2.7, 'dark'], [4.4, 2.7, 2.7, 'metal'], [4.9, 2.6, 2.6, 'dark'], [4.9, 0.01, 0.01, 'dark']], { both: false, seg: 24, stand: [0, 0.6] });
     const h = k.hull([[-1.6, 1.9, 1.0, 1.3, 0, 6.3], [-1.1, 2.2, 1.3, 1.3, 0, 6.3], [8.2, 2.2, 1.3, 1.3, 0, 6.3], [8.8, 1.9, 1.0, 1.3, 0, 6.3]], { section: 'block', paint: 'body', ends: ['dark', 'dark'] });
+    for (const s of [-1, 1]) k.box([0.4, 1.2, 1.7], [s, 6.4, -2.05], { paint: 'dark', both: false }); // the lugs its boom hangs from
     k.plate(h, [1.2, 3.4], [1.2, 2.6], { rise: 0.08, paint: 'accent', both: true });
     k.plate(h, [5.6, 7.8], [0.1, 0.8], { rise: 0.14, paint: 'patch', both: true });
     slits(k, [2.22, 6.7, 4.0], [2.22, 6.7, 7.8], 6, 0.4, 0.34, 0, true);
@@ -119,7 +122,7 @@ export const LAND_SHAPES = {
       web(k, [[x, 0.95, -0.4], [x, 0.95, -reach + 1.4]], [[x, -0.25, -0.4], [x, -0.25, -reach + 1.4]], 11, 0.1);
       k.box([0.62, 1.0, 1.4], [x, 0.0, -reach], { paint: 'accent', both: false });
     }
-    for (const z of [-2.8, -5.6, -8.4]) k.box([2.8, 0.5, 0.4], [0, 0.3, z], { paint: 'dark', both: false });
+    for (const z of [-2.8, -5.6, -8.4]) k.box([2.8, 0.5, 0.4], [0, 0.7, z], { paint: 'dark', both: false });
     const at = (a, r, x = 0) => [x, Math.sin(a) * r, -reach + Math.cos(a) * r];
     each(26, (i) => { // the rim: two hoops and the drum between them
       const a = ((i + 0.5) / 26) * TAU, l = (TAU * R) / 26 * 1.04, rot = [Math.PI / 2 - a, 0, 0];
@@ -171,7 +174,7 @@ export const LAND_SHAPES = {
     k.rod([0, 6.9, 9.6], [0, 12, 9.9], 0.16, { r1: 0.1, seg: 6, paint: 'body' });
     k.rod([-1.4, 10.2, 9.8], [1.4, 10.2, 9.8], 0.08, { seg: 5, paint: 'metal' });
     for (const s of [-1, 1]) k.rod([s * 1.3, 10.2, 9.8], [0, 11.8, 9.9], 0.04, { seg: 4, paint: 'metal' });
-    k.box([1.7, 0.9, 1.3], [0, 2.9, -14.6], { paint: 'dark', both: false }); // her winch
+    k.box([1.7, 0.9, 1.3], [0, 2.6, -14.6], { paint: 'dark', both: false }); // her winch
   },
   /** A slab of the ice she broke, stood on end. */
   floe(k) {
@@ -203,6 +206,7 @@ export const LAND_SHAPES = {
     k.box([3.2, 0.16, 3.2], [0, 14.6, 0], { paint: SNOW, both: false, cut: 0.05 });
     k.rod([-0.3, 15.9, 0], [0.3, 15.9, 0], 1.0, { seg: 18, paint: 'accent' });
     k.rod([-0.34, 15.9, 0], [0.34, 15.9, 0], 0.5, { seg: 12, paint: 'dark' });
+    k.rod([-0.95, 15.9, 0], [0.95, 15.9, 0], 0.16, { seg: 8, paint: 'metal' });
     for (const s of [-1, 1]) k.box([0.3, 1.7, 0.7], [s * 0.75, 15.3, 0], { paint: 'body', both: false });
     k.rod([-1.2, 14.6, 1.2], [-1.2, 18.6, 1.2], 0.08, { seg: 5, paint: 'metal' });
     for (const [size, at, paint] of [[[2.0, 1.8, 3.4], [3.9, 1.5, 1.6], 'accent'], [[2.0, 1.4, 2.6], [-3.8, 1.3, 1.9], 'body']]) {
@@ -226,10 +230,10 @@ export const LAND_SHAPES = {
 
   /** The foundry's tallest tower: a furnace, a pipe down its side, two galleries, its mouth cold. */
   furnace(k) {
-    upright(k, [[-7, 3.7, 'dark'], [0.6, 3.7, 'dark'], [1.0, 3.62, 'body'], [5, 3.0, 'accent'], [5.6, 2.92, 'body'], [9, 2.6, 'patch'], [9.6, 2.53, 'body'], [12, 2.3, 'body'], [15.6, 2.14, 'accent'], [16.2, 2.11, 'body'], [18.5, 2.0, 'dark'], [20.5, 2.3, 'dark'], [20.5, 1.95, 'soot'], [20.3, 1.9, 'soot'], [20.3, 0.01, 'soot']]);
+    round(k, TOWERS.furnace, [[-7, 'dark'], [0.6, 'dark'], [1.0, 'body'], [5, 'accent'], [5.6, 'body'], [9, 'patch'], [9.6, 'body'], [12, 'body'], [15.6, 'accent'], [16.2, 'body'], [18.5, 'dark'], [20.5, 'dark']], [[20.5, 1.95, 'soot'], [20.3, 1.9, 'soot'], [20.3, 0.01, 'soot']]);
     each(12, (i) => { const a = (i / 12) * TAU; k.rod(onRing(a, 3.68, 0.8), onRing(a, 3.0, 5), 0.13, { seg: 4, paint: 'dark' }); }); // its staves
     for (const a of [0.9, 2.2, 4.1, 5.3]) k.box([0.9, 1.1, 0.12], onRing(a, 3.46, 2.4), { paint: 'soot', both: false, cut: 0, rot: [0, Math.PI / 2 - a, 0] });
-    for (const y of [6.2, 13.2]) gallery(k, y, (y < 10 ? 2.85 : 2.24) + 0.3);
+    for (const y of [6.2, 13.2]) gallery(k, y, radiusOf(TOWERS.furnace, y) + 0.3);
     k.rod([3.4, 1, 1.4], [2.6, 14.6, 1.1], 0.46, { seg: 10, paint: 'metal' });
     k.rod([2.6, 14.4, 1.1], [1.6, 15.6, 0.7], 0.46, { seg: 10, paint: 'metal' });
     for (const y of [3.6, 8.2, 11.4]) { const x = 3.4 - ((y - 1) / 13.6) * 0.8; k.rod([x, y, 1.33], [x, y + 0.3, 1.32], 0.58, { seg: 10, paint: 'dark' }); }
@@ -237,15 +241,15 @@ export const LAND_SHAPES = {
   },
   /** The kiln beside it, a wide head on a waist. */
   kiln(k) {
-    upright(k, [[-7, 2.9, 'dark'], [0.8, 2.78, 'body'], [3, 2.7, 'accent'], [3.5, 2.66, 'body'], [9.5, 2.2, 'dark'], [12, 3.0, 'body'], [13, 3.0, 'accent'], [13.5, 3.0, 'body'], [14.6, 3.0, 'dark'], [16, 1.7, 'dark'], [16, 1.35, 'soot'], [15.2, 1.2, 'soot'], [15.2, 0.01, 'soot']]);
+    round(k, TOWERS.kiln, [[-7, 'dark'], [0.8, 'body'], [3, 'accent'], [3.5, 'body'], [9.5, 'dark'], [12, 'body'], [13, 'accent'], [13.5, 'body'], [14.6, 'dark'], [16, 'dark']], [[16, 1.35, 'soot'], [15.2, 1.2, 'soot'], [15.2, 0.01, 'soot']]);
     each(10, (i) => { const a = (i / 10) * TAU; k.rod(onRing(a, 2.24, 9.6), onRing(a, 3.02, 12), 0.12, { seg: 4, paint: 'metal' }); });
     each(8, (i) => { const a = (i / 8) * TAU + 0.2; k.box([0.7, 0.55, 0.1], onRing(a, 3.0, 12.5), { paint: 'soot', both: false, cut: 0, rot: [0, Math.PI / 2 - a, 0] }); });
-    gallery(k, 6.4, 2.72);
+    gallery(k, 6.4, radiusOf(TOWERS.kiln, 6.4) + 0.27);
     k.rod([-2.1, 1, -2.1], [-1.7, 10.2, -1.7], 0.4, { seg: 10, paint: 'metal' });
   },
   /** What is left of a third: its wall torn off in steps. */
   stump(k) {
-    upright(k, [[-7, 2.2, 'dark'], [0.7, 2.2, 'body'], [2, 2.2, 'accent'], [2.5, 2.17, 'body'], [4.6, 2.02, 'body'], [4.6, 1.5, 'soot'], [4.2, 1.5, 'soot'], [4.2, 0.01, 'soot']]);
+    round(k, TOWERS.stump, [[-7, 'dark'], [0.7, 'body'], [2, 'accent'], [2.5, 'body'], [4.6, 'body']], [[4.6, 1.5, 'soot'], [4.2, 1.5, 'soot'], [4.2, 0.01, 'soot']]);
     TORN_WALL.forEach((h, i) => { const a = (i / 9) * TAU; k.box([1.45, h, 0.5], onRing(a, 1.76, 4.6 + h / 2), { paint: i % 4 ? 'body' : 'patch', both: false, rot: [0, Math.PI / 2 - a, 0] }); });
   },
   /** A length of the chain bridge along -Z, a unit long before it is stretched: a link flat and a link on edge either side, the deck hung under them. */

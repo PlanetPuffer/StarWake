@@ -200,11 +200,11 @@ export const RELICS = {
       legs.push(leg(u, v));
     }
     const [tallest] = stacks, tall = tallest.h - LOW, seat = rockAt(tallest, 0, 1).pos[1], top = [tallest.x + tallest.lean * tall, seat, tallest.z];
-    if (seat + 70 > ground + 300) return null; // its beacon would stand over the tallest a landmark may
+    if (seat + 69 > ground + 300) return null; // its beacon, 69 high at the least however it leans, would stand over the tallest a landmark may
     const pieces = [{ shape: 'beacon', at: top, turn: face(euler(r.range(-0.08, 0.08), 0, r.range(-0.08, 0.08))) }];
     const roots = stacks.map(({ x, z, y, w, foot }) => ({ a: [x, foot, z], b: [x, y + LOW, z], r0: w * 0.8, r1: w * 0.8 }));
     const all = () => { const { rods, balls } = lay(pieces); return { rods: [...rods, ...roots], balls: [...balls, ...stacks.flatMap(stackBalls)] }; };
-    return { pieces, stacks, legs, lay: all, about: 180 };
+    return { pieces, stacks, legs, lay: all };
   },
   ...LAND_RELICS,
 };

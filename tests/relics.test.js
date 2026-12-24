@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { planLandmark } from '../src/gen/landmarks.js';
 import { UNIT } from '../src/gen/relickit.js';
 import { RELICS } from '../src/gen/relics.js';
+import { DISH, DRILL, HULL, bowlAt } from '../src/gen/relicsland.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createRelic, flowGeometry, relicGeometry, rockGeometry } from '../src/render/relics.js';
 
@@ -122,4 +123,24 @@ test("the needles' 1,400 solids are laid out where they come to stand, not at ev
     for (const seed of [1, 2, 3, 4, 5]) assert.equal(place('ocean', 'needles', seed).l.kind, 'needles');
   } finally { RELICS.needles = needles; }
   assert.ok(laid >= 5 && laid <= 10, `laid ${laid} times for 5 planets`);
+});
+
+test('on forty grounds: a dish has no rock in its bowl, a drill tower no foot in the air, and the ice comes to a frozen ship', () => {
+  const at = ({ at: [x, y, z], turn }, [u, v, w]) => [x, y, z].map((q, i) => q + (turn[i][0] * u + turn[i][1] * v + turn[i][2] * w) * UNIT);
+  const over = (terrain, [x, y, z]) => y - terrain.heightAt(x, z);
+  for (let seed = 1; seed <= 40; seed++) {
+    const { terrain: rock, l: dish } = place('rocky', 'dish', seed), bowl = dish.relic.pieces[0];
+    for (let u = -10.5; u <= 10.5; u += 0.7) for (let w = -10.5; w <= 10.5; w += 0.7) {
+      const out = Math.hypot(u, w);
+      if (out <= DISH.A - 0.5) assert.ok(over(rock, at(bowl, [u, bowlAt(out), w])) > -4, `dish seed ${seed}: rock in its bowl`);
+    }
+    const { terrain: ice, l: drill } = place('ice', 'drill', seed);
+    for (const p of drill.relic.pieces) if (p.shape === 'stilt') assert.ok(over(ice, at(p, [0, -DRILL.stilt, 0])) < -5, `drill seed ${seed}: a stilt ends in the air`);
+    const { terrain: floes, l: icebound } = place('ice', 'icebound', seed), ship = icebound.relic.pieces[0];
+    const sides = HULL.slice(1, -1).flatMap(([z, w, top], i) => [0, 0.25, 0.5, 0.75].flatMap((t) => {
+      const [z1, w1, top1] = HULL[i + 2], mix = (a, b) => a + (b - a) * t;
+      return [-1, 1].map((s) => over(floes, at(ship, [s * mix(w, w1), mix(top, top1), mix(z, z1)])));
+    }));
+    assert.ok(sides.filter((h) => h > 30).length <= sides.length * 0.2, `icebound seed ${seed}: her side stands bare`);
+  }
 });

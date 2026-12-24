@@ -69,7 +69,7 @@ const LAND = {
   track: [box([0, 1.05, 0], [1.35, 1.05, 4.1], { n: [2, 2, 5] }), box([0, 2.9, 0], [0.75, 1.1, 0.85])],
   digger: [
     ...[-1.2, 4.4].map((z) => box([0, 3.5, z], [4.5, 0.55, 1.1])), box([0, 3.45, 3], [1.7, 0.5, 4.7]), ...[0.6, 2.6].map((z) => rod([-4.2, 3.5, z], [4.2, 3.5, z], 0.3)), box([0, 4.5, 0.6], [2.35, 0.45, 2.35]), // its frame and the turntable on it
-    box([0, 6.3, 3.6], [2.2, 1.35, 5.2]), box([1.5, 8.35, 0.6], [0.7, 0.7, 1.1]),                                   // its house and its cab
+    box([0, 6.3, 3.6], [2.2, 1.35, 5.2]), ...both([rod([1, 6.4, -1.4], [1, 6.4, -2.6], 0.55)]), box([1.5, 8.35, 0.6], [0.7, 0.7, 1.1]),                                   // its house and its cab
     ...both([rod(...mastOf(1)[0], 0.3), rod(...mastOf(1)[1], 0.24), ...webOf(...mastOf(1), 6).map((l) => rod(...l, 0.1))]), // its mast
     ...[10.4, 13.4, 16].map((y) => { const x = 2.1 - ((y - 7.4) / 10.8) * 1.4; return rod([-x, y, 0.2 + ((y - 7.4) / 10.8) * 2], [x, y, 0.2 + ((y - 7.4) / 10.8) * 2], 0.16); }),
     box([0, 18.2, 2.4], [1.0, 0.35, 0.6]), rod([0, 18.4, 2.4], [0, 20.6, 2.4], 0.08),
@@ -79,7 +79,7 @@ const LAND = {
   ],
   boom: [
     ...both([box([1.55, 0.35, -DIGGER.reach / 2], [0.2, 0.75, DIGGER.reach / 2 + 0.4], { n: [1, 2, 16] })]), rod([-1.8, 0, 0], [1.8, 0, 0], 0.55),
-    ...[-2.8, -5.6, -8.4].map((z) => rod([-1.5, 0.3, z], [1.5, 0.3, z], 0.3)),
+    ...[-2.8, -5.6, -8.4].map((z) => rod([-1.5, 0.7, z], [1.5, 0.7, z], 0.3)),
     ...moved([
       ...round(26).map((a) => ball([0, Math.sin(a) * (DIGGER.R - 0.35), Math.cos(a) * (DIGGER.R - 0.35)], 1.0)),
       ...round(DIGGER.buckets, 0.2).flatMap((a) => [-0.35, 0.35].map((x) => ball([x, Math.sin(a) * (DIGGER.R + 0.45), Math.cos(a) * (DIGGER.R + 0.45)], 0.95))),
@@ -102,7 +102,7 @@ const LAND = {
       rod([1.9, 1.6, -6.7], [0.8, 6.9, -11.5], 0.14), rod([1.9, 6.8, -6.4], [0.8, 6.9, -11.5], 0.05), rod([-1.9, 1.5, 2.1], [-3.4, 0.9, -3.6], 0.14), // a boom still up, a boom on the deck
       box([0, 1.7, 9.9], [2.9, 1.2, 2.9]), box([0, 3.6, 9.7], [2.45, 0.75, 2.4]), box([0, 5.0, 9.4], [2.1, 0.7, 1.9]), box([0, 6.35, 8.9], [3.3, 0.7, 1.1]), // its house and its bridge
       box([0, 5.6, 12], [0.95, 2.4, 0.95]), rod([0, 6.9, 9.6], [0, 12, 9.9], 0.16), rod([-1.4, 10.2, 9.8], [1.4, 10.2, 9.8], 0.08), ...both([rod([1.3, 10.2, 9.8], [0, 11.8, 9.9], 0.04)]), // its funnel and its mast
-      box([0, 2.9, -14.6], [0.9, 0.5, 0.7]),
+      box([0, 2.6, -14.6], [0.9, 0.5, 0.7]),
     ];
   })(),
   floe: [box([0, 0, 0], [1.75, 0.2, 1.15], { n: [3, 1, 2] })],
@@ -112,7 +112,7 @@ const LAND = {
     ...round(6, Math.PI / 6).map((a) => rod(onRing(a, DRILL.deck * 0.95, 0.75), onRing(a + TAU / 6, DRILL.deck * 0.95, 0.75), 0.5)), // its rail
     ...[0.9, 3.2, 5.4, 7.6, 9.6, 11.4, 13].map((y) => ball([0, y + 0.8, 0], towerAt(y + 0.8) * 1.12)),
     ...[2, 4.4, 6.4, 8.4, 10.4, 12.2].flatMap((y) => round(4, Math.PI / 4).map((a) => ball(onRing(a, towerAt(y) * 0.72, y), towerAt(y) * 0.6))),
-    box([0, 14.4, 0], [1.7, 0.25, 1.7]), rod([-0.4, 15.9, 0], [0.4, 15.9, 0], 1.0), ...both([rod([0.75, 14.6, 0], [0.75, 16, 0], 0.2)]), rod([-1.2, 14.6, 1.2], [-1.2, 18.6, 1.2], 0.09),
+    box([0, 14.4, 0], [1.7, 0.25, 1.7]), rod([-0.4, 15.9, 0], [0.4, 15.9, 0], 1.0), rod([-0.9, 15.9, 0], [0.9, 15.9, 0], 0.16), ...both([rod([0.75, 14.6, 0], [0.75, 16, 0], 0.2)]), rod([-1.2, 14.6, 1.2], [-1.2, 18.6, 1.2], 0.09),
     box([3.9, 1.5, 1.6], [1.0, 0.95, 1.7]), box([-3.8, 1.3, 1.9], [1.0, 0.75, 1.3]), rod([-3.9, 1.35, -3.4], [-3.9, 1.35, -0.4], 0.75),
     rod([2.6, 0.5, -3.8], [2.6, 4.2, -3.8], 0.3), rod([2.6, 4.1, -3.8], [6.6, 5.6, -6.8], 0.2), // its crane
     rod([0, -0.4, 0], [0, -DRILL.stilt, 0], 0.4), rod([0, -0.4, 0], [0, -1.9, 0], 1.0, 0.7),
@@ -144,7 +144,8 @@ function tower([y0, r0], [y1, r1]) {
   }
   return out;
 }
-function radiusOf(rows, y) { const i = Math.max(1, rows.findIndex((k) => k[0] >= y)), [a, b] = [rows[i - 1], rows[i]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); }
+/** How far out a round tower's face is at height `y`. */
+export function radiusOf(rows, y) { const i = Math.max(1, rows.findIndex((k) => k[0] >= y)), [a, b] = [rows[i - 1], rows[i]]; return a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]); }
 /** A gallery round a tower at height `y`, `r` out. */
 function ring(y, r) { return round(Math.ceil((TAU * r) / 1.1)).map((a) => ball(onRing(a, r, y), 0.6)); }
 /** A length of the dam's wall up to `top`, `i` lengths along. */
@@ -206,24 +207,25 @@ function flowBalls(flow, P) {
 export const LAND_RELICS = {
   /** A listening dish let into a hillside: it lies as the slope does, its low side out on piers. */
   dish(r, { P, floor, leg, face }) {
-    const { A, D } = DISH, spots = [[0, 0], ...[0.25, 0.5, 0.7, 0.85, 0.97, 1.05].flatMap((q) => round(8 + Math.round(24 * q), q).map((a) => [Math.cos(a) * A * q * UNIT, Math.sin(a) * A * q * UNIT]))].map(([u, v]) => [u, floor(u, v), v]);
-    const mid = spots.reduce((s, p) => s + p[1], 0) / spots.length, wide = spots.reduce((s, [u]) => s + u * u, 0);
-    const [gu, gv] = [0, 2].map((k) => spots.reduce((s, p) => s + p[k] * (p[1] - mid), 0) / wide), steep = Math.hypot(gu, gv);
+    const { A, D } = DISH, wide = 1.05 * A * UNIT;
+    /** The ground under it on `n` rings, as far apart round them as they are from each other. */
+    const ground = (n) => Array.from({ length: n }, (_, i) => ((i + 1) / n) * wide).flatMap((out, i) => round(Math.ceil(TAU * (i + 1)), i).map((a) => [Math.cos(a) * out, Math.sin(a) * out])).map(([u, v]) => [u, floor(u, v), v]);
+    const spots = ground(5);
+    const mid = spots.reduce((s, p) => s + p[1], 0) / spots.length, spread = spots.reduce((s, [u]) => s + u * u, 0);
+    const [gu, gv] = [0, 2].map((k) => spots.reduce((s, p) => s + p[k] * (p[1] - mid), 0) / spread), steep = Math.hypot(gu, gv);
     if (steep < 0.36 || steep > 1) return null; // no hillside, or a cliff
     const up = normalize([-gu, 1, -gv]), turn = facing([gu, steep * steep, gv], up);
-    // It is raised till no rock stands in the bowl.
-    const stands = spots.map(([u, h, v]) => { const d = [u, h - mid, v], y = d.reduce((s, q, k) => s + q * up[k], 0); return y - bowlAt(Math.min(A, Math.sqrt(Math.max(0, d.reduce((s, q) => s + q * q, 0) - y * y)) / UNIT)) * UNIT; });
-    const at = add([0, mid, 0], scale(up, Math.max(...stands) + 1)), pieces = [{ shape: 'dish', at: P(...at), turn: face(turn) }], legs = [];
-    let hang = 0;
-    for (const a of round(DISH.piers)) {
-      const rim = add(at, scale(turned(turn, onRing(a, A - 0.7, D - 1.3)), UNIT)), gap = rim[1] - floor(rim[0], rim[2]);
-      hang = Math.max(hang, gap);
-      if (gap < 4) continue; // it lies on the hill there
-      pieces.push({ shape: 'pier', at: P(...rim), turn: face(euler(0)) });
-      legs.push(leg(rim[0], rim[2]));
-    }
-    if (!legs.length || hang > DISH.pier * UNIT - SINK) return null;
-    return { pieces, legs, lay: () => lay(pieces), about: 140, score: hang + 90 * Math.abs(steep - 0.65) };
+    // It is raised till no rock stands in the bowl, on piers where that leaves air under its rim: by a few spots first, which is enough to turn most hills down.
+    const raised = (under) => {
+      const lift = Math.max(...under.map(([u, h, v]) => { const d = [u, h - mid, v], y = d.reduce((s, q, k) => s + q * up[k], 0); return y - bowlAt(Math.min(A, Math.sqrt(Math.max(0, d.reduce((s, q) => s + q * q, 0) - y * y)) / UNIT)) * UNIT; }));
+      const at = add([0, mid, 0], scale(up, lift + 1)), rims = round(DISH.piers).map((a) => add(at, scale(turned(turn, onRing(a, A - 0.7, D - 1.3)), UNIT))).map((rim) => ({ rim, gap: rim[1] - floor(rim[0], rim[2]) }));
+      return { at, rims, hang: Math.max(...rims.map((p) => p.gap)) };
+    };
+    if (raised(spots).hang > DISH.pier * UNIT - SINK) return null;
+    const { at, rims, hang } = raised(ground(16)), piers = rims.filter((p) => p.gap >= 4); // elsewhere it lies on the hill
+    if (!piers.length || hang > DISH.pier * UNIT - SINK) return null;
+    const pieces = [{ shape: 'dish', at: P(...at), turn: face(turn) }, ...piers.map(({ rim }) => ({ shape: 'pier', at: P(...rim), turn: face(euler(0)) }))];
+    return { pieces, legs: piers.map(({ rim }) => leg(rim[0], rim[2])), lay: () => lay(pieces), score: hang + 90 * Math.abs(steep - 0.65) };
   },
 
   /** A giant digging wheel, stopped: it stands on three tracks, its wheel at the end of a boom still in the ground it dug. */
@@ -257,10 +259,14 @@ export const LAND_RELICS = {
 
   /** A freighter the ice closed on, to its deck: heeled a little, its bow up, slabs of ice heaped along it. */
   icebound(r, { P, floor, leg, face }) {
-    const lie = euler(r.range(0.03, 0.07), 0, r.range(0.07, 0.12) * (r.chance(0.5) ? 1 : -1)), ends = HULL.flatMap(([z, w, top]) => [-1, 1].map((s) => turned(lie, [s * w, top, z])));
-    // The ice comes to her deck, over it here and there, and nowhere falls away to her bottom, 50 down.
-    const comes = ends.map(([x, y, z]) => floor(x * UNIT, z * UNIT) - y * UNIT).sort((a, b) => a - b), y = comes[Math.floor(comes.length * 0.7)] + 3, bare = y - comes[0];
-    if (bare > 30 || comes.at(-1) - y > 14) return null;
+    const lie = euler(r.range(0.03, 0.07), 0, r.range(0.07, 0.12) * (r.chance(0.5) ? 1 : -1));
+    const edge = Array.from({ length: 33 }, (_, i) => hullAt(HULL[0][0] + 0.5 + i)).flatMap(([z, w, top]) => [-1, 1].map((s) => turned(lie, [s * w, top, z])));
+    // The ice comes to her deck along most of her, over it here and there. A crack may run up to her or under her: the fewer the better.
+    const comes = edge.map(([x, y, z]) => floor(x * UNIT, z * UNIT) - y * UNIT).sort((a, b) => a - b), y = comes[Math.floor(comes.length * 0.6)] + 3;
+    const cracks = comes.filter((c) => y - c > 30).length / comes.length;
+    if (cracks > 0.12 || comes.at(-1) - y > 14) return null;
+    // She rests on the ice at her bow, her middle and her stern, wherever it is highest there: a crack may cross under any one spot.
+    const legs = [-13, 0, 11].map((mid) => [-3, -2, -1, 0, 1, 2, 3].map((d) => (mid + d) * UNIT).reduce((a, b) => (floor(0, b) > floor(0, a) ? b : a))).map((v) => leg(0, v));
     const pieces = [{ shape: 'freighter', at: P(0, y, 0), turn: face(lie) }];
     for (let z = -16.5; z < 15; z += r.range(2, 3.2)) for (const s of [-1, 1]) {
       if (r.chance(0.35)) continue;
@@ -268,19 +274,17 @@ export const LAND_RELICS = {
       const turn = euler(r.range(-0.3, 0.3), r.range(-0.5, 0.5), s * r.range(0.25, 0.65));
       pieces.push({ shape: 'floe', at: P(u, floor(u, v) + r.range(0, 5), v), turn: face(turn).map((row) => row.map((q) => q * k)) });
     }
-    return { pieces, legs: [-14, 0, 12].map((z) => leg(0, z * UNIT)), lay: () => lay(pieces), about: 180, score: bare };
+    return { pieces, legs, lay: () => lay(pieces), score: cracks };
   },
 
   /** A drill tower over the ice on six stilts, its pipe still down the hole. */
   drill(r, { P, floor, ground, leg, face }) {
     const { deck, stilt, lean } = DRILL, y = ground + r.range(46, 58), feet = round(6, Math.PI / 6), pieces = [{ shape: 'drill', at: P(0, y, 0), turn: face(euler(0)) }], legs = [leg(0, 0)];
     for (const a of feet) {
-      const top = onRing(a, (deck - 0.7) * UNIT, y), way = [Math.cos(a) * lean, -1, Math.sin(a) * lean];
-      let foot = top;
-      for (let k = 0; k < 4; k++) foot = add(top, scale(way, top[1] - floor(foot[0], foot[2]))); // where it comes to the ice
-      if (top[1] - floor(foot[0], foot[2]) > stilt * UNIT * 0.95 - SINK || top[1] - floor(foot[0], foot[2]) < 20) return null;
-      const down = normalize(scale(way, -1)), side = normalize(cross(down, [-Math.sin(a), 0, Math.cos(a)]));
-      pieces.push({ shape: 'stilt', at: P(...top), turn: face(facing(side, down)) });
+      const top = onRing(a, (deck - 0.7) * UNIT, y), up = normalize([-Math.cos(a) * lean, 1, -Math.sin(a) * lean]), foot = add(top, scale(up, -stilt * UNIT));
+      if (floor(foot[0], foot[2]) < foot[1] + SINK || y - floor(top[0], top[2]) < 20) return null; // it ends over a crack, or the ice comes up to the deck
+      const side = normalize(cross(up, [-Math.sin(a), 0, Math.cos(a)]));
+      pieces.push({ shape: 'stilt', at: P(...top), turn: face(facing(side, up)) });
       legs.push(leg(foot[0], foot[2]));
     }
     return { pieces, legs, lay: () => lay(pieces), about: 95 };
@@ -319,6 +323,6 @@ export const LAND_RELICS = {
     const behind = [[-60, 100], [0, 140], [60, 100]].map(([u, v]) => floor(u, v) - ground), out = [[0, -190], [-80, -160], [80, -160]].map(([u, v]) => floor(u, v) - ground);
     const all = () => { const { rods, balls } = lay(pieces); return { rods, balls: [...balls, ...flowBalls(flow, P)] }; };
     // Best with the lake before it and the land rising behind.
-    return { pieces, flow, legs: front.map(([u, v]) => leg(u, v)), lay: all, about: 190, score: [...beds, ...out].reduce((s, h) => s + Math.max(0, h + 4), 0) - behind.reduce((s, h) => s + Math.min(40, h), 0) / 3 };
+    return { pieces, flow, legs: front.map(([u, v]) => leg(u, v)), lay: all, score: [...beds, ...out].reduce((s, h) => s + Math.max(0, h + 4), 0) - behind.reduce((s, h) => s + Math.min(40, h), 0) / 3 };
   },
 };
