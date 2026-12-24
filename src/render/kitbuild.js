@@ -15,7 +15,7 @@ import { mateShip } from '../sim/squadron.js';
 import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
 import { flamesOf } from './kitflames.js';
-import { partGeometries } from './ships.js';
+import { partGeometries } from './partgeometry.js';
 
 /** Whether `plan`'s ship is drawn from the kit. */
 export const isKitPlan = (plan) => KIT_DESIGNS.includes(plan.design) && Boolean(plan.fitted);

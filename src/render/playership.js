@@ -6,7 +6,7 @@ import { assembleKitShip, paintsOf } from './kitship.js';
 import { bandsOf, get, kitScale, peek, specOf, use, want } from './kitbuild.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
-import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './ships.js';
+import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
 
 export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
