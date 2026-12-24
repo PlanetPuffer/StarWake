@@ -1,0 +1,200 @@
+# The Bloom's ship: the Grafter
+
+Designed 2026-12-23, **awaiting the owner**. The third side ship, after the Shepherd and the Ironclad. What
+`2026-12-07-side-ships-design.md` rules holds here and is not repeated: the side-only rule (§1), who flies one (§5), the
+dock (§6), saves (§7), the harness and parity rule (§10). Marks: *(Owner)*, *(Approved)* a proposal the owner took,
+*(Ruling)* settled here. Figures are from a throwaway copy of the sim and of `curvekit.js`'s model, kept outside the
+repository; "good" and "average" are the scripted hands of `tests/duelkit.js`. §8 lists what was not measured.
+
+## Intent
+
+*(Owner, 2026-12-23)* A ship only Bloom pilots fly, that **steals guns**. Hurt an enemy, fly close, and a tendril tears
+its gun off by itself. The gun grows onto your hull and fires by itself; the enemy has lost it. Three slots; a better gun
+replaces your weakest, never the other way round. "Make sure it lasts the entire run, not just sector. Otherwise too weak
+to restart every time." No new button, no aiming: your gun, missiles and Bloom ability work as ever.
+
+## Approaches
+
+| Idea | Why, or why not |
+|---|---|
+| **Steals guns** *(Owner: this one)* | Every fight changes the ship, and it gives a reason to fly in close |
+| Grows as it feeds | The Brood already grows by feeding, beside you |
+| Grabs with tendrils | The Tether and the Tractor clamp already hold ships |
+| Stealing from **wrecks** | Dropped *(Owner)*: of 34 to 42 ships in an ordinary sector from 4 on, about 3 leave a wreck, for 20 s |
+
+## 1. The ship
+
+| | |
+|---|---|
+| Name, blurb *(Ruling; or Strangler, or Magpie)* | **Grafter** (`grafter`). "An overgrown hull that tears the guns off hurt enemies and wears them." |
+| Numbers | speed 1, turn 1.05, boost 1.05; hull 1, shield 1; fire rate 1, range 1, damage **0.75** *(Approved)*; slots: secondary [1, 2], module [1, 2] |
+| Signature track | **Sap** (`sap`): +30% stolen gun damage per level |
+| Trait | **Tendril**: tears the gun off a hurt enemy close by, and wears up to three. `{ id: 'tendril', count: 3 }` |
+| Sold | rank 3 with the Bloom, **3,000 credits** *(Owner)* |
+
+## 2. The tear
+
+- **Who**: the nearest enemy at or under **half its hull** (when it starts to smoke), with a gun, within **80** of you,
+  hull to hull. The tendril holds on out to 100.
+- **How long**: **0.6 s** from a fighter, **1.5 s** from anything bigger, **one ship at a time**. Pulling away, cloaking
+  or landing lets go.
+- **A ship that dies within 80 of you gives its gun too** *(Owner)*, at once, whoever killed it.
+
+**Why 80.** A dart lives 0.08 s once under half its hull at good hands, 0.12 s at average ones, so most small guns come
+from ships that die close; the living tear is for what lives longer. Tried at 60, 80 and 110 (good hands, ten runs): 1.7,
+**2.5** and 3.0 slots filled after sector 1, a cannon by sector 6 in 4, **6** and 9 runs. At 110, 20 of a sector's ships
+died in reach, and flying close stops being a choice. A missile frigate stands off (4% or fewer die within 150), so its
+launcher is the prize you must go and get.
+
+### What can be torn *(Ruling)*
+
+| | |
+|---|---|
+| Gives its gun | Any enemy with one, elites and objective ships included |
+| Only if it dies close | The bounty's ace: its duel is measured with its gun on. It gives a cannon |
+| A boss's or a capital's gun mounts (`turret`, `broadside`, `pdturret`), at half hull | Torn off: it counts as destroyed, and gives a cannon. Not while a guard or shield closes it. The boss's own hull guns stay |
+| Never | Your own side's ships and brood, freighters, ground guns, the landing force's dropships |
+| No gun to give | Rammers, minelayers, shielders, pulse drones, scavengers, buzzsaws, and every creature |
+
+A Bloom pilot never fights in Bloom-held space, meets no creatures in the waves (only a creature boss) and no rivals
+(`castFor`). What `batteries.js` will not fire at, a ship yours to answer for one, is not torn or fired at either.
+
+### A ship without its gun *(Ruling)*
+
+It flies on as its role does, smoking, its gun and its role's own shot gone (a sniper's lance, a frigate's missiles); an
+elite's other gear still works. A Wake raises it armed again. It still counts for the wave, pays in full, and cannot be
+torn torn again. This eased nothing that could be measured: most such ships are nearly dead, and they were 2 to 6% of the
+enemy's armed strength at good hands, 3 to 12% at average. With the same thefts but no disarming you took 3% more fire at
+good hands and 2% less at average: noise. The bands hold both ways: ceilings with no help from it, floors with 5% less fire.
+
+## 3. The guns
+
+| Gun | From | Fires at | How | Reach | Worth |
+|---|---|---|---|---|---|
+| **Repeater** | dart, strafer | the nearest enemy | 2 light bolts a second | 300 | least |
+| **Lance** | sniper, Aegis | the farthest | a thin beam that hits at once, every 5 s | 200 to 600 | more |
+| **Cannon** | gunboat, Tether, reaver, a boss's turret, the bounty's ace | the toughest | one heavy slug every 2.5 s | 450 | most |
+| **Launcher** | missile frigate | your target | two homing missiles every 8 s | 600 | most |
+
+- **They spit acid, whoever they came from** *(Ruling)*: green shots read as yours, and one kind is one set of bands. Asked
+  below, as the owner had a fusion's guns keep their host's kind. Energy would be worth 5% more, kinetic the same.
+- **An empty slot takes any gun. With three worn, a gun takes the place of your weakest only if it is better** *(Owner)*
+  **and you wear none like it** *(Ruling)*. Without that last part, all three runs tried ended with three cannons by
+  sector 9.
+- **A gun it does not need, it eats** *(Ruling)*: the stolen guns fire half as fast again for 5 s. Without it, flying
+  close is worth little once the three are good, about sector 8. It ran 17 to 37% of the time from sector 2 on.
+- **Damage goes by the Sap track only**, with your refit's lean: no gun track, overdrive or overcharge cell. They hold
+  fire while you are cloaked or landing.
+
+**Nothing takes a gun away, and nothing jams one** *(Ruling, for the owner to confirm)*. The offer was that a heavy hit
+knocks one off. Now that they last the run, that is the restart the owner ruled out; a passing jam only adds a thing to
+watch in the close fights the ship is for.
+
+**A run with it** (good hands, ten runs, sectors 1 to 12). It starts with **three empty slots** *(Ruling)*: the first gun
+comes after 11 s (median), 2.5 slots are filled by the end of sector 1, all three in every run by the end of sector 2.
+Sector 1 took 29 s, the Wayfarer 27. Lances come from sector 3 or 4, and every run has a cannon by 10. Lance, cannon and
+repeater is the usual set; one whole run in twenty had a launcher.
+
+## 4. Not the other ships
+
+- **The Ironclad's turrets** are bolted on, all alike, and never fire ahead. These are earned by flying close, differ from
+  run to run, fire any way, and each picks its own kind of target.
+- **The Rider** boards a ship and turns it; **the Wake** raises the dead. This takes the gun and leaves the ship.
+- **The Brood** hunts and feeds by itself; the Grafter takes none of its food. What it kills within 80 of you gives its
+  gun.
+
+## 5. The harness
+
+**The term**: stolen guns are acid by themselves (`auto`), their worth by sector and by the Sap track: `STOLEN_WORTH` 7.4
+a second for a repeater at level 1, a lance ×1.15, a cannon or a launcher ×1.3, all ×1.15 for eating (half as fast again,
+30% of the time). The model has the guns a pilot has by then: one in sector 1, two in 2, three repeaters in 3 to 6, then a
+lance, a cannon and a repeater (**usual**), and separately a launcher, a cannon and a lance in every sector (**best**).
+`pilot` must learn to take `auto` by sector; today it is one figure.
+
+| Every Bloom territory and home sector, no brood | attrition | kill time | step | upgrades (≥3) | gunned (≥0.9) | Parity |
+|---|---|---|---|---|---|---|
+| Usual guns, no perks | 0.989 | 0.858 | 0.997 | 4.01 | 1.006 | ×1.021 |
+| Usual guns, all 8 perk choices | 0.971 to 0.997 | 0.840 to 0.866 | 0.997 | 3.90 to 4.05 | 0.995 to 1.025 | ×1.013 to ×1.043 |
+| Best guns, all 8 | 0.897 to 0.931 | 0.816 to 0.851 | 0.998 | 3.60 to 3.78 | 0.932 to 0.952 | ×1.085 to ×1.129 |
+| Bloom Wayfarer, for scale | 0.998 | 0.879 | 0.998 | 4.24 | 0.959 | ×1.000 |
+
+Ceilings are shares of the band, floors multiples of the reference. **No band moves.** In the model:
+
+- **With any brood of one to four, on home ground and in the Meridian raid**, no perks, they hold too. The usual guns:
+  attrition 0.990, kill time 0.975, upgrades 3.74, gunned 0.937; the best: 0.920, 0.954, 3.50 and 0.919. The Wayfarer's:
+  0.999, 0.997, 3.93 and 0.906.
+- **The tightest is the gunned floor with the best guns and Deep roots**: 0.907 in the raid; with a brood no lower than
+  0.905. That is why Deep roots gives 25%: at 30% the raid broke the floor (0.896).
+- **Parity** is to the Bloom's Nightjar **as if it never went dark** (×1.035), as the Hegemony's is: ×1.000 to ×1.071. The
+  usual guns are inside it with every choice of perks; the best three, which are rare, are up to 5% over.
+- **With nothing stolen it breaks the ceiling** from sector 6 (1.04 of it there, 1.33 in sector 12), so a Grafter first
+  boarded in mid-run arrives with guns (§7).
+
+**In the sim**, guns that never miss land far more than the model says (as with the pack and the turrets), so their damage
+is set low: 1.25 a repeater's bolt, 6.2 a lance's beam, 11.5 a slug, 8 a missile, times Sap.
+
+| Sectors 1 to 12 | Share of the damage the stolen guns do | Sectors won | Wayfarer won |
+|---|---|---|---|
+| Good hands | 28% (24 to 35% from sector 2 on) | 120 of 120 | 69 of 72 |
+| Average hands | 45% | 63 of 72 | 45 of 72 |
+
+**It helps a pilot who aims badly a good deal**, more than the Shepherd's pack (33 to 38% at average hands). The build should
+bring that to 40% or less by widening the bolts' spread, not by cutting damage, and measure again.
+
+## 6. Perks
+
+| Rank | a | b |
+|---|---|---|
+| 1, the tendril | **Long tendril**: tears, and takes from the dying, at 110; −3% stolen gun damage. | **Quick tendril**: tears in half the time, but reaches 70. |
+| 2, the meal | **Long meal**: eating lasts 8 s; −3% stolen gun damage. | **Rush**: eating lasts 3 s, and gives back a quarter of your boost. |
+| 3, the hull | **Fourth slot**: wears four guns; −20% stolen gun damage. | **Deep roots**: +25% stolen gun damage; −7% to your own gun. |
+
+Edits on a `rack` record (`count`, `damage`, `reach`, `tear`, `feast`, `boost`), as the others are. Eating ran 37% of the
+time with Long tendril, 25% with Quick, 42% with Long meal and 20% with Rush, against 31% without. Quick tendril tore a
+sixth more guns from living ships. The model does not see that, nor Rush's boost.
+
+## 7. What you see, and carrying it
+
+- **The ship** (`ROLE_RADIUS` [2.8, 3.4]): an old lopsided hull half grown over (`gen/fusion.js` `overgrow`), its veins
+  teal, with a knot of flesh on each shoulder and the spine where guns grow; the fourth is under the chin.
+- **The guns** are plainly different: a twin barrel, a long needle, a fat tube, a four-hole box. Each turns to what it
+  fires at (`pivots.js`), so you can tell what a Grafter carries by looking.
+- **The tendril**: one thin veined cord that lashes out, goes taut and reels the gun in; the gun swells out of the flesh.
+  **Sound**: a wet snap as it lands, a creak while it pulls, a soft pulse when it eats.
+- **HUD**: three small marks beside the ability slot, one shape a gun, dim when empty, brighter while eating. A new gun
+  names itself once, small: `LANCE`. No other words.
+- **From sector to sector** *(Owner)*: the guns are in the run's record (`run.js`), carried by `advanceRun` and `foldLeg`
+  (so through a planet) and in `BANKED`, so a sector flown again starts with what you brought. They end with the run. A
+  run is not kept over a reload, so saves gain only the ship.
+- **Changing ship** (only in the Hive-ark's maw): a Grafter you leave keeps its guns for its return this run. One first
+  boarded in mid-run is grown a set by the ark: three repeaters, or from sector 7 a repeater, a lance and a cannon.
+
+## 8. Cost, and what was not measured
+
+- **Step**: about 1 µs with three guns, 1.1 with four; the Ironclad's turrets take 1.9 to 2.4 in the same copy. **Shots**:
+  2.4 bolts a second with the usual guns, as many as a plain Ironclad's; at most 12 (four repeaters, eating), each gone in
+  half a second. **Draws**: at most four gun meshes and one tendril; Low drops the cord's sway, not a gun.
+- **Not measured**: weak hands with these numbers; how it feels; whether its speed, turn and boost suit it (the model sees
+  none of them); in flight, any perk but the tendril's and the meal's, the Meridian raid and home ground (all in the model
+  only); the other perks' ceilings with a brood; frame time. Boss turrets: only six fights with a carrier, 1.5 torn in each, 235 s against 249.
+
+## 9. The build: two PRs, full tier, Opus
+
+1. **The ship, the tear and the guns.** New `src/sim/rack.js` (with `batteries.js`'s checks on what may be shot, moved out
+   of its closure to share) and `src/render/lash.js` (`tendril` already names creature parts in ship plans);
+   `progress.js`, `world.js` (its step, deaths, a disarmed ship's trigger and `ACTS`, a change of ship), `run.js`,
+   `landing.js`, `gen/shipplan.js`, `hud.js`, `audio.js`; the model's term, measured by `sideships.mjs sim`.
+2. **The perks**, and tearing boss and capital turrets.
+
+**Tests**: every row of §2, reach, time, letting go; the slot rules; a disarmed gunboat, sniper and frigate fire nothing and
+still count; guns kept over a warp, a planet and a sector flown again, gone in a new run; the ark's set. **Bands**:
+`flownBy('bloom')` puts it into `curve.test.js` and every `broodbands` file by itself; add usual and best guns, and the
+Bloom to `BEST_SHIP`, parity held for the usual guns only. **Perf**: four guns and a tendril in the scene. Minor bump.
+
+## For the owner
+
+1. May stolen guns be safe for good, with no heavy hit knocking one off or jamming it? *Recommended: yes.*
+2. Should a second cannon be eaten for a 5 s burst of fire, and not replace your repeater? *Recommended: yes.*
+3. Should stolen guns spit your acid, whoever they came from? *Recommended: yes.*
+4. May it help average pilots a little more than the other side ships do (about 40% of the damage)? *Recommended: yes.*
+5. Is it called the Grafter, rather than Strangler or Magpie? *Recommended: yes.*
