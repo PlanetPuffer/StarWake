@@ -13,6 +13,7 @@ import { createSim } from '../src/sim/world.js';
 import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
+import { guardsNow } from '../src/sim/stages.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
@@ -29,6 +30,7 @@ const FRONT_OFF = (20 * Math.PI) / 180; // …this far off its nose, round it: i
 const RING_AXIS = new Vector3(0.3, 1, 0.2).normalize(); // …about this axis…
 const RING_PULL = 100;          // …steering back onto the ring by their miss over this
 const NEAR = 250;               // the ace, closing on a battery, turns back to the ring this close to the boss
+const DECK_NEAR = 200;          // …and off a dreadnought, whose hull is far longer than it is wide, this far off its plates
 const FIRE_CONE = 0.998;        // …and fires with its nose this near its target (the cosine)
 const FLARE_NEAR = 160;         // it throws flares at a missile homing on it this close
 const ACE_LOADOUT = Object.freeze({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
@@ -229,9 +231,9 @@ function aceOnMaelstrom(sim, boss) {
  * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
  *   the way it already leans) and boosts until the sweep ends; as a ringfort's shell leaves (its cannon's clock
  *   jumping back up), it turns square to its own motion and the line to the core, on the side of its last jink,
- *   and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
- *   close, it throws flares; otherwise it shoots the nearest standing battery (a dreadnought's) or turret (a ringfort's
- *   or a carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash), and
+ *   and boosts for JINK, as a dreadnought's barrels stop the same way, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
+ *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a ringfort's
+ *   or a carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
  *   circles once none stands. Against an ovarch: from a burst's tell till the wall has met it or gone, it boosts
  *   straight out from the sac; as each lob leaves it turns square to the lob's line and its own motion
  *   and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its plane), boosting;
@@ -294,10 +296,20 @@ const PILOTS = {
         }
         if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
       }
-      const battery = boss.parts.filter((x) => x.alive && x.role === (boss.role === 'dreadnought' ? 'broadside' : 'turret'))
+      if (boss.role === 'dreadnought') {
+        const locked = Object.values(boss.ai.broadsides).some((b) => b.locked); // its barrels have stopped: its shells go where they are laid
+        if (locked && !mind.locked) {
+          const square = p.velocity.clone().cross(boss.flight.position.clone().sub(p.position)).normalize();
+          mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square; // the same side as its last
+          mind.until = sim.time + JINK;
+        }
+        mind.locked = locked;
+        if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
+      }
+      const battery = (boss.role === 'dreadnought' ? guardsNow(boss) : boss.parts.filter((x) => x.alive && x.role === 'turret'))
         .sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
       const near = boss.role === 'carrier' ? SIDE_FLARES.leash + boss.radius : NEAR; // it keeps outside a carrier's flares' leash
-      if (!battery || p.position.distanceTo(boss.flight.position) < near) {
+      if (!battery || (boss.role === 'dreadnought' ? shipGap(boss, p.position, 1) < DECK_NEAR : p.position.distanceTo(boss.flight.position) < near)) {
         return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1, modules });
       }
       const toward = battery.flight.position.clone().sub(p.position).normalize();
@@ -335,8 +347,8 @@ function sourcesOf(events, player) {
 const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.role === 'needlefin' && e.parent === boss.id).map((e) => [e, e.ai.nipped]));
 
 /**
- * Fight a `role` boss in `phase` for FIGHT_TIME with `pilot` (a PILOTS name, or a pilot of their shape), at its
- * FIGHT_SECTORS difficulty, in a bare field: the boss's hull held at the top of the phase's band (so it never leaves
+ * Fight a `role` boss in `phase` for FIGHT_TIME with `pilot` (a PILOTS name, or a pilot of their shape), at `sector`'s
+ * difficulty and in the form it flies there (its FIGHT_SECTORS one if not given), in a bare field: the boss's hull held at the top of the phase's band (so it never leaves
  * it), the player a stock Wayfarer, mortal, whose hull never runs out. `setup(sim, boss)` runs once first. Returns a
  * minute's worth: `taken` (damage before the shield) and `hull` (hull lost), and the hits of each kind (`beam`,
  * `missiles`, `bolts`) with the beam's `passes`. Against a leviathan, also each of LEVIATHAN_SOURCES' damage taken,
@@ -355,11 +367,11 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * flung (`flung`) and those that struck the player (`struck`; not counted among the bolts). The boss's parts broken in
  * the fight (`broken`).
  */
-function fight(role, phase, name, seed, setup = () => {}) {
+function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS[role]) {
   const pilot = typeof name === 'string' ? PILOTS[name] : name;
   const sim = createSim({ seed, environment: 'belt', bare: {}, loadout: mergeLoadout(pilot.loadout) }); // open space: no rocks, no bodies' heat
-  sim.difficulty = difficulty(FIGHT_SECTORS[role]);
-  sim.curve = FIGHT_SECTORS[role];
+  sim.difficulty = difficulty(sector);
+  sim.curve = sector;
   sim.invincible = false;
   const boss = landed(sim.spawnBoss(START.clone(), role));
   const top = BOSS_PHASES[role][phase - 1].at;
@@ -467,14 +479,11 @@ function onSegment(p, a, b) {
 }
 
 /** The hull `pilot` loses a minute to a `role` boss, over its three phases, on each of `sectors` (its damage scale and its growth). */
-export const hullBySector = (role, sectors, pilot = 'strafer') => sectors.map((sector) => {
-  const at = (sim) => { sim.difficulty = difficulty(sector); sim.curve = sector; };
-  return [1, 2, 3].reduce((n, phase) => n + averaged(role, phase, pilot, at).hull, 0) / 3;
-});
+export const hullBySector = (role, sectors, pilot = 'strafer') => sectors.map((sector) => [1, 2, 3].reduce((n, phase) => n + averaged(role, phase, pilot, undefined, sector).hull, 0) / 3);
 
-/** `fight` averaged over FIGHT_SEEDS. */
-export function averaged(role, phase, name, setup) {
-  const runs = FIGHT_SEEDS.map((seed) => fight(role, phase, name, seed, setup));
+/** `fight` averaged over FIGHT_SEEDS, at `sector` (its FIGHT_SECTORS one if not given). */
+export function averaged(role, phase, name, setup, sector) {
+  const runs = FIGHT_SEEDS.map((seed) => fight(role, phase, name, seed, setup, sector));
   const out = {};
   for (const k of Object.keys(runs[0])) out[k] = runs.reduce((n, r) => n + r[k], 0) / runs.length;
   return out;
