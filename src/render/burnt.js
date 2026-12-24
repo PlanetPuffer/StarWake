@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { FILL_FACING, addFill } from './fill.js';
 
-
 /**
  * A wreck's paint (its vertices' own colours), giving off `fill` of its own so its shape reads away from the star, with
  * torn rents in its plate still glowing, one to a few cells `rent` wide; with `heat` its geometry's `heat` (0 to 1 a

@@ -19,8 +19,9 @@ const { planBuilt } = await import('./shipkit.js');
 const { pickPalette } = await import('../src/gen/palettes.js');
 const { arena, DT, controls } = await import('./simkit.js');
 
-/** A coordinate as a matching key: to a thousandth, no negative zero. */
 const SUN = new THREE.Vector3(0, 0, 9000);
+
+/** A coordinate as a matching key: to a thousandth, no negative zero. */
 const key = (x) => (Math.round(x * 1000) / 1000 || 0).toFixed(3);
 
 /** Every hull triangle of ship mesh `root`, in its frame, as sorted strings of rounded corners (for matching). */

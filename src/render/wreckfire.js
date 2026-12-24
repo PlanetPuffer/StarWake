@@ -73,7 +73,7 @@ void main() {
     float flow = k * vLong * 0.62 - uTime * 0.55;
     float n = 0.6 * noise( vec2( x * 1.4 + seed, flow ) ) + 0.4 * noise( vec2( x * 3.6 - seed, flow * 2.9 ) );
     float body = 1.0 - abs( x + ( n - 0.5 ) * 0.95 ) / wide;
-    alpha = smoothstep( 0.0, 0.4, body - 0.5 * ( 0.3 + k ) * ( 1.0 - n ) ) * faint;
+    alpha = smoothstep( 0.0, 0.4, body - 0.5 * ( 0.3 + k ) * ( 1.0 - n ) ) * faint * ( 1.0 - smoothstep( 0.85, 1.0, abs( x ) ) ); // none cut straight at the ribbon's edge
     float edge = smoothstep( 0.05, 0.75, x / wide * vSun + ( n - 0.5 ) * 1.1 );
     color = mix( vec3( 0.03, 0.028, 0.029 ), vec3( 0.27, 0.245, 0.225 ), edge );
     color += vec3( 0.6, 0.15, 0.025 ) * exp( - k * vLong * 1.1 ) * ( 0.4 + n );

@@ -14,9 +14,9 @@ import { createWreckFire } from './wreckfire.js';
 export const MAX_FALLEN = 12;
 const GAP = 0.6;                   // its chunks lie this share further apart than they were…
 const ASKEW = [0.25, 0.6];         // …each turned this far out of line (rad)
-const TUMBLE = [1.2, 1.9];         // it turns this far as it falls (rad), across the way it flew…
-const SETTLE = 0.7;                // …slowing by this (per second); then
-const SPIN = [0.02, 0.08];         // it turns this slowly (rad/s)
+const TUMBLE = [1.2, 1.9];         // it turns this far as it falls (rad), until it lies across the way it flew…
+const SETTLE = 0.7;                // …slowing by this (per second); and all the while it rolls
+const SPIN = [0.02, 0.08];         // about that way, this slowly (rad/s), so it stays across it
 const RENT = 3.5;                  // its plate's glowing rents, one to a few cells this wide (units)
 const FILL = 0.34;                 // what it gives off of its own, by which its torn shape reads against the dark
 // By its size, from the least that stays (BIG_WRECK) to half as much again:
@@ -103,11 +103,11 @@ export function createFallen(group, sun) {
       mesh.position.copy(pos);
       mesh.quaternion.copy(wreck.quaternion);
       group.add(mesh);
-      const speed = wreck.velocity.length(), axis = new THREE.Vector3().randomDirection();
-      if (speed > STILL) axis.cross(wreck.velocity).normalize();
+      const speed = wreck.velocity.length(), way = new THREE.Vector3().randomDirection();
+      if (speed > STILL) way.copy(wreck.velocity).divideScalar(speed);
       all.push({
-        id, mesh, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), axis, spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity, age: 0,
-        wind: speed > STILL ? wreck.velocity.clone().divideScalar(-speed) : new THREE.Vector3(0.3, 1, 0.2).normalize(),
+        id, mesh, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity, age: 0,
+        wind: speed > STILL ? way.clone().negate() : new THREE.Vector3(0.3, 1, 0.2).normalize(),
         tongues: hearths.flatMap((h) => Array.from({ length: TONGUES }, (_, k) => ({
           at: new THREE.Vector3().randomDirection().multiplyScalar(k ? SCATTER * size : 0).add(h),
           out: h.clone().normalize(), long: size * between(TONGUE, big) * (k ? 0.45 + 0.35 * Math.random() : 1), seed: Math.random(),
@@ -138,7 +138,9 @@ export function createFallen(group, sun) {
         }
         f.age += dt;
         mesh.position.addScaledVector(f.vel.multiplyScalar(Math.exp(-HULK_DRAG * dt)), dt);
-        mesh.quaternion.premultiply(_turn.setFromAxisAngle(f.axis, (f.spin + (f.tumble *= Math.exp(-SETTLE * dt))) * dt));
+        mesh.quaternion.premultiply(_turn.setFromAxisAngle(f.over, (f.tumble *= Math.exp(-SETTLE * dt)) * dt));
+        mesh.quaternion.premultiply(_turn.setFromAxisAngle(f.way, f.spin * dt));
+        f.over.applyQuaternion(_turn); // the tumble rolls with it
         mesh.scale.setScalar(Math.min(1, f.left / HULK_FADE));
       }
       fire.sync(all, time, quality);

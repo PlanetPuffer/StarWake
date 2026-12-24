@@ -11,6 +11,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createActors } = await import('../src/render/actors.js');
 const { MAX_FALLEN } = await import('../src/render/fallen.js');
+const { forwardOf } = await import('../src/sim/flight.js');
 const { HULK_FADE } = await import('../src/sim/wreck.js');
 const { DT, arena, controls } = await import('./simkit.js');
 const { battleSector, capitalsOf, fly, launched } = await import('./battlekit.js');
@@ -28,10 +29,10 @@ function drawn() {
   draw(0.1);
   return { sim, root, actors, draw };
 }
-/** A rival `role` at `pos`, flying at `speed` if given, drawn, then destroyed and drawn again. */
+/** A rival `role` at `pos`, flying nose on at `speed` if given, drawn, then destroyed and drawn again. */
 function fell({ sim, draw }, role, pos, speed = 0) {
   const e = sim.spawnEnemy(role, pos);
-  if (speed) e.flight.velocity.set(0, 0, speed);
+  if (speed) forwardOf(e.flight.quaternion, e.flight.velocity).multiplyScalar(speed);
   draw(1 / 30);
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new Vector3(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 5 });
   for (let i = 0; i < 6 && e.alive; i++) sim.step(DT, controls(sim));
@@ -83,18 +84,17 @@ test('it burns with flames and smoke of its own, one draw for all, whatever the 
   sim.drainEvents();
 });
 
-test('it comes to rest across the way it flew, never nose on, so its fire does not pass for an engine\'s', () => {
+test('it comes to rest across the way it flew and stays so, never nose on, so its fire does not pass for an engine\'s', () => {
   const b = drawn(), { root, draw } = b;
-  for (let i = 0; i < 6; i++) fell(b, i % 2 ? 'gunboat' : 'frigate', new Vector3(200 * i, 900, 300), 60);
+  const ways = Array.from({ length: 6 }, (_, i) => fell(b, i % 2 ? 'gunboat' : 'frigate', new Vector3(200 * i, 900, 300), 60).flight.quaternion.clone());
   const fallen = named(root, 'fallen');
-  const ways = fallen.map((m) => ({ m, from: m.position.clone(), turned: m.quaternion.clone().invert() }));
-  draw(6);
-  for (const { m, from, turned } of ways) {
-    const way = m.position.clone().sub(from);
-    assert.ok(way.length() > 5, 'it fell on');
-    way.normalize();
-    const now = way.clone().applyQuaternion(turned).applyQuaternion(m.quaternion).angleTo(way);
-    assert.ok(now > 1.1 && now < 2.5, `${now.toFixed(2)} rad off the way it flew`);
+  assert.equal(fallen.length, 6);
+  for (let t = 0; t < 4; t++) {
+    draw(t ? 40 : 8);
+    for (const [i, m] of fallen.entries()) {
+      const off = forwardOf(m.quaternion, new Vector3()).angleTo(forwardOf(ways[i], new Vector3()));
+      assert.ok(off > 0.9 && off < 2.2, `${off.toFixed(2)} rad off the way it flew, ${8 + 40 * t} s on`);
+    }
   }
 });
 

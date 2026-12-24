@@ -520,17 +520,17 @@ Rulings, and where it leaves the design:
   do not stay.
 - **A wreck burns with shapes of its own**, not the shared sparks and smoke, which were too small to read as a fire past
   30 units: tongues of flame leaning down its wind and a long, thin, dark trail lit on the star's side, one draw for
-  every wreck. It is in pieces, burning at each break, and tumbles to rest across the way it flew: whole and nose on, it
+  every wreck. It is in pieces, burning at each break, and tumbles until it lies across the way it flew, then only rolls: whole and nose on, it
   was read as a ship under power. Three or four pieces, five to seven fires and one or two trails 150 to 230 long, by the ship's
   own size rather than its role's name (a gunboat is bigger than a frigate). On Low the trails are 0.6 as long.
 - **Raids get neither**: a raided capital fires no broadsides, and its wrecks are the solid hulks they were.
 - **§10's cuts were not needed.**
 
 **Cost.** The step in the everything-bought battle against the prism's, same machine, two runs each: 1.98 and 1.91 on
-`main`, 1.74 and 1.68 here; the limit stays 2.0. The graphics card: in the `spectacle` scene (both broadsides lit, twelve
-wrecks burning) the wrecks and their fire take 0.2 ms on High (6.2 against 6.0, best of 41) and nothing it can measure
-on Low (1.9 both), and 15 of its 344 draws. The lanes, measured before with plainer wrecks, took nothing on High and at most 0.1 ms on
-Low.
+`main`, 1.74 and 1.68 here; the limit stays 2.0. The graphics card: in the `spectacle` scene (both broadsides lit,
+twelve wrecks burning) the wrecks and their fire take 0.2 ms on High (6.2 against 6.0, best of 41) and nothing it can
+measure on Low (1.9 both), in 13 draws. The lanes, measured before with plainer wrecks, took nothing on High and at most
+0.1 ms on Low.
 
 **What it does to you**, 24 battles a pilot and side, the tool's pilots, flying as before, and leaving a lane 0.35 s
 after it lights: the strong and average pilots are struck 0 to 0.3 times a battle, the weak 0 to 0.4, 0 to 2%
