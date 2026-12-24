@@ -26,7 +26,7 @@ function windows(k, h, z0, z1, s, { tall = 0.1, gap = 0.3, on = 0.6, salt = 0 } 
 }
 
 /** A plain brick, square-edged and open underneath, for what is too small for the kit's cut corners to show: a quarter of the triangles of a box. */
-function brick(k, [w, h, l], [x, y, z], paint, both = false) {
+export function brick(k, [w, h, l], [x, y, z], paint, both = false) {
   const g = new THREE.BoxGeometry(w, h, l).toNonIndexed(), p = Array.from(g.attributes.position.array); // six points a face: +x, -x, +y, -y, +z, -z
   p.splice(3 * 18, 18);
   for (const side of both ? [1, -1] : [1]) k.other(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).translate(side * x, y, z), paint);
@@ -53,7 +53,7 @@ function fittings(k, [x0, x1], y, [z0, z1], n, salt) {
  * house turning in the well inside it, its foot under the rim. `n` its number among the ship's guns
  * (its state in `guns`); `square`: the Hegemony's, a slab with heavier barrels.
  */
-function twinGun(k, mount, n, { square = false } = {}) {
+export function twinGun(k, mount, n, { square = false } = {}) {
   const dir = mount.up[1], mine = (s) => s.guns[n];
   k.place(units(mount.pos), mount.size / UNIT, () => {
     k.drum([0, 0], [[-0.12, 1.42, 1.42, 'patch'], [0.16, 1.3, 1.3, 'accent'], [0.24, 1.24, 1.24, 'accent'], [0.24, 1.12, 1.12, 'dark'], [0.01, 1.06, 1.06, 'soot'], [0.01, 0.01, 0.01, 'soot']], { stand: [0, 0], seg: 18, both: false });

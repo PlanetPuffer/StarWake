@@ -12,8 +12,8 @@ export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'deck
 export const FIX_PRICE = 800;
 /** What a part's first improvement costs, and its second, whichever part it is. */
 export const IMPROVE_PRICES = Object.freeze([5000, 10000]);
-/** The improvements each part is sold, one after the other, for good; the defences have none yet. */
-export const LEVELS_MOST = Object.freeze({ bays: 2, defences: 0, engines: 2, decks: 2 });
+/** The improvements each part is sold, one after the other, for good. */
+export const LEVELS_MOST = Object.freeze({ bays: 2, defences: 2, engines: 2, decks: 2 });
 /** A run must have cleared this many sectors for the crews to have had the time to mend a part. */
 export const MEND_SECTORS = 2;
 /** A battle breaks a part with this share or more of what it stands on down at its end… */
@@ -24,6 +24,8 @@ const DECKS_BAR = 0.25;
 const ABANDONED = Object.freeze(['defences', 'decks']);
 /** The floor: however badly it was hurt, a broken part's own guns, bays or engines enter a battle at this share of their hull. */
 export const PART_FLOOR = 0.75;
+/** The share of hit points the first improvement of its engines adds to each of its working parts; not to its hull bar, which decides a battle (a tenth there won an average pilot 24 more in a hundred). */
+export const TOUGHER = 0.1;
 /**
  * A squadron card holds your side's capital with these odds, by its role: a defence of your own space more often than
  * an attack into the rival's (it holds your line; an attack goes out ahead of it). With the line in the middle about
@@ -32,8 +34,6 @@ export const PART_FLOOR = 0.75;
 export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.85, attack: 0.6 });
 /** …and with its engines broken, these. */
 const SLOW_ODDS = Object.freeze({ defence: 0.6, attack: 0.3 });
-/** The odds its engines give it by their level: as built, more attacks, every squadron card. */
-const LEVEL_ODDS = Object.freeze([YOUR_CAPITAL_ODDS, Object.freeze({ defence: 0.85, attack: 0.8 }), Object.freeze({ defence: 1, attack: 1 })]);
 /** With its bays broken it sends this many orders a sector, in a battle and elsewhere: one fewer than it sells you (bayorders.js). */
 const FEWER_ORDERS = Object.freeze({ battle: 2, sector: 1 });
 /** …and with them improved twice, these: a fourth in a battle. */
@@ -56,6 +56,15 @@ export function battleEnd(sim) {
 
 /** The part of the ship that working part `p` of a capital belongs to: the decks have none of their own. */
 export const partOf = (p) => (p.role === BAY ? 'bays' : p.role === ENGINE ? 'engines' : 'defences');
+
+/** Your capital `cap`, whole, made what `perks` (see capitalPerks) have it enter a battle as: what an earlier one broke of it, and what of it is improved. */
+export function readyShip(cap, { tough, hulls, improved }) {
+  cap.improved = improved;
+  for (const p of cap.parts) {
+    p.dmg.hullMax *= tough;
+    p.dmg.hull = hulls[partOf(p)] * p.dmg.hullMax;
+  }
+}
 
 /** The parts in any of `lists`, once each, in CAPITAL_PARTS' order. */
 export const partsIn = (...lists) => CAPITAL_PARTS.filter((id) => lists.some((l) => l.includes(id)));
@@ -113,19 +122,24 @@ export function mended({ broken, hit }, cleared) {
  * while its part is broken. The `odds` it joins a squadron sector (see yourCapital); the `orders` it sends (null: all it
  * sells, else the most `battle` and `sector`), and whether a further one costs no more than the first (`flatOrders`);
  * whether ships taken aboard are ready as soon as hurried crews have them (`quick`), and pilots shot down where it flies
- * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); the share of their hull its parts
- * enter a battle with (`hulls`); and what it shows of them (`improved`: the `levels` bought, and the parts of them that are `dark`).
+ * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); how many times its hit points as built
+ * its parts have in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
+ * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js); and what it shows of them (`improved`: the `levels`
+ * bought, and the parts of them that are `dark`).
  */
 export function capitalPerks({ broken, levels }) {
-  const has = (id) => broken.includes(id), hull = (id) => (has(id) ? PART_FLOOR : 1), at = (id) => (has(id) ? 0 : levels[id] ?? 0);
+  const has = (id) => broken.includes(id), at = (id) => (has(id) ? 0 : levels[id] ?? 0);
+  const hull = (id) => (has(id) ? PART_FLOOR : 1);
   return {
-    odds: has('engines') ? SLOW_ODDS : LEVEL_ODDS[at('engines')],
+    odds: has('engines') ? SLOW_ODDS : YOUR_CAPITAL_ODDS,
     orders: has('bays') ? FEWER_ORDERS : at('bays') > 1 ? MORE_ORDERS : null,
     flatOrders: at('bays') > 1,
     quick: at('bays') > 0,
     ward: at('decks') > 0,
     service: has('decks') ? DECKS_SERVICE : at('decks') > 1 ? HALF_SERVICE : 1,
+    tough: at('engines') > 0 ? 1 + TOUGHER : 1,
     hulls: { bays: hull('bays'), defences: hull('defences'), engines: hull('engines') },
+    guards: { plates: at('defences') > 0, platforms: at('defences') > 1, decoys: at('engines') > 1 },
     improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
   };
 }

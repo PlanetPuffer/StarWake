@@ -2,17 +2,20 @@
 // for the dock's preview to play (see preview.js): the game's own model of it lying still, seen from above its left side
 // with its nose to the left. What is broken is gone, dark and burning as a battle leaves it (see breach.js), on the side
 // seen; what is fixed is worked on for a moment by its crew, and its fire goes out. What is improved is built on it (see
-// capitallook.js), its lights out while its part is broken.
+// capitallook.js), its lights out while its part is broken; and what its defences put out stands round it as in a battle,
+// the enemy to this side of it (see sim/capitalguard.js).
 import * as THREE from 'three';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { RAIDER_FINISH } from '../gen/palettes.js';
 import { createCapital } from '../sim/capital.js';
+import { OUT_TIME, createGuards } from '../sim/capitalguard.js';
 import { bossParts, mountOn } from '../sim/bossparts.js';
 import { createMount, pin } from '../sim/boss.js';
 import { works } from '../sim/capitalraid.js';
-import { partOf } from '../sim/capitalstate.js';
+import { capitalPerks, partOf } from '../sim/capitalstate.js';
 import { BURNING, BURN_OUT, CATCH, CREW_AFTER, CREW_IN } from './breach.js';
 import { createCapitals } from './capital.js';
+import { createCapitalGuards } from './capitalguards.js';
 import { outlineOf } from './show.js';
 import { FOV, disposeTree, fitPoints, previewLights } from './preview.js';
 import { buildShipMesh } from './ships.js';
@@ -72,6 +75,14 @@ function shipOf(design) {
   return cap;
 }
 
+/** An enemy to the side it is seen from: its plates stand toward it. */
+const FOE = Object.freeze({ alive: true, volley: null, flight: { position: new THREE.Vector3(-1000, 0, 0) } });
+/** What `cap` with `broken` parts, improved to `levels`, has out round it, in `sim`, once there. */
+function putOut(cap, sim, broken, levels) {
+  cap.guards.length = 0;
+  createGuards(cap, capitalPerks({ broken, levels }).guards, FOE, { sim, emit() {}, newId: () => 0, cover() {} }).step(OUT_TIME);
+}
+
 /** The parts of `cap` that burn with `broken` parts, at most BURNING: a fire to each broken part before any has two. */
 export function burningOf(cap, broken) {
   const each = broken.map((kind) => cap.parts.filter((p) => p.burns && p.kind === kind)), out = [];
@@ -92,7 +103,10 @@ export function createCapitalView({ design, broken, levels = {}, compile = () =>
   cap.improved = { levels, dark: broken };
   // What the ship's own drawing reads of a sector: this one ship, nobody by it, and the time.
   const sim = { time: 0, capitals: [cap], enemies: [], wing: [], finisher: null, ship: { side: cap.side }, player: { alive: false, side: cap.side, flight: { position: new THREE.Vector3(1e6, 0, 0) } } };
-  const capitals = createCapitals(sim, model, null), palette = { ...cap.plan.partColors, ...(cap.plan.living ? { finish: 'flesh', glare: 0.4 } : RAIDER_FINISH) };
+  putOut(cap, sim, [], levels);
+  for (const g of cap.guards) outline.push(...outlineOf(g.hull).map((p) => p.applyQuaternion(g.flight.quaternion).add(g.flight.position))); // room for them, broken or not: the ship keeps its size
+  putOut(cap, sim, broken, levels);
+  const guards = createCapitalGuards(model), capitals = createCapitals(sim, model, null), palette = { ...cap.plan.partColors, ...(cap.plan.living ? { finish: 'flesh', glare: 0.4 } : RAIDER_FINISH) };
   const meshes = cap.parts.filter((p) => p.plan).map((part) => {
     const mesh = buildShipMesh(part.plan, palette);
     mesh.position.copy(part.flight.position);
@@ -105,6 +119,7 @@ export function createCapitalView({ design, broken, levels = {}, compile = () =>
 
   const draw = () => {
     capitals.sync(1, 'high', sim.time);
+    guards.sync(sim.capitals);
     for (const { part, mesh } of meshes) mesh.visible = part.alive;
   };
 
@@ -135,6 +150,7 @@ export function createCapitalView({ design, broken, levels = {}, compile = () =>
       if (fixedAt !== null && sim.time - fixedAt >= FIXING) {
         for (const part of cap.parts) part.mending = false;
         capitals.setDark(cap.id, down);
+        putOut(cap, sim, down, levels);
         fixedAt = null;
       }
       draw();
@@ -149,6 +165,7 @@ export function createCapitalView({ design, broken, levels = {}, compile = () =>
     },
     dispose() {
       capitals.dispose();
+      guards.dispose();
       for (const { mesh } of meshes) disposeTree(mesh);
     },
   };

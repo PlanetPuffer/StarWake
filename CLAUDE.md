@@ -110,7 +110,7 @@ when the way of working changes (edit it in a PR like any other file).
   radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
   ironclad, nightjar, scatter, hulls, hulls-more, cruisers,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, capital-repair, capital-tab, capital-improved, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
+  capital-doors, capital-repair, capital-tab, capital-improved, capital-guards, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
   jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks, snare, dead-ship, flare, comet, grafter, skies, landmarks, recordings)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,

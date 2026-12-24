@@ -15,10 +15,13 @@ const PARTS = Object.freeze({
     name: 'Bays', broken: 'You can send one order fewer each sector.',
     levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
   },
-  defences: { name: 'Defences', broken: 'Its shields and guns start your next battle damaged.', levels: [] },
+  defences: {
+    name: 'Defences', broken: 'Its shields and guns start your next battle damaged.',
+    levels: ['In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
+  },
   engines: {
     name: 'Engines', broken: 'It joins you less often.',
-    levels: ['It joins four attack sectors in five, not three.', 'It joins every squadron sector.'],
+    levels: ['The whole ship has a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
   },
   decks: {
     name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.',
@@ -51,11 +54,11 @@ export function capitalTab(progress, picked) {
   const fixing = (n) => ({ price: n * FIX_PRICE, afford: progress.credits >= n * FIX_PRICE });
   const id = picked ?? broken[0] ?? CAPITAL_PARTS[0], down = broken.includes(id);
   const at = levelOf(id), does = PARTS[id].levels, next = nextLevel(progress, id);
-  /** The chosen part's line and the further one: broken, on offer, finished, or with nothing to buy. */
+  /** The chosen part's line and the further one: broken, on offer, or finished. */
   const told = () => {
     if (down) return { line: PARTS[id].broken, then: at > 0 ? 'What you improved here works again once it is whole.' : null };
     if (next) return { line: does[at], then: next.locked ? `Opens when you win a war for the ${SIDES[progress.side].short}.` : null };
-    return at > 0 ? { line: does[at - 1], then: does[at - 2] } : { line: 'Nothing to fix.', then: null };
+    return { line: does[at - 1], then: does[at - 2] };
   };
   return {
     design, name,

@@ -2,6 +2,7 @@
 // it, nobody flying, wins no battle by itself. The ships alone are in battleorders.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LEVELS_MOST } from '../src/sim/capitalstate.js';
 import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
@@ -19,6 +20,19 @@ for (const way of ['attack', 'cover']) for (const side of ['compact', 'hegemony'
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
     for (const r of runs) assert.equal(r.away, 3, 'all three got out');
     assert.ok(mean(runs.map((r) => r.mended)) >= 2, 'patches bought'); // none where nothing of yours breaks (seed 3, the Hegemony's)
+    for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
+  });
+}
+
+// Everything there is to buy: the capital improved in every part (the capital tab design, §4: tougher parts, a fourth
+// order), three patches on top. Each side flies the way that gains it most.
+for (const [side, way] of [['compact', 'attack'], ['hegemony', 'cover']]) {
+  test(`a capital improved in every part, four orders and three patches, and nobody flying, for the ${side}, the ships flying ${way}: no walkover either`, (t) => {
+    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy: ['elite', 'veteran', ...BUY.slice(1)], way, levels: LEVELS_MOST }));
+    t.diagnostic(runs.map(said).join('; '));
+    const margin = mean(runs.map((r) => r.margin));
+    assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
+    for (const r of runs) assert.equal(r.away, 4, 'all four got out');
     for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
   });
 }

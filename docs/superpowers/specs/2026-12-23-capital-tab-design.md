@@ -85,16 +85,19 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 | Part | First, 5,000 | Second, 10,000 | Seen on the ship |
 |---|---|---|---|
 | **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a fourth | Lit landing decks under each bay; a crane wall at each |
-| **Defences** | Your first repair in each battle is free | What you repair in a battle comes back whole, not at half | Racks of spare plates; a third barrel on every main gun |
-| **Engines** | It joins 80% of attacks, not 60% | It joins every squadron sector | Two more engines; two more above |
+| **Defences** | **Shield plates**: two armoured plates stand out toward the enemy's capital and stop its fire until they break | **Gun platforms**: two small platforms stand by it and fire on enemies that come near | What it puts out, round it |
+| **Engines** | The whole ship has a tenth more hit points | **Decoys**: thrown as bombers close in, they draw them and their missiles off, three times a battle | Armour over its bays and engines; four launchers on its back |
 | **Decks** | Pilots shot down where it flies always live, and miss one run at most | Repair and rearm aboard cost half | A lit ward along the hull; two gantries on its back |
 
-- **None adds hull, guns or fire.** The two in Defences are the only ones that make a battle easier, and only if you land
-  and repair.
+- **Changed by the owner, 2026-12-24**: "For the capital ship upgrades, can we not have it so it comes more frequently as an
+  upgrade? But rather other things such as its defenses(more hit points etc)." The defences and the engines above are the changed
+  ones. Before, the first of the defences was a free repair a battle, and the engines had it join 80% of attacks and then every
+  squadron sector.
+- **They help a little**: at most 5 points more battles won ("Decided", 7; "Built", PR 3).
 - **Quick crews** are what `Hurry` sells today for 100 a landing. **The ward** does what the rescue shuttle does for 300: the
   pilot always lives and misses one run, not up to three.
-- **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today, 1.28 with the
-  first improvement, 1.53 with both.
+- **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today. No improvement
+  changes it.
 - **The second of each opens once you have won a war for that side** *(Proposal)*. A war takes about nine runs. Each side
   counts its own.
 - Dropped: **guns that shoot down missiles after you** (less damage taken, where a fully gunned Compact pilot already
@@ -209,7 +212,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 - **During a run** the run holds the ship's state. `advanceRun` and `endRun` read what a sector broke, so the next sector
   already feels it. Improvements are fixed at launch, as a rank's perks are. The sim gets numbers, never the save.
 - What the ship shows (levels) is drawn in `src/render/` from extra pieces merged into the hull's mesh, with no solids and no
-  draw calls added. The rival's ship takes the same list when it is one you improved.
+  draw calls added; what its defences and engines put out is drawn apart (`render/capitalguards.js`), solid, two or three draws each. The rival's ship takes the same list when it is one you improved.
 
 ## 10. Build plan
 
@@ -217,7 +220,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 |---|---|---|---|---|---|
 | **1. Damage and the tab** | Damage stays; fix it in the tab; the run's end says so | full | new `capitalstate.js` and `ui/capital.js`; `progress.js`, `savemerge.js`, `run.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, **`world.js`** (part hulls, orders, the state at the end), `dock.js`, `dockmodel.js`, `summarymodel.js` | the state; a save from before; `battlemodel` at the floor; the dock's layout tests | 1,300 lines |
 | **2. Improvements** | Bays, Engines, Decks, both levels, and their looks | full | new `render/capitallook.js`; `capitalstate.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, `rescue.js`, `run.js` and `progress.js` (wars won), `ui/capital.js`, **`world.js`** (little) | each effect; `warpace`; `battlemodel` with four orders; draw calls | 900 |
-| **3. Defences** | Both of its improvements | small | the battle repairs' own files | `battlemodel`, everything bought | 200 |
+| **3. Defences and engines** | Both improvements of each, as changed in §4, and their looks | full | new `capitalguard.js`, `gen/shipkit/guards.js`, `render/capitalguards.js`; `capitalstate.js`, `broadside.js`, `render/capitallook.js`, **`world.js`** (little) | each effect; the battle's limits; the sector bands | 900 |
 | **4. The other side and the Bloom** | Your old ship met in battle, its crew's lines; the rival's scars; the Hive-ark | full | `hangar.js` (the side screen), `voices/lines.js`, `campaign.js` (scars), `yourcapital.js`, `brood.js`, `bayorders.js`, `landing.js`, `render/capitallook.js` | a switch there and back; no exploit; the Bloom's bands | 600 |
 
 - PR 3 needs the battle repairs (fleet war build 5) merged.
@@ -234,6 +237,20 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 3. **The second improvements open after a war won** for that side (a Captain, for the Bloom).
 4. **A run that ends beside your ship breaks a part of it.**
 5. **Your old ship fights at ordinary strength**, showing what you bought.
+
+**2026-12-24, on what the defences and engines do:**
+6. **No improvement makes the ship come more often**: "For the capital ship upgrades, can we not have it so it comes more
+   frequently as an upgrade? But rather other things such as its defenses(more hit points etc)."
+7. **Things it puts out, and only a little easier**: "It shouldn't be thaaat much more easier to clear. Just helps with the game a
+   bit more is the goal. Can we have more like defense items that it can prop up when we buy/upgrade it?" So, for the same prices:
+
+| Part | First | Second |
+|---|---|---|
+| Defences | **Shield plates**: two armoured plates float out on the side that faces the enemy's capital and take its shells and torpedoes until they break | **Gun platforms**: two small armed platforms float out beside it and fire on enemy fighters and bombers that come close |
+| Engines | The whole ship has a tenth more hit points | **Decoys**: as bombers or torpedoes come at it, it throws out decoys that draw them off, a few times a battle |
+
+   They work by themselves, can be shot, and are whole again at the next battle. A fully improved ship may raise an average or a
+   weak pilot's share of battles won by at most 5 points over the same ship as built, in either navy.
 
 The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
 
@@ -297,7 +314,7 @@ side, `src/render/capitallook.js` what shows.
 - **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
   pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just
   under half at 11 and 0.41 at 16. All four stay above half. Built as §4 has it; the check still holds a ship as built.
-- **"Every squadron sector"** is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
+- **"Every squadron sector"** (gone since PR 3) is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
   in a battle it comes to none of that run's.
 - **The ward** has a squadron mate however their ship went (burned, broken up, or aboard a bay that was destroyed) as long as
   the capital still takes ships in. `GOT OUT` in the comms, no pod, no shuttle to pay for, one run missed. One the Bloom takes for good
@@ -364,3 +381,33 @@ The owner agreed that leaving a battle you are losing should count as a loss. §
 (two parts may be spared, and the war's line is not pushed back for the battle), at the price of ending the run.
 
 **Not checked**: the line on the pause screen in a browser.
+
+## PR 3, defences and engines (2026-12-24)
+Row 3 of §10, as "Decided", 6 and 7 have it. `src/sim/capitalguard.js` holds what the ship puts out, `src/gen/shipkit/guards.js`
+its shapes, `src/render/capitalguards.js` draws them. The engines' two old improvements are gone, with the odds only they used: how
+often the ship comes is as built for everyone. **A save that bought engine levels keeps them**, and they do the new thing.
+
+**Rulings while building**
+- **Shield plates** stand 285 out from the keel, abreast of bow and stern, toward the enemy's capital, and turn about the ship as it
+  moves. Each takes 220 before it breaks: a broadside is 100. A shell that meets one stops there. The plate at the stern slides out as the
+  enemy draws astern, and the bow's as it draws ahead.
+- **Its own guns shoot by them.** Where the enemy's shells cross, its own do too, so about one in five of its own shells is seen to pass
+  through a plate while it stands. No place for them had the one without the other.
+- **Gun platforms** stand off each flank, over the bays' ways. Each has two guns, the ship's own cover guns' code, reaching 350. The
+  enemy does not hunt them: they are hurt by what meets them on its way to something else.
+- **Solid, as the ship's own hull is.** Your shots stop on them too and do them no harm; ships steer round them and are pushed out.
+- **Decoys**: three at a time, three times a battle, at least 45 s apart, as a bomber comes within 450 of the part it is after. Each
+  burns 9 s. Bombers within 700 go for it, and a missile within 260 turns to it and goes off there. The flares' own code was not used:
+  a flare draws missiles, not bombers.
+- **A tenth more hit points** is on the hull bar and on every part, shields' emitters included.
+- **All of it is gone for the battle once broken**, back whole at the next, and falls with the ship. The comms say the first plate lost, the
+  first platform lost and the first decoys, once each.
+- **In a squadron sector** with your capital the plates and platforms are out as well, a plate off each flank, as there is no enemy
+  capital to face. No bomber comes for it there, so no decoys. The
+  platforms land @SQ@ more bolts than its turrets alone, and `tests/squadbands.js` holds with them, unchanged.
+- **In the tab** the ship is shown with what it puts out, on the side seen. A part broken puts out nothing.
+
+@MEASURED@
+
+**Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 5,000 and 10,000 feel fair; a real
+screen reader.

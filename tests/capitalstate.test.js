@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AS_BUILT, CAPITAL_PARTS, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, MEND_SECTORS, PART_FLOOR, WHOLE_PERKS, YOUR_CAPITAL_ODDS, battleEnd, brokenBy, capitalPerks, fixCapital, homeAfter,
+  AS_BUILT, CAPITAL_PARTS, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, MEND_SECTORS, PART_FLOOR, TOUGHER, WHOLE_PERKS, YOUR_CAPITAL_ODDS, battleEnd, brokenBy, capitalPerks, fixCapital, homeAfter,
   improveCapital, launchHome, leftBeside, mended, mergeCapitals, nextLevel, partOf, shipIn, withBroken,
 } from '../src/sim/capitalstate.js';
 import { createRng } from '../src/core/rng.js';
@@ -98,7 +98,8 @@ test('its crews mend one part a run, the first in order that was broken before i
 
 test('a broken part changes the numbers it should and no other', () => {
   assert.deepEqual(WHOLE_PERKS, {
-    odds: YOUR_CAPITAL_ODDS, orders: null, flatOrders: false, quick: false, ward: false, service: 1, hulls: { bays: 1, defences: 1, engines: 1 }, improved: { levels: {}, dark: [] },
+    odds: YOUR_CAPITAL_ODDS, orders: null, flatOrders: false, quick: false, ward: false, service: 1,
+    tough: 1, hulls: { bays: 1, defences: 1, engines: 1 }, guards: { plates: false, platforms: false, decoys: false }, improved: { levels: {}, dark: [] },
   });
   const but = (id, over) => assert.deepEqual(capitalPerks({ broken: [id], levels: {} }), { ...WHOLE_PERKS, ...over }, id);
   but('bays', { orders: { battle: 2, sector: 1 }, hulls: { ...WHOLE_PERKS.hulls, bays: PART_FLOOR } });
@@ -124,28 +125,31 @@ test('an improvement changes the numbers it should and no other, and sleeps whil
   const but = (levels, over, broken = []) => assert.deepEqual(capitalPerks({ broken, levels }), { ...WHOLE_PERKS, improved: { levels, dark: broken }, ...over }, JSON.stringify(levels));
   but({ bays: 1 }, { quick: true });
   but({ bays: 2 }, { quick: true, flatOrders: true, orders: { battle: 4, sector: 3 } });
-  but({ engines: 1 }, { odds: { defence: 0.85, attack: 0.8 } });
-  but({ engines: 2 }, { odds: { defence: 1, attack: 1 } });
+  but({ defences: 1 }, { guards: { plates: true, platforms: false, decoys: false } });
+  but({ defences: 2 }, { guards: { plates: true, platforms: true, decoys: false } });
+  but({ engines: 1 }, { tough: 1 + TOUGHER });
+  but({ engines: 2 }, { tough: 1 + TOUGHER, guards: { plates: false, platforms: false, decoys: true } });
   but({ decks: 1 }, { ward: true });
   but({ decks: 2 }, { ward: true, service: 0.5 });
-  for (const id of ['bays', 'engines', 'decks']) assert.deepEqual(capitalPerks({ broken: [id], levels: { [id]: 2 } }), { ...capitalPerks({ broken: [id], levels: {} }), improved: { levels: { [id]: 2 }, dark: [id] } });
+  for (const id of ALL) assert.deepEqual(capitalPerks({ broken: [id], levels: { [id]: 2 } }), { ...capitalPerks({ broken: [id], levels: {} }), improved: { levels: { [id]: 2 }, dark: [id] } });
   assert.deepEqual(capitalPerks({ broken: ['defences'], levels: { bays: 1 } }).improved.dark, [], 'only its own go dark');
+  const bays = capitalPerks({ broken: ['bays'], levels: { engines: 1 } });
+  assert.deepEqual([bays.tough, bays.hulls.bays], [1 + TOUGHER, PART_FLOOR], "a part broken is no less of the ship its engines' improvement is for: three quarters of the more");
 });
 
-const RICH = { ...startingProgress(1), side: 'compact', credits: 45000, warsWon: { compact: 1 } };
+const RICH = { ...startingProgress(1), side: 'compact', credits: 60000, warsWon: { compact: 1 } };
 
-test('improving: 5,000 then 10,000 a part, for good; the defences are not sold one yet', () => {
+test('improving: 5,000 then 10,000 a part, for good, 60,000 for them all', () => {
   assert.deepEqual(IMPROVE_PRICES, [5000, 10000]);
   let p = RICH;
-  for (const id of ['bays', 'engines', 'decks']) for (const level of [1, 2]) {
+  for (const id of ALL) for (const level of [1, 2]) {
     assert.deepEqual(nextLevel(p, id), { level, price: IMPROVE_PRICES[level - 1], locked: false });
     const r = improveCapital(p, id);
     assert.deepEqual([r.ok, r.progress.credits], [true, p.credits - IMPROVE_PRICES[level - 1]]);
     p = r.progress;
   }
-  assert.deepEqual([p.credits, p.capitals], [0, { compact: { broken: [], levels: { bays: 2, engines: 2, decks: 2 } } }]);
+  assert.deepEqual([p.credits, p.capitals], [0, { compact: { broken: [], levels: { bays: 2, defences: 2, engines: 2, decks: 2 } } }]);
   assert.deepEqual(RICH.capitals, {}, 'nothing passed in is changed');
-  assert.equal(LEVELS_MOST.defences, 0);
   for (const id of CAPITAL_PARTS) assert.deepEqual([nextLevel({ ...p, credits: 1e6 }, id), improveCapital({ ...p, credits: 1e6 }, id)], [null, { ok: false }], id);
 });
 
@@ -177,13 +181,15 @@ test('the save: improvements and wars won are kept, one from before them has non
   const load = (p) => mergeProgress(JSON.parse(JSON.stringify(p)), 1);
   const bought = { ...RICH, capitals: { compact: { broken: ['bays'], levels: { bays: 2, decks: 1 } } } };
   assert.deepEqual([load(bought).capitals, load(bought).warsWon], [bought.capitals, { compact: 1 }]);
+  const engines = { ...bought, capitals: { hegemony: { broken: [], levels: { engines: 2 } } } }; // bought when they had it join you more
+  assert.deepEqual(load(engines).capitals, engines.capitals);
   const history = [['compact', true], ['hegemony', false], ['compact', true], ['hegemony', true]].map(([side, won], i) => ({ name: `Front ${i}`, side, won, runs: 9, dead: [] }));
   const { warsWon: _, ...first } = { ...bought, capitals: { compact: { broken: ['bays'] } }, war: { ...RICH.war, history } }; // as the tab's first build saved it
   assert.deepEqual([load(first).capitals, load(first).warsWon], [{ compact: { broken: ['bays'] } }, { compact: 2, hegemony: 1 }]);
   const { capitals: __, ...old } = first;
   assert.deepEqual([load(old).capitals, load(old).warsWon], [{}, { compact: 2, hegemony: 1 }]);
   assert.deepEqual(load({ ...first, warsWon: { compact: 0, bloom: 4, hegemony: 'x' } }).warsWon, {}, 'once kept, the count is its own');
-  for (const levels of [null, 'x', [], { bays: 0 }, { bays: -1 }, { bays: '2' }, { nose: 2 }, { defences: 2 }, { toString: 1 }]) assert.deepEqual(mergeCapitals({ compact: { levels } }), {}, JSON.stringify(levels));
+  for (const levels of [null, 'x', [], { bays: 0 }, { bays: -1 }, { bays: '2' }, { nose: 2 }, { toString: 1 }]) assert.deepEqual(mergeCapitals({ compact: { levels } }), {}, JSON.stringify(levels));
   assert.deepEqual(mergeCapitals({ compact: { broken: 'x', levels: { bays: 9, engines: 1.7 } } }), { compact: { broken: [], levels: { bays: 2, engines: 1 } } });
   const reset = resetProgress(bought, 2);
   assert.deepEqual([reset.capitals, reset.warsWon], [{}, { compact: 1 }], 'a reset takes what was bought, not the wars won');
