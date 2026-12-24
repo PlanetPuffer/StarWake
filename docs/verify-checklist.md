@@ -1442,6 +1442,13 @@ Seen by the builder in headless shots at 1280×720, 1728×1117 and 2560×1440, n
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
 
+## Ships out of view, drawn for less (lighter battles, PR 2)
+
+The pictures were compared with the build before by machine and are the same; how it feels, and the heat, were not.
+
+- [ ] Tab+X, then turn about quickly in the thick of the battle: no ship, flame, beacon or wreck piece appears late or goes missing at the edge of the view.
+- [ ] On a quiet machine, `npm run heat -- --scenes space,fullbattle --html before=...,after=...`: the watts and the main thread's time, before and after.
+
 ## The dead ship, step 1 (dead-ship-one)
 
 Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
