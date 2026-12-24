@@ -64,9 +64,9 @@ test('the notice shows for 4 s, hides, and shows again only when it changes', ()
   assert.equal(clock.step(LOCK_NOTICE, 0.2), false);
 });
 
-test('the status line names the sector, its environment and its seed', () => {
-  assert.equal(runLabel({ sector: 3, seed: 12345, plan: { environment: 'wrecks' } }), 'SECTOR 3 · WRECK FIELD · SEED 12345');
-  assert.equal(runLabel({ sector: 1, seed: 7, plan: { environment: 'belt' } }), 'SECTOR 1 · ASTEROID BELT · SEED 7');
+test('the status line names the sector and its environment', () => {
+  assert.equal(runLabel({ sector: 3, seed: 12345, plan: { environment: 'wrecks' } }), 'SECTOR 3 · WRECK FIELD');
+  assert.equal(runLabel({ sector: 1, seed: 7, plan: { environment: 'belt' } }), 'SECTOR 1 · ASTEROID BELT');
 });
 
 test("a sector's place reads as its environment, or on a surface as its biome", () => {
@@ -171,8 +171,8 @@ test('ground target markers show their distance; the messages count down and pay
 
 test('on a surface the run label names the biome, not the space environment', () => {
   const sim = { sector: 2, seed: 77, plan: { environment: 'belt' }, terrain: { plan: { biome: 'lava' } } };
-  assert.equal(runLabel(sim), 'SECTOR 2 · LAVA SURFACE · SEED 77');
-  assert.equal(runLabel({ ...sim, terrain: null }), 'SECTOR 2 · ASTEROID BELT · SEED 77');
+  assert.equal(runLabel(sim), 'SECTOR 2 · LAVA SURFACE');
+  assert.equal(runLabel({ ...sim, terrain: null }), 'SECTOR 2 · ASTEROID BELT');
 });
 
 test('on a surface leg the phase line says to climb once the targets are down, and warns near the ceiling while they stand', () => {
