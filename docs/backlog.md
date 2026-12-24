@@ -2083,6 +2083,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A capital's broadside makes no sound of its own as it fires; only a shell that strikes you does.
 
+## Seen on 2026-12-23
+
+- **Big blasts glow square.** The game's own bloom leaves a square edge round a large, very bright blast; it shows in films taken
+  close by. Small, in the bloom pass.
+- **`npm run shot -- jump` fails on its default seed** (the scenario, not the game); `--seed 7` works.
+
 ## Mines that hunt (`hunting-mines`)
 
 - **No band holds a ringfort's last phase flown close in.** The fight harness's pilots keep 400 and 500 off, where no mine
