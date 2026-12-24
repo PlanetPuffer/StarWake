@@ -23,7 +23,7 @@ export function paintsOf(palette, { night = false } = {}) {
 
 let panels = null;
 /** Clean panels, a hair apart in tone, split again and again, with thin joints, hatches and fasteners. Shared by every ship. */
-function panelMap() {
+export function panelMap() {
   if (panels) return panels;
   const size = 1024, c = document.createElement('canvas');
   c.width = c.height = size;
