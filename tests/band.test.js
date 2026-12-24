@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBand } from '../src/audio/band.js';
 import { createKit } from '../src/audio/kit.js';
-import { planMusic } from '../src/audio/music.js';
-import { ENDING, SECTOR, partOf, scoreAt } from '../src/audio/score.js';
+import { KEYS, planMusic } from '../src/audio/music.js';
+import { ENDING, LAST, SECTOR, partOf, scoreAt } from '../src/audio/score.js';
 import { fakeContext } from './audiokit.js';
 
 const MIDDLE = { scene: 'sector', stage: SECTOR.middle }, CALM = { scene: 'sector', stage: SECTOR.calm };
@@ -55,6 +55,17 @@ test('a last stand comes in on the next beat, from the top of its tune', () => {
   const now = [...moves('heart', 0), ...moves('heart', 1)].filter((e) => e.v > 0);
   assert.equal(now.length, 1);
   assert.ok(onGrid(now[0].at, bar(boss(2)) / 4) && now[0].at < 1.75, `at ${now[0].at}`);
+});
+
+test("a raid's finisher climbs from its own first bar, though it comes in on the line of the raid's seventh", () => {
+  const raid = (stage) => ({ scene: 'raid', stage, theirs: 'compact' }), { fake, band, go } = playing(raid(2)), root = 440 * 2 ** ((KEYS.belt.root - 69) / 12);
+  go(0.05 + 6 * bar(raid(2)) - 0.4); // past the last beat before the line
+  fake.nodes.length = 0;
+  band.set(raid(LAST));
+  go(2);
+  const near = (hz) => fake.nodes.some((n) => n.frequency?.events[0] && Math.abs(n.frequency.events[0].v / hz - 1) < 0.004);
+  assert.ok(near(root) || near(root / 2) || near(root * 2), 'its first bars are on the root');
+  assert.ok(!near(root * 2 ** (1 / 12)), 'and not a semitone up');
 });
 
 test('from one scene to the next the old one is left to ring and fade at its own desk', () => {

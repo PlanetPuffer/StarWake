@@ -3,9 +3,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createConductor } from '../src/audio/conductor.js';
-import { LAST, SECTOR } from '../src/audio/score.js';
+import { DUEL, INCURSION, LAST, SECTOR } from '../src/audio/score.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
+import { sectionOf } from '../src/sim/capitalraid.js';
+import { JUMP_PER_ENGINE, JUMP_TIME } from '../src/sim/finisher.js';
+import { ROOT } from '../src/sim/hiveark.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { PLAYABLE_SIDES } from '../src/sim/sides.js';
+import { createSide, lose } from '../src/sim/squad.js';
+import { bloomHeld, fillTerritory } from '../src/sim/territory.js';
+import { createSim } from '../src/sim/world.js';
 import { battleSector, capitalsOf, launched } from './battlekit.js';
+import { breakPart, fell, raidSector } from './capitalkit.js';
+import { duelSim } from './duelkit.js';
 import { DT, arena, controls } from './simkit.js';
 
 /** A conductor and what it tells the game's sound: `look(sim, ...events)` is one frame of it and all it said in it, `at(sim)` one more and the scene it last asked for. */
@@ -17,7 +28,7 @@ function follow() {
 }
 const only = (said, name) => said.filter(([what]) => what === name);
 const sector = (more) => ({
-  phase: 'wave', waveIndex: 0, waveTotal: 4, boss: null, battleOver: null, cleared: false, time: 0, enemies: [], capitals: [], hurtYou: { by: -1 }, mission: null,
+  phase: 'wave', waveIndex: 0, waveTotal: 4, boss: null, battleOver: null, cleared: false, time: 0, enemies: [], capitals: [], hurtYou: { by: -1 }, mission: null, territory: null,
   ship: { side: 'compact' }, player: { alive: true, dmg: { hull: 100, hullMax: 100 } }, ...more });
 const cap = (side, hp) => ({ side, battle: true, hullBar: { hp, max: 100 } });
 const war = (ours, theirs, more) => sector({ phase: 'battle', capitals: [cap('compact', ours), cap('hegemony', theirs)], ...more });
@@ -31,9 +42,132 @@ test("a sector's own band follows its waves, and is calm between them", () => {
   assert.equal(stage({ phase: 'gate' }), SECTOR.gate);
 });
 
-test('a raid, a mission and a duel keep the band of a wave', () => {
-  const { at } = follow();
-  for (const phase of ['raid', 'escort', 'defend', 'intercept', 'formup', 'duel']) assert.deepEqual(at(sector({ phase })), { scene: 'sector', stage: SECTOR.middle }, phase);
+test("an objective's attacks are its waves, and it is calm while none of them is there", () => {
+  const there = [{ id: 3, alive: true, side: 'rogue', attacker: true }], { at } = follow();
+  for (const phase of ['escort', 'defend', 'intercept']) {
+    const stage = (waveIndex, enemies) => at(sector({ phase, waveIndex, enemies })).stage; // waveIndex: how many have come
+    assert.deepEqual([1, 2, 3, 4].map((n) => stage(n, there)), [SECTOR.first, SECTOR.first, SECTOR.middle, SECTOR.last], phase);
+    assert.deepEqual([stage(0, []), stage(2, []), stage(2, [{ ...there[0], attacker: undefined }]), stage(2, [{ ...there[0], alive: false }])], Array(4).fill(SECTOR.calm), phase);
+  }
+});
+
+test('a courier still running is the fight, though none of its escort is left; gone, it is calm', () => {
+  const { at } = follow(), stage = (courier, waveIndex = 1) => at(sector({ phase: 'intercept', waveIndex, courier })).stage;
+  assert.deepEqual([stage({ alive: true }), stage({ alive: true }, 0), stage({ alive: true }, 4)], [SECTOR.first, SECTOR.first, SECTOR.last]);
+  assert.deepEqual([stage({ alive: false }), stage(null)], [SECTOR.calm, SECTOR.calm]);
+});
+
+test('a real objective: calm till its first attack, then the band of a wave, and its ending', () => {
+  for (const kind of ['escort', 'defend', 'intercept']) {
+    const run = { ...createRun(7, [], 'wayfarer', 'compact'), sector: 6, planet: false, twist: null, territory: fillTerritory(kind === 'defend' ? 'yours' : 'rival1', 'compact', 'hegemony'), mix: { kind, wing: 0 } };
+    const sim = createSim(sectorOptions(run)), { look } = follow(), said = [];
+    sim.invincible = true;
+    const steps = (done, s = 90) => { for (let i = 0; i < s / DT && !done(); i++) { sim.step(DT, controls(sim)); said.push(...look(sim, ...sim.drainEvents())); } assert.ok(done(), kind); };
+    steps(() => sim.phase === kind && sim.enemies.some((e) => e.attacker));
+    assert.deepEqual(said.map(([, state]) => state.stage), [SECTOR.calm, SECTOR.first], kind);
+    said.length = 0;
+    for (let i = 0; i < 40 && !sim.cleared; i++) { sim.skipWave(); steps(() => true); steps(() => sim.time > i, 1); }
+    assert.deepEqual(only(said, 'endMusic'), [['endMusic', true, null]], kind);
+  }
+});
+
+/** Real sims, stepped with nobody at the stick, `look` told every frame's events: all that was said until `done()`, for at most `seconds`. */
+function until(sim, look, done, seconds) {
+  const said = [];
+  for (let i = 0; i < seconds / DT && !done(); i++) { sim.step(DT, controls(sim)); said.push(...look(sim, ...sim.drainEvents())); }
+  assert.ok(done(), 'it never came');
+  return said;
+}
+const raid = (stage, theirs) => ({ scene: 'raid', stage, theirs });
+
+test("a raid takes its capital's side's tune and a player for each section fallen, the third with the finisher", () => {
+  for (const holder of PLAYABLE_SIDES) {
+    const sim = raidSector(3, 8, holder), { look, at } = follow();
+    assert.deepEqual(until(sim, look, () => sim.phase === 'raid', 10).at(-1), ['setScene', raid(0, holder)]);
+    const { cap } = sim.raidStatus();
+    until(sim, look, () => sim.time > 8, 8); // arrived
+    for (const [s, stage] of [[0, 1], [1, 2]]) {
+      fell(sim, cap, s);
+      if (holder === 'bloom') for (const p of cap.parts.filter((q) => q.alive && q.role === ROOT && sectionOf(q) === s)) breakPart(sim, p); // its sacs grow back till their roots are cut
+      assert.ok(cap.fallen.has(s) && !sim.finisher, `${holder} ${s}`);
+      assert.deepEqual(at(sim), raid(stage, holder));
+    }
+    sim.skipWave();
+    assert.deepEqual(until(sim, look, () => sim.finisher, 2), [['setScene', raid(LAST, holder)]], 'paid as she is crippled, and no ending yet');
+  }
+});
+
+test('a capital finished: the band holds till she has broken up, and then it is won', () => {
+  const sim = raidSector(), { look } = follow();
+  until(sim, look, () => sim.phase === 'raid', 10);
+  sim.skipWave();
+  until(sim, look, () => sim.finisher, 2);
+  sim.skipWave();
+  until(sim, look, () => sim.finisher.over === 'finished', 1);
+  assert.deepEqual(until(sim, look, () => sim.phase === 'gate', BREAKUP_TIME + 1), [['endMusic', true, null], ['setScene', { scene: 'sector', stage: SECTOR.gate }]]);
+});
+
+test('a capital that jumps away gives no chords: the band is let go for the gate', () => {
+  const sim = raidSector(), { look } = follow();
+  until(sim, look, () => sim.phase === 'raid', 10);
+  sim.skipWave();
+  assert.deepEqual(until(sim, look, () => sim.phase === 'gate', JUMP_TIME.meridian + 6 * JUMP_PER_ENGINE), [['setScene', raid(LAST, 'compact')], ['setScene', { scene: 'sector', stage: SECTOR.gate }]]);
+  assert.equal(sim.finisher.over, 'jumped');
+});
+
+test('you fall in a raid: her tune', () => {
+  const sim = raidSector(3, 8, 'bloom'), { look } = follow();
+  until(sim, look, () => sim.phase === 'raid', 10);
+  sim.player.alive = false;
+  assert.deepEqual(look(sim), [['endMusic', false, 'bloom'], ['setScene', null]]);
+});
+
+const duel = (stage) => ({ scene: 'duel', stage, mine: 'compact', theirs: 'hegemony' });
+test('a duel plays from the seconds to form up, and turns with a side down to its last pair', () => {
+  const sim = duelSim({ wing: 4 }), { look, at } = follow();
+  for (let i = 0; i < 20 && sim.phase !== 'formup'; i++) { sim.skipWave(); until(sim, look, () => true, 1); for (let k = 0; k < 60; k++) { sim.step(DT, controls(sim)); look(sim, ...sim.drainEvents()); } }
+  assert.deepEqual(at(sim), duel(DUEL.sides));
+  until(sim, look, () => sim.phase === 'duel', 30);
+  assert.deepEqual(at(sim), duel(DUEL.sides));
+  const { theirs, foes } = sim.duel;
+  for (const p of foes.slice(0, theirs.size - 3)) lose(theirs, p.id);
+  assert.equal(at(sim).stage, DUEL.sides, 'three left');
+  lose(theirs, foes.at(-1).id);
+  assert.deepEqual(at(sim), duel(DUEL.pair));
+  sim.skipWave(); // won
+  const said = until(sim, look, () => sim.phase === 'gate', 20);
+  assert.deepEqual(said, [['endMusic', true, null], ['setScene', calm], ['setScene', { scene: 'sector', stage: SECTOR.gate }]], 'once, as it is decided, and its pay adds none');
+});
+
+test("a side of two has no last pair till one of them is out, and yours counts as theirs does", () => {
+  const { at } = follow(), ours = createSide([1, 2]), theirs = createSide([5, 6, 7, 8]), stage = () => at(sector({ phase: 'duel', duel: { over: null, ours, theirs, foes: [{ side: 'hegemony' }] } })).stage;
+  assert.equal(stage(), DUEL.sides);
+  lose(ours, 1);
+  assert.equal(stage(), DUEL.pair);
+});
+
+test('a duel ends as it was decided: won, lost to their tune, and nothing where it was drawn or you left', () => {
+  for (const [over, ending] of [['won', [['endMusic', true, null]]], ['lost', [['endMusic', false, 'hegemony']]], ['drawn', []], ['left', []]]) {
+    const sim = sector({ phase: 'duel', duel: { over: null, ours: createSide([1, 2, 3]), theirs: createSide([5, 6, 7]), foes: [{ side: 'hegemony' }] } }), { look } = follow();
+    look(sim);
+    sim.duel.over = over;
+    assert.deepEqual(look(sim), [...ending, ['setScene', calm]], over);
+  }
+});
+
+test("in the Bloom's own space a wave is its incursion's, roused from half way; between them it is calm", () => {
+  const territory = fillTerritory('rival2', 'compact', 'hegemony'), { at, look } = follow(), stages = (waveTotal) => Array.from({ length: waveTotal }, (_, waveIndex) => at(sector({ territory, waveIndex, waveTotal })).stage);
+  assert.ok(bloomHeld(territory));
+  assert.deepEqual(at(sector({ territory })), { scene: 'incursion', stage: INCURSION.quiet, theirs: 'bloom' });
+  const { quiet, roused } = INCURSION;
+  assert.deepEqual([1, 2, 3, 4].map(stages), [[roused], [quiet, roused], [quiet, quiet, roused], [quiet, quiet, roused, roused]]);
+  assert.deepEqual(at(sector({ territory, phase: 'breather' })), calm);
+  assert.equal(at(sector({ territory: fillTerritory('bloomBorder', null, 'hegemony') })).scene, 'sector', 'a border with it is not');
+  const sim = sector({ territory, waveIndex: 3 });
+  look(sim);
+  assert.deepEqual(look(sim), [], 'no ending while it is fought');
+  Object.assign(sim, { cleared: true, phase: 'gate' });
+  assert.deepEqual(look(sim)[0], ['endMusic', true, null]);
 });
 
 test("every boss there is brings its side's music, a stage a phase, and its last stand the last", () => {
@@ -81,14 +215,12 @@ test('a rammer that blows itself up on you is gone by then, and its side still w
   assert.deepEqual(look(sim), [['endMusic', false, rammer.side], ['setScene', null]]);
 });
 
-test("the last wave cleared, or an objective, ends the band's fight; a raid and a duel wait for their own", () => {
-  const clear = (more, then) => { const sim = sector(more), { look } = follow(); look(sim); Object.assign(sim, { cleared: true, phase: 'gate' }, then); return only(look(sim), 'endMusic'); };
+test("the last wave cleared, or an objective, ends the band's fight", () => {
+  const clear = (more) => { const sim = sector(more), { look } = follow(); look(sim); Object.assign(sim, { cleared: true, phase: 'gate' }); return only(look(sim), 'endMusic'); };
   assert.deepEqual(clear({ waveIndex: 3 }), [['endMusic', true, null]]);
   assert.deepEqual(clear({ phase: 'escort', mission: { won: true } }), [['endMusic', true, null]]);
   assert.deepEqual(clear({ phase: 'escort', mission: { won: false } }), [['endMusic', false, null]]);
   assert.deepEqual(clear({ phase: 'surface' }), [['endMusic', true, null]]);
-  assert.deepEqual(clear({ phase: 'raid' }, { phase: 'raid' }), []);
-  assert.deepEqual(clear({ phase: 'duel' }), []);
 });
 
 test('a battle goes through its four acts and never back', () => {
@@ -104,7 +236,7 @@ test('a battle goes through its four acts and never back', () => {
   theirs.hp = 0;
   assert.equal(act(), LAST);
   sim.battleOver = 'won';
-  assert.deepEqual(look(sim), [['endMusic', true, 'hegemony'], ['setScene', calm]]);
+  assert.deepEqual(look(sim), [['endMusic', true, null], ['setScene', calm]]);
 });
 
 test('who is winning turns at 20 points and back at 10, without a flicker between', () => {

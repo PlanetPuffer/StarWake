@@ -327,6 +327,16 @@ The lump of ice at its head is solid, and it breaks the rocks in its way. About
 one run in four to sector 10 meets a flare, and as many a comet, never in two
 sectors running.
 
+About half of runs to sector 10 come upon a **dead ship**: a huge wreck adrift,
+with halls and tight ways you can fly through, or leave alone. Nothing asks you to
+go in. A few of its own guns still work. One wakes as anyone comes near, with a
+growl and a red eye, and a second later fires in bursts at whoever is nearest, so
+whoever chases you in is shot at too. Shoot a gun and it stays broken. Two or
+three old **crates** drift deep inside, each with a small amber lamp: shoot one
+open and fly through the consumable it lets go. **Your shield recharges at half
+speed inside.** Fighters follow you in; a Gunboat, and anything as big, waits
+outside at the hole nearest you.
+
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past
 the ceiling to meet the boss back in space. The ground targets are optional;

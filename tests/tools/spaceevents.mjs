@@ -1,5 +1,5 @@
 // What a space event does to a sector (docs/superpowers/specs/2026-12-23-space-events-design.md), and how often a run
-// meets one. Sectors that drew one, flown by scripted hands (tests/spacekit.js) with it and without it, paired seed by
+// meets one, or a dead ship. Sectors that drew one, flown by scripted hands (tests/spacekit.js) with it and without it, paired seed by
 // seed: a pilot who fights on (`on`); with a flare, one who keeps out of it (`out`) and one who sits in it from start to
 // end (`in`); with a comet, one who boosts in its trail when it is near (`use`), one who runs along it with the shield
 // gone (`run`) and one who rides it all along (`ride`). Only flights that met it count.
@@ -51,19 +51,21 @@ function table(kind, count) {
 
 /**
  * `runs` ordinary runs to the end of sector 10 for each kind of pilot, over 20 wars, nobody fighting: how many of them drew
- * a flare and a comet.
+ * a flare and a comet, and had a dead ship (src/sim/deadship.js).
  */
 function meet(runs, seed) {
   for (const side of ['compact', 'hegemony', null, 'bloom']) {
     const rng = createRng(seed).fork('space event meet'), wars = Array.from({ length: 20 }, (_, i) => newWar(seed + i).campaign);
     const drew = { flare: 0, comet: 0 }, met = { flare: 0, comet: 0, any: 0 };
-    let sectors = 0;
+    let sectors = 0, wrecks = 0, wrecked = 0;
     for (let r = 0; r < runs; r++) {
       const campaign = wars[r % wars.length], seen = new Set();
+      let wreck = 0;
       let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, side ? lineFor(campaign, side) : 0, castFor(campaign, side));
       for (;;) {
         const sim = createSim({ ...sectorOptions(run), ship: shipStats({ ...startingProgress(seed), side }, run.ship) });
         if (run.sector >= 3) sectors++;
+        if (run.deadShip) wreck++;
         if (sim.space) {
           drew[sim.space.kind]++;
           seen.add(sim.space.kind);
@@ -73,8 +75,10 @@ function meet(runs, seed) {
       }
       for (const kind of seen) met[kind]++;
       if (seen.size) met.any++;
+      wrecks += wreck;
+      if (wreck) wrecked++;
     }
     const share = (n) => `${(100 * n / runs).toFixed(1)}%`;
-    console.log(`${(side ?? 'no side').padEnd(9)} of ${runs} runs to sector 10, ${share(met.flare)} met a flare, ${share(met.comet)} a comet, ${share(met.any)} either; ${((drew.flare + drew.comet) / runs).toFixed(2)} events a run, in ${(100 * (drew.flare + drew.comet) / sectors).toFixed(0)}% of the sectors from 3 on`);
+    console.log(`${(side ?? 'no side').padEnd(9)} of ${runs} runs to sector 10, ${share(met.flare)} met a flare, ${share(met.comet)} a comet, ${share(met.any)} either; ${((drew.flare + drew.comet) / runs).toFixed(2)} events a run, in ${(100 * (drew.flare + drew.comet) / sectors).toFixed(0)}% of the sectors from 3 on; ${share(wrecked)} a dead ship, ${(wrecks / runs).toFixed(2)} a run`);
   }
 }

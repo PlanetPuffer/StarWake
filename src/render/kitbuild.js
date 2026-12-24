@@ -5,13 +5,12 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
-import { RAIDER_ROLES, drawRaider } from '../gen/shipkit/raiders.js';
+import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, layoutsOf } from '../gen/shipkit/raiders.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { arm } from '../gen/shipkit/arsenal.js';
 import { spotsOn } from '../gen/shipkit/spots.js';
 import { KIT_DESIGNS } from '../gen/shipkit/fit.js';
 import { hardwareParts } from '../gen/hardware.js';
-import { RAIDER_SIDES } from '../gen/sidekits.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { mateShip } from '../sim/squadron.js';
 import { kitLoadout } from '../sim/kits.js';
@@ -20,11 +19,11 @@ import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
 import { partGeometries } from './partgeometry.js';
 
 const UNSIDED = 'hegemony'; // who builds a ship whose plan does not say, with no one to say it
-/** What of a raider `plan` is drawn by, `{ role, side }`, or null for any other plan. A dropship's plan does not say who built it: `builder` does. */
-export function raiderOf({ design }, builder = null) {
-  if (RAIDER_ROLES.includes(design)) return { role: design, side: builder ?? UNSIDED };
-  const [side, role] = design?.split('-') ?? [];
-  return RAIDER_ROLES.includes(role) ? { role, side } : null;
+/** What of a raider `plan` is drawn by, `{ role, side }`, or null for any other plan. Its design says who built it, but a dropship's and a part's on its host's mount: `builder` does. */
+export function raiderOf({ role, design }, builder = null) {
+  if (!RAIDER_ROLES.includes(role)) return null;
+  const sides = buildersFor(role), said = design.split('-')[0];
+  return { role, side: sides.length === 1 ? sides[0] : sides.includes(said) ? said : builder ?? UNSIDED };
 }
 
 /** Whether `plan`'s ship is drawn from the kit. */
@@ -36,13 +35,13 @@ export const kitScale = (plan) => plan.radius / middleOf(raiderOf(plan)?.role ??
 
 const grown = (plan) => plan.parts.some((p) => p.material === 'flesh');
 
-/** All that shapes a raider: its `role`, who built it, whether its deck turrets stand side by side (a gunboat's) and whether the Bloom has grown over it. Its paint, its bounty's rings and its size are each ship's own. */
-export const raiderSpec = (role, side, { abreast = false, growth = false } = {}) => ({ raider: role, side, abreast, growth });
+/** All that shapes a raider: its `role`, who built it, whether it has its role's other layout (raiders.js altOf) and whether the Bloom has grown over it. Its paint, its bounty's rings and its size are each ship's own. */
+export const raiderSpec = (role, side, { alt = false, growth = false } = {}) => ({ raider: role, side, alt, growth });
 
 /** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts }`; or a raider's (raiderSpec), `builder`'s if its plan does not say. */
 export function specOf(plan, builder = null) {
   const raider = raiderOf(plan, builder);
-  if (raider) return raiderSpec(raider.role, raider.side, { abreast: raider.role === 'gunboat' && Math.abs(plan.pivots[0].at[0]) > 0.01, growth: grown(plan) });
+  if (raider) return raiderSpec(raider.role, raider.side, { alt: altOf(raider.role, plan), growth: grown(plan) });
   const { primary, secondaries, shield, modules, turrets, extra = 0 } = plan.fitted;
   return {
     id: plan.design, primary, shield, modules, turrets: plan.design === 'ironclad' ? turrets : 0,
@@ -129,12 +128,12 @@ function* buildFitted(spec, fine) {
 
 const RAIDER_FLAME = 0.35;  // a raider's engines' drawn size, a share of its radius
 const RAIDER_LIGHT = 5;     // far off all its mouths' glow together is this strong for its size, whatever its bells are…
-const RAIDER_REACH = 1.12;  // …and it never reaches past its hit sphere by more than this, however its parts stand
+const RAIDER_REACH = 1.12, GUARD_REACH = 1.2; // …and it never reaches past its hit sphere by more than this, however its parts stand (a buzzsaw's guard stands round a saw as wide as it is)
 const LUMP = 0.4, LUMPS = 4; // the Bloom's growth on it: a lump's unit in its radii (your ships are about 2.5 to 4 units, their lumps' unit 1), and how many
 
 /** `spec`'s raider (raiderSpec), as `build` gives it. */
-function* buildRaider({ raider: role, side, abreast, growth }, fine) {
-  const k = createKit({ fine }), made = drawRaider(k, { role, side, abreast }), middle = middleOf(role), [least, most] = ROLE_RADIUS[role];
+function* buildRaider({ raider: role, side, alt, growth }, fine) {
+  const k = createKit({ fine }), made = drawRaider(k, { role, side, alt }), middle = middleOf(role), [least, most] = ROLE_RADIUS[role];
   yield;
   if (growth) {
     const rng = createRng(5).fork(`growth ${role}`), bare = yield* k.finishSteps({ shade: false }), u = LUMP * middle;
@@ -144,11 +143,13 @@ function* buildRaider({ raider: role, side, abreast, growth }, fine) {
     yield;
   }
   const geometry = yield* k.finishSteps();
-  geometry.boundingSphere = new Sphere(new Vector3(), middle * RAIDER_REACH);
+  geometry.boundingSphere = new Sphere(new Vector3(), middle * (role === 'buzzsaw' ? GUARD_REACH : RAIDER_REACH));
+  const built = { users: 0, geometry, parts: k.parts, muzzles: mouthsOf(made.guns), mounts: made.mounts };
+  if (k.engines.length === 0) return { ...built, flames: null, flame: 0, halo: 1 };
   const flame = made.flame ?? middle * RAIDER_FLAME, mouths = k.engines.reduce((sum, [, , , w, h]) => sum + Math.max(w, h) ** 2, 0);
   const halo = Math.max(1, Math.cbrt((RAIDER_LIGHT * made.light * middle ** 2) / mouths)); // a glow's light goes by its mouth's area and by its halo's cube
   const flames = flamesOf(k.engines, { fine, reach: flameReach(k.engines, k.parts, { flame, radius: most, scale: least / middle, halo, back: middle }) });
-  return { users: 0, geometry, flames, parts: k.parts, muzzles: mouthsOf(made.guns), mounts: made.mounts, flame, halo };
+  return { ...built, flames, flame, halo };
 }
 
 const KEPT = 64; // ships kept, near and far counted each: every raider of a war with both navies, your wing and yours (about half a megabyte each); more while more than that are drawn
@@ -170,7 +171,7 @@ function trim(held = null) {
     if (key === held || built.users > 0) continue;
     kept.delete(key);
     built.geometry.dispose();
-    built.flames.dispose();
+    built.flames?.dispose();
   }
 }
 
@@ -216,12 +217,13 @@ export function wantPilot(pilot) {
   want(spec, true);
 }
 
-/** Ask for the raiders that `groups` (`{ role, side, host }`, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say. A gunboat's plan stands its deck turrets either way. */
+/** Ask for the raiders that `groups` (`{ role, side, host }`, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say, and the parts they carry; each in every layout its plan may have. */
 export function wantRaiders(groups, holder) {
-  for (const { role, side, host } of groups) {
-    const builder = host ?? side ?? holder;
-    if (!RAIDER_ROLES.includes(role) || !RAIDER_SIDES.includes(builder)) continue;
-    for (const abreast of role === 'gunboat' ? [false, true] : [false]) for (const fine of [false, true]) want(raiderSpec(role, builder, { abreast, growth: Boolean(host) }), fine);
+  for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {
+    if (!RAIDER_ROLES.includes(role)) continue;
+    const sides = buildersFor(role), builder = sides.length === 1 ? sides[0] : host ?? side ?? holder, growth = Boolean(host) && role === named; // (no growth is planned over a part)
+    if (!sides.includes(builder)) continue;
+    for (const alt of layoutsOf(role)) for (const fine of [false, true]) want(raiderSpec(role, builder, { alt, growth }), fine);
   }
 }
 

@@ -11,7 +11,7 @@
 //
 // --against <checkout>: the game's sounds beside another checkout's (one with the mix), and how many dB louder each is.
 // --takes: every take and side, not the first alone (music always has every take). --pictures: a sheet of waveforms and spectrograms for
-// each group. --layers: how loud each layer of the band is alone. --budget: the battle's sounds at once, and what a
+// each group. --layers: how loud each layer of the band is alone. --budget: the battle's sounds at once (and over a raid's band), and what a
 // second of it costs the main thread to plan and the audio thread to render, the game's and the proposed one's; over
 // BUDGET times the yardstick (what the battle cost before the mix: render.js) is a failure.
 // --press: the page used live, every button pressed until it is heard, and its keys. --live: the built game's sound
@@ -128,7 +128,7 @@ async function check(page, of) {
     }
   }
   if (opt.budget) {
-    const kinds = of === 'game' ? [['the battle now', 'battle', 'now'], ...(opt.against ? [['before', 'battle', 'before']] : [])] : [['proposed', 'mixed', 'new']], best = {};
+    const kinds = of === 'game' ? [['the battle now', 'battle', 'now'], ["over a raid's band", 'raid battle', 'now'], ...(opt.against ? [['before', 'battle', 'before']] : [])] : [['proposed', 'mixed', 'new']], best = {};
     let yard = Infinity;
     for (let i = 0; i < 5; i++) { // turn about, so a busy machine is as hard on each; the best of each
       yard = Math.min(yard, await page.evaluate(() => soundPage.yardstick()));

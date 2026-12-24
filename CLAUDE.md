@@ -26,7 +26,7 @@ when the way of working changes (edit it in a PR like any other file).
   calls happen in ordinary sectors and what they change, with their boost and without (see that file).
 - `node tests/tools/spaceevents.mjs [--kind flare|comet] [--hands average,good] [--sectors 4,8,12] [--styles on,out,in] [--wing 0,3]
   [--seeds n] [--boss carrier] [--set '{"tail":1000}']`: what a solar flare or a comet does to a sector and how long pilots are in it (a comet's
-  styles: `on,use,run,ride`), `--set` for other numbers of the comet's; `--meet [--runs n]`: how often a run meets each.
+  styles: `on,use,run,ride`), `--set` for other numbers of the comet's; `--meet [--runs n]`: how often a run meets each, or a dead ship.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
@@ -112,9 +112,10 @@ when the way of working changes (edit it in a PR like any other file).
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
 - `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three stolen
   guns, the four stolen guns, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
-- `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`:
-  the common enemy fighters by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
-  another checkout's beside them, on the GPU, for a change to their drawings, paint or light (see that file).
+- `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`, or `--seen`:
+  the raiders, common and odd, by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
+  another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
+  stands out at 300 and 600 off and how light its hull is (see that file).
 - `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
@@ -144,7 +145,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/wreckflight.mjs [--sectors 4,8,12] [--sides compact,hegemony,none] [--space open,rival1,border] [--fields belt,wrecks]
   [--seeds n] [--way through,hiding] [--speed 60] [--wing] [--flight 3] [--open]`: you led through the dead ship with a sector's waves after you:
   how many die on its walls, how long any is stuck, what they land on you, for a change to `src/sim/wreckguide.js`, the wreck's
-  plan or how a role flies (see that file); `tests/wreckguide.test.js` holds the limits.
+  plan or how a role flies (see that file); `tests/wreckguide.test.js` holds the limits. `--once [--hands weak,average,good]`: one
+  flight through it alone, past its guns or shooting them and its crates, and `--camp`: a sector fought from inside it and
+  outside, for a change to what is in it (`src/sim/wreckinside.js`).
 - `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n]
   [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
   change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that
@@ -176,9 +179,10 @@ when the way of working changes (edit it in a PR like any other file).
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
-  the two `music` shows take a boss and a battle through every stage, with `--film` as a video that says what the music does (see that file).
+  the other five are shows that take a boss, a battle, a raid, a duel and an incursion through every stage, with `--film` as a video that says
+  what the music does (see that file).
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).
