@@ -1,8 +1,9 @@
 # Verify checklist
 
+**New items go in `docs/verify/`, one file a PR (see `docs/verify/README.md`), not here.**
+
 Things built without anyone looking at them in a browser, for the owner to check on the bench build (port 5182). The
-owner cannot use a browser until about 2026-12-05, so everything built until then lands here. Each build appends its
-own items when it merges; tick an item or note what was wrong.
+owner cannot use a browser until about 2026-12-05, so everything built until then lands here. Tick an item or note what was wrong.
 
 How to reach things: start a run for a side; the debug keys are listed in the tuning panel (`DEBUG_ROWS` in
 `src/input/debugkeys.js`): hold Tab for the ones written Tab+, in flight; in the dock the credits key is Shift+C.
@@ -603,6 +604,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       arrives and the gate opens, with no boss warning. Does the bigger final wave feel like a climax, not a slog?
 - [ ] After two boss-less sectors in a row, every ordinary card of the next warp names a boss.
 - [ ] Encounters: a boss's Found line reads `The boss of about half the sectors from N; the route card says which`.
+- [ ] Boss weights: over a few runs, do the Carrier and Dreadnought come often enough, and the Leviathan, Maelstrom,
+      Ovarch and Prism seldom enough without feeling gone?
 
 ## Planet flow (planet-flow)
 
