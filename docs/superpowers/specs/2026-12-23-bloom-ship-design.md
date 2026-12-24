@@ -1,6 +1,6 @@
 # The Bloom's ship: the Grafter
 
-Designed 2026-12-23, **awaiting the owner**. The third side ship, after the Shepherd and the Ironclad. What
+Designed 2026-12-23, **approved by the owner the same day** ("Sure looks good"), not built yet. The third side ship, after the Shepherd and the Ironclad. What
 `2026-12-07-side-ships-design.md` rules holds here and is not repeated: the side-only rule (§1), who flies one (§5), the
 dock (§6), saves (§7), the harness and parity rule (§10). Marks: *(Owner)*, *(Approved)* a proposal the owner took,
 *(Ruling)* settled here. Figures are from a throwaway copy of the sim and of `curvekit.js`'s model, kept outside the
@@ -86,7 +86,7 @@ good hands and 2% less at average: noise. The bands hold both ways: ceilings wit
 - **Damage goes by the Sap track only**, with your refit's lean: no gun track, overdrive or overcharge cell. They hold
   fire while you are cloaked or landing.
 
-**Nothing takes a gun away, and nothing jams one** *(Ruling, for the owner to confirm)*. The offer was that a heavy hit
+**Nothing takes a gun away, and nothing jams one** *(Approved)*. The offer was that a heavy hit
 knocks one off. Now that they last the run, that is the restart the owner ruled out; a passing jam only adds a thing to
 watch in the close fights the ship is for.
 
@@ -210,10 +210,12 @@ still count; guns kept over a warp, a planet and a sector flown again, gone in a
 `flownBy('bloom')` puts it into `curve.test.js` and every `broodbands` file by itself; add usual and best guns, and the
 Bloom to `BEST_SHIP`, parity held for the usual guns only. **Perf**: four guns and a tendril in the scene. Minor bump.
 
-## For the owner
+## Settled with the owner
 
-1. May stolen guns be safe for good, with no heavy hit knocking one off or jamming it? *Recommended: yes.*
-2. Should a second cannon be eaten for a 5 s burst of fire, and not replace your repeater? *Recommended: yes.*
-3. Should stolen guns spit your acid, whoever they came from? *Recommended: yes.*
-4. May it help average pilots a little more than the other side ships do (about 40% of the damage)? *Recommended: yes.*
-5. Is it called the Grafter, rather than Strangler or Magpie? *Recommended: yes.*
+Taken as recommended when the owner approved the design; any of them is theirs to change.
+
+1. May stolen guns be safe for good, with no heavy hit knocking one off or jamming it? *Yes.*
+2. Should a second cannon be eaten for a 5 s burst of fire, and not replace your repeater? *Yes.*
+3. Should stolen guns spit your acid, whoever they came from? *Yes.*
+4. May it help average pilots a little more than the other side ships do (about 40% of the damage)? *Yes.*
+5. Is it called the Grafter, rather than Strangler or Magpie? *Yes.*
