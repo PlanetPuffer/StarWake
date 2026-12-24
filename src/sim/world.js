@@ -599,6 +599,7 @@ const _w = new Vector3();
 const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
+const _own = new Vector3(); // pushOutOfHull's: the ship in its host's frame
 const _lo = new Vector3();
 const _hi = new Vector3();
 const _home = new Vector3();
@@ -886,6 +887,32 @@ export function createSim({
       taken: null,
       flying: null, // how whoever flies it flies: a rival's, a mate's or a bounty ace's (see wing.js createFlying)
       stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
+      // What only some ships are given, later: each named here, undefined till then, so that they are all laid out alike.
+      // The step reads a few fields of a hundred ships of every kind many times over, and an engine reads them several
+      // times faster off one layout than off many (tests/shipshape.test.js). A new field goes in this list, unless only a
+      // ship there is one of has it (you, a sector's boss, its freighter, a station): at 128 fields in all V8 no longer
+      // shares a layout, and it is all undone.
+      // An enemy's, as it is spawned:
+      wave: undefined, place: undefined, slot: undefined, parent: undefined, hidden: undefined, woken: undefined,
+      scrambled: undefined, raid: undefined, finaleLead: undefined, erratic: undefined, haunt: undefined,
+      up: undefined, relay: undefined, counts: undefined,
+      // Its make:
+      look: undefined, draws: undefined, elite: undefined, kit: undefined, fusion: undefined, sockets: undefined,
+      spec: undefined, shipId: undefined, built: undefined, gun: undefined, bolted: undefined, trail: undefined,
+      aegis: undefined, burn: undefined,
+      // A host's:
+      parts: undefined, phase: undefined, debris: undefined,
+      // A fleet's and a bay's:
+      carrier: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
+      bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
+      // A capital's part's:
+      burnt: undefined, growing: undefined, mending: undefined,
+      // Whoever flies it:
+      pilot: undefined, mate: undefined, mind: undefined, turn: undefined, job: undefined, called: undefined,
+      callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
+      leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
+      holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined,
     };
   }
 
@@ -8787,12 +8814,15 @@ export function createSim({
   function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
     if (!nearHull(host, pos, minD)) return;
+    toLocal(host, pos, _own); // once, and again once it has been pushed
     for (const solid of host.hull.solids) {
+      if (_own.distanceTo(solid.center) - solid.extent >= minD) continue;
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
       if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
+      toLocal(host, pos, _own);
     }
   }
 
