@@ -408,9 +408,10 @@ const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops thi
 export const ENEMY_MINE = { damage: 22, blast: 18, fuse: 12, arm: 1, life: 25, reach: 100, speed: 80, accel: 60, chase: 5 };
 /**
  * A ringfort's own mine (its last phase's: see sowMines): an enemy's, half as large again in body, trigger and blast,
- * at its place in half the time (`drag`: see ordnance.js).
+ * at its place in half the time (`drag`: see ordnance.js). It wakes nearer than another's: up to 18 lie together, and at
+ * their reach a pilot inside the shell woke so many that it took twice what it had (tests/tools/fightsectors.mjs ring:150).
  */
-export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2 });
+export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2, reach: 70 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
 const MORTAR_SPREAD = 50;      // …within this of the mortar,

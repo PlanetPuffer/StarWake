@@ -64,7 +64,7 @@ when the way of working changes (edit it in a PR like any other file).
   ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it (`--taken`: what the
   pilot took; `--mortal`: flown with its own hull, and how often it won; `--share 0.5`: only that part of every hit
   lands, for a pilot who dodges the rest). The limits: `tests/bosstime.test.js`.
-- `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--root <checkout>]`: what a boss's fight pilots lose
+- `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
   moves and what its lance and batteries do, phase by phase (time side-on, speeds, degrees round you, hits, hull lost),

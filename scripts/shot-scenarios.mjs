@@ -3046,7 +3046,7 @@ export const SCENARIOS = {
         { call: BOSS_IN }, { settle: 3 },
         { call: FIELD({ seconds: 3, off: 330, timer: 0 }) }, { call: FIELD({ seconds: 8, off: 330, timer: 0 }) }, { shot: `${sky}-field` },
         { call: FIELD({ seconds: 0.2, off: 330, by: 125 }) }, { shot: `${sky}-asleep` },
-        { call: FIELD({ seconds: 0.2, off: 330, by: 90 }) }, { call: FIELD({ seconds: 0.5, off: 330, by: 90 }) }, { shot: `${sky}-woken` },
+        { call: FIELD({ seconds: 0.2, off: 330, by: 62 }) }, { call: FIELD({ seconds: 0.5, off: 330, by: 62 }) }, { shot: `${sky}-woken` },
       ]),
     ],
   },

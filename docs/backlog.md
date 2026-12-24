@@ -2072,7 +2072,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Mines that hunt (`hunting-mines`)
 
+- **No band holds a ringfort's last phase flown close in.** The fight harness's pilots keep 400 and 500 off, where no mine
+  of its reaches them. `fightsectors.mjs ringfort --pilots ring:150,ring:150:heed`, hull a minute at sector 4: 509 for a
+  pilot who circles 150 out heedless (381 with the old creeping mines), 261 for one who boosts from a mine after them.
 - The warning for a mine after you reads `MISSILE`, as a missile's does: no new word on screen until the owner says.
 - `mines.mjs theirs` flies hands who never boost away and hands who always do; a person is between. The model takes the first.
-- A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is), so what
-  they land is unmeasured but for the rule they share with the minelayer's.
+- A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is). Circled
+  120 to 300 out for a minute at sector 5, a tender's took 3 hull at most (none before); a mortar's were not measured.

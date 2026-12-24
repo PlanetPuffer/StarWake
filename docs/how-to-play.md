@@ -190,7 +190,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
   itself in belts and wreck fields.
 - **Mines**, theirs and yours, lie asleep once armed until an enemy of whoever
-  laid them comes near (about 100 for theirs). Then one wakes with a flash and
+  laid them comes near (about 100 for theirs, 70 for a ringfort's). Then one wakes with a flash and
   a double pip and flies after that ship for a few seconds, blinking fast and
   trailing a flame, and blows beside it. One after you is warned of as a missile
   is: `MISSILE` with its time to impact, a diamond or an edge arrow, and a red

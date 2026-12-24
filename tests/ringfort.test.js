@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { ARRIVE_TIME, BOSS_DELAY, BREATHER, ENEMY_MINE, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, ENEMY_MINE, FORT_MINE, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, solidContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
 import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonGlow, targetable } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
@@ -932,10 +932,10 @@ function resting(gap) {
 }
 
 test("the last phase's mine hunts by the rule every mine does (tests/minehunt.test.js), from rest", () => {
-  const far = resting(ENEMY_MINE.reach + 6), stood = far.m.pos.clone();
+  const far = resting(FORT_MINE.reach + 6), stood = far.m.pos.clone();
   steps(far.sim, 1, far.hold);
   assert.ok(far.m.pos.distanceTo(stood) < 0.5, 'none within its reach');
-  const near = resting(ENEMY_MINE.reach - 6);
+  const near = resting(FORT_MINE.reach - 6);
   near.sim.invincible = false;
   const events = steps(near.sim, 5, near.hold);
   assert.equal(events.filter((e) => e.type === 'mineWake').length, 1, 'it says once that it has woken');

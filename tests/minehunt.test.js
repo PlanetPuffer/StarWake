@@ -220,7 +220,7 @@ test('every hand that lays a mine lays one that hunts', () => {
   ground.invincible = true;
   const mortar = ground.spawnGround('mortar', 0, 0);
   huntsBy(laid(ground, 20, () => true, () => { hold(ground.player, mortar.flight.position.clone().add(new Vector3(0, 300, 350))); return controls(ground); }), ENEMY_MINE, "a mortar's");
-  assert.deepEqual(hunting(FORT_MINE), hunting(ENEMY_MINE), "a ringfort's");
+  assert.deepEqual(hunting(FORT_MINE), { ...hunting(ENEMY_MINE), reach: 70 }, "a ringfort's, that wakes nearer"); // laid: tests/ringfort.test.js
 });
 
 test('a mine after you is warned of as a missile is, with its time and one mark on the radar; one asleep is not', () => {
