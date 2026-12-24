@@ -78,7 +78,7 @@ The machine was busy with other builds during all of these, so they are rough an
    many seeds, 20 clear on the line through it, sky in view from every piece, six ways in, orders differ; shots and missiles stop on it.
 2. **The guide.** *Tests:* the two limits above, by sector and side; no change to any fight without a wreck (`simtrace`).
 3. **The picture and the light**, built in steps behind the tunnel, with a Low version. *Checks:* `gpuframe`, `jumpframes`, `shot`.
-4. **What it does to the fight:** the strongbox, the halved recharge, big ships waiting outside, the camera kept out of
+4. **What it does to the fight:** the strongbox (its guns and crates instead: see "Built"), the halved recharge, big ships waiting outside, the camera kept out of
    the walls. *Tests:* scripted hands who camp in it against hands who do not: camping never clears a sector faster or
    costs less hull; the difficulty bands hold unchanged.
 
@@ -271,10 +271,10 @@ beside the same hands fighting out round it, and with no wreck there; 12 seeds, 
 
 | | No wreck: cleared, lost (full ships a wave) | Out round it | From its middle hall |
 |---|---|---|---|
-| Average, sector 4 | 5 of 12, 1.44 | 7 of 12, 1.52 | 0 of 12, 1.98 |
-| Good, sector 4 | 8 of 12, 0.94 | 9 of 12, 0.67 | 0 of 12, 1.33 |
-| Average, sector 8 | 2 of 12, 1.81 | 3 of 12, 1.57 | 0 of 12, 4.49 |
-| Good, sector 8 | 7 of 12, 1.43 | 6 of 12, 1.56 | 0 of 12, 3.49 |
+| Average, sector 4 | 5 of 12, 1.43 | 7 of 12, 1.52 | 0 of 12, 1.58 |
+| Good, sector 4 | 8 of 12, 0.96 | 10 of 12, 0.66 | 0 of 12, 1.13 |
+| Average, sector 8 | 2 of 12, 1.81 | 3 of 12, 1.60 | 0 of 12, 2.92 |
+| Good, sector 8 | 7 of 12, 1.42 | 6 of 12, 1.62 | 0 of 12, 1.94 |
 
 So who stays out of it is as well off as today.
 
@@ -284,12 +284,12 @@ in sectors no event can come to. The events' odds rise a little to make up for t
 
 | Of 400 runs to sector 10 | A dead ship | A flare, before and now | A comet, before and now |
 |---|---|---|---|
-| A navy's pilot | 50.3% | 22.0%, 22.8% | 26.8%, 26.5% |
+| A navy's pilot | 50.3% | 22.0%, 22.8% | 27.0%, 27.0% |
 | No side | 49.3% | 26.3%, 25.8% | 24.3%, 25.0% |
 | The Bloom's | 49.8% | 25.0%, 25.5% | 27.3%, 26.8% |
 
-**Chased through it** (compact, sectors 4, 8 and 12, three spaces, belt and wreck field, 5 seeds each): 0 to 1.1% of a sector's enemies die on its walls (limit 5%),
-the longest any is stuck is 1.4 s (limit 3 s), and a step costs 0.08 to 0.13 ms with the fight in it.
+**Chased through it** (compact, sectors 4, 8 and 12, three spaces, belt and wreck field, 5 seeds each): 0 to 1.5% of a sector's enemies die on its walls (limit 5%),
+the longest any is stuck is 1.7 s (limit 3 s), and a step costs 0.07 to 0.11 ms with the fight in it.
 
 **Rulings:**
 
@@ -298,6 +298,7 @@ the longest any is stuck is 1.4 s (limit 3 s), and a step costs 0.08 to 0.13 ms 
 - **The amber light on the reactor stays,** and amber still means the find: the crates' lamps are amber, so the guns' eyes are red.
 - **Most crates can be seen from some spot outside.** The halls have so many holes that two crates in three have a clear line from 60 past at
   least one. Each drifts where the fewest look onto it: from 180 out, 0.7 of them on average, as a point of light.
+- **A weak pilot in a stock ship can die in there:** 1 to 3 flights in 60. An average or a good one never did. Softer guns would leave those two nothing to fear.
 - **An enemy's bolts break the guns too,** but its missiles only stop on them, as on any derelict.
 
 **Known:** its walls do not break locks (the table above says they do); a beacon's wing can still arrive in a wall (see the backlog). Nobody has
