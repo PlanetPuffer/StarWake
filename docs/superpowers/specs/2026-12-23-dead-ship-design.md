@@ -1,6 +1,6 @@
 # The dead ship: a huge wreck adrift that you can fly and fight inside
 
-Status: **waiting for the owner's yes**, design only. Nothing is in the game. Pictures: `docs/mockups/dead-ship/`.
+Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), design only. Nothing is in the game. Pictures: `docs/mockups/dead-ship/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
 **How I read the owner.** Offered "fight inside a giant dead ship", they answered (2026-12-23): "can be something floating
@@ -92,7 +92,9 @@ Version: a minor bump when it ships.
 - Whether fighting in it is easier or harder. In the test you did not shoot, and the halved recharge was not in it.
 - Bloom creatures, your wing and a brood inside it, and Low quality.
 
-## Questions for the owner
+## Settled with the owner (2026-12-24)
+
+Each pick stands.
 
 1. **Is this the reading you meant:** a wreck in an ordinary sector that you may ignore? My pick: yes.
 2. **What should be inside?** My pick: one consumable. The other way is a rare part for the dock, worth more but slower to feel.
