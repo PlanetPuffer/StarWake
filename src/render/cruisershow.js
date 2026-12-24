@@ -2,7 +2,6 @@
 // battle brings them (the cruisers design, build 2).
 import { Quaternion, Vector3 } from 'three';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
-import { restOf } from './cruiser.js';
 
 const AHEAD = 330;   // this far ahead of you, broadside
 const SWEEP = 0.6;   // its guns look this far round to either side (radians), slowly
@@ -26,8 +25,8 @@ export function createCruiserShow(cruisers) {
     update(dt) {
       clock += dt;
       for (const { plan, state, pose } of cruisers.ships) {
-        const rest = restOf(plan);
-        for (const kind of ['lamps', 'guns']) state[kind].forEach((m, i) => { m.yaw = rest[kind][i].yaw + SWEEP * Math.sin(clock * 0.4 + i); });
+        let lamp = 0, gun = 0;
+        for (const m of plan.mounts) (m.kind === 'lamp' ? state.lamps[lamp++] : state.guns[gun++]).yaw = m.rest + SWEEP * Math.sin(clock * 0.4 + lamp + gun);
         pose();
       }
     },

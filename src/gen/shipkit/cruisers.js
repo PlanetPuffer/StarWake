@@ -252,8 +252,8 @@ function bombard(k) {
   k.detail(() => { k.rod([0.5, 4.2, 9.6], [0.5, 6.2, 9.8], 0.06, { r1: 0.03, paint: 'metal' }); k.box([1.4, 0.08, 0.08], [0.5, 5.4, 9.7], { paint: 'metal', both: false, cut: 0 }); });
 
   // The casemates its four guns stand in: a sponson out of each cheek's step, and one on each shoulder of the keep.
-  k.hull([[-7.4, 0.3, 0.1, 0.5, 2.15, 1.2], [-6.5, 0.86, 0.5, 1.5, 2.3, 1.2], [-3.9, 0.98, 0.54, 1.8, 2.35, 1.2], [-3.2, 0.9, 0.5, 1.8, 2.35, 1.2]], { section: 'block', both: true, paint: (z, s) => (s < 1 && s > -1 ? 'patch' : 'body') });
-  k.hull([[5.0, 0.8, 0.5, 1.4, 2.45, 1.7], [5.9, 0.98, 0.55, 1.8, 2.45, 1.7], [8.4, 0.96, 0.55, 1.9, 2.4, 1.7], [9.9, 0.5, 0.1, 1.4, 2.2, 1.7]], { section: 'block', both: true, paint: (z, s) => (s < 1 && s > -1 ? 'patch' : 'body') });
+  k.hull([[-7.4, 0.3, 0.1, 0.5, 2.15, 1.2], [-6.5, 1.14, 0.5, 1.5, 2.33, 1.2], [-3.9, 1.16, 0.54, 1.8, 2.33, 1.2], [-3.2, 0.9, 0.5, 1.8, 2.35, 1.2]], { section: 'block', both: true, paint: (z, s) => (s < 1 && s > -1 ? 'patch' : 'body') });
+  k.hull([[5.0, 0.8, 0.5, 1.4, 2.45, 1.7], [5.9, 1.14, 0.55, 1.8, 2.45, 1.7], [8.4, 1.12, 0.55, 1.9, 2.42, 1.7], [9.9, 0.5, 0.1, 1.4, 2.2, 1.7]], { section: 'block', both: true, paint: (z, s) => (s < 1 && s > -1 ? 'patch' : 'body') });
   BOMBARD.mounts.forEach((m, n) => twinGun(k, m, n, { square: true }));
   fittings(k, [1.9, 3.1], (x, z) => C.at(z, 0.4, 0)[1], [-2.8, 4], 10, 3);
   fittings(k, [0.2, 1.4], (x, z) => S.at(z, 0.4, 0)[1], [10.7, 12.6], 6, 6);

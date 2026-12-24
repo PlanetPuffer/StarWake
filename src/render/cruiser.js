@@ -13,7 +13,7 @@ import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
 import { createWreckFire } from './wreckfire.js';
 
-const WOUNDS = 12;             // the most places a hull burns at: every part of the Vigil's, and a blast or two
+const WOUNDS = 13;             // the most places a hull burns at: every part of the Vigil's, and the blasts it dies by
 const FAR = 1500;              // further off than this it is drawn without its fittings
 const MOST = 2;                // a side has one at most
 const RAGGED = 24;             // a torn edge wanders this far (units), and what is inside stands out past it
@@ -79,18 +79,23 @@ function patch(shader) {
       paint = mix(paint, mix(vPaint * 1.6 + 0.05, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
       if (vGlow < 0.5 && uHurt > 0.5) {
         // Its hurts: soot spreads from where each part broke, then the plate is gone and the frame shows, embers at the edge; and at a torn end.
-        float rough = noise3(vAt * 0.16) * 0.6 + noise3(vAt * 0.55) * 0.4, near = 1e3;
+        float near = 1e3;
         for (int i = 0; i < ${WOUNDS}; i++) if (uWound[i].w > 0.0) near = min(near, distance(vAt, uWound[i].xyz) - uWound[i].w);
-        near += (rough - 0.5) * 16.0;
-        burnt = max(1.0 - smoothstep(-2.0, 14.0, near), 1.0 - smoothstep(0.0, 26.0, tear + (rough - 0.5) * 20.0));
-        bare = 1.0 - smoothstep(-5.0, -4.0, near);
-        paint = mix(paint, vec3(0.016, 0.014, 0.013), 0.9 * burnt * (1.0 - 0.6 * vInner));
-        vec3 rib = abs(fract(vAt * vec3(0.12, 0.12, 0.09)) - 0.5);
-        float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z));
-        paint = mix(paint, mix(vec3(0.006), vec3(0.13, 0.12, 0.115), frame), bare);
-        ember = max((1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.52, 0.78, noise3(vAt * 0.4)), (1.0 - smoothstep(0.0, 1.8, tear)) * smoothstep(0.45, 0.75, noise3(vAt * 0.35 + 3.0)));
-        ember += 0.35 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
-        ember += vInner * 0.5 * smoothstep(0.5, 0.8, noise3(vAt * 0.14 + vec3(0.0, uTime * 0.25, 0.0)));
+        if (near < 22.0 || tear < 36.0) { // the noise is dear: none of it where the hull is sound
+          float rough = noise3(vAt * 0.16) * 0.6 + noise3(vAt * 0.55) * 0.4;
+          near += (rough - 0.5) * 16.0;
+          burnt = max(1.0 - smoothstep(-2.0, 14.0, near), 1.0 - smoothstep(0.0, 26.0, tear + (rough - 0.5) * 20.0));
+          bare = 1.0 - smoothstep(-5.0, -4.0, near);
+          paint = mix(paint, vec3(0.016, 0.014, 0.013), 0.9 * burnt * (1.0 - 0.6 * vInner));
+          vec3 rib = abs(fract(vAt * vec3(0.12, 0.12, 0.09)) - 0.5);
+          float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z));
+          paint = mix(paint, mix(vec3(0.006), vec3(0.13, 0.12, 0.115), frame), bare);
+          float edge = 1.0 - smoothstep(0.0, 1.1, abs(near + 4.4)), torn = 1.0 - smoothstep(0.0, 1.8, tear);
+          if (edge > 0.0) ember = edge * smoothstep(0.52, 0.78, noise3(vAt * 0.4));
+          if (torn > 0.0) ember = max(ember, torn * smoothstep(0.45, 0.75, noise3(vAt * 0.35 + 3.0)));
+          if (bare > 0.0) ember += 0.35 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
+          ember += vInner * 0.5 * smoothstep(0.5, 0.8, noise3(vAt * 0.14 + vec3(0.0, uTime * 0.25, 0.0)));
+        }
       }
       if (!gl_FrontFacing && tear < 900.0) paint = vec3(0.02, 0.018, 0.017) * (0.5 + noise3(vAt * 0.2)); // the plate from inside
       paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.6, 0.1))) * 0.55, uDead);
@@ -154,13 +159,12 @@ export const restOf = (plan) => {
   return { ...restState(), lamps: kind('lamp'), guns: kind('twin'), charge: 0, recoil: 0 };
 };
 
-const _spin = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 /**
  * Cruiser `design` as an `object` to place in the world. `state` (restOf) says how its moving parts stand, `pose()` stands
  * them so. `hurt(name)`: a part of its plan is broken, its gun or lamp gone and its plate burning; `breakUp()`: it dies
- * from now, coming apart DYING seconds on. `update(dt, eye)` each frame returns the blasts due (`{ at, size }`, in the
- * world); `fires` what of it burns, as wreckfire.js reads it. `draws` how many meshes it is drawn in.
+ * from now, coming apart DYING seconds on. `update(dt, eye, blast)` each frame, `blast(at, size)` called for each blast
+ * then due (in the world); `fires` what of it burns, as wreckfire.js reads it. `draws` how many meshes it is drawn in.
  */
 export function createCruiser(design) {
   const plan = CRUISER_PLANS[design], look = LOOKS[plan.side], fine = shapeOf(design, true), far = shapeOf(design, false);
@@ -170,7 +174,7 @@ export function createCruiser(design) {
     ...moves.uniforms,
     uPaint: { value: SLOTS.map((s) => c(look.paints[s] ?? look.paints.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
     uFill: { value: look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: 0.8 }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
-    uRim: { value: c(0x10141a) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4()) },
+    uRim: { value: c(0x10141a) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // w its reach: none yet
   };
   const keep = (from, to) => ({ ...u, uKeep: { value: new THREE.Vector2(from, to) } });
   const object = new THREE.Group(), hull = new THREE.Mesh(fine.geometry, materialOf(keep(-BEYOND, BEYOND)));
@@ -185,7 +189,7 @@ export function createCruiser(design) {
   /** Fire at `at` (the ship's own frame, units) on `mesh`: `long` its flames' length, `trail` its smoke's. */
   function burn(on, at, out, long, trail, seed) {
     const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out).normalize();
-    on.tongues.push(...[[0, 0, 0, 1], [0.35, 0, 0.3, 0.7], [-0.3, 0, -0.35, 0.55]].map(([x, y, z, k], i) => ({ at: foot.clone().add(_spin.set(x, y, z).multiplyScalar(long / FIRE)), out: way, long: (long * k) / FIRE, seed: (seed + i * 0.37) % 1 })));
+    on.tongues.push(...[[0, 0, 0, 1], [0.35, 0, 0.3, 0.7], [-0.3, 0, -0.35, 0.55]].map(([x, y, z, k], i) => ({ at: foot.clone().add(new THREE.Vector3(x, y, z).multiplyScalar(long / FIRE)), out: way, long: (long * k) / FIRE, seed: (seed + i * 0.37) % 1 })));
     if (trail) on.trails.push({ at: foot, long: trail / FIRE, seed: (seed * 0.61 + 0.2) % 1 });
   }
   const hearth = (mesh) => { const f = { mesh, wind: new THREE.Vector3(0.2, 0.5, 0.8).normalize(), age: 0, tongues: [], trails: [] }; fires.push(f); return f; };
@@ -205,11 +209,11 @@ export function createCruiser(design) {
     u.uHurt.value = 1;
     fires.length = 0;
     const ends = [-BEYOND, ...plan.breaks, BEYOND];
-    plan.drift.forEach(({ at }, i) => {
+    plan.drift.forEach(({ at, way, spin }, i) => {
       const mesh = new THREE.Mesh(stretch(fine.geometry, [ends[i], ends[i + 1]]), materialOf(keep(ends[i], ends[i + 1]))), fire = hearth(stand());
       object.add(mesh);
       ends.slice(i, i + 2).forEach((z, j) => { if (Math.abs(z) < BEYOND) for (const [x, y, long] of [[9, 7, 26], [-9, 1, 20]]) burn(fire, [x, y, z + (j ? -6 : 6)], [x, 8, j ? 14 : -14], long, x > 0 ? 260 : 0, i * 0.3 + j * 0.17); });
-      pieces.push({ mesh, fire, at: new THREE.Vector3(...at), age: 0, ...plan.drift[i] , middle: new THREE.Vector3(...at) });
+      pieces.push({ mesh, fire, middle: new THREE.Vector3(...at), way: new THREE.Vector3(...way), axis: new THREE.Vector3(...spin).normalize(), rate: Math.hypot(...spin), age: 0 });
     });
   }
 
@@ -218,7 +222,7 @@ export function createCruiser(design) {
     get draws() { return object.children.filter((o) => o.visible).length; },
     get apart() { return pieces.length > 0; },
     hurt(name) {
-      if (broken.has(name)) return;
+      if (broken.has(name) || pieces.length) return;
       const p = plan.parts.find((q) => q.name === name);
       if (!p) throw new Error(`no part ${name} on the ${plan.name}`);
       broken.add(name);
@@ -228,32 +232,34 @@ export function createCruiser(design) {
       burn(whole, p.pos, p.normal, p.vital ? 20 : 12, p.vital && broken.size % 2 ? 260 : 0, broken.size * 0.23);
     },
     breakUp() { if (dying < 0) dying = 0; },
-    update(dt, eye) {
-      const blasts = [], here = (z, y = 6) => new THREE.Vector3(0, y / UNIT, z / UNIT).applyMatrix4(object.matrixWorld);
+    update(dt, eye, blast) {
       u.uTime.value = (u.uTime.value + dt) % 1000;
       for (const f of fires) f.age += dt;
       if (dying >= 0 && !pieces.length) {
-        const was = dying;
+        const was = dying, from = (y, z, size) => blast(object.localToWorld(new THREE.Vector3(0, y, z).divideScalar(UNIT)), size);
         dying += dt;
         object.updateMatrixWorld();
-        for (const [when, along, size] of SMALL) if (was < when && dying >= when) { const z = (along * plan.length) / 2; blasts.push({ at: here(z), size }); wound([0, 10, z], 13); burn(whole, [0, 14, z], [0, 1, 0], 18, 0, when); }
-        if (dying >= DYING) { part(); for (const z of plan.breaks) blasts.push({ at: here(z), size: LARGE }); }
+        for (const [when, along, size] of SMALL) {
+          if (was >= when || dying < when) continue;
+          const z = (along * plan.length) / 2;
+          from(6, z, size);
+          wound([0, 10, z], 13);
+          burn(whole, [0, 14, z], [0, 1, 0], 18, 0, when);
+        }
+        if (dying >= DYING) { part(); for (const z of plan.breaks) from(6, z, LARGE); }
       }
+      whole.mesh.position.copy(object.position);
+      whole.mesh.quaternion.copy(object.quaternion);
       for (const p of pieces) {
         p.age += dt;
-        _spin.set(...p.spin);
-        const rate = _spin.length();
-        p.mesh.quaternion.setFromAxisAngle(_spin.divideScalar(rate), rate * p.age);
         // Turned about its own middle, and drifting: so it stands this far from where it was.
-        p.mesh.position.copy(p.middle).negate().applyQuaternion(p.mesh.quaternion).add(p.middle).addScaledVector(_spin.set(...p.way), p.age).divideScalar(UNIT);
-      }
-      for (const { fire, mesh } of [{ fire: whole, mesh: null }, ...pieces]) {
-        const at = fire.mesh;
-        if (mesh) { at.position.copy(mesh.position).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position); at.quaternion.copy(object.quaternion).multiply(mesh.quaternion); }
-        else { at.position.copy(object.position); at.quaternion.copy(object.quaternion); }
+        p.mesh.quaternion.setFromAxisAngle(p.axis, p.rate * p.age);
+        p.mesh.position.copy(p.middle).negate().applyQuaternion(p.mesh.quaternion).add(p.middle).addScaledVector(p.way, p.age).divideScalar(UNIT);
+        const at = p.fire.mesh;
+        at.position.copy(p.mesh.position).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position);
+        at.quaternion.copy(object.quaternion).multiply(p.mesh.quaternion);
       }
       if (!pieces.length) hull.geometry = eye.distanceTo(object.position) > FAR ? far.geometry : fine.geometry;
-      return blasts;
     },
     dispose() {
       object.removeFromParent();
@@ -267,8 +273,9 @@ export function createCruiser(design) {
 
 /** The cruisers of a sector under `root`, their blasts through `effects`, lit by the star at `sun`: `add(design, flight)` stands one (`flight` its position and quaternion), `update(dt, time, quality, eye)` each frame. */
 export function createCruisers(root, effects, sun) {
-  const ships = [];
+  const ships = [], burning = [], blast = (at, size) => effects.explosion(at, size);
   let fire = null;
+  const clear = () => { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); };
   return {
     ships,
     add(design, { position, quaternion }) {
@@ -280,12 +287,13 @@ export function createCruisers(root, effects, sun) {
       fire ??= createWreckFire(root, MOST * WOUNDS * 4, sun);
       return ship;
     },
-    clear() { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); },
+    clear,
     update(dt, time, quality, eye) {
       if (!ships.length) return;
-      for (const s of ships) for (const { at, size } of s.update(dt, eye)) effects.explosion(at, size);
-      fire.sync(ships.flatMap((s) => s.fires), time, quality);
+      burning.length = 0;
+      for (const s of ships) { s.update(dt, eye, blast); burning.push(...s.fires); }
+      fire.sync(burning, time, quality);
     },
-    dispose() { this.clear(); fire?.dispose(); },
+    dispose() { clear(); fire?.dispose(); },
   };
 }
