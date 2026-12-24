@@ -43,7 +43,7 @@ export function flameMesh(geometry, color, radius, base, moves) {
           c.z += max(size.x, size.y) * 0.8;
           gl_Position = projectionMatrix * c; return;
         }
-        float t = position.z, hot = size.z, r = mix(0.9, 0.6, hot) * (1.0 + 0.16 * sin(3.14159 * min(1.0, t * 2.6))) * pow(1.0 - t, 0.75);
+        float t = position.z, hot = size.z, r = mix(0.9, 0.6, hot) * (1.0 + 0.16 * sin(3.14159 * min(1.0, t * 2.6))) * pow(max(0.0, 1.0 - t), 0.75);
         float slim = mix(1.0, min(size.x, size.y) / max(size.x, size.y), 0.35 * t); // a wide flame draws in as it runs
         vec2 wide = size.x > size.y ? vec2(size.x * slim, size.y) : vec2(size.x, size.y * slim);
         vec3 p = centre + vec3(position.xy * wide * r, t * uLong * mix(1.0, 0.55, hot));
@@ -56,7 +56,7 @@ export function flameMesh(geometry, color, radius, base, moves) {
     fragmentShader: `uniform vec3 uTone; uniform float uGlow, uHalo; varying float vAlong, vKind, vFace; varying vec2 vAt;
       void main() {
         if (vKind > 1.5) { float d = length(vAt); float a = pow(max(0.0, 1.0 - d), 2.2); gl_FragColor = vec4(uTone * a * 0.17 * uGlow * uHalo, 1.0); return; }
-        float fade = pow(1.0 - vAlong, 1.7) * smoothstep(0.0, 0.05, vAlong + 0.02), body = vFace * vFace;
+        float fade = pow(max(0.0, 1.0 - vAlong), 1.7) * smoothstep(0.0, 0.05, vAlong + 0.02), body = vFace * vFace;
         vec3 c = vKind > 0.5 ? mix(uTone, vec3(1.0), 0.5) * 0.36 : uTone * 0.3;
         gl_FragColor = vec4(c * body * fade * uGlow, 1.0);
       }`,

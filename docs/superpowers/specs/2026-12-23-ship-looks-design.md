@@ -194,7 +194,7 @@ Rulings:
 - The geometry is in `src/gen/shipkit/` as above; what paints and lights it is in `src/render/`, with the game's other shaders.
 - `arm()` takes ids and charges, not the game's armed loadout. Step 3 turns one into the other, with each rack's charges from `secondaryStats`.
 - With two charges (the Mattock's Deep racks) a lance or an EMP on one seat stays lit until both are spent, as the mockup does.
-- Two things differ from the mockup's code, neither seen on its ships: the glow of an engine on a part that has come off goes with it, and a bell drawn inside `place` burns where it was put.
+- Three things differ from the mockup's code, none seen on its ships: every `pow()` in the shaders clamps its base (the game's NaN rule), the glow of an engine on a part that has come off goes with it, and a bell drawn inside `place` burns where it was put.
 - A rack is numbered for the game's four secondary slots (`MAX_SECONDARY_SLOTS`).
 
 Left to later steps: the ship's budgets (17,500 triangles near and 9,500 far, a fight's 20 draws), which need the hulls; shields and modules (`kit.other` takes them); cloak; the overdrive's dial; wrecks' colours; the build cache; the smoke moved to the wounds. The enemies' glow dial (how far the glow stands behind the hull) is their own first step; `uHalo` is here.
