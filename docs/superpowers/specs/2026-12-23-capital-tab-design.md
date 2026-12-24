@@ -1,6 +1,6 @@
 # The capital ship tab
 
-Designed 2026-12-23. Builds on `2026-11-26-fleet-battles-design.md`, `2026-12-21-fleet-war-design.md` (§9, repairs inside
+Designed 2026-12-23, **approved the same day** (the answers are at the end). Builds on `2026-11-26-fleet-battles-design.md`, `2026-12-21-fleet-war-design.md` (§9, repairs inside
 a battle) and `2026-12-21-hangar-command-design.md`. Mockup: `docs/mockups/capital-tab/capital-tab.html`, layouts A and B.
 Marks: *(Owner)* said by the owner; *(Proposal)* awaits approval; *(Ruling)* a detail settled here; "measured" means
 fleet battles flown for this spec, 48 a figure unless said (24 a side, sector 8, `tests/tools/fleetwar.mjs`).
@@ -226,10 +226,11 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 - A repaired part that comes back whole, and the ward's effect on a war where you fly a full squadron.
 - Whether 800 feels fair. It is set from what runs bank, not from play.
 
-# For the owner
-1. **A or B?** I pick A: the ship stays large on every screen.
-2. **Is 60,000 for all eight right?** I would keep it: about three long runs, the dearest thing in the game.
-3. **May the rival come back at full strength, showing only its scars?** Yes: if it stayed hurt, battles would be too easy.
-4. **Should the second improvements wait for a war won?** Yes: it gives winning a war something to open.
-5. **Should a run that ends beside your ship break a part of it?** Yes: otherwise most pilots never see it hurt.
-6. **Is it right that your old ship fights you at ordinary strength?** Yes: it shows what you built, and nobody pays to be beaten.
+# Decided by the owner (2026-12-23)
+1. **Layout A.**
+2. **60,000 for all eight improvements.**
+3. **The second improvements open after a war won** for that side (a Captain, for the Bloom).
+4. **A run that ends beside your ship breaks a part of it.**
+5. **Your old ship fights at ordinary strength**, showing what you bought.
+
+The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
