@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { RUSH, createGroaning, windOn } from '../src/audio/ambient.js';
+import { hullGap } from '../src/sim/boss.js';
 import { COMET, freeAt } from '../src/sim/spaceevents.js';
 import { groundSim } from './groundkit.js';
 import { DT, controls } from './simkit.js';
@@ -49,6 +50,8 @@ test('a dead ship groans as you come close to its hull, once more if you stay by
   /** When it groaned over `seconds` of being where `put` puts you. */
   const over = (seconds, put) => { const at = []; for (let t = 0; t < seconds; t += 0.5) { put(); if (groans(sim)) at.push(t); sim.time += 0.5; } return at; };
   assert.deepEqual(over(20, far), []);
+  const off = () => { p.copy(ship.flight.position); while (hullGap(ship, p) < 200) p.y += 20; };
+  assert.deepEqual(over(20, off), [], '200 off its hull');
   assert.deepEqual(over(30, near), [0]);
   assert.deepEqual(over(200, near), [10]);
   assert.deepEqual(over(60, far), []);

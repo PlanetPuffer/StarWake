@@ -549,9 +549,9 @@ function frame(dt, alpha, interval = null) {
   const boosting = p.alive && p.flight.boosting;
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
-  const { cover } = jump.look; // the tunnel shuts your engines out with the sector
+  const { cover } = jump.look; // the tunnel shuts your engines and the wind out with the sector
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
-  audio.setWind(windOn(sim));
+  audio.setWind(windOn(sim) * (1 - cover));
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));

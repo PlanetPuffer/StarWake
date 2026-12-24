@@ -8,6 +8,7 @@ const CLASH = 60;               // s into a fleet battle that its lines have met
 const AHEAD = 0.2, LEVEL = 0.1; // of a hull bar: the capitals this far apart, one is winning; back within this, neither is
 const HURT = 0.25;              // your hull at this share or less is heard
 const PAIR = 2;                 // a duel's side down to this many has its last pair
+const DECIDED = Object.freeze({ won: true, lost: false }); // a duel that has an ending; drawn, or left by the way out, it is nobody's
 /** The phases the sector's own band plays a fight in: a wave, an objective's attacks, and a planet's ground, which keeps its calm. */
 const OBJECTIVES = Object.freeze(['escort', 'defend', 'intercept']), FIGHTS = Object.freeze(['wave', 'surface', ...OBJECTIVES]);
 
@@ -18,10 +19,10 @@ const fought = (state, phase) => state !== null && (state.scene !== 'sector' || 
 
 /** The stage of the sector's own band wave `i` of `n` plays, from 0. */
 const waveStage = (i, n) => (i >= n - 1 ? SECTOR.last : i < n / 3 ? SECTOR.first : SECTOR.middle);
-/** The stage of the sector's own band `sim` is at. An objective's attacks are its waves, and it is calm while none of them is there. */
-function sectorStage({ phase, waveIndex, waveTotal, enemies }) {
+/** The stage of the sector's own band `sim` is at. An objective's attacks are its waves, and it is calm while none of them is there, nor a courier to catch. */
+function sectorStage({ phase, waveIndex, waveTotal, enemies, courier }) {
   if (phase === 'wave') return waveStage(waveIndex, waveTotal);
-  if (OBJECTIVES.includes(phase) && enemies.some((e) => e.alive && e.attacker)) return waveStage(waveIndex - 1, waveTotal); // the next one's, once one has come
+  if (OBJECTIVES.includes(phase) && (courier?.alive || enemies.some((e) => e.alive && e.attacker))) return waveStage(waveIndex - 1, waveTotal); // the next one's, once one has come
   return phase === 'gate' ? SECTOR.gate : SECTOR.calm;
 }
 /** Whether `side` of a duel (squad.js createSide) has lost someone and is down to its last pair. */
@@ -96,7 +97,7 @@ export function createConductor(audio) {
     switch (was.scene) {
       case 'march': return sim.battleOver && !m.over ? sim.battleOver === 'won' : undefined;
       case 'raid': return sim.phase !== 'raid' && sim.finisher?.over === 'finished' ? true : undefined; // one that jumps away gives you no chords for it
-      case 'duel': return { won: true, lost: false }[sim.duel.over]; // drawn, or left by the way out: nobody's
+      case 'duel': return DECIDED[sim.duel.over];
       case 'sector': case 'incursion': return sim.cleared && !m.cleared ? sim.mission?.won ?? true : undefined;
       default: return sim.boss ? undefined : true;
     }

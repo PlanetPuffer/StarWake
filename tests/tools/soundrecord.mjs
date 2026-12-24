@@ -57,7 +57,7 @@ const FIGHTS = {
     cues: [...FELL(0, 9), ...FELL(1, 19), [31, 'sw.sim.skipWave(); // crippled: her finisher opens'], [45, 'sw.sim.skipWave(); // and is flown']].sort((a, b) => a[0] - b[0]),
   },
   duel: {
-    seconds: 56, opens: ['THE CALM', 'their first wave is down'],
+    seconds: 56, opens: ['THE FIRST SHIPS', 'a wave’s own band, before the duel'],
     set: `${SECTOR(8, `mix: { kind: 'squadron', role: 'attack', wing: 4, duel: { theirs: 5 } }, territory: { kind: 'rival', sides: ['hegemony'] }, war: { ...sw.run.war, pilots: ${JSON.stringify(castFor(newWar(1).campaign, 'compact'))}, squadron: ${JSON.stringify(matesAt('compact', 'veteran', 4))} }`)}
       for (let i = 0; i < 60 && sw.sim.phase !== 'wave'; i++) sw.advance(0.5);
       sw.advance(4);`,

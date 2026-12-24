@@ -9,4 +9,4 @@ Spec: `docs/superpowers/specs/2026-12-23-sound-design.md` §3, §7's last row, r
 - [x] The comet's trail on the wind already there; the dead ship's groan out of a section's.
 - [x] The page plays the game's; its own keep only the battle's take not chosen.
 - [x] Catalogue, `soundcheck` rows, three shows in `soundrecord`, spec, changelog, checklist.
-- [ ] Measure: note for note beside the page, loudness, hand-overs, the budget (a raid's too), `--live`. Three films. Review. The suite.
+- [x] Measure: note for note beside the page, loudness, hand-overs, the budget (a raid's too), `--live`. Three films. Review. The suite.

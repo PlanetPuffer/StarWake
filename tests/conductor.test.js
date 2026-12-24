@@ -49,6 +49,12 @@ test("an objective's attacks are its waves, and it is calm while none of them is
   }
 });
 
+test('a courier still running is the fight, though none of its escort is left; gone, it is calm', () => {
+  const { at } = follow(), stage = (courier, waveIndex = 1) => at(sector({ phase: 'intercept', waveIndex, courier })).stage;
+  assert.deepEqual([stage({ alive: true }), stage({ alive: true }, 0), stage({ alive: true }, 4)], [SECTOR.first, SECTOR.first, SECTOR.last]);
+  assert.deepEqual([stage({ alive: false }), stage(null)], [SECTOR.calm, SECTOR.calm]);
+});
+
 test('a real objective: calm till its first attack, then the band of a wave, and its ending', () => {
   for (const kind of ['escort', 'defend', 'intercept']) {
     const run = { ...createRun(7, [], 'wayfarer', 'compact'), sector: 6, planet: false, twist: null, territory: fillTerritory(kind === 'defend' ? 'yours' : 'rival1', 'compact', 'hegemony'), mix: { kind, wing: 0 } };
@@ -156,6 +162,7 @@ test("in the Bloom's own space a wave is its incursion's, roused from half way; 
   assert.equal(at(sector({ territory: fillTerritory('bloomBorder', null, 'hegemony') })).scene, 'sector', 'a border with it is not');
   const sim = sector({ territory, waveIndex: 3 });
   look(sim);
+  assert.deepEqual(look(sim), [], 'no ending while it is fought');
   Object.assign(sim, { cleared: true, phase: 'gate' });
   assert.deepEqual(look(sim)[0], ['endMusic', true, null]);
 });

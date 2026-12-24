@@ -124,6 +124,11 @@ test("a raid holds its root under every chord; its finisher climbs a semitone ev
   assert.deepEqual(strings.filter((_, bar) => bar % 4 === 0), [0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7].map((up) => root + up));
 });
 
+test("an incursion's voices lie a semitone apart and slide up one together, and back", () => {
+  const { root } = KEYS.belt, sung = played(planMusic(3, 'belt'), { scene: 'incursion', stage: 0, theirs: 'bloom' }, 8).filter((n) => n.layer === 'choir').map((n) => n.midi.map((m) => m - root));
+  assert.deepEqual(sung, [[0, 1, 7], [1, 2, 8], [0, 1, 7], [1, 2, 8]]);
+});
+
 test("an incursion's clicks keep no time: no two bars of eight alike, more of them once it is roused", () => {
   const clicks = (stage) => { const all = played(planMusic(3, 'belt'), { scene: 'incursion', stage, theirs: 'bloom' }, 8).filter((n) => n.v === 'click'); return Array.from({ length: 8 }, (_, bar) => all.filter((n) => n.bar === bar).map((n) => n.step).join()); };
   assert.equal(new Set(clicks(INCURSION.quiet)).size, 8);

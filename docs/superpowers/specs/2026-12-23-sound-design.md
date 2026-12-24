@@ -422,7 +422,8 @@ of a planet and of a comet's trail, and a dead ship's groans. The page plays the
   someone and has two or fewer left. It ends as it is decided, not when its pay comes.
 - **An incursion**: every wave in the Bloom's own space (a border with it is not), roused from the second half of them; its boss
   has the Bloom's own scene. Between waves, the calm.
-- **An objective's attacks are its waves**: first, middle and last play as a wave's do, and it is calm while no attacker is there.
+- **An objective's attacks are its waves**: first, middle and last play as a wave's do, and it is calm while no
+  attacker is there and no courier is left to catch.
 - **The weather**: a gust's tell is all round you; a fire vent's and a rockfall's come from where they will open, by distance, so of
   the 40 or so vents a lava field opens in a minute and a half, two or three are heard. Each is as long as the sim's own warning.
 
@@ -435,7 +436,7 @@ of a planet and of a comet's trail, and a dead ship's groans. The page plays the
 
 **New since the design**
 - **A comet's trail** *(for the owner to hear)*: a low cold rush, louder as you near it, quiet even inside (5 dB under your engine).
-  It is the planet's wind, turned low: nothing new runs. Nothing else of the comet sounds.
+  It is the planet's wind, turned low: nothing new runs. The tunnel shuts it out, as it does your engines. Nothing else of the comet sounds.
 - **A dead ship** groans as you come within 120 of its hull, a section's groan slowed and with no blast, and once more if you are by it
   40 s later; never a third time.
 - **The story's recordings** keep their one soft tone.
