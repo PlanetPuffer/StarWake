@@ -3,11 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { planLandmark } from '../src/gen/landmarks.js';
-import { RELICS, UNIT } from '../src/gen/relics.js';
+import { UNIT } from '../src/gen/relickit.js';
+import { RELICS } from '../src/gen/relics.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
-import { createRelic, relicGeometry, rockGeometry } from '../src/render/relics.js';
+import { createRelic, flowGeometry, relicGeometry, rockGeometry } from '../src/render/relics.js';
 
-const PLACES = [['desert', 'ring'], ['desert', 'walker'], ['ocean', 'warship'], ['ocean', 'needles']];
+const PLACES = [['desert', 'ring'], ['desert', 'walker'], ['ocean', 'warship'], ['ocean', 'needles'],
+  ['rocky', 'dish'], ['rocky', 'digger'], ['ice', 'icebound'], ['ice', 'drill'], ['lava', 'foundry'], ['lava', 'dam']];
 const g2d = new Proxy({}, { get: (_, k) => (k === 'createImageData' || k === 'getImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => g2d }) }; // the kit's material paints its wear on a canvas
 const place = (biome, kind, seed) => {
@@ -30,7 +32,7 @@ function within(p, tris) {
   for (const t of tris) if (ray.intersectTriangle(t.a, t.b, t.c, false, at)) out += Math.sign(t.getNormal(n).dot(ray.direction));
   return out > 0;
 }
-const drawnOf = ({ relic }) => [...trianglesOf(relicGeometry(relic), UNIT), ...(relic.stacks.length ? trianglesOf(rockGeometry(relic.stacks)) : [])];
+const drawnOf = ({ relic }) => [...trianglesOf(relicGeometry(relic), UNIT), ...(relic.stacks.length ? trianglesOf(rockGeometry(relic.stacks)) : []), ...(relic.flow ? trianglesOf(flowGeometry(relic.flow)) : [])];
 
 test('every relic is one of its own biome', () => {
   assert.deepEqual(Object.keys(RELICS).sort(), PLACES.map(([, k]) => k).sort());
@@ -97,10 +99,10 @@ test('nothing gets into a hull: a line through any drawn face from outside meets
   }
 });
 
-test('a relic is one mesh, or two with its rock, and its shapes outlive it', () => {
+test('a relic is one mesh, or two with its rock or its lava, and its shapes outlive it', () => {
   for (const [biome, kind] of PLACES) {
     const { l } = place(biome, kind, 1), relic = createRelic(l);
-    assert.equal(relic.object.children.length, l.relic.stacks.length ? 2 : 1, kind);
+    assert.equal(relic.object.children.length, l.relic.stacks.length || l.relic.flow ? 2 : 1, kind);
     const gone = [];
     for (const { geometry } of relic.object.children) geometry.addEventListener('dispose', () => gone.push(geometry));
     relic.dispose();
