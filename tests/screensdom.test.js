@@ -158,6 +158,20 @@ test('what is broken of your capital is one line under the numbers that opens it
   assert.deepEqual([s.capital.length, s.continued.length], [1, 1]);
 });
 
+test('the press that ends the reveal does not open the Capital tab from a line not yet there to see; the next one does', (t) => {
+  const s = over(t);
+  s.screens.showSummary({ ...RUN, capital: { design: 'meridian', broken: ['bays'] } });
+  const line = s.q('.ro-capital').querySelector('button');
+  const press = () => {
+    line.dispatch('pointerdown');
+    line.click();
+  };
+  press();
+  assert.deepEqual([s.still(), s.capital.length], [true, 0]);
+  press();
+  assert.equal(s.capital.length, 1);
+});
+
 test('with reduced motion, or for a saved run shown on opening the page, it is simply there', (t) => {
   assert.equal(over(t, { still: true }).still(), true);
   t.mock.method(globalThis, 'matchMedia', () => ({ matches: true }));

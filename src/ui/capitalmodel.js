@@ -38,7 +38,7 @@ export function capitalTab(progress, picked) {
   const id = picked ?? broken[0] ?? CAPITAL_PARTS[0], down = broken.includes(id);
   return {
     design, name,
-    sub: broken.length > 0 ? `Crews mend the ${broken[0]} after your next run.` : null,
+    sub: broken.length > 0 ? `Clear two sectors and crews mend the ${broken[0]}.` : null,
     parts: CAPITAL_PARTS.map((p) => ({ id: p, name: PARTS[p].name, broken: broken.includes(p), state: broken.includes(p) ? 'Broken' : 'Whole' })),
     chosen: { id, name: PARTS[id].name, line: down ? PARTS[id].broken : 'Nothing to fix.', fix: down ? fixing(1) : null },
     fixAll: broken.length > 1 ? fixing(broken.length) : null,

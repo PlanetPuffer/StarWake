@@ -1165,11 +1165,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const b = button(names, `cap-part ${p.id}${p.broken ? ' broken' : ''}`, '', { act: 'capital-part', part: p.id }, { pressed: p.id === m.chosen.id });
       el('strong', null, b, p.name);
       el('span', null, b, p.state);
+      if (p.id === m.chosen.id) b.setAttribute('aria-describedby', 'cap-line'); // read out with it as the redraw gives it the focus back
     }
     const told = el('div', 'cap-told', lay);
-    told.setAttribute('aria-live', 'polite');
     el('h4', null, told, m.chosen.name);
-    el('p', null, told, m.chosen.line);
+    el('p', null, told, m.chosen.line).id = 'cap-line';
     if (m.chosen.fix) fixButton(told, 'Fix', m.chosen.id, m.chosen.fix);
   }
 

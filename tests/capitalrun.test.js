@@ -90,7 +90,7 @@ test('a run that ends in an uncleared sector beside it breaks one part of it; cl
   assert.deepEqual(endRun(bloom, flownIn({ cleared: false, home: beside }), save('bloom')).progress.capitals, {});
 });
 
-test('leaving a battle before it is decided saves nothing: its defences and decks are broken', () => {
+test('a battle left before it is decided breaks the defences and the decks', () => {
   const run = launch(5, 'compact', [], { sector: 8, battle: BATTLE });
   assert.deepEqual(brokenIn(endRun(run, flownIn({ cleared: false }), save())), ['defences', 'decks']);
 });

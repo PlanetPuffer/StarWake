@@ -43,6 +43,7 @@ export function createRunOver(root, { onContinue, onCapital }) {
   let openedAt = 0;
   let revealEnd = 0; // when the reveal is over, on performance.now()'s clock; 0 once it is
   let frame = 0;
+  let skipping = false; // the press under way ended the reveal: it opens nothing that was not there to see
 
   const revealing = () => performance.now() < revealEnd;
 
@@ -119,7 +120,8 @@ export function createRunOver(root, { onContinue, onCapital }) {
       b.type = 'button';
       b.addEventListener('click', (e) => {
         e.stopPropagation(); // as Continue's
-        onCapital();
+        if (!skipping) onCapital();
+        skipping = false;
       });
     }
 
@@ -224,7 +226,11 @@ export function createRunOver(root, { onContinue, onCapital }) {
   });
   more.addEventListener('click', () => openDetails(true));
   close.addEventListener('click', () => openDetails(false));
-  root.addEventListener('pointerdown', () => { if (revealing()) settle(); });
+  root.addEventListener('pointerdown', () => {
+    skipping = revealing();
+    if (skipping) settle();
+  });
+  root.addEventListener('click', () => { skipping = false; });
   // A click on the screen's open space leaves the focus where it is, on Continue.
   root.addEventListener('mousedown', (e) => { if (panel.hidden && !e.target.closest('button')) e.preventDefault(); });
   document.addEventListener('keydown', (e) => {

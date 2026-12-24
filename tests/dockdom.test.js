@@ -847,11 +847,12 @@ test('the Capital tab names the ship and its four parts; a whole one has nothing
   all('.cap-part')[3].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'false', 'false', 'true']);
   assert.equal(told().textContent, 'DecksNothing to fix.');
+  assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');
 });
 
 test('a broken part is fixed for its price from the line under the ship, and keeps the focus; Fix all goes with two broken', () => {
   const { q, all, states, told, fixed, credits } = openCapital({ broken: ['bays', 'defences', 'decks'], credits: 2000 });
-  assert.equal(q('.cap-title').textContent, 'MeridianCrews mend the bays after your next run.');
+  assert.equal(q('.cap-title').textContent, 'MeridianClear two sectors and crews mend the bays.');
   assert.deepEqual(states(), ['BaysBroken', 'DefencesBroken', 'EnginesWhole', 'DecksBroken']);
   const every = q('.cap-fix.all');
   assert.deepEqual([every.textContent, every.disabled], ['Fix all 2,400', true], 'short of credits');

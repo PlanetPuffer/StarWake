@@ -25,7 +25,7 @@ test('a whole ship: its name, four whole parts, nothing to fix and no word of cr
 
 test('a broken part says what it costs you and what its fix does; the tab opens on the first broken one', () => {
   const m = capitalTab(flying('compact', ['defences']), null);
-  assert.equal(m.sub, 'Crews mend the defences after your next run.');
+  assert.equal(m.sub, 'Clear two sectors and crews mend the defences.');
   assert.deepEqual(m.parts.filter((p) => p.broken).map((p) => [p.id, p.state]), [['defences', 'Broken']]);
   assert.deepEqual(m.chosen, { id: 'defences', name: 'Defences', line: 'Its shields and guns start your next battle damaged.', fix: { price: 800, afford: true } });
   assert.equal(m.fixAll, null, 'one broken: its own button does');
@@ -37,7 +37,7 @@ test('a broken part says what it costs you and what its fix does; the tab opens 
 
 test('two or more broken: Fix all is their price together; the part chosen stays chosen; short of credits says so', () => {
   const m = capitalTab(flying('hegemony', ['bays', 'defences', 'decks'], 1000), 'decks');
-  assert.equal(m.sub, 'Crews mend the bays after your next run.');
+  assert.equal(m.sub, 'Clear two sectors and crews mend the bays.');
   assert.deepEqual(m.fixAll, { price: 2400, afford: false });
   assert.deepEqual([m.chosen.id, m.chosen.fix], ['decks', { price: 800, afford: true }]);
   assert.equal(capitalTab(flying('hegemony', ['bays', 'decks']), 'engines').chosen.line, 'Nothing to fix.', 'a whole one may be chosen too');
