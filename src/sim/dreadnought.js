@@ -10,7 +10,7 @@ import { FIRE, HOLD, ROLE_STATS, boltSpeed, curveAhead, flyCourse, lance, readTu
 import { phaseOf, stageOf } from './boss.js';
 import { BEHIND, aboard, inWay, roomAlong } from './course.js';
 import { forwardOf } from './flight.js';
-import { ON_AIM, pivotPoint, turnPivot } from './pivots.js';
+import { ON_AIM, gunPoint, turnPivot } from './pivots.js';
 
 const REACH = 650;     // a side's guns fire at a player this close to the ship, in at least one of their arcs…
 export const WARN = 1.2;  // …this long after their lamps light…
@@ -19,7 +19,7 @@ export const GAP = 0.3;   // …each gun this long after the one before it, bow 
 export const SHELLS = 3;  // …this many shells each
 const FIRST = 2;       // the first warning comes this long after it arrives
 const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this after they are back
-const LAST = 4;        // a broadside is over this long after its first shot, whatever held a gun up
+const LAST = 2.5;      // a broadside is over this long after its first shot, whatever held a gun up
 export const SALVO_FIRST = 3;  // its racks fire this long into the stage that brings them…
 export const RACK_TELL = 1;    // …their lids aglow over the last this long before…
 const SALVO_REACH = 680;       // …at a player this close…
@@ -49,27 +49,29 @@ export function gunWarning(part, time) {
 /** Whether Dreadnought `ship`'s guns are warning the player at `time`: the first shell not yet away. */
 export const broadsideWarns = (ship, time) => ['right', 'left'].some((side) => { const { from } = ship.ai.broadsides[side]; return time >= from - WARN && time < from; });
 
-/** One side's guns a step on (see the top of this file), with `standing` those of them that stand. */
+/** One side's guns a step on (see the top of this file), with `standing` those of them that stand; whether they start to warn the player. */
 function stepBroadside(b, ship, sim, dt, standing) {
   const t = target(sim), { time } = sim;
   readTurn(b, t, dt);
   b.rest = Math.max(0, b.rest - dt);
   if (time > b.from + LAST) Object.assign(b, { from: Infinity, locked: false });
-  if (b.locked) return;
+  if (b.locked) return false;
   if (!(visible(sim, ship) && t.position.distanceTo(ship.flight.position) <= REACH && standing.some((g) => bears(g, t.position)))) {
     b.from = Infinity;
     b.rest = Math.max(b.rest, AFRESH);
-    return;
+    return false;
   }
-  if (b.from === Infinity && b.rest === 0) {
+  const warns = b.from === Infinity && b.rest === 0;
+  if (warns) {
     b.from = time + WARN;
     b.rest = everyOf(ship);
   }
-  if (time < b.from - LOCK) return;
+  if (time < b.from - LOCK) return warns;
   b.locked = true;
   b.pos.copy(t.position);
   b.vel.copy(t.velocity);
   b.bend.copy(b.turn);
+  return warns;
 }
 
 /** Seconds from one of a side's broadsides to the next, in the stage its fight is in. */
@@ -78,7 +80,7 @@ const everyOf = (ship) => ship.form.parts.broadside.every + phaseOf(ship).reload
 /** Whether `at` is in gun `part`'s arc. */
 const bears = (part, at) => _to.copy(at).sub(part.flight.position).normalize().dot(part.mount.up) > part.mount.cone;
 
-/** Great gun `ship`'s controls: its barrels after the player until its side's stop, then laid for its own shells, which it fires in its turn. */
+/** Great gun `ship`'s controls: its barrels after the player until its side's stop, then laid for its own shells, each barrel's own way to where they will be, which it fires in its turn. */
 export function greatGun(ship, sim, dt) {
   const b = broadsideOf(ship), host = ship.mount.host, { time } = sim;
   if (!b.locked) {
@@ -86,8 +88,12 @@ export function greatGun(ship, sim, dt) {
     return HOLD;
   }
   const fires = b.from + GAP * ship.mount.order, into = time - fires, speed = boltSpeed(ship, sim);
-  const muzzle = pivotPoint(ship, 0, _from), flies = b.pos.distanceTo(muzzle) / speed, wait = Math.max(0, -into);
-  curveAhead(b.pos, b.vel, b.bend, time + wait + flies - b.from + LOCK, _aim); // from where they were as the barrels stopped
+  const muzzle = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _from), wait = Math.max(0, -into);
+  let flies = b.pos.distanceTo(muzzle) / speed;
+  for (let k = 0; k < 2; k++) { // from where they were as the barrels stopped to where they will be as its shell gets there
+    curveAhead(b.pos, b.vel, b.bend, time + wait + flies - b.from + LOCK, _aim);
+    flies = _aim.distanceTo(muzzle) / speed;
+  }
   _aim.addScaledVector(host.flight.velocity, -flies - wait).sub(muzzle).normalize(); // a shell keeps the ship's own way, and so will the gun until it fires
   const off = turnPivot(ship, 0, _aim, dt);
   return into >= 0 && into < SHELLS * ROLE_STATS.broadside.fireInterval && off < ON_AIM ? FIRE : HOLD;
@@ -109,15 +115,16 @@ function racksDue(ship, sim, dt, every) {
   return true;
 }
 
-/** Its controls this step: `act: 'launch'` as its racks fire, `act: 'charge'` as its beam starts to charge (see ai.js lance). */
+/** Its controls this step, one `act` at most: 'charge' as its beam starts to charge (see ai.js lance), 'warn' as a side's guns start to warn the player, 'launch' as its racks fire (they wait for the others). */
 export function dreadnought(ship, sim, dt) {
   const phase = phaseOf(ship), { broadsides } = ship.ai;
+  let warns = false;
   for (const side of ['right', 'left']) {
     const x = side === 'right' ? 1 : -1;
-    stepBroadside(broadsides[side], ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0));
+    if (stepBroadside(broadsides[side], ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0))) warns = true;
   }
   const charging = beamOut(phase) && lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase);
-  if (charging) return { ...c, act: 'charge' };
+  if (charging || warns) return { ...c, act: charging ? 'charge' : 'warn' };
   return Number.isFinite(phase.salvo) && racksDue(ship, sim, dt, phase.salvo) ? { ...c, act: 'launch' } : c;
 }
 

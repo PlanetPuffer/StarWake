@@ -42,9 +42,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   arrives, drawn for each sector: the **carrier** (its four turrets armour it
   first; then its two hangar bays open, launch fighters and armour it in their
   turn) or the
-  **dreadnought** (it charges, then sweeps a beam across you, so get behind a
-  rock or out of the beam's plane; the batteries on its flanks armour it
-  first, then its two heat vents), from sector 3 the **leviathan** too, from sector 4 the
+  **dreadnought** (its great guns fire a whole side at once: turn as their
+  barrels stop; armour slabs guard it first, then the missile racks on its
+  spine; last, its bow falls away and it sweeps a beam across you, so get behind
+  a rock or out of the beam's plane), from sector 3 the **leviathan** too, from sector 4 the
   **ringfort** (kill its three shield pylons to strip its armour, then fly
   down the lane when its two turning rings' dark gaps line up), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands

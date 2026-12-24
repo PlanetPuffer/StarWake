@@ -240,8 +240,8 @@ const ENTRIES = {
     tip: `Its hull is armoured while a turret stands, then while a bay does. Break them: each one tears into the hull, and one you miss blows off at the next stage and still pays you. When a red ring appears ahead, turn off it at once: fly on, or sit still, and the shell bursts on you. Its flares burn ${SIDE_FLARES.life} seconds and only chase you within ${SIDE_FLARES.leash} of its hull: stay outside, shoot them down or boost clear.`,
   },
   dreadnought: {
-    name: 'Dreadnought', description: 'A heavy command ship that runs long straight legs round you, then throttles down and holds its line while it charges and sweeps a wide beam across your path, the beam turning to follow you as it goes. Batteries on its flanks fire volleys at you while you are off its side. Hurt, it sheds the batteries, its vents open, and it launches salvos of homing missiles; nearly broken, its beam sweeps wider and twice, its guns fire faster, and it brings its bow round and bears in on you as it fires.',
-    tip: 'Its hull is armoured while a battery stands, then while a vent does. Break them: each one tears into the hull, and one you miss blows off at the next stage and still pays you. When the beam charges, turn square across its line and hold, or boost: it turns after you slower than you fly. Flare its missiles.',
+    name: 'Dreadnought', description: 'A command ship built round one great beam, over four hundred units long, that keeps its side to you. A row of great guns on each side fires together, rolling from bow to stern. Armour slabs guard it first. Hurt, it drops them, and three missile racks on its spine open. Nearly broken, its bow falls away and bares a beam: it turns on you, charges, and sweeps it across and back, following you as it goes.',
+    tip: 'BROADSIDE shows as its guns swing after you: turn the moment they stop, and every shell misses. Above and below it the great guns cannot reach. Come in close and break its slabs, then the racks along its top: its hull is armoured while any of them stands. Flare its missiles. When the beam charges, turn square across its line and boost; the open core in its bow takes half as much again.',
   },
   leviathan: {
     name: 'Leviathan', description: `A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, and close by it stops, draws itself up with its jaws alight, then lunges down one straight line. It spits four big globs of acid that burst across your path, and trails acid behind its head. The acid clings: it burns on for ${CLING.time} seconds once you are out, and your shield does not refill while it does. Its body hurts to fly into. With its nodes gone it is in a frenzy and lunges twice in a row. Nearly broken, it coils round you between charges.`,
@@ -312,7 +312,10 @@ const ENTRIES = {
   coolant: { name: 'Coolant line', description: "One of the two lines that cool the Bastion's forge, on the walls of its canyon. Both cut, only the canyon's fire control is left to break." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
-  broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it and tears into the hull." },
+  broadside: { name: 'Great gun', description: "One of the row on a dreadnought's side. It fires three heavy shells in its turn, at where you were heading as its barrels stopped. Destroying it leaves a gap in the row." },
+  slab: { name: 'Armour slab', description: "A plate as long as a frigate on a dreadnought's side. The slabs guard its hull first: each one destroyed tears into it." },
+  rack: { name: 'Missile rack', description: "One of three on a dreadnought's spine, shut until its armour is gone. Each throws a missile at you, and guards the hull until it is destroyed." },
+  core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
 };
@@ -511,9 +514,6 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
 const PARTS_OF = Object.freeze({
   carrier: Object.freeze({
     turret: { description: 'A gun on the hull. It fires at you while you are on its side of the ship. The four guard the hull first: each one destroyed tears into it.' },
-  }),
-  dreadnought: Object.freeze({
-    vent: { description: "A weak point set into the hull, shut until the ship's first stage is over. Destroying it tears into the hull." },
   }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },

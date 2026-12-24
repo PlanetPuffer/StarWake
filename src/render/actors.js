@@ -72,6 +72,7 @@ const JAW_OPEN = 0.5;  // an Ironmaw's upper jaw swings this far open through it
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
+const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -701,10 +702,12 @@ export function createActors(sim, root) {
           if (entry) warships.fell(ev.id, ev.wreck.fall);
           break;
         }
+        if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
         if (entry?.whole) warships.lost(entry.ship);
         else if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
-        effects.explosion(ev.pos, Math.max(1, ev.size * 0.6));
-        ordnance.shockwave(ev.pos, ev.size * SHOCK_REACH);
+        const size = entry?.whole ? Math.min(ev.size, FITTING_BLAST) : ev.size;
+        effects.explosion(ev.pos, Math.max(1, size * 0.6));
+        ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         break;
       }
       case 'hit': {

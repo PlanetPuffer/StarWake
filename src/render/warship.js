@@ -108,7 +108,7 @@ function patch(shader) {
           vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
           totalEmissiveRadiance += mix(vec3(0.008, 0.012, 0.018), vec3(0.05, 0.075, 0.095), smoothstep(-0.1, 0.75, back.y)) * (0.4 + 0.8 * pow(max(0.0, 1.0 - facing), 2.0));
         } else totalEmissiveRadiance += paint * uFill * mix(vLit, 1.0, 0.25) * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5) * (1.0 - burnt);
-        if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)) * vFinish.z * (1.0 - bare); // as any boss's hull braces (ships.js rimPatch)
+        if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.02 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)) * vFinish.z * (1.0 - bare); // as any boss's hull braces (ships.js rimPatch), its joints more than its wide plates
       }`)
     .replace('#include <aomap_fragment>', 'if (vGlow < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }

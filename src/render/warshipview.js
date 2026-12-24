@@ -3,7 +3,7 @@
 // before its side fires, a rack's lids open, the beam's coils light; a part that is lost burns, a slab and the prow fall
 // away, its hull opens as it is worn down, and dying it breaks where the sim has it break (sim/breakup.js). A hull takes
 // long to make, so it is made in slices from the jump into a sector that ends on one (`want`, `make`); one called before
-// that is drawn once it is made.
+// it is ready is made at once.
 import * as THREE from 'three';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
@@ -55,7 +55,7 @@ export function createWarshipViews(group, sun) {
   const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
   const designOf = (role, fit) => WARSHIPS[role].designs[fit];
 
-  /** View `v`'s hull, now that its shape is made: the one made ahead, if it is that one. */
+  /** View `v`'s hull: the one made ahead, if it is that one. */
   function dress(v) {
     const { role, side } = v.host;
     if (spare?.ship && spare.design === v.design && spare.side === side) {
@@ -123,13 +123,12 @@ export function createWarshipViews(group, sun) {
       mesh.name = design.id;
       mesh.userData = {
         ...PLACE,
-        setEngines: (l) => v.ship?.flame.userData.set(l * design.look.flame.burn),
-        setBrace: (level, sealed = false, flash = 1) => v.ship?.brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash),
+        setEngines: (l) => v.ship.flame.userData.set(l * design.look.flame.burn),
+        setBrace: (level, sealed = false, flash = 1) => v.ship.brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash),
         dispose() { views.delete(ship.id); v.ship?.dispose(); },
       };
       views.set(ship.id, v);
-      wantShape(design);
-      if (shapeMade(design)) dress(v);
+      dress(v);
       return mesh;
     },
     /** Its part `part` is lost: a slab falls away, anything else burns where it stood. */
@@ -143,7 +142,7 @@ export function createWarshipViews(group, sun) {
     fell(id, fall) {
       const v = views.get(id);
       views.delete(id);
-      if (!v?.ship) return;
+      if (!v) return;
       v.ship.flame.visible = false;
       v.ship.brace.setScalar(0);
       group.add(v.ship.object);
@@ -155,10 +154,6 @@ export function createWarshipViews(group, sun) {
       fires.length = 0;
       if (spare?.ship && spare.shown++ > 1) spare.ship.object.visible = false;
       for (const v of views.values()) {
-        if (!v.ship) {
-          if (!shapeMade(v.design)) continue;
-          dress(v);
-        }
         const { host, ship } = v, share = host.dmg.hull / host.dmg.hullMax;
         for (const row of v.rows) if (row.part.alive) work(row, v, time, dt, recoil);
         if (!v.bare && host.phase === BOSS_PHASES[host.role].length) {

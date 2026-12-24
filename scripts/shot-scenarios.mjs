@@ -1541,7 +1541,7 @@ const PARADE = ({ until = 'true', more = 0, off = 330, how = 'still', first = ''
       f.velocity.set(0, 0, 0);
       if ('${how}' === 'still') look(boss.flight.position);
     }
-    if (left === null && (${until})) left = ${more};
+    if (left === null && t >= 1 && (${until})) left = ${more};
     if (left !== null && left < 0.01) {
       const c = ai.course;
       return 'leg ' + c.legs + (c.run ? ', running' : ', turning') + ' at ' + boss.flight.velocity.length().toFixed(0) + ', ' + boss.flight.position.distanceTo(f.position).toFixed(0) + ' off, ' + boss.fighters + ' fighters, phase ' + boss.phase;
@@ -1556,6 +1556,33 @@ const PARADE = ({ until = 'true', more = 0, off = 330, how = 'still', first = ''
 /** For PARADE's `first`: a hit of yours brings the boss's hull to its mark at `share`, so its next stage starts as it does in a fight. */
 const TO_MARK = (share) => `boss.dmg.shield = 0; boss.dmg.hull = ${share + 0.001} * boss.dmg.hullMax;
   sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new V(0, 0, 0.5)), vel: new V(0, 0, -60), damage: 500, owner: 'player', life: 1, radius: 0.6 })`;
+/**
+ * The Dreadnought watched from `off` away along `from` in its own frame, held there whatever way it turns, until page
+ * expression `until` (over `sim`, `boss`, `ai` and `broad`, the guns of the side you are off) holds, then for `more`
+ * seconds; `quiet`: its guns asleep. `first` runs before, once. Falling apart, it is watched from where you were.
+ */
+const BESIDE = ({ from, off = 460, until = 'true', more = 0.5, first = '', quiet = false }) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = window.__dread = sim.boss ?? window.__dread, ai = boss.ai, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, broad = ai.broadsides[${from[0] > 0} ? 'right' : 'left'];
+  ${first};
+  let left = null;
+  for (let t = 0; t < 60; ) {
+    for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+    for (const p of boss.parts) p.stun = ${quiet} || t < 1 ? 0.2 : 0; // the eye comes to rest first
+    if (t < 1) Object.assign(broad, { from: Infinity, locked: false });
+    f.position.copy(new V(${from}).normalize().multiplyScalar(${off}).applyQuaternion(boss.flight.quaternion)).add(boss.flight.position);
+    f.velocity.copy(boss.flight.velocity);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    if (left === null && (${until})) left = ${more};
+    if (left !== null && left < 0.01) return 'stage ' + boss.phase + ', ' + boss.parts.filter((p) => p.alive).length + ' parts, ' + sim.wreckHulks.length + ' hulks';
+    const dt = left === null ? 0.05 : Math.min(left, 0.05); // each advance draws a frame
+    sw.advance(dt);
+    t += dt;
+    if (left !== null) left -= dt;
+  }
+  return 'FAIL: never came to it';
+})()`;
 const SIDE_ON = 'Math.abs(new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).dot(f.position.clone().sub(boss.flight.position).normalize())) < 0.35';
 const MID_LEG = `ai.course.run && boss.flight.velocity.length() > 38 && ${SIDE_ON}`;
 
@@ -4574,16 +4601,23 @@ export const SCENARIOS = {
     ],
   },
   dreadnought: {
-    describe: 'the dreadnought on its course: on a leg, the same leg 4 s on from where you were looking, steadying as its lance charges, sweeping, and in its last phase bearing in on you',
+    describe: 'the dreadnought from its side, its bow and over its stern, then its fight: a broadside told and fired, its racks bared and firing, its bow falling away, its beam charging and sweeping, and the way it breaks up',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector),
       { call: JUMP(sector, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },
       { call: BOSS_IN }, ...invincible, { settle: 3 }, // after the jump: its sector's sim starts you mortal
-      { call: PARADE({ until: `ai.course.run && boss.flight.velocity.length() > 36 && ${SIDE_ON}` }) }, { shot: 'leg' },
-      { call: PARADE({ how: 'stare', more: 4 }) }, { shot: 'leg-4s-on' },
-      { call: PARADE({ until: `ai.beam.mode === 'charge'`, more: 1.4 }) }, { shot: 'steadied' },
-      { call: PARADE({ until: `ai.beam.mode === 'sweep'`, more: 1.2 }) }, { shot: 'sweep' },
-      { call: PARADE({ first: TO_MARK(BOSS_PHASES.dreadnought[2].at), until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
+      { call: BESIDE({ from: [1, 0.16, 0], quiet: true }) }, { shot: 'side' },
+      { call: BESIDE({ from: [0.55, 0.25, -1], quiet: true }) }, { shot: 'bow' },
+      { call: BESIDE({ from: [-0.6, 0.6, 0.9], quiet: true }) }, { shot: 'stern' },
+      { call: BESIDE({ from: [1, 0.1, -0.25], off: 330, until: 'broad.from < sim.time + 0.4', more: 0.1 }) }, { shot: 'broadside-told' },
+      { call: BESIDE({ from: [1, 0.1, -0.25], off: 330, until: 'broad.from < sim.time - 0.6', more: 0.1 }) }, { shot: 'broadside' },
+      { call: BESIDE({ from: [0.9, 0.5, 0.1], off: 330, first: TO_MARK(BOSS_PHASES.dreadnought[1].at), until: 'boss.phase === 2', more: 0.3 }) }, { shot: 'slabs-fall' },
+      { call: BESIDE({ from: [0.7, 0.75, 0.2], off: 270, first: `sim.boss.ai.salvo = 2.5`, until: 'sim.ordnance.activeCount >= 3', more: 0.35 }) }, { shot: 'racks' },
+      { call: BESIDE({ from: [0.6, 0.35, -1], off: 360, first: `boss.dmg.staying.seal = 0; ${TO_MARK(BOSS_PHASES.dreadnought[2].at)}`, until: 'boss.phase === 3', more: 1.2 }) }, { shot: 'bow-falls' },
+      { call: BESIDE({ from: [0.12, 0.08, -1], off: 420, until: `ai.beam.mode === 'charge' && ai.beam.charge > 0.8`, more: 0.1 }) }, { shot: 'beam-charge' },
+      { call: BESIDE({ from: [0.5, 0.2, -1], off: 420, until: `ai.beam.mode === 'sweep' && ai.beam.sweep > 0.4`, more: 0.1 }) }, { shot: 'beam' },
+      { call: BESIDE({ from: [1, 0.25, -0.2], first: `boss.dmg.staying.seal = 0; ${TO_MARK(0)}`, until: '!boss.alive', more: 1.7 }) }, { shot: 'dying' },
+      { call: BESIDE({ from: [1, 0.25, -0.2], more: 6 }) }, { shot: 'broken' },
     ],
   },
   leviathan: {
@@ -4667,7 +4701,7 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss, BOSS_PHASES[boss][1].at))],
   },
   targeting: {
-    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a shut vent of a dreadnought, and a city target under its dome',
+    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a shut rack of a dreadnought, and a city target under its dome',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...ENEMY_CAPITAL(side),
@@ -4678,7 +4712,7 @@ export const SCENARIOS = {
       { call: POINT_AT(PART('pdturret', 0, -1, 0), 'new V(0, 220, 0)') }, { shot: 'behind' },
       { call: JUMP(9, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },
       { call: BOSS_IN },
-      { call: POINT_AT(`sim.boss.parts.find((e) => e.alive && e.role === 'vent')`, 'new V(260, 60, 0)') }, { shot: 'dreadnought' },
+      { call: POINT_AT(`sim.boss.parts.find((e) => e.alive && e.role === 'rack')`, 'new V(120, 160, 0)') }, { shot: 'dreadnought' },
       ...SURFACE('city', 'sim.domes.length > 0'),
       { settle: 1 },
       { call: POINT_AT(`sim.enemies.find((e) => e.alive && e.grounded && sim.domes.some((d) => d.up && d.center.distanceTo(e.flight.position) < d.radius))`, 'new V(150, 110, 100)') }, { shot: 'domed' },

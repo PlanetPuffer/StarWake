@@ -87,7 +87,7 @@ const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' })
  */
 const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
-const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 26, swing: 200, deck: Object.freeze([60, 140, 230]) });
+const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, swing: 200, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed`, `spread` (degrees) and `boltRadius`: a role whose bolts fly faster,

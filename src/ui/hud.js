@@ -55,6 +55,7 @@ import { repairName } from '../sim/battlerepairs.js';
 import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { nextPart } from '../sim/battlenext.js';
 import { inLane } from '../sim/broadside.js';
+import { broadsideWarns } from '../sim/dreadnought.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
@@ -534,10 +535,11 @@ export function tractorWarning(sim) {
   return '';
 }
 
-/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js): its lane glows round you, or its shell is on its way. '' otherwise. */
+/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js). '' otherwise. */
 export function broadsideWarning(sim) {
   const p = sim.player;
-  return p.alive && !p.landing && inLane(sim.capitals, p.flight.position, p.radius) ? 'BROADSIDE' : '';
+  const warned = inLane(sim.capitals, p.flight.position, p.radius) || (sim.boss?.role === 'dreadnought' && broadsideWarns(sim.boss, sim.time));
+  return p.alive && !p.landing && warned ? 'BROADSIDE' : '';
 }
 
 /** Seconds to impact inside which a missile homing on the player is urgent: its marker and the warning quicken. */

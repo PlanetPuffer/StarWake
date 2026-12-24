@@ -48,7 +48,7 @@ function fittingsOf(fit) {
       return { name: `gun-${side(s)}${i + 1}`, kind: 'gun', order: guns.indexOf(i), at, normal: [s, 0, 0], size: [30, 30], yaw: (-s * Math.PI) / 2, wound: burns(at, UP, 15, 22, i % 2 ? 0 : 170) };
     })),
     ...SLABS.slice(0, slabs).flatMap((p, i) => SIDES.map((s) => ({ name: `slab-${side(s)}${i + 1}`, kind: 'slab', at: mirror(p, s), normal: [s, 0, 0], size: [SLAB_LONG, 34], wound: burns([s * 32, -26, p[2] + 14], [s, 0, 0], 9, 9) }))),
-    ...RACKS.map((at, i) => ({ name: `rack-${i + 1}`, kind: 'rack', at, normal: UP, size: [15, 26], wound: burns(at, UP, 13, 24, i === 1 ? 220 : 0) })),
+    ...RACKS.map((at, i) => ({ name: `rack-${i + 1}`, kind: 'rack', order: i, at, normal: UP, size: [15, 26], wound: burns(at, UP, 13, 24, i === 1 ? 220 : 0) })),
     ...TURRETS.map(({ at, up, yaw }, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at, normal: up > 0 ? UP : DOWN, size: [2 * TWIN.unit, 2 * TWIN.unit], yaw, wound: burns(at, up > 0 ? UP : DOWN, 11, 12) })),
     { name: 'core', kind: 'core', at: CORE, normal: [0, 0, -1], size: [24, 24], wound: null },
     ...SIDES.map((s) => ({ name: `prow-${side(s)}`, kind: 'prow', at: mirror(CHEEK, s), normal: [s, 0, 0], size: [122, 60], wound: burns([s * 21, 10, -130], [s * 0.8, 0.6, 0], 11, 18) })),
@@ -306,7 +306,7 @@ export function dreadnoughtPlan(fit) {
   const guns = RACKS.map(([x, y, z]) => [x, y + 3, z]);
   const mounts = DREADNOUGHTS[fit].fittings.filter((f) => f.kind in ROLE).map((f) => ({
     kind: ROLE[f.kind], variant: 'warship', pos: f.kind === 'gun' ? [f.at[0], f.at[1] + GUN.rise, f.at[2]] : [...f.at], normal: [...f.normal], size: RADIUS[f.kind] / HALF,
-    ...(f.kind === 'gun' && { cone: GUN.cone, order: f.order }),
+    ...(f.kind === 'gun' && { cone: GUN.cone }), ...(f.order !== undefined && { order: f.order }),
   }));
   return {
     design: 'dreadnought', reach: HALF, warship: fit, mounts, guns, emitter: EMITTER,

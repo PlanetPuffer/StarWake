@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
+import { BOSS_PHASES, hullOf } from '../src/sim/boss.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
@@ -147,4 +148,5 @@ export function landed(ships) {
 export function inPhase(boss, phase) {
   boss.phase = phase;
   for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) p.alive = false;
+  if (boss.plan.bared && phase === BOSS_PHASES[boss.role].length) boss.hull = hullOf({ boxes: boss.plan.bared });
 }
