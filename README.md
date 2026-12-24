@@ -37,7 +37,7 @@ their names, characters, art or sound.
 - **The whole game is a single HTML page.** Serve `dist/starwake.html` from any
   static web server and play it in a desktop browser (`npm run serve` also
   keeps save files on disk).
-- **About 1.1 MB, around 400 KB gzipped.** The first design budgeted 250 KB
+- **About 2 MB, around 750 KB gzipped.** The first design budgeted 250 KB
   and the game has grown well past that, but all of it is still code: the game
   loads no art, mesh or audio file.
 - **Built on [Three.js](https://threejs.org/)**, loaded from a pinned CDN
