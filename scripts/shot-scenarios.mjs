@@ -463,6 +463,35 @@ const FINISHER_SHOTS = (design) => (design === 'meridian' ? [
   { call: ABOARD_AT([300, 140, 100], [0, 0, 0], 5) }, { shot: '7-wreck' },
 ]);
 
+/** Sector `n` entered through a jump trap, held by `slot`'s owner (null: open space, the rogues'), the fighters cleared. */
+const SNARED = (side, n, slot) => ({ call: JUMP(n, JSON.stringify({
+  leg: 'trap', snared: true, boss: null, mix: { kind: 'solo', wing: 0 }, planet: false, capital: null, battle: null,
+  territory: slot && fillTerritory(slot, side, side === 'compact' ? 'hegemony' : 'compact'), sectorSeed: seedFor('belt', 4242),
+}), 'Boolean(starwake.sim.snare)') });
+
+/**
+ * Your ship `back` units out from the Snare's joint `i` (out along its mount, or `from`, a direction in the Snare's own
+ * frame), facing it; the fighters gone. The sector is not stepped.
+ */
+const AT_JOINT = (i, back, from = null) => `(() => {
+  const { sim } = starwake, part = sim.snare.parts[${i}], f = sim.player.flight;
+  for (const e of sim.enemies) if (!e.mount) e.alive = false;
+  const out = ${from ? `f.position.clone().set(${from})` : 'part.mount.normal.clone()'}.applyQuaternion(sim.snare.flight.quaternion).normalize();
+  f.position.copy(part.flight.position).addScaledVector(out, ${back});
+  f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), out.negate());
+  f.velocity.copy(out).multiplyScalar(30);
+  return 'ok';
+})()`;
+
+/** A shot of yours through the Snare's joint `i` from just outside it, and `seconds` for it to go off, frame by frame. */
+const BREAK_JOINT = (i, seconds) => `(() => {
+  const { sim } = starwake, part = sim.snare.parts[${i}];
+  const out = part.mount.normal.clone().applyQuaternion(sim.snare.flight.quaternion).normalize();
+  sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(out, 20), vel: out.negate().multiplyScalar(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  for (let k = 0; k < ${seconds} * 60; k++) starwake.advance(1 / 60);
+  return part.alive ? 'FAIL: joint standing' : 'broken';
+})()`;
+
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
@@ -4309,6 +4338,32 @@ export const SCENARIOS = {
         { shot: 'going-in' },
       ];
     },
+  },
+  snare: {
+    describe: 'a jump trap (the Snare): dropped in front of it in the rival\'s space, beside a joint, the joint breaking, the warp gate out, and the rogues\' scrap-built one',
+    steps: ({ side }) => [
+      ...launchRun(side, 1),
+      ...invincible,
+      SNARED(side, 8, 'rival1'),
+      { settle: 1.5 },
+      { shot: 'dropped' },
+      { call: AT_JOINT(0, 150, '-0.2, 0.25, -1') },
+      { settle: 0.1 },
+      { shot: 'joint' },
+      { call: AT_JOINT(0, 130, '-0.2, 0.25, -1') },
+      { call: BREAK_JOINT(0, 0.2) },
+      { shot: 'breaking' },
+      FRAMES(72),
+      { shot: 'broke' },
+      { call: BREAK_JOINT(1, 0.1) },
+      { call: BREAK_JOINT(2, 0.1) },
+      { call: `(() => { const { sim } = starwake, f = sim.player.flight; for (const e of sim.enemies) e.alive = false; if (!sim.gate) return 'FAIL: no gate'; f.position.copy(sim.gate.pos).addScaledVector(sim.gate.normal, 260); f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sim.gate.normal.clone().negate()); f.velocity.set(0, 0, 0); return 'ok'; })()` },
+      FRAMES(90),
+      { shot: 'gate' },
+      SNARED(side, 8, null),
+      { settle: 1.5 },
+      { shot: 'rogue' },
+    ],
   },
   incursion: {
     describe: 'a Bloom incursion: its route card as a navy pilot is offered it (--side compact|hegemony; bloom: checked never offered) and as an unaligned one is, then its Bloom near and far, at High and Low, under a dark and a bright sky',

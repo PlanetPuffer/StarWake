@@ -279,6 +279,11 @@ function* makeSector(r) {
  * run and the sim are still those of the sector left, so leaving the page banks that one, whole.
  */
 function jumpTo(r, from) {
+  const torn = from === 'leave' && r.leg === 'trap'; // a jump trap takes you out of the tunnel on the way (see snare.js)
+  if (torn) {
+    from = 'torn';
+    audio.snareTear();
+  }
   setMode('jump');
   pauseOnArrival = false;
   input.requestLock(); // now, while the click counts as the player's asking…
@@ -299,6 +304,7 @@ function arrive(made) {
     return null;
   }
   play();
+  if (sim.snare) audio.inbound(sim.snare.side); // its builder's alarm, as a boss of theirs has
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
   audio.arrival(JUMP.drop, false, DROP); // the drop out of the jump, as long as it is seen
   return lessMotion.matches ? 'fade' : 'drop';
@@ -457,7 +463,8 @@ function route(ev, cleared = false) {
     case 'gateOpen': audio.gateChime(); break;
     case 'warp':
       audio.warp(); // the pull into the tunnel lasts JUMP.enter (see render/jump.js)
-      enterRoute();
+      if (sim.snare) leaveTrap();
+      else enterRoute();
       break;
     case 'pickup': audio.pickup(ev.kind); break;
     case 'supply': audio.pickup('consumable'); break;
@@ -539,11 +546,12 @@ function frame(dt, alpha, interval = null) {
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
+  audio.setSnare(mode === 'playing' && p.alive && sim.snare && !sim.gate ? sim.snare.whole : 0);
   audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null, gunLevel('beamcarbine'));
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
-  const lock = p.alive ? enemyLock(sim) : null;
+  const lock = p.alive && mode !== 'jump' ? enemyLock(sim) : null; // in the tunnel, what you left behind warns of nothing
   if (lock) audio.lockWarn(lock.progress);
-  const incoming = incomingMissiles(sim);
+  const incoming = mode !== 'jump' ? incomingMissiles(sim) : [];
   if (incoming.length > 0) audio.missileWarn(incoming[0].urgent);
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
   if (mode === 'aboard') {
@@ -863,6 +871,13 @@ function buyInWarp(id) {
   routeScreen.setShop(warpShop(run, sim, progress));
 }
 
+/** Out through the Snare's gate: straight on through the tunnel to the sector picked, with no route to choose and no shop. */
+function leaveTrap() {
+  releaseControls();
+  view.setWarp();
+  jumpTo(foldLeg(run, sim, 'space'), 'through');
+}
+
 /** A card is chosen: the run goes the way it names. */
 function takeRoute(card) {
   routeScreen.hide();
@@ -999,7 +1014,7 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true }, sim, 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false }, sim, 'surface');
   buildSector({ biome });
 }
 

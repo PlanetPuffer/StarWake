@@ -86,6 +86,7 @@ export const SHEET = Object.freeze({
   waveHorn: 0.8,
   arrival: 1,
   warp: 1,
+  snareTear: 1,
   heatRoar: 1.1,
   broadside: 1.47,
   broadsideHit: 1.42,

@@ -13,7 +13,11 @@ export const JUMP = Object.freeze({
   leave: 0.45, // from the choice of a card until the light is whole and the next sector takes the screen
   launch: 0.45, // the same from the dock, with no tunnel between
   drop: 0.8,   // from then until the ship has settled at its spot, the light gone in the first LIGHT_GONE of it
+  torn: 2,     // a jump trap (see sim/snare.js): from the card until you are dragged out of the tunnel (see TORN)
+  through: 1.2, // after one, the tunnel on to the sector you picked, long enough to be seen, before it leaves
 });
+/** When in 'torn' (seconds) the tunnel leans, then cracks; near silence; and you are pulled through the rent. */
+export const TORN = Object.freeze({ crack: 1.1, rip: 1.6 });
 const LIGHT_GONE = 0.45;
 const PULL = 500;  // units the ship is drawn ahead of its spot as the tunnel closes
 const SLIDE = 280; // units short of its spot it is drawn as it drops out
@@ -38,11 +42,14 @@ const STILL = Object.freeze({
   rush: 0,    // how much wider than at full boost the camera sees, in boosts
   pull: 0,    // units the ship is drawn ahead of its spot
   back: 0,    // units it is drawn behind it
+  lean: 0,    // how far the tunnel leans to the side the rent will open
+  tear: 0,    // how wide that rent in its wall is
 });
 
 /**
- * Writes into `out` how the jump looks `t` seconds into `phase`: 'enter', 'tunnel', 'leave', 'launch', 'drop' or 'fade' (a drop with
- * nothing but the light), or null for none. `calm`, for someone who asked for less motion: only fades, and a slow dim tunnel.
+ * Writes into `out` how the jump looks `t` seconds into `phase`: 'enter', 'tunnel' (or 'through', the same held for a while),
+ * 'leave', 'torn' (out of the tunnel into a jump trap), 'launch', 'drop' or 'fade' (a drop with nothing but the light), or null
+ * for none. `calm`, for someone who asked for less motion: only fades, and a slow dim tunnel.
  */
 export function jumpLook(phase, t, calm, out = {}) {
   Object.assign(out, STILL);
@@ -56,10 +63,19 @@ export function jumpLook(phase, t, calm, out = {}) {
     out.speed = 300 + 1500 * p * p;
     out.rush = 1.2 * p * p;
     out.pull = PULL * p ** 3;
-  } else if (phase === 'tunnel') {
+  } else if (phase === 'tunnel' || phase === 'through') {
     out.cover = out.tunnel = out.pace = 1;
     out.rush = 1.2 * Math.exp(-5 * t);
     out.pull = PULL;
+  } else if (phase === 'torn') {
+    const s = p * JUMP.torn, crack = TORN.crack, rip = TORN.rip;
+    out.cover = out.tunnel = 1;
+    out.pace = 1 - 0.7 * smooth(s, crack, crack + 0.1); // the streaks all but stop with the crack
+    out.lean = smooth(s, 0, crack);
+    out.tear = smooth(s, crack, rip) * 0.6 + smooth(s, rip, JUMP.torn) * 1.4;
+    out.pull = PULL + PULL * smooth(s, rip, JUMP.torn) ** 2; // dragged off through it
+    out.rush = 1.5 * smooth(s, rip, JUMP.torn);
+    out.light = calm ? smooth(p, 0.3, 0.92) : smooth(s, rip + 0.1, JUMP.torn - 0.05);
   } else if (phase === 'leave') {
     out.cover = out.tunnel = 1;
     out.pace = 1 + 5 * p * p;
@@ -86,7 +102,7 @@ export function jumpLook(phase, t, calm, out = {}) {
     }
   }
   if (calm) {
-    out.stars = out.stretch = out.speed = out.rush = out.pull = out.back = out.mouth = 0;
+    out.stars = out.stretch = out.speed = out.rush = out.pull = out.back = out.mouth = out.lean = out.tear = 0;
     out.tunnel *= QUIET * 3;
     out.pace = QUIET;
   }
@@ -94,8 +110,9 @@ export function jumpLook(phase, t, calm, out = {}) {
 }
 
 /**
- * The jump. `enter()` as the gate is passed; `leave(from, work, arrive)` to come out of the tunnel (`from` 'leave') or
- * leave the dock ('launch'): `work` is a generator that makes the next sector in steps, and `arrive(made)`, called once
+ * The jump. `enter()` as the gate is passed; `leave(from, work, arrive)` to come out of the tunnel (`from` 'leave', or
+ * 'torn' into a jump trap), leave the dock ('launch'), or go straight from a gate through the tunnel to the sector
+ * already picked ('through', as out of a jump trap): `work` is a generator that makes the next sector in steps, and `arrive(made)`, called once
  * under the whole light with what it returned, puts that on screen and says how it is seen: 'drop', 'fade' or null (at
  * once). `update(dt)` each frame, before the view draws with `look`; `finish()` puts the next sector on screen now, with no
  * more of the jump; `drop(scrap)` gives it up at once; what was being made is made whole and handed to `scrap` after what is under way now, if the page is still there then; `stop()` leaves nothing of it on
@@ -107,6 +124,7 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
   const look = { ...jumpLook(null, 0, false), calm: false, travel: 0, run: 0 };
   let phase = null, t = 0, still = false; // `still`: a jump begun by someone who asked for less motion
   let work = null, arrive = null, made = null;
+  let ahead = []; // the phases still to come before the next sector takes the screen
   gfx.camera.add(tunnel.object, stars.object); // on the camera for good, so every view compiles them with its own
 
   function begin(next) {
@@ -148,9 +166,14 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
     get phase() { return phase; },
     /** Whether anything of it moves that has to be smooth: not the tunnel while the route is chosen. */
     get moving() { return phase !== null && phase !== 'tunnel'; },
-    enter() { begin('enter'); },
+    enter() {
+      ahead = [];
+      begin('enter');
+    },
     leave(from, steps, onArrive) {
-      begin(from);
+      const [first, ...rest] = from === 'through' ? ['enter', 'through', 'leave'] : [from];
+      ahead = rest;
+      begin(first);
       work = steps;
       arrive = onArrive;
       made = null;
@@ -161,7 +184,8 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
       t += dt;
       if (work && !made) make(WORK);
       if (t >= (JUMP[phase === 'fade' ? 'drop' : phase] ?? Infinity)) {
-        if (work) land();
+        if (ahead.length > 0) begin(ahead.shift());
+        else if (work) land();
         else begin(phase === 'enter' ? 'tunnel' : null);
       }
       draw(dt);
@@ -183,6 +207,7 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
     },
     stop() {
       phase = null;
+      ahead = [];
       draw(0);
     },
   };

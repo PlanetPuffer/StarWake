@@ -807,6 +807,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     mix: SOLO,     // this sector's mix (see sectormix.js): sector 1 is solo
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
+    snared: false, // this sector was reached through a jump trap (see snared), which pays as an ambush does
+    lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
     lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
     battlesWon: {}, // fleet battles won and cleared, by the rival side beaten (see battlesWon)
     territory: drawTerritory(createRng(hashSeed(seed, 'territory', 1)), side, 1, SOLO), // who holds this sector (see territory.js)
@@ -850,13 +852,37 @@ const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) =>
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
  * since banked (see foldLeg) is dropped, so a sector flown again counts once.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: 'space', carry: null, ...changes });
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: 'space', carry: null, snared: false, ...changes });
+
+/** A jump trap (the jump trap design) comes only from this sector… */
+export const TRAP_FROM = 4;
+/** …to one jump in two that allows it (drawn on its own stream)… */
+export const TRAP_ODDS = 0.5;
+/** …and never within this many sectors of the last one. */
+export const TRAP_GAP = 4;
+
+/**
+ * Whether the jump to `card` (one of routeCards(run)) is pulled out of hyperspace by a Snare (see snare.js): from
+ * TRAP_FROM, TRAP_GAP sectors or more after the last, into a solo sector with a space leg that no Bloom holds and that
+ * is no ambush already, and never just after or into a raid, fleet battle or duel; then TRAP_ODDS by the run's own seed.
+ */
+export function snared(run, card) {
+  const k = run.sector + 1;
+  if (k < TRAP_FROM || (run.lastTrap && k - run.lastTrap < TRAP_GAP)) return false;
+  if (run.capital || run.battle || run.mix?.duel) return false;
+  if (card.mix?.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory)) return false;
+  return createRng(hashSeed(run.seed, 'trap', k)).chance(TRAP_ODDS);
+}
 
 /**
  * What the twist of the run's sector pays as the sector in `sim` ends: the bounties paid (the ace's if it fell, and
  * every rogue's, see sides.js ROGUE_BOUNTY), and if the sector was cleared its reward on the sector's credits (its score ÷ 10, rounded down, and its clear payment).
  */
-const twistPaid = (run, sim) => sim.bounty + (sim.cleared ? twistReward(run.twist, Math.floor((sim.score - run.sectorScore) / 10) + SECTOR_CREDITS) : 0);
+const twistPaid = (run, sim) => {
+  const credits = Math.floor((sim.score - run.sectorScore) / 10) + SECTOR_CREDITS;
+  // Snared on the way adds what an ambush does (the jump trap design).
+  return sim.bounty + (sim.cleared ? twistReward(run.twist, credits) + (run.snared ? twistReward('ambush', credits) : 0) : 0);
+};
 
 /**
  * The run after warping out of `sim`'s sector by `card` (one of routeCards(run)): the card's sector (a planet sector
@@ -866,6 +892,7 @@ const twistPaid = (run, sim) => sim.bounty + (sim.cleared ? twistReward(run.twis
  */
 export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
+  const trap = snared(run, card);
   return entering({
     ...run,
     brood: settled(run.brood, sim, true),
@@ -889,8 +916,10 @@ export function advanceRun(run, sim, card) {
     rescueCredits: run.rescueCredits + sim.rescue,
     route: [...run.route, card.index],
     lastPlanet: run.planet ? run.sector : run.lastPlanet,
-    leg: 'space',
+    leg: trap ? 'trap' : 'space',
     carry: null,
+    snared: trap,
+    lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     sector: run.sector + 1,
     curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
     sectorSeed: card.sectorSeed,
@@ -927,7 +956,7 @@ function bosslessAfter(run, card) {
 }
 
 /**
- * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired), the selected
+ * The run after a leg of a planet sector, or a jump trap (`sim`), going on to `leg`: the score, the hull (unrepaired), the selected
  * secondary and the consumables carried as across a warp, the leg's kills, defeats, chips and stowed consumables
  * banked, and in `carry` for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it
  * was armed and left (each secondary's charges and recharge, each module and the ability running or cooling down, a
@@ -976,6 +1005,7 @@ export function foldLeg(run, sim, leg) {
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
+      ...(sim.snare && { survivors: sim.survivors() }), // a jump trap's fighters left alive, waiting in the sector
       // A spore call whose creatures were all shot down is over.
       beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
     },
@@ -1003,7 +1033,8 @@ export function sectorOptions(run, { biome = null } = {}) {
     sector: {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
       capital: run.capital, battle: run.battle,
-      planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
+      planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
+      ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
