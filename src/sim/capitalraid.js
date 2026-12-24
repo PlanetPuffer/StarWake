@@ -27,9 +27,9 @@ export const UNALIGNED_MEETS = Object.freeze(new Set(['meridian']));
  * Hegemony pilot's step into one from the Compact's space before it is a wall)…
  */
 export const CAPITAL_RAID_FROM = 8;
-/** …each such card one with these odds (drawn on its own stream, see raidCard)… */
+/** …in a navy's space each such card one with these odds (drawn on its own stream, see raidCard)… */
 export const CAPITAL_RAID_ODDS = 0.3;
-/** …and a run meets at most this many. */
+/** …and a run meets at most this many of them. In the Bloom's own space every such card holds the Hive-ark. */
 export const CAPITAL_RAIDS_MOST = 2;
 
 /** The roles of its parts: its point-defence turrets, the Bastion's terrace batteries, its bays, engines and ring emitters… */
@@ -272,22 +272,28 @@ export function raidMarks(cap, from, out = []) {
 }
 
 /**
- * Whether a route card for sector `k` of `mix` (see sectormix.js) held by `territory`, drawn for a pilot of `side` (a
- * side's id, null unaligned), holds a capital raid, and whose: the design of the capital of the side whose space it is
- * (see RAIDED), or null. The Hive-ark is the Bloom's, so its raid comes in an incursion (see territory.js). Only a solo
- * sector in a rival's space from CAPITAL_RAID_FROM (never a squadron's attack
- * there nor an objective drawn there: a raid is a solo sector), never a planet sector, while the run has met (and the
- * cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST (`raids` counts both) and none of the cards beside it
- * holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's draw never shifts another's). Only a side in
- * RAIDED has one, never your own, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the
- * Bastion or the Hive-ark, a Hegemony pilot the Meridian or the Hive-ark, an unaligned pilot the Meridian.
+ * The capital a route card for sector `k` of `mix` (see sectormix.js) held by `territory` could hold a raid on, drawn for
+ * a pilot of `side` (a side's id, null unaligned), or null: none. Only a solo sector in a rival's space from
+ * CAPITAL_RAID_FROM (never a squadron's attack there nor an objective drawn there: a raid is a solo sector), never a
+ * planet sector; and whose space it is says which (see raidCapital).
  */
-export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0 }) {
+export function raidAt({ k, mix, side, territory, planet }) {
+  if (k < CAPITAL_RAID_FROM || planet || mix.kind !== SOLO.kind || territory.kind !== 'rival') return null;
+  return raidCapital(side, territory.sides[0]);
+}
+
+/**
+ * The design of the capital a route card (see raidAt) holds a raid on, or null. In the Bloom's own space, an incursion
+ * (see territory.js), always the Hive-ark (the owner, 2026-12-24), however many the run has met: an incursion is a card
+ * you may take and never one you must. In a navy's, its capital with CAPITAL_RAID_ODDS from `rng` (drawn for every card,
+ * so one card's draw never shifts another's), while the run has met fewer than CAPITAL_RAIDS_MOST of the navies'
+ * (`raids`) and no card beside it holds a raid of any kind (`drawn`), so a raid can always be avoided.
+ */
+export function raidCard(rng, { raids, drawn = false, ...card }) {
   const roll = rng.next();
-  const holder = territory.kind === 'rival' ? territory.sides[0] : null;
-  if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || mix.kind !== SOLO.kind || holder === null) return null;
-  const design = raidCapital(side, holder);
-  return design && roll < CAPITAL_RAID_ODDS ? design : null;
+  const design = raidAt(card);
+  if (design === null || design === RAIDED.bloom) return design;
+  return !drawn && raids < CAPITAL_RAIDS_MOST && roll < CAPITAL_RAID_ODDS ? design : null;
 }
 
 /** The capital a pilot of `side` (null unaligned) meets in a raid in `holder`'s space (see raidCard), or null: none. */

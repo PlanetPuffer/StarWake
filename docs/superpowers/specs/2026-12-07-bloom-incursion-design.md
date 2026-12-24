@@ -121,7 +121,7 @@ space is on the route as the incursion.
 ### The card and the reward
 
 - "BLOOM INCURSION · DANGEROUS", then "REWARD · +50% CLEAR BONUS" (", SHIP PAY" with a capital; " AND STANDING" for a
-  pilot whose side is at war). Its pin reads INCURSION (RAID where the Hive-ark waits), edged in the Bloom's colour.
+  pilot whose side is at war). Its pin reads INCURSION (HIVE-ARK where it waits), edged in the Bloom's colour.
 - Pay ×1.5 (`INCURSION_PAY`): the clear bonus (500 × sector), and a capital's parts, clear share and finisher. Not the
   flawless bonus, the sector's credits, kills or a boss's pay.
 - Standing ×1.5: the extra half is summed over the run's incursions and rounded up once (`run.incursionStanding`), so one
