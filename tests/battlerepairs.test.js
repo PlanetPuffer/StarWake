@@ -269,6 +269,23 @@ test('you dying with the work under way: all of it back with the run', () => {
   assert.equal(sim.ordersOwed(), sold.run.spent, 'which endRun gives back');
 });
 
+test('your capital lost with you aboard and its crews at work: all of the price back, once, by the time you are out of it or dead', () => {
+  const sim = broken(), price = priceOf(sim, 'shield 0');
+  mend(sim, 'shield 0');
+  assert.equal(sim.player.landing.phase, 'aboard');
+  sim.invincible = false;
+  sim.home.cap.hullBar.hp = 0;
+  const events = [];
+  for (let i = 0; i < 90 / DT && sim.player.alive; i++) {
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  assert.ok(!sim.player.landing || !sim.player.alive);
+  assert.deepEqual(typed(events, 'repairStopped').map((e) => e.amount), [price]);
+  assert.equal(typed(events, 'repairDone').length + typed(events, 'repairLost').length, 0);
+  assert.equal(sim.ordersOwed(), 0, 'so the run gives back nothing twice');
+});
+
 test('nothing is bought in flight, nor in a squadron sector, a raid or from the Hive-ark', () => {
   const sim = battle();
   wreck(sim, FORE_SHIELD);
