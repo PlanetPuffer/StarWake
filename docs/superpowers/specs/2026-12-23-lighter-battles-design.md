@@ -1,0 +1,164 @@
+# Lighter battles
+
+The biggest fleet battles cost too much to run. This is what they cost, why, and how to make them lighter with nothing
+changed in how anything plays or looks. **Measured and planned only: nothing here is built on `main`.** The tries are on
+the branch `lighter-battles-try`, for the build to take from.
+
+**Why now.** `tests/fleetperf.test.js` times "a full fleet battle with everything bought out too" against the prism's
+fight, twice at most. In the loaded queue it read 2.00 and 2.11 and failed. The limit is never loosened.
+
+**In short.** One change does most of it: every ship laid out alike in memory. With three smaller ones the battle's step
+is 34 to 40% cheaper, with 95 fights the same to the last bit. On the Mac the test runs on it then stands at 1.01 to 1.27
+times the prism's, clear of the limit. On GitHub's slower machines it stands at 1.49 to 1.80, where `main` is over the
+limit even with nothing else running (§2). It does not by itself cool the computer: in a full battle the sim is about a fifth of what the page's own code
+does, and drawing is most of the rest (§3).
+
+## 1. What a step goes on
+
+The battle of the test, 12 seeds of 1,200 steps, on GitHub's machines with nothing else running
+(`node tests/tools/stepcost.mjs`). A step has 105 enemies (70 of them the two capitals' parts, 35 free ships), 3 wingmen,
+39 bolts, 10 ordnance, 255 rocks, and 2 hulls of 109 solids.
+
+| Function | Own share | Grows with |
+|---|---|---|
+| `step` (its own loops) | 11% | ships, parts included, times some 25 loops |
+| `rebuildObstacleGrid` and the grid's `clear` | 6% (7% with what they call) | every rock, whenever one wreck drifts |
+| `shipHit` | 6% | (bolts + free ships) by hulls by their clusters of solids |
+| `avoidance` | 6% (17% with what it calls) | free ships by the rocks and hulls near them |
+| `eachMet` | 4% (7%) | bolts by ships |
+| `hullAvoidance` | 3% (10%) | free ships by points on their path by clusters |
+| a bolt's own step (`collideBolts`) | 3% (14%) | bolts |
+| `jobThink`, the wing's bought ships | 2% (5%) | wingmen by enemies |
+| `solidContact`, `solidOut`, `solidGap` | 5% | ships at a hull by all its solids |
+| the grid's `gather` | 2% | ships and bolts by the cells they cross |
+
+No one loop is the culprit, which is why the earlier passes found it "flat". What is wrong is under all of them:
+
+- **The ships come in nine layouts.** `makeShip` gives each the same fields, and then the world adds others (`carrier`,
+  `task`, `bomber`, `bought`, `lift`, `mind` …) in whatever order that kind of ship is made. An engine reads `e.alive`
+  or `e.flight` quickly while the ships it meets have at most four layouts. Past that it looks each field up, every
+  time, and code it had already compiled is thrown away as each new layout turns up. The prism's fight has four ships,
+  so it never pays this.
+- **Garbage.** A step leaves about 310 KB, some 18 MB a second; the prism's leaves 110. A sixth of it is the grid, and
+  much of the rest `Math.hypot`, which makes a list at every call.
+
+Throwing code away, compiling it again and collecting garbage are mostly done on other threads. That fits the test
+passing alone and failing in a loaded queue, though it was not proven to be the cause.
+
+## 2. The plan for the step (PR 1), dearest first
+
+All four were tried on `lighter-battles-try`, one on top of another in the order B, D, A, C. The saving is in processor
+instructions for the same battle (load hardly moves them; two readings agree within 1.5%), as a share of the step on
+`main` (6.4 million); in another order the shares would differ a little.
+
+| | Change | Saves | Files |
+|---|---|---|---|
+| A | **One layout for every ship**: `makeShip` names every field a ship may be given later, `undefined` till then | **21%** | `world.js` |
+| B | **The grid moves only what drifts**: rocks and what stands stay in it; wrecks and held debris are taken out and put back | **9%** | `collision.js`, `world.js` |
+| C | **Distance first**: a bolt passes over a ship on one distance; a ship is put into a hull's frame once, not once a solid | **5%** | `broadphase.js`, `world.js` |
+| D | **Hull tests in plain numbers**, and a `hypot` of our own that gives the same bits for a tenth of the time | **4%** | `solids.js`, `boss.js`, `capital.js`, `hypot.js` (new), `flight.js`, `pivots.js`, `ai.js` |
+
+Together **39% fewer instructions**. Timed against `main` in turn, the least of 6 rounds:
+
+| Where | The step | Against the prism (limit 2) |
+|---|---|---|
+| The Mac, load 9 to 13, three readings | 37 to 40% cheaper | 2.04–2.08 → 1.23–1.27 |
+| The Mac, load 3, seeds 7 and 1 | 37% cheaper | 1.97 → 1.17, 1.70 → 1.01 |
+| GitHub, nothing else running, seeds 7, 1 and 2 | 34 to 36% cheaper | 2.59 → 1.67, 2.28 → 1.49, 2.68 → **1.80** |
+| GitHub, the battle with nothing bought, seeds 7 and 3 | 37 and 27% cheaper | 1.95 → 1.25, 1.77 → 1.31 |
+
+The prism's own instructions do not change (within 1%), and its time only by the noise (3% down to 6% up), so no other
+limit held against it should tighten: the grid's query, most of that fight, is left as it is.
+
+**If more is wanted, not tried:** after these four the dearest function is `avoidance` (10% itself, 21% with what it calls).
+It reads the ship again for every rock near it; reading it once a ship gives the same sums. `ward` measures every ship
+against each warder, and `strikeFoe` every enemy for each wingman every step.
+
+**Why nothing changes, and the risk:**
+
+- **A.** A field that reads `undefined` read `undefined` before. Risk: code that lists a ship's fields or asks `in`; a
+  search of `src` found none. The build must name every field, the two open branches' too (`mending`), and a test
+  must hold it: in a battle, a raid and a squadron sector every enemy has the same fields in the same order.
+- **B.** In each cell what stands was already listed before what drifts, so a query finds the same things in the same
+  order. A rock dragged or broken still rebuilds it all. Risk: something that moves and is not marked as moving. Test:
+  the grid against one built afresh, every step.
+- **C.** The quick test is a sphere round the bolt's whole step, a little too big, so it only ever drops ships the full
+  test would drop. Risk: the counted test in `fleetperf` no longer counts ships dropped this way; count them apart, or
+  a broad phase undone would not show.
+- **D.** The same sums in the same order. `hypot` copies how V8 works it out and matched `Math.hypot` on 10 million random
+  triples. In a browser with another engine the last bit may differ from what that browser gave before; every browser
+  then gives the same.
+
+**Proof so far:** `simtrace.mjs` shows no difference in all 95 of its fights (one seed, 40 s each) and in two seeds of the
+bought-out battle, which this branch adds to it. 221 tests in the files nearest the change pass, `fleetperf` and
+`capitalperf` among them. The build runs three seeds and the full suite.
+
+**The two open branches** change little here. `battle-repairs` costs the same as `main`. In `war-spectacle` big wrecks no
+longer drift in a battle: its step is 9% cheaper, most of what B saves there, and B then pays in the other sectors with
+wrecks. With all four on top of `war-spectacle` the step comes to the same 3.9 million instructions. The try merges into
+each without a conflict.
+
+## 3. Outside the sim
+
+The running game, 1728 by 1000 at 2x, High, 60 frames a second, on a busy machine: **shares and counts can be trusted, the
+milliseconds are only a guide.** The page's main thread took 1.3 to 2.7 ms a frame in an ordinary sector, 2.6 to 2.9 as a
+battle opens and 3.5 to 3.9 at its fullest. At its fullest, of the time the thread is busy:
+
+| Part | Share | What it grows with |
+|---|---|---|
+| Three.js's drawing (its script) | 26% | meshes, seen or not: 980 objects, about 540 of them pieces of ships |
+| The browser's own work (graphics calls, page layout) | 35% | draws (65 to 210 a frame, by where you look), the HUD's writes |
+| The sim's step | 14% | §1 |
+| The HUD and radar | 12% | marks, arrows, blips and roster rows: 54 to 75 writes a frame against 14 in an ordinary sector |
+| Placing ships, effects and flames | 11% | ships |
+
+The graphics chip was not measured here. The fleet war's build 2 read 5.7 ms a frame on High with both fleets out against
+5.6 before, so a battle does not load it more than other sectors do.
+
+**The plan for the frame (PR 2):**
+
+- **E. Ships out of view cost nothing.** A ship whose whole sphere is out of sight still has each of its pieces placed and
+  tested, every frame. Test the ship once and pass over its pieces; and place a piece that never moves on its ship once,
+  not every frame (about 420 of 600 did not move). Tried in the running game, switched on and off in turn (load 3 to 6, 72
+  ships, 70 of them out of view): 9 to 10% off the main thread in each of three runs by the middle reading, 3 to 11% by
+  the least. With the battle in view it saves less. Nothing drawn changes. Risk: something drawn outside its
+  ship's sphere (a flame, a beacon, a lance), or a piece whose place is read elsewhere: take the sphere from the ship at its
+  longest flame, and compare pictures with `gpuframe --html`. Files: `render/actors.js`, `render/ships.js`.
+- **F. The HUD writes only what shows.** The edge arrows write their place to a dozen decimals, so they write every frame;
+  the roster writes two styles a row whether they changed or not. Round the arrows to a tenth of a pixel, as the radar's
+  blips are, and skip what is the same. Not tried; at most a few per cent. Files: `ui/hud.js`.
+
+## 4. Target
+
+- The bought-out battle at **1.6 times the prism's step or less**, a fifth clear of the limit, where the test runs (timing
+  tests stay on the Mac), under load too. The try meets it: 1.27 at worst.
+- On GitHub the try does **not** meet it for two seeds of three (1.67 and 1.80). No test times it there. Meeting it there
+  too would take the untried step above.
+- The limit stays at 2 in PR 1. The owner may tighten it once some loaded runs are in.
+- What holds the saving is what load cannot move: the layout test, the grid test and the counts.
+- PR 2: the main thread in the full battle 10% lower by `npm run heat -- --scenes fullbattle` on a quiet machine, and no
+  difference in the pictures.
+
+## 5. Build
+
+After `war-spectacle` and `battle-repairs` have merged:
+
+1. **PR 1, the step** (full tier): A, B, C and D from the try, each with its test; then `simtrace` at three seeds and the
+   full suite.
+2. **PR 2, the frame** (full tier): E, then F if `heat` shows it. Needs a quiet machine.
+
+## 6. Left out: they would change behaviour
+
+- **Guns with nothing near them aim every other step.** All the capitals' guns are now 3% of a step, so 1 to 2% at most.
+- **Far ships think every other step.** Build 2 of the fleet war tried it and could not measure a gain.
+- **The radar drawn 30 times a second.** Cheaper, but its blips would step.
+
+None is worth it.
+
+## 7. Not measured
+
+- The Mac fully quiet (load 3 was the least), and its heat: `npm run heat -- --scenes space,fullbattle` before and after
+  each PR.
+- The graphics chip in the full battle today, and at the 2K monitor's size.
+- Browsers other than Chrome.
+- How much of the failure under load is recompiling and how much garbage.
