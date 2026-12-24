@@ -3,10 +3,11 @@
 import '../../src/main.js';
 import * as THREE from 'three';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { createWarship } from '../../src/render/warship.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
-const DESIGNS = { arsenal: ARSENAL };
+const DESIGNS = { arsenal: ARSENAL, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
 const S = { ship: null, fire: null, time: 0, turn: new THREE.Quaternion() };
 const scene = () => starwake.gfx.scene;
 /** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z (stand). */

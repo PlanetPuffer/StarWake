@@ -52,10 +52,11 @@ test('its right and left are alike: every place, the way it faces and how it bur
 
 /** How many points spread over the triangles of `geometry`, with `wounds` burning (null: not), show less of the nearest than they should: each triangle shows only the first four it names. */
 function unburnt(geometry, wounds, unit) {
-  const { position, near, near2 } = geometry.attributes, [a, b, c, p] = Array.from({ length: 4 }, () => new THREE.Vector3());
+  const { position, near, near2, part } = geometry.attributes, [a, b, c, p] = Array.from({ length: 4 }, () => new THREE.Vector3());
   const past = (w) => p.distanceTo(w.at) - w.r, spots = wounds.map((w) => w && { at: new THREE.Vector3(...w.at), r: w.r });
   let wrong = 0;
   for (let v = 0; v < position.count; v += 3) {
+    if (part.getX(v) >= 0) continue; // a gun is not where it was drawn, and goes whole
     [a, b, c].forEach((q, i) => q.fromBufferAttribute(position, v + i).multiplyScalar(unit));
     const shown = [near, near2].flatMap((a) => [0, 1, 2, 3].map((k) => a.array[4 * v + k])).map((i) => spots[i]).filter(Boolean).slice(0, 4);
     for (const [x, y] of [[0.02, 0.02], [0.96, 0.02], [0.02, 0.96], [0.34, 0.33], [0.5, 0.48], [0.02, 0.5], [0.5, 0.02]]) {
@@ -67,7 +68,7 @@ function unburnt(geometry, wounds, unit) {
   return wrong;
 }
 
-test('every point of it burns with the wound nearest it, all of them open or some', () => {
+test('every point of its hull burns with the wound nearest it, all of them open or some', () => {
   const wounds = [...ARSENAL.fittings, ...ARSENAL.scars].map((f) => f.wound);
   for (const open of [() => true, (i) => i % 2, (i) => i % 3, (i) => i > 6]) assert.equal(unburnt(geometry, wounds.map((w, i) => (open(i) ? w : null)), ARSENAL.unit), 0);
 });

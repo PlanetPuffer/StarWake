@@ -120,12 +120,17 @@ function materialOf(u) {
   return m;
 }
 
+const SLICE = 2500; // the triangles a slice of a shape's making gets through: a few milliseconds
+/** What generator `steps` comes to, run to its end. */
+const runOut = (steps) => { for (;;) { const { done, value } = steps.next(); if (done) return value; } };
+
 /** What the pieces of `geometry` do (`acts`, by the number each triangle carries), read into attributes for the shader. */
 function bakeActs(geometry, acts) {
-  const n = geometry.attributes.round.count, act = new Int8Array(4 * n), way = new Float32Array(4 * n), hinge = new Float32Array(3 * n);
+  const round = geometry.attributes.round.array, n = round.length, act = new Int8Array(4 * n), way = new Float32Array(4 * n), hinge = new Float32Array(3 * n);
+  const does = acts.map((a) => (a ? [a.dial, a.when, a.how, Math.round(100 * a.delay)] : [-1, 0, 0, 0]));
   for (let v = 0; v < n; v++) {
-    const a = acts[geometry.attributes.round.getX(v)];
-    act.set(a ? [a.dial, a.when, a.how, Math.round(100 * a.delay)] : [-1, 0, 0, 0], 4 * v);
+    const a = acts[round[v]];
+    act.set(does[round[v]], 4 * v);
     if (a) { way.set(a.way, 4 * v); hinge.set(a.hinge, 3 * v); }
   }
   geometry.deleteAttribute('round');
@@ -137,9 +142,10 @@ function bakeActs(geometry, acts) {
 /**
  * Which of `sites` (wounds, or null) can reach each triangle of `geometry`, the nearest NEAR of them, as attributes of it.
  * It shows the first HEARD of them that burn: a triangle so long that a point of it could be left without the wound nearest
- * it, whichever of them burn, is cut in two, and again.
+ * it, whichever of them burn, is cut in two, and again. None reaches a triangle that `takes(v)` says takes none.
  */
-export function bakeNear(geometry, sites, unit) {
+export const bakeNear = (geometry, sites, unit, takes) => runOut(nearSteps(geometry, sites, unit, takes));
+function* nearSteps(geometry, sites, unit, takes = () => true) {
   const spots = sites.map((w) => w && { at: new THREE.Vector3(...w.at).divideScalar(unit), r: w.r / unit }), reach = SPREAD / unit, shortest = FACE / unit;
   const from = Object.entries(geometry.attributes), whole = geometry.attributes.position, t = new THREE.Triangle(), mid = new THREE.Vector3(), foot = new THREE.Vector3();
   /** The places that can reach triangle `t`, nearest first. */
@@ -174,16 +180,19 @@ export function bakeNear(geometry, sites, unit) {
     cut([half, b, c]);
   };
   for (let v = 0; v < whole.count; v += 3) {
+    if (v % (3 * SLICE) === 0) yield;
+    if (!takes(v)) { all.push({ first: v, names: [] }); continue; }
     t.setFromAttributeAndIndices(whole, v, v + 1, v + 2);
     const names = inReach();
     if (!tooLong(names)) all.push({ first: v, names });
     else cut([v, v + 1, v + 2].map((k) => Object.fromEntries(from.map(([name, { array, itemSize }]) => [name, Array.from(array.subarray(k * itemSize, (k + 1) * itemSize))]))));
   }
   for (const [name, { array, itemSize }] of from) {
+    yield;
     const out = new array.constructor(all.length * 3 * itemSize);
     all.forEach(({ first, corners }, i) => {
       if (corners) corners.forEach((c, j) => out.set(c[name], (3 * i + j) * itemSize));
-      else out.set(array.subarray(first * itemSize, (first + 3) * itemSize), 3 * i * itemSize);
+      else for (let k = 3 * itemSize, to = 3 * i * itemSize, at = first * itemSize; k-- > 0;) out[to + k] = array[at + k];
     });
     geometry.setAttribute(name, new THREE.BufferAttribute(out, itemSize));
   }
@@ -222,20 +231,106 @@ function boundsOf(geometry, parts) {
   return new THREE.Sphere(center, radius);
 }
 
-const shapes = new Map(); // by design, kept: ships alike share one
-/** The shape of warship `design` (gen/warships): its `geometry`, its `flames`, what moves (`parts`) and what its pieces do (`acts`). */
+/** How far off a straight cut a hull breaks at [x, y] (kit units), so the break is ragged. */
+const jag = (x, y) => 0.42 * Math.sin(x * 2.1 + 1.7 * Math.sin(y * 1.3)) + 0.3 * Math.sin(y * 2.9 + x * 0.8);
+/** Whether triangle `v` of `geometry` is part of the hull itself: nothing that moves, or is there only by a fitting's leave. */
+const ofHull = ({ act, part }, v) => part.getX(v) < 0 && (act.getX(v) < 0 || act.getY(v) === WHEN.always);
+
+/** Cut the hull's own plates through where it will break, at each z of `cuts` (kit units), so that it comes apart there with no more to draw. */
+function* cutThrough(geometry, cuts) {
+  const from = Object.entries(geometry.attributes), { position } = geometry.attributes, made = [], gone = []; // the triangles there are more of, and those they took the place of
+  const past = (c, z) => c.position[2] - z - jag(c.position[0], c.position[1]);
+  for (let v = 0; v < position.count; v += 3) {
+    if (v % (12 * SLICE) === 0) yield;
+    const a = position.getZ(v), b = position.getZ(v + 1), c = position.getZ(v + 2), low = Math.min(a, b, c) - 1, high = Math.max(a, b, c) + 1;
+    if (!cuts.some((z) => low < z && z < high) || !ofHull(geometry.attributes, v)) continue;
+    let list = [[v, v + 1, v + 2].map((i) => Object.fromEntries(from.map(([name, { array, itemSize }]) => [name, Array.from(array.subarray(i * itemSize, (i + 1) * itemSize))])))];
+    const whole = list;
+    for (const z of cuts) list = list.flatMap((t) => {
+      const far = t.map((c) => past(c, z)), lone = [0, 1, 2].find((i) => (far[i] > 0) !== (far[(i + 1) % 3] > 0) && (far[i] > 0) !== (far[(i + 2) % 3] > 0));
+      if (lone === undefined) return [t];
+      const [a, b, c] = [0, 1, 2].map((i) => t[(lone + i) % 3]);
+      /** Where the edge from `a` to `q` crosses the break: the same from either side of it. */
+      const cross = (q) => {
+        let [lo, hi] = [0, 1];
+        const at = (s) => Object.fromEntries(from.map(([name]) => [name, a[name].map((x, i) => x + (q[name][i] - x) * s)]));
+        for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; if ((past(at(mid), z) > 0) === (far[lone] > 0)) lo = mid; else hi = mid; }
+        return at(lo);
+      };
+      const p = cross(b), q = cross(c);
+      return [[a, p, q], [p, b, c], [p, c, q]];
+    });
+    if (list === whole || list.length === 1) continue;
+    gone.push(v);
+    made.push(...list);
+  }
+  if (made.length === 0) return;
+  for (const [name, { array, itemSize }] of from) {
+    yield;
+    const out = new array.constructor(array.length + (made.length - gone.length) * 3 * itemSize);
+    let at = 0, v = 0;
+    for (const next of [...gone, position.count]) { out.set(array.subarray(v * itemSize, next * itemSize), at); at += (next - v) * itemSize; v = next + 3; }
+    for (const t of made) for (const c of t) { out.set(c[name], at); at += itemSize; }
+    geometry.setAttribute(name, new THREE.BufferAttribute(out, itemSize));
+  }
+}
+
+const shapes = new Map(), making = new Map(); // by design, kept: ships alike share one; and those not yet made, as far as they have come
+/** The shape of `design`, made a slice at a time. */
+function* shapeSteps(design) {
+  const k = createKit(), rig = createRig(k, design.fittings.map((f) => f.name));
+  if (design.fittings.length > DIALS || design.fittings.length + design.scars.length > SITES) throw new Error(`the ${design.name} is fitted with too much`);
+  yield* design.draw(k, rig) ?? [];
+  yield;
+  const geometry = yield* k.finishSteps();
+  yield;
+  bakeActs(geometry, rig.acts);
+  yield;
+  if (design.cuts) yield* cutThrough(geometry, design.cuts.map((z) => z / design.unit));
+  // What turns is not where it was drawn, and what shows where a hull has broken is dark already.
+  const { part, act } = geometry.attributes, plain = (v) => part.getX(v) < 0 && !(act.getX(v) >= 0 && design.fittings[act.getX(v)].kind === 'break');
+  yield* nearSteps(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit, plain);
+  yield;
+  geometry.boundingSphere = boundsOf(geometry, k.parts);
+  return { geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, pieces: new Map() };
+}
+/** Ask for `design`'s shape to be made by and by (`makeShapes`), so that no ship of it has to wait for one. */
+export function wantShape(design) { if (!shapes.has(design) && !making.has(design)) making.set(design, shapeSteps(design)); }
+/** Whether `design`'s shape is made. */
+export const shapeMade = (design) => shapes.has(design);
+/** Get on with the shapes wanted for about `budget` ms; whether any is left to make. */
+export function makeShapes(budget) {
+  const until = performance.now() + budget;
+  for (const [design, steps] of making) do {
+    const { done, value } = steps.next();
+    if (!done) continue;
+    shapes.set(design, value);
+    making.delete(design);
+    break;
+  } while (performance.now() < until);
+  return making.size > 0;
+}
+/** The shape of warship `design` (gen/warships): its `geometry`, its `flames`, what moves (`parts`), what its pieces do (`acts`), and those of its `pieces` that have come off one. Made now if it is not. */
 export function shapeOf(design) {
   if (!shapes.has(design)) {
-    const k = createKit(), rig = createRig(k, design.fittings.map((f) => f.name));
-    if (design.fittings.length > DIALS || design.fittings.length + design.scars.length > SITES) throw new Error(`the ${design.name} is fitted with too much`);
-    design.draw(k, rig);
-    const geometry = k.finish();
-    bakeActs(geometry, rig.acts);
-    bakeNear(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit);
-    geometry.boundingSphere = boundsOf(geometry, k.parts);
-    shapes.set(design, { geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts });
+    shapes.set(design, runOut(making.get(design) ?? shapeSteps(design)));
+    making.delete(design);
   }
   return shapes.get(design);
+}
+
+/** The triangles of `shape` that `takes(v)`, as a geometry over the same corners, by the name it is kept by. */
+function pieceOf(shape, name, takes) {
+  if (!shape.pieces.has(name)) {
+    const { attributes } = shape.geometry, index = [], g = new THREE.BufferGeometry(), box = new THREE.Box3(), p = new THREE.Vector3();
+    for (let v = 0; v < attributes.position.count; v += 3) if (takes(v, attributes)) for (let i = v; i < v + 3; i++) { index.push(i); box.expandByPoint(p.fromBufferAttribute(attributes.position, i)); }
+    for (const [key, a] of Object.entries(attributes)) g.setAttribute(key, a);
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(index), 1));
+    g.boundingBox = box;
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    shape.pieces.set(name, g);
+  }
+  return shape.pieces.get(name);
 }
 
 const color = (hex) => new THREE.Color(hex);
@@ -246,7 +341,10 @@ const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's 
  * `fittings` holds each fitting's state by name: `open` (0 to 1), `heat` (0 to 1: its lamps light in turn as it rises, one
  * with no delay at its full by about half), `spent` (the share of its rounds gone), a gun's `yaw`, `pitch` and `kick` (0 to
  * 1); set them and `pose()`. `hurt(name)`: that fitting is lost, or that scar of the hull opens, for good: its wreck stands
- * there and the plate round it burns. `update(dt)` each frame; `fires` is what of it burns, as wreckfire.js reads it.
+ * there and the plate round it burns. `update(dt)` each frame, once `object` stands where it is drawn; `fires` is what of
+ * it burns, as wreckfire.js reads it. A `piece` of it is for the caller to place in the world: its own `object`, about
+ * `at`, a point of the ship. `throwOff(name)` hurts that fitting and gives what stood there; `breakUp()` takes a ship of a
+ * design with `cuts` out of the picture for the pieces it falls into, bow first, each keeping its wounds and its fires.
  */
 export function createWarship(design, { paints = {} } = {}) {
   const shape = shapeOf(design), { look, unit } = design, moves = createMoves(shape.parts), all = { ...look.paints, ...paints };
@@ -273,17 +371,57 @@ export function createWarship(design, { paints = {} } = {}) {
 
   const fires = [], stand = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(FIRE, FIRE, FIRE) }, wind = new THREE.Vector3();
   /** The fire of `wound`, standing up from now. */
+  let pieces = null; // once it has broken up
   function burn({ at, out, r, long, smoke }, seed) {
     const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
     fires.push({
-      mesh: stand, wind, age: 0,
+      mesh: pieces?.[pieceAt(at[2])].stand ?? stand, wind, age: 0, z: at[2],
       tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / FIRE).addScaledVector(across, (b * r) / FIRE), out: way, long: (share * long) / FIRE, seed: (seed + i * 0.37) % 1 })),
       trails: smoke ? [{ at: foot, long: smoke / FIRE, seed: (seed * 0.61 + 0.2) % 1 }] : [],
     });
   }
 
+  const cuts = design.cuts ?? [], pieceAt = (z) => cuts.filter((c) => c < z).length; // which piece, from the bow, `z` of it goes to
+  const { act } = shape.geometry.attributes;
+  /** `geometry` in `material` as a piece about `at`. */
+  function pieceOn(geometry, material, at) {
+    const piece = new THREE.Group(), mesh = new THREE.Mesh(geometry, material);
+    piece.name = `${design.id} piece`;
+    piece.scale.setScalar(unit);
+    piece.add(mesh);
+    mesh.position.copy(at).divideScalar(-unit);
+    return { object: piece, at };
+  }
+
   return {
     design, object, hull, flame, fittings, pose, fires,
+    throwOff(name) {
+      const i = design.fittings.findIndex((f) => f.name === name), whole = u.uDial.value.map((d) => d.clone());
+      const geometry = pieceOf(shape, name, (v) => act.getX(v) === i && act.getY(v) === WHEN.whole);
+      this.hurt(name);
+      whole[i].w = 0;
+      const material = materialOf({ ...u, uDial: { value: whole }, uWound: { value: fours(SITES) } });
+      return { ...pieceOn(geometry, material, new THREE.Vector3(...design.fittings[i].at)), dispose() { this.object.removeFromParent(); material.dispose(); } };
+    },
+    breakUp() {
+      const names = design.fittings.map((f) => f.name);
+      hull.visible = flame.visible = false;
+      u.uFire.value = 0.03;
+      pieces = [...cuts, Infinity].map((to, n) => {
+        const geometry = pieceOf(shape, `piece ${n}`, (v, { position }) => {
+          const dial = act.getX(v), kind = dial < 0 || act.getY(v) === WHEN.always ? null : design.fittings[dial].kind;
+          if (kind && kind !== 'break') return pieceAt(design.fittings[dial].at[2]) === n;
+          let z = 0, off = 0;
+          for (let i = v; i < v + 3; i++) { z += position.getZ(i) / 3; off += kind ? 0 : jag(position.getX(i), position.getY(i)) / 3; }
+          return pieceAt((z - off) * unit) === n;
+        });
+        const { center } = geometry.boundingSphere;
+        return { ...pieceOn(geometry, hull.material, center.clone().multiplyScalar(unit)), radius: geometry.boundingSphere.radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
+      });
+      for (const f of fires) f.mesh = pieces[pieceAt(f.z)].stand;
+      names.filter((_, i) => design.fittings[i].kind === 'break').forEach(this.hurt);
+      return pieces;
+    },
     hurt(name) {
       const i = sites.findIndex((s) => s.name === name), wound = sites[i]?.wound;
       if (!wound) throw new Error(`the ${design.name} has no ${name} to lose`);
@@ -295,13 +433,19 @@ export function createWarship(design, { paints = {} } = {}) {
     update(dt) {
       u.uTime.value = (u.uTime.value + dt) % 1000;
       for (const f of fires) f.age += dt;
-      stand.position.copy(object.position);
-      stand.quaternion.copy(object.quaternion);
-      wind.set(0, 0.33, 0.94).normalize().applyQuaternion(object.quaternion);
+      for (const p of pieces ?? []) { // where the whole ship would stand, for this piece to be where it is
+        p.stand.quaternion.copy(p.object.quaternion);
+        p.stand.position.copy(p.at).applyQuaternion(p.object.quaternion).negate().add(p.object.position);
+      }
+      if (pieces) return; // its fires blow on as they did
+      object.getWorldPosition(stand.position);
+      object.getWorldQuaternion(stand.quaternion);
+      wind.set(0, 0.33, 0.94).normalize().applyQuaternion(stand.quaternion);
     },
     /** What is its own; its shape is shared, and kept. */
     dispose() {
       object.removeFromParent();
+      for (const p of pieces ?? []) p.object.removeFromParent();
       hull.material.dispose();
       flame.material.dispose();
     },
