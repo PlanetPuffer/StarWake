@@ -4629,6 +4629,7 @@ export function createSim({
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
         const pod = fetches() && gone?.how === 'burned';
         if (pod) rescue.drop(ship);
+        else if (gone && sim.pilotLog[ship.mate.id].downed?.fetched) rescue.took(ship);
         emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(pod ? { pod } : {}), ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
         sim.wingLost++;
         if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot, unanswered }); // said by another
@@ -5164,7 +5165,9 @@ export function createSim({
    */
   function downPilot(e, share, by, last) {
     // A mate is your own pilot: one you shot down was a rider's (turned), never your rival's, so the Bloom's doing.
-    const p = e.pilot, downed = { how: share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', by: by === 'player' && !e.mate ? 'you' : 'other', ...(duel ? { duel: true } : {}), ...(battle && !e.mate ? { battle: true } : {}), ...last };
+    // Your capital's ward (capitalstate.js) takes a mate in however their ship went: they got out, and are home already.
+    const p = e.pilot, warded = Boolean(e.mate) && sim.yours.ward && fetches();
+    const downed = { how: warded ? 'gotOut' : share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', ...(warded ? { fetched: true } : {}), by: by === 'player' && !e.mate ? 'you' : 'other', ...(duel ? { duel: true } : {}), ...(battle && !e.mate ? { battle: true } : {}), ...last };
     squadLost(squads, e);
     settled(p.id);
     const single = !e.mate && parley.downed(e, by === 'player');
@@ -6169,6 +6172,7 @@ export function createSim({
     ], bodies);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     for (const p of ours.parts) p.dmg.hull *= sim.yours.hulls[partOf(p)]; // what an earlier battle broke of it
+    ours.look = sim.yours.look;
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => {
@@ -6242,6 +6246,7 @@ export function createSim({
     const { position, quaternion } = sim.capitalSpot(YOURS_AHEAD, design);
     const cap = sim.warpCapital(position, quaternion, design, { side: ship.side, arrived: true });
     if (!cap) return null;
+    cap.look = sim.yours.look;
     const guns = [
       ...cap.plan.mounts.filter((m) => m.kind === 'pd' || m.kind === 'terrace').map((m) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up) })),
       ...docksOf(cap.plan).map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
@@ -6266,10 +6271,10 @@ export function createSim({
 
   /**
    * Where your wing comes home: capital `cap`, with `fleet` its battle fleet (null in a squadron sector, whose capital has
-   * no parts). `stowed`, the wingmen aboard; `hurried`, whether its crews are (see hurryCrews).
+   * no parts). `stowed`, the wingmen aboard; `hurried`, whether its crews are (see hurryCrews; with its bays improved, always).
    */
   function berthAt(cap, fleet = null) {
-    return { cap, fleet, stowed: [], reserve: 0, count: 0, allies: new Set(), cover: [], hurried: false };
+    return { cap, fleet, stowed: [], reserve: 0, count: 0, allies: new Set(), cover: [], hurried: sim.yours.quick };
   }
 
   /** Whether your capital takes ships in now: here, and in a battle its bar not down. */
@@ -8908,7 +8913,7 @@ export function createSim({
     f.knock = 0;
     f.spin.set(0, 0, 0);
     player.landing = null;
-    if (sim.home) sim.home.hurried = false;
+    if (sim.home) sim.home.hurried = sim.yours.quick;
     sim.opening = null; // out of the bay, a battle's opening is over however you left it
     player.guard = LAUNCH_GUARD;
     emit({ type: 'launch', capital: l.cap.id, forced });

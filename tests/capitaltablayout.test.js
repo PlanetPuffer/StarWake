@@ -41,7 +41,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
         dock.open({ progress, loadouts: Dock.mergeLoadouts(null, null, progress), midRun: false, tab: 'capital' });
         root.querySelector('.cap-part.defences')?.click(); // the longest line
         const of = (e) => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; };
-        const all = [...root.querySelectorAll('.cap-title, .cap-part, .cap-told h4, .cap-told p, .cap button.cap-fix, .cap-none p, .cap-none button')].filter((e) => e.getClientRects().length > 0);
+        const all = [...root.querySelectorAll('.cap-title, .cap-part, .cap-told h4, .cap-told p, .cap button.cap-buy, .cap-none p, .cap-none button')].filter((e) => e.getClientRects().length > 0);
         const parts = all.map((e) => {
           const place = of(e);
           e.scrollIntoView({ block: 'nearest' });

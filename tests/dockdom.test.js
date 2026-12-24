@@ -843,7 +843,7 @@ test('the Capital tab names the ship and its four parts; a whole one has nothing
   const { q, all, states, told } = openCapital({ side: 'hegemony' });
   assert.equal(q('.cap-title').textContent, 'Bastion');
   assert.deepEqual(states(), ['BaysWhole', 'DefencesWhole', 'EnginesWhole', 'DecksWhole']);
-  assert.equal(all('.cap-fix').length, 0);
+  assert.equal(all('.cap-buy').length, 0);
   all('.cap-part')[3].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'false', 'false', 'true']);
   assert.equal(told().textContent, 'DecksNothing to fix.');
@@ -854,7 +854,7 @@ test('a broken part is fixed for its price from the line under the ship, and kee
   const { q, all, states, told, fixed, credits } = openCapital({ broken: ['bays', 'defences', 'decks'], credits: 2000 });
   assert.equal(q('.cap-title').textContent, 'MeridianClear two sectors and crews mend the bays.');
   assert.deepEqual(states(), ['BaysBroken', 'DefencesBroken', 'EnginesWhole', 'DecksBroken']);
-  const every = q('.cap-fix.all');
+  const every = q('.cap-buy.all');
   assert.deepEqual([every.textContent, every.disabled], ['Fix all 2,400', true], 'short of credits');
   all('.cap-part')[1].click();
   assert.match(told().textContent, /^Defences.*Fix 800$/);
@@ -862,13 +862,13 @@ test('a broken part is fixed for its price from the line under the ship, and kee
   assert.deepEqual([fixed, credits()], [['defences'], 1200]);
   assert.deepEqual(states(), ['BaysBroken', 'DefencesWhole', 'EnginesWhole', 'DecksBroken']);
   assert.equal(document.activeElement.dataset.part, 'defences', 'the focus is lost with the button');
-  assert.equal(q('.cap-fix.all').textContent, 'Fix all 1,600');
+  assert.equal(q('.cap-buy.all').textContent, 'Fix all 1,600');
 });
 
 test('Fix all fixes everything at once', () => {
   const { q, all, states, credits } = openCapital({ broken: ['engines', 'decks'] });
-  q('.cap-fix.all').click();
-  assert.deepEqual([credits(), all('.cap-fix').length], [3400, 0]);
+  q('.cap-buy.all').click();
+  assert.deepEqual([credits(), all('.cap-buy').length], [3400, 0]);
   assert.ok(states().every((s) => s.endsWith('Whole')));
 });
 
