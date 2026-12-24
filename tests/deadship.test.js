@@ -8,7 +8,7 @@ import { ENVIRONMENTS, STAR_HEAT_RANGE, planSector, seedFor } from '../src/gen/s
 import { hulkSpheres } from '../src/gen/hulks.js';
 import { hullGap, hullOf, shipHit } from '../src/sim/boss.js';
 import { BODY_ROOM, DEAD_SHIP_FROM, DEAD_SHIPS_OUT, FIELD_ROOM, FIELD_ODDS, ODDS, START_ROOM, clearRound, layDeadShip } from '../src/sim/deadship.js';
-import { advanceRun, createRun, deadShipAt, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, deadShipAt, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -19,6 +19,14 @@ import { DT, controls } from './simkit.js';
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
 /** A plan's solids as a hull at the origin. */
 const standing = (plan) => ({ hull: hullOf(plan), flight: { position: new Vector3(), quaternion: new Quaternion() } });
+/** The least and the greatest z any corner of `plan`'s solids has: the tip of its bow, and of its stern. */
+function span(plan) {
+  const zs = plan.solids.flatMap(({ center, half, turn }) => [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => {
+    const v = new Vector3(x * half[0], y * half[1], z * half[2]);
+    return center[2] + (turn ? v.applyQuaternion(turn) : v).z;
+  }))));
+  return [Math.min(...zs), Math.max(...zs)];
+}
 /** `n` ways evenly round a sphere. */
 const ways = (n) => Array.from({ length: n }, (_, j) => {
   const u = -1 + (2 * (j + 0.5)) / n, a = j * 2.39996, s = Math.sqrt(1 - u * u);
@@ -35,7 +43,8 @@ test('the line through it, bow to stern, keeps 20 clear of every wall, whatever 
       for (let k = 0; k <= n; k++) least = Math.min(least, hullGap(ship, p.lerpVectors(line[i], line[i + 1], k / n)));
     }
     assert.ok(least >= 20, `seed ${seed}: ${least.toFixed(1)}`);
-    for (const end of [line[0], line.at(-1)]) assert.ok(hullGap(ship, end) > 20 && Math.abs(end.z) > plan.length / 2, 'it starts and ends outside');
+    const [bow, stern] = span(plan);
+    assert.ok(line[0].z < bow && line.at(-1).z > stern, `seed ${seed}: it starts and ends outside`);
   }
 });
 
@@ -75,7 +84,8 @@ test('never two the same, never two tight pieces together, always the size of a 
     assert.equal(kinds[4], 'heart');
     assert.ok(tight.every((t, i) => !t || !tight[i + 1]), kinds.join(' '));
     assert.ok(!tight[3] && !tight[5], 'nothing tight at the middle hall\'s doors');
-    assert.ok(plan.length > 780 && plan.length < 820);
+    const [bow, stern] = span(plan);
+    assert.ok(stern - bow > 1000 && stern - bow < 1050, `${(stern - bow).toFixed(0)} long`);
     assert.ok(plan.solids.length < 130, `${plan.solids.length} solids`);
   }
   assert.equal(orders.size, SEEDS.length);
@@ -84,9 +94,22 @@ test('never two the same, never two tight pieces together, always the size of a 
   assert.ok(WAY.wide === 58 && WAY.high === 52);
 });
 
+test('its slanted corners run along the hull they join, past the break too', () => {
+  const along = (s) => new Vector3(0, 0, 1).applyQuaternion(s.turn ?? new Quaternion());
+  for (const seed of SEEDS) {
+    const { solids } = deadShip(seed), far = (a, b) => Math.hypot(...a.center.map((c, i) => c - b.center[i]));
+    const plates = solids.filter((s) => s.part === 'floor' || s.part === 'roof' || s.part === 'side');
+    for (const corner of solids.filter((s) => s.part === 'corner')) {
+      const plate = plates.reduce((best, s) => (far(s, corner) < far(best, corner) ? s : best));
+      assert.ok(along(corner).dot(along(plate)) > 0.9999, `seed ${seed}: a corner out of line`);
+    }
+  }
+});
+
 test('it lies in any sector clear of your start, the bodies and the edge, its roof to the sun and the field out of it', () => {
   const up = new Vector3();
   for (const environment of ENVIRONMENTS) {
+    let ahead = 0;
     for (const seed of SEEDS) {
       const plan = planSector(seed, environment), ship = layDeadShip(seed, plan), where = `${environment} ${seed}`;
       assert.ok(ship, `${where}: it has a berth`);
@@ -100,7 +123,10 @@ test('it lies in any sector clear of your start, the bodies and the edge, its ro
       const field = clearRound(plan, ship);
       for (const o of [...field.asteroids, ...field.satellites, ...hulkSpheres(field.wrecks)]) assert.ok(hullGap(ship, new Vector3(...o.pos)) - o.radius >= FIELD_ROOM, `${where}: a rock in it`);
       assert.ok(field.asteroids.length > plan.asteroids.length * 0.5, `${where}: ${field.asteroids.length} of ${plan.asteroids.length} rocks left`);
+      const { x, z } = ship.flight.position;
+      if (-z > Math.abs(x)) ahead++;
     }
+    assert.ok(ahead > SEEDS.length * 0.75, `${environment}: ahead of you in ${ahead} of ${SEEDS.length}`);
   }
 });
 
@@ -177,6 +203,7 @@ test('nothing spawns in it and no gate opens in it, though you are inside', () =
   const events = [], inIt = sim.deadShip.plan.pieces[4].middles[0].clone().applyQuaternion(sim.deadShip.flight.quaternion).add(sim.deadShip.flight.position);
   for (let i = 0; i < 60 * 240 && sim.phase !== 'gate'; i++) {
     sim.player.flight.position.copy(inIt);
+    sim.player.flight.quaternion.copy(sim.deadShip.flight.quaternion); // facing its bow, so the first place tried for the gate is in its halls
     sim.player.flight.velocity.set(0, 0, 0);
     sim.step(DT, controls(sim));
     const now = sim.drainEvents();
@@ -185,7 +212,7 @@ test('nothing spawns in it and no gate opens in it, though you are inside', () =
   }
   assert.equal(sim.phase, 'gate');
   assert.ok(events.length > 5);
-  for (const p of events) assert.ok(hullGap(sim.deadShip, p) > 20, `one spawned ${hullGap(sim.deadShip, p).toFixed(0)} from a wall`);
+  for (const p of events) assert.ok(hullGap(sim.deadShip, p) >= FIELD_ROOM, `one spawned ${hullGap(sim.deadShip, p).toFixed(0)} from a wall`);
   assert.ok(hullGap(sim.deadShip, sim.gate.pos) > GATE_RADIUS + 60);
 });
 
@@ -203,6 +230,12 @@ test('which sectors have one: ordinary solo ones without a boss from sector 3, o
     { boss: 'carrier' }, { planet: true }, { capital: 'bastion' }, { battle: { rival: 'hegemony' } }, { mix: { kind: 'squadron', role: 'attack', wing: 3 } },
     { mix: { kind: 'escort', wing: 0 } }, { mix: { kind: 'solo', wing: 0, duel: true } }, { territory: { kind: 'rival', sides: ['bloom'] } },
   ];
+  let trapped = 0;
+  for (let seed = 1; seed <= 900; seed++) { // the Snare on the way there comes first
+    const run = { ...runAt({ sector: 8, lastTrap: 0, deadShip: false }), seed }, to = { ...card, sectorSeed: seedFor('wrecks', seed * 31) };
+    if (snared(run, to)) { trapped++; assert.equal(deadShipAt(run, to, true), false); }
+  }
+  assert.ok(trapped > 50);
   for (const over of never) assert.equal(share('wrecks', over), 0, JSON.stringify(over));
 });
 
@@ -213,7 +246,9 @@ test('no real run has one until its switch is turned; one brought by hand goes w
   assert.equal(run.deadShip, false);
   run = { ...run, deadShip: true };
   for (let i = 0; i < 12; i++) {
-    run = advanceRun(run, over, routeCards(run)[0]);
+    const card = routeCards(run)[0], due = deadShipAt(run, card);
+    run = advanceRun(run, over, card);
+    assert.equal(run.deadShip, due); // and with the switch turned, the run does as deadShipAt says
     assert.equal(run.deadShip, false);
     assert.equal(sectorOptions(run).sector.deadShip, undefined);
   }

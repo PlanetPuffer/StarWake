@@ -106,8 +106,8 @@ The wreck stands in the sim and can be flown through. **No run has one yet.** `D
 the one switch, for step 4 to turn; until then it comes by the debug key **Tab+D** (this sector again with one, and again
 without), `starwake.jumpToSector(n, { deadShip: true, ... })` or `npm run shot -- dead-ship`.
 
-**As designed:** `deadShip(seed)` (`src/gen/deadshipplan.js`) gives nine pieces in a drawn order, 111 boxes, 802 long,
-with the line through it and its ways in; the picture is those boxes, painted. It is one more of `sim.solidHulls`, as the
+**As designed:** `deadShip(seed)` (`src/gen/deadshipplan.js`) gives nine pieces in a drawn order, 111 boxes, about
+1,025 from the tip of its jaw to its engines, with the line through it and its ways in; the picture is those boxes, painted. It is one more of `sim.solidHulls`, as the
 capitals and the Snare are, so ships, shots, beams and missiles meet it by the code there was. It holds still.
 
 | Over 1,000 seeds | |
@@ -115,7 +115,7 @@ capitals and the Snare are, so ships, shots, beams and missiles meet it by the c
 | Least room on the line through it | 21.6 (the test holds 20) |
 | Ways in | 9: bow, stern, the break, two roofs and the hall's, a side, two through the ribs; the narrowest lets a ball 21 in radius through |
 | Sky in view from the middle of any way (150 seeds) | 2.5% of all round, at least, in the tight pieces |
-| Different orders | 963, and no two with the same tight ways |
+| Different ships | every one: 16 orders of the pieces, 963 with the torn sides and the break counted, and the tight ways lie elsewhere in each |
 
 **Rulings:**
 
@@ -123,16 +123,18 @@ capitals and the Snare are, so ships, shots, beams and missiles meet it by the c
   star's heat. It had a place in all of 1,500 sectors, 300 of each kind, and was ahead of you in nine of ten.
 - **Its torn roof faces the sun,** so it often lies tilted to you.
 - **The field:** a rock, derelict or hulk in it or within 80 is left out (a twentieth of a field, on average); a hulk goes whole.
-- **Nothing spawns within 80 of its walls,** which puts every spawn outside it, and no gate opens in it.
+- **No enemy spawns within 80 of its walls,** which puts every one outside it, and no gate opens in it.
 - **Which sectors** (`deadShipAt` in `src/sim/run.js`): read as the table has it, one in six (one in three of the wreck
   fields) *of the sectors that may have one*: no boss, no Snare on the way, and none the Bloom holds, which I added.
 
 **For step 4, the owner's to settle: how often.** Those exclusions leave few sectors. Over 300 modelled runs to sector 10 with the
 switch on, a run meets 0.13 wrecks flying for a navy (12% of runs) and 0.27 unaligned (24%): one in 30 to 50 ordinary
-sectors, squadron ones counted, not one in six. Sectors with a boss would have to allow it, or its odds rise a good deal.
+sectors, squadron ones counted, not one in six. (The draw is a sector's, not a card's: all the cards of one route share it.) Sectors with a boss would have to allow it, or its odds rise a good deal.
 
 **Checked:** its cost is about 0.02 ms a step, sector 12's fight round you as you sit in the middle hall (a rough figure:
 the machine was very busy).
 
 **Not built, for the later steps:** enemies still fly on today's steering and will crash in it (step 2); no light, plates or
 strongbox; locks are not broken by its walls; the camera passes into a wall near it; the shield recharges as anywhere.
+A phase blink inside it can end in a wall, and a beacon's wing arrives 60 behind you, wall or not (7 of 120 in one); both are
+pushed out unhurt (see the backlog).

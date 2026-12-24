@@ -171,11 +171,11 @@ function builder(scale, put) {
 
 /**
  * The dead ship of `seed`, in its own frame, its middle near the origin:
- * - `solids`: its boxes (see sim/solids.js), each with the `part` it is and its `piece`;
+ * - `solids`: its boxes (see sim/solids.js), each with the `part` it is;
  * - `pieces`: bow to stern, each its `kind`, `flip` and `middles`, the middle of each way through it;
  * - `line`: the points of a way through all of it, from outside its bow to outside its stern;
  * - `ways`: its ways in, each its `kind` (bow, stern, break, roof, side or ribs), a point `inside` and one `outside`;
- * - `breakAt`, the first piece past the break, and its `length`.
+ * - `breakAt`, the first piece past the break.
  */
 export function deadShip(seed) {
   const { pieces: drawn, breakAt, yaw } = layout(seed);
@@ -189,7 +189,7 @@ export function deadShip(seed) {
   drawn.forEach((piece, i) => {
     const { kind, flip } = piece, tight = kind === 'way' || kind === 'twin', q = i < breakAt ? null : turn;
     const put = (part, centre, half, own = null) => solids.push({
-      type: 'box', part, piece: i, center: place(i, centre.toArray()).toArray(), half, turn: own && q ? q.clone().multiply(own) : own ?? q,
+      type: 'box', part, center: place(i, centre.toArray()).toArray(), half, turn: own && q ? q.clone().multiply(own) : own ?? q,
     });
     const b = builder(tight ? 1 : TAPER[i], put);
     if (i === 0) { // a long lower jaw under its open mouth
@@ -203,10 +203,10 @@ export function deadShip(seed) {
     const [mx, my] = middles[0];
     for (const z of tight ? [-HALF - 4, 0, HALF + 4] : [0]) line.push(place(i, [mx, my, z]));
   });
-  const last = drawn.length - 1, ends = [place(0, [0, 0, -160]), place(last, [0, 0, 160])];
+  const last = drawn.length - 1, ends = [place(0, [0, 0, -HALF - 170]), place(last, [0, 0, 160])]; // past the jaw's tip and the engines
   ways.push({ kind: 'bow', inside: pieces[0].middles[0], outside: ends[0] }, { kind: 'stern', inside: pieces[last].middles[0], outside: ends[1] });
   // The break gapes on the side its after part swung away from.
   const gape = -Math.sign(yaw), inside = hinge.clone().add(new Vector3(0, -SUNK / 2, BREAK / 2));
   ways.push({ kind: 'break', inside, outside: inside.clone().add(new Vector3(gape * (WIDE / 2 + 60), 0, 14)) });
-  return { seed, length, breakAt, solids, pieces, ways, line: [ends[0], ...line, ends[1]] };
+  return { seed, breakAt, solids, pieces, ways, line: [ends[0], ...line, ends[1]] };
 }
