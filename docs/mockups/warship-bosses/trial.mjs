@@ -65,10 +65,10 @@ patch('sim/world.js',
   // Its flares: from the open bays of the side you are off, never at a ship over its deck.
   ['    const side = threatSide(ship);\n    if (side === 0) return;', `    const side = threatSide(ship), over = _v.copy(player.flight.position).sub(ship.flight.position).applyQuaternion(ship.flight.quaternion.clone().invert());
     if (side === 0 || ship.phase !== 2 || over.y > 22 || !ship.parts.some((p) => p.alive && p.mount.stage === 2 && Math.sign(p.mount.offset.x) === side)) return;`],
-  ['damage: tuning.enemyBoltDamage * damageScale(ship), owner', "damage: tuning.enemyBoltDamage * (ship.role === 'broadside' ? [0, 1, 0.6, 0.45][globalThis.TRIAL_FORM] : 1) * damageScale(ship), owner"],
+  ['damage: tuning.enemyBoltDamage * damageScale(ship), owner', "damage: tuning.enemyBoltDamage * (ship.role === 'broadside' ? [0, 1.25, 1, 1][globalThis.TRIAL_FORM] : 1) * damageScale(ship), owner"],
   ['life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,\n        damageKind: fireOf(ship)', "life: ENEMY_BOLT_LIFE, radius: ship.role === 'broadside' ? 3 : BOLT_RADIUS,\n        damageKind: fireOf(ship)"], // great shells
   // More guns, each slower, so a longer fight costs about what today's does.
-  ['ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));', "ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire * (e.role === 'turret' ? [0, 1, 1.3, 2][globalThis.TRIAL_FORM] : 1) : 1));"],
+  ['ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));', "ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire * (e.role === 'turret' ? [0, 0.7, 0.8, 1.1][globalThis.TRIAL_FORM] : 1) : 1));"],
   ['const pay = bossPay(role, sim.sector ?? 1);', `const pay = bossPay(role, sim.sector ?? 1), at = sim.curve ?? sim.sector ?? 1;
       globalThis.TRIAL_FORM = at >= 8 ? 3 : at >= 4 ? 2 : 1;
       ROLE_STATS.turret.guard = role === 'carrier'; // the Dreadnought's small ones guard nothing
@@ -119,7 +119,7 @@ patch('sim/ai.js',
   ['if (ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;', 'if (ship.hidden || ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;'],
   ["  if (hullFlak(ship, sim, pace.flak, dt)) return { ...c, act: 'hullFlak' };", `  ai.deck = Math.max(0, (ai.deck ?? 4) - dt);
   if (ship.phase === 1 && ai.deck === 0 && sim.player.alive) { ai.deck = pace.launch; return { ...c, act: 'deck' }; }
-  if (hullFlak(ship, sim, pace.flak * [0, 1, 1.15, 1.35][globalThis.TRIAL_FORM], dt)) return { ...c, act: 'hullFlak' };`],
+  if (hullFlak(ship, sim, pace.flak * [0, 0.7, 0.8, 0.9][globalThis.TRIAL_FORM], dt)) return { ...c, act: 'hullFlak' };`],
   ["hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 420", "hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 640"], ['boltSpeed: 640, spread: 1', 'boltSpeed: 640, spread: 0.4'],
   ['if (beam.mode === \'idle\') {', "if (pattern.cooldown === Infinity) { beam.mode = 'idle'; beam.timer = 3; return false; }\n  if (beam.mode === 'idle') {"],
   ['VOLLEY_SHOTS = 3', 'VOLLEY_SHOTS = 3; const ROLL_EVERY = { 1: [6, 6, 5, 8], 2: [7, 7, 6, 9], 3: [8, 8, 7, 10] }'], // a great gun's three barrels

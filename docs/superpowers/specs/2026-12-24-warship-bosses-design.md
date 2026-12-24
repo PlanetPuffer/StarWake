@@ -139,19 +139,19 @@ Bays, slabs and racks carry 40 of shield on top, as today's bays and batteries d
 
 ## Its attacks
 
-Damage is before the sector's growth; a bolt is 6. "Slower" is how much longer between shots than at sectors 1 to 3.
+Damage is before the sector's growth; a bolt is 6. Three figures with bars are for sectors 1 to 3, 4 to 7, and 8 on.
 
 | Attack | Stage | How often | Damage | How you see it | Your answer |
 |---|---|---|---|---|---|
-| Deck guns, twin bolts | 1 | 0.9 s a gun; ×1.3 slower at 4 to 7, ×2 from 8 | 6 a bolt | Barrels follow you, a glow before each shot | Weave. Fly low: they reach no lower than 10° over the deck, so the far ones cannot bear, and they turn slowly (40° a second) |
+| Deck guns, twin bolts | 1 | 0.63 / 0.72 / 1 s a gun | 6 a bolt | Barrels follow you, a glow before each shot | Weave. Fly low: they reach no lower than 10° over the deck, so the far ones cannot bear, and they turn slowly (40° a second) |
 | Strike off the deck | 1 | A pair every 9 s, at most 6 flying | Theirs | The deck lights run forward for 2 s, then two fighters roll | Shoot them on the catapults: they fly straight |
 | Strike from a bay | 2 | A pair every 6 s from each open bay, at most 6 flying in all | Theirs | That bay brightens for 2 s | Hit the bay while it is lit |
-| Flak from the hull | all | 2.5, 2, 1.5 s by stage; ×1.15 and ×1.35 slower | 10 within 22 | Today's ring, 0.8 s ahead of the burst | Turn off the ring |
+| Flak from the hull | all | 1.8 / 2 / 2.3 s; a fifth sooner in stage 2, two fifths in stage 3 | 10 within 22 | Today's ring, 0.8 s ahead of the burst | Turn off the ring |
 | Side flares | 2 | 4 every 8 s, from a standing bay's side, at a ship off that side within 250, never over the deck | 15 each | Four bright flares climb off that side, 3 s | Shoot them, boost off, or go over the deck |
 | Mines from the keel, sector 4 on | 2, 3 | 3 every 14 s, only if you are under it | The game's mines | A hatch opens, the mines drop with their usual warning | Climb out from under, or shoot them |
 | Last reserve | 3 | At once, then every 6 s, at most 6, the first an elite | Theirs | Belly hatches light | Clear them, or ignore them for the bridge |
 
-It never rams *(Owner, earlier)*. "More guns, each slower" is so that a fight twice as long does not hurt twice as much.
+It never rams *(Owner, earlier)*. More guns, each slower, so that a fight twice as long does not hurt twice as much.
 
 **Escorts and fighters** *(Ruling)*: fighters are the holder's, as today. Never more than 6 fly at once, **escorts counted**. The
 escorts keep within 150 of a standing bay and turn on whoever shoots at it. When the last bay goes they join the rest.
@@ -159,7 +159,7 @@ escorts keep within 150 of a standing bay and turn on whoever shoots at it. When
 **How it moves** *(Ruling)*: today's course, wider and slower. It passes 600 off (today 470), at up to 40, turning 7° a second (today
 11°). You can sit over its deck: it does not throw you off, its guns do.
 
-**A run along the deck**, bow to stern, was flown in the trial: 8 to 14 hull at sector 1 flown straight, 5 weaving; 18 to 27 and 4 to 16 at
+**A run along the deck**, bow to stern, was flown in the trial: 6 to 12 hull at sector 1 flown straight, 2 to 6 weaving; 20 to 30 and 6 to 18 at
 sector 8. The first trial had flares over the deck and lost 50 a run, which is why they now stay off it.
 
 # 6. The Dreadnought
@@ -199,11 +199,11 @@ out: over the top, underneath, off the bow or the stern), or break guns. A side 
 
 ## Its attacks
 
-| Attack | Stage | How often: sectors 1 to 3, 4 to 7, 8 on | Damage | How you see it | Your answer |
+| Attack | Stage | How often: 1 to 3 / 4 to 7 / 8 on | Damage | How you see it | Your answer |
 |---|---|---|---|---|---|
-| Rolling broadside, 3 shells a gun, 640 a second | all | 6, 7, 8 s; stage 2 1 s sooner; stage 3 2 s later | 6, 3.6, 2.7 a shell | Above | Turn as the barrels stop |
+| Rolling broadside, 3 shells a gun, 640 a second | all | 6 / 7 / 8 s; 1 s sooner in stage 2, 2 s later in stage 3 | 7.5 / 6 / 6 a shell | Above | Turn as the barrels stop |
 | Missiles, one a standing rack | 2 | Every 9 s | Today's | The racks' lids glow 1 s; they go straight up first | Flares, or lead them round |
-| Small turrets, 70 hull, not guards | all | 0.9, 0.63, 0.45 s each by stage; ×1.3, ×2 slower | 6 a bolt | Bolts | Keep moving, or break them. They cover above and below |
+| Small turrets, 70 hull, not guards | all | 0.63 / 0.72 / 1 s each; a third sooner in stage 2, half in stage 3 | 6 a bolt | Bolts | Keep moving, or break them. They cover above and below |
 | The beam | 3 only | 4 s of rest, 2 of charge, two passes of 3: about every 12 s (today's last pattern) | 45, today's | The core lights ring by ring for 2 s, a thin line shows, then 3 s of sweep | Turn square across the line and hold, or boost |
 
 - **Each stage brings one new thing**: the broadside, then missiles, then the beam. The racks are gone by the last, so it has no missiles
@@ -267,38 +267,41 @@ No new buttons, no step list. The Encounters entries are rewritten to match.
 
 # 11. Measured
 
-**Seconds to kill, ten full kits / half upgraded / stock** (`tests/tools/bossfights.mjs`, three seeds, the middle one):
+**Seconds to kill, ten full kits / half upgraded / stock** (`bossfights.mjs`'s pilot, three seeds, the middle one, the quicker of
+straight at the hull and guards first):
 
 | Sector | Carrier today | Carrier new | Dreadnought today | Dreadnought new |
 |---|---|---|---|---|
-| 1 | 35 to 45 / 42 / 63 | 34 to 47 / 40 / 80 | 34 to 43 / 40 / 69 | 34 to 46 / 44 / 67 |
-| 4 | 38 to 46 / 44 / 81 | 54 to 75 / 67 / 106 | 36 to 44 / 42 / 81 | 51 to 72 / 64 / 89 |
-| 8 | 39 to 48 / 46 / 92 | 75 to 97 / 88 / 130 | 36 to 47 / 44 / 89 | 69 to 96 / 84 / 116 |
-| 12 | 39 to 49 / 48 / 97 | 76 to 106 / 89 / 134 | 37 to 48 / 46 / 80 | 71 to 99 / 85 / 120 |
+| 1 | 35 to 45 / 42 / 63 | 31 to 54 / 42 / 66 | 34 to 43 / 40 / 69 | 37 to 49 / 44 / 61 |
+| 4 | 38 to 46 / 44 / 81 | 53 to 73 / 58 / 106 | 36 to 44 / 42 / 81 | 50 to 73 / 59 / 146 |
+| 8 | 39 to 48 / 46 / 92 | 64 to 97 / 74 / 121 | 36 to 47 / 44 / 89 | 71 to 96 / 81 / 142 |
+| 12 | 39 to 49 / 48 / 97 | 65 to 97 / 78 / 125 | 37 to 48 / 46 / 80 | 69 to 93 / 87 / 171 |
 
-The spread between kits is 1.29 to 1.42 (at least 1.2 is asked).
+- The spread between kits is 1.30 to 1.75 (at least 1.2 is asked).
+- **Guards first is quicker by a third to a half**, a rail gun at sector 8: 75 s against 124 at the Carrier's hull, 73 against 135 at the
+  Dreadnought's. The arc gun is about even; so is a stock ship against the Dreadnought from sector 4.
+- The pilot goes round to a bay a little sooner than in today's tests: from above, the deck's edge hides one.
 
-**How deadly.** A scripted pilot flies the whole fight on its own hull, and half of every hit lands, as if it dodged the rest. Fights won
-of three:
+**How deadly.** The same pilot on its own hull, with half of every hit landing, as if it dodged the rest. Fights won of five:
 
 | Sector | Carrier today, half upgraded / stock | New | Dreadnought today | New |
 |---|---|---|---|---|
-| 1 | 3 / 0 | 3 / 0 | 3 / 1 | 3 / 1 |
-| 4 | 3 / 0 | 3 / 0 | 3 / 1 | 3 / 0 |
-| 8 | 3 / 0 | 2 / 0 | 2 / 1 | 2 / 0 |
-| 12 | 3 / 0 | 2 / 0 | 1 / 0 | 0 / 0 |
+| 1 | 5 / 0 | 5 / 5 | 5 / 2 | 5 / 5 |
+| 4 | 5 / 0 | 5 / 0 | 5 / 2 | 5 / 0 |
+| 8 | 5 / 0 | 5 / 0 | 4 / 2 | 5 / 0 |
+| 12 | 5 / 0 | 5 / 0 | 2 / 0 | 1 / 0 |
 
-So a longer fight stays about as hard to win as today's; the Dreadnought from sector 4 is a little harder, and three fights each is few, so
-the build repeats it with more. The two full kits flown won all of theirs. Hull lost a minute by a pilot who never dodges / by an ace who does,
-the mean of the three stages:
+So **kinder at sector 1**, where a new player flies a stock ship, and from sector 4 about as hard as today. The full kit flown (rail) won
+all of its fights. Hull lost a minute by a pilot who circles and never dodges, the mean of the three stages (an ace who dodges loses 0 or 1):
 
 | Sector | Carrier today | New | Dreadnought today | New |
 |---|---|---|---|---|
-| 1 | 275 / 0 | 202 / 0 | 317 / 0 | 114 / 0 |
-| 8 | 411 / 0 | 314 / 0 | 522 / 0 | 258 / 0 |
-| 12 | 457 / 0 | 358 / 0 | 610 / 1 | 325 / 1 |
+| 1 | 275 | 364 | 317 | 119 |
+| 8 | 411 | 536 | 522 | 234 |
+| 12 | 457 | 600 | 610 | 288 |
 
-Less a minute, because the fight is longer. The least that `carrierfight` and `dreadnoughtfight` ask still holds.
+The Dreadnought's is lower because its first stage asks little of one who only circles far off, and the fight is longer. The least that
+`carrierfight` and `dreadnoughtfight` ask (150 and 40) holds.
 
 **Cost.** The step takes the same time as today's bosses', within what the machine's noise allows: 0.06 to 0.08 ms a step in the middle of a
 fight at sector 12, 0.13 at its worst five seconds, where today's prism is 0.13. Frames, milliseconds, best of four on a busy machine,
@@ -310,13 +313,13 @@ fight at sector 12, 0.13 at its worst five seconds, where today's prism is 0.13.
 | Close | 6.0 (2.0) | 6.1 (1.2) | 7.4 (2.5) | 7.4 (2.5) |
 | Along the deck | 6.0 (2.2) | 6.0 (1.2) | 7.1 (2.2) | 7.9 (2.7) |
 
-- **Hurt, it cost up to 8.8 and 10.7**, in the same views, when the shader for torn plate runs over all of it. The budget is 12 with the
+- **Hurt, they cost up to 8.8 (Carrier) and 10.7 (Dreadnought)**, in the same views, when the shader for torn plate runs over all of it. The budget is 12 with the
   whole fight on top, so *(Ruling)* the build paints wounds only on the piece that is hurt, and may cost at most 3 ms more than today's
   in any view.
 - About 57,000 more triangles than today's Carrier at most (the hull, all parts and doors), and as many draws (60 against 65).
 
-**Not in the trial**: escorts, keel mines, the roll, the weak point's extra, the break-up's harm; and in it
-the last stage's missiles still fly. The first three add danger and the fourth shortens stage 3; the PR that builds each measures it. Nothing here has been played.
+**Not in the trial**: escorts, keel mines, the roll, fewer missiles for a lost rack. The weak point is in it as half your fire landing on it.
+The first three add danger; the PR that builds each measures it. Nothing here has been played.
 
 # 12. The build
 
