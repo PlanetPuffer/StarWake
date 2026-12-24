@@ -251,7 +251,7 @@ All eight ships you fly are drawn from the kit wherever they are drawn (`KIT_DES
 | Mattock | a secondary is aimed or loaded, and 0.9 s after one leaves |
 | Shepherd | its pack launches, 2.2 s (not the Drone module's drone, which has a cradle of its own) |
 
-Figures with the heaviest weapons, near and far (`tests/kitgame.test.js`; the limits are 17,500 and 9,500): Interceptor 12,236 and 7,584, Gunship 17,328 and 9,472, Tender 14,872 and 7,908, Nightjar 9,590 and 6,010, Mattock 14,952 and 8,312, Shepherd 14,094 and 8,090. Two draws a ship, near or far.
+Figures with the heaviest weapons, near and far (`tests/kitgame.test.js`; the limits are 17,500 and 9,500): Interceptor 12,236 and 7,584, Gunship 17,328 and 9,472, Tender 14,872 and 7,908, Nightjar 9,590 and 6,010, Mattock 14,952 and 8,312, Shepherd 14,094 and 8,090. The Bloom's growths add 3,584 and 1,008 on top, as in step 3: grown over with the heaviest weapons, the Gunship (20,912 and 10,480), Tender (18,456), Mattock (18,536) and Shepherd (17,678) are over. Two draws a ship, near or far.
 
 A ship's flames have a true sphere (`flameReach`, `src/render/kitflames.js`): the longest flame a speed can give, on the largest ship of its design, and the widest far-off glow, however its bells lean. So a kit ship out of sight is passed over whole (`src/render/outofsight.js`) with its engines burning.
 
