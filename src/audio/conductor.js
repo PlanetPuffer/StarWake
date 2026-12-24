@@ -22,6 +22,9 @@ function sectorStage({ phase, waveIndex, waveTotal }) {
   return waveIndex >= waveTotal - 1 ? SECTOR.last : waveIndex < waveTotal / 3 ? SECTOR.first : SECTOR.middle;
 }
 
+/** Whose tune is heard when the fight `was` is lost: the boss's, the rival fleet's, or whoever hurt you last; null, nobody's. */
+const winner = (sim, was) => was.theirs ?? sim.enemies.find((e) => e.id === sim.hurtYou.by)?.side ?? null;
+
 /** `conduct(events, sim)`, asked every frame with that frame's events, telling `audio` what has changed. */
 export function createConductor(audio) {
   const fresh = () => ({
@@ -64,15 +67,14 @@ export function createConductor(audio) {
   }
   /** Tell `audio` how the fight `was` ended, if it has: you fell, or the battle, the boss, the last wave or the objective is done. */
   function endingOf(sim, was) {
-    const winner = () => was.theirs ?? sim.enemies.find((e) => e.id === sim.hurtYou.by)?.side ?? null; // whose tune is heard: whoever hurt you last, with no great ship to name
-    if (!sim.player.alive) audio.endMusic(false, winner());
+    if (!sim.player.alive) audio.endMusic(false, winner(sim, was));
     else if (was.scene === 'march') {
       if (sim.battleOver && !m.over) audio.endMusic(sim.battleOver === 'won', was.theirs);
     } else if (was.scene !== 'sector') {
       if (!sim.boss) audio.endMusic(true, null);
     } else if (sim.cleared && !m.cleared && !ENDS_LATER.includes(m.phase)) {
       const won = sim.mission?.won ?? true;
-      audio.endMusic(won, won ? null : winner());
+      audio.endMusic(won, won ? null : winner(sim, was));
     }
   }
 

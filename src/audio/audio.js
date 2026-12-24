@@ -5,9 +5,9 @@
 // createAudio owns whether any of it exists, and whether it is awake. While the sound is off there is no AudioContext at
 // all (so a silent tab is no source in the system's volume mixer), and every sound is a no-op. Turning it on builds the
 // context then, on that click or key; turning it off closes it. It is awake while the game is played, and in a menu from a
-// sound of the menu's own until LINGER seconds after it, or till a lost run's music has ended; never on a hidden tab. Asleep, the context is suspended and the
-// music's timer stopped: nothing runs. Without an AudioContext (or if it refuses to start) the sound stays silent behind
-// the same interface, so the game never has to check.
+// sound of the menu's own until LINGER seconds after it, or till a lost run's music has ended; never on a hidden tab.
+// Asleep, the context is suspended and the music's timer stopped: nothing runs. Without an AudioContext (or if it refuses
+// to start) the sound stays silent behind the same interface, so the game never has to check.
 
 import { TUNNEL } from './arrivals.js';
 import { createBand } from './band.js';

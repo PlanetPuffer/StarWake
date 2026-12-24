@@ -357,3 +357,48 @@ plays the game's.
 
 **Not**: heard by anyone; Safari, Firefox or Edge. On a machine under 30 frames a second the picture of the jump slows and its
 sound does not, so the silence comes a moment before the white.
+
+## Built: PR 5, boss and battle music
+
+`src/audio/score.js`: the music as data, every scene a few rows (`SCENES`: the sector's own band, `iron`, `voices` and
+`machine` for bosses, `march` for a battle), what is played on each step (`scoreAt`) and the endings. `band.js`: the players, at
+two desks so that one scene rings out while the next begins. `conductor.js`: from the sim to the scene, once a frame. The old
+band is gone from `audio.js`; `music.js` keeps the keys and the seed's plan. The page plays the game's band, and of its own keeps only
+what PR 6 builds and the tide.
+
+**What plays when**
+- **A wave**: no hats in the first third of the waves; low drums in the last (a sector of one wave: the last). Cleared, the
+  drums fill to the bar line and the calm follows.
+- **A boss**: its side picks the scene (`BOSS_SCENES`) and sings its tune; its phase picks the stage. **A new boss needs nothing
+  here**: a side and phases are all that is read.
+- **A battle**: approach; clash from 60 s; turning point when a capital's bar is at half (`TURNING_POINT` of the sim's commanders);
+  the kill when one is at nothing. An act never goes back, though a bar may be mended.
+- **Endings** come on the next beat and are played whole before anything follows. Won: a boss, a battle, the last wave, a
+  mission. Lost: you fall, a battle or a mission is lost; the tune is the boss's, the rival fleet's, or else of whoever hurt you
+  last, and there is none when nobody did.
+- **Hull at a quarter or less**, in a fight only (a Bloom pilot's flesh counts as hull).
+
+**Rulings**
+- **Only the Carrier makes a last stand in the sim**, so the fourth stage is its alone; the others hold their third to the end.
+- **A new scene, a last stand or an ending crosses over at a second desk**, 0.8 to 1.6 s, where the page faded one set of
+  layers: old and new chords did not share a voice, and nothing is cut.
+- **An ending outlasts the 2.5 s to the summary**, so it is heard out there, under a new rank's sound, and then all sleeps. Paused or
+  left from the pause screen, it stops at once.
+- **The calm and the open gate are as quiet as they were**: the page never had them, and with its players they came out 3 to 4 dB louder.
+- **A battle lost fights on** at the kill's stage, in the losing scale, after its ending.
+- **The leading tune is the winning side's**; even, it is the enemy's.
+- **Raids, missions, duels and the rest** keep a wave's band, as they did, until PR 6. A raid's and a duel's end gets no ending yet.
+- **The rogues' pluck keeps to its tune's layer**; on the page half of it went through the strings', silent where none played.
+
+**Measured**
+- Loudness (loudest 3 s), each stage within 1 dB of its approved sample: a wave −33.3 to −31.6, a Hegemony boss −31.5 to −27.1, a
+  Compact one −31.1 to −27.5, a Bloom one −32.2 to −30.1, a battle −33 to −27.1. A rogue's first phase is the quietest, −34.4.
+- Every hand-over (stage, scene, last stand, each ending) rendered and read: no silence, and nothing sharper at the change than
+  the drums and strings round it.
+- **Every note is unplugged once it is over.** Left to be collected, they cost the audio thread twice as much after four minutes;
+  now a minute of the march costs the same whenever it comes, 27 ms a second.
+- `--budget`: 1.8 yardsticks for the turning point of a battle with every sound in it (the most allowed is 3.5; it was 1.3), 3 ms
+  a second of the main thread. `--live`: asleep everywhere it was. Nothing in `src/sim/` changed.
+
+**Not**: heard by anyone; Safari, Firefox or Edge; heat on a Mac; a real six-minute battle. `soundrecord.mjs --film` shows a boss's
+and a battle's stages in 72 s each, their hulls set by the tool.

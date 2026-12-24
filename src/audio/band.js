@@ -189,7 +189,7 @@ export function createBand(kit, out, score = SCORE) {
       plan = planMusic(seed, environment);
       if (next === undefined) next = state;
       state = last = fill = null;
-      step = 0;
+      step = ends = 0;
       at = t + SOON;
     },
     /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. */

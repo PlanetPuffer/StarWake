@@ -25,8 +25,8 @@ const boss = (stages) => ({ chords: [0, 0, 5, 5, 0, 0, 3, 4], tick: '..x...x...x
 
 /**
  * The scenes. A stage: `bpm`; how loud each layer is (one not named is silent); `drums`, the great drums over two bars, X
- * hard, x plain, o soft; `now`, it comes in on the next beat, not the next bar. A big fight has its `chords`, one a bar over eight, as
- * degrees of its scale, and `trades` where both sides' tunes are heard.
+ * hard, x plain, o soft; `now`, it comes in on the next beat, not the next bar. A big fight has its `chords`, one a bar
+ * over eight, as degrees of its scale, and `trades` where both sides' tunes are heard.
  */
 export const SCENES = Object.freeze({
   sector: { stages: [

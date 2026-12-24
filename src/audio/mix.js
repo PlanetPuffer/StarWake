@@ -182,7 +182,8 @@ export function createMix(ctx, destination) {
     },
     /**
      * The player's volumes (gains, 0 to 1), and what is heard of the buses: all of them in `play`; in a menu the `dock`'s
-     * alone, the `music`'s alone, or an `ending`'s, both; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard.
+     * alone, the `music`'s alone, or an `ending`'s, both; or, with null, none. `atOnce`, waking: with no fade, or what was
+     * playing as it fell asleep is heard.
      */
     hear(volume, what, atOnce = false) {
       effects = volume.effects;
