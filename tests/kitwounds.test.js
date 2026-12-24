@@ -8,11 +8,10 @@ import { anyState, carried } from './kitpose.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { wornPalette } from '../src/gen/palettes.js';
-import { RAIDER_SIDES } from '../src/gen/sidekits.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRAW } from '../src/gen/shipkit/ships.js';
 import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
-import { RAIDER_ROLES } from '../src/gen/shipkit/raiders.js';
+import { RAIDER_ROLES, buildersFor, layoutsOf } from '../src/gen/shipkit/raiders.js';
 import { createMoves } from '../src/gen/shipkit/motion.js';
 import { WOUNDS, placesOn, woundsFrom } from '../src/gen/shipkit/spots.js';
 import { CHASE } from '../src/render/camera.js';
@@ -79,8 +78,8 @@ test('a hull is wounded in the same places near and far, whatever it carries, gr
 });
 
 test('every raider has its wounds, on its hull and inside its sphere, near and far alike', () => {
-  for (const role of RAIDER_ROLES) for (const side of RAIDER_SIDES) {
-    const near = get(raiderSpec(role, side), true), far = get(raiderSpec(role, side), false);
+  for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (const alt of layoutsOf(role)) {
+    const near = get(raiderSpec(role, side, { alt }), true), far = get(raiderSpec(role, side, { alt }), false);
     assert.ok(near.wounds.length >= WOUNDS, `${role} ${side}`);
     assert.deepEqual(at(far.wounds), at(near.wounds), `${role} ${side}`);
     for (const p of near.wounds) assert.ok(off(near.geometry, p) < 0.05 && p.length() < near.geometry.boundingSphere.radius, `${role} ${side}: ${p.toArray()}`);
@@ -97,6 +96,11 @@ test("a ship's three wounds are its own: the same for its id, not every ship's, 
   assert.equal(hulls.length, 2, 'near and far');
   for (const h of hulls) assert.deepEqual(at(h.material.userData.u.uWound.value), pick(7));
   mesh.userData.dispose();
+});
+
+test('a part on its host’s left is wounded where its mirror image is torn', () => {
+  const scrap = planShip(createRng(3), 'scrap'), made = (mirrored) => buildShipMesh(scrap, PALETTE, { mirrored, seed: 4 }).userData.wounds;
+  assert.deepEqual(at(made(true)), at(made(false)).map(([x, y, z]) => [-x, y, z]));
 });
 
 test('what a ship carries is told from its hull, and none of it is taken for a spent round', () => {

@@ -245,8 +245,8 @@ Approved with the design; each pick below stands.
 | Module | What it holds |
 |---|---|
 | `src/render/kitflames.js` | `flameMesh(...).userData.glow(wide, back)`: how wide the glow is, and how far it stands behind the ship (0 at its nozzles, 1 a radius behind); `flameReach` takes both into its sphere |
-| `src/gen/shipkit/raiderparts.js`, `raiders.js` | the mockup's drawings, moved: `drawRaider(kit, { role, side, abreast })`, `RAIDER_ROLES` |
-| `src/render/kitbuild.js` | `raiderOf(plan, builder)`, `raiderSpec(role, side, { abreast, growth })`, `wantRaiders(groups, holder)`: a shape is built once, near and far, and shared |
+| `src/gen/shipkit/raiderparts.js`, `raiders.js` | the mockup's drawings, moved: `drawRaider(kit, { role, side, alt })`, `RAIDER_ROLES` |
+| `src/render/kitbuild.js` | `raiderOf(plan, builder)`, `raiderSpec(role, side, { alt, growth })`, `wantRaiders(groups, holder)`: a shape is built once, near and far, and shared |
 | `src/render/raiderlook.js` | paint, fill, rings, and how the edge, lamps and glow rise with distance |
 | `src/render/raidersahead.js` | `raidersAhead(sim, opened)`: every raider a sector is known to bring |
 | `src/render/raidertells.js` | what each role's moving parts show, read off its `ai` |
@@ -261,7 +261,6 @@ What differs from the design:
 - **A gunboat with its deck turrets abreast** has a wider Compact deck; a belly turret turns the way the sim turns it, which the mockup had mirrored.
 - **The far version comes in by size on screen** (80 pixels across, as your ships'), not at 120 off: on a screen 1,440 pixels high a dart's from about 50 off, a gunboat's from about 140.
 - **A fusion has four lumps**, not your ships' seven, and none on a moving part.
-- The old raider frames' drawing stays for group 2, which still uses it.
 
 What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after):
 
@@ -272,3 +271,60 @@ What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after):
 | A fleet battle (`battle`) | 5.9 → 5.6 ms | 1.8 → 1.4 ms | 252 → 160 |
 
 Drawing the battle takes the page 8.1 million instructions a frame, from 12.8 (`drawcost`). The jump loses no more frames than before (`jumpframes`); the jump into a run's first battle has one frame of about 85 ms under the flash, with these looks or without.
+
+### Step 4: the odd ones
+
+| Module | What it holds |
+|---|---|
+| `src/gen/shipkit/oddraiders.js` | the mockup's drawings, moved: the nine, and the four parts they carry as drawings of their own (`buzzblade`, `aegisring`, `tetherarm`, `scrap`) |
+| `src/gen/shipkit/kit.js` | `turned(map, draw)`: a part drawn in one frame put down in another |
+| `src/gen/shipkit/raiders.js` | `CARRIED`, `buildersFor(role)`, `layoutsOf(role)`: which parts, builders and layouts a role has, so all of them are built in the jump |
+| `src/render/raiderlook.js` | the mine tender's own lift and edge (`moored`) |
+| `src/render/raidertells.js` | what each one's moving parts show, read off its `ai` |
+| `tests/tools/raiderlooks.mjs` | the odd ones too, and `--seen`: how far each stands out, and how light its hull is, against another checkout |
+
+What differs from the design:
+
+- **What the sim breaks off a ship is a ship of its own**, as it was: the saw, the ring, the arms and the plates are drawn on the
+  mounts the sim has them on, one draw each. The Aegis's ring turns as the sim turns it.
+- **A buzzsaw comes with its saw flat or on edge**, for every builder, as the sim picks it; the design gave each builder
+  one of the two. Its saw's hub is lit, so its wind-up still shows from ahead.
+- **A Tether's arms reach further ahead** than drawn in the design: they are where they are hit.
+- **A Reaver's claw folds back along its keel** at rest; as drawn in the design it stood through its nose.
+- **A Compact's or a rogue courier's load and a tender's wheel come round one place for each mine**, in the second before it drops.
+- **A scavenger's mouth glows with what it has chewed**, as it did, not with its engines.
+- **The Aegis's, the Tether's and the courier's glow far off is a little stronger** than in the design, which had measured today's
+  Aegis and Tether without the parts they carry.
+- **Your capital's rescue shuttle** is a Compact or Hegemony courier in your own paint, as it was, so it has the new look too.
+- The saw, ring, arms and plates are not grown over by the Bloom.
+
+The old raider frames' drawing is gone: their nozzle, plate and ring paints, their engine colour and their elite tells in
+`ships.js`. Their plans stay for the sim, and so do the glow sprite, the nozzle discs and `hardware.js`'s barrels, which the freighters,
+the bosses and your ships' plans still use.
+
+How easily each is found, against main (`raiderlooks --seen`: the light it adds, at 300 and at 600 off, on black space, a nebula and a rock):
+
+| | Times today's light | Half its hull over L*, at 300 | Near black, at 300 |
+|---|---|---|---|
+| Shield drone | 1.1 to 2.3 | 58 → 63 | 4% → 1% |
+| Pulse drone | 1.0 to 2.5 | 44 → 42 | 17% → 6% |
+| Scavenger | 1.2 to 2.1 | 30 → 47 | 27% → 4% |
+| Buzzsaw | 1.2 to 2.6 | 34 → 67 | 19% → 1% |
+| Courier | 1.0 to 1.4 | 70 → 64 | 11% → 1% |
+| Aegis | 1.0 to 1.6 | 79 → 78 | 0% → 0% |
+| Tether | 1.0 to 1.5 | 36 → 64 | 16% → 0% |
+| Reaver | 1.1 to 2.3 | 13 → 37 | 45% → 4% |
+| Mine tender | 2.2 to 3.2 on black, 0.66 to 0.81 on a nebula or a rock, over 1,000 lit pixels at 600 | 4 → 42 | 69% → 4% |
+
+What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after):
+
+| | High | Low | Draws, High |
+|---|---|---|---|
+| A full field of them 45 to 75 off (`gpuframe` `odd`) | 5.8 → 5.7 ms | 1.3 → 1.1 ms | 143 → 69 |
+| The same four times as far (`oddfar`) | 5.9 → 5.8 ms | 1.3 → 1.2 ms | 142 → 68 |
+| The common fighters (`raiders`) | 6.0 → 6.0 ms | 1.2 → 1.2 ms | 64 → 64 |
+| A fleet battle (`battle`) | 6.0 → 5.9 ms | 1.5 → 1.5 ms | 160 → 160 |
+
+Drawing the field takes the page 5.4 million instructions a frame, from 6.5 (`drawcost`). Over ten jumps the
+longest seen frame was 83 ms and 29 frames were lost, against 250 ms and 69 on main (`jumpframes`): no worse. Main's went first on a
+busy machine, so the difference is not all these looks'.

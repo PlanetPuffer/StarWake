@@ -315,6 +315,14 @@ export function createKit({ fine = true } = {}) {
     here = out;
   }
 
+  /** `draw()` with every point it puts down taken through `map`, a turn and a shift: a piece drawn one way and stood another. What moves in it moves about the ship's axes still, and its two sides as one. */
+  function turned(map, draw) {
+    const out = here;
+    here = (p) => (out ? out(map(p)) : map(p));
+    draw();
+    here = out;
+  }
+
   /** `draw()` with all it puts down carrying number `n` (from 1; 0 is none) in the geometry's `round`, for whoever draws the hull to read (gen/warships/fittings.js). */
   function tag(n, draw) {
     const over = round;
@@ -367,7 +375,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, tag, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, turned, tag, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

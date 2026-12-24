@@ -118,26 +118,28 @@ const YOURS = (design, far) => `
   if (!sw.sim.home) throw new Error('no capital of yours');
   ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
 
-/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip). */
-const PILOTS = (seeds) => SPACE('belt', 1, `{
+/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip), every ship with `hull` of its hull left, `far` times as far off. */
+const PILOTS = (seeds, { hull = 1, far = 1 } = {}) => SPACE('belt', 1, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
   if (!pilot) throw new Error('no pilot to fly them');
   s.killAllEnemies();
   const pose = ${JSON.stringify(seeds)}.map((seed, i) => {
-    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
+    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).multiplyScalar(${far}).applyQuaternion(f.quaternion).add(f.position);
     const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
     return [e, at];
   });
-  for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
+  for (let step = 0; step < 90; step++) { for (const { dmg } of [s.player, ...pose.map(([e]) => e)]) { dmg.hull = dmg.hullMax * ${hull}; if (${hull} < 1) dmg.shield = 0; } for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
-/** You and a full field of the common fighters ahead of you, every kind that flies in space, the sides that build them in turn: the nearest 45 off, times `far`. */
-const RAIDERS = (far) => SPACE('belt', 4, `{
+const COMMON = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'];
+const ODD = ['shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', 'aegis', 'tether', 'reaver'];
+/** You and a full field of raiders ahead of you, the kinds of `roles` that fly in space, by the sides that build them in turn: the nearest 45 off, times `far`. */
+const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor;
   s.killAllEnemies();
-  const roles = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'], pose = [];
+  const roles = ${JSON.stringify(roles)}, own = { aegis: 'compact', tether: 'hegemony', reaver: 'rogue' }, pose = [];
   for (let i = 0; ; i++) {
     const at = new V((i % 4) * 18 - 27, Math.floor(i / 4) * 18 - 9, -(45 + ((i * 3) % 4) * 10)).multiplyScalar(${far}).applyQuaternion(f.quaternion).add(f.position);
-    const e = s.spawnEnemy(roles[i % 7], at.clone(), f.quaternion.clone(), 100 + i, { side: ['compact', 'hegemony', 'rogue'][i % 3] });
+    const e = s.spawnEnemy(roles[i % roles.length], at.clone(), f.quaternion.clone(), 100 + i, { side: own[roles[i % roles.length]] ?? ['compact', 'hegemony', 'rogue'][i % 3] });
     if (!e) break; // the field is full
     pose.push([e, at]);
   }
@@ -192,6 +194,8 @@ export const SCENES = {
     }`,
   raiders: RAIDERS(1),
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
+  odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
+  oddfar: RAIDERS(4, ODD),
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
     sw.progress.fleet.shepherd = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, hangar: 5 }, secondarySlots: 1, moduleSlots: 1 };
     sw.run.ship = 'shepherd';
@@ -305,6 +309,8 @@ export const SCENES = {
   }`),
   ships: PILOTS([2, 20, 25, 37, 48, 50, 51, 52]), // Wayfarers
   shipsmix: PILOTS([1, 3, 6, 9, 7, 14, 0, 4]), // two Gunships, two Tenders, two Mattocks, a Nightjar, an Interceptor
+  shipshurt: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { hull: 0.08 }), // the same, all nearly gone: torn, burning and smoking
+  shipsfar: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { far: 2.6 }), // the same, about as far off as they take their far version (playership.js FAR_UNDER)
   ovarch: OVARCH(290),
   ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
   ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen

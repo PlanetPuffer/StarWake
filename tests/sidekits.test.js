@@ -232,7 +232,6 @@ test("each side's paint: its own hull, trim and engines; its lights and rim its 
   const rogue = pickSidePalette(createRng(0), 'rogue', 'dart');
   assert.equal(rogue.mark, 0xe0242c, 'red bounty rings');
   assert.equal(rogue.patch, 0xdcd8cc, 'its replaced panels in Compact ivory');
-  assert.equal(rogue.scrap, 0x565d68, 'its bolted-on plates in Hegemony graphite');
   const hue = (hex) => { const [r, g, b] = [hex >> 16, (hex >> 8) & 255, hex & 255], most = Math.max(r, g, b); return (60 * (g - b)) / (most - Math.min(r, g, b)); }; // of a warm colour, in degrees
   for (const accent of paints.hegemony.accent) for (const lamp of ['dart', 'rammer']) assert.ok(Math.abs(hue(accent) - hue(typeColor(lamp).hex)) > 9, `its orange ${accent.toString(16)} reads as a ${lamp}'s lamps`);
   const hues = new Set(Array.from({ length: 20 }, (_, s) => pickSidePalette(createRng(s), 'hegemony', 'dart').body));

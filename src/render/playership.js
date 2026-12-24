@@ -49,10 +49,11 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
 /**
  * The plan's ship as the game draws it. One that may be small on screen (`far`: any but your own, and those in the dock)
  * has a far version too, and is never built all at once: what is not kept yet is asked for, and it takes each version up
- * as it is built (`lod`), drawn as nothing until its first. `builder`: who built a raider whose plan does not say. `seed`:
- * which ship of its design it is, for where it is wounded.
+ * as it is built (`lod`), drawn as nothing until its first. `builder`: who built a raider whose plan does not say;
+ * `mirrored`: a part on its host's left, its right one's mirror image; `seed`: which
+ * ship of its design it is, for where it is wounded.
  */
-export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, seed = 0 } = {}) {
+export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false, seed = 0 } = {}) {
   const spec = specOf(plan, builder), scale = kitScale(plan);
   const role = raiderOf(plan)?.role ?? null, raider = role && raiderLook(plan, palette);
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
@@ -61,7 +62,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
-  model.scale.setScalar(scale);
+  model.scale.set(mirrored ? -scale : scale, scale, scale);
   group.add(model);
   const variants = {}; // 'near' and 'far', once built
   let shown = null, bands = null;
@@ -185,7 +186,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       t.kick = full > 0 ? kick / full : 0;
     },
     /** Where it is wounded, in the plan's units, or null while no version of it is built. */
-    get wounds() { return wounds && (worldWounds ??= wounds.map((w) => w.clone().multiplyScalar(scale))); },
+    get wounds() { return wounds && (worldWounds ??= wounds.map((w) => w.clone().multiply(model.scale))); },
     /** Its hull as badly hurt as `want` (damagelook.js hurtOf), `dt` on: a new hurt tears open and one mended closes; the first time it is told, at once. */
     setHurt(want, dt) {
       const by = (want - (hurt ?? want)) * (1 - Math.exp(-dt / (want > hurt ? TEARS : MENDS)));
