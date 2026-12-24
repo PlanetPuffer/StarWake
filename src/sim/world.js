@@ -41,6 +41,7 @@ import { createDamageable, applyDamage, loseHull, stepDamageable } from './damag
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
 import { openTubes } from './dreadnought.js';
+import { createFall, fallHulks, rideHulk, stepFall } from './breakup.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
@@ -828,6 +829,7 @@ export function createSim({
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
   // and gone after a while.
   const wreckHulks = [];
+  let falling = null; // the warship falling apart, and its fall (see fallApart)
   const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
   // one is not, striking what it reaches instead (see stepDebrisField).
@@ -1180,6 +1182,7 @@ export function createSim({
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
+    bossComing: sector?.boss ?? null, // the role of the boss the sector ends on, for the view to make its hull ahead
     boss: null,         // the live boss, while one flies
     // Your side's capital as your wing's berth, in a squadron sector (see standYourCapital) and in a fleet battle (see
     // berthAt): `{ cap, fleet (a battle's, else null), cover (its turrets, each `{ pos, up, wait }` in its frame), stowed
@@ -4775,6 +4778,7 @@ export function createSim({
    */
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
+    if (ship.plan.breaks) return { ...fallApart(ship), quaternion: f.quaternion.clone(), velocity };
     const kind = wreckClass(ship, !terrain), stays = battle !== null && kind === 'big';
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
     const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, stays ? 0 : WRECK_HULKS[kind]);
@@ -4789,11 +4793,30 @@ export function createSim({
       cell.hulk.whole = cells; // one ship's wreck: one thing to a close call
       wreckHulks.push(cell.hulk);
     }
+    crowdWrecks();
+    if (keep.length) rebuildObstacleGrid();
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays };
+  }
+
+  /** Past MAX_WRECK_HULKS hulks the oldest go. */
+  function crowdWrecks() {
     const fading = wreckHulks.filter((w) => !w.claimed); // a hulk the Bloom is claiming lasts its creep (see beginClaim)
     const over = wreckHulks.length - MAX_WRECK_HULKS;
     for (let i = 0; i < Math.min(over, fading.length); i++) fading[i].life = Math.min(fading[i].life, HULK_FADE);
-    if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells, stays };
+  }
+
+  /** Warship `ship` begins to fall apart (see breakup.js), its pieces solid: its `fall`, and no chunks. */
+  function fallApart(ship) {
+    const fall = createFall(ship, sim.time, wreckRng), ships = shipsHere().filter((s) => s.alive && s.mount?.host !== ship);
+    const hulks = fallHulks(ship, fall, (pos, radius) => !ships.some((s) => pos.distanceTo(s.flight.position) < radius + s.radius * COLLIDE_SCALE));
+    for (const h of hulks) {
+      h.whole = hulks; // one ship's wreck: one thing to a close call
+      wreckHulks.push(h);
+    }
+    crowdWrecks();
+    rebuildObstacleGrid();
+    falling = { ship, fall };
+    return { cells: [], stays: false, fall };
   }
 
   // Wrecks waking (the creature expansion, §1; see wake.js). A ship that dies where the Bloom is, while a wave is
@@ -4909,9 +4932,10 @@ export function createSim({
 
   /**
    * The wreck hulks a step on: drifting, slowing by HULK_DRAG, their spheres shrinking over their last HULK_FADE, gone
-   * at none left; the obstacle grid follows them while any last (see step).
+   * at none left; a warship's ride its pieces, its blasts going off as it falls (see breakup.js); the obstacle grid follows them while any last (see step).
    */
   function stepWrecks(dt) {
+    if (falling && !stepFall(falling.ship, falling.fall, sim.time, (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: falling.ship.role }))) falling = null;
     if (!wreckHulks.length) return;
     const drag = Math.exp(-HULK_DRAG * dt);
     for (let i = wreckHulks.length - 1; i >= 0; i--) {
@@ -4922,8 +4946,11 @@ export function createSim({
         wreckHulks.splice(i, 1);
         continue;
       }
-      h.pos.addScaledVector(h.vel, dt);
-      h.vel.multiplyScalar(drag);
+      if (h.piece) rideHulk(h, sim.time, dt);
+      else {
+        h.pos.addScaledVector(h.vel, dt);
+        h.vel.multiplyScalar(drag);
+      }
       h.radius = hulkRadius(h);
     }
     gridMoved = true;
@@ -5051,7 +5078,7 @@ export function createSim({
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
     });
-    for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern
+    if (!boss.plan.breaks) for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern; a warship's go off as it falls
       const at = new Vector3(0, 0, z * boss.radius);
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }

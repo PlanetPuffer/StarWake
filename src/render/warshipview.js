@@ -1,0 +1,218 @@
+// The warships that fly as bosses, in play (docs/superpowers/specs/2026-12-24-warship-bosses-design.md): each drawn whole
+// (warship.js), its parts only places on it. What the sim's parts do shows on its fittings: a gun aims, its lamps light
+// before its side fires, a rack's lids open, the beam's coils light; a part that is lost burns, a slab and the prow fall
+// away, its hull opens as it is worn down, and dying it breaks where the sim has it break (sim/breakup.js). A hull takes
+// long to make, so it is made in slices from the jump into a sector that ends on one (`want`, `make`); one called before
+// that is drawn once it is made.
+import * as THREE from 'three';
+import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
+import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
+import { FALLS, piecePose } from '../sim/breakup.js';
+import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
+import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
+import { HARD_GLOW, SEAL_GLOW } from './ships.js';
+import { createWarship, makeShapes, shapeMade, wantShape } from './warship.js';
+import { createWreckFire } from './wreckfire.js';
+
+/** Each warship boss's designs by form, and its holder's paints. */
+const WARSHIPS = { dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS } };
+const MOST_FIRE = 260;       // tongues and trails: two of them burning from end to end
+const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
+const WORN = [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]]; // its hull opens as it falls to these shares
+const FALLEN = 16, FADE = 2; // what falls off it drifts this long (s), shrinking away over its last this long…
+const AWAY = [6, 9], TUMBLE = [0.12, 0.35]; // …going out from its side this fast (u/s), turning this fast (radians a second)
+const TINY = 1e-6;           // a hull made ahead is drawn this small for a frame, so it is on the graphics card before it is met
+
+const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
+const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _way = new THREE.Vector3();
+
+/** What a part's place on a warship answers to, as a drawn ship does: it draws nothing of its own. */
+const PLACE = Object.freeze({ setEngines() {}, setGlow() {}, setPivot() {}, setPivotGlow() {}, setBrace() {}, setHeat() {}, setCloak() {}, dispose() {} });
+/** The place of a warship's part, for a shield's flash or a gun's to sit on. */
+export function warshipPart() {
+  const pose = new THREE.Object3D();
+  pose.userData = { ...PLACE };
+  return pose;
+}
+
+/** Whether `ship` is drawn as a warship, and whether it is a part of one. */
+export const isWarship = (ship) => Boolean(ship.plan.warship);
+export const onWarship = (ship) => Boolean(ship.mount?.host.plan.warship);
+
+/** Set `state`, a gun fitting's, as `pivot` of the sim's part there stands: a great gun's rest is out of its side, and one under the hull is upside down. */
+export function aimed(fitting, { yaw, pitch }, state) {
+  const over = fitting.kind === 'turret' && fitting.normal[1] < 0 ? -1 : 1;
+  state.yaw = (fitting.kind === 'gun' ? fitting.yaw : 0) + over * yaw;
+  state.pitch = over * pitch;
+}
+
+/** The warships under `group`, blasting through `effects`, lit by the star at `sun`. See the top of this file. */
+export function createWarshipViews(group, sun) {
+  const views = new Map(), wrecks = [], loose = [], fires = [];
+  const fire = createWreckFire(group, MOST_FIRE, sun);
+  let spare = null; // the one that is coming, made ahead: `{ design, side, ship, shown }`
+
+  const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
+  const designOf = (role, fit) => WARSHIPS[role].designs[fit];
+
+  /** View `v`'s hull, now that its shape is made: the one made ahead, if it is that one. */
+  function dress(v) {
+    const { role, side } = v.host;
+    if (spare?.ship && spare.design === v.design && spare.side === side) {
+      v.ship = spare.ship;
+      v.ship.object.scale.setScalar(v.design.unit);
+      v.ship.object.visible = true;
+      spare = null;
+    } else v.ship = build(role, v.design, side);
+    v.mesh.add(v.ship.object);
+    v.rows = v.host.parts.map((part, i) => ({ part, fitting: v.design.fittings[i], state: v.ship.fittings[v.design.fittings[i].name], open: 0 }));
+    for (const { part, fitting, state } of v.rows) if (!part.alive && !state.gone && fitting.wound) v.ship.hurt(fitting.name);
+  }
+
+  /** What `v` loses of fitting `name`: thrown off it, going out along `out` of its own frame. */
+  function throwOff(v, name, out) {
+    const { object, at, dispose } = v.ship.throwOff(name), { position, quaternion } = v.mesh;
+    object.quaternion.copy(quaternion);
+    object.position.copy(at).applyQuaternion(quaternion).add(position);
+    group.add(object);
+    const vel = _way.set(...out).setLength(range(AWAY)).applyQuaternion(quaternion).add(v.host.flight.velocity).clone();
+    const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() + 0.5).normalize().applyQuaternion(quaternion);
+    loose.push({ object, dispose, vel, axis, spin: range(TUMBLE) * (Math.random() < 0.5 ? -1 : 1), left: FALLEN, scale: object.scale.x });
+  }
+
+  /** The state of `row`'s fitting this frame. */
+  function work({ part, fitting, state }, v, time, dt, recoil) {
+    const { host } = v;
+    if (part.pivots.length) {
+      aimed(fitting, part.pivots[0], state);
+      state.kick = recoil(time - part.pivots[0].fired);
+    }
+    if (fitting.kind === 'gun') state.heat = gunWarning(part, time);
+    else if (fitting.kind === 'rack') {
+      const left = Number.isFinite(phaseOf(host).salvo) ? host.ai.salvo : Infinity;
+      state.heat = Math.min(1, Math.max(0, 1 - left / RACK_TELL));
+      state.open = left < OPENS ? Math.min(1, state.open + dt / OPENS) : Math.max(0, state.open - dt / SHUTS);
+    } else if (fitting.kind === 'core') {
+      const { beam } = host.ai;
+      state.heat = beam.mode === 'idle' ? Math.max(0, state.heat - dt / SHUTS) : beam.mode === 'charge' ? beam.charge : 1;
+    }
+  }
+
+  return {
+    /** The hull boss `role` of `side` comes in at `curve` is to be made, and kept ready; nothing for a boss that is no warship. */
+    want(role, curve, side) {
+      if (!WARSHIPS[role]) return;
+      const design = designOf(role, bossForm(role, curve).fit);
+      wantShape(design);
+      spare = { role, design, side, ship: null, shown: 0 };
+    },
+    /** Get on with the hulls wanted for about `ms`; whether there is more to do. */
+    make(ms) {
+      const more = makeShapes(ms);
+      if (spare && !spare.ship && shapeMade(spare.design)) {
+        spare.ship = build(spare.role, spare.design, spare.side);
+        spare.ship.object.scale.setScalar(TINY);
+        spare.ship.hull.frustumCulled = spare.ship.flame.frustumCulled = false;
+        group.add(spare.ship.object);
+      }
+      return more;
+    },
+    /** Warship `ship`, come into the sector: what stands for it in the scene, as a drawn ship does. */
+    add(ship) {
+      const mesh = new THREE.Group(), design = designOf(ship.role, ship.plan.warship), v = { host: ship, mesh, design, ship: null, rows: [], bare: false, worn: 0 };
+      mesh.name = design.id;
+      mesh.userData = {
+        ...PLACE,
+        setEngines: (l) => v.ship?.flame.userData.set(l * design.look.flame.burn),
+        setBrace: (level, sealed = false, flash = 1) => v.ship?.brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash),
+        dispose() { views.delete(ship.id); v.ship?.dispose(); },
+      };
+      views.set(ship.id, v);
+      wantShape(design);
+      if (shapeMade(design)) dress(v);
+      return mesh;
+    },
+    /** Its part `part` is lost: a slab falls away, anything else burns where it stood. */
+    lost(part) {
+      const v = views.get(part.mount.host.id), row = v?.rows.find((r) => r.part === part);
+      if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound) return;
+      if (row.fitting.kind === 'slab') throwOff(v, row.fitting.name, row.fitting.normal);
+      else v.ship.hurt(row.fitting.name);
+    },
+    /** Warship `id` is down, in `fall` (sim/breakup.js): it is drawn from here as that falls. */
+    fell(id, fall) {
+      const v = views.get(id);
+      views.delete(id);
+      if (!v?.ship) return;
+      v.ship.flame.visible = false;
+      v.ship.brace.setScalar(0);
+      group.add(v.ship.object);
+      wrecks.push({ ship: v.ship, fall, pieces: null });
+      v.ship = null; // no more its mesh's to dispose of
+    },
+    /** A frame on, once every ship stands where it is drawn: `time` the sim's, and `recoil(age)` a barrel's (actors.js). */
+    update(dt, time, seconds, quality, recoil) {
+      fires.length = 0;
+      if (spare?.ship && spare.shown++ > 1) spare.ship.object.visible = false;
+      for (const v of views.values()) {
+        if (!v.ship) {
+          if (!shapeMade(v.design)) continue;
+          dress(v);
+        }
+        const { host, ship } = v, share = host.dmg.hull / host.dmg.hullMax;
+        for (const row of v.rows) if (row.part.alive) work(row, v, time, dt, recoil);
+        if (!v.bare && host.phase === BOSS_PHASES[host.role].length) {
+          v.bare = true;
+          for (const f of v.design.fittings) if (f.kind === 'prow') throwOff(v, f.name, [f.normal[0], 0.15, -0.5]);
+        }
+        for (; v.worn < WORN.length && share <= WORN[v.worn][1]; v.worn++) ship.hurt(WORN[v.worn][0]);
+        ship.pose();
+        ship.update(dt);
+        fires.push(...ship.fires);
+      }
+      for (let i = loose.length - 1; i >= 0; i--) {
+        const l = loose[i];
+        l.left -= dt;
+        if (l.left <= 0) {
+          l.dispose();
+          loose.splice(i, 1);
+          continue;
+        }
+        l.object.position.addScaledVector(l.vel, dt);
+        l.object.quaternion.premultiply(_q.setFromAxisAngle(l.axis, l.spin * dt));
+        l.object.scale.setScalar(l.scale * Math.min(1, l.left / FADE));
+      }
+      for (let i = wrecks.length - 1; i >= 0; i--) {
+        const { ship, fall } = wrecks[i], left = fall.time + HULK_LIFE.big - time;
+        if (left <= 0) {
+          ship.dispose();
+          wrecks.splice(i, 1);
+          continue;
+        }
+        if (time < fall.time + FALLS) {
+          piecePose(fall, 0, time, _p, ship.object.quaternion);
+          ship.object.position.copy(fall.pieces[0].center).applyQuaternion(ship.object.quaternion).negate().add(_p);
+        } else {
+          if (!wrecks[i].pieces) {
+            wrecks[i].pieces = ship.breakUp();
+            for (const p of wrecks[i].pieces) group.add(p.object);
+          }
+          wrecks[i].pieces.forEach(({ object, at }, n) => {
+            piecePose(fall, n, time, _p, object.quaternion);
+            object.position.copy(at).sub(fall.pieces[n].center).applyQuaternion(object.quaternion).add(_p);
+            object.scale.setScalar(ship.design.unit * Math.min(1, left / HULK_FADE));
+          });
+        }
+        ship.update(dt);
+        if (left > HULK_FADE) fires.push(...ship.fires);
+      }
+      fire.sync(fires, seconds, quality);
+    },
+    dispose() {
+      for (const l of loose) l.dispose();
+      for (const w of wrecks) w.ship.dispose();
+      spare?.ship?.dispose();
+      fire.dispose();
+    },
+  };
+}

@@ -2854,7 +2854,7 @@ export const planWarshipPart = (rng, kind, radius) => finishPlan(rng, kind, WARS
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils, lifted, warship, bared } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils, lifted, warship, bared, breaks } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2895,6 +2895,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(boxes && { boxes: boxes.map(boxed) }),
     ...(bared && { bared: bared.map(boxed) }),
     ...(warship && { warship }),
+    ...(breaks && { breaks: breaks.map(({ center, spheres }) => ({ center: scale3(center, s), spheres: spheres.map((b) => b.map((v) => v * s)) })) }),
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),

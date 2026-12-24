@@ -34,8 +34,8 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
-const HARD_GLOW = new THREE.Color(1.5, 0.62, 0.16); // a boss's seams as its hull hardens: hot metal…
-const SEAL_GLOW = new THREE.Color(1.3, 1.7, 2.1);   // …and white-hot while it is sealed
+export const HARD_GLOW = new THREE.Color(1.5, 0.62, 0.16); // a boss's seams as its hull hardens: hot metal…
+export const SEAL_GLOW = new THREE.Color(1.3, 1.7, 2.1);   // …and white-hot while it is sealed
 export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
 // A surface's required ground target's beacon: a soft glow on its top in the HUD's enemy colour (--danger), pulsing
 // slowly, so it stands out from scenery, props and its optional guards at a distance (the ground sites design, §1).

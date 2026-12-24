@@ -58,7 +58,7 @@ void main() {
   }
   if (part > -0.5) carry(movedAt, movedNormal);`;
 const FRAGMENT = `
-uniform float uFill, uFire, uWindow, uLamp, uTime; uniform vec3 uRim;
+uniform float uFill, uFire, uWindow, uLamp, uTime; uniform vec3 uRim, uBrace;
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat;
 ${WEAR_GLSL}
 void main() {`;
@@ -108,6 +108,7 @@ function patch(shader) {
           vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
           totalEmissiveRadiance += mix(vec3(0.008, 0.012, 0.018), vec3(0.05, 0.075, 0.095), smoothstep(-0.1, 0.75, back.y)) * (0.4 + 0.8 * pow(max(0.0, 1.0 - facing), 2.0));
         } else totalEmissiveRadiance += paint * uFill * mix(vLit, 1.0, 0.25) * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5) * (1.0 - burnt);
+        if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)) * vFinish.z * (1.0 - bare); // as any boss's hull braces (ships.js rimPatch)
       }`)
     .replace('#include <aomap_fragment>', 'if (vGlow < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }
@@ -352,7 +353,7 @@ export function createWarship(design, { paints = {} } = {}) {
   const u = {
     ...moves.uniforms, uDial: { value: fours(DIALS) }, uWound: { value: fours(SITES) }, uUnit: { value: unit }, // a wound's place and reach, 0 for none
     uPaint: { value: SLOTS.map((s) => color(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
-    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uTime: { value: 0 },
+    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 },
   };
   const object = new THREE.Group(), hull = new THREE.Mesh(shape.geometry, materialOf(u));
   const flame = flameMesh(shape.flames, paints.fire ?? look.flame.color, look.flame.radius / unit, look.flame.long / unit, moves);
@@ -395,6 +396,7 @@ export function createWarship(design, { paints = {} } = {}) {
 
   return {
     design, object, hull, flame, fittings, pose, fires,
+    brace: u.uBrace.value, // the light in its seams as its hull braces
     throwOff(name) {
       const i = design.fittings.findIndex((f) => f.name === name), whole = u.uDial.value.map((d) => d.clone());
       const geometry = pieceOf(shape, name, (v) => act.getX(v) === i && act.getY(v) === WHEN.whole);

@@ -11,8 +11,10 @@ const CLEAR = 260;    // …until it is this far off again, or for…
 const SLOW_TURN = 0.5; // a boss that turns slower than this (radians a second) never brings a turned-away guard round itself
 const FACING = 0.1;   // a guard is turned away with the line to it further off the guard's outward way than this (the cosine): it is flown round to…
 const FACING_OWN = { dreadnought: 0.35 }; // …sooner on a hull whose own gun deck hides its guards from above
-const FACED = 0.6;    // …until it is this near it
-const ROUND = 140;    // …flying round the hull this far off it
+const FACED = 0.6;    // …until it is this near it…
+const FACED_OWN = { dreadnought: 0.5 }; // …or this near, on a hull whose slabs lean out over it
+const ROUND = 140;    // …flying round the hull this far off it…
+const ROUND_OWN = { dreadnought: 260 }; // …wider round one four times as long as it is across
 const BREAK = 2.5;    // …this long; it then stays on its mark at least…
 const PRESS = 4;      // …this long, however near
 const STALE = 3;      // firing this long with nothing off its mark (a ringfort's rings in the way, or the hull a guard is behind), it breaks round too
@@ -86,7 +88,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     return out.copy(_best);
   }
 
-  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, or with none left its weak point once that is bare, else its hull. */
+  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, or with none left its weak point once that is bare and before it, else its hull. */
   function targetOf(sim, boss, guards) {
     const from = sim.player.flight.position;
     let best = null, near = Infinity;
@@ -97,7 +99,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
     if (best) return best;
     if (guards) for (const p of boss.parts) if (p.alive && p.role === 'plate') return p; // an ovarch's glands lie under its plates
-    if (guards) for (const p of boss.parts) if (p.alive && ai.ROLE_STATS[p.role].weak && !B.isShut(p)) return p;
+    if (guards) for (const p of boss.parts) if (p.alive && ai.ROLE_STATS[p.role].weak && !B.isShut(p) && facing(p, from) > (FACED_OWN[boss.role] ?? FACED)) return p;
     return boss;
   }
 
@@ -124,16 +126,31 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /** The hull and shield left on `boss` and its parts. */
   const standing = (boss) => boss.parts.reduce((n, p) => n + (p.alive ? p.dmg.hull + p.dmg.shield : 0), boss.dmg.hull + boss.dmg.shield);
 
+  /** How squarely `part` looks at `from`: the cosine of the line to it off its outward way. */
+  const facing = (part, from) => _to.copy(from).sub(part.flight.position).normalize().dot(part.mount.up);
+
   /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a leviathan brings its own round). */
   const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
-    && _to.copy(f.position).sub(part.flight.position).normalize().dot(part.mount.up) < (coming ? FACED : FACING_OWN[boss.role] ?? FACING);
+    && facing(part, f.position) < (coming ? FACED_OWN[boss.role] ?? FACED : FACING_OWN[boss.role] ?? FACING);
 
-  /** The way to a spot ROUND out from `part` along its outward way, kept off the hull by `gap` (into `out`). */
+  /** The way off `boss` at `from`, from the nearest of its solids (into `out`): off its middle, a hull far longer than it is wide would send the pilot aft. */
+  function offHull(boss, from, out) {
+    out.copy(from).sub(boss.flight.position);
+    let near = Infinity;
+    for (const s of boss.hull?.solids ?? []) {
+      const d = B.solidContact(boss, s, from, _best, near);
+      if (d < near) { near = d; out.copy(_best); }
+    }
+    return out.normalize();
+  }
+
+  /** The way to a spot well out from `part` along its outward way, kept off the hull by `gap` (into `out`). */
   function comeRound(boss, part, f, gap, out) {
-    out.copy(part.flight.position).addScaledVector(part.mount.up, ROUND).sub(f.position).normalize();
-    _to.copy(f.position).sub(boss.flight.position).normalize();
+    const round = ROUND_OWN[boss.role] ?? ROUND;
+    out.copy(part.flight.position).addScaledVector(part.mount.up, round).sub(f.position).normalize();
+    offHull(boss, f.position, _to);
     const inward = Math.min(0, out.dot(_to));
-    out.addScaledVector(_to, gap < ROUND ? 0.3 - inward : 0).normalize();
+    out.addScaledVector(_to, gap < round ? 0.3 - inward : 0).normalize();
     return out;
   }
 

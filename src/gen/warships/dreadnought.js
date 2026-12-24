@@ -27,6 +27,12 @@ export const FITS = Object.freeze([null, { guns: [0, 2, 4], slabs: 2 }, { guns: 
 const BODY = [[0, -9, -62, 28, 30, 62], [0, -9, 50, 31, 34, 62], [0, -8, 138, 27, 26, 38], [0, 12, 12, 53, 5, 140], [0, 26, 14, 19, 10, 138], [0, 48, 100, 14, 18, 34], [0, 68, 96, 11, 12, 18]];
 const SHUT = [[0, -3, -142, 28, 25, 22], [0, -3, -178, 20, 20, 18], [0, -3, -214, 11, 13, 20]];
 const BARE = [[0, -3, -136, 21, 19, 14], [0, -3, -168, 12, 19, 26], [0, -3, -201, 9, 9, 15]];
+// The pieces it falls into, bow first (sim/breakup.js): each its middle, and the spheres that stand for it.
+const BREAKS = [
+  { center: [0, -3, -130], spheres: [[0, -5, -185, 16], [0, -5, -145, 24], [0, -6, -98, 32]] },
+  { center: [0, 4, -9], spheres: [[0, -2, -40, 36], [0, -2, 10, 36]] },
+  { center: [0, 6, 118], spheres: [[0, -2, 70, 36], [0, -4, 118, 34], [0, -4, 160, 28], [0, 55, 98, 18]] },
+];
 const HALF = 217; // as far as it reaches from its middle
 
 const mirror = ([x, y, z], s) => [s * x, y, z];
@@ -286,6 +292,8 @@ const LOOK = { // one warm grey steel; only its stripe and its engines are its h
   paints: { body: 0x7d7b77, accent: 0x9c7a28, patch: 0x585857, dark: 0x2a2b2e, metal: 0x8c8a86, glass: 0x0a0d10, soot: 0x07080a, fire: 0xffc860, lamp: 0xffd9a0, flesh: 0x888888, vein: 0xffc880 },
   fill: 0.17, window: 0.9, lamp: 1.6, flame: { color: 0xffc860, long: 34, radius: 150, burn: 0.5 },
 };
+/** Its holder's own over those, by the side that flies it: a rogue's are as built. */
+export const DREADNOUGHT_PAINTS = freeze({ compact: { accent: 0x2f6db5, fire: 0x9fd8ff }, hegemony: { accent: 0x94683a, fire: 0xffb050 } });
 /** Its designs by form (1 to 3), as ARSENAL is one; `cuts`, where it breaks. */
 export const DREADNOUGHTS = freeze([null, 1, 2, 3].map((fit) => fit && {
   id: 'dreadnought', name: 'Dreadnought', unit: UNIT, length: 425, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, draw: (k, rig) => draw(k, rig, fit), look: LOOK,
@@ -303,7 +311,7 @@ export function dreadnoughtPlan(fit) {
   return {
     design: 'dreadnought', reach: HALF, warship: fit, mounts, guns, emitter: EMITTER,
     parts: [...BODY, ...SHUT].map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
-    boxes: [...BODY, ...SHUT], bared: [...BODY, ...BARE],
+    boxes: [...BODY, ...SHUT], bared: [...BODY, ...BARE], breaks: BREAKS,
     pivots: [{ at: guns[1], face: UP, up: [0, 0, 1], guns: guns.map((_, i) => i), yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0 }], // straight up out of its racks
     engines: SIDES.flatMap((s) => [5.5, -17.5].map((y) => [s * 12.5, y, 200, 9.8])),
   };
