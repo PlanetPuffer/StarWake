@@ -269,6 +269,42 @@ test('the waiting line is the weightier one, and three voice lines show at most'
   assert.deepEqual(voices(b), []);
 });
 
+const recording = (index = 2) => messageFor({ type: 'recording', index }, simOf());
+
+test("a recording is a voice of its own: its year and speaker, its words, 7 s, and the pilots' lines go on under it", () => {
+  const b = createBoard();
+  b.show(recording());
+  const [said] = b.voices[0].lines;
+  assert.deepEqual([said.name, said.recording], ['RECORDING · YEAR 31 · A GIRL, SIX YEARS OLD', true]);
+  assert.equal(said.text, 'Gran says she once walked so far she could not see a wall.\nI asked what was holding the air in. She went quiet.');
+  assert.equal(b.centre, null, 'never the centre');
+  for (const n of ['1', '2', '3', '4']) b.show(line(n));
+  assert.deepEqual(voices(b), [said.name, '2', '3', '4'], 'they make room for each other, never by it');
+  b.show(line('A', { talk: { id: 't' } }));
+  b.show(line('B', { talk: { id: 't' } }));
+  assert.deepEqual(voices(b), [said.name, '4', 'A', 'B']);
+  run(b, 5.1);
+  assert.deepEqual(voices(b), [said.name]);
+  run(b, 2);
+  assert.deepEqual(voices(b), []);
+});
+
+test("short of room the log gives up news, then the older voices, a recording for the pilots' newest line, never the last", () => {
+  const b = createBoard();
+  b.show(line('1'));
+  b.show(recording());
+  b.show(line('2'));
+  say(b, { type: 'rogueRaid' });
+  const left = [];
+  while (b.trim()) left.push([news(b).length, ...b.voices.map((v) => (v.recording ? 'recording' : v.lines[0].name))]);
+  assert.deepEqual(left, [[0, '1', 'recording', '2'], [0, 'recording', '2'], [0, '2']], 'what a mate says now is never lost to one');
+  const older = createBoard();
+  older.show(line('1'));
+  older.show(recording());
+  while (older.trim()) { /* until it will not */ }
+  assert.deepEqual(older.voices.map((v) => Boolean(v.recording)), [true], 'the newest of the two');
+});
+
 test("a space event's one line is not lost behind an exchange: it waits, and nothing lighter takes its place", () => {
   const b = createBoard();
   b.show(line('A', { talk: { id: 't' } }));

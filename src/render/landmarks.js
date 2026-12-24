@@ -1,4 +1,4 @@
-// The landmark on screen: one flat-shaded, vertex-coloured mesh drawn from the sim's own plan (see gen/landmarks.js).
+// The landmark on screen, drawn from the sim's own plan (see gen/landmarks.js): one flat-shaded, vertex-coloured mesh, or a relic (relics.js).
 // A bar is an eight-sided bar inside its spheres, each end closed by the dome of its end sphere: the bar's end is
 // drawn at that dome's rim, where the sphere crosses the end face, so the two share their corners; a ball is a ball; a wreck is the space hulks' own hull. So what is drawn is what the
 // sim meets, but for a helipad: a disc on the deck, too thin for spheres, drawn and not solid.
@@ -8,6 +8,7 @@ import { barSpheres } from '../gen/landmarks.js';
 import { hulkGeometry } from './wrecks.js';
 import { paint } from './sites.js';
 import { radialFog } from './fog.js';
+import { createRelic } from './relics.js';
 
 const SIDES = 8;
 const PAD_THICK = 1.2; // a helipad's disc is this thick…
@@ -68,6 +69,11 @@ export function landmarkGeometry(landmark, look = null) {
 
 /** The landmark of `sim` (on a surface) under `root`, a city's in `look`: `paint(look)` repaints it, `dispose()` takes it away and frees it. */
 export function createLandmark(sim, root, look = null) {
+  if (sim.landmark.relic) {
+    const relic = createRelic(sim.landmark);
+    root.add(relic.object);
+    return { paint() {}, dispose() { root.remove(relic.object); relic.dispose(); } }; // only a city's is repainted
+  }
   const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark, look), material);
   mesh.geometry.computeBoundingSphere();

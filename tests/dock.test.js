@@ -46,30 +46,31 @@ test('a shop card keeps the focus when its button changes what it does', () => {
   assert.notEqual(focusKey({ act: 'launch' }), focusKey({ act: 'resume' }));
 });
 
-test('the shop and the capital are closed mid-run; the encounters and the war never close', () => {
+test('the shop and the capital are closed mid-run; the encounters, the war and the log never close', () => {
   assert.deepEqual(dockTabs({ midRun: false }), [
     { id: 'shop', label: 'Shop', disabled: false },
     { id: 'loadout', label: 'Loadout', disabled: false },
     { id: 'capital', label: 'Capital', disabled: false },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
+    { id: 'log', label: 'Log', disabled: false },
   ]);
-  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['encounters', false], ['war', false]]);
+  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['encounters', false], ['war', false], ['log', false]]);
 });
 
 test('the tab keys step through the open tabs, Home and End to the ends, and skip the closed shop', () => {
   const between = dockTabs({ midRun: false }), mid = dockTabs({ midRun: true });
   assert.equal(tabStep(between, 'shop', 'ArrowRight'), 'loadout');
-  assert.equal(tabStep(between, 'shop', 'ArrowLeft'), 'war', 'the arrows wrap round');
+  assert.equal(tabStep(between, 'shop', 'ArrowLeft'), 'log', 'the arrows wrap round');
   assert.equal(tabStep(between, 'loadout', 'Home'), 'shop');
-  assert.equal(tabStep(between, 'shop', 'End'), 'war');
+  assert.equal(tabStep(between, 'shop', 'End'), 'log');
   assert.equal(tabStep(mid, 'loadout', 'Home'), 'loadout', 'Home skips the closed shop');
-  assert.equal(tabStep(mid, 'war', 'ArrowRight'), 'loadout', 'the arrows skip the closed shop');
-  assert.equal(tabStep(mid, 'loadout', 'End'), 'war');
+  assert.equal(tabStep(mid, 'log', 'ArrowRight'), 'loadout', 'the arrows skip the closed shop');
+  assert.equal(tabStep(mid, 'loadout', 'End'), 'log');
   assert.equal(tabStep(between, 'shop', 'Enter'), null);
   // A click focuses the closed shop (aria-disabled, not disabled): the arrows step on from where it stands.
   assert.equal(tabStep(mid, 'shop', 'ArrowRight'), 'loadout');
-  assert.equal(tabStep(mid, 'shop', 'ArrowLeft'), 'war');
+  assert.equal(tabStep(mid, 'shop', 'ArrowLeft'), 'log');
 });
 
 const NONE = { defeated: {}, sideDefeats: {} };

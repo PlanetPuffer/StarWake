@@ -27,6 +27,7 @@ export function dockTabs({ midRun }) {
     { id: 'capital', label: 'Capital', disabled: midRun },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
+    { id: 'log', label: 'Log', disabled: false },
   ];
 }
 

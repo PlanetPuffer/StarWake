@@ -11,7 +11,7 @@ import { ALLY_COLOR } from '../gen/palettes.js';
 import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding } from '../sim/boss.js';
 import { drifting } from '../sim/rescue.js';
-import { FLARE, shows } from '../sim/spaceevents.js';
+import { halfWidth, shows } from '../sim/spaceevents.js';
 import { markOf } from './sidemarks.js';
 
 /** The rim's distance: the edge arrows' range, and the furthest any enemy acts from (a hive's reach). */
@@ -136,8 +136,11 @@ export function radarLinks(sim, me, out) {
   return n;
 }
 
-/** A place in the sector on the disc, filled in place by radarPlace: a band from (`x1`, `y1`) to (`x2`, `y2`), `half` its half-width (the rim at 1), `lit` once it is there. */
-export const createPlace = () => ({ x1: 0, y1: 0, x2: 0, y2: 0, half: 0, lit: false });
+/**
+ * A place in the sector on the disc, filled in place by radarPlace: a band from (`x1`, `y1`) to (`x2`, `y2`), `half1` and
+ * `half2` its half-width at each (the rim at 1), the `kind` of event it is, `lit` once it is there.
+ */
+export const createPlace = () => ({ x1: 0, y1: 0, x2: 0, y2: 0, half1: 0, half2: 0, kind: null, lit: false });
 
 /** `out` (createPlace's) filled with where the sector's space event (sim/spaceevents.js) lies round `me`, at its true size; null with none to show. */
 export function radarPlace(sim, me, out) {
@@ -148,7 +151,9 @@ export function radarPlace(sim, me, out) {
   out.x1 = _rel.x / RADAR_RANGE; out.y1 = -_rel.z / RADAR_RANGE;
   _rel.copy(e.from).addScaledVector(e.dir, e.length).sub(me.position).applyQuaternion(_inv);
   out.x2 = _rel.x / RADAR_RANGE; out.y2 = -_rel.z / RADAR_RANGE;
-  out.half = FLARE.radius / RADAR_RANGE;
+  out.half1 = halfWidth(e, 0) / RADAR_RANGE;
+  out.half2 = halfWidth(e, 1) / RADAR_RANGE;
+  out.kind = e.kind;
   out.lit = e.phase === 'on';
   return out;
 }

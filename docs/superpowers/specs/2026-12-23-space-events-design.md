@@ -42,7 +42,7 @@ So: an event is now **a place in the sector**, seen in space and on the radar. Y
 - **When**: from sector 3, one a sector at most, 6 s into a middle wave, in two of every three sectors that can have one: 0.7 in a run to sector 9 for a
   side's pilot, one for a pilot with no side. A surprise: the route card does not show it. Drawn on its own stream from the sector's seed,
   so no other draw moves *(Ruling)*.
-- **Never with** a boss, a duel, a rival flight, a fleet battle, a capital raid, a Bloom incursion, something to protect, a twist, or a planet below.
+- **Never with** *(PR 3 let in boss sectors and three twists, and lowered the odds: see "Built")* a boss, a duel, a rival flight, a fleet battle, a capital raid, a Bloom incursion, something to protect, a twist, or a planet below.
 
 **The words** are one line, once, in the comms at the bottom left:
 
@@ -183,8 +183,8 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
 - **It comes far less often than §1 says.** Ordinary runs to sector 9, routed at random (`tests/tools/spaceevents.mjs
   --meet`, 400 of each): 0.04 a run for a side's pilot, 0.09 for one with no side, 0.11 for a Bloom pilot. §1's 0.7 and 1
   were for both events together and count sectors that end in a boss: with those let in, both events would come to about
-  0.6 and 1 a run; as §1's list and §6's tests have it, about 0.3 and 0.4. Built as the list says. Open for the owner:
-  whether a boss sector's middle wave may have one.
+  0.6 and 1 a run; as §1's list and §6's tests have it, about 0.3 and 0.4. Built as the list says. Answered since:
+  see PR 3.
 - **Its near edge is 160 from you exactly**; its course ends short of a planet it would touch and is laid clear of a capital ship by
   40. With no room on its own side it takes the other, and with none on either it looks again each second.
 - **Capital ships do not burn**, nor parts mounted on a hull. What dies in it pays nobody, as in a star's heat.
@@ -201,3 +201,72 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
   wingmen), damage taken in the sector against the same one without: fights on ×1.06 (0.91 to 1.19 by setting; the flare
   itself 0.04% of a full ship, 4.3% at worst), keeps out ×1.05 (nothing), sits in it ×1.31 (33%, 45% at worst). Raiders are
   in it 0% to 1% of their time while you are not, 34% to 63% when you sit in it.
+
+### PR 3: the comet (`comet`)
+
+A second kind on the flare's code: `src/sim/spaceevents.js` (its course, its trail, the gauge), `src/render/spaceevents.js`
+(the gas and streaks shared, its lump), the band in `src/ui/radarmodel.js` and `radar.js`. Tests beside the flare's. `Tab+P`
+brings the sector's own event, or with none a comet anywhere but a corona; `npm run shot -- comet` steps through it. Rulings:
+
+- **The gift was not worth it as designed, for one reason: the trail came too late.** It started 1,740 units off and
+  passed about 22 s after its line, when the fight had moved on. Its speed, its lump and the 230 stand; what changed:
+
+  | | As designed | As built |
+  |---|---|---|
+  | Passes you | about 22 s after its line | 8 s after it, the warning §1 gives |
+  | Trail, across | 120 at the head, 260 at the end | 200 and 400 |
+  | Trail, long | 1,000 | 1,600 |
+  | Where it passes | across the sector, any way | towards you, 230 to one side of the way you fly |
+
+  Its worth, a pilot who fights on alone in sectors 4, 8 and 12 (belts, wreck fields, ringed giants):
+
+  | | As designed | As built |
+  |---|---|---|
+  | Trail within 250 of the pilot at some time | 15 of 31 sectors | 115 of 123 |
+  | For how long | 5.9 s | 14.1 s |
+  | First, after its line | 21 s | 3 s |
+  | In it, without trying | 0.46 s | 1.4 s |
+
+- **Flown straight on, you never meet it**, lump or trail, at any speed: its course lies in the plane 230 to your side. With
+  something in its way there it comes at another slant, else on another side.
+- **It comes up out of the dark** over 2.5 s, 640 units back along its course, not in from the sector's edge. Its trail
+  works from then on, and it is gone once the trail's end has left the sector, about 48 s in all.
+- **In the trail** the gauge fills at your ship's own rate while you boost, and at once when you stop, with no wait. A
+  raider's does too. A wingman's boost never runs out as it is, and most raiders' hardly does, so the gift is mostly yours.
+- **The lump is a rock under way** to everything: shots stop on it, a crash hurts by how fast you and it meet, passing it
+  close pays as any rock does, and everyone steers round it. It breaks rocks and big wrecks' hulks in its way.
+- **A flare no longer minds derelict hulks**, which its fire does not harm: in a wreck field they left it no room.
+- **Its course is laid clear** of planets and the star's heat by its whole trail, and of derelict hulks and capital ships,
+  where they will be, by 40. With no room it looks again each second.
+- **It makes no sound of its own.** §2 gives it none.
+- **It is pale, grey-blue**, its light its own, so it reads as ice under any star.
+- **How often: the owner's answer** ("a flare in about a quarter of runs"). §1's odds gave a flare in 4% to 11% of runs. An
+  event may now come to more kinds of sector, at lower odds in each:
+
+  | | §1, and as PR 2 built it | Now |
+  |---|---|---|
+  | Flare | star corona | star corona; and 28% of the events in a belt, a wreck field or beside a ringed giant, off their own star |
+  | Boss sector | never | yes, in a middle wave. The boss waits for it to pass, its warning too, so no boss is ever fought in one |
+  | Twist | never | an ambush, an elite wave or a salvage field, which leave the middle waves alone; never an ion storm or a bounty |
+  | Odds in a sector that may have one | 2 in 3 | 47% for a navy's pilot, 33% with no side, 20% for the Bloom's |
+  | Two sectors running | could | never (`run.afterEvent`) |
+
+  The odds differ by side because the sectors do: a navy's pilot flies far fewer that nothing else has a claim on. The rest
+  of §1's list stands, and a nebula still has none: its fog would cover either until it was on you.
+- **What that gives**, 2,000 modelled runs to sector 10 for each (`spaceevents.mjs --meet`):
+
+  | Drawn in a run | Navy | No side | Bloom |
+  |---|---|---|---|
+  | A solar flare | 24% | 25% | 25% |
+  | A comet | 26% | 27% | 26% |
+  | Either | 45% | 47% | 47% |
+- **What a comet does to a sector**, the same sectors flown with and without it (`spaceevents.mjs --kind comet`, sectors 4,
+  8 and 12, alone and with a wing of three; good hands 14 a row, average up to 16). A pilot who fights on is in the trail 1
+  to 3 s of each fight and takes what it took before (within 0.16 of a full shield and hull). One who rides it has free
+  boost for 37 to 42 s: with a wing it clears about 35 s later, and alone good hands took up to 0.9 more, for raiders are in
+  the trail with it over half their time. A gift, with no free win in it.
+- **In a boss sector** (sectors 4 and 8, 12 a row, good hands) it is the same: riding the comet cost at most 0.2 more, the
+  flare took nothing from a pilot who kept out and about 37% from one who sat in it, which §5 asks. In 60 such sectors
+  the boss had to wait in one, for a second.
+- **What it costs to draw**, from inside the trail just behind the lump (`gpuframe`): High 5.7 → 8.1 ms (+2.4), Low 1.3 →
+  2.0 (+0.7), inside §4's budget though the trail is larger than the one §4 measured.

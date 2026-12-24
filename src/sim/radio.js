@@ -154,6 +154,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
   const own = new Map(); // a pilot's id: `{ what, at, priority }` of their last line in this sector
   const times = [];      // when each line of the last minute was said
   let quietUntil = -Infinity; // an exchange's turns, and the quiet after it
+  let smallHeld = false; // no small talk (see holdSmall)
   // Kept over the run (see NOTES): the ward's call made, the sector (its number) of the centre hail and of the exchange,
   // the sectors whose hail spoke of your rank, each mate's last line, what may be quoted as the run ends, and a rival's word on your death.
   const notes = Object.fromEntries(NOTES.filter((k) => air[k] !== undefined).map((k) => [k, structuredClone(air[k])]));
@@ -219,7 +220,8 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
      * Only a call said `again` falls back on a line said in this run.
      */
     say({ what, from, who = null, foe = null, n = null, names = {}, counts = {}, talks = [], is = () => false }, time) {
-      const { priority, odds, answers, again } = callOf(what), urgent = priority >= URGENT;
+      const { priority, odds, small, answers, again } = callOf(what), urgent = priority >= URGENT;
+      if (small && smallHeld) return null;
       while (times.length > 0 && time - times[0] >= 60) times.shift();
       if (!urgent && (time < quietUntil || !clear(last, priority, RADIO_GAP, time) || crowded(time))) return null;
       const able = from.filter((w) => {
@@ -286,6 +288,10 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
     /** Nothing but an urgent call for QUIET_AFTER from sim time `time` (a nemesis's last words, onair.js). */
     hush(time) {
       quietUntil = Math.max(quietUntil, time + QUIET_AFTER);
+    },
+    /** Small talk asked for while `on` goes unsaid: a recording has the air, or is waiting for it (voyage.js). */
+    holdSmall(on) {
+      smallHeld = on;
     },
     /** What the run keeps beside its lines (see NOTES), for onair.js to read and write. */
     notes,
