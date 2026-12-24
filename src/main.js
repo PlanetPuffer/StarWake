@@ -30,7 +30,7 @@ import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -639,7 +639,7 @@ function pause() {
   if (dock.isOpen) dock.close();
   setMode('paused');
   stopPlaying();
-  screens.showPause(sim.seed);
+  screens.showPause(sim.seed, leavingLoses(run, sim));
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
@@ -1436,7 +1436,7 @@ window.addEventListener('keydown', (e) => {
     if (mode === 'tuning') {
       panel.close();
       setMode('paused');
-      screens.showPause(sim.seed);
+      screens.showPause(sim.seed, leavingLoses(run, sim));
     } else pause();
     return;
   }
