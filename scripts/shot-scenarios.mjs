@@ -3288,6 +3288,7 @@ const BROADSIDE_SHOTS = (design, sky, quality = 'high') => [
   ])),
 ];
 const HUD_OFF = { call: `(() => { for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` };
+const HUD_ON = { call: `(() => { for (const id of ['screen', 'hud']) document.getElementById(id)?.style.removeProperty('display'); return 'ok'; })()` };
 /**
  * The camera alone, your ship out of the picture, `d` from burning wreck `n` (oldest first), from the first of some
  * angles with no rock and no capital between or by it: with the star behind the wreck (`bright`), or off to a side.
@@ -3358,6 +3359,8 @@ const POSED = (at) => `(() => {
   f.position.copy(window.__you.at);
   f.quaternion.copy(window.__you.facing);
   sw.aim.reset(f.quaternion);
+  sim.player.cloaked = false; // a Nightjar goes dark by itself
+  if (sim.player.dark) sim.player.dark.active = 0;
   (${AT_SPEED})(sim.player, sim.playerParams, '${at === 'brake' ? 'top' : at}');
   if ('${at}' === 'brake') f.velocity.setLength(sim.playerParams.minSpeed);
   for (let k = 0; k < 90; k++) { starwake.view.beforeStep(); starwake.view.frame(1 / 60, 1, starwake.aim.quaternion, 0); }
@@ -3368,16 +3371,37 @@ const HULLS = [
   { ship: 'wayfarer', name: 'wayfarer-b', primary: 'rail', secondaries: ['penetrator', 'flak', 'lance'], modules: ['overdrive'] },
   { ship: 'ironclad', name: 'ironclad', side: 'hegemony', primary: 'scatter', secondaries: ['siegemortar', 'emp', 'seeker'], modules: ['repair'] },
 ];
-const hullShots = (chosen, sector) => HULLS.flatMap(({ side = chosen, ...h }) => [
+const MORE_HULLS = [
+  { ship: 'interceptor', name: 'interceptor', primary: 'pulse', secondaries: ['seeker', 'mines', 'swarm'], modules: ['overdrive'], act: '' },
+  { ship: 'gunship', name: 'gunship', primary: 'scatter', secondaries: ['swarm', 'lance', 'penetrator'], modules: ['repair'], act: `if (k === 9) { const real = sim.drainEvents; sim.drainEvents = () => { sim.drainEvents = real; return [...real(), { type: 'hit', targetId: p.id, shield: false, pos: f.position.clone(), normal: f.position.clone().normalize() }]; }; }` },
+  { ship: 'tendership', name: 'tendership', primary: 'rail', secondaries: ['seeker', 'flak'], modules: ['repair', 'drone', 'flares'], act: 'p.modules[0].active = 9' },
+  { ship: 'nightjar', name: 'nightjar', primary: 'pulse', secondaries: ['penetrator', 'emp'], modules: ['overdrive'], act: 'p.cloaked = true' },
+  { ship: 'mattock', name: 'mattock', side: 'hegemony', primary: 'scatter', secondaries: ['swarm', 'seeker', 'siegemortar', 'mines'], modules: ['repair'], act: `p.secondaries[0].phase = 'locking'` },
+  { ship: 'shepherd', name: 'shepherd', side: 'compact', primary: 'pulse', secondaries: ['seeker', 'lance'], modules: ['repair'], act: 'sim.pack.drones.forEach((d, i) => { d.alive = i < k / 6; d.pos.copy(f.position); })' },
+];
+/** Your ship's own motion set off (`act`, on `p`, your ship, and `sim`) and seen from its right, above; with none, as it flies. */
+const ASIDE = (act) => `(() => {
+  const sw = starwake, sim = sw.sim, p = sim.player, f = p.flight, cam = sw.gfx.camera, V = cam.position.constructor;
+  for (let k = 0; k < 40; k++) { ${act}; sw.view.beforeStep(); sw.view.frame(1 / 60, 1, sw.aim.quaternion, 0); }
+  cam.position.set(1.7, 0.75, 0.6).multiplyScalar(p.radius * 1.75).applyQuaternion(f.quaternion).add(f.position);
+  cam.up.set(0, 1, 0).applyQuaternion(f.quaternion);
+  cam.lookAt(new V(0, 0, 0.12 * p.radius).applyQuaternion(f.quaternion).add(f.position));
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  return 'aside';
+})()`;
+const hullShots = (hulls, chosen, sector) => hulls.flatMap(({ side = chosen, ...h }) => [
   { click: '#screen' }, { call: `(() => { document.querySelector('#sides button[data-side="${side}"]')?.click(); return 'side'; })()` }, { wait: 400 },
   { call: FITTED(h.ship, h.primary, h.secondaries, h.modules) }, { wait: 2500 },
   { click: '#screen' }, { call: `(() => { document.querySelector('#sides button[data-side="${side}"]')?.click(); return 'side'; })()` }, { wait: 900 },
   { click: '#dock-tab-loadout' }, { wait: 900 }, { shot: `${h.name}-dock` },
   ...launchFromDock(sector), ...invincible,
-  { settle: 1 }, { call: KEEP_YOU },
+  { settle: 3.5 }, { call: KEEP_YOU }, // a Shepherd's pack out, its deck shut again
   { call: POSED('top') }, { wait: 300 }, { shot: `${h.name}-cruise` },
   { call: POSED('boost') }, { wait: 300 }, { shot: `${h.name}-boost` },
   { call: POSED('brake') }, { wait: 300 }, { shot: `${h.name}-brake` },
+  HUD_OFF, { call: POSED('top') }, { call: ASIDE('') }, { wait: 300 }, { shot: `${h.name}-side` },
+  ...(h.act ? [{ call: ASIDE(h.act) }, { wait: 300 }, { shot: `${h.name}-own` }] : []), HUD_ON,
   { call: FLY_UNTIL(`sim.phase === 'wave' && sim.enemies.some((e) => e.alive && !e.arrival)`) },
   { call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor; const e = sim.enemies.filter((x) => x.alive && !x.arrival)[0]; const dir = e.flight.position.clone().sub(f.position).normalize(); f.quaternion.setFromUnitVectors(new V(0, 0, -1), dir); f.position.copy(e.flight.position).addScaledVector(dir, -110); starwake.aim.reset(f.quaternion); const at = f.position.clone(); for (let i = 0; i < 24; i++) { starwake.input.fire = true; f.position.copy(at); starwake.advance(1 / 60); } return sim.enemies.length + ' enemies'; })()` }, { wait: 300 }, { shot: `${h.name}-fight` },
   { call: `(() => { Storage.prototype.setItem = () => {}; setTimeout(() => { localStorage.clear(); location.reload(); }, 0); return 'again'; })()` }, { wait: 2500 },
@@ -3385,8 +3409,12 @@ const hullShots = (chosen, sector) => HULLS.flatMap(({ side = chosen, ...h }) =>
 
 export const SCENARIOS = {
   hulls: {
-    describe: 'the Wayfarer with two loadouts and the Ironclad: the dock, and in flight at cruise, boost, braking and in a fight',
-    steps: ({ side, sector }) => hullShots(side, sector),
+    describe: 'the Wayfarer with two loadouts and the Ironclad: the dock, and in flight at cruise, boost, braking, from the side and in a fight',
+    steps: ({ side, sector }) => hullShots(HULLS, side, sector),
+  },
+  'hulls-more': {
+    describe: 'the other six ships you fly, as `hulls`, from the side, and at their own motion',
+    steps: ({ side, sector }) => hullShots(MORE_HULLS, side, sector),
   },
   'battle-wrecks': {
     describe: 'the big ships a fleet battle leaves burning where they fell, near, from the usual distance and far, on a dark sky and with the star behind them, High and Low (--side compact|hegemony; --sector 8)',

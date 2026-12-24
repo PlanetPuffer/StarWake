@@ -1425,6 +1425,18 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] A rival or wingman arriving mid-fight: any hitch, or a ship seen to appear late out of its jump?
 - [ ] On the MacBook Pro: no warmer than before in a long fight?
 
+## The other six ships (ship-hulls-two)
+
+`npm run shot -- hulls-more` steps through them, from behind, from the side and at each one's own motion. Checked in headless
+Chrome on one Mac; not flown by hand.
+
+- [ ] The Nightjar in a dark sector: can you find your own ship, not cloaked, against the sky?
+- [ ] The Mattock: do its bays swinging out as you hold a secondary's key help, or get in the way of what you aim at?
+- [ ] The Tender's shots start at guns well over the sim's line: does it show, close up or turning hard?
+- [ ] The Gunship in a long fight: do its plates clamping at every hit read as bracing, or as a twitch?
+- [ ] The Shepherd: does its deck opening read when a lost drone is rebuilt?
+- [ ] On the MacBook Pro: no warmer than before in a long fight, four wingmen along?
+
 ## Weapons and hits sounds (sound-weapons)
 
 - [ ] Your guns: can you tell which you are firing with your eyes shut, and is any tiring held down?

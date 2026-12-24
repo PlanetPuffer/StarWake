@@ -632,3 +632,58 @@ test('a wingman refitted mid-fight is drawn as they were until their new ship is
   assert.ok(under(root, actors.meshOf(e)) && !under(root, old));
   actors.dispose();
 });
+
+test('each ship’s own motion runs while what sets it off does, and stops after', async () => {
+  const { mergeProgress, shipStats } = await import('../src/sim/progress.js');
+  const flying = (id, loadout) => {
+    const progress = mergeProgress({ fleet: { [id]: { tracks: {}, secondarySlots: 2, moduleSlots: 1 } }, ship: id });
+    const sim = arena(loadout, {}, 5, { ship: shipStats(progress, id) }), actors = createActors(sim, new THREE.Group());
+    for (let i = 0; i < 200; i++) { // a Shepherd's pack is out, and its deck shut
+      step(sim, actors);
+      frame(actors, i * DT);
+    }
+    const calls = spy(actors.meshOf(sim.player), 'fly');
+    const act = () => { frame(actors, DT); return calls.at(-1)[1].act; };
+    if (id === 'nightjar') sim.player.cloaked = false;
+    assert.equal(act(), 0, `${id} at rest`);
+    return { p: sim.player, sim, emit: emitting(sim), act, later: (s) => { for (let i = 0; i < s / DT; i++) step(sim, actors); } };
+  };
+  const arms = { secondarySlots: 2, secondaries: [{ id: 'swarm', level: 1 }, { id: 'mines', level: 1 }], moduleSlots: 1, modules: [{ id: 'repair', level: 1 }] };
+
+  const gunship = flying('gunship', arms);
+  gunship.emit({ type: 'hit', targetId: gunship.p.id, shield: false, pos: new THREE.Vector3(0, 0, -1) });
+  gunship.act();
+  assert.equal(gunship.act(), 1, 'hit: its plates clamp');
+  gunship.later(1);
+  assert.equal(gunship.act(), 0);
+
+  const tender = flying('tendership', arms);
+  tender.p.modules[0].active = 1;
+  assert.equal(tender.act(), 1, 'a module runs: its crane works');
+  tender.p.modules[0].active = 0;
+  assert.equal(tender.act(), 0);
+
+  const nightjar = flying('nightjar', arms);
+  nightjar.p.cloaked = true;
+  assert.equal(nightjar.act(), 1, 'dark: its slits are covered');
+  nightjar.p.cloaked = false;
+  assert.equal(nightjar.act(), 0);
+
+  const mattock = flying('mattock', arms), [swarm, mines] = mattock.p.secondaries;
+  swarm.phase = 'painting';
+  assert.equal(mattock.act(), 1, 'aiming a secondary: its bays are out');
+  swarm.phase = 'idle';
+  assert.equal(mattock.act(), 0);
+  mines.charges--;
+  assert.equal(mattock.act(), 1, 'one gone from its bay');
+  mattock.later(1.2);
+  assert.equal(mattock.act(), 0);
+
+  const shepherd = flying('shepherd', arms), drones = shepherd.sim.pack.drones;
+  drones[0].alive = false;
+  assert.equal(shepherd.act(), 0, 'one lost opens nothing');
+  drones[0].alive = true;
+  assert.equal(shepherd.act(), 1, 'one launched: its deck opens');
+  shepherd.later(2.5);
+  assert.equal(shepherd.act(), 0);
+});

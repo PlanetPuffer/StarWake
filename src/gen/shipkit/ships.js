@@ -296,7 +296,11 @@ function tendership(k) {
   k.box([0.44, 0.3, 0.9], [0.6, -0.2, 1.62], { paint: 'dark' }); // what holds it to the tanks
   k.box([0.98, 0.52, 0.7], [0, -0.12, 1.98], { paint: 'dark', both: false, nose: [0.7, 0.8] });
   k.bell([0.27, -0.14, 2.66], 0.25, 0.27, { ring: 'square', long: 1.4, lean: 0.34 });
-  k.move([0.3, -0.46, 1.9], (s) => ({ turn: [0.9 * s.brake + 0.2 * s.pitch, 0, 0] }), () => k.box([0.5, 0.06, 0.66], [0.3, -0.46, 2.24], { paint: 'accent' })); // brake flaps, under them
+  k.move([0.3, -0.46, 1.9], (s) => ({ turn: [0.9 * s.brake + 0.2 * s.pitch, 0, 0] }), () => { // brake flaps, under them: in the hull's paint, ribbed and edged, so they read as flaps
+    k.box([0.5, 0.06, 0.6], [0.3, -0.46, 2.2]);
+    k.box([0.5, 0.07, 0.1], [0.3, -0.46, 2.55], { paint: 'accent' });
+    k.detail(() => { for (const x of [0.15, 0.3, 0.45]) k.box([0.035, 0.05, 0.5], [x, -0.42, 2.2], { paint: 'dark' }); });
+  });
   // The crane: a turntable aft of the cab, two booms and a claw, folded along the frame.
   k.drum([0, 0], [[0.46, 0.24, 0.24, 'accent'], [0.62, 0.24, 0.24, 'dark'], [0.62, 0.001, 0.001, 'dark']], { seg: 12, stand: [0, -0.12], both: false });
   k.move([0, 0.72, -0.12], (s) => ({ turn: [-0.75 * s.act, 0.35 * s.act * Math.sin((s.time ?? 0) * 2.2), 0] }), () => {
