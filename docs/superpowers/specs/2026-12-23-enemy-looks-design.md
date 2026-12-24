@@ -263,3 +263,12 @@ What differs from the design:
 - **A fusion has four lumps**, not your ships' seven, and none on a moving part.
 - The old raider frames' drawing stays for group 2, which still uses it.
 
+What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after):
+
+| | High | Low | Draws, High |
+|---|---|---|---|
+| Eight raiders 45 to 75 off (`gpuframe` `raiders`) | 5.6 → 5.6 ms | 1.2 → 1.0 ms | 135 → 64 |
+| The same four times as far (`raidersfar`) | 5.6 → 5.4 ms | 1.2 → 1.0 ms | 135 → 64 |
+| A fleet battle (`battle`) | 5.9 → 5.6 ms | 1.8 → 1.4 ms | 252 → 160 |
+
+Drawing the battle takes the page 8.1 million instructions a frame, from 12.8 (`drawcost`). The jump loses no more frames than before (`jumpframes`); landing in a run's first battle, one frame under the flash takes about 70 ms, from about 35, as its escorts' far versions are built.
