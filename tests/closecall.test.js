@@ -6,6 +6,7 @@ import { shipGap } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CLOSE } from '../src/sim/closecall.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
+import { aboard } from './landingkit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const RIDE = 0.8; // world.js COLLIDE_SCALE
@@ -132,11 +133,11 @@ test('nothing pays within 0.8 s of the last', () => {
 test('circling one rock for two minutes never adds up to endless boost', () => {
   const sim = flying(), f = sim.player.flight, home = f.position.clone();
   const o = rock(sim, 4, { ahead: 0, radius: 40 }), at = o.pos.clone(), right = rightOf(f.quaternion, new Vector3());
-  // in and out beside it at boost speed, over and over: each time it draws away is another pass
+  // out of range and back beside it at boost speed, over and over: each time is another pass
   const calls = fly(sim, 120, {
     each: (i) => {
       f.position.copy(home);
-      o.pos.copy(at).addScaledVector(right, 3 * Math.sin(i * DT * 7));
+      o.pos.copy(at).addScaledVector(right, 25 * (1 - Math.cos(i * DT * 3)));
     },
   });
   assert.ok(calls.length >= 1 && calls.length <= 120 / CLOSE.again + 1, `${calls.length} paid in 120 s`);
@@ -212,6 +213,81 @@ test('a missile after you that misses pays; one that hits does not', () => {
   const hull = flying().player.radius;
   assert.deepEqual(shot(hull + 5).map((c) => c.kind), ['missile']);
   assert.equal(shot(0).length, 0);
+});
+
+test('what only appears beside you and leaves is no close call', () => {
+  const sim = flying(), f = sim.player.flight, o = rock(sim, 4, { ahead: 0 }), right = rightOf(f.quaternion, new Vector3());
+  const home = f.position.clone();
+  assert.equal(fly(sim, 1, { each: () => {
+    f.position.copy(home);
+    o.pos.addScaledVector(right, 0.3);
+  } }).length, 0);
+});
+
+test("a launch out of your own capital's bay is no close call", () => {
+  for (const side of ['compact', 'hegemony']) {
+    const { sim } = aboard(side);
+    sim.drainEvents();
+    assert.equal(sim.launch(), true);
+    const events = [];
+    for (let i = 0; i < 180; i++) {
+      sim.step(DT, controls(sim, { throttle: 1, boost: i > 30 }));
+      events.push(...sim.drainEvents().filter((e) => e.type === 'closeCall'));
+    }
+    assert.deepEqual(events, [], side);
+  }
+});
+
+test("flying into a leviathan's head or body is a touch, though it pushes you off at its full size", () => {
+  for (const part of ['head', 'coil']) {
+    const sim = flying(), f = sim.player.flight;
+    sim.invincible = true;
+    const boss = sim.spawnBoss(off(sim, 600, 0), 'leviathan');
+    boss.arrival = 0;
+    boss.stun = 1000;
+    for (let i = 0; i < 30; i++) sim.step(DT, controls(sim));
+    sim.drainEvents();
+    const b = part === 'head' ? boss : boss.parts.find((q) => q.role === 'coil' && q.alive);
+    const full = b.radius + sim.player.radius * RIDE;
+    // straight across it, a graze inside its size
+    const at = b.flight.position.clone().addScaledVector(rightOf(f.quaternion, new Vector3()), -(full - 0.6))
+      .addScaledVector(forwardOf(f.quaternion, new Vector3()), -40);
+    f.position.copy(at);
+    const calls = fly(sim, 0.9, { each: () => { boss.stun = 1000; } });
+    assert.deepEqual(calls.filter((c) => c.kind === 'ship'), [], part);
+  }
+});
+
+test('a missile still coming at you is not missed, though you draw away from it', () => {
+  const sim = flying(), f = sim.player.flight, r = sim.player.radius;
+  sim.invincible = true;
+  const pos = off(sim, -40, r + 4);
+  sim.ordnance.spawn({ kind: 'missile', pos, vel: forwardOf(f.quaternion, new Vector3()).multiplyScalar(95), damage: 1, life: 8, owner: 'enemy', target: sim.player, targetId: sim.player.id, turnRate: 0, speed: 95 });
+  let fled = false;
+  const calls = fly(sim, 3, {
+    speed: 60,
+    each: () => {
+      fled ||= sim.ordnance.homingOn(sim.player, []).some((o) => o.pos.distanceTo(f.position) < r + 7);
+      if (fled) forwardOf(f.quaternion, f.velocity).multiplyScalar(150);
+    },
+  });
+  assert.ok(fled, 'it came near enough');
+  assert.equal(calls.length, 0);
+});
+
+test("a big wreck's hulks from one ship are one thing", () => {
+  const sim = flying();
+  const [e] = sim.spawnGroup('frigate', off(sim, 600, 0), 1);
+  e.arrival = 0;
+  sim.killAllEnemies();
+  assert.ok(sim.wreckHulks.length > 1, `${sim.wreckHulks.length}`);
+  assert.equal(new Set(sim.wreckHulks.map((h) => h.whole)).size, 1);
+  assert.ok(sim.wreckHulks[0].whole);
+});
+
+test('a rock just under the smallest that counts is none', () => {
+  assert.equal(gained((sim) => rock(sim, 4, { radius: 5.9 })).calls.length, 0);
+  assert.equal(gained((sim) => rock(sim, 4, { radius: 6 })).calls.length, 1);
 });
 
 test('the same seed and hands give the same close calls', () => {

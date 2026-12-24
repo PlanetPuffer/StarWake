@@ -467,7 +467,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Sector environments
 
-- Close calls (close-calls): boost past a big rock or along a capital ship, a few units off. Is the whoosh loud enough
+- [ ] Close calls (close-calls): boost past a big rock or along a capital ship, a few units off. Is the whoosh loud enough
   over the engine, on the right side, and is the view's small roll felt but not noticed while aiming? With wingmen and
   raiders about, do the whooshes from passing ships come too often?
 

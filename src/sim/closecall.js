@@ -10,6 +10,9 @@ import { bodily, nearHull, riding, shipGap, solidContact } from './boss.js';
 import { rightOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 
+/** What `s` is part of: a part on its mount is its host's. */
+const thingOf = (s) => (riding(s) ? s.mount.host : s);
+
 export const CLOSE = { // not frozen: tests/tools/closecalls.mjs turns the reward off to compare
   gap: 8,       // units off a hull, at most
   clean: 0.35,  // seconds after passing in which a touch still undoes it
@@ -21,7 +24,7 @@ export const CLOSE = { // not frozen: tests/tools/closecalls.mjs turns the rewar
   apart: 0.8,   // seconds between any two
 };
 const REACH = 30;   // units out from your hull a thing is watched
-const AWAY = 0.5;   // units past its closest before it counts as drawing away
+const AWAY = 0.5;   // units a thing must close before, and open after, its closest for that to be a pass
 const TOUCH = 0.1;  // a gap this small is contact: the push out of a hull leaves none
 
 /**
@@ -32,6 +35,7 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
   const tracks = new Map(); // thing → its record while it is near
   const paid = new WeakMap(); // thing → { at, serial } of its last
   const near = [], homing = [];
+  const met = new Set(); // what you touched this step, as the world says it (see touched)
   const _v = new Vector3(), _n = new Vector3(), _right = new Vector3();
   let lastPaid = -Infinity, pass = 0;
 
@@ -39,7 +43,7 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
   function seen(key, kind, serial = 0) {
     let r = tracks.get(key);
     if (!r || r.serial !== serial) {
-      r = { kind, serial, pass: 0, gap: Infinity, prev: Infinity, min: Infinity, came: false, quick: false, due: null, done: false, side: 0, part: null, ship: null };
+      r = { kind, serial, pass: 0, gap: Infinity, high: -Infinity, min: Infinity, came: false, quick: false, due: null, done: false, side: 0, part: null, ship: null };
       tracks.set(key, r);
     }
     if (r.pass !== pass) {
@@ -56,6 +60,13 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
     r.gap = gap;
     r.part = part;
     r.ship = ship;
+  }
+
+  /** `s` noted while its hull is within `reach` of yours, as a `kind`; a part on its mount is part of what carries it. */
+  function watchShip(s, reach, kind) {
+    const at = player.flight.position;
+    if (s.hull ? !nearHull(s, at, reach) : at.distanceTo(s.flight.position) - s.radius * ride > reach) return;
+    note(thingOf(s), kind, shipGap(s, at, ride) - player.radius * ride, null, s);
   }
 
   /** How far to the right of you (1) or left (-1) what `r` passes by lies. */
@@ -82,6 +93,11 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
     return _v.copy(v).sub(r.ship.flight.velocity).length() >= CLOSE.closing;
   }
 
+  /** Whether what `r` watches is done with you: a missile only once it flies away, not while you draw it out. */
+  function gone(r) {
+    return r.kind !== 'missile' || _v.copy(r.part.pos).sub(player.flight.position).dot(r.part.vel) > 0;
+  }
+
   function watch() {
     const at = player.flight.position, own = player.radius * ride, reach = player.radius + REACH;
     near.length = 0;
@@ -91,19 +107,13 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
       const gap = at.distanceTo(o.pos) - o.radius - own;
       if (gap <= REACH) note(o.structure ?? o.whole ?? o, 'rock', gap, o, null);
     }
-    const ship = (s, key, kind) => {
-      if (s.hull ? !nearHull(s, at, reach) : at.distanceTo(s.flight.position) - s.radius * ride > reach) return;
-      note(key, kind, shipGap(s, at, ride) - own, null, s);
-    };
-    for (const e of sim.enemies) {
-      if (!e.alive || e.grounded || arriving(e) || !bodily(e)) continue;
-      const host = riding(e) ? e.mount.host : e; // a part on its mount is part of what carries it
-      ship(e, host, host.capital ? 'hull' : 'ship');
+    for (const e of sim.enemies) if (e.alive && !e.grounded && !arriving(e) && bodily(e)) watchShip(e, reach, thingOf(e).capital ? 'hull' : 'ship');
+    for (const f of sim.freighters) if (f.alive && !arriving(f)) watchShip(f, reach, 'ship');
+    for (const cap of sim.solidHulls) watchShip(cap, reach, 'hull');
+    if (sim.station?.alive) watchShip(sim.station, reach, 'hull');
+    for (const o of sim.ordnance.homingOn(player, homing)) { // watched from when it comes near, whatever it does after
+      if (o.kind === 'missile' && at.distanceTo(o.pos) - player.radius <= REACH) seen(o, 'missile', o.serial);
     }
-    for (const f of sim.freighters) if (f.alive && !arriving(f)) ship(f, f, 'ship');
-    for (const cap of sim.solidHulls) ship(cap, cap, 'hull');
-    if (sim.station?.alive) ship(sim.station, sim.station, 'hull');
-    for (const o of sim.ordnance.homingOn(player, homing)) if (o.kind === 'missile') seen(o, 'missile', o.serial);
     for (const [o, r] of tracks) { // a missile that was after you is watched on, though it has lost you
       if (r.kind !== 'missile' || !o.active || o.serial !== r.serial) continue;
       const gap = at.distanceTo(o.pos) - player.radius; // it meets your whole radius (see collideOrdnance)
@@ -118,39 +128,48 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
     if (sim.time - lastPaid < CLOSE.apart || (last && last.serial === r.serial && sim.time - last.at < CLOSE.again)) return;
     lastPaid = sim.time;
     paid.set(key, { at: sim.time, serial: r.serial });
-    const f = player.flight;
-    f.boost = Math.min(params.boostMax, f.boost + CLOSE.back);
-    emit({ type: 'closeCall', kind: r.kind, side: r.side });
+    const f = player.flight, was = f.boost;
+    f.boost = Math.min(params.boostMax, was + CLOSE.back);
+    emit({ type: 'closeCall', kind: r.kind, side: r.side, back: f.boost - was });
   }
 
   return {
+    /**
+     * You and `s` (a ship, or a missile) met this step: asked of the world where its own reach is not the hull's
+     * (a ship that hurts you just short of touching, a boss with no hull, a ram, a missile going off on you).
+     */
+    touched(s) {
+      met.add(thingOf(s));
+    },
     step() {
       if (!player.alive || player.landing) {
         tracks.clear();
+        met.clear();
         return;
       }
       pass++;
       watch();
       for (const [key, r] of tracks) {
         const here = r.pass === pass && r.gap !== Infinity;
+        if (met.has(key) || (here && r.gap <= TOUCH)) {
+          r.done = true;
+          r.due = null;
+        }
         if (here) {
-          if (r.gap <= TOUCH) {
-            r.done = true;
-            r.due = null;
-          }
           if (!r.done && r.due === null) {
-            if (r.gap < r.prev) r.came = true; // it was closing on you: nothing that only appeared beside you counts
             if (r.gap < r.min) {
               r.min = r.gap;
+              r.came = r.high - r.gap >= AWAY; // you closed on it: what only appeared beside you counts for nothing
               r.quick = quick(r);
               if (r.gap <= CLOSE.gap) r.side = sideOf(r);
-            } else if (r.came && r.min <= CLOSE.gap && r.quick && r.gap > r.min + AWAY) r.due = sim.time + CLOSE.clean;
+            } else if (r.came && r.min <= CLOSE.gap && r.quick && r.gap > r.min + AWAY && gone(r)) r.due = sim.time + CLOSE.clean;
           }
-          r.prev = r.gap;
+          r.high = Math.max(r.high, r.gap);
         }
         if (r.due !== null && sim.time >= r.due - 1e-9) settle(key, r);
         if (!here && r.due === null) tracks.delete(key); // gone, or far off
       }
+      met.clear();
     },
   };
 }

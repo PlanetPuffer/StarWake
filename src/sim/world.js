@@ -3198,6 +3198,7 @@ export function createSim({
     for (const e of sim.enemies) {
       if (!e.alive || passedBy(e) || a.struck.has(e.id) || shipGap(e, p.position, 1) > reach) continue;
       a.struck.add(e.id);
+      closeCalls.touched(e);
       const at = p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
       if (holdRefusal(e, anchored(e)) === null) e.stun = Math.max(e.stun, a.stats.hold);
       emit({ type: 'ram', id: e.id, pos: at.clone() });
@@ -4659,6 +4660,7 @@ export function createSim({
       const out = pos.clone().sub(f.position);
       const vel = velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(out.lengthSq() > 1e-9 ? out.normalize() : out, HULK_KICK);
       cell.hulk = createHulk({ pos, vel, radius, life: HULK_LIFE[kind], side: ship.side });
+      cell.hulk.whole = cells; // one ship's wreck: one thing to a close call
       wreckHulks.push(cell.hulk);
     }
     const fading = wreckHulks.filter((w) => !w.claimed); // a hulk the Bloom is claiming lasts its creep (see beginClaim)
@@ -8628,6 +8630,7 @@ export function createSim({
       if (!c || !e.alive || e.stun > 0 || passedBy(e) || sim.time - e.touched < c.rest - 1e-9) continue;
       if (shipGap(e, p.position, 1) > reach) continue;
       e.touched = sim.time;
+      closeCalls.touched(e);
       const away = awayFrom(e, p.position, new Vector3());
       p.velocity.addScaledVector(away, c.shove); // before the hurt (see the mimic's bite)
       const at = p.position.clone().addScaledVector(away, -player.radius);
@@ -8898,8 +8901,11 @@ export function createSim({
     else {
       const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
       if (boss && !boss.hull && bodily(boss)) {
-        pushOut(ship, boss.flight.position, boss.radius);
-        for (const b of boss.parts) if (b.alive && b.role === 'coil') pushOut(ship, b.flight.position, b.radius); // its body hurts by contact (see stepContact)
+        const nudge = (s) => { // at its whole size, past what a close call measures: said, so it reads as the touch it is
+          if (pushOut(ship, s.flight.position, s.radius) >= 0 && ship === player) closeCalls.touched(s);
+        };
+        nudge(boss);
+        for (const b of boss.parts) if (b.alive && b.role === 'coil') nudge(b); // its body hurts by contact (see stepContact)
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
@@ -10564,6 +10570,7 @@ export function createSim({
     if (_shotStop !== null && t >= _shotStop) return false;
     _shotDone = true;
     _v.copy(o.prev).lerp(o.pos, t);
+    if (e === player) closeCalls.touched(o);
     if (goesOff(o, _v)) return true;
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
     sim.ordnance.kill(o);
