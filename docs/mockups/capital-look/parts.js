@@ -91,8 +91,7 @@ export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = n
   q.facing([0, 1, 0], [m, y0, z0], [m, y0, z1], [b, y0, z1], [b, y0, z0], 'patch');
   q.facing([0, -1, 0], [m, y1, z0], [m, y1, z1], [b, y1, z1], [b, y1, z0], 'dark');
   q.facing([side, 0, 0], [b, y0, z0], [b, y0, z1], [b, y1, z1], [b, y1, z0], 'dark');
-  q.facing([0, 0, 1], [m, y0, z0], [m, y1, z0], [b, y1, z0], [b, y0, z0], 'dark');
-  q.facing([0, 0, -1], [m, y0, z1], [m, y1, z1], [b, y1, z1], [b, y0, z1], 'dark');
+  for (const [e, w] of [[z0, 1], [z1, -1]]) for (const [f, g, paint] of [[y0, y0 + h * 0.34, 'patch'], [y0 + h * 0.34, y0 + h * 0.42, 'accent'], [y0 + h * 0.42, y1, 'metal']]) q.facing([0, 0, w], [m, f, e], [m, g, e], [b, g, e], [b, f, e], paint);
   // light: a strip each side of its ceiling, a dim one down each far corner, the edge of its deck
   for (const e of [z0 + 0.35, z1 - 0.35]) { q.facing([0, -1, 0], [X(0.3), y1 - 0.03, e - 0.09], [X(0.3), y1 - 0.03, e + 0.09], [X(deep - 0.4), y1 - 0.03, e + 0.09], [X(deep - 0.4), y1 - 0.03, e - 0.09], 'vein'); }
   for (const e of [z0 + 0.12, z1 - 0.12]) q.facing([side, 0, 0], [X(deep - 0.03), y0 + 0.3, e - 0.06], [X(deep - 0.03), y0 + 0.3, e + 0.06], [X(deep - 0.03), y1 - 0.5, e + 0.06], [X(deep - 0.03), y1 - 0.5, e - 0.06], 'lamp');
@@ -102,7 +101,7 @@ export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = n
   q.into(k);
   const at = (d, e, f, size, paint) => brick(k, size, [X(d), e, f], paint);
   at(deep - 0.15, y0 + 0.9, z, [0.3, 1.8, 1.7], 'metal'); at(deep - 0.32, y0 + 0.8, z, [0.1, 1.5, 0.1], 'dark');
-  for (let i = 1; i < 4; i++) for (const [e, f] of [[z0 + 0.1, 0.2], [z1 - 0.1, 0.2]]) at(deep * (i / 4), y, e, [0.18, h - 0.1, f], 'metal'); // frames up its walls
+  for (const e of [z0 + 0.06, z1 - 0.06]) at(deep * 0.5, y, e, [0.24, h - 0.1, 0.12], 'dark'); // a frame up each wall
   at(deep * 0.45, y1 - 0.25, z, [0.3, 0.22, l - 0.3], 'accent'); at(deep * 0.45, y1 - 0.62, z + l * 0.2, [0.12, 0.6, 0.12], 'metal'); // its gantry
   for (let i = 0; i < 5; i++) at(deep - 0.6 - 0.7 * hash(i, salt), y0 + 0.2, (hash(i, salt + 1) < 0.5 ? z0 + 0.5 : z1 - 0.5) + 0.3 * hash(i, 3), [0.35, 0.3 + 0.3 * hash(i, 5), 0.4], ['metal', 'patch', 'accent'][i % 3]);
   if (craft) k.turned(([a, c, d]) => [X(1.55) - side * d, y0 + 0.62 + c, z + a], () => {
@@ -118,10 +117,8 @@ export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = n
   brick(k, [0.1, 0.14, l - 0.2], [X(-out - 0.05), y1 + F * 0.5, z], 'accent');
   for (const e of [-1, 1]) brick(k, [0.12, 0.2, 0.2], [X(-out - 0.12), y0 - F * 0.3, z + e * (l / 2)], 'lamp');
   if (door !== null) for (const s of SIDES) { // two halves, one into the deck over it, one under
-    const half = h / 2, shut = s * (half / 2) + s * (1 - door) * half, seen = half * door;
+    const seen = (h / 2) * door, c = y + s * (h / 2 - seen / 2);
     if (seen < 0.1) continue;
-    const mid = y + s * (h / 2 - 0) - s * 0 + 0 * shut, c = y + s * (h / 2 - seen / 2);
-    void mid;
     k.box([0.34, seen, l - 0.04], [X(0.24), c, z], { paint: 'body', both: false, cut: 0.05 });
     for (const e of [-1, 0, 1]) brick(k, [0.16, seen - 0.3, 0.7], [X(0.05), c, z + e * 1.25], e ? 'patch' : 'accent');
     brick(k, [0.2, 0.18, l - 0.2], [X(0.05), c - s * (seen / 2 - 0.16), z], 'accent');
@@ -178,8 +175,8 @@ export function terraceGun(k, at, up, { r = 1.6, yaw = 0 } = {}) {
 /** A ring section's shield emitter: an eye of cold light in a stepped collar, four vanes round it. */
 export function emitter(k, at, out, { r = 0.8 } = {}) {
   stand(k, at, out, [0, 0, -1], r, () => {
-    k.drum([0, 0], [[-1.6, 3.0, 3.0, 'patch'], [-0.3, 2.5, 2.5, 'body'], [0.1, 2.2, 2.2, 'accent'], [0.28, 2.0, 2.0, 'dark'], [0.0, 1.5, 1.5, 'lamp'], [-0.1, 1.36, 1.36, 'dark'], [0.1, 1.0, 1.0, 'metal'], [0.6, 0.8, 0.8, 'lamp'], [0.86, 0.4, 0.4, 'lamp'], [0.92, 0.01, 0.01, 'lamp']], { stand: [0, 0], seg: 20, both: false });
-    for (let i = 0; i < 4; i++) { const a = TAU / 8 + (i * TAU) / 4, p = (d, y) => [Math.cos(a) * d, y, Math.sin(a) * d]; k.rod(p(2.5, -0.3), p(2.0, 1.5), 0.3, { r1: 0.12, seg: 5, paint: 'body' }); }
+    k.drum([0, 0], [[-1.6, 3.0, 3.0, 'patch'], [-0.3, 2.5, 2.5, 'body'], [0.1, 2.2, 2.2, 'accent'], [0.28, 2.0, 2.0, 'dark'], [0.0, 1.5, 1.5, 'patch'], [0.1, 1.2, 1.2, 'dark'], [0.1, 0.9, 0.9, 'metal'], [0.6, 0.62, 0.62, 'lamp'], [0.86, 0.34, 0.34, 'lamp'], [0.92, 0.01, 0.01, 'lamp']], { stand: [0, 0], seg: 20, both: false });
+    for (let i = 0; i < 4; i++) { const a = TAU / 8 + (i * TAU) / 4, p = (d, y) => [Math.cos(a) * d, y, Math.sin(a) * d]; k.rod(p(2.5, -0.3), p(1.2, 1.5), 0.42, { r1: 0.2, seg: 5, paint: 'body' }); }
   });
 }
 /** A section's fire control: a six-sided house, lit slots round it, a turning array on it. */

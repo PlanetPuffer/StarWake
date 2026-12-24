@@ -12,10 +12,10 @@ export const empty = (p, { sky = 'rose', bearing = 0.9 } = {}) => p.evaluate(({ 
   return ships.stand({ bearing });
 }, { seed: SKY[sky], bearing });
 
-const TODAY = ['meridian', 'bastion', 'hiveark'], OURS = ['harp', 'lyre'], THEIRS = ['anvil', 'ram'];
+const TODAY = ['meridian', 'bastion', 'hiveark'], OURS = ['talon', 'lyre'], THEIRS = ['anvil', 'axe'];
 const ALL = ['meridian', ...OURS, 'bastion', ...THEIRS];
 /** Stand capital `name` (the game's, or this mockup's) at `pos`, turned `yaw`. */
-const place = (p, name, pos = [0, 0, 0], yaw = 0) => p.evaluate(([name, pos, yaw, today]) => (today ? ships.capital(name, pos, yaw) : ships.put(name, pos, [0, yaw, 0])), [name, pos, yaw, TODAY.includes(name)]);
+const place = (p, name, pos = [0, 0, 0], yaw = 0) => p.evaluate(([name, pos, yaw, today]) => (today ? Boolean(ships.capital(name, pos, yaw)) : ships.put(name, pos, [0, yaw, 0])), [name, pos, yaw, TODAY.includes(name)]);
 const you = (p, me, to, n = 20) => p.evaluate(([me, to, n]) => ships.you(me, to, n), [me, to, n]);
 const snap = (p, view) => p.evaluate((v) => ships.snap(v), view);
 
@@ -36,7 +36,7 @@ const look = (n, view) => async (p, save) => {
 /** Every side's capital in one sky: the Compact's `a`, the Hive-ark, the Hegemony's `b`. */
 const together = (name, a, b) => async (p, save) => {
   await empty(p, { bearing: 0.95 });
-  await place(p, a, [-560, 170, 60], 0.12); await place(p, 'hiveark', [120, -330, -120], 0.12); await place(p, b, [620, 230, -240], 0.12);
+  await place(p, a, [-560, 170, 60], 0.12); await place(p, 'hiveark', [120, -330, -120], 0.12); await place(p, b, [560, 230, 60], 0.12);
   await you(p, [520, 60, -900], [520, 40, -1300]);
   save(name, await snap(p, { eye: [980, 330, -1640], look: [60, -10, -60], fov: 42 }));
 };
@@ -51,20 +51,16 @@ const family = (n) => async (p, save) => {
 };
 /** Where each is hit (its own frame, `[x, y, z, r]`), and what burns there. */
 const WOUNDS = {
-  harp: { wounds: [[70, 10, -120, 46], [120, 100, -150, 34], [60, -10, 60, 40], [20, 40, -250, 30], [150, 130, 120, 30]], tongues: [[78, 26, -118, 60], [60, 36, 60, 46], [20, 60, -250, 40], [124, 110, -150, 34]], trails: [[80, 30, -110, 620], [62, 36, 66, 520]] },
+  talon: { wounds: [[70, 10, -120, 46], [120, 100, -150, 34], [60, -10, 60, 40], [20, 40, -250, 30], [150, 130, 120, 30]], tongues: [[78, 26, -118, 60], [60, 36, 60, 46], [20, 60, -250, 40], [124, 110, -150, 34]], trails: [[80, 30, -110, 620], [62, 36, 66, 520]] },
   lyre: { wounds: [[140, 20, -190, 46], [130, 80, -340, 34], [100, -10, 20, 40], [0, 90, 120, 28], [100, 30, 240, 34]], tongues: [[140, 48, -190, 60], [124, 100, -340, 40], [100, 40, 20, 46], [0, 130, 130, 30]], trails: [[140, 52, -180, 620], [4, 130, 140, 460]] },
   anvil: { wounds: [[150, 60, -160, 50], [90, 100, -280, 34], [130, 20, 160, 44], [100, -90, -60, 40], [40, 170, 290, 30]], tongues: [[150, 90, -160, 64], [90, 116, -280, 40], [134, 60, 160, 50], [40, 210, 290, 36]], trails: [[140, 100, -150, 620], [130, 70, 170, 520]] },
-  ram: { wounds: [[140, 0, -170, 48], [80, 70, -340, 44], [130, 20, 160, 44], [60, -120, -40, 40], [40, 170, 250, 30]], tongues: [[140, 30, -170, 60], [80, 110, -340, 46], [130, 60, 160, 50], [40, 210, 250, 36]], trails: [[130, 50, -160, 620], [120, 70, 170, 520]] },
+  axe: { wounds: [[140, 0, -170, 48], [80, 70, -340, 44], [130, 20, 160, 44], [60, -120, -40, 40], [40, 170, 250, 30]], tongues: [[140, 30, -170, 60], [80, 110, -340, 46], [130, 60, 160, 50], [40, 210, 250, 36]], trails: [[130, 50, -160, 620], [120, 70, 170, 520]] },
 };
 const hurt = (n) => async (p, save) => {
   await empty(p, { bearing: 0.95 });
   const w = WOUNDS[n];
   if (w) await p.evaluate(({ n, w }) => { const c = ships; c.put(n); c.hurt(n, w.wounds); c.dial(n, { uWindow: 0.3, uFire: 0.8, uLamp: 0.5 }); c.flame(n, 0.2); }, { n, w });
-  else await p.evaluate((n) => { // the game's own, its parts broken down one side as a raid breaks them
-    ships.capital(n, [0, 0, 0], 0);
-    const cap = starwake.sim.capitals.at(-1);
-    window.broken = (cap.parts ?? []).filter((q) => q.alive).filter((_, i) => i % 2 === 0).map((q) => { starwake.sim.damageShip?.(q, 1e6); return q.kind; });
-  }, n);
+  else await p.evaluate((n) => { const cap = ships.capital(n, [0, 0, 0], 0, true); ships.you([420, 120, -560], [60, 30, -120], 5); ships.breakParts(cap, (q) => q.mount.offset.x > 30 || q.mount.offset.y > 60); ships.you([420, 120, -560], [60, 30, -120], 90); }, n);
   await you(p, [420, 120, -560], [60, 30, -120], 16);
   save(`${n}-hurt`, await p.evaluate(({ n, w }) => {
     const c = ships;
@@ -77,5 +73,5 @@ export const SCENES = {
   ...Object.fromEntries(ALL.map((n) => [`${n}-hurt`, hurt(n)])),
   ...Object.fromEntries([...OURS, ...THEIRS].map((n) => [`${n}-family`, family(n)])),
   'hiveark-quarter': look('hiveark', 'quarter'), 'hiveark-close': look('hiveark', 'close'),
-  'together-today': together('together-today', 'meridian', 'bastion'), 'together-harp': together('together-harp', 'harp', 'ram'), 'together-lyre': together('together-lyre', 'lyre', 'anvil'), 'together-both': together('together-both', 'lyre', 'ram'),
+  'together-today': together('together-today', 'meridian', 'bastion'), 'together-talon': together('together-talon', 'talon', 'axe'), 'together-lyre': together('together-lyre', 'lyre', 'anvil'), 'together-both': together('together-both', 'lyre', 'axe'),
 };

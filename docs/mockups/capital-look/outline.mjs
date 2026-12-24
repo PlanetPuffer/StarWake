@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../../scripts/shot-lib.mjs';
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..', '..', '..');
 const LABEL = { meridian: 'MERIDIAN, TODAY', bastion: 'BASTION, TODAY' };
-const [out, ...names] = process.argv.slice(2), ships = names.length ? names : ['meridian', 'harp', 'lyre', 'bastion', 'anvil', 'ram'];
+const [out, ...names] = process.argv.slice(2), ships = names.length ? names : ['meridian', 'talon', 'lyre', 'bastion', 'anvil', 'axe'];
 const made = await build({ entryPoints: [join(here, 'outline.js')], bundle: true, format: 'iife', write: false, logLevel: 'error', nodePaths: [join(root, 'node_modules')] });
 const b = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
 try {

@@ -1,6 +1,6 @@
 // Two shapes for the Hegemony's capital, in the ship kit's units (ten of the world's to one). Graphite and orange, thick sloped
 // plate, square engines, guns first: the yard that built the Bombard (src/gen/shipkit/cruisers.js).
-import { curve, hash, keyed, mix, SIDES, soup, strap } from './shapes.js';
+import { curve, hash, mix, SIDES, soup, strap } from './shapes.js';
 import { armour, bay, brick, clutter, fireNode, gallery, mainGun, mast, pipes, smallGun, stand, terraceGun, windows } from './parts.js';
 import { at, both } from './places.js';
 
@@ -92,7 +92,7 @@ export function anvil(k) {
   }
   for (const [h, a, b, n, salt] of [[F, -40.6, -30, 4, 1], [F, -28.4, -22.8, 2, 2], [F, -17.6, -15.4, 1, 3], [F, -10.2, -8.6, 1, 4], [A, 8.6, 10.2, 1, 5], [A, 15.4, 17.6, 1, 6], [A, 22.8, 30.6, 3, 7], [A, 31.4, 41, 3, 8]]) for (const s of [[2.06, 2.47], [2.53, 2.94]]) armour(k, h, [a, b], n, s, { rise: 0.2, salt: salt + s[0], other: 0.25 });
   // Its edge, bright; the belts that bind the deck; ports between them.
-  for (const [h, z0, z1, n] of [[F, -41, -8.8, 9], [A, 8.8, 41, 9]]) armour(k, h, [z0, z1], n, [1.99, 2.05], { rise: 0.3, paint: 'accent', gap: 0.5, gone: 0.12, other: 0 });
+  for (const [h, z0, z1, n] of [[F, -41, -8.8, 9], [A, 8.8, 41, 9]]) armour(k, h, [z0, z1], n, [1.99, 2.05], { rise: 0.3, paint: 'accent', gap: 0.06, other: 0 });
   for (const [h, zs] of [[F, [-29.1]], [A, [31]]]) for (const z of zs) { k.plate(h, [z - 0.6, z + 0.6], [0.05, 3.96], { rise: 0.55, both: true, paint: 'patch' }); k.plate(h, [z - 0.18, z + 0.18], [0.05, 3.96], { rise: 0.7, both: true, paint: 'accent' }); }
   ports(k, F, -39, -30.4, 2.5, 4, { salt: 2 }); ports(k, A, 23.4, 30, 2.5, 3, { salt: 4 }); ports(k, A, 32, 40, 2.5, 3, { salt: 6 });
   windows(k, A, 23, 40, 1.51, { on: 0.2, salt: 3, tall: 0.05 }); windows(k, F, -28, -9, 1.51, { on: 0.16, salt: 5, tall: 0.05 });
@@ -114,13 +114,23 @@ export function anvil(k) {
   for (const z of [-20.4, 27]) { k.plate(B, [z - 0.5, z + 0.5], [0.6, 3.96], { rise: 0.42, both: true, paint: 'patch' }); k.plate(B, [z - 0.18, z + 0.18], [0.6, 3.96], { rise: 0.55, both: true, paint: 'accent' }); }
   pipes(k, B, 8, 34, [0.85], { r: 0.34 }); pipes(k, B, -22, -8, [0.85], { r: 0.34 });
   for (const s of SIDES) for (let i = 0; i < 5; i++) k.box([0.3, 0.5, 1.4], [s * (6.4 + 0.1), -3.6, 11 + i * 4.6], { paint: i % 2 ? 'heat' : 'soot', both: false, cut: 0.05 }); // stokeholds, some open
-  // Struts from the foot to the deck's edge: what carries the overhang.
-  for (const z of [-16.4, -8.4, 8.4, 16.6, 25]) { const h = z < 0 ? F : A, p = h.at(z, 3.3), b = B.at(z + 1.4, 1.4); for (const s of SIDES) { k.rod([s * b[0], b[1], z + 1.4], [s * p[0], p[1], z], 0.62, { r1: 0.5, seg: 6, paint: 'body' }); k.rod([s * b[0], b[1], z + 1.4], [s * mix(b[0], p[0], 0.24), mix(b[1], p[1], 0.24), z + 1.1], 0.95, { seg: 6, paint: 'patch' }); } }
+  // Buttresses from the foot to the deck's edge: what carries the overhang.
+  for (const [z, w] of [[-17, 3.2], [-9.4, 2.4], [9.4, 2.4], [17, 3.2], [26.5, 3.2]]) {
+    const hh = z < 0 ? F : A, p = hh.at(z, 3.2), b = B.at(z, 1.55), m = hh.at(z, 3.9), n = W.at(z, 2.6);
+    for (const s of SIDES) { // a slab across the ship from the waist out, its outer edge leaning
+      const X = ([x, y], zz) => [s * x, y, zz], q = soup(), out = [[b[0], b[1] - 0.3], [p[0], p[1] + 0.3]], inn = [[n[0], b[1] - 0.3], [m[0], m[1] + 0.3]];
+      for (const e of [-1, 1]) q.facing([0, 0, e], X(out[0], z + (e * w) / 2), X(out[1], z + (e * w) / 2), X(inn[1], z + (e * w) / 2), X(inn[0], z + (e * w) / 2), 'patch');
+      q.facing([s, 0, 0], X(out[0], z - w / 2), X(out[0], z + w / 2), X(out[1], z + w / 2), X(out[1], z - w / 2), 'body');
+      q.into(k);
+      const at2 = (t, o) => [s * (mix(out[0][0], out[1][0], t) + o), mix(out[0][1], out[1][1], t)];
+      for (const [t0, t1] of [[0.06, 0.34], [0.38, 0.62], [0.66, 0.94]]) { const u = at2(t0, 0.2), v = at2(t1, 0.2), r = soup(); r.facing([s, 0, 0], [...u, z - w * 0.4], [...u, z + w * 0.4], [...v, z + w * 0.4], [...v, z - w * 0.4], t0 > 0.3 && t0 < 0.5 ? 'dark' : 'body'); r.into(k); }
+    }
+  }
   // The gap: the chords that carry the deck over it, the furnace, its claws.
   for (const s of SIDES) {
     k.hull([[-7.4, 1.7, 0.8, 1.0, s * 13.7, 10.1], [7.4, 1.7, 0.8, 1.0, s * 13.7, 10.1]], { section: 'block' });
     k.hull([[-7.4, 0.9, 0.7, 0.7, s * 15.0, 2.6], [7.4, 0.9, 0.7, 0.7, s * 15.0, 2.6]], { section: 'block', paint: 'patch' });
-    for (let i = 0; i < 5; i++) { const z = -5.2 + i * 2.6; k.rod([s * 14.6, 9.6, z], [s * 15.0, 2.8, z + (i % 2 ? -2.4 : 2.4) * (i < 4 ? 1 : 0)], 0.34, { seg: 6, paint: 'metal' }); }
+    for (let i = 0; i < 5; i++) { const z = -5 + i * 2.5; k.box([1.5, 7.2, 1.15], [s * 14.5, 6.1, z], { paint: 'body', both: false, cut: 0.25, rot: [0, 0, s * 0.1] }); k.box([0.3, 5.4, 0.5], [s * 15.4, 6.1, z], { paint: 'patch', both: false, cut: 0.05, rot: [0, 0, s * 0.1] }); } // an armoured screen, the furnace behind its bars
     k.box([0.3, 0.4, 13], [s * 15.5, 10.3, 0], { paint: 'accent', both: false, cut: 0.05 });
     for (const z of [-3.4, 3.4]) claw(k, s, z, [[8.2, -5.8], [8.6, -1], [8.0, 3.6], [5.0, 7.4]]);
     for (const e of [-1, 1]) brick(k, [0.5, 3.4, 0.1], [s * 4.4, -2.6, e * 6.33], 'heat');
@@ -146,7 +156,7 @@ export function anvil(k) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// B, the Ram: an ironclad. Two axe heads for a prow, a cleft between them, a sloped roof stepping up to a high castle
+// B, the Axe: an ironclad. Two axe heads for a prow, a cleft between them, a sloped roof stepping up to a high castle
 // aft, a deep keel, and a second cleft across its back with the furnace down in it.
 
 const IRON = [[0, 1], [0.24, 1], [0.86, 0.12], [1, -0.02], [1, -0.62], [0.5, -1], [0, -1]]; // ridge, sloped roof, shoulder, upright flank, bilge, floor
@@ -156,18 +166,18 @@ const BLADE = [[-43.4, 0.12, 12.6, 14.2, 5.4, 0], [-41.6, 0.7, 12.0, 13.6, 5.7, 
 const AXE = [[0, 1], [0.34, 1], [0.86, 0.66], [1, 0.26], [1, -0.18], [0.9, -0.58], [0.34, -1], [0, -1]];
 /** The axes' edge is a bow: its horns swept back. */
 const rake = ([x, y, z]) => [x, y, z + Math.min(1, Math.max(0, (-24 - z) / 14)) * (0.034 * y * y - 1.6)];
-const BAYS_R = [-19.6, -12.4, 12.8, 20], MOUTH_R = 14.7;
-export const ramParts = [
+const BAYS_X = [-19.6, -12.4, 12.8, 20], MOUTH_X = 14.7;
+export const axeParts = [
   ...both([at('pdturret', [8.0, 5.2, -21.4], [0.62, 1, 0]), at('pdturret', [10.4, 6.0, 26.4], [0.7, 1, 0]), at('pdturret', [11.0, 3.6, 0], [0, 1, 0]), at('pdturret', [10.6, -7.0, -20], [0.5, -1, 0]), at('pdturret', [11.0, -6.7, 20], [0.5, -1, 0]), at('pdturret', [8.6, -7.4, 0], [0, -1, 0])]),
-  ...BAYS_R.flatMap((z) => SIDES.map((s) => at('bay', [s * (MOUTH_R - 3.2), -2.4, z], [s, 0, 0]))),
+  ...BAYS_X.flatMap((z) => SIDES.map((s) => at('bay', [s * (MOUTH_X - 3.2), -2.4, z], [s, 0, 0]))),
   ...both([at('engine', [2.6, -2, 45], [0, 0, 1]), at('engine', [7.8, -2, 45], [0, 0, 1])]),
   ...both([at('terracegun', [12.6, 4.4, -15.8], [0, 1, 0]), at('terracegun', [12.6, 4.8, 16.4], [0, 1, 0])]),
   at('firenode', [0, -1.0, -32.2], [0, 0, -1]), at('firenode', [0, -16.4, 2], [0, -1, 0]), at('firenode', [-6.4, 9.3, 21.5], [0, 1, 0]),
   at('coolant', [-6.2, 4.4, -4.6], [0, 1, 0]), at('coolant', [6.2, 4.4, 4.6], [0, 1, 0]), at('forge', [0, 3, 0], [0, 1, 0]),
 ];
-export function ram(k) {
-  const paint = (z, s) => (Math.abs(s) > 3 && Math.abs(s) < 4 && inBay(BAYS_R, z) ? null : Math.abs(s) > 2 && Math.abs(s) < 3 ? 'dark' : Math.abs(s) > 4 ? 'patch' : 'body');
-  const cut = (e) => BAYS_R.filter((b) => b * e > 0).flatMap((b) => [b - 2, b + 2]);
+export function axe(k) {
+  const paint = (z, s) => (Math.abs(s) > 3 && Math.abs(s) < 4 && inBay(BAYS_X, z) ? null : Math.abs(s) > 2 && Math.abs(s) < 3 ? 'dark' : Math.abs(s) > 4 ? 'patch' : 'body');
+  const cut = (e) => BAYS_X.filter((b) => b * e > 0).flatMap((b) => [b - 2, b + 2]);
   const F = k.hull(FORE, { section: IRON, cuts: cut(-1), ends: ['dark', 'dark'], paint }), A = k.hull(AFT, { section: IRON, cuts: cut(1), ends: ['dark', 'dark'], paint });
   // Scales down the roof: three rows lapped like slates, thick at the foot.
   for (const [h, z0, z1, n, salt] of [[F, -30.4, -8.2, 7, 0], [A, 8.2, 40.4, 11, 30]]) {
@@ -180,13 +190,13 @@ export function ram(k) {
   for (const [h, zs] of [[F, [-27.6, -9.4]], [A, [9.4, 25.4, 37]]]) for (const z of zs) { k.plate(h, [z - 0.55, z + 0.55], [1.02, 2.0], { rise: 0.62, both: true, paint: 'patch' }); k.plate(h, [z - 0.16, z + 0.16], [1.02, 2.0], { rise: 0.76, both: true, paint: 'accent' }); }
   ports(k, A, 26, 38, 3.5, 4, { salt: 3 }); ports(k, F, -30, -23, 3.5, 2, { salt: 5 });
   windows(k, A, 26, 38, 1.68, { on: 0.2, salt: 2, tall: 0.05 }); windows(k, F, -30, -20, 1.68, { on: 0.16, salt: 4, tall: 0.05 });
-  for (const s of SIDES) for (const [i, z] of BAYS_R.entries()) bay(k, s, { x: MOUTH_R + 0.05, y: -2.4, z, h: 3.6 }, { heavy: true, door: i === 0 || i === 3 ? 0.55 : 0.12, salt: i });
+  for (const s of SIDES) for (const [i, z] of BAYS_X.entries()) bay(k, s, { x: MOUTH_X + 0.05, y: -2.4, z, h: 3.6 }, { heavy: true, door: i === 0 || i === 3 ? 0.55 : 0.12, salt: i });
 
   // The cleft: its floor, its walls, the furnace, the ribs that reach over it.
   const q = soup();
   const M = k.hull([[-6.4, 10.4, 2.0, 7.4, 0, 0], [6.4, 10.4, 2.0, 7.4, 0, 0]], { section: 'block', paint: (z, s) => (Math.abs(s) < 1 ? 'soot' : 'patch') });
   armour(k, M, [-6, 6], 4, [1.06, 1.94], { rise: 0.18, salt: 4 });
-  for (const e of [-1, 1]) for (const s of SIDES) { q.facing([0, 0, -e], [s * 2, 2.1, e * 5.95], [s * 5, 2.1, e * 5.95], [s * 4.4, 6.4, e * 5.95], [s * 2, 7.6, e * 5.95], 'heat'); }
+  for (const e of [-1, 1]) for (const s of SIDES) for (let i = 0; i < 4; i++) { const y = 2.6 + i * 1.15; q.facing([0, 0, -e], [s * 1.6, y, e * 5.95], [s * (5 - i * 0.6), y, e * 5.95], [s * (5 - i * 0.6), y + 0.42, e * 5.95], [s * 1.6, y + 0.42, e * 5.95], 'heat'); }
   q.into(k);
   for (const s of SIDES) { for (const z of [-4.2, 0, 4.2]) claw(k, s, z, [[11.2, -4.4], [11.4, 1.5], [9.8, 6.4], [6.2, 10.2]], { w: 1.7, th: 1.3 }); k.rod([s * 10.8, 3.4, -6.4], [s * 10.8, 3.4, 6.4], 0.42, { seg: 6, paint: 'accent' }); k.rod([s * 9.2, 1.9, -6], [s * 9.2, 1.9, 6], 0.5, { seg: 6, paint: 'metal' }); }
   furnace(k, 3, 0, 2.5);
@@ -198,13 +208,14 @@ export function ram(k) {
     for (const z of [-36.4, -28]) { k.plate(B, [z - 0.45, z + 0.45], [0.05, 6.95], { rise: 0.45, both: true, paint: 'patch' }); }
     k.plate(B, [-28.15, -27.85], [0.05, 6.95], { rise: 0.6, both: true, paint: 'accent' });
     for (let i = 0; i < 9; i++) { const s = 1.3 + i * 0.55; k.plate(B, [-42.1, -40.8], [s + 0.1, s + 0.2], { rise: 0.3, both: true, paint: 'patch' }); } // the edge's shoes
-    for (const s of [2.5, 3.5, 4.5]) for (let i = 0; i < 3; i++) k.plate(B, [-34.6 + i * 1.7, -33.7 + i * 1.7], [s - 0.24, s + 0.24], { rise: 0.32, both: true, paint: i ? 'dark' : 'patch' }); // vents in its cheeks
+    for (const s of [2.3, 4.7]) { k.plate(B, [-35.2, -29.2], [s - 0.16, s + 0.16], { rise: 0.4, both: true, paint: 'dark' }); for (let i = 0; i < 5; i++) k.plate(B, [-34.9 + i * 1.15, -34.4 + i * 1.15], [s - 0.22, s + 0.22], { rise: 0.55, both: true, paint: 'patch' }); } // gills down its cheeks
   });
   for (const y of [-5.2, 3.6]) k.rod([-6, y, -32.4], [6, y, -32.4], 0.9, { seg: 8, paint: 'patch' });
   for (const s of SIDES) for (let i = 0; i < 3; i++) brick(k, [0.14, 0.9, 1.6], [s * 4.6, -2 + i * 2, -35], 'lamp');
   k.box([8, 7, 3], [0, -1, -30.6], { paint: 'dark', both: false, cut: 0.6 });
 
-  // The keel.
+  // Its floor and bilges: strakes, sea chests, the pipes between them. The keel.
+  for (const [hh, a, b] of [[F, -29, -7], [A, 7, 39]]) { armour(k, hh, [a, b], 6, [5.1, 5.9], { rise: 0.2, salt: 51, other: 0.4 }); pipes(k, hh, a, b, [5.3], { r: 0.26, off: 0.24 }); for (let z = a + 2; z < b - 1; z += 4.4) k.plate(hh, [z, z + 0.7], [4.02, 5.98], { rise: 0.36, both: true, paint: 'dark' }); }
   const KL = k.hull([[-29, 0.3, 1, 1.4, 0, -6], [-20, 1.8, 1, 5.4, 0, -6], [-6, 3.2, 1, 9.2, 0, -6], [10, 3.4, 1, 10.2, 0, -6], [22, 2.8, 1, 8.6, 0, -6], [34, 1.5, 1, 3.0, 0, -6], [39, 0.8, 1, 0.6, 0, -6]], { section: [[0, 1], [1, 1], [1, -0.2], [0.42, -1], [0, -1]], ends: ['accent', 'dark'], paint: (z, s) => (Math.abs(s) > 2 ? 'patch' : 'body') });
   armour(k, KL, [-19, 33], 13, [1.35, 1.94], { rise: 0.18, salt: 3 }); armour(k, KL, [-19, 33], 11, [2.06, 2.9], { rise: 0.16, salt: 5, other: 0.4 });
   for (const z of [-12, 2, 16]) k.plate(KL, [z - 0.6, z + 0.6], [-3.4, 3.4], { rise: 0.5, paint: z === 2 ? 'accent' : 'patch' });
@@ -216,7 +227,7 @@ export function ram(k) {
   for (const [z, y, r] of [[-22.6, 8.0, 1.9], [-13.2, 9.7, 2.3]]) { k.drum([0, 0], [[y - 2, r * 1.75, r * 1.75, 'patch'], [y + 0.4, r * 1.6, r * 1.6, 'body'], [y + 0.4, 0.1, 0.1, 'body']], { stand: [0, z], ring: 'square', both: false }); mainGun(k, [0, y + 0.5, z], [0, 1, 0], { square: true, r }); }
   mainGun(k, [0, 9.4, 36.6], [0, 1, 0], { square: true, r: 1.8, yaw: Math.PI, foot: 1.6 });
   for (const s of SIDES) { mainGun(k, [s * 7.7, 7.6, -27.4], [0, 1, 0], { square: true, r: 1.3, foot: 1.2 }); mainGun(k, [s * 9.0, 7.0, 34], [0.4 * s, 1, 0], { square: true, r: 1.2, yaw: -s * 1.2, foot: 1.4 }); mainGun(k, [s * 8.2, -7.4, -10], [0.25 * s, -1, 0], { square: true, r: 1.7 }); }
-  for (const p of ramParts) {
+  for (const p of axeParts) {
     if (p.kind === 'pdturret') smallGun(k, p.pos, p.normal, { square: true, r: 0.72, yaw: -p.pos[0] * 0.05 }); if (p.kind === 'coolant') coolant(k, p.pos);
     if (p.kind === 'terracegun') { // in a wedge of a casemate let into the slope
       const s = Math.sign(p.pos[0]), [x, y, z] = p.pos, C = k.hull([[z - 6.4, 0.7, 0.4, 2.5, x - s * 1.6, y - 1.6], [z - 2.6, 2.5, 0.1, 4, x - s * 0.4, y], [z + 2.6, 2.5, 0.1, 4, x - s * 0.4, y], [z + 5.6, 1.0, 0.4, 2.5, x - s * 1.6, y - 1.4]], { section: [[0, 1], [0.8, 1], [1, -0.02], [1.06, -1], [0, -1]] });

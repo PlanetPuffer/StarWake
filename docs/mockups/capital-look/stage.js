@@ -20,7 +20,7 @@ const SHIPS = { ...PLACES, vigil: { side: 'compact', draw: DRAW_CRUISER.vigil, p
 const UNIT = 10, still = createMoves([]);
 
 /** What shines on ship `spec`'s own plate: its bays, warm; the Bastion's furnace. */
-const lampsOf = ({ side, parts }) => parts.flatMap(({ kind, pos: [x, y, z], normal }) => (kind === 'bay' ? [{ at: [x + normal[0] * 1.7, y + 1.1, z], color: c(side === 'compact' ? 0xffe2b8 : 0xffb070), reach: 7, k: side === 'compact' ? 1.4 : 3 }] : kind === 'forge' ? [{ at: [x, y + 1.6, z], color: c(0xff6a18), reach: 15, k: 2.6 }, { at: [x, y - 2.4, z], color: c(0xff5a10), reach: 13, k: 1.6 }] : []));
+const lampsOf = ({ side, parts }) => parts.flatMap(({ kind, pos: [x, y, z], normal }) => (kind === 'bay' ? [{ at: [x + normal[0] * 1.7, y + 1.1, z], color: c(side === 'compact' ? 0xffe2b8 : 0xffb070), reach: 7, k: side === 'compact' ? 0.8 : 3 }] : kind === 'forge' ? [{ at: [x, y + 1.6, z], color: c(0xff6a18), reach: 17, k: 6 }, { at: [x, y - 2.4, z], color: c(0xff5a10), reach: 14, k: 4 }] : []));
 
 /** Ship `name` as a group in the world's units, forward -z: `userData` holds its material's dials, its flames and its geometry. */
 function build(name) {
@@ -69,13 +69,27 @@ function put(name, pos = [0, 0, 0], rot = [0, 0, 0], key = name) {
 const away = (key) => { const g = S.ships[key]; if (g) g.removeFromParent(); };
 const clear = () => { for (const k of Object.keys(S.ships)) away(k); for (const e of S.extras) e.removeFromParent(); S.extras.length = 0; };
 
-/** The side's own capital at `pos`, turned `yaw`: the game's, with everything on it. */
-function capital(design, pos, yaw = 0) {
-  const { sim } = starwake, side = { meridian: 'compact', bastion: 'hegemony', hiveark: 'bloom' }[design];
-  const q = S.turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
-  return Boolean(sim.warpCapital(at(pos), q, design, { side, arrived: true }));
+/** The game's capital at `pos`, turned `yaw`, with everything on it: `parts` with those a raid breaks. A sector holds two; the pictures stand three. */
+function capital(design, pos, yaw = 0, parts = false) {
+  const { sim } = starwake, side = { meridian: 'compact', bastion: 'hegemony', hiveark: 'bloom' }[design], others = sim.capitals.splice(0);
+  const q = S.turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)), cap = sim.warpCapital(at(pos), q, design, { side, arrived: true, parts });
+  sim.capitals.unshift(...others);
+  return cap;
 }
-function noCapitals() { const { sim } = starwake; for (const cap of sim.capitals) cap.alive = false; sim.capitals.length = 0; }
+/** Break every part of `cap` that `hit(part)` picks, each with one overwhelming bolt. */
+function breakParts(cap, hit) {
+  const { sim } = starwake, got = [];
+  for (let k = 0; k < 3; k++) {
+    for (const p of cap.parts) {
+      if (!p.alive || !hit(p)) continue;
+      const n = p.mount.normal.clone().applyQuaternion(cap.flight.quaternion);
+      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(n, p.radius + 4), vel: n.multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+      got.push(p.role);
+    }
+    starwake.advance(0.3);
+  }
+  return got.length;
+}
 
 /** Your ship at `pos` looking at `look`; then `n` frames flown, nobody else in the sector. */
 function you(pos, look, n = 3, dt = 1 / 60) {
@@ -140,4 +154,4 @@ const boom = (pos, size) => starwake.view.effects.explosion(at(pos), size);
 function dial(key, dials) { const u = S.ships[key].userData.u; for (const [n, v] of Object.entries(dials)) if (Array.isArray(v)) u[n].value.fromArray([...v, 0, 0]); else u[n].value = v; }
 const flame = (key, k) => { S.ships[key].userData.flame.userData.set(k); S.ships[key].userData.flame.visible = k > 0; };
 
-window.ships = { burn, boom, dial, flame, S, THREE, stand, put, away, clear, rocks, capital, noCapitals, you, line, snap, hurt, at };
+window.ships = { burn, boom, dial, flame, S, THREE, stand, put, away, clear, rocks, capital, breakParts, you, line, snap, hurt, at };

@@ -6,7 +6,7 @@ import { SLOTS } from '../../../src/gen/shipkit/kit.js';
 
 export const WOUNDS = 10;
 /** Each paint's roughness, metalness, how strongly the panel lines show on it, and how easily its edges wear (as render/kitship.js). */
-const FINISH = { body: [0.62, 0.08, 1, 1], accent: [0.55, 0.1, 1, 1], patch: [0.66, 0.1, 1, 1], dark: [0.55, 0.45, 0.7, 0.7], metal: [0.45, 0.55, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], fire: [1, 0, 0, 0], lamp: [1, 0, 0, 0], flesh: [0.6, 0.1, 0.5, 0.4], vein: [1, 0, 0, 0], heat: [0.5, 0.5, 0, 0] };
+const FINISH = { body: [0.86, 0.05, 1, 1], accent: [0.55, 0.1, 1, 1], patch: [0.66, 0.1, 1, 1], dark: [0.55, 0.45, 0.7, 0.7], metal: [0.45, 0.55, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], fire: [1, 0, 0, 0], lamp: [1, 0, 0, 0], flesh: [0.6, 0.1, 0.5, 0.4], vein: [1, 0, 0, 0], heat: [0.5, 0.5, 0, 0] };
 /** What burns of itself: an engine's or a gun's fire, a lamp, a window (the kit's `vein`). */
 const GLOW = { fire: 1, lamp: 2, vein: 3, heat: 4, glass: -1 };
 
@@ -108,11 +108,11 @@ function patch(shader) {
         bare = 1.0 - smoothstep(-5.0, -4.0, near);
         torn = 1.0 - smoothstep(0.0, 1.5, tear);
         paint = mix(paint, vec3(0.016, 0.014, 0.013), 0.9 * burnt);
-        vec3 rib = abs(fract(vAt * vec3(0.12, 0.12, 0.09)) - 0.5);
-        float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z));
+        vec3 rib = abs(fract(vAt * vec3(0.05, 0.07, 0.11) + 0.5 * noise3(vAt * 0.045)) - 0.5); // decks and frames, buckled
+        float frame = max(smoothstep(0.42, 0.44, rib.y), 0.7 * smoothstep(0.44, 0.46, rib.z) * step(0.35, noise3(vAt * 0.09)));
         paint = mix(paint, mix(vec3(0.006), vec3(0.13, 0.12, 0.115), frame), bare);
         ember = max((1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.52, 0.78, noise3(vAt * 0.4)), torn * smoothstep(0.5, 0.8, noise3(vAt * 0.35 + 3.0)));
-        ember += 0.35 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
+        ember += 0.2 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
       }
       if (!gl_FrontFacing && uKeep.x > -900.0 || !gl_FrontFacing && uKeep.y < 900.0) paint = vec3(0.02, 0.018, 0.017) * (0.5 + noise3(vAt * 0.2));
       paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.6, 0.1))) * 0.55, uDead);
