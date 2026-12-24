@@ -35,6 +35,7 @@ import { secondaryStats } from '../src/sim/weapons.js';
 import { SHIPS, SHIP_IDS, shipStats } from '../src/sim/progress.js';
 import { DRONE } from '../src/sim/pack.js';
 import { FLANK } from '../src/sim/batteries.js';
+import { STOLEN as STOLEN_GUNS, TENDRIL } from '../src/sim/rack.js';
 import { FINALE_PAY, SECTOR_CREDITS, bossMean, bossPool, difficulty, packOf, pickRole, planWaves, surfaceMix } from '../src/sim/run.js';
 import { FLIER_GAP, WAVE_GAP, planLanding } from '../src/sim/landingforce.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
@@ -641,11 +642,11 @@ export const DARK_HELD = Object.freeze({ l1: 0.091, l5: 0.139 });
  * sprayer's), `extra`, its second item in place of the seeker (`{ kind, own, seeker }`: the item's kind and sustained
  * damage per second, and the seeker's, which armedCost turns each into your gun's work), `refract` with `shieldShare` (see armedCost), and
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
- * cycle }` (its numbers, the share of its cycle it runs, and its cycle); `auto`, what fires by itself, and `taken`, what
+ * cycle }` (its numbers, the share of its cycle it runs, and its cycle); `auto(sector)`, what fires by itself there, and `taken`, what
  * a side ship's perks leave of what lands on you; `held`, the share of the field's fire a ship's own cloak keeps off (see DARK_HELD; given, it is
- * rated at that: 0, as if it never went dark).
+ * rated at that: 0, as if it never went dark); `rack`, the stolen guns a Grafter is taken to wear (see RACK).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, held = null, landed = null, gain = atLevel(BREACH_GAIN.l1, BREACH_GAIN.l5, level) } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, held = null, rack = 'usual', landed = null, gain = atLevel(BREACH_GAIN.l1, BREACH_GAIN.l5, level) } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: perks.length ? { [flown]: { points: 100, perks } } : {}, side, standing: {} });
   const gun = createPrimary(primary, level, { player: !flat }), kind = kindOf(primary);
@@ -676,7 +677,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     ability: ability && abilityOf(ability, level),
     held: held ?? (ship.cloak ? atLevel(DARK_HELD.l1, DARK_HELD.l5, level) : 0),
     taken: ship.pack ? packTaken(ship.pack) : 1,
-    auto: [...(ship.pack ? [{ kind: 'energy', dps: packDps(ship) }] : []), ...(ship.turrets ? batteryDps(ship) : [])], // a side ship's guns that fire by themselves, beside yours
+    auto: autoOf(ship, rack), // a side ship's guns that fire by themselves, beside yours
   };
 }
 
@@ -726,8 +727,35 @@ export function batteryDps(ship) {
   const volley = (t.count * t.volley.shells * BATTERIES.worth * FLANK.volley.damage * t.damage * BATTERIES.catches) / (t.volley.reload + BATTERIES.waits * (wide ? BATTERIES.wideWaits : 1));
   return [{ kind: 'energy', dps: (turrets + volley) * ship.kinds.energy }];
 }
-/** Your damage a second with what fires by itself. */
-const withAuto = (p) => p.dps + (p.auto ?? []).reduce((n, a) => n + a.dps, 0);
+/**
+ * The Grafter's stolen guns as the model takes them (docs/superpowers/specs/2026-12-23-bloom-ship-design.md, §5): each
+ * kind `worth` so many times the damage a second it deals in the game (sim/rack.js STOLEN, here STOLEN_GUNS, so a change to that moves
+ * every band the ship is held to), which comes to 7.4 for a repeater, a lance ×1.15, a cannon or a launcher ×1.3; and
+ * the share of the time they are `fed`, firing faster. As with the pack this is their worth beside your gun, not what
+ * the sim lands of them. `worn` is what a pilot has by sector: the `usual` guns, which every band and parity is held
+ * to, and the `best` there are, held to every band.
+ */
+export const RACK = {
+  worth: { repeater: 2.96, lance: 6.863, cannon: 2.091, launcher: 4.81 }, fed: 0.3,
+  worn: {
+    usual: (s) => (s >= 7 ? ['lance', 'cannon', 'repeater'] : Array(Math.min(3, s)).fill('repeater')),
+    best: () => ['launcher', 'cannon', 'lance'],
+  },
+}; // an object so tests/tools/sideships.mjs can try others
+/** The stolen guns' damage a second in sector `s` with `worn` guns (RACK.worn): acid, with the ship's lean. */
+export function rackDps(ship, worn, s) {
+  const own = RACK.worn[worn](s).reduce((n, kind) => n + (RACK.worth[kind] * STOLEN_GUNS[kind].damage * (STOLEN_GUNS[kind].missiles ?? 1)) / STOLEN_GUNS[kind].every, 0);
+  return own * (1 + (TENDRIL.feast.rate - 1) * RACK.fed) * ship.rack.damage * ship.kinds.acid;
+}
+/** The stolen guns `ship` is measured with in the bands: a Grafter's usual and best, any other's none (one pilot). */
+export const racksOf = (ship) => (SHIPS[ship].traits.some((t) => t.id === 'tendril') ? Object.keys(RACK.worn) : ['usual']);
+/** What fires by itself on `ship`, by sector: `(s) => [{ kind, dps }]`. */
+function autoOf(ship, worn) {
+  const steady = [...(ship.pack ? [{ kind: 'energy', dps: packDps(ship) }] : []), ...(ship.turrets ? batteryDps(ship) : [])];
+  return (s) => (ship.rack ? [...steady, { kind: 'acid', dps: rackDps(ship, worn, s) }] : steady);
+}
+/** Your damage a second in sector `s` with what fires by itself. */
+const withAuto = (p, s) => p.dps + (p.auto?.(s) ?? []).reduce((n, a) => n + a.dps, 0);
 
 /**
  * The ships a pilot of `side` is measured in: the Wayfarer, and the side's own side ship (the side ships design, §10),
@@ -1529,7 +1557,7 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
   const { hull, damage } = difficulty(s);
   const wing = waves.wingDps * wingGrowth(damage), cover = waves.coverDps * wingGrowth(damage);
   // what fires by itself carries no rider; each as much of its worth as its damage kind has the waves' work
-  const auto = (player.auto ?? []).reduce((n, a) => n + a.dps * waves.versus(a.kind), 0);
+  const auto = (player.auto?.(s) ?? []).reduce((n, a) => n + a.dps * waves.versus(a.kind), 0);
   const dps = player.dps * (1 - waves.gunLoss) + auto + wing + cover, bossDps = (player.bossDps ?? player.dps) + auto + (waves.sparesBoss ? 0 : wing);
   let work = 0, exposure = 0;
   for (const w of waves.waves) {
@@ -1569,7 +1597,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const waves = wavesOf(s, player.kind, finale ? { territory, mix, finale } : held, 0, false, [], you, edgeOf(you), brood);
   const wing = waves.wingDps * wingGrowth(damage), cover = waves.coverDps * wingGrowth(damage);
-  const own = withAuto(player), mine = own / (own + wing + cover), wings = wing / (own + wing + cover);
+  const own = withAuto(player, s), mine = own / (own + wing + cover), wings = wing / (own + wing + cover);
   let points = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {

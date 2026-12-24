@@ -14,7 +14,7 @@ export function createProjectiles(max = 400) {
     damage: 0, owner: 'player', life: 0, radius: 0,
     clearOf: null, // the capital hull its whole flight is known to miss (its own, fired clear of it): not tested again
     burst: 0,     // a shell bursts this far short of a ship it would pass (0: it must strike); walls still stop its `radius`
-    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun) or barb (a barbshell's)
+    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun), barb (a barbshell's), acidbolt or acidslug (a Grafter's stolen guns')
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     source: -1,   // the id of the ship that fired it (an enemy's, so a wingman knows its attacker); -1: none

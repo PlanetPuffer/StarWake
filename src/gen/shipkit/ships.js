@@ -5,6 +5,8 @@
 // keep to) and `bar(n)` which draws its n-th kill bar. Turrets stand where the sim has them. The six ships of step 4
 // are still drawn from their plans (gen/shipplan.js).
 
+import { grafter } from './grafter.js';
+
 /** A kill bar's width, height and depth, and the most there are (as gen/playerlook.js paints them on the older hulls). */
 const BAR = [0.34, 0.03, 0.08];
 
@@ -156,4 +158,4 @@ function ironclad(k, { turrets = 2, mounts = null } = {}) {
   };
 }
 
-export const DRAW = { wayfarer, ironclad };
+export const DRAW = { wayfarer, ironclad, grafter };
