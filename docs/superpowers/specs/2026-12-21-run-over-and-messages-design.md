@@ -308,7 +308,8 @@ Rulings:
 
 - **What the goal line does not say goes to the comms:** AMBUSH, and a mission's `ATTACK 2/4 · FROM THE LEFT`, whose
   goal line shows the mission instead of a wave count.
-- **A phone lying down** (500 px high and 1000 wide or less): the deck is drawn at 10 px at the right, the radar stays in
+- **A phone lying down** (500 px high or less, 812 to 1000 wide; narrower is left as it was): the deck is drawn at 10 px at the right, the radar stays in
   the corner with the wing beside it (names and bars; no rank, kit or side key), and the card is narrower so the comms
   stand beside it. The HUD redesign (#414) had lifted the whole left column over the deck, off the top of so low a window.
+  Where the comms still do not fit, the oldest news goes first, as anywhere (at 812 by 375, one line is left).
 - **No sides about, no radar key,** rather than an empty plate.

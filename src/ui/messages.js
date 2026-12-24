@@ -676,7 +676,7 @@ const SPEAK_GAP = 2;
  * (`seq` counts them). `version` moves whenever something to draw changes.
  */
 export function createBoard() {
-  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null, hailedIn;
+  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null, hailedIn, owed = null;
   const told = new Set(); // the cards said once a sector (their `once`)
   const board = { centre: null, news: [], kit: [], voices: [], reticle: [], boss: null, spoken: { text: '', seq: 0 }, version: 0 };
   const changed = () => { board.version++; };
@@ -815,7 +815,7 @@ export function createBoard() {
       if (!message) return;
       if (message.centre) offer({ ...message.centre });
       for (const item of [message.news ?? []].flat()) addNews(item);
-      if (message.say) speak(message.say, 2); // words on no card or line of their own
+      if (message.say) owed = message.say; // words on no card or line of their own
       if (message.kit) addLine(board.kit, message.kit, KIT_MAX, KIT_TIME, false);
       if (message.voice) {
         // An answer while the hail's card is still up (it waited its turn): the hail goes to the log first, as said.
@@ -883,11 +883,12 @@ export function createBoard() {
         board.boss = null;
         changed();
       }
-      if (pending && clockNow - spokeAt >= SPEAK_GAP) {
-        board.spoken.text = pending.text;
+      if ((pending || owed) && clockNow - spokeAt >= SPEAK_GAP) {
+        // What is owed (a wave begun) goes with the line, whatever else won it; a line it already holds is said once.
+        board.spoken.text = [owed?.includes(pending?.text) ? null : pending?.text, owed].filter(Boolean).join('. ');
         board.spoken.seq++;
         spokeAt = clockNow;
-        pending = null;
+        pending = owed = null;
       }
     },
     /** The log gives up a line: the oldest news, else the oldest pilot's line, a recording only for the newest of those (the dock's Log has it), never the last. Whether one went. */
@@ -908,7 +909,7 @@ export function createBoard() {
       board.kit = [];
       board.voices = [];
       board.reticle = [];
-      waiting = held = pending = null;
+      waiting = held = pending = owed = null;
       changed();
     },
   });

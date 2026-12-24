@@ -381,14 +381,15 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 /* A phone lying down: no height for all of the column over the deck. The deck is drawn smaller, at the right; the radar
    stays in the corner with your wing beside it (names and bars: no rank or kit, and no key to the sides) and the comms over them, narrow enough to
    stand beside the card. */
-@media (max-height: 500px) and (max-width: 1000px) {
+@media (max-height: 500px) and (min-width: 812px) and (max-width: 1000px) {
   .deck { font-size: 10px; left: auto; right: 1.5em; transform: none; }
   .left-column { bottom: 1.5em; grid-auto-flow: column; justify-content: start; align-items: end; }
-  .left-column .roster { order: 1; width: 11em; }
+  .left-column .roster { order: 1; width: 9.5em; }
   .left-column .roster-tag, .left-column .roster-kit, .radar-legend { display: none; }
   .radar { width: 6em; }
   .log { width: 19em; }
-  .top .flight-card { max-width: min(40em, 100vw - 44em); }
+  .top .flight-card { max-width: min(40em, 100vw - 42em); padding: 0.1em 0.6em; }
+  .top .flight-card-head { line-height: 1.1; }
 }
 
 /* Across the top: the goal at the left, a boss's bar or both capitals' (or a duel's squadrons') in the middle, the score at

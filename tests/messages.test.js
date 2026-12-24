@@ -455,6 +455,19 @@ test('a wave starting puts up no card, and a screen reader hears it once', () =>
   }
 });
 
+test('a wave is still heard when a card or the radio speaks in the same breath', () => {
+  const b = createBoard(), said = [];
+  let seq = 0;
+  b.show(arrivalMessage(simOf({ sector: 5, twist: 'ambush' }))); // an ambush's first wave comes with the sector
+  say(b, { type: 'waveStart', index: 0, total: 4, ambush: true });
+  b.show({ voice: { name: 'Hawser', text: 'Here they come.', talk: null, weight: 1 } });
+  for (let t = 0; t < 8; t += 0.1) {
+    b.step(0.1);
+    if (b.spoken.seq !== seq) { seq = b.spoken.seq; said.push(b.spoken.text); }
+  }
+  assert.deepEqual(said, ['Hawser: Here they come.. AMBUSH · WAVE 1/4']);
+});
+
 test('the log gives up news first, then the oldest voice, never the last line, until it fits', () => {
   const b = createBoard();
   say(b, { type: 'rogueRaid' });

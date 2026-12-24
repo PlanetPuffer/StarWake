@@ -55,7 +55,7 @@ export const SIDES = Object.freeze({
   },
   hegemony: {
     name: 'Corvane Hegemony', short: 'Hegemony', class: 'armoured',
-    blurb: 'The old industrial empire of the shipyard worlds: graphite hulls, polished orange, rich, proud and heavily armed.',
+    blurb: 'The old industrial empire of the shipyard worlds: graphite hulls, polished orange trim, rich, proud and heavily armed.',
     fights: 'Rules by firepower: armoured hulls, kinetic and explosive weapons.',
     counter: 'Beaten by the Compact, whose shields shrug off kinetic fire and whose guns outrange theirs; they beat the Bloom, whose flesh their kinetic fire tears.',
     refitLine: '+10% hull, −5% speed; kinetic and explosive weapons +5%.',
