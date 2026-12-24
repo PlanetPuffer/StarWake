@@ -145,6 +145,17 @@ test('a rack\'s rounds are numbered by slot, and nothing else is', () => {
   assert.deepEqual([...new Set(all(g, 'round'))].sort((a, b) => a - b), [0, 2 * 16 + 3 + 1]);
 });
 
+test('pieces may carry a number of their own, one inside another\'s too', () => {
+  const { g } = built((k) => { k.tag(7, () => { SHAPES.box(k); k.tag(300, () => SHAPES.rod(k)); SHAPES.box(k); }); SHAPES.box(k); });
+  assert.deepEqual(all(g, 'round').filter((v, i, a) => v !== a[i - 1]), [7, 300, 7, 0]);
+});
+
+test('a still bell burns like any other and is no moving part', () => {
+  const { k } = built((k) => k.bell([0.5, 0, 1], 0.3, 0.3, { still: true })), moving = built((k) => k.bell([0.5, 0, 1], 0.3)).k;
+  assert.equal(k.parts.length, 0);
+  assert.deepEqual(k.engines, moving.engines.map((e) => [...e.slice(0, 5), -1]));
+});
+
 test('a piece to throw is the part and what rides on it, about its hinge', () => {
   const { k, g } = built((k) => {
     k.box([1, 1, 1], [0, 0, 0]);
