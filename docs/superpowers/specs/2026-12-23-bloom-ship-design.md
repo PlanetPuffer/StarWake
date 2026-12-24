@@ -1,6 +1,6 @@
 # The Bloom's ship: the Grafter
 
-Designed 2026-12-23, **approved by the owner the same day** ("Sure looks good"), not built yet. The third side ship, after the Shepherd and the Ironclad. What
+Designed 2026-12-23, **approved by the owner the same day** ("Sure looks good"); PR 1 of §9 is built (see Built). The third side ship, after the Shepherd and the Ironclad. What
 `2026-12-07-side-ships-design.md` rules holds here and is not repeated: the side-only rule (§1), who flies one (§5), the
 dock (§6), saves (§7), the harness and parity rule (§10). Marks: *(Owner)*, *(Approved)* a proposal the owner took,
 *(Ruling)* settled here. Figures are from a throwaway copy of the sim and of `curvekit.js`'s model, kept outside the
@@ -219,3 +219,53 @@ Taken as recommended when the owner approved the design; any of them is theirs t
 3. Should stolen guns spit your acid, whoever they came from? *Yes.*
 4. May it help average pilots a little more than the other side ships do (about 40% of the damage)? *Yes.*
 5. Is it called the Grafter, rather than Strangler or Magpie? *Yes.*
+
+## Built
+
+### PR 1: the ship, the tear and the guns (#399)
+
+All of §1 to §5 and §7 but the perks, the tail's fourth place and boss or capital turrets, which are PR 2 and which
+nothing in the game names: the dock shows this ship no mastery panel and the run-over screen no mastery for it, though its points are kept.
+
+| Where | What |
+|---|---|
+| `src/sim/rack.js` | The tendril and the stolen guns: `TENDRIL`, `STOLEN`, `gunOn`, `placeFor`, `grownSet`, `createRack`; `sim.rack` |
+| `src/sim/batteries.js` | `mayFire` and `inArc`, shared with the Ironclad's turrets |
+| `src/sim/world.js`, `ai.js`, `run.js` | A torn ship's trigger (`disarmed`), deaths, a change of ship, `run.rack` |
+| `src/gen/shipkit/grafter.js` | The hull, its lids and wounds, the four stolen guns' models |
+| `src/render/lash.js` | The cord, a gun on its way in, the guns it wears |
+| `src/ui/deck.js`, `src/audio/weapons.js` | The three marks; the shots, the tear, a gun grown and one eaten |
+
+**The spread, measured** (`sideships.mjs sim`, sectors 4, 8 and 12, 24 flights each; the Wayfarer won 68 of 72 at good
+hands and 37 of 72 at average ones):
+
+| Spread | Good hands: share, seconds to clear, won | Average hands: share, seconds to clear, won |
+|---|---|---|
+| 4° | 24%; 100, 160, 207; 72 | 44%; 175, 365, 608; 62 |
+| **6°** | 21%; 112, 169, 187; 72 | **37%** (26, 40, 39); 208, 599, 809; 54 |
+| 8° | 21%; 127, 176, 205; 69 | 38%; 419, 559, unfinished; 41 |
+| Wayfarer | 105, 172, 238; 68 | 585, 985, unfinished; 37 |
+
+6° is what §5 asked for (40% or less at average hands, damage untouched), and a good pilot clears in the Wayfarer's time.
+
+Rulings:
+
+- **The flank pair stands on the wing roots, not under the flanks.** Hung under them, neither pair nor belly showed from the
+  chase camera, which §7 also asks for. The belly's sits further aft for the same reason. Every weapon now shows there and in
+  the dock, and three stolen guns hide at most a tenth of one (`tests/grafterlook.test.js`).
+- **The shoulder guns lean 74° out and never swing far inward**, so that none passes through what the ship carries. Some gun
+  bears whichever way an enemy lies, and mostly two of the three do, not always all.
+- **A ship that dies near you gives nothing while the tendril is in**: cloaked, landing or arriving.
+- **The bounty's ace** gives its cannon only by dying close: its gun is not torn off mid-duel.
+- **A torn ship keeps what is not its gun**: a Tether still pulls, an elite still sends its missiles and flak.
+- **A new gun's name goes to the comms**, as every message does now; one eaten is only heard. The three marks stand on the
+  flight deck's top edge, where the drones' and the broadsides' pips are.
+- **"No ship is strictly better than another"** (`tests/ships.test.js`) now skips two ships of different sides: no pilot
+  chooses between them, and the Grafter beats the Shepherd on none of the test's eleven numbers.
+- **The Bloom's parity** is held to its Nightjar as if it never went dark, as the Hegemony's (§5).
+
+Checked: every band with the usual guns and the best, no brood and any brood; parity ×1.021; fights without a Grafter the
+same to the last bit as main (`simtrace`, 95 of 95). Three guns add 1.2 µs to a step. On the GPU, with three guns firing and
+the cord out, 5.5 ms a frame on High and 1.1 on Low (the Ironclad's scene 5.1 and 0.9).
+
+Not checked: flown by a person; weak hands with a brood; its sounds were measured, not listened to.
