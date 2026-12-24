@@ -105,6 +105,7 @@ import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
+import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -160,7 +161,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -3737,6 +3738,15 @@ export function createSim({
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
   }
 
+  /** A broadside's shell passing you (see broadside.js) hurts you and throws you off its lane. */
+  function stepShellfire() {
+    const p = player.flight, met = player.alive && !unhit() && !arriving(player) ? shellStrike(sim.capitals, p.position) : null;
+    if (!met) return;
+    p.velocity.addScaledVector(met.off, SHELL_THROW);
+    emit({ type: 'shellStrike', pos: p.position.clone() });
+    hurt(player, SHELL_DAMAGE, p.position, met.way.negate(), null);
+  }
+
   /**
    * Where the segment p0 → p1 first comes within `pad` of a capital ship's hull (one that has arrived) or a solid
    * section of one broken up, or null: `t` (0–1) along it and the capital or section, `cap`, in a holder reused by
@@ -4600,13 +4610,14 @@ export function createSim({
    * and its cells, each `{ seed, center, hulk }` in its own frame. A big wreck keeps its cells of largest reach as
    * hulks, each a sphere of HULK_FILL of its reach, drifting with HULK_MOMENTUM of the ship's velocity plus HULK_KICK
    * outward; one that would be born on a living ship (which it would crash into) stays a chunk, though a boss's own
-   * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade.
+   * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade. In a
+   * fleet battle it keeps none: a big ship's wreck `stays`, scenery nothing meets, burning where it fell (see render/wreckage.js).
    */
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
-    const kind = wreckClass(ship, !terrain);
+    const kind = wreckClass(ship, !terrain), stays = battle !== null && kind === 'big';
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
-    const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, WRECK_HULKS[kind]);
+    const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, stays ? 0 : WRECK_HULKS[kind]);
     const ships = keep.length ? shipsHere().filter((s) => s.alive && s.mount?.host !== ship) : [];
     for (const cell of keep) {
       const pos = cell.center.clone().applyQuaternion(f.quaternion).add(f.position);
@@ -4621,7 +4632,7 @@ export function createSim({
     const over = wreckHulks.length - MAX_WRECK_HULKS;
     for (let i = 0; i < Math.min(over, fading.length); i++) fading[i].life = Math.min(fading[i].life, HULK_FADE);
     if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells };
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays };
   }
 
   // Wrecks waking (the creature expansion, §1; see wake.js). A ship that dies where the Bloom is, while a wave is
@@ -10811,6 +10822,7 @@ export function createSim({
     stepBarrier(sim.ordnance);
     soakOrdnance();
     collideOrdnance();
+    if (sim.capitals.length) stepShellfire();
     detonateRammers();
     if (sim.domes.length) stepDomes(dt); // before the push off them: one back this step stands round no one of yours
     if (player.alive && !player.landing) collideTerrain(player, dt);

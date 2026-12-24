@@ -8,6 +8,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { leadTarget } from '../src/sim/ai.js';
 import { shipGap, shipHit } from '../src/sim/boss.js';
+import { inLane, lanePoint } from '../src/sim/broadside.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open, silenced, works } from '../src/sim/capitalraid.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -39,6 +40,7 @@ const DUTY = 4;        // a pilot's trigger is held for its share of each stretc
 const HOLD = 240;      // it shoots a part from about this far off
 const NEAR = 25, BREAK = 1.5; // this near a hull it breaks off, for this long
 const MISSILE_REACH = 700; // it holds a secondary's trigger inside this
+const REACT = 0.35;    // one that dodges a broadside starts out of its lane this long after it lights round it
 const DEG = Math.PI / 180;
 
 /** The ship of a pilot at `level` flying for `side` at rank `rank`. */
@@ -159,6 +161,27 @@ function pilotOf(hands, seed) {
   };
 }
 
+/** `fly`, but out of a broadside's lane, across it and at full boost, REACT after one lights round it. */
+function dodging(fly) {
+  let warned = 0;
+  const near = new Vector3();
+  return (sim) => {
+    const f = sim.player.flight, flown = fly(sim);
+    warned = !sim.player.landing && !sim.opening && inLane(sim.capitals, f.position, sim.player.radius + 4) ? warned + DT : 0;
+    if (warned < REACT) return flown;
+    let best = Infinity;
+    for (const { volley } of sim.capitals) for (const s of volley?.shells ?? []) for (let i = 0; i <= 40; i++) {
+      const d = lanePoint(s, i / 40, _off).distanceToSquared(f.position);
+      if (d < best) { best = d; near.copy(_off); lanePoint(s, Math.min(1, i / 40 + 0.02), _axis).sub(lanePoint(s, Math.max(0, i / 40 - 0.02), _side)).normalize(); }
+    }
+    const out = f.position.clone().sub(near);
+    out.addScaledVector(_axis, -out.dot(_axis));
+    const nose = forwardOf(f.quaternion, new Vector3()).addScaledVector(_axis, -forwardOf(f.quaternion, _side).dot(_axis));
+    const aimDir = nose.addScaledVector(out.normalize(), 0.5).normalize(); // on across the lane the way it was going, leaning out
+    return controls(sim, { aimDir, throttle: 1, boost: true });
+  };
+}
+
 const TIERS = ['rookie', 'regular', 'veteran'];
 
 /** When in a battle a buying pilot's orders go out (s from the capitals' arrival). */
@@ -222,19 +245,23 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders); its repairs (see FIXES) are bought from
  * then on, each as soon as it can be had and the crews are free; `mended` and `lost`, how many were done and stopped.
- * `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
+ * `shells` is how many of the capitals' broadsides struck you and `taken` all you took, shield and hull; `dodge`: you fly
+ * out of their lanes (see dodging). `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
  */
-export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', ours = null, theirs = null, ...options } = {}) {
+export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', dodge = false, ours = null, theirs = null, ...options } = {}) {
   const buy = all.filter((id) => !isFix(id)), fixes = all.filter(isFix);
   let mended = 0, lost = 0;
   const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
-  const fly = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s);
+  const hand = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s), fly = dodge ? dodging(hand) : hand;
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
   let caps = null, from = 0, bought = buy.length === 0;
   const away = new Set(); // the orders that got a ship out
+  let shells = 0, taken = 0;
   const down = { ours: 0, theirs: 0 }; // named pilots shot down: your mates, the rival's squadron
   for (let i = 0; i < LONGEST / DT; i++) {
+    const whole = sim.player.dmg.hull + sim.player.dmg.shield;
     sim.step(DT, fly(sim));
+    taken += Math.max(0, whole - sim.player.dmg.hull - sim.player.dmg.shield);
     if (!sim.invincible) sim.player.dmg.hull = sim.player.dmg.hullMax;
     if (!caps && sim.capitals.length === 2 && sim.time >= CAPITAL_ARRIVAL + 0.5) {
       [caps, from] = [capitalsOf(sim), sim.time];
@@ -255,6 +282,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (events.some((e) => e.type === 'orderRefunded')) bought = false;
     for (const e of events) if (e.type === 'orderAway') away.add(e.order);
     each?.(sim, t, events);
+    shells += events.filter((e) => e.type === 'shellStrike').length;
     for (const { type } of events) if (type === 'wingDown' || type === 'pilotDown') down[type === 'wingDown' ? 'ours' : 'theirs']++;
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
@@ -266,5 +294,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
-  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, away: away.size, out, wrecks, sent, bare, down, mended, lost };
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, away: away.size, out, wrecks, sent, bare, down, shells, taken, mended, lost };
 }

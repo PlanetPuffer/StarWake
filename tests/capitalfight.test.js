@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_TURN } from '../src/sim/capital.js';
 import {
-  BREAKUP_BLASTS, BREAKUP_TIME, BROADSIDE_DAMAGE, BROADSIDE_EVERY, BROADSIDE_GUNS, BROADSIDE_RANGE, CAPITAL_HULL, CORE_WINDOW,
+  BREAKUP_BLASTS, BREAKUP_TIME, BROADSIDE_DAMAGE, BROADSIDE_EVERY, BROADSIDE_RANGE, CAPITAL_HULL, CORE_WINDOW,
   GUN_FLOOR, HOLD_PACE, HOLD_RANGE, MAX_CAPITALS, fightPace,
 } from '../src/sim/capitalfight.js';
+import { LANE_TIME } from '../src/sim/broadside.js';
+import { mainGuns } from '../src/sim/mainguns.js';
 import { LAST_SHELLS, STRIKE_GAP } from '../src/sim/finisher.js';
 import { HULK_FADE, HULK_LIFE, WRECK_CHUNKS } from '../src/sim/wreck.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
@@ -94,7 +96,7 @@ test("two hostile armed capitals in range trade broadsides at one base rate, a f
   const { sim, caps } = pair();
   const health = sim.player.dmg.hull + sim.player.dmg.shield;
   const inFlight = shotsInFlight(sim);
-  const seconds = BROADSIDE_EVERY * 5 + 3;
+  const seconds = LANE_TIME + BROADSIDE_EVERY * 5 + 3;
   const events = run(sim, seconds, () => controls(sim));
   const volleys = typed(events, 'broadside');
   for (const cap of caps) {
@@ -102,17 +104,17 @@ test("two hostile armed capitals in range trade broadsides at one base rate, a f
     assert.equal(own.length, 6, `capital ${cap.id} fired ${own.length} broadsides in ${seconds} s`);
     for (const v of own) {
       assert.equal(v.target, caps.find((c) => c !== cap).id);
-      assert.equal(v.shots.length, BROADSIDE_GUNS, 'a few large shells, not hundreds');
+      assert.ok(v.shots.length >= 4 && v.shots.length <= mainGuns(cap.plan).length, 'a few large shells, one from each main battery that bears');
     }
   }
   const hits = typed(events, 'broadsideHit');
   for (const cap of caps) {
     const on = hits.filter((h) => h.id === cap.id);
-    assert.equal(on.length, 6 * BROADSIDE_GUNS, 'every shell lands');
+    assert.equal(on.length, volleys.filter((v) => v.target === cap.id).reduce((n, v) => n + v.shots.length, 0), 'every shell lands');
     assert.ok(Math.abs(lost(cap) - 6 * BROADSIDE_DAMAGE) < 1e-6, `capital ${cap.id} lost ${lost(cap)}`);
     assert.ok(on.every((h) => h.from !== cap.id));
   }
-  assert.equal(lost(caps[0]), lost(caps[1]), 'the same base rate for both');
+  assert.ok(Math.abs(lost(caps[0]) - lost(caps[1])) < 1e-6, 'the same base rate for both');
   assert.equal(shotsInFlight(sim), inFlight, 'its shells are no projectiles');
   assert.equal(sim.player.dmg.hull + sim.player.dmg.shield, health, 'nothing else is hurt');
 });
@@ -121,12 +123,12 @@ test("each shell flies from its gun to the foe's hull and lands on it, not short
   const { sim, caps } = pair();
   const byId = (id) => caps.find((c) => c.id === id);
   let shots = 0, hits = 0;
-  for (let i = 0; i < (BROADSIDE_EVERY * 3 + 3) / DT; i++) { // measured as each comes, against the hull where it then is
+  for (let i = 0; i < (LANE_TIME + BROADSIDE_EVERY * 3 + 3) / DT; i++) { // measured as each comes, against the hull where it then is
     sim.step(DT, controls(sim));
     for (const e of sim.drainEvents()) {
       if (e.type === 'broadside') for (const s of e.shots) {
         shots++;
-        assert.ok(Math.abs(hullGap(byId(e.target), s.to)) < 0.5, `a shot ends ${hullGap(byId(e.target), s.to).toFixed(1)} off the hull`);
+        assert.ok(Math.abs(hullGap(byId(e.target), s.to)) < 40, `a shot is laid ${hullGap(byId(e.target), s.to).toFixed(1)} off the hull it is to meet later`);
       }
       if (e.type === 'broadsideHit') {
         hits++;
@@ -134,7 +136,7 @@ test("each shell flies from its gun to the foe's hull and lands on it, not short
       }
     }
   }
-  assert.ok(shots >= 6 * BROADSIDE_GUNS && hits >= 6 * BROADSIDE_GUNS);
+  assert.ok(shots >= 24 && hits >= 24);
   const host = { hull: caps[0].hull, flight: { position: new Vector3(), quaternion: new Quaternion() } };
   for (const [, y, z] of MERIDIAN.guns) for (const shift of [-30, 0, 30]) {
     assert.ok(hullGap(host, new Vector3(0, y, z + shift)) < 0, `every aim point is inside its hull, so every line meets it (z ${z + shift})`);
@@ -205,7 +207,7 @@ function exposed(seed = 5) {
   caps[0].hullBar.hp = BROADSIDE_DAMAGE;
   sim.player.flight.position.set(0, 400, 0);
   const events = [];
-  for (let i = 0; i < 6 / DT && !caps[0].core; i++) {
+  for (let i = 0; i < 8 / DT && !caps[0].core; i++) {
     sim.step(DT, controls(sim));
     events.push(...sim.drainEvents());
   }
@@ -323,7 +325,7 @@ test("each capital's guns scale by its own multiplier, which the battle will dri
   const { sim, caps } = pair();
   caps[0].guns.scale = 1.6;
   caps[1].guns.scale = 0.1;
-  run(sim, BROADSIDE_EVERY + 3, () => controls(sim));
+  run(sim, LANE_TIME + BROADSIDE_EVERY + 3, () => controls(sim));
   assert.ok(Math.abs(lost(caps[1]) - 2 * 1.6 * BROADSIDE_DAMAGE) < 1e-6, `the stronger guns took ${lost(caps[1])}`);
   assert.ok(Math.abs(lost(caps[0]) - 2 * GUN_FLOOR * BROADSIDE_DAMAGE) < 1e-6, `the weakened, at the floor, took ${lost(caps[0])}`);
 });

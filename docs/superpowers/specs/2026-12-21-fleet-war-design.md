@@ -552,3 +552,77 @@ Rulings, and where it leaves the design:
 - **The panel under 760 high drops its small notes** while the block shows, and under 620 its fleet line too.
 - **What you see**: the breach's fire damped, a crew and welding at it at once, a bay's lights stuttering, an engine
   unlit; `REPAIR · FORE SHIELD 18 S` under your capital's bar. A bay shows no crew: its mouth has nowhere for one to stand.
+
+### Build 6: the spectacle (branch `war-spectacle`)
+
+§3's broadsides and wrecks, in fleet battles only. `src/sim/broadside.js` holds the lanes, the shells and what they do to
+you; `src/sim/mainguns.js` the main batteries' geometry, moved out of `src/render/batteries.js` so that the sim fires from
+the barrels you see; `src/render/lanes.js` and `src/render/fallen.js` draw the two, and `src/render/wreckfire.js` the wrecks'
+flames and smoke. `world.js` gained the check on your
+ship and two events. Checks: `tests/broadsidelanes.test.js`, `tests/fallen.test.js`, `npm run shot -- broadsides`,
+`npm run shot -- battle-wrecks`, the `spectacle` scene of `npm run gpuframe`.
+
+**A lane never moves.** Two seconds before a broadside, each battery that will bear lays its shell: the arc from where
+its muzzle will be to where the mark will be as it fires, worked out from how both ships move and turn. The lane is drawn
+there, the shell flies there, and the hit test measures from that same arc, whatever the ship does meanwhile. So nothing
+strikes you where no lane glowed for two seconds, and a lane never sweeps over you. The price: the drawn barrel may stand a little
+off its lane's end when it fires (half a unit in the median, 33 at worst over a whole battle); past 25 the flash shows at
+the lane's end and the barrel does not recoil.
+
+Rulings, and where it leaves the design:
+
+- **Once a broadside at most** you are struck, however many of its shells pass: 60 and a throw, away from the shell's path.
+  Your own capital's shells do it too. No other ship is touched, a mate or a rival included.
+- **The drawn lane is the danger**: two amber edges at the 10 units, dark lines beside them so they hold against a pale
+  planet or the star, and between them a dark red haze faint enough to see a ship through. `BROADSIDE` shows from your
+  hull's edge in, a little before a shell could reach you.
+- **Every main battery that bears fires a shell of the sim's**, where four did and the view added others for show. The
+  broadside's damage is the same, shared among them. A battery whose section breaks before the first shell leaves goes
+  dark, and the rest carry its share; from then on all of them fly.
+- **With no main battery left** (all three sections broken, common late in a battle you fly in), the broadside is four
+  shells from the hull's flank, as before, with lanes of their own.
+- **The lanes go dark unfired** if either capital falls before the first shell leaves.
+- **The last shells at a beaten capital** glow for two seconds as well: laid 5 s before the window closes, not 3, and
+  landing when they did.
+- **The wrecks are scenery**: you, shots and ships pass through them. Twelve solid ones that never go would lie across
+  the bombers' and fighters' lines for the whole battle, for ships to steer round or crash into, and you too. The sim
+  keeps no hulks in a battle. The one your Wake raises goes; the one a capital flies into shrinks away. Creatures' wrecks
+  do not stay.
+- **A wreck burns with shapes of its own**, not the shared sparks and smoke, which were too small to read as a fire past
+  30 units: tongues of flame leaning down its wind and a long, thin, dark trail lit on the star's side, one draw for
+  every wreck. It is in pieces, burning at each break, and tumbles until it lies across the way it flew, then only rolls: whole and nose on, it
+  was read as a ship under power. Three or four pieces, five to seven fires and one or two trails 150 to 230 long, by the ship's
+  own size rather than its role's name (a gunboat is bigger than a frigate). On Low the trails are 0.6 as long.
+- **Raids get neither**: a raided capital fires no broadsides, and its wrecks are the solid hulks they were.
+- **§10's cuts were not needed.**
+
+**Cost.** The step in the everything-bought battle against the prism's, same machine, two runs each: 1.98 and 1.91 on
+`main`, 1.74 and 1.68 here; the limit stays 2.0. The graphics card: in the `spectacle` scene (both broadsides lit,
+twelve wrecks burning) the wrecks and their fire take 0.2 ms on High (6.2 against 6.0, best of 41) and nothing it can
+measure on Low (1.9 both), in 13 draws. The lanes, measured before with plainer wrecks, took nothing on High and at most
+0.1 ms on Low.
+
+**What it does to you**, 24 battles a pilot and side, the tool's pilots, flying as before, and leaving a lane 0.35 s
+after it lights: the strong and average pilots are struck 0 to 0.3 times a battle, the weak 0 to 0.4, 0 to 2%
+of all they take. The dodge moves nothing past noise: they seldom fly between the capitals.
+
+**Win rates**, the same seeds on `main` and here (24 battles a side for the strong pilot, 96 for the average, 144 for the
+weak), are where build 4 left them:
+
+| Pilot | `main` | Here | Seeds 1 to 24 a side: not dodging, dodging |
+|---|---|---|---|
+| strong | 48 of 48 | 48 of 48 | 48, 48 of 48 |
+| average | 113 of 192 (59%) | 111 of 192 (58%) | 27, 29 of 48 |
+| weak | 94 of 288 (33%) | 98 of 288 (34%) | 22, 20 of 48 |
+
+**Unaided**, 288 battles a side, mean margin and spread (sd) for the Compact and the Hegemony: +0.034, 0.041 and -0.024,
+0.042 here; +0.032, 0.040 and -0.021, 0.042 on `main`. The same fight.
+
+**One unaided battle may pass 0.15, by the owner's word.** One of those 576 does, at 0.160 (the most on `main` is
+0.137), and it is one of the twelve the suite flies: the Hegemony's seed 3. In it the Meridian is crippled at 5.5
+minutes, where on `main` it was at 6.3, and a crippled capital's guns fall to half at a stroke. With the solid wrecks
+put back, one in 576 passes it too, another seed at 0.155: with this spread, a battle in some hundreds does, and any
+change to a battle deals the seeds again. The owner, on 2026-12-23, told that "1 battle in 576 ended at 16%" against the
+15% limit: *"Sure that's fine."* So `tests/battlemodel.test.js` keeps 0.15 and lets at most one of its twelve past it,
+and none past 0.165. Measured again with the hunting mines (#365) merged in, all 576: still one, at 0.160, and the same
+means.
