@@ -701,6 +701,11 @@ export function createActors(sim, root) {
         }
         const entry = ev.wreck ? ships.get(ev.id) : null;
         if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
+        if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
+          effects.sparks(ev.pos, false, 'strong');
+          effects.debris(ev.pos, ev.size * 0.4);
+          break;
+        }
         effects.explosion(ev.pos, Math.max(1, ev.size * 0.6));
         ordnance.shockwave(ev.pos, ev.size * SHOCK_REACH);
         break;

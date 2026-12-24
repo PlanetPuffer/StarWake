@@ -35,7 +35,7 @@ function perk(id, name, rule, gain, cost) {
  * Each ship: its name, role and blurb; its multipliers on flight (speed, turn, boost), hull and shield, and on its
  * primary's fire rate, range and damage; its slots (`[open at purchase, most]` of each); its signature track; its
  * traits, each a passive rule with its numbers, read through shipStats (and traitOf); its perks, two for each mastery
- * rank (see RANKS and perk; none on the Grafter yet); and the boss (`milestone`) that must be down before it is sold, or null. A side ship (the
+ * rank (see RANKS and perk); and the boss (`milestone`) that must be down before it is sold, or null. A side ship (the
  * side ships design) has a `side`, the only one that flies it (see flyable), and the `rank` with that side from which
  * it is sold; the others have neither.
  */
@@ -162,8 +162,15 @@ export const SHIPS = {
     side: 'bloom', rank: 3,
     speed: 1, turn: 1.05, boost: 1.05, hull: 1, shield: 1, fireRate: 1, range: 1, damage: 0.75,
     slots: { secondary: [1, 2], module: [1, 2] }, signature: 'sap', milestone: null,
-    traits: [{ id: 'tendril', name: 'Tendril', rule: 'Tears the gun off a hurt enemy close by, and wears up to three. They fire by themselves and last the run.', count: 3 }],
-    perks: [], // its three ranks come with the second PR of its design
+    traits: [{ id: 'tendril', name: 'Tendril', rule: 'Tears the gun off a hurt enemy close by, and wears up to three. They fire by themselves and last the run.', count: 3, reach: 80, feast: 5 }],
+    perks: [
+      [perk('longtendril', 'Long tendril', 'Tears guns off, and takes them from the dying, at 110 instead of 80; −3% stolen gun damage.', [['rack.reach', 'set', 110]], [['rack.damage', 'mul', 0.97]]),
+        perk('quicktendril', 'Quick tendril', 'Tears a gun off in half the time; reaches 70 instead of 80.', [['rack.tear', 'mul', 0.5]], [['rack.reach', 'set', 70]])],
+      [perk('longmeal', 'Long meal', 'A gun it eats feeds the others for 8 s instead of 5; −5% stolen gun damage.', [['rack.feast', 'set', 8]], [['rack.damage', 'mul', 0.95]]),
+        perk('rush', 'Rush', 'A gun it eats gives back a quarter of your boost; it feeds the others for 3 s instead of 5.', [['rack.boost', 'set', 0.25]], [['rack.feast', 'set', 3]])],
+      [perk('fourthslot', 'Fourth slot', 'Wears four stolen guns, the fourth on its tail; −20% stolen gun damage.', [['rack.count', 'set', 4]], [['rack.damage', 'mul', 0.8]]),
+        perk('deeproots', 'Deep roots', '+25% stolen gun damage; −7% damage from your own gun.', [['rack.damage', 'mul', 1.25]], [['damage', 'mul', 0.93]])],
+    ],
   },
 };
 
@@ -395,7 +402,7 @@ export const perksOf = (progress, id) => (Object.hasOwn(progress.mastery, id) ? 
  * when that rank is not reached, the ship or the choice is unknown, or it is chosen already. Swapping is free.
  */
 export function choosePerk(progress, ship, rank, choice) {
-  const perks = SHIP_IDS.includes(ship) ? perksOf(progress, ship).slice(0, SHIPS[ship].perks.length) : [];
+  const perks = SHIP_IDS.includes(ship) ? perksOf(progress, ship) : [];
   if ((choice !== 'a' && choice !== 'b') || !Number.isInteger(rank) || rank < 1 || rank > perks.length || perks[rank - 1] === choice) return progress;
   const next = [...perks];
   next[rank - 1] = choice;
@@ -403,7 +410,7 @@ export function choosePerk(progress, ship, rank, choice) {
 }
 
 /** The perks ship `id` flies with: those chosen for each rank it has reached, if you own it (else none). */
-export const chosenPerks = (progress, id) => (ownsShip(progress, id) ? perksOf(progress, id).slice(0, SHIPS[id].perks.length).map((c, i) => SHIPS[id].perks[i][c === 'b' ? 1 : 0]) : []);
+export const chosenPerks = (progress, id) => (ownsShip(progress, id) ? perksOf(progress, id).map((c, i) => SHIPS[id].perks[i][c === 'b' ? 1 : 0]) : []);
 
 /** Apply a perk's edit (`[path, op, value]`, see perk) to ship record `record`, in place. */
 function applyEdit(record, [path, op, value]) {
@@ -734,8 +741,10 @@ export function shipStats(progress, id = progress.ship) {
     // The flank turrets (sim/batteries.js), no gun track raising them: `damage` of a slug and a shell, `bore` a slug's alone,
     // `arc` the degrees they stop short of your nose and tail, `traverse` degrees a second, and each flank's volley.
     turrets: guns ? { count: guns.count, damage: lift('mounts'), bore: 1, rate: 1, arc: 20, traverse: 120, volley: { shells: 3, reload: 15 } } : null,
-    // The stolen guns (sim/rack.js), no gun track raising them: how many it wears, and their `damage` (Sap).
-    rack: tendril ? { count: tendril.count, damage: lift('sap') } : null,
+    // The tendril and the stolen guns (sim/rack.js), no gun track raising them: how many it wears and their `damage` (Sap),
+    // how near a ship must be (`reach`), what the time to tear is multiplied by (`tear`), and of a gun it eats, the seconds
+    // the others fire faster (`feast`) and the share of your boost it gives back (`boost`).
+    rack: tendril ? { count: tendril.count, damage: lift('sap'), reach: tendril.reach, tear: 1, feast: tendril.feast, boost: 0 } : null,
   };
   for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
   if (progress.side) for (const edit of SIDES[progress.side].refit) applyEdit(record, edit);

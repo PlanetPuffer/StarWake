@@ -731,21 +731,25 @@ export function batteryDps(ship) {
  * The Grafter's stolen guns as the model takes them (docs/superpowers/specs/2026-12-23-bloom-ship-design.md, §5): each
  * kind `worth` so many times the damage a second it deals in the game (sim/rack.js STOLEN, here STOLEN_GUNS, so a change to that moves
  * every band the ship is held to), which comes to 7.4 for a repeater, a lance ×1.15, a cannon or a launcher ×1.3; and
- * the share of the time they are `fed`, firing faster. As with the pack this is their worth beside your gun, not what
- * the sim lands of them. `worn` is what a pilot has by sector: the `usual` guns, which every band and parity is held
+ * the share of the time they are `fed`, firing faster, times what the tendril's reach and a meal's length make of it
+ * (`fedAt`: the design's §6, 37% and 25% of the time with Long and Quick tendril, 42% and 20% with Long meal and Rush, 31%
+ * with none). What the model does not see: the sixth more guns Quick tendril tears off, and Rush's boost. As with the pack this is their worth beside your gun, not what
+ * the sim lands of them. `worn` is what a pilot has by sector, in `n` places: the `usual` guns, which every band and parity is held
  * to, and the `best` there are, held to every band.
  */
 export const RACK = {
   worth: { repeater: 2.96, lance: 6.863, cannon: 2.091, launcher: 4.81 }, fed: 0.3,
+  fedAt: { reach: { 70: 0.8, 80: 1, 110: 1.2 }, feast: { 3: 0.65, 5: 1, 8: 1.35 } },
   worn: {
-    usual: (s) => (s >= 7 ? ['lance', 'cannon', 'repeater'] : Array(Math.min(3, s)).fill('repeater')),
-    best: () => ['launcher', 'cannon', 'lance'],
+    usual: (s, n) => (s >= 7 ? ['lance', 'cannon', ...Array(n - 2).fill('repeater')] : Array(Math.min(n, s)).fill('repeater')),
+    best: (s, n) => ['launcher', 'cannon', 'lance', 'cannon'].slice(0, n), // a second cannon only fills an empty place
   },
 }; // an object so tests/tools/sideships.mjs can try others
 /** The stolen guns' damage a second in sector `s` with `worn` guns (RACK.worn): acid, with the ship's lean. */
 export function rackDps(ship, worn, s) {
-  const own = RACK.worn[worn](s).reduce((n, kind) => n + (RACK.worth[kind] * STOLEN_GUNS[kind].damage * (STOLEN_GUNS[kind].missiles ?? 1)) / STOLEN_GUNS[kind].every, 0);
-  return own * (1 + (TENDRIL.feast.rate - 1) * RACK.fed) * ship.rack.damage * ship.kinds.acid;
+  const { count, reach, feast } = ship.rack, fed = RACK.fed * (RACK.fedAt.reach[reach] ?? 1) * (RACK.fedAt.feast[feast] ?? 1);
+  const own = RACK.worn[worn](s, count).reduce((n, kind) => n + (RACK.worth[kind] * STOLEN_GUNS[kind].damage * (STOLEN_GUNS[kind].missiles ?? 1)) / STOLEN_GUNS[kind].every, 0);
+  return own * (1 + (TENDRIL.fed - 1) * fed) * ship.rack.damage * ship.kinds.acid;
 }
 /** The stolen guns `ship` is measured with in the bands: a Grafter's usual and best, any other's none (one pilot). */
 export const racksOf = (ship) => (SHIPS[ship].traits.some((t) => t.id === 'tendril') ? Object.keys(RACK.worn) : ['usual']);

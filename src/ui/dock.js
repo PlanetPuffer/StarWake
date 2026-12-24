@@ -149,10 +149,9 @@ function drawSheet(parent, sheet, compact, pick = null) {
 /**
  * Ship `ship`'s mastery panel (see dockmodel.js masteryPanel) into `parent`, its toggles told apart from another
  * copy's by `where`: the bar toward the next rank with its line, then each rank with its two perks as toggles, the
- * chosen one pressed, a rank not reached greyed with the mastery it comes at. Nothing for a ship with no perks.
+ * chosen one pressed, a rank not reached greyed with the mastery it comes at.
  */
 function drawMastery(parent, panel, ship, where) {
-  if (!panel.ranks.length) return; // a ship with no perks yet has no ranks to show
   const box = el('div', 'mastery', parent);
   el('div', 'mastery-head', box, 'Mastery');
   const bar = el('div', 'mastery-bar', box);
@@ -334,7 +333,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const id = tab === 'shop' ? viewed : flown;
     const ship = shipStats(progress, id);
     const loadout = id === flown ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
-    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, loadout]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons
+    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, ship.rack?.count, loadout]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons, Fourth slot the knot on its tail
     if (key === shownKey) return;
     shownKey = key;
     look = playerLook(ship, loadout);

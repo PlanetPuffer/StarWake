@@ -41,7 +41,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad|grafter] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that
-  fires by itself; with `--perks` the Shepherd flies beside itself without them, for what they add (see that file); `tests/curve.test.js` stays the authority.
+  fires by itself; with `--perks` it flies beside itself without them, for what they add (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12] [--seeds n]
   [--greedy] [--knife] [--set '<json>']`: the scatter gun flown by scripted hands in ordinary sectors: seconds a kill, the
   share of kills under 150 and 300, the distance your damage lands at and the boost refill's use (see that file).
@@ -110,8 +110,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
   `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
-- `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three stolen
-  guns, the four stolen guns, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
+- `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three and four stolen
+  guns, the four kinds of stolen gun, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
 - `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`:
   the common enemy fighters by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light (see that file).

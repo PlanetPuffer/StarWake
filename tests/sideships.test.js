@@ -13,7 +13,7 @@ import { bayModel } from '../src/sim/landing.js';
 import { aboard } from './landingkit.js';
 import { hangarSections, shopCategories } from '../src/ui/hangar.js';
 import { PERK_CHOICES, figures } from './sidebands.js';
-import { racksOf } from './curvekit.js';
+import { BANDS, REFERENCE_SECTOR, STOCK, cost, flying as modelled, racksOf, raidCost } from './curvekit.js';
 import { packPips } from '../src/ui/deckmodel.js';
 import { masteryPanel, shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
 
@@ -193,10 +193,20 @@ for (const [side, ship] of [['compact', 'shepherd'], ['hegemony', 'ironclad']]) 
   }
 });
 
-test('every wave band holds for the Grafter with its usual stolen guns and with the best', (t) => {
-  for (const rack of racksOf('grafter')) {
-    const { worst, least, holds } = figures('bloom', 'grafter', SHIPS.grafter.rank, [], undefined, rack);
-    t.diagnostic(`${rack}: ${[...Object.entries(worst), ...Object.entries(least)].map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
-    assert.ok(holds, rack);
+for (const rack of racksOf('grafter')) test(`every wave band holds for the Grafter with its ${rack} stolen guns, with no perks and with each of its eight choices`, (t) => {
+  for (const perks of [[], ...PERK_CHOICES]) {
+    const { worst, least, holds } = figures('bloom', 'grafter', SHIPS.grafter.rank, perks, undefined, rack);
+    t.diagnostic(`${perks.join('') || 'none'}: ${[...Object.entries(worst), ...Object.entries(least)].map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
+    assert.ok(holds, perks.join(''));
+  }
+});
+
+// The raid is outside the wave bands (curve.test.js holds it with no perks), and its gunned floor is the Grafter's tightest.
+test('a Compact raid stays above the gunned floor with the best stolen guns and each of the eight choices', (t) => {
+  const ref = cost(REFERENCE_SECTOR, STOCK).attrition;
+  for (const perks of PERK_CHOICES) {
+    const gunned = raidCost(12, modelled('grafter', 5, 5, 'bloom', perks, { rack: 'best' }), 'compact', { side: 'bloom' }).attrition / ref;
+    t.diagnostic(`${perks.join('')} ${gunned.toFixed(3)}`);
+    assert.ok(gunned >= BANDS.gunned, `${perks.join('')} ${gunned.toFixed(3)}`);
   }
 });

@@ -6,14 +6,16 @@
 import { Vector3 } from 'three';
 import { leadTarget } from './ai.js';
 import { inArc, mayFire } from './batteries.js';
+import { riding } from './boss.js';
+import { BATTERY } from './capitalraid.js';
 import { ON_AIM, barrel, pivotPoint, turnPivot } from './pivots.js';
 
 /**
- * The tendril: how near you a ship must be, hull to hull, for it to take hold (`reach`) and to keep it (`hold`), the
- * most of its hull a ship may have left (`hurt`), the seconds it pulls (`light` ships, and the `heavy`), and what a gun
- * it does not need gives: every stolen gun fires `feast.rate` times as fast for `feast.time`.
+ * The tendril: how far past its reach (the ship's: progress.js) it holds on, hull to hull (`slack`), the most of its hull
+ * a ship may have left (`hurt`), the seconds it pulls (`light` ships, and the `heavy`), and how many times as fast every
+ * stolen gun fires (`fed`) once it has eaten a gun it does not need.
  */
-export const TENDRIL = { reach: 80, hold: 100, hurt: 0.5, light: 0.6, heavy: 1.5, feast: { rate: 1.5, time: 5 } }; // not frozen: tests/tools/sideships.mjs tries other numbers
+export const TENDRIL = { slack: 20, hurt: 0.5, light: 0.6, heavy: 1.5, fed: 1.5 }; // not frozen: tests/tools/sideships.mjs tries other numbers
 
 /**
  * The stolen guns: which roles carry one (`from`), what it is `worth` (the higher takes the place of the lower), the
@@ -34,13 +36,18 @@ const LIGHT = new Set(['dart', 'strafer', 'sniper']);
 /** A stolen gun's shot's `source` (see projectiles.js): no ship's id, so the world can tell it from your own gun's. */
 export const RACK_SOURCE = -4;
 /** The most stolen guns a ship wears. */
-export const WORN_MOST = 3;
+export const WORN_MOST = 4;
 const THINK = 0.25;  // how often a gun picks again (seconds)
 const MUZZLE = 0.3;  // a shot leaves this far out along the barrel, times the ship's radius
 
-/** The kind of gun `ship` has for the tendril, or null: none on a ship already torn, nor on what flies for your side. */
+/**
+ * The kind of gun `ship` has for the tendril, or null: none on a ship already torn, nor on what flies for your side. A big
+ * ship's part, a boss's or a capital's, has a cannon if its plan has a gun; a Bastion's terrace battery is a raid's step to
+ * break (capitalraid.js STEPS), twice the size of any other, and stays.
+ */
 export function gunOn(ship) {
   if (ship.disarmed || ship.friendly) return null;
+  if (riding(ship)) return ship.plan.guns.length > 0 && ship.role !== BATTERY ? 'cannon' : null;
   if (ship.ace) return 'cannon';
   return CARRIED.get(ship.role) ?? null;
 }
@@ -53,13 +60,13 @@ export const grownSet = (sector) => (sector >= 7 ? ['repeater', 'lance', 'cannon
  * weakest's, when it is better than that; else -1 (it is eaten).
  */
 export function placeFor(worn, count, kind) {
-  let weakest = -1;
+  let weakest = -1, like = false;
   for (let k = 0; k < count; k++) {
     if (!worn[k]) return k;
+    like ||= worn[k].kind === kind;
     if (weakest < 0 || STOLEN[worn[k].kind].worth < STOLEN[worn[weakest].kind].worth) weakest = k;
   }
-  if (worn.some((g) => g?.kind === kind)) return -1;
-  return STOLEN[kind].worth > STOLEN[worn[weakest].kind].worth ? weakest : -1;
+  return !like && STOLEN[kind].worth > STOLEN[worn[weakest].kind].worth ? weakest : -1;
 }
 
 const newMount = () => ({ target: null, think: 0, cool: 0 });
@@ -79,9 +86,9 @@ const _from = new Vector3(), _rel = new Vector3(), _lead = new Vector3(), _want 
  * The tendril and stolen guns of `sim`'s player, drawing their spread from `rng`. `spread(dir, degrees, rng, out)` is
  * the world's cone, `hidden(point)` whether nothing is seen there (a storm), `reaches(from, e)` whether a shot from there
  * can reach it, `boltRadius` a shot's, `strike(e, damage, at, dir)` a beam's hit, `disarm(e)` takes a ship's gun from
- * it, `emit` takes events.
+ * it (a big ship's part goes with it), `refill(share)` gives back that share of your boost, `emit` takes events.
  */
-export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, strike, disarm, emit }) {
+export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, strike, disarm, refill, emit }) {
   const state = sim.rack, p = sim.player;
   let fitted = null; // the ship they are worked for: another, and they start afresh
 
@@ -93,7 +100,7 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
     && gunOn(e) !== null && mayFire(sim, e, p.flight.position, hidden);
 
   /** Seconds the tendril takes to tear `e`'s gun off. */
-  const pullTime = (e) => (LIGHT.has(e.role) ? TENDRIL.light : TENDRIL.heavy);
+  const pullTime = (e) => (LIGHT.has(e.role) ? TENDRIL.light : TENDRIL.heavy) * sim.ship.rack.tear;
 
   function letGo() {
     if (state.prey) emit({ type: 'tendrilSlip', id: state.prey.id });
@@ -103,25 +110,29 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
 
   /** The gun of `ship`, off it now: it grows onto you, or is eaten. */
   function take(ship) {
-    const kind = gunOn(ship), { count } = sim.ship.rack;
+    const kind = gunOn(ship), { count, feast, boost } = sim.ship.rack;
     const place = placeFor(state.guns, count, kind);
     if (place >= 0) {
       state.guns[place] = { kind, paint: ship.palette };
       state.mounts[place] = newMount();
-    } else state.feast = TENDRIL.feast.time;
+    } else {
+      state.feast = feast;
+      if (boost) refill(boost);
+    }
     emit({ type: 'gunTaken', id: ship.id, kind, place, pos: ship.flight.position.clone(), paint: ship.palette });
   }
 
   function stepTendril(dt) {
+    const { reach } = sim.ship.rack;
     if (!out()) {
       letGo();
       return;
     }
-    if (state.prey && !tearable(state.prey, TENDRIL.hold)) letGo();
+    if (state.prey && !tearable(state.prey, reach + TENDRIL.slack)) letGo();
     if (!state.prey) {
       let near = Infinity;
       for (const e of sim.enemies) {
-        if (!tearable(e, TENDRIL.reach) || gap(e) >= near) continue;
+        if (!tearable(e, reach) || gap(e) >= near) continue;
         near = gap(e);
         state.prey = e;
       }
@@ -191,7 +202,7 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
   }
 
   function stepGuns(dt) {
-    const rate = state.feast > 0 ? TENDRIL.feast.rate : 1, hold = !out();
+    const rate = state.feast > 0 ? TENDRIL.fed : 1, hold = !out();
     state.feast = Math.max(0, state.feast - dt);
     for (let k = 0; k < sim.ship.rack.count; k++) {
       const worn = state.guns[k], m = state.mounts[k];
@@ -215,10 +226,10 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
   }
 
   return {
-    /** `ship` has just died: within the tendril's reach it gives its gun at once, whoever killed it. */
+    /** `ship` has just died: within the tendril's reach it gives its gun at once, whoever killed it; not a part that goes down with its ship. */
     died(ship) {
       if (state.prey === ship) state.prey = null, state.pull = 0;
-      if (out() && gunOn(ship) !== null && gap(ship) <= TENDRIL.reach) take(ship);
+      if (out() && gunOn(ship) !== null && (!riding(ship) || ship.mount.host.alive) && gap(ship) <= sim.ship.rack.reach) take(ship);
     },
     /** A step: the tendril reaches and pulls, then each stolen gun picks, turns and fires. */
     step(dt) {

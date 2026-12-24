@@ -168,7 +168,7 @@ export function createLash(sim, root, poseOf) {
 
       const opacity = p.cloaked ? cloakOpacity(sim.time) : 1;
       for (let k = 0; k < WORN_MOST; k++) {
-        const g = guns?.[k] ?? null, w = worn[k];
+        const g = (guns && k < sim.ship.rack.count && guns[k]) || null, w = worn[k];
         const coming = g && (carried?.ev.place === k || awaited(k));
         if (w && (!g || (w.of !== g && !coming))) drop(k);
         if (g && !worn[k] && !coming) worn[k] = { of: g, gun: stolenGun(g.kind, paintOf(g.paint), p.radius), t: begun ? 0 : 1 };
