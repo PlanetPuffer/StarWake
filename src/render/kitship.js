@@ -14,11 +14,18 @@ export { spotsOn, woundsOf } from '../gen/shipkit/spots.js';
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
 const FINISH = { body: [0.64, 0.05, 1, 1], accent: [0.58, 0.08, 1, 1], patch: [0.68, 0.08, 1, 1], dark: [0.55, 0.45, 0.6, 0.8], metal: [0.5, 0.5, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], fire: [1, 0, 0, 0], lamp: [1, 0, 0, 0], flesh: [0.42, 0, 0, 0], vein: [1, 0, 0, 0], mark: [0.58, 0.08, 1, 1], bar: [0.68, 0.08, 0, 0], heat: [0.55, 0.45, 0.6, 0.8] };
 
+/** The body, accent and patch of `palette` on a ship painted mostly in the side's dark: the paint's own `night`, or one darkened from it. */
+function nightPaint(palette, c) {
+  if (palette.night) return { body: c(palette.night.body), accent: c(palette.accent), patch: c(palette.night.patch) };
+  const body = c(palette.dark).lerp(c(palette.body), 0.09).lerp(c(0x5c636c), 0.55);
+  return { body, accent: c(palette.accent).multiplyScalar(0.7), patch: body.clone().multiplyScalar(1.45) };
+}
+
 /** The colours of `palette` (gen/palettes.js wornPalette) by paint; `night`: a ship painted mostly in the side's dark. */
 export function paintsOf(palette, { night = false } = {}) {
   const c = (hex) => new THREE.Color(hex), dark = c(palette.dark).lerp(c(0x59616c), 0.3), engine = c(palette.engine ?? palette.glow);
-  const body = night ? c(palette.dark).lerp(c(palette.body), 0.09).lerp(c(0x5c636c), 0.55) : c(palette.body);
-  return { body, accent: c(palette.accent).multiplyScalar(night ? 0.7 : 1), patch: night ? body.clone().multiplyScalar(1.45) : c(palette.patch), dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4), mark: c(palette.mark ?? palette.accent), bar: c(BAR_PAINT), heat: dark.clone().multiplyScalar(0.8) };
+  const { body, accent, patch } = night ? nightPaint(palette, c) : { body: c(palette.body), accent: c(palette.accent), patch: c(palette.patch) };
+  return { body, accent, patch, dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4), mark: c(palette.mark ?? palette.accent), bar: c(BAR_PAINT), heat: dark.clone().multiplyScalar(0.8) };
 }
 
 let panels = null;

@@ -8,12 +8,17 @@
 /** The ally colour: a deep azure, of your side's blues and clear of every type colour. */
 export const ALLY_COLOR = 0x3d8bff;
 
+/** The Hegemony's Nightjar: cold graphite, its panels a burnt orange. */
+const ORANGE_NIGHT = { body: 0x3a4657, patch: 0xc4742c };
+
 /**
- * The worn paints, by the side you fly for: the Compact's ivory with azure stripes, the Hegemony's graphite with
- * polished bronze and amber engines, the Bloom's violet and sea-green hulls with living green engines (its flesh
+ * The worn paints, by the side you fly for: the Compact's ivory with azure stripes, the Hegemony's cold
+ * graphite with orange and amber engines, the Bloom's violet and sea-green hulls with living green engines (its flesh
  * grown over them: see gen/fusion.js), and (`none`) the independents' paint a ship wears before you choose a side.
  * Every glow is clear of the type colours and the ally colour; the Hegemony's amber sits between the amber and the
- * pale gold type colours, clear of both.
+ * pale gold type colours, clear of both. The Hegemony's grey leans blue, since the warm stars turn an even one brown, and
+ * its oranges lean yellow, since they turn a pure one red. `night` is a paint's own version for the Nightjar, a ship
+ * painted mostly in the dark; a paint without one is darkened for it (see render/kitship.js paintsOf).
  */
 const WORN = {
   compact: [
@@ -22,9 +27,9 @@ const WORN = {
     { body: 0xe4e0d2, accent: 0x2a9ac8, patch: 0x8a9096, glow: 0x9ffff0, dark: 0x2b2d2a },  // pale ivory, cerulean
   ],
   hegemony: [
-    { body: 0x4a4d52, accent: 0xb0803a, patch: 0x6e6a60, glow: 0xffc860, dark: 0x1c1d20 },  // graphite, bronze
-    { body: 0x3d4045, accent: 0xc49448, patch: 0x7a7468, glow: 0xffc860, dark: 0x18191b },  // dark graphite, brass
-    { body: 0x55575a, accent: 0x9c6a32, patch: 0x5f6468, glow: 0xffc860, dark: 0x1e1f21 },  // steel, dark bronze
+    { body: 0x3a424e, accent: 0xea882c, patch: 0x56606d, glow: 0xffc860, dark: 0x171a1f, night: ORANGE_NIGHT },  // graphite, orange
+    { body: 0x313944, accent: 0xf08c34, patch: 0x5d6774, glow: 0xffc860, dark: 0x14171c, night: ORANGE_NIGHT },  // dark graphite, light orange
+    { body: 0x454e5a, accent: 0xe08028, patch: 0x505a67, glow: 0xffc860, dark: 0x1a1d23, night: ORANGE_NIGHT },  // steel, deep orange
   ],
   bloom: [
     { body: 0x4a3a5c, accent: 0x4f8a5a, patch: 0x6a5470, glow: 0x58d800, dark: 0x1c1424 },  // dusky violet, moss
@@ -42,12 +47,12 @@ const WORN_FINISH = { finish: 'worn', glare: 0.3 };
 /**
  * Each side's dress paint (the rank perks design, Colonel's): its worn paint's colours polished, worn over the same
  * draw, with a `mark` colour for your personal marking (see playerlook.js): the Compact's bright ivory and deep azure
- * marked in gold, the Hegemony's black graphite and polished bronze marked in crimson, the Bloom's deep violet and
+ * marked in gold, the Hegemony's black graphite and bright orange marked in crimson, the Bloom's deep violet and
  * moss marked in living green. The engines keep the side's glow.
  */
 const DRESS = {
   compact: { body: 0xeeeae0, accent: 0x1f5fb0, mark: 0xd8b450, dark: 0x24272c },
-  hegemony: { body: 0x2c2f34, accent: 0xd9a85a, mark: 0xa8282e, dark: 0x141517 },
+  hegemony: { body: 0x2a3038, accent: 0xf09030, mark: 0xa8282e, dark: 0x121418 },
   bloom: { body: 0x3c2c4e, accent: 0x5aa06a, mark: 0x7fd04a, dark: 0x140e1c },
 };
 const DRESS_FINISH = { finish: 'clean', glare: 0.3 };

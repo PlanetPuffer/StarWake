@@ -7,3 +7,6 @@
 - **Each has a motion of its own.** The Interceptor's wings bend with speed, the Gunship's shoulder plates clamp when it
   is hit or brakes, the Tender's crane works while a module runs, the Nightjar covers its fires as it goes dark, the
   Mattock's bays swing out as you aim or fire a secondary, and the Shepherd's deck opens as its pack launches.
+- **The Hegemony's ships are orange and cold graphite, not bronze and brown**: yours, in worn and in dress paint, your
+  wingmen's, your station and freighters, and the Hegemony's rivals. The Nightjar flies for it in dark graphite with
+  burnt orange panels.
