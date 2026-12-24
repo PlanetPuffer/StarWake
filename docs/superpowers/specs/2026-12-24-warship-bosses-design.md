@@ -405,8 +405,8 @@ two squares hovering over the deck; all were redrawn. It still could not tell fr
 - **A stage is the phase of that number.** Who guards is asked in one place, `src/sim/stages.js`: `guardsNow(boss)`, `isGuarded(boss)`.
 - *(My call)* **A shot on a shut part lands on the hull**, as one on a gland lands on its plate, so nothing you fire is lost: acid
   there burns the hull, a ram prow strikes the two once, and an EMP passes the part by.
-- *(My call)* **The hull you hold gives way to a part shut into it that your aim has rested on** for 0.25 s, as a held part does; no other ship does. Without it the
-  hull held the bracket and `SHUT` was hardly ever seen.
+- *(My call)* **The hull you hold gives way to a part shut into it that your aim has rested on** for 0.25 s, as a held part does; no
+  other ship does. Without it the hull held the bracket and `SHUT` was hardly ever seen.
 - *(My call)* **Both ships' first mark moves from 60% to 65% now**, as §4 has it, since the stages hang on it.
 - *(My call, from the harness)* **The guards' hulls, and the Dreadnought's `knee`, are retuned to keep today's bands.** With today's numbers
   a stock ship took 93 to 98 s over the Dreadnought at sector 1 (90 allowed), and a full kit up to 64 s at sector 12 (60 allowed). Now a turret
@@ -428,4 +428,5 @@ two squares hovering over the deck; all were redrawn. It still could not tell fr
 | 12 | 39 to 49 / 48 / 97 | 41 to 53 / 49 / 90 | 37 to 48 / 46 / 80 | 39 to 52 / 53 / 116 |
 
 **Hull lost a minute by a pilot who never dodges**, by stage: the Carrier 120, 261, 342 (before 204, 262, 358); the Dreadnought
-47, 27, 100 (before 47, 413, 490), as its batteries are gone after the first: **it is much quieter from 65% on until PR 5 brings its new attacks**. The limits (150 and 40, the mean of the three) hold. An ace still loses none.
+47, 27, 100 (before 47, 413, 490), as its batteries are gone after the first: **it is much quieter from 65% on until PR 5
+brings its new attacks**. The limits (150 and 40, the mean of the three) hold. An ace still loses none.
