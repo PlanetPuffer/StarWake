@@ -164,18 +164,18 @@ export function flamesOf(engines, { fine = true } = {}) {
 
 const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
-/** The flames' mesh, burning `color`: `set(length)` with flames.js flameLength's number; `base` the engine's drawn size (flames.js flameBase). */
+/** The flames' mesh, burning `color`: `set(length)` with flames.js flameLength's number; `base` the engine's drawn size (flames.js flameBase). Its uniform `uHalo` widens and brightens the glow alone, for a ship far off. */
 export function flameMesh(geometry, color, radius, base, moves) {
-  const u = { ...moves.uniforms, uTone: { value: new THREE.Color(color) }, uLong: { value: 1 }, uGlow: { value: 1 }, uBoost: { value: 0 } };
+  const u = { ...moves.uniforms, uTone: { value: new THREE.Color(color) }, uLong: { value: 1 }, uGlow: { value: 1 }, uHalo: { value: 1 }, uBoost: { value: 0 } };
   const material = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: `attribute vec3 centre, size;${MOVES}
-       uniform float uLong, uBoost; varying float vAlong, vKind, vFace; varying vec2 vAt;
+       uniform float uLong, uBoost, uHalo; varying float vAlong, vKind, vFace; varying vec2 vAt;
       void main() {
         vKind = size.z; vAlong = position.z; vAt = position.xy;
         if (size.z > 1.5) { // the glow: a square that faces you, a little wider than the mouth
           vec3 mid = centre, none = vec3(0.0); if (part > -0.5) carry(mid, none); vec4 c = modelViewMatrix * vec4(mid, 1.0); vFace = 1.0;
-          c.xy += position.xy * (size.xy * 0.55 + 0.45 * max(size.x, size.y)) * (1.5 + 0.35 * uBoost);
+          c.xy += position.xy * (size.xy * 0.55 + 0.45 * max(size.x, size.y)) * (1.5 + 0.35 * uBoost) * uHalo;
           c.z += max(size.x, size.y) * 0.8;
           gl_Position = projectionMatrix * c; return;
         }
@@ -189,9 +189,9 @@ export function flameMesh(geometry, color, radius, base, moves) {
         vFace = abs(dot(n, normalize(-mv.xyz)));
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: `uniform vec3 uTone; uniform float uGlow, uBoost; varying float vAlong, vKind, vFace; varying vec2 vAt;
+    fragmentShader: `uniform vec3 uTone; uniform float uGlow, uHalo; varying float vAlong, vKind, vFace; varying vec2 vAt;
       void main() {
-        if (vKind > 1.5) { float d = length(vAt); float a = pow(max(0.0, 1.0 - d), 2.2); gl_FragColor = vec4(uTone * a * 0.17 * uGlow, 1.0); return; }
+        if (vKind > 1.5) { float d = length(vAt); float a = pow(max(0.0, 1.0 - d), 2.2); gl_FragColor = vec4(uTone * a * 0.17 * uGlow * uHalo, 1.0); return; }
         float fade = pow(1.0 - vAlong, 1.7) * smoothstep(0.0, 0.05, vAlong + 0.02), body = vFace * vFace;
         vec3 c = vKind > 0.5 ? mix(uTone, vec3(1.0), 0.5) * 0.36 : uTone * 0.3;
         gl_FragColor = vec4(c * body * fade * uGlow, 1.0);

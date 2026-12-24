@@ -41,7 +41,7 @@ Each side keeps its colours from today's palettes, and the Bloom keeps its growt
 
 ## The engine glow
 
-Today a white disc and a halo about as wide as the ship. New: the fire burns at the bottom of a deep nozzle, with vanes or slats across it and a small dim halo. Flame length keeps today's rule (`flameLength`, `flameBase`, `flameStretch`), so it still grows with speed and with the ship.
+Today a white disc and a halo about as wide as the ship. New: the fire burns at the bottom of a deep nozzle, with vanes or slats across it and a small dim halo. Ships far off need the glow to be found by, so the halo has a dial of its own (`uHalo`) that the view raises with distance; the flames do not change with it. Flame length keeps today's rule (`flameLength`, `flameBase`, `flameStretch`), so it still grows with speed and with the ship.
 
 ## The kit
 
@@ -145,7 +145,3 @@ Hit sizes stay there too. **Budget for a common fighter: 2 draws and no more tri
 
 1. **Bolts start at the gun you see, then join the true line.** My pick: yes. The other choice is moving the guns back out of sight.
 2. **At a quarter of your hull, should your own ship lose a piece, such as a tail bar or a wing tip?** The kit can do it, for looks only. My pick: not yet; see the damage steps in play first.
-</content>
-</invoke>
-<invoke name="Bash">
-<parameter name="command">S=/private/tmp/claude-501/-Users-frankma-Desktop-Code-Folder/b13590bc-af0b-4ff0-a753-bf6bd8159f45/scratchpad/shiplooks; ls -la --time-style=+%T $S/out 2>/dev/null | awk '{print $6,$7}' || ls -laT $S/out; date
