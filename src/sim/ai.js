@@ -330,7 +330,7 @@ export const ROLE_STATS = {
   // guards) on them. It holds its ground with its bow on you and breathes out straight beams (maelstromfight.js), its
   // black orbs circling its prongs (see debris.js).
   maelstrom: {
-    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.028,
+    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.022,
     debris: ORBS,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, pitchRate: 0.25, yawRate: 0.25, rollRate: 0.2, alignRate: 0.5, climbMost: (45 * Math.PI) / 180 },
   },
