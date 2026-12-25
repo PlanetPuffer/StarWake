@@ -387,7 +387,7 @@ test("a boss under fire that would kill it stops at its floor, in its phase, in 
       const boss = show.sim.boss;
       const hit = boss.split?.bodies.filter((b) => b.alive) ?? [boss]; // a boss in several bodies is hit, and floored, on them
       const over = (e) => e.dmg.hull > e.dmg.floor * e.dmg.hullMax + 1e-6;
-      for (let k = 0; k < 300 && hit.some(over); k++) {
+      for (let k = 0; k < 150 && hit.some(over); k++) {
         pound(show.sim, hit.find(over), 1e9);
         play(show, 0.25);
       }

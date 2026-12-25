@@ -348,8 +348,8 @@ Rulings:
   not leap).
 - The Lance reaches two ranks (`lance`) and throws the drones beside its tunnel. Spore clouds eat drones too.
 - Planets part its drones and command drones as rocks do.
-- Its stages are its command drones': three, two and one left (`BOSS_PHASES`, each entry's `fallen`). The bar is marked
-  at them, and the Encounters page stages each.
+- Its stages are its command drones': three, two and one left (`BOSS_PHASES`, each entry's `fallen`). The bar is marked in thirds, one a
+  command drone; the stage changes as one falls, whatever the bar reads. The Encounters page stages each.
 
 Figures (`tests/tools/swarmfight.mjs`), hull and shield a shape flown, a stock ship having 100 of each:
 

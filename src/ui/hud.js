@@ -1021,7 +1021,7 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (see stages.js) still armours it, whether heavy fire has hardened
- * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares where its phases
+ * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares its bar is marked at, where its phases
  * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole, or once
  * it can never be again). A boss in several bodies reads hardened or sealed only when every live one is (each says so
  * for itself on the bracket).
