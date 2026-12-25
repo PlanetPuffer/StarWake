@@ -576,11 +576,17 @@ function partsOf(id) {
 
 /** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */
 function stayingOf(id) {
+  const bodies = ROLE_STATS[id].bodies, past = ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`;
+  if (bodies) { // the hull is its bodies': each hardens and seals by itself
+    const { marks } = ROLE_STATS[bodies.into], body = ENTRIES[bodies.into].name.toLowerCase();
+    return `Under heavy fire a ${body}'s hull hardens: its seams glow, and the harder you hit it the less of each hit gets through. `
+      + `At ${marks.map((m) => `${Math.round(m * 100)}%`).join(' and again at ')} of its hull it seals for ${SEAL_TIME} s, and nothing gets through.` + past;
+  }
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
   const at = phases.filter((p) => !p.shatters).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
     + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them.`
-    + ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`;
+    + past;
 }
 
 /**

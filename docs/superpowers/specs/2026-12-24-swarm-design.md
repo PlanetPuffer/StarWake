@@ -320,3 +320,26 @@ bodies jumps in as any); EMP stuns a body as it does a shard, though no boss (2)
 whether a command drone breaks rocks (4); the model's boss of three, the pay split of a third a drone and whether the
 boss's own fall counts as a kill (5). A body with parts of its own is not supported.
 
+
+## PR 2: the formation
+
+The Swarm flies from its debug key (Tab+=) and has its Encounters entry. It is in no run (`BOSS_DRAW` 0).
+
+- **Where:** `src/sim/droneswarm.js` (every number is in `SWARM`), its roles `droneswarm` and `commanddrone`, and a plain
+  first drawing in `src/render/droneswarmview.js`, the one file PR 4 replaces.
+- **Built:** the ranks and changes, tears, chains and the shove, the wall, the guns, Defend, choosing what comes next,
+  command drones lit and dark, their deaths and the last wave, rocks parting the drones, and every weapon's effect on
+  drones, the swarm pod's paint included (one dart to a drone, when there is no ship to paint).
+- **Bar:** a third to each command drone, 70% its hull and 30% its drones.
+- **Wing:** with no ship to go for, a wingman shoots the drone nearest it.
+
+Rulings:
+- A wall's bolt lives 2.4 s, not 3.6, so only one volley is in the air and your own shots are never crowded out of the
+  shot pool.
+- The wall and the rings are on whom the shared boss rule picks (`bossquarry.js`): you, at times a wingman. Each command
+  drone picks whom its drones' guns are on.
+- Its pay weight is 1/2 until PR 5 re-cuts the ladder; its points are 100, and 800 a command drone.
+- Defend begins at the command drone's seal at half hull.
+
+Left for later PRs: the bombing run, spear and cage (3); the look, the white pulse, wreck pieces, its arrival, the boss
+arrow and radar diamond (4); pool, pay, bands and comms lines (5); sounds (6).
