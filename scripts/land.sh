@@ -73,7 +73,10 @@ main() {
   can "$@"
   for n in "$@"; do
     settled "$n"
-    why="$(bash "$here/merge-pr.sh" "$n" "$(ghp pr view "$n" --json title --jq .title)" 2>&1)" || refuse "PR #$n did not merge: $why"$'\n'"land: merged before it:${merged:- none}.${merged:+ Main now holds what was not tested alone: run its suite (gh workflow run tests.yml --ref main)}"
+    why="$(bash "$here/merge-pr.sh" "$n" "$(ghp pr view "$n" --json title --jq .title)" 2>&1)" || {
+      [ "$(ghp pr view "$n" --json state --jq .state)" != MERGED ] || merged="$merged #$n" # it stopped after the merge itself
+      refuse "stopped at PR #$n: $why"$'\n'"land: on main now:${merged:- none of them}.${merged:+ Main may hold what was not tested as it is: run its suite (gh workflow run tests.yml --ref main)}"
+    }
     echo "$why"
     merged="$merged #$n"
   done

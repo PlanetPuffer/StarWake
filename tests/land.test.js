@@ -20,6 +20,7 @@ case "$1 $2" in
     case "$*" in
       *"--json title"*) echo "Title $3" ;;
       *"--json isDraft"*) echo false ;;
+      *"--json state --jq .state"*) cut -f1 "$FAKE/pr$3" ;;
       *"--json mergeable"*) cut -f2-4 "$FAKE/pr$3" ;;
       *) cat "$FAKE/pr$3" ;;
     esac ;;
@@ -86,7 +87,17 @@ test('land tests the PRs together, then merges each under its own title', { skip
 test('land says what went in when GitHub fails between two merges', { skip }, (t) => {
   const s = setup(t, TWO), r = s.run({ FAKE_MERGE_FAILS: '2' });
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stderr, /PR #2 did not merge[^]*merged before it: #1\. Main now holds what was not tested alone/);
+  assert.match(r.stderr, /stopped at PR #2[^]*on main now: #1\. Main may hold what was not tested/);
+  assert.deepEqual(s.log(), ['Title 1 (#1)', 'first']);
+  s.tidy();
+});
+
+test('land counts a PR that went in though the tidying after it failed', { skip }, (t) => {
+  const s = setup(t, TWO);
+  writeFileSync(join(s.main, 'b.txt'), 'in the way of the pull\n');
+  const r = s.run();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /stopped at PR #1[^]*on main now: #1\./);
   assert.deepEqual(s.log(), ['Title 1 (#1)', 'first']);
   s.tidy();
 });
