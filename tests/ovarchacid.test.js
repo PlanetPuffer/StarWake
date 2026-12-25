@@ -53,8 +53,8 @@ test('its shapes open by phase, and take as long to leave as their shots', () =>
   assert.ok(Math.abs(takes('jets') - 2.3) < 1e-9);
 });
 
-test('one every 2.2, 1.9 and 1.7 s by phase, the first ACID_FIRST in, its maw lit first, never the same shape twice running', () => {
-  assert.deepEqual(BOSS_PHASES.ovarch.map((p) => p.acid), [2.2, 1.9, 1.7]);
+test('one every 3.4, 1.8 and 1.4 s by phase, the first ACID_FIRST in, its maw lit first, never the same shape twice running', () => {
+  assert.deepEqual(BOSS_PHASES.ovarch.map((p) => p.acid), [3.4, 1.8, 1.4]);
   for (const phase of [1, 2, 3]) {
     const { sim, boss } = acidArena({ phase });
     let lit = null;

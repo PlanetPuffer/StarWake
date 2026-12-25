@@ -1608,9 +1608,32 @@ const ABREAST = (off, beside) => `(() => {
 })()`;
 
 /** Into an ovarch's sector (8 up), a belt sector so every run sees the same sky, its boss arrived. */
+/**
+ * The ovarch, posed, spits the acid `name` at you, held where it stands. After `aimed` seconds (its shots gone, or a jet's
+ * line stopped) you are drawn back and aside from where it aimed, so its rings and lines are seen; the shot is at `seconds`.
+ */
+const SPIT = (name, aimed, seconds) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight, at = window.__pose, eye = f.position.clone(), q = f.quaternion.clone();
+  const back = eye.clone().sub(at).normalize().multiplyScalar(110).add(eye);
+  back.x += 45; back.y += 30;
+  Object.assign(boss.ai, { brood: 9, burst: 9, wave: null, volley: null, pick: '${name}', next: 0.05 });
+  boss.stun = 0;
+  for (let i = 0; i < ${Math.round(seconds * 30)}; i++) {
+    boss.flight.position.copy(at);
+    boss.flight.velocity.set(0, 0, 0);
+    boss.flight.quaternion.identity();
+    f.position.copy(i < ${Math.round(aimed * 30)} ? eye : back);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.copy(q);
+    sim.player.acid = 0;
+    sw.advance(1 / 30);
+  }
+})()`;
+
 const OVARCH_IN = ({ side, sector }) => [
-  ...launchRun(side, sector), ...invincible,
+  ...launchRun(side, sector),
   { call: JUMP(Math.max(8, sector), JSON.stringify({ boss: 'ovarch', planet: false, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4242) }), `starwake.run.boss === 'ovarch'`) },
+  ...invincible, // the jump's own sim: its acid would take a pilot who never moves while the boss comes in
   { call: BOSS_IN }, { settle: 3 },
 ];
 
@@ -5051,7 +5074,7 @@ export const SCENARIOS = {
       const bare = `${LOSE("(p) => p.role === 'plate'")}; boss.phase = 3`;
       return [
         ...OVARCH_IN(ctx),
-        ...view('front', { from: [0.2, 0.2, -1], set: 'boss.ai.brood = 9; boss.ai.lob = 9' }),
+        ...view('front', { from: [0.2, 0.2, -1], set: 'boss.ai.brood = 9; boss.ai.next = 9' }),
         ...view('quarter', { from: [0.75, 0.35, -0.65] }),
         ...view('flank', { from: [1, 0.1, 0] }),
         ...view('behind', { from: [0.4, 0.3, 1] }),
@@ -5064,23 +5087,22 @@ export const SCENARIOS = {
         ...view('low-flank', { from: [1, 0.1, 0] }),
         QUALITY('high'),
         ...view('birth', { from: [0.8, 0.2, 0.6], set: 'boss.ai.brood = 0.15' }),
-        ...view('lob', { from: [0.4, 0.15, -1], off: off * 0.7, set: 'boss.ai.brood = 9; boss.ai.lob = 0.1' }),
-        ...view('last-phase', { from: [0.75, 0.35, -0.45], set: `boss.ai.lob = 9; ${bare}` }),
+        ...view('last-phase', { from: [0.75, 0.35, -0.45], set: `boss.ai.next = 9; ${bare}` }),
         ...view('glands', { from: [0.8, 0.55, -0.2], off: off * 0.5 }),
         ...view('gland-gone', { from: [0.8, 0.55, -0.2], off: off * 0.5, set: LOSE_GLANDS([0, 2]) }),
       ];
     },
   },
   ovarchburst: {
-    describe: "the ovarch's attacks: its sacs standing out for a burst (whole, and with a gland dead), the wall on its way and as it reaches you, the gap from the open side, the marks on its covered glands, and its stream's tell and hit",
+    describe: "the ovarch's attacks: its sacs standing out for a burst (whole, and with a gland dead), the wall on its way and as it reaches you, the gap from the open side, the marks on its covered glands, and its acid: each shape's rings and globs on their way, and its jets",
     steps: (ctx) => {
       const off = BOSS_PHASES.ovarch[0].range;
       const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
-      const calm = 'const d = sim.player.dmg; d.hull = d.hullMax; d.shield = d.shieldMax; sim.player.acid = 0; boss.ai.brood = 9; boss.ai.lob = 9; boss.ai.stream = 0; boss.ai.wave = null';
+      const calm = 'const d = sim.player.dmg; d.hull = d.hullMax; d.shield = d.shieldMax; sim.player.acid = 0; boss.ai.brood = 9; boss.ai.next = 9; boss.ai.volley = null; boss.ai.wave = null';
       const front = [0.15, 0.2, -1], sac = 'const c = at.clone().add(new V(...boss.plan.sac))';
       const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false }`;
       const dead = LOSE_GLANDS([0]);
-      const stream = (s) => `${calm}; boss.ai.burst = Infinity; boss.phase = 2; const maw = at.clone().add(new V(...boss.plan.guns[0])); const to = f.position.clone().set(...[0.15, 0.2, -1]).normalize().multiplyScalar(${off}).add(at).sub(maw).normalize(); boss.ai.sweep.set(0, 1, 0); boss.ai.start.copy(to); boss.ai.line.copy(to).applyAxisAngle(boss.ai.sweep, ${s}); ${''}boss.ai.start.copy(boss.ai.line); boss.ai.stream = 2.5; boss.ai.burned = true`;
+      const spit = (name, shape, aimed, seconds) => [{ call: POSE({ off, from: front, set: `${calm}; boss.ai.burst = Infinity; boss.phase = 3` }) }, { call: SPIT(shape, aimed, seconds) }, { shot: name }];
       return [
         ...OVARCH_IN(ctx),
         ...view('gland-marks', { from: front, set: `${calm}; boss.ai.burst = Infinity` }),
@@ -5093,8 +5115,13 @@ export const SCENARIOS = {
         ...view('tell-gap', { from: front, set: `${calm}; ${dead}; boss.ai.burst = 0.3` }),
         ...view('wall-gap', { from: front, set: `${wall(200)}` }),
         ...view('wall-gap-side', { from: [1, 0.35, -0.6], off: 520, set: wall(230) }),
-        ...view('stream-tell', { from: [0.35, 0.2, -1], set: `${calm}; boss.ai.burst = Infinity; boss.phase = 2; boss.ai.spray = 0.3` }),
-        ...view('stream-hit', { from: front, set: stream(0) }),
+        ...spit('maw-lit', 'fan', 1, 0.3),
+        ...spit('fan', 'fan', 0.3, 1.2),
+        ...spit('string', 'string', 1.75, 2.1),
+        ...spit('ring', 'ring', 0.3, 1.2),
+        ...spit('curtain', 'curtain', 0.3, 1.2),
+        ...spit('jets-holding', 'jets', 1.1, 1.35),
+        ...spit('jets-burning', 'jets', 1.1, 1.75),
       ];
     },
   },

@@ -15,9 +15,9 @@ test('the table', () => {
   const rows = [];
   for (const pilot of ['strafer', 'far', 'ace']) for (const phase of PHASES) {
     const r = of(pilot, phase);
-    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  lobs ${r.splashed.toFixed(1)}/${r.lobs.toFixed(1)}  streams ${r.crossed.toFixed(1)}/${r.streams.toFixed(1)}  walls ${r.walled.toFixed(1)}/${r.walls.toFixed(1)}  nips ${r.fins.toFixed(1).padStart(4)}  cloud ${r.cloud.toFixed(0).padStart(4)}  hits ${r.bolts.toFixed(1).padStart(5)}`);
+    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  globs ${r.splashed.toFixed(1)}/${r.lobs.toFixed(1)}  jets ${r.crossed.toFixed(1)}/${r.streams.toFixed(1)}  walls ${r.walled.toFixed(1)}/${r.walls.toFixed(1)}  nips ${r.fins.toFixed(1).padStart(4)}  cloud ${r.cloud.toFixed(0).padStart(4)}  hits ${r.bolts.toFixed(1).padStart(5)}`);
   }
-  console.log(`ovarch, sector ${FIGHT_SECTORS.ovarch}, a minute a phase (pilot, phase: damage taken, hull lost, lobs that splashed/fired, streams that crossed/fired, bursts that struck/burst, fin nips, damage from the cloud, other hits)\n${rows.join('\n')}`);
+  console.log(`ovarch, sector ${FIGHT_SECTORS.ovarch}, a minute a phase (pilot, phase: damage taken, hull lost, globs that splashed/fired, jets that hit/fired, bursts that struck/burst, fin nips, damage from the cloud, other hits)\n${rows.join('\n')}`);
 });
 
 test('the strafer loses at least 150 hull a minute over the three phases, and at least 60 in every one', () => {
@@ -38,19 +38,20 @@ test('the ace loses at most 10 hull a minute, in every phase', () => {
   }
 });
 
-test('the stream crosses the strafer on at least half its streams', () => {
-  const r = of('strafer', 3);
-  assert.ok(r.streams > 0 && r.crossed / r.streams >= 0.5, `${r.crossed.toFixed(1)} of ${r.streams.toFixed(1)} streams`);
+test('a jet hits the strafer at least half the time, and the ace, changing course as its line stops, at most 15%', () => {
+  for (const phase of [2, 3]) {
+    const strafer = of('strafer', phase), ace = of('ace', phase);
+    assert.ok(strafer.streams > 0 && strafer.crossed / strafer.streams >= 0.5, `phase ${phase}: ${strafer.crossed.toFixed(1)} of ${strafer.streams.toFixed(1)} on the strafer`);
+    assert.ok(ace.streams > 0 && ace.crossed / ace.streams <= 0.15, `phase ${phase}: ${ace.crossed.toFixed(1)} of ${ace.streams.toFixed(1)} on the ace`);
+  }
 });
 
-test('a dodge works: the stream crosses the ace on at most 15% of its streams', () => {
-  const r = of('ace', 3);
-  assert.ok(r.streams > 0 && r.crossed / r.streams <= 0.15, `${r.crossed.toFixed(1)} of ${r.streams.toFixed(1)} streams`);
-});
-
-test('the stream bites: the strafer loses at least as much hull in phase 3 as in phase 2', () => {
-  const two = of('strafer', 2).hull, three = of('strafer', 3).hull;
-  assert.ok(three >= two, `${two.toFixed(1)}, then ${three.toFixed(1)} a minute`);
+test("by phase it takes at least 800, 1,000 and 1,200 hull a minute off a pilot who never dodges, and 30, 45 and 60 damage off one who reads it, each phase no less than the last", () => {
+  const least = { strafer: [800, 1000, 1200], ace: [30, 45, 60] };
+  for (const [pilot, key] of [['strafer', 'hull'], ['ace', 'taken']]) {
+    const got = PHASES.map((phase) => of(pilot, phase)[key]);
+    got.forEach((x, k) => assert.ok(x >= least[pilot][k] && x >= (got[k - 1] ?? 0), `${pilot}: ${got.map((n) => n.toFixed(0))}`));
+  }
 });
 
 test('the wall strikes the strafer and never the ace, who boosts out at its tell', () => {

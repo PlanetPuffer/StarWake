@@ -21,7 +21,7 @@ export const ACID_TELL = 0.5;  // …its maw lit over the last this many seconds
  * within its `fuse` first: `damage` (times the damage scale) within `blast`, and one puff of acid `puff` across (a lone
  * glob leaves seven small ones: see the world's splashAcid). At most MOST_GLOBS of its own fly at once.
  */
-export const GLOB = Object.freeze({ speed: 180, reach: 650, fuse: 6, blast: 18, damage: 10, puff: 18 });
+export const GLOB = Object.freeze({ speed: 180, reach: 650, fuse: 6, blast: 18, damage: 6, puff: 18 });
 export const MOST_GLOBS = 24;
 /** Its jets (from its second phase): `count` line shots `apart` from its maw, one mark for the three, a wingman only within `cone` of dead ahead. */
 export const JETS = Object.freeze({

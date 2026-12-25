@@ -608,3 +608,13 @@ fight; the old fight must work on it.
 - *(Ruling)* Drawn by `render/lines.js`, which already draws the other aim lines and held beams, not by `render/ordnance.js`.
 - *(Ruling)* A shot that does not burn hurts as it fires and is drawn 0.2 s more. A shot goes with the ship that fires it.
 - *(Ruling)* `volleys.js` holds the five glob shapes; the jets are line shots and come with the fight, as do the sounds.
+
+## PR 6: the Ovarch's fight (`ovarch-fight`)
+
+- `src/sim/ovarchfight.js`: its brood, its clutch, its burst ring and its acid. The sweeping stream and the lone lob are gone.
+- *(Ruling)* The numbers flown against its bands: a glob's hit 6 (spec §6 guessed 10), one arrangement every 3.4, 1.8 and
+  1.4 s by phase (guessed 2.2, 1.9, 1.7). The jets are as guessed.
+- A pilot who never dodges loses about 1,000, 1,360 and 1,520 hull a minute by phase; one who reads it takes about 55, 56
+  and 81 damage and loses no hull. §2 asks for at least 30, 45 and 60.
+- *(Ruling)* The test pilot who reads it now reckons on every ring, stopped jet and cloud at once, and turns only as far as
+  it must to stay out of them.
