@@ -476,9 +476,9 @@ export const SCENES = {
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }`),
-  cloudout: SMOKED(75), // a smoke gun's cloud filling the view from outside it…
+  cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…
-  cloudless: SMOKED(75, false), // …and the first view without it
+  cloudless: SMOKED(24, false), // …and the first view without it
   site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
     const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
     const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);

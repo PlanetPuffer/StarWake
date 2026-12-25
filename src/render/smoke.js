@@ -16,7 +16,7 @@ const BOMBS = 4;
 const SPARKS = 4;       // …and the places marked for them
 const CLEAR = 45;
 const PAST = [14, 10];  // its billows stray this far out of it, level and up
-const STEPS = { high: 28, low: 14 }, WITHIN = 0.5; // looks along a ray, and the share of them it takes from inside, where a veil does the rest
+const STEPS = { high: 24, low: 14 }, WITHIN = 0.5; // looks along a ray, and the share of them it takes from inside, where a veil does the rest
 const BOMB = 2.3;       // a bomb's radius
 const FLIES = 0.6;      // a spark is this long on its way to its place
 const BLINK = 13;       // it and its bomb blink together: this much of a turn a second

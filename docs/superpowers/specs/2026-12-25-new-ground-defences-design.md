@@ -229,3 +229,21 @@ fought a minute from their first place.
 
 **Not checked:** flown by a person. The radar's calls for help are not in the measurement, which clears fliers away: a site
 whose radar is a rig calls none.
+
+### Build 3: the smoke gun and its cloud
+
+As above, in `src/sim/smoke.js` (the clouds), `src/sim/groundguns.js`, `src/gen/shipkit/smokegun.js` and
+`src/render/smoke.js`.
+
+**Not as first written.**
+
+- It looks for a place before it marks one, and holds its fire where there is none: over high or broken ground, where
+  smoke would hide what you are about to fly into, or when its slow bomb would be more than 5 s on the way. So it does not
+  shoot at a ship hovering far off, or one flying away at the edge of its reach.
+- One cloud for you, and at most one more for the whole squadron.
+- From the inside a veil over the far view does most of the hiding: billows alone let bright ground show through in places.
+- What shines (shots, sparks, a shield's dome) shows through the smoke. It keeps your own shots in sight inside it.
+
+**Frame cost** (`gpuframe.mjs`, High / Low, ms): inside the cloud 10.3 / 2.3 and just within its edge 10.7 / 2.3, where the
+same view without it takes 6.7 / 1.6 (budget 12; a wall of dust filling the view takes 10.4 / 2.1). A site, a city, rocky
+and desert ground: as before.
