@@ -598,6 +598,8 @@ fight; the old fight must work on it.
 - The sac point is under it now, so its burst goes out from its belly and its brood leaves downward and aft.
 - Its belly doors part before a birth; its sacs stand out green before a burst; the studs along its prongs are the maw
   lit. It breaks into three.
+- *(Ruling)* Its hull is 1,420 (was 1,500). The bigger ship lasted about 5 s longer under the same guns, past the 60 s band
+  for one loadout; with this a stock ship takes as long as before and every loadout is back in its band.
 - `ringwork.js` `panel` wound its two end faces inside out; fixed, which also shows them on the Storm Fort.
 
 # Built

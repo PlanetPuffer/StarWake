@@ -106,7 +106,7 @@ test('an ovarch arrives with four plates and a gland under each; the glands are 
   assert.deepEqual(bossBar(sim).marks, [0.6, 0.3]);
   assert.equal(bossBar(sim).shield, 0, 'no shield');
   assert.equal(1 + plates.length + glands.length, 9, 'its draw cost: 9 ships');
-  assert.deepEqual([ROLE_STATS.ovarch.class, ROLE_STATS.ovarch.hull, ROLE_STATS.ovarch.shield, POINTS.ovarch], ['creature', 1500, 0, 3500]);
+  assert.deepEqual([ROLE_STATS.ovarch.class, ROLE_STATS.ovarch.hull, ROLE_STATS.ovarch.shield, POINTS.ovarch], ['creature', 1420, 0, 3500]);
   assert.deepEqual([ROLE_STATS.plate.class, ROLE_STATS.plate.hull, ROLE_STATS.plate.guard, POINTS.plate], ['armoured', 140, undefined, 150]);
   assert.deepEqual([ROLE_STATS.gland.class, ROLE_STATS.gland.hull, ROLE_STATS.gland.guard, POINTS.gland], ['creature', 120, true, 250]);
 });
