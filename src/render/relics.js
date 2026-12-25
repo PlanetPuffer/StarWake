@@ -1,5 +1,5 @@
 // The landmarks drawn with the ship kit (gen/relics.js, gen/shipkit/relics.js), the sea's needles of rock and the lava behind
-// a dam. A relic is one mesh in the kit ships' own material, weathered and unlit but for the city's two, its shapes built once and kept; the
+// a dam. A relic is one mesh in the kit ships' own material, weathered and unlit but for the city's three, its shapes built once and kept; the
 // needles' rock, or the dam's lava, is one more.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

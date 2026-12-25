@@ -54,6 +54,7 @@ test("each biome's kinds each stand on it, tall, far from the start and inside t
 
 test('a landmark from before there were more of its biome stands where it did', () => {
   for (const [biome, kind, seed, x, z] of [
+    ['city', 'arcology', 4, 240, -1200], ['alien', 'swallowed', 4, -881, -1144], // where their redrawing put them
     ['rocky', 'wreck', 4, -784, -190], ['ice', 'ribcage', 4, 1185, -257], ['lava', 'rig', 4, 902, 791], ['desert', 'obelisks', 4, 770, -352], ['desert', 'ring', 4, -1088, 40], ['desert', 'walker', 4, -1168, -182], ['ocean', 'platform', 4, -1088, 40], ['ocean', 'warship', 4, 460, 1265],
     ['ocean', 'needles', 4, 451, 761], ['ocean', 'needles', 48, -793, 313], // 48: its beacon ends just under the tallest a landmark may stand
   ]) {

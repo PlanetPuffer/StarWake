@@ -119,7 +119,7 @@ test('a relic is one mesh, or two with its rock or its lava, and its shapes outl
   }
 });
 
-test("a city's landmark wears its planet's colours and is lit in its windows' light; an alien one is not lit, and has no metal", () => {
+test("a city's landmark wears its planet's colours and is lit in its windows' light; an alien one is not lit, and what only grew there has no metal", () => {
   const paintOf = (relic, slot) => relic.object.children[0].material.userData.u.uPaint.value[SLOTS.indexOf(slot)].getHex(), lampOf = (relic) => relic.object.children[0].material.userData.u.uLamp.value;
   for (const kind of ['arcology', 'bowl', 'split']) {
     const { l } = place('city', kind, 1), relic = createRelic(l, LOOKS[0]);
