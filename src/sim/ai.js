@@ -177,7 +177,7 @@ export const ROLE_STATS = {
     course: Object.freeze({ reach: 480, round: (75 * Math.PI) / 180, moved: 470, run: 34, turn: 18, slow: 12, wide: 40 }), // see course.js
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.25, alignRate: 0.34 },
   },
-  frame: { class: 'armoured', big: true, hull: 220, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   rockets: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's

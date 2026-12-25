@@ -33,6 +33,7 @@ const HULL_BOX = Object.freeze([30, 40, 130]); // half its beam, height and leng
 
 /** Its mind as it arrives: its doors, and its roll, torpedoes and rocket lane. */
 export const createArsenal = () => ({
+  called: false, // whether its first klaxon has sounded (the comms say what it is for, once)
   doors: createDoors(),
   roll: { up: 1, left: 0, rest: 0, phase: 1, owed: false }, // `up`: -1 once it is belly up; `left`: radians of the roll still to turn
   torpedo: { clock: TORPEDO.first, hatch: 0, since: Infinity }, // `hatch`: whose turn is next; `since`: seconds since the last left
@@ -171,7 +172,7 @@ function sendTorpedo(ship, sim, hatch, { emit, prey, scale, kind, side }) {
     kind: 'missile', torpedo: true, size: TORPEDO.size, pos, vel: up.clone().multiplyScalar(TORPEDO.speed), damage: TORPEDO.damage * scale, blast: MISSILE.blast, life: TORPEDO.life,
     turnRate: TORPEDO.turn, speed: TORPEDO.speed, target: prey, targetId: prey?.id ?? -1, owner: 'enemy', source: ship.id, damageKind: kind, side,
   });
-  if (spawned) emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: prey !== null, owner: 'enemy', friendly: false });
+  if (spawned) emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: prey !== null, owner: 'enemy', friendly: false, torpedo: true });
 }
 
 /** Rocket `n` of a lane: from a place of its own at the lane's start, straight down it, as the lane showed it. */
@@ -196,14 +197,15 @@ export function fireArsenal(ship, sim, to) {
     else if (ev.type === 'rocket') sendRocket(ship, sim, ev.n, to);
     else {
       const { from, dir, far } = ship.ai.lane;
-      emit({ type: 'rocketLane', id: ship.id, pos: from.clone(), dir: dir.clone(), length: far + 120, width: ROCKETS.width, life: ROCKETS.tell + ROCKETS.over });
+      emit({ type: 'rocketLane', id: ship.id, pos: from.clone(), dir: dir.clone(), length: far + 120, width: ROCKETS.width, tell: ROCKETS.tell, life: ROCKETS.tell + ROCKETS.over });
     }
   }
   for (const ev of ship.ai.doors.did) {
     if (ev.type !== 'launch') {
       const at = ev.frames.length > 0 ? ship.parts.find((p) => p.mount.door === ev.frames[0]) : null;
       const type = ev.type === 'klaxon' ? 'klaxon' : 'doorsJammed';
-      emit({ type, id: ship.id, frames: [...ev.frames], pos: (at ?? ship).flight.position.clone() });
+      emit({ type, id: ship.id, frames: [...ev.frames], pos: (at ?? ship).flight.position.clone(), ...(type === 'klaxon' && !ship.ai.called && { first: true }) });
+      ship.ai.called ||= type === 'klaxon';
       continue;
     }
     const g = doorGun(ev.frame, ev.cell), mouth = gunPoint(ship, g, new Vector3());
