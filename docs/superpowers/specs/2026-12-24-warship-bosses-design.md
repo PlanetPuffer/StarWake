@@ -565,13 +565,16 @@ PR 3. What is drawn, hit, aimed and fired comes from the same places.
   mark that unshuts it, and first launches once it is open.
 - **It guards by stage** as PR 1 set out: at 65% the deck guns left are destroyed, the fore deck and catapults are torn away, and the
   bays are stage 2's.
-- **It arrives** 750 to 1,000 off, with 230 clear round it, and flies level: a course 500 round you, climbing only as fast as
-  its nose can level again. Its last stand holds 600 off (was 640 in this build's first try: its flak fell silent).
+- **It arrives** 750 to 1,000 off, with 230 clear round it. It flies the Arsenal's turning law (`uprightTo`): it comes
+  about between legs level, never rolling onto its side. @COURSE@
+- **Its flak ring shows 0.9 s ahead**, not §5's 0.8 s: round the new course an ace with no boost left could not turn
+  off it, and the harness's limit on him is kept.
+- **Worn metal** (`look.worn`), with soot from its own guns, bays, catapults and flak.
+- **A carrier fight is longer from sector 4 in this PR already** (section 10's bands), not only from PR 3 as section 12
+  had it: the longer hull is what takes the time.
 - **It breaks in three** as it dies, at the two cuts.
 - **Numbers** (`BOSS_FORMS.carrier`): hull, `knee`, free share and part hulls by form, tuned to section 10's limits, which
   `tests/bosstime.test.js` now holds for it too.
-- **Cost:** up to 86,200 triangles (the limit, 57,000 over the old ship's 30,600); a frame 0.5 ms more than today's on High
+- **Cost:** up to 86,200 triangles (worn metal adds none) (the limit, 57,000 over the old ship's 30,600); a frame 0.5 ms more than today's on High
   in the broadside view (6.1 against 5.6 ms), under section 11's 3.
 - *(My call)* The harness's pilots ring it 500 off (was nearer): at its length the old ring ran along its own hull.
-- **Waiting on the Arsenal's turning law** (PR 471): it steers with the old helm, tuned to stay level. It moves to the new
-  one when that is on main.
