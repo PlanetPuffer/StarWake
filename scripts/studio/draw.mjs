@@ -5,7 +5,8 @@
 //   node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]
 //
 // `<design.js>` exports `MODELS` (check.js says what a model is) and, if there are any, `FILMS` (stage.js `frame`). A
-// sheet a model: the six standard views, then one for each of its `poses` ({ 'label': state }). `--before`: an older
+// sheet a model: the six standard views, then one for each of its `poses` ({ 'label': state }). If the design exports
+// `CONTACT` (a title), one sheet more: every model and each of its poses, side by side. `--before`: an older
 // design module whose models of the same names are set beside the new ones. `name`: only the sheets and films so named.
 // Films need ffmpeg.
 import { spawn } from 'node:child_process';
@@ -67,6 +68,18 @@ try {
     const path = join(out, `${m.name.replaceAll(' ', '-')}.jpg`);
     writeFileSync(path, bytes(await tab.evaluate(([lines, cells]) => studio.sheet(lines, cells), [lines, cells])));
     console.log(`${path}: ${count.triangles} triangles, ${count.draws} draw${count.draws === 1 ? '' : 's'}, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  }
+  if (design.CONTACT && !only.length) {
+    const cells = [];
+    for (const m of models) {
+      await standOn(biomeOf(m), m.name);
+      for (const [label, state] of [['', undefined], ...Object.entries(m.poses ?? {})]) {
+        cells.push({ label: label ? `${m.name}: ${label.toLowerCase()}` : m.name, url: await tab.evaluate(([name, state, view]) => studio.shot(name, view, state, [name]), [m.name, state, m.view ?? 'Front quarter']) });
+      }
+    }
+    const path = join(out, 'contact.jpg');
+    writeFileSync(path, bytes(await tab.evaluate(([lines, cells]) => studio.sheet(lines, cells), [[design.CONTACT], cells])));
+    console.log(path);
   }
   await tab.setViewportSize({ width: 1280, height: 720 });
   await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); ok(); })));
