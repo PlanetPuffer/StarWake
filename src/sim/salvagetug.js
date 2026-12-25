@@ -35,7 +35,8 @@ const OUT = 150;           // it goes this far straight out of a bay before it t
 const BESIDE = 260;        // …or this far to one side of the ship, to come round it
 const TURN = 2.2;          // how fast it comes round to its way (per second)
 const NEAR = 4;            // it is there, this near
-const LEAST = 1.8;         // the smallest a piece waits as: a small fighter's is drawn `grown` to it, to be seen
+const LEAST = 1.8;         // the smallest a piece waits as…
+const SEEN = 3;            // …and is drawn as, `grown` to it: a small fighter's is a sliver in its claws
 const MOST = 4.5;          // …and the largest it takes hold of
 
 const _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _m = new Matrix4(), _q = new Quaternion(), ORIGIN = new Vector3(), UP = new Vector3(0, 1, 0);
@@ -192,7 +193,7 @@ export function createTug(cap, { sim, emit, newId }) {
       const cell = loose.reduce((a, b) => (b.reach > a.reach ? b : a)), pos = cell.center.clone().applyQuaternion(wreck.quaternion).add(ship.flight.position);
       if (pos.distanceTo(cap.flight.position) > WRECK_NEAR || hullIn(pos, pos)) return;
       const own = cell.reach * HULK_FILL, radius = Math.max(LEAST, own);
-      cell.salvage = Object.assign(createHulk({ pos, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), radius, life: WRECK_WAIT, side: ship.side }), { grown: radius / own });
+      cell.salvage = Object.assign(createHulk({ pos, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), radius, life: WRECK_WAIT, side: ship.side }), { grown: Math.max(SEEN, own) / own });
       waiting.push(cell.salvage);
       const free = waiting.filter((w) => w !== tug?.wreck);
       for (const w of free.slice(0, Math.max(0, waiting.length - WRECKS_MOST))) w.life = Math.min(w.life, HULK_FADE);

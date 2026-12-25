@@ -85,9 +85,9 @@ export function createGuard(side, kind) {
 /**
  * What every capital of the sector has out, under `root`: `beforeStep()` before each sim step, and `sync(capitals, alpha)`
  * each frame stands each of its `guards` and its `crew` (`{ kind, alive, flight, guns, working }`) where it is, `alpha` of the
- * way through that step.
+ * way through that step. `larger`: kinds drawn that many times their size.
  */
-export function createCapitalGuards(root) {
+export function createCapitalGuards(root, larger = {}) {
   const drawn = new Map(), seen = new Set(); // both by the sim's own object, `seen` for each frame
   return {
     beforeStep() {
@@ -101,6 +101,7 @@ export function createCapitalGuards(root) {
         if (!drawn.has(g)) {
           drawn.set(g, { ...createGuard(cap.side, g.kind), from: { position: g.flight.position.clone(), quaternion: g.flight.quaternion.clone() } });
           root.add(drawn.get(g).object);
+          if (larger[g.kind]) drawn.get(g).object.scale.multiplyScalar(larger[g.kind]);
         }
         const guard = drawn.get(g);
         guard.object.position.lerpVectors(guard.from.position, g.flight.position, alpha);

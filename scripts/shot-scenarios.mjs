@@ -230,6 +230,45 @@ const BY_THE_TUG = `(() => {
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   return 'by the tug';
 })()`;
+/**
+ * The fight flown, your ship held off your capital's lit flank, until page expression `what` gives a point (or `seconds`
+ * are up, a failure); then your ship brought to `off` from it and turned to it, as you would see it: from the nearest to
+ * straight out of that flank and a little above that has nothing solid in the way, `size` round it aside.
+ */
+const SEEN_IN_BATTLE = (what, seconds, off, size) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; let t = 0, at = null;
+  ${LIT_FLANK}
+  const put = (from, to) => {
+    f.position.copy(from);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(from, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+  };
+  const find = () => (${what}) ?? null, berth = local([620, 140, 0]);
+  for (; t < ${seconds} && !(at = find()); t += 0.1) {
+    put(berth, cap.flight.position);
+    sw.advance(0.1);
+  }
+  if (!at) return 'FAIL: not in ${seconds} s, phase ' + sim.phase;
+  at = at.clone();
+  const drawn = [], out = berth.clone().sub(cap.flight.position).normalize();
+  sw.gfx.scene.traverseVisible((o) => { if (o.isMesh && !o.isInstancedMesh && !o.material.transparent && o.geometry.attributes.position?.count > 200) drawn.push(o); });
+  const clear = (way) => {
+    const hits = [], ray = { ray: { origin: at.clone().addScaledVector(way, ${off} + 30), direction: way.clone().negate() }, near: 0, far: ${off} + 30 - ${size}, params: {} };
+    for (const o of drawn) o.raycast(ray, hits);
+    return hits.length === 0;
+  };
+  const ways = [];
+  for (let a = 0; a < 24; a++) for (const y of [-0.5, -0.2, 0.1, 0.4, 0.7, 0.9]) ways.push(new V(Math.cos((a * Math.PI) / 12) * Math.sqrt(1 - y * y), y, Math.sin((a * Math.PI) / 12) * Math.sqrt(1 - y * y)));
+  const way = ways.sort((a, b) => b.dot(out) - a.dot(out)).find(clear);
+  if (!way) return 'FAIL: it cannot be seen from anywhere';
+  for (let k = 0; k < 24; k++) {
+    at = find()?.clone() ?? at;
+    put(at.clone().addScaledVector(way, ${off}), at);
+    sw.advance(1 / 60);
+  }
+  return 'after ' + t.toFixed(0) + ' s';
+})()` });
 /** Page code: your own ship not drawn, for a look at something smaller than it. */
 const NO_SHIP = `(() => {
   const sw = starwake, near = (o) => o.position.distanceTo(sw.sim.player.flight.position);
@@ -5278,6 +5317,24 @@ export const SCENARIOS = {
       ...[['all', [760, 210, -560], [60, 20, 0]], ['plates', [560, 60, -470], [230, 0, -250]], ['behind-a-plate', [130, 70, -520], [280, 5, -300]], ['platforms', [330, 160, -90], [240, 112, 10]], ['decoys', [500, 130, 420], [440, 55, 90]], ['launchers', [150, 150, 70], [30, 60, 36]]]
         .flatMap(([name, eye, at]) => [{ call: LOOK_FROM(eye, at) }, { shot: name }]),
     ],
+  },
+  'capital-upgrades': {
+    describe: "a finished capital's upgrades at work in a fleet battle, from your own seat with the HUD on, a battle to each (--side compact|hegemony; --sector 8): launched off the rails, its plates under the enemy's shells, a platform firing, decoys, flares, the drones and the tug with a wreck",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact';
+      const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+      const battle = [{ call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, { call: JUMP(n, changes, 'true') }, PASS(20, 'sim.home && !sim.opening')];
+      const guard = (kind) => `cap.guards.find((g) => g.alive && g.kind === '${kind}'`;
+      return [
+        ...launchRun(side, n), ...invincible, ...battle, { shot: '1-launched' },
+        SEEN_IN_BATTLE(`sim.capitals.some((c) => c.volley?.foe === cap && c.volley.fired) && ${guard('plate')})?.flight.position`, 90, 260, 70), { shot: '2-plates' },
+        ...battle, SEEN_IN_BATTLE(`${guard('platform')} && g.guns.some((gun) => gun.kick > 0.3))?.flight.position`, 200, 130, 60), { shot: '3-platform' },
+        ...battle, SEEN_IN_BATTLE(`${guard('decoy')})?.flight.position`, 240, 150, 12), { shot: '4-decoys' },
+        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.kind === 'flare')?.flight.position`, 240, 110, 3), { shot: '5-flares' },
+        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.working)?.flight.position`, 300, 45, 4), { shot: '6-drones' },
+        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.kind === 'tug' && g.held)?.flight.position`, 300, 45, 22), { shot: '7-tug' },
+      ];
+    },
   },
   'capital-crew': {
     describe: "your own capital's third improvements (--side compact: the Meridian, hegemony: the Bastion; --sector 8 or later): its launch rails, its tug bringing a wreck home, its flares setting missiles off, the whole ship, then its menders at a small broken gun in a fleet battle",

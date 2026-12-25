@@ -3,7 +3,8 @@
 // with its nose to the left. What is broken is gone, dark and burning as a battle leaves it (see breach.js), on the side
 // seen; what is fixed is worked on for a moment by its crew, and its fire goes out. What is improved is built on it (see
 // capitallook.js), its lights out while its part is broken; and what its defences put out stands round it as in a battle,
-// the enemy to this side of it (see sim/capitalguard.js).
+// the enemy to this side of it (see sim/capitalguard.js),
+// with its tug and its drones out.
 import * as THREE from 'three';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { RAIDER_FINISH } from '../gen/palettes.js';
@@ -34,18 +35,21 @@ const LOOK = 7;
 /**
  * Each navy's ship as it is seen here. `at`: the place on it each part's name points to. `fires`: where each part burns
  * once broken, the first of each before the second (BURNING are drawn at most): by its part's place in the plan's
- * partMounts, or, for what has no working part on the side seen, a place on its hull `[pos, normal]`.
+ * partMounts, or, for what has no working part on the side seen, a place on its hull `[pos, normal]`. `crew`: where its
+ * tug flies and its drones stand.
  */
 export const VIEWS = Object.freeze({
   meridian: {
     at: { bays: [-74, 0, -135], defences: [0, 216, -270], engines: [-110, 30, 405], decks: [0, 114, 340] },
     fires: { bays: [19, 21], defences: [[[0, 204, -270], [0, 1, 0]], 10], engines: [[[-110, 0, 400], [-1, 0, 0]]], decks: [[[-45, 70, 395], [0, 1, 0]], [[-40, 50, 30], [0, 1, 0]]] },
+    crew: { tug: [-260, -10, 120], drones: [[-20, 49, 195], [12, 49, 225], [-35, 49, 245]] },
   },
   bastion: {
     at: { bays: [-196, -20, -205], defences: [0, 124, -220], engines: [-115, 0, 385], decks: [0, 165, 230] },
     fires: { bays: [17, 19], defences: [0, 13], engines: [[[-115, 0, 385], [-1, 0, 0]]], decks: [[[-30, 140, 215], [-1, 0, 0]], [[-40, 108, 120], [0, 1, 0]]] },
+    crew: { tug: [-320, 20, 200], drones: [[-175, 12, 120], [-140, 12, 150], [-172, 12, 215]] },
   },
-  hiveark: { at: {}, fires: {} },
+  hiveark: { at: {}, fires: {}, crew: {} },
 });
 
 /** The parts of a ship in the tab's design by what they are: `kind` of the tab's four, burning where it breaks or not. */
@@ -77,10 +81,17 @@ function shipOf(design) {
 
 /** An enemy to the side it is seen from: its plates stand toward it. */
 const FOE = Object.freeze({ alive: true, volley: null, flight: { position: new THREE.Vector3(-1000, 0, 0) } });
-/** What `cap` with `broken` parts, improved to `levels`, has out round it, in `sim`, once there. */
+/** Which way its tug and its drones face here (they are built facing -Z): the tug out from its bay, the drones along the hull. */
+const OUTWARD = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), ALONG = new THREE.Quaternion();
+/** They are drawn this many times their size here: at their own they are a speck. */
+const LARGER = Object.freeze({ tug: 2.4, drone: 3 });
+/** What `cap` with `broken` parts, improved to `levels`, has out round it, in `sim`, once there; its small craft (see sim/capitalcrew.js) at VIEWS' `crew`. */
 function putOut(cap, sim, broken, levels) {
   cap.guards.length = 0;
-  createGuards(cap, capitalPerks({ broken, levels }).guards, FOE, { sim, emit() {}, newId: () => 0, cover() {} }).step(OUT_TIME);
+  const { guards, crew } = capitalPerks({ broken, levels }), { tug, drones } = VIEWS[cap.design].crew;
+  createGuards(cap, guards, FOE, { sim, emit() {}, newId: () => 0, cover() {} }).step(OUT_TIME);
+  const craft = (kind, facing) => (at) => ({ kind, alive: true, working: true, flight: { position: new THREE.Vector3(...at), quaternion: facing } });
+  cap.crew = [...(crew.tug ? [tug] : []).map(craft('tug', OUTWARD)), ...(crew.drones ? drones : []).map(craft('drone', ALONG))];
 }
 
 /** The parts of `cap` that burn with `broken` parts, at most BURNING: a fire to each broken part before any has two. */
@@ -106,7 +117,7 @@ export function createCapitalView({ design, broken, levels = {}, compile = () =>
   putOut(cap, sim, [], levels);
   for (const g of cap.guards) outline.push(...outlineOf(g.hull).map((p) => p.applyQuaternion(g.flight.quaternion).add(g.flight.position))); // room for them, broken or not: the ship keeps its size
   putOut(cap, sim, broken, levels);
-  const guards = createCapitalGuards(model), capitals = createCapitals(sim, model, null), palette = { ...cap.plan.partColors, ...(cap.plan.living ? { finish: 'flesh', glare: 0.4 } : RAIDER_FINISH) };
+  const guards = createCapitalGuards(model, LARGER), capitals = createCapitals(sim, model, null), palette = { ...cap.plan.partColors, ...(cap.plan.living ? { finish: 'flesh', glare: 0.4 } : RAIDER_FINISH) };
   const meshes = cap.parts.filter((p) => p.plan).map((part) => {
     const mesh = buildShipMesh(part.plan, palette);
     mesh.position.copy(part.flight.position);

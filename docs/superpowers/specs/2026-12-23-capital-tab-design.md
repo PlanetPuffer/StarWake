@@ -11,7 +11,7 @@ expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion
 # Added by the owner (2026-12-24)
 
 - A third step for each part, 10,000 each; a fully improved ship may win at most 5 battles in 100 more than the same ship
-  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24)
+  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24) The 5 became about 10 on 2026-12-25: "Help more than first agreed."
 - Approved and being built: repair drones, launch rails, flares against missiles and a small salvage tug. Not picked:
   stores, long-range radar, own colours. (owner, 2026-12-24)
 - Each side gets upgrades of its own. Compact: **Shelter** (your shield recharges faster near the ship) and **Pull-back**
@@ -106,7 +106,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
   upgrade? But rather other things such as its defenses(more hit points etc)." The defences and the engines above are the changed
   ones. Before, the first of the defences was a free repair a battle, and the engines had it join 80% of attacks and then every
   squadron sector.
-- **They help a little**: at most 5 points more battles won ("Decided", 7; "Built", PR 3).
+- **They help a little**: at most 5 points more battles won ("Decided", 7; "Built", PR 3). **Changed by the owner on 2026-12-25**: about 10 ("Built", PR 5).
 - **Quick crews** are what `Hurry` sells today for 100 a landing. **The ward** does what the rescue shuttle does for 300: the
   pilot always lives and misses one run, not up to three.
 - **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today. No improvement
@@ -266,6 +266,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
    Built, it is a twentieth, on its guns, shields, bays and engines and not on its hull bar: on the bar it broke the rule below (see Built, PR 3).
    They work by themselves, can be shot, and are whole again at the next battle. A fully improved ship may raise an average or a
    weak pilot's share of battles won by at most 5 points over the same ship as built, in either navy.
+   **Changed by the owner on 2026-12-25**, told what all twelve are worth: "Help more than first agreed." The limit is about 10 (Built, PR 5).
 
 The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
 
@@ -290,7 +291,7 @@ step needs none of it. The tab is as it was, with three bars to a part. The Hive
   stop drawing missiles, for everyone, and their line says "bombers" alone. Decoys burn in the navy's colour and fly on; flares are
   small, white and gone at once.
 - **Drones** can be shot, and one lost is lost for the battle. What they mend comes back at half its hull, as a paid repair does.
-- **Balance**: the 5 points of 7, above, are for all twelve improvements together, shared with PR 3's. What each gives alone is
+- **Balance**: the limit of 7, above, are for all twelve improvements together, shared with PR 3's. What each gives alone is
   measured in the build.
 
 **Are there wrecks for the tug?** Counted before it was built, its trips worked out (`tests/tools/wreckcount.mjs` now flies the tug itself: PR 5): squadron sectors 4, 8 and 12, both navies, 24 flights a sky, an
@@ -490,7 +491,7 @@ pilot, 288 for the weak one. Chance alone moves a figure by about 3 points, and 
 
 - **About 2 points more on average without orders, 5 with two.** The margin, the steadier measure, grows by 0.03 of a hull bar
   on average either way: with orders more battles are close ones. Two of the cells with orders are over 5, by no more than chance.
-- **There is no room for more.** The Hegemony's average pilot is at the 5 points allowed. What is added next has to be paid for by
+- **There is no room for more** (until the owner moved the limit, see PR 5). The Hegemony's average pilot is at the 5 points allowed. What is added next has to be paid for by
   cutting something here; the platforms' fire first.
 - **Each alone**, without orders, measured before the last cuts (288 battles a cell; Compact and Hegemony, average, then weak):
 
@@ -532,11 +533,13 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
   the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too, but not in a fleet battle, where its wreck stays whole. Nothing hurts it, and it falls with the ship.
 - **It slides round a rock** that comes in its way, comes round the ship when the ship is between it and every bay, gives up a wreck it cannot
   reach in 40 s, never uses the bay you are in, and leaves you the one it is coming in at. It keeps pace with a bay as the ship turns. A piece the ship's own hull comes upon fades. It takes nothing larger than itself.
-- **A small fighter's piece is drawn up to twice its size**, or it could not be seen in the claws.
+- **A small fighter's piece is drawn larger than it is**, or it could not be seen in the claws.
+- **On the capital tab** the tug and the three drones are out beside the ship once bought, drawn larger there: at their own size they are a speck. In a
+  sector they are seen only while they work.
 - **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far, the 100 for clearing it counted from the start.
 - **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.
 
-**Measured** (sector 8, no orders, all eight improvements against as built; 576 battles a figure, chance moves one by about 3 points)
+**Measured** (sector 8, no orders, all twelve improvements against as built; 576 battles a figure, chance moves one by about 3 points)
 
 | Battles won | Compact, as built | Improved | | Hegemony, as built | Improved | |
 |---|---|---|---|---|---|---|

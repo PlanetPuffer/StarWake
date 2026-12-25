@@ -13,7 +13,7 @@ const NAMES = Object.freeze({ meridian: 'Meridian', bastion: 'Bastion', hiveark:
 const PARTS = Object.freeze({
   bays: {
     name: 'Bays', broken: 'You can send one order fewer each sector.',
-    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a third.', 'You launch at full speed with a full boost gauge.'],
+    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'Later orders cost no more than the first, and a battle takes three.', 'You launch at full speed with a full boost gauge.'],
   },
   defences: {
     name: 'Defences', broken: 'Its shields and guns start your next battle damaged.',

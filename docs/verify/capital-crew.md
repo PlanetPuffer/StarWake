@@ -1,6 +1,7 @@
 ## Your capital ship's third improvements (capital-crew)
 
-`npm run shot -- capital-crew --side compact` (or `hegemony`) shows all four, `-- capital-tab` the tab. Seen as stills from
+`npm run shot -- capital-crew --side compact` (or `hegemony`) shows all four, `-- capital-upgrades`
+the same at work in fleet battles from your own seat, `-- capital-tab` the tab. Seen as stills from
 headless Chrome; no battle with them has been flown by a person.
 
 - [ ] The tab: plain what each third improvement does, and worth 10,000?

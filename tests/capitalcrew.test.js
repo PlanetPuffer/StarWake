@@ -8,7 +8,7 @@ import { FLARES, FLARES_FOR, FLARE_GAP, FLARE_NEAR, FLARE_THROWS, FLARE_TIME, cr
 import { CRAWL, COOLED, DRONES, MEND_TIME, createDrones } from '../src/sim/menddrones.js';
 import { SECTOR_CREDITS } from '../src/sim/run.js';
 import { CLEARING, GIVE_UP, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT, createTug } from '../src/sim/salvagetug.js';
-import { HULK_FADE } from '../src/sim/wreck.js';
+import { HULK_FADE, HULK_FILL } from '../src/sim/wreck.js';
 import { CAPITAL_TURN } from '../src/sim/capital.js';
 import { dark, settle, silenced, works } from '../src/sim/capitalraid.js';
 import { FLING_SPEED } from '../src/sim/landing.js';
@@ -564,6 +564,10 @@ function tugAlone(side) {
 test('what waits for it: a loose piece it can hold, not a gun, a creature, or a wreck that stays whole', () => {
   const { drop } = tugAlone('compact');
   assert.ok(drop());
+  for (const reach of [0.5, 1.5, 3, 5]) { // the smallest drawn large enough to be seen in its claws, a larger one as it is
+    const own = reach * HULK_FILL;
+    assert.ok(Math.abs(drop({ reach }).grown - Math.max(1, 3 / own)) < 1e-9, `a piece reaching ${reach}`);
+  }
   for (const none of [{ stays: true }, { reach: 40 }, { ship: { mount: {} } }, { ship: { palette: { finish: 'flesh' } } }]) assert.equal(drop(none), null, JSON.stringify(none));
 });
 
