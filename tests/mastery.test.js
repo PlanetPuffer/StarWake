@@ -19,7 +19,7 @@ test('ranks at 10, 30 and 60 mastery', () => {
 
 test('every ship has three ranks of two perks, each with a rule, a gain and a cost', () => {
   const ids = new Set();
-  for (const id of SHIP_IDS.filter((x) => x !== 'grafter')) { // the Grafter has none yet
+  for (const id of SHIP_IDS) {
     const ranks = SHIPS[id].perks;
     assert.equal(ranks.length, RANKS.length, id);
     for (const pair of ranks) {
@@ -33,7 +33,7 @@ test('every ship has three ranks of two perks, each with a rule, a gain and a co
       }
     }
   }
-  assert.equal(ids.size, 54); // the six shared ships', the two side ships' and the Switchblade's
+  assert.equal(ids.size, 60); // the six shared ships', the three side ships' and the Switchblade's
 });
 
 test('every perk effect names a field of the ship record, of its kind', () => {

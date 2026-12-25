@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
 import { arena, controls, placeAhead, run } from './simkit.js';
-import { SHIPS, buy, shipStats, startingProgress } from '../src/sim/progress.js';
-import { TENDRIL } from '../src/sim/rack.js';
+import { buy, shipStats, startingProgress } from '../src/sim/progress.js';
 import { createLash } from '../src/render/lash.js';
 import { rackMarks } from '../src/ui/deckmodel.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -13,7 +12,7 @@ import { messageFor } from '../src/ui/messages.js';
 stubCanvas();
 const DT = 1 / 60;
 const owned = buy({ ...startingProgress(7), credits: 100000, side: 'bloom', standing: { bloom: { points: 60 } } }, { kind: 'ship', id: 'grafter' }).progress;
-const grafter = () => arena({}, {}, 5, { ship: shipStats(owned, 'grafter') });
+const grafter = (perks = []) => arena({}, {}, 5, { ship: shipStats({ ...owned, mastery: { grafter: { points: 60, perks } } }, 'grafter') });
 
 /** A Grafter in the arena with its view: `frame(quality)` flies and draws one frame, `names()` what is in the scene and seen. */
 function view(sim) {
@@ -123,6 +122,16 @@ test('what it wears as a sector starts is grown already, turns as the sim turns 
   assert.ok(!v.ship.children.includes(left));
 });
 
+test('the fourth gun of Fourth slot stands on its tail, with a mark of its own', () => {
+  const guns = ['repeater', 'lance', 'cannon', 'launcher'].map((kind) => ({ kind, paint: null }));
+  const sim = grafter(['a', 'a', 'a']), v = view(sim);
+  sim.rack.guns = [...guns];
+  v.lash.sync(v.ship, DT, 'high');
+  assert.equal(v.ship.children.length, 4);
+  assert.deepEqual(v.ship.children.map((o) => o.position.toArray()), sim.player.plan.pivots.map((p) => p.at));
+  assert.deepEqual(rackMarks(sim).guns, guns.map((g) => g.kind));
+});
+
 test('every other ship draws nothing of it', () => {
   const sim = arena({}, {}, 5), v = view(sim);
   v.frame();
@@ -133,11 +142,10 @@ test('the HUD has a mark a place, brighter while it eats, and a new gun says its
   const sim = grafter();
   sim.rack.guns = [{ kind: 'lance', paint: null }, null, null];
   assert.deepEqual(rackMarks(sim), { guns: ['lance', null, null], eating: false });
-  sim.rack.feast = TENDRIL.feast.time;
+  sim.rack.feast = 5;
   assert.equal(rackMarks(sim).eating, true);
   assert.equal(rackMarks(arena({}, {}, 5)), null);
   const said = messageFor({ type: 'gunTaken', kind: 'lance', place: 1 }, sim);
   assert.equal([said.news].flat().map((n) => n.text).join(), 'LANCE');
   assert.equal(messageFor({ type: 'gunTaken', kind: 'lance', place: -1 }, sim), null, 'one it eats says nothing');
-  assert.equal(SHIPS.grafter.perks.length, 0);
 });

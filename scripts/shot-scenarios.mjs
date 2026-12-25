@@ -3739,6 +3739,43 @@ const WEARS = (guns) => `(() => {
 /** The middle one of the ships held ahead is hurt enough to tear, or (`hurt` false) whole again. */
 const TORN = (hurt) => `(() => { const { e } = window.__held[Math.floor(window.__held.length / 2)]; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * ${hurt ? 0.4 : 1}; e.disarmed = false; return 'pull ' + starwake.sim.rack.pull.toFixed(2) + ', wearing ' + starwake.sim.rack.guns.map((g) => g?.kind ?? 'none').join(', '); })()`;
 const NONE_HELD = `(() => { for (const { e } of window.__held ?? []) e.alive = false; window.__held = []; return 'clear'; })()`;
+/** A Grafter's mastery at 60 with choices `perks`, saved as FITTED's reload loses what the page saves (before it). */
+const MASTERED = (perks) => `(() => { const p = starwake.progress; p.mastery = { ...p.mastery, grafter: { points: 60, perks: ${JSON.stringify(perks)} } }; return 'mastered'; })()`;
+/**
+ * The empty field holds a big ship, boss `kind` or a capital of that design, and you 45 off one of its guns, looking at
+ * it: the first the tendril can take hold of now, hurt enough. BY_GUN keeps you there.
+ */
+const BIG_GUN = (kind) => `(() => {
+  const sim = starwake.sim, p = sim.player, f = p.flight, V = f.position.constructor, Q = f.quaternion.constructor, M = starwake.gfx.camera.matrix.constructor;
+  sim.phaseTimer = Infinity;
+  for (const e of sim.enemies) e.alive = false;
+  const capital = ${JSON.stringify(['meridian', 'bastion'])}.includes('${kind}');
+  const host = capital ? sim.warpCapital(new V(0, 0, 0), new Q(), '${kind}', { side: '${kind}' === 'meridian' ? 'compact' : 'hegemony', parts: true, arrived: true }) : sim.spawnBoss(new V(0, 0, 0), '${kind}');
+  window.__by = (gun, off, dt) => {
+    const up = gun.mount.up, along = new V(0, 0, -1).applyQuaternion(gun.mount.host.flight.quaternion), at = gun.flight.position;
+    f.position.copy(at).addScaledVector(up, gun.radius + p.radius + off * 0.62).addScaledVector(along, -off * 0.78);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at.clone().addScaledVector(up, 4), up));
+    f.velocity.set(0, 0, 0);
+    starwake.aim.reset(f.quaternion);
+    starwake.advance(dt);
+  };
+  for (let i = 0; i < 20 && host.arrival > 0; i++) starwake.advance(0.5);
+  for (const gun of host.parts.filter((e) => e.plan.guns.length > 0)) {
+    const hull = gun.dmg.hull;
+    gun.dmg.shield = 0;
+    gun.dmg.hull = 0.4 * gun.dmg.hullMax;
+    window.__by(gun, 45, 1 / 60);
+    window.__by(gun, 45, 1 / 60);
+    if (sim.rack.prey === gun) { window.__gun = gun; return 'a ' + gun.role + ' of the ${kind}'; }
+    gun.dmg.hull = hull;
+  }
+  return 'FAIL: no gun of the ${kind} to take';
+})()`;
+/** `seconds` by that gun, `off` from it. */
+const BY_GUN = (seconds, off = 45) => `(() => {
+  for (let i = 0; i < Math.round(${seconds} * 60); i++) window.__by(window.__gun, ${off}, 1 / 60);
+  return 'wearing ' + starwake.sim.rack.guns.map((g) => g?.kind ?? 'none').join(', ') + ', the gun ' + (window.__gun.alive ? 'whole' : 'gone');
+})()`;
 const YOUR_HULL = (share) => `(() => { const d = starwake.sim.player.dmg; d.shield = d.shieldMax * ${share}; d.hull = d.hullMax * ${share}; return 'hull at ${share}'; })()`;
 const grafterViews = (name) => [
   { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${name}-chase` },
@@ -3862,6 +3899,23 @@ export const SCENARIOS = {
           { call: NONE_HELD }, { call: WEARS([['launcher', 'hegemony'], ['launcher', 'compact'], ['launcher', 'hegemony']]) }, { call: HOLD_FOR(0.8) }, { call: HUD_BACK }, { shot: `${sky}-${quality}-launchers` },
           { call: YOUR_HULL(0.15) }, { call: HOLD_FOR(2) }, { shot: `${sky}-${quality}-hurt-chase` }, { call: FROM(-1.4, 1.8, -2.3) }, { shot: `${sky}-${quality}-hurt-behind` }, { call: YOUR_HULL(1) },
         ]),
+      ]),
+    ],
+  },
+  'grafter-giants': {
+    describe: "the Grafter with all its perks: its Loadout and Shop card, then a gun torn off a Bastion and one off a Carrier, step by step, and worn, with a fourth on its tail (--size 390x844: on a phone)",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE('bloom') }, { wait: 400 }, { call: MASTERED(['a', 'a', 'a']) }, { call: FITTED('grafter', 'pulse', ['seeker'], ['drone']) }, { wait: 2500 },
+      { click: '#screen' }, { wait: 900 }, { click: '#dock-tab-loadout' }, { wait: 900 }, { shot: 'dock' },
+      { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 900 },
+      { call: `([...document.querySelectorAll('.mastery')].find((m) => m.offsetParent)?.scrollIntoView({ block: 'center' }), 'perks')` }, { wait: 500 }, { shot: 'dock-perks' },
+      ...launchFromDock(sector), ...invincible,
+      ...[['bastion', 'compact'], ['carrier', 'hegemony']].flatMap(([kind, worn]) => [
+        { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4248) }), 'true') },
+        { call: WEARS([['repeater', worn], null, ['lance', worn], ['repeater', worn]]) }, { call: BIG_GUN(kind) },
+        { call: BY_GUN(0.5) }, { call: HUD_BACK }, { wait: 4000 }, { shot: `${kind}-1-hold` }, { call: BY_GUN(0.8) }, { shot: `${kind}-2-pull` },
+        { call: BY_GUN(0.35) }, { shot: `${kind}-3-torn` }, { call: BY_GUN(0.25) }, { shot: `${kind}-4-reel` }, { call: BY_GUN(1.2) }, { shot: `${kind}-5-worn` },
+        { call: FROM(2.4, 1.5, -1.2) }, { shot: `${kind}-worn-right` }, { call: FROM(-1.4, 1.8, -2.3) }, { shot: `${kind}-worn-behind` }, { call: HUD_BACK },
       ]),
     ],
   },
