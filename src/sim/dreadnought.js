@@ -15,6 +15,7 @@ import { carryBeam } from './beam.js';
 import { emitterOf, phaseOf, stageOf } from './boss.js';
 import { BEHIND, aboard, inWay, roomAlong } from './course.js';
 import { forwardOf } from './flight.js';
+import { markFor, mateOf, restAfter, spend } from './bossquarry.js';
 import { ON_AIM, gunPoint, reaches, turnPivot } from './pivots.js';
 
 export const NEAR_REACH = 650; // with you this close a side's broadsides rest their own time, and past it longer (twice as far, twice as long)…
@@ -40,8 +41,8 @@ const NEAR = 330;      // farther off than this, and in reach, it turns its side
 
 const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
 
-/** One side's guns: how long they rest before they warn again (`rest`: seconds with you within NEAR_REACH, more beyond), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
-const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
+/** One side's guns: how long they rest before they warn again (`rest`: seconds with you within NEAR_REACH, more beyond), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn; `on`: the wingman it was laid on (null: the player). */
+const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null, on: null });
 
 /** Whether great gun `part` has a shell of its side's broadside left to fire: SHELLS of them, none once the flak is away. */
 function loaded(part) {
@@ -88,18 +89,30 @@ export function gunWarning(part, time) {
   return Math.min(1, (time - from + WARN) / (mine - from + WARN));
 }
 
-/** Whether Dreadnought `ship`'s guns are warning the player at `time`: the first shell not yet away. */
-export const broadsideWarns = (ship, time) => ['right', 'left'].some((side) => { const { from } = ship.ai.broadsides[side]; return time >= from - WARN && time < from; });
+/** Whether Dreadnought `ship`'s guns are warning the player at `time`: a side laid on them, not on a wingman (see bossquarry.js), its first shell not yet away. */
+export const broadsideWarns = (ship, time) => ['right', 'left'].some((side) => { const { from } = ship.ai.broadsides[side]; return time >= from - WARN && time < from && !mateOf(ship, side); });
 
-/** One side's guns a step on (see the top of this file), with `standing` those of them that stand; whether they start to warn the player. */
-function stepBroadside(b, ship, sim, dt, standing, { readTurn, target, visible }) {
-  const t = target(sim), { time } = sim;
+/** One `side`'s guns a step on (see the top of this file), with `standing` those of them that stand, at the player or a wingman (see bossquarry.js); whether they start to warn their mark. */
+function stepBroadside(side, ship, sim, dt, standing, { attackAim, readTurn, visible }) {
+  const b = ship.ai.broadsides[side], { time } = sim;
+  const mark = markFor(ship, sim, side, {
+    seen: visible(sim, ship), may: (f) => f.position.distanceTo(ship.flight.position) <= REACH && standing.some((g) => bears(g, f.position)), held: b.from < Infinity,
+  });
+  const t = attackAim(ship, sim, side), on = mateOf(ship, side);
+  if (b.on !== on) Object.assign(b, { on, seen: null }); // another ship's turn is not read off the last one's
   readTurn(b, t, dt);
-  const far = t.position.distanceTo(ship.flight.position);
-  b.rest = Math.max(0, b.rest - dt * Math.min(1, NEAR_REACH / far)); // its rest runs the slower the farther off you are, and at once as fast as you come in
-  if (time > b.from + LAST) Object.assign(b, { from: Infinity, locked: false });
+  const pace = Math.min(1, NEAR_REACH / t.position.distanceTo(ship.flight.position));
+  b.rest = Math.max(0, b.rest - dt * pace); // its rest runs the slower the farther off its mark is, and at once as fast as they come in
+  const over = () => { b.rest = restAfter(ship, side, b.rest, time, 0, pace); };
+  if (time > b.from + LAST) {
+    Object.assign(b, { from: Infinity, locked: false });
+    over();
+    spend(ship, side);
+    if (on) return false; // the next takes a mark of its own first
+  }
   if (b.locked) return false;
-  if (!(visible(sim, ship) && far <= REACH && standing.some((g) => bears(g, t.position)))) {
+  if (!mark) {
+    if (b.from < Infinity && on) over(); // given up on a wingman: not at your expense
     b.from = Infinity;
     b.rest = Math.max(b.rest, AFRESH);
     return false;
@@ -148,31 +161,38 @@ export function greatGun(ship, sim, dt, { FIRE, HOLD, boltSpeed, curveAhead, tra
 export const openTubes = (ship) => ship.parts.filter((p) => p.role === 'rack' && p.alive).map((p) => p.mount.order);
 
 /** Whether its racks' missiles go now. Their clock runs only while they could, and holds their lids' whole glow back while they could not. */
-function racksDue(ship, sim, dt, every, { target, visible }) {
-  const ai = ship.ai;
-  if (!visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > SALVO_REACH || openTubes(ship).length === 0) {
+function racksDue(ship, sim, dt, every, { visible }) {
+  const ai = ship.ai, may = (f) => ship.flight.position.distanceTo(f.position) <= SALVO_REACH;
+  if (!markFor(ship, sim, 'racks', { seen: visible(sim, ship), may, held: ai.salvo < RACK_TELL }) || openTubes(ship).length === 0) {
     ai.salvo = Math.max(ai.salvo, RACK_TELL);
     return false;
   }
   ai.salvo -= dt;
   if (ai.salvo > 0) return false;
-  ai.salvo = every;
+  ai.salvo = restAfter(ship, 'racks', every, sim.time, RACK_TELL); // the world sends them at their mark, and spends it
   return true;
 }
 
 /** Its controls this step, one `act` at most: 'charge' as its beam starts to charge (see ai.js lance), 'warn' as a side's guns start to warn the player, 'launch' as its racks fire (they wait for the others). */
 export function dreadnought(ship, sim, dt, helm) {
-  const phase = phaseOf(ship), { broadsides } = ship.ai;
-  let warns = false;
+  const phase = phaseOf(ship);
+  let warns = false, yours = false;
   for (const side of ['right', 'left']) {
     const x = side === 'right' ? 1 : -1;
-    if (stepBroadside(broadsides[side], ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0), helm)) warns = true;
+    if (stepBroadside(side, ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0), helm)) {
+      const mate = mateOf(ship, side);
+      warns = true;
+      yours ||= !mate;
+      ship.ai.warned = yours ? null : mate; // whose the warning that starts now is: yours, if either side's is
+    }
   }
   const { beam, emitter } = ship.ai, from = emitterOf(ship, _from);
-  if (beam.mode !== 'idle') carryBeam(beam, emitter, from, helm.target(sim).position);
+  if (beam.mode !== 'idle') carryBeam(beam, emitter, from, helm.attackAim(ship, sim, 'lance').position);
   emitter.copy(from);
   const charging = beamOut(phase) && helm.lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase, helm);
-  if (charging || warns) return { ...c, act: charging ? 'charge' : 'warn' };
+  if (!Number.isFinite(phase.salvo)) spend(ship, 'racks'); // a salvo its last stage cut short
+  const tells = charging && !(warns && !ship.ai.warned && mateOf(ship, 'lance')); // a warning of yours is never lost to a wingman's
+  if (charging || warns) return { ...c, act: tells ? 'charge' : 'warn' };
   return Number.isFinite(phase.salvo) && racksDue(ship, sim, dt, phase.salvo, helm) ? { ...c, act: 'launch' } : c;
 }
 

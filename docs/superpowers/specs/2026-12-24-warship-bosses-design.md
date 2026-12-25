@@ -368,7 +368,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 - **Of the enemy looks build plan it replaces nothing**: that plan leaves both ships alone, and only that line of it is now out of date.
   Its step 1 (the engine glow's dial) should land before PR 2, or PR 2 brings it.
 - **With other designs**: the cruisers use the same `BROADSIDE` word and break in three the same way; whichever is built first
-  makes the shared piece. The Arsenal, the Ghost and the Swarm can use PR 1's stages.
+  makes the shared piece. The Arsenal and the Swarm can use PR 1's stages.
 
 **Tests**
 - `tests/bosstime.test.js`: for these two the band by sector: 30 to 60 s, 45 to 80 from 4, 60 to 110 from 8. Stock limits, the spread and

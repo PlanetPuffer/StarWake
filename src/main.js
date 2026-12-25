@@ -408,13 +408,13 @@ function route(ev, cleared, arrivals) {
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
     case 'leviathanCharge': case 'snipe':
-      if (ev.friendly) break; // your fleet's own Aegis taking aim is no warning of yours
+      if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
     case 'debrisFling': audio.droneLaunch(heard(ev.pos, AFAR)); break; // a piece of its debris leaves its orbit
     case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'spew': audio.flak(0, heard(ev.pos, AFAR)); break; // an Ironmaw's shrapnel
-    case 'spewGather': audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
+    case 'spewGather': if (!ev.mate) audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
     case 'haul': audio.heatRoar(heard(ev.pos, AFAR)); break; // an Ironmaw's engines roar
     case 'bladeThrow': audio.droneLaunch(heard(ev.pos, AFAR)); break;
     case 'gearJam': audio.hit('armoured', null, heard(ev.pos, { level: 0.6 })); break;
@@ -442,7 +442,7 @@ function route(ev, cleared, arrivals) {
     case 'mimicWake': audio.explosion(0.4, heard(ev.pos)); break;
     case 'sacTell': audio.sacTell(BURST.tell, heard(ev.pos, TELL)); break;
     case 'sacBurst': audio.sacBurst(heard(ev.pos, TELL)); break;
-    case 'lungeTell': audio.lungeTell(LUNGE.tell, heard(ev.pos, TELL)); break;
+    case 'lungeTell': if (!ev.mate) audio.lungeTell(LUNGE.tell, heard(ev.pos, TELL)); break;
     case 'leviathanLunge': audio.explosion(0.5, heard(ev.pos)); break;
     case 'leviathanBite': audio.explosion(0.35, heard(ev.pos)); break;
     case 'domeHit':
@@ -485,9 +485,9 @@ function route(ev, cleared, arrivals) {
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
     case 'frameBlow': audio.frameBlows(ev.full, heard(ev.pos)); break;
     case 'doorsJammed': audio.doorsJam(heard(ev.pos)); break;
-    case 'rocketLane': audio.tell(ev.tell, heard(ev.pos)); break; // ahead of the volley
+    case 'rocketLane': if (!ev.mate) audio.tell(ev.tell, heard(ev.pos)); break; // ahead of the volley
     case 'missile': // one homing on you is warned of for its whole flight (hud.js)
-      if (ev.torpedo) audio.torpedoRun(heard(ev.pos));
+      if (ev.torpedo) { if (!ev.mate) audio.torpedoRun(heard(ev.pos)); }
       else if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
       else if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos));
       else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
