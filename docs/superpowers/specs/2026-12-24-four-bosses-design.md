@@ -66,7 +66,7 @@ Violet aims a line, orange is a missile or a mine, as everywhere. The Ironmaw's 
 |---|---|---|---|
 | Ironmaw | 31 to 41 today; hull and armour unchanged (not re-flown) | 123 | heedless ≥40 hull a minute; ≥50% of rails hit it, ≤15% a good pilot; close ≥2× far; good ≤10; banks matter |
 | Maelstrom | **35 to 46 measured** (36 to 47 at 12) | 104 | heedless ≥40; good ≤10 and breaks ≥2 parts a minute; phase 3 ≥ 2 ≥ 1; beams hit heedless ≥50%, good ≤15% (today's flung rocks'; orbs only reported) |
-| Prism | **30 to 60, in every kill order** (sectors 8 and 12) | 112 to 142 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
+| Prism | **30 to 60, in every kill order** (sectors 8 and 12) | 104 to 145 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
 | Ovarch | 35 to 54 today; unchanged by design | 112 | heedless ≥150 (≥60 each phase); far ≥25; good ≤10; each jet hits heedless ≥50%, good ≤15% (today the stream's); burst ring ≥80% and 0; harder past sector 6 |
 
 The owner's rule of 30 to 60 s is `tests/bosstime.test.js`, which none of the four is excused from.
@@ -300,7 +300,7 @@ orbs or the closed time, never by cutting the clear second. Keep the door as wid
 Three ships round one lance. **Stays:** its hull bar, mirrors, the glide after a lance, coming apart and back. **Goes:** every
 sweep, three identical shards, fusing that heals. **New:** three different ships, the Guard's cover, the boosted shot.
 
-*(Ruling)* **The three ships apart harden under heavy fire** as the whole does (knee 0.044 of their own hull; today shards never
+*(Ruling)* **The three ships apart harden under heavy fire** as the whole does (knee 0.0425 of their own hull; today shards never
 harden). Without it, coming apart at 60% drops the fight to 19 to 25 s. **Its hull and its mirrors are tuned again in PR 9**, to the
 time band in all six kill orders, with every stock ship able to win: the 2,000 and the cheeks' 75 below were measured with a
 stand-in, and the hulls' PR flies today's fight on 2,700 and 675.
@@ -778,14 +778,17 @@ fight; the old fight must work on it.
 What was built is §5 as it now reads. The fight is a file of its own, `src/sim/prismfight.js`; the swept lance, the `shard` role
 and its lance, and the mirrors flying off are gone.
 
-- *(Ruling)* **Hull 1,700** (2,700 on the built hulls), hardening knee 0.044, no free share, **mirrors 48** each. Settled by the
-  kill-order table below. With 55 on a mirror a stock ship took 151 s in one order at sector 12; with 1,720 hull it took 162 and Arc 61.
+- *(Ruling)* **Hull 1,620** (2,700 on the built hulls), hardening knee 0.0425, no free share, **mirrors 48** each. Settled by the
+  kill-order table below: with 1,700 and 0.044 the Scatter took 60.7 s in one order, and the lowest was 30.3.
 - *(Ruling)* The Guard steps aside to boost when the angle at it is over **125°**, not 120, and takes up to 2.2 s to be in place.
   The bracket hands over to a covering Guard only after 0.6 s of being nearer your aim, so its cover does not steal your target.
 - *(Ruling)* A joined volley must be clear of the next line's hold by 0.15 s. The second one comes sooner when it must (never
   under 0.55 s after the first) or not at all.
 - *(Ruling)* The vent is 3 s from when it starts to swing out. A boost that falls due in a vent keeps its beat and goes after it.
 - *(Ruling)* A mirror broken as the Guard boosts breaks off the shot, as 120 damage does.
+- *(Ruling)* The Lancer lays no lance of its own while the boosted shot is under way. Its clock runs on, so its next may follow at once:
+  held as well, phase 2 took less off a pilot who never dodges than phase 1.
+- *(Ruling)* A ram is one hit: whoever the charging Guard pushes along takes no crash from its hull besides.
 - *(Ruling)* The Lancer's thin lance goes for a squadmate only within 70° of dead ahead. The first thick lance is 0.8 s after
   they lock.
 - *(Ruling)* The last Guard's ram ends by the distance it went, so a rock or a planet that holds it ends it too.
@@ -797,31 +800,32 @@ and its lance, and the mirrors flying off are gone.
 
 | Sector 8 | pulse | rail | needle | arc | ricochet | scatter | beam | acid | rail, lance | driver, lance | half | stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| L G S | 44 | 38 | 48 | 49 | 39 | 49 | 49 | 49 | 37 | 42 | 51 | 130 |
-| L S G | 38 | 35 | 45 | 46 | 39 | 48 | 45 | 45 | 34 | 39 | 49 | 131 |
-| G L S | 46 | 39 | 49 | 57 | 41 | 54 | 49 | 52 | 40 | 43 | 58 | 112 |
-| G S L | 48 | 38 | 47 | 56 | 41 | 51 | 48 | 49 | 41 | 38 | 55 | 117 |
-| S L G | 40 | 33 | 45 | 51 | 38 | 53 | 45 | 42 | 30 | 38 | 44 | 115 |
-| S G L | 41 | 33 | 45 | 51 | 38 | 53 | 45 | 42 | 30 | 39 | 47 | 126 |
+| L G S | 43 | 38 | 48 | 45 | 39 | 50 | 46 | 50 | 37 | 42 | 52 | 118 |
+| L S G | 39 | 34 | 44 | 45 | 39 | 48 | 44 | 46 | 34 | 36 | 49 | 116 |
+| G L S | 49 | 38 | 48 | 57 | 42 | 48 | 53 | 53 | 41 | 42 | 57 | 104 |
+| G S L | 45 | 37 | 49 | 55 | 42 | 45 | 48 | 48 | 41 | 38 | 54 | 117 |
+| S L G | 43 | 35 | 45 | 53 | 38 | 51 | 42 | 45 | 33 | 38 | 45 | 110 |
+| S G L | 44 | 35 | 45 | 53 | 38 | 51 | 42 | 45 | 33 | 37 | 46 | 110 |
 | *Before* (three alike) | 38 | 39 | 42 | 39 | 39 | 37 | 39 | 35 | 33 | 32 | 48 | 82 |
 
 | Sector 12 | pulse | rail | needle | arc | ricochet | scatter | beam | acid | rail, lance | driver, lance | half | stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| L G S | 46 | 40 | 49 | 53 | 39 | 55 | 49 | 49 | 37 | 42 | 53 | 143 |
-| L S G | 41 | 38 | 46 | 52 | 38 | 51 | 45 | 44 | 33 | 40 | 44 | 138 |
-| G L S | 47 | 45 | 51 | 59 | 42 | 59 | 52 | 56 | 42 | 44 | 63 | 117 |
-| G S L | 46 | 44 | 51 | 58 | 41 | 57 | 50 | 54 | 40 | 41 | 61 | 132 |
-| S L G | 42 | 37 | 48 | 54 | 39 | 54 | 45 | 56 | 33 | 38 | 44 | 142 |
-| S G L | 42 | 37 | 48 | 54 | 39 | 51 | 45 | 51 | 34 | 38 | 50 | 126 |
+| L G S | 44 | 40 | 52 | 52 | 38 | 53 | 48 | 49 | 38 | 42 | 51 | 139 |
+| L S G | 42 | 38 | 45 | 52 | 37 | 50 | 48 | 46 | 36 | 43 | 50 | 134 |
+| G L S | 50 | 43 | 51 | 59 | 39 | 59 | 54 | 55 | 46 | 45 | 63 | 119 |
+| G S L | 48 | 44 | 52 | 58 | 39 | 55 | 54 | 53 | 45 | 46 | 60 | 122 |
+| S L G | 42 | 39 | 51 | 54 | 40 | 50 | 45 | 50 | 34 | 38 | 51 | 145 |
+| S G L | 42 | 39 | 48 | 54 | 40 | 48 | 45 | 50 | 34 | 38 | 54 | 133 |
 
-Spread 1.33 to 1.75 (1.32 before). The half-bought ship has no band. The tightest is 30.3 s: rail and lance, the Splinter first.
+Spread 1.35 to 1.61 (1.32 before). The half-bought ship has no band. The lowest is 33 s (rail and lance, the Splinter first), the highest 59 (Arc and Scatter, the
+Guard first, at sector 12).
 
 **Damage a minute** by phase, a stock ship at sector 7 (`tests/prismfight.test.js` holds the "before" as floors):
 
 | | Never dodges: hull | taken | Dodges: hull | taken |
 |---|---|---|---|---|
 | Before | 31 / 283 / 360 | 431 / 646 / 763 | 0 / 0 / 0 | 0 / 0 / 132 |
-| Now | 1,008 / 1,072 / 1,226 | 1,112 / 1,272 / 1,430 | 0 / 0 / 0 | 7 / 73 / 85 |
+| Now | 1,008 / 1,058 / 1,168 | 1,112 / 1,258 / 1,368 | 0 / 0 / 0 | 7 / 68 / 85 |
 
 A pilot who never dodges is hit by nearly every lance; who dodges, by none. For its neighbours at sector 8, the same: Ovarch 910 / 1,451 / 1,615
 taken, Ironmaw 222 / 357 / 373.
@@ -831,16 +835,17 @@ taken, Ironmaw 222 / 357 / 373.
 | You | It falls | Hull left on it | Mates lost a fight | Damage on them | Damage on you a minute |
 |---|---|---|---|---|---|
 | sit far off | 0 of 8, 0 | 96%, 94% | 0, 1.0 | 449, 968 | 367, 845 |
-| hang behind them | 0, 0 | 85%, 78% | 0, 1.5 | 546, 1,224 | 259, 759 |
+| hang behind them | 0, 0 | 85%, 77% | 0, 1.5 | 546, 1,224 | 259, 759 |
 | sit still | 0, 0 | 99%, 94% | 0, 0.9 | 487, 546 | 390, 789 |
-| fight, average | 8, 4 | 0%, 12% | 0, 0.25 | 161, 247 | 1,592, 1,390 |
-| fight well | 8 in 112 s, 8 in 75 s | | 0, 0.13 | 152, 201 | 2,010, 2,154 |
+| fight, average | 8, 4 | 0%, 18% | 0, 0 | 161, 124 | 1,592, 1,231 |
+| fight well | 8 in 112 s, 8 in 79 s | | 0, 0.25 | 152, 189 | 2,010, 2,199 |
 
 The average pilot's four losses are all at sector 12, all one thing: a whole volley of crystals from within about 110, shield
 down. Sixteen crystals are 80 damage, about 117 there, a level 3 Wayfarer's whole hull. **The owner's to judge:** 16 crystals of 5 are his.
 
-- **Any stock ship:** seven of the ten beat it in 97 to 146 s with a scripted hand. That hand cannot bring the Mattock, the
+- **Any stock ship:** seven of the ten beat it in 105 to 132 s with a scripted hand. That hand cannot bring the Mattock, the
   Shepherd or the Ironclad to bear on this or most bosses, before this PR too, so those three want a real one.
 - **The step budgets** were set against the old Prism's fight, whose lance cost over half of its step. The new one steps in 0.08 ms
   (0.20), so `tests/benchkit.js` `yardstick` adds back a little less than that lance's work: every budget is the time it was, or tighter.
+- GPU, 1728x1000 at ratio 2: High 6.2 ms a frame locked, 6.3 close by and 6.3 apart; Low 1.5, 1.5, 1.6. The budget is 12.
 - Pictures: `docs/mockups/prism-look/fight.jpg`.
