@@ -66,7 +66,7 @@ const SHELTER = 0.5;
 const BAYS_A_MINUTE = 0.002;
 
 /** `ask`'s answer as `cap` would stand with `parts` of its back, `cap` left as it was. */
-function asIf(cap, parts, ask) {
+export function asIf(cap, parts, ask) {
   const { drive, crippled: was } = cap, mending = parts.map((p) => p.mending); // one whose repair was lost is still marked
   for (const p of parts) Object.assign(p, { alive: true, mending: false });
   readAgain(cap);

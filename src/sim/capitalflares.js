@@ -28,6 +28,7 @@ export function createFlares(cap, { sim, emit, newId }) {
   const burning = [], coming = [];
   let throws = FLARE_THROWS, wait = 0;
   const theirs = (o) => o.kind === 'missile' && o.owner === 'enemy' && o.side && hostile(o.side, cap.side);
+  const note = (o) => { if (theirs(o) && o.target?.mount?.host === cap) coming.push({ o, d: o.pos.distanceTo(o.target.flight.position) }); };
 
   /** Thrown at `missiles`, nearest first, from the racks on the side `first` comes from: each to where it meets one of them. */
   function toss(missiles, first) {
@@ -50,7 +51,7 @@ export function createFlares(cap, { sim, emit, newId }) {
       wait -= dt;
       if (throws > 0 && wait <= 0) {
         coming.length = 0;
-        sim.ordnance.forEachActive((o) => { if (theirs(o) && o.target?.mount?.host === cap) coming.push({ o, d: o.pos.distanceTo(o.target.flight.position) }); });
+        sim.ordnance.forEachActive(note);
         coming.sort((a, b) => a.d - b.d || a.o.index - b.o.index);
         if (coming.length >= FLARES_FOR && coming[0].d < FLARE_NEAR) toss(coming.map((c) => c.o), coming[0].o);
       }

@@ -51,10 +51,10 @@ export function createTug(cap, { sim, emit, newId }) {
     return hullPoint(cap, into.set(b.center[0] + b.open[0] * k, b.center[1] + b.open[1] * k, b.center[2] + b.open[2] * k), into);
   };
   const open = (bay) => bayOpen(cap, bay) && sim.player.landing?.bay !== cap.plan.bays[bay]; // you have the one you are in to yourself
-  const spheres = sim.derelictHulks.flatMap((d) => d.spheres), rocks = () => [sim.asteroids, sim.wreckHulks, spheres];
+  const rocks = [sim.asteroids, sim.wreckHulks, sim.derelictHulks.flatMap((d) => d.spheres)];
   const hullIn = (from, to, pad = PAD) => sim.solidHulls.some((h) => shipHit(h, from, to, pad, 1) !== null);
   /** Whether it may fly straight from `from` to `to`: no hull (within `pad`) and no rock in its way. */
-  const clear = (from, to, pad) => !hullIn(from, to, pad) && rocks().every((list) => list.every((r) => !r.alive || segmentSphereHit(from, to, r.pos, r.radius + PAD) === null));
+  const clear = (from, to, pad) => !hullIn(from, to, pad) && rocks.every((list) => list.every((r) => !r.alive || segmentSphereHit(from, to, r.pos, r.radius + PAD) === null));
   /** The standing bay nearest `pos` whose mouth it can fly to straight from there, `pad` clear of a hull, or -1. */
   function bayFor(pos, pad) {
     let best = -1, near = Infinity;
@@ -81,16 +81,21 @@ export function createTug(cap, { sim, emit, newId }) {
     const { position } = tug.flight, reach = r.radius + PAD;
     if (r.alive && position.distanceToSquared(r.pos) < reach * reach) position.sub(r.pos).setLength(reach).add(r.pos);
   }
-  /** It heads for `to`, at `share` of its speed: whether it is there. */
+  /** It heads for `to`, at `share` of its speed, keeping pace with it where it moves, as a bay does as its ship turns: whether it is there. */
   function fly(to, dt, share = 1) {
-    const f = tug.flight, gap = _to.copy(to).sub(f.position).length();
+    const { kept } = tug, f = tug.flight;
+    if (kept.phase === tug.phase) kept.pace.copy(to).sub(kept.to).divideScalar(dt).sub(cap.flight.velocity).clampLength(0, TUG_SPEED);
+    else kept.pace.set(0, 0, 0); // it has only now turned to it
+    kept.phase = tug.phase;
+    kept.to.copy(to);
+    const gap = _to.copy(to).sub(f.position).length();
     const pace = Math.min(TUG_SPEED * share, 6 + gap);
     _to.multiplyScalar(pace / Math.max(gap, 1e-6));
     tug.go.lerp(_to, 1 - Math.exp(-TURN * dt));
     if (gap < 30) tug.go.lerp(_to, 0.2); // close in, no wide turns
-    f.velocity.copy(tug.go).add(cap.flight.velocity);
+    f.velocity.copy(tug.go).add(cap.flight.velocity).add(kept.pace);
     f.position.addScaledVector(f.velocity, dt);
-    for (const list of rocks()) for (const r of list) goRound(r);
+    for (const list of rocks) for (const r of list) goRound(r);
     return gap < NEAR;
   }
   /** Its nose comes round to `way`. */
@@ -101,7 +106,7 @@ export function createTug(cap, { sim, emit, newId }) {
   }
 
   function leave(wreck, bay) {
-    tug = { id: newId(), kind: 'tug', alive: true, wreck, bay, phase: 'out', t: 0, go: new Vector3(), flight: { position: mouth(bay, -depthOf(cap.plan.bays[bay]), new Vector3()), quaternion: new Quaternion(), velocity: new Vector3() } };
+    tug = { id: newId(), kind: 'tug', alive: true, wreck, bay, phase: 'out', t: 0, go: new Vector3(), kept: { phase: null, to: new Vector3(), pace: new Vector3() }, flight: { position: mouth(bay, -depthOf(cap.plan.bays[bay]), new Vector3()), quaternion: new Quaternion(), velocity: new Vector3() } };
     face(_to.fromArray(cap.plan.bays[bay].open).applyQuaternion(cap.flight.quaternion), 1e3);
     wreck.life = Infinity; // it waits for the tug now, however long
     cap.crew.push(tug);
@@ -145,13 +150,13 @@ export function createTug(cap, { sim, emit, newId }) {
       face(tug.go, dt);
     },
     in: (dt) => {
-      if (!bayOpen(cap, tug.bay)) tug.phase = 'away';
+      if (!open(tug.bay)) tug.phase = 'away';
       openDoor(cap, tug.bay);
       const there = fly(mouth(tug.bay, -depthOf(cap.plan.bays[tug.bay]), _a), dt, 0.8);
       face(tug.go, dt);
       if (there) land();
     },
-    away: (dt) => { // the bay went as it was coming in: out again, for another
+    away: (dt) => { // the bay went as it was coming in, or you came to it: out again, for another
       if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'choose';
       face(tug.go, dt);
     },

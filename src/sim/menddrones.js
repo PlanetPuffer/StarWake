@@ -1,12 +1,12 @@
 // The small drones that mend an improved capital in a battle (docs/superpowers/specs/2026-12-23-capital-tab-design.md, "A
 // third improvement for each part"): three come out of a bay once a gun or a bay is broken, crawl over the hull to it and
-// weld, until it stands again at half its hull: one part a battle, for that is all the spares they have. A shot that meets one, or a shell
+// weld, until it stands again at half its hull; then home, for they have the spares for one part a battle. A shot that meets one, or a shell
 // that strikes beside it, ends it, for the rest of the battle, and those left take the longer. They are listed in
 // `cap.crew` for the view (render/capitalguards.js). What they are at is still down; paid crews (battlerepairs.js) who start
 // on it have it. It draws from no stream.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, shipHit } from './boss.js';
-import { atWork, raise } from './battlerepairs.js';
+import { asIf, atWork, raise } from './battlerepairs.js';
 import { BATTERY, BAY, TURRET, dark, silenced } from './capitalraid.js';
 import { segmentSphereHit } from './collision.js';
 import { bayOpen, depthOf } from './landing.js';
@@ -41,7 +41,7 @@ const _a = new Vector3(), _b = new Vector3(), _n = new Vector3(), _spot = new Ve
 export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
   const down = new Map(); // by part: how long it has been down
   const felt = new WeakSet(); // the shells that have struck
-  let drones = null, at = null, left = 0, mended = 0;
+  let drones = null, at = null, left = 0, mended = 0, look = 0;
 
   /** The hull under capital-frame `p`, along `up`, into `p`: where it is met, or `p` as it was. Whether it was met. */
   function settleOn(p, up) {
@@ -68,39 +68,53 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
     return { at, up: up.clone() };
   }
 
+  /** The standing bay nearest `offset`, in the capital's frame, or null. */
+  function bayBy(offset) {
+    const far = (b) => offset.distanceTo(_n.fromArray(b.center));
+    return cap.plan.bays.filter((_, i) => bayOpen(cap, i)).reduce((a, b) => (a && far(a) <= far(b) ? a : b), null);
+  }
+
+  /** Drone `i`'s place over the mouth of `bay`: `{ at, up }`. */
+  function doorstep(bay, i) {
+    const up = new Vector3(...bay.open);
+    return { at: new Vector3(...bay.center).addScaledVector(up, depthOf(bay) + 1).add(new Vector3(0, bay.half[1] + 5, 10 * (i - 1))), up };
+  }
+
   /** They come out at the bay nearest `p`, over its mouth; or where `p` is with none standing. */
   function comeOut(p) {
-    const bays = cap.plan.bays.filter((_, i) => bayOpen(cap, i)), far = (b) => p.mount.offset.distanceTo(_n.fromArray(b.center));
-    const bay = bays.length ? bays.reduce((a, b) => (far(b) < far(a) ? b : a)) : null, up = bay ? new Vector3(...bay.open) : p.mount.normal.clone();
+    const bay = bayBy(p.mount.offset);
     drones = Array.from({ length: DRONES }, (_, i) => {
-      const spot = bay ? new Vector3(...bay.center).addScaledVector(up, depthOf(bay) + 1).add(new Vector3(0, bay.half[1] + 5, 10 * (i - 1))) : p.mount.offset.clone();
-      return { id: newId(), kind: 'drone', alive: true, at: spot, up: up.clone(), way: new Vector3(0, 0, -1), working: false, flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } };
+      const { at: spot, up } = bay ? doorstep(bay, i) : { at: p.mount.offset.clone(), up: p.mount.normal.clone() };
+      return { id: newId(), kind: 'drone', alive: true, at: spot, up, way: new Vector3(0, 0, -1), working: false, flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } };
     });
     cap.crew.push(...drones);
   }
 
-  /** The part they go for next: down, cooled, nobody on it, not one that would stand there dark, the nearest to them. */
+  /** Whether part `p`, mended, would do its work: a bay brings its fallen section back with it, a gun whose fire control is down stands there dark. */
+  const worthIt = (p) => !(dark(p) || silenced(p)) || asIf(cap, [p], () => !(dark(p) || silenced(p)));
+
+  /** The part they go for next: down, cooled, nobody on it, worth mending, the nearest to them, or to a bay before they are out. */
   function next() {
     if (mended >= mends) return null;
-    const from = drones ? drones.find((d) => d.alive).at : null;
+    const from = drones?.find((d) => d.alive).at;
     let best = null, near = Infinity;
     for (const [p, time] of down) {
-      if (time < COOLED || dark(p) || silenced(p)) continue;
-      const d = from ? p.mount.offset.distanceTo(from) : 0;
-      if (d < near) [best, near] = [p, d];
+      if (time < COOLED) continue;
+      const { offset } = p.mount, bay = from ? null : bayBy(offset), d = from ? offset.distanceTo(from) : bay ? offset.distanceTo(_n.fromArray(bay.center)) : 0;
+      if (d < near && worthIt(p)) [best, near] = [p, d];
     }
     return best;
   }
 
   /**
-   * Drone `d` a step on its way to its post at part `p`, then facing it: whether it is there. Its way is the straight one,
+   * Drone `d` a step on its way to its post, then facing `middle`, a part's: whether it is there. Its way is the straight one,
    * `gone` along it, and it keeps to the hull over or under that, going round the ship from one side to the other;
    * from a ring to the spine, with no hull there, it hops.
    */
-  function crawl(d, p, dt) {
+  function crawl(d, middle, dt) {
     const { from, post: to } = d, length = from.at.distanceTo(to.at), k = length > 0 ? d.gone / length : 1;
     if (d.gone >= length && d.at.distanceTo(to.at) < 0.5) {
-      d.way.copy(p.mount.offset).sub(d.at);
+      d.way.copy(middle).sub(d.at);
       return true;
     }
     d.up.copy(from.up).applyAxisAngle(d.turn.axis, d.turn.angle * k);
@@ -116,13 +130,29 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
     return false;
   }
 
-  /** Drone `d` sets out for its place at part `p`, or for nowhere with none. */
-  function send(d, p) {
-    d.post = p ? post(p, drones.indexOf(d)) : null;
-    if (!p) return;
-    const from = { at: d.at.clone(), up: d.up.clone() }, axis = from.up.clone().cross(d.post.up);
-    d.turn = { axis: axis.lengthSq() > 1e-6 ? axis.normalize() : new Vector3(0, 0, 1), angle: from.up.angleTo(d.post.up) };
+  /** Drone `d` sets out for its `post`, or stays where it is with none. */
+  function send(d, post) {
+    d.post = post;
+    if (!post) return;
+    const from = { at: d.at.clone(), up: d.up.clone() }, axis = from.up.clone().cross(post.up);
+    d.turn = { axis: axis.lengthSq() > 1e-6 ? axis.normalize() : new Vector3(0, 0, 1), angle: from.up.angleTo(post.up) };
     Object.assign(d, { from, gone: 0 });
+  }
+
+  /** They turn to part `p`, out of a bay if they have yet to come out; or to none. */
+  function turnTo(p) {
+    at = p;
+    left = MEND_TIME * DRONES;
+    if (p && !drones) comeOut(p);
+    drones?.forEach((d, i) => send(d, p && post(p, i)));
+  }
+
+  /** Their work done, they go back to the nearest bay; or, with none, stay out. */
+  function goHome() {
+    drones.forEach((d, i) => {
+      const bay = bayBy(d.at);
+      send(d, bay && doorstep(bay, i));
+    });
   }
 
   /** Drone `d` where it stands in the world now. */
@@ -139,7 +169,7 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
   function losses(dt) {
     const lost = (d) => {
       d.alive = false;
-      emit({ type: 'explode', pos: d.flight.position.clone(), size: 3, id: d.id, role: 'menddrone', last: drones.every((o) => !o.alive) });
+      emit({ type: 'explode', pos: d.flight.position.clone(), size: 3, id: d.id, role: 'menddrone', last: mended < mends && drones.every((o) => !o.alive) }); // their work done, they are no loss
     };
     sim.projectiles.forEachActive((b) => {
       if (b.owner !== 'enemy' || !b.side || !hostile(b.side, cap.side)) return;
@@ -149,7 +179,7 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
       lost(d);
       sim.projectiles.kill(b, d.flight.position);
     });
-    for (const foe of sim.capitals) for (const s of foe.volley?.foe === cap ? foe.volley.shells : []) {
+    for (const ships of [sim.capitals, sim.cruisers]) for (const foe of ships) for (const s of foe.volley?.foe === cap ? foe.volley.shells : []) {
       if (s.state !== 'done' || felt.has(s)) continue;
       felt.add(s);
       for (const d of drones) if (d.alive && d.flight.position.distanceTo(s.to) < SHELL) lost(d);
@@ -164,16 +194,22 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
       }
       if (drones) losses(dt);
       if (drones?.every((d) => !d.alive)) return;
-      if (at && !down.has(at)) at = null; // a paid crew has it
-      if (!at) {
-        at = next();
-        if (at && !drones) comeOut(at);
-        left = MEND_TIME * DRONES;
-        for (const d of drones ?? []) send(d, at);
+      if (mended >= mends) {
+        for (const d of drones) {
+          if (d.alive && d.post && crawl(d, d.at, dt)) d.alive = false; // in
+          stand(d);
+        }
+        return;
+      }
+      if (at && !down.has(at)) turnTo(null); // a paid crew has it
+      if ((look -= dt) <= 0) {
+        look = 1;
+        const to = at && worthIt(at) ? at : next(); // its fire control may have gone since
+        if (to !== at) turnTo(to);
       }
       for (const d of drones ?? []) {
         if (!d.alive) continue;
-        d.working = Boolean(d.post) && crawl(d, at, dt);
+        d.working = Boolean(d.post) && crawl(d, at.mount.offset, dt);
         stand(d);
         if (d.working) left -= dt;
       }
@@ -182,7 +218,9 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
       atWork(cap, [at]);
       emit({ type: 'dronesMended', id: at.id, role: at.role, pos: at.flight.position.clone(), first: ++mended === 1 });
       down.delete(at);
-      at = null;
+      for (const d of drones) d.working = false;
+      if (mended >= mends) goHome();
+      else turnTo(null);
     },
   };
 }

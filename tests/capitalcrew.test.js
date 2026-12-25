@@ -2,14 +2,15 @@
 // menddrones.js, salvagetug.js; the capital tab's design, "A third improvement for each part").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Color, Group, Matrix4, Vector3 } from 'three';
+import { Color, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { hullGap, hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
-import { FLARES, FLARES_FOR, FLARE_GAP, FLARE_NEAR, FLARE_THROWS, FLARE_TIME } from '../src/sim/capitalflares.js';
+import { FLARES, FLARES_FOR, FLARE_GAP, FLARE_NEAR, FLARE_THROWS, FLARE_TIME, createFlares } from '../src/sim/capitalflares.js';
 import { CRAWL, COOLED, DRONES, MEND_TIME, createDrones } from '../src/sim/menddrones.js';
 import { SECTOR_CREDITS } from '../src/sim/run.js';
-import { CLEARING, GIVE_UP, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT } from '../src/sim/salvagetug.js';
+import { CLEARING, GIVE_UP, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT, createTug } from '../src/sim/salvagetug.js';
 import { HULK_FADE } from '../src/sim/wreck.js';
-import { works } from '../src/sim/capitalraid.js';
+import { CAPITAL_TURN } from '../src/sim/capital.js';
+import { dark, settle, silenced, works } from '../src/sim/capitalraid.js';
 import { FLING_SPEED } from '../src/sim/landing.js';
 import { createCrewLook } from '../src/render/capitalcrew.js';
 import { createCapitalGuards } from '../src/render/capitalguards.js';
@@ -138,16 +139,37 @@ test('drones crawl to a broken gun over the hull and it stands again at half its
     assert.deepEqual(events.filter((e) => e.type === 'dronesMended').map((e) => [e.id, e.first]), [[gun.id, true]]);
     assert.ok(works(gun) && sim.enemies.includes(gun));
     assert.ok(gun.dmg.hull >= 0.5 * gun.dmg.hullMax);
-    assert.equal(ours.crew.length, DRONES);
     breakPart(sim, bay);
-    calm(COOLED + MEND_TIME + 1200 / CRAWL);
+    const after = calm(COOLED + MEND_TIME + 1200 / CRAWL);
+    assert.deepEqual([kinds(ours), after.filter((e) => e.role === 'menddrone').length], [[], 0], `${side}: home again, and none said to be lost`);
     assert.ok(!bay.alive, `${side}: no more this battle`);
   }
 });
 
+test('flares: missiles alone, the enemy\'s alone, set off only while one burns, and not again for a while', () => {
+  const { ours } = quiet('compact', {}), slots = [], events = [];
+  let id = 1;
+  const at = hullPoint(ours, new Vector3(200, 30, 312), new Vector3()), target = { mount: { host: ours }, flight: { position: hullPoint(ours, new Vector3(80, 30, 312), new Vector3()) } };
+  const put = (over = {}) => { const o = { kind: 'missile', owner: 'enemy', side: 'hegemony', target, active: true, index: slots.length, speed: 90, pos: at.clone(), prev: at.clone(), vel: new Vector3(), ...over }; slots.push(o); return o; };
+  const sim = { ordnance: { forEachActive(fn) { for (const o of slots) if (o.active) fn(o); }, kill(o) { o.active = false; } } };
+  const flares = createFlares(ours, { sim, emit: (e) => events.push(e.type), newId: () => id++ }), run = (s) => { for (let t = 0; t < s; t += DT) flares.step(DT); }, throws = () => events.filter((e) => e === 'flaresOut').length;
+  for (let i = 0; i < 4; i++) put({ kind: 'mine' }), put({ owner: 'player', side: 'compact' });
+  run(1);
+  assert.equal(throws(), 0, 'nothing here for them');
+  const mine = slots.slice(), theirs = [put(), put(), put()];
+  run(FLARE_TIME + 0.1);
+  assert.deepEqual([throws(), theirs.some((o) => o.active), mine.every((o) => o.active)], [1, false, true]);
+  const late = [put(), put(), put()];
+  ours.crew.length = 0; // its owner's to clear (capitalcrew.js)
+  run(FLARE_GAP - FLARE_TIME - 1);
+  assert.deepEqual([throws(), late.every((o) => o.active)], [1, true], 'the first have burnt out, the next are yet to go');
+  run(1.5);
+  assert.equal(throws(), 2);
+});
+
 test('drones reach every gun and bay from any other, over the hull and never through it', () => {
   for (const side of BOTH) {
-    const { ours } = quiet(side, {}), bare = { enemies: [], capitals: [ours], projectiles: { forEachActive() {} } }; // the ship alone, nothing flown
+    const { ours } = quiet(side, {}), bare = { enemies: [], capitals: [ours], cruisers: [], projectiles: { forEachActive() {} } }; // the ship alone, nothing flown
     let id = 1e6, off = 0, inside = 0, steps = 0;
     const drones = createDrones(ours, { sim: bare, emit() {}, newId: () => id++, mends: Infinity });
     for (const p of ours.parts.filter((o) => ['pdturret', 'terracegun', 'bay'].includes(o.role))) {
@@ -169,7 +191,7 @@ test('drones reach every gun and bay from any other, over the hull and never thr
 });
 
 test('a part a paid crew starts on is theirs: the drones go on to the next', () => {
-  const { ours } = quiet('hegemony', {}), bare = { enemies: [], capitals: [ours], projectiles: { forEachActive() {} } }, mended = [];
+  const { ours } = quiet('hegemony', {}), bare = { enemies: [], capitals: [ours], cruisers: [], projectiles: { forEachActive() {} } }, mended = [];
   const drones = createDrones(ours, { sim: bare, emit: (e) => { if (e.type === 'dronesMended') mended.push(e.id); }, newId: () => 1 }), run = (s) => { for (let t = 0; t < s; t += DT) drones.step(DT); };
   const [first, second] = ours.parts.filter((p) => p.role === 'pdturret');
   first.alive = second.alive = false;
@@ -181,11 +203,49 @@ test('a part a paid crew starts on is theirs: the drones go on to the next', () 
   assert.ok(at.mending, 'the crew is at it still');
 });
 
+test('of two broken they take the nearer to a bay, and a shot of your own side goes by them', () => {
+  for (const side of BOTH) for (const flip of [false, true]) {
+    const { ours, run } = alone(side), bays = ours.plan.bays.map((b) => new Vector3(...b.center)), far = (p) => Math.min(...bays.map((b) => b.distanceTo(p.mount.offset)));
+    const guns = ours.parts.filter((p) => p.role === 'pdturret').sort((a, b) => far(a) - far(b)), pair = [guns[0], guns.at(-1)];
+    ours.parts.sort((a, b) => (flip ? 1 : -1) * (pair.indexOf(a) - pair.indexOf(b))); // whichever is listed first
+    for (const g of pair) g.alive = false;
+    run(COOLED + 1.1);
+    assert.ok(ours.crew[0].post.at.distanceTo(guns[0].mount.offset) < 40, `${side}: ${far(guns[0])} and ${far(guns.at(-1))} off`);
+  }
+  const { sim, ours, calm } = quiet('compact', { engines: 3 });
+  breakPart(sim, ours.parts.find((p) => p.role === 'pdturret'));
+  calm(COOLED + 2);
+  sim.projectiles.spawn({ pos: ours.crew[0].flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -300, 0), damage: 20, owner: 'enemy', side: 'compact', life: 1, radius: 0.5 });
+  calm(DT * 3);
+  assert.equal(ours.crew.length, DRONES);
+});
+
+test('a bay of a fallen section they mend, for that brings it back; a gun that goes dark as they weld they leave', () => {
+  for (const side of BOTH) {
+    const { ours, run, mended } = alone(side), bay = ours.parts.find((p) => p.role === 'bay'), section = bay.mount.section;
+    for (const p of ours.parts) if (p.mount.section === section || p.mount.shields === section) p.alive = false;
+    settle(ours);
+    assert.ok(ours.fallen.has(section));
+    run(COOLED + MEND_TIME + 1300 / CRAWL);
+    const first = ours.parts.find((p) => p.id === mended()[0]);
+    assert.ok(first && works(first) && !dark(first) && !silenced(first), `${side}: ${first?.role}`);
+    assert.ok(!ours.fallen.has(section));
+  }
+  const { ours, run, mended } = alone('compact'), gun = ours.parts.find((p) => p.role === 'pdturret');
+  gun.alive = false;
+  run(COOLED + 1.1);
+  while (!ours.crew.every((d) => d.working)) run(DT);
+  for (const p of ours.parts) if (p.role === 'firenode' && p.mount.section === gun.mount.section) p.alive = false;
+  settle(ours);
+  run(MEND_TIME * 1.5);
+  assert.deepEqual([mended(), gun.alive], [[], false]);
+});
+
 /** `ours` alone, with its drones and nothing flown: `run(s)` steps them, `events` what they said. */
 function alone(side, sim = {}) {
   const { ours } = quiet(side, {}), events = [];
   let id = 1e6;
-  const drones = createDrones(ours, { sim: { enemies: [], capitals: [ours], projectiles: { forEachActive() {} }, ...sim }, emit: (e) => events.push(e), newId: () => id++, mends: Infinity });
+  const drones = createDrones(ours, { sim: { enemies: [], capitals: [ours], cruisers: [], projectiles: { forEachActive() {} }, ...sim }, emit: (e) => events.push(e), newId: () => id++, mends: Infinity });
   return { ours, events, run: (s) => { for (let t = 0; t < s; t += DT) drones.step(DT); }, mended: () => events.filter((e) => e.type === 'dronesMended').map((e) => e.id) };
 }
 
@@ -206,14 +266,17 @@ test('fewer drones mend slower: two in half as long again, one in three times as
 });
 
 test('a shell that lands beside them ends them, one far down the hull does not', () => {
-  const foe = { volley: null }, { ours, events, run } = alone('hegemony', { capitals: [foe] });
+  const foe = { volley: null }, cruiser = { volley: null }, { ours, events, run } = alone('hegemony', { capitals: [foe], cruisers: [cruiser] }); // its great gun's shell is one too
   ours.parts.find((p) => p.role === 'pdturret').alive = false;
   run(COOLED + 60);
   const at = ours.crew[0].flight.position, shell = (off) => ({ state: 'done', to: at.clone().add(new Vector3(0, 0, off)) });
   foe.volley = { foe: ours, shells: [shell(200)] };
   run(1);
   assert.deepEqual(ours.crew.map((d) => d.alive), [true, true, true]);
-  foe.volley = { foe: ours, shells: [shell(0)] };
+  foe.volley = { foe, shells: [shell(0)] };
+  run(1);
+  assert.deepEqual(ours.crew.map((d) => d.alive), [true, true, true], 'at another ship');
+  cruiser.volley = { foe: ours, shells: [shell(0)] };
   run(1);
   assert.deepEqual(events.filter((e) => e.role === 'menddrone').map((e) => e.last), [false, false, true].slice(-events.filter((e) => e.role === 'menddrone').length));
   assert.ok(!ours.crew[0].alive);
@@ -337,6 +400,19 @@ test('the tug never uses the bay you are in, and leaves creatures\' remains', ()
   assert.equal(slain(sim, e), null);
 });
 
+test('it goes out and comes home while the ship turns, at every bay of either', () => {
+  for (const side of BOTH) for (const z of [-205, 205]) {
+    const sim = squadron({ side, levels: { decks: 3 } }), cap = sim.home.cap, turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), CAPITAL_TURN * DT);
+    kill(sim, cap, [420, 60, z]);
+    let home = 0, t = 0;
+    for (; t < 60 && !home; t += DT) {
+      cap.flight.quaternion.multiply(turn);
+      fly(sim, DT, (e) => { if (e.type === 'salvaged') home++; });
+    }
+    assert.ok(home, `${side} at ${z}: still out after ${t.toFixed(0)} s`);
+  }
+});
+
 test('its way round a rock that drifts across it, and home again', () => {
   const sim = squadron({ side: 'hegemony', levels: { decks: 3 } }), cap = sim.home.cap, rock = sim.asteroids.find((a) => a.alive && a.radius > 8);
   const piece = kill(sim, cap, [560, 60, 100]);
@@ -423,6 +499,57 @@ test('a bay broken as it comes in sends it to another', () => {
   }
   assert.equal(sold, 1);
   assert.ok(phases.includes('away') && last !== gone, `${phases}`);
+});
+
+/** A tug by itself with `side`'s ship, nothing else there: `drop(over)` a fighter falls beside, `over` its ship's and wreck's; `run(s, each)`. */
+function tugAlone(side) {
+  const cap = squadron({ side, levels: {} }).home.cap, events = [], sim = { score: 0, chips: 0, solidHulls: [cap], asteroids: [], wreckHulks: [], derelictHulks: [], player: { landing: null } };
+  const tug = createTug(cap, { sim, emit: (e) => events.push(e), newId: () => 1 });
+  const drop = ({ ship = {}, reach = 3, stays = false, at = [420, 60, 100] } = {}) => {
+    const cell = { center: new Vector3(), reach };
+    tug.fell({ side: other(side), palette: {}, flight: { position: hullPoint(cap, new Vector3(...at), new Vector3()) }, ...ship }, { cells: [cell], stays, quaternion: new Quaternion(), velocity: new Vector3() });
+    return cell.salvage ?? null;
+  };
+  const run = (seconds, each = () => {}) => {
+    for (let t = 0; t < seconds; t += DT) {
+      tug.step(DT);
+      cap.crew.splice(0, cap.crew.length, ...cap.crew.filter((c) => c.alive));
+      if (each(cap.crew[0]) === true) return;
+    }
+  };
+  return { cap, sim, tug, events, drop, run };
+}
+
+test('what waits for it: a loose piece it can hold, not a gun, a creature, or a wreck that stays whole', () => {
+  const { drop } = tugAlone('compact');
+  assert.ok(drop());
+  for (const none of [{ stays: true }, { reach: 40 }, { ship: { mount: {} } }, { ship: { palette: { finish: 'flesh' } } }]) assert.equal(drop(none), null, JSON.stringify(none));
+});
+
+test('you come aboard the bay it is coming in at: it leaves it to you for another', () => {
+  const { cap, sim, events, drop, run } = tugAlone('compact');
+  drop();
+  let yours = null, last = null;
+  run(120, (tug) => {
+    if (yours === null && tug?.phase === 'in') sim.player.landing = { bay: cap.plan.bays[yours = tug.bay] };
+    if (tug) last = tug.bay;
+    return events.length > 0;
+  });
+  assert.deepEqual([events.map((e) => e.type), yours !== null && last !== yours], [['salvaged'], true]);
+});
+
+test('its pay stops at a fifth of what the sector pays by itself: its score, its chips, and clearing it', () => {
+  for (const [score, chips] of [[0, 0], [500, 0], [0, 60]]) {
+    const { sim, events, drop, run } = tugAlone('hegemony');
+    Object.assign(sim, { score, chips }); // all of it since the tug came
+    for (let k = 0; k < 4; k++) {
+      drop();
+      run(60, () => events.length > k);
+    }
+    const paid = events.reduce((n, e) => n + e.credits, 0);
+    assert.equal(paid, Math.min(4 * SALVAGE_PAY, Math.floor(SALVAGE_MOST * (score / 10 + chips + CLEARING))), `${score} and ${chips}`);
+    assert.equal(sim.chips, chips + paid);
+  }
 });
 
 test('the ship lost, its tug goes with it and what waited for it fades away', () => {
