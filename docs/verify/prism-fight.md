@@ -11,4 +11,5 @@
       while it glows: the shot is lost.
 - [ ] Leave all three alive for 20 s: they lock together, then part again after 8 s. Destroy one: they never lock again.
 - [ ] Destroy the Lancer and the Splinter: the Guard rams, and shows its back as it goes by.
-- [ ] Is a volley of crystals from very close too much?
+- [ ] A whole volley of crystals from very close hurts a lot, and does not destroy a ship at full hull.
+- [ ] Let the thick lance hit you: you still see the boss and your bars.

@@ -342,7 +342,7 @@ three beams of width 8, fanned and swept), 55 damage. The clock runs shot to sho
 aims. Answer: **boost as it stops following**: cruising or braking will not clear it. Its mirrors are the Guard's cheeks.
 
 **Together: the Splinter fires too** *(Owner)*: the same spread as apart, **two volleys in each gap** between lances, 0.6 s after a
-lance is loosed and again at 1.4, 1.3 or 1.2 s by phase (apart: every 1.0 or 0.85 s). They leave from just ahead of the Guard's
+lance is loosed and again at 1.4, 1.3 or 1.2 s by phase (apart: every 0.8 or 0.7 s). They leave from just ahead of the Guard's
 yoke, over its own barrel's line, as its muzzle lies inside the yoke while locked. A volley that would reach you after the next
 line has stopped following is not fired, so a spread and a lance are never dodged at once. With the Splinter dead there is no
 joining, so this ends with it.
@@ -353,7 +353,7 @@ They fly as today's shards do.
 
 | Ship | Keeps | Its attack | Warning | Answer |
 |---|---|---|---|---|
-| **Splinter** | its muzzle about 320 off you, strafing | 16 crystals: one dead on where you will be, 15 round it in a 5° cone (your scatter gun's), 5 each, speed 300, reach **600** (your scatter gun: 300) *(Owner)* | its facets flash 0.35 s | get across it; distance thins it |
+| **Splinter** | its muzzle about 320 off you, strafing | 16 crystals: one dead on where you will be, 15 round it in a 5° cone (your scatter gun's), 4 each, speed 300, reach **600** (your scatter gun: 300) *(Owner: almost like the scatter gun, with more range, and more often; the numbers are ours)* | its facets flash 0.35 s | get across it; distance thins it |
 | **Lancer** | its muzzle about 480 off | thin line shot: follows 0.8 s, holds 0.6 s, half-width 3, 28 damage | the violet line | change course once it holds |
 | **Guard** | by whoever it covers | none of its own | | |
 
@@ -825,7 +825,7 @@ Guard first, at sector 12).
 | | Never dodges: hull | taken | Dodges: hull | taken |
 |---|---|---|---|---|
 | Before | 31 / 283 / 360 | 431 / 646 / 763 | 0 / 0 / 0 | 0 / 0 / 132 |
-| Now | 1,008 / 1,058 / 1,168 | 1,112 / 1,258 / 1,368 | 0 / 0 / 0 | 7 / 68 / 85 |
+| Now | 977 / 1,051 / 1,152 | 1,081 / 1,251 / 1,352 | 0 / 0 / 0 | 5 / 70 / 82 |
 
 A pilot who never dodges is hit by nearly every lance; who dodges, by none. For its neighbours at sector 8, the same: Ovarch 910 / 1,451 / 1,615
 taken, Ironmaw 222 / 357 / 373.
@@ -834,15 +834,21 @@ taken, Ironmaw 222 / 357 / 373.
 
 | You | It falls | Hull left on it | Mates lost a fight | Damage on them | Damage on you a minute |
 |---|---|---|---|---|---|
-| sit far off | 0 of 8, 0 | 96%, 94% | 0, 1.0 | 449, 968 | 367, 845 |
-| hang behind them | 0, 0 | 85%, 77% | 0, 1.5 | 546, 1,224 | 259, 759 |
-| sit still | 0, 0 | 99%, 94% | 0, 0.9 | 487, 546 | 390, 789 |
-| fight, average | 8, 4 | 0%, 18% | 0, 0 | 161, 124 | 1,592, 1,231 |
-| fight well | 8 in 112 s, 8 in 79 s | | 0, 0.25 | 152, 189 | 2,010, 2,199 |
+| sit far off | 0 of 8, 0 | 96%, 94% | 0, 0.9 | 449, 960 | 367, 843 |
+| hang behind them | 0, 0 | 85%, 77% | 0, 1.5 | 546, 1,196 | 259, 756 |
+| sit still | 0, 0 | 99%, 93% | 0, 1.0 | 487, 620 | 390, 891 |
+| fight, average | 8, 7 | 0%, 4% | 0, 0 | 161, 175 | 1,592, 2,023 |
+| fight well | 8 in 112 s, 8 in 78 s | | 0, 0.1 | 152, 218 | 2,010, 2,290 |
 
-The average pilot's four losses are all at sector 12, all one thing: a whole volley of crystals from within about 110, shield
-down. Sixteen crystals are 80 damage, about 117 there, a level 3 Wayfarer's whole hull. **The owner's to judge:** 16 crystals of 5 are his.
-
+- *(Ruling)* **Crystals are 4 each, not 5.** At 5, a whole volley from within about 110 was 80 damage, 117 at sector 12: a level 3
+  Wayfarer's whole hull at once, and all four of the average pilot's fights there were lost to it. At 4 it is 94: it hurts a lot,
+  and leaves you a moment to answer. That pilot now wins three of the four; the one lost was a whole volley and another hit in the same
+  instant, with no shield.
+- *(Ruling)* Apart, a volley comes every 0.8 or 0.7 s (1.0 and 0.85 at 5 each): the same crystal damage a second, in smaller
+  bites. At the old pace the pilot who dodges took 42 a minute, under the 44 the old Prism took off them.
+- **A beam that hits you no longer whites out the screen.** Its core ran past your eye at full strength, and the bloom did the rest. Every wide
+  beam `lines.js` draws (line shots, the Dreadnought's sweep, a beam tower's) now thins away within six of its half-widths of
+  your eye. The beam from its muzzle to you is as bright as it was.
 - **Any stock ship:** seven of the ten beat it in 105 to 132 s with a scripted hand. That hand cannot bring the Mattock, the
   Shepherd or the Ironclad to bear on this or most bosses, before this PR too, so those three want a real one.
 - **The step budgets** were set against the old Prism's fight, whose lance cost over half of its step. The new one steps in 0.08 ms
