@@ -44,7 +44,7 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
- * its range is how far off it lets the player be before it drifts after them. The ovarch's: seconds between the
+ * its range is how far off it lets the player be before it drifts after them, as the Storm Fort's is (stormfortfight.js). The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its sprays of acid (Infinity: none), between its acid
  * lobs and between its bursts, and the part it
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
@@ -97,6 +97,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.6, brood: 10, clutch: 8, spray: 7, lob: 3.5, burst: 11, fire: 1, range: 260 + OVARCH_GROWN }),
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, lob: 3.5, burst: 9, shed: 'plate', fire: 1, range: 260 + OVARCH_GROWN }),
   ]),
+  stormfort: Object.freeze([1, 2 / 3, 1 / 3].map((at) => Object.freeze({ at, fire: 1, range: 480 }))),
   maelstrom: Object.freeze([
     Object.freeze({ at: 1, period: 10, fling: 6, fire: 1, range: 600 }),
     Object.freeze({ at: 0.6, period: 8, fling: 4.5, fire: 0.7, range: 600 }),
@@ -125,7 +126,7 @@ export const BOSS_FORMS = {
     dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
   ],
 };
-export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, rack: 0.3, core: 0, frame: 0, hatch: 0, rockets: 0, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, rack: 0.3, core: 0, frame: 0, stormcoil: 0, speargun: 0, hatch: 0, rockets: 0, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -311,7 +312,7 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'rack', 'frame', 'hatch', 'rockets', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,

@@ -1,7 +1,7 @@
 // The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
-//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [film] [tones]
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
-// with frames blown out, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
+// with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
 // docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). All but the film with none named. What a frame of one
 // costs: `npm run gpuframe -- --stage`.
@@ -14,7 +14,7 @@ import { SKIES, STAGE, openGame, setScene, stagePage } from './gamepage.mjs';
 
 const RATE = 30, SECONDS = 11;
 const [out, ...asked] = process.argv.slice(2);
-if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]');
+if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [film] [tones]');
 const want = (name) => (asked.length ? asked.includes(name) : name !== 'film');
 mkdirSync(out, { recursive: true });
 
@@ -55,6 +55,28 @@ try {
     });
     await save('hurt', { eye: [240, 58, -150], look: [6, 6, 0], fov: 44 });
     await save('hurt-near', { eye: [120, 44, -84], look: [16, 8, -30], fov: 42 });
+  }
+  if (want('fort')) {
+    const lit = { open: 0, heat: 0.16 }, charged = { heat: 1 };
+    const fort = async (sky, bearing, names, hurt = []) => {
+      await stage(sky, bearing);
+      await tab.evaluate(([lit, charged, names, hurt]) => {
+        const ship = warships.put('stormfort'), all = ship.design.fittings.filter((f) => /^(coil|furnace|rim)/.test(f.name)).map((f) => f.name);
+        warships.set(all, lit);
+        warships.set(names, charged);
+        for (const name of hurt) ship.hurt(name);
+        ship.update(hurt.length ? 9 : 0);
+        warships.hold([0, 0, -900], [0, 0, 0], 20);
+      }, [lit, charged, names, hurt]);
+    };
+    await fort('rose', 1.0, ['coil-1']);
+    await save('fort', { eye: [330, 150, -430], look: [0, 0, 0], fov: 42 });
+    await save('fort-level', { eye: [90, 40, -520], look: [0, 0, 0], fov: 42 });
+    await save('fort-bastion', { eye: [70, 60, -330], look: [0, 6, -170], fov: 42 });
+    await save('fort-lane', { eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });
+    await save('fort-over', { eye: [40, 470, -300], look: [0, 0, 0], fov: 42 });
+    await fort('blue', 1.0, [], ['coil-1', 'coil-3', 'gun-1', 'gun-4', 'wall-1', 'bastion-2', 'keep', 'wall-3']);
+    await save('fort-hurt', { eye: [330, 150, -430], look: [0, 0, 0], fov: 42 });
   }
   if (want('film')) {
     await stage('rose', 1.0);
