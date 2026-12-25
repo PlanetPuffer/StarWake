@@ -2804,7 +2804,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1, for
 }
 
 /** A warship's part of `kind`, as big as its own fitting is drawn (gen/warships/parts.js). */
-export const planWarshipPart = (rng, kind, radius) => finishPlan(rng, kind, WARSHIP_PARTS[kind](), radius);
+export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind]) => finishPlan(rng, kind, design(), radius);
 
 /**
  * `built` (what one of `role`'s designs returns) as its plan, sized and scaled as planShip says. A side's frames

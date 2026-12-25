@@ -32,8 +32,8 @@ import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { createCourse, stepCourse } from './course.js';
-import { createDoors } from './launchdoors.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
+import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -177,7 +177,7 @@ export const ROLE_STATS = {
     course: Object.freeze({ reach: 480, round: (75 * Math.PI) / 180, moved: 470, run: 34, turn: 18, slow: 12, wide: 40 }), // see course.js
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.25, alignRate: 0.34 },
   },
-  frame: { class: 'armoured', big: true, hull: 220, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   rockets: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
@@ -1924,12 +1924,14 @@ function turret(ship, sim, dt) {
   return cone >= 0 || clearOf(ship, host) ? FIRE : HOLD;
 }
 
+export const GRAZE = 0.5; // a line of fire passes its own hull this much clear: the ship moves a little between the look and the shot
+
 /** Whether a gun of `ship`'s, as its barrels lie, fires clear of `host`'s hull: the turn goes to the next one that does. */
 function clearOf(ship, host) {
   const n = ship.plan.guns.length;
   for (let i = 0; i < n; i++) {
     const g = (ship.gunIndex + i) % n, from = gunPoint(ship, g, _a);
-    if (shipHit(host, from, barrel(ship, pivotOf(ship.plan, g), _b).multiplyScalar(2 * host.radius).add(from), 0, 1) !== null) continue;
+    if (shipHit(host, from, barrel(ship, pivotOf(ship.plan, g), _b).multiplyScalar(2 * host.radius).add(from), GRAZE, 1) !== null) continue;
     ship.gunIndex += i;
     return true;
   }
@@ -3083,7 +3085,7 @@ function roleState(role, rng) {
       course: createCourse(), veered: false, // off its leg to lie side-on or to close (see dreadnought.js)
     };
   }
-  if (role === 'arsenal') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), doors: createDoors() };
+  if (role === 'arsenal') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), ...createArsenal() };
   if (role === 'leviathan') {
     return {
       axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,
@@ -3138,8 +3140,8 @@ function roleState(role, rng) {
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
 const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, boltSpeed, curveAhead, flyCourse, lance, readTurn, steer, target, track, visible });
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
-  arsenal: flyCourse, frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
+  arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,

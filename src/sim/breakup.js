@@ -9,6 +9,8 @@ import { HULK_DRAG, HULK_LIFE, HULK_MOMENTUM, createHulk } from './wreck.js';
 
 export const FALLS = 2.5;  // it holds together this long…
 const SMALL = [[0.2, -0.5, 9], [0.9, 0.55, 10], [1.5, -0.15, 11], [2.1, 0.3, 12]]; // …blasts running along it: when, where (a share of its reach, aft) and how big…
+// …an Arsenal's are its magazines, going up one after another from bow to stern.
+const MAGAZINES = [[0.1, -0.7, 8], [0.4, -0.45, 9], [0.7, -0.2, 10], [1.0, 0, 9], [1.3, 0.2, 10], [1.6, 0.4, 9], [1.9, 0.6, 8]];
 const LARGE = 30;          // …and one this big at each break
 const APART = 9;           // its pieces drift apart at this speed (u/s)…
 const SPIN = [0.05, 0.11]; // …turning this fast (radians a second)…
@@ -24,7 +26,7 @@ export function createFall(ship, time, rng) {
     const axis = new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-0.4, 0.4)).normalize();
     return { center, out, axis, spin: rng.range(...SPIN) };
   });
-  return { time, pos: f.position.clone(), quaternion: f.quaternion.clone(), vel: f.velocity.clone().multiplyScalar(HULK_MOMENTUM), pieces, blasts: 0 };
+  return { time, pos: f.position.clone(), quaternion: f.quaternion.clone(), vel: f.velocity.clone().multiplyScalar(HULK_MOMENTUM), pieces, blasts: 0, along: ship.role === 'arsenal' ? MAGAZINES : SMALL };
 }
 
 /** Where piece `n` of `fall` is at `time`, its centre into `pos` and its turn into `quaternion`. */
@@ -68,7 +70,7 @@ export function stepFall(ship, fall, time, blast) {
     piecePose(fall, n, time, at, turn);
     return new Vector3(0, 0, z - breaks[n].center[2]).applyQuaternion(turn).add(at);
   };
-  for (; fall.blasts < SMALL.length && since >= SMALL[fall.blasts][0]; fall.blasts++) blast(point(SMALL[fall.blasts][1] * reach), SMALL[fall.blasts][2]);
+  for (; fall.blasts < fall.along.length && since >= fall.along[fall.blasts][0]; fall.blasts++) blast(point(fall.along[fall.blasts][1] * reach), fall.along[fall.blasts][2]);
   if (since < FALLS) return true;
   for (let n = 1; n < breaks.length; n++) blast(point((breaks[n - 1].center[2] + breaks[n].center[2]) / 2), LARGE);
   return false;
