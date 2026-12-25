@@ -316,7 +316,7 @@ const ENTRIES = {
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
   broadside: { name: 'Great gun', description: "One of the row on a dreadnought's side. It fires three heavy shells in its turn, at where you were heading as its barrels stopped. Destroying it leaves a gap in the row." },
-  slab: { name: 'Armour slab', description: "A plate as long as a frigate on a dreadnought's side. The slabs guard its hull first: each one destroyed tears into it." },
+  slab: { name: 'Armour slab', description: "One of the long plates on a dreadnought's sides. The slabs guard its hull first: each one destroyed tears into it." },
   rack: { name: 'Missile rack', description: "One of three on a dreadnought's spine, shut until its armour is gone. Each throws a missile at you, and guards the hull until it is destroyed." },
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },

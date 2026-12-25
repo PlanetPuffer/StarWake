@@ -11,5 +11,4 @@
   hull, the bronze and the light too.
 - **Small parts of capitals and bosses are bigger, so you can see and hit them.** A capital's point-defence turrets are
   about 60% bigger and the Bastion's terrace batteries 25%; a ringfort's and a maelstrom's turrets 40%; a leviathan's
-  nodes, a ringfort's pylons and a dreadnought's broadside batteries 20 to 25%. A broadside battery has more hull (170,
-  from 120) so it takes as long to break as before; the others already do.
+  nodes and a ringfort's pylons 20 to 25%. They take as long to break as before.

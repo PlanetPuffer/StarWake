@@ -13,7 +13,7 @@ import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
 
-export const DIALS = 32; // the most fittings a warship has: the Dreadnought's guns, slabs, racks, cheeks and core are 28
+export const DIALS = 32; // the most fittings a warship has: the biggest Dreadnought's guns, slabs, racks, cheeks and core are 30
 export const SITES = 40; // the most places it can burn: those, and its hull's own scars
 const NEAR = 8;          // the most of them that may lie in reach of a triangle
 const HEARD = 4;         // and of those that burn, how many it shows: the nearest
@@ -279,6 +279,39 @@ function* cutThrough(geometry, cuts) {
   }
 }
 
+/** Which of the pieces `design` breaks into, from the bow, `z` of it goes to. */
+const pieceAt = ({ cuts = [] }, z) => cuts.filter((c) => c < z).length;
+
+/** Triangles picked out of `geometry`, over the same corners: `add` one by its first corner, then `done()` is their geometry. */
+function pick({ attributes }) {
+  const index = [], box = new THREE.Box3(), p = new THREE.Vector3();
+  return {
+    add(v) { for (let i = v; i < v + 3; i++) { index.push(i); box.expandByPoint(p.fromBufferAttribute(attributes.position, i)); } },
+    done() {
+      const g = new THREE.BufferGeometry();
+      for (const [key, a] of Object.entries(attributes)) g.setAttribute(key, a);
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(index), 1));
+      g.boundingBox = box;
+      g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      return g;
+    },
+  };
+}
+
+/** The geometries `geometry` breaks into at `design`'s cuts, bow first: a fitting whole to one of them. */
+function* piecesOf(design, { attributes }) {
+  const { act, position } = attributes, picks = Array.from({ length: design.cuts.length + 1 }, () => pick({ attributes }));
+  for (let v = 0; v < position.count; v += 3) {
+    const dial = act.getX(v), fitting = dial < 0 || act.getY(v) === WHEN.always ? null : design.fittings[dial];
+    let z = 0; // its middle, or its fitting's
+    if (fitting && fitting.kind !== 'break') z = fitting.at[2];
+    else for (let i = v; i < v + 3; i++) z += ((position.getZ(i) - (fitting ? 0 : jag(position.getX(i), position.getY(i)))) / 3) * design.unit;
+    picks[pieceAt(design, z)].add(v);
+    if (v % (3 * SLICE) === 0) yield;
+  }
+  return picks.map((p) => p.done());
+}
+
 const shapes = new Map(), making = new Map(); // by design, kept: ships alike share one; and those not yet made, as far as they have come
 /** The shape of `design`, made a slice at a time. */
 function* shapeSteps(design) {
@@ -297,7 +330,9 @@ function* shapeSteps(design) {
   yield* nearSteps(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit, plain);
   yield;
   geometry.boundingSphere = boundsOf(geometry, k.parts);
-  return { geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, pieces: new Map() };
+  yield;
+  const broken = design.cuts ? yield* piecesOf(design, geometry) : [];
+  return { geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
 }
 /** Ask for `design`'s shape to be made by and by (`makeShapes`), so that no ship of it has to wait for one. */
 export function wantShape(design) { if (!shapes.has(design) && !making.has(design)) making.set(design, shapeSteps(design)); }
@@ -315,7 +350,7 @@ export function makeShapes(budget) {
   } while (performance.now() < until);
   return making.size > 0;
 }
-/** The shape of warship `design` (gen/warships): its `geometry`, its `flames`, what moves (`parts`), what its pieces do (`acts`), and those of its `pieces` that have come off one. Made now if it is not. */
+/** The shape of warship `design` (gen/warships): its `geometry`, its `flames`, what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), and what has been thrown off one (`thrown`, by fitting). Made now if it is not. */
 export function shapeOf(design) {
   if (!shapes.has(design)) {
     shapes.set(design, runOut(making.get(design) ?? shapeSteps(design)));
@@ -324,18 +359,14 @@ export function shapeOf(design) {
   return shapes.get(design);
 }
 
-/** The triangles of `shape` that `takes(v)`, as a geometry over the same corners, by the name it is kept by. */
-function pieceOf(shape, name, takes) {
-  if (!shape.pieces.has(name)) {
-    const { attributes } = shape.geometry, index = [], g = new THREE.BufferGeometry(), box = new THREE.Box3(), p = new THREE.Vector3();
-    for (let v = 0; v < attributes.position.count; v += 3) if (takes(v, attributes)) for (let i = v; i < v + 3; i++) { index.push(i); box.expandByPoint(p.fromBufferAttribute(attributes.position, i)); }
-    for (const [key, a] of Object.entries(attributes)) g.setAttribute(key, a);
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array(index), 1));
-    g.boundingBox = box;
-    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    shape.pieces.set(name, g);
+/** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */
+function thrownOf({ geometry, thrown }, name, i) {
+  if (!thrown.has(name)) {
+    const { act, position } = geometry.attributes, picked = pick(geometry);
+    for (let v = 0; v < position.count; v += 3) if (act.getX(v) === i && act.getY(v) === WHEN.whole) picked.add(v);
+    thrown.set(name, picked.done());
   }
-  return shape.pieces.get(name);
+  return thrown.get(name);
 }
 
 const color = (hex) => new THREE.Color(hex);
@@ -380,14 +411,12 @@ export function createWarship(design, { paints = {} } = {}) {
   function burn({ at, out, r, long, smoke }, seed) {
     const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
     fires.push({
-      mesh: pieces?.[pieceAt(at[2])].stand ?? stand, wind, age: 0, z: at[2],
+      mesh: pieces?.[pieceAt(design, at[2])].stand ?? stand, wind, age: 0, z: at[2],
       tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / FIRE).addScaledVector(across, (b * r) / FIRE), out: way, long: (share * long) / FIRE, seed: (seed + i * 0.37) % 1 })),
       trails: smoke ? [{ at: foot, long: smoke / FIRE, seed: (seed * 0.61 + 0.2) % 1 }] : [],
     });
   }
 
-  const cuts = design.cuts ?? [], pieceAt = (z) => cuts.filter((c) => c < z).length; // which piece, from the bow, `z` of it goes to
-  const { act } = shape.geometry.attributes;
   /** `geometry` in `material` as a piece about `at`. */
   function pieceOn(geometry, material, at) {
     const piece = new THREE.Group(), mesh = new THREE.Mesh(geometry, material);
@@ -403,7 +432,7 @@ export function createWarship(design, { paints = {} } = {}) {
     brace: u.uBrace.value, // the light in its seams as its hull braces
     throwOff(name) {
       const i = design.fittings.findIndex((f) => f.name === name), whole = u.uDial.value.map((d) => d.clone());
-      const geometry = pieceOf(shape, name, (v) => act.getX(v) === i && act.getY(v) === WHEN.whole);
+      const geometry = thrownOf(shape, name, i);
       this.hurt(name);
       whole[i].w = 0;
       const material = materialOf({ ...u, uDial: { value: whole }, uWound: { value: fours(SITES) } });
@@ -413,18 +442,11 @@ export function createWarship(design, { paints = {} } = {}) {
       const names = design.fittings.map((f) => f.name);
       hull.visible = flame.visible = false;
       u.uFire.value = 0.03;
-      pieces = [...cuts, Infinity].map((to, n) => {
-        const geometry = pieceOf(shape, `piece ${n}`, (v, { position }) => {
-          const dial = act.getX(v), kind = dial < 0 || act.getY(v) === WHEN.always ? null : design.fittings[dial].kind;
-          if (kind && kind !== 'break') return pieceAt(design.fittings[dial].at[2]) === n;
-          let z = 0, off = 0;
-          for (let i = v; i < v + 3; i++) { z += position.getZ(i) / 3; off += kind ? 0 : jag(position.getX(i), position.getY(i)) / 3; }
-          return pieceAt((z - off) * unit) === n;
-        });
-        const { center } = geometry.boundingSphere;
-        return { ...pieceOn(geometry, hull.material, center.clone().multiplyScalar(unit)), radius: geometry.boundingSphere.radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
+      pieces = shape.broken.map((geometry) => {
+        const { center, radius } = geometry.boundingSphere;
+        return { ...pieceOn(geometry, hull.material, center.clone().multiplyScalar(unit)), radius: radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
       });
-      for (const f of fires) f.mesh = pieces[pieceAt(f.z)].stand;
+      for (const f of fires) f.mesh = pieces[pieceAt(design, f.z)].stand;
       names.filter((_, i) => design.fittings[i].kind === 'break').forEach(this.hurt);
       return pieces;
     },

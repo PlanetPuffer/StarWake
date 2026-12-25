@@ -17,8 +17,8 @@ const FIRST = 2; // seconds to its first warning
 
 /**
  * A quiet arena with a Dreadnought of form `fit` held still, its right side to the player `off` away from its middle; its
- * small turrets asleep. `step(way)` takes a step, the player flying as `way` says (a velocity; none: held still), and
- * gives its events. The player is mortal, with a deep hull.
+ * small turrets asleep. `step(way)` takes a step, the player flying as `way` says (a velocity, or the controls of a
+ * pilot who flies it; none: held still), and gives its events. The player is mortal, with a deep hull.
  */
 function sideOn({ off = 400, phase = 1, fit = 1, seed = 5 } = {}) {
   const sim = arena({}, {}, seed, fit === 1 ? {} : { sector: { number: BOSS_FORMS.dreadnought[fit - 1].from, boss: 'dreadnought' } });
@@ -36,14 +36,15 @@ function sideOn({ off = 400, phase = 1, fit = 1, seed = 5 } = {}) {
     boss.flight.position.copy(at);
     boss.flight.velocity.set(0, 0, 0);
     boss.flight.quaternion.copy(pose);
-    if (way) f.velocity.copy(way);
-    else {
+    const drawn = way?.isVector3;
+    if (drawn) f.velocity.copy(way);
+    else if (!way) {
       f.position.copy(home);
       f.velocity.set(0, 0, 0);
     }
     const from = f.position.clone();
-    sim.step(DT, controls(sim));
-    if (way) f.position.copy(from).addScaledVector(way, DT); // held to it, whatever its engines do
+    sim.step(DT, controls(sim, drawn ? {} : way ?? {}));
+    if (drawn) f.position.copy(from).addScaledVector(way, DT); // held to it, whatever its engines do
     return sim.drainEvents();
   };
   const guns = boss.parts.filter((p) => p.role === 'broadside' && p.mount.offset.x > 0);
@@ -122,6 +123,30 @@ test('until they stop its barrels follow the player; from then they do not', () 
   const { shots } = fly(world, LOCK + 1.5, () => new Vector3(0, 0, -150)); // back the other way
   const later = sim.player.flight.position.clone().sub(muzzle).normalize();
   assert.ok(shots.filter((s) => s.id === gun.id).every((s) => s.dir.angleTo(later) > 0.2), 'its shells go where the player was going');
+});
+
+test('each gun is laid for its own shells before the barrels stop, so that as they stop they are still', () => {
+  for (const fit of [1, 3]) for (const speed of [60, 100]) {
+    const world = sideOn({ fit }), { sim, guns } = world, slide = new Vector3(0, 0, speed), at = (g) => barrel(g, 0, new Vector3());
+    sim.player.flight.position.addScaledVector(slide, -(FIRST + WARN));
+    untilStopped(world, () => slide);
+    const laid = guns.map(at);
+    while (sim.time < world.boss.ai.broadsides.right.from) {
+      world.step(slide);
+      guns.forEach((g, k) => assert.ok(at(g).angleTo(laid[k]) < 0.02, `form ${fit}, at ${speed}, gun ${g.mount.order}: ${((at(g).angleTo(laid[k]) * 180) / Math.PI).toFixed(1)}° on`));
+    }
+  }
+});
+
+test('flown by its own controls, a stock ship that holds on is hit, and one that turns as the barrels stop is not', () => {
+  for (const fit of [1, 3]) for (const off of [300, 450]) for (const turn of [null, new Vector3(0, 1, 0), new Vector3(1, 0, 0), new Vector3(0, -1, 0)]) {
+    const world = sideOn({ off, fit }), { sim, boss } = world, nose = new Vector3(0, 0, 1);
+    sim.player.flight.position.z -= 60 * (FIRST + WARN);
+    const pilot = (aimDir) => () => ({ aimDir, throttle: 1 });
+    while (!boss.ai.broadsides.right.locked) world.step(pilot(nose)());
+    const { hits } = fly(world, LOCK + GAP * (2 + fit) + 1.6, pilot(turn ?? nose)), most = SHELLS * (2 + fit);
+    assert.ok(turn ? hits === 0 : hits >= 0.6 * most, `form ${fit}, ${off} off, ${turn ? `turned to ${turn.toArray()}` : 'held on'}: ${hits} of ${most} hit`);
+  }
 });
 
 const WAYS = [new Vector3(0, 0, 60), new Vector3(0, 40, -40), new Vector3(-50, 20, 20), new Vector3(0, 60, 0)];

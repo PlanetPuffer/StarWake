@@ -193,6 +193,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       const a = aimDir.angleTo(_from);
       if (a >= TARGET_CONE * (e === was ? TARGET_KEEP : 1)) continue;
       const rule = closedBy(sim, e);
+      if (rule === 'shut' && ROLE_STATS[e.role].weak) continue; // the bow over a beam's core is only hull till it falls
       if (rule === null && !targetable(e)) continue; // a capital's gun gone dark: nothing to say of it
       if (a < pointedAngle && a <= Math.atan2(e.radius * hitScale, d)) [pointed, pointedAngle] = [e, a];
       if (rule !== null) continue;

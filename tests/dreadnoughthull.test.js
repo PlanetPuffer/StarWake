@@ -134,6 +134,7 @@ test('a slab thrown off is that slab, about its own middle, and leaves its wound
 test('it breaks in three where it is cut: every plate in one piece, and none on the wrong side', () => {
   const ship = createWarship(DREADNOUGHTS[3]);
   ship.hurt('gun-r1');
+  assert.equal(shapeOf(DREADNOUGHTS[3]).broken.length, 3, 'its pieces are made with it, so that none is sorted out as it breaks');
   const pieces = ship.breakUp(), { attributes } = ship.hull.geometry, seen = new Uint8Array(attributes.position.count / 3);
   assert.equal(pieces.length, 3);
   assert.equal(ship.hull.visible, false);

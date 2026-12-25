@@ -57,7 +57,7 @@ function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt',
   first(sim); // what is there before it comes, `at`, or where it would
   const boss = landed(sim.spawnBoss(at, role)), f = boss.flight, me = sim.player.flight;
   const to = new Vector3(), was = me.position.clone().sub(f.position).normalize(), nose = new Vector3();
-  const out = { sim, boss, round: 0, sideOn: 0, legs: [], near: Infinity, body: Infinity, edge: Infinity, speeds: [], turning: 0 };
+  const out = { sim, boss, round: 0, sideOn: 0, legs: [], near: Infinity, body: Infinity, middle: Infinity, edge: Infinity, speeds: [], turning: 0 };
   let leg = null;
   for (let i = 0; i < seconds / DT; i++) {
     for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
@@ -73,7 +73,10 @@ function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt',
     was.copy(to);
     if (Math.abs(forwardOf(f.quaternion, nose).dot(to)) < SIDE_ON) out.sideOn += DT / seconds;
     out.near = Math.min(out.near, shipGap(boss, me.position, 1));
-    for (const b of sim.bodies) out.body = Math.min(out.body, shipGap(boss, b.pos, 1) - b.harm); // its hull's own room, not a ball's round it
+    for (const b of sim.bodies) {
+      out.body = Math.min(out.body, shipGap(boss, b.pos, 1) - b.harm); // its hull's own room, not a ball's round it
+      out.middle = Math.min(out.middle, b.pos.distanceTo(f.position) - b.harm);
+    }
     out.edge = Math.min(out.edge, sim.plan.arena - f.position.length());
   }
   out.round *= 60 / seconds;
@@ -82,7 +85,7 @@ function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt',
 /** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of a carrier's, as clear of the longer one's. */
 const AHEAD = { carrier: [200, 300, 450], dreadnought: [320, 420, 570] };
 /** Degrees round a still pilot a minute, at least: the bigger ship is the statelier. */
-const ROUND = { carrier: 200, dreadnought: 150 };
+const ROUND = { carrier: 200, dreadnought: 175 };
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 test('the carrier and the dreadnought fly courses', () => assert.deepEqual(COURSED, ['carrier', 'dreadnought']));
@@ -166,7 +169,7 @@ for (const role of COURSED) {
         }
         return controls(sim, { throttle: 0 });
       }, { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
-      assert.ok(out.body > -out.boss.radius, `${environment}, seed ${seed}: ${(-out.body).toFixed(0)} into a body`); // what a ship's middle is out of does not hurt it
+      assert.ok(out.middle > 0, `${environment}, seed ${seed}: ${(-out.middle).toFixed(0)} into a body`); // what a ship's middle is out of does not hurt it
     }
   });
 
@@ -271,8 +274,7 @@ test('the dreadnought never rams and keeps out of bodies and the arena in its la
       for (const [name, pilot] of [['hiding 60 off a body', hiding(60)], ['hiding 200 off a body', hiding(200)], ['on the edge', edged(seed)]]) {
         const r = fly('dreadnought', inPhase(phase, () => {}, pilot), { seed, seconds: 120, options });
         // a pilot on the edge may sit in a body's harm (the corona's star, seed 7), leaving no leg clear of it: there its middle stays out
-        const clear = name === 'on the edge' ? -r.boss.radius : 0;
-        assert.ok(r.body > clear && r.edge > 0, `phase ${phase}, ${environment}, seed ${seed}, ${name}: ${r.body.toFixed(0)} from a body, ${r.edge.toFixed(0)} from the edge`);
+        assert.ok((name === 'on the edge' ? r.middle : r.body) > 0 && r.edge > 0, `phase ${phase}, ${environment}, seed ${seed}, ${name}: ${r.body.toFixed(0)} from a body, ${r.edge.toFixed(0)} from the edge`);
       }
     }
   }

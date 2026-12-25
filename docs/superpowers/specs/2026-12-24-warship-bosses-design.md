@@ -440,7 +440,7 @@ its breaking in three. The design is `src/gen/warships/dreadnought.js`, the figh
   mockup's. *(My call)* Three boxes of the solid hull and the aft turret on the spine moved a little so that they fit what is drawn.
 - *(My call)* **A great gun lifts 75° and dips 45°.** A side warns only while one of its standing guns could reach you.
 - *(My call)* **Its shells meet at you.** Each barrel is laid on its own with the shell's flight counted in, so a pilot who holds the course is hit by most
-  of them, as §12 asks. It costs that pilot more than the trial's figures (below). One who turns at the stop is missed by all of them.
+  of them, as §12 asks. From the first of the warning each is laid for its own turn to fire, so that at the stop it is still. It costs that pilot more than the trial's figures (below). One who turns at the stop is missed by all of them.
 - *(My call)* **It lies side-on to where you will be in five seconds.** Turning at 6° a second to where you are, it was side-on to a pilot who circles it
   65% of the first two stages; now it is 87%.
 - *(My call)* **It asks for room by its own shape** (`course.js`, `wide` and `slow`): half its beam at the bow, middle and stern, and it turns slower where no way
@@ -450,8 +450,15 @@ its breaking in three. The design is `src/gen/warships/dreadnought.js`, the figh
 - *(My call)* **The beam's arc stays where it was laid as the bow swings** (`carryBeam`). The bow is 222 ahead of what the ship turns about, and its swing alone took the beam off
   a pilot who did nothing.
 - *(My call)* **Missiles leave straight up out of their tubes and then curve to you.** The racks keep their clock back while they cannot see you, so the lids always glow their whole second.
-- *(My call)* **At a mark nothing flies off the Dreadnought but its own pieces**: the loose panels other bosses shed are left out. A fallen piece is solid as a few spheres are, and drifts.
+- *(My call)* **At a mark nothing flies off the Dreadnought but its own pieces**: the loose panels other bosses shed are left out. Its slabs and its bow drift off to be seen, not hit;
+  the three pieces it dies in are solid, as a few spheres each.
+- *(My call)* **Nothing says `SHUT` at its bow.** The beam's core is not seen until the bow falls; a shut rack is, as §8 has it.
 - **The Encounters show it once**, at its full form.
+- **The course tests ask less of this ship than of the old one**, as it turns at 6° a second by the design, where that turned at 10: 175° a minute round a pilot who is still (200; it flies 183 to 189), its nose
+  25° off you by the end of a seal (65), 20 of speed between lances (25), and 3 lances and one bearing down in 90 s (4 and 2). A leg it left before it was under way, to lie side-on, is not
+  held to a leg's speeds. The Carrier's are as they were.
+- **The timing pilot has ways of its own round this ship** (`bosstimekit.js`): it flies wider, off the nearest of the hull and not its middle, and takes a part for in sight a little sooner. Flown as at any other boss
+  it went aft of a ship so long, and the guns' deck hid the slabs from it. Every other boss is timed as before.
 - **Words** as §8. The model reads the form it flies at each sector (`bossSoak`); no curve band moved.
 
 **Seconds to kill** (ten full kits / half upgraded / stock, three seeds, the middle one). The limits are §10's and hold; the spread is 1.25 to 1.38.
@@ -470,10 +477,10 @@ its breaking in three. The design is `src/gen/warships/dreadnought.js`, the figh
 
 | Sector | Before | Now | The trial's mean |
 |---|---|---|---|
-| 1 | 47, 413, 490: 317 | 132, 839, 178: 383 | 119 |
-| 4 | not measured | 108, 877, 248: 411 | not measured |
-| 8 | 522 | 240, 1127, 434: 600 | 234 |
-| 12 | 610 | 335, 1292, 544: 724 | 288 |
+| 1 | 47, 413, 490: 317 | 132, 845, 184: 387 | 119 |
+| 4 | not measured | 108, 881, 249: 413 | not measured |
+| 8 | 522 | 240, 1128, 434: 601 | 234 |
+| 12 | 610 | 338, 1294, 544: 725 | 288 |
 
 **It is the second stage that kills who does not move**: guns, turrets and missiles together, twice the old ship's worst. Kept, as the owner asked for it deadly and a pilot who
 dodges half of it wins with less trouble than before. `BOSS_PHASES`' `rest` in that stage (−1 s) is the number to raise if it is too much.
@@ -488,7 +495,8 @@ dodges half of it wins with less trouble than before. `BOSS_PHASES`' `rest` in t
 As first built it cost 9.0 whole and 10.5 burning. Almost all of that was the shader's loop over the wounds near a pixel, paid by a sound hull too; written out one by one, the same
 picture costs next to nothing, and the Arsenal's near view went from 8.3 to 5.9.
 
-**The jump**: its hull is made in slices behind it. In five jumps to a Dreadnought in each of two qualities, no frame was lost after the first of a session, which now and then has one 33 ms frame a second or two after you arrive.
+**The jump**: its hull is made in slices behind it. In five jumps to a Dreadnought in each of two qualities, no frame was lost after the first of a session, which now and then has one 33 ms frame a second or two after you arrive. What it breaks
+into is made in the same slices, so its death sorts nothing out.
 
 **Left**: the roll (PR 7); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
 
