@@ -5,7 +5,7 @@
 // exactly as often as the one it stands for did, so a part's size is the same seed's (see finishPlan): the sim's parts
 // are these plans' radii.
 import { part, tube } from './parts.js';
-import { UPRIGHT, finishPlan, reachOf, rootDesign, spitterDesign } from './shipplan.js';
+import { FLAK_MOUNT, UPRIGHT, finishPlan, reachOf, rootDesign, sink, spot } from './shipplan.js';
 
 const glow = (d, pos, opts = {}) => part('core', 'sphere', [d, d, d], pos, { material: 'glow', ...opts });
 
@@ -65,12 +65,35 @@ function knotDesign(r) {
   return built('tangle', parts);
 }
 
+/** A bare rooted gun: a stalk on a mat of roots under a swollen head, its gullet its one gun, turning on a flak gun's mount. */
+export function bareSpitter(r) {
+  const tall = r.range(1.8, 2.6), y = 1.1 + tall + 0.7;
+  const head = { pivot: 0 }, gullet = { pivot: 0, elevates: true };
+  const parts = [
+    part('hull', 'sphere', [3.8, 0.7, 3.8], [0, 0.25, 0]),
+    part('stalk', 'cylinder', [1.3, 1.3, tall], [0, 0.6 + tall / 2, 0], { rot: UPRIGHT, taper: [0.7, 0.7] }),
+    part('head', 'sphere', [2.1, 1.7, 2.3], [0, y, 0], head),
+    part('mouth', 'ring', [0.9, 0.9, 0.25], [0, y, -1.05], { material: 'accent', ...gullet }),
+    spot(0.6, [0, y, -1.0], gullet),
+  ];
+  const roots = r.int(3, 4);
+  for (let k = 0; k < roots; k++) {
+    const a = (k / roots) * Math.PI * 2 + r.range(-0.3, 0.3);
+    parts.push(part('root', 'cone', [0.45, 0.45, 1.6], [Math.sin(a) * 1.7, 0.3, Math.cos(a) * 1.7], { rot: [0, a, 0], material: 'accent' }));
+  }
+  for (let k = 0; k < 2; k++) parts.push(spot(0.32, [0.7, y + 0.35 - k * 0.55, -0.75], { mirror: true, ...head })); // its eyes of light
+  const guns = [[0, y, -1.15]];
+  const foot = sink(parts, guns, 0.5);
+  const pivots = [{ ...FLAK_MOUNT, at: [0, y - foot, 0], guns: [0] }];
+  return { design: 'stalk', parts, engines: [], guns, foot, pivots };
+}
+
 /**
- * A spitter: the Bloom's rooted gun (see shipplan.js) on a dark drum between two armour cheeks, no light on it. It is
- * sized by the bare one's reach, so its muzzle and its mount stand where the sim has them.
+ * A spitter: the bare rooted gun on a dark drum between two armour cheeks, no light on it. It is sized by the bare
+ * one's reach, so its muzzle and its mount stand where the sim has them.
  */
 function hiveSpitterDesign(r) {
-  const bare = spitterDesign(r), [x, y, z] = bare.guns[0], head = { pivot: 0, elevates: true };
+  const bare = bareSpitter(r), [x, y, z] = bare.guns[0], head = { pivot: 0, elevates: true };
   const parts = bare.parts.filter((p) => p.kind !== 'root' && p.material !== 'glow').map((p) => ({ ...p, material: p.kind === 'hull' ? 'accent' : 'dark' }));
   parts.push(part('gun', 'cylinder', [1.05, 1.05, 1.8], [x, y, z + 0.05], { material: 'accent', taper: [0.8, 0.8], ...head }), part('gun', 'ring', [1.4, 1.4, 0.4], [x, y, z + 0.5], { material: 'dark', ...head }), part('gun', 'ring', [1.1, 1.1, 0.3], [x, y, z - 0.85], { material: 'body', ...head }), part('gun', 'cylinder', [0.6, 0.6, 0.2], [x, y, z - 0.95], { material: 'dark', ...head }));
   for (const s of [-1, 1]) parts.push(part('hull', 'box', [0.4, 1.5, 1.9], [s * 1.1, y - 0.2, z + 1.3], { material: 'body', pivot: 0 }));

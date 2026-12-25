@@ -7,7 +7,7 @@ const _turn = new THREE.Quaternion();
 export function carried(u, p, k) {
   for (; k >= 0; k = u.uAt.value[k].w) {
     const at = u.uAt.value[k], slide = u.uSlide.value[k];
-    p.sub(at);
+    p.sub(at).multiply(u.uSize.value[k]);
     const wide = 1 + slide.w * Math.max(0, p.z);
     p.x *= wide;
     p.y *= wide;
