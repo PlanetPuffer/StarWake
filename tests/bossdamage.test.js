@@ -54,7 +54,7 @@ function fight(role, phase, curve, ring, seconds = 40) {
 }
 
 /** How far out it is circled, where not 220 and 320: farther round a wider hull. */
-const RINGS = { dreadnought: [300, 340], stormfort: [300, 420], prism: [300, 420] };
+const RINGS = { dreadnought: [300, 340], stormfort: [300, 420], prism: [420, 560] };
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
