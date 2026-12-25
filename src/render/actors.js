@@ -86,6 +86,7 @@ const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
 const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ribbons.js)
+const COMMAND_BLAST = 5; // a command drone's, small enough to see its drones' lights go out round it
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -448,7 +449,7 @@ export function createActors(sim, root) {
    * drawn sliding in.
    */
   function arrive(entry, alpha) {
-    const { ship, mesh } = entry, lead = ship.mount?.host ?? ship.brought ?? ship; // what brings it (a command drone's launch ship) slides in with it
+    const { ship, mesh } = entry, lead = ship.brought ?? ship.mount?.host ?? ship; // what brings it (a command drone's launch ship) slides in with it
     const left = entry.prevArrival + (ship.arrival - entry.prevArrival) * alpha;
     const back = lead.capital ? capitalSlide(left, lead.plan.length) : slideOffset(left, lead.radius);
     if (back <= 0) {
@@ -728,7 +729,7 @@ export function createActors(sim, root) {
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.size;
+        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.role === 'commanddrone' ? COMMAND_BLAST : ev.size;
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off

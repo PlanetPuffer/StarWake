@@ -50,7 +50,7 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
   if (!sim.boss) throw new Error(`no ${boss} came`);
   if (sim.boss.ai?.beam) sim.benchBusy = beaming;
   if (capital) warpBroadside(sim, capital === true ? 'meridian' : capital);
-  for (let i = 0; i < 3 / DT; i++) { // settle in: the capital arrives, the boss opens its fight
+  for (let i = 0; i < 3 / DT || sim.swarm?.launch; i++) { // settle in: the capital arrives, the boss opens its fight, the ship that brought a Swarm leaves
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }

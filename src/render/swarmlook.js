@@ -42,8 +42,8 @@ void main() {
     float a = t * (2.5 + 5.0 * fract(broken.y * 13.0 + n * 0.37)), left = 1.0 - smoothstep(${(WRECK_LIFE * 0.6).toFixed(2)}, ${WRECK_LIFE.toFixed(2)}, t);
     movedAt = spun((position - mid) * left, way, a) + mid + (normalize(mid + way * 0.7) * 5.0 + way * 1.5) * (1.0 - exp(-1.6 * t));
     movedNormal = spun(normal, way, a);
-    vBurnt = 1.0; vLight = vec4(0.0);
-    vNose = 1.0 - 0.7 * t; // how hot its torn ends still are
+    vBurnt = 1.0; vLight = vec4(0.0, 0.0, 0.0, 0.5);
+    vNose = (0.75 - 0.75 * t) * (p == 1 ? smoothstep(-1.4, -0.8, position.z) : p > 1 ? smoothstep(0.95, 0.5, length(position.xy)) : 0.0); // how hot its torn end still is
   }
 #endif`;
 const FRAGMENT = `
@@ -59,7 +59,7 @@ function patch(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', FRAGMENT)
     .replace('#include <map_fragment>', `
       float side = min(vEdge.x, min(vEdge.y, vEdge.z)), rubbed = 1.0 - smoothstep(0.012, 0.03, side); // bare along its edges
-      vec3 paint = mix(vPaint * mix(vec3(1.0), texture2D(map, vMapUv).rgb, vFinish.z), vPaint * 1.35 + 0.05, 0.6 * rubbed) * (1.0 - 0.75 * vBurnt);
+      vec3 paint = mix(vPaint * mix(vec3(1.0), texture2D(map, vMapUv).rgb, vFinish.z), vPaint * 1.35 + 0.05, 0.6 * rubbed) * (1.0 - 0.5 * vBurnt);
       diffuseColor.rgb = vKind > 0.5 ? vec3(0.0) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
@@ -73,7 +73,7 @@ function patch(shader) {
           + ${glsl(RIM)} * 0.32 * pow(1.0 - facing, 2.5) * vLight.w;
         totalEmissiveRadiance += ${glsl(SIGNAL)} * 0.5 * vLight.y * vLight.w * (0.3 + 0.7 * facing);
         totalEmissiveRadiance += ${glsl(TELL)} * 0.55 * vLight.x * smoothstep(0.4, -2.2, vNose) * vLit; // its gun's light on its own shoulders
-        totalEmissiveRadiance += vec3(1.6, 0.45, 0.08) * vBurnt * max(0.0, vNose) * rubbed;
+        totalEmissiveRadiance += vec3(2.4, 0.6, 0.08) * vBurnt * pow(max(0.0, vNose), 3.0);
         if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.05 + rubbed) * vFinish.z; // as any boss's hull braces
       }`)
     .replace('#include <aomap_fragment>', 'if (vKind < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
@@ -135,18 +135,19 @@ export function lightsMaterial(tone) {
         float unit = length(stand[0].xyz), pixel = uPixel * max(1.0, -c.z), size = kind.y * unit;
         vAt = position.xy; vStreak = 0.0;
         vec3 white = ${glsl(SIGNAL)};
+        float near = smoothstep(6.0, 60.0, -c.z); // a hundred of them going by your cockpit must not blind you
         if (kind.x < 0.5) { // an engine's light: a point from afar, a small halo close by, white and wider as an order passes
-          float least = pixel * (1.25 + 0.9 * light.y), r = size * (0.75 + 0.35 * light.z + 0.7 * light.y), far = smoothstep(0.7, 1.6, least / r);
+          float least = pixel * (1.25 + 0.9 * light.y), r = size * (0.75 + 0.35 * light.z + 0.7 * light.y), far = smoothstep(0.12, 0.8, least / r);
           r = max(r, least);
           c.xy += position.xy * r;
-          c.z += unit * mix(0.2, 4.0, far); // from afar its own hull does not hide it
-          vTone = vec4(mix(uTone, white, light.y) * mix(0.55 + 0.35 * light.z + 1.5 * light.y, 1.0 + 1.7 * light.y, far), 0.55 + 0.35 * far) * light.w;
+          c.z += unit * mix(0.2, 3.0, min(1.0, 2.5 * far)); // from afar its own hull does not hide it
+          vTone = vec4(mix(uTone, white, light.y) * mix(0.55 + 0.35 * light.z + 1.5 * light.y, 1.0 + 1.7 * light.y, far), 0.55 + 0.35 * far) * light.w * mix(0.35, 1.0, near);
         } else if (kind.x < 1.5) { // its flame, as long as it flies fast
           vec3 back = normalize(stand[2].xyz), side = cross(back, normalize(c.xyz));
           float slant = length(side), t = position.y * 0.5 + 0.5, burn = light.z * light.z;
           c.xyz += back * t * unit * kind.z * burn + side / max(slant, 0.05) * position.x * max(kind.y * unit * (1.0 - 0.6 * t), pixel * 0.6);
           vStreak = 1.0; vAt = vec2(position.x, t);
-          vTone = vec4(uTone * (0.5 + 0.5 * light.z), 0.35) * light.w * smoothstep(0.05, 0.3, burn) * min(1.0, slant * 3.0);
+          vTone = vec4(uTone * (0.5 + 0.5 * light.z), 0.35) * light.w * smoothstep(0.05, 0.3, burn) * min(1.0, slant * 3.0) * mix(0.12, 0.8, near);
         } else if (kind.x < 2.5) { // its gun lighting: the brightest thing on it
           float tell = light.x, r = max(size * (0.25 + 0.75 * tell), pixel * (1.0 + 2.6 * tell));
           c.xy += position.xy * r;

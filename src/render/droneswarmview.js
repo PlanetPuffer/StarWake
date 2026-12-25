@@ -17,7 +17,7 @@ import { createWarship } from './warship.js';
 
 const DRONE = Object.freeze({ swarm: 'drone' }), COMMAND = Object.freeze({ swarm: 'command' }), LAUNCHER = Object.freeze({ warship: LAUNCH_SHIP });
 const WRECKS = 60;       // the most drones breaking up at once; past that the oldest goes at once
-const BLASTS = 6;        // of those that die in a frame, so many go up in a fireball; the rest only spark
+const BLASTS = 6;        // of those that die in a frame, so many go up in a flash and smoke; the rest only spark
 const FAST = 60;         // a drone faster than this faces the way it flies
 const TURN = 9;          // how fast it comes round to where it should look (a share of the way a second)
 const TUMBLE = 5, DRIFTS = 0.7; // how fast one knocked loose turns over, and one adrift (radians a second)
@@ -25,7 +25,7 @@ const ORDER = 190, BAND = 26; // an order runs out through its drones this fast 
 const LIP = [0.02, 0.2]; // the cage's lip: its drones this far past the edge of the opening (radians)
 const CHASE = 0.55, CHASED = 0.3; // the light that runs over the cage to its way out: times a second, and how wide a band (radians)
 const DIES = 0.35;       // a drone's lights flicker for so long before they go out
-const UNLIT = 0.12;      // a command drone's lantern while it is dark
+const UNLIT = 0.3;      // a command drone's lantern while it is dark
 const LAMP_LEAD = 0.45;  // a column of the launch ship's cells lights this long before it empties
 const WARM = 4;          // frames all of it is seen to, too small to see, before it is met: it is on the graphics card then
 const TINY = 1e-6;
@@ -54,7 +54,7 @@ export function commandDroneMesh(side = null) {
     look(dt, fly, flare, pixel) {
       lit += (to - lit) * (1 - Math.exp(-dt * (to > lit ? 9 : 4)));
       u.uLantern.value = lit * (1.5 + 1.6 * flare);
-      glow.uniforms.uLantern.value = lit < 0.2 ? 0 : lit * (0.75 + 0.6 * flare);
+      glow.uniforms.uLantern.value = lit * (0.75 + 0.6 * flare);
       glow.uniforms.uPixel.value = pixel;
       for (const l of [u.light.value, glow.uniforms.light.value]) l.set(0, 0, fly, 1);
     },
@@ -81,7 +81,7 @@ function launchView(side, group) {
     pose(t) {
       columns.forEach((c, i) => {
         const goes = LAUNCH.first + (i / (columns.length - 1)) * (LAUNCH.last - LAUNCH.first);
-        c.heat = 0.1 + 0.9 * smooth((t - goes + LAMP_LEAD) / LAMP_LEAD) * (1 - smooth((t - goes - 0.2) / 0.5));
+        c.heat = 0.06 + 0.26 * smooth((t - goes + LAMP_LEAD) / LAMP_LEAD) * (1 - smooth((t - goes - 0.2) / 0.5));
       });
       ship.pose();
       ship.flame.userData.set(t < LAUNCH.leaves - 0.5 ? 0.5 : 0.5 + 1.1 * smooth((t - LAUNCH.leaves + 0.5) / 0.7));
@@ -225,7 +225,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     w.at.set(s.px[i], s.py[i], s.pz[i]);
     w.vel.set(s.vx[i], s.vy[i], s.vz[i]).multiplyScalar(0.6);
     w.q.set(set.turn[k], set.turn[k + 1], set.turn[k + 2], set.turn[k + 3]);
-    if (blast) effects.explosion(w.at, 0.45);
+    if (blast) effects.pop(w.at, 1.7);
     else effects.sparks(w.at, false);
   }
 
