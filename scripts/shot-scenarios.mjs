@@ -1682,6 +1682,10 @@ const capitalShots = (design) => [[300, 1], [450, 1], [600, 1], [300, -1], [300,
  * before you, its nose down -Z, and seen from `from` (a direction of its own frame) `off` away, after page code `set`
  * (over `boss`, the first): your ship is put `off` out along `from`, looking at it.
  */
+/** Your own rounds down onto the parts of the boss `pick` says, along each one's mount: a gland's from farther out, so it lands after its plate's. */
+const LOSE = (pick) => `for (const p of boss.parts.filter(${pick})) { const up = p.mount.up; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.role === 'gland' ? 200 : 40), vel: up.clone().multiplyScalar(-800), damage: 1e7, owner: 'player', life: 1, radius: 0.6, pierce: 1 }); }`;
+/** An ovarch's glands `which` (by their order) shot out, the plates over them first. */
+const LOSE_GLANDS = (which) => LOSE(`(p) => { const g = boss.parts.filter((x) => x.role === 'gland').filter((_, i) => ${JSON.stringify(which)}.includes(i)); return g.includes(p) || g.some((x) => x.mount.under === p); }`);
 const POSE = ({ from = [1, 0.1, 0], off = 260, set = '' } = {}) => `(() => {
   const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
   const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
@@ -5175,11 +5179,11 @@ export const SCENARIOS = {
     ],
   },
   ovarch: {
-    describe: 'the ovarch held still: at its fighting distance from in front, a quarter, a flank, behind, above and below, near and far, telling its birth and its lob, in its last phase, its glands close up, two of them broken, and on Low',
+    describe: 'the ovarch held still: at its fighting distance from in front, a quarter, a flank, behind, above and below, near and far, telling its birth and its lob, in its last phase, its glands close up, two of them shot out, and on Low',
     steps: (ctx) => {
       const off = BOSS_PHASES.ovarch[0].range;
       const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
-      const bare = `for (const p of boss.parts) if (p.role === 'plate') p.alive = false; for (const p of boss.parts) p.hidden = false; boss.phase = 3`;
+      const bare = `${LOSE("(p) => p.role === 'plate'")}; boss.phase = 3`;
       return [
         ...OVARCH_IN(ctx),
         ...view('front', { from: [0.2, 0.2, -1], set: 'boss.ai.brood = 9; boss.ai.lob = 9' }),
@@ -5198,19 +5202,19 @@ export const SCENARIOS = {
         ...view('lob', { from: [0.4, 0.15, -1], off: off * 0.7, set: 'boss.ai.brood = 9; boss.ai.lob = 0.1' }),
         ...view('last-phase', { from: [0.75, 0.35, -0.45], set: `boss.ai.lob = 9; ${bare}` }),
         ...view('glands', { from: [0.8, 0.55, -0.2], off: off * 0.5 }),
-        ...view('gland-gone', { from: [0.8, 0.55, -0.2], off: off * 0.5, set: `const g = boss.parts.filter((p) => p.role === 'gland'); g[0].alive = false; g[2].alive = false` }),
+        ...view('gland-gone', { from: [0.8, 0.55, -0.2], off: off * 0.5, set: LOSE_GLANDS([0, 2]) }),
       ];
     },
   },
   ovarchburst: {
-    describe: "the ovarch's attacks: its sac swelling for a burst (whole, and with a gland dead), the wall on its way and as it reaches you, the gap from the open side, the marks on its covered glands, and its stream's tell and hit",
+    describe: "the ovarch's attacks: its sacs standing out for a burst (whole, and with a gland dead), the wall on its way and as it reaches you, the gap from the open side, the marks on its covered glands, and its stream's tell and hit",
     steps: (ctx) => {
       const off = BOSS_PHASES.ovarch[0].range;
       const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
       const calm = 'const d = sim.player.dmg; d.hull = d.hullMax; d.shield = d.shieldMax; sim.player.acid = 0; boss.ai.brood = 9; boss.ai.lob = 9; boss.ai.stream = 0; boss.ai.wave = null';
       const front = [0.15, 0.2, -1], sac = 'const c = at.clone().add(new V(...boss.plan.sac))';
       const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false }`;
-      const dead = "const g = boss.parts.filter((p) => p.role === 'gland'); g[0].alive = false";
+      const dead = LOSE_GLANDS([0]);
       const stream = (s) => `${calm}; boss.ai.burst = Infinity; boss.phase = 2; const maw = at.clone().add(new V(...boss.plan.guns[0])); const to = f.position.clone().set(...[0.15, 0.2, -1]).normalize().multiplyScalar(${off}).add(at).sub(maw).normalize(); boss.ai.sweep.set(0, 1, 0); boss.ai.start.copy(to); boss.ai.line.copy(to).applyAxisAngle(boss.ai.sweep, ${s}); ${''}boss.ai.start.copy(boss.ai.line); boss.ai.stream = 2.5; boss.ai.burned = true`;
       return [
         ...OVARCH_IN(ctx),

@@ -599,3 +599,14 @@ fight; the old fight must work on it.
 - *(Ruling)* Drawn by `render/lines.js`, which already draws the other aim lines and held beams, not by `render/ordnance.js`.
 - *(Ruling)* A shot that does not burn hurts as it fires and is drawn 0.2 s more. A shot goes with the ship that fires it.
 - *(Ruling)* `volleys.js` holds the five glob shapes; the jets are line shots and come with the fight, as do the sounds.
+
+## PR 2: the Ovarch's hull (`ovarch-hull`)
+
+- `src/gen/warships/ovarch.js`, `src/render/ovarchview.js`. One size, 73 from its middle to its prongs' tips (the
+  approved drawing's; the creature was 59 to 67), one paint, no worn metal.
+- The sac point is under it now, so its burst goes out from its belly and its brood leaves downward and aft.
+- Its belly doors part before a birth; its sacs stand out green before a burst; the studs along its prongs are the maw
+  lit. It breaks into three.
+- *(Ruling)* Its hull is 1,420 (was 1,500). The bigger ship lasted about 5 s longer under the same guns, past the 60 s band
+  for one loadout; with this a stock ship takes as long as before and every loadout is back in its band.
+- `ringwork.js` `panel` wound its two end faces inside out; fixed, which also shows them on the Storm Fort.

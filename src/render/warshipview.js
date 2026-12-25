@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { ARSENAL } from '../gen/warships/arsenal.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
+import { OVARCH } from '../gen/warships/ovarch.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
@@ -19,6 +20,7 @@ import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { createGhostView, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
+import { poseOvarch } from './ovarchview.js';
 import { poseStormfort } from './stormfortview.js';
 import { createWarship } from './warship.js';
 
@@ -26,6 +28,7 @@ import { createWarship } from './warship.js';
 const WARSHIPS = {
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
   arsenal: { designs: { 1: ARSENAL }, paints: {}, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['bow', 0.15], ['bow-left', 0.15]] }, // nobody's: one paint
+  ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView }, // nobody's
 };
@@ -157,12 +160,12 @@ export function createWarshipViews(group) {
       dress(v);
       return mesh;
     },
-    /** Its part `part` is lost: a slab or a storm coil's stack falls away, anything else burns where it stood. */
+    /** Its part `part` is lost: a slab, a plate or a storm coil's stack falls away, anything else burns where it stood. */
     lost(part) {
       const v = views.get(part.mount.host.id), row = v?.rows.find((r) => r.part === part);
       if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound) return;
       if (part.role === 'frame') v.shudder = SHUDDER.time;
-      if (row.fitting.kind === 'slab' || row.fitting.kind === 'stormcoil') throwOff(v, row.fitting.name, row.fitting.normal);
+      if (['slab', 'stormcoil', 'plate'].includes(row.fitting.kind)) throwOff(v, row.fitting.name, row.fitting.normal);
       else v.ship.hurt(row.fitting.name);
     },
     /** Warship `id` is down, in `fall` (sim/breakup.js): it is drawn from here as that falls. */
@@ -199,7 +202,7 @@ export function createWarshipViews(group) {
         }
         if (v.reload) doorPose(host.ai.doors, null, v.reload);
         for (const { worn } = WARSHIPS[host.role]; v.worn < worn.length && share <= worn[v.worn][1]; v.worn++) ship.hurt(worn[v.worn][0]);
-        WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host);
+        WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host, time);
         v.more?.update(v, time, you);
         ship.pose();
         ship.update(dt);

@@ -325,7 +325,7 @@ export const ROLE_STATS = {
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
   // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
   ovarch: {
-    class: 'creature', big: true, hull: 1500, shield: 0, fireInterval: Infinity, knee: 0.02, creature: true,
+    class: 'creature', big: true, hull: 1420, shield: 0, fireInterval: Infinity, knee: 0.02, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 20, minSpeed: 0, accel: 10, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.5, alignRate: 0.8 },
   },
   plate: { class: 'armoured', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
