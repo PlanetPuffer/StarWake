@@ -28,7 +28,24 @@ const site = (place, i, o) => async (page) => {
   for (const now of [false, true]) { const got = await page.evaluate((q) => window.more.site(q), { place, i, now, ...o }); body += row(got.url, '', now ? 'New' : 'Today'); console.log(now ? 'new' : 'today', now ? got.now : got.today); }
   return lay(page, body);
 };
+const LAVA = { biome: 'lava', seed: 7, spot: [860, -700] };
+/** A sheet of new machines: a big picture each as you come at it, your ship for size, then two or three close by, side by side. */
+const machines = (list) => async (page) => {
+  let body = '';
+  const take = (l, o) => page.evaluate(([a, b]) => window.more.stand(a, b), [l, o]);
+  for (const [name, id, wide, close] of list) {
+    await size(page, 1200, 640);
+    body += row(await take([[id, 0, 0, wide.yaw ?? 0, wide.state]], { fov: 50, ...wide }), '', name, wide.says);
+    await size(page, 1200 / close.length, 480);
+    body += `<div class="two" style="grid-template-columns:repeat(${close.length},1fr)">`;
+    for (const c of close) body += row(await take([[id, 0, 0, c.yaw ?? 0, c.state]], { fov: 40, ...c }), '', c.says);
+    body += '</div>';
+  }
+  return lay(page, body);
+};
 const LINES = [['Spitter', 'spitter', { span: 14, state: { pitch: 0.6, open: 0.5 } }], ['Hive', 'hive', { span: 46 }], ['Tall hive', 'tallhive', { span: 42 }], ['Egg sac', 'eggsac', { span: 42 }], ['Crawler', 'crawler', { span: 20 }], ['Crawler, laden', 'laden', { span: 20 }], ['Spore pod', 'pod', { span: 13 }], ['Bone spire', 'spire', { span: 46 }]];
+
+const BLACK = [['Rocket truck, driving', 'rockettruck', {}], ['Rocket truck, firing', 'rockettruck', { state: { set: 1, yaw: 0.3 } }], ['Pop-up gun, shut', 'popup', {}], ['Pop-up gun, up', 'popup', { state: { up: 1, pitch: 0.5 } }], ['Repair rig, driving', 'rig', {}], ['Repair rig, working', 'rig', { state: { reach: 1 } }], ['Flak battery, laying', 'flakbattery', { state: { pitch: 0.5 } }], ['Flak battery, cooling', 'flakbattery', { state: { cool: 0.8, pitch: 1.36 } }]];
 
 export const SHEETS = {
   'nest-1': pairs([
@@ -49,6 +66,24 @@ export const SHEETS = {
     ['Hive', 'hive', { place: DESERT, out: 3.5, up: 1.6, lift: 0.6 }, {}, { send: 1 }, 'Swells'],
     ['Tall hive', 'tallhive', { place: ICE, out: 3.4, lift: 0.75, up: 1.6 }, {}, { send: 0.62 }, 'Swells'],
   ]),
+  'defence-1': machines([
+    ['Rocket truck', 'rockettruck', { place: DESERT, state: { set: 1, yaw: 0.35, pitch: 0.7, charge: 0.3 }, yaw: 2.9, act: 'rockets', eye: [32, 30, 66], aim: [6, 24, 0], fov: 46, ship: [14, 36, 26], toward: [6, 20, -60], says: 'Fires' }, [
+      { place: DESERT, state: { drive: 0.2 }, eye: [-20, 10, -25], aim: [0, 3.6, 0], says: 'Drives' },
+      { place: DESERT, state: { set: 1, yaw: 0.3, charge: 0.45 }, eye: [-21, 12, -26], aim: [0, 6.5, 0], says: 'Stands, fans out' }]],
+    ['Pop-up gun', 'popup', { place: LAVA, state: { up: 1, yaw: -2.1, pitch: 0.5, kick: 0.4 }, act: 'shot', eye: [21, 23, 50], aim: [10, 16, 0], fov: 46, ship: [24, 27, 8], toward: [-10, 22, -60], says: 'Fires' }, [
+      { place: LAVA, state: {}, eye: [-17, 13, -21], aim: [0, 3, 0], says: 'Shut' },
+      { place: LAVA, state: { up: 0.56 }, eye: [-17, 13, -21], aim: [0, 6, 0], says: 'Rises' },
+      { place: LAVA, state: { up: 1, yaw: 0.35, pitch: 0.45, charge: 0.7 }, eye: [-17, 13, -21], aim: [0, 6, 0], says: 'Takes aim' }]],
+  ]),
+  'defence-2': machines([
+    ['Repair rig', 'rig', { place: ICE, state: { reach: 1, weld: 1, yaw: 0.1 }, yaw: 2.2, act: 'weld', mends: true, eye: [12, 19, 48], aim: [-5, 9, 4], fov: 42, ship: [9, 20, 14], toward: [0, 14, -30], says: 'Mends a gun' }, [
+      { place: ICE, state: { drive: 0.2 }, eye: [-21, 12, -25], aim: [0, 6, 0], says: 'Drives' },
+      { place: ICE, state: { reach: 1, weld: 1, yaw: 0.45 }, act: 'weld', eye: [-31, 13, -20], aim: [-2, 7.5, -4], says: 'Reaches, welds' }]],
+    ['Flak battery', 'flakbattery', { place: DESERT, state: { pitch: 0.55, kick: 0.6, cool: 0.98 }, act: 'wall', eye: [12, 92, -258], aim: [12, 63, -100], fov: 54, ship: [13, 83, -222], toward: [12, 74, -128], roll: -0.3, says: 'Fires a wall, one gap' }, [
+      { place: DESERT, state: { pitch: 0.5, lit: 0.62 }, eye: [-31, 15, -40], aim: [0, 9.5, -2], says: 'Barrels light in turn' },
+      { place: DESERT, state: { cool: 0.8, pitch: 1.36, time: 1 }, act: 'cool', eye: [27, 18, 40], aim: [0, 13, 0], says: 'Cools, breeches open' }]],
+  ]),
+  'defence-outlines': async (page) => { let cells = ''; for (const [label, id, o] of BLACK) cells += `<div><img src="${await page.evaluate(([a, b]) => window.more.shape(a, 'new', b), [id, { yaw: 2.2, span: 38, up: 0.45, ...o }])}">${label}</div>`; return lay(page, `<div class="grid">${cells}</div>`); },
   'nest-outlines': async (page) => { let cells = ''; for (const [label, id, o] of LINES) cells += `<div><img src="${await page.evaluate(([a, b]) => window.more.shape(a, 'now', b), [id, { yaw: 2, ...o }])}">${label}</div>`; return lay(page, `<div class="grid">${cells}</div>`); },
   nest: site({ biome: 'alien', seed: 5, sector: 9 }, 2, { out: 165, up: 72, fov: 52 }),
 };

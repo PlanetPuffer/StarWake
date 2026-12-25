@@ -13,7 +13,7 @@ const c = (hex) => new THREE.Color(hex), COMMON = { glass: c(0x0a1118), soot: c(
 export const PAINTS = {
   // The Ovarch's own: bone in two tones over plum, magenta sinew; brood light orange, acid green.
   bloom: { ...COMMON, body: c(0xada28a), patch: c(0xc4bba4), metal: c(0x8c7f66), accent: c(0x4e3048), dark: c(0x241829), flesh: c(0x7a3158), vein: c(0xff7428), fire: c(0x86e010), lamp: c(0x86e010) },
-  hegemony: { ...COMMON, body: c(0x666e79), patch: c(0x8a8f95), dark: c(0x363c46), metal: c(0x808791), accent: c(0xba6426), flesh: c(0x8a857b), fire: c(0xff5c12), vein: c(0xffb45c) },
+  hegemony: { ...COMMON, body: c(0x666e79), patch: c(0x8a8f95), dark: c(0x363c46), metal: c(0x808791), accent: c(0xba6426), flesh: c(0x8a857b), fire: c(0xff4c06), vein: c(0xff6416) },
 };
 const NOMINAL = 3, baked = new Map();
 function piece(def, key, side) {
@@ -25,7 +25,7 @@ function piece(def, key, side) {
     const g = bake(k.finish(), PAINTS[side], def.world ? 1 : NOMINAL), glow = g.attributes.glow, pos = g.attributes.position, col = g.attributes.color, lit = g.attributes.lit;
     for (let t = 0; t < glow.count; t++) {
       const kind = glow.getX(t);
-      if (kind === 1) lit.setX(t, 0.82); // what warns burns as bright in a mouth as on a back
+      if (kind === 1) lit.setX(t, side === 'bloom' ? 0.82 : 0.3); // what warns burns as bright in a mouth as on a back; a machine's keeps its orange
       if (side !== 'bloom' || kind < 2) continue;
       // What glows is a skin over something: mottled from corner to corner, never one flat colour.
       const [x, y, z] = [pos.getX(t), pos.getY(t), pos.getZ(t)].map((v) => Math.round(v * 40)), h = Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453) % 1, q = 0.3 + 0.95 * h * h;
@@ -38,19 +38,19 @@ function piece(def, key, side) {
 }
 /** `def` as `side` builds it, `s` the world's units to one of its drawing's, its foot at the group's origin. */
 export function rig(def, side = 'bloom', s = 1) {
-  const group = new THREE.Group(), material = hullMaterial({ fill: 0.5, rim: side === 'bloom' ? 0x3a2f45 : 0x2c3442 }), u = material.userData.u, parts = {};
-  for (const w of u.uWound.value) w.set(0, 0, 0, 0);
+  const group = new THREE.Group(), paint = () => { const m = hullMaterial({ fill: 0.5, rim: side === 'bloom' ? 0x3a2f45 : 0x2c3442 }); for (const w of m.userData.u.uWound.value) w.set(0, 0, 0, 0); return m; }, material = paint(), u = material.userData.u, parts = {}, own = {}, hot = side === 'bloom' ? 1 : 2.4;
   let triangles = 0;
   for (const [key, p] of Object.entries(def.pieces)) {
-    const { g, triangles: n } = piece(def, key, side), m = new THREE.Mesh(g, material), stood = new THREE.Group(), hinge = new THREE.Group();
+    const { g, triangles: n } = piece(def, key, side), m = new THREE.Mesh(g, p.own ? paint() : material), stood = new THREE.Group(), hinge = new THREE.Group();
     m.scale.setScalar(def.world ? 1 : 1 / NOMINAL);
     if (p.at) stood.position.fromArray(p.at);
     if (p.stood) stood.rotation.set(...p.stood, 'YXZ');
     hinge.add(m); stood.add(hinge); (p.on ? parts[p.on] : group).add(stood);
+    if (p.own) own[key] = m.material.userData.u; // a piece with a light of its own
     parts[key] = hinge; triangles += n;
   }
   group.scale.setScalar(s);
-  const set = (state = {}) => { const l = def.pose(state, parts); u.uFire.value = l.fire ?? 0.3; u.uWindow.value = l.glow; u.uLamp.value = l.lamp; };
+  const set = (state = {}) => { const l = def.pose(state, parts); u.uFire.value = (l.fire ?? 0.3) * hot; u.uWindow.value = l.glow; u.uLamp.value = l.lamp; for (const [k, v] of Object.entries(l.own ?? {})) { own[k].uFire.value = v.fire * hot; own[k].uWindow.value = v.glow; } };
   set();
   return { def, group, set, parts, triangles, draws: Object.keys(def.pieces).length, s };
 }
