@@ -148,3 +148,21 @@ test("a planet site's buildings are drawn in its holder's paint and its nests in
   assert.ok(!shader.vertexShader.includes('#include <fog_vertex>') && shader.fragmentShader.includes('vShare'), 'not the kit in radial fog');
   sites.dispose();
 });
+
+test("what a creature is drawn as is what a shot can hit: its taller body is inside the sphere the sim tests", async () => {
+  const { createSim } = await import('../src/sim/world.js');
+  const { shipHit } = await import('../src/sim/boss.js');
+  const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'alien' } });
+  // (as the sim stands it: a target and a convoy's crawler; a spitter, which may only guard, as a guard)
+  for (const [role, how] of [['spitter', { guard: true }], ['eggsac', { required: true }], ['hive', { required: true }], ['crawler', { required: true }]]) {
+    for (let look = 1; look <= 6; look++) {
+      const e = sim.spawnGround(role, 400 * look, 0, look, how), mesh = buildShipMesh(e.plan, { ...DEFENCE_PAINTS.compact }, { ground: true });
+      mesh.position.copy(e.flight.position);
+      mesh.quaternion.copy(e.flight.quaternion);
+      const points = stood(mesh), out = new THREE.Vector3(), from = new THREE.Vector3();
+      // A shot flying straight in at a drawn point from outside must meet the creature.
+      const met = points.filter((p) => shipHit(e, from.copy(e.flight.position).add(out.subVectors(p, e.flight.position).multiplyScalar(4)), p, 0, 0.9) !== null);
+      assert.ok(met.length > 0.97 * points.length, `${role}/${e.plan.design}: ${(100 - (100 * met.length) / points.length).toFixed(1)}% of it drawn where no shot can meet it`);
+    }
+  }
+});

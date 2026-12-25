@@ -284,7 +284,7 @@ const creature = (foot, reach, draw, lights, more = {}) => ({ foot, reach, rest:
  * `draw` and its `lights`. `bloom`: it wears the Bloom's paint, whoever holds the ground.
  */
 export const CREATURES = Object.freeze({
-  spitter: creature(0.5, 4.654, spitter, (charge, time) => {
+  spitter: creature(1.4, 4.654, spitter, (charge, time) => {
     const b = breathOf({ time }, 1.9);
     return { vein: 0.8, lamp: 0.5 + 0.14 * b + 0.7 * charge, fire: 0.42 + 0.1 * b + 2.2 * charge * charge };
   }, { rest: 0.66, hinge: [0, NECK, 0], guns: [[0, NECK, -1.95]] }),
