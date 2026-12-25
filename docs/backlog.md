@@ -2209,6 +2209,13 @@ it), and add new deferred findings here in the PR that defers them.
 - **No tool flies the Grafter in a capital raid**, so how often a capital's turrets are torn, and what it does to the raid's
   length, is not measured (`tests/tools/raid.mjs` flies unaligned ships).
 
+## The Arsenal (arsenal-two)
+
+- Step its doors in the fight (`launchEnemyMissiles`, `tearHull` in `world.js`): until then its frames are shut and its fight is its turrets.
+- §6's bracket: pointing at a shut frame should fall back to the hull. Today it says SHUT, as a Carrier's shut bay does.
+- Its stages have no words on the bar until they do what the words say (`TORPEDOES LOADED`, `DOORS JAMMED OPEN`).
+- No gun of its bears on you astern and above: the bridge stands before the one on its deck.
+
 ## The Switchblade (switchblade-two)
 
 - Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker

@@ -8,6 +8,7 @@ import {
 } from '../src/ui/messages.js';
 import { NAMES } from '../src/sim/pilots.js';
 import { ENVIRONMENT_NAMES } from '../src/gen/scene.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
 import { SHIPS } from '../src/sim/progress.js';
 
 const simOf = (over = {}) => ({
@@ -123,6 +124,13 @@ const within = (c, what) => {
   assert.ok((c.over ?? '').length <= UNDER_MAX, `${what}: over '${c.over}'`);
   assert.ok((c.under ?? '').length <= UNDER_MAX, `${what}: under '${c.under}'`);
 };
+
+test("every boss's stages begin with its word for them on its bar, or in silence: never with an error", () => {
+  for (const [role, phases] of Object.entries(BOSS_PHASES)) for (let phase = 2; phase <= phases.length; phase++) {
+    const said = messageFor({ type: 'bossPhase', role, phase }, {});
+    assert.equal(said?.boss.text, BOSS_PHASE_NOTES[role]?.[phase], `${role} ${phase}`);
+  }
+});
 
 test('every centre head and line is within its length over the longest names', () => {
   for (const [ev] of HOMES) {

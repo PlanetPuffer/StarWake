@@ -145,6 +145,13 @@ function missile(k, f, a, b, c0, h, r) {
   k.rod(p(0.82), p(1), r * 0.72, { r1: r * 0.08, seg: 12, paint: 'dark' });
 }
 
+/** How a bank of launch doors is laid out (see bank): the walls between its cells, how wide and high each is, and `cells`, each its near corner along the face and up it, in the order their missiles go. */
+export function bankCells({ L, H, cols = 4, rows = 2 }) {
+  const wall = 0.17, w = (L - wall * (cols + 1)) / cols, h = (H - wall * (rows + 1)) / rows;
+  const cells = Array.from({ length: cols * rows }, (_, n) => [-L / 2 + wall + Math.floor(n / rows) * (w + wall), -H / 2 + wall + (n % rows) * (h + wall)]);
+  return { wall, w, h, cells };
+}
+
 /**
  * Bank of launch doors `name` on face `f`: `cols` by `rows` (1 or 2) cells in a heavy frame, a lid over each, the upper
  * row's hinged at its top and the lower's at its foot, so a bank opens like a bud. Its middle is the face's origin, `L`
@@ -152,7 +159,7 @@ function missile(k, f, a, b, c0, h, r) {
  * the pit: bent dividers, lids hanging, plates peeled out; one that is never `lost` has none of that.
  */
 export function bank(k, rig, name, f, { L, H, D, cols = 4, rows = 2, salt = 0, lost = true }) {
-  const wall = 0.17, w = (L - wall * (cols + 1)) / cols, h = (H - wall * (rows + 1)) / rows, count = cols * rows;
+  const { wall, w, h, cells } = bankCells({ L, H, cols, rows }), count = cells.length;
   const bars = Array.from({ length: rows + 1 }, (_, i) => -H / 2 + i * (h + wall)), rim = (i) => i === 0 || i === rows;
   rig.act(name, {}, () => {
     for (let i = 0; i <= cols; i++) { const a = -L / 2 + i * (w + wall); f.box(k, [a, a + wall], [-H / 2, H / 2], [0, D + (i % cols ? 0.02 : 0.2)], i % cols ? 'dark' : 'patch', { top: 0.02 }); }
@@ -160,7 +167,7 @@ export function bank(k, rig, name, f, { L, H, D, cols = 4, rows = 2, salt = 0, l
     if (rows > 1) for (const a of [-L / 2 + 0.3, L / 2 - 0.46]) f.box(k, [a, a + 0.16], [-0.16, 0.16], [D, D + 0.22], 'dark', { top: 0.03 });
   });
   for (let row = 0; row < rows; row++) for (let i = 0; i < cols; i++) {
-    const a = -L / 2 + wall + i * (w + wall), b = bars[row] + wall, up = row === rows - 1, delay = (i * rows + row + 0.5) / count;
+    const n = i * rows + row, [a, b] = cells[n], up = row === rows - 1, delay = (n + 0.5) / count;
     // The cell: a strip of light up each wall, and its missile.
     rig.act(name, {}, () => { for (const s of [0, 1]) f.box(k, [a + 0.02 + s * (w - 0.1), a + 0.08 + s * (w - 0.1)], [b + 0.12, b + h - 0.12], [D - 0.46, D - 0.26], 'lamp'); });
     rig.act(name, { how: 'round', delay, way: times(f.n, 0.8) }, () => missile(k, f, a + w / 2, b + h / 2, 0.12, D - 0.2, Math.min(w, h) * 0.3));
