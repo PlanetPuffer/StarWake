@@ -1,39 +1,39 @@
 # The Ironmaw, Maelstrom, Prism and Ovarch: four new fights
 
-Designed 2026-12-24. Design only: nothing in the game changes. Replaces the fights of `2026-11-27-ironmaw-boss-design.md`,
-`-maelstrom-`, `-prism-` and the Ovarch's acid from `2026-12-08-boss-offence-design.md`. The new hulls are drawn elsewhere
-(`ironmaw-look`: Ironmaw, then Prism; `boss-looks-three`: Maelstrom, Ovarch); this says what each must carry (§7). Built after the
-Arsenal and the new Carrier.
+**Approved by the owner on 24 December 2026, with the changes recorded here; to be built after the Arsenal and the Carrier.** Design
+only: nothing in the game changes. Replaces the fights of `2026-11-27-ironmaw-boss-design.md`, `-maelstrom-`, `-prism-` and the
+Ovarch's acid from `2026-12-08-boss-offence-design.md`. The new hulls are drawn elsewhere (`ironmaw-look`: Ironmaw, then Prism;
+`boss-looks-three`: Maelstrom, Ovarch); this says what each must carry (§7).
 
-Marks: *(Owner)* said by the owner; *(Proposal)* for the owner to like or not; *(Ruling)* a detail settled here. "Measured" means a
-throwaway copy of the sim, not kept; §11 says what it left out. Damage and hull are at sector 1 and grow with the sector, as every
-boss's do. "Half-width" is how far from a shot's line its edge is; your ship's own radius (about 3) comes on top.
+Marks: *(Owner)* said by the owner; *(Ruling)* a detail settled here. "Measured" means a throwaway copy of the sim, not kept; §11
+says what it left out. Damage and hull are at sector 1 and grow with the sector, as every boss's do. "Half-width" is how far from a
+shot's line its edge is; your ship's own radius (about 3) comes on top.
 
 # Decided (2026-12-24)
 
+- **Never force one way** *(Owner: "make sure that in the design, the guard is killable first... we don't want to force the user
+  into a specific way or path of doing things")*. All four fights: any order, any weapon, any stock ship can win. Armour, cover and
+  mirrors slow a player, never stop them; a clever way is faster, never needed. The "answer" beside an attack is one answer, not the
+  only one.
+- **Approved with the fights:** the Guard's rule (§5) and the Ovarch's arrangements (§6); the Prism comes apart at 60%; the
+  Maelstrom's two pull-only tests ("a drifter is dragged in", "at most 2 s a minute inside") are retired with the pull, and its
+  beams are held to the numbers its flung rocks are held to today. Every other limit stays.
 - **Shapes**: Ironmaw version 2 (bow opens left and right), Maelstrom 2 (three arms), Prism A (three ships round one lance), Ovarch
   1 (ribs and bays).
 - *(Owner)* **"No sweeping beams, we've seen too many of that"**, **"Keep them deadly"**, no having to hide, no new buttons, few
   words, calm lights, "it cant be too colorful".
 - *(Owner)* Maelstrom: "a black energy ball... multiple beams (not sweeping, just straight)... 3 beams to start, then 6, then 9."
   and "I like the black orbs idea on the maelstrom. Use that and the six turrets. The orbs should circle the area of the prongs."
-- *(Owner)* Ironmaw: "I like the set of weapons it has." / "Shoot something that comes out the surface of the sun?" / "make sure the
-  blade it throws is properly animated and make sense. Ie throws out, then it actually leaves the ship, and comes back."
+- *(Owner)* Ironmaw: "I like the set of weapons it has." / "Shoot something that comes out the surface of the sun?" Then, later:
+  "the blade does look too big, comical... doesn't follow physics very well. Should we make it so it doesn't return? So it's like a
+  supply of smaller blades." Blades do not come back; the saws go.
+- *(Owner)* Maelstrom's turrets: "make sure it can actually look up and not just rotate. So it can cover the side of the ships."
 - *(Owner)* Prism: "make it so it fires more frequently whether together or single, and when together, it's a much thicker lance...
   When separated, and you are a bit further, the guard can act as a charge, where the lancer will shoot at the guard, and the guard
   will make it a much much stronger, faster shot and direct it towards the enemy (us). Also how will the guard protect the other
   two? ... When separated the splinter should be the one that fires more frequently. It should almost feel like the scattergun, tho
   with more range."
 - *(Owner)* Ovarch: "send more acid, with more shot arrangement varieties."
-
-# For the owner
-
-1. **The Maelstrom's pull goes, and two of its tests measured only the pull** ("a drifter is dragged in", "a good pilot spends at
-   most 2 s a minute inside"). *My pick: retire those two, and hold the beams to the numbers its flung rocks are held to today: they
-   hit a pilot who never dodges at least half the time, a good one at most 15%.* Every other limit stays.
-2. **The Guard's rule (§5) and the Ovarch's arrangements (§6): a yes?** *My pick: yes.*
-3. **When should the Prism come apart?** Today at 30% hull, a last few seconds. *My pick: at 60%, so the Guard and its boosted shot
-   are most of the fight.*
 
 # 1. Shared pieces, built once
 
@@ -50,24 +50,28 @@ Violet aims a line, orange is a missile or a mine, as everywhere. The Ironmaw's 
 
 | | Time, ten fully upgraded, sector 8 and 12 (band 30 to 60, spread at least 1.2) | Stock at 8 (limit 150) | Fight bands (`tests/<boss>fight.test.js`), all kept |
 |---|---|---|---|
-| Ironmaw | 31 to 41 today; unchanged by design (not re-flown) | 123 | heedless ≥40 hull a minute; ≥50% of rails hit it, ≤15% a good pilot; close ≥2× far; good ≤10; banks matter |
+| Ironmaw | 31 to 41 today; hull and armour unchanged (not re-flown) | 123 | heedless ≥40 hull a minute; ≥50% of rails hit it, ≤15% a good pilot; close ≥2× far; good ≤10; banks matter |
 | Maelstrom | **35 to 46 measured** (36 to 47 at 12) | 104 | heedless ≥40; good ≤10 and breaks ≥2 parts a minute; phase 3 ≥ 2 ≥ 1; beams hit heedless ≥50%, good ≤15% (today's flung rocks'; orbs only reported) |
-| Prism | **39 to 47 measured** (41 to 52 at 12) | 114 (135 at 12) | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
+| Prism | **36 to 52 measured, in every kill order** | 101 to 119 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
 | Ovarch | 35 to 54 today; unchanged by design | 112 | heedless ≥150 (≥60 each phase); far ≥25; good ≤10; each jet hits heedless ≥50%, good ≤15% (today the stream's); burst ring ≥80% and 0; harder past sector 6 |
 
 The owner's rule of 30 to 60 s is `tests/bosstime.test.js`, which none of the four is excused from.
 
+**Ignoring every part still wins** (no plate, vent, clamp or launcher need be broken: the hull takes 40% behind them). Measured on
+today's fights, a stock ship aiming only at the hull: Ovarch 112 s and Prism 87 (no different), Ironmaw 171 and Maelstrom 170
+(against 123 and 118 breaking parts). Slower, past the 150 s the usual way is held to, never stuck. That is the rule working.
+
 # 3. The Ironmaw
 
 **Stays:** the railgun and its banks, belly vents, shock machines, the gears, the intake that chews rocks and drops, the jaws in its
-last phase, the haul, its hull, phases and seals. **Goes:** the small blade that left a saw that stayed; the intake pulling all the
-time. **Changes:** the saw is the blade; the bow opens for each pull; the shrapnel is molten.
+last phase, the haul, its hull, phases and seals. **Goes:** the two saws, their arms and the returning blade; the intake pulling all
+the time. **Changes:** a blade launcher each side; the bow opens for each pull; the shrapnel is molten.
 
-| Hull left | Rail rest | Saw thrown, each | Molten spit | Jaws |
+| Hull left | Rail rest | Each launcher reloads | Molten spit | Jaws |
 |---|---|---|---|---|
-| 100 to 60% | 8 s (today) | every 9 s | every 7 s | shut |
-| 60 to 30% | 6 s | every 8 s | every 6 s | shut |
-| 30% to the end | 4.5 s | every 7 s | every 5 s | every 6 s |
+| 100 to 60% | 8 s (today) | 5 s | every 7 s | shut |
+| 60 to 30% | 6 s | 4.5 s | every 6 s | shut |
+| 30% to the end | 4.5 s | 4 s | every 5 s | every 6 s |
 
 **The bow** *(Owner: opens left and right; the timing is a Ruling)* has one state at a time: shut, open (pulling), wide (jaws),
 slammed. When you are within 350 and 60° of its nose (one test for the spit and the bow), it opens 4 s before each spit and pulls
@@ -75,30 +79,31 @@ for those 4 s (today's strength and cone); in the last second the furnace bright
 even if you leave; otherwise out of front it stays shut and the spit's clock holds. It chews rocks and drops only while open. A slam
 that comes due waits for a pull and its spit; the spit's clock holds while the jaws act.
 
-**The thrown saw.** *(Owner: it leaves the ship and comes back.)*
+**The blade launchers.** *(Owner: a supply of smaller blades that do not return.)* An armoured box on each side of the prow where a
+saw was, with a rack of small blades that can be seen, and a mouth that swivels up to 100° off its side, forward and out.
 
 | Step | What you see | Numbers |
 |---|---|---|
-| Spin-up, 1 s | The saw screams up to speed, rim glowing, sparks; its arm swings out. This is the warning | starts only with you within 380 of that arm, and then throws |
-| Release | The clamps open, **the arm ends empty** | speed 170, reach 380 |
-| Flight | The whole saw flies a curve out to where you will be, spinning, trailing sparks, and curves back | bend 35°, turn 2.5 rad/s, as today's blade |
-| Lock on | It slows over the last 40, turns to the arm's line, clamps snap shut with a clank, it spins down to idle | it follows the hull as the hull moves |
+| Spin-up, 0.8 s | One blade drops into the mouth and screams up to speed, rim glowing, sparks. This is the warning | starts with you within 350 of that launcher, in its swivel and with a line clear of the hull; then it fires |
+| Burst | Three blades, 0.25 s apart, each led afresh to where you will be; the rack empties by three | speed 220, straight from the mouth: no curve, no homing |
+| Reload | The mouth is dark, the rack feeds up. **The pause to use** | 5, 4.5, 4 s by phase, from the last blade; the two launchers start half a cycle apart, the first at 4 s |
 
-- **It hurts once a throw**, 30 (today 9), within 24 of its middle (the disc drawn is 30 to 36; a graze of the rim is forgiven).
-  *(Ruling)* Answer: it is slow and wide: turn across its curve when you see the arm swing, or boost.
-- Each saw throws every so often from release to release; the two are half a period apart, the first at 4 s. A saw on its arm keeps
-  today's grinding contact (25); in flight the 24 is added to your ship's radius.
-
-**Empty arm:** no grinding, no throw from that side; the arm itself only bumps like any hull. The saw's contact goes with it:
-touching a flying saw is that one hit.
-- **Gear jammed, saw home:** stopped, harmless, cannot throw, as today (a spin-up under way is cancelled). **Gear jammed, saw out:**
-  it loses drive, coasts straight, spinning down, harmless, for the 5 s; then spins up and comes home. *(Ruling)*
-- **Saw broken while out** *(Ruling)*: in the air it can be targeted and shot down (220 hull; on the arm it cannot break, and passes
-  half to the hull, as today). Shot down it tumbles away: that arm stays empty for the rest of the fight. No tear and no pay: the
-  reward is half its saws. A dead Ironmaw's saw flies on, harmless, and is gone after 3 s.
-- **Measured** (this radius, damage, reach and cadence, saws thrown as today's blades): a pilot who never dodges at 450 loses 266,
-  373, 438 hull a minute by phase, at 250 it loses 856, 966, 1,177, a good one 6, 0, 0. All fight bands pass. A wider reach (500) or
-  faster throws broke "close is twice as deadly": do not raise them.
+- **A blade** is small (6 across its radius, drawn that size, a tumbling disc a sixth of the old saw). It hurts once, 12, and
+  shatters. **Answer:** turn or boost across the burst after the first leaves.
+- **What it meets.** A rock, hulk or prop: it buries in it, doing its damage to it, and is gone. A ship of your side: hurts it, as
+  you. The Ironmaw: it leaves outward and never meets it. Nothing: it flies dead straight to 420, then tumbles and fades, harmless.
+  Shots do not stop one, as today's blade.
+- **Standing against a launcher** does not grind: it is armoured hull that you bump. The burst at point blank is what hurts.
+- **Its gear jams it** for 5 s: no spin-up, a burst under way stops.
+- **A launcher can be broken off** (220 hull; a hit on it also passes half to the hull, as a saw's does today, so shooting it is
+  never wasted): its rack cooks off and that side throws no more. It takes part in the boss's pay as a part, the total unchanged.
+  Never needed.
+- **Measured** (thrown in the sim as above, without the spin-up and the swivel): a pilot who never dodges at 450 loses 180, 273, 334
+  hull a minute by phase, at 250 it loses 1,228, 1,394, 976, a good one 9, 2, 0. All the fight's limits pass. At 15 damage or a
+  speed of 280 the good pilot lost over 10, and with a range of 400 "close is twice as deadly" failed: do not raise them.
+- **Deleted:** `throwBlade`'s curve and return and `flyBlade`'s catch (`world.js`), `steerBlade` and the ordnance's `out`, `curve`
+  and `axis` (`ordnance.js`), the `bladeCaught` event, the `saw` role, its plan, drawing, mounts, guide entry and Ironmaw tests.
+  **Kept:** a plain straight `blade` shot; the buzzsaw's `buzzblade` and the shared saw ring it is made of.
 
 **The molten spit** *(Owner: from the surface of the sun)*. What it swallowed is thrown back as a solar flare: the furnace in the
 open bow whitens for 1 s, then a burst of molten gouts leaves in a tight fan, each dragging a glowing thread that loops like a
@@ -110,8 +115,8 @@ whitens.
 today). Their gear still jams them.
 
 **Every other attack is as today**: rail (6 s charge, 0.8 s lock, 100), machines' waves. **Its end:** the rail fires wild into
-space, both halves of the bow fall open, the furnace bursts out of it, the hull breaks. **Targeting:** as today; a saw is targetable
-only while out, and its name is `SAW`.
+space, both halves of the bow fall open, the furnace bursts out of it, the hull breaks. **Targeting:** as today; a launcher is a
+part, named `LAUNCHER`.
 
 # 4. The Maelstrom
 
@@ -165,9 +170,22 @@ While held they stop missiles and shots, as rocks do. A flung one glows at the r
 will be, 22 damage; several leave 0.25 s apart, each led afresh, so they come as a string. Answer: shoot it, or keep changing
 course.
 
-**Clamps** (150 hull), one at the root of each arm. While any stands the hull takes 40%. A shut arm's solid over a clamp passes hits
-to it, at half. Loose arms change nothing else in the breath. Broken, its arm **hangs loose** for the rest of the fight, sagging
-wide: it never closes again. **Turrets** (6, 70 hull) as today. **The ball cannot be hurt**: a shot at it lands on the hull.
+**Clamps** (150 hull), one at the root of each arm. While any stands the hull takes 40%; none need be broken. A shut arm's solid
+over a clamp passes hits to it, at half. Loose arms change nothing else in the breath. Broken, its arm **hangs loose** for the rest
+of the fight, sagging wide: it never closes again. **The ball cannot be hurt**: a shot at it lands on the hull.
+
+**The six turrets turn and raise** *(Owner)*. Each sits on a ring that turns all the way round, with barrels that lift from 10°
+below its deck to 85°, nearly straight up. 70 hull, today's gun. Placed as the drawing has them, with the four off the flanks canted
+so no way out is left to one mount:
+
+| Pair | Its deck faces (right one; the left mirrors it) | Covers |
+|---|---|---|
+| Shoulders | up, leaned 15° out | all above, ahead, astern, down to 10° past level |
+| Flanks | out to the side, leaned 14° up | the flank from nearly below to overhead, ahead, astern |
+| Belly | down, leaned 15° out | all below, ahead, astern, up to 10° past level |
+
+Every direction is within at least two turrets' reach, and straight out to a side within three (worked out over 200,000 directions;
+the hull and arms in the way were not). In the sim the mount's cone is -0.17, and a gun fires only with its line clear.
 
 **Its end:** the arms splay, the ball tears loose, swells, flickers and falls in on itself. To be seen only. **Targeting:** turrets
 and clamps as parts; orbs are rocks, not bracketed.
@@ -181,8 +199,8 @@ the harness's horizon tallies and its Maelstrom pilot, and the guide's words.
 
 # 5. The Prism
 
-Three ships round one lance. **Stays:** its hull bar, mirrors, the glide after a lance, coming apart and back. **Goes:** every
-sweep, three identical shards, fusing that heals. **New:** three different ships, the Guard's cover, the boosted shot.
+Three ships round one lance. **Stays:** its hull bar, mirror, the glide after a lance, coming apart and back. **Goes:** every sweep,
+three identical shards, fusing that heals. **New:** three different ships, the Guard's cover, the boosted shot.
 
 *(Ruling)* **Hull 1,700 becomes 2,000, and the three ships apart harden under heavy fire** as the whole does (knee 0.044 of their
 own hull; today shards never harden). Without it, coming apart at 60% drops the fight to 19 to 25 s.
@@ -205,7 +223,7 @@ all three, so a kill is permanent. No healing on joining.
 
 **Together: the thick lance.** *(Owner: much thicker.)* The line follows 1.0 s, holds 0.8 s, burns 0.5 s; **half-width 12** (today
 three beams of width 8, fanned and swept), 55 damage. The clock runs shot to shot; it fires while gliding, holding still while it
-aims. Answer: **boost as it stops following**: cruising or braking will not clear it. Its mirrors are the Guard's.
+aims. Answer: **boost as it stops following**: cruising or braking will not clear it. Its mirror is the Guard's flank.
 
 **Apart:**
 
@@ -217,21 +235,26 @@ They fly as today's shards do.
 | **Lancer** | 450 off | thin line shot: follows 0.8 s, holds 0.6 s, half-width 3, 28 damage | the violet line | change course once it holds |
 | **Guard** | by whoever it covers | none of its own | | |
 
-**The Guard's rule** *(Proposal; it answers "how will the guard protect the other two?")*. It is the pack's one shield and can only
-be in one place:
-- It covers **the ship your bracket is on**: it flies to 45 (hull to hull) off that ship, on the line to you, mirrors to you. With
-  the bracket on nothing or on the Guard, it stays with the ship it last covered.
-- Moving takes time (at most 120 a second; about 1.5 s between ships) and it covers nobody on the way: **switch targets fast**.
-- It swings round the ship it covers at most 0.7 rad/s, and **its back is bare**: fly round, close in.
-- Your bolts bounce off its two mirrors (150 hull each, today's plate has 450; the mirroring rule is today's: the plate takes 25%,
-  60% of the shot's damage goes back). **Missiles break them.** With both broken it bounces nothing and cannot boost, but its body
-  still blocks.
+**The Guard** is one long hull whose whole **outer flank is a mirror**; its inner flank is bare (drawing: `ironmaw-look`,
+`docs/mockups/prism-look/`). It covers by **turning that flank to you**. *(It answers "how will the guard protect the other two?")*
+It is the pack's one shield and can only be in one place:
+- It covers **the ship your bracket is on**: it flies to 45 (hull to hull) off that ship, on the line to you, flank to you. With the
+  bracket on nothing or on the Guard, it stays with the ship it last covered.
+- Moving takes time (at most 120 a second; about 1.5 s between ships) and it covers nobody on the way.
+- It swings round the ship it covers at most 0.7 rad/s: fly round to the bare flank, the bow or the stern.
+- **It must vent:** after 6 s covering, it turns end on for 3 s and covers nobody. A player who never switches and never flanks
+  still hurts the covered ship a third of the time.
+- **The mirror wears.** Bolts bounce off it (the plate takes 25%, 60% of the shot's damage goes back, as today's), and every one
+  takes it nearer breaking: two plates, fore and aft, 75 hull each. Missiles and your lance break them faster. A broken half stays
+  broken and bounces nothing. With both gone it cannot boost, and its body still blocks: what it blocks, it takes, so no shot is
+  wasted.
+- **It can be killed first**, by a stock ship's gun, from any side.
 
 **The boosted shot** *(Owner)*. When you are **more than 350 from the Guard** and the Lancer lives:
 
 | Time | What happens |
 |---|---|
-| 0.8 s | The Guard turns its mirrors to the Lancer. It covers nobody |
+| 0.8 s | The Guard turns its mirror flank to the Lancer. It covers nobody |
 | 0.6 s | A violet line from Lancer to Guard, then the shot into it (it harms nobody) |
 | 1.5 s | The Guard glows white; its line to you follows 0.75 s, holds 0.75 s |
 | shot | **75 damage** (2.7 times a thin lance), half-width 7, instant |
@@ -246,34 +269,39 @@ being stunned cancels it.
 
 | Dead | Lost | Left |
 |---|---|---|
-| Guard | all cover, all mirrors, the boosted shot | two bare guns |
+| Guard | all cover, the mirror, the boosted shot | two bare guns |
 | Lancer | the thin lance, the boosted shot | the Splinter, still covered |
 | Splinter | the fast fire | the lance and boost, covered |
-| Lancer and Splinter | | **the Guard alone rams**: it turns mirrors first and dives at you every 4 s (0.8 s glint, then 150 a second along the line to your lead point without turning, one 40 hit) *(Ruling: otherwise the last third is a target that does nothing)* |
+| Lancer and Splinter | | **the Guard alone rams**: it shows its mirror flank and drives at you every 4 s (0.8 s glint, then 150 a second along the line to your lead point without turning, one 40 hit) *(Ruling: otherwise the last third is a target that does nothing)* |
 
-**Every weapon against the mirrors** (the locked ship's too):
+**Every weapon against the mirror** (locked, the Prism shows it on the Guard's side only; its other sides are bare):
 
-| Weapon | On a mirror's face | From behind or the side |
+| Weapon | On the mirror | Anywhere else |
 |---|---|---|
 | Bolts, pellets, darts, acid, arc, beam carbine, rail and mass driver slugs, ricochet (all projectiles) | bounce back; the mirror takes a quarter; no pierce, leap or second bounce | full |
-| Your lance | passes through, full damage, to the ship behind too | full |
+| Your lance | passes through, full damage, to the mirror and the ship behind | full |
 | Missiles | full damage to what they strike: the Guard in the way takes it, **that is its cover** | full |
 | Flak, mines, pods | full; a blast reaches round the Guard | full |
 | EMP and stuns | stun whichever ship they catch, as today's shards: a stunned Guard cannot move or boost | |
 
-Your wingmen may shoot any of them; its mirrors turn their bolts too.
+Your wingmen may shoot any of them; the mirror turns their bolts too.
 
 **Targeting** *(Ruling)*: three marks, named `SPLINTER`, `LANCER`, `GUARD`, on screen and radar. **A covering Guard does not steal
 the bracket** from the ship behind it: the bracket moves to the Guard only when you aim nearer the Guard than that ship by the usual
 rule, or cycle to it. A missile lock on a covered ship holds. One boss bar; while apart, the thin strip under it shows the time
-until they join. **Its end:** the last ship shatters in place. **Measured** (2,000 hull, the hardening above, the Guard taken as 70%
-off the bracketed ship's damage most of the time): 39 to 47 s, stock 114; without the Guard 36 to 47. A line shot of each kind, 0.3
-s to react, 100 tries: one who never reacts is hit by every one, one who boosts across by 0 to 3.
+until they join. **Its end:** the last ship shatters in place.
+
+**Measured**, every order of killing the three, upgraded and stock (2,000 hull, the hardening above; the pilot never flanks, the
+mirror takes a quarter of each hit until 150 is gone, the covered ship is safe 6 s in 9, after that its hits go to the Guard): 36 to
+50 s with the upgraded loadouts, stock 101 to 115; Guard first 40 to 50, stock 114. With the plates at twice the hull, stock 119 at
+most. A line shot of each kind, 0.3 s to react, 100 tries: one who never reacts is hit by every one, one who boosts across by 0 to
+3.
 
 # 6. The Ovarch
 
-**Stays:** plates and glands, shoals, eggs, the burst ring from its sac, the shed, its hull and phases. **Goes:** the sweeping
-stream and the lone lob on its clock. **New:** acid in arrangements, about twice as often.
+**Stays:** plates and glands, shoals, eggs, the burst ring from its sac, the shed, its hull and phases. No plate or gland need be
+broken to win (the hull takes 40% behind them). **Goes:** the sweeping stream and the lone lob on its clock. **New:** acid in
+arrangements, about twice as often.
 
 Each glob flies at 180 to its own marked point (at most 650) and bursts there: today's lob's damage 10, blast 18 and 6 s fuse.
 Shapes lie in the plane square to the line from the maw to your lead point. From the moment one leaves, **a thin dim green ring
@@ -305,21 +333,21 @@ The numbers above for spacing, damage and cadence are **guesses**: the build fli
 
 | Boss | Where | Needs drawing |
 |---|---|---|
-| Ironmaw | bow split left and right, hinged, with a furnace and crushing edges inside; a saw on an arm each side of it, the arm's end with clamps; six banks down the spine, railgun on its back; three machine sockets; a gear each for the two saws and the jaws; belly vents | bow shut, open, wide and slammed; arm full and empty; saw spinning up, in flight, jammed, tumbling; molten gouts and threads |
-| Maelstrom | black ball forward of the hull; three arms hinged at their roots (one up, two low), a clamp on the inner face of each root, covered when shut; six turrets | arms shut, open, loose; orbs (circling, drawn in, lit rim); beam and its line; ball tearing free. Arm solids must move with the arms |
-| Prism | locked: one hull of the three ships round the lance, the Guard's two mirrors on its face. Apart: a Splinter (many facets), a Lancer (one long emitter), a Guard (two broad mirrors, a plain dark back) | the three told apart by outline at 450; parting and joining; mirrors broken; the Guard glowing |
+| Ironmaw | bow split left and right, hinged, with a furnace and crushing edges inside; a blade launcher on each side of the prow (no saws or arms: the drawing's cutters come off); six banks down the spine, railgun on its back; three machine sockets; a gear each for the two launchers and the jaws; belly vents | bow shut, open, wide and slammed; launcher idle with its rack full, spinning up, firing, reloading, jammed, broken off; a small blade in flight and buried in a rock; molten gouts and threads |
+| Maelstrom | black ball forward of the hull; three arms hinged at their roots (one up, two low), a clamp on the inner face of each root, covered when shut; six turrets on turning rings with barrels that raise (-10° to 85°), decks facing: shoulders up 15° out, flanks out 14° up, belly down 15° out. No casemate, hood or arm may stand in a turret's near line | arms shut, open, loose; orbs (circling, drawn in, lit rim); beam and its line; ball tearing free. Arm solids must move with the arms |
+| Prism | as `prism-look` draws it: three slim hulls side by side round the lance. Apart: a Splinter (short barrels along bow and outer flank), a Lancer (the forked lance), a Guard (mirror outer flank in two halves, bare inner flank) | the three told apart at 450; parting and joining; each mirror half broken; the Guard end on (venting) and glowing |
 | Ovarch | four plates with a gland under each; the sac (bays); maw gun forward | maw lit, a glob's ring mark, jets, the curtain's gap |
 
 # 8. Sounds, in words, and the few words on screen
 
 | Boss | Sounds |
 |---|---|
-| Ironmaw | bow: hydraulics and a deep draw of air; furnace: a rising roar, then a wet crack; saw: a climbing shriek, a clang as it leaves, a whine that swells as it nears, a clank home |
+| Ironmaw | bow: hydraulics and a deep draw of air; furnace: a rising roar, then a wet crack; launcher: a short rising shriek, three flat clacks, the rack's ratchet |
 | Maelstrom | arms: heavy gears; orbs drawn in: a reversed rush ending in silence; lines: one low tone; beams: a flat heavy hum, no rise and fall |
 | Prism | facets ticking before a spread; thin lance: a glass note; thick: the same, an octave down; boost: two notes climbing, and a sour crack when broken |
 | Ovarch | each arrangement its own gulp (one; a quick five; a long rolling six; a swallow for the curtain); jets: a hiss |
 
-One comms line a fight each: "Its saws leave the arms. Watch for them coming back." / "It's drawing the orbs in. Beams next." / "The
+One comms line a fight each: "Blade launchers on both sides. They have to reload." / "It's drawing the orbs in. Beams next." / "The
 mirror ship only covers one at a time." / "Read the rings before they burst." The bar's phase notes: none new but `SPLIT`.
 
 # 9. Targeting, saves and pay
@@ -330,27 +358,33 @@ guide's entries for the four and their parts are rewritten. The release that car
 
 # 10. Tests
 
-- Each boss's fight and time tests as §2. The harness's good pilots learn: get out of the saw's curve and the bow's front; fly for
-  the beams' door; boost as a line stops; fly round or switch on the Guard; read the rings. A heedless pilot changes nothing.
+- Each boss's fight and time tests as §2. The harness's good pilots learn: get across a blade burst and out of the bow's front; fly
+  for the beams' door; boost as a line stops; fly round, switch, or wait out the Guard's vent; read the rings. A heedless pilot
+  changes nothing.
 - `tests/curvekit.js` `bossSoak` takes the Prism's apart share (now 60%) as hardening, not plain hull. No limit moves; if one fails,
   the boss's numbers change.
 - Line shot: follows, holds, never turns, hits once, a rock stops it. Arrangements: data only, never the same draw twice.
-- Saw: the arm empty while out; one hit a throw; home and locked; jammed out it coasts and returns; shot down the arm stays empty.
+- Launchers: three blades straight, none after a jam or a break; a blade hurts once, stops in a rock, fades at 420; no `saw` role,
+  catch or curve left.
+- Never force one way: **each of the six orders of the Prism's three** finishes within its time band, upgraded and stock (stock
+  under 150 s); **each playable ship, stock**, beats each of the four within 150 s; and a pilot who ignores every part still wins.
+- Maelstrom turrets: from 200,000 directions none is out of all their reach while they stand; in the built fight, from a shell of
+  points at 300, at least one has a clear line.
 - Maelstrom: 3, 6, 9 beams; every volley has a door and a ship on the door's way at boost is never hit; no well, zone or collapse
   left.
-- Prism: covers only the bracketed ship; uncovered while moving; 120 damage cancels the glow; lock again only with three alive; each
-  weapon of the table; a covering Guard does not take the bracket.
+- Prism: covers only the bracketed ship; uncovered while moving and venting; the mirror breaks under any gun; 120 damage cancels the
+  glow; lock again only with three alive; each weapon of the table; a covering Guard does not take the bracket.
 - Ovarch: never more than 24 globs or 64 puffs, over six seeds. `gpuframe` with a full arrangement, under 12 ms; step tests
   unchanged.
 - New sounds go in `tests/tools/soundcatalogue.js`.
 
 # 11. What was not flown
 
-No person has played any of it. Flown: beam layouts and line shots against the sim's own flight; the thrown saw's size, damage,
-reach and cadence through the Ironmaw's fight test (as a thrown blade: not the empty arm, the shoot-down or the one-at-a-time wait);
-the Maelstrom and Prism times as above (their arms' moving solids, the Guard's flight and the lock-together were not); the acid's
-GPU cost. **Not flown:** the Maelstrom's and Prism's damage bands, the orbs, the Splinter, the boosted shot, the arrangements, the
-bow cycle.
+No person has played any of it. Flown: beam layouts and line shots against the sim's own flight; straight blade bursts through the
+Ironmaw's fight test; the Maelstrom and Prism times (the Prism's six orders with a stand-in for the Guard); the acid's GPU cost.
+**Not flown:** the launchers' spin-up, swivel and breaking; the Maelstrom's and Prism's damage bands; its turrets' new mounts; the
+arms' moving solids; the orbs, the Splinter, the boosted shot, the Guard's flight, the lock-together, the arrangements, the bow
+cycle; any stock ship but the Wayfarer.
 
 # 12. Build, in small PRs
 
@@ -361,8 +395,8 @@ After the Arsenal and the Carrier. Keep `world.js` edits small; rules live in th
 | 1 | Line shot and arrangements (skip what the Ghost built) | **yes**, a few lines |
 | 2 | Ovarch arrangements, rings, jets; sweep removed | **yes** |
 | 3 | Ovarch's new hull | no |
-| 4 | Ironmaw's new hull, bow and arms still | no |
-| 5 | Ironmaw: thrown saw (`src/sim/thrownsaw.js`), bow cycle, molten look | **yes** |
+| 4 | Ironmaw's new hull, bow still (the saws drawn until PR 5) | no |
+| 5 | Ironmaw: launchers and straight blades, bow cycle, molten look; saws and the return removed | **yes** |
 | 6 | Maelstrom's new hull, arms that open (solids that move, as the capital doors do) | **yes**, a few lines |
 | 7 | Maelstrom: beams, orbs, the breath; pull, horizon, collapse removed | **yes**, mostly deletion |
 | 8 | The Prism's four hulls | no |
