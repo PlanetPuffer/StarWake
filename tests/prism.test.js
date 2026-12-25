@@ -19,7 +19,7 @@ import { encounterVariants } from '../src/sim/encountervariants.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
-const HULL = 1700; // its hull
+const HULL = 1620; // its hull
 const Y = new Vector3(0, 1, 0);
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const nose = (ship) => new Vector3(0, 0, -1).applyQuaternion(ship.flight.quaternion);

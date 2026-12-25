@@ -347,7 +347,7 @@ export const ROLE_STATS = {
   // most `glide.most` seconds.
   // A prism shatters, in a phase that `shatters`, into a ship of each role of `into` (see shatter.js for the rule).
   prism: {
-    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.044, free: 0,
+    class: 'structure', big: true, hull: 1620, shield: 0, fireInterval: Infinity, knee: 0.0425, free: 0,
     shatter: Object.freeze({ into: Object.freeze(['lancer', 'guard', 'splinter']), fuse: 20, whole: 8, meet: 6, line: 0.06, kick: 30 }),
     arrives: Object.freeze({ near: 670, far: 920, room: 210 }), // the whole of it in view
     glide: Object.freeze({ round: Math.PI / 3, speed: 70, most: 12 }),
