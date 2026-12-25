@@ -25,7 +25,7 @@ const ABANDONED = Object.freeze(['defences', 'decks']);
 /** The floor: however badly it was hurt, a broken part's own guns, bays or engines enter a battle at this share of their hull. */
 export const PART_FLOOR = 0.75;
 /** The share of hit points the first improvement of its engines adds to each of its working parts; not to its hull bar, which decides a battle (a tenth there won an average pilot 24 more in a hundred). */
-export const TOUGHER = 0.1;
+export const TOUGHER = 0.05;
 /**
  * A squadron card holds your side's capital with these odds, by its role: a defence of your own space more often than
  * an attack into the rival's (it holds your line; an attack goes out ahead of it). With the line in the middle about

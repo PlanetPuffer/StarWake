@@ -24,10 +24,10 @@ const TURN = 0.2, SLIDE = 120, SLIDE_RATE = 20;
 export const PLATFORM_POSTS = Object.freeze([1, -1].map((s) => Object.freeze([s * 245, 118, 0])));
 /** What one takes before it breaks. */
 export const PLATFORM_HULL = 40;
-/** What a bolt of its guns does; the ship's own cover guns' do 6. */
+/** What a bolt of its guns does; the ship's own cover guns' do 6, four times as often. It is that they hit at all that helps: a ship hit goes on mending no shield. */
 export const PLATFORM_DAMAGE = 1;
 /** Its two guns, over its deck and under it, each a turret of the ship's (see the world's stepCover)… */
-export const PLATFORM_GUNS = Object.freeze({ reach: 350, every: 1.8, damage: PLATFORM_DAMAGE });
+export const PLATFORM_GUNS = Object.freeze({ reach: 350, every: 3.6, damage: PLATFORM_DAMAGE });
 const GUN_UP = 16;         // …its bolts leaving this far over the deck
 const KICK = 0.15;         // seconds a barrel runs back as it fires
 
@@ -38,7 +38,7 @@ const FROM = 0.15;         // from this share of the way out
 /** Where its launchers of decoys stand on each design, a pair at each of `zs` on the roof `y` high (drawn by render/capitallook.js). */
 export const LAUNCHERS = Object.freeze({ meridian: { x: 38, y: 50, zs: [-34, 34] }, bastion: { x: 40, y: 64, zs: [-62, 58] } });
 /** It throws decoys this many times a battle, so many at once… */
-export const DECOY_THROWS = 3;
+export const DECOY_THROWS = 2;
 export const DECOYS = 3;
 /** …when a bomber comes this near the part it goes for, and not again for so long. */
 export const DECOY_NEAR = 450;

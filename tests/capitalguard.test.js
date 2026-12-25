@@ -150,7 +150,7 @@ test('its platforms fire on an enemy that comes near one, look at it, and cease 
     const e = sim.spawnEnemy('dart', hullPoint({ flight: g.flight }, new Vector3(0, off, 0), new Vector3()), undefined, 5, { side: 'hegemony' });
     e.arrival = 0;
     let shots = 0;
-    for (let i = 0; i < 6 / DT; i++) {
+    for (let i = 0; i < 12 / DT; i++) {
       e.flight.position.copy(hullPoint({ flight: g.flight }, new Vector3(0, off, 0), new Vector3()));
       e.flight.velocity.set(0, 0, 0);
       e.dmg.hull = e.dmg.hullMax;

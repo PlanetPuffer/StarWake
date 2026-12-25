@@ -22,7 +22,7 @@ test("a battle opens with a broken part's own at three quarters of their hull, t
   }
 });
 
-test("its engines improved, every working part of it has a tenth more hit points, its hull bar no more; none while they are broken, and not the rival's", () => {
+test("its engines improved, every working part of it has more hit points, its hull bar no more; none while they are broken, and not the rival's", () => {
   const more = 1 + TOUGHER, near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * b, `${what}: ${a}, not ${b}`);
   for (const side of ['compact', 'hegemony']) {
     const open = (over) => { const sim = battleSector({ side, rival: side === 'compact' ? 'hegemony' : 'compact', ...over }); fly(sim, 2 * DT); return capitalsOf(sim); };

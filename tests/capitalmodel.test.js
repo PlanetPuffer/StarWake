@@ -53,7 +53,7 @@ test('improvements: the first on offer, the second once a war is won for that si
   for (const [id, first, second] of [
     ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a third.'],
     ['defences', 'Two shield plates stand out beside it and stop enemy fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
-    ['engines', 'Its guns, shields, bays and engines have a tenth more hit points in a battle.', 'It throws decoys that draw bombers off, three times a battle.'],
+    ['engines', 'Its guns, shields, bays and engines have a twentieth more hit points in a battle.', 'It throws decoys that draw bombers off, twice a battle.'],
     ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
   ]) {
     assert.deepEqual([chosen(id, 0).line, chosen(id, 0).improve], [first, { price: 5000, afford: true, locked: false }]);
@@ -61,7 +61,7 @@ test('improvements: the first on offer, the second once a war is won for that si
     assert.deepEqual([chosen(id, 1, won).line, chosen(id, 1, won).then, chosen(id, 1, won).improve], [second, null, { price: 10000, afford: true, locked: false }]);
     assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [second, first, null]);
   }
-  assert.deepEqual([TOUGHER, DECOY_THROWS], [0.1, 3], 'the tenth and the three they speak of');
+  assert.deepEqual([TOUGHER, DECOY_THROWS], [0.05, 2], 'the twentieth and the two they speak of');
   assert.equal(chosen('bays', 0, { credits: 4999 }).improve.afford, false);
   assert.deepEqual(capitalTab(flying('compact', [], 0, { bays: 1, decks: 2 }), null).parts.map((p) => [p.state, p.level]), [['Improved once', 1], ['Whole', 0], ['Whole', 0], ['Finished', 2]]);
 });
