@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
-import { MISSILE_URGENT, incomingMissiles, lockWarning, missileWarning } from '../src/ui/hud.js';
+import { HUNTER_NAMED, MISSILE_URGENT, incomingMissiles, lockWarning, missileWarning, named } from '../src/ui/hud.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 /** A point `d` ahead of the player (behind, for a negative `d`), `side` to its right. */
@@ -178,3 +178,15 @@ test("a swarm's missiles and a frigate's pair all warn", () => {
   }
   assert.equal(pair, f.plan.guns.length, "the frigate's launcher pair");
 });
+
+test("an arsenal's missile or torpedo is named only when about to hit; any other missile from the start", () => {
+  const at = (missile, eta) => ({ missile: { kind: 'missile', ...missile }, eta });
+  for (const hunter of [{ ribbon: true }, { torpedo: true }]) {
+    assert.equal(missileWarning(named([at(hunter, HUNTER_NAMED + 0.1), at(hunter, Infinity)])), '');
+    assert.equal(missileWarning(named([at(hunter, 1.5), at(hunter, 4)])), 'MISSILE 1.5s');
+  }
+  assert.equal(missileWarning(named([at({ ribbon: true }, 5), at({}, 6)])), 'MISSILE 6.0s');
+  const other = [at({}, 6)];
+  assert.equal(named(other), other);
+});
+
