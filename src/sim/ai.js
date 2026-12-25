@@ -316,6 +316,7 @@ export const ROLE_STATS = {
   },
   stormcoil: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   speargun: { class: 'structure', big: true, hull: 80, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  stormrod: { class: 'structure', moored: true, hull: 45, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // one of its walls', which flies as the wall has it (stormwall.js)
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
   // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
   ovarch: {
@@ -3200,7 +3201,7 @@ const BEHAVIOURS = {
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
-  stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD,
+  stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
   ironmaw, capacitor: () => HOLD, pulser, saw, gear: () => HOLD,
   maelstrom, clamp: () => HOLD,
