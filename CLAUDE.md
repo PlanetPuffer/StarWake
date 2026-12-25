@@ -75,6 +75,8 @@ when the way of working changes (edit it in a PR like any other file).
   lands, for a pilot who dodges the rest). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
+- `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
+  off a pilot a minute by phase, from many starts, for a change to its round or its numbers (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
   moves and what its lance and batteries do, phase by phase (time side-on, speeds, degrees round you, hits, hull lost),
   and its track seen from above, for a change to how a boss flies (see that file).
@@ -116,6 +118,13 @@ when the way of working changes (edit it in a PR like any other file).
   each other, faces inside out, shapes with no area), and how light it reads, for every model in the game or a mockup's
   (`--from`: a module exporting `MODELS`, see `scripts/studio/check.js`). **Run it on any new or changed model.** A part
   meant to float or to pass into another is declared by name with why (`allow`).
+- `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
+  paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
+  `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
+- `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
+  new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
+  poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,
+  triangles, draws and flicker printed. See `docs/drawing.md`.
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
   `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.

@@ -55,7 +55,7 @@ import { createGroaning, windOn } from './audio/ambient.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
-import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, incomingMissiles } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -589,7 +589,8 @@ function frame(dt, alpha, interval = null) {
   const lock = p.alive && mode !== 'jump' ? enemyLock(sim) : null; // in the tunnel, what you left behind warns of nothing
   if (lock) audio.lockWarn(lock.progress);
   const incoming = mode !== 'jump' ? incomingMissiles(sim) : [];
-  if (incoming.length > 0) audio.missileWarn(incoming[0].urgent);
+  const [alarm] = alarming(incoming);
+  if (alarm) audio.missileWarn(alarm.urgent);
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
   if (mode === 'aboard') {
     const model = bayModel(run, sim, progress);

@@ -19,7 +19,7 @@ import { guardsNow } from '../src/sim/stages.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, ringfort: 4, stormfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -36,6 +36,7 @@ const DECK_NEAR = 200;          // …and off a dreadnought, whose hull is far l
 const FIRE_CONE = 0.998;        // …and fires with its nose this near its target (the cosine)
 const FLARE_NEAR = 160;         // it throws flares at a missile homing on it this close
 const ACE_LOADOUT = Object.freeze({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
+const STORM_ROOM = 450;         // the ace, this near a Storm Fort's middle, breaks away from its hull
 const JINK = 1.5;               // the ace, as a ringfort's shell leaves, turns off its line and boosts this long
 const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 const PREY = 350;               // the ace shoots an ovarch's running fins and eggs this close
@@ -277,6 +278,45 @@ function aceOnArsenal(sim, boss, mind) {
 }
 
 /**
+ * The ace against a Storm Fort (see PILOTS): a wire in it, it boosts away from the gun; as a dart leaves for it, and as
+ * a bolt's gas stops where it would be, it boosts square to its own motion; else it shoots a ball near it, then the
+ * nearest great coil, turning back to the ring NEAR its middle.
+ */
+function aceOnStorm(sim, boss, mind) {
+  const p = sim.player.flight, { spears, bolts } = boss.ai;
+  const mine = spears.find((s) => s.who === sim.player && s.mode === 'in');
+  if (mine) return controls(sim, { aimDir: p.position.clone().sub(mine.part.flight.position).normalize(), throttle: 1, boost: true });
+  const seen = (mind.seen ??= new Set());
+  const jink = (what, line, time) => {
+    if (seen.has(what)) return;
+    seen.add(what);
+    const square = p.velocity.clone().cross(line).normalize();
+    const out = p.position.clone().sub(boss.flight.position);
+    const side = out.length() < STORM_ROOM ? out : mind.jink; // off its hull when near it, else the same side as its last
+    mind.jink = side?.dot(square) < 0 ? square.negate() : square;
+    mind.until = sim.time + time;
+  };
+  for (const s of spears) if (s.who === sim.player && s.mode === 'fly') jink(s, s.vel, 1);
+  for (const b of bolts) if (b.who === sim.player && b.t >= -b.hold && b.t < 0) jink(b, b.mark.clone().sub(b.from), b.hold);
+  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
+  const forward = forwardOf(p.quaternion, new Vector3());
+  const shoot = (pos, vel) => {
+    const aim = leadTarget(p.position, pos, vel.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? pos.clone();
+    const aimDir = aim.sub(p.position).normalize();
+    return { aimDir, fire: forward.angleTo(aimDir) < AIMED };
+  };
+  let ball = null, near = PREY;
+  sim.ordnance.forEachActive((o) => {
+    const d = o.ball && o.target === sim.player ? o.pos.distanceTo(p.position) : Infinity;
+    if (d < near) [ball, near] = [o, d];
+  });
+  if (ball) return controls(sim, { ...shoot(ball.pos, ball.vel), throttle: 0 });
+  const coil = guardsNow(boss).sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
+  if (!coil || p.position.distanceTo(boss.flight.position) < NEAR + 50) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  return controls(sim, { ...shoot(coil.flight.position, coil.flight.velocity), throttle: 1 });
+}
+
+/**
  * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
  * flies (merged over the stock one):
  * - the strafer circles at cruise (the boss's ring: RINGS, else RING), never shooting, never reacting to anything;
@@ -300,7 +340,7 @@ function aceOnArsenal(sim, boss, mind) {
  *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
  *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest
  *   bank, turning back to the ring NEAR the hull.
- *   Against a maelstrom: see aceOnMaelstrom.
+ *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm.
  */
 const PILOTS = {
   strafer: {
@@ -326,6 +366,7 @@ const PILOTS = {
       if (boss.role === 'ovarch') return aceOnOvarch(sim, boss, mind);
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
       if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss);
+      if (boss.role === 'stormfort') return aceOnStorm(sim, boss, mind);
       const p = sim.player.flight, modules = [missileClose(sim)];
       const beam = chargingBeam(boss);
       if (beam) {

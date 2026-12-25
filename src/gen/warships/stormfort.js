@@ -3,6 +3,7 @@
 // that a ship can fly. `STORMFORT` is its design, as render/warship.js builds it and as the sim may read it: places and
 // sizes in the world's units in its own frame, forward -z, up +y. `draw(k, rig)` draws it, in the ship kit's units, a
 // section at a time. What the sim flies is planned from the same places (`stormfortPlan`).
+import { capacitorBank } from '../shipkit/shelf.js';
 import { Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { hash } from './fittings.js';
@@ -49,9 +50,11 @@ export const CRADLES = THIRDS.flatMap((third) => SIDES.flatMap((up) => SIDES.map
   return { third, p: spun(mix(2.45 * up, OUT + 3.25, 0), turnOf(third)), n: spun(n.map((v) => v / k), turnOf(third)), ahead: spun(mix(0, (-0.5 * s) / slope, s / slope), turnOf(third)) };
 })));
 /** How high a rod lies over its cradle's foot, and how far its masts' hinges are from its middle, in the kit's units. */
-const LIE = 1.05, HINGE = 0.42;
+export const LIE = 1.05, HINGE = 0.42;
 
 const up = (p, n, d) => p.map((v, i) => v + n[i] * d);
+/** Where its lightning leaves it, in the world's units: a great coil's head, this far out from the middle of the part the sim has there, and the head of the coil on its spire. */
+export const COIL_HEAD = (COIL.head - COIL.middle) * GREAT[0].s * UNIT, SPIRE_HEAD = Object.freeze(world(up(SPIRE.p, SPIRE.n, COIL.head * SPIRE.s)));
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
 /**
  * What works or can be shot off it, in the order the sim has a part at each (a great coil, a spear gun), then what only
@@ -149,14 +152,10 @@ function bastion(k, rig, t) {
   }
 }
 
-/** Cans of a capacitor bank on the deck `x` up, in three rows, a bus bar over each, and the cables that go off to the coils. */
+/** A capacitor bank on the deck `x` up, on side `s`, and the cables that go off from it to the coils. */
 function bank(k, up_, s) {
-  const x = DECK + 0.05, d = 0.62, z0 = s > 0 ? 1.55 : -1.55 - 2 * d, at = (h, i, j) => [up_ * (x + h), -0.7 + i * d, z0 + j * d];
-  k.box([0.3, 3 * d + 0.1, 3 * d + 0.1], at(0, 1, 1), { paint: 'dark', both: false, cut: 0 });
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 3; j++) k.rod(at(0, i, j), at(0.82, i, j), 0.24, { seg: 7, paint: 'metal' });
-    k.rod(at(0.9, i, -0.3), at(0.9, i, 2.3), 0.08, { seg: 4, paint: 'accent' });
-  }
+  const x = DECK + 0.05, d = 0.62;
+  capacitorBank(k, { x, y: -0.7, z: s > 0 ? 1.55 : -1.55 - 2 * d, up: up_, d });
   for (const c of [0, 0.5]) { cable(k, [up_ * (x + 0.9), 0.2 - c, s * 2.2], [up_ * (x + 2.2), 2.7, s * (0.35 + c * 0.4)], 0.5, [-up_, 0, 0]); cable(k, [up_ * (x + 0.9), 0.1 - c, s * 2.9], [up_ * (x + 1.5), -0.3 + c * 0.4, s * 3.9], 0.3, [-up_, 0, 0], { r: 0.08 }); }
 }
 
@@ -321,7 +320,7 @@ function spearGun(k, rig, name, { p, n, ahead }) {
   }));
 }
 /** A dart, its point toward -z, its middle at 0: a shaft, a head with four barbs swept back, a glazed collar where the wire is made fast. */
-function dart(k) {
+export function dart(k) {
   k.rod([0, 0, 0.45], [0, 0, -0.42], 0.06, { seg: 6, paint: 'metal' });
   k.rod([0, 0, -0.4], [0, 0, -0.86], 0.14, { r1: 0.008, seg: 6, paint: 'patch' });
   for (let i = 0; i < 4; i++) { const a = (i * TAU) / 4 + 0.785, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.07, y * 0.07, -0.56], [x * 0.2, y * 0.2, -0.14], 0.045, { r1: 0.012, seg: 4, paint: 'metal' }); }
@@ -339,7 +338,7 @@ function cradle(k) {
   for (const x of SIDES) k.rod([x * 0.6, 0.55, 2.7], [x * 0.72, 0.55, 2.7], 0.62, { seg: 9, paint: 'patch' });
 }
 /** Half a rod's mast, from its hinge at 0 up +y: an open lattice drawn to a point, horned at two heights and its tip for the wires. */
-function mast(k) {
+export function mast(k) {
   upright(k, () => {
     const leg = (i, z) => { const a = ((i % 3) * TAU) / 3, r = 0.16 + 0.4 * (1 - Math.abs(z) / 4.7) ** 1.2; return [Math.cos(a) * r, Math.sin(a) * r, z]; }, rungs = [0.1, 2.5, 4.7];
     for (let n = 0; n < rungs.length - 1; n++) for (let i = 0; i < 3; i++) { k.rod(leg(i, rungs[n]), leg(i, rungs[n + 1]), 0.085, { seg: 4, paint: 'patch' }); k.rod(leg(i, rungs[n]), leg(i + 1, rungs[n + 1]), 0.045, { seg: 3, paint: 'metal' }); }
@@ -350,7 +349,7 @@ function mast(k) {
   });
 }
 /** A rod's middle, that carries both masts: a block with a cable's eye behind it and three motors that push it toward -z. */
-function rodBlock(k) {
+export function rodBlock(k) {
   k.drum([0, 0], [[-0.62, 0.3, 0.42, 'dark'], [-0.4, 0.5, 0.62, 'body'], [0.55, 0.5, 0.62, 'dark'], [0.8, 0.3, 0.42, 'dark']], { ring: 'square', both: false });
   for (const [x, y] of [[0, 0.98], [0.86, -0.5], [-0.86, -0.5]]) {
     k.rod([x * 0.4, y * 0.4, 0.4], [x, y, 0.6], 0.1, { seg: 4, paint: 'patch' });

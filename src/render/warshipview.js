@@ -181,7 +181,7 @@ export function createWarshipViews(group) {
         }
         if (v.reload) doorPose(host.ai.doors, null, v.reload);
         for (const { worn } = WARSHIPS[host.role]; v.worn < worn.length && share <= worn[v.worn][1]; v.worn++) ship.hurt(worn[v.worn][0]);
-        WARSHIPS[host.role].pose?.(ship.fittings, v.rows);
+        WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host);
         ship.pose();
         ship.update(dt);
         fires.push(...ship.fires);

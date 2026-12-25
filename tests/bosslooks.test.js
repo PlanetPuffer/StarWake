@@ -48,7 +48,7 @@ test('every part of either boss is a kit ship, and what other bosses carry too i
     assert.ok(isKitPlan(p.plan, p.host), `${role}: ${p.role}`);
     assert.ok(BOSS_PARTS[role].includes(p.drawn), `${role}: ${p.drawn} is not built ahead`);
   }
-  for (const [role, host] of [['turret', 'carrier'], ['turret', 'maelstrom'], ['vent', 'dreadnought']]) assert.ok(!isKitPlan(planShip(createRng(1), role), host), `a ${host}'s ${role}`);
+  for (const [role, host] of [['turret', 'maelstrom'], ['vent', 'dreadnought']]) assert.ok(!isKitPlan(planShip(createRng(1), role), host), `a ${host}'s ${role}`);
 });
 
 test('each part is one draw, or two with engines; the whole of it inside its triangles, near and far', () => {

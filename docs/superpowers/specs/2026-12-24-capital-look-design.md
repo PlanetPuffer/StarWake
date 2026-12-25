@@ -21,6 +21,19 @@ Three times a reviewer was shown unnamed pictures and told nothing (they were AI
 before the final touches, put the Talon first of five, the Axe second, the Lyre third, the Anvil fourth and the Hive-ark last,
 and chose the Talon and the Axe of each pair.
 
+# The main batteries aim up *(Owner, 2026-12-25)*
+
+*(Owner)* "They need to be able to aim up in the design. But since we are redesigning the capital ship later, it doesn't
+matter rn right?" Today's lift 14 degrees at most (`2026-12-23-main-batteries-design.md`), and stay so until these ships
+are built. On the Talon and the Axe it is a requirement:
+
+- their main batteries lift high, to about 75 degrees;
+- each mount has room behind its breech for that;
+- the mounts are placed so that above, below and both sides are covered;
+- the lit lanes that warn of a broadside follow the raised barrels.
+
+The guns themselves are the turret family's heavy one (`src/gen/shipkit/guns.js`), which knows no hull.
+
 # The shapes *(Proposal)*
 
 | | What it is | For | Against |

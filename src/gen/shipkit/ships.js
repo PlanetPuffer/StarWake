@@ -6,6 +6,7 @@
 // where its own motion stands with nothing flying it (0 if not given); `mouthAt(act)`: where its right gun's mouth is, if
 // that motion moves it; `clear`: further places no flesh is to grow ({ at, u } each, as a seat).
 
+import { foldingArm } from './shelf.js';
 import { grafter } from './grafter.js';
 import { switchblade } from './switchblade.js';
 
@@ -309,19 +310,19 @@ function tendership(k) {
   });
   // The crane: a turntable aft of the cab, two booms and a claw, folded along the frame.
   k.drum([0, 0], [[0.46, 0.24, 0.24, 'accent'], [0.62, 0.24, 0.24, 'dark'], [0.62, 0.001, 0.001, 'dark']], { seg: 12, stand: [0, -0.12], both: false });
-  k.move([0, 0.72, -0.12], (s) => ({ turn: [-0.75 * s.act, 0.35 * s.act * Math.sin((s.time ?? 0) * 2.2), 0] }), () => {
-    k.box([0.24, 0.26, 0.3], [0, 0.74, -0.12], { paint: 'dark', both: false });
-    k.box([0.15, 0.17, 1.86], [0, 0.78, 0.8], { paint: 'accent', both: false, tail: [0.75, 0.75] });
-    k.detail(() => k.rod([0, 0.9, 0.02], [0, 0.88, 1.0], 0.035, { paint: 'metal' }));
-    k.move([0, 0.8, 1.72], (s) => ({ turn: [1.15 * s.act, 0, 0] }), () => {
-      k.box([0.24, 0.14, 0.2], [0, 0.86, 1.72], { paint: 'dark', both: false });
-      k.box([0.11, 0.12, 1.3], [0, 0.96, 1.12], { paint: 'body', both: false, nose: [0.8, 0.8] });
-      k.move([0, 0.96, 0.5], (s) => ({ turn: [0.8 * s.act, 0, 0] }), () => {
-        k.box([0.17, 0.12, 0.14], [0, 0.96, 0.46], { paint: 'dark', both: false });
-        k.rod([0.05, 0.96, 0.42], [0.09, 0.96, 0.16], 0.03, { paint: 'metal', both: true, r1: 0.015 });
-      });
-    });
-  });
+  foldingArm(k, [{
+    at: [0, 0.72, -0.12], pose: (s) => ({ turn: [-0.75 * s.act, 0.35 * s.act * Math.sin((s.time ?? 0) * 2.2), 0] }), knuckle: [[0.24, 0.26, 0.3], [0, 0.74, -0.12]],
+    draw: () => {
+      k.box([0.15, 0.17, 1.86], [0, 0.78, 0.8], { paint: 'accent', both: false, tail: [0.75, 0.75] });
+      k.detail(() => k.rod([0, 0.9, 0.02], [0, 0.88, 1.0], 0.035, { paint: 'metal' }));
+    },
+  }, {
+    at: [0, 0.8, 1.72], pose: (s) => ({ turn: [1.15 * s.act, 0, 0] }), knuckle: [[0.24, 0.14, 0.2], [0, 0.86, 1.72]],
+    draw: () => k.box([0.11, 0.12, 1.3], [0, 0.96, 1.12], { paint: 'body', both: false, nose: [0.8, 0.8] }),
+  }, {
+    at: [0, 0.96, 0.5], pose: (s) => ({ turn: [0.8 * s.act, 0, 0] }), knuckle: [[0.17, 0.12, 0.14], [0, 0.96, 0.46]],
+    draw: () => k.rod([0.05, 0.96, 0.42], [0.09, 0.96, 0.16], 0.03, { paint: 'metal', both: true, r1: 0.015 }), // its claw
+  }]);
   return {
     band: { z: -1.45, len: 1.0 },
     bar: (n) => k.box(BAR, [-0.36, 1.3, -1.64 + n * 0.12], { paint: 'bar', both: false, cut: 0 }),

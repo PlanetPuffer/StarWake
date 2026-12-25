@@ -3,13 +3,13 @@
 // surface has no way out but its targets).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Color, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { BIOMES } from '../src/gen/terrain.js';
 import { CONVOYS, ROAD_STEP, convoyKind } from '../src/gen/convoys.js';
 import { groundRole } from '../src/gen/sites.js';
 import { inRun, flatDist, high, settle } from './simkit.js';
 import { SURFACE_BONUS } from '../src/sim/world.js';
-import { BROOD_PAINTS } from '../src/gen/palettes.js';
+import { BROOD_PAINTS, DEFENCE_PAINTS } from '../src/gen/palettes.js';
 
 const SECTOR = 9;
 /** A run's surface of `biome` at `sector` with a convoy: the first seed from `from` whose roll and road come up. */
@@ -191,8 +191,7 @@ test('an escape as the last target finishes the objective with its cost taken', 
   assert.deepEqual([done.deduction, done.bonus], [Math.round(full / total), full - Math.round(full / total)]);
 });
 
-test('a column and its gun wear one dark paint that is clearly a colour, never black or grey; a brood keeps its flesh', () => {
-  const hsl = (hex) => new Color(hex).getHSL({}, 'srgb'); // as painted
+test('a column and its gun wear the paint of who holds the ground, as its defences do; a brood keeps its flesh', () => {
   for (const biome of ['rocky', 'desert', 'city', 'alien']) {
     const sim = convoyRun(biome), { ships, gun } = sim.convoy;
     const bodies = new Set([...ships, gun].map((e) => e.palette.body));
@@ -202,9 +201,7 @@ test('a column and its gun wear one dark paint that is clearly a colour, never b
       continue;
     }
     assert.equal(bodies.size, 1, `${biome}: one paint for the column`);
-    const { s, l } = hsl([...bodies][0]);
-    assert.ok(s >= 0.245 && s <= 0.405 && l >= 0.32 && l <= 0.45, `${biome}: body s ${s.toFixed(2)} l ${l.toFixed(2)}`);
-    assert.ok(hsl(ships[0].palette.accent).l > 0.5, `${biome}: no light trim`);
+    assert.equal([...bodies][0], DEFENCE_PAINTS.rogue.body, biome); // (no one's space)
   }
 });
 

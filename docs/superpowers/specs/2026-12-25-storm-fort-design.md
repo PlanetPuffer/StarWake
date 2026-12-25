@@ -28,30 +28,38 @@ and you know where it will strike.
 
 | Attack | At | What you see, then what lands | How to beat it |
 |---|---|---|---|
-| **Spear** | whoever is near or hurting it | A gun swings onto you and glints ≈0.7 s, then a dart on a wire: a jolt of ≈8, then ≈3 s of shocks (≈12 in all). It reaches ≈370. You keep full control | Sidestep, pull until the wire snaps, or shoot the gun |
-| **Bolt** | the same, mostly you | A coil lights and lays a jet of gas that follows you ≈0.9 s, holds still ≈0.75 s, then lightning runs down it: ≈17. It reaches ≈1,100 | Move off it once it holds still |
+| **Spear** | whoever is near or hurting it | A gun swings onto you and glints ≈0.7 s, then a dart on a wire: a jolt of ≈8, then ≈3 s of shocks (≈12 in all). It reaches ≈370, and flies faster each phase (300, 370, 420 u/s). You keep full control | Sidestep, pull until the wire snaps, or shoot the gun |
+| **Bolt** | the same, mostly you | A coil lights and lays a jet of gas that follows you ≈0.9 s, holds still (0.85 s, 0.7 and 0.6 by phase), then lightning runs down it: ≈17. It reaches ≈1,100 | Move off it once it holds still |
 | **Ball lightning** | anyone | Two slow balls (≈78 u/s) drift after a ship and burst in short arcs: ≈12 | Any weapon breaks one; or outrun it |
-| **Wall** | ahead of whoever hurts it most | Four rods leave their cradles one after another, strung on one cable, fly out ahead of you, brake, open, and spread their wires. About 4 s later current runs out along it, and it stands live ≈8 s: ≈22 to cross | Round, over, under, or shoot: break a rod and all beyond it is dead |
-| **Surge ring** | everyone | The ring spins up ≈3 s, then flings glowing gas off its rim, lightning in its front: ≈26 and a shove | Go over or under it; behind the front it is harmless |
+| **Wall** | ahead of whoever it is for | Four rods leave their cradles one after another, strung on one cable, fly out ahead of you, brake, open, and spread their wires. About 4.5 s after the first left, current runs out along it, and it stands live ≈8 s: ≈22 to cross | Round, over, under, or shoot: break a rod and all beyond it is dead |
+| **Surge ring** | everyone | The ring spins up ≈3 s, then flings glowing gas off its rim, lightning in its front, level with the ring and spreading up and down as it goes: ≈26 and a shove | Go over or under it; behind the front it is harmless |
 | **Arcs** (inside) | whoever is in the lane | A coil of the keep and one of the ring glow ≈0.9 s, then an arc jumps between them: ≈11 | Leave that part of the lane |
 | **Pulse** (inside) | everyone inside | The furnace swells ≈1.6 s, then throws everyone out: ≈12 | Be behind a bridge's far side or ride it out of a gate |
 
 **A squadmate** is hit by all of it as you are: the same dart, shocks, bolt, balls, wall and surge, at the damage a boss does a
-squadmate anywhere. One in four of its spears, bolts and pairs of balls is meant for one, picked by `src/sim/bossquarry.js` (near it, or
-hurting it), and the glint and the gas point at whoever is meant. *(Ruling)* A wall goes to whoever hurts it most, you or a mate.
+squadmate anywhere. One in four of its spears, bolts, pairs of balls and walls is meant for one, picked by `src/sim/bossquarry.js` (near it, or
+hurting it), and the glint and the gas point at whoever is meant.
 
 ## The rounds
 
-Seconds into a round, which then starts again. "Mate": a squadmate if there is one, else you.
+Seconds into a round, which then starts again. Each is for you, or one in four for a squadmate; theirs is over and above yours, which
+comes a second after (`bossquarry.js`).
 
 | Hull left | Round | Spears | Bolts | Balls | Wall starts | Surge |
 |---|---|---|---|---|---|---|
-| All to 2/3 | 14 s | 0, 4.6 (mate), 9.2 | 2.4, 7, 11.6 | two at 5.5 | none | none |
-| 2/3 to 1/3 | 18 s | 0, 13.4, 15.6 (mate) | 2.4, 6.8 (mate), 9, 11.2, 17.8 | two at 14.5 | 4.6 | none |
-| Under 1/3 | 22 s | 0, 11.2, 13.4 (mate) | 2.2, 6.6 (mate), 8.8, 15.6 | two at 12.3 | 4.4 | 17.8 |
+| All to 2/3 | 16 s | 0, 8 | 2.5, 10.6, 13.2 | two at 5.1 | none | none |
+| 2/3 to 1/3 | 18 s | 0, 7, 12.6 | 2.4, 9.2, 11.2, 16 | two at 14 | 5 | none |
+| Under 1/3 | 20.6 s | 0, 7, 13.2, each time two darts 0.6 s apart, from two guns | 2.2, 9.2, 11.2, 16.2, that at 11.2 with a second 0.9 s after it | two at 14.6 | 5.4 | 17.9 |
 
-- One dart in a ship at a time. No wall for a ship with a dart in it, nor while a surge is on its way. Nothing else is thrown while
-  the ring spins up. Broken guns and coils drop out, and the rest keep the beat.
+*(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
+spears are over five apart. Where no wire can reach you, or with one still in you, a spear's turn is a bolt: staying far off is no rest.
+
+- One dart in a ship at a time, but for the last phase's pairs. No wall for a ship with a dart in it, nor while a surge is on its way. Nothing else is thrown while
+  the ring spins up, and its walls let go. *(Ruling)* A wall that has no ship to stop (one with a dart in it, out of reach, or going nowhere) is a bolt. Broken guns and coils drop out, and the rest keep the beat.
+- *(Ruling)* Shooting pays at once. With the spear gun nearest you gone, its darts drop out of the round. A coil shot away before its bolt strikes
+  takes the bolt with it. With one coil left there are no second bolts; with none, bolts come from the spire on the keep.
+- *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it at the speed it flies. Every rod stands clear of the fort's hull. Four rods of 45 hull; a
+  bastion's cradles take 20 s to fill, and with all three empty there is no wall.
 - *(Ruling)* Its attacks on a ship inside are the arcs and the pulse, in place of the bolts, walls and balls, which are for outside.
 
 # 3. Every way to win
@@ -120,3 +128,25 @@ Each is green alone, and **no run meets it until the last**; the Ringfort stays 
 Weight 0 in `BOSS_DRAW`: Tab+T brings it in. 87,000 triangles in the two draws a warship takes; a frame of it costs less than the
 Dreadnought's on High (6.3 ms against 6.6, whole; 6.5 against 6.9, every wound burning).
 *(Ruling)* 450 across rather than the pictures' 420, counting the bastions' points.
+
+**2. Spears, bolts and balls** (`storm-fort-attacks`). `src/sim/stormfortfight.js` keeps the round and moves what is in the air, `world.js` lends it the
+world (`stormIo`), `src/render/stormlight.js` draws it: one draw, whose buffers are made once. A rock in the way stops a dart and a bolt.
+The balls are missiles, so flares, decoys and any gun work on them; they are marked at the screen's edge, but the MISSILE words and tone
+leave them out. There is no Reduce flashing setting in the game yet: the browser's "reduce motion" stands for it.
+A frame with two bolts striking, two on their way, two darts in you and four balls: 6.3 ms on High, the Dreadnought's 6.4.
+
+**3. Walls and the surge** (`storm-fort-walls`). `src/sim/stormwall.js` has a wall's rules: where it is laid, the way each rod flies, its current,
+what crosses it. A rod is a ship (`stormrod`) any weapon breaks; it pays nothing. `src/render/stormwalls.js` draws both: their light is in the one draw, and
+a rod is three more, only while it is out of its cradle.
+The last phase's bolts were too much for one who never dodges and nothing to one who does. *(Ruling)* So it grows in what a dodger feels: darts fly
+faster, gas holds still for less, and the last phase sends its darts in pairs, in place of most of its second bolts.
+Hull and shield together lost a minute, phase by phase (`tests/tools/stormfight.mjs`, from 12 starts for the ace, 6 for the strafer):
+
+| | Sector 5 | Sector 8 | Sector 12 |
+|---|---|---|---|
+| One who always dodges (ace) | 89, 144, 168 | 71, 125, 164 | 80, 131, 204 |
+| One who never does (strafer) | 468, 658, 748 | 521, 732, 833 | 581, 817, 929 |
+| The Prism's last phase, never dodging | 685 | 763 | 851 |
+
+The ace's hull hardly falls (0 to 27 a minute): its shield mends between hits, as against the Maelstrom's and the Prism's first two phases.
+A frame of it on High: 6.7 ms with a wall live across the view, 7.6 with the surge's front at the camera, 5.9 of the empty stage.
