@@ -183,6 +183,22 @@ test('a shut bay your aim rests on is not picked and says SHUT; the hull you hel
   assert.equal(sim.player.target, bay, 'open, it is picked');
 });
 
+test('a beam\'s core is not seen through its shut bow, so nothing there says SHUT', () => {
+  const { sim, boss } = staged('dreadnought'), core = boss.parts.find((p) => p.role === 'core'), f = sim.player.flight;
+  const point = () => run(sim, 1, () => {
+    f.position.copy(core.flight.position).addScaledVector(new Vector3(1, 0, 0).applyQuaternion(boss.flight.quaternion), 300);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromUnitVectors(FORWARD, core.flight.position.clone().sub(f.position).normalize());
+    return controls(sim);
+  });
+  point();
+  assert.equal(sim.player.closed, null);
+  assert.notEqual(sim.player.target, core);
+  bringTo(sim, boss, 0.3);
+  point();
+  assert.equal(sim.player.target, core, 'bare, it is picked');
+});
+
 test('the bracket stays on a ship you hold in front of a shut bay', () => {
   const { sim, boss, second: [bay] } = staged('carrier');
   const f = sim.player.flight, out = bay.mount.up.clone().add(new Vector3(0, 0.6, 0)).normalize();

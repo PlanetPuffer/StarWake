@@ -6,6 +6,6 @@
 - **It is taken apart in three stages.** Break the armour on its flanks first. At 65% what is left of it falls away and
   the missile racks on its spine open; break them to stop the missiles. At 30% its bow falls off and its one beam comes out,
   with a weak spot between the beam's rings that takes half as much again.
-- **It breaks in three.** What you shoot off it falls away as real wreckage you can hit or hide behind for a while, and it dies in three
-  burning pieces.
+- **It breaks in three.** Its armour and its bow fall away as you break them, and it dies in three burning pieces, real
+  wreckage you can hit or hide behind for a while.
 - **It lasts longer**: about 40 seconds with a full kit in the first sectors, about 80 from sector 8.

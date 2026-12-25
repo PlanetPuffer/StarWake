@@ -1,8 +1,8 @@
 // The Dreadnought's fight (docs/superpowers/specs/2026-12-24-warship-bosses-design.md, §4): how it lies, its broadsides,
 // its racks and its beam. It flies a course round the player (course.js); with its beam not out it lies side-on to them,
 // a side to them that still has armour. Each side's great guns fire together, rolling from bow to stern: WARN of warning,
-// a lamp on each gun as its barrels swing after the player; at LOCK before the first shot the barrels stop, laid where
-// the player would be as the shells reach them, had they flown on as they were; then each gun fires GAP after the one
+// a lamp on each gun as its barrels swing after the player, each laid where they would be as its own shells reach them,
+// did they fly on as they are; at LOCK before the first shot the barrels stop; then each gun fires GAP after the one
 // before. So a turn made as the barrels stop is a turn out of every shell's way. Its racks throw missiles in its second
 // stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 // What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
@@ -30,8 +30,8 @@ const NEAR = 330;      // farther off than this, and in reach, it turns its side
 
 const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
 
-/** One side's guns: seconds until they warn again (`rest`), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), and how the player flew as they stopped; `turn` and `seen`: see ai.js readTurn. */
-const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
+/** One side's guns: seconds until they warn again (`rest`), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
+const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
 
 /** Its state for its broadsides, its right side's (+X) and its left's. */
 export const createBroadsides = () => ({ right: createBroadside(), left: createBroadside() });
@@ -69,8 +69,8 @@ function stepBroadside(b, ship, sim, dt, standing, { readTurn, target, visible }
     b.from = time + WARN;
     b.rest = everyOf(ship);
   }
-  if (time < b.from - LOCK) return warns;
-  b.locked = true;
+  b.locked = time >= b.from - LOCK;
+  b.at = time;
   b.pos.copy(t.position);
   b.vel.copy(t.velocity);
   b.bend.copy(b.turn);
@@ -83,23 +83,23 @@ const everyOf = (ship) => ship.form.parts.broadside.every + phaseOf(ship).reload
 /** Whether `at` is in gun `part`'s arc. */
 const bears = (part, at) => _to.copy(at).sub(part.flight.position).normalize().dot(part.mount.up) > part.mount.cone;
 
-/** Great gun `ship`'s controls: its barrels after the player until its side's stop, then laid for its own shells, each barrel's own way to where they will be, which it fires in its turn. */
+/** Great gun `ship`'s controls: its barrels after the player, and from its side's warning laid for its own shells, each barrel's own way to where they will be as those get there: up to its side's stop as they fly, then as they flew. It fires in its turn. */
 export function greatGun(ship, sim, dt, { FIRE, HOLD, boltSpeed, curveAhead, track }) {
   const b = broadsideOf(ship), host = ship.mount.host, { time } = sim;
-  if (!b.locked) {
+  if (b.from === Infinity) {
     track(ship, sim, dt);
     return HOLD;
   }
   const fires = b.from + GAP * ship.mount.order, into = time - fires, speed = boltSpeed(ship, sim);
   const muzzle = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _from), wait = Math.max(0, -into);
   let flies = b.pos.distanceTo(muzzle) / speed;
-  for (let k = 0; k < 2; k++) { // from where they were as the barrels stopped to where they will be as its shell gets there
-    curveAhead(b.pos, b.vel, b.bend, time + wait + flies - b.from + LOCK, _aim);
+  for (let k = 0; k < 2; k++) {
+    curveAhead(b.pos, b.vel, b.bend, time + wait + flies - b.at, _aim);
     flies = _aim.distanceTo(muzzle) / speed;
   }
   _aim.addScaledVector(host.flight.velocity, -flies - wait).sub(muzzle).normalize(); // a shell keeps the ship's own way, and so will the gun until it fires
   const off = turnPivot(ship, 0, _aim, dt);
-  return into >= 0 && into < SHELLS * SHELL_GAP && off < ON_AIM ? FIRE : HOLD;
+  return b.locked && into >= 0 && into < SHELLS * SHELL_GAP && off < ON_AIM ? FIRE : HOLD;
 }
 
 /** Its missile tubes whose racks stand, by their places in its plan's `guns`. */

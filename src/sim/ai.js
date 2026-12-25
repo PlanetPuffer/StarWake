@@ -3162,7 +3162,6 @@ const INTERRUPTS = {
   barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes
   buzzsaw(ai) { if (ai.mode !== 'circle') swingOut(ai); }, // its rev, dash or grind broken off
   beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
-  dreadnought(ai) { for (const b of [ai.broadsides.right, ai.broadsides.left]) if (!b.locked) b.from = Infinity; }, // a broadside it had not laid is warned of afresh
 };
 
 /** What a stun interrupts in `ship` (see INTERRUPTS), as a fighter breaking off for its bay does (see world.js). */

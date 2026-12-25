@@ -2937,11 +2937,11 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
     thrusters: engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],
     guns: guns.map((g) => scale3(g, s)),
+    ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
     ...(boxes && { boxes: boxes.map(boxed) }),
     ...(bared && { bared: bared.map(boxed) }),
     ...(warship && { warship }),
     ...(breaks && { breaks: breaks.map(({ center, spheres }) => ({ center: scale3(center, s), spheres: spheres.map((b) => b.map((v) => v * s)) })) }),
-    ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),
