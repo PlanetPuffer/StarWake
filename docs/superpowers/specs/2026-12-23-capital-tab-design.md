@@ -540,7 +540,17 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 - **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far, the 100 for clearing it counted from the start.
 - **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.
 
-**Measured** (sector 8, no orders, all twelve improvements against as built; 576 battles a figure, chance moves one by about 3 points)
+**The limit now is about 10** (the owner, 2026-12-25: "Help more than first agreed."), held at 12 by `tests/tools/improvedwins.mjs`. It takes thousands of
+battles, so it is flown on GitHub and not in the suite. At 38b635c2, average pilot, no orders, 1,152 battles a figure:
+
+| Battles won | As built | Improved | More in 100 | |
+|---|---|---|---|---|
+| Compact | 65.4% | 74.6% | **+9.2**, give or take 1.9 | within |
+| Hegemony | 41.6% | 55.5% | **+13.9**, give or take 2.1 | **over** |
+
+The first half of the Hegemony's battles gave +10.8 and the second +17.0: chance alone does not put it safely on either side of 12.
+
+**Measured before that**, against the first limit of 5 (sector 8, no orders, all twelve improvements against as built; 576 battles a figure, chance moves one by about 3 points)
 
 | Battles won | Compact, as built | Improved | | Hegemony, as built | Improved | |
 |---|---|---|---|---|---|---|
@@ -551,7 +561,7 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 
 The rows without orders were measured before the drones left the batteries alone, those with orders after.
 
-- **Over the limit.** The average pilot wins more than the 5 battles in 100 allowed, for both navies. Not settled: see Open.
+- **Over the first limit.** The average pilot won more than the 5 battles in 100 then allowed, for both navies.
 - **Weaker numbers did not bring it down** (average pilot, points over as built, Compact then Hegemony):
 
 | What was cut | Compact | Hegemony |
@@ -571,6 +581,6 @@ The rows without orders were measured before the drones left the batteries alone
 - **Nobody flying, everything bought**: mean margin +0.025 and +0.027, limit 0.25 (60 battles each).
 - **The tug** brings home 2 to 5 wrecks a sector, for a tenth of the sector's own pay on average and a fifth at most.
 
-**Open**: how the limit is to be met. Something has to stop counting in a battle, or the limit has to move.
+**Open**: the Hegemony measures over the new limit. The owner chooses: leave it so, or have something of the Hegemony's count for less in a battle.
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 10,000 more a part feels fair.
