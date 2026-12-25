@@ -120,3 +120,24 @@ test('a bake is drawn at once, again each time a lost context is back, and no mo
   canvas.dispatchEvent(new Event('webglcontextrestored'));
   assert.deepEqual(drawn.slice(4), [['planet', true]]);
 });
+
+test('the stars are bent behind a Ghost in the dark, seen from the camera, and behind nothing else', () => {
+  const sim = createSim({ seed: seedFor('belt', 3), environment: 'belt' }), camera = new THREE.PerspectiveCamera();
+  const view = createView(sim, { scene: new THREE.Scene(), camera, renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} });
+  let bend = null;
+  view.scene.traverse((o) => { bend ??= o.material?.uniforms?.uBend?.value ?? null; });
+  const boss = sim.spawnBoss(sim.player.flight.position.clone().add(new THREE.Vector3(0, 0, -200)), 'ghost');
+  boss.arrival = 0;
+  view.frame(1 / 60, 1, sim.player.flight.quaternion);
+  assert.equal(bend.w, 0);
+  Object.assign(boss.ai, { mode: 'dark', t: 2 });
+  view.frame(1 / 60, 1, sim.player.flight.quaternion);
+  const way = boss.flight.position.clone().sub(camera.position);
+  assert.ok(Math.abs(bend.w - 34 / way.length()) < 1e-3, `${bend.w}`);
+  assert.ok(way.normalize().distanceTo(bend) < 1e-3, 'where it is from the camera');
+  boss.ai.mode = 'hunt';
+  view.redraw();
+  view.frame(1 / 60, 1, sim.player.flight.quaternion);
+  assert.equal(bend.w, 0);
+  view.dispose();
+});

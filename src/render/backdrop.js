@@ -65,8 +65,14 @@ vec3 starLayer(vec3 dir, float scale, float keep, float sharp) {
   vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.85, 0.65), t);
   return tint * b;
 }
+uniform vec4 uBend; // where something unseen bends the stars behind it, and the sine of how wide: 0 for nowhere
 void main() {
   vec3 dir = normalize(vDir);
+  if (uBend.w > 0.0) {
+    vec3 off = dir - uBend.xyz;
+    float r = length(off) / uBend.w;
+    if (r < 1.0) dir = normalize(dir - off * 0.35 * (1.0 - r * r) * (1.0 - r * r));
+  }
   vec4 nebula = textureCube(uNebula, dir);
   vec3 stars = starLayer(dir, 140.0, 0.93, 2.2) * 1.4 + starLayer(dir, 320.0, 0.965, 2.6) + starLayer(dir, 60.0, 0.985, 2.0) * 3.0;
   stars *= 1.0 - clamp(nebula.a * 0.8, 0.0, 0.7);
@@ -87,7 +93,7 @@ void main() {
 /**
  * The sky of `nebula` (a sector plan's), `seed` picking its clouds: `object` goes in the scene, taking its fog from it (a
  * nebula's FogExp2) as every fogged material does. `bake(renderer)` draws the nebula, before the first frame and again if
- * the GPU loses it; `dispose()` frees what it drew (the scene's owner frees the rest).
+ * the GPU loses it; `bend` is where its stars are bent, if anywhere; `dispose()` frees what it drew (the scene's owner frees the rest).
  */
 export function createBackdrop(nebula, seed) {
   const offset = new THREE.Vector3((seed % 97) * 1.37, (seed % 89) * 2.11, (seed % 83) * 0.71);
@@ -101,14 +107,16 @@ export function createBackdrop(nebula, seed) {
       uOffset: { value: offset },
     },
   });
+  const bend = new THREE.Vector4(0, 0, 0, 0);
   const object = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     vertexShader, fragmentShader: skyShader, side: THREE.BackSide, depthWrite: false, fog: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNebula: { value: map.texture } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uNebula: { value: map.texture }, uBend: { value: bend } },
   }));
   object.frustumCulled = false;
   object.renderOrder = LAST;
   return {
     object,
+    bend, // see uBend
     bake: map.bake,
     dispose: map.dispose,
   };
