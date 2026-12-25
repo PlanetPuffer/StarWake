@@ -641,3 +641,14 @@ fight; the old fight must work on it.
 - Those kill-time pilots, who fly at its face, lose less than before (stock 784, was 1,656): much of the old figure was their own shots
   coming back off plates that covered the whole face. That is what "never a mirror over every way in" costs; PR 9's boosted
   shot is what makes the mirrors bite.
+
+## PR 6: the Ovarch's fight (`ovarch-fight`)
+
+- `src/sim/ovarchfight.js`: its brood, its clutch, its burst ring and its acid. The sweeping stream and the lone lob are gone.
+- *(Ruling)* The numbers flown against its bands: a glob's hit 6 (spec §6 guessed 10), one arrangement every 5, 1.8 and
+  1.4 s by phase (guessed 2.2, 1.9, 1.7). The jets are as guessed.
+- At sector 8 a pilot who never dodges loses about 920, 1,450 and 1,620 hull a minute by phase; one who reads it takes
+  about 40, 59 and 85 damage and loses no hull. §2 asks for at least 30, 45 and 60.
+- Its puffs lie on your wing as on you (§9); a squadmate's glob shapes and jets are told in the comms.
+- *(Ruling)* The test pilot who reads it now reckons on every ring, stopped jet and cloud at once, and turns only as far as
+  it must to stay out of them.

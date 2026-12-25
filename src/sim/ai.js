@@ -11,7 +11,7 @@
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
-// jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
+// jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
@@ -21,7 +21,7 @@ import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
-import { BURST } from './ovarch.js';
+import { createOvarch, ovarch } from './ovarchfight.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
 import { holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
@@ -560,26 +560,6 @@ export const SIDE_FLARES = Object.freeze({ count: 4, look: 0.2, life: 3, leash: 
 export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ reach: 600, round: (50 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }) });
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
 export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
-export const BROOD_FIRST = 5;    // an ovarch births its first shoal this long after it arrives (then its phase's `brood` apart)…
-export const SAC_TELL = 2;       // …its sac swelling over the last this many seconds before each…
-export const CLUTCH_FIRST = 2;   // …in the phase that lobs eggs, its first clutch comes this long into it…
-export const ACID_FIRST = 3;     // …and in the phase that streams, its first stream this long into it…
-export const ACID_TELL = 1.2;    // …its maw lit, and it holding still, over the last this many seconds before each
-/**
- * An ovarch's acid lob: the first `first` seconds after it arrives, then every its phase's `lob`, its maw lit over the
- * last `tell`, at a player within `reach` of its maw. The lob (an acid glob, as the leviathan's are) flies
- * at `speed` for where they will be along their turn, bursting there (or passing within `fuse` of them first): a
- * splash of `splash` (times the damage scale) over `blast`, and an acid cloud (see the world's splashAcid).
- */
-export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 180, fuse: 6, blast: 18, splash: 10 });
-/**
- * An ovarch's acid stream, in its phase that sprays: for `time` after its tell, from its maw out to `reach` (or the
- * first rock), its line starting `behind` (radians) the player along their motion across its view and sweeping
- * forward through them at `sweep` (radians a second), in a plane fixed as it starts; a player within `width` of the
- * line (past their radius) takes `dps` a second while it is on them, up to `most` a stream (both times the damage
- * scale). (See the world's startStream and traceStream, and ovarch.js streamBite.)
- */
-export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, dps: 150, most: 46 });
 /**
  * The Ironmaw's railgun (a capacitor-charged weapon: see charge.js), its first charge `first` after it arrives, a
  * charge of `time` with every bank standing and a `lock` before the shot; the shot reaches `reach`, hurting within
@@ -2077,7 +2057,7 @@ export function jawsClock(ai, spec, every, able, near, dt) {
   return 'jaws';
 }
 
-const LANCE_AHEAD = Math.cos((70 * Math.PI) / 180); // a prism's lance and an ovarch's stream go for a wingman this near dead ahead of them
+const LANCE_AHEAD = Math.cos((70 * Math.PI) / 180); // a prism's lance goes for a wingman this near dead ahead of them
 const JAWS_OPEN = 0.3; // crusher jaws open wide over this much of their tell
 /** How open a role's crusher jaws are (0 shut, 1 wide): wide over the first JAWS_OPEN of a tell, held through it. */
 export const jawsOpen = (ai, spec) => (ai.jaws > 0 ? Math.min(1, (spec.tell - ai.jaws) / JAWS_OPEN) : 0);
@@ -2123,76 +2103,6 @@ function flingClock(ship, sim, t, dt) {
   showsTill(ship, 'fling', sim.time + hold.spec.tell);
   ai.fling = restAfter(ship, 'fling', phaseOf(ship).fling ?? hold.spec.every, sim.time);
   spend(ship, 'fling'); // the piece carries its mark (see the world's launchPiece)
-}
-
-/**
- * An ovarch hangs off the player: beyond its phase's range it closes, its maw (its nose) on them; inside it, it slows
- * to a stop and turns its maw slowly onto them. Each of its acts runs on its own clock, one act a step (one that comes
- * due with another goes the step after):
- * - `burst`: the ring of acid from its sac (see ovarch.js) every `burst` seconds, the first BURST.first after it
- *   arrives. Over the last BURST.tell before each its sac swells (`act: 'sacTell'` as it starts) and it holds still,
- *   so the gaps its dead glands leave can be read. One tell at a time: its clock waits at the tell while it streams or
- *   its sac swells for a birth; through the burst's tell its birth and a lob not yet lit wait, and its stream until the
- *   wall is gone.
- * - `spray`: in a phase that sprays, an acid stream (see ACID_STREAM) every `spray` seconds, the first ACID_FIRST into
- *   the first such phase (the clock runs on into the next). Over the last ACID_TELL before each its maw is lit and it holds its aim, neither turning nor moving,
- *   and it holds so through the stream (`ai.stream`: the seconds of it left), its maw still lit; the world sets the
- *   stream's line and sweeps it.
- * - `birth`: a needlefin shoal from its sac every `brood` seconds, the first BROOD_FIRST after it arrives. While a
- *   shoal of its own flies, or there is no room for one (`sim.roomForShoal`), its clock runs no lower than SAC_TELL,
- *   so its sac swells only before a shoal it will birth.
- * - `clutch`: in a phase that lobs eggs, a clutch every `clutch` seconds, the first CLUTCH_FIRST into the phase.
- * - `hurl`: an acid lob (see ACID_LOB) every its phase's `lob` seconds, the first ACID_LOB.first after it arrives, led
- *   along the turn it reads the player flying (`ai.turn`, read as a leviathan reads it: see readTurn). Its clock runs
- *   no lower than ACID_LOB.tell unless it sees them within ACID_LOB.reach of its maw and its maw is free (not lit for
- *   a stream, nor streaming), so its maw lights only before a lob it will hurl.
- */
-function ovarch(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ovarch.flight, phase = phaseOf(ship), t = target(sim);
-  const sprays = Number.isFinite(phase.spray), clutches = Number.isFinite(phase.clutch);
-  const own = sim.enemies.some((e) => e.alive && e.role === 'needlefin' && e.parent === ship.id);
-  if (sprays) ai.spray -= dt;
-  ai.brood = own || !sim.roomForShoal() ? Math.max(ai.brood - dt, SAC_TELL) : ai.brood - dt;
-  if (clutches) ai.clutch -= dt;
-  readTurn(ai, t, dt);
-  ai.stream = Math.max(0, ai.stream - dt);
-  if (ai.burst < BURST.tell) ai.brood = Math.max(ai.brood, SAC_TELL); // a tell under way is not cut short
-  if (ai.burst < BURST.tell || ai.wave !== null) ai.spray = Math.max(ai.spray, ACID_TELL);
-  const spraying = ai.stream > 0 || (sprays && ai.spray < ACID_TELL);
-  const seen = visible(sim, ship), maw = gunPoint(ship, 0, _mawAt), before = (at) => _b.copy(at.position).sub(maw).normalize().dot(forwardOf(f.quaternion, _nose)) >= LANCE_AHEAD;
-  const within = (at) => at.position.distanceTo(maw) <= ACID_STREAM.reach;
-  if (sprays && ai.stream <= 0) markFor(ship, sim, 'spray', { seen, may: within, mayMate: (at) => within(at) && before(at), held: ai.spray < ACID_TELL }); // with nobody in reach it sprays your way
-  ai.burst = spraying || ai.brood < SAC_TELL ? Math.max(ai.burst - dt, BURST.tell) : ai.burst - dt;
-  const held = ai.burst < BURST.tell && ai.lob >= ACID_LOB.tell; // no lob's tell begins inside the burst's; one lit goes on
-  if (spraying) spend(ship, 'lob'); // a lob lit as it starts to spray is dropped
-  const lobs = !spraying && !held && markFor(ship, sim, 'lob', { seen, may: (at) => maw.distanceTo(at.position) <= ACID_LOB.reach, held: ai.lob < ACID_LOB.tell });
-  ai.lob = lobs ? ai.lob - dt : Math.max(ai.lob - dt, ACID_LOB.tell);
-  const c = spraying || ai.burst < BURST.tell ? { ...HOLD, throttle: throttleFor(f, params, 0) } : hangOff(ship, sim, phase.range, params);
-  if (ai.burst <= 0) {
-    ai.burst = phase.burst;
-    ai.swelling = false;
-    return { ...c, act: 'sacBurst' };
-  }
-  if (ai.burst < BURST.tell && !ai.swelling) {
-    ai.swelling = true;
-    return { ...c, act: 'sacTell' };
-  }
-  if (sprays && ai.spray <= 0) {
-    ai.spray = restAfter(ship, 'spray', phase.spray, sim.time, ACID_TELL); // the world lays its line at its mark, and spends it
-    ai.stream = ACID_STREAM.time;
-    return { ...c, act: 'spray' };
-  }
-  if (ai.brood <= 0) {
-    ai.brood = phase.brood;
-    return { ...c, act: 'birth' };
-  }
-  if (clutches && ai.clutch <= 0) {
-    ai.clutch = phase.clutch;
-    return { ...c, act: 'clutch' };
-  }
-  if (ai.lob > 0) return c;
-  ai.lob = restAfter(ship, 'lob', phase.lob, sim.time, ACID_LOB.tell);
-  return { ...c, act: 'hurl' };
 }
 
 /**
@@ -3080,13 +2990,7 @@ function roleState(role, rng) {
   if (role === 'scavenger') return { spew: SCAVENGER_SPEW, chewed: 0 }; // its spit's clock and what it has chewed (its hoard: see createAiState)
   if (role === 'buzzsaw') return { mode: 'circle', orbit: BUZZ_ORBIT, closing: false, timer: 0, since: -Infinity }; // `since`: its rev began
   if (role === 'maelstrom') return { fling: FLING_FIRST, seen: null, turn: new Vector3() };
-  if (role === 'ovarch') {
-    return {
-      brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST, lob: ACID_LOB.first, seen: null, turn: new Vector3(),
-      stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, dealt: 0, // its stream (see the world's startStream)
-      burst: BURST.first, swelling: false, wave: null, // its burst (see ovarch.js)
-    };
-  }
+  if (role === 'ovarch') return createOvarch();
   // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), emitter: new Vector3(), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
   if (role === 'shard') return { beam: createBeam(Infinity), emitter: new Vector3(), axis: randomUnit(rng, new Vector3()), drift: new Vector3() }; // its lance's first rest is set as it breaks off
@@ -3115,7 +3019,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, attackAim, boltSpeed, curveAhead, flyCourse, lance, leadTarget, readTurn, slide, steer, target, throttleFor, track, visible });
+const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, attackAim, boltSpeed, curveAhead, flyCourse, lance, hangOff, leadTarget, readTurn, slide, steer, target, throttleFor, track, visible });
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
@@ -3123,7 +3027,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
-  ovarch, plate: () => HOLD, gland: () => HOLD,
+  ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw, capacitor: () => HOLD, pulser, saw, gear: () => HOLD,
   maelstrom, clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,

@@ -342,6 +342,15 @@ export const SCENES = {
     boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
     sw.advance(0.15);
   }`,
+  ovarchacid: `${BOSS('ovarch', 290)} { // its acid at its fullest: three curtains on their way, their rings and the first one's clouds
+    const boss = sw.sim.boss;
+    sw.sim.invincible = true;
+    boss.phase = 3;
+    for (let i = 0; i < 3; i++) {
+      Object.assign(boss.ai, { brood: 9, burst: Infinity, volley: null, pick: 'curtain', next: 0 });
+      boss.stun = 0;
+      sw.advance(0.55);
+    }
   prism: BOSS('prism', 420), // the three warships locked in one, all of them in view…
   prismnear: BOSS('prism', 190), // …from close by, a mirror's side of it filling the screen…
   prismapart: `${BOSS('prism', 420)} { // …and come apart, the three out of their berths and unfolded

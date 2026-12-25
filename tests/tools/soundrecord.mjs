@@ -8,7 +8,8 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel` and `incursion` are shows of their own length: a fight taken through
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion` and `ovarch` (its fight, damage on, your hull
+// filled again when low) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
 import { spawn, spawnSync } from 'node:child_process';
@@ -50,6 +51,12 @@ const FIGHTS = {
     seconds: 73, opens: ['FLEET BATTLE: THE APPROACH', 'slow drums, both sides’ tunes'],
     set: `${SCENES.battle} sw.advance(51 - sw.sim.time);`,
     cues: [[17, BAR('ours', 0.68)], [32, `${BAR('ours', 0.68)} ${BAR('theirs', 0.72)}`], [41, `${BAR('ours', 0.68)} ${BAR('theirs', 0.44)}`], [55, BAR('theirs', 0.001)], [63, 'theirs.fall?.finish();']],
+  },
+  ovarch: { // its fight from your seat, hurt as you are: going round it, facing it, its hull made good when low, through its phases to its end
+    seconds: 75, opens: ['THE OVARCH', 'its fight, from your seat'], orbit: 250,
+    set: `${SECTOR(8, "boss: 'ovarch'")} sw.sim.invincible = false; for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no ovarch'); sw.advance(2);`,
+    cues: [...Array.from({ length: 150 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.75 * d.hullMax) d.hull = d.hullMax;']), [23, BREAK(0.6)], [46, BREAK(0.3)], [69, BREAK(0)]].sort((a, b) => a[0] - b[0]),
   },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
@@ -95,7 +102,7 @@ const OFFLINE = (seconds) => `(() => {
 })()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, cues = [], film, gain }) {
+async function record({ seconds, opens, cues = [], orbit, film, gain }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
@@ -124,7 +131,16 @@ async function record({ seconds, opens, cues = [], film, gain }) {
       me.velocity.set(0, 0, 0);
       [on, best, away] = [raided, 400, 0];
     }
-    if (on) {
+    if (orbit && boss?.alive) { // round it, in and out and up and down, the nose on it
+      const t = sw.sim.time, turn = t * 0.14, out = orbit + 60 * Math.sin(t * 0.45);
+      const to = new V(Math.cos(turn) * out, 45 * Math.sin(t * 0.7), Math.sin(turn) * out).add(boss.flight.position);
+      me.velocity.copy(to).sub(at).clampLength(0, 45);
+      at.addScaledVector(me.velocity, dt);
+      me.velocity.set(0, 0, 0);
+      sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, boss.flight.position, new V(0, 1, 0))), 2.2 * dt);
+      controls.throttle = 0;
+      controls.fire = t % 3 < 2;
+    } else if (on) {
       if (best < 35) away = on === boss ? 2.5 : 1.2;
       away -= dt;
       const lead = on.flight.velocity.clone().sub(me.velocity).multiplyScalar(best / 420).add(on.flight.position).sub(at).normalize();
