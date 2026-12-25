@@ -43,8 +43,8 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The
  * Storm Fort's: its range is how far off it lets the player be before it drifts after them (stormfortfight.js). The ovarch's: seconds between the
- * shoals it births, between its clutches of eggs, between its sprays of acid (Infinity: none), between its acid
- * lobs and between its bursts, and the part it
+ * shoals it births, between its clutches of eggs, between its acid
+ * arrangements and between its bursts, and the part it
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
  * pattern, as the dreadnought's beam's; its range is how far off it hangs; in a phase that `shatters` it breaks into
  * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
@@ -86,9 +86,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 5, blade: 4, slam: 6, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
-    Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, lob: 4, burst: 14, fire: 1, range: 260 + OVARCH_GROWN }),
-    Object.freeze({ at: 0.6, brood: 10, clutch: 8, spray: 7, lob: 3.5, burst: 11, fire: 1, range: 260 + OVARCH_GROWN }),
-    Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, spray: 6, lob: 3.5, burst: 9, shed: 'plate', fire: 1, range: 260 + OVARCH_GROWN }),
+    Object.freeze({ at: 1, brood: 12, clutch: Infinity, acid: 5.0, burst: 14, fire: 1, range: 260 + OVARCH_GROWN }),
+    Object.freeze({ at: 0.6, brood: 10, clutch: 8, acid: 1.8, burst: 11, fire: 1, range: 260 + OVARCH_GROWN }),
+    Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, acid: 1.4, burst: 9, shed: 'plate', fire: 1, range: 260 + OVARCH_GROWN }),
   ]),
   ghost: Object.freeze([{ at: 1, fire: 1 }, { at: 0.6, fire: 0.85 }, { at: 0.3, fire: 0.7 }].map(Object.freeze)), // (ghostfight.js)
   stormfort: Object.freeze([1, 2 / 3, 1 / 3].map((at) => Object.freeze({ at, fire: 1, range: 480 }))),

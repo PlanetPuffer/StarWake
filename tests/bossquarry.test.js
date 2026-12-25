@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { FORGETS, GAP, MAKES_UP, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, showsTill, spend, warned } from '../src/sim/bossquarry.js';
-import { ACID_STREAM } from '../src/sim/ai.js';
 import { NEAR_REACH, WARN, broadsideWarns, shellLife } from '../src/sim/dreadnought.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { createRng } from '../src/core/rng.js';
@@ -375,18 +374,29 @@ test('a missile goes off on a piece of debris, with a wing or none', () => {
   }
 });
 
-test('an acid stream and a lunge strike a wingman in their way', () => {
+test("the Ovarch's jets and ring, and a lunge, strike a wingman in their way", () => {
   const acid = oneMate('ovarch');
+  Object.assign(acid.b.ai, { brood: Infinity, clutch: Infinity, burst: Infinity });
   let had = health(acid.w);
-  acid.sim.act(acid.b, 'spray');
-  acid.b.ai.stream = ACID_STREAM.time;
-  for (let i = 0; i < 30; i++) {
-    acid.w.flight.position.copy(acid.b.ai.line).multiplyScalar(80).add(gunPoint(acid.b, 0, new Vector3()));
+  Object.assign(acid.b.ai, { next: 0.1, pick: 'jets' });
+  for (let i = 0; i < 180; i++) {
+    acid.w.flight.position.set(0, 0, -100).applyQuaternion(acid.b.flight.quaternion).add(acid.b.flight.position); // ahead of its maw
+    acid.w.flight.velocity.set(0, 0, 0);
     acid.sim.step(DT, controls(acid.sim));
   }
-  assert.ok(health(acid.w) < had, 'burned');
+  assert.ok(health(acid.w) < had, 'burned by a jet');
+  had = health(acid.w);
+  Object.assign(acid.b.ai, { next: Infinity, burst: DT / 2 });
+  for (let i = 0; i < 180; i++) {
+    acid.w.flight.position.copy(acid.b.flight.position).add(new Vector3(0, 0, 150));
+    acid.sim.step(DT, controls(acid.sim));
+  }
+  assert.ok(health(acid.w) < had, 'struck by its ring');
+});
+
+test('a lunge strikes a wingman in its way', () => {
   const { sim, w, b } = oneMate('leviathan');
-  had = health(w);
+  let had = health(w);
   Object.assign(b.ai, { mode: 'lunge', timer: 0.5, run: 200 });
   b.ai.line.set(0, 0, -1);
   w.flight.position.copy(b.flight.position).add(new Vector3(0, 0, -b.radius - 5));

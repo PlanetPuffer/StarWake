@@ -625,6 +625,10 @@ export function messageFor(ev, sim) {
       return ev.won ? null : { turn: turn(BIG, 'bad', 'BATTLE LOST', 'Your capital is down'), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'rocketLane': return ev.mate ? onMate(ev, sim, 'ROCKETS') : null;
     case 'missile': return ev.mate ? onMate(ev, sim, 'TORPEDO') : null; // an Arsenal's; its missiles are told of by the klaxon
+    case 'acidVolley':
+      if (ev.first) return { news: news('plain', 'READ THE RINGS BEFORE THEY BURST') };
+      return ev.mate ? onMate(ev, sim, 'ACID') : null;
+    case 'acidJets': return ev.mate ? onMate(ev, sim, 'ACID JETS') : null;
     case 'klaxon': return ev.mate && !ev.first ? onMate(ev, sim, 'MISSILES') : ev.first ? { news: news('plain', "DOORS OPENING · HIT THEM WHILE THEY'RE LOADED") } : null;
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;

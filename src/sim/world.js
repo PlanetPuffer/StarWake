@@ -73,13 +73,14 @@ import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint,
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
-import { ACID_LOB, ACID_STREAM, attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
+import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { LUNGE, flyLunge } from './lunge.js';
-import { startBurst, stepBurst, streamBite, BURST } from './ovarch.js';
+import { startBurst, stepBurst, BURST } from './ovarch.js';
+import { GLOB, stepAcid } from './ovarchfight.js';
 import { CLING, GLOB_PUFF, LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
@@ -188,7 +189,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -548,6 +549,7 @@ export const GLOB_AIR = 1;
 export const GLOB_LIFE = 5;
 export const GLOB_DAMAGE = 26;
 export const GLOB_BLAST = 10;
+const GLOB_FUSE = 6; // it bursts on a foe this near
 const GLOB_RADIUS = 8;
 export const MAX_GLOBS = 16;
 /** A player inside its acid cloud takes this a second (times the damage scale), as acid: no hit, no shove. */
@@ -7924,66 +7926,11 @@ export function createSim({
     if (mother && count > 0) broods.push({ ship: mother, role: 'spore', count, sent: true, at: o.pos.clone() });
   }
 
-  /**
-   * An ovarch's acid stream starts (see ACID_STREAM): its line (`ai.start`) the line from its maw to the player as the
-   * enemies see them (where they last saw them, still, while the player is unseen: see enemyAim) turned
-   * ACID_STREAM.behind back from their motion across it (theirs less its own), about `ai.sweep`, the way it sweeps
-   * (that line crossed with their motion; with no motion across it, or no player, a way drawn from its own stream).
-   */
-  function startStream(ship) {
-    const ai = ship.ai, from = muzzle(ship, 0, new Vector3()), to = new Vector3(), across = new Vector3(), t = attackAim(ship, sim, 'spray');
-    if (player.alive || mateOf(ship, 'spray')) {
-      to.copy(t.position).sub(from).normalize();
-      across.copy(t.velocity).sub(ship.flight.velocity);
-      across.addScaledVector(to, -across.dot(to));
-    } else forwardOf(ship.flight.quaternion, to);
-    ai.sweep.crossVectors(to, across);
-    while (ai.sweep.lengthSq() < 1e-6) ai.sweep.crossVectors(to, randomUnit(ovarchRng, _v));
-    ai.sweep.normalize();
-    ai.start.copy(to).applyAxisAngle(ai.sweep, -ACID_STREAM.behind);
-    ai.line.copy(ai.start);
-    ai.burned = false;
-    ai.dealt = 0;
-    ai.mates = new Map(); // what it has done to each wingman it has met: { dealt }
-    emit({ type: 'acid', id: ship.id, pos: from, dir: ai.start.clone(), at: t.position.clone() });
-    spend(ship, 'spray');
-  }
-
-  /**
-   * An ovarch's stream, a step on: its line (`ai.line`) swept from its start by ACID_STREAM.sweep for as long as it has
-   * streamed, from its maw out to ACID_STREAM.reach or the first rock, hulk, prop or body on it (`ai.reach`). It hurts
-   * a player for as long as it is on them (see ovarch.js streamBite), and its acid clings.
-   */
-  function traceStream(ship, dt) {
-    const ai = ship.ai, S = ACID_STREAM;
-    muzzle(ship, 0, _from);
-    ai.line.copy(ai.start).applyAxisAngle(ai.sweep, S.sweep * (S.time - ai.stream));
-    _to.copy(ai.line).multiplyScalar(S.reach).add(_from);
-    ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : S.reach;
-    _to.copy(ai.line).multiplyScalar(ai.reach).add(_from);
-    emit({ type: 'acidStream', id: ship.id, pos: _from.clone(), dir: ai.line.clone(), reach: ai.reach });
-    for (const w of sim.wing) { // a wingman's own bite (see ovarch.js streamBite), struck as they are first met
-      if (!onLine(w, _from, _to, S.width)) continue;
-      const met = ai.mates.get(w.id), theirs = met ?? { dealt: 0 }, bite = streamBite(theirs, dt, S) * damageScale(ship);
-      if (!met) ai.mates.set(w.id, theirs);
-      if (bite > 0) hurt(w, bite, met ? null : w.flight.position.clone(), ai.line.clone().negate(), null, null, ship.id);
-    }
-    if (!player.alive) return;
-    const t = segmentSphereHit(_from, _to, player.flight.position, shotRadius(player) * HIT_SCALE + S.width);
-    if (t === null) return;
-    const bite = streamBite(ai, dt, S) * damageScale(ship);
-    if (bite <= 0) return;
-    player.acid = CLING.time;
-    if (ai.burned) drain(player, bite, ship.id);
-    else hurt(player, bite, _v.copy(_from).lerp(_to, t), _w.copy(ai.line).negate(), null, null, ship.id); // it is struck as it is first met
-    ai.burned = true;
-  }
-
   /** An ovarch's wall of acid a step on (see ovarch.js): rocks and bodies stop it, its acid clings. */
   function stepSac(ship, dt) {
-    stepBurst(ship, player, dt, (from, to) => hitsTerrain(from, to, _v) !== null, (from) => {
-      player.acid = CLING.time;
-      hurt(player, BURST.damage * damageScale(ship), player.flight.position.clone(), from.clone().sub(player.flight.position).normalize(), null, null, ship.id);
+    stepBurst(ship, player, sim.wing.filter(mayStrike), dt, (from, to) => hitsTerrain(from, to, _v) !== null, (who, from) => {
+      if (who === player) player.acid = CLING.time;
+      hurt(who, BURST.damage * damageScale(ship), who.flight.position.clone(), from.clone().sub(who.flight.position).normalize(), null, null, ship.id);
     });
   }
 
@@ -8015,37 +7962,13 @@ export function createSim({
     emit({ type: 'spit', id: ship.id, pos: from.clone(), dir, at: p.position.clone(), vel: p.velocity.clone() });
     for (let k = 0; k < count; k++) {
       const vel = aim.clone().addScaledVector(across, k - (GLOB_FAN - 1) / 2).sub(from).divideScalar(life);
-      sim.ordnance.spawn({ kind: 'glob', pos: from, vel, life, fuse: ACID_LOB.fuse, blast: GLOB_BLAST, puff: GLOB_PUFF, damage: GLOB_DAMAGE * damageScale(ship), owner: 'enemy', source: ship.id });
+      sim.ordnance.spawn({ kind: 'glob', pos: from, vel, life, fuse: GLOB_FUSE, blast: GLOB_BLAST, puff: GLOB_PUFF, damage: GLOB_DAMAGE * damageScale(ship), owner: 'enemy', source: ship.id });
     }
   }
 
   /**
-   * An ovarch hurls an acid lob (see ACID_LOB) from its maw for the player's lead along the turn it reads them flying
-   * (or where they are, with none), its life its flight there, at most ACID_LOB.reach: a glob with a blast, sharing the
-   * leviathan's MAX_GLOBS (none goes past them).
-   */
-  function hurlAcid(ship) {
-    let live = 0;
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'glob') live++; });
-    const mate = mateOf(ship, 'lob'), turn = attackTurn(ship, sim, 'lob');
-    spend(ship, 'lob');
-    if (live >= MAX_GLOBS || !(player.alive || mate)) return;
-    const p = (mate ?? player).flight, L = ACID_LOB;
-    const from = muzzle(ship, 0, new Vector3()), aim = new Vector3();
-    if (!leadCurve(from, p.position, p.velocity, turn, L.speed, aim)) aim.copy(p.position);
-    const d = aim.distanceTo(from);
-    if (d < 1e-6) forwardOf(ship.flight.quaternion, aim);
-    else aim.sub(from).divideScalar(d);
-    emit({ type: 'spit', id: ship.id, pos: from.clone(), dir: aim.clone(), at: p.position.clone(), vel: p.velocity.clone() });
-    sim.ordnance.spawn({
-      kind: 'glob', pos: from, vel: aim.multiplyScalar(L.speed), life: Math.min(d, L.reach) / L.speed,
-      fuse: L.fuse, blast: L.blast, damage: L.splash * damageScale(ship), owner: 'enemy', source: ship.id,
-    });
-  }
-
-  /**
    * An acid glob bursts at `at`: its splash (a blast: see burst), then its cloud: a leviathan's glob's one puff
-   * (`puff`), an ovarch's lob's seven of LOB_PUFF, one on the point and one LOB_PUFF out along each of the six ways of
+   * (`puff`), a lone ovarch glob's seven of LOB_PUFF, one on the point and one LOB_PUFF out along each of the six ways of
    * the lob's own frame (its flight, a way square to it, and the third), so they overlap with no gap.
    */
   function splashAcid(o, at) {
@@ -8144,6 +8067,18 @@ export function createSim({
     }),
   };
 
+  /** What the Ovarch's acid needs of the world (ovarchfight.js stepAcid). */
+  const acidIo = {
+    sim,
+    rng: ovarchRng,
+    target: () => enemyAim(sim),
+    seen: (ship) => visible(sim, ship),
+    lead: (from, p, turn, speed, out) => (leadCurve(from, p.position, p.velocity, turn, speed, out) ? out : out.copy(p.position)),
+    ahead: (p, turn, t, out) => curveAhead(p.position, p.velocity, turn, t, out),
+    spit: (ship, pos, vel, life, puff) => sim.ordnance.spawn({ kind: 'glob', pos, vel, life, fuse: GLOB.fuse, blast: GLOB.blast, puff, damage: GLOB.damage * damageScale(ship), owner: 'enemy', source: ship.id }),
+    emit,
+  };
+
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
     cue: (ship) => emit({ type: 'snipe', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), ...forMate(ship, 'shot') }),
@@ -8170,8 +8105,6 @@ export function createSim({
     reserve: launchReserve,
     birth,
     clutch: layClutch,
-    spray: startStream,
-    hurl: hurlAcid,
     sacTell: (ship) => emit({ type: 'sacTell', id: ship.id, pos: ship.flight.position.clone() }),
     sacBurst: (ship) => {
       startBurst(ship);
@@ -8324,13 +8257,16 @@ export function createSim({
 
   /**
    * The acid cloud ages, a leviathan's head lays its wake (see cloud.js), and a player inside any puff is drained
-   * CLOUD_DPS (times the damage scale), once a step however many puffs reach them. Out of it (or of an ovarch's stream)
+   * CLOUD_DPS (times the damage scale), once a step however many puffs reach them. Out of it
    * the acid clings to them (`player.acid`, seconds left; see CLING), draining on, which holds their shield's refill;
    * a shed's fresh skin takes it off.
    */
   function stepCloud(dt) {
     sim.cloud.step(dt);
     if (sim.boss?.role === 'leviathan' && !arriving(sim.boss)) sim.cloud.trace(sim.boss.flight.position); // no wake from a jump
+    if (sim.boss?.role === 'ovarch') { // its acid lies on your wing too, while they are in it
+      for (const w of sim.wing) if (mayStrike(w) && sim.cloud.touches(w.flight.position, shotRadius(w))) drain(w, CLOUD_DPS * damageScale(sim.boss) * dt, sim.boss.id);
+    }
     const inside = player.alive && sim.cloud.touches(player.flight.position, shotRadius(player));
     if (inside) player.acid = CLING.time;
     if (!player.alive || drainProof(player.ability)) player.acid = 0;
@@ -10615,7 +10551,7 @@ export function createSim({
 
   /**
    * A spore pod bursts at `at` into its cloud: SPORE_PUFFS puffs of its `blast`, one on the point and one `blast` out
-   * along each of the six ways of its own flight's frame (as an ovarch's lob lays its acid), each living its `linger`
+   * along each of the six ways of its own flight's frame (as a lone ovarch glob lays its acid), each living its `linger`
    * and eating its `damage` a second (see stepSpores).
    */
   function sporeBurst(o, at) {
@@ -11273,7 +11209,7 @@ export function createSim({
       if (ROLE_STATS[e.role].lance && e.ai.mode === 'aim') traceAim(e);
       if (e.ai?.beam && e.ai.beam.mode !== 'idle' && e.alive) traceBeam(e);
       if (e.role === 'ovarch' && e.alive) {
-        if (e.ai.stream > 0) traceStream(e, dt);
+        if (!(e.stun > 0)) stepAcid(e, dt, acidIo);
         stepSac(e, dt);
       }
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);

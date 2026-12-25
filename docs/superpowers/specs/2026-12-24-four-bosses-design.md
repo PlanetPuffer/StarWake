@@ -633,6 +633,17 @@ fight; the old fight must work on it.
 - **Cost:** 28,322 triangles near and 19,188 far (were about 14,500 and 10,200). On the GPU at 1728 by 1000, ratio 2: High
   5.7 ms a frame before and after, Low 1.2, also with the ship filling the view. The owner's budget is 12 ms.
 
+## PR 6: the Ovarch's fight (`ovarch-fight`)
+
+- `src/sim/ovarchfight.js`: its brood, its clutch, its burst ring and its acid. The sweeping stream and the lone lob are gone.
+- *(Ruling)* The numbers flown against its bands: a glob's hit 6 (spec §6 guessed 10), one arrangement every 5, 1.8 and
+  1.4 s by phase (guessed 2.2, 1.9, 1.7). The jets are as guessed.
+- At sector 8 a pilot who never dodges loses about 920, 1,450 and 1,620 hull a minute by phase; one who reads it takes
+  about 40, 59 and 85 damage and loses no hull. §2 asks for at least 30, 45 and 60.
+- Its puffs lie on your wing as on you (§9); a squadmate's glob shapes and jets are told in the comms.
+- *(Ruling)* The test pilot who reads it now reckons on every ring, stopped jet and cloud at once, and turns only as far as
+  it must to stay out of them.
+
 ## PR 7: the Ironmaw's fight (`ironmaw-fight`)
 
 - The fight is `src/sim/ironmawfight.js`. The saws, the returning blade, `blade.test.js` and the intake that always pulled

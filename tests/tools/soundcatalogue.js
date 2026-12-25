@@ -275,6 +275,9 @@ export function catalogue() {
     ...[[false, 'Your kill', 'You destroy a ship: two knocks under its blast'], [true, 'Your kill, the last of a wave', 'Your kill clears the wave']].map(
       ([last, name, when]) => entry('Blasts and kills', name, when, 4.4, [0, 2].flatMap((at) => [[at, 'explosion', 4], [at, 'killed', last]]))),
     twice('Blasts and kills', 'An ovarch’s sac bursting', 'A sac bursts or is laid open', 'sacBurst'),
+    ...[['single', 'one glob'], ['fan', 'five in a row'], ['string', 'six in a string'], ['ring', 'a ring of eight'], ['curtain', 'a curtain']].map(
+      ([name, shape]) => twice('Enemy fire', `An ovarch spitting ${shape}`, 'An ovarch spits acid', 'acidGulp', name)),
+    twice('Enemy fire', 'An ovarch’s jets', 'An ovarch hisses three jets of acid', 'acidJets'),
     twice('Blasts and kills', 'A spore cloud breaking open', 'A spore pod bursts', 'spores'),
     ...Object.keys(FOES).map((kind) => { const [name, when, n, gap] = named(FOE_NAMES, kind, 'enemy gun'); return run('Enemy fire', name, when, n, gap, 'foe', kind); }),
     ...warnings(),

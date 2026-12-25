@@ -14,7 +14,7 @@ import { CUTTER, EDGE } from '../gen/warships/ironmaw.js';
 import { BLADES } from '../sim/ironmawfight.js';
 
 const MAX_BEAMS = 4;
-const MAX_RINGS = 24; // a flak battery's ten, and as many of anything else
+const MAX_RINGS = 48; // the Ovarch's marks (its MOST_GLOBS), and as many of anything else
 const BEAM_LIFE = 0.35;
 // The Arc caster's leaps: a hard three-kink bolt, three strands close by each other, there for a blink. Violet for yours,
 // red for an enemy's, the ally colour for a wingman's.
@@ -73,7 +73,8 @@ const LAMP_HEAT = 0.4;                 // the lamps at full, of an armed mine's 
 const FAR_FROM = 200;                  // past this it is drawn larger with distance, to still be a few pixels…
 const FAR_GROW = 1.7;                  // …up to this many times
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
-const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (a leviathan's, an ovarch's lob), wobbling as it flies
+const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (a leviathan's, an ovarch's), wobbling as it flies
+const GLOB_MARK = ACID.clone().multiplyScalar(0.22); // where an ovarch's glob will burst: dim, so a wall of them reads as rings, not light
 const POD = new THREE.Color(0.9, 0.35, 1.0).multiplyScalar(1.6); // your spore pod: a mauve sac, pulsing as it flies…
 const SPORE_RING = new THREE.Color(0.8, 0.35, 0.95); // …and the ring its cloud breaks open in
 const BLADE_SPIN = 24;   // rad/s an Ironmaw's blade spins, end over end as it flies…
@@ -380,7 +381,7 @@ export function createOrdnanceView(scene, effects, max) {
       ring(pos, radius, SPORE_RING, 0.5);
       effects.sparks(pos, false);
     },
-    /** An ovarch's lob bursting: acid flung all round, out to `radius`, and a ring of the acid's glow. */
+    /** An ovarch's glob bursting: acid flung all round, out to `radius`, and a ring of the acid's glow. */
     acidBurst(pos, radius) {
       effects.acid(pos, Z, radius, Math.PI);
       ring(pos, radius, GLOB, 0.4);
@@ -412,6 +413,10 @@ export function createOrdnanceView(scene, effects, max) {
     /** One of the ten places a flak battery's shells will burst in `life` seconds, out to `radius`; gone if `off()`. */
     wallMark(pos, radius, life, off) {
       ring(pos, radius, WALL_RING, life, 'wall', off);
+    },
+    /** Where one of the Ovarch's globs will burst in `life` seconds, out to `radius`; gone if `off()`. */
+    acidMark(pos, radius, life, off) {
+      ring(pos, radius, GLOB_MARK, life, 'wall', off);
     },
     /** …and the burst that fills it: sparks and a small flash, for it comes every second or two and often on you, and a fireball would hide the fight. One of a `wall`'s ten is fainter. */
     markedBurst(pos, radius, wall = false) {

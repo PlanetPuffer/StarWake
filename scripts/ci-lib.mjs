@@ -19,50 +19,84 @@ export function where(names) {
   return { remote: tests.filter((f) => !isPerf(f)), local: tests.filter(isPerf) };
 }
 
-/** A test file longer than this (seconds) is run in parts, each its share of the file's tests (scripts/test-part.mjs). */
-export const PART_SECONDS = 240;
+/**
+ * A test file longer than this (seconds) is run in parts (scripts/test-part.mjs), each a stretch of its tests, as
+ * neighbours often share what they work out. It is about what a shard takes: shorter parts would only work more out twice.
+ */
+export const PART_SECONDS = 360;
 
-/** What the shards run: each of `files`, or the parts of a long one, named `<file>#<k>/<n>`. */
-export const pieces = (files, times) => files.flatMap((f) => {
-  const n = Math.ceil((times[f] ?? 0) / PART_SECONDS);
-  return n > 1 ? Array.from({ length: n }, (_, k) => `${f}#${k + 1}/${n}`) : [f];
-});
+const sum = (list) => list.reduce((a, b) => a + b, 0);
 
-/** A piece's file and its part (`k/n`, undefined for a whole file). */
+/**
+ * What `files` are run in, as `[{ piece, seconds }]` by `times` (scripts/test-times.json: a file's seconds, or for a long
+ * one `[[first test, seconds], ...]` of its parts). A part is named `<file>#<first>-<next part's first>`, the last one
+ * with no end, so tests added since are in it. A file never timed counts as the median.
+ */
+function timed(files, times) {
+  const known = Object.values(times).map((t) => (Array.isArray(t) ? sum(t.map(([, s]) => s)) : t)).sort((a, b) => a - b);
+  const median = known[Math.floor(known.length / 2)] ?? 1;
+  return files.flatMap((f) => (Array.isArray(times[f])
+    ? times[f].map(([from, seconds], i, all) => ({ piece: `${f}#${i ? from : 0}-${all[i + 1]?.[0] ?? ''}`, seconds }))
+    : [{ piece: f, seconds: times[f] ?? median }]));
+}
+
+/** The names of what `files` are run in: each file, or the parts of a long one. */
+export const pieces = (files, times) => timed(files, times).map((p) => p.piece);
+
+/** A piece's file and its part (`<first>-<end>`, undefined for a whole file). */
 export const pieceOf = (piece) => { const [file, part] = piece.split('#'); return { file, part }; };
 
 /**
  * The `pieces` of `files` in `shards` lists: the longest first, each to the least loaded place (`slots` run at once in a
- * shard), so long ones are spread. A part never timed counts as its share of its file, a file never timed as the median.
- * Each list is longest first, the order to start them in.
+ * shard), so long ones are spread. Each list is longest first, the order to start them in.
  */
 export function split(files, times, shards = SHARDS, slots = SLOTS) {
-  const known = Object.values(times).sort((a, b) => a - b);
-  const median = known[Math.floor(known.length / 2)] ?? 1;
-  const cost = (p) => { const { file, part } = pieceOf(p); return times[p] ?? (part ? times[file] / Number(part.split('/')[1]) : median); };
   const load = new Array(shards * slots).fill(0);
   const out = Array.from({ length: shards }, () => []);
-  for (const p of pieces(files, times).sort((a, b) => cost(b) - cost(a) || a.localeCompare(b))) {
+  for (const { piece, seconds } of timed(files, times).sort((a, b) => b.seconds - a.seconds || a.piece.localeCompare(b.piece))) {
     const at = load.indexOf(Math.min(...load));
-    load[at] += cost(p);
-    out[at % shards].push(p);
+    load[at] += seconds;
+    out[at % shards].push(piece);
   }
   return out;
 }
 
-/** `{piece or file: seconds}` for scripts/test-times.json from runs' results (each run its shards' `{ files }`): the median over the runs, a file run in parts counting as their sum. */
+/** A file's tests, which `took` so many seconds each, in at most `n` stretches, the longest as short as it can be: `[[first test, seconds], ...]`. */
+export function stretches(took, n) {
+  const within = (limit) => took.reduce((out, s, i) => { // each as long as `limit` lets it be
+    if (!out.length || out.at(-1)[1] + s > limit) out.push([i, s]);
+    else out.at(-1)[1] += s;
+    return out;
+  }, []);
+  let low = Math.max(...took), high = sum(took) + 1;
+  if (within(low).length <= n) return within(low);
+  while (high - low > 0.1) { const limit = (low + high) / 2; if (within(limit).length <= n) high = limit; else low = limit; }
+  return within(high);
+}
+
+/**
+ * The times for scripts/test-times.json (see `timed`) from runs' results (each run its shards' `{ files }`): of each file,
+ * the run that is the median in length. What a file does before its tests, each of its parts does again; a long file is
+ * left whole when its longest part would still take most of its time.
+ */
 export function timesOf(runs) {
-  const seen = {};
+  const seen = {}, tenth = (s) => Math.round(s * 10) / 10;
   for (const shards of runs) {
     const run = {};
-    for (const { file: piece, seconds } of shards.flatMap((s) => s.files)) {
+    for (const { file: piece, seconds, took } of shards.flatMap((s) => s.files)) {
       const { file, part } = pieceOf(piece);
-      if (part) run[piece] = seconds;
-      run[file] = (run[file] ?? 0) + seconds;
+      (run[file] ??= []).push({ from: parseInt(part ?? '0', 10), seconds, took });
     }
-    for (const [k, v] of Object.entries(run)) (seen[k] ??= []).push(v);
+    for (const [file, parts] of Object.entries(run)) {
+      const took = parts.sort((a, b) => a.from - b.from).flatMap((p) => p.took), before = (sum(parts.map((p) => p.seconds)) - sum(took)) / parts.length;
+      (seen[file] ??= []).push({ seconds: before + sum(took), before, took });
+    }
   }
-  return Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, Math.round(v.sort((a, b) => a - b)[Math.floor(v.length / 2)] * 10) / 10]));
+  return Object.fromEntries(Object.entries(seen).map(([file, l]) => {
+    const { seconds, before, took } = l.sort((a, b) => a.seconds - b.seconds)[Math.floor(l.length / 2)];
+    const parts = stretches(took, Math.ceil(seconds / PART_SECONDS)).map(([from, s]) => [from, tenth(before + s)]);
+    return [file, parts.length > 1 && Math.max(...parts.map(([, s]) => s)) < seconds * 0.75 ? parts : tenth(seconds)];
+  }));
 }
 
 /**
