@@ -9547,7 +9547,10 @@ export function createSim({
       if (shot) {
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
         else if (shot.kind === 'glob') splashAcid(shot, shot.pos);
-        else sim.ordnance.shootDown(shot);
+        else {
+          emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone() });
+          sim.ordnance.shootDown(shot);
+        }
         return;
       }
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
