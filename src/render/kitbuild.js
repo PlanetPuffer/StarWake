@@ -84,7 +84,7 @@ const PAINT_OF = { glow: 'lamp', droneHull: 'body', droneGlow: 'lamp' };
 const DRONE = new Set(['droneHull', 'droneGlow']);
 
 /** `spec`'s shield and modules drawn on the hardpoints of `made`, each slot's triangles told to `run`. A docked drone can leave its cradle. */
-function hardware(k, made, spec, run) {
+export function hardware(k, made, spec, run) {
   if (!spec.shield && spec.modules.length === 0) return;
   const { parts } = hardwareParts({ ...made.hardpoints, guns: [], secondary: [] }, { shield: spec.shield && { id: spec.shield }, modules: spec.modules.map((id) => id && { id }), moduleSlots: spec.modules.length });
   const draw = (p) => { for (const g of partGeometries(p)) { k.other(g, PAINT_OF[p.material] ?? p.material); g.dispose(); } };

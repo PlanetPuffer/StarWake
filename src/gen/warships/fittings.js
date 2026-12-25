@@ -103,7 +103,7 @@ export function torn(k, f, { L, H, D, salt }) {
   const r = (i) => hash(i, salt), bend = (i) => (a, b, c) => [a + 1.3 * (r(i) - 0.5) * c * c, b + 1.3 * (r(i + 5) - 0.5) * c * c, c];
   for (let i = 0; i < 9; i++) {
     const t = i / 9, long = t < 0.5, a = long ? -L / 2 + (t * 2) * L : (t < 0.75 ? -L / 2 : L / 2 - 0.1), b = long ? (i % 2 ? H / 2 - 0.12 : -H / 2) : -H / 2 + (t % 0.25) * 4 * H * 0.8;
-    f.box(k, [a, a + 0.35 + 0.5 * r(i + 60)], [b, b + 0.12], [D * 0.5, D + 0.5 + 0.9 * r(i + 70)], i % 3 ? 'patch' : 'body', { top: 0.14, turn: (r(i + 80) - 0.5) * 1.6, warp: bend(i + 90) });
+    f.box(k, [a, a + 0.35 + 0.5 * r(i + 60)], [b, b + 0.12], [D * 0.5, D + 0.5 + 0.9 * r(i + 70)], i % 3 ? 'patch' : 'body', { top: 0.04, turn: (r(i + 80) - 0.5) * 1.6, warp: bend(i + 90) });
   }
   for (let i = 0; i < 6; i++) k.rod(f.at((r(i + 100) - 0.5) * L * 0.9, (r(i + 110) - 0.5) * H * 0.8, 0), f.at((r(i + 120) - 0.5) * L, (r(i + 130) - 0.5) * H, D * (0.6 + 0.8 * r(i + 140))), 0.05, { seg: 5, paint: 'metal' });
 }
@@ -214,7 +214,7 @@ export function hatch(k, rig, name, f, { L, H, D, salt = 0 }) {
     f.box(k, [-L / 2 + wall + 0.05, L / 2 - wall - 0.05], s > 0 ? [0.03, 0.11] : [-0.11, -0.03], [D + 0.05, D + 0.1], 'accent');
   });
   rig.act(name, { when: 'gone' }, () => {
-    for (let i = 0; i < 6; i++) { const b = (i % 2 ? 1 : -1) * (H / 2 - 0.15); f.box(k, [-L / 2 + (i * L) / 6, -L / 2 + ((i + 0.7) * L) / 6], [b, b + 0.12], [0.1, 0.9 + hash(i, salt)], i % 3 ? 'dark' : 'body', { top: 0.12, turn: (hash(i + 9, salt) - 0.5) * 1.4 }); }
+    for (let i = 0; i < 6; i++) { const b = (i % 2 ? 1 : -1) * (H / 2 - 0.15); f.box(k, [-L / 2 + (i * L) / 6, -L / 2 + ((i + 0.7) * L) / 6], [b, b + 0.12], [0.1, 0.9 + hash(i, salt)], i % 3 ? 'dark' : 'body', { top: 0.04, turn: (hash(i + 9, salt) - 0.5) * 1.4 }); }
   });
 }
 
