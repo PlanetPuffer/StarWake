@@ -185,7 +185,7 @@ test('the new ships read apart: the Nightjar flat, the Tender tall, the Mattock 
 });
 
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc', 'rock', 'tube', 'shell']);
-const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow', 'rock', 'drone', 'heat', 'chitin', 'membrane']);
+const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow', 'rock', 'drone', 'heat', 'chitin']);
 
 test('every enemy role comes in several designs', () => {
   for (const role of ENEMIES) {

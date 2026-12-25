@@ -151,17 +151,6 @@ function paintedMaterial(finish, color, rim) {
 
 const GROUND_FINISHES = ['clean', 'flesh']; // a raider's and a creature's: what a ground target wears
 
-const MEMBRANE_OPACITY = 0.56;
-
-/** A see-through skin of `color`: a creature's flesh, its core showing through, rimmed as its hull is. */
-function membraneMaterial(color, rim) {
-  const material = paintedMaterial('flesh', color, rim);
-  material.transparent = true;
-  material.opacity = MEMBRANE_OPACITY;
-  material.depthWrite = false;
-  return material;
-}
-
 /**
  * A hidden, rimmed hull of every finish a rimmed ship can wear, and a ground target's lit parts of each of its
  * finishes. Their light makes each a program of its own, and they can arrive after the view compiles: the view adds
@@ -172,7 +161,6 @@ export function rimSwatches() {
   object.visible = false;
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   for (const finish of RIMMED_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
-  object.add(new THREE.Mesh(geometry, membraneMaterial(0xffffff, 0xffffff))); // see-through: a program of its own
   const black = new THREE.Color(0);
   for (const veiled of [false, true]) { // and a veilwing's while it is veiled, see-through
     const hide = creatureMaterial({ color: 0xffffff, eye: 0, vein: 0, self: 0, rim: black });

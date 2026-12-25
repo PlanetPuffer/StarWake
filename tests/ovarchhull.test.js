@@ -103,7 +103,7 @@ test('its doors part before a birth, its sacs stand out green before a burst, an
   assert.ok(fittings.maw.heat > 0.55);
 });
 
-test('what is hit is what is drawn: most shots at it from all round meet it within 7 of its drawing', () => {
+test('what is hit is what is drawn: most shots at it from all round meet it within 7 of its drawing, and few pass through it', () => {
   const sim = arena();
   const boss = landed(sim.spawnBoss(new THREE.Vector3(), 'ovarch'));
   boss.flight.quaternion.identity();
@@ -112,16 +112,18 @@ test('what is hit is what is drawn: most shots at it from all round meet it with
   for (let v = 0; v < position.count; v += 3) if (act.getY(v) !== WHEN.gone) for (let i = v; i < v + 3; i++) at.push(position.getX(i) * OVARCH.unit, position.getY(i) * OVARCH.unit, position.getZ(i) * OVARCH.unit);
   const solid = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
   const mesh = new THREE.Mesh(solid, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rng = createRng(4), ray = new THREE.Raycaster();
-  let near = 0, all = 0;
-  for (let i = 0; i < 80; i++) {
-    const from = new THREE.Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).setLength(300), to = new THREE.Vector3(rng.range(-14, 14), rng.range(-16, 16), rng.range(-40, 50)), end = to.clone().sub(from).setLength(700).add(from);
+  let near = 0, all = 0, drawn = 0, through = 0;
+  for (let i = 0; i < 300; i++) {
+    const from = new THREE.Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).setLength(300), to = new THREE.Vector3(rng.range(-28, 28), rng.range(-24, 24), rng.range(-70, 62)), end = to.clone().sub(from).setLength(700).add(from);
     ray.set(from, to.clone().sub(from).normalize());
     const seen = ray.intersectObject(mesh)[0]?.distance, hits = [boss, ...boss.parts.filter((p) => !p.hidden)].map((t) => shipHit(t, from, end, 0, 0.9)).filter((t) => t !== null);
+    if (seen !== undefined) { drawn++; if (hits.length === 0) through++; }
     if (seen === undefined || hits.length === 0) continue;
     all++;
     if (Math.abs(700 * Math.min(...hits) - seen) < 7) near++;
   }
-  assert.ok(all > 50 && near / all > 0.7, `${near} of ${all}`);
+  assert.ok(all > 100 && near / all > 0.7, `${near} of ${all}`);
+  assert.ok(through / drawn < 0.05, `${through} of ${drawn} passed through it`);
 });
 
 test('drawn in the sim, a plate shot off is thrown from it, and killed by your own shot it falls into its pieces', () => {
@@ -140,12 +142,13 @@ test('drawn in the sim, a plate shot off is thrown from it, and killed by your o
   shoot(plate, plate.mount.up.clone().multiplyScalar(50));
   assert.equal(plate.alive, false);
   assert.ok(named('ovarch piece') > 0, 'the plate, thrown');
+  const thrown = named('ovarch piece');
   for (const p of boss.parts) p.alive = false;
   boss.dmg.hull = 1;
   boss.dmg.shield = 0;
   shoot(boss, new THREE.Vector3(0, 80, 0));
   assert.equal(boss.alive, false);
   frames(Math.ceil(3 / DT));
-  assert.ok(named('ovarch piece') >= 3, `${named('ovarch piece')} pieces`);
+  assert.equal(named('ovarch piece') - thrown, 3, 'the three it breaks into');
   actors.dispose();
 });
