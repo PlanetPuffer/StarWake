@@ -633,43 +633,6 @@ fight; the old fight must work on it.
 - **Cost:** 28,322 triangles near and 19,188 far (were about 14,500 and 10,200). On the GPU at 1728 by 1000, ratio 2: High
   5.7 ms a frame before and after, Low 1.2, also with the ship filling the view. The owner's budget is 12 ms.
 
-## PR 5: the Prism's hulls (`prism-hulls`)
-
-- `src/gen/warships/prism.js`, `src/render/prismview.js`: four hulls. The locked ship, 201 from its middle to its lance's
-  tip, and its three: the Lancer (171), the Guard (98) and the Splinter (101). One paint, worn metal. Each of the three is
-  the very part that is in the locked ship, and parts from where it lay in it. The crystal prism, its shards and its plates
-  are gone, as is the crystal paint.
-- The mirrors are polished, bolted steel: a new face of the warship shader (`warship.js` `STEEL_HEAD`), which shows a
-  band of the sky and the lance's light. One on each side of the bow; the lance's tip, the back, the keel, the flanks behind
-  the bow and the stern are bare.
-- The lamps brighten with the lance. As the three part, the Guard's yoke swings open off the Lancer, and the Lancer unfolds
-  its radiators, then its engine pods and its bridge; to lock, it folds first. Each of the four breaks into three.
-- **How three hulls fit a fight of three like shards.** The rules stay: the `shard` role, its health, its lance, the fuse.
-  Only each one's form, size and lance's place are its own. The three plans, the berths (`plan.apart`) and `berthOf`
-  stay for PR 9; the Guard's and the Splinter's thin lances are the part it throws away.
-- The Lancer's lance leaves its own muzzle, the Guard's the lamp under its chin, the Splinter's its long middle barrel.
-- *(Ruling)* Two mirrors of 675 hull, not three plates of 450: the bow has two sides. The total is as it was.
-- *(Ruling)* The mirrors break off as it comes apart, as the plates did, so the Guard flies with a bare bow until PR 9
-  gives it its cover.
-- *(Ruling)* Once one of the three is down the others never lock again (§5 as approved; before, they fused without it).
-- They come together at rest, each turned just as it lies in the whole, so they lock in about 6 s wherever you are.
-- *(Ruling)* It stands off by its lance's mouth, not its middle, so the lance starts as far from you as it did. The lance's
-  arc now rides with its mouth, for the Dreadnought too: the long hull's mouth moves as it turns.
-- *(Ruling)* Its hull is 2,700 (was 1,700), its lance turns 58° a second (was 55) and a ship's 46° (was 60). It is far
-  bigger and no longer hides behind its plates, so it lost its health sooner; with these it lasts as long as it did.
-- Scripted pilots' seconds to kill it, sector 8, before and now (band 30 to 60, stock under 150, spread at least 1.2):
-  Pulse 38, 38; Rail 36, 39; Needle 40, 42; Arc 39, 39; Ricochet 36, 39; Scatter 37, 37; Beam 35, 39; Acid 36, 35; rail and lance
-  32, 33; driver and lance 32, 32; half bought 46, 48; stock 88, 82; spread 1.25, 1.32.
-- The harness's average pilot loses 418, 627 and 777 health over three seeds (before: 418, 627, 741); the ace 0, 0, 86 (0, 0, 129).
-- Those kill-time pilots, who fly at its face, lose less than before (stock 784, was 1,656): much of the old figure was their own shots
-  coming back off plates that covered the whole face. That is what "never a mirror over every way in" costs; PR 9's boosted
-  shot is what makes the mirrors bite.
-- In the built game at 1728x1000 and ratio 2, High and Low: locked 6.3 and 1.5 ms a frame (before 6.2 and 1.1), close by 6.3 and
-  1.5 (6.1 and 1.1), apart 6.2 and 1.4. The budget is 12 ms. Draw calls, High: 49 (56).
-- Found on the way: since the odd enemies' new looks (#422) drawing a shard threw an error, so the old Prism's three never
-  appeared. They are drawn as warships now, which cures it, and a test draws them.
-- Pictures: `docs/mockups/prism-look/built.jpg`, `docs/mockups/prism-look/beside-today.jpg`.
-
 ## PR 6: the Ovarch's fight (`ovarch-fight`)
 
 - `src/sim/ovarchfight.js`: its brood, its clutch, its burst ring and its acid. The sweeping stream and the lone lob are gone.
@@ -730,3 +693,40 @@ fight; the old fight must work on it.
 - **Stock ships** at sector 8 win in 78 to 145 s by their quickest way (`tests/ironmawends.test.js`). The scripted pilot
   cannot fly the side ships that fire by themselves (Mattock, Shepherd, Ironclad), here or before this change.
 - **Cost:** with its launchers 28,250 triangles near and 18,976 far. The frame was not measured again.
+
+## PR 5: the Prism's hulls (`prism-hulls`)
+
+- `src/gen/warships/prism.js`, `src/render/prismview.js`: four hulls. The locked ship, 201 from its middle to its lance's
+  tip, and its three: the Lancer (171), the Guard (98) and the Splinter (101). One paint, worn metal. Each of the three is
+  the very part that is in the locked ship, and parts from where it lay in it. The crystal prism, its shards and its plates
+  are gone, as is the crystal paint.
+- The mirrors are polished, bolted steel: a new face of the warship shader (`warship.js` `STEEL_HEAD`), which shows a
+  band of the sky and the lance's light. One on each side of the bow; the lance's tip, the back, the keel, the flanks behind
+  the bow and the stern are bare.
+- The lamps brighten with the lance. As the three part, the Guard's yoke swings open off the Lancer, and the Lancer unfolds
+  its radiators, then its engine pods and its bridge; to lock, it folds first. Each of the four breaks into three.
+- **How three hulls fit a fight of three like shards.** The rules stay: the `shard` role, its health, its lance, the fuse.
+  Only each one's form, size and lance's place are its own. The three plans, the berths (`plan.apart`) and `berthOf`
+  stay for PR 9; the Guard's and the Splinter's thin lances are the part it throws away.
+- The Lancer's lance leaves its own muzzle, the Guard's the lamp under its chin, the Splinter's its long middle barrel.
+- *(Ruling)* Two mirrors of 675 hull, not three plates of 450: the bow has two sides. The total is as it was.
+- *(Ruling)* The mirrors break off as it comes apart, as the plates did, so the Guard flies with a bare bow until PR 9
+  gives it its cover.
+- *(Ruling)* Once one of the three is down the others never lock again (§5 as approved; before, they fused without it).
+- They come together at rest, each turned just as it lies in the whole, so they lock in about 6 s wherever you are.
+- *(Ruling)* It stands off by its lance's mouth, not its middle, so the lance starts as far from you as it did. The lance's
+  arc now rides with its mouth, for the Dreadnought too: the long hull's mouth moves as it turns.
+- *(Ruling)* Its hull is 2,700 (was 1,700), its lance turns 58° a second (was 55) and a ship's 46° (was 60). It is far
+  bigger and no longer hides behind its plates, so it lost its health sooner; with these it lasts as long as it did.
+- Scripted pilots' seconds to kill it, sector 8, before and now (band 30 to 60, stock under 150, spread at least 1.2):
+  Pulse 38, 38; Rail 36, 39; Needle 40, 42; Arc 39, 39; Ricochet 36, 39; Scatter 37, 37; Beam 35, 39; Acid 36, 35; rail and lance
+  32, 33; driver and lance 32, 32; half bought 46, 48; stock 88, 82; spread 1.25, 1.32.
+- The harness's average pilot loses 418, 627 and 777 health over three seeds (before: 418, 627, 741); the ace 0, 0, 86 (0, 0, 129).
+- Those kill-time pilots, who fly at its face, lose less than before (stock 784, was 1,656): much of the old figure was their own shots
+  coming back off plates that covered the whole face. That is what "never a mirror over every way in" costs; PR 9's boosted
+  shot is what makes the mirrors bite.
+- In the built game at 1728x1000 and ratio 2, High and Low: locked 6.3 and 1.5 ms a frame (before 6.2 and 1.1), close by 6.3 and
+  1.5 (6.1 and 1.1), apart 6.2 and 1.4. The budget is 12 ms. Draw calls, High: 49 (56).
+- Found on the way: since the odd enemies' new looks (#422) drawing a shard threw an error, so the old Prism's three never
+  appeared. They are drawn as warships now, which cures it, and a test draws them.
+- Pictures: `docs/mockups/prism-look/built.jpg`, `docs/mockups/prism-look/beside-today.jpg`.
