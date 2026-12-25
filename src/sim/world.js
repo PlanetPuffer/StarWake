@@ -10457,7 +10457,7 @@ export function createSim({
     strike(hits, credit(owner), kind, shooter.id);
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner, over }; // before a tank going up reuses the scratch vectors
     if (mine) {
-      const rocks = [...asteroids, ...debris.pieces, ...fittings].filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+      const rocks = [...asteroids, ...debris.pieces, ...fittings].filter((a) => a.alive && !inBall(a) && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
       for (const a of rocks) hurtRock(a, damage, true, kind);
       const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
       for (const s of burnt) markStructure(s, hurtStructure(s, damage, kind));
@@ -10773,7 +10773,7 @@ export function createSim({
   /** A blast's damage to the debris in its radius, held or flung, falling off as it does for a rock (to its surface). */
   function blastDebris(center, radius, damage, kind = null) {
     for (const p of debris.pieces) {
-      if (!p.alive) continue;
+      if (!p.alive || inBall(p)) continue;
       const d = Math.max(0, p.pos.distanceTo(center) - p.radius);
       if (d < radius) hurtRock(p, damage * (1 - (0.5 * d) / radius), true, kind);
     }
@@ -11214,7 +11214,7 @@ export function createSim({
         if (!(e.stun > 0)) stepAcid(e, dt, acidIo);
         stepSac(e, dt);
       }
-      if (e.role === 'maelstrom' && e.alive && !(e.stun > 0)) stepMaelstrom(e, dt, maelstromIo);
+      if (e.role === 'maelstrom' && e.alive && !arriving(e) && !(e.stun > 0)) stepMaelstrom(e, dt, maelstromIo);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)

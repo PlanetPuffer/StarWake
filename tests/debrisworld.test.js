@@ -163,6 +163,12 @@ test('the player\'s bolts and blasts hurt a flung piece', () => {
   sim.ordnance.spawn({ kind: 'flak', pos: q.pos.clone(), vel: new Vector3(), damage: 30, blast: 20, fuse: 0, life: DT / 2, owner: 'player', source: sim.player.id });
   steps(sim, DT);
   assert.ok(q.hp < SPEC.hp, 'a blast');
+  const [r] = held(sim).filter((x) => x !== p && x !== q);
+  sim.debris.holds[0].draw = 1;
+  steps(sim, DT);
+  sim.ordnance.spawn({ kind: 'flak', pos: r.pos.clone(), vel: new Vector3(), damage: 30, blast: 20, fuse: 0, life: DT / 2, owner: 'player', source: sim.player.id });
+  steps(sim, DT);
+  assert.equal(r.hp, SPEC.hp, 'one wholly in the ball is not there to hurt');
 });
 
 test("the player's lance burns a held piece and a flung one on its line", () => {

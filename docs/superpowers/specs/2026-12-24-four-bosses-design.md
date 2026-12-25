@@ -705,6 +705,10 @@ fight; the old fight must work on it.
 - *(Ruling)* The arms swing out as the breath opens and take 1 s, the clamps' share growing with them from half to whole.
 - *(Ruling)* A volley is laid at your lead as it stands; a lead too far off the bow is drawn in toward it, its distance
   kept, so that no beam leaves more than 70° off the bow (where the arms stand).
+- *(Ruling)* A volley is never laid nearer the ball than 100 (`LEAST`): nearer, its ring would stand out past where
+  its arms are.
+- *(Ruling)* While you keep behind it, it flings every 5 s (`BREATH.again`) and its orbs are made up again each time, so they never run out. Flung
+  faster, the pilot flying for the door lost 12 to 28 hull in the last phase, past the 10 allowed.
 - *(Ruling)* The knee is 0.022 (from 0.028): with its bow on you and no pull, a fully upgraded Ricochet beat it in 27.7 s,
   under the band's 30. No band moved. The hull is unchanged.
 - Measured at sector 8, a minute a phase, by phase 1, 2, 3. Never dodging: hull lost 635, 902, 1,071 (was 0, 8, 233),

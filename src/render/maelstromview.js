@@ -67,7 +67,11 @@ function ride(ship) {
   for (const fire of ship.fires) {
     fire.shut ??= fire.at; // where it stood before the arm swung off with it
     const i = CLAMP_WOUNDS.indexOf(fire.shut);
-    if (i >= 0) fire.at = swung(i, fire.shut.map((v) => v / UNIT), ship.fittings[`arm-${i + 1}`].open).map((v) => v * UNIT);
+    if (i < 0) continue;
+    const { open } = ship.fittings[`arm-${i + 1}`];
+    if (fire.open === open) continue; // worked out anew only as the arm moves
+    fire.open = open;
+    fire.at = swung(i, fire.shut.map((v) => v / UNIT), open).map((v) => v * UNIT);
   }
 }
 

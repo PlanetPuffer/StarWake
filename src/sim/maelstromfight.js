@@ -20,7 +20,7 @@ export const BALL_AT = Object.freeze([0, 0, -59.4]);
  * seconds shut; the arms swing open over `open` and shut over `close`; `clear` is the time between the volleys, from
  * when the last beam is wholly gone. `flings`: when in its shut time the orbs that come at you start to glow.
  */
-export const BREATH = Object.freeze({ drawn: 1.5, draw: 1.2, open: 1, clear: 1, close: 1, flings: Object.freeze([0.2, 2.2]), again: 2 });
+export const BREATH = Object.freeze({ drawn: 1.5, draw: 1.2, open: 1, clear: 1, close: 1, flings: Object.freeze([0.2, 2.2]), again: 5 });
 /** A beam: a line shot (lineshot.js), still from the start, drawn as dark energy (render/darkbeams.js). */
 export const BEAM = Object.freeze({ follow: 0, hold: 1.4, burn: 0.8, width: 3.5, damage: 40, reach: 1500, dark: true });
 /** How many beams a volley has, by stage: each a count and its chance. */
@@ -41,6 +41,8 @@ export const AIMED = Object.freeze({ ring: 45, door: 55 * DEG, angles: Object.fr
 export const WILD = Object.freeze({ cross: Object.freeze([70, 220]), cone: 60 * DEG, keep: 75 * DEG, path: 25, onMate: 3, apart: 12 });
 /** Your lead: where you will be this long on. */
 export const LEAD = 1.6;
+/** A volley is laid no nearer the ball than this: nearer, its ring would stand out past where its arms are. */
+export const LEAST = 100;
 /** No beam leaves farther than this off its bow (its swung arms stand clear of that), and its arms open only with you within `open`. */
 export const BOW = Object.freeze({ beam: 70 * DEG, open: 60 * DEG });
 /**
@@ -136,6 +138,7 @@ function shut(ship, dt, io, tell) {
       ai.waited += dt;
       if (ai.waited >= BREATH.again) {
         ai.waited = 0;
+        if (ship.debris) refillDebris(sim.debris, ship.debris); // no breath will bring them back while you keep behind it
         fling(ship, io);
       }
       return;
@@ -151,7 +154,10 @@ function shut(ship, dt, io, tell) {
   tell('open');
 }
 
-/** A string of its orbs is flung at one mark (you, or a wingman: see bossquarry.js), each starting to glow `apart` after the last. */
+/**
+ * A string of its orbs is flung at one mark (you, or a wingman: see bossquarry.js), each starting to glow `apart` after
+ * the last. One that goes for a wingman with you in reach is on top of yours.
+ */
 function fling(ship, io) {
   const { sim } = io, hold = ship.debris;
   if (!hold) return;
@@ -159,12 +165,18 @@ function fling(ship, io) {
   const mark = markFor(ship, sim, 'fling', { seen: io.seen(ship), may });
   if (!mark) return;
   holdMark(ship, 'fling', sim.time);
-  let n = 0;
-  for (; n < phaseOf(ship).orbs; n++) {
-    const piece = pickFling(sim.debris, hold, mark.flight.position, mateOf(ship, 'fling'));
-    if (!piece) break;
-    piece.tell += n * ORBS.apart;
-  }
+  const mate = mateOf(ship, 'fling');
+  const string = (who) => {
+    let n = 0;
+    for (; n < phaseOf(ship).orbs; n++) {
+      const piece = pickFling(sim.debris, hold, (who ?? sim.player).flight.position, who);
+      if (!piece) break;
+      piece.tell += n * ORBS.apart;
+    }
+    return n;
+  };
+  const n = string(mate);
+  if (mate && sim.player.alive && io.seen(ship) && may(sim.player.flight)) string(null);
   if (n > 0) showsTill(ship, 'fling', sim.time + ORBS.tell + (n - 1) * ORBS.apart);
   spend(ship, 'fling');
 }
@@ -240,7 +252,10 @@ export function layVolley({ ball, bow, lead, from, count, stage, rng, door: last
   const door = last === null ? rng.range(0, 2 * Math.PI) : (last + rng.range(Math.PI / 2, (3 * Math.PI) / 2)) % (2 * Math.PI);
   // The whole pattern is kept ahead of the bow: a lead too far off it is drawn in, its distance kept.
   _line.copy(lead).sub(ball);
-  const d = _line.length(), off = _line.angleTo(bow), most = Math.max(0, Math.min(WILD.cone, BOW.beam - Math.atan2(AIMED.ring, d)));
+  if (_line.lengthSq() < 1e-6) _line.copy(bow);
+  const d = Math.max(LEAST, _line.length());
+  _line.setLength(d);
+  const off = _line.angleTo(bow), most = Math.max(0, Math.min(WILD.cone, BOW.beam - Math.atan2(AIMED.ring, d)));
   if (off > most) {
     _axis.crossVectors(bow, _line).normalize();
     _line.copy(bow).multiplyScalar(d).applyAxisAngle(_axis, most);
@@ -270,15 +285,17 @@ export function layVolley({ ball, bow, lead, from, count, stage, rng, door: last
     }
   }
   const [near, far] = WILD.cross;
-  const wild = (angle, r) => {
+  const wild = (angle, r, open = clear) => {
     if (apart(angle, door) <= WILD.keep) return null;
     const dir = way(round(angle, r, _to));
-    return dir.angleTo(bow) <= WILD.cone && clear(dir) ? dir : null;
+    return dir.angleTo(bow) <= WILD.cone && open(dir) ? dir : null;
   };
   while (beams.length < count) {
     let dir = null;
     for (let tries = 0; tries < 60 && !dir; tries++) dir = wild(rng.range(0, 2 * Math.PI), rng.range(near, far));
     for (let k = 0; k < 360 && !dir; k++) dir = wild(k * DEG, near); // nearly none of the sky fits: the first that does
+    // With you right by the ball every beam passes near your way out: the count holds, and the door's wedge stays shut to them.
+    for (let k = 0; k < 360 && !dir; k++) dir = wild(rng.range(0, 2 * Math.PI), near, () => true);
     if (!dir) break;
     beams.push({ dir, wild: true, mate: false });
   }

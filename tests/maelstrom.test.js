@@ -197,6 +197,53 @@ test('the door is open: no beam passes through it or within 25 of the way there;
   }
 });
 
+test('a lead right by the ball, or behind it, gets a full volley and no beam more than 70° off the bow', () => {
+  const where = createRng(31), rng = createRng(32);
+  for (const d of [0, 0.5, 5, 15, 30, 60, 100]) {
+    for (const [i, row] of COUNTS.entries()) {
+      for (const [count] of row) {
+        for (let k = 0; k < 20; k++) {
+          const lead = new Vector3(where.range(-1, 1), where.range(-1, 1), where.range(-1, 1)).setLength(d).add(BALL_HERE);
+          // where you are: from just off the ball out, ahead of it, running at it
+          const from = new Vector3(where.range(-1, 1), where.range(-1, 1), where.range(-1, 1)).setLength(where.range(20, 120)).add(lead);
+          if (from.distanceTo(BALL_HERE) < 40) from.sub(BALL_HERE).setLength(40).add(BALL_HERE);
+          const { beams } = layVolley({ ball: BALL_HERE, bow: BOW_WAY, lead, from, count, stage: i + 1, rng });
+          assert.equal(beams.length, count, `stage ${i + 1}, ${d} out`);
+          for (const b of beams) assert.ok(b.dir.angleTo(BOW_WAY) <= BOW.beam + 1e-6, `${(b.dir.angleTo(BOW_WAY) * 180 / Math.PI).toFixed(1)}° off, ${d} out`);
+        }
+      }
+    }
+  }
+});
+
+test('a string for a squadmate comes on top of yours', () => {
+  const sim = bossSim({ boss: 'maelstrom', ahead: 450, sector: 8 });
+  sim.invincible = true;
+  let both = false, hers = false;
+  for (let i = 0; i < Math.round(60 / DT) && !both; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    const told = sim.debris.pieces.filter((p) => p.alive && p.mode === 'tell');
+    if (told.some((p) => p.mark)) { hers = true; both = told.some((p) => !p.mark); }
+  }
+  assert.ok(hers, 'one went for a squadmate');
+  assert.ok(both, 'and yours with it');
+});
+
+test('its first string is not lost while it is still jumping in', () => {
+  const sim = arena({}, {}, 5);
+  sim.invincible = true;
+  sim.spawnBoss(new Vector3(0, 0, -450), 'maelstrom');
+  const boss = sim.boss;
+  let flung = 0;
+  for (let i = 0; i < Math.round(6 / DT) && !flung; i++) {
+    sim.step(DT, controls(sim));
+    flung += sim.drainEvents().filter((e) => e.type === 'debrisFling').length;
+    if (boss.arrival > 0) assert.equal(boss.ai.flung ?? 0, 0, 'no string spent on the way in');
+  }
+  assert.ok(flung > 0);
+});
+
 test('the same seed draws the same volleys', () => {
   const run = () => [...volleys(5, 11)].map((v) => v.beams.map((b) => b.dir.toArray()));
   assert.deepEqual(run(), run());
@@ -239,7 +286,7 @@ test('its arms swing open before its lines, its turrets silent; no beam meets an
         for (const s of solidsOf(m.boss)) assert.ok(nearSolid(m.boss.flight, s, line.from, line.dir) >= BEAM.width, 'clear of every arm');
       }
       while (mine(m).length) {
-        until(m, () => true);
+        m.sim.player.flight.position.set(250, 150, -200); // you make off to one side: it may not turn after you
         m.sim.invincible = true;
         m.sim.step(DT, controls(m.sim));
         m.sim.drainEvents();
@@ -289,12 +336,16 @@ test('from further than 60° off its bow its arms stay shut until it has come ro
   const m = maelArena({ at: new Vector3() });
   m.boss.flight.quaternion.identity();
   const events = [];
-  for (let i = 0; i < Math.round(8 / DT); i++) { // you hold dead astern of it, however it turns
+  let late = 0;
+  for (let i = 0; i < Math.round(45 / DT); i++) { // you hold dead astern of it, however it turns
     m.sim.player.flight.position.set(0, 0, 400).applyQuaternion(m.boss.flight.quaternion);
     m.sim.invincible = true;
     m.sim.step(DT, controls(m.sim));
-    events.push(...m.sim.drainEvents());
+    const now = m.sim.drainEvents();
+    if (i * DT > 30) late += now.filter((e) => e.type === 'debrisFling').length;
+    events.push(...now);
   }
+  assert.ok(late >= 4, `${late} orbs after 30 s: it does not run out`);
   assert.equal(m.boss.ai.mode, 'closed');
   assert.ok(!events.some((e) => e.type === 'maelstrom'));
   assert.ok(events.filter((e) => e.type === 'debrisFling').length >= 4, 'still flinging');
