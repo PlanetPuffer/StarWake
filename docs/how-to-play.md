@@ -313,7 +313,7 @@ Each part can also be improved, three times and for good, from the same tab: 5,0
 have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
 and a battle takes a third; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
 then two gun platforms stand by it and fire on enemies that come near; then it throws flares that blow up missiles on their way in, four times a battle. Engines: its guns, shields, bays and engines have a twentieth more hit points in a
-battle; then it throws decoys that draw bombers off, twice a battle; then three small drones crawl over it and mend one broken gun or bay a battle, back
+battle; then it throws decoys that draw bombers off, twice a battle; then three small drones crawl over it and mend one small gun or bay a battle, back
 to half its hull. They can be shot, and are back at the next battle. Your own shots stop on the plates and
 platforms, and do them no harm. Decks: pilots shot down where it flies always live, and miss one run at most; then
 repair and rearm aboard cost half; then a small tug brings wrecks near the ship home for credits. An improvement sleeps while its part is broken. Each navy's ship has its own.

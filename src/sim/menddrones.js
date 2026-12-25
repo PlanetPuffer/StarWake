@@ -7,7 +7,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, shipHit } from './boss.js';
 import { asIf, atWork, raise } from './battlerepairs.js';
-import { BATTERY, BAY, TURRET, dark, silenced } from './capitalraid.js';
+import { BAY, TURRET, dark, silenced } from './capitalraid.js';
 import { segmentSphereHit } from './collision.js';
 import { bayOpen, depthOf } from './landing.js';
 import { hostile } from './sides.js';
@@ -23,8 +23,8 @@ export const MEND_SHARE = 0.5;
 export const MENDS = 1;
 /** They start on a part this long after it broke, once its fire has died down. */
 export const COOLED = 8;
-/** What they mend: its guns, its batteries and its bays. */
-const MENDED = Object.freeze(new Set([TURRET, BATTERY, BAY]));
+/** What they mend: its small guns and its bays. Not a terrace battery: one is a twentieth of a Bastion's defences, and mended won it 10 more battles in 100. */
+const MENDED = Object.freeze(new Set([TURRET, BAY]));
 const RING = 14;           // each stands this far from the part's middle, about it
 const TRIES = 6, STEP = 25;  // …on the hull no further over or under it than this
 const SIZE = 5;            // what a shot must meet
@@ -90,7 +90,7 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
     cap.crew.push(...drones);
   }
 
-  /** Whether part `p`, mended, would do its work: a bay or a battery brings its fallen section back with it, a small gun whose fire control is down stands there dark. */
+  /** Whether part `p`, mended, would do its work: a bay brings its fallen section back with it, a small gun whose fire control is down stands there dark. */
   const worthIt = (p) => !(dark(p) || silenced(p)) || asIf(cap, [p], () => !(dark(p) || silenced(p)));
 
   /** The part they go for next: down, cooled, nobody on it, worth mending, the nearest to them, or to a bay before they are out. */

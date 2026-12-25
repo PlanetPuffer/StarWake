@@ -7,6 +7,6 @@ headless Chrome; no battle with them has been flown by a person.
 - [ ] Launch from a bay with the rails: do you feel the speed, and are the lights along them calm enough?
 - [ ] In a fleet battle, as missiles come at your ship: do you see the flares go out and missiles go off on them? Do they look
   different from the decoys?
-- [ ] After a gun or a bay breaks: do you find the drones at it, and is it plain that they are mending?
+- [ ] After a small gun or a bay breaks: do you find the drones at it, and is it plain that they are mending?
 - [ ] In a sector with your ship: do you see the tug leave a bay and come home with a wreck? Is it small enough?
 - [ ] The tug's credits: worth having, and not too much?

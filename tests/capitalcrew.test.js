@@ -167,12 +167,12 @@ test('flares: missiles alone, the enemy\'s alone, set off only while one burns, 
   assert.equal(throws(), 2);
 });
 
-test('drones reach every gun and bay from any other, over the hull and never through it', () => {
+test('drones reach every small gun and bay from any other, over the hull and never through it', () => {
   for (const side of BOTH) {
     const { ours } = quiet(side, {}), bare = { enemies: [], capitals: [ours], cruisers: [], projectiles: { forEachActive() {} } }; // the ship alone, nothing flown
     let id = 1e6, off = 0, inside = 0, steps = 0;
     const drones = createDrones(ours, { sim: bare, emit() {}, newId: () => id++, mends: Infinity });
-    for (const p of ours.parts.filter((o) => ['pdturret', 'terracegun', 'bay'].includes(o.role))) {
+    for (const p of ours.parts.filter((o) => ['pdturret', 'bay'].includes(o.role))) {
       p.alive = false;
       for (let t = 0; !p.alive; t += DT) {
         assert.ok(t < COOLED + MEND_TIME + 1300 / CRAWL, `${side}: ${p.role} at ${p.mount.offset.toArray()} was never reached`);
@@ -188,6 +188,17 @@ test('drones reach every gun and bay from any other, over the hull and never thr
     }
     assert.ok(off / steps < 0.15 && inside / steps < 0.05, `${side}: off the hull ${((100 * off) / steps).toFixed(1)}% of the time, in it ${((100 * inside) / steps).toFixed(1)}%`);
   }
+});
+
+test("they leave the Hegemony's big batteries to the paid crews", () => {
+  const { ours, run, mended } = alone('hegemony', {}, 1), battery = ours.parts.find((p) => p.role === 'terracegun');
+  battery.alive = false;
+  run(COOLED + 5);
+  assert.equal(ours.crew.length, 0, 'none come out for it');
+  const gun = ours.parts.find((p) => p.role === 'pdturret');
+  gun.alive = false;
+  while (mended().length === 0) run(DT);
+  assert.deepEqual([mended(), battery.alive], [[gun.id], false]);
 });
 
 test('a part a paid crew starts on is theirs: the drones go on to the next', () => {
