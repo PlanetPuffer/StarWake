@@ -132,6 +132,12 @@ test("a hit's patch of shield stays about a small ship's size, however big the s
     assert.ok(patch(big) < 2.5 * patch(9), `${big}: ${patch(big).toFixed(1)} against ${patch(9).toFixed(1)}`);
     assert.ok(patch(big) < 0.15 * big, `${big}: the ship behind stays in sight`);
   }
+  // A bubble is kept while it is lit: the next hit on it sets it for the ship it is on.
+  const scene = new Group(), fx = createEffects(scene), ship = new Object3D();
+  fx.shieldFlash(ship, 235, new Vector3(0, 0, -1));
+  fx.shieldFlash(ship, 3, new Vector3(0, 0, -1));
+  const [bubble] = named(scene, 'shield').filter((m) => m.visible);
+  assert.equal(bubble.material.uniforms.uSharp.value, 6, 'a kept bubble does not hold on to the last ship\'s patch');
 });
 
 test('a second hit on the same ship reuses its bubble', () => {
