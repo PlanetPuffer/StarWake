@@ -371,7 +371,8 @@ wander the sea and throw whatever touches them, and a rocky world's cliffs near
 you puff dust before dropping boulders.
 
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
-round towers, slab blocks and civic domes with lit windows, open plazas, and
+towers, slab blocks, raked blades, gates and towers on legs you can fly under,
+low halls and civic domes with lit windows, open plazas, and
 one great landmark (an arcology, a tower a town lives in that stands over
 everything, a great open bowl or a split tower). Its buildings are solid and never break, and nothing
 lives there: no hives, mimics or creatures. Its targets stand in **districts**,
