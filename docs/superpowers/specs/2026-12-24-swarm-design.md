@@ -365,3 +365,41 @@ The step costs 0.09 ms with its drones, against 0.25 ms for the Prism's fight.
 
 Left for later PRs: the bombing run, spear and cage (3); the look, the white pulse, wreck pieces, its arrival, the boss
 arrow and radar diamond (4); pool, pay, bands and comms lines (5); sounds (6).
+
+## PR 3: the bombing run, the spear and the cage
+
+All six shapes of §5 fly. Still from its debug key and Encounters page only (`BOSS_DRAW` 0).
+
+- **Choosing:** never the same twice; a spear never follows a cage, nor a cage a spear; the cage needs 110 drones and two
+  command drones, the spear 40.
+- **Whom:** the run and the spear by the shared rule (`bossquarry.js`), so about one in four for a squadmate, who is warned.
+  The cage is only ever yours.
+- **The run:** a loop to each command drone; each stream dives in turn and, straightened, lets its missiles go, each from a
+  drone on the dive's line and 150 or more from its mark.
+- **The spear and the cage hit only with their drones:** the spear when a drone of the charge reaches a ship; the cage, shut,
+  when 40 or more stand round you. Far off, loose from an EMP or torn thin, they meet nobody.
+- **The cage** has one opening, a little off your nose as it forms; flying out of it, or through a hole you tore, ends it.
+- A wingman's swarm pod paints drones when no ship is in its nose.
+
+Raised from §5, so that a heeding pilot at sector 8 loses about what the Maelstrom's fight takes (no warning shortened):
+guns 22 shots a round (18) at 7 a bolt (6); the run 4 missiles a stream (3).
+
+Figures (`tests/tools/swarmfight.mjs`), hull and shield **a minute**, mean over three, two and one command drones, the
+pilot not firing:
+
+| Sector | Sits still | Flies straight | Circles | Heeds |
+|---|---|---|---|---|
+| 5 | 1,131 | 746 | 596 | 115 |
+| 8 | 1,193 | 812 | 653 | 160 |
+| 12 | 1,350 | 941 | 653 | 149 |
+
+A shape flown, holding straight / heeding:
+
+| Sector | Wall | Guns | Bombing run | Spear | Cage | Defend |
+|---|---|---|---|---|---|---|
+| 5 | 16 / 2 | 496 / 12 | 112 / 45 | 97 / 0 | 176 / 1 | 28 / 9 |
+| 8 | 17 / 3 | 553 / 13 | 140 / 42 | 106 / 0 | 202 / 1 | 30 / 9 |
+| 12 | 13 / 3 | 615 / 16 | 139 / 40 | 121 / 0 | 224 / 4 | 34 / 9 |
+
+How long it lasts, the middle of five fights: with the stock ship 128, 192 and 212 s at sectors 5, 8 and 12 (139, 210 and 281
+before this PR); half upgraded 50, 56 and 64 s.
