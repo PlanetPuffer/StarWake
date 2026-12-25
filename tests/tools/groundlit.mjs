@@ -93,7 +93,7 @@ function measure(name) {
 
 const GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city', 'alien'];
 const PAINTS = ['hegemony', 'compact', 'rogue'];
-const BROOD = ['brood1', 'brood2', 'brood3'];
+const BROOD = ['brood']; // drawn in the Bloom's one paint
 let failed = 0;
 console.log('ground   paint      pixels  near black  median L*  ΔE to ground  ΔE pixel by pixel');
 for (const ground of GROUNDS) {
