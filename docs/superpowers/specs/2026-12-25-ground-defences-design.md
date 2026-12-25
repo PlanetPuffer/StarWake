@@ -100,5 +100,11 @@ the whole model.
 - Measured: `tests/tools/siteclear.mjs` (alien, rocky, ice, desert) gives the same figures as main, target for target.
   `tests/tools/groundlanded.mjs`: the spitters and nests of your own ground take 10.1 a second off a Compact attacker and
   9.4 off a Hegemony one (10.8 and 9.6 before), and draw 0.84 ships' worth off you (0.89); the model's constants (10, 8.9,
-  0.9) stand. A nest seen whole is 83 draw calls a frame (112 before).
+  0.9) stand. A nest is 7 to 9 draw calls (one for each creature and structure), and the whole frame looking at one 83
+  to 90 (112 to 118 before). `npm run gpuframe` alien and convoy scenes: High 6.3 and 5.9 ms before and after, Low 1.5.
+- So that a swelling creature stays where a shot can meet it (97% of it, tested), a hive and a sac swell less than
+  drawn: a broad hive mostly in its light. A spitter's foot stands higher than before, and a laden crawler's rider roots
+  in its first egg.
+- A brood's violet, green and wine no longer show on its crawlers: they wear the Bloom's flesh, as drawn. The old paints
+  are still picked (their finish still says flesh when one dies); taking them out is its own change.
 
