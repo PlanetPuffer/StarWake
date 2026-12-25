@@ -103,18 +103,6 @@ const PALETTES = {
 
 /** A raider's finish: clean paint, its engines burning bright. A side's raiders wear it too (see sidepaints.js). */
 export const RAIDER_FINISH = Object.freeze({ finish: 'clean', glare: 0.55 });
-/**
- * A migrating brood's own palettes: brighter flesh than a creature's (muted violet, green and wine), pale legs and a
- * pale rim, each sac's lights its creature's.
- */
-export const BROOD_PAINTS = [
-  { body: 0x553c78, accent: 0xb6a6cc, glow: 0x40ffd8, dark: 0x372848 }, // violet
-  { body: 0x3c6a52, accent: 0xa9c9b8, glow: 0x30ffb0, dark: 0x284838 }, // green
-  { body: 0x743b43, accent: 0xcdaaae, glow: 0x00c8a0, dark: 0x48282d }, // wine
-];
-const BROOD_RIM = 0xc8e8da;
-/** One sac's palette of a brood's, picked by `rng`. */
-export const broodPaint = (rng) => ({ ...rng.pick(BROOD_PAINTS), rim: BROOD_RIM, ...FINISH.creature });
 const FINISH = {
   raider: RAIDER_FINISH,
   creature: { finish: 'flesh', glare: 0.4 },
@@ -171,6 +159,11 @@ export function convoyPaint(side, biome) {
   const { concrete, ...paint } = DEFENCE_PAINTS[side];
   return { ...paint, light: CONVOY_LIGHT[biome] ?? CONVOY_LIGHT.open };
 }
+/**
+ * A migrating brood's (its crawlers are drawn in the Bloom's paint, shipkit/bloomground.js): living, so they bleed and come
+ * apart as flesh, and marked on the radar in the light of the `side` that holds the ground, as a site's creatures are.
+ */
+export const broodPaint = (side) => ({ glow: DEFENCE_PAINTS[side].glow, finish: 'flesh' });
 
 /** The Bloom's own on the ground (shipkit/bloomground.js): bone in two tones over plum, magenta sinew, brood light orange and acid green. */
 export const BLOOM_PAINT = Object.freeze({ body: 0xada28a, patch: 0xc4bba4, metal: 0x8c7f66, accent: 0x4e3048, dark: 0x241829, flesh: 0x7a3158, vein: 0xff7428, fire: 0x86e010, lamp: 0x86e010, rim: 0x3a2f45 });

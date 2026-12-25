@@ -1527,12 +1527,13 @@ const LIT_PAINTS = (ground) => Object.fromEntries(Object.keys(palettes.DEFENCE_P
 const COLUMN = 'sim.convoy.ships.concat(sim.convoy.gun).filter((e) => e.alive)';
 const convoyPick = `(() => { const sim = starwake.sim; return ${COLUMN}; })()`;
 const sacsPick = 'starwake.sim.convoy.ships.filter((e) => e.alive)'; // without the spitter riding it, which keeps its own
-/** Each paint on the convoy now found, from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
-const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, paint]) => [
-  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify(paint)})`),
+/** The convoy now found, as `name`: from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
+const sighted = (ground, name, pick) => [
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, pick), { shot: `${ground}-${name}-far` },
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 80, 40) }, { shot: `${ground}-${name}-near` },
-]);
+];
+/** Each paint on the convoy now found, sighted in turn. */
+const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, paint]) => [RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify(paint)})`), ...sighted(ground, name, pick)]);
 const LIT_GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city'];
 
 // The preview's show runs slowly headless (two steps a frame), so a capital ship takes this long to finish jumping in.
@@ -5608,12 +5609,11 @@ export const SCENARIOS = {
       const fixed = (ground) => [['target', target], ['guard', guard]].flatMap(([kind, pick]) => [
         { call: LOOK_SHADED(pick, 0, 105, 60) }, ...measured(`${ground}-${kind}`, pick), { shot: `${ground}-${kind}-far` },
       ]);
-      const brood = Object.fromEntries(palettes.BROOD_PAINTS.map((p, i) => [`brood${i + 1}`, p]));
       return [
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
         ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
           { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
-          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(ground), convoyPick)), ...fixed(ground),
+          ...(ground === 'alien' ? sighted(ground, 'brood', sacsPick) : sweep(ground, LIT_PAINTS(ground), convoyPick)), ...fixed(ground),
         ]),
       ];
     },
