@@ -1687,12 +1687,13 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
 
-const CLIMB_GAIN = 0.6; // a ship that comes about takes up its climb this much of what is left a second
+const CLIMB_GAIN = 0.6; // a ship that comes about takes up its climb this much of what is left a second…
+const CLIMB_MOST = (18 * Math.PI) / 180; // …and is never asked for a steeper one, whatever is above, below or in its way: a great ship gains height on a long shallow climb
 
 /**
  * The helm of a great ship that comes about, toward `dir` and clear of what is in its way: it turns about the upright,
  * nose level with its climb, heeling `heel` radians into the turn. Turned about its own axes instead, a long hull that
- * is climbing rolls onto its side half way round.
+ * is climbing rolls onto its side half way round. What is in its way it goes round, or over on the same shallow climb.
  */
 function uprightHelm(ship, sim, dir, { pitchRate, yawRate, rollRate }, heel) {
   const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid), 0.5);
@@ -1702,7 +1703,7 @@ function uprightHelm(ship, sim, dir, { pitchRate, yawRate, rollRate }, heel) {
   const off = Math.atan2(way.z * nose.x - way.x * nose.z, way.x * nose.x + way.z * nose.z); // round the upright: + to its right
   const turn = clamp1(off * STEER_GAIN), spin = -turn * yawRate; // radians a second about the world's up…
   _local.copy(UP).applyQuaternion(_inv.copy(quaternion).invert()); // …which is this way in its own frame
-  const climb = (Math.asin(way.y) - Math.asin(nose.y)) * CLIMB_GAIN;
+  const climb = (Math.max(-CLIMB_MOST, Math.min(CLIMB_MOST, Math.asin(way.y))) - Math.asin(nose.y)) * CLIMB_GAIN;
   const lean = clamp1((rightOf(quaternion, _right).y + Math.sin(turn * heel)) * 3);
   return {
     pitch: clamp1((spin * _local.x + climb) / pitchRate),

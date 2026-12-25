@@ -8,6 +8,7 @@ import { forwardOf, upOf } from '../src/sim/flight.js';
 import { ROCKETS, TORPEDO, hatchOpen } from '../src/sim/arsenalfight.js';
 import { RELOAD } from '../src/sim/launchdoors.js';
 import { messageFor } from '../src/ui/messages.js';
+import { bossFight } from './benchkit.js';
 import { DT, arena, controls, inPhase, landed, openSpace, run } from './simkit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -92,6 +93,50 @@ test('a leg flown out, it comes about to show the other side; with no frame left
   for (const [side, gone] of [[1, [3, 4, 5]], [-1, [0, 1, 2]]]) {
     const shown = sidesShown(gone).slice(1);
     assert.ok(shown.length >= 3 && shown.every((s) => s === side), `${side}: ${shown}`);
+  }
+});
+
+/** The steepest an Arsenal's nose may sit, from level: a great ship gains height on a long shallow climb. */
+const STEEPEST = (20 * Math.PI) / 180;
+const pitchOf = (ship) => Math.abs(Math.asin(forwardOf(ship.flight.quaternion, new Vector3()).y));
+
+for (const [where, height] of [['well above', () => 600], ['well below', () => -600], ['changing height', (t) => 600 * Math.sin(t / 12)]]) {
+  test(`with you ${where}, through every phase, its nose stays within 20 degrees of level, and its doors and turrets reach you`, () => {
+    const sim = openSpace(arena({}, {}, 3));
+    const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'arsenal'));
+    sim.invincible = true;
+    let steepest = 0;
+    const launched = [0, 0, 0], shots = [0, 0, 0], hits = [0, 0, 0];
+    for (let t = 0; t < 270; t += DT) {
+      const phase = 1 + Math.floor(t / 90);
+      if (boss.phase < phase) inPhase(boss, phase);
+      sim.player.flight.position.set(0, height(t), 0);
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim, { throttle: -1 }));
+      for (const e of sim.drainEvents()) {
+        if (e.type === 'missile' && e.owner === 'enemy') launched[phase - 1] += e.count;
+        if (e.type === 'shot' && e.owner === 'enemy') shots[phase - 1]++;
+        if (e.type === 'ordnanceHit' && e.targetId === sim.player.id) hits[phase - 1]++;
+      }
+      steepest = Math.max(steepest, pitchOf(boss));
+    }
+    assert.ok(steepest <= STEEPEST, `steepest ${(steepest * 180) / Math.PI}`);
+    for (const [what, counts] of [['missiles', launched], ['turret shots', shots], ['missiles home', hits]]) assert.ok(counts.every((n) => n > 0), `${what} by phase: ${counts}`);
+  });
+}
+
+test('among the bodies and rocks of a real sector it arrives level and never noses up or down past 20 degrees', () => {
+  for (const seed of [1, 6, 10]) {
+    const sim = bossFight('arsenal', { seed }), boss = sim.boss;
+    let steepest = pitchOf(boss);
+    for (let t = 0; t < 45; t += DT) {
+      for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim, { throttle: -1 }));
+      sim.drainEvents();
+      steepest = Math.max(steepest, pitchOf(boss));
+    }
+    assert.ok(steepest <= STEEPEST, `seed ${seed}: ${(steepest * 180) / Math.PI}`);
   }
 });
 

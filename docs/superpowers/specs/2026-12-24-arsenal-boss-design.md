@@ -449,9 +449,12 @@ Rulings:
 - **Fight bands**: one who never dodges loses 550 or more a minute; the ace loses at most 3. **The ace flies differently**: the old one
   lost 26 to 250 against missiles that hunt, so it now shoots whatever is closing on it and boosts late. The band is not moved, and the
   figure is sensitive to how that pilot flies: it shows the waves can be beaten, not how hard they are for a person.
-- **A quiet middle** (`hud.js`, `imminent`): `MISSILE` under the sight names its missiles and torpedoes only within 2 s of hitting. The tone, marks and
-  comms are as before. Measured over a minute a phase, the tag was up 92 to 97% of the time; so limited, 38 to 49% in phase 1 and 74 to 94%
-  later, where waves overlap. Other fights are unchanged.
+- **A quiet warning** (`hud.js`, `alarming`): `MISSILE` under the sight and the warning tone are for its missiles and torpedoes only within
+  1 s of hitting; the red marks, the klaxon and the comms tell of the rest. The ace saw the word 15%, 24% and 35% of a minute by phase
+  (at 1.2 s: 20, 31, 49). From a wave behind, the tone leaves about 0.85 s: a boost started 0.55 s after it shook all eight. Other fights
+  are unchanged.
 - **Ways out**, hull a minute by phase, a pilot who does nothing else: never dodging 600, 1,328, 991; with flares 372, 1,064, 845; with the
   cloak 389, 858, 774; boosting across 28, 163, 14; shooting them 0; behind a large rock 0.
+- **A shallow climb**: its helm is never asked for more than 18 degrees (`ai.js`), whatever is above, below or in its way, and it arrives
+  level (`world.js`). Before, rocks' push and arriving nose-on to you took it past 20 degrees 16% of the time in real sectors, to 58.
 

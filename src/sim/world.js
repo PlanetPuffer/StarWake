@@ -1314,7 +1314,9 @@ export function createSim({
       if (sim.boss || terrain) return null; // bosses stay in space
       const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
       const pos = position ?? findBossSpot(ROLE_STATS[role].arrives);
-      const host = sim.spawnEnemy(role, pos, undefined, look, { fenced: true }); // a boss fights you and your wing alone (see makeShip)
+      // One that keeps upright (its course comes about) arrives level, heading your way, not nose up or down at you.
+      const level = pos && ROLE_STATS[role].course?.about ? lookRotation(pos, _v.copy(player.alive ? player.flight.position : startPoint).setY(pos.y), new Quaternion()) : undefined;
+      const host = sim.spawnEnemy(role, pos, level, look, { fenced: true }); // a boss fights you and your wing alone (see makeShip)
       if (!host) return null;
       host.phase = 1;
       const { knee, free } = host.form ?? ROLE_STATS[role];
