@@ -1335,11 +1335,11 @@ const KILL_A_RELAY = `(() => {
 
 /**
  * Sector `from` on up to 40 seeds of its own, each seed's surfaces (L through its biomes) until one has a convoy (`biome`
- * its biome, or any but `not`): the same seed finds the same one.
+ * its biome, `kind` its kind, or any but `not`): the same seed finds the same one.
  */
-const FIND_CONVOY = (from, { biome = null, not = null } = {}) => `(() => {
+const FIND_CONVOY = (from, { biome = null, not = null, kind = null } = {}) => `(() => {
   const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
-  const fits = () => starwake.sim.convoy && ${biome ? `starwake.sim.terrain.plan.biome === '${biome}'` : 'true'} && ${not ? `starwake.sim.convoy.plan.kind !== '${not}'` : 'true'};
+  const fits = () => starwake.sim.convoy && ${biome ? `starwake.sim.terrain.plan.biome === '${biome}'` : 'true'} && ${not ? `starwake.sim.convoy.plan.kind !== '${not}'` : 'true'} && ${kind ? `starwake.sim.convoy.plan.kind === '${kind}'` : 'true'};
   const seen = [];
   for (let n = ${from}; n < ${from} + 40; n++) {
     starwake.jumpToSector(${from}, { sectorSeed: n * 7919 }); // a seed of its own each time round
@@ -1360,6 +1360,16 @@ const LOOK_AT_COLUMN = (back, up) => `(() => {
   const at = { x: p.x - v.x * 25, y: p.y, z: p.z - v.z * 25 };
   const eye = { x: p.x - v.x * ${back} + v.z * 20, y: p.y + ${up}, z: p.z - v.z * ${back} - v.x * 20 };
   return c.plan.kind + ': ' + ${LOOK('eye', 'at')};
+})()`;
+
+/** A round from over the convoy's first vehicle takes `share` of its hull; `seconds` on, look where it stands or stood. */
+const HIT_THE_LEAD = (share, seconds) => `(() => {
+  const sim = starwake.sim, [e] = sim.convoy.ships, p = e.flight.position, v = e.flight.velocity.clone().setY(0).normalize();
+  const from = p.clone().set(p.x, p.y + 30, p.z);
+  if (${share}) sim.projectiles.spawn({ pos: from, vel: from.clone().set(0, -600, 0), damage: e.dmg.hullMax * ${share}, owner: 'player', life: 1, radius: 0.6, kind: 'bolt' });
+  const before = e.dmg.hull;
+  starwake.advance(${seconds});
+  return 'hull ' + Math.round(before) + ' to ' + Math.round(e.dmg.hull) + ' of ' + Math.round(e.dmg.hullMax) + ', ' + ${LOOK('{ x: p.x - v.x * 45 + v.z * 30, y: p.y + 28, z: p.z - v.z * 45 - v.x * 30 }', 'p')};
 })()`;
 
 /** Look along the convoy's road at its `pick` (a page expression over `c`, the convoy, giving { x, z, dx, dz }), from `far` off and `up` over. */
@@ -1451,6 +1461,18 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
 
+/** The first standing structure of `kind`, seen from `out` times its near view. */
+const AT_BUILDING = (kind, out) => `(() => {
+  const sw = starwake, s = sw.sim.structures.find((x) => x.alive && x.kind === '${kind}');
+  if (!s) return 'no ${kind} on this surface';
+  const size = { tank: 28, silo: 44, mast: 56, wall: 36, bunker: 26 }['${kind}'] * ${out}, at = { x: s.x, y: s.y + ({ silo: 13, mast: 25 }['${kind}'] ?? 4), z: s.z };
+  sw.gfx.camera.position.set(at.x + size * 0.55, at.y + size * 0.35, at.z - size * 0.8);
+  sw.gfx.camera.up.set(0, 1, 0);
+  sw.gfx.camera.lookAt(at.x, at.y, at.z);
+  sw.gfx.camera.updateMatrixWorld();
+  sw.view.redraw();
+  return '${kind}';
+})()`;
 /** The ground defences stood in a row on open ground (window.__row, by name), everything else gone. */
 const DEFENCE_ROW = `(() => {
   const sim = starwake.sim;
@@ -1500,17 +1522,14 @@ const measured = (name, pick) => [
   { call: `window.__lit.mask(${pick})` }, { shot: `${name}-mask` }, RUN_JS(`window.__lit.reset()`),
 ];
 
-/** Every convoy paint, by name (as the sheet's columns). */
-const LIT_PAINTS = () => {
-  const { compact, hegemony, other } = palettes.CONVOY_PAINTS;
-  return { compact: compact[0], hegemony: hegemony[0], clay: other[0], olive: other[1], teal: other[2], mauve: other[3] };
-};
+/** Every convoy paint, by whose it is (as the sheet's columns). */
+const LIT_PAINTS = (ground) => Object.fromEntries(Object.keys(palettes.DEFENCE_PAINTS).map((side) => [side, palettes.convoyPaint(side, ground)]));
 const COLUMN = 'sim.convoy.ships.concat(sim.convoy.gun).filter((e) => e.alive)';
 const convoyPick = `(() => { const sim = starwake.sim; return ${COLUMN}; })()`;
 const sacsPick = 'starwake.sim.convoy.ships.filter((e) => e.alive)'; // without the spitter riding it, which keeps its own
 /** Each paint on the convoy now found, from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
-const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, { body, accent, dark }]) => [
-  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify({ body, accent, dark })})`),
+const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, paint]) => [
+  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify(paint)})`),
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, pick), { shot: `${ground}-${name}-far` },
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 80, 40) }, { shot: `${ground}-${name}-near` },
 ]);
@@ -3930,6 +3949,108 @@ const WINGS_AT = (t) => `(() => {
 })()`;
 const WINGS = [['folded', 0], ['half', 0.5], ['open', 1]];
 
+/**
+ * A gun from close by: `pick` (a page expression after `sim`, `V`, `Q`) gives { at, up, fwd, r } of it, the camera stands
+ * `off` times `r` from it, ahead of its rest aim on the sun's side (`side` -1: the other), your ship held 45 degrees
+ * round from the camera for `seconds`, so the guns lay on it (and are drawn near) with their barrels seen from the side.
+ */
+const GUN_LOOK = (pick, off, side = 1, seconds = 1.5) => `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+  const g = () => (${pick});
+  const eye = new V(), at = new V(), up = new V();
+  let turn = 1;
+  const stand = () => {
+    const { at: a, up: u, fwd, r } = g();
+    at.copy(a); up.copy(u);
+    const right = new V().crossVectors(fwd, up).normalize();
+    let sun = null;
+    sw.gfx.scene.traverse((o) => { if (o.isDirectionalLight && (!sun || o.intensity > sun.intensity)) sun = o; });
+    turn = ${side} * (sun.position.clone().sub(sun.target.position).dot(right) < 0 ? -1 : 1);
+    eye.copy(fwd).addScaledVector(right, turn * 0.8).addScaledVector(up, 0.75).normalize().multiplyScalar(${off} * r).add(at);
+  };
+  for (let k = 0; k < ${seconds} * 60; k++) {
+    stand();
+    sim.player.flight.position.copy(eye).sub(at).applyAxisAngle(up, turn * 0.8).multiplyScalar(1.3).add(at);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sw.advance(1 / 60);
+  }
+  stand();
+  cam.position.copy(eye);
+  cam.up.copy(up);
+  cam.lookAt(at);
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  document.getElementById('hud').style.visibility = 'hidden';
+  return 'gun at ' + at.toArray().map(Math.round);
+})()`;
+
+/** A raider of `role` built by `side`, alone ahead, kept as `starwake.shown`. */
+const GUN_RAIDER = (role, side) => `(() => {
+  const sim = starwake.sim, V = sim.player.flight.position.constructor;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  for (const c of sim.capitals) c.alive = false;
+  sim.capitals.length = 0;
+  starwake.advance(0.1);
+  starwake.shown = sim.spawnEnemy('${role}', new V(0, 0, -400), undefined, 3, ${side ? `{ side: '${side}' }` : '{}'});
+  return starwake.shown ? 'ok' : 'FAIL: no ${role}';
+})()`;
+const RAIDER_GUN = `(() => { const e = starwake.shown, q = e.flight.quaternion, p = e.plan.pivots[0]; return { at: new V(...p.at).applyQuaternion(q).add(e.flight.position), up: new V(0, 1, 0).applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(q), r: e.radius }; })()`;
+
+/** The Carrier alone ahead, and its highest turret as GUN_LOOK picks. */
+const GUN_CARRIER = `(() => {
+  const sim = starwake.sim, V = sim.player.flight.position.constructor;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  starwake.advance(0.1);
+  starwake.shown = sim.spawnEnemy('carrier', new V(0, 0, -900), undefined, 3);
+  starwake.advance(0.5);
+  return starwake.shown ? 'turrets ' + sim.enemies.filter((e) => e.alive && e.role === 'turret').length : 'FAIL: no carrier';
+})()`;
+const CARRIER_GUN = `(() => { const host = starwake.shown, t = sim.enemies.filter((e) => e.alive && e.role === 'turret' && e.mount?.host === host).sort((a, b) => b.flight.position.y - a.flight.position.y)[0], q = t.flight.quaternion; return { at: t.flight.position.clone(), up: t.mount.normal ? t.mount.normal.clone().applyQuaternion(host.flight.quaternion) : new V(0, 1, 0).applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(host.flight.quaternion), r: t.radius }; })()`;
+
+/** A capital of `design` alone ahead with its parts, at rest. */
+const GUN_CAPITAL = (design, side) => `(() => {
+  const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  for (const c of sim.capitals) c.alive = false;
+  sim.capitals.length = 0;
+  starwake.advance(0.1);
+  return sim.warpCapital(new V(0, 0, -1400), new Q(), '${design}', { side: '${side}', parts: true, arrived: true }) ? 'ok' : 'FAIL: no capital';
+})()`;
+/** Its first part of `role`, or its main battery `n`, as GUN_LOOK picks. */
+const PART_GUN = (role, r) => `(() => { const c = sim.capitals[0], p = c.parts.find((x) => x.role === '${role}'); const q = c.flight.quaternion; return { at: p.flight.position.clone(), up: p.mount.normal.clone().applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(q), r: ${r} }; })()`;
+const MAIN_GUN = (r) => `(() => { const c = sim.capitals[0], m = c.plan.mounts.find((x) => x.kind === 'main' && x.up[1] > 0.9), q = c.flight.quaternion, up = new V(...m.up).applyQuaternion(q); return { at: new V(...m.pos).applyQuaternion(q).add(c.flight.position).addScaledVector(up, 8), up, fwd: new V(...m.aim).applyQuaternion(q), r: ${r} }; })()`;
+
+const TURRET_SHOTS = [
+  { call: GUN_CARRIER },
+  { call: GUN_LOOK(CARRIER_GUN, 4.5) }, { shot: 'carrier-close' },
+  { call: GUN_LOOK(CARRIER_GUN, 4.5, -1) }, { shot: 'carrier-following' },
+  { call: GUN_LOOK(CARRIER_GUN, 16) }, { shot: 'carrier-far' },
+  ...[['gunboat', 'compact'], ['gunboat', 'hegemony'], ['gunboat', 'rogue'], ['dropship', 'compact'], ['dropship', 'hegemony'], ['reaver', null]].flatMap(([role, side]) => {
+    const tag = `${role}${side ? `-${side}` : ''}`;
+    return [
+      { call: GUN_RAIDER(role, side) },
+      { call: GUN_LOOK(RAIDER_GUN, 0.8) }, { shot: `${tag}-close` },
+      { call: GUN_LOOK(RAIDER_GUN, 0.8, -1) }, { shot: `${tag}-following` },
+      { call: GUN_LOOK(RAIDER_GUN, 5) }, { shot: `${tag}-far` },
+    ];
+  }),
+  ...[['meridian', 'compact'], ['bastion', 'hegemony']].flatMap(([design, side]) => [
+    { call: GUN_CAPITAL(design, side) },
+    { call: GUN_LOOK(PART_GUN('pdturret', 8), 3) }, { shot: `${design}-point-close` },
+    { call: GUN_LOOK(MAIN_GUN(30), 3) }, { shot: `${design}-main-close` },
+    { call: GUN_LOOK(MAIN_GUN(30), 9) }, { shot: `${design}-main-far` },
+    ...(design === 'bastion' ? [
+      { call: GUN_LOOK(PART_GUN('terracegun', 16), 2.6) }, { shot: `${design}-terrace-close` },
+      { call: GUN_LOOK(PART_GUN('terracegun', 16), 14) }, { shot: `${design}-terrace-far` },
+      { call: `(() => { const sim = starwake.sim, p = sim.capitals[0].parts.find((x) => x.role === 'terracegun'); starwake.broken = p.flight.position.clone(); starwake.brokenUp = p.mount.normal.clone().applyQuaternion(sim.capitals[0].flight.quaternion); p.alive = false; starwake.advance(3); return 'broken'; })()` },
+      { call: GUN_LOOK(`({ at: starwake.broken, up: starwake.brokenUp, fwd: new V(0, 0, -1).applyQuaternion(sim.capitals[0].flight.quaternion), r: 16 })`, 2.6) }, { shot: `${design}-terrace-destroyed` },
+    ] : []),
+  ]),
+];
+
 export const SCENARIOS = {
   switchblade: {
     describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
@@ -4075,6 +4196,10 @@ export const SCENARIOS = {
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...['meridian', 'bastion'].flatMap((design) => [
       ...BATTERY_SHOTS(design, 'dark'), ...BATTERY_SHOTS(design, 'bright'), ...BATTERY_SHOTS(design, 'dark', 'low'),
     ])],
+  },
+  turrets: {
+    describe: "the turret family on the ships: each raider's turret close, from the other side (it follows your ship) and from fighting distance; the capitals' point defence, main and terrace batteries, and one destroyed",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...TURRET_SHOTS],
   },
   'capital-guns': {
     describe: "the small guns that turn, the beacons and the idle main batteries of your Meridian and Bastion, near and from the usual distance, dark and bright, High and Low; and a broadside from a kilometre off",
@@ -4646,7 +4771,7 @@ export const SCENARIOS = {
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
   },
   encounters: {
-    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
+    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' and the three buildings' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {
       const open = (id, page) => [
         { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${page}"]'); if (!b) return 'FAIL: no page ${page}'; b.click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile ${id}'; t.click(); return 'ok'; })()` },
@@ -4654,11 +4779,11 @@ export const SCENARIOS = {
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
-        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower', 'tank', 'mast', 'silo']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
         { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
         ...open('meridian', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'meridian' },
         ...open('bastion', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'bastion' },
-        ...['flak', 'battery', 'beamtower'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
+        ...['flak', 'battery', 'beamtower', 'tank', 'mast', 'silo'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
         ...['compact', 'hegemony'].flatMap((navy) => [
           { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${navy}-pilots"]'); if (!b) return 'FAIL: no pilots page'; b.click(); return document.querySelector('.enc-page :is(.enc-tile, .dock-note)') ? 'ok' : 'FAIL: an empty pilots page'; })()` },
           { settle: 6 }, { wait: 4000 }, { shot: `${navy}-pilots` },
@@ -5460,7 +5585,7 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence close by and at the distance you come in at, a battery through its salvo, a gun following you and a beam tower charging (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you and a beam tower charging (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
       const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
@@ -5469,6 +5594,7 @@ export const SCENARIOS = {
         ...names.flatMap((name) => [{ call: AT_DEFENCE(name, { seconds: 2 }) }, { shot: `${name}-close` }, { call: AT_DEFENCE(name, { from: [3, 5, -14], seconds: 0.1 }) }, { shot: `${name}-far` }]),
         ...series('salvo', 'battery', [0.1, 0.5, 0.3, 0.3, 0.25, 0.25].map((seconds) => ({ seconds, warn: true }))),
         ...series('follow', 'flak', [[-120, 40, -90], [-50, 70, -140], [40, 90, -130], [120, 60, -60], [130, 40, 50]].map((off) => ({ off, seconds: 0.9 }))),
+        ...['tank', 'silo', 'mast', 'wall', 'bunker'].flatMap((kind) => [{ call: AT_BUILDING(kind, 1) }, { shot: `${kind}-close` }, { call: AT_BUILDING(kind, 4.5) }, { shot: `${kind}-far` }]),
         ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
       ];
     },
@@ -5487,7 +5613,7 @@ export const SCENARIOS = {
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
         ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
           { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
-          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(), convoyPick)), ...fixed(ground),
+          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(ground), convoyPick)), ...fixed(ground),
         ]),
       ];
     },
@@ -5503,6 +5629,16 @@ export const SCENARIOS = {
       { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 90, 40) }, { shot: 'ground-bridge' },
       { call: FIND_CONVOY(Math.max(sector, 9), { biome: 'city' }) },
       ...CONVOY_SHOTS.map((s) => (s.shot ? { shot: `city-${s.shot}` } : s)),
+    ],
+  },
+  'convoy-close': {
+    describe: "one convoy close by, from over it and its road by its bridge and shelter (BIOME=ice, KIND=train, PAINT=compact for another; sector 9 up)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible, { call: LIT_HELPERS },
+      { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 }, ...(process.env.BIOME === 'alien' ? [] : [RUN_JS(`window.__lit.repaint(${convoyPick}, ${JSON.stringify(palettes.convoyPaint(process.env.PAINT ?? 'hegemony', process.env.BIOME))})`)]),
+      { call: LOOK_AT_COLUMN(26, 16) }, { shot: 'close' }, ...CONVOY_SHOTS.slice(1),
+      { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 60, 30) }, { shot: 'bridge' },
+      ...[['hurt', 0.4, 1.5], ['down', 4, 0.25], ['wreck', 0, 1]].flatMap(([name, share, seconds]) => [{ call: HIT_THE_LEAD(share, seconds) }, { shot: name }]),
     ],
   },
   network: {

@@ -16,7 +16,7 @@ import { panelMap } from './kitship.js';
 import { DIALS, HEARD, NEAR, SITES, SPREAD, pieceAt, thrownOf } from './warshipshape.js';
 
 const DEEP = 14;         // this far inside a wound none of the plate is left, however ragged its edge
-const SWIFT = 1.9;       // a fitting's pieces each take 1 / SWIFT of its opening, and its lamps of its heating, those with a delay later
+export const SWIFT = 1.9;       // a fitting's pieces each take 1 / SWIFT of its opening, and its lamps of its heating, those with a delay later
 const FIRE = 2;          // its fire is drawn this much bigger than a fallen gunboat's (wreckfire.js)
 const RIM = 0x12161c;    // the light along its edge
 

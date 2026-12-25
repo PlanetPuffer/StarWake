@@ -470,6 +470,16 @@ export const SCENES = {
     const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
     ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
   }`),
+  convoy: `
+    for (let n = 1; !(sw.sim.convoy && sw.sim.terrain.plan.biome === 'ice'); n++) { // the first of ice's convoys, from over the end of its column
+      if (n > 40 || !sw.jumpToSector(9, { twist: null, battle: null, capital: null, sectorSeed: n * 7919 })) throw new Error('no convoy');
+      for (let i = 0; i < 8 && !(sw.sim.convoy && sw.sim.terrain.plan.biome === 'ice'); i++) key('KeyL');
+    }
+    sw.sim.invincible = true; sw.advance(3);
+    {
+      const e = sw.sim.convoy.ships.at(-1), p = e.flight.position.clone(), v = e.flight.velocity.clone().setY(0).normalize();
+      ${FACE('{ x: p.x - v.x * 90, y: p.y + 60, z: p.z - v.z * 90 }', '{ x: p.x + v.x * 30, y: p.y, z: p.z + v.z * 30 }')}
+    }`,
   homeground: `sw.progress.side = 'bloom'; sw.run.side = 'bloom';
     if (!sw.jumpToSector(9, { planet: true, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('jumpToSector refused');
     for (let i = 0; i < 2 && !sw.sim.landing; i++) key('KeyL');

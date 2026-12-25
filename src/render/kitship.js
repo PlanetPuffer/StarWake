@@ -33,6 +33,7 @@ let panels = null;
 /** Clean panels, a hair apart in tone, split again and again, with thin joints, hatches and fasteners. Shared by every ship. */
 export function panelMap() {
   if (panels) return panels;
+  if (typeof document === 'undefined') return (panels = new THREE.Texture()); // with no page, as the sites' tests run, nothing is drawn
   const size = 1024, c = document.createElement('canvas');
   c.width = c.height = size;
   const x = c.getContext('2d'), r = createRng(17), line = (a) => { x.strokeStyle = `rgba(30,34,42,${a})`; };
@@ -62,7 +63,7 @@ export function panelMap() {
 
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
-uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence gives off, slot by slot (groundlook.js); none on a ship
+uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence or a site's building gives off, slot by slot (groundlook.js); none on a ship
 varying float vShare;
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto; // a painted plate of the hull, which a marking's band covers
 void main() {
@@ -140,7 +141,10 @@ function patch(shader) {
       }
       else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5);
       if (abs(vFire) < 0.5 && vShare > 0.0) totalEmissiveRadiance += paint * vShare * (0.5 + 0.5 * vLit) * (0.45 + 0.55 * facing + 0.35 * saturate(inverseTransformDirection(normal, viewMatrix).y)); // lit to be seen on a surface, as a ground target is (ships.js GROUND_SHAPE)
-      if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates`)
+      if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates
+      #ifdef USE_COLOR
+        totalEmissiveRadiance *= vColor.rgb; // an instance's shade takes its glow with it (turrets.js: a gun gone dark)
+      #endif`)
     .replace('#include <aomap_fragment>', 'if (vFire < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.35 + 0.65 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }
 

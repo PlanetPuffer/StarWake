@@ -392,3 +392,6 @@ Drawing them takes the page 4.9, 5.3, 4.1 and 3.7 million instructions a frame, 
 
 The jump is no worse (`jumpframes`, each build's in turn on a busy machine): the longest seen frame of ten jumps 33 ms, from 50; of eighteen launches 100 ms, from 133, and 8 frames lost, from 15.
 The animals’ shapes are built in 72 steps, the longest 16 ms; main built its 36 in a single step of 230.
+
+**Turrets** (branch `ship-guns`): the gunboats', the dropship's and the Reaver's turrets are now the turret family's
+light gun; see "Built" in `2026-12-23-main-batteries-design.md`.
