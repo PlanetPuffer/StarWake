@@ -355,7 +355,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       staying: J (or breaking every turret and bay yourself) cripples the rival: BASTION (or MERIDIAN CARRIER)
       CRIPPLED · HALF CLEAR BONUS · +N, the phase line WARP HOLE OPEN, the hole where it was. Does staying feel worth
       it, and is half a raid's clear right?
-- [ ] Does a battle feel like the game's biggest fight with 14 of a side out, and 18 from the turning point (`FLEET_OUT`, `FLEET_OUT_MOST`), and does breaking
+- [ ] Does a battle feel like the game's biggest fight with 14 of a side out, and 17 from the turning point (`FLEET_OUT`, `FLEET_OUT_MOST`), and does breaking
       the rival's parts visibly move the bars?
 - [ ] A battle-size sector (O): does the bigger space feel right and run smoothly.
 - [ ] The Bastion (Tab+H as a Hegemony pilot): the terraced fortress's look and detail at high and low quality, the
@@ -401,7 +401,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       every 14 s; do you see two fleets meet in the middle, ships die, and bombing runs go in? A bomber you shoot from near
       turns on you, then goes back to its run. At half a hull bar `RESERVES OUT`, and more ships than before. The six job
       marks: useful, or clutter? An outlined red arrow at the edge for a breaker or raider at your own capital. An Aegis
-      beside its bombing run (Tab+X from sector 8): is it clear that it must die first? Does breaking parts with half your
+      beside its bombing run (Tab+X from sector 8): is it clear that it must die first? Does breaking parts with two fifths of your
       damage still feel worth it? Frame rate and heat at the fullest, on High.
 - [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
       and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the
@@ -1559,7 +1559,7 @@ Read and tested only, not flown. Needs Grand Marshal (400 standing) with the sid
 
 ## The cruisers' looks (cruisers-one)
 
-`Tab+M` in flight steps through both, whole, hurt and breaking up; `npm run shot -- cruisers` takes the pictures. Seen as stills from
+In a fleet battle (`Tab+X` in flight); `npm run shot -- cruisers` takes the pictures. Seen as stills from
 headless Chrome; not flown round by a person.
 
 - [ ] The Vigil's four guns: do they look built into the hull, and is it plain which are guns and which are lamps?

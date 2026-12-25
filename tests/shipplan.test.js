@@ -8,7 +8,7 @@ import { SIDE_IDS } from '../src/sim/sides.js';
 /** Every worn paint: each side's, and the independents' (no side yet). */
 const WORN_SIDES = [...SIDE_IDS, null];
 
-const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter'];
+const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter', 'switchblade'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
 // The shared raider roles have no design of their own: each side's look of them is tested in sidekits.test.js.
 const ENEMIES = ['carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
@@ -21,7 +21,7 @@ test('planShip is deterministic per seed', () => {
 
 test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
-    wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+    wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
     sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], aegis: [4.6, 5.4], aegisring: [1.5, 1.7], tether: [5, 5.8], tetherarm: [1.7, 2.1],
     carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [6.1, 6.9],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
@@ -32,7 +32,7 @@ test('radius stays inside the role range', () => {
     ovarch: [28 * OVARCH_SIZE, 32 * OVARCH_SIZE], plate: [6.5 * OVARCH_SIZE * 0.8, 7.5 * OVARCH_SIZE * 0.8], gland: [3.6 * OVARCH_SIZE * 0.85, 4 * OVARCH_SIZE * 0.85], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
-    pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], root: [8, 9], station: [44, 48],
+    pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], root: [8, 9], lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], station: [44, 48],
     dropship: [21, 23], burner: [8, 9.5],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {

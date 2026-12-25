@@ -6,6 +6,7 @@ import { markable, targetable, ROLE_STATS } from './ai.js';
 import { riding, shipHit } from './boss.js';
 import { segmentSphereHit } from './collision.js';
 import { behindDoor, shielded } from './capitalraid.js';
+import { isSmallGun } from './cruiser.js';
 import { FORGE, FORGE_REACH } from './finisher.js';
 import { work } from './work.js';
 
@@ -216,22 +217,29 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
         m.at = m.seen = sim.time;
       }
     }
-    // The first ship in flight seen, and the first part or ground target: one within the gun's reach before one past it.
-    let flying = -1, within = -1, beyond = -1;
+    // The first ship in flight seen, and the first part or ground target: one within the gun's reach before one past it,
+    // and a cruiser's small gun after any part that keeps the cruiser alive.
+    let flying = -1, within = -1, beyond = -1, small = -1;
     for (let i = 0; i < count && within < 0; i++) {
       const e = cands[i];
-      if (flying >= 0 && beyond < 0) break; // nothing after a ship in flight is nearer your aim
+      if (flying >= 0 && beyond < 0 && small < 0) break; // nothing after a ship in flight is nearer your aim
       if (e !== current && !sees(e)) continue;
       if (!fixed(e)) flying = flying < 0 ? i : flying;
+      else if (isSmallGun(e)) small = small < 0 ? i : small;
       else if (past(e)) beyond = beyond < 0 ? i : beyond;
       else within = i;
     }
     let best = within >= 0 ? within : beyond;
+    if (small >= 0 && cands[best]?.mount?.host !== cands[small].mount.host) { // against another ship's part, by the rule for any two
+      const far = past(cands[small]);
+      if (best < 0 || (far === past(cands[best]) ? small < best : !far)) best = small;
+    }
     if (flying >= 0 && (best < 0 || angles[flying] < angles[best])) best = flying;
     if (best >= 0 && cands[best] !== current) {
       const e = cands[best];
       const nearer = current !== null && current !== pointed && past(current) && fixed(e) && !past(e); // one the gun reaches, for one it does not
-      if (!current || nearer || angles[best] < currentAngle * TARGET_SWITCH) [current, currentAngle] = [e, angles[best]];
+      const counts = current !== null && current !== pointed && isSmallGun(current) && !isSmallGun(e) && e.mount?.host === current.mount.host;
+      if (!current || nearer || counts || angles[best] < currentAngle * TARGET_SWITCH) [current, currentAngle] = [e, angles[best]];
     }
     cands.fill(null); // no dead ship is held on to
     if (pointed && pointed !== current && closedBy(sim, pointed) === null && sees(pointed) && pointedAngle < currentAngle * TARGET_SWITCH) {

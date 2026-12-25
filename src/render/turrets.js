@@ -76,7 +76,7 @@ export function createTurrets() {
     update(entries, dt = 0) {
       for (const set of sets.values()) set.n = 0;
       for (const { ship, mesh: pose } of entries) {
-        if (ship.role !== TURRET_ROLE || !ship.alive) continue;
+        if (ship.role !== TURRET_ROLE || !ship.alive || ship.mount?.host.flagship) continue; // a cruiser's are part of its own mesh
         const set = setOf(ship);
         if (set.n >= MAX_TURRETS) continue;
         const { yaw, pitch: aimed, kick } = pose.userData.pivot;

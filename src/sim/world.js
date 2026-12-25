@@ -40,6 +40,7 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
+import { createWings, stepWings, wingsMul } from './swing.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
@@ -104,6 +105,7 @@ import { MATE_HULL, flyingMates, mateArmour, mateShip, mateSpec, rivalToughness,
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
+import { createCruisers } from './cruiser.js';
 import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
@@ -153,7 +155,7 @@ import { createDome, liveSources, powerLost, stepDome, strainDome } from './dome
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossPhase, solidContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
+  createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
   toLocal,
 } from './boss.js';
 import {
@@ -165,13 +167,13 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -235,6 +237,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
+  lampgun: 150, breech: 500, recoilram: 250, // a cruiser's (see cruiser.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
@@ -465,6 +468,7 @@ export const DECOY_LIFT = 3;    // over a surface it is held at least this high 
 const DECOY_RADIUS = 1;         // a missile homing on it goes off this close (plus MISSILE_FUSE)
 const _rel0 = new Vector3(), _rel1 = new Vector3(), ORIGIN = new Vector3(); // flareOn's paths, relative to a flare's
 const UNTYPED = Object.freeze({ shield: 1, flesh: 1, hull: 1 }); // the layers' multipliers for untyped damage (see matchups.js)
+const WING_SPEEDS = ['maxSpeed', 'boostSpeed', 'accel']; // the flight numbers a Switchblade's wings change (as a ship's `speed` does: flight.js SHIP_FLIGHT)
 const BOSS_AHEAD = 600;        // the boss arrives this far from the player…
 const BOSS_EDGE = 300;         // …at least this far inside the boundary…
 const BOSS_BODY = 120;         // …and this far beyond a body's heat
@@ -853,12 +857,17 @@ export function createSim({
 
   /**
    * The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel
-   * still reaches it; while `cloaked`, a Nightjar's Night run raises the boost's top speed.
+   * still reaches it; while `cloaked`, a Nightjar's Night run raises the boost's top speed; a Switchblade's `wings` have
+   * its speed and its brake where they stand.
    */
   const playerParams = { ...tuning };
-  const refreshPlayerParams = (cloaked) => {
+  const refreshPlayerParams = (cloaked, wings = null) => {
     scaledParams(tuning, ship, playerParams);
     if (cloaked && ship.cloak) playerParams.boostSpeed *= ship.cloak.boost;
+    if (wings) {
+      for (const key of WING_SPEEDS) playerParams[key] *= wingsMul(wings, 'speed');
+      playerParams.brake = wingsMul(wings, 'brake');
+    } else delete playerParams.brake; // a ship with none, taken up aboard a capital in its place
   };
   refreshPlayerParams(false);
 
@@ -930,7 +939,7 @@ export function createSim({
       carrier: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
       // A capital's part's:
-      burnt: undefined, growing: undefined, mending: undefined,
+      burnt: undefined, growing: undefined, mending: undefined, of: undefined,
       // A husk's:
       claim: undefined,
       // Whoever flies it:
@@ -1187,6 +1196,7 @@ export function createSim({
     // it keeps out), allies, hurried }`, or null.
     home: null,
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
+    cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
     snare: null,        // a jump trap's Snare (see snare.js), with its joints `parts` and its claws `broken`, or null
@@ -1841,6 +1851,8 @@ export function createSim({
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
   player.cloaked = false;       // a cloak is running: the module's or a Nightjar's own
   player.dark = null;           // a Nightjar's own cloak (see dark.js); null on any other ship
+  player.wings = null;          // a Switchblade's wings (see swing.js); null on any other ship…
+  player.hitRadius = null;      // …and what a shot or a blast meets of it as they stand (see boss.js shotRadius)
   player.acid = 0; // seconds a boss's acid clings on for (see stepCloud)
   player.perkUses = { secondWind: false, spare: false, ...sector?.carry?.perkUses }; // the once-a-sector perks used (Second wind, Spare parts)
   player.stormed = false;       // the player was in a sandstorm at this step's start
@@ -2424,6 +2436,8 @@ export function createSim({
     player.ability = ability ? createAbility(ability.id, ability.level) : null;
     player.cloaked = false;
     player.dark = ship.cloak && createDark(ship.cloak);
+    player.wings = ship.wings && createWings(ship.wings);
+    player.hitRadius = ship.wings && player.radius * wingsMul(player.wings, 'size');
   }
 
   /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death). */
@@ -2832,13 +2846,13 @@ export function createSim({
   const _boost = { rateMul: 1, damageMul: 1 };
   /**
    * The primary's multipliers this step: a running overdrive's times a running siege lock's, its damage times a
-   * running overcharge's and a Nightjar's strike's too.
+   * running overcharge's, a Nightjar's strike's and a Switchblade's wings' too.
    */
   function primaryBoost() {
     const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
     const siege = siegeBoost(player.ability); // a siege lock's, on top of overdrive
     _boost.rateMul = (m ? m.stats.rateMul : 1) * (siege ? siege.rateMul : 1);
-    _boost.damageMul = (m ? m.stats.damageMul : 1) * (siege ? siege.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * strikeMul(player.dark);
+    _boost.damageMul = (m ? m.stats.damageMul : 1) * (siege ? siege.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * strikeMul(player.dark) * wingsMul(player.wings, 'damage');
     return _boost;
   }
 
@@ -3863,6 +3877,13 @@ export function createSim({
     hurt: (amount, fromDir, kind) => hurt(player, amount, null, fromDir, null, kind),
   };
 
+  /** The battle's cruisers (see cruiser.js), and what they need of the world. */
+  const cruisers = createCruisers({
+    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart,
+    blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
+    answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
+  });
+
   const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
 
   /**
@@ -3894,6 +3915,7 @@ export function createSim({
     }
     sim.solidHulls.length = 0;
     for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
+    for (const c of sim.cruisers) if (!arriving(c) && !c.apart) sim.solidHulls.push(c);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
     if (deadShip) sim.solidHulls.push(deadShip);
@@ -3901,7 +3923,7 @@ export function createSim({
 
   /** A broadside's shell passing you (see broadside.js) hurts you and throws you off its lane. */
   function stepShellfire() {
-    const p = player.flight, met = player.alive && !unhit() && !arriving(player) ? shellStrike(sim.capitals, p.position) : null;
+    const p = player.flight, met = player.alive && !unhit() && !arriving(player) ? shellStrike(sim.capitals, p.position) ?? shellStrike(sim.cruisers, p.position) : null;
     if (!met) return;
     p.velocity.addScaledVector(met.off, SHELL_THROW);
     emit({ type: 'shellStrike', pos: p.position.clone() });
@@ -4729,6 +4751,7 @@ export function createSim({
    * cripples it (see capitalraid.js crippled) says so, and counts it defeated if it was yours (as a boss's kill does).
    */
   function capitalPartDown(cap, part, by) {
+    if (cap.flagship) return void cruisers.partDown(cap, part, by);
     if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
     cap.hive?.down(part);
@@ -5097,7 +5120,7 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
-    if (ship.mount?.host.battle && by === 'player' && !finisher) amount *= YOUR_FIRE;
+    if (ship.mount?.host.battle && by === 'player' && !finisher && !ship.mount.host.flagship) amount *= YOUR_FIRE;
     if (ship.mount?.host.battle && battle.squad?.strikers.has(source)) amount *= STRIKER_FIRE;
     const { task } = ship.mount?.host ?? ship; // a fleet ship's own part (an Aegis's ring) is hit as it is
     if (task) {
@@ -5271,9 +5294,9 @@ export function createSim({
 
   /**
    * What damage to the player is multiplied by as it flies now: its brace while boosting or not (Fortress, Momentum),
-   * and an armour surge's cut while it runs.
+   * an armour surge's cut while it runs, and a Switchblade's wings as they stand.
    */
-  const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising) * takenMul(player.ability);
+  const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising) * takenMul(player.ability) * wingsMul(player.wings, 'taken');
 
   /**
    * A drain on `ship` (a leech's, a cloud's, a zone's) from `source` (a ship's id, or -1): on you, damage like a hit but
@@ -6226,6 +6249,8 @@ export function createSim({
     battle.ours = createFleet(ours, looked(fleetGroups(ours.side, perks?.extraSquads ?? 0)), { most: FLEET_OUT, fit: fitFor(ours, theirs, perks), commander: createCommander(ours.side) });
     battle.theirs = createFleet(theirs, looked(fleetGroups(theirs.side)), { most: FLEET_OUT, fit: fitFor(theirs, ours, null), commander: createCommander(theirs.side) });
     battle.war = createWar(battle.ours, battle.theirs);
+    cruisers.stand(ours, theirs);
+    cruisers.stand(theirs, ours);
     lookAcross();
     escortFor(battle.ours, theirs);
     escortFor(battle.theirs, ours);
@@ -6267,6 +6292,7 @@ export function createSim({
       if (arriving(cap)) {
         cap.arrival = Math.min(cap.arrival, dt); // it arrives on this step (see stepCapitals), its parts with it
         for (const p of cap.parts) p.arrival = Math.min(p.arrival, dt);
+        for (const x of cap.cruiser ? [cap.cruiser, ...cap.cruiser.parts] : []) x.arrival = Math.min(x.arrival, dt);
       }
       flingOut(false);
       return;
@@ -6649,6 +6675,7 @@ export function createSim({
       }
     }
     if ([a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
+    cruisers.step(dt);
     muster();
     stepTasks(battle.war, sim.time, player, openPart);
     stepRivals(dt);
@@ -6828,6 +6855,7 @@ export function createSim({
   function endBattle(over, cap) {
     battle.over = sim.battleOver = over;
     if (over === 'lost') sim.battleLeft = brokenBy(cap);
+    cruisers.leave(cap);
     emit({ type: 'battleOver', won: over === 'won', by: cap.finishedBy, design: cap.design, side: cap.side, pos: cap.flight.position.clone() });
     if (over !== 'won') return;
     defeat(cap.design);
@@ -7507,7 +7535,7 @@ export function createSim({
       beam.reach[i] = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : spec.range;
       if (beam.mode !== 'sweep' || beam.burned[i] || !player.alive) continue;
       _to.copy(beam.aims[i]).multiplyScalar(beam.reach[i]).add(_from);
-      const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
+      const t = segmentSphereHit(_from, _to, player.flight.position, shotRadius(player) * HIT_SCALE + spec.width);
       if (t === null) continue;
       beam.burned[i] = true;
       hurt(player, spec.damage * damageScale(ship), _v.copy(_from).lerp(_to, t), _w.copy(beam.aims[i]).negate(), null, null, ship.id);
@@ -7524,7 +7552,7 @@ export function createSim({
     _to.copy(dir).multiplyScalar(spec.reach).add(from);
     if (hitsTerrain(from, _to, _v)) _to.copy(_v);
     if (player.alive) {
-      const t = segmentSphereHit(from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
+      const t = segmentSphereHit(from, _to, player.flight.position, shotRadius(player) * HIT_SCALE + spec.width);
       if (t !== null) {
         player.flight.velocity.addScaledVector(dir, RAIL_SHOVE); // before the hurt (see the mimic's bite)
         hurt(player, spec.damage * damageScale(ship), _w.copy(from).lerp(_to, t), dir.clone().negate(), null, null, ship.id);
@@ -7800,7 +7828,7 @@ export function createSim({
     _to.copy(ai.line).multiplyScalar(ai.reach).add(_from);
     emit({ type: 'acidStream', id: ship.id, pos: _from.clone(), dir: ai.line.clone(), reach: ai.reach });
     if (!player.alive) return;
-    const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + S.width);
+    const t = segmentSphereHit(_from, _to, player.flight.position, shotRadius(player) * HIT_SCALE + S.width);
     if (t === null) return;
     const bite = streamBite(ai, dt, S) * damageScale(ship);
     if (bite <= 0) return;
@@ -7912,7 +7940,7 @@ export function createSim({
     ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : TOWER_REACH;
     _to.copy(ai.aim).multiplyScalar(ai.reach).add(_from);
     if (ai.mode !== 'fire' || ai.burned || !player.alive) return;
-    const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + TOWER_BEAM);
+    const t = segmentSphereHit(_from, _to, player.flight.position, shotRadius(player) * HIT_SCALE + TOWER_BEAM);
     if (t === null) return;
     ai.burned = true;
     hurt(player, TOWER_DAMAGE * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.aim).negate(), null, null, ship.id);
@@ -8116,7 +8144,7 @@ export function createSim({
   function stepCloud(dt) {
     sim.cloud.step(dt);
     if (sim.boss?.role === 'leviathan' && !arriving(sim.boss)) sim.cloud.trace(sim.boss.flight.position); // no wake from a jump
-    const inside = player.alive && sim.cloud.touches(player.flight.position, player.radius);
+    const inside = player.alive && sim.cloud.touches(player.flight.position, shotRadius(player));
     if (inside) player.acid = CLING.time;
     if (!player.alive || drainProof(player.ability)) player.acid = 0;
     if (player.acid <= 0) return;
@@ -8356,7 +8384,7 @@ export function createSim({
       for (const s of ring.side ? foesOf('enemy', ring.side) : player.alive ? [player] : []) {
         if (ring.hits.includes(s)) continue;
         const f = s.flight, d = f.position.distanceTo(ring.center);
-        if (d < inner - s.radius || d > ring.r + ring.band + s.radius) continue; // swept, so a fast shell can't step over it
+        if (d < inner - shotRadius(s) || d > ring.r + ring.band + shotRadius(s)) continue; // swept, so a fast shell can't step over it
         ring.hits.push(s);
         const out = _w.copy(f.position).sub(ring.center).normalize();
         if (!s.mount && !s.grounded) f.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
@@ -10083,6 +10111,7 @@ export function createSim({
     obstacleGrid.query(p, reach, _near);
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
     for (const cap of sim.capitals) room = Math.min(room, hullGap(cap, p) - capitalDrift(cap) - reach);
+    for (const c of sim.cruisers) if (!c.apart) room = Math.min(room, hullGap(c, p) - reach); // it lies where it is once the fight is done
     if (deadShip) room = Math.min(room, hullGap(deadShip, p) - reach); // which puts it outside: no hall is that wide
     for (const s of sim.capitalWrecks) room = Math.min(room, s.flight.position.distanceTo(p) - s.radius - sectionDrift(s) - reach);
     for (const e of sim.enemies) {
@@ -10174,9 +10203,9 @@ export function createSim({
     return found.sort((a, b) => a.angle - b.angle).map((f) => f.e);
   }
 
-  /** A secondary's numbers as fired now: its damage times a Nightjar's strike's while it holds. */
+  /** A secondary's numbers as fired now: its damage times a Nightjar's strike's while it holds, and a Switchblade's wings'. */
   function shaded(st) {
-    const mul = strikeMul(player.dark);
+    const mul = strikeMul(player.dark) * wingsMul(player.wings, 'damage');
     return mul === 1 || st.damage === undefined ? st : { ...st, damage: st.damage * mul };
   }
 
@@ -10887,6 +10916,16 @@ export function createSim({
     return e.erratic ? erraticControls(e.erratic, c, dt) : c;
   }
 
+  /** A Switchblade's wings, once it has flown (see swing.js): folded in a bay from its mouth on, open in a siege lock, else as it is flown. */
+  function swingWings(braking, dt) {
+    const w = player.wings, f = player.flight;
+    const held = player.landing ? 'folded' : running(player.ability, 'siegelock') ? 'open' : null;
+    const cruise = playerParams.minSpeed + (tuning.maxSpeed * ship.speed * w.stats.open.speed - playerParams.minSpeed) * f.throttle;
+    const move = stepWings(w, { held, boosting: f.boosting, braking, throttle: f.throttle, speed: f.velocity.length(), cruise }, dt);
+    player.hitRadius = player.radius * wingsMul(w, 'size');
+    if (move) emit({ type: 'wings', move, open: w.open });
+  }
+
   function step(dt, controls) {
     if (sim.phase === 'warped') return; // the run has moved on to the next sector
     sim.time += dt;
@@ -10895,7 +10934,7 @@ export function createSim({
     const opening = sim.opening !== null;
     if (opening) stepOpening(controls, dt);
     if (player.landing || opening) controls = stick(controls); // from the mouth on, the stick is the game's (and a press that skips the opening only skips it)
-    refreshPlayerParams(player.cloaked);
+    refreshPlayerParams(player.cloaked, player.wings);
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);
       if (sim.comboTimer === 0) sim.combo = 1;
@@ -10954,6 +10993,7 @@ export function createSim({
       if (held) pinAnchor();
       boardBay(dt);
     }
+    if (player.alive && player.wings) swingWings(controls.brake === true, dt);
     crew.forEach((e, i) => {
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float

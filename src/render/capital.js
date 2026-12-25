@@ -844,7 +844,7 @@ function comesIn(ships, cap) {
 }
 
 /** A capital jumping away takes this long to go (seconds), its whole length and more ahead. */
-const LEAVE_TIME = 1.4;
+export const LEAVE_TIME = 1.4;
 
 /**
  * The sector's capital ships under `root`, interpolated between steps as the actors are. `effects` lays their

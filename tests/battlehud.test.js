@@ -58,7 +58,7 @@ test(`a battle's ships are marked by their jobs, both sides', nearest first, at 
     const marked = jobMarks(sim);
     most = Math.max(most, marked.length);
     for (const { ship, ours, word, arrow } of marked) {
-      if (KIND[word]) assert.ok(ship.task.kind === KIND[word] && ship.ai.quarry.mount.host === ship.bomber, 'on its run');
+      if (KIND[word]) assert.ok(ship.task.kind === KIND[word] && [ship.bomber, ship.bomber.cruiser].includes(ship.ai.quarry.mount.host), 'on its run');
       else assert.equal(word, ship.role.toUpperCase());
       assert.equal(ours, ship.side === sim.ship.side);
       assert.equal(arrow, !ours && (word === 'BREAKER' || word === 'RAIDER'), word);

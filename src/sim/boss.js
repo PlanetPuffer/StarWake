@@ -94,7 +94,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
-export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -257,7 +257,7 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
@@ -361,14 +361,17 @@ export function along(trail, head, dist, out, dir) {
   return out.copy(from);
 }
 
+/** The radius of a ship with no hull as shots and blasts meet it: its own, or its `hitRadius` (the Switchblade's, by its wings). What it bumps into reads `radius`. */
+export const shotRadius = (ship) => ship.hitRadius ?? ship.radius;
+
 /**
  * Where (0–1) the segment p0 → p1 first comes within `pad` of the ship, or null. A ship with a hull is its solids
  * (each grown by `pad` along its own axes), tested only once the segment reaches the sphere its reach makes and its
  * bounding box, and each only once it reaches the sphere its extent makes, each sphere grown by the most a pad grows a
- * solid's corner; any other is its bounding radius times `scale`.
+ * solid's corner; any other is its shotRadius times `scale`.
  */
 export function shipHit(ship, p0, p1, pad, scale) {
-  if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, ship.radius * scale + pad);
+  if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, shotRadius(ship) * scale + pad);
   const h = ship.hull;
   if (!reachesSphere(p0, p1, ship.flight.position, h.reach + pad * SQRT3)) return null;
   toLocal(ship, p0, _a);
@@ -410,7 +413,7 @@ export function awayFrom(ship, p, out) {
   return out;
 }
 
-/** How far `p` is outside the ship (negative inside): from its hull boxes, or its bounding radius times `scale`. */
+/** How far `p` is outside the ship (negative inside): from its hull boxes, or its shotRadius times `scale`. */
 export function shipGap(ship, p, scale) {
-  return ship.hull ? hullGap(ship, p) : ship.flight.position.distanceTo(p) - ship.radius * scale;
+  return ship.hull ? hullGap(ship, p) : ship.flight.position.distanceTo(p) - shotRadius(ship) * scale;
 }
