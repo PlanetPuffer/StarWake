@@ -41,6 +41,7 @@ import { forwardOf } from '../sim/flight.js';
 import { CONVERGE_RANGE } from '../sim/world.js';
 import { createCloseRoll } from './closeroll.js';
 import { createSpaceEvents } from './spaceevents.js';
+import { createSmokeView } from './smoke.js';
 import { bakeStormNoise } from './storm.js';
 
 const BOOST_SMOOTH = 6;
@@ -138,6 +139,8 @@ export function* buildView(sim, gfx) {
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
+  const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects) : null;
+  if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
   passOver(scene, actors.ships);
   yield;
   const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root), crewLook = createCrewLook(root, effects);
@@ -178,6 +181,7 @@ export function* buildView(sim, gfx) {
     scramble.handle(ev);
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
+    smoke?.handle(ev);
     switch (ev.type) {
       case 'gateOpen': gate.show(sim.gate); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
@@ -235,6 +239,7 @@ export function* buildView(sim, gfx) {
     cruiserFight.sync(dt, alpha, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
+    smoke?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
     deadShip?.sync(camera, gfx.quality, time);
@@ -334,6 +339,7 @@ export function* buildView(sim, gfx) {
     redraw() {
       if (!warping) {
         hazards?.update(0, time, camera, gfx.quality);
+        smoke?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
         world.bend?.(actors.bends);
@@ -356,6 +362,7 @@ export function* buildView(sim, gfx) {
       landmark?.dispose();
       deadShip?.dispose();
       hazards?.dispose();
+      smoke?.dispose();
       burners?.dispose();
       weather?.dispose();
       swatches.dispose();

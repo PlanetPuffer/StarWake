@@ -6,7 +6,7 @@
 // A boss's, and those ground guns' that ask for it (`squad`: see markFor and groundguns.js): a fleet battle's ships and a
 // raid's capital keep their own rules, and any other ship that has such an attack goes for you with it.
 // With no wing there is nothing to choose and nothing is drawn: a boss fights you alone exactly as it did.
-import { inStorm } from './hazards.js';
+import { veiled } from './smoke.js';
 
 /** The share of a boss's aimed attacks that go for your wing, while you are in reach of them. */
 export const SHARE = 0.25;
@@ -23,9 +23,9 @@ export const FORGETS = 5;
 /** A gun picks again this often. */
 export const REPICK = 1.5;
 
-/** The wingmen a boss goes for: yours, here and showing, no storm round them; not your capital's allies, which never go for it (see wing.js spares), nor a mimic lying shut. */
+/** The wingmen a boss goes for: yours, here and showing, no storm or smoke round them; not your capital's allies, which never go for it (see wing.js spares), nor a mimic lying shut. */
 export const fairGame = (w, sim) => w.alive && !(w.arrival > 0) && !w.hidden && w.side === sim.player.side && (w.carrier ?? null) === null && !w.brood?.shut
-  && !inStorm(sim.hazards, sim.terrain, w.flight.position.x, w.flight.position.y, w.flight.position.z);
+  && !veiled(sim, w.flight.position);
 
 /** `boss` takes `amount` of harm from ship `id` at `time`. */
 export function noteHarm(boss, id, amount, time) {

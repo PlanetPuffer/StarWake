@@ -7,9 +7,9 @@ import { createSim, MAX_ENEMIES, POINTS } from '../src/sim/world.js';
 import { HIVE_SPORES, ROLE_STATS } from '../src/sim/ai.js';
 import { DT, controls, run } from './simkit.js';
 
-const GROUND = ['generator', 'flak', 'hive', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig'];
+const GROUND = ['generator', 'flak', 'hive', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun'];
 /** Each ground role's guns: the flak gun's barrels, the battery's three rails, one emitter, tube or barrel; none. */
-const GUNS = { generator: 0, hive: 0, radar: 0, battery: 3, beamtower: 1, mortar: 1, pointdef: 1, popup: 1, flakbattery: 10, rocketcarrier: 12, repairrig: 0 };
+const GUNS = { generator: 0, hive: 0, radar: 0, battery: 3, beamtower: 1, mortar: 1, pointdef: 1, popup: 1, flakbattery: 10, rocketcarrier: 12, repairrig: 0, smokegun: 2 };
 
 /** A quiet surface sim (no sector, so nothing spawns) with the player held still at `height` over (x, z). */
 function field(biome = 'ice', seed = 3) {

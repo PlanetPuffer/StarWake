@@ -418,6 +418,13 @@ export function along(trail, head, dist, out, dir) {
 /** The radius of a ship with no hull as shots and blasts meet it: its own, or its `hitRadius` (the Switchblade's, by its wings). What it bumps into reads `radius`. */
 export const shotRadius = (ship) => ship.hitRadius ?? ship.radius;
 
+/** Where the line from `from` to the middle of a ship with hit boxes meets them; null for one hit as a sphere. */
+export function hullEntry(ship, from) {
+  if (!ship.hull) return null;
+  const t = shipHit(ship, from, ship.flight.position, 0, 1);
+  return t === null ? null : from.clone().lerp(ship.flight.position, t);
+}
+
 /**
  * Where (0–1) the segment p0 → p1 first comes within `pad` of the ship, or null. A ship with a hull is its solids
  * (each grown by `pad` along its own axes), tested only once the segment reaches the sphere its reach makes and its

@@ -10,9 +10,13 @@ import { ALLY_COLOR } from '../gen/palettes.js';
 const MAX_PARTICLES = 3000;
 const MAX_SMOKE = 1500;
 const MAX_BOLTS = 400;
-const MAX_SHIELDS = 8;
+const MAX_SHIELDS = 16;
 const MAX_FLASHES = 24;
 const SHIELD_LIFE = 0.35;
+// A small ship's shield bubble is the ship's own. A bigger ship's hit lights a bubble of that size round the point
+// struck instead, its light turned to the camera, so the spot is where the shot landed and the ship stays in sight.
+const SHIELD_BUBBLE = 9;  // the biggest frigate's radius
+const SHIELD_SPOTS = 5;   // the bubbles one big ship may hold at once: the rest of the pool is everyone else's
 const FLASH_LIFE = 0.07;
 const WAKE_SPACING = 1.6; // a rail slug's wake: one spark per this many units flown
 const BLAST_CAP = 5;      // explosions bigger than this grow in size, not in particle count
@@ -123,6 +127,8 @@ const _side = new THREE.Vector3();
 const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
 const SHIELD_GLOW = new THREE.Color(0.35, 0.75, 1.6);
 const SMOKE = new THREE.Color(0.2, 0.18, 0.17);
+const SOOT = new THREE.Color(0.035, 0.031, 0.027); // a smoke gun's
+const DULL_FLASH = new THREE.Color(0.5, 0.2, 0.07); // …and its bomb's burst
 const TRAIL_SMOKE = new THREE.Color(0.38, 0.38, 0.4);
 const DUST = new THREE.Color(0.36, 0.31, 0.26);
 const SHARD = new THREE.Color(0.06, 0.055, 0.05);
@@ -435,8 +441,9 @@ export function createEffects(scene) {
     mesh.name = 'shield';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, target: null, radius: 1, life: 0 };
+    return { mesh, target: null, radius: 1, life: 0, big: false, at: new THREE.Vector3() }; // `at`: its middle, in the ship's frame
   });
+  const _turn = new THREE.Quaternion();
 
   // Muzzle flashes: a star facing the camera, riding with the gun (or fixed in space when it has no ship).
   const star = starGeometry();
@@ -645,6 +652,29 @@ export function createEffects(scene) {
     smoke(p, sz) {
       smoke.spawn(p, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, TRAIL_SMOKE, sz * (0.7 + Math.random() * 0.6), 1.1, 1.2, 0, 1.6);
     },
+    /** A puff of a smoke gun's soot, `sz` big, that spreads as it lingers `l` seconds: its bomb's thread. */
+    soot(p, sz, l) {
+      smoke.spawn(p, off(1.5), off(1.5), off(1.5), SOOT, sz * (0.8 + Math.random() * 0.4), l, 1.2, 0, 1.8);
+    },
+    /** A smoke gun's mouth at `p` as it fires along `way`: soot, not fire. */
+    cough(p, way) {
+      light.spawn(p, 0, 0, 0, HOT[0], 9, 0.12, 0);
+      for (let i = 0; i < 12; i++) {
+        const v = 6 + 3.4 * i;
+        smoke.spawn(p, way.x * v + off(4), way.y * v + 2 + off(4), way.z * v + off(4), SOOT, 5, 1.6, 2, 0, 1.9);
+      }
+    },
+    /** A smoke bomb bursting: a dull flash and splinters, inside the first of its smoke. */
+    smokeBurst(p) {
+      light.spawn(p, 0, 0, 0, DULL_FLASH, 18, 0.35, 0);
+      light.spawn(p, 0, 0, 0, EMBERS[0], 5, 0.25, 0);
+      burst(light, p, 16, 70, EMBERS, 1.4, 0.4, 0.5);
+    },
+    /** A smoke bomb stopped on its way: a small puff that harms nobody, gone in half a second. */
+    smokeFizzle(p) {
+      light.spawn(p, 0, 0, 0, EMBERS[0], 10, 0.2, 0);
+      for (let i = 0; i < 9; i++) smoke.spawn(p, off(16), off(16), off(16), SMOKE, 6, 0.5, 1.5, 0, 0.8);
+    },
     /** One short hot puff of light (a trail's flame, a beam's flare). */
     flame(p, c, sz, l = 0.18) {
       light.spawn(p, 0, 0, 0, c, sz, l, 0);
@@ -690,15 +720,28 @@ export function createEffects(scene) {
         light.spawn(p, _spray.x * v, _spray.y * v, _spray.z * v, ACID, 1.4, ACID_LIFE, 0);
       }
     },
-    /** Light up `target`'s shield, brightest toward `localDir` (in the ship's own frame), for a third of a second. */
-    shieldFlash(target, radius, localDir) {
-      const b = shields.find((x) => x.target === target && x.life > 0) ?? oldest(shields);
+    /** Light `target`'s shield for a third of a second where a shot struck it at `localHit` (in the ship's own frame). */
+    shieldFlash(target, radius, localHit) {
+      const big = radius > SHIELD_BUBBLE, size = Math.min(radius, SHIELD_BUBBLE);
+      const lit = shields.filter((x) => x.target === target && x.life > 0);
+      // A small ship has one bubble. A big ship's spot stays put under fire that lands within it; a hit further off has
+      // its own. With SHIELD_SPOTS lit, the faintest moves to it once half faded; until then its sparks alone mark it.
+      let b = big ? lit.find((x) => x.at.distanceTo(localHit) <= size * 1.2) : lit[0];
+      if (!b) {
+        b = lit.length >= SHIELD_SPOTS ? oldest(lit) : oldest(shields);
+        if (lit.length >= SHIELD_SPOTS && b.life > SHIELD_LIFE / 2) return;
+        if (big) b.at.copy(localHit);
+        else b.at.set(0, 0, 0);
+      }
       b.target = target;
-      b.radius = radius;
+      b.radius = size;
+      b.big = big;
       b.life = SHIELD_LIFE;
-      const hit = b.mesh.material.uniforms.uHit.value.copy(localDir);
-      if (hit.lengthSq() < 1e-9) hit.set(0, 0, -1);
-      hit.normalize();
+      if (!big) {
+        const hit = b.mesh.material.uniforms.uHit.value.copy(localHit);
+        if (hit.lengthSq() < 1e-9) hit.set(0, 0, -1);
+        hit.normalize();
+      }
       b.mesh.visible = true;
     },
     /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null). */
@@ -759,9 +802,10 @@ export function createEffects(scene) {
           b.target = null;
           continue;
         }
-        b.mesh.position.copy(b.target.position);
+        b.mesh.position.copy(b.at).applyQuaternion(b.target.quaternion).add(b.target.position);
         b.mesh.quaternion.copy(b.target.quaternion);
         b.mesh.scale.setScalar(b.radius * 1.2);
+        if (b.big) b.mesh.material.uniforms.uHit.value.copy(camera.position).sub(b.mesh.position).applyQuaternion(_turn.copy(b.target.quaternion).invert()).normalize();
         b.mesh.material.uniforms.uStrength.value = (b.life / SHIELD_LIFE) ** 1.5;
       }
       for (const f of flashes) {

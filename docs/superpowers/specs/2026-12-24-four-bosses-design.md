@@ -644,6 +644,31 @@ fight; the old fight must work on it.
 - *(Ruling)* The test pilot who reads it now reckons on every ring, stopped jet and cloud at once, and turns only as far as
   it must to stay out of them.
 
+## PR 4: the Maelstrom's hull (`maelstrom-hull`)
+
+- `src/gen/warships/maelstrom.js` and `maelstromgun.js` port the approved drawing (`docs/mockups/maelstrom-look/`, branch
+  `boss-looks-three`) as a warship; `src/render/maelstromview.js` draws the ball, its crackle and its end. 100 across its
+  radius as the sim flies it (the debris and the horizon are where they were); about 236 from arm tip to engines.
+- The fight is today's, unchanged: the pull, the horizon, the flung rocks and the turrets' gun. The black orbs, the beams
+  and the arms' opening are PR 8. The arms can be posed; they stay shut until then, and a broken clamp's arm does not hang
+  yet.
+- *(Ruling)* The clamps are saddles through their arms, as the drawing has them, seen and hit from outside; §7's "covered
+  when shut" (and its taking half) is PR 8's.
+- *(Ruling)* The flank turrets' rings stand 0.3 hull units further out and the shoulders' 0.25 higher than drawn, and the
+  belts' tail is shorter, so no barrel passes through the hull at any turn or raise (checked on the drawn shape).
+- With the arms swung out 46° nothing of them comes within a beam's half-width of the ball's way out to 70° off the bow,
+  nor hanging at 66° (checked on the drawn shape).
+- Removed: the old arcs' drawing (`maelstromDesign`, `clampDesign`, its disc in `actors.js`). One test went with it: a
+  bolt straight at the old core curved off it; the new hull is too broad for that to mean anything, and the clamp's test
+  still holds the pull.
+- *(Ruling)* The clamps are hit a little proud of their saddles (19 half across and out, 16 along, was a ball of 6.5) and
+  the arms' solids are trimmed round them, so that they can still be hit past the arms: the fight harness's ace breaks
+  3.5, 5.5 and 2.8 parts a minute by phase (today's 4.5, 5.5, 3.3; the band is 2). What it loses to the fight is as
+  before. Scripted kill times at sectors 8 and 12 are within a few seconds of before.
+- Its turrets now bear on a ship level with it, which the old arcs' top and belly guns could not.
+- Measured: half its hull over L* 43 (rose), 42 (blue), 37 (dark); 6.8 ms a frame on High and 55 draws, against 6.5 ms
+  and 91 before.
+
 ## PR 7: the Ironmaw's fight (`ironmaw-fight`)
 
 - The fight is `src/sim/ironmawfight.js`. The saws, the returning blade, `blade.test.js` and the intake that always pulled

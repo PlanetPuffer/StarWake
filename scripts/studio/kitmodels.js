@@ -12,10 +12,12 @@ import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
 import { drawGun, fitGun } from '../../src/gen/shipkit/guns.js';
 import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
+import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
+import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
@@ -74,6 +76,10 @@ const MEANT = {
     { kind: 'carried', part: 'moving part 2 (hinge 0, 0.35, 0)', why: 'its column goes down out of sight under its lids' },
     { kind: 'cuts', part: 'moving part 3 (hinge 0, 4.5, 0)', into: 'the hull', why: 'its barrel comes up through the floor of its pit' },
   ],
+  'defence smokegun': [
+    { kind: 'cuts', part: 'moving part 1 (hinge 0, 0.35, 0)', into: 'moving part 0 (hinge 0, 0.35, 0)', why: 'its bombs roll down into the cup they are taken in by' },
+    { kind: 'cuts', part: 'moving part 2 (hinge 0, 3.85, -0.2)', into: 'moving part 0 (hinge 0, 0.35, 0)', why: 'its breech sits down in its turntable, out of sight under the barrel, and runs back there as it fires' },
+  ],
   'launcher alone': [
     { kind: 'carried', part: 'moving part 0 (hinge 0, 0, 0)', why: 'its pin rides out on the arm, a part of its own as it never turns' },
     { kind: 'cuts', part: 'moving part 3 (hinge 0, 0, 0)', into: 'the hull', why: 'its ram runs out through the seat fast to the hull' },
@@ -90,7 +96,7 @@ const GUNS = [['pd', 'pdturret'], ['medium', 'turret'], ['heavy', 'terracegun']]
 }));
 
 /** By defence, how far its guns are ever laid, where that is less than the check would try. */
-const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] } };
+const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] } };
 
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
@@ -113,6 +119,11 @@ const ALL = [
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
+  { name: 'maelstrom', warship: MAELSTROM, show: { kind: 'warship', id: 'maelstrom' }, allow: [
+    ...[1, 2, 3].map((n) => ({ kind: 'loose', part: `clamp-${n} (wrecked)`, why: 'torn plate flung out of its wound' })),
+    ...[1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'loose', part: `turret-${n} (wrecked)`, why: 'torn plate flung out of its well' })),
+    ...[2, 3].map((n) => ({ kind: 'cuts', part: `arm-${n}`, why: 'only hanging loose, as it splays in its end: its root drags into the hull' })),
+  ] },
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];
