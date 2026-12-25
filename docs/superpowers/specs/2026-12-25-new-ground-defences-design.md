@@ -49,7 +49,7 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 |---|---|---|
 | Hull | 60; a quarter of any harm gets through while its lids are shut | under the flak gun's 110, for the time its lids cost you; a barbshell's rule and share |
 | Reach | 650, all round | the flak gun's and beam tower's |
-| Cycle | sunk 4 to 6 s; rises 1 s; aims 1 s; fires; stays up 1.5 s; sinks 0.8 s | about 4 s open in every 9: a pass always finds it up |
+| Cycle | sunk 4 to 6 s; rises 1 s; aims 1 s; fires; stays up 1.5 s; sinks 0.8 s | about 4 s open in every 9: long enough down that it does not keep you dodging, and it can be hurt then too |
 | Shot | one heavy shell, 16 damage, 230 a second, where you will be | by measurement: see below |
 | Warning | lids swing open, it rises with its coils lit, its barrel levels on you and its coils burn; the last 0.3 s its aim is locked | the beam tower's: 2 s from the first sign, and the moment to turn |
 
