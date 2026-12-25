@@ -7,7 +7,6 @@
 // quarry roles of every other off you, rogue raids join, and a squadron's wing fights beside you (the sector mix: in
 // your space or the rival's, see sectormix.js); with the creature
 // expansion (§7) the creatures that hunt are drawn off you by the other sides' ships in turn.
-import { FRAMES, TEAR } from '../src/sim/launchdoors.js';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -18,6 +17,7 @@ import {
   STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_GUARD, QUARRY_ROLES, QUARRY_YOU, PREY_YOU, REAVER_ESCORTS, RIDER_YOU,
 } from '../src/sim/ai.js';
 import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
+import { FRAMES, TEAR } from '../src/sim/launchdoors.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';

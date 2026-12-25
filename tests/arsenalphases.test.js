@@ -7,6 +7,7 @@ import { difficulty } from '../src/sim/run.js';
 import { upOf } from '../src/sim/flight.js';
 import { ROCKETS, TORPEDO, hatchOpen, sideTo } from '../src/sim/arsenalfight.js';
 import { RELOAD } from '../src/sim/launchdoors.js';
+import { messageFor } from '../src/ui/messages.js';
 import { DT, arena, controls, inPhase, landed, openSpace, run } from './simkit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -235,4 +236,17 @@ test('with every part gone something still fires within 8 s', () => {
   let first = null;
   go(8, (events, t) => { if (first === null && ofType(events, 'missile').length) first = t; });
   assert.ok(first !== null && first < RELOAD.every + 2, `${first}`);
+});
+
+test('the comms are told of the doors by the first klaxon alone, and a torpedo is told from a missile', () => {
+  const { go } = met({ phase: 2 });
+  const klaxons = [], torpedoes = [];
+  go(20, (events) => {
+    klaxons.push(...ofType(events, 'klaxon'));
+    torpedoes.push(...ofType(events, 'missile').filter((ev) => ev.torpedo));
+  });
+  assert.ok(klaxons.length > 1 && torpedoes.length > 0);
+  assert.deepEqual(klaxons.map((ev) => ev.first === true), klaxons.map((_, i) => i === 0));
+  assert.match(messageFor(klaxons[0], {}).news.text, /DOORS OPENING/);
+  assert.equal(messageFor(klaxons[1], {}), null);
 });

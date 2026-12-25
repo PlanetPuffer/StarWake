@@ -197,7 +197,7 @@ export function fireArsenal(ship, sim, to) {
     else if (ev.type === 'rocket') sendRocket(ship, sim, ev.n, to);
     else {
       const { from, dir, far } = ship.ai.lane;
-      emit({ type: 'rocketLane', id: ship.id, pos: from.clone(), dir: dir.clone(), length: far + 120, width: ROCKETS.width, life: ROCKETS.tell + ROCKETS.over });
+      emit({ type: 'rocketLane', id: ship.id, pos: from.clone(), dir: dir.clone(), length: far + 120, width: ROCKETS.width, tell: ROCKETS.tell, life: ROCKETS.tell + ROCKETS.over });
     }
   }
   for (const ev of ship.ai.doors.did) {

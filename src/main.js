@@ -485,7 +485,7 @@ function route(ev, cleared, arrivals) {
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
     case 'frameBlow': audio.frameBlows(ev.full, heard(ev.pos)); break;
     case 'doorsJammed': audio.doorsJam(heard(ev.pos)); break;
-    case 'rocketLane': audio.tell(ev.life - 1.5, heard(ev.pos)); break; // the tell, ahead of the volley
+    case 'rocketLane': audio.tell(ev.tell, heard(ev.pos)); break; // ahead of the volley
     case 'missile': // one homing on you is warned of for its whole flight (hud.js)
       if (ev.torpedo) audio.torpedoRun(heard(ev.pos));
       else if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's

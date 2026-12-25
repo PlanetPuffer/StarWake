@@ -79,9 +79,8 @@ export const SILENT_SOUNDS = Object.freeze({
     k.buzz('sawtooth', 390, 300, 2.3, 1.4, t + 0.8, 0.8, 0.06, out, { a: 0.1 });
     k.tone('thump', 120, 50, t + 1.6, 0.3, 0.28, out);
     k.clang(190, t + 1.6, 0.35, 0.07, out); } },
-  /** An Arsenal's end: blasts walking down her, a crack, then only the air getting out. */
+  /** An Arsenal's end, under its magazines' blasts: the crack of its back as the last goes, then only the air getting out. */
   arsenalEnds: { bus: 'blasts', takes: 0, dur: 4.6, duck: 'big', hold: 2, play(k, t, out) {
-    for (let i = 0; i < 7; i++) blast(k, t + i * 0.3, out, 14 + i);
     k.burst(t + 2.3, 0.08, 0.34, 'highpass', 2600, 900, out);
     k.tone('square', 190, 40, t + 2.3, 0.2, 0.16, out);
     k.burst(t + 2.5, 2, 0.07, 'highpass', 3200, 1800, out, { a: 0.4 }); } },
