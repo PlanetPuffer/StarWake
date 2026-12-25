@@ -118,17 +118,17 @@ const YOURS = (design, far) => `
   if (!sw.sim.home) throw new Error('no capital of yours');
   ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
 
-/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip). */
-const PILOTS = (seeds) => SPACE('belt', 1, `{
+/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip), every ship with `hull` of its hull left, `far` times as far off. */
+const PILOTS = (seeds, { hull = 1, far = 1 } = {}) => SPACE('belt', 1, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
   if (!pilot) throw new Error('no pilot to fly them');
   s.killAllEnemies();
   const pose = ${JSON.stringify(seeds)}.map((seed, i) => {
-    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
+    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).multiplyScalar(${far}).applyQuaternion(f.quaternion).add(f.position);
     const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
     return [e, at];
   });
-  for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
+  for (let step = 0; step < 90; step++) { for (const { dmg } of [s.player, ...pose.map(([e]) => e)]) { dmg.hull = dmg.hullMax * ${hull}; if (${hull} < 1) dmg.shield = 0; } for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
 const COMMON = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'];
 const ODD = ['shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', 'aegis', 'tether', 'reaver'];
@@ -310,6 +310,9 @@ export const SCENES = {
   }`),
   ships: PILOTS([2, 20, 25, 37, 48, 50, 51, 52]), // Wayfarers
   shipsmix: PILOTS([1, 3, 6, 9, 7, 14, 0, 4]), // two Gunships, two Tenders, two Mattocks, a Nightjar, an Interceptor
+  shipshurt: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { hull: 0.08 }), // the same, all nearly gone: torn, burning and smoking
+  shipsfar: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { far: 2.6 }), // the same, about as far off as they take their far version (playership.js FAR_UNDER)
+  boost: SPACE('belt', 1, `{ const s = sw.sim, f = s.player.flight; f.throttle = 1; for (let k = 0; k < 60; k++) { f.boost = s.playerParams.boostMax; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); sw.advance(1 / 60); } if (!f.boosting) throw new Error('not boosting'); }`), // the Wayfarer's flame at its longest, the widest of any
   ovarch: OVARCH(290),
   ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
   ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
@@ -341,6 +344,9 @@ export const SCENES = {
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
     sw.advance(60);
     ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`,
+  cruisers: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(20); // a battle's two cruisers whole and in their places, both and both capitals in view, from the middle and above
+    { const [a, b] = sw.sim.capitals.map((c) => c.flight.position), mid = a.clone().lerp(b, 0.5), off = b.clone().sub(a).normalize().cross({ x: 0, y: 1, z: 0 }).multiplyScalar(1150);
+      ${FACE('mid.clone().add(off).add({ x: 0, y: 330, z: 0 })', 'mid.clone().add({ x: 0, y: 160, z: 0 })')} }`,
   spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;
       for (let i = 0; i < 12; i++) {
