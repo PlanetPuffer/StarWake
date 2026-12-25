@@ -31,7 +31,7 @@ export function stood(k, p, n, ahead, s, draw) {
 export const mirrored = (half) => [...half, ...half.toReversed().filter(([x]) => x > 1e-6).map(([x, y]) => [-x, y])];
 
 /** Flat quads (four points, wound to face out), each with its own corners on the panel map (`uvs`), in one paint. */
-function quads(k, list, paint, uvs = null) {
+export function quads(k, list, paint, uvs = null) {
   if (!list.length) return;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([a, b, c, d]) => [...a, ...b, ...c, ...(d ? [...a, ...c, ...d] : [])]), 3));
@@ -90,7 +90,7 @@ export function panel(k, h, j, [z0, z1], [u0, u1], { rise = 0.07, paint = 'body'
       uvs.push([[off[0] + ua * wide, off[1] + a], [off[0] + ub * wide, off[1] + a], [off[0] + ub * wide, off[1] + b], [off[0] + ua * wide, off[1] + b]]);
     }
   }
-  for (const [z, e] of [[z0, 0], [z1, 1]]) { const q = [h.at(j, u0, z, foot), h.at(j, u1, z, foot), h.at(j, u1, z, rise - cut), h.at(j, u0, z, rise - cut)]; list.push(e ? q : q.toReversed()); uvs.push([[0, 0], [0, 0], [0, 0], [0, 0]]); }
+  for (const [z, e] of [[z0, 0], [z1, 1]]) { const q = [h.at(j, u0, z, foot), h.at(j, u1, z, foot), h.at(j, u1, z, rise - cut), h.at(j, u0, z, rise - cut)]; list.push(e ? q.toReversed() : q); uvs.push([[0, 0], [0, 0], [0, 0], [0, 0]]); }
   quads(k, h.turn > 0 ? list : list.map((q) => q.toReversed()), paint, h.turn > 0 ? uvs : uvs.map((q) => q.toReversed()));
 }
 

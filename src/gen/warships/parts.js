@@ -3,6 +3,7 @@
 // is drawn whole (render/warship.js), and its fitting stands where the part does. So a gun's muzzles, and what they turn
 // about, are its drawing's own (dreadnought.js greatGun, fittings.js twinGun).
 import { part } from '../parts.js';
+import { GLAND_R, PLATE_R } from './ovarch.js';
 
 const DEG = Math.PI / 180;
 const SEATED = 0.35; // a gun's middle is this many of its radii out from its mount (sim/boss.js SEAT)
@@ -56,6 +57,9 @@ export const deepTurret = () => {
 
 /** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js), and its walls' rods fly off it (sim/stormwall.js); the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
+  // An Ovarch's plate and the gland under it (ovarch.js), each hit in the ball of its radius.
+  plate: () => plan('plate', PLATE_R, [part('case', 'box', [16, 5, 16], [0, 0, 0])]),
+  gland: () => plan('gland', GLAND_R, [part('case', 'box', [9, 6, 9], [0, 0, 0])]),
   broadside: greatGun,
   turret: twinTurret,
   slab: () => plan('slab', 24, [part('plate', 'box', SLAB.map((v) => 2 * v), [0, 0, -1.5])], { boxes: [[0, 0, -1.5, ...SLAB]] }),

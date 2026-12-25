@@ -138,7 +138,7 @@ export function createWarship(design, { paints = {} } = {}) {
   use(shape);
   const u = {
     ...moves.uniforms, uDial: { value: fours(DIALS) }, uWound: { value: fours(SITES) }, uUnit: { value: unit }, // a wound's place and reach, 0 for none
-    uPaint: { value: SLOTS.map((s) => color(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
+    uPaint: { value: SLOTS.map((s) => color(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => { const [rough, metal, lines = 0, edges = 0] = FINISH[s] ?? [1]; return new THREE.Vector4(rough, metal, lines * (look.lines ?? 1), edges * (look.edges ?? 1)); }) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
     uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 },
   };
   const object = new THREE.Group(), hull = new THREE.Mesh(shape.geometry, materialOf(u));
