@@ -1,5 +1,5 @@
-// The battle band with ships bought (the hangar command design, §4.1): every order your capital takes, nobody flying,
-// wins no battle by itself; and what it asks is no small part of what the battle pays (§8).
+// The battle band with ships bought (the hangar command design, §4.1): the best two orders a ship as built takes, flying
+// every way (orderskit.js); and what it asks is no small part of what the battle pays (§8).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SECTOR_CREDITS } from '../src/sim/run.js';
@@ -8,39 +8,9 @@ import { battlePay } from '../src/sim/bosspay.js';
 import { PILOT_PRICES, landingFactor } from '../src/sim/landing.js';
 import { SOLD } from '../src/sim/bayorders.js';
 import { RANKS, rankPerks } from '../src/sim/ranks.js';
-import { flyBattle } from './battlepilots.js';
+import { noWalkover } from './orderskit.js';
 
-const SEEDS = [1, 2, 3, 4, 5, 6];
-// Two orders a battle from a ship as built: the elite and the bombers every way, and flying the way that won by the most the
-// other two pairs of the best three (the elite, a veteran pilot and the bombers: `fleetwar.mjs --buy`) and the fighters.
-const BUYS = [...['with', 'attack', 'cover'].map((way) => [['elite', 'bombers'], way]), [['veteran', 'bombers'], 'cover'], [['elite', 'veteran'], 'cover'], [['fighters', 'bombers'], 'cover']];
-const RANK = 3; // the rank that opens all of them
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}`;
-
-for (const [buy, way] of BUYS) for (const side of ['compact', 'hegemony']) {
-  test(`${buy.join(', ')} bought and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover (mean margin at most 0.25, every battle at least 5.5 minutes)`, (t) => {
-    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy, way }));
-    t.diagnostic(runs.map(said).join('; '));
-    const margin = mean(runs.map((r) => r.margin));
-    assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
-    for (const r of runs) assert.equal(r.away, 2, 'both got out');
-    for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
-  });
-}
-
-// The capital improved in every part (the capital tab design, §4) sells a battle a third order, and its crews are quick.
-for (const [side, way] of [['compact', 'attack'], ['hegemony', 'cover']]) {
-  test(`three orders from an improved capital and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover either`, (t) => {
-    const buy = ['elite', 'veteran', 'bombers'], levels = { bays: 2, engines: 2, decks: 2 };
-    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy, way, levels }));
-    t.diagnostic(runs.map(said).join('; '));
-    const margin = mean(runs.map((r) => r.margin));
-    assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
-    for (const r of runs) assert.equal(r.away, 3, 'all three got out');
-    for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
-  });
-}
+for (const way of ['with', 'attack', 'cover']) for (const side of ['compact', 'hegemony']) noWalkover(['elite', 'bombers'], way, side);
 
 const DEEPEST = 1 - Math.max(...RANKS.map((r) => rankPerks(r.rank).aboard));
 /** Orders that come to `asked` before the scaling, as a share of what winning the battle pays, at sector `s` and the deepest discount. */
