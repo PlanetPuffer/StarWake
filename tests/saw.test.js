@@ -163,14 +163,14 @@ test("a small host's saw goes down with it, unscored, and is no ship of its own"
   assert.deepEqual(ofType(events, 'kill').map((k) => k.role), ['gunboat'], 'only its host scores');
 });
 
-test("the Ironmaw's saws are as they were: the same numbers, and the same spins and poses after 6 s (pinned before part hosting was generalised; the places re-pinned when the Ironmaw took to trudging)", () => {
+test("the Ironmaw's saws are as they were: the same numbers, and the same spins and poses after 6 s (pinned before part hosting was generalised; the places re-pinned when the Ironmaw took to trudging and when it was redrawn)", () => {
   assert.deepEqual([SAW.spin, SAW.relay, SAW.untargeted, { ...SAW.contact }], [2.5, 0.5, true, { damage: 25, shove: 60, rest: 1 }]);
   const sim = arena({}, {}, 11);
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -500), 'ironmaw', 3));
   steps(sim, 6);
   const saws = boss.parts.filter((p) => p.role === 'saw').map((s) => [s.mount.spin, ...s.flight.position.toArray(), ...s.flight.quaternion.toArray()].map((x) => +x.toFixed(6)));
   assert.deepEqual(saws, [
-    [15, -7.470858, -1.996797, -415.185213, -0.233561, 0.254025, -0.699911, -0.625336],
-    [-15, 77.443051, 5.5934, -409.762266, 0.254025, 0.233561, -0.625336, 0.699911],
+    [15, -10.900376, -2.404844, -404.46429, -0.233603, 0.254021, -0.699749, -0.625503],
+    [-15, 79.549771, 5.642185, -398.707968, 0.254021, 0.233603, -0.625503, 0.699749],
   ]);
 });

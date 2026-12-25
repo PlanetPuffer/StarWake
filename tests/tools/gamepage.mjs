@@ -510,6 +510,8 @@ export const STAGED = {
   dreadnoughtnear: `${BROADSIDE("warships.boss('dreadnought');")} ${NEAR}`,
   dreadnoughthurt: BROADSIDE(BARED),
   dreadnoughthurtnear: `${BROADSIDE(BARED)} ${NEAR}`,
+  ironmaw: BROADSIDE("warships.boss('ironmaw');"), // the Ironmaw, a great ship of the kit's, worn (render/worn.js)…
+  ironmawnear: `${BROADSIDE("warships.boss('ironmaw');")} ${NEAR}`, // …and filling the view
   arsenal: BROADSIDE("warships.put('arsenal');"),
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
   arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),

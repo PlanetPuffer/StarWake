@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
 import { anyState, carried } from './kitpose.js';
-import { DT, arena } from './simkit.js';
+import { DT, arena, controls } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
@@ -51,7 +51,9 @@ test('every part of it is a kit ship, and what other bosses carry too is drawn s
 });
 
 test('each part is one draw, or two with engines; the whole of it inside its triangles, near and far', () => {
-  for (const [role, most] of Object.entries({ ironmaw: [14524, 10152] })) { // the design's "Cost" table, and a twentieth more
+  // Near and far, its parts with it, and a twentieth more. The Ironmaw: what its redrawn hull was measured at (the four
+  // bosses design, "Built": the frame there cost no more for it, 5.7 ms on High before and after).
+  for (const [role, most] of Object.entries({ ironmaw: [28178, 19396] })) {
     const parts = partsOf(role, 1);
     for (const [i, fine] of [true, false].entries()) {
       const n = parts.reduce((sum, p) => sum + triangles(get(specOf(p.plan, null, p.host), fine)), 0);
@@ -133,7 +135,12 @@ test('its paint is its own, every look of it: rust, lifted off the black of spac
     assert.ok(mean(paints.body) > 0.12 && mean(paints.dark) > 0.05, `${role}: ${mean(paints.body).toFixed(3)}, ${mean(paints.dark).toFixed(3)}`);
     assert.ok(mean(paints.body) > 1.5 * mean(paints.dark) && mean(paints.dark) > 1.5 * mean(paints.soot), 'its plates and recesses in steps apart');
     assert.ok(paints.vein.r > 1 && paints.vein.r > 4 * paints.vein.g, 'its furnace');
-    for (const p of partsOf(role, 1)) assert.equal(shipOf(p.plan, looks[0], { host: p.host }).children[0].children[0].children[0].material.userData.u.uFill.value, 0.2, `${p.role}: the share of its paint it gives off`);
+    // Its parts give off more of their paint than a ship does; its own hull, worn (render/worn.js) in its own gunmetal unlifted, the most, so it still reads.
+    for (const p of partsOf(role, 1)) {
+      const material = shipOf(p.plan, looks[0], { host: p.host }).children[0].children[0].children[0].material;
+      assert.equal(material.userData.u.uFill.value, p.role === role ? 0.65 : 0.2, `${p.role}: the share of its paint it gives off`);
+      assert.equal('WORN' in (material.defines ?? {}), p.role === role, `${p.role}: worn`);
+    }
   }
 });
 
@@ -210,4 +217,25 @@ test('each part is wounded on its own hull, one of bare metal too', () => {
       assert.ok(near < 1.2 * woundUnit, `${role}: ${p.drawn} is wounded ${near.toFixed(1)} off it`);
     }
   }
+});
+
+test('your own shot kills it, and the frames after are drawn: its worn hull and all it carried go out of the sky', () => {
+  const { sim, boss, actors, frame } = met('ironmaw'), at = sim.player.flight;
+  boss.dmg.shield = boss.dmg.shieldMax = 0;
+  boss.dmg.hull = 1;
+  at.position.copy(boss.flight.position).add(new THREE.Vector3(0, 0, 300));
+  at.quaternion.identity(); // down -Z, at it
+  const aim = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0);
+  let t = 0;
+  for (let i = 0; i < 600 && boss.alive; i++) {
+    actors.beforeStep();
+    sim.step(DT, { aimDir: aim, aimUp: up, throttle: 0, boost: false, fire: true, secondary: false, select: null });
+    actors.sync(DT, 1, (t += DT)); // the hit that kills it is drawn here, the sim having let go of it
+    actors.draw(DT, new THREE.PerspectiveCamera(), 900);
+  }
+  assert.equal(boss.alive, false, 'your gun never killed it');
+  assert.equal(sim.boss, null);
+  for (let i = 0; i < 180; i++) { sim.step(DT, controls(sim)); frame((t += DT)); }
+  assert.ok(!actors.meshOf(boss), 'still drawn');
+  actors.dispose();
 });

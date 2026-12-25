@@ -2,73 +2,20 @@
 // part at a time: what the sim breaks off each is a ship of its own to it, pinned on its host's mount (sim/boss.js
 // `pin`), so each is drawn apart from its host, in its own frame: its top (+Y) faces out along the mount, or its front
 // (-Z) for a pulser and a vent. All in the world's units, at the sizes of DRAWN; how big each stands is `unitOf`'s, from
-// what the sim hits and turns (shipplan.js ironmawDesign). `state.act` is its tell (render/raidertells.js).
-const TAU = 2 * Math.PI, DEG = Math.PI / 180;
+// what the sim hits and turns (gen/warships/ironmaw.js). `state.act` is its tell (render/raidertells.js).
+import { REACH, drawIronmaw, gunMount, ironmawSoot } from '../warships/ironmaw.js';
+import { capacitorBank } from './shelf.js';
+
+const TAU = 2 * Math.PI;
 
 // ---------- the Ironmaw ----------
 
-const U = 9.0533;                 // the Ironmaw is planned in units of this
-const RAIL = 3.25;                // its railgun's axis, over its middle, in them
+const U = 120 / REACH;            // its own drawing's unit (gen/warships/ironmaw.js) in the drawn ones
+const PART = 9.0533;              // what its saws and gears are measured in
 const heat = 'vein', lit = 'lamp'; // its furnace always burns; its lamps are its tells
 
-/** A mining engine that walks into rock mouth first: armour lapped down its back over a furnace, jaws that open before they slam, a railgun lying along its spine. */
-function ironmaw(k) {
-  const put = (draw) => k.place([0, 0, 0], U, draw);
-  put(() => {
-    // Its trunk, a furnace in a cradle: what is seen between its plates burns.
-    k.hull([[-5.2, 2.2, 1.0, 1.25], [0, 2.45, 1.1, 1.4], [6, 2.4, 1.1, 1.35], [9.2, 1.9, 0.95, 1.05]], { section: 'belt', paint: 'soot', ends: ['dark', 'dark'] });
-    // Armour down its back in four lengths, lapped like a beetle's: over each flank a case that rises to a ridge and rakes back, a trench left between them for what it carries.
-    [[-5.4, -1.5, 3.0, 1.0], [-1.7, 2.3, 3.12, 1.08], [2.1, 6.1, 3.05, 1.0], [5.9, 9.6, 2.7, 0.84]].forEach(([z0, z1, w, t], n) => {
-      k.hull([[z0, w * 0.78, 1.36, 1.2], [z1, w * 0.78, 1.36, 1.2]], { section: 'block', paint: 'dark' });
-      for (const s of [1, -1]) k.hull([[z0, 0.42, 0.5 * t, 1.3, s * (w - 0.72), 0.55], [z0 + 0.5, 0.62, 0.95 * t, 1.75, s * (w - 0.6), 0.5], [z1 - 0.7, 0.74, 1.3 * t, 1.8, s * (w - 0.46), 0.6], [z1, 0.6, 1.62 * t, 1.5, s * (w - 0.36), 0.75], [z1 + 0.55, 0.1, 1.72 * t, -1.2 * t, s * (w - 0.3), 0.8]], { section: [[-0.55, 1], [0.1, 1], [0.8, 0.35], [1, -0.1], [0.86, -0.8], [0.4, -1], [-0.8, -1]], paint: (z, q) => (Math.abs(q) > 3 && Math.abs(q) < 4 ? (n % 2 ? 'accent' : 'patch') : 'body'), ends: ['dark', 'dark'] });
-    });
-    // Three grapples a side, folded along its belly: what holds it to the rock it eats.
-    for (const [z, l] of [[-2.9, 1], [0.9, 1.1], [4.7, 0.95]]) for (const s of [1, -1]) {
-      k.hull([[-0.5, 0.2, 0.3, 0.3], [0, 0.34, 0.42, 0.42], [2.3 * l, 0.2, 0.26, 0.26]].map(([d, a, b, c]) => [z + d, a, b, c, s * (3.0 + 0.36 * Math.max(0, d)), -1.0 - 0.42 * Math.max(0, d)]), { section: 'block', paint: 'dark' });
-      k.rod([s * (3.0 + 0.83 * l), -1.0 - 0.96 * l, z + 2.35 * l], [s * (2.9 + 0.7 * l), -2.6, z + 0.5], 0.24, { r1: 0.05, paint: 'metal', seg: 6 });
-      k.rod([s * (3.0 + 0.83 * l), -0.8 - 0.96 * l, z + 2.3 * l], [s * (3.0 + 0.83 * l), -1.2 - 0.96 * l, z + 2.4 * l], 0.34, { paint: 'accent', seg: 8 });
-    }
-    for (const z of [-1.6, 2.2, 6.0]) k.box([5.2, 2.5, 0.2], [0, -0.1, z], { both: false, paint: heat, cut: 0.3 });
-    k.hull([[-3.6, 1.3, 0.3, 0.3, 0, -1.55], [-3.0, 1.75, 0.3, 0.52, 0, -1.55], [7.4, 1.6, 0.3, 0.52, 0, -1.55], [8, 1.1, 0.3, 0.3, 0, -1.55]], { section: 'block', paint: 'dark' });
-    for (let i = 0; i < 6; i++) k.box([1.15, 0.05, 0.5], [0, -2.09, -2.4 + i * 0.32 + (i > 1 ? 3.1 : 0) + (i > 3 ? 1.6 : 0)], { both: false, paint: heat, cut: 0 });
-    // The neck's trench, then its head: cheeks, brow and the frame of the mouth.
-    k.hull([[-5.9, 2.0, 1.5, 1.3], [-4.8, 2.5, 1.3, 1.3]], { section: 'block', paint: 'dark' });
-    for (const s of [1, -1]) k.hull([[-10.3, 0.5, 1.15, 1.2, s * 3.35, 0.1], [-9.2, 0.72, 1.75, 1.75, s * 3.3, 0.15], [-6.4, 0.85, 2.0, 1.75, s * 3.15, 0.15], [-5.0, 0.6, 1.3, 1.2, s * 2.6, 0.1]], { section: 'block', paint: (z) => (z < -9.4 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
-    k.box([5.6, 3.0, 0.2], [0, 0.1, -6.3], { both: false, paint: heat, cut: 0.4 }); // the furnace down its throat
-    for (const s of [1, -1]) { // the arm that holds a saw off each cheek: a yoke off its shoulder, over the wheel and down its far side to the hub, which stands between where its two plans have it
-      k.hull([[-9.75, 0.5, 0.36, 0.3, s * 4.4, 1.7], [-8.45, 0.85, 0.7, 0.5, s * 4.2, 2.3], [-6.6, 0.8, 0.8, 0.7, s * 3.8, 1.7], [-5.0, 0.4, 0.5, 0.6, s * 3.1, 1.0]], { section: 'belt', paint: 'body', ends: ['accent', 'dark'] });
-      k.hull([[-0.95, 0.2, 0.16, 0.2], [0, 0.3, 0.2, 0.24], [2.45, 0.36, 0.2, 0.28]].map(([d, a, b, c]) => [d - 8.95, a, b, c, s * 5.12, 0.2 + 0.65 * Math.max(0, d)]), { section: 'block', paint: 'dark' });
-      k.box([1.3, 0.5, 0.8], [s * 4.75, 1.85, -6.7], { both: false, paint: 'dark', cut: 0.14 });
-      k.rod([s * 3.7, 0.2, -8.95], [s * 5.3, 0.2, -8.95], 0.42, { paint: 'metal', seg: 10 });
-    }
-    for (const [at, n] of [[[3, 0.6, -3.6], [1, 0, 0]], [[-3, 0.6, -3.6], [-1, 0, 0]], [[0, 1.4, 9], [0, 1, 0]]]) k.rod(at, at.map((v, i) => v + 0.3 * n[i]), 0.6, { paint: 'dark', seg: 10 }); // the sockets its pulsers leave
-    k.detail(() => { for (const s of [1, -1]) for (const z of [6.9, 7.6, 8.3]) k.box([0.5, 0.12, 0.34], [s * 2.0, 1.52 + (z - 6.9) * 0.16, z], { both: false, paint: heat, rot: [-0.3, 0, 0], cut: 0 }); }); // its stacks, low in the last plate's ridges
-    k.hull([[-1.9, 0.5, 0.5, 0.3, 0, 1.5], [-1.3, 1.05, 1.0, 0.3, 0, 1.5], [1.3, 1.05, 1.0, 0.3, 0, 1.5], [2.6, 0.5, 0.4, 0.3, 0, 1.5]], { section: 'belt', paint: 'dark' }); // its railgun's cradle, sunk in the trench down its spine
-  });
-  k.move([0, 0.05 * U, -7.8 * U], (s) => ({ turn: [s.spin * 0.7, 0, 0] }), () => put(() => { // the roller in its mouth, turning toward you
-    const roll = 1.05;
-    k.rod([-2.7, 0.05, -7.8], [2.7, 0.05, -7.8], roll, { paint: 'dark', seg: 14 });
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const a = ((j + (i % 2) / 2) * TAU) / 6, x = -2.25 + i * 0.9; k.rod([x, 0.05 + Math.cos(a) * roll * 0.9, -7.8 + Math.sin(a) * roll * 0.9], [x, 0.05 + Math.cos(a) * (roll + 0.55), -7.8 + Math.sin(a) * (roll + 0.55)], 0.24, { r1: 0.03, paint: 'accent', seg: 5 }); }
-  }), { far: true });
-  for (const up of [1, -1]) k.move([0, up * 1.5 * U, -5.6 * U], (s) => ({ turn: [up * (up > 0 ? 0.42 : 0.3) * s.act, 0, 0] }), () => put(() => { // its jaws: the upper swings on the hinge behind its brow, the lower drops to meet the rock
-    const y = up > 0 ? 1.95 : -1.75;
-    k.hull(up > 0
-      ? [[-11.0, 2.3, 0.18, 0.34, 0, y], [-10.3, 2.95, 0.5, 0.34, 0, y], [-8.4, 3.3, 0.85, 0.3, 0, y], [-6.6, 3.1, 0.95, 0.3, 0, y], [-5.6, 2.3, 0.6, 0.3, 0, y]]
-      : [[-11.2, 2.5, 0.2, 0.16, 0, y], [-10.4, 2.95, 0.28, 0.4, 0, y], [-8.2, 3.0, 0.3, 0.75, 0, y], [-6.4, 2.7, 0.3, 0.7, 0, y], [-5.6, 2.0, 0.3, 0.4, 0, y]], { section: 'belt', paint: (z) => (z < -10.5 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
-    for (let i = 0; i < 5; i++) for (const s of i ? [1, -1] : [1]) { const x = s * i * 0.62; k.hull([[-11.75 + 0.05 * i, 0.05, 0.05, 0.05, x, y - up * 0.42], [-11.0, 0.22, 0.2, 0.2, x, y - up * 0.12], [-10.4, 0.25, 0.22, 0.22, x, y]], { section: 'block', paint: 'metal' }); } // digging teeth
-    if (up > 0) for (const s of [1, -1]) { k.box([0.9, 0.16, 0.12], [s * 1.7, y + 0.62, -10.05], { both: false, paint: lit, rot: [0.7, 0, s * -0.12], cut: 0 }); k.box([0.4, 0.5, 2.8], [s * 1.6, y + 0.85, -7.6], { both: false, paint: 'dark', cut: 0.1, nose: [1, 0.3] }); }
-  }), { far: true });
-  k.move([0, RAIL * U, 0], (s) => ({ turn: [0, s.turrets[0].yaw, 0] }), () => { // the railgun: two rails with the shot's light between them
-    put(() => { k.hull([[-1.2, 0.7, 0.4, 0.75, 0, 3.05], [-0.6, 1.0, 0.72, 0.85, 0, 3.05], [0.8, 0.95, 0.7, 0.85, 0, 3.05], [1.7, 0.5, 0.35, 0.6, 0, 3.05]], { section: 'fold', paint: 'body', ends: ['dark', 'dark'] }); k.box([0.5, 0.5, 0.9], [0, 3.1, 1.9], { both: false, paint: 'dark', cut: 0.1 }); });
-    k.move([0, RAIL * U, 0], (s) => ({ turn: [s.turrets[0].pitch, 0, 0], slide: [0, 0, 1.0 * U * s.turrets[0].kick] }), () => put(() => {
-      for (const s of [1, -1]) k.hull([[-8.3, 0.1, 0.3, 0.3, s * 0.32, RAIL], [-7.2, 0.14, 0.42, 0.42, s * 0.32, RAIL], [-1.0, 0.18, 0.5, 0.5, s * 0.34, RAIL]], { section: 'block', paint: (z) => (z < -7.2 ? 'accent' : 'metal') });
-      k.box([0.3, 0.16, 7.0], [0, RAIL, -4.7], { both: false, paint: lit, cut: 0 });
-      for (const z of [-7.0, -5.4, -3.8, -2.2]) k.box([1.12, 1.1, 0.34], [0, RAIL, z], { both: false, paint: 'dark', cut: 0.14 });
-    }), { far: true });
-  }, { far: true });
-  k.hull([[8.6 * U, 15, 13, 13, 14.48, -1.81], [9.7 * U, 17, 15, 15, 14.48, -1.81]], { section: 'round', paint: 'dark', both: true });
-  k.bell([14.48, -1.81, 107], 15, 15, { long: 1.0, seg: 24 });
-}
+/** The Ironmaw itself, drawn by its own file. */
+const ironmaw = (k) => drawIronmaw(k, U);
 
 /** A saw on its cheek: a wheel, its axis its top, hooks round it leaning back from the way it turns. */
 function saw(k) {
@@ -83,13 +30,11 @@ function saw(k) {
   }
 }
 
-/** One of the banks down its back, lit in its turn as the railgun charges. */
+/** One of the banks down its back: the shelf's cans stood in their well, their caps lit in their turn as the railgun charges. */
 function capacitor(k) {
-  const can = (from, to, r, paint, r1 = r) => k.rod([0, from * U - 4.54, 0], [0, to * U - 4.54, 0], r * U, { r1: r1 * U, paint, seg: 10 });
-  can(0, 0.28, 0.62, 'dark');
-  can(0.28, 1.02, 0.48, 'body');
-  for (const d of [0.42, 0.78]) can(d, d + 0.14, 0.54, lit);
-  can(1.02, 1.24, 0.36, 'accent', 0.2);
+  k.place([0, -2.4, 0], 5.2, () => k.turned(([x, y, z]) => [z, x, y], () => capacitorBank(k, { x: 0, y: -0.54, z: -0.54, d: 0.54 })));
+  for (const z of [-4.3, 4.3]) k.box([7.6, 2.4, 1], [0, -1.8, z], { both: false, paint: 'metal', cut: 0.2 }); // its well's coaming
+  for (const x of [-3.8, 0, 3.8]) k.box([0.4, 0.3, 1.6], [x * 0.75, 2.45, 0], { both: false, paint: lit, cut: 0 });
 }
 
 /** A shock machine: a horn on a stub, a lit ring at its mouth, and the small engine it flies free on. */
@@ -122,11 +67,13 @@ export const DRAWN = Object.freeze({ ironmaw: 120, saw: 33.6, capacitor: 6.5, pu
 /** The parts of each host that are drawn here under another name than their role's: other bosses carry them too, drawn as they were. */
 export const HOSTED = Object.freeze({ ironmaw: { vent: 'mawvent' } });
 /** Where each one's gun mounts stand, in its plan's order. */
-export const BOSS_MOUNTS = { ironmaw: [[0, RAIL * U, 0]] };
+export const BOSS_MOUNTS = { ironmaw: [gunMount(U)] };
 /** How many of the world's units one drawn unit of `plan` is: a host's by where its gun turns, whatever its look reaches to besides. */
 const UNIT = {
-  ironmaw: (plan) => plan.pivots[0].at[1] / (RAIL * U),
+  ironmaw: (plan) => plan.pivots[0].at[1] / gunMount(U)[1],
 };
 export const unitOf = (role, plan) => UNIT[role]?.(plan) ?? plan.radius / DRAWN[role];
+/** A boss worn hard (render/worn.js): how hard, and where it is blackened, in its drawn lengths. */
+export const BOSS_WEAR = Object.freeze({ ironmaw: { worn: 1, soot: ironmawSoot(U) } });
 /** What each boss is drawn from, itself first, so it is all built before it comes (render/kitbuild.js wantBoss). */
 export const BOSS_PARTS = Object.freeze({ ironmaw: ['ironmaw', 'saw', 'capacitor', 'pulser', 'gear', 'mawvent'] });

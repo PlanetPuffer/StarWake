@@ -11,8 +11,8 @@ const WORN_SIDES = [...SIDE_IDS, null];
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter', 'switchblade'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
 // The shared raider roles have no design of their own: each side's look of them is tested in sidekits.test.js.
-const DRAWN_WHOLE = ['dreadnought', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets', 'stormfort', 'stormcoil', 'speargun', 'stormrod']; // a warship and what is on it (gen/warships): one design, drawn as one ship
-const ENEMIES = ['carrier', 'turret', 'hangar', 'vent', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
+const DRAWN_WHOLE = ['ironmaw', 'dreadnought', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets', 'stormfort', 'stormcoil', 'speargun', 'stormrod']; // a warship and what is on it (gen/warships): one design, drawn as one ship
+const ENEMIES = ['carrier', 'turret', 'hangar', 'vent', 'ovarch', 'plate', 'gland', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
 const HAULERS = ['freighter', 'dropship', 'burner']; // one design each
 const ROLES = [...SHIPS, ...ENEMIES, ...DRAWN_WHOLE, ...HAULERS];
 
@@ -44,7 +44,7 @@ test('radius stays inside the role range', () => {
 });
 
 test('every part fits inside the stated radius', () => { // but what is on a warship, hit in the ball of its radius and drawn past it
-  for (const role of ROLES.filter((r) => ['dreadnought', 'arsenal', 'stormfort'].includes(r) || !DRAWN_WHOLE.includes(r))) for (let seed = 0; seed < 30; seed++) {
+  for (const role of ROLES.filter((r) => ['ironmaw', 'dreadnought', 'arsenal', 'stormfort'].includes(r) || !DRAWN_WHOLE.includes(r))) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);
     for (const part of p.parts) {
       if (part.tendril !== undefined) continue; // a tendril trails past what it is sized by

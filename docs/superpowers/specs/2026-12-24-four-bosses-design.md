@@ -590,3 +590,20 @@ the wear later. The Carrier's (`carrier-boss`): **no code**; it edits the same s
 
 Each PR carries its boss's words, sounds, guide entry and tests, and a `changes/<branch>.md` fragment. A hull PR may ship before its
 fight; the old fight must work on it.
+
+## Built: PR 3, the Ironmaw's hull (25 December)
+
+- The hull is drawn as version 2 of the mockups (`src/gen/warships/ironmaw.js`) and planned from there: hit boxes, mounts,
+  the rail's trunnion. It stays a kit ship, so its parts, breaking off and wreck work as before; its drawing is built a
+  slice at a time (no slice longer than the Dreadnought's longest).
+- **Worn metal** (`render/worn.js`) is now open to a boss of the kit's (`BOSS_WEAR`). Its paint is its own gunmetal and
+  rust, not lifted as other bosses' are.
+- **Until PR 7:** the old fight is unchanged. The bow is shut and only parts a little as the jaws tell their slam. The two
+  saws are drawn at its bow, the launchers stand loaded and do not fire.
+- **What moved:** the parts sit on the new hull's mounts, and the rail turns on the gun on its back, which now looks down
+  8 degrees (was 20) so its barrels clear the deck.
+- **Danger** (sector 8, hull lost a minute, mean of three phases; pilots keeping 300, 350, 400, 450 and 500 off): 249, 387,
+  320, 129 and 196, against 284, 440, 254, 227 and 217 before. Much of each figure's swing is when a rail shot finds the
+  shield down; damage taken at 450 is 440 a minute against 495. The bands in `tests/ironmawfight.test.js` all hold.
+- **Cost:** 28,178 triangles near and 19,396 far (were about 14,500 and 10,200). On the GPU at 1728 by 1000, ratio 2: High
+  5.7 ms a frame before and after, Low 1.2, also with the ship filling the view. The owner's budget is 12 ms.

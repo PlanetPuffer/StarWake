@@ -52,7 +52,6 @@ test('its front: a saw ring either side of its prow, counter-spinning, at its sh
     assert.deepEqual(gears.map((g) => g.mount.drives), [parts.indexOf(saws[0]), parts.indexOf(saws[1]), 'slam']);
     assert.ok(gears.every((g) => Math.abs(g.mount.normal[0]) === 1), 'on its flanks');
     assert.ok(p.maw[2] < front && p.maw[2] > front - 0.1 * p.radius, 'its maw just before its mouth');
-    assert.ok(p.hinge && p.parts.some((x) => x.hinged), 'a hinged upper jaw');
   }
 });
 

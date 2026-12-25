@@ -9,6 +9,7 @@ import { WOUNDS, woundsOf } from '../gen/shipkit/spots.js';
 import { BAR_PAINT } from '../gen/palettes.js';
 import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
+import { WORN_FRAGMENT, WORN_PASS, WORN_VERTEX, wearUniforms } from './worn.js';
 
 export { spotsOn, woundsOf } from '../gen/shipkit/spots.js';
 
@@ -65,6 +66,9 @@ const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence or a site's building gives off, slot by slot (groundlook.js); none on a ship
 varying float vShare;
+#ifdef WORN
+${WORN_VERTEX}
+#endif
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto; // a painted plate of the hull, which a marking's band covers
 void main() {
   int k = int(slot + 0.5);
@@ -73,6 +77,9 @@ void main() {
   vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
+#ifdef WORN
+  ${WORN_PASS}
+#endif
   vTough = abs(round) > 0.5 || k == ${SLOTS.indexOf('flesh')} ? 1.0 : 0.0;
   vInto = transpose(mat3(modelViewMatrix)) * (modelViewMatrix * vec4(movedAt, 1.0)).xyz; // the way the eye looks through it, in the ship's own axes
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
@@ -82,6 +89,9 @@ uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein, uMo
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
 ${WEAR_GLSL}
+#ifdef WORN
+${WORN_FRAGMENT}
+#endif
 void main() {`;
 
 function patch(shader) {
@@ -97,7 +107,13 @@ function patch(shader) {
       vec3 base = vDress > 0.5 && (abs(vAt.z - uBand.x) < uBand.y || abs(vAt.z - uBand.z) < uBand.w) ? uMark : vPaint;
       vec3 paint = base * mix(vec3(1.0), panel, vFinish.z);
       float pale = dot(base, vec3(0.3, 0.6, 0.1));
+      #ifdef WORN // a boss hard used (worn.js): its own wear in place of the plain rub
+      worn = 0.0;
+      vec3 wear = wearSample(vAt); // taken here, where every pixel takes it
+      if (vFire < 0.5 && vFire > -0.5) paint = hardUse(paint, base, vAt, vEdge, panel.g, wear, vFinish.w);
+      #else
       paint = mix(paint, mix(base * 1.5 + 0.06, base * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
+      #endif
       // Its hurts (uHurt, uOpen: hurtHull), wound by wound: soot spreads round it, then its plate is torn away. Through
       // the hole its torn edge, the ship's frame under it, and past that what burns inside. What it carries is only blackened, so
       // it can still be told, and so is flesh; lengths in the Wayfarer's units.
@@ -156,15 +172,19 @@ function patch(shader) {
 const SKYLIGHT = 0xa3a8b0, luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const FILL = 0.12; // the share of its paint a hull gives off, so one flown at the sun still reads
 /** The one material of a ship in `paints`. */
-export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
+export function shipMaterial(paints, { rim = null, moves, wear = null, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
     uFill: { value: FILL }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uMottle: { value: 0 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
+  if (wear) {
+    m.defines = { WORN: '' };
+    Object.assign(m.userData.u, wearUniforms(wear.sources, wear.worn));
+  }
   m.onBeforeCompile = patch;
-  m.customProgramCacheKey = () => 'ship-kit';
+  m.customProgramCacheKey = () => (wear ? 'ship-kit-worn' : 'ship-kit');
   return m;
 }
 
@@ -211,9 +231,9 @@ export function buildKitShip(kit, { seed = 0, wounds, ...look }) {
  * The same from a ship already built: its `geometry` (kit.finish), its `flames` (kitflames.js flamesOf; null with no
  * engine) and its moving `parts`. Its geometry may be shared by many; each has its own materials and motion.
  */
-export function assembleKitShip({ geometry, flames, parts }, { palette, radius, flame, night = false, paints = paintsOf(palette, { night }), wounds }) {
+export function assembleKitShip({ geometry, flames, parts, worn = null }, { palette, radius, flame, night = false, paints = paintsOf(palette, { night }), wounds }) {
   const moves = createMoves(parts);
-  const material = shipMaterial(paints, { moves, rim: palette.rim ?? null, wounds });
+  const material = shipMaterial(paints, { moves, rim: palette.rim ?? null, wounds, wear: worn });
   const hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false; // its moving parts reach past the bounds of the ship at rest
   hull.userData.paintOf = paintOf(geometry, material.userData.u, moves);

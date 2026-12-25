@@ -5,8 +5,8 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
-import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, layoutsOf } from '../gen/shipkit/raiders.js';
-import { BOSS_DRAW, BOSS_PARTS, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
+import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
+import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { drawGun, fitGun } from '../gen/shipkit/guns.js';
 import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
@@ -20,6 +20,7 @@ import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
 import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
 import { shapeSteps } from './warshipshape.js';
+import { wearSteps } from './worn.js';
 import { partGeometries } from './partgeometry.js';
 import { CHASE } from './camera.js';
 
@@ -226,7 +227,7 @@ function* buildRaider({ raider: role, side, alt, growth, gun }, fine) {
     drawGun(kit, side, gun); // its shots are seen where the sim has them: it draws its muzzles there
     return { guns: [], mounts: null };
   };
-  const k = createKit({ fine }), made = draw(k), middle = middleOf(role);
+  const k = createKit({ fine }), made = gun ? draw(k) : yield* raiderSteps(k, { role, side, alt }), middle = middleOf(role);
   const wounds = yield* placesOf({ raider: role, side, alt, gun }, () => {
     if (fine) return { k };
     const near = createKit();
@@ -244,7 +245,10 @@ function* buildRaider({ raider: role, side, alt, growth, gun }, fine) {
   const geometry = yield* k.finishSteps();
   if (gun) geometry.computeBoundingSphere();
   else geometry.boundingSphere = new Sphere(new Vector3(), middle * (role === 'buzzsaw' ? GUARD_REACH : RAIDER_REACH));
-  const still = mouthsOf(made.guns), built = { users: 0, geometry, parts: k.parts, muzzles: () => still, mounts: made.mounts, wounds, woundUnit: woundUnit({ raider: role }) };
+  // A boss worn hard (worn.js) is worn close by: far off the marks are finer than a pixel.
+  const wear = fine && BOSS_WEAR[role];
+  const worn = wear ? { worn: wear.worn, sources: yield* wearSteps(geometry, { sources: wear.soot, engines: k.engines, unit: 1 }) } : null;
+  const still = mouthsOf(made.guns), built = { users: 0, worn, geometry, parts: k.parts, muzzles: () => still, mounts: made.mounts, wounds, woundUnit: woundUnit({ raider: role }) };
   if (k.engines.length === 0) return { ...built, flames: null, flame: 0, halo: 1 };
   const [least, most] = ROLE_RADIUS[role], flame = made.flame ?? middle * RAIDER_FLAME, mouths = k.engines.reduce((sum, [, , , w, h]) => sum + Math.max(w, h) ** 2, 0);
   const halo = Math.max(1, Math.cbrt((RAIDER_LIGHT * made.light * middle ** 2) / mouths)); // a glow's light goes by its mouth's area and by its halo's cube
