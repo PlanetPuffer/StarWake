@@ -11,6 +11,8 @@ import { get } from '../src/render/kitbuild.js';
 import { createWarship } from '../src/render/warship.js';
 import { createCruiser } from '../src/render/cruiser.js';
 import { SOURCES } from '../src/render/worn.js';
+import { DRAW_CRUISER } from '../src/gen/shipkit/cruisers.js';
+import { createKit } from '../src/gen/shipkit/kit.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
 
@@ -32,7 +34,11 @@ test('the Dreadnought and the Arsenal ask to be worn and are built so; the Storm
   fort.dispose();
 });
 
-test('a cruiser is worn, near and far', () => {
+test('a cruiser is worn, near and far, and its far shape reads the same sources as its near one', () => {
+  for (const draw of Object.values(DRAW_CRUISER)) {
+    const [near, far] = [true, false].map((fine) => { const k = createKit({ fine }); draw(k); return k.engines; });
+    assert.deepEqual(far, near);
+  }
   for (const design of ['vigil', 'bombard']) {
     const ship = createCruiser(design);
     assert.ok(ship.object.children[0].geometry.attributes.sootBy, design);

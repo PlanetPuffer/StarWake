@@ -65,7 +65,7 @@ const engineSoot = (engines, unit) => engines.filter(([x]) => x > -0.01).flatMap
   return [{ at, r: r * 2.1, dark: 0.92 }, { at: [at[0] + 1.6 * r, at[1], at[2] + r], r: r * 1.25, along: [0, 0, -1], long: r * 10, dark: 0.94 }]; // its axis out where the hull's side is
 });
 
-/** Which of `sources` reach each triangle of `geometry` (its positions `unit` to the ship's lengths), the strongest few, as its `sootBy` attribute, -1 for none. A generator, a slice at a time. */
+/** Which of `sources` reach each triangle of `geometry` (its positions `unit` to the ship's lengths), the few that show most on it, as its `sootBy` attribute, -1 for none. A generator, a slice at a time. */
 function* sootSteps(geometry, sources, unit) {
   const { position, part } = geometry.attributes, out = new Int8Array(4 * position.count).fill(-1);
   const t = new THREE.Triangle(), mid = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
@@ -73,7 +73,7 @@ function* sootSteps(geometry, sources, unit) {
   const list = sources.flatMap((s, i) => [1, -1].map((side) => {
     const at = new THREE.Vector3(side * s.at[0], s.at[1], s.at[2]), way = s.along ? new THREE.Vector3(side * s.along[0], s.along[1], s.along[2]).normalize() : null;
     const long = way ? s.long : 0, box = new THREE.Box3().setFromPoints(way ? [at, at.clone().addScaledVector(way, long)] : [at]).expandByScalar(s.r * (way ? 1 + SPREADS : 1) * 1.2);
-    return { i, side, at, way, long, r: s.r, box, gun: s.gun, on: -1 };
+    return { i, side, at, way, long, r: s.r, box, gun: s.gun, on: -1, strength: s.scuff ?? s.dark };
   }));
   for (const s of list.filter((o) => o.gun)) {
     yield;
@@ -106,9 +106,9 @@ function* sootSteps(geometry, sources, unit) {
           near = Math.min(near, p.distanceTo(q) / (r * (1 + (SPREADS * d) / long)));
         }
       } else near = t.closestPointToPoint(at, p).distanceTo(at) / r;
-      if (near < 1.2) found.push([near, s.i]);
+      if (near < 1.2) found.push([s.strength * (1 - THREE.MathUtils.smoothstep(near, 0.45, 1.15)), s.i]);
     }
-    found.sort((a, b) => a[0] - b[0]);
+    found.sort((a, b) => b[0] - a[0]);
     for (let k = 0; k < Math.min(HEARD, found.length); k++) for (let c = v; c < v + 3; c++) out[4 * c + k] = found[k][1];
   }
   geometry.setAttribute('sootBy', new THREE.BufferAttribute(out, 4));
@@ -181,5 +181,5 @@ vec3 hardUse(vec3 paint, vec3 own, vec3 at, vec3 edges, float panel, vec3 wear, 
   float wide = (0.02 + 0.2 * smoothstep(0.55, 0.75, grain)) * (2.6 - 1.6 * smoothstep(0.3, 1.6, corner)), px = fwidth(edge) + 1e-4;
   float chip = (1.0 - smoothstep(wide - px, wide + px, edge)) * min(1.0, wide / px);
   paint = mix(paint, pale, 0.6 * worn * chip);
-  return mix(paint, vec3(0.006, 0.0065, 0.0075), ${SOOT_DEPTH} * min(1.0, 1.6 * worn) * burnt); // soot takes every finish alike
+  return mix(paint, vec3(0.006, 0.0065, 0.0075), ${SOOT_DEPTH} * min(1.0, 1.6 * worn) * burnt); // bare metal takes less of the soot, glass none
 }`;
