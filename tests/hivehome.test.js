@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { SHIPS } from '../src/sim/progress.js';
 import { createRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
-import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { buy, shipStats, startingProgress } from '../src/sim/progress.js';
 import { MIX_FROM } from '../src/sim/sectormix.js';
 import { docksOf } from '../src/sim/landing.js';
 import { HOME_SKIMMERS } from '../src/sim/hivehome.js';
@@ -143,17 +143,18 @@ test('every ship you can fly gets into the maw and out', () => {
 });
 
 test('a Grafter first boarded in mid-run comes with a set the ark grew, and the guns are there again when you come back to it', () => {
-  const sim = homeSim();
+  const sim = homeSim(), rich = { ...startingProgress(3), credits: 1e5, side: 'bloom', standing: { bloom: { points: 60 } } };
+  const owned = { ...buy(rich, { kind: 'ship', id: 'grafter' }).progress, mastery: { grafter: { points: 60, perks: ['a', 'a', 'a'] } } }; // with Fourth slot
   const board = (id) => {
     headIn(sim);
     assert.ok(run(sim, 20, () => sim.player.landing?.phase === 'aboard'), 'not aboard');
-    assert.equal(sim.changeShip(shipStats({ ...startingProgress(3), side: 'bloom' }, id), sim.loadout, []), true, id);
+    assert.equal(sim.changeShip(shipStats(owned, id), sim.loadout, []), true, id);
     sim.launch();
     run(sim, 6);
   };
   assert.equal(sim.rack.guns, null);
   board('grafter');
-  assert.deepEqual(sim.rack.guns.map((g) => g.kind), grownSet(sim.sector).map((g) => g.kind));
+  assert.deepEqual(sim.rack.guns.map((g) => g.kind), grownSet(sim.sector, 4).map((g) => g.kind));
   const guns = [{ kind: 'launcher', paint: 0x336699 }, null, null];
   sim.rack.guns = guns;
   board('wayfarer');

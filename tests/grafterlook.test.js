@@ -18,7 +18,7 @@ import { STOLEN_MODELS } from '../src/gen/shipkit/grafter.js';
 
 stubCanvas();
 const item = (id) => id && { id, level: 5 };
-const loadout = (primary, secondaries = [], modules = []) => ({ primary: item(primary), secondarySlots: 2, secondaries: secondaries.map(item), shield: item('bulwark'), moduleSlots: 2, modules: modules.map(item) });
+const loadout = (primary, secondaries = [], modules = [], count = 3) => ({ rack: { count }, primary: item(primary), secondarySlots: 2, secondaries: secondaries.map(item), shield: item('bulwark'), moduleSlots: 2, modules: modules.map(item) });
 const planned = (...kit) => planShip(createRng(3), 'grafter', null, loadout(...kit));
 
 const V = THREE.Vector3;
@@ -94,22 +94,23 @@ const LEAST = { chase: 250, dock: 1500 };
 /** What stolen guns may hide of a slot, at most. */
 const HIDDEN = 0.1;
 
-test('every primary and secondary shows from the chase camera and in the dock, whatever it has stolen', () => {
+for (const count of [3, 4]) test(`every primary and secondary shows from the chase camera and in the dock, whatever ${count} guns it has stolen`, () => {
   const kits = [...Object.keys(PRIMARIES).map((id) => [id, ['seeker', 'mines']]), ...Object.keys(SECONDARIES).map((id) => ['pulse', [id, id]])];
   for (const [primary, secondaries] of kits) {
-    const plan = planned(primary, secondaries, MODULES), ship = shipOf(plan), label = `${primary} ${secondaries}`;
+    const plan = planned(primary, secondaries, MODULES, count), ship = shipOf(plan), label = `${primary} ${secondaries}`;
     const bare = { chase: chase(ship), dock: dock(ship, plan.radius) };
     for (const view of ['chase', 'dock']) for (const slot of SLOTS) assert.ok(bare[view][slot] >= LEAST[view], `${label}: ${bare[view][slot]} of ${slot} seen from the ${view}`);
     if (secondaries[1] === 'mines' && primary !== 'pulse') continue; // the primaries stand in one place: one of them says it for all
     for (const kind of STOLEN_KINDS) {
-      const guns = [0, 1, 2].map((k) => gunOf(plan, kind, k)), worn = { chase: chase(ship, guns), dock: dock(ship, plan.radius, guns) };
-      for (const view of ['chase', 'dock']) for (const slot of SLOTS) assert.ok(worn[view][slot] >= (1 - HIDDEN) * bare[view][slot], `three of ${kind}, ${label}: ${worn[view][slot]} of ${bare[view][slot]} of ${slot} seen from the ${view}`);
+      const guns = plan.pivots.map((_, k) => gunOf(plan, kind, k)), worn = { chase: chase(ship, guns), dock: dock(ship, plan.radius, guns) };
+      for (const view of ['chase', 'dock']) for (const slot of SLOTS) assert.ok(worn[view][slot] >= (1 - HIDDEN) * bare[view][slot], `${count} of ${kind}, ${label}: ${worn[view][slot]} of ${bare[view][slot]} of ${slot} seen from the ${view}`);
     }
   }
 });
 
 test('no stolen gun, turned any way it turns, reaches what the ship carries', () => {
-  const plan = planned('rail', ['swarm', 'swarm'], MODULES), ship = shipOf(plan), at = {};
+  const plan = planned('rail', ['swarm', 'swarm'], MODULES, 4), ship = shipOf(plan), at = {};
+  assert.equal(plan.pivots.length, 4);
   ship.at.forEach((p, i) => { const slot = ship.slotOf(Math.floor(i / 3)); if (slot !== 'hull') (at[slot] ??= []).push(p); });
   const boxes = Object.entries(at).flatMap(([slot, all]) => [all.filter((p) => p.x < 0), all.filter((p) => p.x >= 0)].filter((l) => l.length > 0).map((l) => [slot, new THREE.Box3().setFromPoints(l)])); // each side of a pair on its own
   assert.ok(boxes.length >= 6);
@@ -125,8 +126,8 @@ test('no stolen gun, turned any way it turns, reaches what the ship carries', ()
 
 test('whatever is fitted leaves its size alone, and nothing is drawn outside it', () => {
   const sizes = new Set();
-  for (const [primary, secondaries] of [['pulse', []], ['rail', ['swarm', 'swarm']], ['acidsprayer', ['mines', 'sporepod']]]) {
-    const plan = planned(primary, secondaries, MODULES);
+  for (const [primary, secondaries, count] of [['pulse', []], ['rail', ['swarm', 'swarm']], ['acidsprayer', ['mines', 'sporepod']], ['pulse', [], 4]]) {
+    const plan = planned(primary, secondaries, MODULES, count);
     sizes.add(plan.radius);
     for (const p of shipOf(plan).at) assert.ok(p.length() <= plan.radius + 1e-9, `${primary}: ${p.length()} of ${plan.radius}`);
   }

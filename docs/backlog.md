@@ -2199,6 +2199,13 @@ it), and add new deferred findings here in the PR that defers them.
   from sector 6, where 40 had (see PR B of the overlays above for the root fix).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
 
+## The Grafter's perks and big guns (grafter-two)
+
+- **Four cannons are just under a floor**: with Long tendril, Long meal and Fourth slot they put a Compact raid at 0.896 of the
+  gunned pilot's 0.9 in the model. It takes four cannons before any other gun; the bands are held with the best mixed set.
+- **No tool flies the Grafter in a capital raid**, so how often a capital's turrets are torn, and what it does to the raid's
+  length, is not measured (`tests/tools/raid.mjs` flies unaligned ships).
+
 ## The Switchblade (switchblade-two)
 
 - Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker
