@@ -79,6 +79,12 @@ const MEANT = {
     { kind: 'cuts', part: 'moving part 1 (hinge 0, 0.35, 0)', into: 'moving part 0 (hinge 0, 0.35, 0)', why: 'its bombs roll down into the cup they are taken in by' },
     { kind: 'cuts', part: 'moving part 2 (hinge 0, 3.85, -0.2)', into: 'moving part 0 (hinge 0, 0.35, 0)', why: 'its breech sits down in its turntable, out of sight under the barrel, and runs back there as it fires' },
   ],
+  'launcher alone': [
+    { kind: 'carried', part: 'moving part 0 (hinge 0, 0, 0)', why: 'its pin rides out on the arm, a part of its own as it never turns' },
+    { kind: 'cuts', part: 'moving part 3 (hinge 0, 0, 0)', into: 'the hull', why: 'its ram runs out through the seat fast to the hull' },
+    { kind: 'cuts', part: 'moving part 3 (hinge 0, 0, 0)', into: 'moving part 1 (hinge 0, 0, 0)', why: 'its rail tips about the arm' },
+    { kind: 'cuts', part: 'moving part 1 (hinge 0, 0, 0)', into: 'the hull', why: 'laid aft it is always run out clear of its seat (ironmaw.js launcherOut), a pose no dial here makes' },
+  ],
   'buzzsaw hegemony other layout': [{ kind: 'cuts', part: 'moving part 0 (hinge 0, -1, 0)', into: 'the hull', why: 'its mount draws back into the hull off the saw' }],
 };
 

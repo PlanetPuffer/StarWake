@@ -76,7 +76,6 @@ const TELLS = {
   ironmaw(ud, act) { ud.setHeat(act); ud.setGlow(act); },
   capacitor(ud, act) { ud.setGlow(act > 0.5 ? 0.9 : 0.06); },
   pulser(ud, act) { ud.setGlow(0.2 + 0.8 * act); },
-  saw(ud) { ud.setGlow(0.1); },
   gear(ud) { ud.setGlow(0.15); },
 };
 /** Where a swimming leviathan's trail runs \`d\` behind its head. */

@@ -547,6 +547,8 @@ export const STAGED = {
   dreadnoughtnear: `${BROADSIDE("warships.boss('dreadnought');")} ${NEAR}`,
   dreadnoughthurt: BROADSIDE(BARED),
   dreadnoughthurtnear: `${BROADSIDE(BARED)} ${NEAR}`,
+  ironmaw: BROADSIDE("warships.boss('ironmaw');"), // the Ironmaw, a great ship of the kit's, worn (render/worn.js)…
+  ironmawnear: `${BROADSIDE("warships.boss('ironmaw');")} ${NEAR}`, // …and filling the view
   ovarchnear: `${BROADSIDE("warships.boss('ovarch');")} ${NEAR}`, // the Ovarch as a run meets it, filling the screen
   arsenal: BROADSIDE("warships.put('arsenal');"),
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),

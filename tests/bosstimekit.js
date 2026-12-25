@@ -73,9 +73,9 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   const guardsNow = stages?.guardsNow ?? ((boss) => boss.parts.filter((p) => p.alive && ai.ROLE_STATS[p.role].guard));
 
   /** The Wayfarer at `level` on every track, flying for `side`. */
-  const shipAt = (level, side) => {
+  const shipAt = (level, side, ship = 'wayfarer') => {
     const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));
-    return progress.shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 3, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
+    return progress.shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks, secondarySlots: 3, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   };
 
   /** Where on `ship` to aim (into `out`): its middle, or the middle of its nearest solid to `from` where its middle is hollow (a maelstrom's). */
@@ -181,8 +181,8 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   }
 
   function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, watch = null }) {
-    const { level, side, loadout } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
-    const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
+    const { level, side, loadout, ship } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
+    const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);
     sim.difficulty = { ...scale, damage: scale.damage * share };
     sim.curve = sector; // a boss's own attacks grow with it
