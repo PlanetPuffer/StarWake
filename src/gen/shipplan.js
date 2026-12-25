@@ -1014,19 +1014,6 @@ function turretDesign(r) {
 }
 
 /**
- * A capital ship's gun (a point-defence turret, a terrace battery): a turret with glowing tips, so it is found on its
- * hull from attack range: a light at each muzzle, elevating with its barrel, and one on its crown. They lie inside the
- * turret's reach, so they size nothing.
- */
-function capitalGunDesign(r) {
-  const built = turretDesign(r), twin = built.design === 'twin', on = { pivot: 0, material: 'glow' };
-  const width = twin ? 0.4 : 0.3;
-  for (const [x, y, z] of built.guns.filter(([gx]) => gx > 0)) built.parts.push(part('tip', 'cylinder', [width, width, 0.2], [x, y, z + 0.18], { ...on, mirror: true, elevates: true }));
-  built.parts.push(part('tip', 'sphere', [0.8, 0.5, 0.8], [0, twin ? 0.86 : 0.78, 0.15], on));
-  return built;
-}
-
-/**
  * A carrier's hangar bay, facing -Z: a hood over a glowing mouth (a clam), or a wide slot crossed by ribs (a slot). Each
  * has ribs across its frame's top, an apron out under its mouth with a guide rail down each side, and a row of landing
  * lights along the mouth's sill.
@@ -2760,7 +2747,7 @@ const DESIGNS = {
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
   lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)

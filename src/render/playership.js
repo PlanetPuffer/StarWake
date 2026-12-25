@@ -5,8 +5,8 @@ import { createRng } from '../core/rng.js';
 import { easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
 import { assembleKitShip, hurtHull, paintsOf } from './kitship.js';
-import { bandsOf, get, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
-import { raiderLook } from './raiderlook.js';
+import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
+import { gunLook, raiderLook } from './raiderlook.js';
 import { groundLook } from './groundlook.js';
 import { groundOf } from '../gen/shipkit/ground.js';
 import { glowTexture } from './textures.js';
@@ -60,7 +60,7 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  */
 export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false, host = null, seed = 0 } = {}) {
   const spec = specOf(plan, builder, host), scale = kitScale(plan, host);
-  const role = raiderOf(plan, builder, host)?.role ?? null, raider = role && raiderLook(plan, palette, role);
+  const role = raiderOf(plan, builder, host)?.role ?? null, raider = role && (gunOf(plan, host) ? gunLook(palette) : raiderLook(plan, palette, role));
   const defence = groundOf(plan), ground = defence && groundLook(palette, defence);
   let level = IDLE_LEVEL; // a defence's glow as last told
   const brace = new THREE.Color(0, 0, 0); // a boss's bracing, in its seams
