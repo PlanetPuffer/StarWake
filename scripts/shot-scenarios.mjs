@@ -2183,7 +2183,7 @@ const FLEET_WAR = ({ side, sector }) => {
     PASS(60, `(${runner(true, ['bomb', 'break'])})`), behind(runner(true, ['bomb', 'break']), 90), { shot: '4-run' },
     PASS(90, `(${runner(false, ['bomb', 'break'])})`), behind(runner(false, ['bomb', 'break']), 90), { shot: '5-ours-under' },
     STAND(between(0.45, 60), 'theirs'), { shot: '6-away' },
-    BAR_AT('theirs', 0.49), PASS(60, `document.querySelector('.flight-card')?.textContent.includes('RESERVES OUT')`), { wait: 300 }, { shot: '7-reserves' },
+    BAR_AT('theirs', 0.49), PASS(60, `document.querySelector('.log-turns')?.textContent.includes('RESERVES OUT')`), { wait: 300 }, { shot: '7-reserves' },
     PASS(40), STAND(between(0.25, 140), 'theirs'), { shot: '8-fullest' },
     STAND('ours.clone().add(new V(500, 250, 500))', 'ours'), { shot: '9-ours' },
   ];
@@ -3507,8 +3507,8 @@ const HUD_STATE = (name) => ({ call: `(() => {
     sector: text('.status-sector'), phase: text('.status-phase'), steps: all('.status-step').filter(shown).map((e) => ({ text: e.textContent, state: e.dataset.state })), twist: text('.status-twist'), calls: text('.status-calls'),
     score: text('.score'), combo: sim.combo > 1 ? text('.combo-text') : '', comboLeft: share($('.combo-fill')), wing: cards('.roster:not(.foes)'), foes: cards('.foes'),
     battle: shown($('.battle')) ? { ours: bars('.battle-side.ours'), theirs: bars('.battle-side.theirs') } : null, boss: shown($('.boss')) ? { name: text('.boss-name'), tag: text('.boss-tag'), hull: share($('.boss-hull')), shield: share($('.boss-shield')) } : null,
-    news: all('.log .news').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), voices: all('.log .voice').map((e) => ({ foe: e.classList.contains('foe'), css: e.style.getPropertyValue('--mark'), mark: text('.voice-mark', e), name: text('.voice-name', e), text: text('.voice-text', e) })),
-    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warn:not(.missile-warn, .reticle-note)').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
+    turns: all('.log .turn').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), news: all('.log .news').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), voices: all('.log .voice').map((e) => ({ foe: e.classList.contains('foe'), css: e.style.getPropertyValue('--mark'), mark: text('.voice-mark', e), name: text('.voice-name', e), text: text('.voice-text', e) })),
+    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warn:not(.missile-warn)').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
 })()` });
 /** The frame as it is, then with no HUD at all, and what the HUD said: one state of the HUD's shots. */
 const HUD_PAIR = (name) => {
@@ -4109,7 +4109,7 @@ export const SCENARIOS = {
     steps: FLEET_WAR,
   },
   warrivals: {
-    describe: "the rival's named squadron in a fleet battle: its hail at 1:00 and its strikers on your capital; then the battle lost, its card and the way out (--side compact|hegemony; --sector 8)",
+    describe: "the rival's named squadron in a fleet battle: its hail at 1:00 and its strikers on your capital; then the battle lost, said in the comms, and the way out (--side compact|hegemony; --sector 8)",
     steps: ({ side, sector }) => {
       const rival = side === 'compact' ? 'hegemony' : 'compact';
       const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
@@ -4202,7 +4202,7 @@ export const SCENARIOS = {
     },
   },
   rivals: {
-    describe: "the other side on the radio, over a squadron sector: a rival's hail at the centre with its line, the exchange it opens in the log, their last words, the Bloom's echo, a carrier's LAST STAND taking the card from a hail, and the run-over screen's quoted word",
+    describe: "the other side on the radio, over a squadron sector: a rival's hail and the exchange it opens in the log, their last words, the Bloom's echo, a carrier's LAST STAND over them, and the run-over screen's quoted word",
     steps: ({ side, sector }) => {
       const n = Math.max(sector, 5);
       const talk = (last) => ({ talk: { id: 'h1', ...(last ? { last } : {}) } });
@@ -4618,7 +4618,7 @@ export const SCENARIOS = {
     ],
   },
   nemesis: {
-    describe: "a score to settle and the nemesis: the War tab with them at the head of the rivals and their dossier, the hail's card, the names under the ships, the nemesis beaten a last time, the run-over screen's news, and the bars painted on each of your ships",
+    describe: "a score to settle and the nemesis: the War tab with them at the head of the rivals and their dossier, the hail, the names under the ships, the nemesis beaten a last time, the run-over screen's news, and the bars painted on each of your ships",
     steps: ({ side, sector }) => {
       const n = Math.max(sector, 9), theirs = side === 'compact' ? 'hegemony' : 'compact';
       const news = (callsign, what) => ({ id: callsign, side: theirs, name: 'Magnar Kolvane', callsign, what, title: 'the Closer' });

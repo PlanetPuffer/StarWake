@@ -1,4 +1,4 @@
-// The short tone of a rival's hail at the centre (docs/superpowers/specs/2026-12-21-radio-voices-design.md §6): two low
+// The short tone of a rival's hail (docs/superpowers/specs/2026-12-21-radio-voices-design.md §6): two low
 // soft notes, a chime for the Compact and a hammer on plate for the Hegemony, well under the lock and missile tones. No
 // other line has a sound.
 

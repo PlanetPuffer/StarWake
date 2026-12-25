@@ -69,7 +69,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
   /** The oath rival `s` still flies under: over once whoever it is to is out, however long their hail has waited. */
   const oathOf = (s) => s.ship?.pilot?.sworn ?? null;
   /** What a `callout` of speaker `s` carries beside the line. */
-  const marks = (s) => ({ side: s.pilot.side, foe: true, rival: s.rival, ...(s.nemesis ? { title: s.nemesis.title } : {}), ...(oathOf(s) ? { sworn: oathOf(s).name } : {}) });
+  const marks = (s) => ({ side: s.pilot.side, foe: true, rival: s.rival });
   /** Speaker `s` calls `what`, the facts `facts` holding; `more` for the radio, `event` for the HUD. The line, or null. */
   function say(s, what, facts = new Set(), more = {}, event = {}) {
     const line = sim.radio.say({ what, from: [s], is: (f) => facts.has(f), ...more }, sim.time);

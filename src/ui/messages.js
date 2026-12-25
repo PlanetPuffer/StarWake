@@ -28,7 +28,7 @@ import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { SIDE_MARKS, markKey } from './sidemarks.js';
+import { SIDE_MARKS } from './sidemarks.js';
 
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
@@ -358,7 +358,9 @@ function pilotArrival(ev, sim) {
   const count = ev.flight > 1 ? `${sim.duel || sim.battleStatus?.() ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
   const tier = ev.tier.toUpperCase();
   const who = ev.rival ? [`${ev.callsign} ★ ARRIVES`, standingOf(ev, tier)] : [`${ev.callsign} ARRIVES`, ev.title?.toUpperCase(), tier];
-  return { news: news('bad', [...who, count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` }) };
+  const text = [...who, count].filter(Boolean).join(' · ');
+  const line = news('bad', text, { key: `arrives ${ev.callsign}` });
+  return ev.rival ? { news: { ...line, quiet: true }, say: text } : { news: line }; // a rival's is read out whatever else is
 }
 
 /** A pilot's line on the radio, in the voices. */
@@ -498,7 +500,8 @@ export function messageFor(ev, sim) {
     }
     case 'shieldDown': return { news: news('bad', 'SHIELDS DOWN', { quiet: true }), flash: true };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { death: true, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
-    case 'boundary': return ev.inside ? null : { news: news('bad', 'TURN BACK · LEAVING THE SECTOR') };
+    case 'boundary': // read out every time you cross
+      return ev.inside ? null : { news: news('bad', 'TURN BACK · LEAVING THE SECTOR', { quiet: true }), say: 'TURN BACK. Leaving the sector' };
     case 'waveStart': return sim.duel || sim.snare ? null : waveStarted(ev);
     case 'bounty':
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)
@@ -691,7 +694,8 @@ export function createBoard() {
     line.left = item.seconds ?? time;
     line.text = !item.join ? item.text : item.join(list === board.kit ? line.values.reduce((a, b) => a + b, 0) : line.values);
     list.push(line);
-    if (list.length > max) list.shift();
+    // With no room the one with least time left goes: a longer note outlives the pickups that follow it.
+    if (list.length > max) list.splice(list.reduce((least, l, i) => (l.left < list[least].left ? i : least), 0), 1);
     if (read && at < 0 && !item.quiet && (item.tone === 'bad' || item.ends)) speak(item.text, item.ends ? 2 : 1);
     changed();
   }
@@ -783,7 +787,7 @@ export function createBoard() {
       if (message.centre) offer(message.centre);
       if (message.turn) addTurn(message.turn);
       for (const item of [message.news ?? []].flat()) addNews(item);
-      if (message.say) owed = message.say; // words on no card or line of their own
+      if (message.say) owed = [owed, message.say].filter(Boolean).join('. '); // words on no card or line of their own
       if (message.kit) addLine(board.kit, message.kit, KIT_MAX, KIT_TIME, false);
       if (message.voice) addVoice(message.voice);
       if (message.boss) {

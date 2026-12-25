@@ -26,7 +26,7 @@ const HOMES = [
   [{ type: 'explode', role: 'tender' }, ['news']],
   [{ type: 'shieldDown' }, ['news', 'flash']],
   [{ type: 'playerDestroyed', by: CALLSIGN }, ['centre']],
-  [{ type: 'boundary', inside: false }, ['news']],
+  [{ type: 'boundary', inside: false }, ['news', 'say']],
   [{ type: 'waveStart', index: 9, total: 10 }, ['say']], // the goal line counts it: only read out
   [{ type: 'waveStart', index: 9, total: 10, elite: true }, ['say']],
   [{ type: 'waveStart', index: 9, total: 10, ambush: true }, ['news', 'say']],
@@ -559,5 +559,25 @@ test("a charge's card goes when the ship that sent it dies, and stays its time w
     boss.alive = false;
     b.step(0.1);
     assert.equal(b.centre, null, type);
+  }
+});
+
+test('a shielded dome\'s note outlives the pickups that follow it', () => {
+  const board = createBoard();
+  board.show(messageFor({ type: 'domeHit', generator: true, relays: 0 }, {}));
+  board.step(0.1);
+  board.show({ kit: { key: 'hull', text: 'HULL PATCHED' } });
+  board.show({ kit: { key: 'credits', text: '+5 CREDITS' } });
+  assert.deepEqual(board.kit.map((l) => l.key), ['shielded', 'credits']);
+});
+
+test('TURN BACK and a rival arriving are read out whatever else is said then', () => {
+  const rival = { type: 'pilotArrive', ship: 'gunship', tier: 'veteran', callsign: 'PYRE', rival: true, side: 'hegemony' };
+  for (const [ev, said] of [[{ type: 'boundary', inside: false }, /TURN BACK/], [rival, /PYRE ★ ARRIVES/]]) {
+    const board = createBoard();
+    board.show(messageFor({ type: 'wingDown', callsign: 'KITE' }, {}));
+    board.show(messageFor(ev, {}));
+    board.step(0.1);
+    assert.match(board.spoken.text, said);
   }
 });

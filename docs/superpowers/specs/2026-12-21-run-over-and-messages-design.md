@@ -341,7 +341,8 @@ Rulings:
 - **A turning point is its own line** over the news: larger, its line under it, an edge in its tone, up 5.5 s. Small news
   never pushes it out.
 - **Two at most.** With no room the lesser gives way, the oldest of equals; whatever leaves early or never gets in is
-  said as news. The lesser: an arrival, targets down, a gate, a descent. The greater: a clear, a boss, a battle's turns.
+  said as news; one cut
+  because the screen is short of room is dropped, having been read out. The lesser: an arrival, targets down, a gate, a descent. The greater: a clear, a boss, a battle's turns.
   The greatest, what to do at once: a finisher, the shards, a courier charging.
 - **Short of room** the log gives up news, then the lesser turning point, then older voices, and the last turning point
   only so that one voice stays.
