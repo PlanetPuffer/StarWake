@@ -1,6 +1,6 @@
 // The repair rig, drawn twice more, from no road on Earth: a tender that floats in the shape of a horseshoe and closes
-// round a hurt gun, four arms at it at once; and a squat round crawler whose shell opens like a hand, three arms unfolding
-// from inside. Each carries five charges, a cell for every mend it has left, and they go out one by one.
+// round a hurt gun, four arms at it at once; and a squat round crawler, two arms folded at its sides, whose shell
+// opens like a hand to let out a third. Each carries five charges, a cell for every mend it has left, and they go out one by one.
 // Two of the world's units to one of a drawing's; -z is ahead, y up from the ground (see defences.js).
 import { block, loft, ngon, pipe, plate, solid, stack, stand } from '../ground-look/parts.js';
 import { at, beam } from './grow.js';
@@ -55,7 +55,7 @@ const PADS = [0.98, 2.2, TAU - 2.2, TAU - 0.98], CELLS = [0, 1, 2, 3, 4].map((i)
 const shoePads = (k) => { for (const a of PADS) { const [x, , z] = at(a, 7.3, 0); pad(k, [x, 0.95, z], 1.15); } };
 const T_ARMS = [0.95, 1.95, TAU - 1.95, TAU - 0.95], T_LONG = 2.35;
 export const tender = {
-  name: 'Repair tender', wide: 14, side: 'mender', gun: [0, 0],
+  name: 'Repair tender', wide: 14, mends: true, gun: [0, 0],
   pieces: {
     hull: { draw: shoe }, pads: { draw: shoePads, on: 'hull', own: true },
     ...Object.assign({}, ...T_ARMS.map((a, i) => arm(i, 'hull', at(a, R, 2.0), [0, -a + Math.PI, 0], T_LONG))),
@@ -79,7 +79,7 @@ export const tender = {
 
 // ---------- the crawler that opens like a hand ----------
 
-const C_LONG = 2.95, C_ARMS = [[-1.5, -1.25], [0, -1.85], [1.5, -1.25]], C_PODS = [[-3.35, -2.6], [3.35, -2.6], [-3.35, 2.6], [3.35, 2.6]], C_TRACK = C_PODS.map(([x, z]) => [x, z - 1.6, z + 1.6, 1.0, 1.0]);
+const C_LONG = 3.3, C_ARMS = [[-4.2, 1.5, -0.75], [0, 1.9, -1.85], [4.2, 1.5, -0.75]], C_PODS = [[-3.35, -2.6], [3.35, -2.6], [-3.35, 2.6], [3.35, 2.6]], C_TRACK = C_PODS.map(([x, z]) => [x, z - 1.6, z + 1.6, 1.0, 1.0]);
 const RIM = 3.15, FINGERS = [0, 1, 2, 3, 4, 5].map((i) => (i / 6) * TAU), C_CELLS = [0, 1, 2, 3, 4].map((i) => { const a = Math.PI + (i - 2) * 0.36; return [at(a, 3.95, 1.72), -a]; });
 function palm(k) {
   for (const [x, z] of C_PODS) trackPod(k, x, z, Math.sign(x), { h: 1.55, w: 1.5 });
@@ -92,6 +92,7 @@ function palm(k) {
   for (const a of [-0.2, 0, 0.2]) stand(k, [0, 0, 0], [0, -a, 0], () => { block(k, [0.5, 0.3, 0.2], [0, 1.5, -4.0], { paint: 'dark', top: [0.8, 1] }); block(k, [0.2, 0.1, 0.1], [0, 1.58, -4.12], { paint: 'lamp' }); });
   for (const a of FINGERS) stand(k, [0, 0, 0], [0, -a, 0], () => pipe(k, [-0.75, 2.14, -RIM], [0.75, 2.14, -RIM], 0.24, { n: 8, paint: 'metal', ends: [true, true], cap: 'accent' })); // the knuckles
   for (const [r, q] of [[2.5, 'dark'], [1.2, 'accent']]) hoop(k, 12, r, r - 0.3, 1.95, 2.03, q);
+  for (const s of [1, -1]) { block(k, [1.7, 0.75, 1.9], [s * 4.15, 0.75, -0.75], { paint: 'body', top: [0.8, 0.8], cut: 0.12 }); block(k, [0.5, 0.5, 1.1], [s * 4.35, 1.15, 1.75], { paint: 'dark', top: [0.8, 0.9] }); } // what the two outer arms stand on
   for (const [c, yaw] of C_CELLS) stand(k, c, [0, yaw, 0], () => socket(k));
 }
 /** One finger of six: from its knuckle at the rim in and up to the crown (+z is inward), a joint half way. */
@@ -102,22 +103,23 @@ function finger(k) {
   block(k, [0.9, 0.34, 0.5], [0, -0.14, 0.12], { paint: 'metal' });
 }
 export const hand = {
-  name: 'Repair crawler', wide: 12, side: 'mender', gun: [0, -8.9],
+  name: 'Repair crawler', wide: 12, mends: true, gun: [0, -8.9],
   pieces: {
     hull: { draw: palm }, under: { draw: links(C_TRACK, false) },
     ...Object.fromEntries(FINGERS.map((a, i) => [`finger${i}`, { draw: finger, on: 'hull', at: at(a, RIM, 2.14), stood: [0, -a, 0] }])),
-    ...Object.assign({}, ...C_ARMS.map(([x, z], i) => arm(i, 'hull', [x, 1.9, z], [0, 0, 0], C_LONG))),
+    ...Object.assign({}, ...C_ARMS.map((q, i) => arm(i, 'hull', q, [0, 0, 0], C_LONG))),
     ...Object.fromEntries(C_CELLS.map(([c, yaw], i) => [`cell${i}`, { draw: cell, on: 'hull', at: c, stood: [0, yaw, 0], own: true }])),
   },
   arms: 3, long: C_LONG,
   /** As the tender's; `drive` how far it has gone. Its fingers open first, the one ahead right down, the rest cupped. */
   pose({ drive = 0, reach: r = 0, weld = 0, left = 5, time = 0, spent = 0 }, p) {
-    const open = ease(r * 2.2), out = clamp((r - 0.25) / 0.75), own = cells(left);
+    const open = ease((r - 0.12) * 2.2), out = clamp((r - 0.25) / 0.75), own = cells(left);
     p.under.position.z = mod(drive, LINK);
     FINGERS.forEach((a, i) => { p[`finger${i}`].rotation.x = -([2.75, 1.95, 1.5, 1.35, 1.5, 1.95][i] + spent * [0.2, 0.5, 0.75, 0.9, 0.6, 0.3][i]) * open; });
+    // Two arms ride outside its shell, folded like a mantis's, so it is plain what it is for before it opens; the third is inside.
     for (let i = 0; i < 3; i++) {
-      const w = 0.4 * Math.sin(time * 1.3 + i * 1.7), v = 0.4 * Math.sin(time * 1.9 + i * 2.3), [x, z] = C_ARMS[i], to = i === 1 ? [w, 1.5 + v, -6.3 - z] : [(i - 1) * 2.5 + w - x, 0.35 + v, -7.35 - z];
-      if (spent) { p[`arm${i}`].rotation.y = (1 - i) * 0.55; p[`up${i}`].rotation.x = 0.5; p[`fore${i}`].rotation.x = -1.3; } else reach(p, i, out, C_LONG, [(1 - i) * 0.2, Math.PI - 0.12, -2.98], to);
+      const w = 0.4 * Math.sin(time * 1.3 + i * 1.7), v = 0.4 * Math.sin(time * 1.9 + i * 2.3), [x, y, z] = C_ARMS[i], side = i - 1, to = [side * 2.9 + w - x, (side ? 2.1 : 3.4) + v - y, (side ? -6.7 : -6.5) - z];
+      if (spent) { p[`arm${i}`].rotation.y = -side * 0.7; p[`up${i}`].rotation.x = 0.5; p[`fore${i}`].rotation.x = -1.3; } else reach(p, i, side ? clamp(r * 1.7) : out, C_LONG, side ? [-side * 0.06, Math.PI - 0.72, -2.72] : [0, Math.PI - 0.12, -2.98], to);
       own[`fore${i}`] = { fire: 0.02 + 3 * weld, glow: 0 };
     }
     return { fire: 0.1, lamp: 0.9 * (1 - spent), glow: 0.7 * (1 - spent), own, dead: 0.45 * spent };

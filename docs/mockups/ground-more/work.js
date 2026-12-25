@@ -114,7 +114,7 @@ export function work(t, dt, bare) {
     if (weld) sparks(fx, from(m.rig, 'hand', 0, 0, -1.7).p, t);
   }
   { // the battery: lays, lights its barrels in turn, all go, then it cools
-    const u = t - c, mid = at(...WALL), o = m.battery.group.position.clone().add(V(0, 10, 0)), v = mid.clone().sub(o), up = Math.atan2(v.y, Math.hypot(v.x, v.z)), yaw = Math.atan2(-v.x, -v.z), fired = u - 1.55, cool = fired < 0 ? 0 : 1 - fired / 9, tip = ease((fired - 0.8) / 0.9);
+    const u = t - c, mid = at(...WALL), o = m.battery.group.position.clone().add(V(0, 10, 0)), v = mid.clone().sub(o), up = Math.atan2(v.y, Math.hypot(v.x, v.z)), yaw = Math.atan2(-v.x, -v.z), fired = u - 1.55, cool = fired < 0 ? 0 : 1 - fired / 6.5, tip = ease((fired - 0.8) / 0.9);
     m.battery.set({ yaw: yaw * ease((u + 0.3) / 0.9), pitch: 0.12 + (up - 0.12) * ease((u + 0.3) / 0.9) + (1.38 - up) * tip, lit: fired < 0 ? clamp((u - 0.35) / 1.05) : 0, kick: fired > 0 ? Math.max(0, 1 - fired / 0.5) : 0, cool: fired < 0.8 ? cool * (fired > 0 ? 0.98 : 0) : cool, time: t });
     if (t > c && fired > 0) { wall(fx, m.battery, mid, fired); if (fired > 0.9) steam(fx, m.battery, t, clamp((fired - 0.9) / 0.8)); }
   }

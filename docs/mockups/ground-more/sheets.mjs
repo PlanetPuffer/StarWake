@@ -28,7 +28,7 @@ const site = (place, i, o) => async (page) => {
   for (const now of [false, true]) { const got = await page.evaluate((q) => window.more.site(q), { place, i, now, ...o }); body += row(got.url, '', now ? 'New' : 'Today'); console.log(now ? 'new' : 'today', now ? got.now : got.today); }
   return lay(page, body);
 };
-const LAVA = { biome: 'lava', seed: 7, spot: [860, -700] };
+const LAVA = { biome: 'lava', seed: 7, spot: [860, -700] }, ROCK = { biome: 'rocky', seed: 3, spot: [160, 120] };
 /** A sheet of new machines: a big picture each as you come at it, your ship for size, then two or three close by, side by side. */
 const machines = (list) => async (page) => {
   let body = '';
@@ -108,6 +108,28 @@ export const SHEETS = {
 ['Five mends left', { place: ICE, floats: 1, eye: [3, 27, 38], aim: [0, 3, 1] }, { place: ICE, eye: [2, 21, 27], aim: [0, 2.5, 0] }],
     ['None left: spent', { place: ICE, state: { left: 0, spent: 1, reach: 1 }, eye: [3, 27, 38], aim: [0, 1.5, 1] }, { place: ICE, state: { left: 0, spent: 1, reach: 1 }, eye: [2, 21, 27], aim: [0, 2.5, 0] }],
   ]),
+  smoke: async (page) => {
+    const take = (l, o) => page.evaluate(([a, b]) => window.more.stand(a, b), [l, o]), still = (o) => page.evaluate((q) => window.more.smokeStill(q), o);
+    await size(page, 595, 470);
+    let body = `<div class="two">${row(await take([['smokegun', 0, 0, 0.4, {}]], { place: DESERT, eye: [-19, 15, -26], aim: [0, 4.4, 0], fov: 40 }), '', 'Loaded')}${row(await take([['smokegun', 0, 0, 0.4, { load: [0, 1], kick: 0.6 }]], { place: ICE, side: 'compact', act: 'smoke', eye: [-36, 12, 10], aim: [-3, 14.5, -9], fov: 58 }), '', 'Fires')}</div>`;
+    await size(page, 1200, 620);
+    body += row(await still({ age: 1.8, eye: [-105, 12, 95], aim: [6, -8, 0], ship: [-52, -6, 22], fov: 50 }), '', 'The cloud');
+    body += row(await page.evaluate(() => window.more.smokeAt(5.4, '')), '', 'Inside');
+    body += row(await still({ which: 1, age: 1.9, eye: [-60, 6, 190], aim: [70, 0, 0], ship: [-46, -8, 60], fov: 58 }), '', 'Torn by wind');
+    await size(page, 1200, 500);
+    return lay(page, body + row(await still({ shot: true, eye: [-30, 12, 70], aim: [0, -4, 10], ship: [-11, -7, 42], fov: 44 }), '', 'Shot down: a small puff'));
+  },
+  // The five new defences as each side paints them, each on ground it stands out on, all about to do their work.
+  paints: async (page) => {
+    await size(page, 397, 330);
+    const S = { set: 1, yaw: 0.2, pitch: 0.7, charge: 0.6 }, rows = [
+      ['Rocket carrier', 'split', { state: S, eye: [-20, 14, -29], aim: [0, 6, 0] }], ['Pop-up gun', 'popup', { state: { up: 1, yaw: 0.35, pitch: 0.45, charge: 0.7 }, eye: [-17, 13, -23], aim: [0, 6.5, 0] }],
+      ['Repair rig', 'hand', { state: { left: 5 }, yaw: 2.4, eye: [-19, 17, -25], aim: [0, 3, 0] }], ['Repair rig, at work', 'hand', { state: { reach: 1, weld: 1, left: 3, time: 1 }, weld: 0.3, yaw: 1.2, eye: [-19, 20, -29], aim: [-3, 3, -1] }],
+      ['Flak battery', 'flakbattery', { state: { pitch: 0.5, lit: 0.62 }, eye: [-31, 15, -40], aim: [0, 9.5, -2] }], ['Smoke gun', 'smokegun', { state: { charge: 0.7, time: 0.07 }, yaw: 0.5, eye: [-19, 16, -27], aim: [0, 4.5, 0] }]];
+    let body = '<style>.p .two{grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px}.p .row i{font-size:36px;bottom:12px}.p .row i.l{left:14px;white-space:nowrap}.p .row b{top:14px;bottom:auto;font-size:40px}</style><div class="p">';
+    for (const [n, [name, id, { yaw = 0, state, ...o }]] of rows.entries()) { body += '<div class="two">'; for (const [m, [side, place]] of [['hegemony', DESERT], ['compact', ROCK], ['rogue', ICE]].entries()) body += row(await page.evaluate(([l, q]) => window.more.stand(l, q), [[[id, 0, 0, yaw, state]], { fov: 40, place, side, ...o }]), n ? '' : ['Hegemony', 'Compact', 'Rogue'][m], m ? '' : name); body += '</div>'; }
+    return lay(page, `${body}</div>`);
+  },
   'nest-outlines': async (page) => { let cells = ''; for (const [label, id, o] of LINES) cells += `<div><img src="${await page.evaluate(([a, b]) => window.more.shape(a, 'now', b), [id, { yaw: 2, ...o }])}">${label}</div>`; return lay(page, `<div class="grid">${cells}</div>`); },
   nest: site({ biome: 'alien', seed: 5, sector: 9 }, 2, { out: 165, up: 72, fov: 52 }),
 };

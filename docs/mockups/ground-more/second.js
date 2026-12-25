@@ -55,7 +55,7 @@ const SPOT = [-980, 280], CUT = 5.7, A = { sled: [-17, 6], split: [15, 6] }, B =
 let S = null;
 function open(bare) {
   const s = bare({ biome: 'desert', seed: 9 }, true), fx = new THREE.Group(), y = (x, z) => s.terrain.surfaceAt(SPOT[0] + x, SPOT[1] + z), at = (x, h, z) => V(SPOT[0] + x, y(x, z) + h, SPOT[1] + z), m = {};
-  for (const [k, d] of Object.entries(SECOND)) { m[k] = rig(d, d.side ?? 'hegemony', 2); s.extra.add(m[k].group); }
+  for (const [k, d] of Object.entries(SECOND)) { m[k] = rig(d, 'hegemony', 2); s.extra.add(m[k].group); }
   const guns = [B.tender, [B.hand[0], B.hand[1] + 2 * hand.gun[1]]].map(([x, z]) => { const g = hurtGun(); g.group.position.copy(at(x, 0, z)); s.extra.add(g.group, shade(s.terrain, [SPOT[0] + x, SPOT[1] + z], 12, 0.35)); return g; });
   s.extra.add(fx);
   return { s, fx, at, m, guns };

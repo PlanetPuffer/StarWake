@@ -13,10 +13,13 @@ const c = (hex) => new THREE.Color(hex), COMMON = { glass: c(0x0a1118), soot: c(
 export const PAINTS = {
   // The Ovarch's own: bone in two tones over plum, magenta sinew; brood light orange, acid green.
   bloom: { ...COMMON, body: c(0xada28a), patch: c(0xc4bba4), metal: c(0x8c7f66), accent: c(0x4e3048), dark: c(0x241829), flesh: c(0x7a3158), vein: c(0xff7428), fire: c(0x86e010), lamp: c(0x86e010) },
-  // A mender's: the Hegemony's steel, and one light of its own, the pale blue of its torches.
-  mender: { ...COMMON, body: c(0x666e79), patch: c(0x8a8f95), dark: c(0x363c46), metal: c(0x808791), accent: c(0xba6426), flesh: c(0x8a857b), fire: c(0x9fdcff), vein: c(0x7fd0ff) },
-  hegemony: { ...COMMON, body: c(0x666e79), patch: c(0x8a8f95), dark: c(0x363c46), metal: c(0x808791), accent: c(0xba6426), flesh: c(0x8a857b), fire: c(0xff4c06), vein: c(0xff6416) },
+  // Whoever holds the ground paints its defences: the approved guns' own paints (DEFENCE_PAINTS). What warns is the same orange on all.
+  hegemony: { ...COMMON, body: c(0x666e79), patch: c(0x8a8f95), dark: c(0x363c46), metal: c(0x808791), accent: c(0xba6426), flesh: c(0x8a857b), fire: c(0xff5c12), vein: c(0xff6416) },
+  compact: { ...COMMON, body: c(0x8496ad), patch: c(0xc3c9cc), dark: c(0x3c4858), metal: c(0x8f99a6), accent: c(0x2f6db5), flesh: c(0x99988f), fire: c(0xff7a24), vein: c(0xff6416) },
+  rogue: { ...COMMON, body: c(0x5a5c63), patch: c(0xa8a496), dark: c(0x303238), metal: c(0x7d8088), accent: c(0xd8b032), flesh: c(0x8a857b), fire: c(0xff5c12), vein: c(0xff6416) },
 };
+/** A mender's torches and charges, the same whoever's it is: mint, since a pale blue sinks into the Compact's own. */
+const MENDS = { fire: c(0xa8ffd8), vein: c(0x48d2a2) };
 const NOMINAL = 3, baked = new Map();
 function piece(def, key, side) {
   const name = `${def.name}:${key}:${side}`;
@@ -24,7 +27,7 @@ function piece(def, key, side) {
     const k = createKit({ fine: true });
     k.grain = def.world ? 0.3 : 1;
     def.pieces[key].draw(k);
-    const g = bake(k.finish(), PAINTS[side], def.world ? 1 : NOMINAL), glow = g.attributes.glow, pos = g.attributes.position, col = g.attributes.color, lit = g.attributes.lit;
+    const g = bake(k.finish(), def.mends ? { ...PAINTS[side], ...MENDS } : PAINTS[side], def.world ? 1 : NOMINAL), glow = g.attributes.glow, pos = g.attributes.position, col = g.attributes.color, lit = g.attributes.lit;
     for (let t = 0; t < glow.count; t++) {
       const kind = glow.getX(t);
       if (kind === 1) lit.setX(t, side === 'bloom' ? 0.82 : 0.3); // what warns burns as bright in a mouth as on a back; a machine's keeps its orange

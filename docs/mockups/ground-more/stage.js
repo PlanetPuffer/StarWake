@@ -10,6 +10,8 @@ import { DEFENCES } from './defences.js';
 import { NEST_SECONDS, nest } from './nest.js';
 import { WORK_SECONDS, acts, work } from './work.js';
 import { SECOND, SECOND_SECONDS, hurtGun, lift, salvo, second, torches } from './second.js';
+import { SMOKE_SECONDS, cough, flying, mouthOf, smokeFilm, smokeStill } from './smoke.js';
+import { smokegun } from './smokegun.js';
 import { count, rig, today } from './rig.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), jpeg = (q = 0.92) => { gfx.render(); return gfx.renderer.domElement.toDataURL('image/jpeg', q); };
@@ -18,7 +20,7 @@ function both(id) {
   if (!cache.has(id)) { const t = today(id, BLOOM[id], GROWN[id] ?? 1.15); cache.set(id, { ...t, was: t.group, now: rig(BLOOM[id], 'bloom', t.s) }); }
   return cache.get(id);
 }
-const MADE = { ...DEFENCES, ...SECOND }, machines = new Map(), machine = (id) => { if (!machines.has(id)) machines.set(id, rig(MADE[id], MADE[id].side ?? 'hegemony', 2)); return machines.get(id); };
+const MADE = { ...DEFENCES, ...SECOND, smokegun }, machines = new Map(), machine = (id, side = 'hegemony') => { const key = `${id} ${side}`; if (!machines.has(key)) machines.set(key, rig(MADE[id], side, 2)); return machines.get(key); };
 const yourShip = (s, on) => s.view.poseOf(s.sim.player).traverse((o) => o.layers.set(on ? 0 : 5));
 export function bare(place, ship = false) { const s = surface({ sector: null, ...place }); s.extra.clear(); if (place.biome !== 'alien') { oldClouds(s, false); s.extra.add(newSky(s)); } // an alien world keeps the game's own sky
   s.yours.visible = false; yourShip(s, ship); return s; }
@@ -27,9 +29,13 @@ const shapes = {};
 let hurt = null; // the gun the second rigs mend
 let mended = null; // the gun a repair rig is mending
 
+acts.smoke = (fx, m, p) => { const o = mouthOf(m, 0); cough(fx, o, 0.3); flying(fx, o.p, o.p.clone().addScaledVector(o.d, 150), 0.14, 0.3, 8); };
+
 window.more = {
   gfx,
-  films: { nest: [NEST_SECONDS, (t, dt) => nest(t, dt, bare)], work: [WORK_SECONDS, (t, dt) => work(t, dt, bare)], second: [SECOND_SECONDS, (t, dt) => second(t, dt, bare)] },
+  films: { nest: [NEST_SECONDS, (t, dt) => nest(t, dt, bare)], work: [WORK_SECONDS, (t, dt) => work(t, dt, bare)], second: [SECOND_SECONDS, (t, dt) => second(t, dt, bare)], smoke: [SMOKE_SECONDS, (t, dt) => smokeFilm(t, dt, bare)] },
+  /** The smoke gun's cloud from outside (smoke.js), and one frame of its film. */
+  smokeStill: (o) => smokeStill(bare, o), smokeAt: (t, says) => smokeFilm(t, 0.03, bare, says),
   /** The flattest spots of `place` near its middle, `r` across. */
   flat(place, r = 45) {
     const s = bare(place), all = [], y = (x, z) => s.terrain.surfaceAt(x, z);
@@ -79,18 +85,18 @@ window.more = {
     return { url: jpeg(), today: was, now: new_ };
   },
   /** New machines `list` of [kind, x, z, yaw, state] stood round `place`'s spot, seen from `eye` to `aim` ([x, y, z] from it); your ship at `ship` flying to `toward`. */
-  stand(list, { place, eye, aim, fov = 40, ship = null, toward = [0, 20, 0], roll = 0, act = null, mends = false, gun = null, floats = 0, salvoes = null, weld = null, time = 1.3 }) {
+  stand(list, { place, eye, aim, fov = 40, ship = null, toward = [0, 20, 0], roll = 0, act = null, mends = false, gun = null, floats = 0, salvoes = null, weld = null, time = 1.3, side = 'hegemony' }) {
     const s = bare(place, Boolean(ship)), [X, Z] = place.spot, base = s.terrain.surfaceAt(X, Z), p = ([x, y, z]) => V(X + x, base + y, Z + z);
-    for (const [id, x, z, yaw, state] of list) { const m = machine(id); m.set(state); put(s, m.group, X + x, Z + z, yaw); s.extra.add(shade(s.terrain, [X + x, Z + z], MADE[id].wide * 1.3, 0.35)); }
+    for (const [id, x, z, yaw, state] of list) { const m = machine(id, side); m.set(state); put(s, m.group, X + x, Z + z, yaw); s.extra.add(shade(s.terrain, [X + x, Z + z], MADE[id].wide * 1.3, 0.35)); }
     { // the second drawings: the light a tender floats on, the gun it mends (`gun` how hurt), its torches, a carrier's rockets
-      const [id, x, z, yaw] = list[0], m = machine(id), fx = new THREE.Group(); s.extra.add(fx); s.extra.updateMatrixWorld(true);
+      const [id, x, z, yaw] = list[0], m = machine(id, side), fx = new THREE.Group(); s.extra.add(fx); s.extra.updateMatrixWorld(true);
       if (gun !== null) { const g = hurt ??= hurtGun(), [gx, gz] = MADE[id].gun, q = V(gx * 2, 0, gz * 2).applyAxisAngle(V(0, 1, 0), yaw); g.set({ hurt: gun, yaw: 1.35, time }); put(s, g.group, X + x + q.x, Z + z + q.z, yaw - 1.2); s.extra.add(shade(s.terrain, [X + x + q.x, Z + z + q.z], 12, 0.35)); }
       if (floats) lift(fx, m, floats, time);
       if (weld !== null) torches(fx, m, weld);
       if (salvoes !== null) salvo(fx, m, salvoes);
     }
     if (mends) { const m = mended ??= model('flak', 'hegemony', today('flak', { foot: kindOf('flak').foot }).s), r = machine(list[0][0]), h = V(); r.group.updateMatrixWorld(true); r.parts.hand.getWorldPosition(h); m.set({ yaw: 1.2, pitch: 0.1 }); put(s, m.group, h.x - 8 * Math.sin(list[0][3]), h.z - 8 * Math.cos(list[0][3]), 0.6); const sm = plume(m.group.position.clone().add(V(0, 6, 0)), { high: 34, wide: 5, wind: [0.3, -0.1], n: 16 }); sm.userData.at(0.4, 0.8); s.extra.add(sm); }
-    if (act) { const fx = new THREE.Group(); s.extra.add(fx); s.extra.updateMatrixWorld(true); acts[act](fx, machine(list[0][0]), p); }
+    if (act) { const fx = new THREE.Group(); s.extra.add(fx); s.extra.updateMatrixWorld(true); acts[act](fx, machine(list[0][0], side), p); }
     flyTo(s, ship ? p(ship) : p([900, 200, 900]), p(toward), { roll });
     drawFrame(s, new THREE.Quaternion(), { settle: 40, camera: { eye: p(eye), aim: p(aim), fov } });
     return jpeg();
