@@ -405,11 +405,11 @@ wherever a flak gun would stand, and a hatching sac sends spores wherever a hive
 would.
 
 The ground fights back. Besides flak guns, sites stand **ground defenses** that
-unlock by sector: missile batteries (from 3; their rails glow before a salvo,
+unlock by sector: missile batteries (from 3; their tube lids open and glow before a salvo,
 and flares meet the missiles), radar dishes (from 4; while one stands, enemy
 groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
-ACTIVE`), mine mortars (from 5), beam towers (from 6; put the ground or a rock
-between you, or cross the line once it locks) and point defense (from 7; it
+ACTIVE`), mine mortars (from 5), beam towers (from 6; lights climb the mast as it charges;
+put the ground or a rock between you, or cross the line once it locks) and point defense (from 7; it
 shoots down your missiles and mines). Batteries and beam towers can also be
 required targets.
 

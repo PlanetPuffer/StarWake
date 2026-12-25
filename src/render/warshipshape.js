@@ -170,8 +170,8 @@ function* cutThrough(geometry, cuts) {
   }
 }
 
-/** Which of the pieces `design` breaks into, from the bow, `z` of it goes to. */
-export const pieceAt = ({ cuts = [] }, z) => cuts.filter((c) => c < z).length;
+/** Which of the pieces `design` breaks into the point [x, y, z] of it goes to: from the bow by its `cuts`, or as its own `pieceOf` says. */
+export const pieceAt = ({ cuts = [], pieceOf }, p) => (pieceOf ? pieceOf(p) : cuts.filter((c) => c < p[2]).length);
 
 /** Triangles picked out of `geometry`, over the same corners: `add` one by its first corner, then `done()` is their geometry. */
 function pick({ attributes }) {
@@ -189,15 +189,15 @@ function pick({ attributes }) {
   };
 }
 
-/** The geometries `geometry` breaks into at `design`'s cuts, bow first: a fitting whole to one of them. */
+/** The geometries `geometry` breaks into (see pieceAt), in their order: a fitting whole to one of them. */
 function* piecesOf(design, { attributes }) {
-  const { act, position } = attributes, picks = Array.from({ length: design.cuts.length + 1 }, () => pick({ attributes }));
+  const { act, position } = attributes, picks = Array.from({ length: design.pieces ?? design.cuts.length + 1 }, () => pick({ attributes }));
   for (let v = 0; v < position.count; v += 3) {
     const dial = act.getX(v), fitting = dial < 0 || act.getY(v) === WHEN.always ? null : design.fittings[dial];
-    let z = 0; // its middle, or its fitting's
-    if (fitting && fitting.kind !== 'break') z = fitting.at[2];
-    else for (let i = v; i < v + 3; i++) z += ((position.getZ(i) - (fitting ? 0 : jag(position.getX(i), position.getY(i)))) / 3) * design.unit;
-    picks[pieceAt(design, z)].add(v);
+    let at = [0, 0, 0]; // its middle, or its fitting's
+    if (fitting && fitting.kind !== 'break') at = fitting.at;
+    else for (let i = v; i < v + 3; i++) [position.getX(i), position.getY(i), position.getZ(i) - (fitting || !design.cuts ? 0 : jag(position.getX(i), position.getY(i)))].forEach((c, k) => { at[k] += (c / 3) * design.unit; });
+    picks[pieceAt(design, at)].add(v);
     if (v % (3 * SLICE) === 0) yield;
   }
   return picks.map((p) => p.done());
@@ -225,7 +225,7 @@ export function* shapeSteps(design) {
   yield;
   geometry.boundingSphere = boundsOf(geometry, k.parts);
   yield;
-  const broken = design.cuts ? yield* piecesOf(design, geometry) : [];
+  const broken = design.cuts || design.pieceOf ? yield* piecesOf(design, geometry) : [];
   return { users: 0, geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
 }
 /** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */

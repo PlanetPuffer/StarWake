@@ -33,6 +33,7 @@ let panels = null;
 /** Clean panels, a hair apart in tone, split again and again, with thin joints, hatches and fasteners. Shared by every ship. */
 export function panelMap() {
   if (panels) return panels;
+  if (typeof document === 'undefined') return (panels = new THREE.Texture()); // with no page, as the sites' tests run, nothing is drawn
   const size = 1024, c = document.createElement('canvas');
   c.width = c.height = size;
   const x = c.getContext('2d'), r = createRng(17), line = (a) => { x.strokeStyle = `rgba(30,34,42,${a})`; };
@@ -62,11 +63,12 @@ export function panelMap() {
 
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
-uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}];
+uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence or a site's building gives off, slot by slot (groundlook.js); none on a ship
+varying float vShare;
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto; // a painted plate of the hull, which a marking's band covers
 void main() {
   int k = int(slot + 0.5);
-  vPaint = uPaint[k]; vFinish = uFinish[k]; vEdge = edge; vLit = lit; vAt = position;
+  vPaint = uPaint[k]; vFinish = uFinish[k]; vShare = uShare[k]; vEdge = edge; vLit = lit; vAt = position;
   vDress = k <= ${SLOTS.indexOf('patch')} && part < -0.5 ? 1.0 : 0.0;
   vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
@@ -75,6 +77,7 @@ void main() {
   vInto = transpose(mat3(modelViewMatrix)) * (modelViewMatrix * vec4(movedAt, 1.0)).xyz; // the way the eye looks through it, in the ship's own axes
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
+varying float vShare;
 uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein; uniform vec3 uRim, uBrace, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}];
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
@@ -137,6 +140,7 @@ function patch(shader) {
         totalEmissiveRadiance += mix(vec3(0.012, 0.02, 0.032), vec3(0.16, 0.25, 0.33), smoothstep(-0.1, 0.75, back.y)) * (0.45 + 0.8 * pow(max(0.0, 1.0 - facing), 2.0));
       }
       else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5);
+      if (abs(vFire) < 0.5 && vShare > 0.0) totalEmissiveRadiance += paint * vShare * (0.5 + 0.5 * vLit) * (0.45 + 0.55 * facing + 0.35 * saturate(inverseTransformDirection(normal, viewMatrix).y)); // lit to be seen on a surface, as a ground target is (ships.js GROUND_SHAPE)
       if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates
       #ifdef USE_COLOR
         totalEmissiveRadiance *= vColor.rgb; // an instance's shade takes its glow with it (turrets.js: a gun gone dark)
@@ -152,7 +156,7 @@ export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ 
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';
