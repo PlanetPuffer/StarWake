@@ -123,7 +123,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
-import { BALL, stepStorm } from './stormfortfight.js';
+import { BALL, bubbleTakes, stepStorm } from './stormfortfight.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -240,7 +240,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, ringfort: 3000, pylon: 250, stormfort: 3000, stormcoil: 200, speargun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, ringfort: 3000, pylon: 250, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -5129,6 +5129,7 @@ export function createSim({
       const at = new Vector3(0, 0, z * boss.radius);
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }
+    for (const e of sim.enemies) if (e.role === 'stormrod') destroy(e, null);
     sim.boss = null;
     callout('bossDown', voices());
   }
@@ -5214,7 +5215,7 @@ export function createSim({
     const sealed = ship.dmg.shield <= 0 && ship.dmg.staying?.seal > 0; // a boss's hull that nothing gets through
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
-    const armour = ship === sim.boss && isGuarded(ship) ? BOSS_ARMOR : 1; // on its hull alone in a fight in stages, on the whole hit in any other
+    const armour = ship !== sim.boss || !isGuarded(ship) ? 1 : ship.role === 'stormfort' ? bubbleTakes(ship, shooterPos(by, source)) : BOSS_ARMOR; // on its hull alone in a fight in stages, on the whole hit in any other
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
@@ -5226,7 +5227,7 @@ export function createSim({
     if (sim.boss && sim.wing.length > 0 && (by === 'player' || by === 'wing') && (ship === sim.boss || ship.mount?.host === sim.boss)) noteHarm(sim.boss, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     const of = ship.mount?.host;
     if (of?.split?.shards.includes(ship)) of.dmg.hull = pooledHull(of.split.shards); // a shard's hit is its boss's (see stepSplit)
-    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class });
+    if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class, ...(ship === sim.boss && { by }) });
     if (ship === player) {
       if (fromDir) emit({ type: 'playerHit', fromDir: fromDir.clone() }); // a flare's burning is no blow: its own cues say it
       afterPlayerDamage(r);
@@ -8104,7 +8105,8 @@ export function createSim({
   const meantFor = (w) => (w ? { mate: w.id } : null);
   const forMate = (ship, attack) => meantFor(mateOf(ship, attack));
 
-  /** What a Storm Fort's darts, bolts and balls need of the world (stormfortfight.js stepStorm). */
+  let rodPlan = null; // every rod's of a Storm Fort's walls (stormwall.js)
+  /** What a Storm Fort's attacks need of the world (stormfortfight.js stepStorm). */
   const stormIo = {
     each(fn) {
       if (player.alive) fn(player);
@@ -8113,6 +8115,19 @@ export function createSim({
     radius: (ship) => shotRadius(ship) * HIT_SCALE,
     damage: (ship, amount, at, from, by) => hurt(ship, amount * damageScale(by), at, from, null, null, by.id),
     stopped: (from, to, out) => Boolean(hitsTerrain(from, to, out)),
+    shove: (ship, way) => ship.flight.velocity.add(way),
+    addRod(fort, pos) {
+      const { flight, class: under, hull } = ROLE_STATS.stormrod, dmg = createDamageable({ hull: hull * sim.difficulty.hull });
+      const rod = makeShip('stormrod', rodPlan ??= planShip(createRng(0), 'stormrod'), fort.palette, flight, dmg, pos.clone(), new Quaternion(), { side: fort.side, class: under, fenced: fort.fenced });
+      Object.assign(rod, { wave: null, place: { paid: true }, mount: { host: fort, free: true } }); // it pays nothing, and flies as its wall has it
+      sim.enemies.push(rod);
+      emit({ type: 'spawn', ship: rod });
+      return rod;
+    },
+    dropRod(rod) {
+      rod.alive = false;
+      emit({ type: 'despawn', id: rod.id });
+    },
     emit: (what, pos, who = null, to = null) => emit({ type: 'storm', what, pos, to, ...(who !== player && meantFor(who)) }),
     throwBall: (by, pos, way, who) => sim.ordnance.spawn({
       kind: 'missile', ball: true, size: BALL.size, pos, vel: way.multiplyScalar(BALL.speed), damage: BALL.damage * damageScale(by), life: BALL.life,

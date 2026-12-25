@@ -17,7 +17,7 @@ its own file (`src/sim/stormfortfight.js`: mind and rules, pure), called from `a
 - [x] **1. Hull.** Design, sim plan and parts, role at weight 0, debug key, falls in four. Tests: `stormforthull.test.js`, `stormfort.test.js`.
 - [x] **2. Spears, bolts, balls.** The round clock and who each is meant for; dart, wire and shocks; gas and strike; balls as homing ordnance any
   weapon breaks. Their pictures. Tests: beat, tells, what each lands on you and on a mate, how each is dodged, one dart a ship.
-- [ ] **3. Walls and the surge.** Rods as ships any weapon breaks, the cable's order, no wall for a speared ship nor in a surge. Tests: room, times, breaking.
-- [ ] **4. The bubble, coils, the inside, the end.** Armour by place and by coils; arcs and pulse; hull and time tuned. Tests: every way to win, far off, hanging back.
+- [x] **3. Walls and the surge.** Rods as ships any weapon breaks, the cable's order, no wall for a speared ship nor in a surge. Tests: room, times, breaking.
+- [x] **4. The bubble, coils, the inside, the end.** Armour by place and by coils; arcs and pulse; hull and time tuned. Tests: every way to win, far off, hanging back.
 - [ ] **5. The switch.** Weight, pay, guide, comms, sounds, music, the curve's model of it; the Ringfort deleted. Sector 5, 8 and 12 beside the Maelstrom and
   the Prism; the full suite; a film.

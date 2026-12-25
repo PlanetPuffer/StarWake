@@ -509,6 +509,10 @@ const NEAR = `warships.view({ eye: [90, 34, -40], look: [10, 6, -10], fov: 60 })
 const BARED = "{ const s = warships.put('dreadnought'); for (const f of [...s.design.fittings, ...s.design.scars]) { if (f.kind === 'slab' || f.kind === 'prow') warships.set(f.name, { gone: 1 }); if (f.wound && f.kind !== 'break') s.hurt(f.name); } s.update(9); }";
 /** Page code: the Storm Fort on the stage, filling much of the view, `then` done to it (`s`). */
 const FORT = (then) => `${STAGE(SKIES.blue, 1.0)} { const s = warships.put('stormfort'); ${then} } warships.hold([330, 150, -430], [0, 0, 0], 20); warships.view({ eye: [280, 120, -370], look: [0, 0, 0], fov: 50 });`;
+/** Page code: the Storm Fort as a run would meet it, its round begun at the `what` of phase `phase` with you flying at it, `n` frames ago; seen from `eye`. */
+const STORMED = (what, phase, n, eye) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, look = [0, 0, 0]; sim.invincible = true; b.ai.wait = Infinity; warships.hold([150, 40, -420], look, 20);
+    const at = f.position.clone(), way = b.flight.position.clone().sub(at).setLength(20), fly = (k) => { for (let i = 0; i < k; i++) { f.position.copy(at); f.velocity.copy(way); starwake.advance(1 / 60); } };
+    b.phase = ${phase}; Object.assign(b.ai, { phase: ${phase}, next: ${what}, wait: 0 }); fly(1); b.ai.wait = Infinity; fly(${n}); warships.view({ eye: ${eye}, look, fov: 62 }); }`;
 /** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the Dreadnought a run does, whole and at its worst, and the same view of nothing. */
 export const STAGED = {
   nothing: BROADSIDE(''),
@@ -525,10 +529,16 @@ export const STAGED = {
   stormfortfight: `${STAGE(SKIES.blue, 1.0)} { // …and as a run would meet it, with two bolts striking, two on their way, two darts in you and its balls in the air
     warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, me = [150, 40, -420], look = [0, 0, 0], V = warships.THREE.Vector3; sim.invincible = true; b.ai.wait = Infinity; warships.hold(me, look, 20);
     const at = sim.player.flight.position, coils = b.parts.filter((p) => p.role === 'stormcoil'), guns = b.parts.filter((p) => p.role === 'speargun');
-    coils.slice(0, 4).forEach((part, i) => b.ai.bolts.push({ part, who: sim.player, t: i < 2 ? -0.02 : -0.2, from: new V(), mark: at.clone().add(new V(30 * i, 10, 60)), to: null, serial: i + 1 }));
-    guns.slice(0, 2).forEach((part) => b.ai.spears.push({ part, who: sim.player, mode: 'in', t: 0, on: 1, beat: 0.5, pos: at.clone(), vel: new V() }));
+    coils.slice(0, 4).forEach((part, i) => b.ai.bolts.push({ of: { grow: 0.95, fades: 0.6, width: 9, jet: 4, damage: 17 }, part, who: sim.player, t: i < 2 ? -0.02 : -0.2, hold: 0.7, from: new V(), mark: at.clone().add(new V(30 * i, 10, 60)), to: null, serial: i + 1 }));
+    guns.slice(0, 2).forEach((part) => b.ai.spears.push({ part, who: sim.player, mode: 'in', t: 0, on: 1, tell: 0.7, speed: 300, beat: 0.5, pos: at.clone(), vel: new V() }));
     for (let i = 0; i < 4; i++) sim.ordnance.spawn({ kind: 'missile', ball: true, size: 3, pos: at.clone().lerp(b.flight.position, 0.2 + 0.1 * i), vel: new V(0, 0, 78), speed: 78, life: 9, owner: 'enemy', source: b.id });
     warships.hold(me, look, 5); warships.view({ eye: [161, 48, -446], look, fov: 62 }); }`,
+  stormfortwall: STORMED(2, 2, 330, '[161, 48, -446]'), // …a wall of its live across your way…
+  stormfortsurge: STORMED(9, 3, 280, '[161, 48, -446]'), // …its surge on its way to you…
+  stormfortin: `${STAGE(SKIES.blue, 1.0)} { // …you in the lane inside it, under its bubble, an arc on its way and its pulse just gone…
+    warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, at = b.flight.position.clone(); sim.invincible = true; b.ai.wait = Infinity; at.x -= 60; at.y += 30; at.z += 97; b.ai.brews = 8.2;
+    for (let i = 0; i < 146; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); if (i === 90) b.ai.arcT = 0; starwake.advance(1 / 60); }
+    warships.view({ eye: [-60, 130, -215], look: [20, 20, -60], fov: 65 }); }`,
   stormfortnear: `${FORT('')} warships.view({ eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });`, // …and from the lane inside it
 };
 

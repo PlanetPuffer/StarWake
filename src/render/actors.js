@@ -737,6 +737,7 @@ export function createActors(sim, root) {
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
         if (entry) entry.own.struck = sim.time;
+        if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
         else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
