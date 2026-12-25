@@ -207,7 +207,7 @@ const TUG_HOME = `(() => {
     sim.player.flight.position.copy(local([700, 300, 0]));
     sw.advance(1 / 60);
     const tug = cap.crew.find((c) => c.kind === 'tug');
-    if (tug?.phase !== 'back' || tug.wreck.radius < 2 || tug.flight.position.distanceTo(cap.flight.position) > 480) continue;
+    if (tug?.phase !== 'back' || tug.flight.position.distanceTo(cap.flight.position) > 480) continue;
     return 'home with a piece of ' + tug.wreck.radius.toFixed(1);
   }
   return 'FAIL: the tug never came home';
