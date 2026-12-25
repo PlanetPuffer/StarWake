@@ -4,7 +4,7 @@
 // frames; and when it breaks up its three pieces are the same triangles, each keeping its own stretch of the hull up to a
 // ragged edge, with the decks inside laid bare. All their fire and smoke is one draw (wreckfire.js).
 import * as THREE from 'three';
-import { CRUISER_PLANS, UNIT } from '../gen/cruiserplan.js';
+import { CRUISER_PLANS, DYING, UNIT } from '../gen/cruiserplan.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { DRAW_CRUISER } from '../gen/shipkit/cruisers.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
@@ -12,6 +12,7 @@ import { flameMesh, flamesOf } from './kitflames.js';
 import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
+import { driftLeft } from '../sim/wreck.js';
 import { createWreckFire } from './wreckfire.js';
 
 const WOUNDS = 13;             // the most places a hull burns at: every part of the Vigil's, and the blasts it dies by
@@ -19,10 +20,10 @@ const FAR = 1500;              // further off than this it is drawn without its 
 const MOST = 2;                // a side has one at most
 const RAGGED = 24;             // a torn edge wanders this far (units), and what is inside stands out past it
 const BEYOND = 1e4;            // no break at this end of a piece
-/** How it dies: small blasts run along it for this long, then it comes apart. */
-export const DYING = 3;
+// How it dies: small blasts run along it for DYING, then it comes apart.
 const SMALL = [[0.25, -0.55, 4], [1.2, 0.5, 4.5], [2.15, -0.1, 5.5]]; // each: when, where along it (of half its length), how big (effects.explosion)
 const LARGE = 9;               // the blast at each break
+const DRAG = 1 / 15;           // its pieces' way slows, so a long battle's wreck stays by where it fell
 const CRAWL = 0.5;             // its flames at its crawl (flames.js)
 const GUN_IDLE = 0.8, GUN_CHARGED = 1; // how hot the great gun's chamber glows at rest, and how much hotter charged
 const FLAME_BASE = 3.4, FLAME_RADIUS = 15; // its engines' drawn size, and its own, in the kit's units
@@ -124,18 +125,23 @@ function materialOf(u) {
 }
 
 const shapes = new Map(); // by design and fineness, kept: ships alike share one
-/** Cruiser `design`'s shape: its `geometry`, what moves (`parts`) and its `engines`. */
-function shapeOf(design, fine) {
+/** Cruiser `design`'s shape made, if it is not yet, a slice at a time: a generator. */
+function* shapeSteps(design, fine) {
   const key = `${design} ${fine}`;
   if (!shapes.has(key)) {
     const k = createKit({ fine });
     DRAW_CRUISER[design](k);
-    const geometry = k.finish();
+    yield;
+    const geometry = yield* k.finishSteps();
     geometry.computeBoundingSphere();
     geometry.boundingSphere.radius *= 1.04; // a gun's barrels swing a little past it
     shapes.set(key, { geometry, parts: k.parts, engines: k.engines });
   }
-  return shapes.get(key);
+}
+/** Cruiser `design`'s shape: its `geometry`, what moves (`parts`) and its `engines`. */
+function shapeOf(design, fine) {
+  for (const _ of shapeSteps(design, fine)); // made at once if it was not made before
+  return shapes.get(`${design} ${fine}`);
 }
 
 /** The triangles of `geometry` that `[from, to]` along the ship (units) may keep some of, as a geometry of the same corners. */
@@ -255,7 +261,7 @@ export function createCruiser(design) {
         p.age += dt;
         // Turned about its own middle, and drifting: so it stands this far from where it was.
         p.mesh.quaternion.setFromAxisAngle(p.axis, p.rate * p.age);
-        p.mesh.position.copy(p.middle).negate().applyQuaternion(p.mesh.quaternion).add(p.middle).addScaledVector(p.way, p.age).divideScalar(UNIT);
+        p.mesh.position.copy(p.middle).negate().applyQuaternion(p.mesh.quaternion).add(p.middle).addScaledVector(p.way, driftLeft(1, DRAG, p.age)).divideScalar(UNIT);
         const at = p.fire.mesh;
         at.position.copy(p.mesh.position).multiplyScalar(UNIT).applyQuaternion(object.quaternion).add(object.position);
         at.quaternion.copy(object.quaternion).multiply(p.mesh.quaternion);
@@ -272,11 +278,12 @@ export function createCruiser(design) {
   };
 }
 
-/** The cruisers of a sector under `root`, their blasts through `effects`, lit by the star at `sun`: `add(design, flight)` stands one (`flight` its position and quaternion), `update(dt, time, quality, eye)` each frame. */
+/** The cruisers of a sector under `root`, their blasts through `effects`, lit by the star at `sun`: `add(design, flight)` stands one (`flight` its position and quaternion), `prepare(design)` makes its shapes first, a generator in slices, `update(dt, time, quality, eye)` each frame. */
 export function createCruisers(root, effects, sun) {
   const ships = [], burning = [], blast = (at, size) => effects.explosion(at, size);
   let fire = null;
   const clear = () => { for (const s of ships.splice(0)) s.dispose(); fire?.sync([], 0, 'high'); };
+  function* prepare(design) { for (const fine of [true, false]) yield* shapeSteps(design, fine); }
   return {
     ships,
     add(design, { position, quaternion }) {
@@ -288,7 +295,12 @@ export function createCruisers(root, effects, sun) {
       fire ??= createWreckFire(root, MOST * WOUNDS * 4, sun);
       return ship;
     },
-    clear,
+    remove(ship) {
+      ships.splice(ships.indexOf(ship), 1);
+      ship.dispose();
+      if (!ships.length) clear();
+    },
+    clear, prepare,
     update(dt, time, quality, eye) {
       if (!ships.length) return;
       burning.length = 0;
