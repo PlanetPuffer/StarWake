@@ -18,10 +18,10 @@ import { CONVOYS } from '../gen/convoys.js';
 const SHADE = 0.06; // each corner's colour is up to this share lighter or darker
 /** By biome, a road's plates and its kerbs: paler than the dirt track it was, a step darker or lighter than its ground. */
 const TRACKS = {
-  rocky: [0x9b9c98, 0x5c6064], ice: [0x7f8b98, 0x424d5a], desert: [0x8f8371, 0x4f4a45], lava: [0x8d8985, 0x54524f],
+  rocky: [0xa4a5a1, 0x676b6f], ice: [0x97a3b0, 0x566270], desert: [0xa59986, 0x655d52], lava: [0x9a9692, 0x5f5e5c],
 };
 const KERB = 5.5, PLATE = 2; // a road's half width, its kerbs in it; a plate is this many points long
-const RAIL = { half: 1.15, top: 0.85, web: 0.7, neck: 0.4, crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x807b72 }; // over the ground; the wagons' shoes clasp its head (gen/shipkit/convoy.js)
+const RAIL = { half: 1.15, top: 0.95, web: 0.7, neck: 0.6, crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x807b72 }; // over the ground; the wagons' shoes clasp its head (gen/shipkit/convoy.js)
 /**
  * Each road's faces, left to right across it, `[off, lift, off, lift, colour, plated]`: from one line along the bed to the next,
  * each `off` its middle and `lift` over it. A lift of null is the ground's own there, or a deck's top (its shoulder's foot).
@@ -181,7 +181,7 @@ export function standingGeometry(plan, terrain, road, biome) {
   if (road === 'rail') {
     for (let i = 0; i < points.length; i += 2) {
       onBed(i, 4.6, 1.1, 2, -0.8, RAIL.foot);
-      onBed(i, 2.9, 0.42, 1.1, 0.2, RAIL.clamp);
+      onBed(i, 2.9, 0.25, 1.1, 0.05, RAIL.clamp);
     }
   }
   // Each bridge: a run of points with a deck, its beam from the bank before it to the bank after.

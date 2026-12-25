@@ -1500,17 +1500,14 @@ const measured = (name, pick) => [
   { call: `window.__lit.mask(${pick})` }, { shot: `${name}-mask` }, RUN_JS(`window.__lit.reset()`),
 ];
 
-/** Every convoy paint, by name (as the sheet's columns). */
-const LIT_PAINTS = () => {
-  const { compact, hegemony, other } = palettes.CONVOY_PAINTS;
-  return { compact: compact[0], hegemony: hegemony[0], clay: other[0], olive: other[1], teal: other[2], mauve: other[3] };
-};
+/** Every convoy paint, by whose it is (as the sheet's columns). */
+const LIT_PAINTS = () => Object.fromEntries(Object.keys(palettes.DEFENCE_PAINTS).map((side) => [side, palettes.convoyPaint(side)]));
 const COLUMN = 'sim.convoy.ships.concat(sim.convoy.gun).filter((e) => e.alive)';
 const convoyPick = `(() => { const sim = starwake.sim; return ${COLUMN}; })()`;
 const sacsPick = 'starwake.sim.convoy.ships.filter((e) => e.alive)'; // without the spitter riding it, which keeps its own
 /** Each paint on the convoy now found, from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
-const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, { body, accent, dark }]) => [
-  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify({ body, accent, dark })})`),
+const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, paint]) => [
+  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify(paint)})`),
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, pick), { shot: `${ground}-${name}-far` },
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 80, 40) }, { shot: `${ground}-${name}-near` },
 ]);
@@ -5476,10 +5473,10 @@ export const SCENARIOS = {
     ],
   },
   'convoy-close': {
-    describe: "one convoy close by, from over it and its road by its bridge and shelter (BIOME=ice, KIND=train for another; --side sets whose it is: the other side's; sector 9 up)",
+    describe: "one convoy close by, from over it and its road by its bridge and shelter (BIOME=ice, KIND=train, PAINT=compact for another; sector 9 up)",
     steps: ({ side, sector }) => [
-      ...launchRun(side, Math.max(sector, 9)), ...invincible,
-      { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 },
+      ...launchRun(side, Math.max(sector, 9)), ...invincible, { call: LIT_HELPERS },
+      { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 }, RUN_JS(`window.__lit.repaint(${convoyPick}, ${JSON.stringify(palettes.convoyPaint(process.env.PAINT ?? 'hegemony'))})`),
       { call: LOOK_AT_COLUMN(26, 16) }, { shot: 'close' }, ...CONVOY_SHOTS.slice(1),
       { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 60, 30) }, { shot: 'bridge' },
     ],

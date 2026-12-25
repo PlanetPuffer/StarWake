@@ -92,9 +92,8 @@ function measure(name) {
 }
 
 const GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city', 'alien'];
-const PAINTS = ['compact', 'hegemony', 'clay', 'olive', 'teal', 'mauve'];
+const PAINTS = ['hegemony', 'compact', 'rogue'];
 const BROOD = ['brood1', 'brood2', 'brood3'];
-const NEVER = new Set(['rocky-clay', 'desert-clay']); // the clay is never picked there (palettes.js convoyPaint)
 let failed = 0;
 console.log('ground   paint      pixels  near black  median L*  ΔE to ground');
 for (const ground of GROUNDS) {
@@ -104,7 +103,7 @@ for (const ground of GROUNDS) {
       failed++;
       continue;
     }
-    const m = measure(`${ground}-${paint}`), ours = paint !== 'target' && paint !== 'guard' && !NEVER.has(`${ground}-${paint}`);
+    const m = measure(`${ground}-${paint}`), ours = paint !== 'target' && paint !== 'guard';
     if (m.black === undefined) {
       console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  too few pixels to measure`);
       if (ours) failed++;
@@ -112,7 +111,7 @@ for (const ground of GROUNDS) {
     }
     const bad = ours && (m.black > LIMITS.black || m.L < LIMITS.L || m.dE < LIMITS.dE);
     if (bad) failed++;
-    console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  ${`${Math.round(m.black * 100)}%`.padStart(10)}  ${m.L.toFixed(0).padStart(9)}  ${m.dE.toFixed(0).padStart(12)}${bad ? '  MISSES' : ''}${NEVER.has(`${ground}-${paint}`) ? '  (never picked)' : ''}`);
+    console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  ${`${Math.round(m.black * 100)}%`.padStart(10)}  ${m.L.toFixed(0).padStart(9)}  ${m.dE.toFixed(0).padStart(12)}${bad ? '  MISSES' : ''}`);
   }
 }
 console.log(failed ? `${failed} miss the design's targets` : 'every paint meets the design\'s targets');

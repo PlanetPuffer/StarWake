@@ -2175,11 +2175,11 @@ export function createSim({
       && level(x, z) && round(x, z) && levelFootprint(x, z) && sim.clearings.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + room));
     for (const s of spots) sim.clearings.push({ x: s.x, z: s.z, r: SPOT_CLEAR });
     sim.objective = { total: 2 * spots.length, left: 2 * spots.length, done: false, escaped: 0, bonus: 0, deduction: 0, nests: { total: inTurn.length, left: inTurn.length }, lost: false };
-    const looks = createRng(seed).fork('landing looks'), paint = convoyPaint(looks, raiders, surface.biome);
+    const looks = createRng(seed).fork('landing looks');
     sim.landing = createLandingForce({
       sim, emit, clear: isClearSpawn, burn: (nest, amount) => hurt(nest, amount, null, null, null),
       dropship: (at, facing) => Object.assign(addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { paint: pickSidePalette(looks, raiders, 'dropship'), draws: looks }), { objective: true }),
-      stand: (role, x, z) => sim.spawnGround(role, x, z, looks.int(0, 0xffffffff), { required: true, paint: { ...paint } }),
+      stand: (role, x, z) => sim.spawnGround(role, x, z, looks.int(0, 0xffffffff), { required: true, paint: { ...DEFENCE_PAINTS[raiders] } }),
       hatch: (role, at, facing) => addEnemy(role, at, facing, looks.int(0, 0xffffffff), { draws: looks }),
       lost() {
         Object.assign(sim.objective, { done: true, lost: true });
@@ -2254,12 +2254,12 @@ export function createSim({
   function placeConvoy(plan) {
     sim.clearings.push(...plan.clear);
     const spec = CONVOYS[plan.kind], looks = createRng(seed).fork('convoy looks'), [at] = plan.points;
-    // One paint for the column and its gun (see palettes.js convoyPaint), by the ground; a brood's sacs each wear one
+    // The holder's paint for the column and its gun (see palettes.js convoyPaint); a brood's sacs each wear one
     // of its own (broodPaint), and its spitter keeps its flesh.
     const paints = createRng(seed).fork('convoy paint');
-    const paint = plan.kind === 'brood' ? null : convoyPaint(paints, raiders, surface.biome);
-    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint ? { ...paint } : broodPaint(paints) }));
-    const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: paint && { ...paint } });
+    const brood = plan.kind === 'brood', paint = () => (brood ? broodPaint(paints) : convoyPaint(raiders));
+    const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint() }));
+    const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: brood ? null : paint() });
     sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };
     for (const sp of shelterSpheres(plan.shelter)) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: plan.shelter });
     poseConvoy();
