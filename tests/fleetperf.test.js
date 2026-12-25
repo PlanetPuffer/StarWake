@@ -12,7 +12,7 @@
 // rounds; one round on a loaded machine reads up to 3.4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchHeld, bossFight, capitalExchange, fleetBattle, outOf } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, capitalExchange, fleetBattle, outOf, yardstick } from './benchkit.js';
 import { DT } from './simkit.js';
 import { flying } from './battlekit.js';
 import { sendOrders } from './battlepilots.js';
@@ -24,7 +24,7 @@ const EXCHANGE_SHARE = 0.6; // twice the most measured loaded; the owner's budge
 const ADDED_SHARE = 0.25;   // the capitals' own cost: 2.5 times the most measured loaded
 
 test(`a Meridian and a Bastion trading broadsides, and either breaking up, step in under ${EXCHANGE_SHARE * 100}% of the ${BUSIEST_BOSS}'s fight, the capitals' share under ${ADDED_SHARE * 100}% of it`, () => {
-  benchHeld([() => bossFight(BUSIEST_BOSS), () => capitalExchange(),
+  benchHeld([yardstick, () => capitalExchange(),
     () => capitalExchange({ breakUp: true }), () => capitalExchange({ breakUp: true, near: 'hegemony' }), () => capitalExchange({ capitals: false })], ({ ms: [base, exchange, breakM, breakB, without], sims: [, , meridian, bastion] }) => {
     for (const sim of [meridian, bastion]) assert.ok(sim.capitalWrecks.length > 0, 'the timing ran through its sections');
     const ms = (x) => `${x.toFixed(3)} ms a step`;
@@ -74,7 +74,7 @@ test(`a full fleet battle step, both fleets out to their cap of ${FLEET_OUT_MOST
 const BATTLE_MARGIN = 1;
 
 test(`a full fleet battle, both fleets out to their cap of ${FLEET_OUT_MOST}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
-  benchHeld([() => bossFight(BUSIEST_BOSS), () => fleetBattle()], ({ ms: [b, t] }) => {
+  benchHeld([yardstick, () => fleetBattle()], ({ ms: [b, t] }) => {
     assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
   });
 });
@@ -92,7 +92,7 @@ function boughtBattle() {
 }
 
 test(`a full fleet battle with everything bought out too steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
-  benchHeld([() => bossFight(BUSIEST_BOSS), boughtBattle], ({ ms: [b, t] }) => {
+  benchHeld([yardstick, boughtBattle], ({ ms: [b, t] }) => {
     assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
   });
 });

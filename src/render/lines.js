@@ -1,6 +1,6 @@
 // Glowing lines drawn fresh each frame: a lance's aim line (a sniper's, an Aegis's: red, brightening as it charges,
 // blinking once it locks), a warder's tether (a shield drone's, an Aegis's) to each ship it wards (blue), and a swept
-// beam (a dreadnought's, each of a prism's fan: its red charge line, then a wide red-orange glow round a hot core
+// beam (a dreadnought's: its red charge line, then a wide red-orange glow round a hot core
 // while it sweeps), your tractor clamp's beam to the ship it holds and a Tether's tractor (amber), and your barrier's
 // wall and aegis bubbles as rings (azure). One instanced open tube, scaled per line.
 import * as THREE from 'three';
@@ -35,11 +35,34 @@ const SHOT_CORE = new THREE.Color(2.0, 1.4, 2.4);
 const SHOT_FOLLOW = 0.45; // how bright it follows, beside 1 as it holds
 const SHOT_GLOW_SHARE = 0.75, SHOT_CORE_SHARE = 0.2; // of its half-width: how far out each is drawn
 const Z = new THREE.Vector3(0, 0, 1);
+// How far off your eye a wide beam is whole, in its half-widths. One that hits you runs past your eye, where its core
+// alone would fill the screen, and the bloom, with white: nearer than this it thins away, by the square of the distance.
+const BEAM_NEAR = 6;
+
+function patch(shader) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>
+attribute float aNear;
+varying float vNear;
+varying vec3 vEye;`)
+    .replace('#include <project_vertex>', `#include <project_vertex>
+vNear = aNear;
+vEye = mvPosition.xyz;`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>
+varying float vNear;
+varying vec3 vEye;`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.a *= min(1.0, dot(vEye, vEye) / max(vNear * vNear, 1e-6));`);
+}
 
 /** A pool of up to `max` lines: begin(), add() each line, end(). */
 export function createLines(scene, max) {
   const tube = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); // from z 0 to 1
-  const material = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const material = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.BackSide }); // its far side: the same from outside, and seen from inside too
+  material.onBeforeCompile = patch;
+  const whole = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage); // each line's `near`
+  tube.setAttribute('aNear', whole);
   const mesh = new THREE.InstancedMesh(tube, material, max);
   mesh.name = 'lines';
   mesh.frustumCulled = false;
@@ -50,8 +73,8 @@ export function createLines(scene, max) {
   let n = 0;
   return {
     begin() { n = 0; },
-    /** A line from `from` to `to`, `width` across, in `color` (additive, so brighter is stronger). */
-    add(from, to, color, width) {
+    /** A line from `from` to `to`, `width` across, in `color` (additive, so brighter is stronger); within `near` of your eye it thins away. */
+    add(from, to, color, width, near = 0) {
       if (n >= max) return;
       d.copy(to).sub(from);
       const len = d.length();
@@ -59,12 +82,14 @@ export function createLines(scene, max) {
       q.setFromUnitVectors(Z, d.divideScalar(len));
       mesh.setMatrixAt(n, m.compose(from, q, s.set(width, width, len)));
       mesh.setColorAt(n, color);
+      whole.array[n] = near;
       n++;
     },
     end() {
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor.needsUpdate = true;
+      whole.needsUpdate = true;
     },
     dispose() {
       scene.remove(mesh);
@@ -120,7 +145,7 @@ export function abilityLines(lines, sim, poseOf) {
 /**
  * The raiders' lines for this frame into `lines` (anything with add()): each aiming lance's line (a sniper's, an Aegis's) from its barrel
  * along its aim to where its beam would stop, a tether from each warder (a shield drone, an Aegis) to every ship it wards, each beam of a
- * swept beam's fan (see beam.js: a dreadnought's, a prism's) from its emitter along its aim to where it stops, a beam
+ * swept beam's fan (see beam.js: a dreadnought's) from its emitter along its aim to where it stops, a beam
  * tower's aiming line (blinking once it locks) and its beam, an Ironmaw's rail line from its muzzle along its locked
  * aim (blinking) through its lock, and a Tether's tractor (see tractorLines).
  * `poseOf(ship)` is where a ship is drawn.
@@ -143,8 +168,8 @@ export function raiderLines(lines, sim, poseOf, time) {
         _to.copy(beam.aims[i]).multiplyScalar(beam.reach[i]).add(_from);
         if (beam.mode === 'charge') lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.25 + 0.75 * beam.charge), CHARGE_WIDTH);
         else {
-          lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_SHARE * width);
-          lines.add(_from, _to, BEAM_CORE, BEAM_CORE_SHARE * width);
+          lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), BEAM_GLOW_SHARE * width, BEAM_NEAR * width);
+          lines.add(_from, _to, BEAM_CORE, BEAM_CORE_SHARE * width, BEAM_NEAR * width);
         }
       }
     }
@@ -156,8 +181,8 @@ export function raiderLines(lines, sim, poseOf, time) {
         const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
         lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
       } else {
-        lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), TOWER_GLOW_WIDTH);
-        lines.add(_from, _to, BEAM_CORE, TOWER_CORE_WIDTH);
+        lines.add(_from, _to, _color.copy(BEAM_GLOW).multiplyScalar(0.8 + 0.2 * Math.sin(time * 30)), TOWER_GLOW_WIDTH, BEAM_NEAR * TOWER_GLOW_WIDTH);
+        lines.add(_from, _to, BEAM_CORE, TOWER_CORE_WIDTH, BEAM_NEAR * TOWER_GLOW_WIDTH);
       }
     }
     if (e.role === 'ironmaw' && e.ai.charge.mode === 'lock') {
@@ -191,8 +216,8 @@ export function lineShotLines(lines, shots, time) {
       continue;
     }
     if (spec.dark) continue; // drawn as dark energy (darkbeams.js)
-    lines.add(from, to, _color.copy(SHOT_GLOW).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width);
-    lines.add(from, to, SHOT_CORE, SHOT_CORE_SHARE * spec.width);
+    lines.add(from, to, _color.copy(SHOT_GLOW).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width, BEAM_NEAR * spec.width);
+    lines.add(from, to, SHOT_CORE, SHOT_CORE_SHARE * spec.width, BEAM_NEAR * spec.width);
   }
 }
 

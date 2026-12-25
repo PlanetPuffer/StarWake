@@ -4,12 +4,12 @@
 // fliers, not its spheres).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchHeld, bossFight, citySurface } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, citySurface, yardstick } from './benchkit.js';
 
 const CITY_TIMES = 2.5;
 
 test(`a city surface steps within ${CITY_TIMES} times the ${BUSIEST_BOSS}'s fight`, () => {
-  benchHeld([() => bossFight(BUSIEST_BOSS), () => citySurface({ seed: 8 }), () => citySurface({ seed: 3 })], ({ ms: [base, ...cities] }) => {
+  benchHeld([yardstick, () => citySurface({ seed: 8 }), () => citySurface({ seed: 3 })], ({ ms: [base, ...cities] }) => {
     for (const city of cities) assert.ok(city <= base * CITY_TIMES, `${city.toFixed(3)} ms against ${base.toFixed(3)} (${(city / base).toFixed(2)} times)`);
   });
 });

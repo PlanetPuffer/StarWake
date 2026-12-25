@@ -4,13 +4,12 @@
 // their allies, Gunboats sit beside you and fire their turrets. The bosses circle you while their parts fight
 // (turrets fire at you from their side of the hull): a carrier's hangar bays launch fighters, and a dreadnought
 // sweeps a beam across you; an ovarch hangs off you, its maw to you, birthing its brood; a prism hangs off you, its
-// mirrors to you, sweeping a fan of beams, and nearly broken it shatters into shards that circle you, each sweeping
-// a lance of its own, until they fuse. The creatures: Leeches fly
+// mirrors to you, and comes apart into three ships, each at its own work, and back (see prismfight.js). The creatures: Leeches fly
 // at you to latch on, Spore jellies drift near and pulse, Spores home in, and Mimic rocks sit still until they wake,
 // then circle and lunge. On a planet's surface the ground targets stand still: a flak gun fires up at you, a hive
 // sends spores, a shield generator only waits to be destroyed.
 // Controls may carry `act` (a role's one-off action this step: a sniper's `cue` and `snipe`, a minelayer's `mine`, a
-// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
+// frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
@@ -21,7 +20,7 @@ import { arriving } from './hyperspace.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { createOvarch, ovarch } from './ovarchfight.js';
 import { ORBS, createMaelstrom, maelstrom } from './maelstromfight.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
 import { harmer, holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { hullAvoidance } from './capital.js';
@@ -35,7 +34,7 @@ import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun, sideOn
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
-import { berthOf } from './shatter.js';
+import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
 import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { veiled } from './smoke.js';
@@ -92,6 +91,8 @@ const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' })
  * with `strain` seconds of boost; the Tether rests `rest` seconds after each hold or miss.
  */
 const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
+/** How the Prism's Lancer and Splinter fly, once it has come apart; `boostSpeed` as they come together again. */
+const PRISM_SHIP_FLIGHT = Object.freeze({ ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 });
 /** The Carrier's legs round you (see course.js): shorter than the Dreadnought's, closer in and turning a little faster. */
 const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Math.PI) / 180, moved: 1000, run: 42, turn: 22, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]), heel: 0.04 }); // it comes about between legs, level, as the Arsenal does; a long `moved`, so a pilot can fly round it to its far bay
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
@@ -344,22 +345,23 @@ export const ROLE_STATS = {
   clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The prism: three warships locked round one great lance (gen/warships/prism.js), that hangs off the player, its bow to
-  // them, a mirrored face either side of it, and splits its lance into a fan of beams. After each lance it glides (see
-  // prism): `glide.round` radians round you, at most `glide.speed`, for at most `glide.most` seconds, then rests
-  // `glide.settle` before it may charge.
-  // A prism shatters, in a phase that `shatters`, into `count` shards of role `into` (see shatter.js for the rule).
+  // them (see prismfight.js). Between its lances it glides: `glide.round` radians round you, at most `glide.speed`, for at
+  // most `glide.most` seconds.
+  // A prism shatters, in a phase that `shatters`, into a ship of each role of `into` (see shatter.js for the rule).
   prism: {
-    class: 'structure', big: true, hull: 2700, shield: 0, fireInterval: Infinity, knee: 0.03, free: 0,
-    shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 6, line: 0.06, kick: 30 }),
+    class: 'structure', big: true, hull: 1620, shield: 0, fireInterval: Infinity, knee: 0.0425, free: 0,
+    shatter: Object.freeze({ into: Object.freeze(['lancer', 'guard', 'splinter']), fuse: 20, whole: 8, meet: 6, line: 0.06, kick: 30 }),
     arrives: Object.freeze({ near: 670, far: 920, room: 210 }), // the whole of it in view
-    glide: Object.freeze({ round: Math.PI / 3, speed: 70, most: 12, settle: 1 }),
+    glide: Object.freeze({ round: Math.PI / 3, speed: 70, most: 12 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 0, accel: 35, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
   },
-  // One of the three ships a prism comes apart into (a shard): no hull of its own, as it takes its share of its boss's as
-  // it breaks off (see the world's shatterBoss).
-  shard: {
-    class: 'structure', big: true, shield: 0, fireInterval: Infinity,
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },
+  // The three ships a prism comes apart into: no hull of their own, as each takes its share of its boss's as it breaks off
+  // (see the world's shatterBoss), and hardens on it as their boss does.
+  lancer: { class: 'structure', big: true, shield: 0, fireInterval: Infinity, flight: PRISM_SHIP_FLIGHT },
+  splinter: { class: 'structure', big: true, shield: 0, fireInterval: Infinity, flight: PRISM_SHIP_FLIGHT },
+  guard: {
+    class: 'structure', big: true, shield: 0, fireInterval: Infinity, // it is where it must be, fast
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 160, minSpeed: 0, accel: 120, boostSpeed: 160, pitchRate: 1.4, yawRate: 1.4, rollRate: 1.4, alignRate: 1.6 },
   },
   // The Swarm (see droneswarm.js): hundreds of drones, which are no ships, flown by three command drones, which are its
   // bodies; it flies and fires them all. `swarm`: a formation is made for it as it spawns (see the world's spawnBoss).
@@ -372,7 +374,7 @@ export const ROLE_STATS = {
   // A command drone: it hardens and seals as a boss does (a seal at half), and flies as its formation has it.
   commanddrone: { class: 'armoured', big: true, moored: true, hull: 640, shield: 0, fireInterval: Infinity, knee: 0.038, free: 0.03, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
-  reflector: { class: 'armoured', big: true, hull: 675, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
+  reflector: { class: 'armoured', big: true, hull: 48, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -601,7 +603,6 @@ export const BUZZ_GRIND = 1.5; // …when it grinds, its nose held on them, for 
 export const BUZZ_HOLD = 12;   // this far off it (boosting, at once; its shoves may throw a cruiser off); then it swings out again
 const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or slower than them…
 const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
-const SHARD_STAND = 300;       // a prism's shards circle the player with their lances' mouths this far off
 const GLIDE_BRAKE = 0.8;       // a gliding prism brakes for its spot on this share of its acceleration, so it does not pass it
 const _side = new Vector3();
 const UP = Object.freeze(new Vector3(0, 1, 0));
@@ -1932,8 +1933,7 @@ function strike(ship, sim) {
 /**
  * A ship's beam (`ai.beam`, see beam.js; its numbers BEAMS[role]), a step on, in `pattern` (a boss's phase): idle, it
  * rests; rested, it charges at its mark (you, seen, or a wingman: see bossquarry.js) inside its range of the emitter,
- * centred on them (a prism's face is to you, so only at a wingman before it); charging and
- * sweeping, its arc's centre tracks where the enemies see that mark, from where it lay as its mouth moves (`ai.emitter`,
+ * centred on them; charging and sweeping, its arc's centre tracks where the enemies see that mark, from where it lay as its mouth moves (`ai.emitter`,
  * where that was: a long ship's swings far as it turns). True as a charge starts.
  */
 function lance(ship, sim, dt, pattern) {
@@ -1942,8 +1942,7 @@ function lance(ship, sim, dt, pattern) {
     beam.timer -= dt;
     if (beam.timer > 0) return false;
     const inRange = (at) => at.position.distanceTo(from) <= spec.range && at.position.distanceTo(from) >= 1e-6;
-    const ahead = (at) => ship.role !== 'prism' || _b.copy(at.position).sub(from).normalize().dot(forwardOf(ship.flight.quaternion, _nose)) >= LANCE_AHEAD;
-    const mark = markFor(ship, sim, 'lance', { seen: visible(sim, ship), may: inRange, mayMate: (at) => inRange(at) && ahead(at) });
+    const mark = markFor(ship, sim, 'lance', { seen: visible(sim, ship), may: inRange });
     if (!mark) return false;
     holdMark(ship, 'lance', sim.time);
     ship.ai.emitter.copy(from);
@@ -2091,8 +2090,6 @@ export function jawsClock(ai, spec, every, able, near, dt) {
   ai.jaws = spec.tell;
   return 'jaws';
 }
-
-const LANCE_AHEAD = Math.cos((70 * Math.PI) / 180); // a prism's lance goes for a wingman this near dead ahead of them
 
 /** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
 export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
@@ -2348,62 +2345,6 @@ function hangOff(ship, sim, range, params) {
   return d > range
     ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -range), params, 0.5)
     : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
-}
-
-/**
- * A prism keeps off the player at its phase's range, its face (its nose) to them, and fires its lance (see lance).
- * After each lance, and as a phase seals it, it glides in silence round you (its role's `glide`), one way then the
- * other, to a place marked as it starts, and settles before it charges again (after one at a wingman it stays, its next
- * at once: see bossquarry.js). Else it closes when you are past its
- * range and its lance is far enough off to stop again first; it holds still while its lance charges and sweeps.
- */
-function prism(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, phase = phaseOf(ship), t = target(sim), { glide, flight } = ROLE_STATS.prism;
-  _a.copy(t.position).sub(f.position);
-  const d = _a.length();
-  _a.normalize();
-  const sweeping = ai.beam.mode === 'sweep' && !mateOf(ship, 'lance'), charged = lance(ship, sim, dt, phase), sealed = ship.dmg.staying?.seal > 0;
-  if (ai.beam.mode === 'idle' && (sweeping || (sealed && !ai.sealed))) {
-    // Round about the upright through you, squared to the line to it, so it slides as far from over or under you.
-    _way.copy(_a).negate();
-    _side.copy(UP).addScaledVector(_way, -_way.y);
-    if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0).addScaledVector(_way, -_way.x);
-    const far = sweeping ? ai.beam.timer / phase.cooldown : 1; // a rest cut short (see bossquarry.js restAfter) is a glide cut short
-    ai.spot.copy(_way).applyAxisAngle(_side.normalize(), ai.turn * glide.round * far).multiplyScalar(phase.range).add(t.position);
-    ai.turn = -ai.turn;
-    ai.glide = glide.most;
-  }
-  ai.sealed = sealed;
-  _way.set(0, 0, 0);
-  if (ai.glide > 0) {
-    ai.glide -= dt;
-    _way.copy(ai.spot).sub(f.position);
-    const left = _way.length();
-    if (left < 8) ai.glide = 0;
-    _way.setLength(Math.min(glide.speed, Math.sqrt(2 * flight.accel * left * GLIDE_BRAKE)));
-    ai.beam.timer = Math.max(ai.beam.timer, glide.settle + dt); // it settles before the next charge
-  } else if (ai.beam.mode === 'idle' && ai.beam.timer > glide.settle + glide.speed / flight.accel && d > phase.range) _way.copy(_a).multiplyScalar(Math.min(glide.speed, Math.sqrt(2 * flight.accel * (d - phase.range) * GLIDE_BRAKE)));
-  const c = { ...steer(ship, sim, _a, 0), ...slide(ship, sim, _way, flight) };
-  return charged ? { ...c, act: 'charge' } : c;
-}
-
-/**
- * A prism's shard slides round the player, its bow to them, SHARD_STAND from them to its lance's mouth, round its own
- * axis, and fires its own lance in SHARD_LANCE's pattern (see lance). Its boss's shards fusing (see the world's
- * stepSplit), it slides for its own place in the whole (see shatter.js berthOf), in line with it, and fires nothing.
- */
-function shard(ship, sim, dt) {
-  const { host } = ship.mount, { flight } = ROLE_STATS.shard, f = ship.flight;
-  if (host.split?.fusing) {
-    const left = berthOf(host, ship, _way).sub(f.position).length();
-    _way.setLength(Math.min(flight.boostSpeed, Math.sqrt(2 * flight.accel * left * GLIDE_BRAKE)));
-    return { ...lineUp(f, host.flight.quaternion), ...slide(ship, sim, _way, flight) };
-  }
-  const t = target(sim);
-  onCircle(ship, t, SHARD_STAND - ship.plan.emitter[2]);
-  _way.sub(f.position).setLength(flight.maxSpeed);
-  const c = { ...steer(ship, sim, _a.copy(t.position).sub(f.position).normalize(), 0), ...slide(ship, sim, _way, flight) };
-  return lance(ship, sim, dt, SHARD_LANCE) ? { ...c, act: 'charge' } : c;
 }
 
 /**
@@ -2738,10 +2679,10 @@ function endRake(ai) {
   ai.shown = Math.max(ai.shown, VEIL_AFTER);
 }
 
-/** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss split into shards (its shards are its bodies). */
+/** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss in several bodies (they are). */
 export const targetable = (ship) => markable(ship) && !isShut(ship) && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock, nor a boss's shut one
-/** A ship there to be seen and pointed at, open or not (see targeting.js). */
-export const markable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted;
+/** A ship there to be seen and pointed at, open or not (see targeting.js); a mirror on a Guard that flies free is the Guard's. */
+export const markable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted && !ship.mount?.on?.mount?.free;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
@@ -2894,9 +2835,8 @@ function roleState(role, rng) {
   if (role === 'buzzsaw') return { mode: 'circle', orbit: BUZZ_ORBIT, closing: false, timer: 0, since: -Infinity }; // `since`: its rev began
   if (role === 'maelstrom') return createMaelstrom();
   if (role === 'ovarch') return createOvarch();
-  // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
-  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), emitter: new Vector3(), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
-  if (role === 'shard') return { beam: createBeam(Infinity), emitter: new Vector3(), axis: randomUnit(rng, new Vector3()), drift: new Vector3() }; // its lance's first rest is set as it breaks off
+  if (role === 'prism' || role === 'guard') return createPrismMind(role);
+  if (role === 'splinter' || role === 'lancer') return createPrismMind(role, randomUnit(rng, new Vector3()));
   if (role === 'turret' || role === 'deckgun' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter' || role === 'broadside') return {};
   if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
@@ -2923,7 +2863,8 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadTarget, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
+const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
+const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
@@ -2935,7 +2876,7 @@ const BEHAVIOURS = {
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
-  prism, reflector: () => HOLD, shard,
+  prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,

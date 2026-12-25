@@ -17,7 +17,7 @@ import { lerp, loft, panel, plating, quads } from './ringwork.js';
 const UNIT = 10;
 const world = (p) => p.map((v) => v * UNIT);
 /** How far the locked ship, then the Lancer, the Guard and the Splinter, reach from their middles, in the world's units. */
-export const PRISM_REACH = 201, SHIP_REACH = Object.freeze([171, 98, 101]);
+export const PRISM_REACH = 201, SHIP_REACH = Object.freeze({ lancer: 171, guard: 98, splinter: 101 });
 /** Each ship's middle, where it lies in the locked ship: in its own hull (the Guard's in its keel), so what is aimed at it meets it. */
 const MIDDLE = { lancer: [0, 0, -3], guard: [0, -2.5, -2.2], splinter: [0, 1.6, 6] };
 const SHIPS = Object.keys(MIDDLE);
@@ -483,18 +483,18 @@ export const PRISM = design({
 });
 /** Each of the three on its own: the Lancer, the Guard, the Splinter. */
 export const PRISM_SHIPS = freeze({
-  1: design({
+  lancer: design({
     id: 'lancer', name: 'Lancer', names: ['lancer'], middle: MIDDLE.lancer, length: 335, fittings: [...FITTED.lancer, ...cutFittings(LANCER_CUTS)], cuts: cutsAbout(LANCER_CUTS, MIDDLE.lancer),
     more(rig, k) { LANCER_CUTS.forEach((z, i) => rig.act(`break-${i + 1}`, { when: 'gone' }, () => torn(k, [0, 0, z], [i ? 1.6 : 0.95, i ? 1.4 : 0.85], 21 + i))); },
   }),
-  2: design({
+  guard: design({
     id: 'guard', name: 'Guard', names: ['guard'], middle: MIDDLE.guard, length: 152, pieces: 3,
     fittings: [...FITTED.guard, ...SIDES.map((s, i) => ({ name: `cheek-${i + 1}`, kind: 'break', at: [s * 2.4, -1.4, -1], normal: [0, -1, 0], size: [2, 6], wound: burns([s * 2.6, -1.6, -1], [s * 0.7, 0.7, 0], ...BREAK) }))],
     /** Its two cheeks come off its keel: 0 the right one, 1 the keel, 2 the left. */
     pieceOf([x, y]) { const [a, b] = [Math.abs(x) / UNIT, y / UNIT + MIDDLE.guard[1]]; return b > -1.6 || (a > 2.9 && b > -2.4) ? (x > 0 ? 0 : 2) : 1; },
     more(rig, k) { SIDES.forEach((s, i) => rig.act(`cheek-${i + 1}`, { when: 'gone' }, () => { for (let n = 0; n < 7; n++) { const z = -4.8 + n * 1.15, x = 2.2 + hash(n, 7); k.rod([s * x, -1.45, z], [s * (x + 0.4 * (hash(n, 3) - 0.5)), -2.0 - 0.6 * hash(n, 5), z + 0.3], 0.13, { seg: 5, paint: n % 3 ? 'metal' : 'soot' }); } })); },
   }),
-  3: design({
+  splinter: design({
     id: 'splinter', name: 'Splinter', names: ['splinter'], middle: MIDDLE.splinter, length: 155, pieces: 3,
     fittings: [...FITTED.splinter, ...SIDES.map((s, i) => ({ name: `wing-${i + 1}`, kind: 'break', at: [s * WING_ROOT, 0.35, 8], normal: [s, 0, 0], size: [2, 6], wound: burns([s * WING_ROOT, 0.7, 8], [0, 1, 0], ...BREAK) }))],
     /** Its two wings snap off its spine: 0 the right one, 1 the spine, 2 the left. */
@@ -515,7 +515,7 @@ export function prismPlan() {
   return {
     design: 'prism', reach: PRISM_REACH, warship: 1, boxes, parts: hullParts(boxes), guns: [world([0, 0, LANCE_TIP])], engines: [], emitter: world([0, 0, LANCE_TIP]),
     mounts: FACES.map(({ s, n, at }) => ({ kind: 'reflector', variant: s > 0 ? 'warship' : 'leftmirror', pos: world(at).map((v, i) => v - n[i] * MIRROR_R * MIRROR_SEAT), normal: n, size: MIRROR_R / PRISM_REACH })),
-    apart: SHIPS.map((ship, i) => ({ at: world(MIDDLE[ship]), out: [[0, 0, -1], [0, -1, 0], [0, 0.8, 0.6]][i] })),
+    apart: Object.fromEntries(SHIPS.map((ship, i) => [ship, { at: world(MIDDLE[ship]), out: [[0, 0, -1], [0, -1, 0], [0, 0.8, 0.6]][i] }])),
     breaks: pieces([
       [[0, 0, -12], [[0, 0, -16, 1], [0, 0, -11, 1.5], [2.2, 0, -8, 0.9], [-2.2, 0, -8, 0.9]]],
       [[0, 0, -1.4], [[0, 0, -1.4, 2.2], [4.4, 0, -2.2, 2.2], [-4.4, 0, -2.2, 2.2], [4.4, 0, 1.4, 2.2], [-4.4, 0, 1.4, 2.2]]],
@@ -543,10 +543,10 @@ const SHIP_PLANS = {
     falls: [[[0.2, [0, 2.6, 0.5], 10], [0.8, [6, 0.8, 7], 10], [1.4, [-6.5, 0.8, 6.5], 11], [2.0, [0, 2.6, 11], 12]], SIDES.map((s) => [s * WING_ROOT, 0.5, 8]), 20],
   },
 };
-/** What ship `n` of the three (1 the Lancer, 2 the Guard, 3 the Splinter) is planned from. */
-export function prismShipPlan(n) {
-  const ship = SHIPS[n - 1], middle = MIDDLE[ship], own = SHIP_PLANS[ship], boxes = boxed(own.boxes, middle), mouth = world(from(own.mouth, middle));
-  return { design: ship, reach: SHIP_REACH[n - 1], size: SHIP_REACH[n - 1], warship: n, boxes, parts: hullParts(boxes), guns: [mouth], engines: [], emitter: mouth, breaks: pieces(own.breaks, middle), falls: falls(...own.falls, middle) };
+/** What `ship` of the three ('lancer', 'guard' or 'splinter') is planned from. */
+export function prismShipPlan(ship) {
+  const middle = MIDDLE[ship], own = SHIP_PLANS[ship], boxes = boxed(own.boxes, middle), mouth = world(from(own.mouth, middle));
+  return { design: ship, reach: SHIP_REACH[ship], size: SHIP_REACH[ship], warship: 1, boxes, parts: hullParts(boxes), guns: [mouth], engines: [], emitter: mouth, breaks: pieces(own.breaks, middle), falls: falls(...own.falls, middle) };
 }
 
 const UP = new THREE.Vector3(0, 1, 0), STRIPS = 3, THICK = 0.15;

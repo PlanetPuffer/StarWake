@@ -5,6 +5,7 @@ import { WARN } from '../sim/dreadnought.js';
 import { ROCKETS } from '../sim/groundcrew.js';
 import { FLAK_WALL, POPUP } from '../sim/groundguns.js';
 import { GEYSER_TELL, GUST_TELL, ROCK_TELL } from '../sim/hazards.js';
+import { RAM } from '../sim/prismfight.js';
 
 const CHARGE = 1.2; // s; a leviathan's charge has no tell of its own: the growl that opens it
 
@@ -20,6 +21,7 @@ export function tellSeconds(ev, ship) {
     case 'railLock': return RAIL.lock;
     case 'jawsOpen': return ROLE_STATS.ironmaw.jaws.tell;
     case 'sawRev': return BUZZ_TELL;
+    case 'ramTell': return RAM.tell;
     case 'tractorCue': return ROLE_STATS.tether.tractor.aim;
     case 'gustTell': return GUST_TELL;
     case 'geyserTell': return GEYSER_TELL;

@@ -1550,20 +1550,20 @@ export const GHOST = Object.freeze({ soft: 0.64, dark: 0.22 });
 /**
  * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool by each boss's weight (BOSS_DRAW) and
  * `looks` looks each: `work`, host and parts, and `pool`, for how long each lasts (see bossSeconds): its `soft` work (its shield and its parts, which never
- * harden, and what a prism's shards have), its `hull` that hardens with the kind's multiplier on it, `mul`, its knee and
- * free share, the `seals` its hull stops at, and the share of the fight it is `dark` in. A boss with forms (see boss.js BOSS_FORMS) is read in the one it flies at `s`.
+ * harden), its `hull` that hardens with the kind's multiplier on it, `mul`, its knee and free share, the `share` of the
+ * hull it has as one and the share `apart` in as many `ships`, each of which hardens by itself, the `seals` its hull stops at, and the share of the fight it is `dark` in. A boss with forms (see boss.js BOSS_FORMS) is read in the one it flies at `s`.
  */
 export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
   const pool = bossPool(s).map((role) => {
     const { class: cls, hull, shield, knee, free = FREE, parts: staged = {} } = bossStats(role, s), phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
-    const broken = phases.find((p) => p.shatters)?.at ?? 0; // its shards take the rest of its hull, and never harden
+    const apart = phases.find((p) => p.shatters)?.at ?? 0, ships = ROLE_STATS[role].shatter?.into.length ?? 1; // a Prism's three take the rest of its hull
     let parts = 0;
     for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role, null, null, 1, bossForm(role, s)?.fit), look).reduce((n, p) => n + soak(p.role, 1, kind, null, null, null, 1, staged[p.role]?.hull), 0) / looks;
     // An Arsenal's frames each tear a share of its hull off as they blow, some loaded and some not.
     const left = hull * (role === 'arsenal' ? 1 - (FRAMES * (TEAR.full + TEAR.empty)) / 2 : 1);
-    const whole = shield / layerMul(kind, 'shield') + left / mul, hard = ((1 - broken) * left) / mul;
+    const whole = shield / layerMul(kind, 'shield') + left / mul, hard = left / mul;
     const eased = role === 'ghost' ? 1 + (SOFT.times - 1) * GHOST.soft : 1, dark = role === 'ghost' ? GHOST.dark : 0;
-    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - broken, mul, knee: knee * eased, free: free * eased, dark, seals: phases.filter((p) => !p.shatters && p.fallen === undefined).length }; // a stage a fallen body makes seals no host
+    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - apart, apart, ships, mul, knee: knee * eased, free: free * eased, dark, seals: phases.filter((p) => !p.shatters && p.fallen === undefined).length }; // a stage a fallen body makes seals no host
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };
 }
@@ -1575,9 +1575,12 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
  * tears they leave (but an Arsenal's: see bossSoak), and every weapon but the gun.
  */
 export function bossSeconds(b, tough, dps) {
-  const fire = dps / (b.hull * tough), past = Math.max(0, fire - b.free); // shares of its full hull a second
-  const taken = (Math.min(fire, b.free) + (past * b.knee) / (b.knee + past)) * b.mul;
-  return ((b.soft * tough) / dps + b.share / taken + b.seals * SEAL_TIME) / (1 - b.dark);
+  const taken = (fire) => { // shares of a full hull a second
+    const past = Math.max(0, fire - b.free);
+    return (Math.min(fire, b.free) + (past * b.knee) / (b.knee + past)) * b.mul;
+  };
+  const fire = dps / (b.hull * tough), apart = b.apart > 0 ? (b.apart * b.ships) / taken(fire * b.ships) : 0; // one ship at a time, each an even share of the hull
+  return ((b.soft * tough) / dps + b.share / taken(fire) + apart + b.seals * SEAL_TIME) / (1 - b.dark);
 }
 
 /**

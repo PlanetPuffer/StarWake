@@ -25,14 +25,10 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
  */
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
-  prism: Object.freeze({ charge: 2, sweep: 4, track: 58, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
-  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 46, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });
 
 /** The Prism keeps its lance's mouth, 200 ahead of its middle, as far from you as it was when that stood 26 ahead of it: its range is that much more. */
 const LANCE_LONGER = 174;
-/** A prism's shard's lance pattern, its own and the same in every phase (see BEAMS.shard): as a boss's phase gives one. */
-export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
  * from the player. The carrier's: seconds between a bay's launches (in its second, the one its bays are open in; its
@@ -47,9 +43,11 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * Storm Fort's: its range is how far off it lets the player be before it drifts after them (stormfortfight.js). The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its acid
  * arrangements and between its bursts, and the part it
- * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
- * pattern, as the dreadnought's beam's; its range is how far off it hangs; in a phase that `shatters` it breaks into
- * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
+ * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: seconds
+ * from one thick lance to the next (`lance`) and between the two volleys of crystals in each gap (`second`), and, come
+ * apart, between the Splinter's volleys (`crystals`), the Lancer's lances (`thin`) and the shots the Guard sends on
+ * (`boost`); its range is how far off it hangs; in a phase that `shatters` it comes apart into three ships and joins
+ * again (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying,
  * seconds between its shrapnel spits (`spew`), between each saw's blades (`blade`) and between its jaws' slams (`slam`,
  * Infinity: shut, until its third); its range is how far off it closes to. The maelstrom's: how long its arms stay
@@ -78,9 +76,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 11, spores: 3, spit: 6, coil: true, fire: 1, range: 75 }),
   ]),
   prism: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 + LANCE_LONGER }),
-    Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 + LANCE_LONGER }),
-    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380 + LANCE_LONGER, shatters: true }),
+    Object.freeze({ at: 1, lance: 4.5, second: 1.4, fire: 1, range: 420 + LANCE_LONGER }),
+    Object.freeze({ at: 0.6, lance: 4, second: 1.3, crystals: 0.8, thin: 3, boost: 7, fire: 1, range: 400 + LANCE_LONGER, shatters: true }),
+    Object.freeze({ at: 0.3, lance: 3.5, second: 1.2, crystals: 0.7, thin: 2.5, boost: 6, fire: 1, range: 380 + LANCE_LONGER, shatters: true }),
   ]),
   ironmaw: Object.freeze([
     Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 5, slam: Infinity, fire: 1, range: 380 }),
@@ -280,7 +278,7 @@ export function hullBounds(ship, min, max) {
 /** A ship's maw (its plan's `maw`: where an intake pulls to, a spit leaves and jaws close) in the world, or its middle without one (into `out`). */
 export const mawOf = (ship, out) => (ship.plan.maw ? hullPoint(ship, out.fromArray(ship.plan.maw), out) : out.copy(ship.flight.position));
 
-/** A ship's beam emitter (its plan's `emitter`: a dreadnought's, a prism's) in the world (into `out`). */
+/** A ship's beam emitter (its plan's `emitter`: a dreadnought's, a prism's or one of its three's) in the world (into `out`). */
 export const emitterOf = (ship, out) => hullPoint(ship, out.fromArray(ship.plan.emitter), out);
 
 /** A world point in the ship's own frame (into `out`). */
@@ -351,7 +349,7 @@ export const riding = (e) => Boolean(e.mount) && !e.mount.free;
 
 /**
  * Whether a boss has a body to bump into, fly round, target and mark: not while it is in several (`split`), when its own
- * ship is out of the fight and its `bodies`, parts of it flying free, are its bodies: a shattered one's shards (see
+ * ship is out of the fight and its `bodies`, parts of it flying free, are its bodies: a shattered one's ships (see
  * shatter.js), or all along a boss whose role has `bodies` (see the world's embody).
  */
 export const bodily = (boss) => !boss.split;

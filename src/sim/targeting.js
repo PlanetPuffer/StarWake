@@ -24,6 +24,8 @@ const SEEN_FOR = 0.15, HIDDEN_FOR = 0.3;
 const LOOKS_A_STEP = 2;
 /** A part you hold gives way to a closed thing only once your aim has rested on that this long. */
 const REST = 0.25;
+/** A Prism's Guard before the ship you hold (see prismfight.js) takes the bracket only once it has been the nearer your aim, by TARGET_SWITCH, this long. */
+const COVERED_REST = 0.6;
 /** A look goes to a thing's middle, then to its outer face this share of its radius out. */
 const FACE = 0.7;
 /** Your wing counts a part facing away from it as this many times as far. */
@@ -77,7 +79,7 @@ export const sealed = (e) => e.dmg?.shield <= 0 && e.dmg.staying?.seal > 0;
  */
 export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, boltRadius, hitScale }) {
   const memory = new WeakMap(); // by ship: when it was looked at, whether it was seen, what hid it, and when last seen
-  let looks = 0, blocker = null, rest = null, restSince = 0, fell = null; // `fell`: the frame of launch doors that shut as you held it
+  let looks = 0, blocker = null, rest = null, restSince = 0, coverSince = null, fell = null; // `fell`: the frame of launch doors that shut as you held it
   const _from = new Vector3(), _to = new Vector3(), _at = new Vector3(), _end = new Vector3(), _mid = new Vector3(), _v = new Vector3();
   const near = [], cands = [], angles = [];
 
@@ -191,6 +193,11 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       if (d > TARGET_RANGE || d < 1e-6) continue;
       const a = aimDir.angleTo(_from);
       if (a >= TARGET_CONE * (e === was ? TARGET_KEEP : 1)) continue;
+      if (was && e.ai.covering && e.ai.cover === was) {
+        if (a >= aimDir.angleTo(_to.copy(was.flight.position).sub(pos)) * TARGET_SWITCH) coverSince = null;
+        else coverSince ??= sim.time;
+        if (coverSince === null || sim.time - coverSince < COVERED_REST) continue;
+      }
       const rule = closedBy(sim, e);
       if (rule === 'shut' && (ROLE_STATS[e.role].weak || e.role === 'veilmast')) continue; // the bow over a beam's core is only hull till it falls, and a folded mast
       if (rule === null && !targetable(e)) continue; // a capital's gun gone dark: nothing to say of it
