@@ -4,6 +4,26 @@
 Draw into the ship kit (`src/gen/shipkit/kit.js`): forward is -z, up is y. Moving parts are `k.move`, or separate
 `pieces` posed by a `pose(state, hinges)` (`scripts/studio/check.js` says what a model is).
 
+## The parts shelf
+Take a mechanism from here before drawing one (`docs/mockups/parts-shelf/contact.jpg`). Each says in its own comment
+what it takes.
+
+| Part | Call | From |
+|---|---|---|
+| Ram | `ram` (`shipkit/shelf.js`) | Switchblade |
+| Folding arm, hinged joint on joint | `foldingArm` (`shipkit/shelf.js`) | Grafter tender's crane |
+| Telescoping landing leg | `landingLeg` (`shipkit/shelf.js`) | Dropship |
+| Track pod | `trackPod` (`shipkit/shelf.js`) | Convoy trucks |
+| Lift engines, square and round | `squareLiftPod`, `roundLiftPod` (`shipkit/shelf.js`) | Dropship |
+| Capacitor bank | `capacitorBank` (`shipkit/shelf.js`) | Storm Fort |
+| Hinged launch doors, great hatch | `bank`, `hatch` (`warships/fittings.js`) | Arsenal |
+| Engine nozzle, and one in its seat | `k.bell`; `engine` (`shipkit/raiderparts.js`) | Every ship |
+| Hung cable | `cable` (`warships/ringwork.js`) | The warships |
+| Pipe run, buried cable | `run`, `cable` (`shipkit/groundparts.js`) | Ground works |
+
+A boss's own weapons are not parts: the Maelstrom's turret and the Storm Fort's coils and spear gun stay theirs.
+Moving drawing code onto the shelf must change nothing: `node tests/tools/samedrawing.mjs <checkout of main>`.
+
 ## Show it
 A design file needs only its models and a short list of scenes (`docs/mockups/studio-proof/design.js`):
 
