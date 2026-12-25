@@ -49,8 +49,8 @@ export function raiderLook(plan, palette, role) {
     /** How far its edge and its lamps have risen, `away` off. */
     risen: (away) => share(away, RISES),
     edge: (risen) => close + (off - close) * risen,
-    /** Its lamps, `act` its tell and `lit` the glow set on it (playership.js setGlow: 1 as built). */
-    lamps: (act, lit, risen) => (LAMP.rest + LAMP.tell * act + LAMP.lit * (lit - 1)) * (1 + LAMP.far * risen),
+    /** Its lamps, `act` its tell and `lit` the glow set on it (playership.js setGlow: 1 as built, 0 out). */
+    lamps: (act, lit, risen) => (LAMP.rest + LAMP.tell * act + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + LAMP.far * risen),
     /** How far its engines' glow has grown, `away` off. */
     glows: (away) => share(away, GLOWS),
   };

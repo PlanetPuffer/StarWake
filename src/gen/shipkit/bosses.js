@@ -32,7 +32,7 @@ function ringfort(k) {
       k.move([0, y, 0], (s) => ({ turn: [up * t(s).pitch, 0, 0], slide: [0, 0, 1.6 * t(s).kick] }), () => {
         k.box([2.6, 3.4, 5], [0, y, -3.6], { both: false, paint: 'dark', cut: 0.5 });
         k.drum([0, y], [[-14.9, 0.001, 0.001, 'soot'], [-14.9, 1.0, 1.0, 'soot'], [-15.4, 1.0, 1.0, 'soot'], [-15.4, 1.75, 1.75, 'dark'], [-13.4, 1.75, 1.75, 'metal'], [-13.3, 1.2, 1.2, 'metal'], [-8.6, 1.35, 1.35, 'accent'], [-7.8, 1.35, 1.35, 'dark'], [-5, 1.6, 1.6]], { seg: 14, both: false });
-        k.move([0, y, 0], (s) => ({ slide: [0, 0, 0.7 * (1 - t(s).load)] }), () => k.drum([0, y], [[-15.2, 0.001, 0.001, 'lamp'], [-15.2, 0.95, 0.95, 'lamp'], [-15.0, 0.95, 0.95]], { seg: 10, both: false }), { far: true }); // the shell that lights its muzzle as it is about to fire
+        k.move([0, y, 0], (s) => ({ slide: [0, 0, -9.6 * t(s).load] }), () => k.drum([0, y], [[-3.6, 1.2, 1.2, 'lamp'], [-3.6, 2.1, 2.1, 'lamp'], [-2.2, 1.3, 1.3]], { seg: 10, both: false }), { far: true }); // a lit collar, out of sight in the house, that runs up the barrel as it is about to fire
       }, { far: true });
     }, { far: true });
   }

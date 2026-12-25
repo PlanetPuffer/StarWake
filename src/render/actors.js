@@ -194,7 +194,7 @@ const LOOKS = {
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
-  ringfort(ship, mesh) { // the firing cap's shell runs up its barrel, lit, before it goes (its belt's shutters: raidertells.js)
+  ringfort(ship, mesh) { // the firing cap's lit collar runs up its barrel before its shell goes (its belt's shutters: raidertells.js)
     ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === ship.ai.cap ? cannonGlow(ship) : 0));
   },
   pylon(ship, mesh, t) {

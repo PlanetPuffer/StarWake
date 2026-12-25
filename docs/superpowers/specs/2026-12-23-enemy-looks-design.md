@@ -351,7 +351,10 @@ What differs from the design:
 - **A turret or a vent shared with other ships** is drawn as the boss's by the ship it is mounted on (`HOSTED`).
 - **Hard fire shows in the joints of the plates** (`kitship.js` `uBrace`): they glow as the hull hardens and go white as it is sealed. The old drawing had its own heated material; that is gone.
 - **Its left guns are not mirrored**: they are drawn where the sim turns them.
-- **The shapes are built when the boss is announced**, four seconds before it comes, not in the jump.
+- **The shapes are built when the boss is announced**, four seconds before it comes, not in the jump: the drawing is not told of a sector's boss sooner. The longest frame of
+  its coming is 14 to 19 ms of the page's own work, from 45 to 61.
+- **A siege gun about to fire runs a lit collar up its barrel**, seen from any side; the drawing had a light inside its mouth.
+- **The jaws, engine bells, grapples and railgun stand out of the Ironmaw's hit boxes**, by up to 21 of its 120, and shots pass through them there, as in the approved drawing and as through today's bells and barrel.
 - **The plans keep their parts**, not drawn any more: they size and shape what is hit.
 - **The Ironmaw's furnace burns hotter as it is hurt**, by `heat`.
 - **They tear as the other kit ships do** when hurt (the ship looks design, "Step 6"), each part in three places; a part with no paint, such as a gear, on its bare metal (`spots.js`).

@@ -11,6 +11,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
 import { BOSS_PARTS } from '../src/gen/shipkit/bosses.js';
+import { SLOTS } from '../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { CORE_FLAK, FORT_TELL, ROLE_STATS } from '../src/sim/ai.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
@@ -80,6 +81,7 @@ test('what is drawn of each part stands where the sim hits it, at every look, an
     });
     if (p.role !== role) assert.ok(out.most <= OUT[p.role] * r, `${role} ${seed}: its ${p.role} drawn ${out.most.toFixed(1)} past where it is hit, ${r.toFixed(1)} wide`);
     else { // the hull: its bulk in its boxes (its engines, jaws, grapples and guns stand out of them), drawn to their very ends
+      assert.ok(out.most < 0.35 * r, `${role} ${seed}: drawn ${out.most.toFixed(1)} past where it is hit`);
       assert.ok(out.inside / out.all > 0.4, `${role} ${seed}: ${(out.inside / out.all).toFixed(2)} of it inside its boxes`);
       for (const k of ['x', 'y', 'z']) assert.ok(box.max[k] >= ship.hull.max[k] - 0.03 * r && box.min[k] <= ship.hull.min[k] + 0.03 * r, `${role} ${seed}: hit along ${k} from ${ship.hull.min[k].toFixed(1)} to ${ship.hull.max[k].toFixed(1)}, drawn ${box.min[k].toFixed(1)} to ${box.max[k].toFixed(1)}`);
     }
@@ -188,6 +190,27 @@ test('in the game its shutters part and its lamps light before a pulse, and the 
   actors.dispose();
 });
 
+test('a siege gun’s light is out of sight in its house until it is about to fire, then runs up outside its barrel to the mouth', () => {
+  const { plan } = partsOf('ringfort', 1)[0], built = get(specOf(plan), true), { slot } = built.geometry.attributes, moves = createMoves(built.parts), v = new THREE.Vector3();
+  const { position, part } = built.geometry.attributes, scale = kitScale(plan);
+  /** How far ahead of its pivot cap 0's light reaches with its shell `load` of the way, and how far off its barrel's line. */
+  const light = (load) => {
+    const out = { ahead: -Infinity, off: 0 }, y = plan.pivots[0].at[1] ?? plan.pivots[0].at.y;
+    moves.set({ ...restState(), turrets: [0, 1, 2, 3].map(() => ({ yaw: 0, pitch: 0, kick: 0, load })) });
+    for (let i = 0; i < slot.count; i++) {
+      if (SLOTS[slot.getX(i)] !== 'lamp' || part.getX(i) < 0) continue;
+      carried(moves.uniforms, v.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(scale);
+      if (Math.sign(v.y) !== Math.sign(y) || Math.abs(v.y - y) > 4 || Math.abs(v.x) > 4) continue;
+      out.ahead = Math.max(out.ahead, -v.z);
+      out.off = Math.max(out.off, Math.hypot(v.x, v.y - y));
+    }
+    return out;
+  };
+  assert.ok(light(0).ahead < 5 * scale, `${light(0).ahead} ahead at rest`);
+  assert.ok(light(1).ahead > 12 * scale, `${light(1).ahead} ahead as it fires`);
+  assert.ok(light(1).off > 1.75 * scale, 'inside its barrel');
+});
+
 test('in the game a saw’s lamps go out while it is jammed, a bank lights in its turn, and the Ironmaw’s furnace burns hotter as it is hurt', () => {
   const { boss, actors, frame, dials } = met('ironmaw'), saw = boss.parts.find((p) => p.role === 'saw'), bank = boss.parts.find((p) => p.role === 'capacitor');
   frame(1);
@@ -197,7 +220,8 @@ test('in the game a saw’s lamps go out while it is jammed, a bank lights in it
   Object.assign(boss.ai.charge, { mode: 'lock', charge: 1 });
   frame(1);
   frame(1);
-  assert.ok(dials(saw).uLamp.value < 0.6 * calm, 'its lamps still lit');
+  assert.ok(calm > 0.5);
+  assert.equal(dials(saw).uLamp.value, 0, 'its lamps still lit');
   assert.ok(dials(boss).uVein.value > cold + 0.4, 'its furnace no hotter');
   assert.ok(dials(bank).uLamp.value > 2 * dark, 'its bank dark');
   actors.dispose();
