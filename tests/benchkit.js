@@ -11,6 +11,8 @@ import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { alarmed } from './capitalkit.js';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
+import { emitterOf } from '../src/sim/boss.js';
+import { segmentSphereHit } from '../src/sim/collision.js';
 import { broadside } from '../src/sim/capital.js';
 import { BROADSIDE_DAMAGE, CAPITAL_HULL } from '../src/sim/capitalfight.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
@@ -27,10 +29,16 @@ export const BENCH_SECTOR = 12;
 /** The bosses today's sectors can end in. */
 export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
 /**
- * Today's busiest boss sector by its step time (bench/step.mjs, measured as the capital ships' PR 1 was built: the
- * prism's, about 0.17 ms a step, ahead of the Ironmaw's 0.11 to 0.15). The budget is held against it.
+ * The busiest boss sector by its step time (bench/step.mjs), when the budgets were set against it: the prism's, about
+ * 0.17 ms a step while its lance swept. The budgets are held against that fight still: see yardstick.
  */
 export const BUSIEST_BOSS = 'prism';
+const UP = new Vector3(0, 1, 0);
+/**
+ * The work of the swept lance the prism had then: beams this long, each traced every step to the first rock on it. It had
+ * three; two and what its new fight does come to a little under what it cost (0.18 ms a step against 0.20), so no budget is looser.
+ */
+const OLD_LANCE = Object.freeze({ beams: 2, range: 1200, fan: (4 * Math.PI) / 180 });
 
 /**
  * A belt sector `BENCH_SECTOR` of `seed` ending in `boss`, taken to its boss's fight: its waves skipped, its boss
@@ -54,6 +62,26 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }
+  return sim;
+}
+
+/**
+ * What the budgets are held against: BUSIEST_BOSS's fight with the work of the lance it had when they were set. Its fight
+ * without that lance steps in under half the time, and a budget is a time: were it held against the fight as it is now, every
+ * sector's budget would have halved with nothing in it any slower.
+ */
+export function yardstick() {
+  const sim = bossFight(BUSIEST_BOSS), from = new Vector3(), to = new Vector3(), at = new Vector3(), near = [];
+  sim.benchPilot = (s) => {
+    emitterOf(s.boss, from);
+    for (let i = s.lines.length; i < OLD_LANCE.beams; i++) { // (a line of its own now is one of them)
+      to.set(0, 0, -1).applyQuaternion(s.boss.flight.quaternion).applyAxisAngle(UP, (i - 1) * OLD_LANCE.fan).multiplyScalar(OLD_LANCE.range).add(from);
+      near.length = 0;
+      s.obstacleGrid.query(at.copy(from).add(to).multiplyScalar(0.5), OLD_LANCE.range / 2, near);
+      for (const rock of near) if (rock.alive) segmentSphereHit(from, to, rock.pos, rock.radius);
+    }
+    return pilot(s);
+  };
   return sim;
 }
 
