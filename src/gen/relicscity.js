@@ -1,10 +1,85 @@
-// The city's landmarks drawn with the ship kit (docs/superpowers/specs/2026-12-24-planet-fights-design.md, section 4): a great open
-// bowl and a split tower, lit in a few long lines and nobody in either. They stand on the city's own streets (ON_STREETS). Drawn
-// in gen/shipkit/relicscity.js.
+// The city's landmarks drawn with the ship kit (docs/superpowers/specs/2026-12-24-planet-fights-design.md, section 4): the arcology,
+// a great tower a town lives in and the tallest thing in the city, a great open bowl and a split tower, lit in a few lines and nobody
+// to be seen in any. They stand on the city's own streets (ON_STREETS). Drawn in gen/shipkit/relicscity.js.
 import { SINK, TAU, UNIT, about, ball, between, box, euler, layer, onRing, rod, round } from './relickit.js';
 
-/** Where each stands on the streets: the bowl over a crossing, on the four blocks round it; the tower in the middle of a block, off its avenues. */
-export const ON_STREETS = Object.freeze({ bowl: 'crossing', split: 'block' });
+/** Where each stands on the streets: the bowl over a crossing, on the four blocks round it; the towers in the middle of a block, off its avenues. */
+export const ON_STREETS = Object.freeze({ arcology: 'block', bowl: 'crossing', split: 'block' });
+
+// ---------- the arcology ----------
+
+/**
+ * The arcology: a podium ([height, how far out]), three tiers [from, to, how far out] each with a deck at its head `[height, how
+ * far out]`, four great buttresses up its corners (`fin`: [how far out, height] up the outer edge), a ring of dwellings on four
+ * spokes, decks to land on, a lantern and a mast. `pods` [angle, height, tier's radius]: rooms built out from its flanks.
+ */
+export const ARC = {
+  podium: [[-2, 5.75], [1.4, 5.75], [1.4, 5.3], [3, 5.3]],
+  tiers: [[3, 13, 4.2], [13, 23, 3.25], [23, 30, 2.3]],
+  decks: [[13, 4.85], [23, 3.85], [30, 2.95]],
+  fin: [[5.6, 1], [5.55, 4], [5.0, 8], [4.3, 13], [3.9, 17], [3.45, 20]], finIn: 2.9, thick: 0.6,
+  ring: { y: 17.4, r: 5.25, wide: 0.45, high: 0.55 },
+  pads: [[Math.PI / 2, 23], [-Math.PI / 2, 23]], pad: { out: 4.65, r: 1.15 },
+  crown: { from: 30, to: 34.6, core: 1.35, blades: 8, out: 2.45 },
+  mast: [34.6, 39],
+  pods: [[0, 4.6, 4.2], [0.3, 6.9, 4.2], [-0.25, 9.6, 4.2], [Math.PI, 5.5, 4.2], [Math.PI + 0.28, 8.3, 4.2], [Math.PI - 0.3, 10.9, 4.2],
+    [Math.PI / 2, 4.4, 4.2], [Math.PI / 2 + 0.2, 10.2, 4.2], [-Math.PI / 2, 7.4, 4.2], [-Math.PI / 2 - 0.22, 4.8, 4.2],
+    [0.25, 15.2, 3.25], [Math.PI + 0.2, 20.4, 3.25], [Math.PI / 2 - 0.2, 20, 3.25], [-Math.PI / 2 + 0.24, 14.8, 3.25],
+    [0, 25.6, 2.3], [Math.PI - 0.1, 27.4, 2.3]],
+};
+export const FINS = round(4, Math.PI / 4), SPOKES = round(4);
+
+/** Balls in a wall `R` out, from `y0` to `y1`, each reaching a little proud of it. */
+function walledRing(y0, y1, R, b = 1) {
+  const out = [], rows = Math.max(1, Math.ceil((y1 - y0) / 1.2));
+  for (let i = 0; i <= rows; i++) {
+    const y = y0 + 0.45 + ((y1 - y0 - 0.9) * i) / rows;
+    for (const a of round(Math.ceil((TAU * R) / 1.2), i * 0.4)) out.push(ball(onRing(a, R - b + 0.15, y), b));
+  }
+  return out;
+}
+/** Balls under a deck at height `y` from `r0` out to `r1`. */
+function deck(y, r0, r1) {
+  const out = [];
+  for (let r = r1 - 0.55; r > r0 - 0.5; r -= 0.95) for (const a of round(Math.ceil((TAU * r) / 1.05), r)) out.push(ball(onRing(a, r, y - 0.52), 0.66));
+  return out;
+}
+
+const arcology = (() => {
+  const out = [];
+  const [[y0, r0], [y1], [, r2], [y3]] = ARC.podium;
+  out.push(...walledRing(y0 + 0.6, y1, r0), ...walledRing(y1 - 0.3, y3, r2), ...deck(y1, r2, r0), ...deck(y3, ARC.tiers[0][2], r2));
+  // Each tier's wall, and its heart: balls up the middle, ending at the tier's head and foot.
+  for (const [from, to, R] of ARC.tiers) {
+    out.push(...walledRing(from, to, R));
+    // They reach a little into the tier above and the one under, or the podium, so that no pinch is left between.
+    const q = R - 0.9, low = from + q - 1.2, high = to - q + 0.9, n = Math.max(1, Math.ceil((high - low) / 1.1));
+    for (let i = 0; i <= n; i++) out.push(ball([0, low + ((high - low) * i) / n, 0], q));
+  }
+  out.push(ball([0, 3, 0], 3.2), ball([0, 0.4, 0], 2.6), ...round(7).map((a) => ball(onRing(a, 2.6, 0.4), 2.5))); // the podium's
+  ARC.decks.forEach(([y, r], i) => out.push(...deck(y, ARC.tiers[i + 1]?.[2] ?? 0.4, r)));
+  for (const a of FINS) {
+    // Rods laid from inside the tower out to the buttress's edge, close enough that nothing passes between.
+    for (let y = ARC.fin[0][1] + 0.3; y < ARC.fin.at(-1)[1]; y += 0.62) {
+      const edge = between(ARC.fin.map(([r, h]) => [h, r]), y)[0];
+      out.push(rod(onRing(a, ARC.finIn, y), onRing(a, edge - 0.25, y), 0.45));
+    }
+  }
+  const { y, r, wide, high } = ARC.ring;
+  for (const dy of [-high / 2, high / 2]) for (const a of round(Math.ceil((TAU * r) / 0.75), dy)) out.push(ball(onRing(a, r, y + dy), wide + 0.1));
+  for (const a of SPOKES) out.push(rod(onRing(a, 3, y), onRing(a, r, y), 0.32));
+  for (const [a, h] of ARC.pads) {
+    const c = onRing(a, ARC.pad.out, h - 0.2);
+    out.push(rod(onRing(a, 2.8, h - 0.25), c, 0.28), ball([c[0], h - 0.55, c[2]], 0.65));
+    for (const q of round(8)) out.push(ball([c[0] + Math.cos(q) * (ARC.pad.r - 0.4), h - 0.3, c[2] + Math.sin(q) * (ARC.pad.r - 0.4)], 0.45));
+  }
+  const { from, to, core, blades, out: far } = ARC.crown;
+  out.push(...walledRing(from, to - 1.2, core, 0.8), ...deck(to - 1.2, 0.3, core), ball([0, to - 0.9, 0], 0.8));
+  for (const a of round(blades, TAU / blades / 2)) for (const [p, q] of [[[far, from], [far + 0.15, to - 2]], [[far + 0.15, to - 2], [far - 0.55, to]]]) out.push(rod(onRing(a, p[0] - 0.2, p[1]), onRing(a, q[0] - 0.2, q[1]), 0.34));
+  out.push(rod([0, to - 0.6, 0], [0, ARC.mast[1], 0], 0.32, 0.3));
+  for (const [a, h, R] of ARC.pods) out.push(box(onRing(a, R + 0.12, h), [0.34, 0.45, 0.68], { turn: about.y(-a) }));
+  return out;
+})();
 
 // ---------- the bowl ----------
 
@@ -74,7 +149,7 @@ const split = (() => {
   return out;
 })();
 
-export const CITY = { bowl, split };
+export const CITY = { arcology, bowl, split };
 const lay = layer(CITY);
 
 // ---------- the landmarks ----------
@@ -86,6 +161,13 @@ function groundUnder(floor, rings) {
 }
 
 export const CITY_RELICS = {
+  /** The arcology, square to the streets in one block. */
+  arcology(r, { P, floor, leg, face }) {
+    const [low, high] = groundUnder(floor, [30, 57]), y = high + 1;
+    if (y - low > 20 - SINK) return null;
+    const pieces = [{ shape: 'arcology', at: P(0, y, 0), turn: face(euler(0)) }];
+    return { pieces, legs: round(4).map((a) => leg(Math.cos(a) * 48, Math.sin(a) * 48)), lay: () => lay(pieces), about: 58 };
+  },
   /** A great open bowl over four blocks, low in front and high behind, a roof over its high side. */
   bowl(r, { P, floor, leg, face }) {
     const [low, high] = groundUnder(floor, [25, 52, 80, 105]), y = high + 2;

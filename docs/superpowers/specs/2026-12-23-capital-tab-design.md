@@ -432,7 +432,35 @@ often the ship comes is as built for everyone. **A save that bought engine level
   damage, and `tests/squadbands.js` holds with them, unchanged.
 - **In the tab** the ship is shown with what it puts out, on the side seen. A part broken puts out nothing.
 
-@MEASURED@
+**Measured** (sector 8, the same battles as built and with all eight improvements, no orders; 576 battles a figure for the average
+pilot, 288 for the weak one. Chance alone moves a figure by about 3 points, and 4 for the weak pilot)
+
+| Battles won | Compact, as built | Improved | | Hegemony, as built | Improved | |
+|---|---|---|---|---|---|---|
+| Average pilot | 68.2% | 72.4% | +4.2 | 44.4% | 49.5% | +5.0 |
+| Weak pilot | 42.7% | 45.8% | +3.1 | 18.8% | 13.5% | −5.2, chance: its margin grew |
+| **With two orders** (elite, veteran; 192 battles, the defences and engines only): average | 79.2% | 87.5% | +8.3 | 72.4% | 76.0% | +3.6 |
+| …weak | 55.2% | 61.5% | +6.3 | 29.2% | 29.7% | +0.5 |
+
+- **About 2 points more on average without orders, 5 with two.** The margin, the steadier measure, grows by 0.03 of a hull bar
+  on average either way: with orders more battles are close ones. Two of the cells with orders are over 5, by no more than chance.
+- **There is no room for more.** The Hegemony's average pilot is at the 5 points allowed. What is added next has to be paid for by
+  cutting something here; the platforms' fire first.
+- **Each alone**, without orders, measured before the last cuts (288 battles a cell; Compact and Hegemony, average, then weak):
+
+| | Average | Weak | Margin |
+|---|---|---|---|
+| Plates | −3.1, +2.8 | 0, 0 | +0.007 |
+| Plates and platforms, these firing four times as often as built | +6.2, +3.8 | +5.2, +1.7 | +0.032 |
+| Engines, both (decoys three times, some spent on ships after the cruiser) | −1.0, 0 | −1.4, +0.7 | +0.012 |
+| Bays and decks, both | −1.0, −3.5 | −0.3, −1.0 | 0 |
+
+- **What was cut to get there**: the plates from 75 to 50, the platforms' bolts from 2 to 1 and to a quarter as many, the tenth to a
+  twentieth, the decoys from three throws to two. With the first numbers the four together were worth about 11 points.
+- **Decoys** are worth too little to measure for either navy. The Compact's cruiser already burns the missiles, and breakers and
+  raiders go for the cruiser first.
+- **Nobody flying, everything bought** (three orders and three repairs as well): mean margin +0.056 and +0.127, limit 0.25; no battle under
+  6.7 minutes.
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 5,000 and 10,000 feel fair; a real
 screen reader.

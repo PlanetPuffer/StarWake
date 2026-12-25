@@ -285,7 +285,7 @@ test("the Elite badge shows on a kit role's entry once one of its elites is down
 test('the Found line names where elites join a kit role', () => {
   assert.match(foundLine(encounterFacts('strafer')), / · Elites from sector 4$/);
   assert.doesNotMatch(foundLine(encounterFacts('jelly')), /Elites/);
-  assert.equal(foundLine(encounterFacts('carrier')), 'The boss of about half the sectors from 1; the route card says which');
+  assert.equal(foundLine(encounterFacts('carrier')), 'The boss of some of the sectors from 1; the route card says which');
   assert.equal(foundLine(encounterFacts('jelly')), 'From sector 2: Star corona · Nebula · Bloom incursions from sector 3');
 });
 

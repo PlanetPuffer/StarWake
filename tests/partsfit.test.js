@@ -30,8 +30,8 @@ function seated(role, look, spin = 0) {
   return { host, ships };
 }
 
-const HOSTS = [...Object.keys(CAPITAL_PLANS), 'carrier', 'dreadnought', 'ringfort', 'maelstrom'];
-const SMALL = new Set(['pdturret', 'terracegun', 'bay', 'engine', 'emitter', 'firenode', 'coolant', 'turret', 'broadside', 'hangar', 'vent', 'pylon', 'clamp']);
+const HOSTS = [...Object.keys(CAPITAL_PLANS), 'carrier', 'dreadnought', 'arsenal', 'ringfort', 'maelstrom'];
+const SMALL = new Set(['pdturret', 'terracegun', 'bay', 'engine', 'emitter', 'firenode', 'coolant', 'turret', 'broadside', 'hangar', 'vent', 'pylon', 'clamp', 'hatch', 'rockets']);
 
 for (const role of HOSTS) {
   test(`${role}: no part's hit sphere reaches another's`, () => {

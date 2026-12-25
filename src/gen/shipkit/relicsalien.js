@@ -1,8 +1,10 @@
-// The alien world's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's, but grown: each part is a hull
-// drawn straight and bent onto its line, ribbed and lobed, in paints that render/relics.js gives no panels.
+// The alien world's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's. What grew of them (the shell,
+// the stalk, and what has taken the old ship) is a hull drawn straight and bent onto its line, or lumps and vines, in paints that
+// render/relics.js gives no panels.
 // gen/relicsalien.js says where each stands and what it is solid with: whatever is drawn here has its solid there.
 import { bent } from '../relickit.js';
-import { BELL, BELLS, GONE, HORNS, LEAVES, MOUTH, RIBS, ROOT, ROUND, SEPTA, SHELL, STALK, coil, crook, hornOf, isGone, lobed, outward, ribAt, stalkAt, stemAt, tubeAt, wallOf } from '../relicsalien.js';
+import * as THREE from 'three';
+import { BELL, BELLS, BLISTERS, GONE, HORNS, LEAVES, MOUND, MOUTH, OLD, RIBS, ROOT, ROOTS, ROUND, SECTION, SEPTA, SHELL, STALK, VINES, coil, crook, gunAt, hornOf, isGone, lobed, outward, ribAt, skinOf, stalkAt, stemAt, tubeAt, wallOf } from '../relicsalien.js';
 
 const TAU = Math.PI * 2;
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -10,7 +12,80 @@ const mirrored = (map) => ([x, y, z]) => map([-x, y, z]); // the same shape seen
 /** A drum about Z in the way of what is drawn: `rows` [along, how far out, paint]. */
 const ringed = (k, rows, seg) => k.drum([0, 0], rows.map(([z, r, paint]) => [z, r, r, paint]), { both: false, seg });
 
+/** A swelling: a ball of growth, puckered inward so it is never a smooth bead. */
+function lump(k, at, r, paint, detail = 2) {
+  const g = new THREE.IcosahedronGeometry(r, detail), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i) / r, p.getY(i) / r, p.getZ(i) / r], q = 0.92 + 0.08 * Math.sin(5.1 * x + at[0]) * Math.sin(4.3 * y + at[1]) * Math.sin(4.7 * z + at[2]) - 0.05 * Math.max(0, Math.sin(9 * (x + y - z)));
+    p.setXYZ(i, x * r * q, y * r * q, z * r * q);
+  }
+  k.other(g.translate(...at), paint);
+}
+/** A thick stem through `pts` ([point, how thick]), a knuckle where it bends. */
+function vine(k, pts, paint, seg = 9) {
+  for (let i = 1; i < pts.length; i++) k.rod(pts[i - 1][0], pts[i][0], pts[i - 1][1], { r1: pts[i][1], seg, paint });
+  for (let i = 4; i < pts.length - 1; i += 5) lump(k, pts[i][0], pts[i][1] * 1.04, 'bar', 1);
+}
+
 export const ALIEN_SHAPES = {
+  /**
+   * An old warship, plainly one: a long armoured hull, a pod on a pylon either side, a stepped bridge with its mast, three
+   * great engines, gun turrets, a flank torn open to its frames. Over her the growth: vines wound round, swellings on the plating.
+   */
+  oldship(k) {
+    const hullOf = (rows, x, y, paint, o = {}) => k.hull(rows.map(([z, w, t, b]) => [z, w, t, b, x, y]), { section: SECTION, paint, ends: ['dark', 'dark'], ...o });
+    const h = hullOf(OLD.hull, 0, 0, (z, s) => (Math.abs(s) > 4 ? 'accent' : Math.abs(s) > 3 ? 'dark' : 'body'), { cuts: [-9, -4.8, -0.8, 5] });
+    // Plates lapped over her, a shade apart, and the dark gaps where some are gone.
+    for (let z = -11, i = 0; z < 11; z += 2.5, i++) {
+      k.plate(h, [z, z + 2.1], [0.2, 2], { rise: 0.09, lift: 0.14, paint: i % 3 === 1 ? 'patch' : 'body' });
+      if (i % 4 !== 2) k.plate(h, [z + 0.3, z + 2.3], [-2.4, -0.3], { rise: 0.08, paint: i % 3 === 0 ? 'patch' : 'body' });
+    }
+    k.plate(h, [-5.2, -0.6], [1.3, 3.1], { rise: 0.03, paint: 'soot' }); // torn open…
+    for (const z of OLD.ribs) for (const s of [1.5, 2.6]) k.rod(skinOf(OLD.hull, z, s, -0.1), skinOf(OLD.hull, z, s + 0.8, 0.75), 0.16, { r1: 0.07, seg: 6, paint: 'metal' }); // …to her frames
+    // Rows of dead ports down each flank, her belt's strake and a stripe across her bow.
+    for (let z = -8; z < 12.5; z += 1.1) for (const side of [-1, 1]) k.box([0.08, 0.2, 0.55], skinOf(OLD.hull, z, side * 3.5, 0.02), { paint: 'soot', both: false, cut: 0 });
+    k.plate(h, [-10.4, -9.2], [0, 3], { rise: 0.05, paint: 'accent', both: true });
+    for (const side of [-1, 1]) {
+      const x = side * OLD.pod.out;
+      const p = hullOf(OLD.pod.rows, x, OLD.pod.y, (z, s) => (Math.abs(s) > 3 ? 'dark' : z > 2.5 && z < 4 ? 'accent' : 'patch'));
+      k.plate(p, [5, 11], [0, 2], { rise: 0.07, paint: 'body', both: false });
+      for (const z of OLD.pylons) k.box([OLD.pod.out - 3, 0.5, 1.7], [side * (2.6 + (OLD.pod.out - 3) / 2), OLD.pod.y + 0.1, z], { paint: 'dark', both: false, nose: [1, 1] });
+      k.bell([x, OLD.pod.y, 13.7], 0.62, 0.62, { both: false, still: true, seg: 16 });
+    }
+    // The bridge: three steps of house, a band of windows in the top two, the mast and its yards.
+    OLD.house.forEach(([c, half], i) => {
+      k.box(half.map((v) => v * 2), c, { paint: i === 2 ? 'patch' : 'body', both: false });
+      if (i) k.box([half[0] * 2 + 0.04, 0.24, half[2] * 2 - 0.5], [c[0], c[1] + 0.08, c[2]], { paint: 'soot', both: false, cut: 0 });
+    });
+    k.box([1.1, 0.2, 1.2], [0, 5.25, 9.4], { paint: 'accent', both: false });
+    k.rod(...OLD.mast, 0.2, { r1: 0.08, seg: 8, paint: 'metal' });
+    k.rod([-1.6, 6.6, 9.9], [1.6, 6.6, 9.9], 0.1, { seg: 6, paint: 'metal' });
+    k.rod([-0.9, 7.5, 10.05], [0.9, 7.5, 10.05], 0.07, { seg: 6, paint: 'metal' });
+    // Three great bells across her stern.
+    for (const [x, y, r] of OLD.bells) k.bell([x, y, OLD.stern + r * 0.9], r, r, { both: false, still: true, long: 1.3 });
+    for (const g of OLD.guns) {
+      const [x, y, z] = gunAt(g);
+      k.drum([x, 0], [[y - 0.1, 0.7, 0.7, 'dark'], [y + 0.25, 0.68, 0.68, 'body'], [y + 0.75, 0.46, 0.46, 'patch'], [y + 0.85, 0.001, 0.001, 'patch']], { both: false, seg: 14, stand: [0, z] });
+      for (const dx of [-0.25, 0.25]) k.rod([x + dx, y + 0.55, z - 0.3], [x + dx, y + 0.55, z - 2.1], 0.11, { seg: 8, paint: 'metal' });
+    }
+    // The growth on her.
+    VINES.forEach((v, i) => vine(k, v, i === 1 || i > 3 ? 'bar' : 'flesh', i > 2 ? 6 : 9));
+    for (const [i, v] of VINES.slice(0, 3).entries()) for (let j = 2; j < v.length - 1; j += 3) { // suckers, pale, along each
+      const [p, t] = v[j], out = Math.hypot(p[0], p[1]) || 1;
+      lump(k, [p[0] * (1 + t * 0.62 / out), p[1] * (1 + t * 0.62 / out), p[2]], t * (i ? 0.34 : 0.42), 'vein', 1);
+    }
+    for (const { at, r, pale } of BLISTERS) lump(k, at, r, pale ? 'vein' : 'flesh');
+  },
+
+  /** What grew from the ground: thick roots up to her and the mound closed over her bow, knobbed. */
+  overgrowth(k) {
+    ROOTS.forEach((root, i) => vine(k, root, i % 3 === 1 ? 'bar' : 'flesh', 10));
+    MOUND.forEach(([at, r], i) => {
+      lump(k, at, r, i % 3 === 2 ? 'bar' : 'flesh');
+      for (let j = 0; j < 5; j++) { const a = i * 1.7 + j * 1.26, up = 0.45 + 0.1 * (j % 3); lump(k, [at[0] + Math.cos(a) * r * Math.cos(up) * 0.86, at[1] + r * Math.sin(up) * 0.86, at[2] + Math.sin(a) * r * Math.cos(up) * 0.86], r * (j % 2 ? 0.14 : 0.17), j % 4 === 3 ? 'vein' : 'bar', 1); }
+    });
+  },
+
   /** The shell: a coiled tube in sharp ribs, banded, horned along its shoulders, its lip rolled out; along the top its wall is gone and its chambers stand open. */
   shell(k) {
     const keys = [], at = (s, amp) => { const r = tubeAt(s) * amp; return [s, r, r, r, 0, 0]; };

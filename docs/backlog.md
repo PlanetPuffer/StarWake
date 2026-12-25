@@ -2174,9 +2174,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Bought orders take a flying pilot over the battle's limits** (the figures: the cruisers design, "Two orders a battle").
   `tests/battlemodel.test.js` holds battles without orders only.
-- **The orders' price floor no longer holds for what a battle takes.** The hangar command design's §4.3 asks at least half of
-  what the battle pays for the orders bought. Two as built, the cheapest with the bombers, come to 0.52 at sector 8 and 0.35
-  at 16, at the highest rank's discount. `tests/battleorders.test.js` still sums the prices of three and four.
 - An improved ship has 21 to 23% more triangles at low quality, and 1.31 times the hull's vertices (`tests/capitallook.test.js` allows
   1.4): its landing decks could be plainer there. What it puts out is drawn as finely on Low as on High (`capitalguards.js`).
 - `sector.battle.repairs` (`battlerepairs.js` `terms`: the first repair's price, the hull a part comes back with) is set by nothing in
@@ -2213,6 +2210,13 @@ it), and add new deferred findings here in the PR that defers them.
   gunned pilot's 0.9 in the model. It takes four cannons before any other gun; the bands are held with the best mixed set.
 - **No tool flies the Grafter in a capital raid**, so how often a capital's turrets are torn, and what it does to the raid's
   length, is not measured (`tests/tools/raid.mjs` flies unaligned ships).
+
+## The Arsenal (arsenal-two)
+
+- Step its doors in the fight (`launchEnemyMissiles`, `tearHull` in `world.js`): until then its frames are shut and its fight is its turrets.
+- §6's bracket: pointing at a shut frame should fall back to the hull. Today it says SHUT, as a Carrier's shut bay does.
+- Its stages have no words on the bar until they do what the words say (`TORPEDOES LOADED`, `DOORS JAMMED OPEN`).
+- No gun of its bears on you astern and above: the bridge stands before the one on its deck.
 
 ## The Switchblade (switchblade-two)
 

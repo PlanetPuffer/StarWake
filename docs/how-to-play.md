@@ -43,7 +43,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   first; then its two hangar bays open, launch fighters and armour it in their
   turn) or the
   **dreadnought** (its great guns fire a whole side at once: turn as their
-  barrels stop; armour slabs guard it first, then the missile racks on its
+  barrels stop, and turn hard, for the last shell of each broadside is flak that
+  bursts beside what it passes; armour slabs guard it first, then the missile racks on its
   spine; last, its bow falls away and it sweeps a beam across you, so get behind
   a rock or out of the beam's plane), from sector 3 the **leviathan** too, from sector 4 the
   **ringfort** (kill its three shield pylons to strip its armour, then fly
@@ -369,8 +370,9 @@ wander the sea and throw whatever touches them, and a rocky world's cliffs near
 you puff dust before dropping boulders.
 
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
-round towers, slab blocks and civic domes with lit windows, open plazas, and an
-arcology for its landmark. Its buildings are solid and never break, and nothing
+round towers, slab blocks and civic domes with lit windows, open plazas, and
+one great landmark (an arcology, a tower a town lives in that stands over
+everything, a great open bowl or a split tower). Its buildings are solid and never break, and nothing
 lives there: no hives, mimics or creatures. Its targets stand in **districts**,
 each under a one-way shield dome: the guns inside fire out, but your fire stops
 at its surface and your ship is pushed back. Each dome's shield generator
@@ -379,8 +381,8 @@ stands on a plaza just outside it; shoot the generator down and the dome falls.
 A planet where the Bloom holds a sector (an incursion) or borders it (from
 sector 7) is an **alien world**: living ground in
 violet and deep green with glowing aqua veins, spores drifting in the air,
-towering stalks and polyp beds, and a wreck half swallowed by the ground for its
-landmark. Its flak guns and hives are creatures: a rooted spitter fires up
+towering stalks and polyp beds, and one great landmark (an old warship the
+growth has taken, an empty shell or a stalk hung with bells). Its flak guns and hives are creatures: a rooted spitter fires up
 wherever a flak gun would stand, and a hatching sac sends spores wherever a hive
 would.
 

@@ -379,7 +379,7 @@ export function createOrdnanceView(scene, effects, max) {
       mesh.material.opacity = 1 - share * share;
       mesh.visible = true;
     },
-    /** Where a carrier's flak shell will burst in `life` seconds, out to `radius`: that ring, and one closing on it from within as the shell comes. */
+    /** Where a carrier's or a Dreadnought's flak shell will burst in `life` seconds, out to `radius`: that ring, and one closing on it from within as the shell comes. */
     flakMark(pos, radius, life) {
       ring(pos, radius, WARN_RING, life, 'held');
       ring(pos, radius * 0.97, WARN_RING, life, 'steady');
@@ -445,7 +445,7 @@ export function createOrdnanceView(scene, effects, max) {
         }
         d.copy(o.vel).normalize();
         q.setFromUnitVectors(Z, d);
-        m.compose(o.pos, q, s.setScalar(o.kind === 'shell' ? MORTAR_SHELL : 1)); // a mortar's shell: a flak shell, bigger
+        m.compose(o.pos, q, s.setScalar(o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
         const i = o.index;
         follow(o);
         if (o.kind === 'missile') {

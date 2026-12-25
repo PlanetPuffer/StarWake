@@ -120,6 +120,7 @@ import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
+import { BROADSIDE_FLAK, takeShell } from './dreadnought.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -228,7 +229,7 @@ export const GATE_CLEAR = 60;
  */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
-  carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250,
+  carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
@@ -333,6 +334,7 @@ const SEEK_RANGE = 600;           // a seeker or swarm locks or paints its prey 
 const SEEK_CONE = 30;             // …within this many degrees of its nose
 const FLAK_RANGE = 400;           // flak, at its prey this close…
 const FLAK_CONE = 10;             // …this nearly dead ahead
+const BROADSIDE_FLAK_SIZE = 2.4;  // a Dreadnought's flak shell is drawn this many times another's size, to be told from its shells
 const MINE_BEHIND = 250;          // a mine, for its prey this close behind
 const EMP_IN = 0.8;               // an EMP winds up once its prey has been inside this share of its radius…
 const EMP_DWELL = 0.5;            // …this long; the wind-up lasts…
@@ -7461,7 +7463,9 @@ export function createSim({
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
     spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, ship.draws ?? rng, _n); // a brought ship's on its own stream (see bring)
     let fired;
-    if (shot) fired = fireKit(ship, _v, _n, shot);
+    const flak = ship.role === 'broadside' ? takeShell(ship, sim.time) : null;
+    if (flak) fired = fireBroadsideFlak(ship, _v, _n, flak);
+    else if (shot) fired = fireKit(ship, _v, _n, shot);
     else {
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       fired = sim.projectiles.spawn({
@@ -10438,7 +10442,7 @@ export function createSim({
   function sendFlak(shooter, from, dir, st, life, kind) {
     const owner = ownerOf(shooter);
     _w.copy(dir).multiplyScalar(st.speed).add(shooter.flight.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter) });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size });
     if (!shell) return false;
     emit({ type: 'flakFire', pos: from.clone(), owner });
     return true;
@@ -10511,6 +10515,20 @@ export function createSim({
     const ai = ship.ai;
     const st = { damage: CORE_FLAK.damage * damageScale(ship), blast: CORE_FLAK.blast, fuse: CORE_FLAK.fuse, speed: CORE_FLAK.speed };
     if (sendFlak(ship, gunPoint(ship, ai.cap, new Vector3()), barrel(ship, ai.cap, new Vector3()), st, ai.burst, fireOf(ship))) ship.pivots[ai.cap].fired = sim.time;
+  }
+
+  /**
+   * A Dreadnought's great gun `ship` fires its broadside's last shell, a flak shell (see dreadnought.js), from `from`
+   * along `dir` at its shells' own speed, its `blast` and `fuse` as given (see takeShell): it bursts beside what it
+   * passes, else where it was laid, `life` out, and the ring it would burst in there is drawn as it flies. Returns whether it left.
+   */
+  function fireBroadsideFlak(ship, from, dir, { life, blast, fuse }) {
+    const speed = ROLE_STATS[ship.role].boltSpeed;
+    const st = { blast, fuse, damage: BROADSIDE_FLAK.damage * damageScale(ship), speed, size: BROADSIDE_FLAK_SIZE };
+    const mark = dir.clone().multiplyScalar(speed).add(ship.flight.velocity).multiplyScalar(life).add(from);
+    if (!sendFlak(ship, from, dir, st, life, fireOf(ship))) return false;
+    emit({ type: 'flakMark', id: ship.id, pos: mark, radius: st.blast, life });
+    return true;
   }
 
   /**
