@@ -264,12 +264,14 @@ function aceOnMaelstrom(sim, boss) {
   return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
 }
 
-const WAVE_NEAR = 100; // the ace against an Arsenal boosts across a wave as its first missile comes this near…
-const WAVE_TIME = 0.8; // …for this long, and shoots at those nearer than PREY otherwise
+const WAVE_SHOOT = 900; // the ace against an Arsenal shoots at the missiles coming for them from this far…
+const WAVE_NEAR = 55;   // …and boosts across one that gets this near…
+const WAVE_TIME = 0.4;  // …for this long
 
 /**
- * The ace against an Arsenal (see PILOTS), with no flares: off its rocket lane as it shows; across a wave as it closes,
- * boosting, and with the bar empty shooting the wave; else shooting the nearest open frame, then turret, weaving.
+ * The ace against an Arsenal (see PILOTS), with no flares: off its rocket lane as it shows; shooting the missiles that
+ * come for them, a short boost across one that gets through (they come round again, so the bar is not spent early); else
+ * shooting the nearest open frame, then turret, weaving.
  */
 function aceOnArsenal(sim, boss, mind) {
   const p = sim.player.flight, forward = forwardOf(p.quaternion, new Vector3());
@@ -285,6 +287,7 @@ function aceOnArsenal(sim, boss, mind) {
   let near = null, bestD = Infinity;
   sim.ordnance.forEachActive((o) => {
     if (o.owner !== 'enemy' || o.kind !== 'missile' || o.target !== sim.player) return;
+    if (o.vel.dot(p.position) - o.vel.dot(o.pos) <= 0) return; // one gone by is left till it has come round
     const d = o.pos.distanceTo(p.position);
     if (d < bestD) { near = o; bestD = d; }
   });
@@ -304,7 +307,7 @@ function aceOnArsenal(sim, boss, mind) {
     const dir = aim.sub(p.position).normalize();
     return { aimDir: dir, fire: forward.angleTo(dir) < AIMED };
   };
-  if (near && bestD < PREY) return controls(sim, { ...shoot(near.pos, near.vel), throttle: -1 });
+  if (near && bestD < WAVE_SHOOT) return controls(sim, { ...shoot(near.pos, near.vel), throttle: -1 });
   const nearest = (xs) => xs.sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
   const seen = (x) => x.alive && x.mount.up.clone().applyQuaternion(boss.flight.quaternion).dot(p.position.clone().sub(x.flight.position)) > 0;
   const mark = nearest(boss.parts.filter((x) => x.role === 'frame' && frameOpen(boss.ai.doors, x.mount.door) && seen(x)))

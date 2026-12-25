@@ -91,6 +91,8 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   root.add(dust.object);
   yield;
   return {
+    /** Its stars bent where `bends(eye, out)` says they are (warshipview.js). */
+    bend(bends) { if (!bends(backdrop.object.position, backdrop.bend)) backdrop.bend.w = 0; },
     update(time, camera) {
       backdrop.object.position.copy(camera.position);
       star.update(time);
@@ -238,6 +240,7 @@ export function* buildView(sim, gfx) {
     lostPods.sync(sim.pods, time);
     decoy.sync(sim.decoy, time);
     actors.draw(dt, camera, gfx.renderer.domElement.height);
+    world.bend?.(actors.bends);
     streaks.update(dt, boostT, player.flight.velocity.length());
     return events;
   }
@@ -328,6 +331,7 @@ export function* buildView(sim, gfx) {
         hazards?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);
         spaceEvents.update(time, gfx.quality);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);

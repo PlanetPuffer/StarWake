@@ -208,6 +208,7 @@ What each spec has on main, and what it still has to build. Spec names are witho
 | `swarm` | design #390 | | all six PRs |
 | `planet-fights` | design #383; new clouds and signs of war #405; landmarks #415, #426 | city and alien landmarks (`landmarks-three`) | the walkers, the surface tool, the grazer, warden and airfield, the diving warship, sky fortress, gas giant and forest |
 | `ship-looks` | design #367, #376; kit and weapons #377; hulls #393, #402; damage in steps #427 | | |
+| worn metal (no spec) | the owner's yes, 2026-12-25 | built in `worn-metal`: the Dreadnought, the Arsenal, the cruisers (`src/render/worn.js`) | the Carrier, the Talon and the Axe ask for it (`look.worn`) as they are built; not fighters, today's capitals, the Storm Fort or ground guns |
 | `enemy-looks` | design #375; common fighters #419; the odd ones #422 | animals, leviathan, Ringfort and Ironmaw (`enemy-looks-three`) | pieces shot off the gunboat and frigate |
 | `bloom-ship` (the Grafter) | design #360; the ship #399 | perks and guns off big ships, open #428 | |
 | `switchblade` | design #373 | both parts, open #425 | |
