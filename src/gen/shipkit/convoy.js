@@ -2,8 +2,8 @@
 // frame carries all four, a box spine between two sills, with iron cradles that clamp whatever rides on it: cut-cornered
 // crates of goods, or round tanks of fuel. The trucks run on short fat tracks under hoods; the wagons each drive
 // themselves, on shoes that clasp the one thick rail (render/convoy.js RAIL). -z is ahead, y up from the ground.
-import { block, loft, ngon, pipe, plate, solid, stack, stand } from './groundparts.js';
-import { slab, trackPod } from './shelf.js';
+import { block, loft, ngon, pipe, plate, slab, solid, stack, stand } from './groundparts.js';
+import { trackPod } from './shelf.js';
 
 const SIDES = [1, -1];
 

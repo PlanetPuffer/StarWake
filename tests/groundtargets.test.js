@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
-import { GUARD_FROM, GUARD_GROW, TARGET_GROW } from '../src/gen/sites.js';
+import { GUARD_FROM, GUARD_GROW, STAND_INS, TARGET_GROW } from '../src/gen/sites.js';
 import { TARGET_HIT } from '../src/sim/world.js';
 import { DT, controls, inRun, shoot } from './simkit.js';
 
@@ -74,7 +74,7 @@ test('the radar stands guard grown, hit as a target and marked as the caller, on
 
 test('every guard stands under every required target: the targets stay the biggest things on the ground', () => {
   assert.equal(GUARD_GROW.city, 1.45);
-  const guards = [...Object.keys(GUARD_FROM), 'spitter'], targets = ['generator', 'hive', 'flak', 'battery', 'beamtower', 'spitter', 'eggsac', 'truck', 'railcar', 'crawler'];
+  const guards = [...Object.keys(GUARD_FROM), ...Object.keys(STAND_INS), 'spitter'], targets = ['generator', 'hive', 'flak', 'battery', 'beamtower', 'spitter', 'eggsac', 'truck', 'railcar', 'crawler'];
   for (const kind of ['ground', 'city']) {
     const biggest = Math.max(...guards.map((r) => ROLE_RADIUS[r][1])) * GUARD_GROW[kind];
     const smallest = Math.min(...targets.map((r) => ROLE_RADIUS[r][0])) * TARGET_GROW[kind];

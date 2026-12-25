@@ -43,6 +43,8 @@ export function createOrdnance(max = 160) {
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
     size: 1, // how big it is drawn, and how near a shot must pass to break it (a Dreadnought's flak shell is bigger)
     reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
+    wall: false,  // one of a flak battery's ten, its burst drawn fainter
+    quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
     puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
@@ -127,6 +129,8 @@ export function createOrdnance(max = 160) {
       s.curve = spec.curve ?? 0;
       s.axis.copy(spec.axis ?? Z0);
       s.linger = spec.linger ?? 0;
+      s.wall = spec.wall ?? false;
+      s.quiet = spec.quiet ?? false;
       s.puff = spec.puff ?? 0;
       s.size = spec.size ?? 1;
       s.reach = spec.reach ?? 0;

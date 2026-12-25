@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
-import { GUARD_FROM } from '../src/gen/sites.js';
+import { GUARD_FROM, STAND_INS } from '../src/gen/sites.js';
 import { DOME_RADIUS, NETWORK_FROM, planDistricts } from '../src/gen/districts.js';
 
 const city = (seed) => createTerrain(planSurface(seed, 'city'));
@@ -34,6 +34,9 @@ test('domes stand apart, inside the arena and clear of the start; each generator
   }
 });
 
+/** The sector a guard of `role` stands from, or one that stands in for another. */
+const from = (role) => GUARD_FROM[role] ?? STAND_INS[role].from;
+
 test("a district's target and guards stand under its dome, by the sectors they unlock from", () => {
   for (const seed of [1, 2, 3, 4]) {
     for (const sector of [5, 6, 9]) {
@@ -43,17 +46,35 @@ test("a district's target and guards stand under its dome, by the sectors they u
         assert.equal(flat(d.target, d), 0);
         assert.ok(d.guards.length <= 2);
         for (const g of d.guards) {
-          assert.ok(sector >= GUARD_FROM[g.role], `a ${g.role} guard at sector ${sector}`);
+          assert.ok(sector >= from(g.role), `a ${g.role} guard at sector ${sector}`);
           assert.ok(flat(g, d) <= d.dome - 30, 'a guard at the dome edge');
         }
         if (d.generator.guard) {
-          assert.ok(sector >= GUARD_FROM[d.generator.guard.role]);
+          assert.ok(sector >= from(d.generator.guard.role));
           assert.ok(flat(d.generator.guard, d) > d.dome + 20, "a generator's guard under the dome");
         }
         for (const pad of [d.pad, d.generator.pad]) assert.ok(Number.isFinite(pad.level) && pad.radius > 0 && pad.rim > 0);
       }
     }
   }
+});
+
+test('a stand-in takes a guard\'s place in some districts, one of a kind at most, from its sector', () => {
+  const seen = (sector) => {
+    const n = Object.fromEntries(Object.keys(STAND_INS).map((role) => [role, 0]));
+    for (let seed = 1; seed <= 30; seed++) for (const d of plan(seed, sector)) {
+      const roles = [...d.guards, ...(d.generator.guard ? [d.generator.guard] : [])].map((g) => g.role);
+      for (const role in n) {
+        const here = roles.filter((r) => r === role).length;
+        assert.ok(here <= 1, `seed ${seed}: ${here} of ${role} in one district`);
+        n[role] += here;
+      }
+    }
+    return n;
+  };
+  assert.deepEqual(seen(4), { flakbattery: 0, popup: 0 });
+  const late = seen(9);
+  for (const role in late) assert.ok(late[role] > 0, `no ${role} in any city`);
 });
 
 test('the same seed gives the same districts; another seed differs', () => {

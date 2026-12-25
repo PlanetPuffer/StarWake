@@ -155,6 +155,7 @@ import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
+import { FLAK_WALL, POPUP } from './groundguns.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
 import { blowAt, remembers } from './memory.js';
@@ -176,7 +177,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
@@ -238,7 +239,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
-  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
+  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
@@ -521,7 +522,8 @@ const PERCH_RANGE = [200, 650]; // …this far from the player (to its surface)�
 const PERCH_LEAN = 0.8;        // …its mouth toward them, leaning off by a random unit vector this long (at most asin 0.8, 53°);
 const PERCH_LIFT = 0.25;       // it sits this share of its radius off the surface,
 const PERCH_TRIES = 16;        // clear of every other obstacle and barbshell, in this many tries
-export const SHELL_TAKES = 0.25; // shut and unbreached, a barbshell's shell takes this share of any damage
+export const SHELL_TAKES = 0.25; // shut and unbreached, a barbshell's shell or a pop-up gun's lids take this share of any damage
+const SHELLED = new Set(['barbshell', 'popup']);
 export const BARB_COUNT = 5;   // a barbshell's volley: this many barbs…
 const BARB_FAN = 6 * DEG;      // …this far apart…
 export const BARB_SPEED = 120; // …this fast…
@@ -5318,8 +5320,8 @@ export function createSim({
   /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
   const covered = (e) => e.mount?.under?.alive === true;
 
-  /** A barbshell whose shell is shut: closed, and not breached (a breach lets damage through it while it holds). */
-  const shut = (ship) => ship.role === 'barbshell' && ship.ai.mode === 'shut' && !breached(ship.breach);
+  /** A barbshell whose shell is shut, or a pop-up gun sunk under its lids: closed, and not breached (a breach lets damage through it while it holds). */
+  const shut = (ship) => SHELLED.has(ship.role) && ship.ai.mode === 'shut' && !breached(ship.breach);
 
   /**
    * What the player's damage to `target` is multiplied by for its distance (Marksman, Knife fighter): the flown ship's
@@ -8114,7 +8116,7 @@ export function createSim({
 
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
-    cue: (ship) => emit({ type: 'snipe', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone() }),
+    cue: (ship) => emit({ type: 'snipe', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone(), ...forMate(ship, 'shot') }),
     tractorCue: (ship) => emit({ type: 'tractorCue', id: ship.id, target: ship.ai.mark.id, you: ship.ai.mark === player, pos: ship.flight.position.clone() }),
     tractor: grabTractor,
     shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),
@@ -8126,6 +8128,9 @@ export function createSim({
       if (player.alive) fireArsenal(ship, sim, { emit, forMate: (attack) => forMate(ship, attack), prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
     },
     lob: lobMine,
+    popShot: firePopup,
+    wallWarn: (ship) => emit({ type: 'flakWall', id: ship.id, pos: ship.flight.position.clone(), radius: FLAK_WALL.blast, life: FLAK_WALL.light + FLAK_WALL.fly, ...forMate(ship, 'wall') }),
+    wall: fireWall,
     tend: tendMine,
     hullFlak: fireHullFlak,
     sideFlares: throwSideFlares,
@@ -10513,14 +10518,14 @@ export function createSim({
 
   /**
    * A flak shell of `shooter`'s from `from` along `dir` at `st.speed` (plus the shooter's own velocity), bursting
-   * `life` seconds out if it meets nothing first; false when the ordnance pool has no room.
+   * `life` seconds out if it meets nothing first (`quiet`: one of several fired as one); false when the ordnance pool has no room.
    */
-  function sendFlak(shooter, from, dir, st, life, kind) {
+  function sendFlak(shooter, from, dir, st, life, kind, quiet = false) {
     const owner = ownerOf(shooter);
     _w.copy(dir).multiplyScalar(st.speed).add(shooter.flight.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size, wall: st.wall, quiet });
     if (!shell) return false;
-    emit({ type: 'flakFire', pos: from.clone(), owner });
+    if (!quiet) emit({ type: 'flakFire', pos: from.clone(), owner });
     return true;
   }
 
@@ -10611,6 +10616,22 @@ export function createSim({
     if (!sendFlak(ship, from, way.divideScalar(speed), st, HULL_FLAK.tell, fireOf(ship))) return;
     ship.pivots[gun].fired = sim.time;
     emit({ type: 'flakMark', id: ship.id, pos: mark.clone(), radius: HULL_FLAK.blast, life: HULL_FLAK.tell });
+  }
+
+  /** A pop-up gun fires its shell along its barrel (see groundguns.js). */
+  function firePopup(ship) {
+    const st = { damage: POPUP.damage * damageScale(ship), blast: POPUP.blast, fuse: POPUP.fuse, speed: POPUP.speed, size: 2 };
+    if (sendFlak(ship, gunPoint(ship, 0, new Vector3()), barrel(ship, 0, new Vector3()), st, (POPUP.reach * 1.2) / POPUP.speed, fireOf(ship))) ship.pivots[0].fired = sim.time;
+  }
+
+  /** A flak battery fires its wall (see groundguns.js): a shell to each of its marks, there FLAK_WALL.fly later whatever its distance, heard as one shot. */
+  function fireWall(ship) {
+    const { marks } = ship.ai.laid, damage = FLAK_WALL.damage * damageScale(ship);
+    marks.forEach((mark, i) => {
+      const from = gunPoint(ship, i, new Vector3()), way = mark.clone().sub(from).divideScalar(FLAK_WALL.fly), speed = way.length();
+      sendFlak(ship, from, way.divideScalar(speed), { damage, blast: FLAK_WALL.blast, fuse: 0, speed, wall: true }, FLAK_WALL.fly, fireOf(ship), i > 0);
+    });
+    ship.pivots[0].fired = sim.time;
   }
 
   /**
@@ -10751,9 +10772,9 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone();
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet } = o;
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source });
+    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }) });
     blast(center, radius, damage, owner, damageKind, source, side);
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);

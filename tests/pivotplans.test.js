@@ -162,7 +162,7 @@ const rescaled = (role, lo, hi) => (was) => ROLE_RADIUS[role][0] + ((was - lo) /
 const RESIZED = { turret: rescaled('turret', 2.4, 2.8) };
 
 test('planning pivots draws nothing: each seed keeps its design, its radius and the stream after it', () => {
-  const before = { // at origin/main d0b17e2: [design, radius, the next draw]
+  const before = { // the roles that had a plan before it had pivots, at origin/main d0b17e2: [design, radius, the next draw]
     turret: [['twin', 2.489308811, 0.146202147938], ['twin', 2.610978816, 0.981050967472], ['twin', 2.514118422, 0.537955157459], ['twin', 2.582476877, 0.07492800965], ['twin', 2.48866716, 0.081841019914], ['quad', 2.487905204, 0.623178822221], ['twin', 2.665268569, 0.202162700938], ['twin', 2.790763053, 0.699028705712], ['quad', 2.520265833, 0.695954287192], ['quad', 2.456706443, 0.821671717335]],
     // the ground guns at origin/main 5cd0197
     flak: [['twin', 7.219303222, 0.467327822931], ['twin', 8.471576451, 0.968377898214], ['twin', 7.806932736, 0.875287947012], ['twin', 7.112392014, 0.763005389832], ['twin', 7.12276153, 0.233997242758], ['quad', 7.934768233, 0.08513720124], ['twin', 7.303244051, 0.542119591031], ['twin', 8.048543059, 0.521445268532], ['quad', 8.043931431, 0.58500910108], ['quad', 8.232507576, 0.723804400535]],
@@ -171,7 +171,7 @@ test('planning pivots draws nothing: each seed keeps its design, its radius and 
     pointdef: [['pointdef', 5.723272027, 0.146202147938], ['pointdef', 6.02744704, 0.981050967472], ['pointdef', 5.785296055, 0.537955157459], ['pointdef', 5.956192193, 0.07492800965], ['pointdef', 5.721667901, 0.081841019914], ['pointdef', 5.71976301, 0.623178822221], ['pointdef', 6.163171422, 0.202162700938], ['pointdef', 6.476907633, 0.699028705712], ['pointdef', 5.800664582, 0.695954287192], ['pointdef', 5.641766107, 0.821671717335]],
     mortar: [['mortar', 6.834908041, 0.146202147938], ['mortar', 7.29117056, 0.981050967472], ['mortar', 6.927944083, 0.537955157459], ['mortar', 7.184288289, 0.07492800965], ['mortar', 6.832501851, 0.081841019914], ['mortar', 6.829644515, 0.623178822221], ['mortar', 7.494757132, 0.202162700938], ['mortar', 7.965361449, 0.699028705712], ['mortar', 6.950996873, 0.695954287192], ['mortar', 6.71264916, 0.821671717335]],
   };
-  for (const role of ROLES.filter((x) => !buildersOf(x).length)) for (let seed = 0; seed < 10; seed++) {
+  for (const role of Object.keys(before)) for (let seed = 0; seed < 10; seed++) {
     const r = createRng(seed), p = planShip(r, role), [design, radius, next] = before[role][seed];
     const drawn = RESIZED[role] ? RESIZED[role](radius) : radius;
     assert.deepEqual([p.design, +r.next().toFixed(12)], [design, next], `${role} seed ${seed}`);

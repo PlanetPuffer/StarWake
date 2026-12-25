@@ -8,6 +8,7 @@ import { CREATURES, NESTLINGS } from '../../src/gen/shipkit/bloomground.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
 import { drawGun, fitGun } from '../../src/gen/shipkit/guns.js';
 import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
@@ -67,6 +68,10 @@ const MEANT = {
   ],
   'creature tallhive': [{ kind: 'carried', part: 'moving part 1 (hinge 0, 0, 0)', why: 'the bulge of what it sends climbs inside its throat' }],
   arsenal: ['hatch-1', 'hatch-2', 'reload'].map((part) => ({ kind: 'loose', part, why: 'a missile rising out of its cell as it is launched' })),
+  'defence popup': [
+    { kind: 'carried', part: 'moving part 2 (hinge 0, 0.35, 0)', why: 'its column goes down out of sight under its lids' },
+    { kind: 'cuts', part: 'moving part 3 (hinge 0, 4.5, 0)', into: 'the hull', why: 'its barrel comes up through the floor of its pit' },
+  ],
   'buzzsaw hegemony other layout': [{ kind: 'cuts', part: 'moving part 0 (hinge 0, -1, 0)', into: 'the hull', why: 'its mount draws back into the hull off the saw' }],
 };
 
@@ -91,6 +96,7 @@ const ALL = [
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
+  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0 })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),

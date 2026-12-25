@@ -67,7 +67,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? ground?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState(); // (its own motion set as its hull rests, once one is built)
-  if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
+  if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, act: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
     (state.turrets[0].pitch = ground.rest);
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
@@ -108,14 +108,14 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const u = v.hull.material.userData.u;
     u.uLamp.value = raider ? raider.lamps(state.act, lamps, risen) : lamps;
     if (ground) {
-      u.uLamp.value = ground.lamp(level, state.charge, state.time);
-      u.uFire.value = ground.fire(level, state.charge, state.time);
+      u.uLamp.value = ground.lamp(level, state.charge, state.time, state.act);
+      u.uFire.value = ground.fire(level, state.charge, state.time, state.act);
       v.moves.stock(0, ground.plates(state.charge));
     }
     u.uHeat.value = heat;
     hurtHull(u, hurt ?? 0);
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
-    u.uVein.value = ground ? ground.vein(level, state.charge, state.time) : 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
+    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
     u.uBrace.value = brace;
     v.pose(state, length, steady);
@@ -215,6 +215,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     /** A radar's dish turned `angle` about its mast. */
     setTurn(angle) {
       state.turn = angle;
+    },
+    /** A ground gun's own motion at `to` of the way (0 to 1; see ground.js GROUND). */
+    setAct(to) {
+      state.act = to;
     },
     setPivot(k, yaw, pitch, kick) {
       const t = state.turrets[k], full = plan.pivots[k].kick;

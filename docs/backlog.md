@@ -2218,3 +2218,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A kit model's moving parts make a few small objects each frame (`kitship.js` `set`), as every kit ship's do; a site's
   defences now pay it too. Frame cost held (see the design note); worth pooling if a profile says so.
+- `node tests/tools/modelcheck.mjs "defence"` finds drawing mistakes on seven of the older defences (26 in all) and two of the Bloom's (5): fire tubes
+  and mouths turned inside out on the missile battery, the mortar and the bowl generator, and small gaps and cuts on the
+  quad flak gun, beam tower, point defence and generators. The kit's `bore` (`groundparts.js` `solid`) mends the first kind.

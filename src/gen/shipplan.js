@@ -65,6 +65,7 @@ export const ROLE_RADIUS = {
   root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
+  popup: [7.5, 8.5], flakbattery: [9, 9.5], // a guard's most: under the smallest of the targets it stands among
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
   // The hostile satellites, anchored in space (twice the size they first came at).
@@ -1047,6 +1048,8 @@ const HULL_FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [0, 90 * DEG], rate: [
 export const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
+const POPUP_MOUNT = Object.freeze({ yaw: null, pitch: [0, 80 * DEG], rate: [2, 1.6], kick: 1 }); // round to anywhere as it rises
+const FLAK_BATTERY_MOUNT = Object.freeze({ yaw: null, pitch: [5 * DEG, 80 * DEG], rate: [1.1, 0.9], kick: 1 }); // big and slow: round in three seconds
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
 export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
 export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
@@ -1390,6 +1393,8 @@ const BULK = Object.freeze({
   battery: [[[3.4, 0.6, 3.4], [0, 0.3, 0], 'dark'], [[2.8, 1.1, 2.8], [0, 1, 0.3], 'body', TURNS], [[2.3, 0.8, 2.9], [0, 1.9, -0.2], 'dark', LIFTS], beadAt(1.4, -1.3, TURNS)],
   beamtower: [[[3.4, 1, 3.4], [0, 0.5, 0], 'dark'], [[2, 5, 2], [0, 3.3, 0], 'body'], [[1.4, 2.6, 1.4], [0, 7, 0], 'body'], [[2.3, 1.8, 2], [0, 8.6, 0], 'body', TURNS], [[1.3, 1.2, 1.2], [0, 9.08, -0.6], 'dark', LIFTS], beadAt(9.08, -1.2, LIFTS)],
   mortar: [[[3.8, 1, 3.8], [0, 0.4, 0], 'dark'], [[2, 0.6, 2], [0, 0.8, 0], 'body', TURNS], [[1.4, 1.4, 2], [0, 0.95, -1.1], 'body', LIFTS], beadAt(0.95, -2, LIFTS)],
+  popup: [[[8, 1, 8], [0, 0, 0], 'dark'], [[2.6, 2.4, 1.6], [0, 1.75, 0], 'dark', TURNS], [[1.7, 1.7, 3.2], [0, 4.5, 0], 'body', LIFTS], [[1, 1, 3.8], [0, 4.5, -3.5], 'dark', LIFTS], beadAt(4.5, -5.4, LIFTS)],
+  flakbattery: [[[12, 1, 12], [0, 0.4, 0], 'dark'], [[9.4, 1.2, 9], [0, 1.5, 0], 'dark', TURNS], [[9.4, 3.6, 4], [0, 3.35, 0.7], 'body', TURNS], [[7.8, 2.6, 8.6], [0, 5.35, -4.1], 'dark', LIFTS], beadAt(5.35, -8.2, LIFTS)],
   pointdef: [[[2.6, 0.5, 2.6], [0, 0.2, 0], 'dark'], [[1.2, 1.2, 1.2], [0, 1.7, 0.2], 'body', TURNS], [[0.3, 0.3, 1.4], [0, 1.45, -1.6], 'dark', LIFTS], beadAt(2.1, -0.4, TURNS)],
   radar: [[[2.6, 1.2, 2.4], [0, 0.6, 0], 'dark'], [[0.8, 1.6, 0.8], [0, 1.9, 0], 'dark'], [[4.6, 3.8, 1.4], [0, 4.4, 0], 'body'], beadAt(1, -1.2)],
   generator: [[[4, 1, 4], [0, 0.5, 0], 'dark'], [[2.4, 4, 2.4], [0, 2.8, 0], 'body'], [[2, 1.8, 2], [0, 5.7, 0], 'glow', undefined, 'core']],
@@ -1492,6 +1497,18 @@ function beamTowerDesign(r) {
 function mortarDesign(r) {
   r.next();
   return defence('mortar', 'mortar', TUBE_MOUNT);
+}
+
+/** A pop-up gun: sunk under two armoured lids till it rises on its column. */
+function popupDesign(r) {
+  r.next();
+  return defence('popup', 'popup', POPUP_MOUNT);
+}
+
+/** A flak battery: ten barrels, five pairs side by side, in one cradle between two frames. */
+function flakBatteryDesign(r) {
+  r.next();
+  return defence('flakbattery', 'tenfold', FLAK_BATTERY_MOUNT);
 }
 
 /** Point defence: a five-barrelled gun on three legs, a search panel behind it. */
@@ -2525,7 +2542,7 @@ const DESIGNS = {
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
-  battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
+  battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's

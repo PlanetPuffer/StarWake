@@ -26,21 +26,26 @@ export function faces(k, list, paint) {
 
 /**
  * A convex solid through `rings` of points (as many in each). `paint(band, side)` names a side's colour, `ends` its two
- * flat ends' (null: open, for what is never seen). `face(band, side)` gives a side back, wound to face out. `turned`: not
- * convex but turned on a lathe, its rings (going round as ngon's do) a profile from its foot up, over its lips and back
- * down into any bore, which is faced from inside it.
+ * flat ends' (null: open, for what is never seen), `bore` the bands that are a hole's wall and face into it (an end next
+ * to one is its floor). `face(band, side)` gives a side back, wound to face out. `turned`: not convex but turned on a
+ * lathe, its rings (going round as ngon's do) a profile from its foot up, over its lips and back down into any bore,
+ * which is faced from inside it.
  */
-export function solid(k, rings, { paint = 'body', ends = [null, 'body'], turned = false } = {}) {
+export function solid(k, rings, { paint = 'body', ends = [null, 'body'], bore = [], turned = false } = {}) {
   const n = rings[0].length, all = mean(rings.flat()), by = {}, kept = [], name = typeof paint === 'function' ? paint : () => paint;
   // Turned to face out from `mid`; turned over, a side still runs the same way from ring to ring.
   const out = (q, mid = all) => { const m = mean(q), c = q.length > 3 ? cross(sub(q[2], q[0]), sub(q[3], q[1])) : cross(sub(q[1], q[0]), sub(q[2], q[0])), v = sub(m, mid), d = c[0] * v[0] + c[1] * v[1] + c[2] * v[2]; return d >= 0 ? q : q.length > 3 ? [q[1], q[0], q[3], q[2]] : [q[0], q[2], q[1]]; };
   const add = (q, p) => { if (p) (by[p] ??= []).push(q); };
+  const midOf = (i) => mean([...rings[i], ...rings[i + 1]]);
   for (let i = 0; i < rings.length - 1; i++) {
     kept.push([]);
-    const mid = mean([...rings[i], ...rings[i + 1]]), level = Math.hypot(...sub(mean(rings[i]), mean(rings[i + 1]))) < 1e-6; // two rings in one plane: a flat lip
-    for (let j = 0; j < n; j++) { const q = [rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]]; kept[i].push(turned ? [q[0], q[3], q[2], q[1]] : out(q, level ? all : mid)); add(kept[i][j], name(i, j)); }
+    const mid = midOf(i), level = Math.hypot(...sub(mean(rings[i]), mean(rings[i + 1]))) < 1e-6; // two rings in one plane: a flat lip
+    for (let j = 0; j < n; j++) { const q = [rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]]; kept[i].push(turned ? [q[0], q[3], q[2], q[1]] : bore.includes(i) ? out(q, mid).toReversed() : out(q, level ? all : mid)); add(kept[i][j], name(i, j)); }
   }
-  [rings[0], rings.at(-1)].forEach((r, e) => { if (ends[e]) for (let j = 1; j < n - 1; j += 2) { const q = j + 2 < n ? [r[0], r[j], r[j + 1], r[j + 2]] : [r[0], r[j], r[j + 1]]; add(turned ? (e ? [...q].reverse() : q) : out(q), ends[e]); } });
+  [rings[0], rings.at(-1)].forEach((r, e) => {
+    const band = e * (rings.length - 2), floor = bore.includes(band);
+    if (ends[e]) for (let j = 1; j < n - 1; j += 2) { const q = j + 2 < n ? [r[0], r[j], r[j + 1], r[j + 2]] : [r[0], r[j], r[j + 1]]; add(turned ? (e ? q.toReversed() : q) : floor ? out(q, midOf(band)).toReversed() : out(q), ends[e]); }
+  });
   for (const [p, list] of Object.entries(by)) faces(k, list, p);
   return { face: (i, j) => kept[i][j], rings };
 }
@@ -80,6 +85,16 @@ export function pipe(k, a, b, r, { r1 = r, n = 6, paint = 'dark', ends = [false,
 /** A pipe through several points, of `r` all along. */
 export const run = (k, pts, r, o = {}) => { for (let i = 0; i < pts.length - 1; i++) pipe(k, pts[i], pts[i + 1], r, { n: 5, ends: [false, false], ...o }); };
 
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** A four-sided beam through `pts`, [wide, deep] at each of them (or between, eased); `wide` lies across `side`. */
+export function beam(k, pts, sizes, { paint = 'body', side = [0, 0, 1], ends = ['dark', 'dark'] } = {}) {
+  return solid(k, pts.map((p, i) => {
+    const d = unit(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])), t = (i / (pts.length - 1)) * (sizes.length - 1), a = sizes[Math.floor(t)], b = sizes[Math.min(sizes.length - 1, Math.floor(t) + 1)];
+    const [w, h] = mix(a, b, t - Math.floor(t)), u = unit(sub(side, d.map((v) => v * dot(side, d)))), v = cross(d, u);
+    return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([c, s]) => p.map((x, m) => x + (u[m] * c * w + v[m] * s * h) / 2));
+  }), { paint, ends });
+}
+
 /** `draw()` stood at `at`, turned `yaw`, then `pitch`, then `roll`. */
 export function stand(k, at, [pitch = 0, yaw = 0, roll = 0], draw) {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')).setPosition(...at), v = new THREE.Vector3();
@@ -87,6 +102,13 @@ export function stand(k, at, [pitch = 0, yaw = 0, roll = 0], draw) {
 }
 /** `draw(i, angle)` `n` times round the upright axis, each facing out along its own -z. */
 export const round = (k, n, draw, off = 0) => { for (let i = 0; i < n; i++) { const a = ((i + off) / n) * TAU; stand(k, [0, 0, 0], [0, -a, 0], () => draw(i, a)); } };
+
+/** A slab through x0 to x1 of a side view, `line` of [z, y]. */
+export const slab = (k, line, x0, x1, o = {}) => solid(k, [x0, x1].map((x) => line.map(([z, y]) => [x, y, z])), { ends: ['body', 'body'], ...o });
+/** A ring lying flat: `r0` round outside and `r1` inside, from y0 to y1. */
+export const hoop = (k, n, r0, r1, y0, y1, paint = 'metal') => stack(k, [[y0, ngon(n, r1)], [y0, ngon(n, r0)], [y1, ngon(n, r0)], [y1, ngon(n, r1)], [y0, ngon(n, r1)]], { paint, ends: [null, null], bore: [3] });
+/** The outline of a round end for a loft, `r` about (x, y), `n` cornered. */
+export const oct = (x, y, r, n = 6) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * TAU; return [x + Math.sin(a) * r, y - Math.cos(a) * r]; });
 
 /** Rungs up from `a`, `n` of them `step` apart, `w` wide, standing off a wall that faces `yaw`. */
 export function rungs(k, [x, y, z], n, step, w, yaw = 0, lean = 0) {
@@ -111,3 +133,18 @@ export const footing = (k, n, r, h, { sx = 1, sz = 1, deep = 0.9 } = {}) => stac
 export function cable(k, a, r0, r1, { r = 0.07, h = 0.16 } = {}) {
   stand(k, [0, 0, 0], [0, -a, 0], () => { run(k, [[0, h, -r0], [0, h * 0.7, -(r0 + r1) / 2], [0, -0.05, -r1]], r); block(k, [r * 4.4, h * 1.2, r * 4.4], [0, -0.1, -r1], { paint: 'dark', top: [0.8, 0.8] }); });
 }
+
+// ---------- what moves ----------
+
+/** `t` held from 0 to 1, eased at both ends. */
+export const eased = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
+export const ONE = [1, 1, 1];
+/** `draw()` in a frame of its own: `size` times as big, its middle put at `to`. */
+export const into = (k, [x, y, z], [sx, sy, sz], draw) => k.turned((p) => [x + p[0] * sx, y + p[1] * sy, z + p[2] * sz], draw);
+/** What `draw` puts down, hinged at its own middle: a part that moves far off too. */
+export const part = (k, pose, draw) => k.move([0, 0, 0], pose, draw, { far: true });
+/** The one gun mount of a defence in its state `s`, and a house that turns with it. */
+export const gun = (s) => s.turrets[0];
+export const yawing = (s) => ({ turn: [0, gun(s).yaw, 0] });
+/** Guns that lift as they are aimed (at `rest` where the game gives them no pitch of their own), sliding `back` as they fire. */
+export const lifting = (back, rest = null) => (s) => ({ turn: [rest ?? gun(s).pitch, 0, 0], slide: [0, 0, back * gun(s).kick] });
