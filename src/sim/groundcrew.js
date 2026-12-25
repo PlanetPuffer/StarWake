@@ -1,0 +1,256 @@
+// The ground defences that drive: the rocket carrier and the repair rig (docs/superpowers/specs/2026-12-25-new-ground-defences-design.md).
+// Each picks where it goes (its `drive`), the world drives it there (stepDrive). A carrier goes for you or one of your
+// wing as the other ground guns do (groundguns.js preyOf); a rig fights nobody. What any ship aims by is ai.js's (its
+// HELM), which imports this file.
+import { Matrix4, Vector3 } from 'three';
+import { FAN, REPAIR_RIG, RIG_TOOLS } from '../gen/shipkit/groundcrew.js';
+import { restAfter, spend } from './bossquarry.js';
+import { forwardOf } from './flight.js';
+import { layPivot, preyOf } from './groundguns.js';
+import { gunPoint } from './pivots.js';
+
+/** How both drive: their most (units a second) and how fast they come up to it, how fast they turn (radians a second), and the least level ground (its normal's y) they cross. */
+export const DRIVE = Object.freeze({ speed: 22, gather: 30, turn: 1.9, level: 0.9 });
+/**
+ * A rocket carrier drives to another stand, `move` off its last and within `roam` of the first, then sets: it settles, lifts its spine
+ * and fans its side pods over `set` seconds, fires a rocket `every` so often, turning after its mark, and packs up over
+ * `stow`. The middle pod's four go where its mark will be; the others' go wide to either side (FAN).
+ */
+export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4]), set: 1.1, every: 1 / 12, stow: 1, speed: 150, damage: 9, roam: 60, move: Object.freeze([20, 45]) });
+/**
+ * A repair rig mends what stands within `reach` of its first place and has lost over a tenth of its hull (`under`), once
+ * nothing has hit it for `calm` seconds: it drives there, opens over `open`, and gives it `rate` of its hull a second for at most `most`, one of
+ * its `charges` a time. A hit stops it, and the charge is spent.
+ */
+export const REPAIR = Object.freeze({ reach: 150, under: 0.9, calm: 4, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.2 });
+
+const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
+const SPARKS = 4;       // sprays of sparks a second from a rig's torches
+const STRIDE = 12;      // a way is looked at this often along it
+const ROOM = 0.8;       // two that stand on the ground keep this share of their radii apart
+const OFF_GROUND = 4;   // one that stands this far over the ground is on a roof: nothing drives to it or from it
+const WAYS = [[0, 0], [0.9, 0], [-0.9, 0], [1.8, 0], [-1.8, 0], [0, 40], [0, -40], [2.6, 0], [-2.6, 0]]; // how a rig comes at its patient: from this far round it, by way of a point this far aside
+
+const _at = new Vector3(), _near = [], _up = new Vector3(), _fwd = new Vector3(), _right = new Vector3(), _basis = new Matrix4();
+const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+const flat = (e, x, z) => Math.hypot(e.flight.position.x - x, e.flight.position.z - z);
+
+// ---------- driving ----------
+
+/** Where one that drives is going: the points still ahead of it on its `way`, what it turns to `face` once there, its `speed` and heading (`yaw`, null till it is first asked). */
+const drives = () => ({ way: [], face: null, speed: 0, yaw: null });
+const halt = (drive) => { drive.way.length = 0; drive.face = null; };
+const arrived = (drive) => drive.way.length === 0 && drive.face === null;
+
+/** Whether `ship` stands on the ground itself. */
+const onGround = (ship, terrain) => Math.abs(ship.flight.position.y - ship.plan.foot - terrain.surfaceAt(ship.flight.position.x, ship.flight.position.z)) < OFF_GROUND;
+
+/** Whether `ship` can stand at (x, z): dry level ground, clear of whatever is solid there and of all else that stands on it but `beside`. */
+function fits(sim, ship, x, z, beside) {
+  const { terrain } = sim;
+  for (const e of sim.enemies) if (e !== ship && e !== beside && e.alive && e.grounded && flat(e, x, z) < (e.plan.radius + ship.plan.radius) * ROOM) return false;
+  const y = terrain.surfaceAt(x, z), room = ship.plan.radius * ROOM;
+  _near.length = 0;
+  for (const s of sim.obstacleGrid.query(_at.set(x, y + room * 0.5, z), room, _near)) if (s.alive && s.pos.distanceTo(_at) < s.radius + room) return false;
+  return !terrain.liquidAt(x, z) && terrain.normalAt(x, z, _up).y >= DRIVE.level;
+}
+/** Whether `ship` can drive straight from (ax, az) to (bx, bz). */
+function clearWay(sim, ship, ax, az, bx, bz, beside = null) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / STRIDE);
+  for (let i = n; i > 0; i--) if (!fits(sim, ship, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, beside)) return false;
+  return true;
+}
+
+/**
+ * Drives `ship` for `dt`: turns it to its way, ahead or astern, whichever is nearer, and along it, then to what it is to
+ * face; stands it upright on the ground there, `sink` deep, and gives it the speed it has, which what aims at it reads.
+ */
+export function stepDrive(ship, terrain, sink, dt) {
+  const d = ship.ai.drive, f = ship.flight, p = f.position, to = d.way[0] ?? d.face;
+  if (!to) {
+    d.speed = 0;
+    f.velocity.set(0, 0, 0);
+    return;
+  }
+  d.yaw ??= Math.atan2(-forwardOf(f.quaternion, _fwd).x, -_fwd.z);
+  const high = ship.plan.foot - sink; // its middle stands this far up its own upright, so off its foot on a slope: it is its foot that drives
+  let x = p.x - ship.up.x * high, z = p.z - ship.up.z * high;
+  const dx = to.x - x, dz = to.z - z, left = Math.hypot(dx, dz), most = DRIVE.turn * dt;
+  let off = wrap(Math.atan2(-dx, -dz) - d.yaw);
+  if (d.way.length > 0 && Math.abs(off) > Math.PI / 2) off = wrap(off + Math.PI);
+  d.yaw += Math.min(most, Math.max(-most, off));
+  f.velocity.set(0, 0, 0);
+  if (d.way.length === 0) {
+    if (Math.abs(off) <= most) d.face = null;
+  } else if (Math.abs(off) < 0.3) {
+    d.speed = Math.min(DRIVE.speed, d.speed + DRIVE.gather * dt, Math.sqrt(2 * DRIVE.gather * left) + 1);
+    const go = Math.min(left, d.speed * dt);
+    if (left > 1e-6) {
+      x += (dx / left) * go;
+      z += (dz / left) * go;
+      f.velocity.set((dx / left) * d.speed, 0, (dz / left) * d.speed);
+    }
+    if (left - go < 1e-3) {
+      d.way.shift();
+      d.speed = 0;
+    }
+  } else d.speed = 0;
+  // Upright on the slope under it: the mean of the ground's normals under its nose and its tail.
+  const nx = -Math.sin(d.yaw), nz = -Math.cos(d.yaw), long = ship.plan.radius * 0.6;
+  terrain.normalAt(x + nx * long, z + nz * long, ship.up);
+  ship.up.add(terrain.normalAt(x - nx * long, z - nz * long, _up)).normalize();
+  _fwd.set(nx, 0, nz).addScaledVector(ship.up, -(nx * ship.up.x + nz * ship.up.z)).normalize();
+  _right.crossVectors(_fwd, ship.up);
+  f.quaternion.setFromRotationMatrix(_basis.makeBasis(_right, ship.up, _fwd.negate()));
+  p.set(x, terrain.surfaceAt(x, z), z).addScaledVector(ship.up, high);
+}
+
+// ---------- the rocket carrier ----------
+
+/** A rocket carrier's state: `up` how far it is set (0 packed to 1 firing), `charge` its warning, `sent` the rockets gone of its twelve, `home` its first place. */
+export const carrierState = (rng) => ({ mode: 'pack', timer: rng.range(1, 3), up: 0, charge: 0, sent: 0, home: null, drive: drives() });
+
+export function rocketcarrier(ship, sim, dt, helm) {
+  const ai = ship.ai;
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.mode === 'stow') {
+    ai.up = Math.max(0, ai.up - dt / ROCKETS.stow);
+    if (ai.up > 0) return helm.HOLD;
+    ai.mode = 'pack';
+    moveOn(ship, sim);
+    return helm.HOLD;
+  }
+  if (ai.mode === 'pack' && (ai.timer > 0 || !arrived(ai.drive) || sim.ordnance.max - sim.ordnance.activeCount < ship.plan.guns.length)) return helm.HOLD;
+  const mark = preyOf(ship, sim, helm, 'shot', ROCKETS.reach, ai.mode !== 'pack');
+  if (ai.mode === 'pack') {
+    if (!mark) return helm.HOLD;
+    ai.mode = 'set';
+    layPivot(ship, helm.attackAim(ship, sim, 'shot'), ROCKETS.set, ROCKETS.speed, dt, helm);
+    return { ...helm.HOLD, act: 'cue' };
+  }
+  if (!mark) { // gone: it packs up with the rockets it has left
+    packUp(ai);
+    return helm.HOLD;
+  }
+  layPivot(ship, helm.attackAim(ship, sim, 'shot'), (1 - ai.up) * ROCKETS.set, ROCKETS.speed, dt, helm);
+  if (ai.mode === 'set') {
+    ai.up = Math.min(1, ai.up + dt / ROCKETS.set);
+    ai.charge = ai.up;
+    if (ai.up < 1) return helm.HOLD;
+    Object.assign(ai, { mode: 'fire', timer: 0, sent: 0 });
+  }
+  if (ai.timer > 0) return helm.HOLD;
+  ai.timer = ROCKETS.every;
+  if (++ai.sent === ship.plan.guns.length) {
+    Object.assign(ai, { mode: 'stow', charge: 0, timer: restAfter(ship, 'shot', sim.rng.range(...ROCKETS.rest), sim.time, ROCKETS.set) + ROCKETS.stow });
+    spend(ship, 'shot');
+  }
+  return { ...helm.HOLD, act: 'rocket' };
+}
+
+/** A carrier loses the rockets it has not fired: it packs up and drives on. */
+export function packUp(ai) {
+  halt(ai.drive);
+  if (ai.mode === 'set' || ai.mode === 'fire') Object.assign(ai, { mode: 'stow', charge: 0, timer: ROCKETS.stow + 1 });
+}
+
+/** A carrier drives off to another stand near its first, or stays where it is with no clear way to one. */
+function moveOn(ship, sim) {
+  const { ai } = ship, p = ship.flight.position;
+  ai.home ??= { x: p.x, z: p.z };
+  if (!onGround(ship, sim.terrain)) return;
+  for (let k = 0; k < 5; k++) {
+    const a = sim.rng.range(0, 2 * Math.PI), d = sim.rng.range(...ROCKETS.move), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+    if (Math.hypot(x - ai.home.x, z - ai.home.z) > ROCKETS.roam || !clearWay(sim, ship, p.x, p.z, x, z)) continue;
+    ai.drive.way.push({ x, z });
+    return;
+  }
+}
+
+/** Where the rocket a carrier has just been told to fire leaves from and the way it goes (a unit vector): down its own tube, a side pod's `FAN` off its spine. */
+export function rocketOf(ship, from, way) {
+  const n = ship.ai.sent - 1, pod = TURNS[n % 3], g = pod * POD + Math.floor(n / 3), { yaw, pitch } = ship.pivots[0], a = (1 - pod) * FAN;
+  gunPoint(ship, g, from);
+  return way.set(-Math.sin(a), 0, -Math.cos(a)).applyAxisAngle(_right.set(1, 0, 0), pitch).applyAxisAngle(_up.set(0, 1, 0), yaw).applyQuaternion(ship.flight.quaternion);
+}
+
+// ---------- the repair rig ----------
+
+/** A repair rig's state: `open` how far it is open (0 shut to 1 at work), `patient` whom it mends or goes to, `left` its charges, `spent` how far it has fallen once they are gone, `looked` the ways it has looked at in vain. */
+export const rigState = (rng) => ({ mode: 'wait', timer: rng.range(0.5, 1.5), open: 0, patient: null, left: REPAIR.charges, spent: 0, looked: 0, home: null, drive: drives() });
+
+/** Whether a rig may mend `e`: a gun or a target of its side that stands still on its site's ground, hurt, and hit by nothing for a while. */
+const mendable = (ship, e, sim) => e.alive && e.grounded && e.class === 'structure' && !e.ai.drive && e.friendly === ship.friendly
+  && e.dmg.hull < e.dmg.hullMax * REPAIR.under && sim.time - e.hurtAt >= REPAIR.calm && flat(e, ship.ai.home.x, ship.ai.home.z) <= REPAIR.reach && onGround(e, sim.terrain);
+
+export function repairrig(ship, sim, dt, helm) {
+  const { ai } = ship, p = ship.flight.position, { patient } = ai;
+  ai.home ??= { x: p.x, z: p.z };
+  ai.timer = Math.max(0, ai.timer - dt);
+  if (ai.mode === 'spent') {
+    ai.spent = Math.min(1, ai.spent + dt);
+    return helm.HOLD;
+  }
+  if (ai.mode === 'fold') {
+    ai.open = Math.max(0, ai.open - dt / REPAIR.open);
+    if (ai.open === 0) ai.mode = 'wait';
+    return helm.HOLD;
+  }
+  if (ai.mode === 'wait') {
+    if (ai.timer === 0) {
+      ai.timer = REPAIR.looks;
+      seekPatient(ship, sim);
+    }
+    return helm.HOLD;
+  }
+  if (!patient.alive || sim.time - patient.hurtAt < REPAIR.calm) { // hit again, or gone
+    giveUpRepair(ai);
+    return helm.HOLD;
+  }
+  if (ai.mode === 'go') {
+    if (!arrived(ai.drive)) return helm.HOLD;
+    ai.open = Math.min(1, ai.open + dt / REPAIR.open);
+    if (ai.open < 1) return helm.HOLD;
+    ai.left--; // a charge goes in as its torches light
+    Object.assign(ai, { mode: 'mend', timer: REPAIR.most });
+    return helm.HOLD;
+  }
+  const { dmg } = patient;
+  dmg.hull = Math.min(dmg.hullMax, dmg.hull + dmg.hullMax * REPAIR.rate * dt);
+  if (dmg.hull === dmg.hullMax || ai.timer === 0) {
+    giveUpRepair(ai);
+    return helm.HOLD;
+  }
+  return Math.floor(ai.timer * SPARKS) < Math.floor((ai.timer + dt) * SPARKS) ? { ...helm.HOLD, act: 'weld' } : helm.HOLD;
+}
+
+/** A rig leaves off: it folds its arms and looks for another, or with its last charge gone falls still. */
+export function giveUpRepair(ai) {
+  halt(ai.drive);
+  if (ai.mode === 'spent') return;
+  Object.assign(ai, { mode: ai.left > 0 ? 'fold' : 'spent', patient: null, looked: 0 });
+}
+
+/** Sends a rig to whom it may mend, the most hurt first, looking at one way to one of them each time it is asked. */
+function seekPatient(ship, sim) {
+  const { ai } = ship, p = ship.flight.position;
+  const hurt = sim.enemies.filter((e) => mendable(ship, e, sim)).sort((a, b) => a.dmg.hull / a.dmg.hullMax - b.dmg.hull / b.dmg.hullMax);
+  if (hurt.length === 0 || !onGround(ship, sim.terrain)) {
+    ai.looked = 0;
+    return;
+  }
+  const look = ai.looked++ % (hurt.length * WAYS.length), patient = hurt[Math.floor(look / WAYS.length)], [round, aside] = WAYS[look % WAYS.length];
+  const { x, z } = patient.flight.position, from = Math.atan2(p.x - x, p.z - z), a = from + round;
+  const off = (RIG_TOOLS * ship.plan.foot) / REPAIR_RIG.foot + patient.plan.radius * ROOM;
+  const spot = { x: x + Math.sin(a) * off, z: z + Math.cos(a) * off }, way = [spot];
+  if (flat(ship, spot.x, spot.z) < 3) way.length = 0;
+  else if (aside) way.unshift({ x: (p.x + spot.x) / 2 + Math.cos(from) * aside, z: (p.z + spot.z) / 2 - Math.sin(from) * aside });
+  let [ax, az] = [p.x, p.z];
+  for (const to of way) {
+    if (!clearWay(sim, ship, ax, az, to.x, to.z, to === spot ? patient : null)) return;
+    [ax, az] = [to.x, to.z];
+  }
+  ai.drive.way.push(...way);
+  ai.drive.face = { x, z };
+  Object.assign(ai, { mode: 'go', patient });
+}

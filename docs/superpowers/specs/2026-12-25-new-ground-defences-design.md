@@ -84,16 +84,20 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 |---|---|---|
 | Hull | 140 | a battery's 130, on tracks |
 | Reach | 650 | between the battery's 600 and the mortar's 700 |
-| Cycle | drives to another stand of its own 1.5 to 3 s; stands and fans its three racks 1.1 s; fires for 1 s; packs up 1 s; about 7 s in all | the battery's 5.5 to 6.5 s, slower for its bigger salvo |
-| Rockets | twelve, unguided, four a rack, 150 a second, 9 damage each within 5 | a battery's salvo is 54 damage homing; this is twice that and does not follow |
-| The fan | the middle rack at where you will be, the others 16 degrees either side | clean lanes between the three trails |
-| Warning | it stops, lifts and fans its racks, whose mouths light one after another | nobody misses it: 1.1 s, a battery's 1 s |
+| Cycle | drives to another stand of its own 1.5 to 4 s; stands and fans its three pods 1.1 s; fires for 1 s; packs up 1 s; about 7 s in all | the battery's 5.5 to 6.5 s, slower for its bigger salvo |
+| Rockets | twelve, unguided, four a pod, one after another, 150 a second, 9 damage each on a hit | a battery's salvo is 54 damage homing; this is twice that and does not follow |
+| The fan | the middle pod at where you will be, the others 23 degrees either side | the drawing's angle; clean lanes between the three trails |
+| Warning | it stops, lifts its spine and fans its pods, the rockets brightening in their mouths | nobody misses it: 1.1 s, a battery's 1 s |
 
-- **Its own threat:** missiles follow you and can be dodged late; these fly straight in three lanes of four. Hold still in
-  a lane and you take the rack; move out of it early and none reach you. A hard turn may carry you into the next lane.
-- It drives between stands within 60 of its spot, on ground its site keeps clear, and never fires on the move.
+- **Its own threat:** missiles follow you and can be dodged late; these fly straight in three lanes of four. Hold your
+  course in a lane and you take the pod; turn out of it and none reach you. A hard turn may carry you into the next lane.
+  The spine keeps turning after you as it fires, so the lanes sweep; each rocket goes straight once it has left.
+- It drives between stands within 60 of its spot, over dry level ground clear of all that stands there, and never fires on
+  the move. With no clear way to one it stays where it is.
+- It aims no lower than 6 degrees up: hugging the ground, you are under its lanes.
 - Rockets can be shot down, and point defence of yours stops them, as any missile.
-- **Counter:** hit it while it stands with its racks out, or catch it driving.
+- **Counter:** hit it while it stands with its pods out, or catch it driving. Stunned, or with you cloaked or out of its
+  reach, it packs up with the rockets it has left.
 
 ## Repair rig (`repairrig`)
 
@@ -105,8 +109,10 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 | Whom | the most hurt target or guard of its own site within 150, not hit for 4 s, under 90 % of its hull | what you are shooting stays hurt; what you left is mended |
 | Pace | drives at 22 a second, one job at a time | a target 60 off is reached in 3 s, so you see it go |
 
-- **Never the only way:** keep shooting anything and it dies as it did; the rig stops while its patient is being hit.
-  Spent, it does nothing more. It has no gun.
+- **Never the only way:** keep shooting anything and it dies as it did; one hit on its patient ends a repair, and the
+  charge in it is gone. Spent, it does nothing more. It has no gun.
+- A charge goes in as the torches light, and is spent whatever comes of it: five at most, then its arms fall and its
+  lights go out. It mends no other rig, no rocket carrier (which will not stand still) and nothing up on a roof.
 - **Warning:** its torches light on what it mends, whose bracket shows its hull rising.
 - **Counter:** shoot it first, finish what you start, or make it waste its five.
 

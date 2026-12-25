@@ -99,6 +99,8 @@ export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar:
 export const STAND_INS = Object.freeze({
   flakbattery: Object.freeze({ for: 'flak', from: 7, odds: 1 / 3 }),
   popup: Object.freeze({ for: 'flak', from: 5, odds: 1 / 3 }),
+  rocketcarrier: Object.freeze({ for: 'battery', from: 6, odds: 1 / 3 }),
+  repairrig: Object.freeze({ for: 'radar', from: 5, odds: 1 / 2 }),
 });
 /**
  * One site's (or district's) `guards` (`[{ role }]`) with the stand-ins of `sector` in their places, at most one of each

@@ -187,6 +187,14 @@ const ENTRIES = {
     name: 'Flak battery', description: 'Ten barrels that throw a wall of bursts across your path. Rings show where, with a gap to one side of dead ahead.',
     tip: 'Turn a little into the gap, or go over or under the rings. They do not move once they show.',
   },
+  rocketcarrier: {
+    name: 'Rocket carrier', description: 'Drives to a new spot, stops, fans out three launchers and fires twelve rockets. They fly straight, in three lanes.',
+    tip: 'Turn out of the middle lane as it fans out, but not as far as the next. You can shoot its rockets down.',
+  },
+  repairrig: {
+    name: 'Repair rig', description: 'Drives to what you have hurt and left, and mends it. It has five repairs, one for each lit cell on its back, and no gun.',
+    tip: 'Finish what you start: one hit on what it mends stops it. Its repairs run out, so it can be left alone.',
+  },
   mortar: {
     name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site, and fly after you once you come near.',
     tip: 'Its mouth flashes as each mine leaves it. Climb over the mines, shoot them before you pass, or boost away from one that wakes.',

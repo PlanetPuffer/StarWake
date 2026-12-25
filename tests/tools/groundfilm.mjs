@@ -4,7 +4,8 @@
 //   node tests/tools/groundfilm.mjs <out folder> --guns popup,flakbattery [--biome rocky] [--seed 1] [--seconds 20] [--stills 3.2,8] [--near]
 //
 // Writes `<guns>.mp4` (needs ffmpeg) and, at each second of `--stills`, `<guns>-<second>.jpg`. `--near`: no film but each
-// gun close by, from the side its mark is on, at each of the `--stills` seconds of its own fight, your ship held off it.
+// gun close by, from the side its mark is on, at each of the `--stills` seconds of its own fight, your ship held off it
+// (and, for a repair rig, the others named kept hurt: name it first, and what it is to mend after it).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -72,6 +73,7 @@ const STAGE = `
       const e = cast[k], at = e.flight.position;
       for (let n = 0; n < Math.round(seconds * 60); n++) {
         clear();
+        if (e.role === 'repairrig' && n % 30 === 0 && e.ai.mode === 'wait') for (const o of cast) if (o !== e && !o.ai.drive) o.dmg.hull = Math.min(o.dmg.hull, o.dmg.hullMax * 0.3); // something for it to mend
         f.position.copy(at).addScaledVector(way, -150).addScaledVector(side, -70).add(new V(0, 60, 0));
         f.velocity.copy(side).multiplyScalar(30);
         sw.advance(1 / 60);

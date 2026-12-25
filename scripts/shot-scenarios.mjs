@@ -1480,7 +1480,7 @@ const DEFENCE_ROW = `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   for (const e of sim.enemies) if (e.alive) e.alive = false;
   window.__row = {};
-  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'tenfold']].forEach(([name, role, design], i) => {
+  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'tenfold'], ['rocketcarrier', 'rocketcarrier', 'crawler'], ['repairrig', 'repairrig', 'hand']].forEach(([name, role, design], i) => {
     for (let look = 1; look < 60; look++) {
       const e = sim.spawnGround(role, (i % 5) * 60 - 120, Math.floor(i / 5) * 70, look * 977, { objective: false });
       if (e.plan.design === design) { window.__row[name] = e; return; }
@@ -5585,9 +5585,9 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and the wall of a flak battery (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and the wall of a flak battery, a rocket carrier's volley and a repair rig at work (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
-      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery'];
+      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible, ...SURFACE(process.env.BIOME ?? 'rocky'), CALM, { settle: 1 }, { call: DEFENCE_ROW },
@@ -5598,6 +5598,9 @@ export const SCENARIOS = {
         ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
         ...series('rise', 'popup', [0.6, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5].map((seconds) => ({ seconds }))),
         ...series('wall', 'flakbattery', [0.1, 1.8, 0.4, 0.4, 0.4, 0.4, 0.6, 1].map((seconds, i) => ({ seconds, warn: i === 0 }))),
+        ...series('volley', 'rocketcarrier', [0.1, 0.9, 0.5, 0.4, 0.5, 0.5, 0.7, 1.5].map((seconds) => ({ seconds }))),
+        RUN_JS("for (const n of ['generator-dish', 'radar']) { const { dmg } = window.__row[n]; dmg.hull = dmg.hullMax * 0.3; }"),
+        ...series('mend', 'repairrig', [1.5, 1.5, 1.5, 1, 1, 1, 1.5, 2].map((seconds) => ({ seconds }))),
       ];
     },
   },
