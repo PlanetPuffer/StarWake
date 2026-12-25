@@ -709,6 +709,11 @@ export function createActors(sim, root) {
         if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
         if (entry?.whole) warships.lost(entry.ship);
         else if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
+        if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
+          effects.sparks(ev.pos, false, 'strong');
+          effects.debris(ev.pos, ev.size * 0.4);
+          break;
+        }
         const size = entry?.whole ? Math.min(ev.size, FITTING_BLAST) : ev.size;
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
