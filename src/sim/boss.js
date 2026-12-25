@@ -25,10 +25,12 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
  */
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
-  prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
-  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 60, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
+  prism: Object.freeze({ charge: 2, sweep: 4, track: 58, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
+  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 46, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });
 
+/** The Prism keeps its lance's mouth, 200 ahead of its middle, as far from you as it was when that stood 26 ahead of it: its range is that much more. */
+const LANCE_LONGER = 174;
 /** A prism's shard's lance pattern, its own and the same in every phase (see BEAMS.shard): as a boss's phase gives one. */
 export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
 /**
@@ -76,9 +78,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 11, spores: 3, spit: 6, coil: true, fire: 1, range: 75 }),
   ]),
   prism: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 }),
-    Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 }),
-    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 + LANCE_LONGER }),
+    Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 + LANCE_LONGER }),
+    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380 + LANCE_LONGER, shatters: true }),
   ]),
   ironmaw: Object.freeze([
     Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 5, slam: Infinity, fire: 1, range: 380 }),
@@ -319,8 +321,8 @@ const UPRIGHT = new Set(['turret', 'veilmast', 'rack', 'frame', 'hatch', 'rocket
  * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
  * then it is `free`, no longer pinned, and flies (see the world's launchPart). A gear `drives` a part (its ship) or an
- * act of its host's (its name), which it jams when a hit would break it (see the world's jamGear, and jammed). A shard a boss shatters into (see
- * shatter.js) has a mount of its host alone, free from its start. A capital ship's parts but its engines and
+ * act of its host's (its name), which it jams when a hit would break it (see the world's jamGear, and jammed). A body of a boss in several
+ * has a mount of its host alone, free from its start. A capital ship's parts but its engines and
  * emitters lie in a `section`, an emitter `shields` one, a bay names its hangar slot, `bay`, and its `twin` group (those
  * that burn together), and a Bastion's terrace battery the bays whose doors it guards, `doors` (see gen/capitalplan.js, capitalraid.js and capitaldoors.js).
  * `door`: which of an Arsenal's frames of launch doors a frame is (see launchdoors.js and isShut), else null.
@@ -333,8 +335,9 @@ const UPRIGHT = new Set(['turret', 'veilmast', 'rack', 'frame', 'hatch', 'rocket
 export const riding = (e) => Boolean(e.mount) && !e.mount.free;
 
 /**
- * Whether a boss has a body to bump into, fly round, target and mark: not while it is split into shards (see
- * shatter.js), when its own ship is out of the fight and its shards, its parts, are its bodies.
+ * Whether a boss has a body to bump into, fly round, target and mark: not while it is in several (`split`), when its own
+ * ship is out of the fight and its `bodies`, parts of it flying free, are its bodies: a shattered one's shards (see
+ * shatter.js), or all along a boss whose role has `bodies` (see the world's embody).
  */
 export const bodily = (boss) => !boss.split;
 

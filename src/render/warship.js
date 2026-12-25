@@ -72,6 +72,27 @@ ${WORN_FRAGMENT}
 #endif
 void main() {`;
 
+/** Polished steel (a design's `look.steel`), in place of its glass: `vSteel` is how far along the ship it is and how far up its face… */
+const STEEL_HEAD = `
+varying vec2 vSteel;`;
+/** …and it shows a horizon that rides up and down it as you move, pale over a dark line, seams between its sheets, a few stars, the sun, and the light of the lance beside it as that charges (`vHeat`). */
+const STEEL = `
+      if (vGlow < -0.5) {
+        vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+        float lies = vSteel.y - 0.46 + 0.22 * clamp(back.y, -0.6, 0.6) + 0.07 * (noise3(vec3(vSteel.x * 0.45, back.xz * 2.0)) - 0.5);
+        float shine = mix(mix(0.045, 0.22, smoothstep(0.02, 0.42, -lies)), mix(0.35, 0.19, smoothstep(0.0, 0.5, lies)), smoothstep(-0.02, 0.02, lies));
+        shine += 0.07 * exp(-576.0 * (lies - 0.03) * (lies - 0.03)) + 0.07 * (noise3(back * 3.0 + vec3(vSteel.x * 0.2, 0.0, 0.0)) - 0.5);
+        shine *= 1.0 - 0.45 * (1.0 - smoothstep(0.012, 0.03, abs(fract(vSteel.x / 1.7) - 0.5) * 1.7));
+        vec3 steel = shine * vec3(0.95, 1.0, 1.06) + 0.3 * smoothstep(0.93, 0.97, noise3(back * 140.0));
+        #if NUM_DIR_LIGHTS > 0
+        vec3 sun = directionalLights[0].direction;
+        steel += vec3(1.0, 0.93, 0.82) * pow(max(dot(reflect(-normalize(vViewPosition), normal), sun), 0.0), 30.0) * 0.14 + 0.05 * max(dot(normal, sun), 0.0);
+        #endif
+        steel += vHeat * vHeat * vec3(0.3, 0.45, 0.65) * (0.08 + 0.5 * exp(-0.028 * max(0.0, length(vAt.xy) - 10.0))) * (0.55 + 0.45 * facing);
+        outgoingLight = mix(min(steel, vec3(0.62)) * (1.0 - 0.85 * burnt), outgoingLight, bare) + vec3(1.5, 0.42, 0.06) * ember;
+      }
+      #include <opaque_fragment>`;
+
 /** A veil (`uVeil`): how far aft it has come (world units from the ship's middle), how much of what is under it is put out, how near you are. It takes the hull a panel at a time, a pale seam running with its edge… */
 const VEIL_HEAD = `
 uniform vec3 uVeil;
@@ -146,15 +167,19 @@ function patch(shader) {
         if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.02 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)) * vFinish.z * (1.0 - bare); // as any boss's hull braces (ships.js rimPatch), its joints more than its wide plates
       }`)
     .replace('#include <aomap_fragment>', 'if (vGlow < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
+  if (this.userData.steel) {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', `${STEEL_HEAD}\nvoid main() {\n  vSteel = uv;`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${STEEL_HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', STEEL);
+  }
   if (this.userData.veiled) shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${VEIL_HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', VEIL);
 }
 
-function materialOf(u, veiled = false) {
+function materialOf(u, { steel = false }, veiled = false) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap(), transparent: veiled });
-  m.userData = { u, veiled };
+  m.userData = { u, steel, veiled };
   if (u.uSoot) m.defines.WORN = '';
   m.onBeforeCompile = patch;
-  m.customProgramCacheKey = () => (veiled ? 'warship veiled' : 'warship');
+  m.customProgramCacheKey = () => `warship${steel ? ' steel' : ''}${veiled ? ' veiled' : ''}`;
   return m;
 }
 /** Its depth alone, drawn before it, so a hull you see through shows its outside and not its inside. */
@@ -192,13 +217,13 @@ export function createWarship(design, { paints = {} } = {}) {
     uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 }, uGrain: { value: look.grain ?? 1 },
     ...(shape.soot && wearUniforms(shape.soot, look.worn)),
   };
-  const object = new THREE.Group(), hull = new THREE.Mesh(shape.geometry, materialOf(u));
+  const object = new THREE.Group(), hull = new THREE.Mesh(shape.geometry, materialOf(u, look));
   const flame = flameMesh(shape.flames, paints.fire ?? look.flame.color, look.flame.radius / unit, look.flame.long / unit, moves);
   flame.userData.set(look.flame.burn);
   object.name = design.id;
   object.scale.setScalar(unit);
   object.add(hull, flame);
-  const veiled = design.veil ? [new THREE.Mesh(shape.geometry, depthOf(u)), new THREE.Mesh(shape.geometry, materialOf(Object.assign(u, { uVeil: { value: new THREE.Vector3() } }), true))] : [];
+  const veiled = design.veil ? [new THREE.Mesh(shape.geometry, depthOf(u)), new THREE.Mesh(shape.geometry, materialOf(Object.assign(u, { uVeil: { value: new THREE.Vector3() } }), look, true))] : [];
   veiled.forEach((m, i) => { m.visible = false; m.renderOrder = 0.5 + 0.5 * i; });
   if (veiled.length) { object.add(...veiled); flame.renderOrder = 2; } // after them, for its light to lie over what is seen through
 
@@ -252,7 +277,7 @@ export function createWarship(design, { paints = {} } = {}) {
       const geometry = thrownOf(shape, name, i);
       this.hurt(name);
       whole[i].w = whole[i].y = 0; // there, its lamps out
-      const material = materialOf({ ...u, uDial: { value: whole }, uWound: { value: fours(SITES) } });
+      const material = materialOf({ ...u, uDial: { value: whole }, uWound: { value: fours(SITES) } }, look);
       return { ...pieceOn(geometry, material, new THREE.Vector3(...design.fittings[i].at)), dispose() { this.object.removeFromParent(); material.dispose(); } };
     },
     breakUp() {

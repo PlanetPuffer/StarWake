@@ -375,6 +375,15 @@ export const SCENES = {
       sw.advance(0.55);
     }
   }`,
+  prism: BOSS('prism', 420), // the three warships locked in one, all of them in view…
+  prismnear: BOSS('prism', 190), // …from close by, a mirror's side of it filling the screen…
+  prismapart: `${BOSS('prism', 420)} { // …and come apart, the three out of their berths and unfolded
+    const boss = sw.sim.boss;
+    boss.dmg.hull = boss.dmg.hullMax * 0.29; sw.sim.updateBossPhase();
+    sw.advance(6);
+    if (!boss.split) throw new Error('still locked');
+    ${FACE('boss.split.bodies[0].flight.position.clone().add(new (boss.flight.position.constructor)(260, 60, 0))', 'boss.split.bodies[0].flight.position')}
+  }`,
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
@@ -561,6 +570,7 @@ export const STAGED = {
   ironmaw: BROADSIDE("warships.boss('ironmaw');"), // the Ironmaw, a great ship of the kit's, worn (render/worn.js)…
   ironmawnear: `${BROADSIDE("warships.boss('ironmaw');")} ${NEAR}`, // …and filling the view
   ovarchnear: `${BROADSIDE("warships.boss('ovarch');")} ${NEAR}`, // the Ovarch as a run meets it, filling the screen
+  prismnear: `${BROADSIDE("warships.boss('prism');")} ${NEAR}`, // and the Prism, locked
   arsenal: BROADSIDE("warships.put('arsenal');"),
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
   arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),

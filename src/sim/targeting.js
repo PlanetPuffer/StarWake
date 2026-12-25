@@ -67,8 +67,8 @@ const fixed = (e) => riding(e) || Boolean(e.grounded);
 
 const NOTHING = Object.freeze([]);
 
-/** Whether `e` is a boss's hull that nothing gets through for now (see staying.js). */
-export const sealed = (sim, e) => e === sim.boss && e.dmg.shield <= 0 && e.dmg.staying?.seal > 0;
+/** Whether `e` is a hull that nothing gets through for now: a boss's, or one of its bodies' (see staying.js). */
+export const sealed = (e) => e.dmg?.shield <= 0 && e.dmg.staying?.seal > 0;
 
 /**
  * The player's targeting in `sim`: `pick` chooses `player.target`, `paintable` what the swarm may paint next, `reaches`
@@ -269,7 +269,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
     if (!current) return;
     const tooFar = (past(current) && current.flight.position.distanceTo(pos) - current.radius > longest) // your weapon chosen may still reach
       || (current.role === FORGE && current.flight.position.distanceTo(pos) > FORGE_REACH); // its heat turns away the rest
-    player.why = sealed(sim, current) ? 'sealed' : tooFar ? 'far' : null;
+    player.why = sealed(current) ? 'sealed' : tooFar ? 'far' : null;
   }
 
   /** Whether a shot from `from` could reach `e`: nothing that stops one is in the way. */

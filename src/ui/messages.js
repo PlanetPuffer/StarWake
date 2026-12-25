@@ -44,7 +44,7 @@ export const BOSS_PHASE_NOTES = {
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
-  prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
+  prism: { 2: 'LANCE DOUBLING', 3: 'COMING APART' },
   arsenal: { 2: 'TORPEDOES LOADED', 3: 'DOORS JAMMED OPEN' },
   ghost: { 2: 'MINED WAKE', 3: 'VEIL FAILING' },
 };
@@ -650,8 +650,8 @@ export function messageFor(ev, sim) {
       return ev.mate ? onMate(ev, sim, 'BLADES') : null;
     case 'leviathanCharge': if (ev.mate) return onMate(ev, sim, 'LEVIATHAN');
       return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
-    case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY THE SHARDS', `${BOSS_NAMES[ev.role]} SHATTERED`) };
-    case 'shardsFusing': return { turn: turn(NOW, 'bad', 'SHARDS FUSING') };
+    case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY ITS SHIPS', `${BOSS_NAMES[ev.role]} APART`) };
+    case 'shardsFusing': return { turn: turn(NOW, 'bad', 'THEY ARE LOCKING UP') };
     case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} FUSED`) };
     case 'riderLatch': case 'riderFree': case 'riderFuse': { // on you the reticle warns while it holds on
       const text = riderText(ev);

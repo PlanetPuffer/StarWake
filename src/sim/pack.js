@@ -87,7 +87,7 @@ export function createPack(sim, { rng, hidden, params, floor, bolt, emit }) {
   /** Whether the pack may hurt `ship`: never one that is yours to answer (parley.js), and nothing while you are one on one. */
   const mayHit = (ship) => !sim.parley.single && !yoursToAnswer(sim, ship);
   /** Whether the pack may pick `e` with no word from you: what your fire could hurt now, and not yours to answer. */
-  const open = (e) => e.alive && !e.friendly && hurtable(sim, e) && !sealed(sim, e) && !hidden(e.flight.position) && mayHit(e);
+  const open = (e) => e.alive && !e.friendly && hurtable(sim, e) && !sealed(e) && !hidden(e.flight.position) && mayHit(e);
   const leashed = (e) => e.flight.position.distanceTo(p.flight.position) <= DRONE.leash;
   const leaves = (e) => !open(e) || !leashed(e);
   whole.leaves = leaves;

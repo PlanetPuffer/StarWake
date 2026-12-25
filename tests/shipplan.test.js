@@ -32,7 +32,7 @@ test('radius stays inside the role range', () => {
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4],
     ovarch: [73, 73], plate: [12, 12], gland: [7, 7], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], launcher: [38, 42], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [100, 100], clamp: [19, 19],
-    reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
+    reflector: [50, 50], prism: [201, 201], shard: [98, 171], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
     pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], root: [8, 9], lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], station: [44, 48],
     dropship: [21, 23], burner: [8, 9.5],
   });
