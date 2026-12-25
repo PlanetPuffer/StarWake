@@ -25,6 +25,10 @@ const HATCHES = [[17, -38, -20], [-17, -38, -20], [17, -38, 50], [-17, -38, 50]]
 const FLARES = [-21, -7, 7, 21];
 /** The bridge: the middle of its band of glass. */
 export const BRIDGE = Object.freeze([41, 56, 56]);
+/** Where its fighters stand on the deck (x, y, z, and the way each is turned), the two lifts that bring up more, the catapults' starts, and how far forward a throw goes. */
+export const DECK_SPOTS = Object.freeze([[12, 22.4, -33, 0], [34, 22.2, -26, 0.9], [35, 22.2, -8, 0.9], [35, 22.2, 10, 0.9], [35, 22.2, 152, 2.4], [35, 22.2, 172, 2.4], [8, 22.2, 168, 3.14], [18, 22.2, 168, 3.14]]);
+const LIFTS = [[12, 22.4, -33], [12, 22.4, 14]];
+const CATAPULTS = [[21, 22.2, -110], [-21, 22.2, -110]];
 /** Where it breaks in three as it dies: these far along it. */
 export const CUTS = Object.freeze([-92, 62]);
 /** What is fitted in each form: how many deck guns, and how many bays; the rest are lidded or plated over. */
@@ -211,15 +215,13 @@ function deck(k) {
     for (const x of [-3.5, -0.9]) one(k, [0.18, 0.12, 0.22], [x, DECK + 0.08, z], { paint: 'dark', cut: 0 });
   }
   deckEdge(k, [[FORE_Z, 2], [4, 12], [14, 18.4]], FORE_Z);
-  // Two lifts, one down with a craft on it; craft parked, tractors and stores.
+  // Two lifts, one down; tractors and stores (the fighters parked here are the game's, see sim/carrierfight.js).
   for (const [x, z, down] of [[1.2, -3.4, 0], [1.2, 1.4, 1]]) {
     one(k, [2.1, 0.05, 2.5], [x, DECK + 0.03, z], { paint: 'accent', cut: 0 });
     one(k, [1.86, 0.06, 2.26], [x, DECK + 0.045, z], { paint: down ? 'soot' : 'dark', cut: 0 });
     for (const [a, b] of [[-0.95, -1.15], [0.95, -1.15], [-0.95, 1.15], [0.95, 1.15]]) lamp(k, [0.12, 0.06, 0.12], [x + a, DECK + 0.07, z + b]);
   }
   k.detail(() => {
-    parked(k, [1.2, DECK + 0.06, -3.3], 1.3, 0);
-    for (const [x, z, t] of [[3.4, -2.6, 0.9], [3.5, -0.8, 0.9], [3.5, 1.0, 0.9], [3.5, 15.2, 2.4], [3.5, 17.2, 2.4], [0.8, 16.8, 3.14]]) parked(k, [x, DECK + 0.03, z], 1.2, t);
     for (const [x, z] of [[2.7, 3], [2.5, 14.2], [0.1, -5.6]]) { // tractors
       one(k, [0.34, 0.18, 0.56], [x, DECK + 0.14, z], { paint: 'accent' });
       one(k, [0.26, 0.16, 0.22], [x, DECK + 0.3, z + 0.12], { paint: 'glass' });
@@ -575,6 +577,7 @@ export function carrierPlan(fit) {
     pivots: FLAK.map(([x, y, z], i) => ({ at: [x, y, z], up: ways[i], face: [0, 0, -1], guns: [i], yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5], kick: 3 })),
     launchers: SIDES.flatMap((s) => FLARES.map((z) => [s * 37, -0.5, z])),
     hatches: HATCHES.map(([x, y, z]) => [x, y - 3, z]),
+    deck: { spots: DECK_SPOTS, lifts: LIFTS, catapults: CATAPULTS, bow: -206 },
     engines: [[14.5, -5.5, 203, 10.5], [-14.5, -5.5, 203, 10.5], [0, -20.5, 197, 6], [25.5, -17.5, 194, 4.2], [-25.5, -17.5, 194, 4.2]],
   };
 }
