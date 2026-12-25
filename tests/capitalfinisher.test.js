@@ -232,14 +232,14 @@ test('the same seed flies the same finisher', () => {
   assert.equal(run(), run());
 });
 
-test("in the middle of the screen, only the finisher's card at its opening", () => {
+test("the finisher says itself as a turning point at its opening, and its endings as news", () => {
   const { sim, events } = open('compact');
-  const cards = events.filter((e) => ['sectorClear', 'finisherOpen'].includes(e.type)).map((e) => messageFor(e, sim).centre?.head);
-  assert.deepEqual(cards.filter(Boolean), ['RINGS OVERLOAD']);
+  const cards = events.filter((e) => ['sectorClear', 'finisherOpen'].includes(e.type)).map((e) => messageFor(e, sim).turn?.head);
+  assert.ok(cards.includes('RINGS OVERLOAD'), cards.join());
   const other = open('hegemony');
-  assert.equal(messageFor(typed(other.events, 'finisherOpen')[0], other.sim).centre.head, 'FORGE OPEN');
+  assert.equal(messageFor(typed(other.events, 'finisherOpen')[0], other.sim).turn.head, 'FORGE OPEN');
   for (const type of ['relight', 'capitalFinished', 'capitalJumpOut']) {
-    assert.equal(messageFor({ type, design: 'meridian', pay: 100 }, sim).centre, undefined, type);
+    assert.equal(messageFor({ type, design: 'meridian', pay: 100 }, sim).turn, undefined, type);
   }
 });
 

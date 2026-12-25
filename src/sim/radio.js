@@ -155,7 +155,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
   const times = [];      // when each line of the last minute was said
   let quietUntil = -Infinity; // an exchange's turns, and the quiet after it
   let smallHeld = false; // no small talk (see holdSmall)
-  // Kept over the run (see NOTES): the ward's call made, the sector (its number) of the centre hail and of the exchange,
+  // Kept over the run (see NOTES): the ward's call made, the sector (its number) of the hail and of the exchange,
   // the sectors whose hail spoke of your rank, each mate's last line, what may be quoted as the run ends, and a rival's word on your death.
   const notes = Object.fromEntries(NOTES.filter((k) => air[k] !== undefined).map((k) => [k, structuredClone(air[k])]));
   const streaks = new Map();
@@ -265,7 +265,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
     },
     /** A later turn of an exchange `say` chose, said at `time`: its room was kept for it. */
     turn({ what, by, key, text }, time) {
-      quietUntil = Math.max(quietUntil, time + QUIET_AFTER); // a turn may come later than written (a hail's card, onair.js)
+      quietUntil = Math.max(quietUntil, time + QUIET_AFTER); // a turn may come later than written (a hail's answer, onair.js)
       const out = spoke(what, by, key, text, time);
       if (by.mate) (notes.lastSaid ??= {})[out.id] = text;
       return out;

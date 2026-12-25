@@ -1,5 +1,5 @@
 // How a fleet battle reads (the fleet war design §2), over whole battles flown in the sim: how long NEXT stays on a
-// part and why it leaves, the news lines a minute, and the centre's cards.
+// part and why it leaves, the news lines a minute, and the comms' turning points.
 //
 //   node tests/tools/readfight.mjs [--seeds n] [--side compact,hegemony] [--pilot still,follows,circles]
 //
@@ -34,8 +34,8 @@ function shoot(sim, p) {
 function flyOne(side, pilot, seed) {
   const sim = battleSector({ seed, side, rival: side === 'compact' ? 'hegemony' : 'compact' });
   const board = createBoard(), me = sim.player.flight, where = new Vector3();
-  const stays = [], cards = [], whys = { died: 0, nearer: 0 }, seen = new Set();
-  let next = null, since = 0, card = null, lines = 0, ours = null, theirs = null, launched = false, shot = 0, t = 0;
+  const stays = [], turns = [], whys = { died: 0, nearer: 0 }, seen = new Set();
+  let next = null, since = 0, lines = 0, ours = null, theirs = null, launched = false, shot = 0, t = 0;
   fly(sim, 12 * 60, (ev) => {
     board.show(messageFor(ev, sim));
     return ev.type === 'battleOver';
@@ -74,12 +74,12 @@ function flyOne(side, pilot, seed) {
       }
     }
     board.step(DT);
-    if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
+    for (const c of board.turns) if (!seen.has(c.id)) { seen.add(c.id); turns.push(c.head); }
     for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines++; }
     return controls(sim);
   });
   if (next) stays.push(sim.time - since);
-  return { stays, whys, cards, lines, minutes: sim.time / 60, engines: theirs.parts.filter((p) => p.role === ENGINE && !p.alive).length };
+  return { stays, whys, turns, lines, minutes: sim.time / 60, engines: theirs.parts.filter((p) => p.role === ENGINE && !p.alive).length };
 }
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
@@ -88,6 +88,6 @@ for (const side of sides) {
     const runs = Array.from({ length: seeds }, (_, i) => flyOne(side, pilot, i + 1));
     const stays = runs.flatMap((r) => r.stays), lines = runs.reduce((n, r) => n + r.lines, 0), minutes = runs.reduce((n, r) => n + r.minutes, 0);
     console.log(`${side} ${pilot}: NEXT on a part, median ${median(stays).toFixed(1)} s, shortest ${Math.min(...stays).toFixed(2)} s over ${stays.length}; left as it died ${runs.reduce((n, r) => n + r.whys.died, 0)}, for a nearer ${runs.reduce((n, r) => n + r.whys.nearer, 0)}; ${(lines / minutes).toFixed(1)} news a minute (most ${Math.max(...runs.map((r) => r.lines / r.minutes)).toFixed(1)}); ${(minutes / seeds).toFixed(1)} min`);
-    for (const r of runs) console.log(`    centre: ${r.cards.join(', ')}`);
+    for (const r of runs) console.log(`    turning points: ${r.turns.join(', ')}`);
   }
 }

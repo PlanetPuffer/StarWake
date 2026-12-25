@@ -89,6 +89,8 @@ small text at 6.7:1. No blur: it costs frames.
 
 # Part 2: messages in flight
 
+*The centre was emptied on 2026-12-25: where this part and "A quieter centre" at the end disagree, that wins.*
+
 ## 2.1 Why they are hard to read
 
 - **One slot** (`hud.js` `message`): each message replaces the last at once, so a rogue bounty wipes BEAM CHARGING.
@@ -314,3 +316,53 @@ Rulings:
   Where the comms still do not fit, the oldest news goes first, as anywhere. The layout test holds 844 by 390; 812 by
   375 was checked with a Mac's fonts only (in wider ones the last line reaches the goal).
 - **No sides about, no radar key,** rather than an empty plate.
+
+### A quieter centre (branch `quieter-centre`)
+
+The owner, 2026-12-25: "Also, can we ensure that we aren't throwing texts in the middle of the screen that often? It
+should fall in the comms if it's not super deadly I.e the missiles coming warning". Before it, 2026-12-21: "the
+information that pops up during waves at the centre of the screen, it's very annoying"; 2026-12-24: "Yes drop the
+middle one". Reading used: the missile warning is the example of what is deadly enough to stay.
+
+**The rule: the middle is only for what is about to hit you, or is holding you now, and for your own death.**
+
+| Home | What belongs there |
+|---|---|
+| **Under the sight** | MISSILE and MINE, BROADSIDE, LOCK, and the tractor's, leech's or rider's hold with how to shake it. Read off the sim; no message goes here. |
+| **Centre card** | SHIP DESTROYED, and a boss's great shot winding up (BEAM, LANCE, RAIL, LEVIATHAN CHARGING). Only one aimed at you: a boss's attack on a wingman is one line of news (see the boss quarry design). |
+| **Kit** | What your own gear did or would not do: what you picked up, a refused ability, a shielded dome. |
+| **Status line** | What to do here. Added: FIRE TO LAUNCH in the bay, DESTROY THE SHARDS, TURN BACK while you are past the edge, WE BREAK OFF · LEAVE BY THE HOLE. |
+| **Comms, turning points** | The sector's arrival and kind, SECTOR CLEAR, CAPITAL CRIPPLED, TARGETS DOWN, GROUND HELD, DESCEND, WARP GATE OPEN, a boss inbound, LAST STAND, THEY or WE BREAK OFF, CORE EXPOSED, RESERVES OUT, BATTLE LOST, THE FLEETS CLOSE, CAPITAL RAID, SCRAMBLE, SHIELD DOWN, a section dark, a finisher's opening, NESTS LOST, COURIER CHARGING, DESTROY THE SHARDS, SHARDS FUSING. |
+| **Comms, news** | The rest, now with TURN BACK, SHIELDS DOWN (the deck's shield flashes too), a swapped ship ready, and a rival's arrival with their star. |
+| **Comms, voices** | A rival's hail and its answer, one exchange; the answer no longer waits for a card. |
+
+Rulings:
+
+- **A turning point is its own line** over the news: larger, its line under it, an edge in its tone, up 5.5 s. Small news
+  never pushes it out.
+- **Two at most.** With no room the lesser gives way, the oldest of equals; whatever leaves early or never gets in is
+  said as news; one cut
+  because the screen is short of room is dropped, having been read out. The lesser: an arrival, targets down, a gate, a descent. The greater: a clear, a boss, a battle's turns.
+  The greatest, what to do at once: a finisher, the shards, a courier charging.
+- **Short of room** the log gives up news, then the lesser turning point, then older voices, and the last turning point
+  only so that one voice stays.
+- **TURN BACK is news.** Crossing the edge neither hurts nor kills (checked in `world.js` `keepInside`: your ship is
+  only steered home).
+- **SHIELDS DOWN is not read out,** as it was not under the sight.
+- **A finisher's clear** is a turning point like any other: there is room for both.
+- **Gone:** the card's queue, its waiting and its totals spilled into news, the once-a-sector hail card, the chapter and
+  hail card styles, and the timed notes under the sight.
+
+**Measured** (`node tests/tools/middlewords.mjs --seeds 3`; a scripted pilot who never dies; seconds a minute with any
+words in the middle, and times a minute):
+
+| Scene | Before | After | What is left |
+|---|---|---|---|
+| Ordinary sector | 19.7 s, 6.6 | 18.9 s, 6.0 | MINE 10.1 s, MISSILE 8.6, a rider or leech 0.2 |
+| Boss sector | 5.4 s, 2.9 | 4.6 s, 2.5 | MINE 4.4 |
+| Fleet battle | 10.3 s, 2.6 | 8.8 s, 1.9 | TRACTOR LOCK 8.8 |
+| Capital raid | 2.8 s, 1.1 | 0.0 s | nothing |
+| Planet's ground | 36.3 s, 9.1 | 35.6 s, 8.6 | MISSILE 32.9, MINE 2.5, a rider or leech 1.0 |
+
+Almost all that is left is the warnings under the sight, which this leaves as they are.
+
