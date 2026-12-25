@@ -530,7 +530,7 @@ const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it a
  * till it does: all in its `blast` take up to `damage` (times the damage scale). It has no fuse, so one who turns off
  * the ring is clear of it, and one who flies on, or sits still, is not. It reaches past where its last stand holds.
  */
-export const HULL_FLAK = Object.freeze({ tell: 0.8, reach: 650, blast: 22, damage: 10 });
+export const HULL_FLAK = Object.freeze({ tell: 0.9, reach: 650, blast: 22, damage: 10 });
 /** This share of its shells go for a wingman, fewer than of any other attack (bossquarry.js SHARE): its fighters are on them already. */
 const FLAK_SHARE = 0.1;
 /**
