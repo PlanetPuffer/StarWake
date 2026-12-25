@@ -7701,19 +7701,19 @@ export function createSim({
     const vel = _dir.copy(line).multiplyScalar(Math.cos(spec.bend)).addScaledVector(side, Math.sin(spec.bend)).multiplyScalar(spec.speed);
     const thrown = sim.ordnance.spawn({
       kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * damageScale(ship), fuse: spec.radius, life: (spec.reach / spec.speed) * BLADE_LIVES,
-      struck: new Set(), turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
+      through: new Set(), turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
     });
     if (thrown) emit({ type: 'bladeThrow', id: ship.id, pos: from.clone(), dir: vel.clone().normalize() });
   }
 
-  /** A boss's piece or blade, `radius` round, goes from `p0` to `p1` through each wingman it meets, hurting them `damage` once (`struck`: those it has met): it was not stopped by them on its way to you. Whether `mark` was one. */
-  function throughWing(struck, p0, p1, radius, damage, source, mark = null) {
+  /** A boss's piece or blade, `radius` round, goes from `p0` to `p1` through each wingman it meets, hurting them `damage` once (`through`: those it has met): it was not stopped by them on its way to you. Whether `mark` was one. */
+  function throughWing(through, p0, p1, radius, damage, source, mark = null) {
     let hit = false;
     for (const w of sim.wing) {
-      if (!mayStrike(w) || struck.has(w)) continue;
+      if (!mayStrike(w) || through.has(w)) continue;
       const t = shipHit(w, p0, p1, radius, HIT_SCALE);
       if (t === null) continue;
-      struck.add(w);
+      through.add(w);
       hit ||= w === mark;
       hurt(w, damage, p0.clone().lerp(p1, t), p0.clone().sub(w.flight.position).normalize(), null, null, source);
     }
@@ -7725,7 +7725,7 @@ export function createSim({
    * a throw, and each wingman on the way until then; one on its way back that reaches its thrower (within its radius) is caught. Nothing stops it.
    */
   function flyBlade(o) {
-    if (o.damage > 0) throughWing(o.struck, o.prev, o.pos, o.fuse, o.damage, o.source);
+    if (o.damage > 0) throughWing(o.through, o.prev, o.pos, o.fuse, o.damage, o.source);
     if (o.damage > 0 && player.alive) {
       const t = shipHit(player, o.prev, o.pos, o.fuse, HIT_SCALE);
       if (t !== null) {
@@ -8762,7 +8762,7 @@ export function createSim({
   function flyPiece(p) {
     if (p.life <= 0) return breakPiece(p);
     const { host, spec } = p.hold, damage = spec.damage * damageScale(host);
-    if (throughWing(p.struck, p.prev, p.pos, p.radius, damage, host.id, p.mark)) {
+    if (throughWing(p.through, p.prev, p.pos, p.radius, damage, host.id, p.mark)) {
       emit({ type: 'debrisStrike', id: host.id, pos: p.pos.clone() });
       return breakPiece(p);
     }

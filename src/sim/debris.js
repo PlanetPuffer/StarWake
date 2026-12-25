@@ -17,7 +17,7 @@ const _n = new Vector3();
 export function createDebris(max) {
   const pieces = Array.from({ length: max }, () => ({
     alive: false, hold: null, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), radius: 0, base: 0, grow: 1,
-    hp: 0, hpMax: 0, mode: 'orbit', mark: null, struck: new Set(), angle: 0, orbit: 0, u: new Vector3(), v: new Vector3(), tell: 0, life: 0,
+    hp: 0, hpMax: 0, mode: 'orbit', mark: null, through: new Set(), angle: 0, orbit: 0, u: new Vector3(), v: new Vector3(), tell: 0, life: 0,
   }));
   return { pieces, holds: [] };
 }
@@ -107,7 +107,7 @@ export function pickFling(pool, hold, at, mark = null) {
     best.mode = 'tell';
     best.tell = hold.spec.tell;
     best.mark = mark;
-    best.struck.clear();
+    best.through.clear();
   }
   return best;
 }

@@ -287,7 +287,7 @@ test('a rail shot and a blade hurt a wingman in their way, and the blade flies o
     sim.step(DT, controls(sim));
   }
   assert.ok(health(w) < railed);
-  assert.deepEqual([...blade.struck], [w], 'struck once');
+  assert.deepEqual([...blade.through], [w], 'struck once');
   assert.ok(blade.damage > 0, 'and it can still strike you');
 });
 
@@ -300,6 +300,18 @@ test('flung debris strikes a wingman in its way, and breaks on the one it was fl
     sim.step(DT, controls(sim));
     assert.ok(health(w) < had);
     assert.equal(p.alive, !meant);
+  }
+});
+
+test('a missile goes off on a piece of debris, with a wing or none', () => {
+  for (const wing of [0, 3]) {
+    const sim = bossSim({ boss: 'maelstrom', number: 8, wing, mates: wing, seed: 1 });
+    landed(sim.boss);
+    sim.step(DT, controls(sim));
+    const p = sim.debris.pieces.find((x) => x.alive), from = p.pos.clone().add(new Vector3(p.radius + 6, 0, 0));
+    sim.ordnance.spawn({ kind: 'missile', owner: 'player', pos: from, vel: new Vector3(-400, 0, 0), dir: new Vector3(-1, 0, 0), speed: 400, turnRate: 0, damage: 5, life: 3, target: null });
+    for (let i = 0; i < 6; i++) sim.step(DT, controls(sim));
+    assert.ok(sim.drainEvents().some((e) => e.type === 'ordnanceHit'));
   }
 });
 
