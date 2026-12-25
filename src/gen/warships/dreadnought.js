@@ -59,6 +59,24 @@ function fittingsOf(fit) {
 const SCARS = Object.entries({ citadel: [[18, 24, -20], [0.9, 0.44, 0], 12, 18, 180], stern: [[27, -4, 152], [1, 0, 0], 15, 24, 240], tower: [[13, 46, 104], [1, 0, 0], 9, 14] })
   .flatMap(([name, [at, out, r, long, smoke]]) => SIDES.map((s) => ({ name: s > 0 ? name : `${name}-left`, wound: burns(mirror(at, s), mirror(out, s), r, long, smoke) })));
 
+/** Where it is blackened (render/warshipshape.js): its engines' and guns' mouths, and the vents it streaks aft from. */
+const SOOT = [
+  ...SIDES.flatMap((s) => [5.5, -17.5].map((y) => ({ at: [s * 12.5, y, 199], r: 11 }))),
+  ...RINGS.flatMap(([x, y, z]) => SIDES.map((s) => ({ at: [s * x, y + GUN.high, z - GUN.long], r: 8, gun: true }))),
+  ...TURRETS.map(({ at: [x, y, z], up }) => ({ at: [x, y + up * 0.86, z - 24.7], r: 5, gun: true })),
+  { at: [0, -3, -222], r: 9 },
+  ...SIDES.flatMap((s) => [
+    ...RINGS.map(([x, , z]) => ({ at: [s * (x + 4), 15, z + 15], vent: 6 })), // the gun decks, aft of each ring
+    ...[-84, -22, 56].map((z) => ({ at: [s * 31, -6, z], vent: 5 })), // the flank's exhausts
+    ...[-40, 34].map((z) => ({ at: [s * 16, 27, z], vent: 4 })), // the citadel's
+    { at: [s * 4.5, 68, 128], vent: 4 }, // the funnels
+  ]),
+];
+
+/** Its hull number's strokes, of seven as a clock shows them: [across, up] the middle and whether it lies flat. */
+const STROKES = { a: [0, 1, true], b: [1, 0.5, false], c: [1, -0.5, false], d: [0, -1, true], e: [-1, -0.5, false], f: [-1, 0.5, false], g: [0, 0, true] };
+const NUMBER = ['bc', 'abc']; // 17
+
 // ---------- its drawing (lengths from here on are the kit's) ----------
 
 const kit = (p) => p.map((v) => v / UNIT);
@@ -84,7 +102,7 @@ function* draw(k, rig, fit) {
   for (const s of SIDES) {
     rig.act(`prow-${side(s)}`, {}, () => k.place(kit(mirror(CHEEK, s)), 1, () => cheek(k, s)));
     SLABS.forEach((p, i) => {
-      const hung = () => k.place(kit(mirror(p, s)), 1, () => slab(k, s));
+      const hung = () => k.place(kit(mirror(p, s)), 1, () => slab(k, s, i === 0));
       if (i < slabs) rig.act(`slab-${side(s)}${i + 1}`, {}, hung); else hung();
     });
     yield;
@@ -118,6 +136,9 @@ function gunDeck(k, guns) {
     k.drum([x, 0], [[0.7, 1.0, 1.0, 'dark'], [1.4, 1.62, 1.62, 'dark'], [1.95, 1.62, 1.62, 'body'], [2.08, 1.5, 1.5, 'patch'], [2.08, 1.3, 1.3, 'dark'], [1.85, 1.28, 1.28, 'soot'], [1.85, 0.01, 0.01, 'soot']], { stand: [0, z], seg: 22, both: true });
     if (!guns.includes(i)) k.drum([x, 0], [[1.8, 1.26, 1.26, 'patch'], [2.14, 1.26, 1.26, 'patch'], [2.3, 0.8, 0.8, 'body'], [2.3, 0.01, 0.01, 'body']], { stand: [0, z], seg: 12, both: true });
   });
+  for (const at of [-5.6, 1.8, 9.6]) for (let i = 0; i < 9; i++) { // warning strips on the coaming by the hatches
+    k.box([0.05, 0.26, 0.17], [5.41, SHELF - 0.08, at + (i - 4) * 0.19], { paint: i % 2 ? 'soot' : 'accent', both: true, rot: [0.6, 0, 0], cut: 0 });
+  }
   clutter(k, [2.6, 5.1], SHELF + 0.03, [-11, 15], 44, 5, 0.13, (x, z) => RINGS.every((g) => Math.hypot(x - g[0] / UNIT, z - g[2] / UNIT) > 1.75));
 }
 
@@ -219,7 +240,7 @@ function cheek(k, s) {
 }
 
 /** One slab of flank armour on side `s`, about its mount: overlapping sloped plates on a frame, their ends raked. */
-function slab(k, s) {
+function slab(k, s, number) {
   const L = SLAB_LONG / UNIT, lean = s * -0.16, n = 3, l = L / n, put = (size, p, o) => k.box(size, p, { both: false, rot: [0, 0, lean], ...o });
   put([0.4, 3.3, L - 0.3], [0, 0, 0], { paint: 'patch', cut: 0 });
   for (let i = 0; i < n; i++) {
@@ -229,6 +250,14 @@ function slab(k, s) {
     put([0.1, 0.14, l * 0.6], [s * 0.44, 0.02, z], { paint: 'dark', cut: 0 });
     for (const [x, y] of [[0.76, 1.36], [0.34, -1.4]]) for (const d of [-0.3, 0.3]) put([0.1, 0.12, 0.12], [s * x, y, z + d * l], { paint: 'metal', rot: null, cut: 0 });
   }
+  // its number, on the foremost slab, read from either side
+  if (number) put([0.04, 1.34, 1.9], [s * 0.645, 0.86, -0.1], { paint: 'soot', cut: 0 });
+  if (number) NUMBER.forEach((strokes, n) => {
+    for (const id of strokes) {
+      const [u, v, flat] = STROKES[id], y = v * 0.48, z = -l * 0.02 - s * ((n - 0.5) * 0.85 + u * 0.26) - 0.1;
+      put([0.05, flat ? 0.16 : 0.62, flat ? 0.6 : 0.16], [s * (0.68 + 0.159 * y), 0.86 + y, z], { paint: 'mark', cut: 0 });
+    }
+  });
   for (const d of [0, 0.42]) put([0.1, 0.9, 0.2], [s * 0.63, 0.8, L * 0.36 + d], { paint: 'accent', rot: [0.5, 0, lean], cut: 0 }); // two bars of paint at its aft end
   for (const y of [1.5, -1.5]) for (const z of [-L * 0.36, L * 0.36]) put([0.8, 0.34, 0.34], [s * -0.45, y, z], { paint: 'dark', rot: null, cut: 0 });
 }
@@ -289,14 +318,14 @@ function bulkheads(k, z, n) {
 
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 const LOOK = { // one warm grey steel; only its stripe and its engines are its holder's
-  paints: { body: 0x7d7b77, accent: 0x9c7a28, patch: 0x585857, dark: 0x2a2b2e, metal: 0x8c8a86, glass: 0x0a0d10, soot: 0x07080a, fire: 0xffc860, lamp: 0xffd9a0, flesh: 0x888888, vein: 0xffc880 },
-  fill: 0.17, window: 0.9, lamp: 1.6, flame: { color: 0xffc860, long: 34, radius: 150, burn: 0.5 },
+  paints: { body: 0x7d7b77, accent: 0x9c7a28, patch: 0x585857, dark: 0x2a2b2e, metal: 0x8c8a86, glass: 0x0a0d10, soot: 0x07080a, fire: 0xffc860, lamp: 0xffd9a0, flesh: 0x888888, vein: 0xffc880, mark: 0xd2cec2 },
+  worn: 1, fill: 0.17, window: 0.9, lamp: 1.6, flame: { color: 0xffc860, long: 34, radius: 150, burn: 0.5 },
 };
 /** Its holder's own over those, by the side that flies it: a rogue's are as built. */
 export const DREADNOUGHT_PAINTS = freeze({ compact: { accent: 0x2f6db5, fire: 0x9fd8ff }, hegemony: { accent: 0x94683a, fire: 0xffb050 } });
 /** Its designs by form (1 to 3), as ARSENAL is one; `cuts`, where it breaks. */
 export const DREADNOUGHTS = freeze([null, 1, 2, 3].map((fit) => fit && {
-  id: 'dreadnought', name: 'Dreadnought', unit: UNIT, length: 425, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, draw: (k, rig) => draw(k, rig, fit), look: LOOK,
+  id: 'dreadnought', name: 'Dreadnought', unit: UNIT, length: 425, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, soot: SOOT, draw: (k, rig) => draw(k, rig, fit), look: LOOK,
 }));
 
 const ROLE = { gun: 'broadside', slab: 'slab', rack: 'rack', turret: 'turret', core: 'core' }; // the role of the part mounted at each kind of fitting

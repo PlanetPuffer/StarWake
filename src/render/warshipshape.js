@@ -97,6 +97,44 @@ function* nearSteps(geometry, sites, unit, takes = () => true) {
   }
 }
 
+/**
+ * Which of `sources` (a design's `soot`: { at, r, gun } a mouth, { at, vent } a vent; world units) blackens each
+ * triangle of `geometry` most, as an attribute of it (glsl.js HARD_GLSL). A gun's mouth takes only the part it is on,
+ * so its soot goes round with it and marks nothing that lies under it as drawn.
+ */
+function* sootSteps(geometry, sources = [], unit) {
+  const { position, part } = geometry.attributes, out = new Float32Array(4 * position.count), t = new THREE.Triangle(), mid = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
+  const list = sources.map(({ at, r, vent, gun }) => ({ at: new THREE.Vector3(...at), r: r ?? vent, vent: !!vent, gun, on: -1 }));
+  for (const s of list.filter((o) => o.gun)) {
+    let best = Infinity;
+    for (let v = 0; v < position.count; v++) {
+      if (part.getX(v) < 0) continue;
+      const d = p.fromBufferAttribute(position, v).multiplyScalar(unit).distanceToSquared(s.at);
+      if (d < best) { best = d; s.on = part.getX(v); }
+    }
+  }
+  for (let v = 0; v < position.count; v += 3) {
+    if (v % (3 * SLICE) === 0) yield;
+    t.setFromAttributeAndIndices(position, v, v + 1, v + 2);
+    for (const c of [t.a, t.b, t.c]) c.multiplyScalar(unit);
+    t.getMidpoint(mid);
+    const wide = Math.max(mid.distanceTo(t.a), mid.distanceTo(t.b), mid.distanceTo(t.c));
+    let found = null, best = 1;
+    for (const s of list) {
+      if ((s.gun && part.getX(v) !== s.on) || s.at.distanceTo(mid) > wide + s.r * (s.vent ? 10 : 4)) continue;
+      for (let i = 0; i < (s.vent ? 6 : 1); i++) {
+        q.copy(s.at).z += i * s.r * 1.2; // along its streak
+        t.closestPointToPoint(q, p);
+        // a mouth's soot reaches farther along the ship than across it, as HARD_GLSL draws it
+        const d = s.vent ? Math.hypot(p.x - q.x, p.y - q.y, (p.z - q.z) * 0.5) / (s.r * (1 + i * 0.25)) : Math.hypot(p.x - q.x, p.y - q.y, (p.z - q.z) * 0.55) / (s.r * 2.2);
+        if (d < best) { best = d; found = s; }
+      }
+    }
+    if (found) for (let i = v; i < v + 3; i++) out.set([found.at.x, found.at.y, found.at.z, found.vent ? -found.r : found.r], 4 * i);
+  }
+  geometry.setAttribute('soot', new THREE.BufferAttribute(out, 4));
+}
+
 /** The sphere that holds `geometry` however its fittings are open and its moving `parts` turned. */
 function boundsOf(geometry, parts) {
   const { position, act, way, hinge, part } = geometry.attributes, p = new THREE.Vector3(), q = new THREE.Vector3();
@@ -222,6 +260,8 @@ export function* shapeSteps(design) {
   // What turns is not where it was drawn, and what shows where a hull has broken is dark already.
   const { part, act } = geometry.attributes, plain = (v) => part.getX(v) < 0 && !(act.getX(v) >= 0 && design.fittings[act.getX(v)].kind === 'break');
   yield* nearSteps(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit, plain);
+  yield;
+  yield* sootSteps(geometry, design.soot, design.unit);
   yield;
   geometry.boundingSphere = boundsOf(geometry, k.parts);
   yield;

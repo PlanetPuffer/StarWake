@@ -10,9 +10,9 @@ import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { HOW, WHEN } from '../gen/warships/fittings.js';
 import { flameMesh } from './kitflames.js';
 import { get, use } from './kitbuild.js';
-import { WEAR_GLSL } from './glsl.js';
+import { HARD_GLSL, WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
-import { panelMap } from './kitship.js';
+import { panelMap, wearMap } from './kitship.js';
 import { DIALS, HEARD, NEAR, SITES, SPREAD, pieceAt, thrownOf } from './warshipshape.js';
 
 const DEEP = 14;         // this far inside a wound none of the plate is left, however ragged its edge
@@ -21,20 +21,21 @@ const FIRE = 2;          // its fire is drawn this much bigger than a fallen gun
 const RIM = 0x12161c;    // the light along its edge
 
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
-const FINISH = { body: [0.62, 0.1, 1, 1], accent: [0.6, 0.1, 1, 1], patch: [0.66, 0.12, 1, 1], dark: [0.55, 0.45, 0.7, 0.7], metal: [0.42, 0.6, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], flesh: [0.55, 0.05, 0.3, 0.6] };
+const FINISH = { body: [0.62, 0.1, 1, 1], accent: [0.6, 0.1, 1, 1], patch: [0.66, 0.12, 1, 1], dark: [0.55, 0.45, 0.7, 0.7], metal: [0.42, 0.6, 0.5, 0.4], mark: [0.7, 0.08, 1, 1], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], flesh: [0.55, 0.05, 0.3, 0.6] };
 const LIT = { fire: 1, lamp: 2, vein: 3, glass: -1 }; // what gives light of its own, by kind (vGlow): its engines, a fitting's lamps, its windows; and glass
 
 const VERTEX = `
 attribute float slot, lit; attribute vec3 edge;${MOVES}
 attribute vec4 act, way; attribute vec3 hinge; // what it does as its fitting works: whose, when it is there, how it moves, how late (of 100)
 attribute vec4 near, near2; // the places it could burn at, nearest first, -1 for none
+attribute vec4 soot; varying vec4 vSoot; // the mouth or vent that blackens it (glsl.js HARD_GLSL)
 uniform vec4 uDial[${DIALS}]; // a fitting: open 0 to 1, how hot its lamps, the share of its rounds spent, 1 once it is gone
 uniform vec4 uWound[${SITES}]; uniform float uUnit;
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uGlow[${SLOTS.length}];
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat; // vWound: the same at its triangle's three corners
 void main() {
   int k = int(slot + 0.5);
-  vPaint = uPaint[k]; vFinish = uFinish[k]; vGlow = uGlow[k]; vEdge = edge * uUnit; vLit = lit; vAt = position * uUnit; vHeat = 1.0;
+  vPaint = uPaint[k]; vFinish = uFinish[k]; vGlow = uGlow[k]; vEdge = edge * uUnit; vLit = lit; vAt = position * uUnit; vHeat = 1.0; vSoot = soot;
   for (int i = 0; i < ${HEARD}; i++) vWound[i] = vec4(0.0);
   for (int i = 0, n = 0; i < ${NEAR} && n < ${HEARD}; i++) { int s = int(i < 4 ? near[i] : near2[i - 4]); if (s >= 0 && uWound[s].w > 0.0) vWound[n++] = uWound[s]; }
   vec3 movedAt = position, movedNormal = normal;
@@ -56,9 +57,10 @@ void main() {
 /** Each wound its triangle shows, by a number the compiler knows: a loop over them cost 3 to 4 ms of a close view, on a sound ship too. */
 const PAST = Array.from({ length: HEARD }, (_, i) => `if (vWound[${i}].w > 0.5) reach = min(reach, distance(vAt, vWound[${i}].xyz) - vWound[${i}].w);`).join(' ');
 const FRAGMENT = `
-uniform float uFill, uFire, uWindow, uLamp, uTime; uniform vec3 uRim, uBrace;
+uniform float uFill, uFire, uWindow, uLamp, uTime, uWorn; uniform sampler2D uMarks; varying vec4 vSoot; uniform vec3 uRim, uBrace;
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat;
 ${WEAR_GLSL}
+${HARD_GLSL}
 void main() {`;
 
 function patch(shader) {
@@ -70,7 +72,13 @@ function patch(shader) {
     .replace('#include <map_fragment>', `
       float worn = 0.0, burnt = 0.0, bare = 0.0, ember = 0.0, reach = 1e3; // how far past the nearest of its wounds it is
       ${PAST}
-      vec3 paint = vPaint * mix(vec3(1.0), texture2D(map, vMapUv).rgb, vFinish.z);
+      vec3 panel = texture2D(map, vMapUv).rgb, paint = vPaint * mix(vec3(1.0), panel, vFinish.z);
+      vec4 markLong = vec4(0.0); float markFine = 0.5; // taken out here, where every pixel takes them, so their mip levels hold
+      if (uWorn > 0.0) {
+        vec2 aft = vec2(vAt.z, vAt.x + vAt.y);
+        markLong = texture2D(uMarks, aft * vec2(1.0 / 85.0, 1.0 / 40.0));
+        markFine = texture2D(uMarks, aft / 19.0 + 0.37).b;
+      }
       if (reach > -${DEEP}.0) { // where any plate is left; a noise costs, so none is worked out where nothing would show it
         paint *= 1.0 - 0.14 * smoothstep(0.35, 0.8, noise3(vAt * vec3(0.05, 0.05, 0.012))) * vFinish.w; // long streaks of wear, run aft
         float side = min(vEdge.x, min(vEdge.y, vEdge.z));
@@ -79,6 +87,7 @@ function patch(shader) {
           worn = vFinish.w * (1.0 - smoothstep(0.03, 0.08 + 0.34 * smoothstep(0.45, 0.78, rub), side));
           paint = mix(paint, mix(vPaint * 1.6 + 0.05, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, dot(vPaint, vec3(0.3, 0.6, 0.1)))), worn * 0.75);
         }
+        if (uWorn > 0.0 && vGlow < 0.5 && vGlow > -0.5) paint = hardUse(paint, vPaint, vAt, side, panel.g, vSoot, markLong, markFine, uWorn * vFinish.w);
         if (reach < ${SPREAD}.0) reach += noise3(vAt * 0.16) * 9.6 - 4.8; // a ragged edge, and finer where that could show
         if (reach < 15.2 && reach > -8.7) reach += noise3(vAt * 0.55) * 6.4 - 3.2;
       }
@@ -123,7 +132,8 @@ const color = (hex) => new THREE.Color(hex);
 const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's flames: each its place along the plate and across it, as a share of the wound, and how long
 
 /**
- * A warship of `design` as an `object` to place in the world, `paints` over its own (its holder's stripe and engines).
+ * A warship of `design` as an `object` to place in the world, `paints` over its own (its holder's stripe and engines),
+ * `worn` how hard used it looks, 0 to 1 (the design's own if not said; glsl.js HARD_GLSL).
  * `fittings` holds each fitting's state by name: `open` (0 to 1), `heat` (0 to 1: its lamps light in turn as it rises, one
  * with no delay at its full by about half), `spent` (the share of its rounds gone), a gun's `yaw`, `pitch` and `kick` (0 to
  * 1); set them and `pose()`. `hurt(name)`: that fitting is lost, or that scar of the hull opens, for good: its wreck stands
@@ -132,14 +142,14 @@ const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's 
  * `at`, a point of the ship. `throwOff(name)` hurts that fitting and gives what stood there; `breakUp()` takes a ship of a
  * design with `cuts` out of the picture for the pieces it falls into, bow first, each keeping its wounds and its fires.
  */
-export function createWarship(design, { paints = {} } = {}) {
+export function createWarship(design, { paints = {}, worn = design.look.worn ?? 0 } = {}) {
   const shape = get({ warship: design }, true), { look, unit } = design, moves = createMoves(shape.parts), all = { ...look.paints, ...paints };
   const sites = [...design.fittings, ...design.scars], fours = (n) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0));
   use(shape);
   const u = {
     ...moves.uniforms, uDial: { value: fours(DIALS) }, uWound: { value: fours(SITES) }, uUnit: { value: unit }, // a wound's place and reach, 0 for none
     uPaint: { value: SLOTS.map((s) => color(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
-    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 },
+    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 }, uWorn: { value: worn }, uMarks: { value: wearMap() },
   };
   const object = new THREE.Group(), hull = new THREE.Mesh(shape.geometry, materialOf(u));
   const flame = flameMesh(shape.flames, paints.fire ?? look.flame.color, look.flame.radius / unit, look.flame.long / unit, moves);

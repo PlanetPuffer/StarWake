@@ -60,6 +60,41 @@ export function panelMap() {
   return panels;
 }
 
+let marks = null;
+/** What a hull's wear is made of (glsl.js HARD_GLSL), tiling, drawn once in code and shared: r long streaks of grime, g thin scratches, b soft patches; streaks and scratches run along u. */
+export function wearMap() {
+  if (marks) return marks;
+  const size = 512, c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d'), r = createRng(23);
+  x.fillStyle = 'rgb(0,0,128)';
+  x.fillRect(0, 0, size, size);
+  x.globalCompositeOperation = 'lighter';
+  const wrapped = (px, py, draw) => { for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) draw(px + dx, py + dy); };
+  const strokes = (n, long, thick, rgb, alpha) => {
+    for (let i = 0; i < n; i++) {
+      const l = r.range(...long), h = r.range(...thick), a = r.range(...alpha);
+      wrapped(r.range(0, size), r.range(0, size), (px, py) => { // strongest at its fore end, dying away aft
+        for (let k = 0; k < 8; k++) { x.fillStyle = `rgba(${rgb},${(a * (8 - k)) / 8})`; x.fillRect(px + (l * k) / 8, py, l / 8, h); }
+      });
+    }
+  };
+  strokes(150, [70, 260], [2, 11], '255,0,0', [0.25, 0.8]);
+  strokes(170, [10, 70], [1, 2], '0,255,0', [0.4, 1]);
+  for (let i = 0; i < 700; i++) {
+    const rad = r.range(6, 34), lighter = r.chance(0.5);
+    x.globalCompositeOperation = lighter ? 'lighter' : 'difference';
+    wrapped(r.range(0, size), r.range(0, size), (px, py) => { // soft: discs one inside another
+      x.fillStyle = 'rgba(0,0,255,0.04)';
+      for (let k = 4; k > 0; k--) { x.beginPath(); x.arc(px, py, (rad * k) / 4, 0, 2 * Math.PI); x.fill(); }
+    });
+  }
+  marks = new THREE.CanvasTexture(c);
+  marks.wrapS = marks.wrapT = THREE.RepeatWrapping;
+  marks.anisotropy = 8;
+  return marks;
+}
+
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}];
