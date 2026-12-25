@@ -21,7 +21,9 @@ const GUARDS_FIRST = 8;
 /** The most a stock ship may take: at sector 1, and at a boss first met later; the leviathan's own. */
 const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { leviathan: 210 };
 /** Fights that turn on when a coil's pass comes round are the median of this many seeds; the rest, one. */
-const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, and a Prism's three fly about)
+const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3, droneswarm: 5 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, a Prism's three fly about, and the Swarm chooses its shapes: the middle of five, its design §10)
+/** The sectors a boss is measured at, where not its first and 12: the Swarm's design (§10) holds it at all three. */
+const AT = { droneswarm: [5, 8, 12] };
 
 const { fight, quickest } = await loadFights((path) => import(`../src/${path}`));
 /** The middle one of its fights, by time, each flown by `fly` (fight or quickest). */
@@ -33,7 +35,7 @@ const lasts = (role, name, sector) => fought(role, name, sector).time;
 
 for (const [role, from] of Object.entries(SURVEY_FROM)) {
   test(`the ${role} lasts every fully upgraded loadout its band, the poorest longer than the best, and a stock ship its limit`, (t) => {
-    for (const sector of GROWS[role] ? [1, 4, 8, 12] : [from, 12]) {
+    for (const sector of GROWS[role] ? [1, 4, 8, 12] : AT[role] ?? [from, 12]) {
       const [floor, ceiling] = bandOf(role, sector), fights = Object.keys(LOADOUTS).map((name) => [name, fought(role, name, sector)]);
       const times = fights.map(([name, { time }]) => [name, time]);
       t.diagnostic(`sector ${sector}: ${times.map(([name, s]) => `${name} ${s.toFixed(1)}`).join(', ')}`);

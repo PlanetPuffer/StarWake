@@ -366,13 +366,13 @@ export const ROLE_STATS = {
   // The Swarm (see droneswarm.js): hundreds of drones, which are no ships, flown by three command drones, which are its
   // bodies; it flies and fires them all. `swarm`: a formation is made for it as it spawns (see the world's spawnBoss).
   droneswarm: {
-    class: 'structure', big: true, hull: 1920, shield: 0, fireInterval: Infinity, knee: 0.038, free: 0.03, swarm: true,
+    class: 'structure', big: true, hull: 1440, shield: 0, fireInterval: Infinity, knee: 0.0265, free: 0.03, swarm: true,
     bodies: Object.freeze({ into: 'commanddrone', at: Object.freeze([[-90, 0, 0], [0, 40, 0], [90, 0, 0]].map(Object.freeze)) }),
     arrives: Object.freeze({ near: 450, far: 600, room: 150 }),
     flight: FLIGHT_DEFAULTS,
   },
   // A command drone: it hardens and seals as a boss does (a seal at half), and flies as its formation has it.
-  commanddrone: { class: 'armoured', big: true, moored: true, hull: 640, shield: 0, fireInterval: Infinity, knee: 0.038, free: 0.03, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
+  commanddrone: { class: 'armoured', big: true, moored: true, hull: 480, shield: 0, fireInterval: Infinity, knee: 0.0265, free: 0.03, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
   reflector: { class: 'armoured', big: true, hull: 48, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
