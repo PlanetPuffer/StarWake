@@ -77,15 +77,20 @@ function steppedParts(p) {
   });
 }
 
-/** A slab block under its raked roof. */
+/** A slab block under its raked roof: a stadium cut across at its roof's bends, so each face of the roof is flat. */
 function wedgeParts(p) {
-  const g = stadium(p, p.y, p.size, p.depth, p.height), at = g.attributes.position;
-  const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw);
-  for (let i = 0; i < at.count; i++) {
-    if (at.getY(i) < p.y + p.height - 0.01) continue;
-    at.setY(i, p.y + roofAt(p, (at.getX(i) - p.x) * cos + (at.getZ(i) - p.z) * sin));
+  const r = p.depth / 2, half = p.size - r, cos = Math.cos(p.yaw), sin = Math.sin(p.yaw);
+  const across = [[-p.size, 0], [-half - r * Math.cos(Math.PI / 6), r / 2], [-half - r / 2, r * Math.sin(Math.PI / 3)], [-half, r],
+    [half, r], [half + r / 2, r * Math.sin(Math.PI / 3)], [half + r * Math.cos(Math.PI / 6), r / 2], [p.size, 0]]; // [u, half as wide there]
+  const at = (u, v, y) => [p.x + cos * u - sin * v, y, p.z + sin * u + cos * v];
+  const out = [], quad = (a, b, c, d) => out.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (let i = 0; i + 1 < across.length; i++) {
+    const [u0, w0] = across[i], [u1, w1] = across[i + 1], h0 = p.y + roofAt(p, u0), h1 = p.y + roofAt(p, u1);
+    quad(at(u0, -w0, h0), at(u0, w0, h0), at(u1, w1, h1), at(u1, -w1, h1)); // the roof, facing up
+    quad(at(u0, w0, p.y), at(u1, w1, p.y), at(u1, w1, h1), at(u0, w0, h0));
+    quad(at(u1, -w1, p.y), at(u0, -w0, p.y), at(u0, -w0, h0), at(u1, -w1, h1));
   }
-  return [g];
+  return [new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3))];
 }
 
 /** A half cylinder lying along its yaw, its flat ends inside its end spheres. */
@@ -397,14 +402,15 @@ vec3 windows(vec3 base, vec3 p, vec3 n) {
   int hood = int(vFacade.z + 0.5);
   float share = hood == 0 ? uLit.x : hood == 1 ? uLit.y : hood == 2 ? uLit.z : uLit.w;
   vec3 window = vec3(floor(cell), floor(dot(n.xz, vec2(3.0, 7.0))));
+  float busy = whash(vec3(window.y, window.z, 9.0)); // by the floor and its wall, so a floor is lit or not together
   // Each window is drawn again every 133 s, at a moment of its own: about 2% of them change in any 20 s.
   window.z += 17.0 * floor(uTime / 133.0 + whash(window + 5.0));
   // The lights gather on a few floors: those floors many times the share, the rest few.
-  float floorShare = share * (whash(vec3(floor(cell.y), window.z, 9.0)) < 0.2 ? 3.0 : 0.5);
+  float floorShare = share * (busy < 0.2 ? 3.0 : 0.5);
   float lit = step(1.0 - floorShare, whash(window));
   float sharp = 1.0 - smoothstep(0.5, 1.0, footprint / min(size.x, size.y));
   float glass = mix(cover, pane, sharp) * facing;
-  windowGlow = uWindow * 0.45 * facing * mix(0.4 * share, pane * lit, sharp);
+  windowGlow = uWindow * 0.45 * facing * mix(1.33 * cover * share, pane * lit, sharp);
   vec3 wall = mix(base, mix(base * 0.6, uGlass, 0.3 + 0.5 * glassy), glass * 0.65);
   // Near by the wall has depth: a slab's course lit on top and shadowed under, a pane set back with shade at its head
   // and down one side and a sill at its foot, and piers, lit down one side and dark down the other.

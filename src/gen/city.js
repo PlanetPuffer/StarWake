@@ -12,8 +12,8 @@ export const CITY_BLOCK = 160; // a block's side, avenue to avenue…
 export const AVENUE = 40;      // …and an avenue's width, centred on the block's edge
 const LOT = CITY_BLOCK / 2 - AVENUE / 2; // a lot reaches this far from its block's centre each way
 export const CHUNK_BLOCKS = 2; // a prop chunk (props.js PROP_CHUNK) is this many blocks a side
-const HEART = 900;      // blocks this far out (on the larger axis) are built up in full…
-const OUTSKIRTS = 2000; // …thinning to none by here, industrial ones at half that rate, the spaceport's never
+export const HEART = 900;      // blocks this far out (on the larger axis) are built up in full…
+export const OUTSKIRTS = 2000; // …thinning to none by here, industrial ones at half that rate, the spaceport's never
 const TALLEST = 1300;   // towers are tallest at downtown's centre, lowest this far from it
 const LIFT = 1.25;      // downtown's towers stand this much taller than the plain lift…
 const CORE = [200, 750]; // …and more still in the middle of downtown, full inside the first and gone by the second,
@@ -184,10 +184,14 @@ function twins(r, c, tall) {
   };
 }
 
+const RAKE = 0.6; // a blade's roof rises this much at most for each unit along it
+
 /** A slab under a raked roof, its width along x or z. */
 function blade(r, c, tall) {
   const size = r.range(34, 52), depth = r.range(30, 38), yaw = (r.int(0, 3) * Math.PI) / 2;
-  return building('blade', 'wedge', c.x, c.z, size, tall, { depth, yaw, low: tall * r.range(0.55, 0.75) });
+  // Raked gently enough that its spheres lie close under the roof.
+  const rise = Math.min(tall * r.range(0.18, 0.3), RAKE * (2 * size - depth));
+  return building('blade', 'wedge', c.x, c.z, size, tall, { depth, yaw, low: tall - rise });
 }
 
 /** Two legs and the deck they carry high over the lot: the way under it is flown through. */
@@ -645,13 +649,15 @@ export function createCity(terrain, seed, clearings, rails = planRails(terrain, 
       built.spheres = spheresOf(built);
       out.push(built);
     };
-    const stood = []; // what was proposed here, standing or not: a low building keeps clear of it either way
+    const stood = []; // what stands of what was proposed here: a low building keeps clear of it
     for (const { stand, over } of propose(r, plan, bx, bz, hood)) {
       if (!r.chance(share)) continue;
       const placed = stand.map(place);
       if (placed.some((p) => !p)) continue;
+      const carried = over?.(placed) ?? [];
+      if (carried.some(cleared)) continue; // a deck reaches further than its legs
       stood.push(...stand);
-      for (const p of [...placed, ...(over?.(placed) ?? [])]) build(p);
+      for (const p of [...placed, ...carried]) build(p);
     }
     // A gate's deck and a stilts' deck are over the ground between their legs: nothing is built under either.
     if (!out.some((p) => p.shape === 'beam')) for (const p of lowRound(r, bx, bz, hood, stood)) { const placed = place(p); if (placed) build(placed); }

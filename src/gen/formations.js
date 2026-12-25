@@ -151,9 +151,11 @@ export function spheresOf(p) {
       const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw);
       return slabRows(p).flatMap((o) => chain(x + dx * o, y, z + dz * o, p.depth / 2, p.height - p.depth / 2, 1, p.tilt));
     }
-    case 'wedge': { // a slab block under a raked roof: each row as tall as the roof over it (see roofAt)
-      const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), r = p.depth / 2;
-      return slabRows(p).flatMap((o) => chain(x + dx * o, y, z + dz * o, r, roofAt(p, o) - r));
+    case 'wedge': { // a slab block under a raked roof: each row's top sphere just under the slope over it (see roofAt)
+      const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), r = p.depth / 2, rows = slabRows(p);
+      const slope = (p.height - p.low) / (2 * (p.size - r)), sunk = r * Math.hypot(1, slope);
+      // The first row stands under the low end's level roof; the others lie against the slope.
+      return rows.flatMap((o, k) => chain(x + dx * o, y, z + dz * o, r, k === 0 ? p.low - r : roofAt(p, o) - sunk));
     }
     case 'beam': { // a slab block's row on its side, held up off the ground: one sphere a row, halfway up it
       const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), r = p.depth / 2;

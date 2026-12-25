@@ -387,7 +387,7 @@ runs; the other city screens are within the noise. Planning the life takes about
 
 The owner: "see if the city can be better detailed". What made it plain: nearly every building a round stepped drum, walls of flat paint with square holes, bare plots, and a skyline as high at its edge as its middle. Changed:
 
-- **Shapes.** A blade (a slab under a raked roof, a new shape `wedge`), a gate (two legs and the deck they carry) and a tower on a deck on four legs, their decks a new shape `beam`. A handful of each a city. The ways under the decks are flown through.
+- **Shapes.** A blade (a slab under a raked roof, a new shape `wedge`, raked gently enough that its spheres lie just under the roof), a gate (two legs and the deck they carry) and a tower on a deck on four legs, their decks a new shape `beam`. A handful of each a city. The ways under the decks are flown through.
 - **Trim.** Ledges or a deck at the head of each tier and a base course round towers; a base course and a parapet round flat-walled blocks. All inside the solids. A district's stand has none.
 - **Walls.** Five kinds by neighbourhood (punched windows, curtain wall, long bands, slots between piers, blank with slits), drawn per pixel with depth near by: courses, set-back panes, sills and piers. Lights gather on a few floors; as many as before on average.
 - **Roofs.** Laid in plates, with plant on the setbacks and heads of towers and thin blades on some tall ones.
@@ -397,4 +397,4 @@ The owner: "see if the city can be better detailed". What made it plain: nearly 
 
 Buildings stand in other places and at other heights than before on the same seed; streets, rail, targets' clearings and the rules of solids are as they were. Raised walkways and sunk plazas in relief are not built (plazas are paving).
 
-**Budgets**, M2 Pro: a frame on High +0.1 to +0.3 ms over the same scene before (1728 by 1000 at double density, best of 5, other builds running), Low +0.1 to +0.3; draw calls the same or fewer; landing on ten cities a little sooner (a chunk's buildings are now written into one set of arrays). Solid spheres 11,700 a city on average over 20 seeds, 13,500 at most (limits 12,000 and 14,000); triangles 1.65 times the old city's (limit 2).
+**Budgets**, M2 Pro: a frame on High +0.1 to +0.3 ms over the same scene before (1728 by 1000 at double density, best of 5, other builds running), Low +0.1 to +0.3; draw calls the same or fewer; landing on ten cities a little sooner (a chunk's buildings are now written into one set of arrays). Solid spheres 11,700 a city on average over 20 seeds, 13,600 at most (limits 12,000 and 14,000); triangles 1.65 times the old city's (limit 2).

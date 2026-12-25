@@ -16,7 +16,11 @@ const { createSurfaceWorld } = await import('../src/render/surface.js');
 const noBake = () => () => {}; // nothing is drawn here (see gfx.bake)
 const { buildingsGeometry, setLook, withWindows } = await import('../src/render/buildings.js');
 const { LOOKS, cityLook } = await import('../src/render/palettes.js');
+const { SURFACE, createTerrain, planSurface } = await import('../src/gen/terrain.js');
 const { controls, run } = await import('./simkit.js');
+const { detailOf } = await import('../src/render/citydetail.js');
+const { createCity } = await import('../src/gen/city.js');
+const { fieldChunks } = await import('../src/gen/props.js');
 const buildingsMaterial = () => withWindows(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
 
 const citySim = (seed) => createSim({ seed, surface: { biome: 'city' }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
@@ -318,4 +322,20 @@ test('steam is drawn before the glows, so a plume never washes over a beacon', (
   const life = createCityLife(cities[0].sim, LOOKS[1], cities[0].life);
   assert.equal(life.object.getObjectByName('city steam').renderOrder, -1);
   life.dispose();
+});
+
+test("no roof plant covers a tower's light", () => {
+  const terrain = createTerrain(planSurface(1, 'city'));
+  const city = createCity(terrain, 1, []);
+  let towers = 0;
+  for (const p of fieldChunks(SURFACE.half).flatMap(([i, j]) => city.chunk(i, j))) {
+    if (p.shape !== 'tower' && p.shape !== 'spire') continue;
+    towers++;
+    const light = p.y + p.height + 1.6;
+    for (const d of detailOf(p, LOOKS[0]).filter((q) => q.kind === 'vent')) {
+      const inside = Math.hypot(d.at[0] - p.x, d.at[2] - p.z) < Math.min(d.size[0], d.size[2]) / 2 && Math.abs(d.at[1] - light) < d.size[1] / 2;
+      assert.ok(!inside, `plant over the light of a ${p.kind}`);
+    }
+  }
+  assert.ok(towers > 100);
 });

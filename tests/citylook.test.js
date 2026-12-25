@@ -96,7 +96,7 @@ test('the facades differ: each neighbourhood draws several kinds, a curtain wall
   assert.ok(!kinds.get('residential').has(1), 'a curtain wall among the homes');
 });
 
-test("every tower's and block's trim stays as solid as it looks, and a district's stand has none", () => {
+test("every tower's trim stays as solid as it looks, and a district's stand has none", () => {
   const trimmed = (p) => buildingsGeometry([p], { detail: false }).attributes.position;
   const v = new THREE.Vector3();
   for (const p of buildings.filter((q) => q.shape === 'tower')) {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createProps, fieldChunks } from '../src/gen/props.js';
 import { AVENUE, CITY_BLOCK, DECK, TALL_CAP, createCity, planCity, planRails } from '../src/gen/city.js';
-import { BUILDING_SHAPES, NECK, feetOf, reachOf } from '../src/gen/formations.js';
+import { BUILDING_SHAPES, NECK, feetOf, reachOf, roofAt } from '../src/gen/formations.js';
 
 const terrain = (seed = 7) => createTerrain(planSurface(seed, 'city'));
 const all = (city) => fieldChunks(SURFACE.half).flatMap(([i, j]) => city.chunk(i, j));
@@ -113,8 +113,8 @@ test('the city has every shape, solid and unbreakable, and the same seed gives t
 });
 
 test("a city's buildings keep out of its clearings", () => {
-  const clearings = [{ x: 0, z: 0, r: 300 }, { x: 900, z: -400, r: 145 }];
-  for (const p of all(createCity(terrain(), 7, clearings)).filter((q) => q.hood !== 'rail')) {
+  const clearings = [{ x: 0, z: 0, r: 300 }, { x: 900, z: -400, r: 145 }, ...[-2, -1, 1, 2].flatMap((i) => [-2, -1, 1, 2].map((j) => ({ x: i * 240, z: j * 240, r: 20 })))];
+  for (const p of [1, 7, 9].flatMap((seed) => all(createCity(terrain(seed), seed, clearings))).filter((q) => q.hood !== 'rail')) {
     for (const c of clearings) assert.ok(Math.hypot(p.x - c.x, p.z - c.z) >= c.r + reachOf(p) - 1e-6, `a ${p.kind} in a clearing`);
   }
 });
@@ -281,5 +281,20 @@ test('most built blocks have low buildings between, and downtown stands higher i
       return list.reduce((s, p) => s + p.height, 0) / list.length;
     };
     assert.ok(tall(0, 350) > 1.3 * tall(500, 900), `seed ${seed}: ${tall(0, 350).toFixed(0)} in the middle, ${tall(500, 900).toFixed(0)} outward`);
+  }
+});
+
+test("a blade's solid is under its roof: no invisible wall over the slope", () => {
+  const blades = SEEDS.slice(0, 6).flatMap((seed) => built(seed).buildings.filter((p) => p.shape === 'wedge'));
+  assert.ok(blades.length > 40);
+  for (const p of blades) {
+    const half = p.size - p.depth / 2, cos = Math.cos(p.yaw), sin = Math.sin(p.yaw);
+    for (const { pos: [x, y, z], radius } of p.spheres) {
+      for (let k = 0; k <= 24; k++) { // over the sphere's top, along the roof
+        const a = (k / 24) * Math.PI, u = (x - p.x) * cos + (z - p.z) * sin + Math.cos(a) * radius;
+        const roof = roofAt(p, Math.max(-half, Math.min(half, u)));
+        assert.ok(y + Math.sin(a) * radius - p.y <= roof + 0.5, `a blade ${p.height.toFixed(0)} tall: solid ${(y + Math.sin(a) * radius - p.y - roof).toFixed(1)} over its roof`);
+      }
+    }
   }
 });

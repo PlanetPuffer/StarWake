@@ -51,7 +51,9 @@ export function detailOf(p, look) {
       const head = (p.y ?? 0) + h - r, on = (q) => head + Math.sqrt(r * r - q * q); // the roof's cap, q out from the middle
       const next = p.tiers[k + 1]?.[0] ?? (p.needle ? p.needle.radius : 0);
       if (!next) {
-        out.push(box('vent', [p.x, top + 1.2, p.z], [r * 0.55, CAPS.vent.high, r * 0.4], { yaw: between(0, Math.PI), color: PLANT }));
+        // To one side: the middle is its light's and its sign's.
+        const a = between(0, Math.PI * 2), q = r * 0.55;
+        out.push(box('vent', [p.x + Math.cos(a) * q, on(q) + 1.2, p.z + Math.sin(a) * q], [r * 0.35, CAPS.vent.high, r * 0.35], { yaw: -a, color: PLANT }));
         return;
       }
       const ledge = r * NECK - next; // the flat a tier leaves round the one over it
@@ -129,5 +131,9 @@ export function detailOf(p, look) {
     }
   }
   if (p.height > TALL && (p.shape === 'tower' || p.shape === 'spire') && p.kind !== 'pier') out.push(box('housing', [p.x, top + 0.4, p.z], [1.2, 0.9, 1.2]));
+  if (p.height > TALL && p.shape === 'wedge') {
+    const [x, z] = local(p.size - p.depth / 2, 0);
+    out.push(box('housing', [x, top + 0.4, z], [1.2, 0.9, 1.2]));
+  }
   return out;
 }
