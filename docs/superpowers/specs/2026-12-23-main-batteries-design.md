@@ -74,10 +74,14 @@ Looks only: health, damage, rates, arcs, turn speeds, aim limits, where shots le
 - **Where the build differs from the drawings:** the light gun has square-edged blocks and fewer sides, so the raiders
   stay inside their triangle limits; the main batteries and mesh mounts carry no panel lines or wear, their houses are
   shorter fore and aft (0.7) to stay by their hit drums, and their aerials are left off; a main battery's trunnion is 9
-  over its foot, where its barrels' solid hinges; a mount's ring is 1.2 deeper, clear of the hull's plating, and no
-  mount stands more than 6 high; the Meridian's gun plates are its hull's pale grey, with one more on the roof; a turret's
+  over its foot, where its barrels' solid hinges; a mount's guns pitch where they did (0.8 of its size over its foot, so
+  they are still seen where its shots leave): its ring is deeper for it, a point defence's house squatter and a terrace
+  battery's barrels higher in its house; no
+  mount stands more than 6 high; a main battery's house reaches about 6 past its hit drum; the Meridian's gun plates are its hull's pale grey, with one more on the roof; a turret's
   lamps burn brighter on its far version, so it is still found on its hull from attack range.
 - **Triangles** (near / far): a main battery 2692 / 984 (Meridian), 3136 / 896 (Bastion); a point-defence turret about
   630 / 360 to 440; a terrace battery about 3000 / 900. All of one ship's guns: Meridian 27,000 / 12,000, Bastion 48,000 /
   17,000 (the drawings: 60,000 close up on the Bastion).
+- Two of a gun's own parts are told apart as far off as its near version is drawn (900), not at twice the hull's length
+  as the hull's detail is (`tests/capitaldepth.test.js`).
 - `npm run shot -- turrets` frames each of them close and at fighting distance.

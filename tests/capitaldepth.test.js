@@ -10,11 +10,13 @@ import { buildCapitalMesh, buildSectionMesh, setDoors } from '../src/render/capi
 import { VIEW_NEAR } from '../src/render/renderer.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 
-/**
- * How far off a bay's fittings, and a gun's own parts, are still told apart by eye: from farther each is a few dozen
- * pixels across. A gun (see src/render/capitalguns.js) is a model of the turret family, its parts let into one another.
- */
+/** How far off a bay's fittings are still told apart by eye. */
 const BAY_READ = 600;
+/**
+ * A gun (see src/render/capitalguns.js) is a model of the turret family, its parts let into one another: two of them
+ * must be told apart as far off as its near version is drawn (capital.js GUNS_FAR), past which it is a few pixels of detail.
+ */
+const GUN_READ = 900;
 
 /** The smallest distance along a view ray a 24-bit depth buffer tells apart at `distance`, with the view's near plane. */
 const depthStep = (distance) => distance ** 2 / (VIEW_NEAR * 2 ** 24);
@@ -107,7 +109,7 @@ function fighting(group, plan, gap) {
         p.copy(n).multiplyScalar(over.off + 0.05).addScaledVector(u, f[0]).addScaledVector(v, f[1]);
         if (hullGap(ship, p) > 0) at = p.toArray().map((q) => Math.round(q));
       }
-      if (at && !(under.gun && over.gun && over.off - under.off >= depthStep(BAY_READ))) found.push({ gap: over.off - under.off, over: `${over.mesh} #${over.color}`, under: `${under.mesh} #${under.color}`, at });
+      if (at && !(under.gun && over.gun && over.off - under.off >= depthStep(GUN_READ))) found.push({ gap: over.off - under.off, over: `${over.mesh} #${over.color}`, under: `${under.mesh} #${under.color}`, at });
     }
   }
   return found;

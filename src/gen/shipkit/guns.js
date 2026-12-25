@@ -23,7 +23,8 @@ function barrel(k, x, y, z0, z1, r, fat, light = false) {
     seg = !k.fine ? 4 : light ? 6 : 8;
   const block = (size, z, paint, cut) => (light ? slab(k, size, at(z), { paint }) : k.box(size, at(z), { paint, both: false, cut }));
   if (fat) {
-    block([r * 2.7, r * 2.7, z0 - mid], (z0 + mid) / 2, 'dark', r * 0.6);
+    const wide = r * (light ? 3 : 2.7); // (a light gun's proud of the slot it comes out of by enough not to flicker)
+    block([wide, wide, z0 - mid], (z0 + mid) / 2, 'dark', r * 0.6);
     k.rod(at(mid), at(inside), r, { seg, paint: 'metal' });
     block([r * 3, r * 2.4, r * 2.6], z1 + r * 1.3, 'accent', r * 0.5);
   } else {
@@ -44,13 +45,13 @@ function lightHouse(k, side, u, t, { x: apart = 0.2, quad = false, tips = false,
     H([[-0.56, 0.3, 0.2, 0.3, -0.04], [-0.3, 0.6, 0.38, 0.34, 0], [0.12, 0.66, 0.4, 0.34, 0], [0.62, 0.4, 0.24, 0.32, -0.04], [1.02, 0.1, 0.06, 0.26, -0.1]], { section: 'round', smooth: fine, steps: 1, paint: 'body', ends: ['dark', 'body'] });
     B([0.6, 0.2, 0.12], [0, 0, -0.55], { paint: 'soot' });
     B([1.34, 0.07, 0.16], [0, -0.3, 0.1], { paint: 'accent' });
-    k.detail(() => { B([0.16, 0.1, 0.22], [0.34, 0.37, -0.12], { paint: 'dark' }); B([0.1, 0.05, 0.05], [0.34, 0.38, -0.25], { paint: 'lamp' }); });
+    k.detail(() => { B([0.16, 0.13, 0.22], [0.34, 0.37, -0.12], { paint: 'dark' }); B([0.1, 0.05, 0.05], [0.34, 0.38, -0.25], { paint: 'lamp' }); });
   } else if (side === 'hegemony') { // a wedge: a long sloped glacis, square bins hung out behind on both sides
     H([[-0.5, 0.36, 0.06, 0.34, 0], [-0.02, 0.56, 0.36, 0.36, 0], [0.62, 0.56, 0.36, 0.36, 0]], { section: 'block', paint: 'dark', ends: ['dark', 'dark'] });
     for (const s of [1, -1]) B([0.2, 0.36, 0.5], [s * 0.62, -0.04, 0.46], { paint: 'body' });
     B([0.84, 0.09, 0.62], [0, 0.39, 0.24], { paint: 'accent' });
-    B([0.5, 0.18, 0.1], [0, -0.02, -0.46], { paint: 'soot' });
-    k.detail(() => { B([0.24, 0.14, 0.24], [-0.26, 0.48, 0.34], { paint: 'dark' }); B([0.14, 0.05, 0.05], [-0.26, 0.49, 0.2], { paint: 'lamp' }); for (const s of [1, -1]) B([0.22, 0.06, 0.2], [s * 0.62, 0.16, 0.46], { paint: 'accent' }); });
+    B([0.47, 0.2, 0.1], [0, 0, -0.465], { paint: 'soot' });
+    k.detail(() => { B([0.24, 0.14, 0.24], [-0.26, 0.48, 0.34], { paint: 'dark' }); B([0.14, 0.05, 0.05], [-0.26, 0.49, 0.2], { paint: 'lamp' }); for (const s of [1, -1]) B([0.23, 0.06, 0.2], [s * 0.62, 0.16, 0.46], { paint: 'accent' }); });
   } else { // a rogue's: an open mount behind a shield bent from two plates, its ammunition drum bolted to one side
     B([0.66, 0.46, 0.86], [0, -0.13, 0.22], { paint: 'dark' });
     for (const s of [1, -1]) B([0.52, 0.62, 0.09], [s * 0.36, 0.0, -0.3 + 0.04], { paint: s > 0 ? 'patch' : paint, rot: [0.1, s * 0.3, 0] });
@@ -59,7 +60,7 @@ function lightHouse(k, side, u, t, { x: apart = 0.2, quad = false, tips = false,
     k.detail(() => { B([0.12, 0.3, 0.3], [-0.38, -0.08, 0.34], { paint: 'metal' }); B([0.12, 0.07, 0.12], [-0.18, 0.13, 0.4], { paint: 'lamp' }); });
   }
   k.move([0, 0, hinge], (s) => ({ turn: [t(s).pitch, 0, 0], slide: [0, 0, back * t(s).kick] }), () => {
-    B([0.56, 0.18, 0.3], [0, 0, -0.5], { paint: side === 'compact' ? 'dark' : 'metal' });
+    B([0.52, 0.14, 0.3], [0, 0, -0.5], { paint: side === 'compact' ? 'dark' : 'metal' });
     for (const x of [-apart, apart]) for (const y of quad ? [-0.11, 0.11] : [0]) {
       barrel(k, x * u, y * u, -0.56 * u, -1.02 * u, (quad ? 0.052 : side === 'hegemony' ? 0.085 : 0.066) * u, side === 'hegemony', true);
       if (tips) B([0.1, 0.1, 0.05], [x, y, -1.04], { paint: 'lamp' });
@@ -154,7 +155,7 @@ export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep 
     } else {
       k.hull([[-1.0, 0.95, 0.28, 0.2, 0, 0.36], [-0.5, 1.15, 0.52, 0.2, 0, 0.36], [1.05, 1.15, 0.52, 0.2, 0, 0.36], [1.55, 0.95, 0.42, 0.14, 0, 0.36]], { section: 'block', both: false, paint: 'dark', ends: ['dark', 'dark'] });
       for (const s of [1, -1]) {
-        k.hull([[-1.55, 0.14, 0.2, 0.2, s * 1.02, 0.4], [-0.8, 0.24, 0.52, 0.26, s * 1.02, 0.4], [0.2, 0.24, 0.5, 0.26, s * 1.02, 0.4]], { section: 'block', both: false, paint: 'body', ends: ['dark', 'dark'] }); // the cheeks
+        k.hull([[-1.55, 0.14, 0.2, 0.2, s * 1.02, 0.4], [-0.8, 0.24, 0.52, 0.3, s * 1.02, 0.4], [0.2, 0.24, 0.5, 0.3, s * 1.02, 0.4]], { section: 'block', both: false, paint: 'body', ends: ['dark', 'dark'] }); // the cheeks
         B([0.36, 0.08, 0.9], [s * 1.02, 0.94, -0.3], { paint: 'accent' });
       }
       B([1.5, 0.34, 1.3], [0, 1.03, 0.45], { paint: 'body', nose: [0.8, 0.6], cut: 0.1 });
@@ -170,7 +171,7 @@ export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep 
     if (tips) B([0.46, 0.12, 0.46], [0, side === 'compact' ? 1.1 : 1.53, 0.6], { paint: 'lamp', cut: 0.04 });
     k.move([0, axis, 0], (s) => ({ turn: [s.turrets[0].pitch, 0, 0], slide: [0, 0, back * s.turrets[0].kick] }), () => {
       const out = Math.max(...xs.map(Math.abs)), z0 = -1.05 * short;
-      B([out * 2 + 0.42, 0.34, 0.44], [0, axis, z0], { paint: 'dark', cut: 0.1 });
+      B([out * 2 + 0.42, 0.22, 0.44], [0, axis, z0], { paint: 'dark', cut: 0.1 });
       for (const x of xs) {
         B([0.3, 0.3, 0.5], [x, axis, z0 - 0.3], { paint: side === 'compact' ? 'body' : 'accent', cut: 0.09 });
         barrel(k, x, axis, z0, -long, 0.14, side === 'hegemony');
@@ -182,8 +183,8 @@ export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep 
 
 /**
  * The family gun that stands where `plan`'s turret (shipplan.js turretDesign) does, `kind` 'pd', 'medium' or 'heavy':
- * its muzzles end at the plan's guns, its trunnion is the plan's pivot, and it kicks as far. Plain numbers, so ships
- * alike share one build.
+ * its muzzles end at the plan's guns, its trunnion is the plan's pivot, and it kicks as far. Plain rounded numbers:
+ * a kit is cached by them (kitbuild.js).
  */
 export function fitGun(plan, kind) {
   const [{ at, kick }] = plan.pivots, quad = plan.design === 'quad', round = (v) => Math.round(v * 1000) / 1000;

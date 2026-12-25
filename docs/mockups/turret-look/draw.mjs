@@ -1,6 +1,7 @@
 // The turret family's pictures and film: node docs/mockups/turret-look/draw.mjs <out dir> [a scene's name, or part of one ...]
 // The real game in headless Chrome on the GPU, its page handed to the browser with no server (stage.js). Three things
-// are changed in the build, for the drawings only: the raiders' turret can be swapped for the family's, a capital can be
+// are changed in the build, for the drawings only (of the game as it stood before the guns were built: it no longer
+// builds against it): the raiders' turret can be swapped for the family's, a capital can be
 // built without its main batteries' housings, and a ship's mesh remembers its plan.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

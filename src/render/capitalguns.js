@@ -13,18 +13,29 @@ const REACH = 70, APART = 7;  // …its muzzles this far ahead and its outer bar
 const DEEP = 0.7;             // …and its house this share of its length, so it stays by its hit drum
 const MUZZLE = 1.185;         // a mount's muzzles are this many times its size ahead of it
 const HIGHEST = 6;            // no mount stands higher over its hull than this, as none did: nothing is drawn far off a ship's solids
-const RAISE = 1.2;            // a mount stands on a ring this much deeper than the family's, to clear the plating laid on its hull
+const RAISE = 1.2;            // a mount's ring is at least this much deeper than the family's, to clear the plating laid on its hull
+const PITCH = 0.8, PITCH_SIZE = 4.9; // a mount's guns pitch this share of its size over its foot, by the size of no more than a terrace battery's: where its shots are seen to leave (world.js COVER_MUZZLE)
 const LOW = 0.65, SQUAT_PD = 0.85; // a terrace battery sits low on its roof, a point defence a little
 
 /** The outline `plan`'s guns are drawn to: its side's. */
 const sideOf = (plan) => (plan.design === 'meridian' ? 'compact' : 'hegemony');
 
-/** A point-defence or terrace mount `m` (of capitalplan.js) as its gun is drawn: the family's measures times `along` (`up` high), its trunnion and its top over its foot. */
+/**
+ * A point-defence or terrace mount `m` (of capitalplan.js or hiveplan.js) as its gun is drawn: the family's measures
+ * times `along` (`up` high), its trunnion and its top over its foot. `axis`: its barrels stand this high in the family's
+ * measures. `raise`: how much deeper its ring is, to put its trunnion where it is.
+ */
 export function mountFit(m) {
   const terrace = m.kind === 'terrace';
-  const along = (MUZZLE * m.size) / (terrace ? 2.2 : 1.43), tall = terrace ? 1.6 : 1.36; // (the family's measure to its top)
-  const up = Math.min(along * (terrace ? LOW : SQUAT_PD), (HIGHEST - RAISE) / tall);
-  return { terrace, along, up, trunnion: (terrace ? 0.4 : 0.5) * up + RAISE, top: tall * up + RAISE };
+  const along = (MUZZLE * m.size) / (terrace ? 2.2 : 1.43), trunnion = PITCH * Math.min(m.size, PITCH_SIZE);
+  const top = Math.min(HIGHEST, 1.5 * trunnion);
+  if (terrace) { // its barrels stand as high in its house as brings them to the trunnion
+    const tall = 1.6, up = Math.min(along * LOW, (top - RAISE) / tall), raise = top - tall * up;
+    return { terrace, along, up, raise, axis: (trunnion - raise) / up, trunnion, top };
+  }
+  // A point defence's house is round its barrels: it is squat enough to stand under its top, on a deeper ring.
+  const axis = 0.5, over = 0.86, up = Math.min(along * SQUAT_PD, (top - trunnion) / over);
+  return { terrace, along, up, raise: trunnion - axis * up, axis, trunnion, top };
 }
 
 /**
@@ -75,10 +86,10 @@ const mainBake = (plan, fine) => bake('main', plan, fine, (k) => {
 });
 
 const mountBake = (plan, m, fine) => {
-  const { terrace, along, up } = mountFit(m), side = sideOf(plan);
+  const { terrace, along, up, axis, raise } = mountFit(m), side = sideOf(plan);
   return bake(`${m.kind} ${m.size}`, plan, fine, (k) => k.place([0, 0, 0], [along, up, along], () => (terrace
-    ? heavy(k, side, { axis: 0.4, long: 2.2, xs: [-0.35, 0.35], tips: true, back: 0, masts: false })
-    : pointDefence(k, side, { axis: 0.4, quad: false, x: 0.16, back: 0 }))), RAISE);
+    ? heavy(k, side, { axis, long: 2.2, xs: [-0.35, 0.35], tips: true, back: 0, masts: false })
+    : pointDefence(k, side, { axis: axis - 0.1, quad: false, x: 0.16, back: 0 }))), raise);
 };
 
 /** `piece` of a gun stood at `foot`, its guns along `fwd`, its top along `up`: a copy. */
