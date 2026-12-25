@@ -2,21 +2,28 @@
 // front of the levelled ground it lies on; every spread outpost's links (trenches, roads, pipes, or on living ground
 // glowing root-veins) in one more; and each site's standing structures merged into one more (one draw a site), rebuilt
 // without a structure when it goes down. A structure's shape is built from its kind, sized to cover the spheres the sim meets it with (see
-// gen/sites.js structureSpheres), and painted as a built thing, not in the ground's colours.
+// gen/sites.js structureSpheres), and painted as a built thing, not in the ground's colours: what people built is drawn
+// in the ship kit (gen/shipkit/works.js) in its holder's paint, what grew in plain shapes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
 import { radialFog } from './fog.js';
+import { DEFENCE_PAINTS } from '../gen/palettes.js';
+import { createKit, SLOTS } from '../gen/shipkit/kit.js';
+import { FIT, WORKS } from '../gen/shipkit/works.js';
+import { groundPaints, shares } from './groundlook.js';
+import { createMoves } from '../gen/shipkit/motion.js';
+import { shipMaterial } from './kitship.js';
 
 const SHADE = 0.05;      // each corner's colour is up to this share lighter or darker
 const PAD_LIFT = 0.3;    // the paving lies this far over the levelled ground (and is drawn in front of it)…
 const PAD_SIDES = 24;    // …as a disc of this many sides
 const PAD_BLEND = 0.35;  // …in its kind's colour, this share of the way to the ground's
-/** A kind's colours: its body and its trim (a band, a beacon, a cap). */
-const PAINT = {
-  tank: [0xb8532c, 0xe6dcc0], pod: [0x7a4a8c, 0xb8d45a], mast: [0x8e949c, 0xd03a2a], silo: [0xb3ada0, 0x4a4e55],
-  wall: [0x878275, 0x5c5850], bunker: [0x6a665a, 0x3c3a34], spire: [0xd6ccb0, 0xa89c80],
-};
+/** A grown kind's colours: its body and its trim (a band, a cap). */
+const PAINT = { pod: [0x7a4a8c, 0xb8d45a], spire: [0xd6ccb0, 0xa89c80] };
+const GRAIN = 0.2;  // the kit's plates are drawn for a gun's size: a structure's are this many times as broad
+const FUEL = { mark: 0xa8482a, bar: 0xc9bfa6 }; // a fuel drum is rust red and cream, whoever holds it…
+const FUEL_AS = { accent: 'mark', patch: 'bar' }; // …in these slots, in place of its holder's
 /** A site's paving by its layout (a nest's whatever its shape). */
 const PAVING = { base: 0x55534e, ridge: 0x5a564e, canyon: 0x5e5446, spread: 0x58564f, network: 0x4f5458, islands: 0x5a5650, camp: 0x5e5446, nest: 0x3e3040 };
 /** A spread outpost's links by biome: their colour, half-width and lift over the ground; `glow` drawn unlit (a vein). */
@@ -29,28 +36,10 @@ const LINKS = {
 const LINK_STEP = 4; // a link follows the ground in samples this far apart
 
 const cylinder = (top, bottom, height, sides) => new THREE.CylinderGeometry(top, bottom, height, sides).translate(0, height / 2, 0);
-const dome = (radius, height, sides) => new THREE.SphereGeometry(radius, sides, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, height / radius, 1);
 
-/** A box `length` along x, `depth` across, `height` up from its foot, its top narrowed to `taper` of its base. */
-function tapered(length, height, depth, taper) {
-  const geo = new THREE.BoxGeometry(length, height, depth).translate(0, height / 2, 0);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > height / 2) pos.setXYZ(i, pos.getX(i) * taper[0], pos.getY(i), pos.getZ(i) * taper[1]);
-  return geo;
-}
-
-/** Each kind's parts in its own frame (y up from its foot, its length along x): [geometry, 0 for the body or 1 for trim]. */
+/** A grown kind's parts in its own frame (y up from its foot): [geometry, 0 for the body or 1 for trim]. */
 const PARTS = {
-  tank: () => [[cylinder(4.8, 4.8, 6, 10), 0], [dome(4.8, 2, 10).translate(0, 6, 0), 0], [cylinder(4.9, 4.9, 1, 10).translate(0, 3.5, 0), 1]],
   pod: () => [[new THREE.IcosahedronGeometry(1, 1).scale(4, 3.5, 4).translate(0, 3.5, 0), 0], [new THREE.IcosahedronGeometry(0.9, 0).translate(0, 7, 0), 1]],
-  mast: () => [
-    [cylinder(0.6, 1, 45, 6), 0], [new THREE.BoxGeometry(2, 0.8, 2).translate(0, 0.4, 0), 0],
-    [new THREE.BoxGeometry(4, 0.5, 0.5).translate(0, 38, 0), 0], [new THREE.BoxGeometry(3, 0.5, 0.5).translate(0, 32, 0), 0],
-    [new THREE.BoxGeometry(1.4, 1.4, 1.4).translate(0, 45.3, 0), 1],
-  ],
-  silo: () => [[cylinder(10, 10, 24, 14), 0], [dome(10, 5, 14).translate(0, 24, 0), 0], [cylinder(10.15, 10.15, 1.5, 14).translate(0, 18, 0), 1]],
-  wall: () => [[tapered(30, 9, 6, [1, 0.67]), 0], [new THREE.BoxGeometry(30, 0.6, 4.4).translate(0, 9.3, 0), 1]],
-  bunker: () => [[tapered(18, 5.5, 9, [0.7, 0.6]), 0], [new THREE.BoxGeometry(10, 0.8, 7.2).translate(0, 3.6, 0), 1]],
   spire: () => {
     const shaft = new THREE.CylinderGeometry(1.2, 4, 40, 7, 4).translate(0, 20, 0), pos = shaft.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + 1.5 * (pos.getY(i) / 40) ** 2); // a bone's curve
@@ -73,8 +62,33 @@ export function paint(geo, color) {
   return flat;
 }
 
-/** A structure (`{ kind, x, y, z, yaw }`) as one flat-shaded geometry with position, normal and colour, in the world. */
-export function sitesGeometry({ kind, x, y, z, yaw }) {
+/** The paints of `holder`'s structures, by the kit's slots. */
+const worksPaints = (holder) => ({ ...groundPaints(DEFENCE_PAINTS[holder], 'works'), mark: new THREE.Color(FUEL.mark), bar: new THREE.Color(FUEL.bar) });
+
+const drawn = new Map(); // by kind, what the kit draws of it, built once: in its own frame, its length along x
+function work(kind) {
+  let g = drawn.get(kind);
+  if (g) return g;
+  const k = createKit();
+  k.place([0, 0, 0], FIT[kind], () => WORKS[kind](k));
+  g = k.finish();
+  const { uv, slot } = g.attributes;
+  for (let i = 0; i < uv.array.length; i++) uv.array[i] *= GRAIN;
+  if (kind === 'tank') for (const [from, to] of Object.entries(FUEL_AS)) for (let v = 0; v < slot.count; v++) if (slot.getX(v) === SLOTS.indexOf(from)) slot.setX(v, SLOTS.indexOf(to));
+  drawn.set(kind, g);
+  return g;
+}
+
+/**
+ * A structure (`{ kind, x, y, z, yaw }`) as one geometry with position, normal and colour, in the world. What the kit
+ * draws is painted by its slots (the site's material, createSites), its colour what `paints` puts in each.
+ */
+export function sitesGeometry({ kind, x, y, z, yaw }, paints = worksPaints('hegemony')) {
+  if (Object.hasOwn(WORKS, kind)) {
+    const g = work(kind).clone().rotateY(-yaw).translate(x, y, z), { slot } = g.attributes, colour = new Float32Array(slot.count * 3);
+    for (let v = 0; v < slot.count; v++) paints[SLOTS[slot.getX(v)]].toArray(colour, v * 3);
+    return g.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  }
   const colors = PAINT[kind].map((hex) => new THREE.Color(hex));
   const parts = PARTS[kind]().map(([geo, trim]) => paint(geo.rotateY(-yaw).translate(x, y, z), colors[trim]));
   const merged = mergeGeometries(parts);
@@ -125,17 +139,27 @@ export function linksGeometry(sites, terrain, style) {
 }
 
 /** A site's `standing` structures as one geometry: an empty one once none stands. */
-function standingGeometry(standing) {
+function standingGeometry(standing, paints) {
   if (standing.length === 0) {
     const empty = new THREE.BufferGeometry();
     for (const name of ['position', 'normal', 'color']) empty.setAttribute(name, new THREE.BufferAttribute(new Float32Array(0), 3));
     return empty;
   }
-  const parts = standing.map(sitesGeometry);
+  const parts = standing.map((s) => sitesGeometry(s, paints));
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();
   return merged;
+}
+
+/** What the kit draws of a site, in `paints`: lit to be seen on the ground as the defences beside it are. */
+function worksMaterial(paints, rim) {
+  const material = shipMaterial(paints, { rim, moves: createMoves([]) }), u = material.userData.u;
+  u.uFill.value = 0;
+  u.uShare.value = shares(paints);
+  u.uFire.value = 0.3;
+  u.uLamp.value = 0.8;
+  return material;
 }
 
 /**
@@ -146,10 +170,12 @@ function standingGeometry(standing) {
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
   const pavingMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-  const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // (a sector's ground is all built or all grown, so one material draws each site's)
+  const built = sim.structures.some((s) => Object.hasOwn(WORKS, s.kind)), paints = built ? worksPaints(sim.raiders) : null;
+  const material = built ? worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim) : radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
   const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial) : null;
-  const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i)), material));
+  const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paints), material));
   if (paving) paving.name = 'sitePaving';
   for (const m of meshes) m.name = 'siteStructures';
   if (paving) root.add(paving, ...meshes);
@@ -171,7 +197,7 @@ export function createSites(sim, root) {
       for (const i of stale) {
         const mesh = meshes[i];
         mesh.geometry.dispose();
-        mesh.geometry = standingGeometry(standing(i));
+        mesh.geometry = standingGeometry(standing(i), paints);
       }
       stale.clear();
     },

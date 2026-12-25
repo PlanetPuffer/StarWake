@@ -33,6 +33,7 @@ let panels = null;
 /** Clean panels, a hair apart in tone, split again and again, with thin joints, hatches and fasteners. Shared by every ship. */
 export function panelMap() {
   if (panels) return panels;
+  if (typeof document === 'undefined') return (panels = new THREE.Texture()); // with no page, as the sites' tests run, nothing is drawn
   const size = 1024, c = document.createElement('canvas');
   c.width = c.height = size;
   const x = c.getContext('2d'), r = createRng(17), line = (a) => { x.strokeStyle = `rgba(30,34,42,${a})`; };
