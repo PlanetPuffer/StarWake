@@ -200,6 +200,18 @@ test('fusing, its shards fire nothing and fly to their places at their boost', (
   assert.ok(shardsOf(boss).some((s) => s.flight.velocity.length() > ROLE_STATS.shard.flight.maxSpeed + 1), 'boosting');
 });
 
+test('they lock wherever you are as they come together: ahead of them, or straight over or under them', () => {
+  for (const off of [new Vector3(0, 0, 600), new Vector3(0, 600, 0), new Vector3(1, -600, 0)]) {
+    const { sim, boss, hold } = shatterArena(), p = sim.player.flight;
+    shatter(sim, boss, hold);
+    fly(sim, hold, RULE.fuse - 1);
+    const at = boss.flight.position.clone().add(off), there = () => { p.position.copy(at); p.velocity.set(0, 0, 0); };
+    fly(sim, there, 12, () => !boss.split);
+    assert.equal(boss.split, null, `not locked, you ${off.toArray()} from them`);
+    assert.ok(boss.flight.velocity.length() < 10, 'all but still as they lock');
+  }
+});
+
 test('it fuses no higher than the top of its phase, and stays in it', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);

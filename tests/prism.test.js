@@ -42,6 +42,7 @@ test('its parts: two mirrors, the same in either look', () => {
   for (const look of [4, 5]) {
     const parts = bossParts(planShip(createRng(look), 'prism'), look);
     assert.deepEqual(parts.map((x) => [x.role, x.plan.radius]), [['reflector', MIRROR_R], ['reflector', MIRROR_R]]);
+    assert.equal(parts.length * ROLE_STATS.reflector.hull, 1350, 'as much as the three plates before them');
   }
 });
 

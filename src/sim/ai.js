@@ -365,7 +365,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },
   },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
-  reflector: { class: 'armoured', big: true, hull: 450, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
+  reflector: { class: 'armoured', big: true, hull: 675, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -779,6 +779,13 @@ export function steerToward(flight, worldDir) {
   const rightY = rightOf(flight.quaternion, _right).y;
   const roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
   return { pitch, yaw, roll };
+}
+
+/** Pitch, yaw and roll that turn `flight` to lie just as `q` does, its roll and all. */
+function lineUp(flight, q) {
+  _inv.copy(flight.quaternion).invert().multiply(q);
+  const gain = (_inv.w < 0 ? -2 : 2) * STEER_GAIN; // the short way round
+  return { pitch: clamp1(gain * _inv.x), yaw: clamp1(-gain * _inv.y), roll: clamp1(-gain * _inv.z) };
 }
 
 /**
@@ -2489,7 +2496,7 @@ function shard(ship, sim, dt) {
   if (host.split?.fusing) {
     const left = berthOf(host, ship, _way).sub(f.position).length();
     _way.setLength(Math.min(flight.boostSpeed, Math.sqrt(2 * flight.accel * left * GLIDE_BRAKE)));
-    return { ...steer(ship, sim, forwardOf(host.flight.quaternion, _a), 0), ...slide(ship, sim, _way.add(host.flight.velocity), flight) };
+    return { ...lineUp(f, host.flight.quaternion), ...slide(ship, sim, _way, flight) };
   }
   const t = target(sim);
   onCircle(ship, t, SHARD_STAND - ship.plan.emitter[2]);

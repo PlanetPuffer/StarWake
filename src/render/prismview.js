@@ -6,8 +6,9 @@
 const IDLE = 0.3;       // how lit a lance at rest is
 const FADES = 1.5;      // it dies away at this share a second
 const UNFOLDS = 2.4;    // seconds the Lancer takes to unfold, and to fold
-const STAGES = { radiators: [0, 0.55], pods: [0.2, 0.8], bridge: [0.45, 1] }; // when in that each part of it moves
+const STAGES = Object.entries({ radiators: [0, 0.55], pods: [0.2, 0.8], bridge: [0.45, 1] }); // when in that each part of it moves
 const YOKE = { lifts: 0.7, stays: 1.1, shuts: 1.6 }; // seconds the yoke takes to swing open as they part, hangs open, and takes to shut
+const LIT = ['lance', 'lens', 'drum', 'mirror-1', 'mirror-2'], YOKES = ['yoke-1', 'yoke-2'], MIRRORS = ['mirror-1', 'mirror-2'];
 const GAP = 0.25;       // seen longer ago than this, it is shown as it stands now, with nothing eased from then
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
@@ -35,8 +36,8 @@ export function posePrism(fittings, rows, host, time) {
   s.out = clamp(s.out + (apart && !folding ? dt : -dt) / UNFOLDS);
   const yoke = apart ? (folding ? 1 : yokeOpen(time - s.since)) : 0;
   s.yoke += Math.sign(yoke - s.yoke) * Math.min(Math.abs(yoke - s.yoke), dt / YOKE.lifts);
-  for (const [name, span] of Object.entries(STAGES)) if (fittings[name]) fittings[name].open = stage(s.out, span);
-  for (const name of ['lance', 'lens', 'drum', 'mirror-1', 'mirror-2']) if (fittings[name]) fittings[name].heat = s.lit;
-  for (const name of ['yoke-1', 'yoke-2']) if (fittings[name]) fittings[name].open = s.yoke;
-  if (apart) for (const name of ['mirror-1', 'mirror-2']) if (fittings[name]) fittings[name].gone = true; // they broke off as it came apart
+  for (const [name, span] of STAGES) if (fittings[name]) fittings[name].open = stage(s.out, span);
+  for (const name of LIT) if (fittings[name]) fittings[name].heat = s.lit;
+  for (const name of YOKES) if (fittings[name]) fittings[name].open = s.yoke;
+  if (apart) for (const name of MIRRORS) if (fittings[name]) fittings[name].gone = true; // they broke off as it came apart
 }

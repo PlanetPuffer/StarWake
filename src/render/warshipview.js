@@ -179,7 +179,7 @@ export function createWarshipViews(group) {
       dress(v);
       return mesh;
     },
-    /** Its part `part` is lost: a slab, a plate or a storm coil's stack falls away, anything else burns where it stood. */
+    /** Its part `part` is lost: a slab, a plate, a mirror or a storm coil's stack falls away, anything else burns where it stood. */
     lost(part) {
       const v = views.get(part.mount.host.id), row = v?.rows.find((r) => r.part === part);
       if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound) return;

@@ -81,7 +81,7 @@ const STEEL = `
         vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
         float lies = vSteel.y - 0.46 + 0.22 * clamp(back.y, -0.6, 0.6) + 0.07 * (noise3(vec3(vSteel.x * 0.45, back.xz * 2.0)) - 0.5);
         float shine = mix(mix(0.045, 0.22, smoothstep(0.02, 0.42, -lies)), mix(0.35, 0.19, smoothstep(0.0, 0.5, lies)), smoothstep(-0.02, 0.02, lies));
-        shine += 0.07 * exp(-pow((lies - 0.03) * 24.0, 2.0)) + 0.07 * (noise3(back * 3.0 + vec3(vSteel.x * 0.2, 0.0, 0.0)) - 0.5);
+        shine += 0.07 * exp(-576.0 * (lies - 0.03) * (lies - 0.03)) + 0.07 * (noise3(back * 3.0 + vec3(vSteel.x * 0.2, 0.0, 0.0)) - 0.5);
         shine *= 1.0 - 0.45 * (1.0 - smoothstep(0.012, 0.03, abs(fract(vSteel.x / 1.7) - 0.5) * 1.7));
         vec3 steel = shine * vec3(0.95, 1.0, 1.06) + 0.3 * smoothstep(0.93, 0.97, noise3(back * 140.0));
         #if NUM_DIR_LIGHTS > 0
@@ -179,7 +179,7 @@ function materialOf(u, { steel = false }, veiled = false) {
   m.userData = { u, steel, veiled };
   if (u.uSoot) m.defines.WORN = '';
   m.onBeforeCompile = patch;
-  m.customProgramCacheKey = () => (veiled ? 'warship veiled' : steel ? 'warship steel' : 'warship');
+  m.customProgramCacheKey = () => `warship${steel ? ' steel' : ''}${veiled ? ' veiled' : ''}`;
   return m;
 }
 /** Its depth alone, drawn before it, so a hull you see through shows its outside and not its inside. */
