@@ -173,7 +173,7 @@ export const ROLE_STATS = {
   // The Arsenal: a missile ship, its launch doors down both sides (see launchdoors.js): its frames of them guard it, each
   // hit only while it is open; two torpedo hatches, two boxes of rockets, and turrets.
   arsenal: {
-    class: 'armoured', big: true, hull: 1600, shield: 150, fireInterval: Infinity, knee: 0.014,
+    class: 'armoured', big: true, hull: 1680, shield: 150, fireInterval: Infinity, knee: 0.014,
     holds: true, // its engines hold it against the bodies' pull, as the Dreadnought's do
     arrives: Object.freeze({ near: 600, far: 850, room: 160 }),
     course: Object.freeze({ about: true, reach: 320, round: (85 * Math.PI) / 180, moved: 500, run: 35, turn: 18, slow: 12, wide: 40, heel: 0.09 }), // see course.js: it comes about between legs, heeling `heel` radians into a turn
