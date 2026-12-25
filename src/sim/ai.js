@@ -24,7 +24,6 @@ import { ORBS, createMaelstrom, maelstrom } from './maelstromfight.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
-import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
 import { open, silenced, works } from './capitalraid.js';
 import { ridersOn } from './latch.js';
