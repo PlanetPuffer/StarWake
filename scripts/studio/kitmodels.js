@@ -17,6 +17,7 @@ import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
+import { GHOST } from '../../src/gen/warships/ghost.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
 
 const loadout = (primary, secondaries = []) => ({ primary: { id: primary, level: 5 }, secondaries: secondaries.map((id) => ({ id, level: 5 })) });
@@ -102,6 +103,7 @@ const ALL = [
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
+  { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];
 

@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
+import { GHOST } from '../../src/gen/warships/ghost.js';
 import { STORMFORT } from '../../src/gen/warships/stormfort.js';
 import { createWarship } from '../../src/render/warship.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
-const DESIGNS = { carrier: CARRIERS[3], 'carrier-1': CARRIERS[1], 'carrier-2': CARRIERS[2], arsenal: ARSENAL, stormfort: STORMFORT, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
+const DESIGNS = { carrier: CARRIERS[3], 'carrier-1': CARRIERS[1], 'carrier-2': CARRIERS[2], arsenal: ARSENAL, stormfort: STORMFORT, ghost: GHOST, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
 const S = { ship: null, fire: null, time: 0, turn: new THREE.Quaternion() };
 const scene = () => starwake.gfx.scene;
 /** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z (stand). */
@@ -56,6 +57,23 @@ function boss(name) {
   b.flight.velocity.set(0, 0, 0);
 }
 
+/** The Ghost a run meets, flown along `path(t)` (where it is and how it is turned, `{ at, turn }`, of the stage) for `seconds`, in `mind` (its mode and the rest) all the while, you held at `me` looking at `look`. */
+function ghost(mind, path, seconds, me, look) {
+  const { sim } = starwake, dt = 1 / 60;
+  if (sim.boss?.role !== 'ghost') { boss('ghost'); hold(me, look, 40); }
+  const b = sim.boss, n = Math.max(1, Math.round(seconds / dt)), was = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const t = i / 60 - seconds, { at: p, turn } = path(t);
+    Object.assign(b.ai, mind(t));
+    b.stun = 1e-6; // held limp for this step: it is flown here
+    was.copy(at(path(t - dt).at));
+    b.flight.position.copy(at(p));
+    b.flight.velocity.copy(b.flight.position).sub(was).divideScalar(dt);
+    b.flight.quaternion.copy(S.turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn, 'YXZ')));
+    hold(me, look, 1, dt);
+  }
+}
+
 /** Fittings `names` of the ship set to `to` ({ open, heat, spent, yaw, pitch, kick }). */
 function set(names, to) { for (const n of [names].flat()) Object.assign(S.ship.fittings[n], to); S.ship.pose(); }
 
@@ -94,4 +112,4 @@ function snap(from) {
   return starwake.gfx.renderer.domElement.toDataURL('image/jpeg', 0.94);
 }
 
-window.warships = { THREE, S, stand, put, cruiser, boss, set, hold, view, snap };
+window.warships = { THREE, S, stand, put, cruiser, boss, ghost, set, hold, view, snap };

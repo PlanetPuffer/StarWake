@@ -35,6 +35,7 @@ import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { createCourse, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
+import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, spoilWall } from './groundguns.js';
 
@@ -312,6 +313,18 @@ export const ROLE_STATS = {
   stormcoil: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   speargun: { class: 'structure', big: true, hull: 80, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   stormrod: { class: 'structure', moored: true, hull: 45, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // one of its walls', which flies as the wall has it (stormwall.js)
+  // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
+  // veil masts can be shot off it, and guard nothing.
+  ghost: {
+    class: 'armoured', big: true, hull: 1200, shield: 220, fireInterval: Infinity, knee: 0.0097, free: 0.01,
+    holds: true, // it is flown clear of the bodies' pull
+    arrives: Object.freeze({ near: 500, far: 700, room: 60 }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 68, minSpeed: 12, accel: 42, boostSpeed: 135, pitchRate: 0.85, yawRate: 0.85, rollRate: 1.8, alignRate: 1.6, boostDrain: 30, boostRefill: 16, boostMinStart: 15 },
+  },
+  nose: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  drive: { class: 'armoured', big: true, hull: 40, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  tailgun: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  veilmast: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
   // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
   ovarch: {
@@ -483,7 +496,7 @@ const COIL_FLIGHT = Object.freeze({ ...ROLE_STATS.leviathan.flight, pitchRate: C
 /** A battle fleet's Aegis flies as fast as this, to keep by the frigate it shelters (75 at most, and it slows to aim its lance): at its own 70 it falls behind. */
 const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
 /** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), a leviathan's in a phase that coils (see coil), or a battle fleet's Aegis's. */
-export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
+export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
   : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
 const DROPSHIP_CIRCLE = 170, DROPSHIP_LEAD = 0.6; // a dropship circles its beachhead this far off, flying for a point this much further round (radians)…
@@ -3031,6 +3044,7 @@ function roleState(role, rng) {
     };
   }
   if (role === 'arsenal') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), ...createArsenal() };
+  if (role === 'ghost') return createGhost();
   if (role === 'stormfort') return createStormfort();
   if (role === 'leviathan') {
     return {
@@ -3085,12 +3099,13 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, attackAim, boltSpeed, curveAhead, flyCourse, lance, leadTarget, readTurn, slide, steer, target, track, visible });
+const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, attackAim, boltSpeed, curveAhead, flyCourse, lance, leadTarget, readTurn, slide, steer, target, throttleFor, track, visible });
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
+  ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,
   ironmaw, capacitor: () => HOLD, pulser, saw, gear: () => HOLD,

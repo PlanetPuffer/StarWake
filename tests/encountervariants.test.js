@@ -100,7 +100,7 @@ test("a boss's variants are every combination of its designs, once each, a step 
     // Every design each place comes in, read from the looks themselves, not from the variants under test.
     const scanned = Array.from({ length: 512 }, (_, look) => bossDesigns(id, look));
     const slots = scanned[0].map((_, k) => new Set(scanned.map((d) => d[k])));
-    if (!['carrier', 'dreadnought', 'arsenal', 'stormfort'].includes(id)) assert.ok(slots.every((s) => s.size >= 2), `${id}: a kind with one design (${slots.map((s) => s.size)})`);
+    if (!['carrier', 'dreadnought', 'arsenal', 'stormfort', 'ghost'].includes(id)) assert.ok(slots.every((s) => s.size >= 2), `${id}: a kind with one design (${slots.map((s) => s.size)})`);
     slots.forEach((s, k) => assert.deepEqual(new Set(built.map((d) => d[k])), s, `${id}: place ${k}'s designs`));
     assert.equal(variants.length, slots.reduce((a, s) => a * s.size, 1), `${id}: missing combinations`);
     assert.equal(new Set(built.map((d) => d.join())).size, variants.length, `${id}: a combination twice`);
@@ -110,7 +110,7 @@ test("a boss's variants are every combination of its designs, once each, a step 
     }
     counts[id] = variants.length;
   }
-  assert.deepEqual(counts, { carrier: 1, dreadnought: 1, arsenal: 1, leviathan: 8, stormfort: 1, maelstrom: 8, ovarch: 8, ironmaw: 64, prism: 4 });
+  assert.deepEqual(counts, { carrier: 1, dreadnought: 1, arsenal: 1, leviathan: 8, stormfort: 1, ghost: 1, maelstrom: 8, ovarch: 8, ironmaw: 64, prism: 4 });
   assert.equal(encounterVariants('carrier', {})[0].label.split(' · ').length, 3);
   assert.match(encounterVariants('carrier', {})[0].label, /^[A-Z][a-z]+ hull · deck guns · bays$/);
   assert.match(encounterVariants('leviathan', {})[0].label, /^[A-Z][a-z]+ head · [a-z]+ body · [a-z]+ nodes$/);
