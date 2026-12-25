@@ -134,6 +134,7 @@ export function createTug(cap, { sim, emit, newId }) {
     },
     choose: (dt) => { // its way home from here: straight to a bay, or, the ship itself being between, out to one side of it first
       const { position, velocity } = tug.flight;
+      tug.kept.phase = null; // whatever it flew to is not what it flies to next
       let bay = bayFor(position);
       if (bay < 0) bay = bayFor(position, 0); // it may stand close to the hull
       const beside = bay < 0 ? besideFrom(position) : null;
@@ -150,11 +151,11 @@ export function createTug(cap, { sim, emit, newId }) {
       face(tug.go, dt);
     },
     in: (dt) => {
-      if (!open(tug.bay)) tug.phase = 'away';
       openDoor(cap, tug.bay);
       const there = fly(mouth(tug.bay, -depthOf(cap.plan.bays[tug.bay]), _a), dt, 0.8);
       face(tug.go, dt);
-      if (there) land();
+      if (!open(tug.bay)) tug.phase = 'away';
+      else if (there) land();
     },
     away: (dt) => { // the bay went as it was coming in, or you came to it: out again, for another
       if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'choose';

@@ -41,7 +41,7 @@ const _a = new Vector3(), _b = new Vector3(), _n = new Vector3(), _spot = new Ve
 export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
   const down = new Map(); // by part: how long it has been down
   const felt = new WeakSet(); // the shells that have struck
-  let drones = null, at = null, left = 0, mended = 0, look = 0;
+  let drones = null, at = null, left = 0, mended = 0, look = 0, home = null;
 
   /** The hull under capital-frame `p`, along `up`, into `p`: where it is met, or `p` as it was. Whether it was met. */
   function settleOn(p, up) {
@@ -90,12 +90,11 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
     cap.crew.push(...drones);
   }
 
-  /** Whether part `p`, mended, would do its work: a bay brings its fallen section back with it, a gun whose fire control is down stands there dark. */
+  /** Whether part `p`, mended, would do its work: a bay or a battery brings its fallen section back with it, a small gun whose fire control is down stands there dark. */
   const worthIt = (p) => !(dark(p) || silenced(p)) || asIf(cap, [p], () => !(dark(p) || silenced(p)));
 
   /** The part they go for next: down, cooled, nobody on it, worth mending, the nearest to them, or to a bay before they are out. */
   function next() {
-    if (mended >= mends) return null;
     const from = drones?.find((d) => d.alive).at;
     let best = null, near = Infinity;
     for (const [p, time] of down) {
@@ -147,12 +146,11 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
     drones?.forEach((d, i) => send(d, p && post(p, i)));
   }
 
-  /** Their work done, they go back to the nearest bay; or, with none, stay out. */
+  /** Their work done, they go back to the bay nearest them, another if it breaks as they go, and with none standing wait for one. */
   function goHome() {
-    drones.forEach((d, i) => {
-      const bay = bayBy(d.at);
-      send(d, bay && doorstep(bay, i));
-    });
+    if (home && bayOpen(cap, cap.plan.bays.indexOf(home))) return;
+    home = bayBy(drones.find((d) => d.alive).at);
+    drones.forEach((d, i) => send(d, home && doorstep(home, i)));
   }
 
   /** Drone `d` where it stands in the world now. */
@@ -192,9 +190,15 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
         if (p.alive || !MENDED.has(p.role)) down.delete(p);
         else down.set(p, (down.get(p) ?? 0) + dt);
       }
+      if (drones?.every((d) => !d.alive)) return;
       if (drones) losses(dt);
       if (drones?.every((d) => !d.alive)) return;
+      look -= dt;
       if (mended >= mends) {
+        if (look <= 0) {
+          look = 1;
+          goHome();
+        }
         for (const d of drones) {
           if (d.alive && d.post && crawl(d, d.at, dt)) d.alive = false; // in
           stand(d);
@@ -202,7 +206,7 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
         return;
       }
       if (at && !down.has(at)) turnTo(null); // a paid crew has it
-      if ((look -= dt) <= 0) {
+      if (look <= 0) {
         look = 1;
         const to = at && worthIt(at) ? at : next(); // its fire control may have gone since
         if (to !== at) turnTo(to);
@@ -214,13 +218,14 @@ export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
         if (d.working) left -= dt;
       }
       if (!at || left > 0) return;
+      if (!worthIt(at)) return turnTo(null); // gone dark at the last
       raise(sim, at, MEND_SHARE, false, emit);
       atWork(cap, [at]);
       emit({ type: 'dronesMended', id: at.id, role: at.role, pos: at.flight.position.clone(), first: ++mended === 1 });
       down.delete(at);
       for (const d of drones) d.working = false;
-      if (mended >= mends) goHome();
-      else turnTo(null);
+      turnTo(null);
+      look = 0;
     },
   };
 }

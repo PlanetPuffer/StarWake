@@ -291,6 +291,27 @@ test('shot on their way home, their work done, they are no loss to tell of', () 
   assert.deepEqual(events.filter((e) => e.role === 'menddrone').map((e) => e.last), [false, false, false]);
 });
 
+test('they go home to the nearest bay standing, to another if it breaks on the way, and wait on the hull with none', () => {
+  for (const side of BOTH) {
+    const { ours, run, mended } = alone(side, {}, 1), gun = ours.parts.filter((p) => p.role === 'pdturret').at(-1), bays = ours.parts.filter((p) => p.role === 'bay');
+    const goal = () => ours.crew[0].post && ours.plan.bays.reduce((a, b) => (ours.crew[0].post.at.distanceTo(new Vector3(...b.center)) < ours.crew[0].post.at.distanceTo(new Vector3(...a.center)) ? b : a));
+    gun.alive = false;
+    while (mended().length === 0) run(DT);
+    const here = ours.crew[0].at.clone(), near = ours.plan.bays.reduce((a, b) => (here.distanceTo(new Vector3(...b.center)) < here.distanceTo(new Vector3(...a.center)) ? b : a));
+    run(0.1);
+    assert.equal(goal(), near, side);
+    for (const p of bays) if (ours.plan.bays[p.mount.bay] === near) p.alive = false;
+    run(1.1);
+    assert.ok(goal() && goal() !== near, `${side}: to another`);
+    for (const p of bays) p.alive = false;
+    run(100);
+    assert.deepEqual(ours.crew.map((d) => [d.alive, d.post]), [[true, null], [true, null], [true, null]]);
+    for (const p of bays) p.alive = true;
+    run(1300 / CRAWL);
+    assert.ok(ours.crew.every((d) => !d.alive), `${side}: in`);
+  }
+});
+
 test('they leave a gun whose fire control is down, for it would stand there dark, and mend one that would work', () => {
   for (const side of BOTH) {
     const { ours, run, mended } = alone(side), guns = ours.parts.filter((p) => p.role === 'pdturret'), dead = guns[0], other = guns.find((g) => g.mount.section !== dead.mount.section);
