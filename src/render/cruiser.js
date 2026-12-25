@@ -12,6 +12,7 @@ import { flameMesh, flamesOf } from './kitflames.js';
 import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
+import { WORN_FRAGMENT, WORN_PASS, WORN_VERTEX, wearSteps, wearUniforms } from './worn.js';
 import { driftLeft } from '../sim/wreck.js';
 import { createWreckFire } from './wreckfire.js';
 
@@ -36,15 +37,19 @@ const LOOKS = {
   compact: { fill: 0.1, flame: 0x9fd8ff, paints: { body: 0xd9d3c2, accent: 0x2b68b0, patch: 0xaaa595, dark: 0x343a44, metal: 0x8b929b, glass: 0x0a1118, soot: 0x07080a, fire: 0x9fd8ff, lamp: 0x58c8ff, vein: 0xffd9a0, heat: 0x58c8ff } },
   hegemony: { fill: 0.34, flame: 0xffc860, paints: { body: 0x646b74, accent: 0x9a7040, patch: 0x4b5058, dark: 0x26292e, metal: 0x80868d, glass: 0x0b0d10, soot: 0x07080a, fire: 0xff7a1c, lamp: 0xffa21e, vein: 0xffc070, heat: 0xff5a10 } },
 };
+/** Where it is blackened besides behind its engines (worn.js): the mouth of the Bombard's great gun. */
+const SOOT = { bombard: [{ at: [0, 3.5, -183], r: 14, along: [0, 0, 1], long: 70, dark: 0.9 }] };
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
 const FINISH = { body: [0.62, 0.08, 1, 1], accent: [0.55, 0.1, 1, 1], patch: [0.66, 0.1, 1, 1], dark: [0.55, 0.45, 0.7, 0.7], metal: [0.45, 0.55, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0] };
 const LIT = { fire: 1, lamp: 2, vein: 3, heat: 4, glass: -1 }; // what gives light of its own, by kind (vGlow)
 
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
+${WORN_VERTEX}
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uGlow[${SLOTS.length}];
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish; varying float vLit, vGlow, vInner;
 void main() {
+  ${WORN_PASS}
   int k = int(slot + 0.5);
   vPaint = uPaint[k]; vFinish = uFinish[k]; vGlow = uGlow[k]; vEdge = edge * ${UNIT}.0; vLit = lit; vAt = position * ${UNIT}.0; vInner = round > 0.5 ? 1.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
@@ -54,6 +59,7 @@ const FRAGMENT = `
 uniform float uFill, uFire, uLamp, uWindow, uGun, uTime, uDead, uHurt; uniform vec3 uRim; uniform vec4 uWound[${WOUNDS}]; uniform vec2 uKeep;
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish; varying float vLit, vGlow, vInner;
 ${WEAR_GLSL}
+${WORN_FRAGMENT}
 void main() {
   // Broken: only what stands between uKeep's two torn edges is of this piece, what is inside reaching out past them.
   float tear = 1e3;
@@ -72,11 +78,9 @@ function patch(shader) {
     .replace('#include <map_fragment>', `
       vec3 panel = texture2D(map, vMapUv).rgb, fine = texture2D(map, vMapUv * 2.7 + 0.37).rgb;
       vec3 paint = vPaint * mix(vec3(1.0), panel * mix(vec3(1.0), fine, 0.55), vFinish.z);
-      paint *= 1.0 - 0.2 * smoothstep(0.35, 0.8, noise3(vAt * vec3(0.05, 0.05, 0.012))) * vFinish.w; // long streaks of wear, run aft
-      float worn = min(vEdge.x, min(vEdge.y, vEdge.z)), rub = noise3(vAt * 0.5) * 0.6 + noise3(vAt * 1.7) * 0.4;
-      worn = vFinish.w * (1.0 - smoothstep(0.03, 0.08 + 0.4 * smoothstep(0.45, 0.78, rub), worn));
-      float pale = dot(vPaint, vec3(0.3, 0.6, 0.1)), bare = 0.0, ember = 0.0, burnt = 0.0, near = 1e3;
-      paint = mix(paint, mix(vPaint * 1.6 + 0.05, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
+      vec3 wear = wearSample(vAt);
+      if (vGlow < 0.5 && vGlow > -0.5) paint = hardUse(paint, vPaint, vAt, vEdge, panel.g, wear, vFinish.w); // worn.js
+      float bare = 0.0, ember = 0.0, burnt = 0.0, near = 1e3;
       if (uHurt > 0.5) for (int i = 0; i < ${WOUNDS}; i++) if (uWound[i].w > 0.0) near = min(near, distance(vAt, uWound[i].xyz) - uWound[i].w);
       if (vGlow < 0.5 && uHurt > 0.5) {
         // Its hurts: soot spreads from where each part broke, then the plate is gone and the frame shows, embers at the edge; and at a torn end.
@@ -100,7 +104,7 @@ function patch(shader) {
       paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.6, 0.1))) * 0.55, uDead);
       diffuseColor.rgb = vGlow > 0.5 ? vec3(0.004) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vFinish.x, 0.95, burnt);')
-    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.y, 0.6, worn * (1.0 - burnt));')
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
       totalEmissiveRadiance += vec3(1.05, 0.27, 0.035) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
@@ -135,10 +139,11 @@ function* shapeSteps(design, fine) {
     const geometry = yield* k.finishSteps();
     geometry.computeBoundingSphere();
     geometry.boundingSphere.radius *= 1.04; // a gun's barrels swing a little past it
-    shapes.set(key, { geometry, parts: k.parts, engines: k.engines });
+    const soot = yield* wearSteps(geometry, { sources: SOOT[design], engines: k.engines, unit: UNIT });
+    shapes.set(key, { geometry, parts: k.parts, engines: k.engines, soot });
   }
 }
-/** Cruiser `design`'s shape: its `geometry`, what moves (`parts`) and its `engines`. */
+/** Cruiser `design`'s shape: its `geometry`, what moves (`parts`), its `engines` and the sources of its `soot`. */
 function shapeOf(design, fine) {
   for (const _ of shapeSteps(design, fine)); // made at once if it was not made before
   return shapes.get(`${design} ${fine}`);
@@ -169,14 +174,15 @@ const restOf = (plan) => {
  * them so. `hurt(name)`: a part of its plan is broken, its gun or lamp gone and its plate burning; `breakUp()`: it dies
  * from now, coming apart DYING seconds on. `update(dt, eye, blast)` each frame, `blast(at, size)` called for each blast
  * then due (in the world); `fires` what of it burns, as wreckfire.js reads it. `draws` how many meshes it is drawn in.
+ * `paints` are over its side's own.
  */
-export function createCruiser(design) {
-  const plan = CRUISER_PLANS[design], look = LOOKS[plan.side], fine = shapeOf(design, true), far = shapeOf(design, false);
+export function createCruiser(design, { paints = {} } = {}) {
+  const plan = CRUISER_PLANS[design], look = LOOKS[plan.side], all = { ...look.paints, ...paints }, fine = shapeOf(design, true), far = shapeOf(design, false);
   const moves = createMoves(fine.parts), state = restOf(plan);
   moves.stock(0, 0); // the decks inside, not drawn till it is open
   const u = {
-    ...moves.uniforms,
-    uPaint: { value: SLOTS.map((s) => c(look.paints[s] ?? look.paints.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
+    ...moves.uniforms, ...wearUniforms(fine.soot),
+    uPaint: { value: SLOTS.map((s) => c(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
     uFill: { value: look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: GUN_IDLE }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
     uRim: { value: c(0x10141a) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // w its reach: none yet
   };

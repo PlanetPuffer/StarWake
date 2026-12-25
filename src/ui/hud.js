@@ -572,8 +572,12 @@ export function incomingMissiles(sim) {
     .sort((a, b) => a.eta - b.eta);
 }
 
-/** Those of `incoming` (see incomingMissiles) the words and the tone warn of: not a Storm Fort's slow balls of lightning, which only their marks point to. */
-export const alarming = (incoming) => (incoming.some((i) => i.missile.ball) ? incoming.filter((i) => !i.missile.ball) : incoming);
+/** An Arsenal's missile or torpedo is warned of only when this near to hitting, s: they hunt, so one is in the air most of the fight. */
+export const HUNTER_WARNED = 1.2;
+/** Whether `i`'s missile is one the words and the tone leave to its mark: a Storm Fort's slow ball of lightning, or an Arsenal's not yet about to hit (the comms tell of its waves). */
+const unsaid = (i) => i.missile.ball === true || ((i.missile.ribbon || i.missile.torpedo) === true && i.eta > HUNTER_WARNED);
+/** Those of `incoming` (see incomingMissiles) the words and the tone warn of. */
+export const alarming = (incoming) => (incoming.some(unsaid) ? incoming.filter((i) => !unsaid(i)) : incoming);
 
 /** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, or MINE where the soonest is a mine hunting you, ×n with several of either, the soonest one's time to impact; '' with none. */
 export function missileWarning(incoming) {

@@ -140,6 +140,40 @@ export function steerTo(s, aimDir, aimUp, gain = AUTOPILOT_GAIN, bank = BANK) {
   return { pitch, yaw, roll };
 }
 
+/** A great ship's or a pilot's helm: full turn until within this many of its radians of the way wanted, then easing in. */
+export const STEER_GAIN = 2.5;
+const CLIMB_GAIN = 0.6; // a ship that comes about takes up its climb this much of what is left a second…
+export const CLIMB_MOST = (18 * Math.PI) / 180; // …and is never asked for a steeper one, whatever is above, below or in its way: a great ship gains height on a long shallow climb
+
+const UP = new Vector3(0, 1, 0);
+const _nose = new Vector3(), _right = new Vector3();
+
+/**
+ * Pitch/yaw/roll commands for a great ship that comes about, at `q`, toward `way` (of length 1): it turns about the
+ * upright, nose level with its climb, heeling `heel` radians into the turn. Turned about its own axes instead, a long
+ * hull that is climbing rolls onto its side half way round. The one law its helm flies (ai.js) and its course forecasts
+ * (course.js).
+ */
+export function uprightTo(q, way, { pitchRate, yawRate, rollRate }, heel) {
+  const nose = forwardOf(q, _nose);
+  const off = Math.atan2(way.z * nose.x - way.x * nose.z, way.x * nose.x + way.z * nose.z); // round the upright: + to its right
+  const turn = clamp1(off * STEER_GAIN), spin = -turn * yawRate; // radians a second about the world's up…
+  _local.copy(UP).applyQuaternion(_inv.copy(q).invert()); // …which is this way in its own frame
+  const climb = (Math.max(-CLIMB_MOST, Math.min(CLIMB_MOST, Math.asin(way.y))) - Math.asin(nose.y)) * CLIMB_GAIN;
+  const lean = clamp1((rightOf(q, _right).y + Math.sin(turn * heel)) * 3);
+  return {
+    pitch: clamp1((spin * _local.x + climb) / pitchRate),
+    yaw: clamp1((-spin * _local.y) / yawRate),
+    roll: clamp1(lean - (spin * _local.z) / rollRate),
+  };
+}
+
+/** The throttle control (a rate) that brings `f`'s throttle to what flies at `speed`, by `params`. */
+export function throttleFor(f, params, speed) {
+  const want = (speed - params.minSpeed) / (params.maxSpeed - params.minSpeed);
+  return clamp1((want - f.throttle) * 5);
+}
+
 /**
  * A hard contact: `normal` is the surface's outward normal, `severity` 0–1. The nose is kicked away from the
  * surface (pitched up when it hit head-on). A knock in progress is only ever lengthened, and the tumble takes the

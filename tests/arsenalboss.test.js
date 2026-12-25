@@ -47,7 +47,7 @@ test('the debug key brings it in, with its name and its parts', () => {
   assert.deepEqual(debugCommand({ code: 'KeyM', shiftKey: false }, 'playing', true), ['boss', 'arsenal']);
   assert.equal(BOSS_NAMES.arsenal, 'ARSENAL');
   const { boss } = met(), { hull, shield } = bossStats('arsenal', 1);
-  assert.deepEqual([hull, shield], [1600, 150]);
+  assert.deepEqual([hull, shield], [1680, 150]);
   assert.deepEqual(['frame', 'hatch', 'rockets', 'turret'].map((role) => kindOf(boss, role).length), [6, 2, 2, 5]);
   for (const [role, name] of [['arsenal', 'Arsenal'], ['frame', 'Launch doors'], ['hatch', 'Torpedo hatch'], ['rockets', 'Rocket box']]) assert.equal(encounterName(role), name);
 });

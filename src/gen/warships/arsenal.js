@@ -191,11 +191,18 @@ function bulkheads(k, z, n) {
 }
 
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
+/** Where it is blackened and where it is worn by hands (render/worn.js), on its right side; its engines' fans are their own. */
+const SOOT = [
+  ...FRAMES.slice(0, 3).map((f) => ({ at: world(f.at(0, FRAME.H * 0.5, 1.1)), r: 9, along: [0.5, -0.86, 0.1], long: 34, dark: 0.85 })), // what each launch door's salvoes wash down the flank
+  ...HATCHES.flatMap((f) => [{ at: world(f.at(0, 0, 0.4)), r: 12, along: [0, 0, 1], long: 40, dark: 0.85 }, { at: world([1.6, T, f.at(0, 0, 0)[2] - 2.4]), r: 10, scuff: 1 }]),
+  { at: world(RELOADS.at(0, 0, 0.9)), r: 14, scuff: 1 },
+];
+
 /** Its design: `length` its reach along z; `fittings` what works or can be shot off it ({ name, kind, at, normal, size, wound }, a turret's `yaw` at rest, a frame's `door`); `scars` where its hull itself opens; `cuts` where it breaks; `look` its paints and lights. */
 export const ARSENAL = freeze({
-  id: 'arsenal', name: 'Arsenal', unit: UNIT, length: 260, fittings: FITTINGS, scars: SCARS, cuts: CUTS, draw,
+  id: 'arsenal', name: 'Arsenal', unit: UNIT, length: 260, fittings: FITTINGS, scars: SCARS, cuts: CUTS, soot: SOOT, draw,
   look: { // a navy's grey-green gone dull, ochre on its door edges, pale warheads: nobody's colours
     paints: { body: 0x76837b, accent: 0xa07a38, patch: 0x59675f, dark: 0x2b3230, metal: 0x6f7678, glass: 0x0a1118, soot: 0x0b0b0c, fire: 0xffa35c, lamp: 0xff9a3a, flesh: 0xd9d4c6, vein: 0xffd9a4 },
-    fill: 0.4, window: 0.9, lamp: 1.6, flame: { color: 0xffa35c, long: 24, radius: 120, burn: 0.55 },
+    fill: 0.4, window: 0.9, lamp: 1.6, flame: { color: 0xffa35c, long: 24, radius: 120, burn: 0.55 }, worn: 1,
   },
 });
