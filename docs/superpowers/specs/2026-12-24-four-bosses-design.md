@@ -628,4 +628,10 @@ fight; the old fight must work on it.
 - Removed: the old arcs' drawing (`maelstromDesign`, `clampDesign`, its disc in `actors.js`). One test went with it: a
   bolt straight at the old core curved off it; the new hull is too broad for that to mean anything, and the clamp's test
   still holds the pull.
-
+- *(Ruling)* The clamps are hit a little proud of their saddles (19 half across and out, 16 along, was a ball of 6.5) and
+  the arms' solids are trimmed round them, so that they can still be hit past the arms: the fight harness's ace breaks
+  3.5, 5.5 and 2.8 parts a minute by phase (today's 4.5, 5.5, 3.3; the band is 2). What it loses to the fight is as
+  before. Scripted kill times at sectors 8 and 12 are within a few seconds of before.
+- Its turrets now bear on a ship level with it, which the old arcs' top and belly guns could not.
+- Measured: half its hull over L* 43 (rose), 42 (blue), 37 (dark); 6.8 ms a frame on High and 55 draws, against 6.5 ms
+  and 91 before.

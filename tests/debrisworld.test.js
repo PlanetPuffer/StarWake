@@ -237,11 +237,11 @@ test('in its last phase its horizon drags the rocks within 1500 in, at up to 25 
   assert.ok(pulled > 25 * (1 - 300 / 1500) * 0.9 && pulled <= 25, `${pulled}`);
   assert.ok(b.pos.distanceTo(new Vector3(...far)) < 1e-6, 'beyond its reach');
   assert.ok(!events.some((ev) => ev.type === 'asteroidBreak'));
-  const later = collapse(3, 12, [{ pos: near, radius: 10 }], (s) => s.player.flight.position.set(0, 0, 1200)); // you far off: none is flung, to break on its broad hull
+  const later = collapse(3, 12, [{ pos: near, radius: 10 }], (s) => s.player.flight.position.set(0, 0, 1200)); // you far off: none is flung at you, to break against you
   assert.ok(!later.sim.asteroids[0].alive, 'crumbled at the horizon');
   assert.equal(later.events.filter((ev) => ev.type === 'asteroidBreak').length, 1);
   assert.ok(!later.events.some((ev) => ev.type === 'asteroidSpawn'), 'whole: no fragments');
-  assert.ok(!later.events.some((ev) => ev.type === 'debrisBreak' && ev.pos.distanceTo(AT) < 100), 'its own debris stays in orbit');
+  assert.ok(!later.events.some((ev) => ev.type === 'debrisBreak'), 'its own debris stays in orbit, whole');
 });
 
 test('a barbshell clamped to a rock the collapse drags rides it in, seated as it was', () => {

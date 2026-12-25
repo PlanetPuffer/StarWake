@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ARMS, BALL, MAELSTROM, OPEN, SWING, UNIT, maelstromPlan } from '../src/gen/warships/maelstrom.js';
+import { ARMS, BALL, MAELSTROM, OPEN, SWING, UNIT, maelstromPlan, swung } from '../src/gen/warships/maelstrom.js';
+import { END, maelstromDies } from '../src/render/maelstromview.js';
+import { createWarship } from '../src/render/warship.js';
 import { GUN_UNIT, PITCH, TURRETS } from '../src/gen/warships/maelstromgun.js';
 import { WHEN, createRig } from '../src/gen/warships/fittings.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
@@ -200,6 +202,27 @@ test('its arms open leave the beams their lanes: nothing of it comes within a be
     assert.ok(worst > 70, `swung ${Math.round((open * SWING * 180) / Math.PI)}°: clear only to ${worst.toFixed(1)}°, by ${where.toArray().map(Math.round)}`);
   }
   assert.equal(ARMS.length, 3);
+});
+
+test('as it dies and breaks, what is solid, what burns and what is drawn all go with its splayed arms', () => {
+  const open = { open: 1 }, splayed = Object.fromEntries([1, 2, 3].flatMap((n) => [[`arm-${n}`, open], [`clamp-${n}`, open]]));
+  const arms = surface(drawing((n, when) => n?.startsWith('arm') && when !== WHEN.gone, splayed), 6);
+  const [bow] = plan.breaks;
+  for (const [x, y, z, r] of bow.spheres.slice(1)) {
+    const near = Math.min(...arms.map((p) => p.distanceTo({ x, y, z })));
+    assert.ok(near < r, `a solid at ${[x, y, z].map(Math.round)} with no arm within ${near.toFixed(0)}`);
+  }
+  const sphere = shape.broken[0].boundingSphere, middle = sphere.center.clone().multiplyScalar(UNIT);
+  for (const p of arms) assert.ok(p.distanceTo(middle) <= sphere.radius * UNIT, `an arm tip ${p.distanceTo(middle).toFixed(0)} out of its piece's sphere`);
+  // A broken clamp's fire rides its arm.
+  const ship = createWarship(MAELSTROM);
+  ship.hurt('clamp-2');
+  const wound = MAELSTROM.fittings.find((f) => f.name === 'clamp-2').wound.at;
+  maelstromDies(ship, END.splayed, { falls() {} });
+  const moved = new THREE.Vector3(...swung(1, wound.map((v) => v / UNIT))).multiplyScalar(UNIT);
+  assert.ok(ship.fires.some((f) => moved.distanceTo(new THREE.Vector3(...f.at)) < 1), `fires at ${ship.fires.map((f) => f.at.map(Math.round)).join(' ')}`);
+  assert.ok(moved.distanceTo(new THREE.Vector3(...wound)) > 30);
+  ship.dispose();
 });
 
 test('drawn in the sim, shut over its ball; killed by your own shot, its arms splay, the ball goes with it and it falls into three', () => {

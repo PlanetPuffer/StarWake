@@ -3,7 +3,7 @@
 // whole clamp. Its pull's surge is told by the light quickening. At its end its arms splay, and the ball tears loose,
 // swells, flickers and falls in on itself. All of it hangs on the ship's own picture, in the hull's units.
 import * as THREE from 'three';
-import { ARMS, BALL, UNIT } from '../gen/warships/maelstrom.js';
+import { ARMS, BALL, MAELSTROM, UNIT, swung } from '../gen/warships/maelstrom.js';
 import { surgeShare } from '../sim/wells.js';
 import { FALLS } from '../sim/breakup.js';
 
@@ -40,6 +40,9 @@ const rand = (n, i) => { const x = Math.sin(n * 37.1 + i * 91.7) * 43758.5453; r
 const ease = (t, a, b) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 const _v = new THREE.Vector3(), _at = new THREE.Vector3(), _step = new THREE.Vector3(), _to = new THREE.Vector3();
 
+/** Its clamps' wounds, arm by arm: what burns at one rides its arm. */
+const CLAMP_WOUNDS = [1, 2, 3].map((n) => MAELSTROM.fittings.find((f) => f.name === `clamp-${n}`).wound.at);
+
 /** The Maelstrom's fittings at `time`, by name: shut over the ball, its clamps lit. */
 export function poseMaelstrom(fittings) {
   for (let i = 1; i <= 3; i++) {
@@ -52,6 +55,11 @@ export function poseMaelstrom(fittings) {
 export function maelstromDies(ship, t, more) {
   for (let i = 1; i <= 3; i++) ship.fittings[`arm-${i}`].open = ease(t, 0, END.splayed);
   ship.pose();
+  for (const fire of ship.fires) {
+    fire.shut ??= fire.at; // where it stood before the arm swung off with it
+    const i = CLAMP_WOUNDS.indexOf(fire.shut);
+    if (i >= 0) fire.at = swung(i, fire.shut.map((v) => v / UNIT), ship.fittings[`arm-${i + 1}`].open).map((v) => v * UNIT);
+  }
   more.falls(t);
 }
 

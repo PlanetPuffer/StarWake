@@ -232,6 +232,13 @@ function inside(k, z) {
 /** An arm's hinge (hull units) and the way it swings about. */
 const hinge = (a) => ({ at: spunZ([0, HINGE.out, HINGE.z], a), axis: spunZ([1, 0, 0], a) });
 const scaled = (v, s) => v.map((c) => c * s);
+/** Where point `p` of arm `i` (hull units, shut) is carried with it swung `open` (its fitting's: 0 shut, 1 hanging loose). */
+export function swung(i, p, open = 1) {
+  const { at, axis } = hinge(ARMS[i]), t = open * SWING, c = Math.cos(t), s = Math.sin(t);
+  const v = p.map((x, k) => x - at[k]), along = v.reduce((sum, x, k) => sum + x * axis[k], 0);
+  const across = [axis[1] * v[2] - axis[2] * v[1], axis[2] * v[0] - axis[0] * v[2], axis[0] * v[1] - axis[1] * v[0]];
+  return v.map((x, k) => at[k] + x * c + across[k] * s + axis[k] * along * (1 - c));
+}
 
 function* draw(k, rig) {
   yield* hull(k);
@@ -297,7 +304,8 @@ const SOLIDS = ARMS.flatMap((a) => ARM_SOLIDS.map(([z0, z1, y0, y1]) => ({
 })));
 /** The three it breaks into, bow first (sim/breakup.js): each its middle, and the spheres that stand for it. */
 const BREAKS = [
-  { center: [0, 0, -5.4], spheres: [[0, 0, -3.0, 3.4], [0, 4.2, -8, 2], [3.6, -2.1, -8, 2], [-3.6, -2.1, -8, 2]] },
+  // The bow with its arms, which its end has splayed by now: two spheres along each, where it has swung to.
+  { center: [0, 0, -5.4], spheres: [[0, 0, -3.0, 3.4], ...ARMS.flatMap((a, i) => [-9.5, -4.5].map((z) => [...swung(i, spunZ([0, 4.2, z], a)), 1.8]))] },
   { center: [0, 0, 4.2], spheres: [[0, 0, 3.0, 3.6], [0, 0, 5.8, 3.4]] },
   { center: [0, 0.4, 9.8], spheres: [[0, 0.4, 9.8, 3.2]] },
 ].map(({ center, spheres }) => ({ center: world(center), spheres: spheres.map(world) }));
@@ -334,7 +342,7 @@ const SOOT = [2.45, 3.85, 5.25].map((z) => ({ at: world([4.4, -0.2, z]), r: 4, a
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 /** Its design: `length` along it; `fittings` what works or can be shot off it; `scars` where its hull itself opens; `cuts` where it breaks; `look` its paints and light. */
 export const MAELSTROM = freeze({
-  id: 'maelstrom', name: 'Maelstrom', unit: UNIT, length: 25.6 * UNIT, fittings: FITTINGS, scars: SCARS, cuts: CUT_AT.map((z) => z * UNIT), soot: SOOT, draw,
+  id: 'maelstrom', name: 'Maelstrom', unit: UNIT, length: 25.6 * UNIT, fittings: FITTINGS, scars: SCARS, cuts: CUT_AT.map((z) => z * UNIT), soot: SOOT, draw, splays: true,
   look: { // cool warship grey with rust on the clamps alone, violet-white where the field is, warm windows
     paints: { body: 0xaab2bd, patch: 0x8a93a1, dark: 0x525b69, metal: 0x858d99, accent: 0x93491c, flesh: 0x888888, soot: 0x0b0c0f, glass: 0x0a1118, vein: 0xa884ff, lamp: 0xffdfa0, fire: 0xff9a3c },
     fill: 0.46, window: 0.9, lamp: 1.2, worn: 1,
