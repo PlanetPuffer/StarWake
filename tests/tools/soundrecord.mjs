@@ -8,8 +8,8 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `swarm` (each of its shapes in turn) and `maelstrom` (its fight, damage on, your hull
-// filled again when low) are shows of their own length: a fight taken through
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `prism` and `swarm` (their fights, damage
+// on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
 import { spawn, spawnSync } from 'node:child_process';
@@ -20,6 +20,7 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { castFor, newWar } from '../../src/sim/campaign.js';
 import { matesAt } from '../handskit.js';
+import { seedFor } from '../../src/gen/scene.js';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
@@ -32,6 +33,8 @@ const COMMAND = (share) => `{ const c = sw.sim.swarm.commands.find((c) => c.ship
 /** Page code, cues of a raid: section `s` of its capital broken from second `from` on, two of the parts it still asks for at a time. */
 const FELL = (s, from) => Array.from({ length: 16 }, (_, i) => [from + i * 0.4, `const cap = sw.sim.raidStatus().cap;
   for (const p of cap.parts.filter((p) => p.alive && (p.mount.section ?? p.mount.shields) === ${s} && ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'].includes(p.role)).slice(0, 2)) strike(p, 1e6);`]);
+/** Page code: the Prism's ship `role` shot down. */
+const FALLS = (role) => `const ship = boss?.split?.bodies.find((s) => s.role === '${role}' && s.alive); if (!ship) throw new Error('no ${role} to shoot down'); Object.assign(ship.dmg, { shield: 0, hull: 1 }); if (ship.dmg.staying) ship.dmg.staying.seal = 0; strike(ship, 1e6);`;
 /** Page code: one of theirs in a duel shot down. */
 const DOWN = "const foe = sw.sim.duel.squad.ships.find((e) => e.alive); if (foe) { Object.assign(foe.dmg, { shield: 0, hull: 1 }); strike(foe, 1e6); }";
 /** Page code: the sector of a show, with `changes` (page code), you unhurt in it. */
@@ -91,6 +94,13 @@ const FIGHTS = {
       [62.8, `${COMMAND(0)} caption('TWO DOWN', 'thinner again');`], [65.9, "sw.sim.swarm.begin('guns');"],
       [72.5, `${COMMAND(0)} caption('THE LAST ONE', 'the hum winds down and stops');`]].sort((a, b) => a[0] - b[0]),
   },
+  prism: { // its fight from your seat, out of each line as it holds: as one, apart (its Guard's cover and the shot it sends on), round the Guard, locked again, and its ships shot down one by one
+    seconds: 84, prism: true,
+    set: `${SECTOR(8, `boss: 'prism', sectorSeed: ${seedFor('belt', 4248)}`)} sw.sim.invincible = false; for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no prism'); sw.advance(2); sw.on = 'splinter';`,
+    cues: [...Array.from({ length: 168 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.6 * d.hullMax) d.hull = d.hullMax;']), [15, 'boss.dmg.hull = 0.6 * boss.dmg.hullMax + 1; strike(boss, 20); // it parts'], [27, "sw.on = 'lancer';"], [29, 'sw.round = true;'], [34, 'sw.round = false;'],
+      [56, "sw.on = 'splinter';"], [61, FALLS('splinter')], [62, "sw.on = 'lancer';"], [70, FALLS('lancer')], [71, "sw.on = 'guard';"], [79, FALLS('guard')]].sort((a, b) => a[0] - b[0]),
+  },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
     set: `${SECTOR(8, "capital: 'bastion', territory: { kind: 'rival', sides: ['hegemony'] }")} sw.advance(8);`,
@@ -135,7 +145,7 @@ const OFFLINE = (seconds) => `(() => {
 })()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, film, gain }) {
+async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, film, gain }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
@@ -147,6 +157,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   const f = () => sw.sim.player.flight, V = f().position.constructor, M = sw.gfx.camera.matrix.constructor;
   let away = 0, safe = null, flown = 0, mark = null, marked = 0;
   const held = path && { at: new V(), turn: sw.sim.player.flight.quaternion.clone() }; // where its frame last was, to watch its end from
+  const going = new V();
   const { step } = sw.sim;
   sw.sim.step = function (dt, controls) {
     const me = f(), at = me.position;
@@ -165,7 +176,21 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       me.velocity.set(0, 0, 0);
       [on, best, away] = [raided, 400, 0];
     }
-    if (path) {
+    if (prism && boss?.alive) { // 400 off the ship it is on (or the whole), going slowly round; round the Guard at a cue; off each line on you once it holds
+      const on = boss.split?.bodies.find((s) => s.role === sw.on && s.alive) ?? boss, off = at.clone().sub(on.flight.position), up = new V(0, 1, 0);
+      const round = off.clone().cross(up).normalize(), way = round.clone().multiplyScalar(sw.round ? 150 : 25).addScaledVector(up, sw.round ? 60 : 12 * Math.sin(sw.sim.time * 0.7)).addScaledVector(off.normalize(), ((sw.round ? 260 : on.role === 'lancer' ? 640 : 400) - at.distanceTo(on.flight.position)) * 0.8);
+      const line = sw.sim.lines.find((l) => l.phase !== 'follow');
+      let speed = sw.round ? 170 : 60;
+      if (line) { // out to the side of it nearest
+        const from = at.clone().sub(line.from), miss = from.addScaledVector(line.dir, -from.dot(line.dir));
+        if (miss.length() < line.spec.width + 25) { way.copy(miss.lengthSq() < 1 ? round : miss).setLength(150); speed = 150; }
+      }
+      at.addScaledVector(going.lerp(way.clampLength(0, speed), Math.min(1, 5 * dt)), dt);
+      me.velocity.set(0, 0, 0);
+      sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, on.flight.position, up)), 2.2 * dt);
+      controls.throttle = 0;
+      controls.fire = sw.sim.time % 3 < 2;
+    } else if (path) {
       if (boss?.alive) { held.at.copy(boss.flight.position); held.turn.copy(boss.flight.quaternion); }
       const t = flown += dt, next = path.findIndex((k) => k[0] > t), b = path[next < 0 ? path.length - 1 : next], a = path[next < 0 ? path.length - 1 : Math.max(0, next - 1)];
       const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0] || 1))), eased = u * u * (3 - 2 * u);

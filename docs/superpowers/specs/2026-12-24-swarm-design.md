@@ -407,14 +407,16 @@ before this PR); half upgraded 50, 56 and 64 s.
 ## PR 6: its sounds
 
 Every row of §8's table, in `src/audio/swarm.js`, heard by `src/audio/swarmear.js` from the sim's `swarm` events and from how the
-drones stand each frame. Still from its debug key and Encounters page only.
+drones stand each frame. Heard from its debug key only until it is in runs; the
+Encounters page is silent, as for every boss.
 
-- **One hum**, whatever the number: pieces of a second, each begun in step with the last one's wave so that they never cancel. As
+- **One hum**, whatever the number: pieces of a second or so, each begun where the last one is in its wave (a
+  bend ends in step too), so that they never cancel as they cross. As
   loud as the nearest drone is near; its low note goes with the drones left, its upper line more slowly, so it thins.
 - **It settles on a note for each shape** *(Ruling)*: the wall, the spear and the cage on its own, the guns 1.19 times that, the run 0.89, Defend 1.33.
-- **Each warning is as long as what it warns of:** the wall's whine ends on the crack; a gun's tap is half a second before
+- **Each warning is as long as what it warns of, and none is given of what the shape will not last to do:** the wall's whine ends on the crack; a gun's tap is half a second before
   its bolt; the dive is heard 0.4 s before its first missile; after the spear's fall there is half a second of nothing.
-- **What is meant for you is never fainter than 0.3 near**, wherever it is; what is meant for a squadmate is only as loud as it is near.
+- **A warning meant for you is never fainter than 0.3 near**, wherever it is; one meant for a squadmate is only as loud as it is near.
 - **Held sounds stop with what makes them:** at most one piece (1.3 s) after a change, and at the last command drone the
   wind-down is all that is left.
 
@@ -422,8 +424,11 @@ Different from the table *(Rulings)*:
 
 - The guns' dry tap is the gun **lighting**, not firing, so it is a warning; the bolt itself is a small soft shot after it.
 - Added: a clang when the cage shuts on you, and a hit when the spear or a drone you fly into strikes you.
-- The hum gives way to the spear's roar and to the cage's own closing hum: there is never one over the other.
+- The hum gives way to the spear's roar and to the cage's own closing hum, and takes over as they let go.
 - Drones that break up by themselves after the end are silent.
+
+Left as it was *(not this PR's)*: the wall, the guns and Defend still light a last few guns that the end of the shape cuts off
+before they fire. They are no longer heard; the light itself is for the sim to stop.
 
 The launch ship's three sounds (`launchShipIn`, `rackThrown`, `launchShipOut`) are made and in the library, **not yet heard in
 the game**: they wait for the ship itself.

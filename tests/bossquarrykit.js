@@ -56,7 +56,8 @@ export function bossSim({ boss, ahead = 600, ...options }) {
 export function flyBoss({ boss, hands = 'average', seconds = 240, seed = 1, watch = null, ...options }) {
   const sim = bossSim({ boss, seed, ...options }), fly = BOSS_PILOTS[hands](seed), me = sim.player, b = sim.boss, from = sim.time;
   const out = { down: null, left: 1, lost: 0, taken: 0, fell: null, hurt: 0 };
-  const standing = () => b.parts.reduce((n, p) => n + (p.alive ? p.dmg.hull : 0), Math.max(0, b.dmg.hull)), whole = standing();
+  // (a split boss's own hull is what its ships have left)
+  const standing = () => b.parts.reduce((n, p) => n + (p.alive && !b.split?.bodies.includes(p) ? p.dmg.hull : 0), Math.max(0, b.dmg.hull)), whole = standing();
   let since = me.dmg.hull;
   while (sim.time - from < seconds && b.alive) {
     const hull = me.dmg.hull, shield = me.dmg.shield, wing = sim.wing.map((w) => [w, w.dmg.hull + w.dmg.shield]);

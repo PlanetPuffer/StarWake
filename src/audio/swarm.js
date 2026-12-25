@@ -7,11 +7,24 @@ const LOW = 60;      // Hz, the hum's note
 const RUN = 0.3;     // s a piece of a held sound lets go over, as long as the next takes to come up
 const TICK = 0.075;  // s from one radio tick to the next
 
-/** When a held note of `f` hertz begins at `t` or just after, so that each piece of it goes on where the last one is in its wave: two out of step would cancel as they cross. */
+// Each piece of a held sound goes on where the last one is in its wave, as two out of step would cancel while they cross: all of
+// one note are in step with the clock.
+/** When a note of `f` hertz begins, at `t` or just after. */
 const inStep = (f, t) => Math.ceil(t * f - 1e-6) / f;
+/** How long a glide from `from` hertz to `to` takes, begun at `t`: the longest in `seconds` that ends in step. */
+function glide(from, to, t, seconds) {
+  if (from === to) return seconds;
+  const drifts = (to - from) / Math.log(to / from) - to; // waves a second it gains on a steady `to`
+  const step = 1 / Math.abs(drifts), out = to * t - drifts * seconds; // out of step by so many waves, were it the whole of `seconds`
+  const less = (((drifts > 0 ? -out : out) % 1) + 1) % 1 * step;
+  return less < seconds ? seconds - less : seconds; // too short a one to put right
+}
 const RUNS_ON = Object.freeze({ a: RUN, rel: RUN });
 /** One note of a held sound, `seconds` of it and its letting go. */
-const held = (k, type, from, to, t, seconds, peak, out) => k.tone(type, from, to, inStep(from, t), seconds, peak, out, RUNS_ON);
+function held(k, type, from, to, t, seconds, peak, out) {
+  const at = inStep(from, t);
+  k.tone(type, from, to, at, seconds, peak, out, { ...RUNS_ON, slide: glide(from, to, at, seconds) });
+}
 
 export const SWARM_SOUNDS = Object.freeze({
   /** The mass, one voice for all of it: `piece` is `{ seconds, share, from, to }`, how much of it there still is and its pitch as it begins and ends, times its own note. Its weight goes first as it dies; what is left is a thin line. */

@@ -39,10 +39,16 @@ function harmOf(boss, id, time) {
   return h ? h.amount * 0.5 ** ((time - h.at) / FORGETS) : 0;
 }
 
+/** All the harm lately done to `ship` that was noted on it (a body's, by your wing: see the world's hurt). */
+export function harmed(ship, time) {
+  let all = 0;
+  for (const k of ship.harm?.keys() ?? []) all += harmOf(ship, k, time);
+  return all;
+}
+
 /** The share of the harm lately done to `boss` that is ship `id`'s (0 with none done). */
 export function harmShare(boss, id, time) {
-  let all = 0;
-  for (const k of boss.harm?.keys() ?? []) all += harmOf(boss, k, time);
+  const all = harmed(boss, time);
   return all > 1e-6 ? harmOf(boss, id, time) / all : 0;
 }
 
@@ -142,7 +148,7 @@ export function holdMark(ship, attack, time) {
 export function restAfter(ship, attack, rest, time, tell = 0, pace = 1, gap = GAP) {
   const m = ship.ai.marks?.[attack], least = Math.min(rest, Math.max(gap, tell) * pace);
   if (!m) return rest;
-  const owed = ((ship.mount?.host ?? ship).owed ??= {}); // seconds, by attack: the whole boss's, so what a shard owes outlives it
+  const owed = ((ship.mount?.host ?? ship).owed ??= {}); // seconds, by attack: the whole boss's, so what one of its ships owes outlives it
   owed[attack] ??= 0;
   if (m.on) {
     if (m.held && m.from < time) owed[attack] += time - m.from;

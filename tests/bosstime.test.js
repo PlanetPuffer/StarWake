@@ -3,7 +3,7 @@
 // boss can come at and at 12 (a warship's fight grows with the sector: at all of them). The tool tests/tools/bossfights.mjs prints the same table over three seeds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOADOUTS, SURVEY_FROM, loadFights, spreadOf } from './bosstimekit.js';
+import { LOADOUTS, SURVEY_FROM, killOrders, loadFights, spreadOf } from './bosstimekit.js';
 
 /** The owner's band (2026-12-21): every boss lasts a fully upgraded ship this long at least… */
 const BOSS_FLOOR = 30;
@@ -21,12 +21,12 @@ const GUARDS_FIRST = 8;
 /** The most a stock ship may take: at sector 1, and at a boss first met later; the leviathan's own. */
 const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { leviathan: 210 };
 /** Fights that turn on when a coil's pass comes round are the median of this many seeds; the rest, one. */
-const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3 }; // (the Arsenal's design asks three tries, and the Ghost draws its own times)
+const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, and a Prism's three fly about)
 
-const { quickest } = await loadFights((path) => import(`../src/${path}`));
-/** The middle one of its fights, by time. */
-const fought = (role, name, sector) => {
-  const fights = Array.from({ length: SEEDS[role] ?? 1 }, (_, k) => quickest(role, name, { sector, seed: k + 1 })).sort((a, b) => a.time - b.time);
+const { fight, quickest } = await loadFights((path) => import(`../src/${path}`));
+/** The middle one of its fights, by time, each flown by `fly` (fight or quickest). */
+const fought = (role, name, sector, fly = quickest, options = {}) => {
+  const fights = Array.from({ length: SEEDS[role] ?? 1 }, (_, k) => fly(role, name, { ...options, sector, seed: k + 1 })).sort((a, b) => a.time - b.time);
   return fights[fights.length >> 1];
 };
 const lasts = (role, name, sector) => fought(role, name, sector).time;
@@ -48,3 +48,13 @@ for (const [role, from] of Object.entries(SURVEY_FROM)) {
     assert.ok(stock <= most, `a stock ship at sector ${from}: ${stock.toFixed(1)} s, over ${most}`);
   });
 }
+
+for (const sector of [SURVEY_FROM.prism, 12]) test(`the prism lasts its band at sector ${sector} whichever of its three ships goes first, second and last`, (t) => {
+  for (const order of killOrders(['lancer', 'guard', 'splinter'])) {
+    const times = Object.keys(LOADOUTS).map((name) => [name, fought('prism', name, sector, fight, { order }).time]);
+    t.diagnostic(`${order.join(', ')}: ${times.map(([name, s]) => `${name} ${s.toFixed(1)}`).join(', ')}`);
+    for (const [name, s] of times) assert.ok(s >= BOSS_FLOOR && s <= BOSS_CEILING, `${order.join(', ')}, ${name}: ${s.toFixed(1)} s, not ${BOSS_FLOOR} to ${BOSS_CEILING}`);
+    const stock = fought('prism', 'stock', sector, fight, { order }).time;
+    assert.ok(stock <= STOCK_LATER, `${order.join(', ')}, a stock ship: ${stock.toFixed(1)} s, over ${STOCK_LATER}`);
+  }
+});

@@ -32,7 +32,7 @@ import { createWarship } from './warship.js';
 
 /** Where the Prism's hull opens as it is worn down, whole or apart: each of its three has only its own of these. */
 const PRISM_WORN = [['shoulder', 0.8], ['wing-left', 0.65], ['flank', 0.5], ['spine', 0.42], ['wing', 0.36], ['shoulder-left', 0.32], ['flank-left', 0.22], ['root', 0.12], ['spine-left', 0.06]];
-/** Each warship boss's designs by form (1 where it has none; a Prism's shards' by which of the three it is), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, `apart`: the role it comes apart into, whose hulls stand ready with its own, what else stands its fittings each frame (`pose`), and what makes the rest of its picture, one for each (`more`). */
+/** Each warship boss's designs by form (1 where it has none), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, `apart`: the roles it comes apart into, whose hulls stand ready with its own, what else stands its fittings each frame (`pose`), and what makes the rest of its picture, one for each (`more`). */
 const WARSHIPS = {
   carrier: { designs: CARRIERS, paints: CARRIER_PAINTS, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['island', 0.15], ['island-left', 0.15]], pose: poseCarrier },
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
@@ -40,8 +40,8 @@ const WARSHIPS = {
   ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
   maelstrom: { designs: { 1: MAELSTROM }, paints: {}, worn: [['belt', 0.75], ['belt-left', 0.6], ['shoulder', 0.45], ['shoulder-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseMaelstrom, more: createMaelstromView, dies: maelstromDies }, // nobody's
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
-  prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: 'shard' }, // nobody's
-  shard: { designs: PRISM_SHIPS, paints: {}, worn: PRISM_WORN, pose: posePrism },
+  prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: Object.keys(PRISM_SHIPS) }, // nobody's
+  ...Object.fromEntries(Object.entries(PRISM_SHIPS).map(([role, design]) => [role, { designs: { 1: design }, paints: {}, worn: PRISM_WORN, pose: posePrism }])),
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
@@ -68,6 +68,9 @@ export function warshipPart() {
 /** Whether `ship` is drawn as a warship, and whether it is a part of one (a jump trap's joints are on a machine with no plan). */
 export const isWarship = (ship) => Boolean(ship.plan.warship);
 export const onWarship = (ship) => Boolean(ship.mount?.host.plan?.warship);
+
+/** The parts that ride `ship`: its own, or those of its host that sit on it (a Prism's mirrors, on its Guard once it is apart). */
+const partsOn = (ship) => ship.parts ?? ship.mount?.host.parts?.filter((p) => p.mount.on === ship) ?? [];
 
 /** Set `state`, a gun fitting's, as `pivot` of the sim's part there stands: a great gun's rest is out of its side, and one under the hull is upside down. */
 export function aimed(fitting, { yaw, pitch }, state) {
@@ -111,9 +114,12 @@ export function createWarshipViews(group) {
       v.more = moreOf(role, v.ship);
     }
     v.mesh.add(v.ship.object);
-    v.rows = (v.host.parts ?? []).map((part, i) => ({ part, fitting: v.design.fittings[i], state: v.ship.fittings[v.design.fittings[i].name], open: 0 }));
+    v.rows = partsOn(v.host).map((part, i) => ({ part, fitting: v.design.fittings[i], state: v.ship.fittings[v.design.fittings[i].name], open: 0 }));
     v.reload = v.ship.fittings.reload ?? null; // an Arsenal's stern hatch, which is no part of the sim's
-    for (const { part, fitting, state } of v.rows) if (!part.alive && !state.gone && fitting.wound) v.ship.hurt(fitting.name);
+    for (const { part, fitting, state } of v.rows) {
+      if (!part.alive && !state.gone && fitting.wound) v.ship.hurt(fitting.name);
+      else if (part.alive && state.gone) v.ship.mend(fitting.name); // mended while its hull was put by
+    }
   }
 
   /** What `v` loses of fitting `name`: thrown off it, going out along `out` of its own frame. */
@@ -164,7 +170,7 @@ export function createWarshipViews(group) {
     want(role, curve, side) {
       if (!WARSHIPS[role]) return;
       dropSpares();
-      const { apart } = WARSHIPS[role], after = apart ? Object.values(WARSHIPS[apart].designs).map((design) => [apart, design]) : [];
+      const after = (WARSHIPS[role].apart ?? []).map((ship) => [ship, designOf(ship, 1)]);
       for (const [its, design] of [[role, designOf(role, bossForm(role, curve)?.fit ?? 1)], ...after]) {
         want({ warship: design }, true);
         spares.push({ role: its, design, side, ship: null, more: null, shown: 0 });
@@ -204,7 +210,7 @@ export function createWarshipViews(group) {
     },
     /** Its part `part` is lost: a slab, a plate, a mirror or a storm coil's stack falls away, anything else burns where it stood. */
     lost(part) {
-      const v = views.get(part.mount.host.id), row = v?.rows.find((r) => r.part === part);
+      const v = views.get((part.mount.on ?? part.mount.host).id), row = v?.rows.find((r) => r.part === part);
       if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound) return;
       if (part.role === 'frame') v.shudder = SHUDDER.time;
       if (['slab', 'stormcoil', 'plate', 'mirror'].includes(row.fitting.kind)) throwOff(v, row.fitting.name, row.fitting.normal);

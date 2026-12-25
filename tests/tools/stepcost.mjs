@@ -37,7 +37,7 @@ async function load(root) {
     }
   };
   const make = (fight, seed) => {
-    if (fight === 'prism') return bench.bossFight(bench.BUSIEST_BOSS);
+    if (fight === 'prism') return bench.yardstick?.() ?? bench.bossFight(bench.BUSIEST_BOSS); // (a checkout from before the yardstick: the fight itself)
     if (fight === 'battle') return bench.fleetBattle({ seed });
     if (fight !== 'bought') throw new Error(`no fight ${fight}`);
     const sim = bench.fleetBattle({ seed, ship: flying('compact', 3), levels: { bays: 2 } });

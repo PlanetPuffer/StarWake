@@ -22,6 +22,7 @@ export function createSwarmEar(audio, heard) {
   const snaps = new Float64Array(SNAPS);    // when each of the last snaps is over
   const nearest = new Vector3();
   const warned = (ev) => heard(ev.pos, ev.mate === undefined ? YOURS : undefined);
+  const ends = (s) => audio.swarmStops(heard(s.bound, YOURS));
   const HEARD = {
     change(ev) {
       if (ev.shape === 'defend') audio.swarmRallies(heard(ev.pos, YOURS));
@@ -29,7 +30,7 @@ export function createSwarmEar(audio, heard) {
     },
     lights: (ev) => audio.wallLights(SWARM.wall.tell, warned(ev)),
     volley: (ev) => audio.wallCracks(warned(ev)),
-    light: (ev) => audio.droneTap(heard(ev.pos)),
+    light: (ev) => audio.droneTap(warned(ev)),
     shot: (ev) => audio.droneShot(heard(ev.pos)),
     dive: (ev) => audio.streamDives(warned(ev)),
     drop: (ev) => audio.rackDrops(heard(ev.pos)),
@@ -88,13 +89,14 @@ export function createSwarmEar(audio, heard) {
       const s = sim.swarm, you = sim.player.flight.position;
       now = sim.time;
       if (s !== was) {
+        if (was?.done && !over) ends(was); // its last drones went with it, so it never stood here done
         [was, over, held, next, pitch] = [s, false, null, 0, 1];
         snaps.fill(0);
       }
       if (!s || over || s.boss.arrival > 0) return;
       if (s.done) {
         over = true;
-        audio.swarmStops(heard(s.bound, YOURS));
+        ends(s);
         return;
       }
       if (!sim.player.alive) return;

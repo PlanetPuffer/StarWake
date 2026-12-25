@@ -72,19 +72,19 @@ test('a boss, its parts and its fighters are fenced and keep their own toughness
   assert.equal(ahead(sim, 'dart', 200).fenced, false, 'a wave raider is not');
 });
 
-test("the Prism's shards are its parts: fenced on its side, structures under their shields, and no rival's foes", () => {
+test("the Prism's three ships are its parts: fenced on its side, structures under their shields, and no rival's foes", () => {
   const sim = field({ raiders: 'hegemony' });
   sim.invincible = true;
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -420), 'prism'));
-  boss.ai.beam.timer = Infinity;
+  boss.ai.next = Infinity;
   sim.step(DT, controls(sim));
-  boss.dmg.hull = 0.29 * boss.dmg.hullMax;
+  boss.dmg.hull = 0.59 * boss.dmg.hullMax;
   sim.updateBossPhase();
   sim.step(DT, controls(sim));
-  const shards = boss.parts.filter((p) => p.alive && p.role === 'shard');
-  assert.ok(shards.length > 0, 'it shatters');
-  for (const s of shards) assert.deepEqual([s.side, s.class, s.fenced], ['hegemony', ROLE_STATS.shard.class, true]);
-  for (const side of ['compact', 'bloom']) assert.equal(sim.foesOf('enemy', side).filter((e) => e.role === 'shard').length, 0, side);
+  const ships = boss.split.bodies;
+  assert.equal(ships.length, 3, 'it comes apart');
+  for (const s of ships) assert.deepEqual([s.side, s.class, s.fenced], ['hegemony', ROLE_STATS[s.role].class, true]);
+  for (const side of ['compact', 'bloom']) assert.equal(sim.foesOf('enemy', side).filter((e) => ships.includes(e)).length, 0, side);
 });
 
 test("a shield drone wards only its own side's ships", () => {
