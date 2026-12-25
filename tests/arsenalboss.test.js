@@ -37,8 +37,8 @@ function hit(sim, ship, damage, up = ship.mount?.up ?? new Vector3(0, 1, 0)) {
   return run(sim, 0.2, () => controls(sim));
 }
 
-test('a run meets it from sector 3, a third as often as a warship, and the guide counts it', () => {
-  assert.equal(BOSS_DRAW.arsenal, BOSS_DRAW.carrier / 3);
+test('a run meets it from sector 3, as often as any warship, and the guide counts it', () => {
+  assert.equal(BOSS_DRAW.arsenal, BOSS_DRAW.carrier);
   assert.ok(!bossPool(2).includes('arsenal') && bossPool(3).includes('arsenal'));
   assert.ok(ENCOUNTER_IDS.includes('arsenal'));
 });

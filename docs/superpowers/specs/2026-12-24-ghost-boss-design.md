@@ -450,7 +450,7 @@ What main has gained since this was first written, and each PR should use:
 - **PRs 2 and 3**: a warning at a squadmate is told with `pointsAt` (`src/sim/bossquarry.js`), as the Storm Fort's are, so yours does not end theirs.
 - **PRs 2 to 5**: the first-time words go to the comms the way `STORM_FIRST` does (`src/ui/messages.js`).
 - **PR 4**: a design may now say which piece each plate goes to (`pieceOf`, as the Storm Fort does), so it can part side from side as well as across. Only breaks across (`cuts`) are cut clean; put side breaks where its hulls already join.
-- **PR 5**: the Storm Fort has the Ringfort's place and weight in the draw, so the odds in §9 stand. They count the Arsenal at its weight of 1; when that goes to 3, as its own spec plans, the Ghost is one in eleven at sector 5 and one in thirteen from sector 8.
+- **PR 5**: the Storm Fort has the Ringfort's place and weight in the draw, so the odds in §9 stand. They count the Arsenal at a weight of 1; since that is 3, the Ghost is one in eleven at sector 5 and one in thirteen from sector 8.
 
 | PR | What | Edits `world.js` |
 |---|---|---|
@@ -520,14 +520,13 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 - **The difficulty model** has its new terms: dark for 22% of its fight, when next to nothing lands (0 to 4% of its timing pilots' damage is done there), and soft for 64% of the rest. `tests/ghosttime.test.js` holds both to what those pilots, stock to full, really meet.
   By that model it lasts 83 to 92 s against a stock ship and 67 to 70 against a full one, in the middle of the bosses. No band moved.
 - **The Nightjar** waits for it. Whoever has one keeps it.
-- **How soon a player can get the Nightjar**: played out from the game's own draw, cards picked at random, 400 players of 20 runs each, counting a Ghost as beaten when the run got past its sector.
+- **How soon a player can get the Nightjar**: played out from the game's own draw, cards picked at random, 400 players of 20 runs each, counting a Ghost as beaten when the run got past its sector (with the Arsenal at its weight of 3; at 1 it was run 15, 4, 2 and 1).
 
 | A player whose runs end in sector | Has met and beaten a Ghost: half of them by | Three in four by | Within five runs |
 |---|---|---|---|
-| 4 to 6 | run 15 | not in 20 | 20% |
-| 5 to 8 | run 4 | run 7 | 63% |
-| 6 to 10 | run 2 | run 4 | 83% |
-| 8 to 14 | run 1 | run 2 | 99% |
+| 4 to 6 | run 17 | not in 20 | 17% |
+| 5 to 8 | run 5 | run 8 | 59% |
+| 6 to 10 | run 3 | run 5 | 80% |
+| 8 to 14 | run 1 | run 2 | 98% |
 
-  The Dreadnought was beaten by run 2 at the latest by nine in ten of all of them. The Mattock's Leviathan, met from sector 3, takes 5, 4, 3 and 2 runs for the first half. So for whoever often ends about sector 5 the Nightjar is now a long wait: the Ghost's first sector is what to
-  change if that is too long, and that is the owner's call.
+  The Dreadnought was beaten by run 2 at the latest by nine in ten of all of them. The Mattock's Leviathan, met from sector 3, takes 6, 4, 4 and 2 runs for the first half. So for whoever often ends about sector 5 the Nightjar is now a long wait. *(Owner)* The Ghost stays at sector 5 all the same.
