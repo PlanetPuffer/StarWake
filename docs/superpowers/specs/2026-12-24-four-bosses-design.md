@@ -141,9 +141,9 @@ flung rocks. **New:** beams from the ball, black orbs, arms that open and close.
 
 | Hull left | Orbs flung at once, twice | Closed time | Turret fire |
 |---|---|---|---|
-| 100 to 60% | 2 | 6 s | 1× |
-| 60 to 30% | 3 | 6 s | 0.7× |
-| 30% to the end | 4 | 5 s | 0.5× |
+| 100 to 60% | 2 | 5 s | 1× |
+| 60 to 30% | 3 | 5 s | 0.7× |
+| 30% to the end | 4 | 4 s | 0.5× |
 
 **How many beams** *(Owner: a chance table)*. Drawn afresh for every volley; the bar sets the stage, the draw sets the count:
 
@@ -156,19 +156,20 @@ flung rocks. **New:** beams from the ball, black orbs, arms that open and close.
 *(Ruling)* Breaking clamps tears hull, so it brings the next stage on (they are what hold the ball steady). A phase change does not
 restart the breath; the stage is read as each set of lines is laid.
 
-**One breath**, about 12 s:
+**One breath**, about 9 s *(Owner, 25 December: "there's no more purple line after the beam fires")*: **one volley an opening**. Lines, beams,
+then nothing violet in the sky until the next opening. (It was two volleys; the second's lines came up as the first's beams died and read
+as left over. The closed time is a second shorter to make up some of it.)
 
 | Time | What happens | What you do |
 |---|---|---|
-| Closed, 6 s | Arms shut over their clamps (**a clamp takes half**, *(Ruling)*). Turrets fire. Orbs circle the arms; at 1 s and 3 s some come at you | Shoot orbs, turrets; keep moving |
+| Closed, 5 s | Arms shut over their clamps (**a clamp takes half**, *(Ruling)*). Turrets fire. Orbs circle the arms; at 1 s and 3 s some come at you | Shoot orbs, turrets; keep moving |
 | Last 1.5 s closed | **Every orb is drawn back into the ball.** The one sign a volley is coming | Get moving, save boost |
 | Arms swing open, 1 s | Turrets fall silent. The clamps are bare | Hit the clamps |
 | Lines, 1.4 s | The beams' violet lines appear, still | Find the gap, boost into it |
-| Beams, 0.8 s | Straight, thick, black with a pale edge | Stay off the lines |
-| Lines 1.4 s, beams 0.8 s | A second volley, laid afresh | Again |
+| Beams, 0.8 s | Every line goes as its beam comes. Straight dark energy | Stay off the lines |
 | Arms close, 1 s | **All nine orbs come back out** of the ball to their round of the arms, shot and flung ones too | |
 
-**The beams** *(Owner: straight, never turning)*. Half-width 7, reach 1,500, 40 damage, **at most one hit a volley**. *(Owner asked:
+**The beams** *(Owner: straight, never turning)*. **Half-width 3.5** ("The beams are too thick now": drawn and hitting alike), reach 1,500, 40 damage, **at most one hit a volley**. *(Owner asked:
 random, or towards you?)* Both. The draws are **pseudo-random**, from the fight's seeded stream (the same seed gives the same
 fight), and some beams are aimed at you while the rest are not. All are laid at the ball, in the plane square to the line from the
 ball, round where you will be 1.6 s on (your lead along your turn). Angles are round that plane, 0° opposite the door.
@@ -200,8 +201,8 @@ to 5%). With 1 s of warning the good pilot was hit 10 to 20% of the time (measur
 
 **What it draws.** 15 lines and beams cost nothing measurable (5.3 ms a frame with them and without, High, 1728 by 1000, ratio 2,
 with today's rail-beam effect as a stand-in). But today's pool holds **4** beams that last 0.35 s, so the line shot needs its own
-pool of at least 16; and today's heavy glow **whites out the screen** at fifteen. These are black with a thin pale edge and no wide
-glow.
+pool of at least 16; and today's heavy glow **whites out the screen** at fifteen. These are dark energy *(Owner's pick)*: a round,
+near-black violet core, a soft bright rim, sparks running along it, and no wide glow.
 
 **The ball keeps its bow on you** *(Ruling)*: today's slow spin goes, it steers bow on at 0.25 rad/s (yaw and pitch, from 0.15), and
 beams leave within 60° of its bow. If you are more than 60° off as the breath would open, the arms stay shut until it has come
@@ -209,7 +210,7 @@ round; turrets and orbs go on. So behind it is not a safe place.
 
 **No beam ever meets an arm** *(Owner: "we need to ensure it doesn't do this thing where the beams are shot into the arms")*:
 - The arms swing out **46°** (the drawing's 36° is clear only to 60° off the bow; 46° is clear to 70°, a broken arm's hang to 85°:
-  measured on the drawn shape with beams 7 in half-width).
+  measured on the drawn shape with beams 7 in half-width; at 3.5 there is more room).
 - Lines are laid only once every arm is fully open, and no arm moves until the last beam is out.
 - **The ship holds its heading from the first line to the last beam.** At 0.25 rad/s it would turn 31° under one volley and bring an
   arm across a beam that is already laid. It comes round again while the arms are shut.
@@ -225,8 +226,8 @@ course.
 over a clamp passes hits to it, at half. Loose arms change nothing else in the breath. Broken, its arm **hangs loose** for the rest
 of the fight, sagging wide: it never closes again. **The ball cannot be hurt**: a shot at it lands on the hull.
 
-**The six turrets turn and raise** *(Owner)*. Each sits on a ring that turns all the way round, with barrels that lift from 10°
-below its deck to 85°, nearly straight up. 70 hull, today's gun. Placed as the drawing has them, with the four off the flanks canted
+**The six turrets turn and raise** *(Owner)*. Each sits on a ring that turns all the way round, with barrels that lift from 5°
+below its deck to 88°, nearly straight up. 70 hull, today's gun. Placed as the drawing has them, with the four off the flanks canted
 so no way out is left to one mount:
 
 | Pair | Its deck faces (right one; the left mirrors it) | Covers |
@@ -236,7 +237,7 @@ so no way out is left to one mount:
 | Belly | down, leaned 15° out | all below, ahead, astern, up to 10° past level |
 
 Every direction is within at least two turrets' reach, and straight out to a side within three (worked out over 200,000 directions;
-the hull and arms in the way were not). In the sim the mount's cone is -0.17, and a gun fires only with its line clear.
+the hull and arms in the way were not). In the sim the mount's cone is -0.09, and a gun fires only with its line clear.
 
 **Its end:** the arms splay, the ball tears loose, swells, flickers and falls in on itself. To be seen only. **Targeting:** turrets
 and clamps as parts; orbs are rocks, not bracketed.
@@ -246,7 +247,16 @@ swirl, bend, pulse, `bentLead` and shot bending (only the Maelstrom); **the Iron
 cone, drag and bite. Also: the aim lead goes back to the plain one, the `wellSurge` event and sound, the show pilot's zone dodge,
 the harness's horizon tallies and its Maelstrom pilot, and the guide's words.
 
-**Measured** (no pull, no horizon, clamps at half for 6.5 of every 11 s): 35 to 46 s, stock 104. The closed arms barely change it.
+**The turrets' size** *(Owner: "please reduce the size of the turrets")*, in world units: the hinge 6 over the ring, barrels ending 22 ahead
+of it and 2.8 either side, a swept radius of 14, 11 high, a hit sphere of 9 centred 6 up. Mounts as `docs/mockups/maelstrom-look/` has them (branch
+`boss-looks-three`, which the build brings in).
+
+**Measured** (no pull, no horizon, two volleys, clamps at half for 6.5 of every 11 s): 35 to 46 s, stock 104. The closed arms barely change it.
+
+**To measure again in the build.** Everything above about hits, lengths and cover was worked out with two volleys, half-width 7 and the larger
+turrets. The new Maelstrom must be **no less dangerous than today's** (sector 8, damage a minute: 2,830 to a pilot who never dodges, 42 to a
+good one). If one volley of thinner beams falls short, make it up with the turrets, the orbs or the closed time, never with a second volley or
+lines left in the sky. Keep the door as wide as it is.
 
 # 5. The Prism
 
