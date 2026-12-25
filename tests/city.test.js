@@ -153,8 +153,8 @@ test("a control tower is a shaft under a wider cab, its cab at least as tall as 
 
 test('a building stands on the ground: its base under the ground all across its footprint', () => {
   const t = terrain();
-  const CARRIED = ['station roof', 'gate deck', 'stilt deck', 'stilt tower']; // each stands on a building, not the ground
-  for (const p of all(createCity(t, 7, [])).filter((q) => !CARRIED.includes(q.kind))) {
+  // A station's roof, and what a deck carries, stand on a building, not the ground.
+  for (const p of all(createCity(t, 7, [])).filter((q) => q.kind !== 'station roof' && !q.carried)) {
     for (const [x, z, r] of feetOf(p)) {
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2;

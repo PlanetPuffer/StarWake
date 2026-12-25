@@ -200,7 +200,7 @@ function gate(r, c, tall) {
   const legs = [-1, 1].map((side) => slabBlock(c.x + side * off * Math.cos(yaw), c.z + side * off * Math.sin(yaw), size, depth, tall, yaw, 'gate leg'));
   return {
     stand: legs,
-    over: (placed) => [{ ...building('gate deck', 'beam', c.x, c.z, off + size + 2, deck, { depth: deck, yaw }), y: Math.min(...placed.map((p) => p.y + p.height)) - deck / 3 }],
+    over: (placed) => [{ ...building('gate deck', 'beam', c.x, c.z, off + size + 2, deck, { depth: deck, yaw, carried: true }), y: Math.min(...placed.map((p) => p.y + p.height)) - deck / 3 }],
   };
 }
 
@@ -213,7 +213,7 @@ function stilts(r, c, tall) {
     stand: legs,
     over: (placed) => {
       const foot = Math.min(...placed.map((p) => p.y)) + up;
-      return [{ ...building('stilt deck', 'beam', c.x, c.z, size, depth, { depth, yaw }), y: foot }, { ...tower(c.x, c.z, tiers(r, r0, tall), 'stilt tower'), y: foot + depth }];
+      return [{ ...building('stilt deck', 'beam', c.x, c.z, size, depth, { depth, yaw, carried: true }), y: foot }, { ...tower(c.x, c.z, tiers(r, r0, tall), 'stilt tower'), y: foot + depth, carried: true }];
     },
   };
 }
