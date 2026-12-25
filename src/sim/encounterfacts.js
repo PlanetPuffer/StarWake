@@ -281,6 +281,11 @@ const ENTRIES = {
   tailgun: { name: 'Tail gun', description: "A Ghost's, behind a panel over its middle engine." },
   stormcoil: { name: 'Storm coil', description: "One of a Storm Fort's six great coils, over and under each of its three bastions. Its lightning leaves by them. Destroying one weakens the bubble, and the bolt it was laying never strikes." },
   speargun: { name: 'Spear gun', description: "One of a Storm Fort's six, two to a bastion. Destroying one frees whoever is on its wire, and no more darts come from there." },
+  commanddrone: { name: 'Command drone', description: "One of the three that fly a Swarm's drones. It can be marked only while it is lit: as its drones change shape, when few are round it, and for good once most of its own are gone. A shot that meets it dark still hurts it. At half its hull it calls the drones round itself, once. Its death takes its drones with it." },
+  droneswarm: {
+    name: 'Swarm', description: 'Some hundreds of drones flown as one weapon by three command drones. They stand in straight ranks and change from shape to shape: a wall across your way that fires where its guns light, and rings round you that fire as a light runs round them. A hit tears drones out of the ranks, and a hole stays until the next change.',
+    tip: 'Break the three command drones: tear the drones from round one, or catch them lit as they change. Fly where the wall has a hole. In the rings, keep turning and boosting. An EMP sets every drone in reach loose.',
+  },
   stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Destroying one makes the wall beyond it go dead." },
   ovarch: {
     name: 'Ovarch', description: 'A grown warship of the Bloom, plated above and ribbed below round its brood bays, that hangs off you, turning slowly to keep its forked bow to you. It spits acid in shapes, each marked with a ring where it will burst: one glob where you are heading, a row across your path, a string that follows you and, once hurt, a ring round your course and three straight jets; nearly broken, a wall with a gap in it. Its belly doors part and its bays burst into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sacs in its bays stand out, acid green, and burst a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',
@@ -563,7 +568,7 @@ const PARTS_OF = Object.freeze({
 });
 
 function partsOf(id) {
-  const shards = ROLE_STATS[id]?.shatter?.into, plating = ROLE_STATS[id]?.plating?.into;
+  const shards = ROLE_STATS[id]?.shatter?.into ?? ROLE_STATS[id]?.bodies?.into, plating = ROLE_STATS[id]?.plating?.into;
   const plan = planOf(id);
   const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...(shards ? [shards] : []), ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
@@ -593,7 +598,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

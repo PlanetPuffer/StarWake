@@ -15,6 +15,7 @@ import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf, throttleFor } from './flight.js';
 import { bodily, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
+import { massFoe } from './droneswarm.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
 import { AMBUSH_REACH } from './brood.js';
@@ -667,11 +668,12 @@ export function wingControls(w, sim, dt) {
   let c;
   let goal = null;
   forwardOf(f.quaternion, _fwd);
+  const foe = m.foe ?? massFoe(w, sim); // with no ship to go for, a Swarm's drones (see droneswarm.js)
   if (w.strike && m.foe?.mount?.host.capital) {
     c = partRun(w, sim, dt, speed, reach);
     goal = { position: m.foe.flight.position, reach: m.foe.radius, floor: LOW_CLEARANCE };
-  } else if (m.foe) {
-    const e = m.foe, to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
+  } else if (foe) {
+    const e = foe, to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
     _rel.copy(e.flight.velocity).sub(f.velocity).multiplyScalar(fly?.lead ?? 1); // a mate leads by their accuracy
     if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
     const dir = _aim.sub(f.position).normalize();

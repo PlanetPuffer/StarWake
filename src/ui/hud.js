@@ -1032,17 +1032,17 @@ export function bossBar(sim) {
     return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [], fuse: null };
   }
   if (!b?.alive) return null;
-  const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive);
+  const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
   return {
     name: BOSS_NAMES[b.role],
-    hull: d.hull / d.hullMax,
+    hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: a third to each command drone, its hull and its drones
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
     armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
     hardened: bodies ? bodies.every((x) => x.dmg.staying?.hard) : d.staying.hard, // in bodies, they are all there is to hit
     sealed: bodies ? Math.min(...bodies.map((x) => x.dmg.staying?.seal ?? 0)) : d.staying.seal,
     frenzied: b.role === 'leviathan' && b.ai.frenzied,
     veiled: goneDark(b),
-    marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
+    marks: swarm ? [1 / 3, 2 / 3] : BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: b.split?.timer !== undefined ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }

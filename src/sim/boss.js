@@ -91,6 +91,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, acid: 1.4, burst: 9, shed: 'plate', fire: 1, range: 260 + OVARCH_GROWN }),
   ]),
   ghost: Object.freeze([{ at: 1, fire: 1 }, { at: 0.6, fire: 0.85 }, { at: 0.3, fire: 0.7 }].map(Object.freeze)), // (ghostfight.js)
+  droneswarm: Object.freeze([Object.freeze({ at: 1, fire: 1 })]), // its changes are its command drones' (droneswarm.js)
   stormfort: Object.freeze([1, 2 / 3, 1 / 3].map((at) => Object.freeze({ at, fire: 1, range: 480 }))),
   maelstrom: Object.freeze([
     Object.freeze({ at: 1, period: 10, fling: 6, fire: 1, range: 600 }),
