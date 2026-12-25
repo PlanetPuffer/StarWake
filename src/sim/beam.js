@@ -71,6 +71,13 @@ export function stepBeam(beam, spec, pattern, toward, d, dt, random) {
   aimFan(beam, spec, beam.pass % 2 === 1 ? beam.sweep - 0.5 : 0.5 - beam.sweep);
 }
 
+/** The beam's emitter has gone from `was` to `from`, on a ship long enough that its bow swings far as it turns: the arc's centre stays on the spot it lay on, by `mark`, so only the target's own way takes them off it. */
+export function carryBeam(beam, was, from, mark) {
+  const d = was.distanceTo(mark);
+  _b.copy(was).addScaledVector(beam.center, d).sub(from);
+  if (d > 1e-6 && _b.lengthSq() > 1e-6) beam.center.copy(_b).normalize();
+}
+
 /** The beam stops where it is and rests `timer` seconds. */
 export function cancelBeam(beam, timer) {
   beam.mode = 'idle';

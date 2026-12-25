@@ -30,7 +30,7 @@ import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { BOSS_DRAW, advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -86,6 +86,8 @@ const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
+const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switchblade's wings open
+const LOCK_SHAKE = { time: 0.16, amount: 0.5 }; // s, and of a full shake: the view as those wings lock
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
@@ -116,11 +118,11 @@ const heard = createHearing(gfx.camera);
 const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning();
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
-/** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. */
+/** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
 function gunLevel(id) {
   const { primary, secondaries } = sim.player;
   const { level = MIN_LEVEL } = (primary.id === id ? primary : secondaries.find((s) => s.id === id)) ?? {};
-  return (level - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL);
+  return (level - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL) + OPEN_GUNS * (sim.player.wings?.t ?? 0);
 }
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
 const input = createInput(canvas, { tuning, aim });
@@ -136,6 +138,7 @@ let mode;
 setMode('title');
 let hadLock = false;
 let wasBoosting = false;
+let shook = 0; // seconds left of the shake as a Switchblade's wings lock
 let creakedAt = 0; // when (sim.time) a Grafter's tendril last creaked
 let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
@@ -344,13 +347,14 @@ function route(ev, cleared, arrivals) {
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
-      audio.explosion(ev.size, heard(ev.pos));
+      audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
     case 'kill': if (ev.by === 'player') audio.killed(cleared); break; // its knocks, under its blast
     case 'targetDown': audio.killed(false); break;
     case 'wingDown': case 'freighterLost': case 'convoyLost': case 'shuttleLost': case 'stationLost': case 'nestLost': audio.lost(); break;
     case 'consumableRefused': case 'abilityRefused': case 'bayRefused': audio.refused(); break;
     case 'allyLaunched': case 'allyDocked': audio.order(heard(ev.pos)); break; // out of its bay, or in
+    case 'wreckGunWakes': audio.tell(ev.delay, heard(ev.pos)); break; // one of the dead ship's guns turns to someone
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
@@ -399,7 +403,7 @@ function route(ev, cleared, arrivals) {
     case 'bossWarning': audio.inbound(ev.side); break;
     case 'lastStand': audio.stand(ev.side); break;
     case 'bossSeal': audio.bossSeal(heard(ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long
-    case 'beamCharge': case 'railCharge': case 'railLock':
+    case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
     case 'leviathanCharge': case 'snipe':
@@ -511,6 +515,14 @@ function route(ev, cleared, arrivals) {
     case 'emp': audio.emp(ev.owner === 'player' ? gunLevel('emp') : 0, from(ev)); break;
     case 'geyser': audio.explosion(0.7, heard(ev.pos)); break;
     case 'rockfall': case 'rockLand': audio.explosion(0.35, heard(ev.pos)); break; // boulders loosed and landing
+    case 'wings': // a Switchblade's: folding, opening, and home
+      if (ev.move === 'fold') audio.wingsFold();
+      else if (ev.move === 'open') audio.wingsOpen();
+      else {
+        if (ev.open) audio.wingsLock();
+        if (!lessMotion.matches) shook = LOCK_SHAKE.time;
+      }
+      break;
     case 'cloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;
     case 'kitModule': // an elite's repair or overdrive starting, heard by how far off it is
       if (!ev.on) break;
@@ -543,7 +555,8 @@ function frame(dt, alpha, interval = null) {
   jump.update(dt);
   hearJump(jump.phase, sim.opening !== null);
   const wash = passage === null ? 0 : entryLevel(passage);
-  const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look, input.fire || input.secondary || lessMotion.matches);
+  shook = Math.max(0, shook - dt);
+  const events = view.frame(dt, alpha, aim.quaternion, Math.max(wash, LOCK_SHAKE.amount * (shook / LOCK_SHAKE.time)), jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
   for (const ev of events) route(ev, cleared, arrivals);
@@ -1234,7 +1247,6 @@ const DEBUG_COMMANDS = {
   battle: debugBattle,
   objective: debugObjective,
   deadShip: debugDeadShip,
-  cruiser: () => sim.player.alive && hud.debug(view.nextCruiser()),
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
@@ -1521,14 +1533,14 @@ window.starwake = {
     return true;
   },
   /**
-   * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss from that sector's pool, no twist),
+   * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss one a run draws there, no twist),
    * with `changes` over that (`{ planet: true, spaceWaves: 0 }` a straight-down planet sector, `{ boss: null }` a
    * boss-less one).
    */
   jumpToSector(n, changes = {}) {
     this.settleJump();
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
-    const pool = bossPool(n);
+    const pool = bossPool(n).filter((id) => BOSS_DRAW[id] > 0);
     run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, ...changes });
     buildSector();
     return true;

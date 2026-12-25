@@ -1,34 +1,18 @@
 // The landmarks drawn with the ship kit, and the sea's needles (docs/superpowers/specs/2026-12-24-planet-fights-design.md,
-// section 4): a ring fallen from orbit, a dead walker, a warship broken in two, rock stacks with a dead beacon. Plain data
-// the sim and the view share: a relic's `pieces` ({ shape, at, turn }: a shape of gen/shipkit/relics.js, where it stands
-// and how it is turned, three rows of three), its `stacks` of rock, and what it is solid with, laid along each shape by
-// hand (SOLIDS): `rods` (bars, see gen/landmarks.js) and `balls` ([{ pos, radius }]).
+// section 4), the desert's and the ocean's: a ring fallen from orbit, a dead walker, a warship broken in two, rock stacks
+// with a dead beacon. relicsland.js has the rocky, the ice and the lava planet's, relicscity.js the city's, relicsalien.js the alien world's. Plain data the sim and the view share: a
+// relic's `pieces` ({ shape, at, turn }: a shape of gen/shipkit/relics.js, where it stands and how it is turned, three rows
+// of three), its `stacks` of rock or its `flow` of lava, its `legs`, and `lay()`, what it is solid with, laid along each shape
+// by hand (SOLIDS): `rods` (bars, see gen/landmarks.js) and `balls` ([{ pos, radius }]). One whose solids are many says
+// roughly how far it reaches (`about`), so that its ground is judged before they are laid; one that judges its own ground
+// gives its `score`, lower better.
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { createRng } from '../core/rng.js';
 import { add, cross, normalize, scale } from './geom.js';
-
-/** World units to one of a shape's. */
-export const UNIT = 10;
-const TAU = Math.PI * 2;
-const SINK = 6; // a foot reaches this far under the floor
-const THIN = 0.3; // no rod is thinner than this to a shot: a ship cannot see a gap that small
-
-// ---------- turns, as three rows of three ----------
-
-const about = {
-  x: (a) => [[1, 0, 0], [0, Math.cos(a), -Math.sin(a)], [0, Math.sin(a), Math.cos(a)]],
-  y: (a) => [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]],
-  z: (a) => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]],
-};
-const mul = (a, b) => a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
-const turned = (m, v) => m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
-/** Turned `x` about its own X axis, then `z` about Z, then `y` about Y: three's 'YXZ'. */
-const euler = (x, y = 0, z = 0) => mul(about.y(y), mul(about.x(x), about.z(z)));
-/** Facing along `z` (what points back), its top toward `up`. */
-function facing(z, up) {
-  const back = normalize(z), right = normalize(cross(up, back)), top = cross(back, right);
-  return [0, 1, 2].map((i) => [right[i], top[i], back[i]]);
-}
+import { SINK, TAU, UNIT, about, both, box, euler, facing, layer, mul, moved, over, rod, turned } from './relickit.js';
+import { ALIEN_RELICS } from './relicsalien.js';
+import { CITY_RELICS } from './relicscity.js';
+import { LAND_RELICS } from './relicsland.js';
 
 // ---------- the shapes, and their solids ----------
 
@@ -48,17 +32,6 @@ export const BARREL = 15.5; // its gun's length ahead of the trunnion
 export const YOKE = { R: 4.3, blocks: 10, from: 38, step: 28.4 };
 /** The warship's torn frames at a break: [x, y] at the plate, and how far each reaches out of it. */
 export const FRAMES = Array.from({ length: 9 }, (_, i) => ({ x: Math.sin((i / 8) * Math.PI - Math.PI / 2) * 2.9, y: i % 2 ? 1.2 : -1.6, out: 0.5 + ((i * 7) % 4) * 0.3 }));
-
-const rod = (a, b, r0, r1 = r0) => ({ rod: [a, b, Math.max(THIN, r0), Math.max(THIN, r1)] });
-/** A box about `c`, `h` its half-sizes, turned by `turn` about its middle; `n` how many balls fill it each way (else as many as BALL asks). */
-const box = (c, h, { turn = null, n = null } = {}) => ({ box: { c, h, turn, n } });
-const both = (solids) => solids.flatMap((s) => [s, s.rod
-  ? { rod: [...s.rod.slice(0, 2).map(([x, y, z]) => [-x, y, z]), ...s.rod.slice(2)] }
-  : { box: { ...s.box, c: [-s.box.c[0], s.box.c[1], s.box.c[2]] } }]);
-/** `solids` stood at `at`, turned by `turn`. */
-const moved = (solids, at, turn) => solids.map((s) => (s.rod
-  ? { rod: [...s.rod.slice(0, 2).map((p) => add(at, turned(turn, p))), ...s.rod.slice(2)] }
-  : { box: { ...s.box, c: add(at, turned(turn, s.box.c)), turn: s.box.turn ? mul(turn, s.box.turn) : turn } }));
 
 /** A gunhouse of size `w`, its two barrels `long`. */
 const gunhouse = (w, long) => [box([0, 0.32 * w, 0], [0.72 * w, 0.34 * w, 0.85 * w]), ...both([rod([0.23 * w, 0.32 * w, -0.9 * w], [0.23 * w, 0.32 * w, (-0.76 - long) * w], 0.12 * w)])];
@@ -105,34 +78,7 @@ const SOLIDS = {
   beacon: [rod([0, -1.6, 0], [0, 5.6, 0], 0.72, 0.3), box([0, 3.85, 0], [0.9, 0.25, 0.9]), rod([0, 5.5, 0], [0, 6.7, 0], 0.5), box([0.72, 2.7, 0], [0.95, 0.62, 0.15], { turn: euler(0.2, 0.5, 0.3) })],
 };
 
-const BALL = 1.4; // a box is filled with cells about this wide, a ball in each on its outside…
-const SNUG = 0.85; // …reaching this share of the way to its cell's corners: a little out of the box's faces, a little short of its corners
-
-/** The balls a box is solid with, in its shape's own units: those on its outside alone, for nothing gets past them. */
-function pack({ c, h, turn, n }) {
-  const count = n ?? h.map((half) => Math.max(1, Math.round((2 * half) / BALL))), cell = h.map((half, i) => half / count[i]);
-  const radius = Math.max(Math.hypot(...cell) * SNUG, ...cell), out = [];
-  for (let i = 0; i < count[0]; i++) for (let j = 0; j < count[1]; j++) for (let k = 0; k < count[2]; k++) {
-    const at = [i, j, k];
-    if (at.every((v, q) => v > 0 && v < count[q] - 1)) continue;
-    const p = at.map((v, q) => -h[q] + (2 * v + 1) * cell[q]);
-    out.push({ pos: add(c, turn ? turned(turn, p) : p), radius });
-  }
-  return out;
-}
-
-/** `pieces` with what they are solid with in the world: `{ pieces, rods, balls }`. */
-function standing(pieces) {
-  const rods = [], balls = [];
-  for (const { shape, at, turn } of pieces) {
-    const world = (p) => add(at, scale(turned(turn, p), UNIT));
-    for (const s of SOLIDS[shape]) {
-      if (s.rod) rods.push({ a: world(s.rod[0]), b: world(s.rod[1]), r0: s.rod[2] * UNIT, r1: s.rod[3] * UNIT });
-      else for (const q of s.box ? pack(s.box) : [{ pos: s.ball[0], radius: s.ball[1] }]) balls.push({ pos: world(q.pos), radius: q.radius * UNIT });
-    }
-  }
-  return { pieces, rods, balls };
-}
+const lay = layer(SOLIDS);
 
 // ---------- the needles' rock ----------
 
@@ -186,12 +132,6 @@ function stackBalls(stack) {
 
 // ---------- the relics ----------
 
-/** The least and the most a line from `a` to `b` ([u, y, v] in its frame) stands over the floor under it. */
-function over(floor, a, b, n = 16) {
-  const hs = Array.from({ length: n + 1 }, (_, i) => { const [u, y, v] = a.map((p, k) => p + ((b[k] - p) * i) / n); return y - floor(u, v); });
-  return [Math.min(...hs), Math.max(...hs)];
-}
-
 /** Each relic built in its frame (see gen/landmarks.js assemble) from the stream `r`, or null where it cannot stand. */
 export const RELICS = {
   /** A piece of a great ring that fell from orbit, one foot in the sand and the other end torn off in the air, a spoke fallen under it. */
@@ -205,7 +145,7 @@ export const RELICS = {
     const [a, b] = ends.map((p) => P(...p)), [low, high] = over(floor, ...ends);
     // Left out where it would bridge a hollow or lie through an outcrop: it is 6 round.
     if (low > -14 && high < 12) pieces.push({ shape: 'spoke', at: scale(add(a, b), 0.5), turn: facing(add(b, scale(a, -1)), [0.3, 1, 0]) });
-    return { ...standing(pieces), legs };
+    return { pieces, legs, lay: () => lay(pieces) };
   },
 
   /** A siege walker that never got up again: every leg folded out under it, the armour fallen open off a core long cold, the sand to its deck. */
@@ -233,7 +173,7 @@ export const RELICS = {
       put('foot', ankle, facing(cross(side, up), up));
       legs.push(leg(ankle[0] * UNIT, ankle[2] * UNIT));
     }
-    return { ...standing(pieces), legs };
+    return { pieces, legs, lay: () => lay(pieces) };
   },
 
   /** A warship run onto the shallows and broken in two: her after part heeled over with her tower still up, her bow gone down ahead. */
@@ -247,7 +187,8 @@ export const RELICS = {
     if (y < -7 || Math.max(...beds[0]) > -4 || Math.max(...beds[1]) > 8) return null;
     const legs = [stern, bow].flatMap(({ keel }) => keel.map(([u, , v]) => leg(u, v)));
     for (const part of [stern, bow]) part.at = add(part.at, [0, ground + y, 0]);
-    return { ...standing([['stern', stern], ['bow', bow]].map(([shape, { at, turn }]) => ({ shape, at: P(...at), turn: face(turn) }))), legs };
+    const pieces = [['stern', stern], ['bow', bow]].map(([shape, { at, turn }]) => ({ shape, at: P(...at), turn: face(turn) }));
+    return { pieces, legs, lay: () => lay(pieces) };
   },
 
   /** Needles of rock standing out of the sea, a dead beacon on the tallest. */
@@ -261,8 +202,13 @@ export const RELICS = {
       legs.push(leg(u, v));
     }
     const [tallest] = stacks, tall = tallest.h - LOW, seat = rockAt(tallest, 0, 1).pos[1], top = [tallest.x + tallest.lean * tall, seat, tallest.z];
-    const beacon = standing([{ shape: 'beacon', at: top, turn: face(euler(r.range(-0.08, 0.08), 0, r.range(-0.08, 0.08))) }]);
+    if (seat + 69 > ground + 300) return null; // its beacon, 69 high at the least however it leans, would stand over the tallest a landmark may
+    const pieces = [{ shape: 'beacon', at: top, turn: face(euler(r.range(-0.08, 0.08), 0, r.range(-0.08, 0.08))) }];
     const roots = stacks.map(({ x, z, y, w, foot }) => ({ a: [x, foot, z], b: [x, y + LOW, z], r0: w * 0.8, r1: w * 0.8 }));
-    return { ...beacon, stacks, rods: [...beacon.rods, ...roots], balls: [...beacon.balls, ...stacks.flatMap(stackBalls)], legs };
+    const all = () => { const { rods, balls } = lay(pieces); return { rods: [...rods, ...roots], balls: [...balls, ...stacks.flatMap(stackBalls)] }; };
+    return { pieces, stacks, legs, lay: all };
   },
+  ...LAND_RELICS,
+  ...CITY_RELICS,
+  ...ALIEN_RELICS,
 };

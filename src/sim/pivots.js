@@ -3,10 +3,11 @@
 // ship's frame, `up` the axis it yaws about and `face` the way its barrels point at rest (defaults +Y and -Z),
 // `guns` which of the plan's guns it carries (their points planned at rest), `yaw` its limits about `up` ([min, max]
 // radians, or null all the way round) and `pitch` above and below its rest plane, `rate` how fast each turns
-// (radians a second), `kick` how far its barrels slide back as it fires (out, below 0: a hatch), `lit` whether its
-// glow is its own and `stow` the pitch it starts at (level if not given). A ship with pivots carries `pivots`, one
-// `{ yaw, pitch, fired }` each (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest
-// frame, then by its yaw about its up and its pitch about its right. Pure: nothing here draws random numbers.
+// (radians a second), `trunnion` how far ahead of its yaw axis its barrels hinge up and down (0 if not given), `kick` how
+// far its barrels slide back as it fires (out, below 0: a hatch), `lit` whether its glow is its own and `stow` the pitch
+// it starts at (level if not given). A ship with pivots carries `pivots`, one `{ yaw, pitch, fired }` each
+// (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest frame, then by its yaw about its
+// up and its pitch about its right. Pure: nothing here draws random numbers.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 
@@ -46,15 +47,24 @@ const turnOf = (ship, k, out) => out.setFromAxisAngle(Y, ship.pivots[k].yaw).mul
 /** Pivot `k`'s frame in the world (into `out`). */
 const frameOf = (ship, k, out) => out.copy(ship.flight.quaternion).multiply(restOf(ship.plan.pivots[k])).multiply(turnOf(ship, k, _t));
 
-/** Gun `g`'s muzzle in its ship's frame (into `out`): its planned point, turned with its pivot about its centre if it has one. */
+/**
+ * Gun `g`'s muzzle in its ship's frame (into `out`): its planned point (on a wing that swings, as far from there to its
+ * `swept` point as the wing is folded: see swing.js), turned with its pivot about its centre if it has one.
+ */
 export function gunLocal(ship, g, out) {
   const plan = ship.plan;
   out.fromArray(plan.guns[g]);
+  if (ship.wings) out.lerp(_w.fromArray(plan.swept[g]), 1 - ship.wings.t);
   const k = pivotOf(plan, g);
   if (k >= 0) {
     const spec = plan.pivots[k], rest = restOf(spec);
+    const { yaw, pitch } = ship.pivots[k], ahead = spec.trunnion ?? 0;
     _w.fromArray(spec.at);
-    out.sub(_w).applyQuaternion(_q.copy(rest).invert()).applyQuaternion(turnOf(ship, k, _t)).applyQuaternion(rest).add(_w);
+    out.sub(_w).applyQuaternion(_q.copy(rest).invert());
+    out.z += ahead;
+    out.applyAxisAngle(X, pitch);
+    out.z -= ahead;
+    out.applyAxisAngle(Y, yaw).applyQuaternion(rest).add(_w);
   }
   return out;
 }
@@ -124,4 +134,14 @@ export function reachLeft(ship, k, want) {
   const p = ship.pivots[k];
   const [yaw, pitch] = anglesFor(ship, k, want, _angles);
   return between(p.yaw, p.pitch, yaw, pitch);
+}
+
+/** Whether pivot `k`'s limits let its barrel bear on world direction `want` closely enough to fire along it. */
+export function reaches(ship, k, want) {
+  const p = ship.pivots[k], { yaw, pitch } = p;
+  [p.yaw, p.pitch] = anglesFor(ship, k, want, _angles);
+  const off = barrel(ship, k, _b).angleTo(want);
+  p.yaw = yaw;
+  p.pitch = pitch;
+  return off < ON_AIM;
 }

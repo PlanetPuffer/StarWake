@@ -8,6 +8,7 @@ import {
 } from '../src/ui/messages.js';
 import { NAMES } from '../src/sim/pilots.js';
 import { ENVIRONMENT_NAMES } from '../src/gen/scene.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
 import { SHIPS } from '../src/sim/progress.js';
 
 const simOf = (over = {}) => ({
@@ -123,6 +124,13 @@ const within = (c, what) => {
   assert.ok((c.over ?? '').length <= UNDER_MAX, `${what}: over '${c.over}'`);
   assert.ok((c.under ?? '').length <= UNDER_MAX, `${what}: under '${c.under}'`);
 };
+
+test("every boss's stages begin with its word for them on its bar, or in silence: never with an error", () => {
+  for (const [role, phases] of Object.entries(BOSS_PHASES)) for (let phase = 2; phase <= phases.length; phase++) {
+    const said = messageFor({ type: 'bossPhase', role, phase }, {});
+    assert.equal(said?.boss.text, BOSS_PHASE_NOTES[role]?.[phase], `${role} ${phase}`);
+  }
+});
 
 test('every centre head and line is within its length over the longest names', () => {
   for (const [ev] of HOMES) {
@@ -490,12 +498,12 @@ test('what rides you and the bay you wait in are warned of while true', () => {
   assert.equal(launchWarning(simOf({ opening: { phase: 'warp' } })), '');
 });
 
-test('a carrier with no bays left says its last stand, and no phase of it says its bays are surging', () => {
+test('a carrier with no bays left says its last stand, and each of its marks what now guards it', () => {
   const { head, over, under, style } = messageFor({ type: 'lastStand', role: 'carrier' }, {}).centre;
   assert.deepEqual([over, head, under, style], ['CARRIER', 'LAST STAND', 'Reserve scrambling', 'danger']);
-  const note = (stands) => messageFor({ type: 'bossPhase', role: 'carrier', phase: 2, stands }, {}).boss.text;
-  assert.equal(note(false), 'LAUNCH BAYS SURGING');
-  assert.equal(note(true), 'ALL GUNS');
+  const note = (role, phase) => messageFor({ type: 'bossPhase', role, phase }, {}).boss.text;
+  assert.deepEqual([note('carrier', 2), note('carrier', 3)], ['ITS BAYS ARE OPEN', 'ITS HULL IS BARE']);
+  assert.deepEqual([note('dreadnought', 2), note('dreadnought', 3)], ['RACKS ON ITS SPINE', 'ITS BEAM IS OUT']);
 });
 
 test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {
@@ -628,4 +636,16 @@ test('a squadron duel says itself at its opening and its end, and little between
   assert.equal(at({ type: 'gateOpen', hole: true, breakOff: true }).news.text, 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST');
   assert.match(at({ type: 'pilotDown', callsign: 'KITE', name: 'A B', how: 'gotOut' }).news.text, /KITE DOWN · A B · GOT OUT/);
   assert.match(at({ type: 'wingDown', callsign: 'WREN', name: 'C D', how: 'gotOut' }).news.text, /WREN DOWN · C D · GOT OUT/);
+});
+
+test("a charge's card goes when the ship that sent it dies, and stays its time while it lives", () => {
+  for (const type of ['beamCharge', 'railCharge', 'leviathanCharge']) {
+    const boss = { id: 7, alive: true }, sim = simOf({ enemies: [boss] }), b = createBoard();
+    b.show(messageFor({ type, id: 7, role: 'dreadnought' }, sim));
+    b.step(0.5);
+    assert.ok(b.centre, type);
+    boss.alive = false;
+    b.step(0.1);
+    assert.equal(b.centre, null, type);
+  }
 });

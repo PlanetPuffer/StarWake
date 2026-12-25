@@ -9,17 +9,18 @@ import { SHIPS, buy, chooseSide, chooseShip, flyable, mergeProgress, priceOf, re
 import { RACK_SOURCE, STOLEN, TENDRIL, WORN_MOST, grownSet, gunOn, placeFor } from '../src/sim/rack.js';
 import { advanceRun, createRun, foldLeg, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
-import { masteryPanel, shipSheet, trackEffect } from '../src/ui/dockmodel.js';
+import { masteryPanel, trackEffect } from '../src/ui/dockmodel.js';
 import { DT, arena, controls, placeAhead, run } from './simkit.js';
 
 const pilot = (points = 60, more = {}) => ({ ...startingProgress(7), credits: 100000, side: 'bloom', standing: { bloom: { points } }, ...more });
-const owned = (tracks = {}) => {
+const owned = (tracks = {}, perks = []) => {
   const p = chooseShip(buy(pilot(), { kind: 'ship', id: 'grafter' }).progress, 'grafter');
   Object.assign(p.fleet.grafter.tracks, tracks);
+  if (perks.length) p.mastery = { ...p.mastery, grafter: { points: [0, 10, 30, 60][perks.length], perks } };
   return p;
 };
-const stats = (tracks) => shipStats(owned(tracks), 'grafter');
-const grafter = (tracks, loadout = {}) => arena(loadout, {}, 5, { ship: stats(tracks) });
+const stats = (tracks, perks) => shipStats(owned(tracks, perks), 'grafter');
+const grafter = (tracks, loadout = {}, perks = []) => arena(loadout, {}, 5, { ship: stats(tracks, perks) });
 const CLOAK = { modules: [{ id: 'cloak', level: 1 }] };
 
 /** An enemy of `role`, stunned, unshielded and at `share` of a deep hull; its `keep(d)` puts it `d` of clear space ahead. */
@@ -63,22 +64,20 @@ test("the Grafter is the Bloom's, rank 3, 3,000 credits, with its numbers, its S
   const own = owned();
   assert.ok(flyable(own, 'grafter'));
   assert.equal(flyable(chooseSide(own, 'hegemony'), 'grafter'), false);
-  assert.deepEqual(stats().rack, { count: WORN_MOST, damage: 1 });
+  assert.deepEqual(stats().rack, { count: 3, damage: 1, reach: 80, tear: 1, feast: 5, boost: 0 });
   assert.ok(Math.abs(stats({ sap: 5 }).rack.damage - 2.2) < 1e-9);
   assert.match(trackEffect(own, 'grafter', 'sap'), /^Sap 1 → 2 · Stolen gun damage 100% → 130%$/);
   assert.equal(shipStats(startingProgress(1)).rack, null);
 });
 
-test('its save loads, and one from before it is as it was; no perk of it is shown or promised', () => {
+test('its save loads, and one from before it is as it was; what it flew before it had perks counts towards them', () => {
   const own = JSON.parse(JSON.stringify(owned({ sap: 3 })));
   assert.equal(mergeProgress(own, 1).fleet.grafter.tracks.sap, 3);
   assert.equal(mergeProgress(own, 1).ship, 'grafter');
   const before = JSON.parse(JSON.stringify(startingProgress(3)));
   assert.deepEqual(Object.keys(mergeProgress(before, 1).fleet), ['wayfarer']);
-  const flown = { ...owned(), mastery: { grafter: { points: 70, perks: ['a', 'b', 'a'] } } };
-  assert.deepEqual(shipStats(flown, 'grafter').rack, stats().rack);
-  assert.deepEqual(masteryPanel(flown, 'grafter').ranks, []);
-  assert.doesNotMatch(JSON.stringify(shipSheet(flown, 'grafter')), /perk|soon|coming/i);
+  const flown = mergeProgress({ ...owned(), mastery: { grafter: { points: 35 } } }, 1), { ranks } = masteryPanel(flown, 'grafter');
+  assert.deepEqual(ranks.map((r) => [r.reached, ...r.perks.map((p) => p.name)]), [[true, 'Long tendril', 'Quick tendril'], [true, 'Long meal', 'Rush'], [false, 'Fourth slot', 'Deep roots']]);
 });
 
 test('the tendril tears the gun off a hurt enemy close by: 0.6 s from a fighter, 1.5 s from a bigger ship', () => {
@@ -284,6 +283,78 @@ test('they fire any way, and hold past their reach and while cloaked', () => {
   assert.equal(out.length + dark.filter((ev) => ev.stolen).length, 0, 'cloaked');
 });
 
+// ---- its perks ----
+
+test('Long tendril reaches 110 and holds to 130, the dying too; Quick tendril tears in half the time and reaches 70', () => {
+  for (const [perks, d, time] of [[['a'], 108, 1.5], [['b'], 68, 0.75]]) {
+    const sim = grafter({}, {}, perks), e = prey(sim, 'gunboat', d);
+    run(sim, time - 0.05, hold(sim, e));
+    assert.deepEqual([sim.rack.prey, kinds(sim)], [e, []], `${perks}`);
+    run(sim, 0.1, hold(sim, e));
+    assert.deepEqual(kinds(sim), ['cannon']);
+    const far = grafter({}, {}, perks), past = prey(far, 'gunboat', d + 4);
+    run(far, 2, hold(far, past));
+    assert.equal(far.rack.prey, null, `not at ${d + 4}`);
+  }
+  for (const [away, held] of [[128, true], [133, false]]) {
+    const sim = grafter({}, {}, ['a']), e = prey(sim, 'gunboat', 100);
+    run(sim, 0.3, hold(sim, e));
+    run(sim, 0.3, () => {
+      e.keep(away);
+      return controls(sim);
+    });
+    assert.equal(sim.rack.prey, held ? e : null, `held at ${away}`);
+  }
+  for (const [perks, d, given] of [[['a'], 108, true], [['b'], 75, false]]) {
+    const sim = grafter({}, {}, perks), e = prey(sim, 'gunboat', d, 1);
+    e.dmg.hull = 1;
+    sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -900, 0), damage: 1e6, owner: 'player', life: 1, radius: 1 });
+    run(sim, 0.2, hold(sim, e));
+    assert.deepEqual([e.alive, kinds(sim)], [false, given ? ['cannon'] : []]);
+  }
+});
+
+test('Long meal feeds the guns for 8 s; Rush for 3 s, and gives back a quarter of your boost', () => {
+  for (const [perks, feast, back] of [[['a'], 5, 0], [['a', 'a'], 8, 0], [['a', 'b'], 3, 0.25]]) {
+    const sim = grafter({}, {}, perks), most = sim.player.flight.boost;
+    wear(sim, 'cannon', 'repeater', 'lance');
+    sim.player.flight.boost = 0.1 * most;
+    const e = prey(sim, 'dart', 40);
+    let fed = 0, was = 0, gained = 0;
+    run(sim, 1, () => {
+      e.keep();
+      gained = Math.max(gained, sim.player.flight.boost - was); // in one step: more than its refill gives
+      was = sim.player.flight.boost;
+      fed = Math.max(fed, sim.rack.feast);
+      return controls(sim);
+    });
+    assert.ok(Math.abs(fed - feast) < 0.05, `${perks}: fed ${fed}`);
+    assert.ok(back ? gained >= back * most : gained < 0.15 * most, `${perks}: ${gained} of ${most}`);
+  }
+});
+
+test('Fourth slot wears four, all of them firing; Deep roots hit harder, your own gun less', () => {
+  const plain = stats(), four = stats({}, ['b', 'b', 'a']), deep = stats({}, ['b', 'b', 'b']);
+  assert.deepEqual([four.rack.count, four.damage], [4, plain.damage]);
+  assert.ok(Math.abs(four.rack.damage - 0.8) < 1e-9 && Math.abs(deep.rack.damage - 1.25) < 1e-9);
+  assert.ok(Math.abs(deep.damage - 0.93 * plain.damage) < 1e-9);
+  assert.ok(Math.abs(stats({}, ['a', 'a', 'a']).rack.damage - 0.97 * 0.95 * 0.8) < 1e-9, "Long tendril takes 3%, Long meal 5%");
+  const sim = grafter({}, {}, ['b', 'b', 'a']), out = fired(sim);
+  wear(sim, 'repeater', 'repeater', 'repeater');
+  const last = prey(sim, 'dart', 40);
+  run(sim, 0.4, hold(sim, last));
+  assert.deepEqual(kinds(sim), ['repeater', 'repeater', 'repeater', 'repeater'], 'the empty place on its tail takes any gun');
+  last.dmg.hull = last.dmg.hullMax;
+  out.length = 0;
+  run(sim, 5, () => {
+    last.keep(150);
+    return controls(sim);
+  });
+  assert.equal(sim.rack.mounts[3].target, last);
+  assert.ok(out.length >= 25, `${out.length} bolts in 5 s`);
+  assert.ok(out.every((o) => Math.abs(o.damage - STOLEN.repeater.damage * 0.8) < 1e-9));
+});
+
 // ---- the run ----
 
 const flying = () => {
@@ -309,9 +380,11 @@ test("a run starts with three empty places; its guns come along over a warp, a p
   assert.equal(createRun(12, [], 'wayfarer', 'bloom').rack, null);
 });
 
-test('the ark grows a set on a Grafter first boarded in mid-run', () => {
-  assert.deepEqual(grownSet(3).map((g) => g.kind), ['repeater', 'repeater', 'repeater']);
-  assert.deepEqual(grownSet(7).map((g) => g.kind), ['repeater', 'lance', 'cannon']);
+test('the ark grows a set on a Grafter first boarded in mid-run, one gun more with Fourth slot', () => {
+  assert.deepEqual(grownSet(3, 3).map((g) => g.kind), ['repeater', 'repeater', 'repeater']);
+  assert.deepEqual(grownSet(7, 3).map((g) => g.kind), ['repeater', 'lance', 'cannon']);
+  assert.deepEqual(grownSet(3, 4).map((g) => g.kind), ['repeater', 'repeater', 'repeater', 'repeater']);
+  assert.deepEqual(grownSet(7, 4).map((g) => g.kind), ['repeater', 'lance', 'cannon', 'repeater']);
 });
 
 test('the same seed flies the same fight', () => {
@@ -326,7 +399,11 @@ test('the same seed flies the same fight', () => {
 
 test("its three knots stand on top; the tendril's numbers are the design's", () => {
   const { pivots, radius } = grafter().player.plan;
-  assert.equal(pivots.length, WORN_MOST);
-  for (const p of pivots) assert.ok(p.at[1] > 0.1 * radius && p.guns.length === 0);
-  assert.deepEqual([TENDRIL.reach, TENDRIL.hold, TENDRIL.hurt, TENDRIL.light, TENDRIL.heavy], [80, 100, 0.5, 0.6, 1.5]);
+  assert.equal(pivots.length, 3);
+  const four = grafter({}, {}, ['a', 'a', 'a']).player.plan;
+  assert.equal(four.pivots.length, WORN_MOST);
+  assert.deepEqual([four.pivots.slice(0, 3), four.radius], [pivots, radius], 'the fourth is one more, and the ship no bigger');
+  assert.ok(four.pivots[3].at[2] > four.pivots[2].at[2], 'on the tail');
+  for (const p of four.pivots) assert.ok(p.at[1] > 0.1 * radius && p.guns.length === 0);
+  assert.deepEqual([TENDRIL.slack, TENDRIL.hurt, TENDRIL.light, TENDRIL.heavy, TENDRIL.fed], [20, 0.5, 0.6, 1.5, 1.5]);
 });

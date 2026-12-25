@@ -39,3 +39,10 @@ export const SKIN_NORMAL = `#include <normal_fragment_maps>
     float det = dot( sx, r1 );
     normal = normalize( abs( det ) * normal - sign( det ) * ( dFdx( hiveRidge ) * r1 + dFdy( hiveRidge ) * r2 ) );
   }`;
+/** A boss's skin as its hull hardens or seals (ships.js setBrace): it blanches, by `uBrace`. After its light is summed. */
+export const BLANCH = `{
+    float blanch = saturate( uBrace.g );
+    vec3 blanched = vec3( 0.75, 0.72, 0.66 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, blanched, blanch );
+    totalEmissiveRadiance = mix( totalEmissiveRadiance, blanched * min( uBrace.g, 2.5 ) * 0.2, blanch );
+  }`;

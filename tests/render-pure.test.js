@@ -581,8 +581,9 @@ test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no
   const collar = (r) => Math.max(1.5, 0.25 * r); // …and a sphere's point outside what is drawn
   const near = new THREE.Vector3(), box = new THREE.Box3(), probe = new THREE.Vector3();
   for (const biome of BIOMES) for (const seed of [1, 2, 3]) {
-    // Those built of bars, balls or a hulk, each biome's first kind; the ones of the ship kit: tests/relics.test.js.
+    // Those built of bars, balls or a hulk, each biome's first kind; a city's and an alien world's are all of the ship kit (tests/relics.test.js).
     const terrain = createTerrain(planSurface(seed, biome)), l = planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites: [], kinds: LANDMARKS[biome].slice(0, 1) });
+    if (l.relic) continue;
     // A helipad is drawn on the deck but is not solid (a disc that thin has no fair sphere fit), so it is left out here.
     const geo = landmarkGeometry({ ...l, pads: [] }), pos = geo.attributes.position, where = `${biome} seed ${seed} (${l.kind})`;
     for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${where}: ${name}`);
@@ -610,7 +611,8 @@ test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no
     }
   }
   // The view's landmark is one flat-shaded mesh (faceted like the space hulks its wreck is one of), and goes with dispose.
-  const sim = createSim({ seed: 2, surface: { biome: 'ice' } }), root = new THREE.Group(), drawn = createLandmark(sim, root);
+  const sim = createSim({ seed: 3, surface: { biome: 'ice' } }), root = new THREE.Group(), drawn = createLandmark(sim, root);
+  assert.equal(sim.landmark.kind, 'ribcage');
   assert.equal(root.children.length, 1);
   assert.equal(root.children[0].material.flatShading, true);
   drawn.dispose();

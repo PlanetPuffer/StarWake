@@ -207,6 +207,10 @@ so a ship that turned is missed by all of them.
 So a pilot who holds the line is hit, and one who changes course is not. The other answers: leave its arc (75° either side of straight
 out: over the top, underneath, off the bow or the stern), or break guns. A side with a gun gone has a hole in its row to fly through.
 
+*Added by the owner (24 December 2026):* "make it so the last shot it fires from the side cannons be the one similar to our
+secondary ... the shot that if it reaches proximity it blows up (not the mines)". The last shell of a side's broadside (the
+third of the last gun that can still fire) is a flak shell; it replaces that shell, adds none.
+
 ## Its attacks
 
 | Attack | Stage | How often: 1 to 3 / 4 to 7 / 8 on | Damage | How you see it | Your answer |
@@ -394,3 +398,125 @@ space, with a runway, lit side bays and a burning bridge; the other as a battles
 serious machines", and the view along the deck and the broadside were the best. It read the fights in the right order. It found the
 first drawings' gun mounts stuck on, the shells like lamp tubes, the bays too bright, the bare bow like a hole, the fires like lace and
 two squares hovering over the deck; all were redrawn. It still could not tell from the film alone that the falling wedges were the prow.
+
+# Built
+
+## PR 1: guards by stage
+
+- **`BOSS_FORMS`** (`src/sim/boss.js`): each boss's list of forms, `{ from, hull, knee, free, parts }`; `parts` names, by role, the
+  `stage` a part guards in and its own `hull`. `bossForm(role, sector)` picks the last one from that sector or before. The two ships have
+  one form each today; their hull and `knee` are no longer in `ROLE_STATS`. A boss with no forms reads `ROLE_STATS`, as before.
+- **A stage is the phase of that number.** Who guards is asked in one place, `src/sim/stages.js`: `guardsNow(boss)`, `isGuarded(boss)`.
+- *(My call)* **A shot on a shut part lands on the hull**, as one on a gland lands on its plate, so nothing you fire is lost: acid
+  there burns the hull, a ram prow strikes the two once, and an EMP passes the part by.
+- *(My call)* **The hull you hold gives way to a part shut into it that your aim has rested on** for 0.25 s, as a held part does; no
+  other ship does. Without it the hull held the bracket and `SHUT` was hardly ever seen.
+- *(My call)* **Both ships' first mark moves from 60% to 65% now**, as §4 has it, since the stages hang on it.
+- *(My call, from the harness)* **The guards' hulls, and the Dreadnought's `knee`, are retuned to keep today's bands.** With today's numbers
+  a stock ship took 93 to 98 s over the Dreadnought at sector 1 (90 allowed), and a full kit up to 64 s at sector 12 (60 allowed). Now a turret
+  has 55 (was 70), a bay 120 (160) and a battery 100 (170). That let the quickest kits kill a Dreadnought at sector 1 in about 31 s (30 is the
+  least allowed), so its `knee` is 0.012 (0.014), which makes it 34. No limit in `bosstime` moved.
+- **The boss bar** says `ITS BAYS ARE OPEN` at the Carrier's 65%, and `ITS HULL IS BARE` at both ships' 30%: `LAUNCH BAYS SURGING` and
+  `ALL GUNS` were no longer true. PRs 3 and 5 bring §8's words.
+- **The Carrier's last stand** begins as its bays go: at 30%, or sooner if you break both.
+- **What falls at a mark is your kill**: it pays its share and counts to your combo, and the whole fight still pays what `bosspay.js` says.
+- **Left for later PRs**: the new hulls, sizes, attacks and weak points; the ship turning its guards toward you; the stage's words at the start.
+
+**Seconds to kill**, as in §11 (ten full kits / half upgraded / stock, three seeds, the middle one):
+
+| Sector | Carrier before | Carrier now | Dreadnought before | Dreadnought now |
+|---|---|---|---|---|
+| 1 | 35 to 45 / 42 / 63 | 36 to 50 / 44 / 68 | 34 to 43 / 40 / 69 | 34 to 48 / 45 / 79 |
+| 4 | 38 to 46 / 44 / 81 | 38 to 53 / 55 / 78 | 36 to 44 / 42 / 81 | 36 to 50 / 47 / 92 |
+| 8 | 39 to 48 / 46 / 92 | 40 to 53 / 50 / 97 | 36 to 47 / 44 / 89 | 37 to 52 / 54 / 115 |
+| 12 | 39 to 49 / 48 / 97 | 41 to 53 / 49 / 90 | 37 to 48 / 46 / 80 | 39 to 52 / 53 / 116 |
+
+**Hull lost a minute by a pilot who never dodges**, by stage: the Carrier 120, 261, 342 (before 204, 262, 358); the Dreadnought
+47, 27, 100 (before 47, 413, 490), as its batteries are gone after the first: **it is much quieter from 65% on until PR 5
+brings its new attacks**. The limits (150 and 40, the mean of the three) hold. An ace still loses none.
+
+## PRs 4 and 5: the Dreadnought's hull and its fight
+
+PR 1 came in with them (it was held open so that no release has its quiet Dreadnought), and as much of PR 6 as this ship needs: what falls off it, its bow and
+its breaking in three. The design is `src/gen/warships/dreadnought.js`, the fight `src/sim/dreadnought.js`, the picture `src/render/warshipview.js`, the breaking `src/sim/breakup.js`.
+
+- **One design a form, read by both sides**: the sim's mounts, solids and break lines and the drawing come from the same numbers. The drawing is the
+  mockup's. *(My call)* Three boxes of the solid hull and the aft turret on the spine moved a little so that they fit what is drawn.
+- *(My call)* **A great gun lifts 75° and dips 45°.** A side warns only while one of its standing guns could reach you.
+- *(My call)* **Its shells meet at you.** Each barrel is laid on its own with the shell's flight counted in, so a pilot who holds the course is hit by most
+  of them, as §12 asks. From the first of the warning each is laid for its own turn to fire, so that at the stop it is still. It costs that pilot more than the trial's figures (below). One who turns at the stop is missed by all of them.
+- *(My call)* **It lies side-on to where you will be in five seconds.** Turning at 6° a second to where you are, it was side-on to a pilot who circles it
+  65% of the first two stages; now it is 87%.
+- *(My call)* **It asks for room by its own shape** (`course.js`, `wide` and `slow`): half its beam at the bow, middle and stern, and it turns slower where no way
+  has room. Two rules of every boss's course were wrong for a ship this long and are mended for all: a leg is looked at to its end, not 30 s on, and one whose end has slipped
+  inside the turning circle is given up rather than circled. It turns at 25 of speed, a third under its run.
+- *(My call)* **It measures 235 from its middle**, where the mockup's half length was 217: the bow tip is that far out.
+- *(My call)* **The beam's arc stays where it was laid as the bow swings** (`carryBeam`). The bow is 222 ahead of what the ship turns about, and its swing alone took the beam off
+  a pilot who did nothing.
+- *(My call)* **Missiles leave straight up out of their tubes and then curve to you.** The racks keep their clock back while they cannot see you, so the lids always glow their whole second.
+- *(My call)* **At a mark nothing flies off the Dreadnought but its own pieces**: the loose panels other bosses shed are left out. Its slabs and its bow drift off to be seen, not hit;
+  the three pieces it dies in are solid, as a few spheres each.
+- *(My call)* **Nothing says `SHUT` at its bow.** The beam's core is not seen until the bow falls; a shut rack is, as §8 has it.
+- **The Encounters show it once**, at its full form.
+- **The course tests ask less of this ship than of the old one**, as it turns at 6° a second by the design, where that turned at 10: 175° a minute round a pilot who is still (200; it flies 183 to 189), its nose
+  25° off you by the end of a seal (65), 20 of speed between lances (25), and 3 lances and one bearing down in 90 s (4 and 2). A leg it left before it was under way, to lie side-on, is not
+  held to a leg's speeds. The Carrier's are as they were.
+- **The timing pilot has ways of its own round this ship** (`bosstimekit.js`): it flies wider, off the nearest of the hull and not its middle, and takes a part for in sight a little sooner. Flown as at any other boss
+  it went aft of a ship so long, and the guns' deck hid the slabs from it. Every other boss is timed as before.
+- **Words** as §8. The model reads the form it flies at each sector (`bossSoak`); no curve band moved.
+
+**Seconds to kill** (ten full kits / half upgraded / stock, three seeds, the middle one). The limits are §10's and hold; the spread is 1.25 to 1.38.
+
+| Sector | Before | Now | The trial |
+|---|---|---|---|
+| 1 | 34 to 43 / 40 / 69 | 38 to 52 / 43 / 72 | 37 to 49 / 44 / 61 |
+| 4 | 36 to 44 / 42 / 81 | 53 to 70 / 61 / 109 | 50 to 73 / 59 / 146 |
+| 8 | 36 to 47 / 44 / 89 | 72 to 90 / 86 / 142 | 71 to 96 / 81 / 142 |
+| 12 | 37 to 48 / 46 / 80 | 73 to 97 / 85 / 141 | 69 to 93 / 87 / 171 |
+
+**Flown with their own hull, half of every hit landing** (five fights each): every full kit and the half upgraded ship win all five at 1, 4, 8 and 12. A stock ship wins 5, 2, 3 and 0
+(before, the half upgraded ship won 5, 5, 4 and 2, and a stock ship 2, 2, 2 and 0).
+
+**Hull lost a minute by a pilot who never dodges**, by stage and the mean of the three. An ace loses none at any sector.
+
+| Sector | Before | Now | The trial's mean |
+|---|---|---|---|
+| 1 | 47, 413, 490: 317 | 132, 845, 184: 387 | 119 |
+| 4 | not measured | 108, 881, 249: 413 | not measured |
+| 8 | 522 | 240, 1128, 434: 601 | 234 |
+| 12 | 610 | 338, 1294, 544: 725 | 288 |
+
+**It is the second stage that kills who does not move**: guns, turrets and missiles together, twice the old ship's worst. Kept, as the owner asked for it deadly and a pilot who
+dodges half of it wins with less trouble than before. `BOSS_PHASES`' `rest` in that stage (−1 s) is the number to raise if it is too much.
+
+**Frames**, High (Low), best of five, 1728 by 1000 at ratio 2, 5.5 (1.0) with nobody there:
+
+| View | The old hull | The new, whole | Its armour and bow gone, all of it burning |
+|---|---|---|---|
+| The whole ship | 5.6 (1.2) | 5.7 (1.3) | 6.0 (1.4) |
+| Filling the screen | 5.5 (1.1) | 5.3 (1.2) | 6.0 (1.5) |
+
+As first built it cost 9.0 whole and 10.5 burning. Almost all of that was the shader's loop over the wounds near a pixel, paid by a sound hull too; written out one by one, the same
+picture costs next to nothing, and the Arsenal's near view went from 8.3 to 5.9.
+
+**Its coming**: its shape is built in the kit's queue as the other kit bosses' are, from the moment it is said to be on its way (`wantBoss`'s moment, 4 s ahead), what it breaks into with it, and is
+drawn once very small before it is met. At sector 1 and then 8, in two sessions, no frame came late between the warning and three seconds after it arrived, and its death sorts nothing out.
+
+**Left**: the roll (PR 7); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
+
+## The broadside's flak shell, and the leviathan's wake
+
+- The broadside's last shell is the flak cannon's shell (the pool, look, burst, sound and ring mark the carrier's flak has), drawn
+  2.4 times the size. It is laid and flies as the other shells do (640 a second), bursts beside what it passes or where it
+  was laid, and does the ringfort's core's harm (11 times the damage scale, half that at the rim).
+- The later in the row it leaves, the wider it bursts: from 16 with a fuse of 6 (the bow gun alone) to the ringfort's 28 and
+  10 (1.2 s later or more). From 100 off with one gun left, a turn made as the barrels stop could not clear a wider one;
+  from a long row you have had longer to get clear.
+- Measured in the sim from 100 to 550 off: a turn of 90 degrees or a boost made as the barrels stop is clear. Flying on or
+  turning 10 degrees is hit at 250 to 350 on every row; turning 1.2 s late is hit on the shortest row, not the longer ones.
+- A gun fires three shells a broadside (it could fire a fourth when its first fell exactly on time), and nothing of its side
+  fires after the flak. A volley whose last guns lose you half way through, as the ship turns, has no flak shell.
+- A leviathan's cloud is drawn thinner (`src/render/cloud.js` `THIN`): 1.08 of its reach instead of 1.25, faint inside
+  with its edge marked, and fainter still over its head and coils. Where it hurts is unchanged; the ovarch's acid and
+  spore clouds look as before.
+- A danger card for a boss's charge goes when the boss that sent it dies.

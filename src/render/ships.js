@@ -8,7 +8,8 @@ import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS } from './asteroids.js';
-import { BROOD_CREATURES, CREATURES, creatureGeometry, creatureMaterial, gaitOf } from './creature.js';
+import { BROOD_CREATURES, CREATURES, animalHandle, creatureGeometry, creatureMaterial } from './creature.js';
+import { BLANCH } from './flesh.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { BURST } from '../sim/ovarch.js';
@@ -19,11 +20,10 @@ import { restOf } from '../sim/pivots.js';
 import { isKitPlan } from './kitbuild.js';
 import { buildPlayerShip } from './playership.js';
 import { partGeometries } from './partgeometry.js';
-import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
+import { GLOW_BOOST, HARD_GLOW, SEAL_GLOW } from './tells.js';
 
-export { partGeometries, FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE };
+export { partGeometries };
 
-const HEAT_COLOR = new THREE.Color(0xff3a1a); // an Ironmaw's furnace and stacks, a scavenger's maw
 /** The Bloom's veins (a skimmer's): a soft aqua glow of their own, whatever the ship's type colour. */
 export const VEIN_COLOR = 0x40ffd8;
 const VEIN_GLOW = 1.2;
@@ -34,8 +34,6 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
-const HARD_GLOW = new THREE.Color(1.5, 0.62, 0.16); // a boss's seams as its hull hardens: hot metal…
-const SEAL_GLOW = new THREE.Color(1.3, 1.7, 2.1);   // …and white-hot while it is sealed
 export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
 // A surface's required ground target's beacon: a soft glow on its top in the HUD's enemy colour (--danger), pulsing
 // slowly, so it stands out from scenery, props and its optional guards at a distance (the ground sites design, §1).
@@ -84,19 +82,16 @@ function rimPatch(shader) {
 	#ifdef USE_MAP
 		if ( uBrace.g > 0.0 ) totalEmissiveRadiance += uBrace * ( BRACE_FLUSH + 1.0 - smoothstep( 0.1, 0.6, texture2D( map, vMapUv, - 2.0 ).g ) );
 	#else
-		float blanch = saturate( uBrace.g );
-		diffuseColor.rgb = mix( diffuseColor.rgb, BLANCHED, blanch );
-		totalEmissiveRadiance = mix( totalEmissiveRadiance, BLANCHED * min( uBrace.g, 2.5 ) * 0.2, blanch );
+		${BLANCH}
 	#endif`)
     .replace('void main() {', `#define BRACE_FLUSH 0.06
-#define BLANCHED vec3( 0.75, 0.72, 0.66 )
 void main() {`);
 }
 
 // A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
 // luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
 // same for every paint, so a navy and a plum are lifted as far as an ivory.
-export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095 });
+export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, flesh: 0.095 });
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
 
@@ -123,8 +118,6 @@ function lightGround(materials, finish) {
   }
   return materials;
 }
-
-const LIT_KEYS = new Set(['glow', 'engine']); // the materials an engine's lit nozzle face is drawn in
 
 /**
  * A lit nozzle face dimmed with its ship's engines (see setEngines): `uNozzle` on the vertices marked `nozzle`, the
@@ -154,8 +147,7 @@ function paintedMaterial(finish, color, rim) {
     ? new THREE.MeshStandardMaterial({ color, emissive: color, ...FLESH })
     : new THREE.MeshStandardMaterial({ color, map: hullTexture(finish), bumpMap: hullTexture(finish), ...SURFACE[finish] });
   if (rim !== undefined) {
-    material.userData.rimBase = new THREE.Color(rim).multiplyScalar(RIM_STRENGTH);
-    material.userData.rim = { value: material.userData.rimBase.clone() };
+    material.userData.rim = { value: new THREE.Color(rim).multiplyScalar(RIM_STRENGTH) };
     material.userData.brace = { value: new THREE.Color(0, 0, 0) };
     material.onBeforeCompile = rimPatch;
   }
@@ -330,7 +322,7 @@ export function shipGeometries(plan) {
   };
   for (const part of plan.parts) {
     const geometries = partGeometries(part);
-    if (LIT_KEYS.has(part.material)) { // each vertex says whether it is a nozzle's face (see nozzlePatch)
+    if (part.material === 'glow') { // each vertex says whether it is a nozzle's face (see nozzlePatch)
       for (const g of geometries) g.setAttribute('nozzle', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(part.kind === 'nozzle' ? 1 : 0), 1));
     }
     (byMaterial[keyOf(part)] ??= []).push(...geometries);
@@ -343,8 +335,6 @@ export function shipGeometries(plan) {
   return out;
 }
 
-/** The colour a palette's engines burn: a side's own (see sidepaints.js), else its glow. */
-const engineColor = (palette) => palette.engine ?? palette.glow;
 const IDLE_FLAME = 1.2; // a ship's flame as it is built, before it is read (half way to its top speed's)
 
 /** The material of a flame burning `color`: added light, its vertex colours fading it to its tip. */
@@ -367,16 +357,12 @@ export function materialsFor(palette) {
     accent: painted(palette.accent),
     patch: painted(palette.patch ?? palette.body),
     chitin: painted(palette.horn ?? palette.accent), // a creature's hard parts: an ovarch's carapace, jaws and eggs
-    scrap: painted(palette.scrap ?? palette.body), // a rogue's bolted-on plates
-    mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(lamps)),
-    engine: nozzleMaterial(new THREE.Color(engineColor(palette)).multiplyScalar(GLOW_BOOST)), // a side's nozzles
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     membrane: membraneMaterial(palette.membrane ?? palette.body, palette.rim), // an ovarch's see-through skin
-    heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // an Ironmaw's furnace and stacks, a scavenger's maw
   };
 }
 
@@ -399,20 +385,20 @@ const CREATURE_VEIN = 0.95; // …and its veins, of their colour
 const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.role) && !plan.parts.some((p) => p.material === 'flesh');
 
 /**
- * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle; `far`: it may be small on
- * screen; `builder`: who built a raider whose plan does not say, a dropship's); an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
- * `userData.setElite`, and a `beacon` colour (see beaconColor) its beacon over its top, driven by
+ * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle, `mirrored` or not; `far`: it may be small on
+ * screen; `builder`: who built a raider whose plan does not say, a dropship's; `host`: the role of the boss that carries it; `seed`: whose wounds it has; an `elite` (or ace) wears wingtip strobes
+ * in `strobe`, see strobeColor), and with a `beacon` colour (see beaconColor) its beacon over its top, driven by
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder } = {}) {
-  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder }); // yours, a wingman's, a rival's or a raider's
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored, host, seed } = {}) {
+  if (isKitPlan(plan, host)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder, mirrored, host, seed }); // yours, a wingman's, a rival's, a raider's or a boss's
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
   const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
-  const lid = new THREE.Group(); // the hinged parts (a barbshell's upper valve), about the sideways axis through its hinge
+  const lid = new THREE.Group(); // the hinged parts (an ovarch's jaw), about the sideways axis through its hinge
   lid.name = 'lid';
   if (plan.hinge) lid.position.fromArray(plan.hinge);
   const sac = new THREE.Group(); // the swelling parts (an ovarch's egg sac and its veins), about the sac's centre
@@ -456,10 +442,9 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   const geometries = beast ? [] : Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
     const [material, on] = key.split('@');
     const mount = on?.match(/^(pivot|elev)(\d+)$/), k = mount ? Number(mount[2]) : -1;
-    // A group whose glow is its own, apart from the ship's: the sac's apart from the maw and eyes, a lit mount's
-    // muzzle (a ringfort's cannon) apart from the belt.
+    // A group whose glow is its own, apart from the ship's: the sac's, apart from the maw and eyes.
     const feed = on?.match(/feed\d+$/)?.[0];
-    const own = on === 'sac' ? on : feed ?? (k >= 0 && plan.pivots[k].lit ? `pivot${k}` : null);
+    const own = on === 'sac' ? on : feed;
     const lit = own && material === 'glow';
     if (lit && !materials[own]) {
       materials[own] = materials.glow.clone();
@@ -482,7 +467,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   for (const g of Object.values(groups)) if (g.children.length) group.add(g);
   const feeds = Array.from({ length: 4 }, (_, k) => materials[`feed${k}`]); // an ovarch's veins, by the gland that feeds them
 
-  const burn = new THREE.Color(engineColor(palette));
+  const burn = new THREE.Color(palette.glow);
   const engines = plan.engines.map((e) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture(), color: burn.clone().multiplyScalar(palette.glare),
@@ -498,18 +483,6 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     return { sprite, flame, size: flameBase(plan.radius, e[3]) };
   });
 
-  const strobes = elite ? [-1, 1].map((side) => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(strobe).multiplyScalar(GLOW_BOOST),
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
-    }));
-    sprite.name = 'strobe';
-    sprite.position.set(side * plan.radius * 0.9, 0, 0);
-    sprite.scale.setScalar(plan.radius * STROBE_SIZE);
-    sprite.visible = false;
-    group.add(sprite);
-    return sprite;
-  }) : [];
   let beacon = null;
   if (lit !== null) {
     beacon = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -521,7 +494,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     beacon.scale.setScalar(plan.radius * BEACON_SIZE);
     group.add(beacon);
   }
-  const rims = Object.values(materials).filter((m) => m.userData.rimBase);
+  const rims = Object.values(materials).filter((m) => m.userData.brace);
   const brace = new THREE.Color(0, 0, 0); // one for the whole hull
   for (const m of rims) m.userData.brace.value = brace;
 
@@ -534,7 +507,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
      */
     setEngines(length, steady = length) {
       const lit = Math.min(length, steady), wide = glowBase * glowSize(lit), bright = glowBright(lit);
-      materials.glow.userData.nozzle.value = materials.engine.userData.nozzle.value = nozzleBright(lit);
+      materials.glow.userData.nozzle.value = nozzleBright(lit);
       for (const { sprite, flame, size } of engines) {
         sprite.scale.setScalar(wide);
         sprite.material.opacity = bright;
@@ -544,25 +517,12 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
       materials.glow.color.setHex(palette.glow).multiplyScalar(lamps * (base + level * 2.4));
-      if (beast) beast.userData.creature.uShine.value.y = base + level * 2.4;
     },
-    /**
-     * A creature's movement (see creature.js): its beat's `phase` (radians), its wings' and tail's swing as a share of
-     * its gait's (`drive`), the `turn` it is in (-1 to 1), how hard it `flinch`es (0 to 1), how far down it a
-     * swallow has run (`gulp`, 0 to 1; below 0, none) and how far a shell is `open` (0 shut to 1).
-     */
-    setLife: beast && ((phase, drive, turn, flinch, gulp, open = 1) => {
-      const { uGait, uLife, uShape, uShine } = beast.userData.creature, gait = gaitOf(plan.role);
-      uGait.value.set(phase, gait.flap * drive, gait.wave * drive, gait.ripple);
-      uLife.value.set(turn, flinch, gulp, gait.root);
-      uShape.value.set(gait.pulse ?? 0, open, gait.shrink ?? 0, 0);
-      if (plan.role === 'mimic') uShine.value.y = 0.1 + 0.9 * open; // shut, its seams are dark
-    }),
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {
       head.rotation.y = angle;
     },
-    /** Swing the ship's lid (a barbshell's upper valve) `angle` open on its hinge: its front lifts. */
+    /** Swing the ship's lid (an ovarch's jaw) `angle` open on its hinge: its front lifts. */
     setLid(angle) {
       lid.rotation.x = angle;
     },
@@ -601,30 +561,6 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
       elev.rotation.x = pitch;
       slide.position.z = kick;
     },
-    /** Light a lit mount `k`'s muzzle (a ringfort's cannon's) at `level` (0: at rest, 1: about to fire). */
-    setPivotGlow(k, level) {
-      materials[`pivot${k}`]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.3 + level * 2.7));
-    },
-    /** The glow of what heats (an Ironmaw's furnace) at `level` (0: cold). */
-    setHeat(level) {
-      materials.heat.emissiveIntensity = level * 2;
-    },
-    /**
-     * An elite's tell at `time` (s): each strobe flashes STROBE_ON every STROBE_EVERY, the right half a beat after
-     * the left, and the rim pulses up to RIM_PULSE over its own; `flicker` (a nova ace's shield nearly down) makes the
-     * rim drop out instead.
-     */
-    setElite(time, flicker = false) {
-      const beat = ((time % STROBE_EVERY) + STROBE_EVERY) % STROBE_EVERY;
-      if (strobes.length) {
-        strobes[0].visible = beat < STROBE_ON;
-        strobes[1].visible = beat >= STROBE_EVERY / 2 && beat < STROBE_EVERY / 2 + STROBE_ON;
-      }
-      const k = flicker
-        ? (Math.sin(time * FLICKER_RATE * 2 * Math.PI) > 0 ? 1 + RIM_PULSE : FLICKER_LOW)
-        : 1 + RIM_PULSE * (0.5 + 0.5 * Math.sin(time * RIM_RATE * 2 * Math.PI));
-      for (const m of rims) m.userData.rim.value.copy(m.userData.rimBase).multiplyScalar(k);
-    },
     /**
      * A boss's hull bracing (see sim/staying.js): its seams glow at `level`, 0 (soft, as built) to 1 (nothing passes),
      * in HARD_GLOW, or `sealed` in SEAL_GLOW, `flash` times as bright as it seals; a skin blanches instead.
@@ -661,10 +597,10 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
         flame.geometry.dispose();
         flame.material.dispose();
       }
-      for (const s of strobes) s.material.dispose();
       beacon?.material.dispose();
     },
   };
+  if (beast) Object.assign(group.userData, animalHandle(beast, plan.role, { own, rim: palette.rim ?? 0, group }));
   group.userData.setEngines(IDLE_FLAME);
   return group;
 }

@@ -19,7 +19,6 @@ const PAD_PAINT_LIFT = 0.5;
 /** Each kind's colours: its body and its trim. */
 const PAINT = {
   ribcage: [0xd8ccb0, 0xc8bc9c], obelisks: [0x9a7a58, 0x7a5e44], rig: [0x4a3e36, 0x8a5a2e], platform: [0x7c8288, 0xa8502c],
-  arcology: [0x9aa2ac, 0x5aa8c8], swallowed: [0x4e2c5c, 0x2f6a4e], // flesh, and the growth's green
 };
 const UP = new THREE.Vector3(0, 1, 0);
 const v3 = (p) => new THREE.Vector3(...p);
@@ -47,13 +46,10 @@ function barParts(bar) {
 }
 
 /** The landmark (`sim.landmark`) as one geometry with position, normal and colour, in the world. */
-export function landmarkGeometry(landmark, look = null) {
-  if (landmark.wreck && !PAINT[landmark.kind]) return hulkGeometry(landmark.wreck); // a bare wreck
-  // A city's arcology wears its palette: its downtown glass and first accent.
-  const paints = landmark.kind === 'arcology' && look ? [look.clad.downtown[0], look.accents[0]] : PAINT[landmark.kind];
-  const colors = paints.map((hex) => new THREE.Color(hex));
+export function landmarkGeometry(landmark) {
+  if (landmark.wreck) return hulkGeometry(landmark.wreck);
+  const colors = PAINT[landmark.kind].map((hex) => new THREE.Color(hex));
   const parts = [
-    ...(landmark.wreck ? [hulkGeometry(landmark.wreck)] : []), // a wreck under growth (an alien world's)
     ...landmark.bars.flatMap((bar) => barParts(bar).map((geo) => paint(geo, colors[bar.trim]))),
     ...landmark.orbs.map((o) => paint(new THREE.IcosahedronGeometry(o.r, 1).translate(...o.c), colors[o.trim])),
     ...landmark.pads.flatMap((p) => [
@@ -70,20 +66,16 @@ export function landmarkGeometry(landmark, look = null) {
 /** The landmark of `sim` (on a surface) under `root`, a city's in `look`: `paint(look)` repaints it, `dispose()` takes it away and frees it. */
 export function createLandmark(sim, root, look = null) {
   if (sim.landmark.relic) {
-    const relic = createRelic(sim.landmark);
+    const relic = createRelic(sim.landmark, look ?? undefined);
     root.add(relic.object);
-    return { paint() {}, dispose() { root.remove(relic.object); relic.dispose(); } }; // only a city's is repainted
+    return { paint: relic.paint, dispose() { root.remove(relic.object); relic.dispose(); } };
   }
   const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-  const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark, look), material);
+  const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark), material);
   mesh.geometry.computeBoundingSphere();
   root.add(mesh);
   return {
-    paint(next) {
-      mesh.geometry.dispose();
-      mesh.geometry = landmarkGeometry(sim.landmark, next);
-      mesh.geometry.computeBoundingSphere();
-    },
+    paint() {}, // only a city's are repainted, and they are relics
     dispose() {
       root.remove(mesh);
       mesh.geometry.dispose();

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
+import { BOSS_PHASES, hullOf } from '../src/sim/boss.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
@@ -141,4 +142,17 @@ export function landed(ships) {
     for (const p of s.parts ?? []) p.arrival = 0;
   }
   return ships;
+}
+
+/** Hold `boss` in `phase` as its mark would leave it: what guarded the stages before gone (see boss.js BOSS_FORMS). */
+export function inPhase(boss, phase) {
+  boss.phase = phase;
+  for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) p.alive = false;
+  if (boss.plan.bared && phase === BOSS_PHASES[boss.role].length) boss.hull = hullOf({ boxes: boss.plan.bared });
+}
+
+/** Every frame of launch doors on `boss` stands open (an Arsenal's: shut, they are hull; see launchdoors.js), if it has any. Returns the boss. */
+export function openDoors(boss) {
+  for (const f of boss.ai.doors?.frames ?? []) f.age = 0;
+  return boss;
 }

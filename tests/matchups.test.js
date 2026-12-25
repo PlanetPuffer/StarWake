@@ -6,7 +6,8 @@ import { ROLE_STATS, WARD_FACTOR } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
 import { applyDamage, createDamageable } from '../src/sim/damage.js';
 import { statsFor } from '../src/sim/arsenal.js';
-import { BOSS_ARMOR } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_FORMS } from '../src/sim/boss.js';
+import { bossStats } from '../src/sim/stages.js';
 import { Vector3 } from 'three';
 import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
 
@@ -26,9 +27,9 @@ test('every weapon names its kind, and nothing else does', () => {
 test('every role has a class, and every breakable structure', () => {
   const want = {
     light: ['rival', 'dart', 'strafer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone', 'aegis', 'aegisring'],
-    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent', 'broadside', 'plate', 'ironmaw', 'capacitor', 'saw', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship'],
+    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets', 'plate', 'ironmaw', 'capacitor', 'saw', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship', 'lampgun'],
     creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland', 'skimmer', 'rider', 'husk', 'crawler', 'root'],
-    structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender', 'ringfort', 'ring', 'pylon', 'prism', 'shard', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'burner'],
+    structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender', 'ringfort', 'ring', 'pylon', 'prism', 'shard', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'burner', 'breech', 'recoilram'],
   };
   const named = Object.values(want).flat();
   assert.deepEqual([...named].sort(), Object.keys(ROLE_STATS).sort(), 'the table covers every role');
@@ -61,17 +62,20 @@ test("each kind's line says what it is strong and weak against", () => {
 });
 
 test('the starting loadout meets nothing below ×1 on a required target, a boss or its parts', () => {
-  const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node'];
+  const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'slab', 'rack', 'node'];
   for (const kind of [kindOf('pulse'), kindOf('seeker')]) {
     assert.ok(multiplier(kind, 'shield') >= 1, `${kind} vs shield`);
     for (const role of required) assert.ok(multiplier(kind, ROLE_STATS[role].class) >= 1, `${kind} vs ${role}`);
   }
 });
 
+/** The hull a guard has from its boss's form alone (see boss.js BOSS_FORMS). */
+const guardHull = (role) => Object.values(BOSS_FORMS).flat().find((f) => f.parts[role])?.parts[role].hull;
+
 test('the report: raw damage to kill each role, today and by kind, and the starter never needs more', (t) => {
-  const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node']);
+  const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'slab', 'rack', 'node']);
   const toKill = (role, kind) => {
-    const { shield, hull } = ROLE_STATS[role];
+    const { shield, hull = guardHull(role) } = bossStats(role, 1);
     return shield / multiplier(kind, 'shield') + hull / multiplier(kind, ROLE_STATS[role].class);
   };
   const lines = [`role        today  ${KINDS.map((k) => k.padStart(11)).join('')}`];

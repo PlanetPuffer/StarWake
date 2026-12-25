@@ -9,7 +9,7 @@
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's: drawn in turn, so a
 //                       busy machine slows them alike; build the other with `npm run build` in its own checkout
 //   --stage             instead of the built game, the page that stands the warships no run meets yet (warshipstage.js) and its scenes:
-//                       one whole, open and hurt beside today's Dreadnought
+//                       one whole, open and hurt beside the Dreadnought
 //   --shots dir         also save each scene's canvas as a PNG, with (for two builds) how far their pixels differ and an
 //                       image of the difference, ten times as bright; the PNGs are of the first quality given
 //   --turns N           (two builds) and N frames more, the fight going on and the ship thrown a new way round before

@@ -79,7 +79,8 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
   pair 2 from two; a named rookie, regular and veteran 0.92, 1.05 and 1.36. A pilot costs more than that alone would make them
   *(Owner, 2026-12-21)*: they fly a player's ship with a mind of their own, and may be asked for by name again.
   They cost the tier they **fly** at (a high rank lifts it), not the one they hold.
-- **Limits, not price, hold a rich pilot** *(Ruling)*: each order once a sector, three a sector over all your landings,
+- **Limits, not price, hold a rich pilot** *(Ruling)*: each order once a sector, three a sector over all your landings
+  (two in a battle since 2026-12-24: the cruisers design, "Two orders a battle"),
   never past the wing's four places (`MAX_WING`), and in a squadron sector an elite **or** a named pilot, not both
   (§4.2). With one place left, `Fighters` sells one at half price. The shuttle and the crews do not count.
 - **How they fly, chosen once** *(Proposal)*: `With me`, `Attack`, or, in a battle, `Cover the capital`. One switch
@@ -145,6 +146,7 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
   weak play loses as many.
 - **Economy**: buying freely at 1.5 bays a run (§5) costs about 2,300 of the 21,500 a run to sector 10 banks. A new
   check in `economykit.js`: the bombers and any two more cost at least half of what winning that battle's sector earns.
+  *(Retired by the owner, 2026-12-24: a battle takes two orders now, and that is the brake. The prices stand.)*
 - **The rival** *(Proposal)*: in a battle its capital already calls its ships home at 40% and refills its field. It buys
   nothing. A rival bomber flight would only cancel the one you paid for. In a squadron sector, which has no rival
   capital, §4.2 is the reply, and the news says `THE ENEMY ANSWERS`.
@@ -300,7 +302,7 @@ duels, a wing that waits for your first shot). Rulings, and what differs:
 | Strong | 12, 12; 0.89, 0.98 | the same | the same | the same | the same |
 
 All three sent to `Attack` or `Cover the capital`, nobody flying: 0.13 / 0.08 and 0.15 / 0.11. The band (mean at most
-0.25, no battle under 5.5 min, `tests/battleorders.test.js`) holds every way.
+0.25, no battle under 5.5 min, `tests/battleorders.test.js`, `battlepairs`, `battlethree`) holds every way.
 
 ### PR 3: named pilots and the shuttle (`hangar-pilots`)
 
@@ -313,7 +315,7 @@ Built as §9 item 3 (`squadron.js` `hiresFor`, `bayorders.js`, `src/sim/rescue.j
 - **Who may be asked is fixed as the run launches**: your side's roster, fit to fly, not flying with you. One picked who
   is recovering is not offered; one picked past your slots is.
 - **Hired is written as they lift off**, not as you pay: a pilot refunded inside the bay flew nothing and may be asked again.
-- **Three orders a sector** counts pilots; the shuttle and the crews are outside it. The elite or a pilot in a squadron sector, both
+- **The most orders** (three a sector; two in a battle since 2026-12-24) counts pilots; the shuttle and the crews are outside it. The elite or a pilot in a squadron sector, both
   in a battle, within the wing's four.
 - **The answer** takes a hired pilot as a mate in the card's next place, a veteran's larger waves among it.
 - **The field's room, for every ship you buy** (`bayorders.js` `answeredRoom`): each place bought brings one more to the field, and

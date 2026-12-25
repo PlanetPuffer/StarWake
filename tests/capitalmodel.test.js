@@ -52,9 +52,9 @@ test('improvements: the first on offer, the second and third once a war is won f
   const chosen = (id, level, over = {}) => capitalTab({ ...flying('hegemony', [], 12000, { [id]: level }), ...over }, id).chosen;
   const won = { warsWon: { hegemony: 1 } };
   for (const [id, first, second, third] of [
-    ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.', 'You launch at full speed with a full boost gauge.'],
+    ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a third.', 'You launch at full speed with a full boost gauge.'],
     ['defences', 'Two shield plates stand out beside it and stop enemy fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.', 'It throws flares that blow up missiles on their way in, four times a battle.'],
-    ['engines', 'Its guns, shields, bays and engines have a tenth more hit points in a battle.', 'It throws decoys that draw bombers off, three times a battle.', 'Small drones mend one broken gun or bay in each battle.'],
+    ['engines', 'Its guns, shields, bays and engines have a twentieth more hit points in a battle.', 'It throws decoys that draw bombers off, twice a battle.', 'Small drones mend one broken gun or bay in each battle.'],
     ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.', 'A small tug brings wrecks home for credits.'],
   ]) {
     assert.deepEqual([chosen(id, 0).line, chosen(id, 0).improve], [first, { price: 5000, afford: true, locked: false }]);
@@ -63,7 +63,7 @@ test('improvements: the first on offer, the second and third once a war is won f
     assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [third, 'Opens when you win a war for the Hegemony.', { price: 10000, afford: true, locked: true }]);
     assert.deepEqual([chosen(id, 3).line, chosen(id, 3).then, chosen(id, 3).improve], [third, `${first} ${second}`, null]);
   }
-  assert.deepEqual([TOUGHER, DECOY_THROWS, FLARE_THROWS], [0.1, 3, 4], 'the tenth, the three and the four they speak of');
+  assert.deepEqual([TOUGHER, DECOY_THROWS, FLARE_THROWS], [0.05, 2, 4], 'the twentieth, the two and the four they speak of');
   assert.equal(chosen('bays', 0, { credits: 4999 }).improve.afford, false);
   assert.deepEqual(capitalTab(flying('compact', [], 0, { bays: 1, engines: 2, decks: 3 }), null).parts.map((p) => [p.state, p.level]), [['Improved once', 1], ['Whole', 0], ['Improved twice', 2], ['Finished', 3]]);
 });

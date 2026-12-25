@@ -3,9 +3,11 @@
 // of (round bars and balls, for a wreck a space hulk, or the shapes of gen/relics.js), the spheres it is solid with, and
 // the legs it rests on.
 import { createRng } from '../core/rng.js';
+import { CITY_BLOCK } from './city.js';
 import { CHAIN_COVER, add, chainSteps, dist, normalize, scale } from './geom.js';
 import { HULK_SPACING, hulkSpheres } from './hulks.js';
 import { RELICS } from './relics.js';
+import { ON_STREETS } from './relicscity.js';
 import { SURFACE } from './terrain.js';
 
 /**
@@ -13,17 +15,17 @@ import { SURFACE } from './terrain.js';
  * live one: whatever plans a live one looks at `sim.landmark.kind` first.
  */
 export const LANDMARKS = Object.freeze({
-  rocky: ['wreck'], ice: ['ribcage'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig'], ocean: ['platform', 'warship', 'needles'], city: ['arcology'], alien: ['swallowed'],
+  rocky: ['wreck', 'dish', 'digger'], ice: ['ribcage', 'icebound', 'drill'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig', 'foundry', 'dam'], ocean: ['platform', 'warship', 'needles'], city: ['arcology', 'bowl', 'split'], alien: ['swallowed', 'shell', 'stalk'],
 });
-const WET = new Set(['rig', 'platform', 'warship', 'needles']); // these stand in the liquid, the rest on dry ground
+const WET = new Set(['rig', 'platform', 'warship', 'needles', 'foundry', 'dam']); // these stand in the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
 export const SITE_GAP = 55;  // …and this past every circle a site keeps clear (see gen/sites.js), room to fly between…
 const EDGE = SURFACE.half - 100; // …and inside the arena
-const TALL = { walker: [40, 90], warship: [90, 130] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds', and the rest's
+const TALL = { arcology: [360, 420], walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160], bowl: [130, 170] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds' (the arcology over every building), and the rest's
 const SHOAL = 18;          // the depth of water a broken warship lies best in
-const CANDIDATES = 48;     // spots tried, the best kept…
-const MAX_TRIES = 1000;    // …or more, until one fits
+const CANDIDATES = 48;     // spots compared, the best that fits taken…
+const MAX_TRIES = 1000;    // …or if none does, more tried until one fits
 const SINK = 6;            // a leg reaches this far under the floor
 const LEVEL_POINTS = 12;   // the ground a spot is judged on: its centre and two rings of this many
 const HELIPAD = 20;        // a platform's helipad's radius…
@@ -45,7 +47,7 @@ export function barSpheres({ a, b, r0, r1 }) {
  * { kind, x, z, height, reach, bars, orbs, pads, wreck, spheres, legs }. It is built of `bars` ({ a, b, r0, r1, trim })
  * and `orbs` ({ c, r, trim }), or is a `wreck` (a hulk, { seed, pieces }, as planHulks makes); `pads` ({ c, r, trim },
  * a platform's helipad) are flat discs drawn on it but not solid, too thin for spheres to fit; one drawn with the ship
- * kit has `relic` ({ pieces, stacks }, see gen/relics.js; else null) in place of bars; `spheres` are what it
+ * kit has `relic` ({ pieces, stacks, flow }, see gen/relics.js; else null) in place of bars; `spheres` are what it
  * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
  * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
  * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (one in
@@ -68,20 +70,37 @@ function kindsFor(biome, seed) {
 
 function place(kind, terrain, seed, { start, sites, clear }) {
   const wet = WET.has(kind), r = createRng(seed).fork('landmark');
-  let best = null;
-  for (let i = 0; i < MAX_TRIES && (i < CANDIDATES || !best); i++) {
+  const spot = () => {
     const angle = r.range(0, Math.PI * 2), d = r.range(RING[0], RING[1]), yaw = r.range(0, Math.PI * 2), build = r.int(0, 0x7fffffff);
     const x = start.x + Math.cos(angle) * d, z = start.z + Math.sin(angle) * d;
-    if ((terrain.liquidAt(x, z) !== null) !== wet) continue;
-    const landmark = assemble(kind, terrain, x, z, yaw, createRng(build));
-    if (!landmark || !fits(landmark, start, sites, clear)) continue;
-    const score = judge(terrain, landmark, wet);
-    if (!best || score < best.score) best = { score, landmark };
+    if (ON_STREETS[kind]) return onStreets(kind, terrain, start, { x, z, yaw, build });
+    return (terrain.liquidAt(x, z) !== null) === wet ? assemble(kind, terrain, x, z, yaw, createRng(build)) : null;
+  };
+  const standsAt = (built) => { const landmark = built.finish(); return fits(landmark, start, sites, clear) ? landmark : null; };
+  // The best spots first, by their ground alone: laying out the solids is most of the work, so only those that come up are laid.
+  const tried = Array.from({ length: CANDIDATES }, spot).filter(Boolean);
+  for (const built of tried) built.score ??= judge(terrain, { kind, x: built.x, z: built.z, reach: built.about ?? built.finish().reach }, wet);
+  for (const built of tried.sort((a, b) => a.score - b.score)) {
+    const landmark = standsAt(built);
+    if (landmark) return landmark;
   }
-  return best?.landmark ?? null;
+  for (let i = CANDIDATES; i < MAX_TRIES; i++) {
+    const built = spot(), landmark = built && standsAt(built);
+    if (landmark) return landmark;
+  }
+  return null;
 }
 
-/** The landmark of `kind` built at (x, z) facing `yaw`, or null where it cannot stand. */
+/** As `assemble`, for one that keeps to a city's streets: moved to the crossing or the middle of the block nearest `x`, `z`, square to them; null where that is out of the ring. */
+function onStreets(kind, terrain, start, { x, z, yaw, build }) {
+  const half = ON_STREETS[kind] === 'block' ? CITY_BLOCK / 2 : 0, near = (v) => Math.round((v - half) / CITY_BLOCK) * CITY_BLOCK + half, [px, pz] = [near(x), near(z)], d = Math.hypot(px - start.x, pz - start.z);
+  return d < RING[0] || d > RING[1] ? null : assemble(kind, terrain, px, pz, (Math.round((yaw / Math.PI) * 2) * Math.PI) / 2, createRng(build));
+}
+
+/**
+ * The landmark of `kind` built at (x, z) facing `yaw`, or null where it cannot stand: `{ x, z, score, about, finish }`, `finish()`
+ * the whole of it with its solids (see planLandmark), `score` and `about` a relic's own (see gen/relics.js) or undefined.
+ */
 function assemble(kind, terrain, x, z, yaw, r) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   // Its frame: u along its yaw, v across, y the world's height.
@@ -91,8 +110,6 @@ function assemble(kind, terrain, x, z, yaw, r) {
     face: (turn) => turn.map((_, i) => turn[0].map((_, j) => [c * turn[0][j] - s * turn[2][j], turn[1][j], s * turn[0][j] + c * turn[2][j]][i])), // a turn in its frame, in the world
     floor: (u, v) => { const [px, , pz] = P(u, 0, v); return terrain.heightAt(px, pz); },
     ground: terrain.surfaceAt(x, z),
-    terrainAt: (px, pz) => terrain.heightAt(px, pz), // the floor under a world point
-    across: [-s, c], // the horizontal way across its yaw, [x, z]
     leg: (u, v) => { const [px, , pz] = P(u, 0, v); return { x: px, z: pz }; },
     // Whether a piece lying from a to b, `radius` round, rests on the ground all along: never more than its radius of
     // air under it (else it bridges a hollow, a canyon or a trough, as if it floated).
@@ -103,12 +120,18 @@ function assemble(kind, terrain, x, z, yaw, r) {
   };
   const built = (BUILD[kind] ?? RELICS[kind])(r, frame);
   if (!built) return null;
-  const { bars = [], orbs = [], pads = [], wreck = null, legs, pieces, stacks = [], rods = [], balls = [] } = built;
-  const buried = ({ pos: [px, py, pz], radius }) => py + radius < terrain.heightAt(px, pz) - radius; // under the ground, out of all reach
-  const spheres = [...bars.flatMap(barSpheres), ...rods.flatMap(barSpheres), ...balls.filter((b) => !buried(b)), ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
-  const top = Math.max(...spheres.map((q) => q.pos[1] + q.radius));
-  const reach = Math.max(...spheres.map((q) => Math.hypot(q.pos[0] - x, q.pos[2] - z) + q.radius));
-  return { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, relic: pieces ? { pieces, stacks } : null, spheres, legs };
+  const { bars = [], orbs = [], pads = [], wreck = null, legs, pieces, stacks = [], flow = null, lay, score, about } = built;
+  let whole = null;
+  const finish = () => {
+    if (whole) return whole;
+    const { rods = [], balls = [] } = lay?.() ?? {};
+    const spheres = [...bars.flatMap(barSpheres), ...rods.flatMap(barSpheres), ...balls, ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
+    const top = Math.max(...spheres.map((q) => q.pos[1] + q.radius));
+    const reach = Math.max(...spheres.map((q) => Math.hypot(q.pos[0] - x, q.pos[2] - z) + q.radius));
+    whole = { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, relic: pieces ? { pieces, stacks, flow } : null, spheres, legs };
+    return whole;
+  };
+  return { x, z, score, about, finish };
 }
 
 /** Whether `landmark` is tall enough, inside the arena and clear of the start, every site and every circle of `clear`. */
@@ -146,36 +169,6 @@ const steps = (from, to, count) => Array.from({ length: count + 1 }, (_, i) => f
 
 const BUILD = {
   /**
-   * A city's arcology: a tall tower in three stepped tiers, its foot sunk under the lowest ground round it, a ring
-   * round its middle tier on four spokes, and an antenna crown of four masts leaning in to a spire.
-   */
-  arcology(r, { P, floor, ground, leg }) {
-    const radii = [r.range(40, 48), r.range(30, 36), r.range(20, 25)], tall = [r.range(70, 90), r.range(55, 70), r.range(40, 55)];
-    let low = floor(0, 0);
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; low = Math.min(low, floor(Math.cos(a) * radii[0], Math.sin(a) * radii[0])); }
-    const bars = [];
-    let y = ground;
-    radii.forEach((radius, k) => {
-      bars.push(bar(P(0, k === 0 ? low - SINK : y, 0), P(0, y + tall[k], 0), radius, radius, k % 2));
-      y += tall[k];
-    });
-    const mid = ground + tall[0] + tall[1] / 2, ring = radii[1] + 28;
-    const around = steps(0, Math.PI * 2, 12).map((a) => P(Math.cos(a) * ring, mid, Math.sin(a) * ring));
-    bars.push(...path(around, 4, 4, 1));
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + Math.PI / 12;
-      bars.push(bar(P(Math.cos(a) * radii[1] * 0.8, mid, Math.sin(a) * radii[1] * 0.8), P(Math.cos(a) * ring, mid, Math.sin(a) * ring), 3, 3, 1));
-    }
-    const apex = P(0, y + r.range(30, 40), 0), tip = add(apex, [0, r.range(20, 30), 0]);
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2;
-      bars.push(bar(P(Math.cos(a) * radii[2] * 0.7, y, Math.sin(a) * radii[2] * 0.7), apex, 2.2, 1.6, 1));
-    }
-    bars.push(bar(apex, tip, 1.6, 1.2, 1));
-    return { bars, orbs: [{ c: tip, r: 3, trim: 1 }], legs: [leg(0, 0)] };
-  },
-
-  /**
    * A crashed capital ship: one hulk piece rising from its bow, buried in the ground, and sometimes its stern,
    * broken off, lying beside it.
    */
@@ -204,34 +197,6 @@ const BUILD = {
       }
     }
     return { wreck: { seed: r.int(0, 0x7fffffff), pieces }, legs };
-  },
-
-  /**
-   * A crashed capital ship the living ground is swallowing (an alien world's): the wreck as any crashed one, a mound
-   * of flesh closing over its buried bow, and tendrils of growth arching over its hull from the ground either side.
-   */
-  swallowed(r, frame) {
-    const { wreck, legs } = BUILD.wreck(r, frame);
-    const [bow] = wreck.pieces, { radius, centers } = bow;
-    const [bx, by, bz] = centers[0], mound = radius * r.range(1.25, 1.5);
-    const orbs = [{ c: [bx, frame.terrainAt(bx, bz) - mound * 0.55, bz], r: mound, trim: 0 }];
-    const side = frame.across, bars = [];
-    const count = r.int(4, 6);
-    for (let k = 0; k < count; k++) {
-      // Over a centre along the hull still clear of the ground, out to either side past its hull, and down into the ground.
-      const c = centers[Math.min(centers.length - 1, 1 + Math.floor(((k + r.next()) / count) * (centers.length - 1)))];
-      const out = radius * r.range(1.15, 1.35), thick = r.range(3, 5);
-      const arc = steps(0, Math.PI, 8).map((a) => {
-        const x = c[0] + side[0] * Math.cos(a) * out, z = c[2] + side[1] * Math.cos(a) * out;
-        return [x, Math.max(c[1] + Math.sin(a) * out, frame.terrainAt(x, z)), z];
-      });
-      for (const end of [arc[0], arc[arc.length - 1]]) {
-        end[1] = frame.terrainAt(end[0], end[2]) - SINK;
-        legs.push({ x: end[0], z: end[2] });
-      }
-      bars.push(...path(arc, thick, thick * 0.7, 1));
-    }
-    return { wreck, bars, orbs, legs };
   },
 
   /** A giant creature's ribcage: a spine arched along the ground, paired ribs curving down from it, its skull. */

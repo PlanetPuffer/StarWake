@@ -137,6 +137,16 @@ export function layLast(cap, foe, marks) {
 }
 
 /**
+ * One shot from the point `from` at `foe`, laid now to leave `at` seconds from now (a cruiser's great gun: see cruiser.js):
+ * a volley of one, straight at the point of its centreline `along` from its middle, stopping where it first meets the hull.
+ */
+export function layShot(from, foe, { at, along = 0 }) {
+  const mark = ahead(foe, at + from.distanceTo(foe.flight.position) / SHELL_SPEED, _mark), to = hullPoint(mark, _aim.set(0, 0, along), new Vector3());
+  to.lerpVectors(from, to, shipHit(mark, from, to, 0, 1) ?? 1);
+  return volleyOf(foe, [{ gun: -1, from: from.clone(), mid: from.clone().lerp(to, 0.5), to, local: toLocal(mark, to, new Vector3()), at, travel: from.distanceTo(to) / SHELL_SPEED, state: 'laid', damage: 0 }]);
+}
+
+/**
  * `cap`'s volley `dt` on: each shell leaves its gun as its time comes (`shellAway`), the first with the `broadside`
  * event, for `damage` in all shared among those of the volley, and `land(shell)` is called as each lands. A battery whose
  * section fell before that first shell never fires (its lane goes dark), unless that is all of them; from then on they

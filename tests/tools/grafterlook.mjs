@@ -1,5 +1,5 @@
 // The Grafter on one sheet, drawn headless on the GPU with the game's own light and sky: from three sides bare and with
-// three stolen guns, its bow open, hurt, with each kind of primary and secondary, and each stolen gun near. Look at it
+// three and with four stolen guns, its bow open, hurt, with each kind of primary and secondary, and each stolen gun near. Look at it
 // after a change to gen/shipkit/grafter.js or the kit; `npm run shot -- grafter` shows it in the game.
 //
 //   node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]
@@ -48,19 +48,20 @@ window.sheet = (which) => {
   const kit = (primary = 'pulse', secondaries = ['seeker'], modules = ['drone']) => ({ primary: at(primary), secondarySlots: secondaries.length, secondaries: secondaries.map(at), shield: at('bulwark'), moduleSlots: modules.length, modules: modules.map(at) });
   const EYES = { chase: [0, 5, 13], side: [14, 2, 0], front: [-7, 4, -13], above: [5, 13, 6], under: [6, -9, -9], left: [-13, 5, 5] };
   const three = [['repeater', 'compact'], ['cannon', 'hegemony'], ['lance', 'hegemony']];
+  const four = [...three, ['launcher', 'compact']];
   const all = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
   const tiles = which === 'views' ? [
     ...['chase', 'side', 'front'].map((eye) => ({ label: eye, eye })), ...['chase', 'side', 'front'].map((eye) => ({ label: eye + ', three stolen', eye, guns: three })),
-    { label: 'above, three', eye: 'above', guns: three }, { label: 'left, launcher', eye: 'left', guns: [['launcher', 'hegemony'], ['launcher', 'compact'], ['repeater', 'compact']] },
+    ...['chase', 'side', 'above'].map((eye) => ({ label: eye + ', four stolen', eye, guns: four })), { label: 'above, three', eye: 'above', guns: three }, { label: 'left, launcher', eye: 'left', guns: [['launcher', 'hegemony'], ['launcher', 'compact'], ['repeater', 'compact']] },
     { label: 'under', eye: 'under', kit: kit('pulse', ['seeker', 'mines']) }, { label: 'bow open', eye: 'front', act: 1 }, { label: 'hurt', eye: 'chase', hurt: 1 }, { label: 'hurt, above', eye: 'above', hurt: 1 },
   ] : which === 'guns' ? STOLEN_KINDS.flatMap((kind) => ['chase', 'side', 'front'].map((eye) => ({ label: kind + ', ' + eye, eye, near: true, guns: [null, null, [kind, kind === 'lance' ? 'compact' : 'hegemony']] })))
     : [...all('primary').flatMap((id) => [{ label: id, eye: 'front', kit: kit(id) }]), ...all('secondary').flatMap((id) => [{ label: id, eye: 'chase', kit: kit('pulse', [id, id]) }, { label: id + ', under', eye: 'under', kit: kit('pulse', [id, id]) }]), { label: 'empty slots', eye: 'under', kit: kit('pulse', [null, null], [null, null]) }];
   const sheet = document.createElement('canvas'), g = sheet.getContext('2d');
   sheet.width = W * COLS;
   sheet.height = H * Math.ceil(tiles.length / COLS);
-  const ship = shipStats({ ...startingProgress(5), side: 'bloom', ship: 'grafter', fleet: { grafter: { tracks: {}, secondarySlots: 2, moduleSlots: 2 } } }, 'grafter');
+  const flown = (perks) => shipStats({ ...startingProgress(5), side: 'bloom', ship: 'grafter', fleet: { grafter: { tracks: {}, secondarySlots: 2, moduleSlots: 2 } }, mastery: { grafter: { points: 60, perks } } }, 'grafter');
   tiles.forEach((tile, i) => {
-    const { plan, palette } = playerLook(ship, tile.kit ?? kit());
+    const { plan, palette } = playerLook(flown(tile.guns?.length > 3 ? ['a', 'a', 'a'] : []), tile.kit ?? kit());
     const mesh = buildShipMesh(plan, palette);
     for (let k = 0; k < 120; k++) mesh.userData.fly(1 / 30, { speed: 0.6, act: tile.act ?? 0, hurt: tile.hurt ?? 0 });
     mesh.userData.setEngines(3);
@@ -70,7 +71,7 @@ window.sheet = (which) => {
       gun.object.position.fromArray(spec.at);
       gun.object.quaternion.copy(restOf(spec));
       gun.object.scale.setScalar(gun.size);
-      gun.pose([0.5, -0.35, 0.1][k], 0.12, 0);
+      gun.pose([0.5, -0.35, 0.1, -0.15][k], 0.12, 0);
       mesh.add(gun.object);
     });
     scene.add(mesh);

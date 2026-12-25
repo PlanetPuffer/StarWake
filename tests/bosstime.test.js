@@ -1,6 +1,6 @@
 // How long a boss lasts (the boss presence design, §3 and §5): flown in the sim by the survey's scripted pilot
 // (bosstimekit.js), the quicker of straight at the hull and guards first, at the first sector of 1, 4, 8 and 12 each
-// boss can come at and at 12. The tool tests/tools/bossfights.mjs prints the same table over three seeds.
+// boss can come at and at 12 (a Dreadnought's fight grows with the sector: at all of them). The tool tests/tools/bossfights.mjs prints the same table over three seeds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOADOUTS, SURVEY_FROM, loadFights, spreadOf } from './bosstimekit.js';
@@ -13,26 +13,35 @@ const BOSS_CEILING = 60;
 const SPREAD = 1.2;
 /** A boss whose own shape spreads the loadouts wider than the band, so its limits are its own (§3, "Where it lands"). */
 const OWN = { leviathan: [28, 62] };
+/** A fight that grows (the warship bosses design, §10, approved 2026-12-24): its band from each sector on. */
+const GROWS = { dreadnought: [[1, 30, 60], [4, 45, 80], [8, 60, 110]] };
+const bandOf = (role, sector) => GROWS[role]?.findLast(([at]) => sector >= at).slice(1) ?? OWN[role] ?? [BOSS_FLOOR, BOSS_CEILING];
+/** Of the ten full kits, this many at least must find its guards first the quicker way, in a fight that grows. */
+const GUARDS_FIRST = 8;
 /** The most a stock ship may take: at sector 1, and at a boss first met later; the leviathan's own. */
 const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { leviathan: 210 };
 /** Fights that turn on when a ring's gap or a coil's pass comes round are the median of this many seeds; the rest, one. */
 const SEEDS = { ringfort: 3, leviathan: 3 };
 
 const { quickest } = await loadFights((path) => import(`../src/${path}`));
-const lasts = (role, name, sector) => {
-  const times = Array.from({ length: SEEDS[role] ?? 1 }, (_, k) => quickest(role, name, { sector, seed: k + 1 }).time).sort((a, b) => a - b);
-  return times[times.length >> 1];
+/** The middle one of its fights, by time. */
+const fought = (role, name, sector) => {
+  const fights = Array.from({ length: SEEDS[role] ?? 1 }, (_, k) => quickest(role, name, { sector, seed: k + 1 })).sort((a, b) => a.time - b.time);
+  return fights[fights.length >> 1];
 };
+const lasts = (role, name, sector) => fought(role, name, sector).time;
 
 for (const [role, from] of Object.entries(SURVEY_FROM)) {
   test(`the ${role} lasts every fully upgraded loadout its band, the poorest longer than the best, and a stock ship its limit`, (t) => {
-    const [floor, ceiling] = OWN[role] ?? [BOSS_FLOOR, BOSS_CEILING];
-    for (const sector of [from, 12]) {
-      const times = Object.keys(LOADOUTS).map((name) => [name, lasts(role, name, sector)]);
+    for (const sector of GROWS[role] ? [1, 4, 8, 12] : [from, 12]) {
+      const [floor, ceiling] = bandOf(role, sector), fights = Object.keys(LOADOUTS).map((name) => [name, fought(role, name, sector)]);
+      const times = fights.map(([name, { time }]) => [name, time]);
       t.diagnostic(`sector ${sector}: ${times.map(([name, s]) => `${name} ${s.toFixed(1)}`).join(', ')}`);
       for (const [name, s] of times) assert.ok(s >= floor && s <= ceiling, `sector ${sector}, ${name}: ${s.toFixed(1)} s, not ${floor} to ${ceiling}`);
       const spread = spreadOf(times.map(([, s]) => s));
       assert.ok(spread >= SPREAD, `sector ${sector}: the poorest only ×${spread.toFixed(2)} the best`);
+      const first = fights.filter(([, f]) => f.way === 'guards').length;
+      if (GROWS[role]) assert.ok(first >= GUARDS_FIRST, `sector ${sector}: its guards first is the quicker way for ${first} of ${fights.length}`);
     }
     const stock = lasts(role, 'stock', from), most = STOCK_OWN[role] ?? (from === 1 ? STOCK_FIRST : STOCK_LATER);
     t.diagnostic(`stock at sector ${from}: ${stock.toFixed(1)}`);

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { createSlugTrails } from './slugtrails.js';
 import { createCarbineBeam } from './carbinebeam.js';
 import { createFins } from './needlefins.js';
-import { gaitOf } from './creature.js';
+import { beatOf } from './creature.js';
 import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
@@ -16,16 +16,17 @@ import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { raidersAhead } from './raidersahead.js';
 import { raiderTell } from './raidertells.js';
-import { buildSlices, pending, wantPilot, wantRaiders } from './kitbuild.js';
+import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
+import { createWarshipViews, isWarship, onWarship, warshipPart } from './warshipview.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
-import { mawOf, phaseOf } from '../sim/boss.js';
+import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
+import { mawOf } from '../sim/boss.js';
 import { hardness } from '../sim/staying.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -56,6 +57,7 @@ const SEAL_FLASH = 0.6; // s a boss's seams flare for as its hull seals…
 const SEAL_FLARE = 2;   // …this many times over their sealed glow at first
 const SEAL_REACH = 0.5; // …under a flash of light sized for a ship this share of its radius
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
+const MARKED_FLAK = new Set(['carrier', 'broadside']); // whose flak shells burst inside a ring drawn for them (see ordnance.js)
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
 const MAW_GAPE = 0.6; // an ovarch's lower jaw drops this far (radians) as it gapes
@@ -66,12 +68,13 @@ const HIVE_TELL = 1;   // a hive's pores swell over the last second before it se
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
 const DISC_SURGE = 2;   // …and this many times faster again at the peak of a surge
+const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
+const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
-const JAW_OPEN = 0.5;  // an Ironmaw's upper jaw swings this far open through its jaws' tell (radians)
-const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
+const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -126,9 +129,8 @@ export const hoardSwell = (ship) => 1 + (HOARD_SWELL * ship.ai.hoard.length) / R
 export const mawHeat = (ship, t) => 0.35 + CHEW_HEAT * Math.min(CHEW_TOP, ship.ai.chewed) + SPIT_FLARE * spitTell(ship) + 0.06 * Math.sin(t * 7);
 
 /**
- * How lit a saw ring's hub is at time `t` (the Ironmaw's, a buzzsaw's): dark while it is stopped (jammed or stunned),
- * blazing while its host comes for you with it (a buzzsaw revving, dashing or grinding: see sawRevs), else glowing as
- * it spins.
+ * How lit a buzzsaw's saw is at time `t`: dark while it is stopped (stunned), blazing while its host comes for you with
+ * it (revving, dashing or grinding: see sawRevs), else glowing as it spins.
  */
 export function sawGlow(ship, t) {
   if (ship.stun > 0) return 0.05;
@@ -161,15 +163,15 @@ const LOOKS = {
     mesh.userData.setGlow(charge * (0.6 + 0.4 * Math.sin(t * (8 + charge * 20))));
   },
   jelly(ship, mesh, t) {
-    const beat = Math.sin(t * 2.6);
-    mesh.scale.set(1 + 0.07 * beat, 1 + 0.07 * beat, 1 - 0.09 * beat);
-    mesh.userData.setGlow(Math.max(0, 1 - ship.ai.timer / JELLY_TELL) + 0.15 * (1 + beat));
+    const tell = Math.max(0, 1 - ship.ai.timer / JELLY_TELL); // its bell swells and lights before it bursts
+    mesh.userData.setSwell(JELLY_SWELL * tell);
+    mesh.userData.setGlow(tell + 0.05 * (1 + Math.sin(t * 2.6)));
   },
   leech(ship, mesh, t) {
-    mesh.userData.setGlow(ship.latch ? 0.5 + 0.5 * Math.sin(t * 14) : 0.2 + 0.1 * Math.sin(t * 4));
+    mesh.userData.setGlow(ship.latch ? 0.5 + 0.5 * Math.sin(t * 14) : 0.05 + 0.05 * Math.sin(t * 4));
   },
   rider(ship, mesh, t) { // a slow, deep throb while it holds a ship, unlike a leech's quick flicker
-    mesh.userData.setGlow(ship.latch ? 0.6 + 0.4 * Math.sin(t * 5) : 0.25 + 0.1 * Math.sin(t * 3));
+    mesh.userData.setGlow(ship.latch ? 0.6 + 0.4 * Math.sin(t * 5) : 0.05 + 0.05 * Math.sin(t * 3));
   },
   husk(ship, mesh, t) { // the Bloom's growth on a wreck swells as it creeps over it, its veins beating faster as it nears rising
     const creep = ship.ai.creep, from = ship.claim.hulk ? HUSK_ON_HULK : HUSK_FROM;
@@ -181,29 +183,20 @@ const LOOKS = {
   },
   leviathan(ship, mesh, t) {
     const tell = lungeTell(ship.ai);
-    if (tell > 0) mesh.userData.setGlow(0.4 + 2.6 * tell); // its jaws light through its tell, and burn through the strike
-    else mesh.userData.setGlow(ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.3 + 0.1 * Math.sin(t * 2));
+    mesh.userData.setLid(MAW_OPEN * tell); // its jaws part and light through its tell, and stay so through the strike
+    mesh.userData.setGlow(tell > 0 ? 0.3 + 0.9 * tell : ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.1 + 0.1 * Math.sin(t * 2));
   },
   coil(ship, mesh, t) {
     dimmed(mesh, ship, 0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
   },
-  broadside(ship, mesh, t) { // its eye flares over the last VOLLEY_TELL before each volley, and through it
-    const { volley, timer, sees } = ship.ai;
-    mesh.userData.setGlow(volley > 0 ? 1 : sees && timer < VOLLEY_TELL ? 0.6 + 0.3 * Math.sin(t * 24) : 0.2);
-  },
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
-  ringfort(ship, mesh, t) { // its belt hums, flaring over the last FORT_TELL before each pulse and (in the phase that sows) each shell
-    const { timer, pulse, cap } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
-    mesh.userData.setGlow(pulse < FORT_TELL || (sows && timer < FORT_TELL) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.3 + 0.1 * Math.sin(t * 1.5));
-    ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === cap ? cannonGlow(ship) : 0)); // the firing cap's muzzle lights before its shell
-  },
-  ring(ship, mesh, t) {
-    mesh.userData.setGlow(0.45 + 0.1 * Math.sin(t * 2)); // the lit three quarters' strips; its gap stays dark
+  ringfort(ship, mesh) { // the firing cap's lit collar runs up its barrel before its shell goes (its belt's shutters: raidertells.js)
+    ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === ship.ai.cap ? cannonGlow(ship) : 0));
   },
   pylon(ship, mesh, t) {
-    mesh.userData.setGlow(0.6 + 0.3 * Math.sin(t * 7)); // its emitter, flickering with its beam to the core
+    mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 7)); // its lamp, flickering with its beam to the core
   },
   maelstrom(ship, mesh, t) { // its disc whirls round its core, spinning up as its pull surges, and its rings and eyes brighten (the tell)
     const ud = mesh.userData, surge = surgeShare(ship.well);
@@ -227,12 +220,10 @@ const LOOKS = {
       k++;
     }
   },
-  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, its maw blazes as its jaws open and flares through its spit's tell; its rail's muzzle gathers through the charge and blazes through the lock
-    const { dmg, ai } = ship, lock = ai.charge.mode === 'lock', open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
-    mesh.userData.setLid(open * JAW_OPEN);
-    mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.35 + 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
-    mesh.userData.setGlow(lock ? 0.8 + 0.2 * Math.sin(t * 30) : 0.25);
-    mesh.userData.setPivotGlow(0, lock ? 1 : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
+  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its jaws open and through its spit's tell; its rail and brow light through the charge and blaze through the lock
+    const { dmg, ai } = ship, open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
+    mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
+    mesh.userData.setGlow(ai.charge.mode === 'lock' ? 0.8 + 0.2 * Math.sin(t * 30) : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
   },
   capacitor(ship, mesh, t) {
     mesh.userData.setGlow(bankLit(ship) ? 0.9 + 0.1 * Math.sin(t * 18) : 0.06); // lit in its turn as the rail charges
@@ -243,7 +234,10 @@ const LOOKS = {
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
   },
-  saw: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
+  saw(ship, mesh, t) { // its wheel's lamps, all but out while it is stopped (jammed or stunned)
+    if (ship.stun > 0) mesh.userData.setGlow(0, 0);
+    else mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 9));
+  },
   buzzblade: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
   buzzsaw: (ship, mesh, t) => mesh.userData.setGlow(sawRevs(ship) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35), // its eye burns as it comes for you
   gear(ship, mesh, t) { // its hub sparks while it is jammed
@@ -265,7 +259,7 @@ const LOOKS = {
   barbshell(ship, mesh, t) {
     const open = shellOpen(ship);
     mesh.userData.setLid(open * LID_OPEN); // its upper valve swings up on its hinge…
-    mesh.userData.setGlow(ship.ai.mode === 'tell' ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35 * open, 0.1); // …glowing within as it opens
+    mesh.userData.setGlow(ship.ai.mode === 'tell' ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35 * open); // …glowing within as it opens
   },
   generator(ship, mesh, t) {
     mesh.userData.setGlow(0.15 + 0.15 * Math.sin(t * 2.2)); // the core's slow pulse
@@ -333,7 +327,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
   const dt = Math.max(0, now - life.at);
   life.at = now;
   const pace = Math.min(2, ship.flight.velocity.length() / CRUISE);
-  life.phase = (life.phase + dt * gaitOf(ship.plan.role).beat * (1 + pace)) % (Math.PI * 2);
+  life.phase = (life.phase + dt * beatOf(ship.plan.role) * (1 + pace)) % (Math.PI * 2);
   if (dt > 0 && stepDt > 0) {
     _turn.copy(prevQuat).invert().multiply(ship.flight.quaternion);
     const yaw = (2 * _turn.y * Math.sign(_turn.w || 1)) / stepDt;
@@ -383,7 +377,8 @@ export function createActors(sim, root) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
-  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos));
+  const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
+  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
   const cloud = createCloudView(group, sim.cloud.max);
@@ -520,6 +515,9 @@ export function createActors(sim, root) {
   };
   const running = (m) => m.active > 0;
 
+  /** How far open a Switchblade's wings `w` are drawn, `drawn` a frame ago: as the sim has them, and folding as it is taken into a jump, when the sim no longer steps. */
+  const wingsSeen = (w, drawn, dt) => (sim.phase === 'warped' ? Math.max(0, drawn - dt / w.stats.toFold) : w.t);
+
   const asked = {};
   /** A kit ship's moving parts this frame: how it flies, its own motion, and its guns' recoil after its last shot. */
   function move(entry, stepDt, change, dt) {
@@ -529,6 +527,7 @@ export function createActors(sim, root) {
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
     asked.act = OWN[ship.plan.design]?.(entry) ? 1 : 0;
+    asked.wings = ship.wings ? wingsSeen(ship.wings, mesh.userData.state.act, dt) : null;
     asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
     raiderTell(asked, entry, sim, since, dt, recoil);
     mesh.userData.fly(dt, asked);
@@ -598,8 +597,10 @@ export function createActors(sim, root) {
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
+  /** Who built `ship`: a fusion's host, and a part's what its own host's builder is. */
+  const builderOf = (ship) => { const host = ship.mount?.host ?? ship; return host.fusion ?? host.side; };
   /** `ship`'s mesh: a kitted elite's, ace's or wingman's with its tell, a required ground target's or a radar's with its beacon; any but yours may be small on screen. */
-  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: ship.fusion ?? ship.side, ...broodLook(ship) });
+  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
     if (ship.role === 'needlefin') {
@@ -608,19 +609,19 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    if (ship.role === TURRET_ROLE) { // in the scene, so a muzzle flash or a shield's flash on it is drawn
+    if (ship.role === TURRET_ROLE || ship.mount?.host.flagship) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js)
       const pose = turretPose();
       group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    const mesh = meshFor(ship);
+    const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
-      ship, mesh,
+      ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt and has no jets
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
+      jets: isWarship(ship) ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**
@@ -645,6 +646,7 @@ export function createActors(sim, root) {
     entry.own = {};
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
+    damage.update(entry, 0); // as hurt as it was
     group.add(entry.mesh);
     entry.jets = jetsOf(entry.ship);
   }
@@ -665,6 +667,7 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
+      case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
@@ -700,9 +703,21 @@ export function createActors(sim, root) {
           }
         }
         const entry = ev.wreck ? ships.get(ev.id) : null;
-        if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
-        effects.explosion(ev.pos, Math.max(1, ev.size * 0.6));
-        ordnance.shockwave(ev.pos, ev.size * SHOCK_REACH);
+        if (ev.wreck?.fall) { // a warship: its blasts come as it falls
+          if (entry) warships.fell(ev.id, ev.wreck.fall);
+          break;
+        }
+        if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
+        if (entry?.whole) warships.lost(entry.ship);
+        else if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
+        if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
+          effects.sparks(ev.pos, false, 'strong');
+          effects.debris(ev.pos, ev.size * 0.4);
+          break;
+        }
+        const size = entry?.whole ? Math.min(ev.size, FITTING_BLAST) : ev.size;
+        effects.explosion(ev.pos, Math.max(1, size * 0.6));
+        ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         break;
       }
       case 'hit': {
@@ -748,7 +763,7 @@ export function createActors(sim, root) {
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
-        else if (ev.kind === 'flak' && ships.get(ev.by)?.ship.role === 'carrier') ordnance.markedBurst(ev.pos, ev.radius);
+        else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
         else ordnance.burst(ev.pos, ev.radius);
         break;
       case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
@@ -785,7 +800,7 @@ export function createActors(sim, root) {
       }
       case 'bossPhase': { // the boss sheds armour at its phase mark
         const entry = sim.boss ? ships.get(sim.boss.id) : null;
-        if (entry) damage.shed(entry);
+        if (entry && !entry.whole) damage.shed(entry);
         break;
       }
       case 'bossSeal': { // and its hull seals: its seams flare and a white flash runs over it
@@ -796,7 +811,7 @@ export function createActors(sim, root) {
       }
       case 'bossUnseal': { // a guard lost while it was sealed tears into it now
         const entry = ev.torn ? ships.get(ev.id) : null;
-        if (entry) damage.shed(entry);
+        if (entry && !entry.whole) damage.shed(entry);
         break;
       }
       case 'domeHit': domes?.hit(ev); break;
@@ -871,11 +886,12 @@ export function createActors(sim, root) {
           mawOf(ship, _maw);
           mawRings(ship, ringOnMaw);
         }
-        damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
+        if (!entry.whole) damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();
       fins.update(ships.values());
       turrets.update(ships.values(), dt);
+      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil);
 
       const player = sim.player;
       const p = ships.get(player.id);
@@ -928,7 +944,7 @@ export function createActors(sim, root) {
       drawStrikes();
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
-      cloud.sync(sim.cloud, time);
+      cloud.sync(sim.cloud, time, sim.boss);
       spores.sync(sim.spores, time);
       zones.sync(sim.zones);
       bursts.sync(sim, poseOf, time);
@@ -954,6 +970,7 @@ export function createActors(sim, root) {
         entry.coming = null;
       }
       buildSlices(BUILD_MS);
+      warships.ready();
     },
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
@@ -983,6 +1000,7 @@ export function createActors(sim, root) {
       chains.dispose();
       thrusters.dispose();
       wreckage.dispose();
+      warships.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {

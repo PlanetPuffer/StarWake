@@ -103,7 +103,8 @@ function fallShort(b) {
  * signature track over the bars, each with an outline to what level 5 gives; `compact` (the Loadout tab's band), its
  * traits as chips naming their rule on hover and focus, and the bars without outlines; its heading is a button where
  * `pick` (`{ pressed }`) is given, to choose the ship by, as a slot's pin is. Each bar is scaled to the
- * fleet's best, with a tick at the fleet's average base; what a perk takes off the base shows as a cut.
+ * fleet's best, with a tick at the fleet's average base; what a perk takes off the base shows as a cut. A swing-wing ship's
+ * two stances stand side by side under its name.
  */
 function drawSheet(parent, sheet, compact, pick = null) {
   const head = pick
@@ -112,6 +113,16 @@ function drawSheet(parent, sheet, compact, pick = null) {
   if (pick) head.setAttribute('aria-label', `${sheet.name}, ${sheet.role}: choose your ship`);
   el('span', 'sheet-name', head, sheet.name);
   el('span', 'sheet-role', head, sheet.role);
+  if (!compact) el('span', 'sheet-layout', head, [sheet.layout, sheet.carry].filter(Boolean).join(' · '));
+  if (sheet.stances) {
+    const table = el('table', 'sheet-stances', parent), names = el('tr', '', table);
+    for (const h of ['', 'Folded', 'Open']) el(h ? 'th' : 'td', '', names, h);
+    for (const s of sheet.stances) {
+      const row = el('tr', '', table);
+      el('th', '', row, s.label);
+      for (const k of ['folded', 'open']) el('td', s.best === k ? 'best' : '', row, s[k]);
+    }
+  }
   if (compact) {
     const chips = el('div', 'sheet-chips', parent);
     for (const t of sheet.traits) {
@@ -121,7 +132,6 @@ function drawSheet(parent, sheet, compact, pick = null) {
       chip.setAttribute('aria-label', `${t.name}: ${t.rule}`);
     }
   } else {
-    el('span', 'sheet-layout', head, [sheet.layout, sheet.carry].filter(Boolean).join(' · '));
     for (const t of sheet.traits) {
       const callout = el('div', 'sheet-trait', parent);
       el('span', 'sheet-trait-name', callout, t.name);
@@ -149,10 +159,9 @@ function drawSheet(parent, sheet, compact, pick = null) {
 /**
  * Ship `ship`'s mastery panel (see dockmodel.js masteryPanel) into `parent`, its toggles told apart from another
  * copy's by `where`: the bar toward the next rank with its line, then each rank with its two perks as toggles, the
- * chosen one pressed, a rank not reached greyed with the mastery it comes at. Nothing for a ship with no perks.
+ * chosen one pressed, a rank not reached greyed with the mastery it comes at.
  */
 function drawMastery(parent, panel, ship, where) {
-  if (!panel.ranks.length) return; // a ship with no perks yet has no ranks to show
   const box = el('div', 'mastery', parent);
   el('div', 'mastery-head', box, 'Mastery');
   const bar = el('div', 'mastery-bar', box);
@@ -334,7 +343,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const id = tab === 'shop' ? viewed : flown;
     const ship = shipStats(progress, id);
     const loadout = id === flown ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
-    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, loadout]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons
+    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, ship.rack?.count, loadout]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons, Fourth slot the knot on its tail
     if (key === shownKey) return;
     shownKey = key;
     look = playerLook(ship, loadout);

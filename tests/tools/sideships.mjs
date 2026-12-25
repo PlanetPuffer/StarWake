@@ -7,7 +7,8 @@
 //
 // `parity`: each ship's gain over the Wayfarer flown for the same side (sector 12, maxed). `bands`: the worst of each
 // band figure for each side ship at its rank, over every territory and squadron sector its side meets, each as a share
-// of its band (a ceiling over 1, or a floor under 1, breaks); the Grafter's with its usual stolen guns and with the best; `perks`: the same for each of its eight perk choices.
+// of its band (a ceiling over 1, or a floor under 1, breaks); the Grafter's with its usual stolen guns and with the best;
+// `perks`: the same for each of its eight perk choices, with its worth times the Wayfarer's (the parity test's figure).
 // `ships`: the six and the side ships of each side with whether each holds every band, so the best one that does (the
 // parity test's) is found again. Both rate the Nightjar as if it never went dark, as that test does. `rank6`: `bands` at a Colonel's rank, your capital's wing as regulars: recorded, not
 // held.
@@ -20,7 +21,7 @@
 // pack's fire that lands and of its drones out, in the waves. `--perks` (one to three choices, by rank): the ship with them
 // beside the ship without, and for the Shepherd the lift: what its pack lands beside your gun, its drones out and what lands on you a
 // second, as times the plain pack's (what the model's PACK_PERKS stand for). For the Grafter, which comes with the guns the
-// model gives it by then: the guns it wears, how many it tears off and eats, and the share of the time it is fed.
+// model gives it by then: the guns it wears, how many it tears off (a boss's counted apart) and eats, and the share of the time it is fed.
 // Overrides, in memory only: `{"shepherd.damage":0.7,"drone.damage":6,"pack.lands":0.35,"flank.spread":2,
 // "volley.spread":3,"batteries.lands":0.35,
 // "repeater.spread":4,"tendril.reach":60}` (a ship's number, a drone's, a turret's or a broadside's, a stolen gun's, the
@@ -54,7 +55,7 @@ const HAND = DUEL_HANDS[hands];
 const json = args[0]?.startsWith('{') ? args.shift() : '{}';
 for (const [k, v] of Object.entries(JSON.parse(json))) {
   const [what, key] = k.split('.');
-  ({ drone: DRONE, pack: PACK, flank: FLANK, volley: FLANK.volley, batteries: BATTERIES, rack: RACK, worth: RACK.worth, tendril: TENDRIL, ...STOLEN }[what] ?? SHIPS[what])[key] = v;
+  ({ drone: DRONE, pack: PACK, flank: FLANK, volley: FLANK.volley, batteries: BATTERIES, rack: RACK, worth: RACK.worth, tendril: key in TENDRIL ? TENDRIL : SHIPS.grafter.traits[0], ...STOLEN }[what] ?? SHIPS[what])[key] = v;
 }
 const [mode = 'parity', only] = args;
 
@@ -63,7 +64,7 @@ const [mode = 'parity', only] = args;
 const SIDE_SHIPS = PLAYABLE_SIDES.flatMap((side) => flownBy(side).slice(1).map((ship) => [side, ship]));
 
 const LIT = () => 0; // no cloak counted: the Nightjar as the owner accepted parity with it
-const gain = (side, ship, rack) => armedCost(12, flying('wayfarer', 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, [], { held: LIT(), rack })).attrition;
+const gain = (side, ship, rack, perks = []) => armedCost(12, flying('wayfarer', 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, perks, { held: LIT(), rack })).attrition;
 const wearing = (ship, rack) => (racksOf(ship).length > 1 ? `${ship} (${rack} guns)` : ship);
 const show = ({ worst, least, holds }) => [...Object.entries(worst), ...Object.entries(least)]
   .map(([k, [v, where]]) => `  ${k.padEnd(9)} ${v.toFixed(3)}  ${where}`).concat(holds ? '  holds every band' : '  BREAKS a band').join('\n');
@@ -76,8 +77,9 @@ if (mode === 'parity') {
     for (const rack of racksOf(ship)) console.log(`${wearing(ship, rack)} for the ${side} at rank ${rank}\n${show(figures(side, ship, rank, [], undefined, rack))}`);
   }
 } else if (mode === 'perks') {
-  for (const [side, ship] of SIDE_SHIPS.filter(([, id]) => SHIPS[id].perks.length)) {
-    for (const choice of PERK_CHOICES) console.log(`${ship} ${choice.join('')} x${(armedCost(12, flying(ship, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, choice)).attrition).toFixed(3)} on no perks\n${show(figures(side, ship, SHIPS[ship].rank, choice))}`);
+  for (const [side, ship] of SIDE_SHIPS) for (const rack of racksOf(ship)) for (const choice of PERK_CHOICES) {
+    const g = gain(side, ship, rack, choice);
+    console.log(`${wearing(ship, rack)} ${choice.join('')} x${(g / gain(side, ship, rack)).toFixed(3)} on no perks, x${g.toFixed(3)} on the Wayfarer\n${show(figures(side, ship, SHIPS[ship].rank, choice, undefined, rack))}`);
   }
 } else if (mode === 'ships') {
   for (const side of PLAYABLE_SIDES) {
@@ -112,7 +114,7 @@ function simFor(side, ship, seed, over, { cast = [], mates = [], perks = [] } = 
   const mastery = perks.length ? { [ship]: { points: 100, perks } } : {};
   const stats = shipStats({ ...startingProgress(seed), side, ship, mastery, fleet: { [ship]: { tracks, secondarySlots: 1, moduleSlots: 1 } } }, ship);
   const run = { ...createRun(seed, [], ship, side, {}, 0, cast, mates), planet: false, twist: null, boss: null, ...over };
-  if (stats.rack) run.rack = RACK.worn.usual(run.sector - 1).map((kind) => ({ kind, paint: null })); // what it comes with, as the model has it
+  if (stats.rack) run.rack = RACK.worn.usual(run.sector - 1, stats.rack.count).map((kind) => ({ kind, paint: null })); // what it comes with, as the model has it
   return createSim({ ...sectorOptions(run), ship: stats, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
 }
 
@@ -122,7 +124,7 @@ function byItself(source) { return source === PACK_SOURCE || source === TURRET_S
 /** Fly `sim` by the hands until `done(sim)` or `seconds`, the hull refilled: what it dealt and took, and the share of it that fired by itself. */
 function fly(sim, seed, done, { seconds = 1500, counts = () => true, alone = false } = {}) {
   const pilot = shooter(HAND, seed), p = sim.player;
-  const out = { time: null, elapsed: 0, gun: 0, own: 0, volley: 0, taken: 0, fired: 0, worn: 0, fed: 0, rackSteps: 0, torn: 0, eaten: 0, kinds: {}, alive: 0, waveTime: 0, waveLanded: 0, steps: 0, loaded: 0, shells: 0 };
+  const out = { time: null, elapsed: 0, gun: 0, own: 0, volley: 0, taken: 0, fired: 0, worn: 0, fed: 0, rackSteps: 0, torn: 0, parts: 0, eaten: 0, kinds: {}, alive: 0, waveTime: 0, waveLanded: 0, steps: 0, loaded: 0, shells: 0 };
   const kill = sim.projectiles.kill, spawn = sim.projectiles.spawn, burst = sim.ordnance.kill;
   let wave = false, shells = [];
   sim.projectiles.kill = (b) => {
@@ -152,6 +154,7 @@ function fly(sim, seed, done, { seconds = 1500, counts = () => true, alone = fal
     if (alone) for (const w of sim.wing) w.alive = false; // the wing gone as it comes: its larger waves, and you on your own
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'beam' && ev.stolen) out.own += STOLEN.lance.damage * sim.ship.rack.damage;
+      if (ev.type === 'explode' && ev.torn) out.parts++;
       if (ev.type !== 'gunTaken') continue;
       if (ev.place < 0) out.eaten++;
       else out.kinds[ev.kind] = (out.kinds[ev.kind] ?? 0) + 1;
@@ -238,7 +241,7 @@ function simulate(which) {
         if (id === 'grafter') {
           const kinds = {};
           for (const x of r) for (const [k, n] of Object.entries(x.kinds)) kinds[k] = (kinds[k] ?? 0) + n;
-          console.log(`  ${name}'s stolen guns: ${(total(r, 'worn') / Math.max(1, total(r, 'rackSteps'))).toFixed(1)} worn, fed ${((100 * total(r, 'fed')) / Math.max(1, total(r, 'rackSteps'))).toFixed(0)}% of the time; a fight: ${(total(r, 'torn') / seeds).toFixed(1)} torn off a live ship, ${(total(r, 'eaten') / seeds).toFixed(1)} eaten, new ${Object.entries(kinds).map(([k, n]) => `${k} ${(n / seeds).toFixed(1)}`).join(', ') || 'none'}`);
+          console.log(`  ${name}'s stolen guns: ${(total(r, 'worn') / Math.max(1, total(r, 'rackSteps'))).toFixed(1)} worn, fed ${((100 * total(r, 'fed')) / Math.max(1, total(r, 'rackSteps'))).toFixed(0)}% of the time; a fight: ${(total(r, 'torn') / seeds).toFixed(1)} torn off a live ship, ${(total(r, 'parts') / seeds).toFixed(1)} off a big one, ${(total(r, 'eaten') / seeds).toFixed(1)} eaten, new ${Object.entries(kinds).map(([k, n]) => `${k} ${(n / seeds).toFixed(1)}`).join(', ') || 'none'}`);
         }
         if (id === 'shepherd') {
           const up = total(r, 'alive') / Math.max(1, total(r, 'steps'));

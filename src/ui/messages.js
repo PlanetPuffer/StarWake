@@ -29,15 +29,15 @@ import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { SIDE_MARKS, markKey } from './sidemarks.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
 export const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' });
-/** What a boss's next phase changes, said on its bar. */
+/** What a boss's next phase changes, said on its bar; its first, if it has a word for that, as it arrives. */
 export const BOSS_PHASE_NOTES = {
-  carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
-  dreadnought: { 2: 'MISSILES ARMED', 3: 'ALL GUNS' },
+  carrier: { 2: 'ITS BAYS ARE OPEN', 3: 'ITS HULL IS BARE' },
+  dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
   ringfort: { 2: 'RINGS ACCELERATING', 3: 'SOWING MINES' },
   maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
@@ -45,6 +45,12 @@ export const BOSS_PHASE_NOTES = {
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
 };
+
+/** What the bar says as `role`'s stage `phase` begins: nothing for a boss with no word for it. */
+function stageNote(role, phase) {
+  const text = BOSS_PHASE_NOTES[role]?.[phase];
+  return text ? { boss: { text, seconds: 3 } } : null;
+}
 
 /** A score as the HUD and the screens print it, grouped in thousands. */
 export const scoreText = (n) => n.toLocaleString('en-US');
@@ -78,6 +84,8 @@ const WORDS_TIME = 2.5;
 const chapter = (head, more) => ({ head, style: 'chapter', weight: CHAPTER, seconds: CARD_TIME, ...more });
 const turning = (head, more) => chapter(head, { weight: TURNING, ...more });
 const danger = (head, more) => ({ head, style: 'danger', weight: DANGER, seconds: DANGER_TIME, ...more });
+/** A danger's card for what ship `id` is winding up: it goes when that ship dies. */
+const windUp = (sim, id, head, more) => danger(head, { still: () => sim.enemies.some((e) => e.id === id && e.alive), ...more });
 
 /**
  * A line of news: `tone` colours its edge ('good', 'bad', 'money' or 'plain'); the same `key` again within its time
@@ -586,11 +594,12 @@ export function messageFor(ev, sim) {
     case 'battleOver':
       return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'bossWarning': return { centre: turning(BOSS_NAMES[ev.role], { style: 'danger', under: 'Inbound' }) };
-    case 'bossPhase': return { boss: { text: BOSS_PHASE_NOTES[ev.role][ev.stands ? 3 : ev.phase], seconds: 3 } }; // a carrier in its last stand has no bays to surge
+    case 'bossArrive': return stageNote(ev.role, 1);
+    case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'lastStand': return { centre: turning('LAST STAND', { style: 'danger', over: BOSS_NAMES[ev.role], under: 'Reserve scrambling' }) };
-    case 'beamCharge': return { centre: danger(ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
-    case 'railCharge': return { centre: danger('RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
-    case 'leviathanCharge': return { centre: danger('LEVIATHAN CHARGING') };
+    case 'beamCharge': return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
+    case 'railCharge': return { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
+    case 'leviathanCharge': return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
     case 'bossShatter': return { centre: danger('DESTROY THE SHARDS', { over: `${BOSS_NAMES[ev.role]} SHATTERED` }) };
     case 'shardsFusing': return { centre: danger('SHARDS FUSING') };
     case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} FUSED`) };
@@ -850,7 +859,7 @@ export function createBoard() {
       const cur = board.centre;
       if (cur) {
         cur.left -= dt;
-        if (cur.left <= 0) {
+        if (cur.left <= 0 || (cur.still && !cur.still())) {
           board.centre = null;
           leave(cur);
           changed();

@@ -8,6 +8,19 @@ fleet battles flown for this spec, 48 a figure unless said (24 a side, sector 8,
 *(Owner)* "At the end of each run, we have a tab for the capital ship, to fix it, improve it, etc? It will be an
 expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion (Hegemony), the Hive-ark (Bloom).
 
+# Added by the owner (2026-12-24)
+
+- A third step for each part, 10,000 each; a fully improved ship may win at most 5 battles in 100 more than the same ship
+  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24)
+- Approved and being built: repair drones, launch rails, flares against missiles and a small salvage tug. Not picked:
+  stores, long-range radar, own colours. (owner, 2026-12-24)
+- Each side gets upgrades of its own. Compact: **Shelter** (your shield recharges faster near the ship) and **Pull-back**
+  (once a battle, about to be shot down, you are pulled into its bay). (owner, 2026-12-24)
+- Hegemony: **Bolt-on armour** (visible plates on your ship as you leave the bay, which take the first hits) and
+  **Foundry** (one free item each landing). Bloom: **Veil** (near it enemy missiles cannot lock on you), and
+  **Old codes** (once a battle the dead ships' radios give a false order, and the enemy's next group comes late). Passed on:
+  a grapple, feelers, feeding, old guns. (owner, 2026-12-24)
+
 # The owner's three questions
 
 ## Between battles: does damage stay?
@@ -62,7 +75,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 
 | Part | On the Meridian and the Bastion | A battle breaks it when | Broken, until fixed |
 |---|---|---|---|
-| **Bays** | Its hangar bays | half or more are down at the end | One order fewer a sector: two in a battle, one elsewhere |
+| **Bays** | Its hangar bays | half or more are down at the end | One order fewer a sector: one in a battle (two until 2026-12-24), one elsewhere |
 | **Defences** | Shields, guns, coolant, fire control | the same | In battles only: they start at three quarters |
 | **Engines** | Its engines | the same | It joins you less: 60% of defences, 30% of attacks |
 | **Decks** | The bridge and the workshops | the hull bar ends under a quarter | Repair and rearm aboard cost half as much again |
@@ -84,9 +97,9 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 
 | Part | First, 5,000 | Second, 10,000 | Seen on the ship |
 |---|---|---|---|
-| **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a fourth | Lit landing decks under each bay; a crane wall at each |
+| **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a third (a fourth until 2026-12-24) | Lit landing decks under each bay; a crane wall at each |
 | **Defences** | **Shield plates**: two armoured plates stand out toward the enemy's capital and stop its fire until they break | **Gun platforms**: two small platforms stand by it and fire on enemies that come near | What it puts out, round it |
-| **Engines** | Its guns, shields, bays and engines have a tenth more hit points | **Decoys**: thrown as bombers close in, they draw them off, three times a battle | Armour over its bays and engines; four launchers on its back |
+| **Engines** | Its guns, shields, bays and engines have a twentieth more hit points | **Decoys**: thrown as bombers close in, they draw them off, twice a battle | Armour over its bays and engines; four launchers on its back |
 | **Decks** | Pilots shot down where it flies always live, and miss one run at most | Repair and rearm aboard cost half | A lit ward along the hull; two gantries on its back |
 
 - **Changed by the owner, 2026-12-24**: "For the capital ship upgrades, can we not have it so it comes more frequently as an
@@ -250,7 +263,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 | Defences | **Shield plates**: two armoured plates float out on the side that faces the enemy's capital and take its shells and torpedoes until they break | **Gun platforms**: two small armed platforms float out beside it and fire on enemy fighters and bombers that come close |
 | Engines | The whole ship has a tenth more hit points | **Decoys**: as bombers or torpedoes come at it, it throws out decoys that draw them off, a few times a battle |
 
-   Built, the tenth is on its guns, shields, bays and engines and not on its hull bar: on the bar it broke the rule below (see Built, PR 3).
+   Built, it is a twentieth, on its guns, shields, bays and engines and not on its hull bar: on the bar it broke the rule below (see Built, PR 3).
    They work by themselves, can be shot, and are whole again at the next battle. A fully improved ship may raise an average or a
    weak pilot's share of battles won by at most 5 points over the same ship as built, in either navy.
 
@@ -356,11 +369,13 @@ side, `src/render/capitallook.js` what shows.
 - **Bought between runs only**, and a run keeps the ship it launched with, so an improvement is bought in the tab and flown next run.
 - **Quick crews** are `Hurry`, always on: ready in 4 seconds in a battle too, your wing's ships and your fleet's, and `Hurry` is
   not sold (the bay panel says "Fast crews: repairs take 4 s, not 9").
-- **A fourth order** is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
+- **The extra order** (a third; a fourth until 2026-12-24, see the cruisers design) is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
   fighters), now at the same price as one.
 - **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
   pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just
   under half at 11 and 0.41 at 16. All four stay above half. Built as §4 has it; the check still holds a ship as built.
+  *(Since 2026-12-24 a battle takes two orders, three with the bays improved twice, so these sums are of orders no battle takes: see the
+  cruisers design, "Two orders a battle".)*
 - **"Every squadron sector"** (gone since PR 3) is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
   in a battle it comes to none of that run's.
 - **The ward** has a squadron mate however their ship went (burned, broken up, or aboard a bay that was destroyed) as long as
@@ -437,29 +452,61 @@ often the ship comes is as built for everyone. **A save that bought engine level
 **Rulings while building**
 - **Shield plates** stand 285 out from the keel toward the enemy's capital, one over the other, just ahead of the bays' ways: it always
   lies ahead, so that is where its shells cross. They turn about the ship and slide on ahead as it moves. While they last they
-  stop about half its shells. Each takes 75 before it breaks: a broadside is 100, over all its shells.
+  stop half its shells or more. Each takes 50 before it breaks: a broadside is 100, over all its shells. The enemy cruiser's great shot goes
+  by over them.
 - **They stood at the bow and the stern at first**, and stopped 3% of its shells there: the review found it by counting.
 - **Its own guns shoot by them.** Where the enemy's shells cross, its own do too, so about one in three of its own shells is seen to pass
   through a plate while it stands.
 - **Gun platforms** stand off each flank, over the bays' ways. Each has two guns, the ship's own cover guns' code, reaching 350. The
-  enemy does not hunt them: they are hurt by what meets them on its way to something else.
+  enemy does not hunt them: they are hurt by what meets them on its way to something else, and most last as long as the ship does.
 - **Solid, as the ship's own hull is.** Your shots stop on them too and do them no harm; ships steer round them and are pushed out.
-- **Decoys**: three at a time, three times a battle, at least 45 s apart, as a bomber comes within 450 of the part it is after. Each
-  burns 9 s. Bombers within 700 go for it, and shoot at it. A missile is not drawn off its mark, but goes off on a decoy in its way:
+- **Decoys**: three at a time, twice a battle, at least 45 s apart, as a bomber comes within 450 of the part it is after. Each
+  burns 9 s. Bombers within 700 go for it, and shoot at it. Ships after its cruiser get none and are not drawn: at first the
+  Compact's were spent on those, long before a bomber came near the ship. A missile is not drawn off its mark, but goes off on a decoy in its way:
   decoys are for bombers, and the flares designed next are for missiles. This changes 7's "or torpedoes".
-- **A tenth more hit points** is on every working part, shields' emitters included, and **not on the hull bar**. A battle is a race
-  between two hull bars: a tenth on one alone won the average pilot 23 to 25 more battles in a hundred, and a weak one 11 to 15,
+- **A twentieth more hit points** is on every working part, shields' emitters included, and **not on the hull bar**. A battle is a race
+  between two hull bars: the tenth asked for, on one alone, won the average pilot 23 to 25 more battles in a hundred, and a weak one 11 to 15,
   against the 5 allowed. The words say its guns, shields, bays and engines.
-- **The platforms' bolts** do 2, where the ship's own cover guns' do 6.
+- **The platforms' bolts** do 1, one every 3.6 s from each gun; the ship's own cover guns' do 6, four times as often. The platforms were what
+  won the most battles, and not by their damage: bolts that did none won as many. A ship that is hit goes on mending no shield, so what
+  counts is how often they hit, and that was cut to a quarter.
 - **All of it is gone for the battle once broken**, back whole at the next, and falls with the ship. The comms say the first plate lost, the
   first platform lost and the first decoys, once each.
 - **In a squadron sector** with your capital the plates and platforms are out as well, a plate off each flank by the bow and the stern, as there is no enemy
   capital to face, where they leave its cover guns their view. No bomber comes for it there, so no decoys. The
-  platforms land a third more bolts than its turrets alone beside the Compact's ship and a fifth more beside the Hegemony's, 12% and 7% more
+  platforms land a sixth more bolts than its turrets alone beside the Compact's ship and an eighth more beside the Hegemony's, 3% and 2% more
   damage, and `tests/squadbands.js` holds with them, unchanged.
 - **In the tab** the ship is shown with what it puts out, on the side seen. A part broken puts out nothing.
 
-@MEASURED@
+**Measured** (sector 8, the same battles as built and with all eight improvements, no orders; 576 battles a figure for the average
+pilot, 288 for the weak one. Chance alone moves a figure by about 3 points, and 4 for the weak pilot)
+
+| Battles won | Compact, as built | Improved | | Hegemony, as built | Improved | |
+|---|---|---|---|---|---|---|
+| Average pilot | 68.2% | 72.4% | +4.2 | 44.4% | 49.5% | +5.0 |
+| Weak pilot | 42.7% | 45.8% | +3.1 | 18.8% | 13.5% | −5.2, chance: its margin grew |
+| **With two orders** (elite, veteran; 192 battles, the defences and engines only): average | 79.2% | 87.5% | +8.3 | 72.4% | 76.0% | +3.6 |
+| …weak | 55.2% | 61.5% | +6.3 | 29.2% | 29.7% | +0.5 |
+
+- **About 2 points more on average without orders, 5 with two.** The margin, the steadier measure, grows by 0.03 of a hull bar
+  on average either way: with orders more battles are close ones. Two of the cells with orders are over 5, by no more than chance.
+- **There is no room for more.** The Hegemony's average pilot is at the 5 points allowed. What is added next has to be paid for by
+  cutting something here; the platforms' fire first.
+- **Each alone**, without orders, measured before the last cuts (288 battles a cell; Compact and Hegemony, average, then weak):
+
+| | Average | Weak | Margin |
+|---|---|---|---|
+| Plates | −3.1, +2.8 | 0, 0 | +0.007 |
+| Plates and platforms, these firing four times as often as built | +6.2, +3.8 | +5.2, +1.7 | +0.032 |
+| Engines, both (decoys three times, some spent on ships after the cruiser) | −1.0, 0 | −1.4, +0.7 | +0.012 |
+| Bays and decks, both | −1.0, −3.5 | −0.3, −1.0 | 0 |
+
+- **What was cut to get there**: the plates from 75 to 50, the platforms' bolts from 2 to 1 and to a quarter as many, the tenth to a
+  twentieth, the decoys from three throws to two. With the first numbers the four together were worth about 11 points.
+- **Decoys** are worth too little to measure for either navy. The Compact's cruiser already burns the missiles, and breakers and
+  raiders go for the cruiser first.
+- **Nobody flying, everything bought** (three orders and three repairs as well): mean margin +0.056 and +0.127, limit 0.25; no battle under
+  6.7 minutes.
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 5,000 and 10,000 feel fair; a real
 screen reader.

@@ -39,12 +39,12 @@ export function createRig(k, names) {
 
 const flat = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; };
 
-/** Windows on hull `h` from `z0` to `z1` along station `s`, on both sides, the share `on` of them lit and the rest not there. */
-export function windows(k, h, z0, z1, s, { tall = 0.1, gap = 0.3, on = 0.5, salt = 0 } = {}) {
+/** Windows on hull `h` from `z0` to `z1` along station `s`, on both sides, the share `on` of them lit and the rest not there, `off` how far out from it (over its armour). */
+export function windows(k, h, z0, z1, s, { tall = 0.1, gap = 0.3, on = 0.5, salt = 0, off = 0.03 } = {}) {
   const p = [];
   for (const side of [1, -1]) for (let z = z0, i = 0; z < z1; z += gap, i++) {
     if (hash(i, salt + side * 0.3 + s) > on) continue;
-    const q = [[z, s], [z + gap * 0.55, s], [z + gap * 0.55, s + tall], [z, s + tall]].map(([a, b]) => h.at(a, side * b, 0.03));
+    const q = [[z, s], [z + gap * 0.55, s], [z + gap * 0.55, s + tall], [z, s + tall]].map(([a, b]) => h.at(a, side * b, off));
     const [a, b, c, d] = side > 0 ? q : [q[1], q[0], q[3], q[2]];
     p.push(...a, ...b, ...c, ...a, ...c, ...d);
   }
@@ -57,11 +57,12 @@ export function armour(k, h, [z0, z1], n, [s0, s1], { rise = 0.07, gap = 0.1, pa
   for (let i = 0; i < n; i++) k.plate(h, [z0 + i * long + gap / 2, z0 + (i + 1) * long - gap / 2], [s0, s1], { rise, lift, both: true, slant, paint: typeof paint === 'function' ? paint(i) : paint });
 }
 
-/** Small things scattered on a deck `y` high over [x0, x1] by [z0, z1], and as many on the other side: hatches, lockers, vents. */
-export function clutter(k, [x0, x1], y, [z0, z1], n, salt, tall = 0.16) {
+/** Small things scattered on a deck `y` high over [x0, x1] by [z0, z1], and as many on the other side: hatches, lockers, vents. None where `clear(x, z)` says not. */
+export function clutter(k, [x0, x1], y, [z0, z1], n, salt, tall = 0.16, clear = () => true) {
   k.detail(() => {
     for (let i = 0; i < n; i++) {
       const x = x0 + (x1 - x0) * hash(i, salt), z = z0 + (z1 - z0) * ((i + hash(i, salt + 1)) / n), w = 0.12 + 0.3 * hash(i, salt + 2);
+      if (!clear(x, z)) continue;
       k.box([w, 0.06 + tall * hash(i, salt + 3), w * (0.6 + 1.6 * hash(i, salt + 4))], [x, y, z], { paint: ['body', 'patch', 'dark', 'metal'][i % 4], both: true });
     }
   });
@@ -98,7 +99,7 @@ const minus = (v) => v.map((x) => -x);
 const times = (v, s) => v.map((x) => x * s);
 
 /** What a blast leaves round a hole `L` by `H` and `D` deep in face `f`: plate peeled outward along its rim, pipes cut short in it. */
-function torn(k, f, { L, H, D, salt }) {
+export function torn(k, f, { L, H, D, salt }) {
   const r = (i) => hash(i, salt), bend = (i) => (a, b, c) => [a + 1.3 * (r(i) - 0.5) * c * c, b + 1.3 * (r(i + 5) - 0.5) * c * c, c];
   for (let i = 0; i < 9; i++) {
     const t = i / 9, long = t < 0.5, a = long ? -L / 2 + (t * 2) * L : (t < 0.75 ? -L / 2 : L / 2 - 0.1), b = long ? (i % 2 ? H / 2 - 0.12 : -H / 2) : -H / 2 + (t % 0.25) * 4 * H * 0.8;
@@ -144,6 +145,13 @@ function missile(k, f, a, b, c0, h, r) {
   k.rod(p(0.82), p(1), r * 0.72, { r1: r * 0.08, seg: 12, paint: 'dark' });
 }
 
+/** How a bank of launch doors is laid out (see bank): the walls between its cells, how wide and high each is, and `cells`, each its near corner along the face and up it, in the order their missiles go. */
+export function bankCells({ L, H, cols = 4, rows = 2 }) {
+  const wall = 0.17, w = (L - wall * (cols + 1)) / cols, h = (H - wall * (rows + 1)) / rows;
+  const cells = Array.from({ length: cols * rows }, (_, n) => [-L / 2 + wall + Math.floor(n / rows) * (w + wall), -H / 2 + wall + (n % rows) * (h + wall)]);
+  return { wall, w, h, cells };
+}
+
 /**
  * Bank of launch doors `name` on face `f`: `cols` by `rows` (1 or 2) cells in a heavy frame, a lid over each, the upper
  * row's hinged at its top and the lower's at its foot, so a bank opens like a bud. Its middle is the face's origin, `L`
@@ -151,7 +159,7 @@ function missile(k, f, a, b, c0, h, r) {
  * the pit: bent dividers, lids hanging, plates peeled out; one that is never `lost` has none of that.
  */
 export function bank(k, rig, name, f, { L, H, D, cols = 4, rows = 2, salt = 0, lost = true }) {
-  const wall = 0.17, w = (L - wall * (cols + 1)) / cols, h = (H - wall * (rows + 1)) / rows, count = cols * rows;
+  const { wall, w, h, cells } = bankCells({ L, H, cols, rows }), count = cells.length;
   const bars = Array.from({ length: rows + 1 }, (_, i) => -H / 2 + i * (h + wall)), rim = (i) => i === 0 || i === rows;
   rig.act(name, {}, () => {
     for (let i = 0; i <= cols; i++) { const a = -L / 2 + i * (w + wall); f.box(k, [a, a + wall], [-H / 2, H / 2], [0, D + (i % cols ? 0.02 : 0.2)], i % cols ? 'dark' : 'patch', { top: 0.02 }); }
@@ -159,7 +167,7 @@ export function bank(k, rig, name, f, { L, H, D, cols = 4, rows = 2, salt = 0, l
     if (rows > 1) for (const a of [-L / 2 + 0.3, L / 2 - 0.46]) f.box(k, [a, a + 0.16], [-0.16, 0.16], [D, D + 0.22], 'dark', { top: 0.03 });
   });
   for (let row = 0; row < rows; row++) for (let i = 0; i < cols; i++) {
-    const a = -L / 2 + wall + i * (w + wall), b = bars[row] + wall, up = row === rows - 1, delay = (i * rows + row + 0.5) / count;
+    const n = i * rows + row, [a, b] = cells[n], up = row === rows - 1, delay = (n + 0.5) / count;
     // The cell: a strip of light up each wall, and its missile.
     rig.act(name, {}, () => { for (const s of [0, 1]) f.box(k, [a + 0.02 + s * (w - 0.1), a + 0.08 + s * (w - 0.1)], [b + 0.12, b + h - 0.12], [D - 0.46, D - 0.26], 'lamp'); });
     rig.act(name, { how: 'round', delay, way: times(f.n, 0.8) }, () => missile(k, f, a + w / 2, b + h / 2, 0.12, D - 0.2, Math.min(w, h) * 0.3));

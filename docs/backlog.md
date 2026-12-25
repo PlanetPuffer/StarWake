@@ -2140,15 +2140,13 @@ it), and add new deferred findings here in the PR that defers them.
 - The ambush in the trap is in no part of the difficulty model (see the spec's "Built").
 - A Bloom Snare and the dead ship are separate designs.
 - Survivors come into the sector one at a time and mended, a dart pack as single darts; bring them back in their packs?
-- The plates on its reactor block's sides (`src/render/snare.js`, the `for (const s of [1, -1])` with two `k.plates`) face into the hull:
-  u and v are the wrong way round, as they were on the dead ship's flanks. Swap them and look at it again.
 
 ## The dead ship (`dead-ship-one`)
 
-- **A phase blink does not see big hulls**: `blink` in `src/sim/world.js` asks `roomAt`, which knows rocks, hulks and props but
-  not `solidHulls`, so it can end in a capital's hull, or, far likelier, a dead ship's wall (13 of 90 blinks along its line).
-  You are pushed out unhurt in half a second. Older than the wreck; `roomAt` should count those hulls, before step 4 turns it on.
-- **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there: the same.
+- **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there, so in a
+  dead ship they can come out in its wall, and are pushed out of it.
+- **Its walls do not break locks:** the design's table says they do; a lock holds through any big hull, as it always has.
+- **Nor a Tether's hold:** its tractor takes and keeps you through a wall (`stepTethers`), and can drag you along one. It never asked for sight.
 - Its light stops being worked out while the game is paused, so a pause as you arrive shows the first guess until you go on.
 
 ## Arrows, labels and warnings (hud-warnings)
@@ -2174,16 +2172,20 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The capital's improvements (`capital-tab-two`)
 
-- **Bought orders take a flying pilot far over the battle's limits**, on any ship: an average one wins 84 to 89% with three
-  (64% with none, the limit 62%), a weak one 52 to 61%. `tests/battlemodel.test.js` holds battles without orders only.
-- Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
-  (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
+- **Bought orders take a flying pilot over the battle's limits** (the figures: the cruisers design, "Two orders a battle").
+  `tests/battlemodel.test.js` holds battles without orders only.
 - An improved ship has 21 to 23% more triangles at low quality, and 1.31 times the hull's vertices (`tests/capitallook.test.js` allows
   1.4): its landing decks could be plainer there. What it puts out is drawn as finely on Low as on High (`capitalguards.js`).
 - `sector.battle.repairs` (`battlerepairs.js` `terms`: the first repair's price, the hull a part comes back with) is set by nothing in
-  the game: it was for the defences' improvements as first planned. Use it for the capital's drones, or delete it.
+  the game: it was for the defences' improvements as first planned. Delete it, with `first` in `landing.js` `mendPrice`.
 - Shells of your capital's own pass through its shield plates while they stand, about one in three (`capitalguard.js`): a plate
   could draw in as its ship fires.
+
+## The cruisers in the fleet battle (`cruisers-two`)
+
+- **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (64% against 51%; before them, 58% and 69%).
+  The limit is on both together, and is held.
+- The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
 
 ## The common enemy fighters (`enemy-looks-one`)
 
@@ -2194,7 +2196,29 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Landmarks (landmarks)
 
-- Three landmarks out of three on a desert and an ocean, one on the other five planets: the rest of the spec's table is still to build.
-- The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
-  before the spots are compared. Comparing first should cut most of it (not tried).
+- The digging wheel reaches 244 from its middle, so it crowds the ruins a little: 39 rocky surfaces of 42 that should have ruins have them
+  from sector 6, where 40 had (see PR B of the overlays above for the root fix).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
+
+## The Dreadnought (dreadnought-hull)
+
+- The mockup `docs/mockups/warship-bosses/` stays until the Carrier's hull is built: the two share its stage, paint and parts. That PR deletes its code; `trial.mjs` no longer runs.
+
+## The Grafter's perks and big guns (grafter-two)
+
+- **Four cannons are just under a floor**: with Long tendril, Long meal and Fourth slot they put a Compact raid at 0.896 of the
+  gunned pilot's 0.9 in the model. It takes four cannons before any other gun; the bands are held with the best mixed set.
+- **No tool flies the Grafter in a capital raid**, so how often a capital's turrets are torn, and what it does to the raid's
+  length, is not measured (`tests/tools/raid.mjs` flies unaligned ships).
+
+## The Arsenal (arsenal-two)
+
+- Step its doors in the fight (`launchEnemyMissiles`, `tearHull` in `world.js`): until then its frames are shut and its fight is its turrets.
+- §6's bracket: pointing at a shut frame should fall back to the hull. Today it says SHUT, as a Carrier's shut bay does.
+- Its stages have no words on the bar until they do what the words say (`TORPEDOES LOADED`, `DOORS JAMMED OPEN`).
+- No gun of its bears on you astern and above: the bridge stands before the one on its deck.
+
+## The Switchblade (switchblade-two)
+
+- Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker
+  swing, a harder brake, turn or boost, so Spring hinges and Air brake are set by eye (`tests/tools/switchblade.mjs --perks aaa` flies them).

@@ -302,7 +302,7 @@ test('a hurt ship smokes and burns as it is drawn; a cloaked one shows nothing',
 test("a boss's phase mark tears panels off its hull", () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'dreadnought');
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'carrier');
   boss.arrival = 0; // here now: a boss still jumping in sheds nothing
   frame(actors, DT);
   boss.dmg.hull = 0.3 * boss.dmg.hullMax;
@@ -313,18 +313,18 @@ test("a boss's phase mark tears panels off its hull", () => {
   actors.dispose();
 });
 
-test("a boss's seams heat as it hardens, flare white as it seals and cool after; its parts' never do", () => {
+for (const role of ['carrier', 'dreadnought']) test(`a ${role}'s seams heat as it hardens, flare white as it seals and cool after; its parts' never do`, () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'dreadnought');
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), role);
   boss.arrival = 0;
   let t = 0;
   const step = () => { for (const e of sim.enemies) e.stun = 100; sim.step(DT, controls(sim)); return frame(actors, ++t * DT); };
   frame(actors, t);
   const glowOf = (ship) => {
     let hull = null;
-    actors.meshOf(ship).traverse((m) => { if (m.material?.userData.brace) hull = m.material; });
-    return hull.userData.brace.value;
+    actors.meshOf(ship).traverse((m) => { hull ??= m.material?.userData.brace ?? m.material?.userData.u?.uBrace ?? null; }); // a kit hull's, or a warship's
+    return hull.value;
   };
   const s = boss.dmg.staying;
   assert.equal(glowOf(boss).r, 0);
@@ -334,6 +334,7 @@ test("a boss's seams heat as it hardens, flare white as it seals and cool after;
   s.heat = 0;
   sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new THREE.Vector3(0, 0, 60)), vel: new THREE.Vector3(0, 0, -900), damage: 1e9, owner: 'player', life: 1, radius: 1, pierce: 4 });
   boss.dmg.shield = 0;
+  boss.dmg.hull = 0.7 * boss.dmg.hullMax;
   let sealed = false;
   while (t < 60 && !sealed) sealed = step().some((e) => e.type === 'bossSeal');
   assert.ok(sealed, 'it never sealed');
@@ -341,7 +342,7 @@ test("a boss's seams heat as it hardens, flare white as it seals and cool after;
   assert.ok(flare > glowOf(boss).r, 'white');
   for (let k = 0; k < 90; k++) step();
   assert.ok(glowOf(boss).b > 0 && glowOf(boss).b < flare / 2, 'the flare dies down to a steady glow');
-  for (const p of boss.parts) if (p.alive) assert.equal(glowOf(p).b, 0, p.role);
+  if (role === 'carrier') for (const p of boss.parts) if (p.alive) assert.equal(glowOf(p).b, 0, p.role);
   s.heat = 0;
   for (let k = 0; k < 20 / DT; k++) step();
   assert.equal(s.seal, 0);
@@ -471,18 +472,16 @@ test('through a leviathan\'s tell its head lights up as its nodes and body go da
   const boss = landed(sim.spawnBoss(new THREE.Vector3(0, 0, -300), 'leviathan'));
   boss.ai.timer = boss.ai.spit = Infinity;
   step(sim, actors);
-  const bright = (ship) => { // its brightest glowing part
-    let top = 0;
-    actors.meshOf(ship).traverse((o) => { if (o.material?.name === 'glow' || o.material?.userData?.nozzle) top = Math.max(top, o.material.color.r, o.material.color.g); });
-    return top;
-  };
+  const hide = (ship) => actors.meshOf(ship).children[0].material.userData.creature, bright = (ship) => hide(ship).uShine.value.y; // its eyes' and veins' light
   const node = boss.parts.find((p) => p.role === 'node');
   frame(actors, DT);
   const before = [bright(boss), bright(node)];
+  assert.equal(hide(boss).uShape.value.y, 0, 'its jaws hang open at rest');
   boss.ai.mode = 'poise';
   boss.ai.timer = 0.1;
   frame(actors, DT);
   const told = [bright(boss), bright(node)];
+  assert.ok(hide(boss).uShape.value.y > 0.4, 'its jaws have not parted');
   assert.ok(told[0] > 2 * before[0], `its head ${before[0].toFixed(1)} to ${told[0].toFixed(1)}`);
   assert.ok(told[1] < 0.1 * before[1], `a node ${before[1].toFixed(1)} to ${told[1].toFixed(1)}`);
   actors.dispose();
@@ -620,6 +619,7 @@ test('a wingman refitted mid-fight is drawn as they were until their new ship is
   const e = sim.spawnEnemy('strafer', new THREE.Vector3(0, 0, -100));
   const fitted = (primary) => planShip(createRng(9), 'wayfarer', null, { primary: { id: primary, level: 1 }, secondaries: [], shield: null, modules: [] });
   e.plan = fitted('pulse');
+  e.dmg.hull = e.dmg.hullMax * 0.2;
   const emit = emitting(sim);
   frame(actors, 0);
   for (let i = 0; i < 200 && !actors.meshOf(e).userData.version; i++) frame(actors, i * DT);
@@ -631,6 +631,9 @@ test('a wingman refitted mid-fight is drawn as they were until their new ship is
   assert.ok(under(root, old));
   for (let i = 0; i < 200 && actors.meshOf(e) === old; i++) frame(actors, DT);
   assert.ok(actors.meshOf(e) !== old && actors.meshOf(e).userData.version, 'the new one, built');
+  let hurt = null;
+  actors.meshOf(e).traverse((o) => { hurt ??= o.material?.userData.u?.uHurt?.value; });
+  assert.ok(hurt >= 3, `as badly hurt as the old one from its first frame: ${hurt}`);
   assert.ok(under(root, actors.meshOf(e)) && !under(root, old));
   actors.dispose();
 });

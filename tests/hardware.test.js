@@ -60,7 +60,7 @@ test('with no loadout, a player ship plans exactly as it did before hardpoints',
 });
 
 test('a player design gives its guns as hardpoints and no gun parts', () => {
-  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1, ironclad: 1, grafter: 1 };
+  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1, ironclad: 1, grafter: 1, switchblade: 1 };
   for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
     for (const design of designsOf(ship)) {
       const d = design(createRng(seed));
@@ -325,32 +325,4 @@ test("a radar's dish turns on its mast while its plinth stands still", async () 
   const near = (a, b) => Math.abs(a - b) < 1e-6;
   assert.ok(near(head1.max.x - head1.min.x, head0.max.z - head0.min.z) && near(head1.max.z - head1.min.z, head0.max.x - head0.min.x), 'the dish did not turn a quarter about its mast');
   assert.ok(near(head1.max.y, head0.max.y) && near(head1.min.y, head0.min.y), 'the dish tipped');
-});
-
-test("an elite's mesh flashes its wingtip strobes in turn and pulses its rim; a plain ship has no strobes", async () => {
-  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
-  globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
-  const { buildShipMesh, STROBE_EVERY, STROBE_ON } = await import('../src/render/ships.js');
-  const { wornPalette } = await import('../src/gen/palettes.js');
-  const plan = planBuilt(createRng(4), 'courier');
-  const palette = { ...wornPalette(createRng(4), null), finish: 'flesh', rim: 0x44ff88 };
-  const strobes = (m) => m.children.filter((c) => c.name === 'strobe');
-  assert.equal(strobes(buildShipMesh(plan, palette)).length, 0, 'a plain ship has strobes');
-  const mesh = buildShipMesh(plan, palette, { elite: true });
-  const [left, right] = strobes(mesh);
-  assert.ok(left && right, 'no strobes');
-  const lit = (t) => (mesh.userData.setElite(t), [left.visible, right.visible]);
-  assert.deepEqual(lit(STROBE_ON / 2), [true, false]);
-  assert.deepEqual(lit(STROBE_EVERY / 2 + STROBE_ON / 2), [false, true]);
-  assert.deepEqual(lit(STROBE_EVERY / 4), [false, false]);
-  assert.deepEqual(lit(STROBE_EVERY * 3 + STROBE_ON / 2), [true, false], 'it does not repeat');
-  const body = mesh.children.find((c) => c.material?.name === 'body').material;
-  const rim = () => body.userData.rim.value.g, base = body.userData.rimBase.g;
-  const seen = [];
-  for (let t = 0; t < 2; t += 0.05) { mesh.userData.setElite(t); seen.push(rim()); }
-  assert.ok(Math.max(...seen) > base * 1.5, 'the rim never brightens');
-  assert.ok(Math.min(...seen) < base * 1.1 && Math.min(...seen) >= base - 1e-9, 'the rim never comes back to its own');
-  const flicker = [];
-  for (let t = 0; t < 1; t += 0.01) { mesh.userData.setElite(t, true); flicker.push(rim()); }
-  assert.ok(Math.min(...flicker) < base * 0.5, 'a flicker never drops out');
 });

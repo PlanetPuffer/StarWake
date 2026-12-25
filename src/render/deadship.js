@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { drawPiece, lampsOf } from './deadshiphull.js';
 import { createLight, createSight, createSunMap, firstLight } from './deadshiplight.js';
+import { createWreckInsideView } from './wreckinside.js';
 
 /** The colours of what `aLight` holds: the sky's, by its share, over the least any face has, so that nothing in there is black; the pale lamps'; the amber mark's. */
 const SKY = [0.56, 0.68, 0.84], LEAST = 0.23, OPEN = 0.4, PALE = [0.8, 0.92, 1.04], AMBER = [2.6, 1.25, 0.34];
@@ -39,7 +40,7 @@ function hullMaterial(map) {
 
 /**
  * The view of dead ship `ship` (the sim's) under `root`, the sun at `star` (a sector's plan's): `build(gfx)`, a generator, makes it;
- * `sync(camera, quality)` each frame, which first finishes its light; `dispose()` what its geometries and materials do not
+ * `sync(camera, quality, time)` each frame, which first finishes its light; `dispose()` what its geometries and materials do not
  * take with them. `now()` is the clock that work is held to.
  */
 export function createDeadShipView(ship, root, star, now = () => performance.now()) {
@@ -49,7 +50,7 @@ export function createDeadShipView(ship, root, star, now = () => performance.now
   object.quaternion.copy(flight.quaternion);
   object.updateMatrixWorld();
   const sun = new THREE.Vector3(...star.pos).normalize().applyQuaternion(flight.quaternion.clone().invert());
-  let forget = null, map = null, lighting = null; // the last, what is left of its light to work out
+  let forget = null, map = null, lighting = null, inside = null; // the last two: what is left of its light to work out, and its guns and crates
   return {
     *build(gfx) {
       const sight = createSight(plan.solids), lamps = lampsOf(plan);
@@ -80,19 +81,22 @@ export function createDeadShipView(ship, root, star, now = () => performance.now
       }
       forget = gfx.bake((renderer) => map.draw(renderer, geometries));
       root.add(object);
+      inside = createWreckInsideView(ship, root);
       lighting = (function* () {
         const light = createLight(sight, sun, lamps, plan.seed);
         yield;
         for (const g of geometries) yield* light.light(g);
       })();
     },
-    sync(camera, quality) {
+    sync(camera, quality, time) {
       for (const until = now() + LIGHTING; lighting && now() < until;) if (lighting.next().done) lighting = null;
       for (const { fine, centre } of pieces) fine.visible = quality !== 'low' && camera.position.distanceTo(centre) < FINE_FAR;
+      inside?.sync(time, camera);
     },
     dispose() {
       forget?.();
       map?.dispose();
+      inside?.dispose();
     },
   };
 }

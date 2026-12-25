@@ -1,0 +1,216 @@
+// The Dreadnought's fight (docs/superpowers/specs/2026-12-24-warship-bosses-design.md, §4): how it lies, its broadsides,
+// its racks and its beam. It flies a course round the player (course.js); with its beam not out it lies side-on to them,
+// a side to them that still has armour. Each side's great guns fire together, rolling from bow to stern: WARN of warning,
+// a lamp on each gun as its barrels swing after the player, each laid where they would be as its own shells reach them,
+// did they fly on as they are; at LOCK before the first shot the barrels stop; then each gun fires GAP after the one
+// before. So a turn made as the barrels stop is a turn out of every shell's way. The last shell of the whole broadside
+// (the last gun's that can still fire it) is a flak shell, which bursts beside what it passes: a real turn clears it too,
+// a slight or a late one does not. Its racks throw missiles in its second
+// stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
+// What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
+import { Quaternion, Vector3 } from 'three';
+import { carryBeam } from './beam.js';
+import { emitterOf, phaseOf, stageOf } from './boss.js';
+import { BEHIND, aboard, inWay, roomAlong } from './course.js';
+import { forwardOf } from './flight.js';
+import { ON_AIM, gunPoint, reaches, turnPivot } from './pivots.js';
+
+const REACH = 650;     // a side's guns fire at a player this close to the ship, in at least one of their arcs…
+export const WARN = 1.2;  // …this long after their lamps light…
+export const LOCK = 0.5;  // …their barrels still for the last this long of it…
+export const GAP = 0.3;   // …each gun this long after the one before it, bow to stern…
+export const SHELLS = 3;  // …this many shells each
+export const SHELL_GAP = 0.12; // …this long apart
+// The broadside's last shell is a flak shell. The longer after the barrels stop it leaves, the longer you have had to get
+// clear, and the wider it bursts: from `near`'s blast and fuse, as the bow gun's alone would leave, to `far`'s (the
+// ringfort's core's), `over` seconds later. Its harm is that core's too.
+export const BROADSIDE_FLAK = Object.freeze({ damage: 11, near: Object.freeze({ blast: 16, fuse: 6 }), far: Object.freeze({ blast: 28, fuse: 10 }), over: 1.2 });
+const FIRST = 2;       // the first warning comes this long after it arrives
+const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this after they are back
+const LAST = 2.5;      // a broadside is over this long after its first shot, whatever held a gun up
+export const SALVO_FIRST = 3;  // its racks fire this long into the stage that brings them…
+export const RACK_TELL = 1;    // …their lids aglow over the last this long before…
+const SALVO_REACH = 680;       // …at a player this close…
+const SOON = 5;        // it lies side-on to where the player will be this long from now, so it does not hang end-on to one who flies round it faster than it turns
+const NEAR = 330;      // farther off than this, and in reach, it turns its side to the player
+
+const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
+
+/** One side's guns: seconds until they warn again (`rest`), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
+const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
+
+/** Whether great gun `part` has a shell of its side's broadside left to fire: SHELLS of them, none once the flak is away. */
+function loaded(part) {
+  const b = broadsideOf(part);
+  return b.flak !== b.from && !(part.ai.from === b.from && part.ai.shells >= SHELLS);
+}
+
+/** Whether great gun `part` will yet fire in the broadside it is in: standing, awake before its turn is over, and able to bear. */
+const yetToFire = (part, time) => part.alive && part.ai.reaches && (part.stun ?? 0) < broadsideOf(part).from + GAP * part.mount.order + SHELLS * SHELL_GAP - time;
+
+/**
+ * Great gun `part` fires a shell at `time`: counted, and if it is the last of its side's broadside, its flak shell: what
+ * that shell is, `{ life, blast, fuse }` (`life`: the seconds it flies to where it was laid); else null. The last is the
+ * gun's last (its SHELLSth, or one it has no time to follow) with no gun further down the row still to fire.
+ */
+export function takeShell(part, time) {
+  const b = broadsideOf(part), { order, host, offset } = part.mount, ai = part.ai;
+  if (ai.from !== b.from) Object.assign(ai, { from: b.from, shells: 0 });
+  ai.shells++;
+  const into = time - b.from - GAP * order;
+  if (ai.shells < SHELLS && into < (SHELLS - 1) * SHELL_GAP) return null;
+  if (host.parts.some((p) => p.role === 'broadside' && p.mount.order > order && p.mount.offset.x * offset.x > 0 && yetToFire(p, time))) return null;
+  b.flak = b.from;
+  const { near, far, over } = BROADSIDE_FLAK, late = Math.min(1, Math.max(0, (time - b.from + LOCK - (LOCK + (SHELLS - 1) * SHELL_GAP)) / over));
+  return { life: ai.flies, blast: near.blast + (far.blast - near.blast) * late, fuse: near.fuse + (far.fuse - near.fuse) * late };
+}
+
+/** Its state for its broadsides, its right side's (+X) and its left's. */
+export const createBroadsides = () => ({ right: createBroadside(), left: createBroadside() });
+
+/** The broadside that great gun `part` fires in. */
+const broadsideOf = (part) => part.mount.host.ai.broadsides[part.mount.offset.x > 0 ? 'right' : 'left'];
+
+/**
+ * How far great gun `part` is through its warning at `time`: 0 with none, up to 1 as it fires; its lamp stays at 1 until
+ * its last shell is away.
+ */
+export function gunWarning(part, time) {
+  const { from } = broadsideOf(part), mine = from + GAP * part.mount.order;
+  if (time < from - WARN || time > mine + SHELLS * SHELL_GAP) return 0;
+  return Math.min(1, (time - from + WARN) / (mine - from + WARN));
+}
+
+/** Whether Dreadnought `ship`'s guns are warning the player at `time`: the first shell not yet away. */
+export const broadsideWarns = (ship, time) => ['right', 'left'].some((side) => { const { from } = ship.ai.broadsides[side]; return time >= from - WARN && time < from; });
+
+/** One side's guns a step on (see the top of this file), with `standing` those of them that stand; whether they start to warn the player. */
+function stepBroadside(b, ship, sim, dt, standing, { readTurn, target, visible }) {
+  const t = target(sim), { time } = sim;
+  readTurn(b, t, dt);
+  b.rest = Math.max(0, b.rest - dt);
+  if (time > b.from + LAST) Object.assign(b, { from: Infinity, locked: false });
+  if (b.locked) return false;
+  if (!(visible(sim, ship) && t.position.distanceTo(ship.flight.position) <= REACH && standing.some((g) => bears(g, t.position)))) {
+    b.from = Infinity;
+    b.rest = Math.max(b.rest, AFRESH);
+    return false;
+  }
+  const warns = b.from === Infinity && b.rest === 0;
+  if (warns) {
+    b.from = time + WARN;
+    b.rest = everyOf(ship);
+  }
+  b.locked = time >= b.from - LOCK;
+  b.at = time;
+  b.pos.copy(t.position);
+  b.vel.copy(t.velocity);
+  b.bend.copy(b.turn);
+  return warns;
+}
+
+/** Seconds from one of a side's broadsides to the next, in the stage its fight is in. */
+const everyOf = (ship) => ship.form.parts.broadside.every + phaseOf(ship).reload;
+
+/** Whether `at` is in gun `part`'s arc. */
+const bears = (part, at) => _to.copy(at).sub(part.flight.position).normalize().dot(part.mount.up) > part.mount.cone;
+
+/** Great gun `ship`'s controls: its barrels after the player, and from its side's warning laid for its own shells, each barrel's own way to where they will be as those get there: up to its side's stop as they fly, then as they flew. It fires in its turn. */
+export function greatGun(ship, sim, dt, { FIRE, HOLD, boltSpeed, curveAhead, track }) {
+  const b = broadsideOf(ship), host = ship.mount.host, { time } = sim;
+  if (b.from === Infinity) {
+    track(ship, sim, dt);
+    return HOLD;
+  }
+  const fires = b.from + GAP * ship.mount.order, into = time - fires, speed = boltSpeed(ship, sim);
+  const muzzle = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _from), wait = Math.max(0, -into);
+  let flies = b.pos.distanceTo(muzzle) / speed;
+  for (let k = 0; k < 2; k++) {
+    curveAhead(b.pos, b.vel, b.bend, time + wait + flies - b.at, _aim);
+    flies = _aim.distanceTo(muzzle) / speed;
+  }
+  ship.ai.flies = flies;
+  _aim.addScaledVector(host.flight.velocity, -flies - wait).sub(muzzle).normalize(); // a shell keeps the ship's own way, and so will the gun until it fires
+  const off = turnPivot(ship, 0, _aim, dt);
+  ship.ai.reaches = reaches(ship, 0, _aim);
+  return b.locked && into >= 0 && into < SHELLS * SHELL_GAP && off < ON_AIM && loaded(ship) ? FIRE : HOLD;
+}
+
+/** Its missile tubes whose racks stand, by their places in its plan's `guns`. */
+export const openTubes = (ship) => ship.parts.filter((p) => p.role === 'rack' && p.alive).map((p) => p.mount.order);
+
+/** Whether its racks' missiles go now. Their clock runs only while they could, and holds their lids' whole glow back while they could not. */
+function racksDue(ship, sim, dt, every, { target, visible }) {
+  const ai = ship.ai;
+  if (!visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > SALVO_REACH || openTubes(ship).length === 0) {
+    ai.salvo = Math.max(ai.salvo, RACK_TELL);
+    return false;
+  }
+  ai.salvo -= dt;
+  if (ai.salvo > 0) return false;
+  ai.salvo = every;
+  return true;
+}
+
+/** Its controls this step, one `act` at most: 'charge' as its beam starts to charge (see ai.js lance), 'warn' as a side's guns start to warn the player, 'launch' as its racks fire (they wait for the others). */
+export function dreadnought(ship, sim, dt, helm) {
+  const phase = phaseOf(ship), { broadsides } = ship.ai;
+  let warns = false;
+  for (const side of ['right', 'left']) {
+    const x = side === 'right' ? 1 : -1;
+    if (stepBroadside(broadsides[side], ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0), helm)) warns = true;
+  }
+  const { beam, emitter } = ship.ai, from = emitterOf(ship, _from);
+  if (beam.mode !== 'idle') carryBeam(beam, emitter, from, helm.target(sim).position);
+  emitter.copy(from);
+  const charging = beamOut(phase) && helm.lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase, helm);
+  if (charging || warns) return { ...c, act: charging ? 'charge' : 'warn' };
+  return Number.isFinite(phase.salvo) && racksDue(ship, sim, dt, phase.salvo, helm) ? { ...c, act: 'launch' } : c;
+}
+
+/** Whether its beam is out: in its last stage alone. */
+const beamOut = (phase) => Number.isFinite(phase.cooldown);
+
+/**
+ * The way it flies this step: its course's legs (see course.js). Its hull sealed, or its beam not out and the player
+ * farther off than NEAR and in its course's reach, it lies side-on to them. From `steady.lead` before its beam is ready,
+ * at a player within `reach` and BEHIND of it, until the last pass is swept, it steadies: a leg of its own at its
+ * steadying speed, and as the last pass ends another, on which it surges again; bow-on, if the player is farther than its
+ * phase `closes` to, bearing down on them. It steadies the same way for a player in its path, not one low over its deck.
+ * It leaves its leg to lie or to close only with room to (see course.js roomAlong), and takes a new leg when it is done.
+ */
+function sail(ship, sim, dt, phase, { ROLE_STATS, flyCourse, steer, target, visible }) {
+  const ai = ship.ai, f = ship.flight, t = target(sim), { course, steady, flight } = ROLE_STATS.dreadnought, { beam } = ai;
+  const far = f.position.distanceTo(t.position), out = beamOut(phase);
+  const lancing = out && (beam.mode !== 'idle' || (beam.timer <= steady.lead && visible(sim, ship) && far <= course.reach + BEHIND));
+  const sealed = (ship.dmg.staying?.seal ?? 0) > 0, lies = sealed || (!out && far > NEAR && far < course.reach);
+  let veer = false;
+  if (lies) veer = roomAlong(ship, sideOn(ship, _soon.copy(t.position).addScaledVector(t.velocity, SOON)), course.reach, course, flight, sim);
+  else if (lancing && far > phase.closes) veer = roomAlong(ship, _way.copy(t.position).sub(f.position).normalize(), far - phase.closes, steady, flight, sim);
+  const crowded = !(veer && !lies) && far < course.reach && inWay(ship, forwardOf(f.quaternion, _nose), t.position, course) && !aboard(ship, t.position, course.deck);
+  if (ai.veered && !veer) ai.course.spec = null; // its old leg was laid from where it no longer is
+  ai.veered = veer;
+  const c = flyCourse(ship, sim, dt, lancing || crowded ? steady : course);
+  return veer ? { ...c, ...steer(ship, sim, _way, 0.5) } : c;
+}
+
+/**
+ * The level heading that puts its side to `at` (into `_way`): the one nearer the way it goes, or whichever turns to them
+ * a side that still has a part of the stage it is in (see freshSide). With them straight over it or under, the way it goes.
+ */
+function sideOn(ship, at) {
+  const f = ship.flight, nose = forwardOf(f.quaternion, _nose);
+  _way.set(f.position.z - at.z, 0, at.x - f.position.x); // flying so, they are off its left
+  if (_way.lengthSq() < 1) return _way.copy(nose).setY(0).normalize();
+  const fresh = freshSide(ship, at);
+  if (fresh === 0 ? _way.dot(nose) < 0 : fresh > 0) _way.negate();
+  return _way.normalize();
+}
+
+/** The side (1 its right, -1 its left) with a standing part that guards it now, the one toward `at` if both have; 0 with no such part on either. */
+function freshSide(ship, at) {
+  const has = [1, -1].filter((s) => ship.parts.some((p) => p.alive && p.mount.stage === stageOf(ship) && p.mount.offset.x * s > 1));
+  if (has.length === 0) return 0;
+  const now = Math.sign(_to.copy(at).sub(ship.flight.position).applyQuaternion(_inv.copy(ship.flight.quaternion).invert()).x) || 1;
+  return has.includes(now) ? now : has[0];
+}

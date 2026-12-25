@@ -20,9 +20,10 @@ import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
+import { bossStats } from '../src/sim/stages.js';
 import { SQUAD } from '../src/sim/squad.js';
 import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, STAGE_FIRE, broodWave } from '../src/sim/brood.js';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BOSS_PHASES, bossForm } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, followOn, primaryShot, taperAt } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
@@ -32,7 +33,7 @@ import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide, SIDE_IDS } from '../
 import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
-import { SHIPS, SHIP_IDS, shipStats } from '../src/sim/progress.js';
+import { SHIPS, SHIP_IDS, TRACKS, shipStats, traitOf } from '../src/sim/progress.js';
 import { DRONE } from '../src/sim/pack.js';
 import { FLANK } from '../src/sim/batteries.js';
 import { STOLEN as STOLEN_GUNS, TENDRIL } from '../src/sim/rack.js';
@@ -97,7 +98,7 @@ export const ELITE_WING_FIRE = 1.75;
  */
 export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78, hiveark: 0.56 });
 /** …and how many bolts of PLATFORM_DAMAGE its two gun platforms land besides, its defences improved twice (a `platforms` mix; see capitalguard.js): the same measure, with `--levels '{"defences":2}'`. */
-export const PLATFORMS_LANDED = Object.freeze({ meridian: 0.44, bastion: 0.16, hiveark: 0 });
+export const PLATFORMS_LANDED = Object.freeze({ meridian: 0.21, bastion: 0.1, hiveark: 0 });
 export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98, hiveark: 1 }); // your brood flies with you, not from the ark
 /**
  * The damage a second the Hive-ark's skimmers land on the waves, before the wing's growth (see hivehome.js), measured
@@ -634,6 +635,27 @@ export const SPREAD_LANDED = 0.5;
  */
 export const DARK_HELD = Object.freeze({ l1: 0.091, l5: 0.139 });
 /**
+ * What the Switchblade's wings are worth, as the cloak's fire kept off is: a share (`held`) off what a sector's fire costs
+ * it, since in the sim they are damage for damage taken. Measured, not tuned (`node tests/tools/switchblade.mjs --seeds 48`:
+ * its `held`, against the same ship with wings that do nothing), at levels 1 and 5, no perks: the mean of the three ways
+ * that use them (easing the throttle on a target, braking on it, and diving in and running folded), by average and good
+ * hands, in sectors 4, 8 and 12. Average: -0.068, 0.149 and 0.244 at level 1; 0.124, 0.109 and 0.112 at level 5. Good:
+ * 0.047, 0.106 and 0.206; 0.069, -0.063 and 0.025. Each is good to about 0.07. `fire` and `hits` are the shares of its
+ * damage dealt and of the shots that landed on it with the wings open, by the same six. Measure it again if a stance's
+ * numbers or the rule that opens and folds them change.
+ */
+export const WINGS = Object.freeze({ l1: { held: 0.114, fire: 0.87, hits: 0.84 }, l5: { held: 0.063, fire: 0.845, hits: 0.77 } });
+const { folded: FOLDED, open: OPEN } = traitOf('switchblade', 'swingwing');
+/** The share the wings `w` (a shipStats record's) hold off at `level`: as measured, moved by what its perks and Hinges make of each stance (measured with neither, but for the Hinges at that level). */
+export function wingsHeld(w, level) {
+  const at = (k) => atLevel(WINGS.l1[k], WINGS.l5[k], level), fire = at('fire'), hits = at('hits');
+  const hinged = 1 + TRACKS.hinges.step * (level - 1); // as it was measured
+  const deals = (f, o) => f + (o - f) * fire, takes = (size, open) => (1 - hits) * size + hits * open;
+  const deal = deals(w.folded.damage, w.open.damage) / deals(FOLDED.damage, OPEN.damage);
+  const take = takes(w.folded.size / FOLDED.size, w.open.taken) / takes(1, OPEN.taken * hinged);
+  return 1 - ((1 - at('held')) * take) / deal;
+}
+/**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
@@ -678,7 +700,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
     breach: missile.breachFactor ? { gain, factor: missile.breachFactor } : null,
     ability: ability && abilityOf(ability, level),
-    held: held ?? (ship.cloak ? atLevel(DARK_HELD.l1, DARK_HELD.l5, level) : 0),
+    held: held ?? (ship.cloak ? atLevel(DARK_HELD.l1, DARK_HELD.l5, level) : ship.wings ? wingsHeld(ship.wings, level) : 0),
     taken: ship.pack ? packTaken(ship.pack) : 1,
     auto: autoOf(ship, rack), // a side ship's guns that fire by themselves, beside yours
   };
@@ -734,21 +756,26 @@ export function batteryDps(ship) {
  * The Grafter's stolen guns as the model takes them (docs/superpowers/specs/2026-12-23-bloom-ship-design.md, §5): each
  * kind `worth` so many times the damage a second it deals in the game (sim/rack.js STOLEN, here STOLEN_GUNS, so a change to that moves
  * every band the ship is held to), which comes to 7.4 for a repeater, a lance ×1.15, a cannon or a launcher ×1.3; and
- * the share of the time they are `fed`, firing faster. As with the pack this is their worth beside your gun, not what
- * the sim lands of them. `worn` is what a pilot has by sector: the `usual` guns, which every band and parity is held
+ * the share of the time they are `fed`, firing faster, times what the tendril's reach and a meal's length make of it
+ * (`fedAt`: the design's §6, 37% and 25% of the time with Long and Quick tendril, 42% and 20% with Long meal and Rush, 31%
+ * with none). What the model does not see: the sixth more guns Quick tendril tears off, and Rush's boost. As with the pack this is their worth beside your gun, not what
+ * the sim lands of them. `worn` is what a pilot has by sector, in `n` places: the `usual` guns, which every band and parity is held
  * to, and the `best` there are, held to every band.
  */
 export const RACK = {
   worth: { repeater: 2.96, lance: 6.863, cannon: 2.091, launcher: 4.81 }, fed: 0.3,
+  fedAt: { reach: { 70: 0.8, 80: 1, 110: 1.2 }, feast: { 3: 0.65, 5: 1, 8: 1.35 } },
   worn: {
-    usual: (s) => (s >= 7 ? ['lance', 'cannon', 'repeater'] : Array(Math.min(3, s)).fill('repeater')),
-    best: () => ['launcher', 'cannon', 'lance'],
+    usual: (s, n) => (s >= 7 ? ['lance', 'cannon', ...Array(n - 2).fill('repeater')] : Array(Math.min(n, s)).fill('repeater')),
+    best: (s, n) => ['launcher', 'cannon', 'lance', 'cannon'].slice(0, n), // a second cannon only fills an empty place
   },
 }; // an object so tests/tools/sideships.mjs can try others
 /** The stolen guns' damage a second in sector `s` with `worn` guns (RACK.worn): acid, with the ship's lean. */
 export function rackDps(ship, worn, s) {
-  const own = RACK.worn[worn](s).reduce((n, kind) => n + (RACK.worth[kind] * STOLEN_GUNS[kind].damage * (STOLEN_GUNS[kind].missiles ?? 1)) / STOLEN_GUNS[kind].every, 0);
-  return own * (1 + (TENDRIL.feast.rate - 1) * RACK.fed) * ship.rack.damage * ship.kinds.acid;
+  const { count, reach, feast } = ship.rack, fed = RACK.fed * RACK.fedAt.reach[reach] * RACK.fedAt.feast[feast];
+  if (!(fed > 0)) throw new Error(`the model has no share of the time fed for a reach of ${reach} and a meal of ${feast} s: measure it (tests/tools/sideships.mjs sim)`);
+  const own = RACK.worn[worn](s, count).reduce((n, kind) => n + (RACK.worth[kind] * STOLEN_GUNS[kind].damage * (STOLEN_GUNS[kind].missiles ?? 1)) / STOLEN_GUNS[kind].every, 0);
+  return own * (1 + (TENDRIL.fed - 1) * fed) * ship.rack.damage * ship.kinds.acid;
 }
 /** The stolen guns `ship` is measured with in the bands: a Grafter's usual and best, any other's none (one pilot). */
 export const racksOf = (ship) => (SHIPS[ship].traits.some((t) => t.id === 'tendril') ? Object.keys(RACK.worn) : ['usual']);
@@ -985,10 +1012,10 @@ const buildOf = (role, side = null, host = null) => (host ? fusionStats(role, ho
 
 /**
  * How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks, built so (see buildOf), layer
- * by layer, in environment `env` (see platesIn).
+ * by layer, in environment `env` (see platesIn). `own`: the hull a boss's form gives its part (see boss.js BOSS_FORMS).
  */
-const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1) => {
-  const { hull, shield, flesh, class: cls } = buildOf(role, side, host);
+const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1, own = null) => {
+  const { shield, flesh, class: cls, ...build } = buildOf(role, side, host), hull = own ?? build.hull;
   const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
   return (tough * (shield / (layerMul(kind, 'shield') * edge) + flesh / layerMul(kind, 'creature') + hull / layerMul(kind, cls))) / plated; // edge: your hits on a shield (the Bloom's, see sides.js)
 };
@@ -1519,15 +1546,15 @@ export function raidCost(s, player, holder, { side = null, fireEvery = CAPITAL_P
  * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool by each boss's weight (BOSS_DRAW) and
  * `looks` looks each: `work`, host and parts, and `pool`, for how long each lasts (see bossSeconds): its `soft` work (its shield and its parts, which never
  * harden, and what a prism's shards have), its `hull` that hardens with the kind's multiplier on it, `mul`, its knee and
- * free share, and the `seals` its hull stops at.
+ * free share, and the `seals` its hull stops at. A boss with forms (see boss.js BOSS_FORMS) is read in the one it flies at `s`.
  */
 export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
   const pool = bossPool(s).map((role) => {
-    const { class: cls, hull, knee, free = FREE } = ROLE_STATS[role], phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
+    const { class: cls, hull, shield, knee, free = FREE, parts: staged = {} } = bossStats(role, s), phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
     const broken = phases.find((p) => p.shatters)?.at ?? 0; // its shards take the rest of its hull, and never harden
     let parts = 0;
-    for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role), look).reduce((n, p) => n + soak(p.role, 1, kind), 0) / looks;
-    const whole = soak(role, 1, kind), hard = ((1 - broken) * hull) / mul;
+    for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role, null, null, 1, bossForm(role, s)?.fit), look).reduce((n, p) => n + soak(p.role, 1, kind, null, null, null, 1, staged[p.role]?.hull), 0) / looks;
+    const whole = shield / layerMul(kind, 'shield') + hull / mul, hard = ((1 - broken) * hull) / mul;
     return { role, work: whole + parts, soft: whole + parts - hard, hull, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };

@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { bossStats } from '../src/sim/stages.js';
+import { BOSS_PHASES, isShut } from '../src/sim/boss.js';
 import { BOSS_CLEAR_SHARE, BOSS_WEIGHT, bossPay } from '../src/sim/bosspay.js';
 import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { PRICES, SHIPS } from '../src/sim/progress.js';
 import { bossPool } from '../src/sim/run.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, POINTS, createSim } from '../src/sim/world.js';
-import { DT, controls, landed, run } from './simkit.js';
+import { DT, controls, landed, openDoors, run } from './simkit.js';
 import { SPEC_COMBO, runCredits, sectorCredits, shipMaxCost } from './economykit.js';
 
 /** The first sector whose pool holds `role`. */
@@ -31,11 +32,11 @@ test('every boss role has a weight, and nothing else does: a new boss must opt i
   assert.throws(() => bossPay('dart', 1), /no weight/);
 });
 
-test('the weights follow the bosses\' toughness: the order each joins the pool, the dreadnought above the carrier', () => {
-  const ladder = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'];
+test('the weights follow the bosses\' toughness: the order each joins the pool, the dreadnought above the carrier, the Arsenal between the leviathan and the ringfort', () => {
+  const ladder = ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'];
   assert.deepEqual([...BOSS_ROLES].sort((a, b) => BOSS_WEIGHT[a] - BOSS_WEIGHT[b]), ladder);
   assert.deepEqual([BOSS_WEIGHT.carrier, BOSS_WEIGHT.ironmaw], [0, 1], 'the weakest at the bottom of each band, the toughest at the top');
-  const hp = (role) => ROLE_STATS[role].hull + ROLE_STATS[role].shield;
+  const hp = (role) => bossStats(role, 1).hull + bossStats(role, 1).shield;
   assert.ok(hp('dreadnought') > hp('carrier'), 'the tie at sector 1 broken by hull');
 });
 
@@ -51,6 +52,7 @@ test('a boss pays within its sector\'s band, the tougher more, and the band reac
     for (let i = 1; i < pays.length; i++) assert.ok(pays[i] >= pays[i - 1], `sector ${s}: ${pays}`);
   }
   assert.deepEqual([bossPay('carrier', 1), bossPay('ironmaw', 8)], [150, 900], 'the band\'s ends');
+  assert.equal(bossPay('arsenal', 4), 436, 'the Arsenal, as its spec says');
 });
 
 test('between the bands the pay rises evenly, and past sector 8 it keeps the growth from 5 to 8', () => {
@@ -109,7 +111,7 @@ function killBoss(role, s) {
     run(sim, DT, hold(sim));
   }
   run(sim, BOSS_DELAY + 0.1, hold(sim));
-  const boss = landed(sim.boss);
+  const boss = openDoors(landed(sim.boss));
   assert.equal(boss?.role, role);
   const events = [];
   const blow = (ship) => { // a player mine set off on it, its blast just its own size
@@ -121,7 +123,14 @@ function killBoss(role, s) {
   blow(sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -60))));
   const killable = (p) => p.alive && ROLE_STATS[p.role].relay === undefined;
   boss.dmg.floor = 1; // the blasts on its parts leave its hull as it is (see damage.js)
-  for (let tries = 0; tries < 60 && boss.parts.some(killable); tries++) blow(boss.parts.find((p) => killable(p) && !p.hidden));
+  for (let tries = 0; tries < 60 && boss.parts.some(killable); tries++) {
+    const next = boss.parts.find((p) => killable(p) && !p.hidden && !isShut(p));
+    if (next) blow(next);
+    else { // the rest are shut: on to the stage they guard
+      boss.dmg.hull = BOSS_PHASES[role][boss.phase].at * boss.dmg.hullMax;
+      sim.updateBossPhase();
+    }
+  }
   boss.dmg.floor = 0;
   const shatter = ROLE_STATS[role].shatter;
   if (shatter) { // into its shattering phase, and on until it breaks, then its shards, the last taking it down

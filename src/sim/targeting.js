@@ -3,9 +3,10 @@
 // can reach it, and your pick itself. Pure: no stream is drawn from, and time is the sim's.
 import { Vector3 } from 'three';
 import { markable, targetable, ROLE_STATS } from './ai.js';
-import { riding, shipHit } from './boss.js';
+import { isShut, riding, shipHit } from './boss.js';
 import { segmentSphereHit } from './collision.js';
 import { behindDoor, shielded } from './capitalraid.js';
+import { isSmallGun } from './cruiser.js';
 import { FORGE, FORGE_REACH } from './finisher.js';
 import { work } from './work.js';
 
@@ -34,19 +35,23 @@ function domed(sim, e) {
   return false;
 }
 
-/** The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'jammed' or 'domed'. */
+/**
+ * The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'shut' (a boss's part whose stage has not
+ * come), 'jammed' or 'domed'.
+ */
 export function closedBy(sim, e) {
   if (e.mount?.host.capital) {
     if (shielded(e)) return 'shield';
     if (behindDoor(e)) return 'door';
   }
+  if (isShut(e)) return 'shut';
   if (e.jam > 0) return 'jammed';
   return domed(sim, e) ? 'domed' : null;
 }
 
 /**
- * Targetable (see ai.js; a capital's closed part is not) and not a jammed gear: what may be asked of a thing in the air,
- * which no dome holds (your wing's question, see wing.js).
+ * Targetable (see ai.js; a capital's closed part and a boss's shut one are not) and not a jammed gear: what may be
+ * asked of a thing in the air, which no dome holds (your wing's question, see wing.js).
  */
 export const sound = (e) => targetable(e) && !(e.jam > 0);
 
@@ -166,7 +171,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
   /**
    * Choose the player's target for an aim along `aimDir`, firing the primary's `shot`: `player.target`
    * (what the guns converge on), or `player.closed` (what you point at and cannot hurt), and `player.why`: the closed
-   * one's reason ('shield', 'door', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
+   * one's reason ('shield', 'door', 'shut', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
    * ('sealed' or 'far'), or null.
    * `wanted(e)` is whether `e` is a thing of the other side's to be seen at all.
    */
@@ -188,6 +193,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       const a = aimDir.angleTo(_from);
       if (a >= TARGET_CONE * (e === was ? TARGET_KEEP : 1)) continue;
       const rule = closedBy(sim, e);
+      if (rule === 'shut' && ROLE_STATS[e.role].weak) continue; // the bow over a beam's core is only hull till it falls
       if (rule === null && !targetable(e)) continue; // a capital's gun gone dark: nothing to say of it
       if (a < pointedAngle && a <= Math.atan2(e.radius * hitScale, d)) [pointed, pointedAngle] = [e, a];
       if (rule !== null) continue;
@@ -216,22 +222,29 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
         m.at = m.seen = sim.time;
       }
     }
-    // The first ship in flight seen, and the first part or ground target: one within the gun's reach before one past it.
-    let flying = -1, within = -1, beyond = -1;
+    // The first ship in flight seen, and the first part or ground target: one within the gun's reach before one past it,
+    // and a cruiser's small gun after any part that keeps the cruiser alive.
+    let flying = -1, within = -1, beyond = -1, small = -1;
     for (let i = 0; i < count && within < 0; i++) {
       const e = cands[i];
-      if (flying >= 0 && beyond < 0) break; // nothing after a ship in flight is nearer your aim
+      if (flying >= 0 && beyond < 0 && small < 0) break; // nothing after a ship in flight is nearer your aim
       if (e !== current && !sees(e)) continue;
       if (!fixed(e)) flying = flying < 0 ? i : flying;
+      else if (isSmallGun(e)) small = small < 0 ? i : small;
       else if (past(e)) beyond = beyond < 0 ? i : beyond;
       else within = i;
     }
     let best = within >= 0 ? within : beyond;
+    if (small >= 0 && cands[best]?.mount?.host !== cands[small].mount.host) { // against another ship's part, by the rule for any two
+      const far = past(cands[small]);
+      if (best < 0 || (far === past(cands[best]) ? small < best : !far)) best = small;
+    }
     if (flying >= 0 && (best < 0 || angles[flying] < angles[best])) best = flying;
     if (best >= 0 && cands[best] !== current) {
       const e = cands[best];
       const nearer = current !== null && current !== pointed && past(current) && fixed(e) && !past(e); // one the gun reaches, for one it does not
-      if (!current || nearer || angles[best] < currentAngle * TARGET_SWITCH) [current, currentAngle] = [e, angles[best]];
+      const counts = current !== null && current !== pointed && isSmallGun(current) && !isSmallGun(e) && e.mount?.host === current.mount.host;
+      if (!current || nearer || counts || angles[best] < currentAngle * TARGET_SWITCH) [current, currentAngle] = [e, angles[best]];
     }
     cands.fill(null); // no dead ship is held on to
     if (pointed && pointed !== current && closedBy(sim, pointed) === null && sees(pointed) && pointedAngle < currentAngle * TARGET_SWITCH) {
@@ -243,9 +256,9 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       const seen = m.ok || (pointed === wasClosed && sim.time - m.seen < SIGHT_HOLD)
         || (rule === 'door' && facing(pointed, pos)); // its door is what stands before it, seen from its mouth's side
       // A ship in flight you hold is aimed at ahead of it, so a closed thing your aim crosses there never takes it; a
-      // held part gives way once your aim has rested.
+      // held part gives way once your aim has rested, and so does a boss's hull to a part shut into that hull.
       const holds = current !== null && current === was
-        && (fixed(current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
+        && (fixed(current) || (rule === 'shut' && pointed.mount.host === current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
       if (rule !== null && seen && pointedAngle < currentAngle && !holds) [player.closed, player.why, current] = [pointed, rule, null];
       else if (!current && !seen && m.by !== null) [player.closed, player.why] = [pointed, m.by];
     }

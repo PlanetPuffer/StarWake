@@ -13,7 +13,7 @@ const NAMES = Object.freeze({ meridian: 'Meridian', bastion: 'Bastion', hiveark:
 const PARTS = Object.freeze({
   bays: {
     name: 'Bays', broken: 'You can send one order fewer each sector.',
-    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.', 'You launch at full speed with a full boost gauge.'],
+    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a third.', 'You launch at full speed with a full boost gauge.'],
   },
   defences: {
     name: 'Defences', broken: 'Its shields and guns start your next battle damaged.',
@@ -21,7 +21,7 @@ const PARTS = Object.freeze({
   },
   engines: {
     name: 'Engines', broken: 'It joins you less often.',
-    levels: ['Its guns, shields, bays and engines have a tenth more hit points in a battle.', 'It throws decoys that draw bombers off, three times a battle.', 'Small drones mend one broken gun or bay in each battle.'],
+    levels: ['Its guns, shields, bays and engines have a twentieth more hit points in a battle.', 'It throws decoys that draw bombers off, twice a battle.', 'Small drones mend one broken gun or bay in each battle.'],
   },
   decks: {
     name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.',

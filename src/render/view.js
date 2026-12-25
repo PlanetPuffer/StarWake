@@ -25,11 +25,11 @@ import { createGate } from './gate.js';
 import { createSnareView } from './snare.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
-import { createCruiserShow } from './cruisershow.js';
+import { createCruiserFight } from './cruiserfight.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
-import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, openingShot, shakeCamera } from './camera.js';
+import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
@@ -150,7 +150,7 @@ export function* buildView(sim, gfx) {
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
-  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserShow = createCruiserShow(cruisers);
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
   const lostPods = createLostPods(root);
@@ -171,6 +171,7 @@ export function* buildView(sim, gfx) {
   function handle(ev) {
     capitals.handle(ev);
     capitalFight.handle(ev);
+    cruiserFight.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
@@ -188,7 +189,7 @@ export function* buildView(sim, gfx) {
 
   // What the first enemy, shot, hit, missile or blast of the sector will need is made now, not mid-fight: the wild
   // creatures' shapes, and a hull of each kind for its materials to be compiled with the rest (see createView, warmUp).
-  warmCreatures();
+  for (const _ of warmCreatures()) yield;
   const swatches = rimSwatches(), kit = kitSwatch();
   root.add(swatches.object, kit);
   yield;
@@ -217,6 +218,7 @@ export function* buildView(sim, gfx) {
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
       updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
       shakeCamera(camera, shake, time);
       const range = player.target?.alive && player.hasLead ? player.lead.distanceTo(player.flight.position) : CONVERGE_RANGE; // as the crosshair is placed (hud.js)
       forwardOf(p.quaternion, sight).multiplyScalar(range).add(p.position);
@@ -227,12 +229,12 @@ export function* buildView(sim, gfx) {
     finisher.sync(dt, camera.position);
     guards.sync(sim.capitals, alpha);
     crewLook.sync(dt, sim.capitals);
-    cruiserShow.update(dt);
+    cruiserFight.sync(dt, alpha, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
-    deadShip?.sync(camera, gfx.quality);
+    deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
@@ -282,6 +284,7 @@ export function* buildView(sim, gfx) {
     /** Everything in its place for the first frame, before it is seen: a generator, in steps as buildView. */
     *settle() {
       yield* capitals.build(gfx.quality);
+      yield* cruiserFight.build();
       yield* actors.read(gfx.quality);
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
@@ -290,12 +293,11 @@ export function* buildView(sim, gfx) {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);
     },
-    /** The next of the cruisers, stood ahead of you to look at (a debug key); returns what it is. */
-    nextCruiser: () => cruiserShow.next(sim.player.flight),
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();
       guards.beforeStep();
+      cruiserFight.beforeStep();
     },
     /**
      * Out of this sector by a jump, for good (the next sector builds a new view): the sim stands still and is read no
@@ -330,7 +332,7 @@ export function* buildView(sim, gfx) {
         hazards?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
-        deadShip?.sync(camera, gfx.quality);
+        deadShip?.sync(camera, gfx.quality, time);
         spaceEvents.update(time, gfx.quality);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
       }
@@ -341,6 +343,7 @@ export function* buildView(sim, gfx) {
       lostPods.dispose();
       capitals.dispose();
       capitalFight.dispose();
+      cruiserFight.dispose();
       cruisers.dispose();
       guards.dispose();
       crewLook.dispose();

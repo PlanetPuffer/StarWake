@@ -1,9 +1,12 @@
 // A host's parts (a boss's, a small machine's): which ships it carries, their plans, and where each is mounted, from
 // its plan and look alone. The sim pins these on as a host spawns (see the world's mountParts).
 import { createRng } from '../core/rng.js';
-import { planShip } from '../gen/shipplan.js';
+import { planShip, planWarshipPart } from '../gen/shipplan.js';
 import { planHivePart } from '../gen/hiveparts.js';
 import { SPACING, TRAIL_STEP } from './boss.js';
+
+/** Who plans a part of each `variant`: the Hive-ark's own (gen/hiveparts.js), a warship's (gen/warships/parts.js). */
+const VARIANTS = { hiveark: (rng, kind) => planHivePart(rng, kind), warship: planWarshipPart };
 
 /** Whether a ship planned as `plan` hosts parts (see bossParts): it has part mounts, or a body. */
 export const hostsParts = (plan) => Boolean(partMounts(plan) || plan.body);
@@ -29,8 +32,9 @@ export function bossParts(hostPlan, look) {
   const kindLook = {};
   const lookOf = (kind) => (kindLook[kind] ??= looks.int(0, 0xffffffff)); // drawn as each kind first comes
   const partOf = (m) => {
-    const rng = createRng(lookOf(m.kind)); // a mount of a `variant` is planned as the Hive-ark's own (see gen/hiveparts.js)
-    return { role: m.kind, plan: m.variant === 'hiveark' ? planHivePart(rng, m.kind) : planShip(rng, m.kind, m.size ? m.size * hostPlan.radius : null), mount: m };
+    const rng = createRng(lookOf(m.kind)), radius = m.size ? m.size * hostPlan.radius : null;
+    const plan = VARIANTS[m.variant] ?? planShip; // a mount of a `variant` carries its host's own kind of part
+    return { role: m.kind, plan: plan(rng, m.kind, radius), mount: m };
   };
   const parts = (partMounts(hostPlan) ?? []).map(partOf);
   for (let i = 0, n = parts.length; i < n; i++) for (const m of parts[i].plan.mounts ?? []) parts.push(partOf({ ...m, on: i }));

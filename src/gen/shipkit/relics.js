@@ -1,8 +1,11 @@
 // The dead machines that stand as landmarks, drawn (docs/superpowers/specs/2026-12-24-planet-fights-design.md, section 4):
-// each `RELIC_SHAPES[shape](k)` puts one into a kit (kit.js) at relics.js UNIT world units to one of the kit's. Nothing on
-// them is lit and nothing moves. gen/relics.js says where each stands and what it is solid with: whatever is drawn here has
-// its solid there.
+// each `RELIC_SHAPES[shape](k)` puts one into a kit (kit.js) at relickit.js UNIT world units to one of the kit's. Nothing
+// moves, and nothing on them is lit but the city's. gen/relics.js says where each stands and what it is solid with: whatever is drawn here has
+// its solid there. relicsland.js has the rocky, the ice and the lava planet's, relicscity.js the city's, relicsalien.js the alien world's.
 import { BARREL, FRAMES, LEGS, RING, TORN, WARGUNS, YOKE, ringAt } from '../relics.js';
+import { ALIEN_SHAPES } from './relicsalien.js';
+import { CITY_SHAPES } from './relicscity.js';
+import { LAND_SHAPES } from './relicsland.js';
 
 const TAU = Math.PI * 2, X_ROD = (k, x0, x1, y, z, r, o = {}) => k.rod([x0, y, z], [x1, y, z], r, { seg: 16, ...o });
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -180,4 +183,7 @@ export const RELIC_SHAPES = {
       k.box([2.4, 1.6, 0.12], [0.9, 3.4, 0], { paint: 'metal', both: false, rot: [0.2, 0.5, 0.3] });
     });
   },
+  ...LAND_SHAPES,
+  ...CITY_SHAPES,
+  ...ALIEN_SHAPES,
 };

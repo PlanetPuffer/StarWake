@@ -26,7 +26,7 @@ when the way of working changes (edit it in a PR like any other file).
   calls happen in ordinary sectors and what they change, with their boost and without (see that file).
 - `node tests/tools/spaceevents.mjs [--kind flare|comet] [--hands average,good] [--sectors 4,8,12] [--styles on,out,in] [--wing 0,3]
   [--seeds n] [--boss carrier] [--set '{"tail":1000}']`: what a solar flare or a comet does to a sector and how long pilots are in it (a comet's
-  styles: `on,use,run,ride`), `--set` for other numbers of the comet's; `--meet [--runs n]`: how often a run meets each.
+  styles: `on,use,run,ride`), `--set` for other numbers of the comet's; `--meet [--runs n]`: how often a run meets each, or a dead ship.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
@@ -41,7 +41,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad|grafter] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that
-  fires by itself; with `--perks` the Shepherd flies beside itself without them, for what they add (see that file); `tests/curve.test.js` stays the authority.
+  fires by itself; with `--perks` it flies beside itself without them, for what they add (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12] [--seeds n]
   [--greedy] [--knife] [--set '<json>']`: the scatter gun flown by scripted hands in ordinary sectors: seconds a kill, the
   share of kills under 150 and 300, the distance your damage lands at and the boost refill's use (see that file).
@@ -49,6 +49,10 @@ when the way of working changes (edit it in a PR like any other file).
   [--perks aab] [--set '{"wait":3}']`: the Nightjar's own cloak flown by scripted hands beside the same ship without it and
   the Wayfarer: damage dealt and taken, the time dark and striking, and the fire the dark keeps off (`curvekit.js`
   DARK_HELD), for a change to its numbers (see that file).
+- `node tests/tools/switchblade.mjs [--fly wayfarer,none,plain,ease,brake,dive,camp,blade] [--hands average,good,weak] [--level n]
+  [--perks aab] [--gun rail] [--set '{"open":{"damage":1.2}}']`: the Switchblade's wings flown by scripted hands beside the same
+  ship with wings that do nothing and the Wayfarer: what it lands and takes, the time open, and what the wings are worth
+  (`curvekit.js` WINGS), for a change to its numbers (see that file); `tests/switchbladebands.test.js` holds the bands.
 - `node tests/tools/groundlit.mjs`: how ground targets read from their shaded side (near black, L*, ΔE to the
   ground) for every convoy paint on every ground, with a sheet of them, from real shots on the GPU (see that file).
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).
@@ -110,15 +114,19 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
   `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
-- `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three stolen
-  guns, the four stolen guns, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
-- `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`:
-  the common enemy fighters by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
-  another checkout's beside them, on the GPU, for a change to their drawings, paint or light (see that file).
+- `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three and four stolen
+  guns, the four kinds of stolen gun, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
+- `node tests/tools/shiphurt.mjs <out folder> [sheets] [hulls] [film] [--sky blue|rose|dark] [--boost] [--near n]`: the ships you
+  fly, hurt step by step, from behind as flown, with their smoke and fire, in the real game on the GPU, for a change to a kit ship's
+  wounds or to what burns from them (see that file).
+- `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`, or `--seen`:
+  the raiders, common and odd, by every side that builds them, the wild animals and the two bosses drawn a part at a time (`ringfort`, `ironmaw`), close by and at fighting distance, against dark space and a bright sky,
+  another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
+  stands out at 300 and 600 off and how light its hull is (see that file).
 - `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
-  `npm run gpuframe -- --stage` says what it costs beside today's Dreadnought.
+  `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
@@ -133,6 +141,8 @@ when the way of working changes (edit it in a PR like any other file).
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
+- `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n]`: how long a planet takes to load in
+  two builds, landing on the same planets in turn, by the landmark met, for a change to what a planet is made of (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--launch] [--trap] [--wreck]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
@@ -144,7 +154,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/wreckflight.mjs [--sectors 4,8,12] [--sides compact,hegemony,none] [--space open,rival1,border] [--fields belt,wrecks]
   [--seeds n] [--way through,hiding] [--speed 60] [--wing] [--flight 3] [--open]`: you led through the dead ship with a sector's waves after you:
   how many die on its walls, how long any is stuck, what they land on you, for a change to `src/sim/wreckguide.js`, the wreck's
-  plan or how a role flies (see that file); `tests/wreckguide.test.js` holds the limits.
+  plan or how a role flies (see that file); `tests/wreckguide.test.js` holds the limits. `--once [--hands weak,average,good]`: one
+  flight through it alone, past its guns or shooting them and its crates, and `--camp`: a sector fought from inside it and
+  outside, for a change to what is in it (`src/sim/wreckinside.js`).
 - `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n]
   [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
   change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that
@@ -325,6 +337,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - = [ ] \ ;. Tab works
+Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - = [ ] \ ; and M (the Arsenal). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

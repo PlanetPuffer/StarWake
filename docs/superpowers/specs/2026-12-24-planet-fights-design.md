@@ -359,3 +359,76 @@ The desert and the ocean, whose four new landmarks are the ones drawn for the ow
 | Needles | 7.0 / 6.0 | 1.5 / 1.4 |
 
 The limit is 12. Each is one draw (the needles two) of 3,500 to 18,000 triangles. Loading a planet takes about a second on a desert and 0.4 on an ocean, as before; with the ring, the walker or the needles, 50 to 140 ms more than the same planet with its old landmark (once 250, the first ring), the warship none that could be told. Since then the needles' solids were made denser, which adds about 20 more there (timed outside the game). That time is one pause as the ground appears. No heat run was made.
+
+## Built: step 10, the second landmarks (rocky, ice and lava)
+
+Rock, ice and lava now draw one of three evenly, as the desert and the ocean do, each with the two the table above plans for it. **Left for the next PR:** city (the bowl, the split tower) and alien (the empty shell, the stalk of bells).
+
+`src/gen/relicsland.js` says where the six stand and what they are solid with, `src/gen/shipkit/relicsland.js` draws them; what both this and `relics.js` lay solids with moved to `src/gen/relickit.js`. `world.js` did not change. A planet that keeps its old landmark has it exactly where it was. `npm run shot -- landmarks --gpu` shows them (`KINDS=dish,dam` for some). None of the six was drawn for the owner before; these are the rulings:
+
+- **The listening dish** (rock) is 220 across and lies as its hillside does, between 20 and 45 degrees; where the hill falls away under its low rim it stands on piers. Three masts hold its receiver over it, and four of its panels are gone. It is not sunk into the hill: raising it until no rock shows in the bowl leaves a gap under it, which the piers fill, and it needs no hole cut in the ground. 107 to 228 high, by its hill.
+- **The digging wheel** (rock) is 206 high and 350 long: three tracks each lying as the ground does, a house, a mast, and a boom that comes down until the wheel's buckets are in the ground. You can fly between the spokes and under the boom.
+- **The frozen ship** (ice) is a freighter 335 long, heeled a little, the ice at her deck and slabs of it heaped along her sides. The ice has deep cracks, and where one runs up to her or under her it shows her side, usually along 2 or 3 parts in 100 of her length; she takes the spot with the fewest. Snow lies on her decks, her house and her hatches.
+- **The drill tower** (ice) stands on six stilts, its pipe still down the hole, 234 to 245 high. You can fly under its deck.
+- **The foundry** (lava) is three towers in the lava, one broken off short, 211 high. The chain bridge hangs between the two whole ones, and three of its twelve lengths have lost their deck.
+- **The dam** (lava) is a curved wall 130 high with a gate between two towers, 172 to their tops. The gate has gone, and the lava comes over the sill and down the wall. Behind the wall it is a crust with fire in its cracks, 110 high and sloping back to the ground. A lava lake lies level, so the lava held back is part of the landmark, solid like the rest: it hurts as a wall does, not as lava does.
+- **Colours** are worn and dull as before, nothing on them is lit but the lava, and their shaded sides keep their detail.
+- **Solids** hold the distances of the first four: nothing drawn more than 4 units outside them, nothing solid more than 8 from what is drawn. A helper that dropped solids just under the ground is gone: at the brink of a crack in the ice it dropped some that could be reached.
+- **Ruins:** the digging wheel is wide, and the ruins keep clear of a landmark. Of 42 rocky surfaces that should have ruins, 39 have them from sector 6, where 40 had. The test's floor is 95 in 100 over the four planets that have any.
+
+**Placing them.** The spots for a landmark are now compared by their ground first and the solids laid only where it comes to stand. The needles took 60 ms to place and take 8 or less, in the same places. The new ones take 1 to 6 as a rule, the dish 40 on the worst of a hundred planets: it has to look for a hill.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5 with and without it, other builds running, so read the differences only:
+
+| | High, without / with | Low, without / with |
+|---|---|---|
+| Dish | 6.7 / 6.3 | 1.5 / 1.7 |
+| Digging wheel | 6.5 / 6.5 | 1.4 / 1.7 |
+| Frozen ship | 6.1 / 6.1 | 1.4 / 1.5 |
+| Drill tower | 6.0 / 5.9 | 1.3 / 1.3 |
+| Foundry | 6.3 / 6.2 | 1.4 / 1.4 |
+| Dam | 5.8 / 5.9 | 1.3 / 1.4 |
+
+The limit is 12. Each is one draw (the dam two). Landing, timed by `tests/tools/planetload.mjs` on twelve planets of each kind on a busy machine: by landmark, the new ones' medians ran from 55 ms less than the old one's to 33 more, the most on any planet 77 more. Planets whose landmark had not changed moved by as much (80), so no difference can be told. An ocean with the needles landed about 100 ms sooner. No heat run was made.
+
+## Built: step 10, the last landmarks (city and alien)
+
+A city and an alien world now draw one of three evenly, which finishes the table in section 4: every planet has three. In 60 cities and 60 alien worlds of a run, domes and rails among them, every one had the landmark its seed drew.
+
+`src/gen/relicscity.js` and `src/gen/relicsalien.js` say where the four stand and what they are solid with, `src/gen/shipkit/relicscity.js` and `src/gen/shipkit/relicsalien.js` draw them. `world.js` did not change, and a planet that keeps its old landmark has it exactly where it was. `npm run shot -- landmarks --gpu` shows them (`KINDS=bowl,shell` for some). None of the four was drawn for the owner before; these are the rulings:
+
+- **The bowl** (city) stands over a crossing, on the corners of the four blocks round it, and the streets stop at its foot. It is 250 across and leans: its rim sweeps from 50 high in front to 120 behind, where a roof on fins goes round, 152 to 160 at its top. Seven tiers inside, a line of light under the edge of each. Its four gates are dark and shut, so there is no tunnel to fly. You can fly down into it.
+- **The split tower** (city) stands inside one block, off its avenues, 285 to 288 high. Two blades, one shorter, turn a little as they rise from one foot, and the cut between them opens to 48 wide: a ship flies through it, over and under three bridges. Its backs are ribbed. What is lit is the cut (two long lines up each face), the undersides of the bridges and a line round its foot.
+- **Both take their planet's colours**, as the arcology does, and neither has rows of lit windows.
+- **The shell** (alien) is a coil standing on its edge, sunk an eighth into the ground and leaning, 230 across and 160 to 210 high by the hill it is on. It has 22 sharp ribs a turn, broken bands of plum on bone, horns on its shoulders and a rolled lip. Along the back and the top its wall is gone: the ribs stand bare and the walls between its chambers show. You can fly between the ribs at the widest; its mouth is 44 deep and closed by a wall, a hollow and not a cave.
+- **The stalk** (alien) is ridged, sheathed in points at each joint, bent over and curled in at its tip, 242 to 258 high (230 at the least seen) on six roots with two great leaves. Seven bells hang from it, six-lobed, the largest 56 across, each paler inside its throat. Nothing on it is lit.
+- **Grown, not built:** the two alien ones have fine uneven lines of growth where the others have hull panels, and no metal in them.
+- **Traffic** keeps out of a landmark, solid there or not: without that, lanes ran shut inside the bowl.
+- **The red light** that blinks on top of the arcology blinks on the two new city ones.
+- **Solids** hold the distances of the others: no corner or middle of a face drawn more than 4 units outside them, nothing solid more than 8 from what is drawn. The shell has 1,700 of them, the most of any landmark.
+
+**Placing them** takes 1 to 6 ms.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5, the same planets with the old landmark and the new one, other builds running, so read the differences only:
+
+| | High, old / new | Low, old / new |
+|---|---|---|
+| Bowl | 6.0 / 6.3 | 1.7 / 1.8 |
+| Split tower | 6.1 / 6.1 | 1.8 / 1.9 |
+| Shell | 5.6 / 5.8 | 1.3 / 1.4 |
+| Stalk | 5.4 / 5.6 | 1.2 / 1.3 |
+
+The limit is 12. Each is one draw of 8,500 to 19,000 triangles. Landing, timed by `tests/tools/planetload.mjs` on twelve planets of each kind: by landmark, the new ones' medians ran from 4 ms less than the old one's to 10 more, the most on any planet 80 more. No heat run was made.
+
+## Built: the two old landmarks redrawn (city and alien)
+
+The owner: "redraw the old landmarks". The arcology and the swallowed wreck are drawn with the ship kit as the other new ones are, and the old drawings are gone. `npm run shot -- landmarks --gpu` with `KINDS=arcology,swallowed` shows them. Rulings:
+
+- **The arcology** stays a great lived-in tower and is now the tallest thing in its city: a podium with shut gates, three tiers of dwellings with ledges and rooms built out from them, a deck at the head of each, four buttresses up its corners, the ring on its spokes (kept), two decks to land on and a lantern under a mast. 395 high; the tallest building met in 8 cities was 316. It takes its planet's colours. A few windows are lit and a line under each deck, no rows.
+- **It stands in one block**, off the avenues, as the split tower does, so no street runs into its foot. It so stands somewhere else than the old one did on the same planet.
+- **The swallowed ship** is plainly a ship: a long armoured hull nose down and her stern high, a pod on a pylon either side, a stepped bridge with a mast, three engines, gun turrets, a flank torn open to its frames. Over her the growth: a mound closed over her bow, thick roots from the ground up to her, vines wound round her, swellings on the plating. About 220 high. It is not the space hulk any more, so it stands somewhere else than before too.
+- **Each is one shape**, as the other drawn landmarks are: a planet's seed sets where it stands and which way it faces (and a city's paint), no longer how large it is.
+- **Nothing on either is alive** to look at, and neither glows.
+- **Solids** hold the distances of the others (`tests/relics.test.js` now holds both). Each is one draw, the arcology of 15,000 triangles and 1,700 solids, the ship of 23,000 and 1,200.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5, the same planet with the old drawing and the new, other builds running: High 6.9 / 6.9 (arcology) and 6.3 / 6.5 (ship), Low 1.9 / 1.9 and 1.4 / 1.5. Draw calls from 168 to 165 and 110 to 110. Landing, `tests/tools/planetload.mjs` on ten planets of each kind: the arcology's median 1 ms sooner, the ship's 3 ms sooner.

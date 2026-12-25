@@ -39,11 +39,14 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   3 in sectors 2–3, 4 after that). Waves grow and toughen to sector 6;
   after it they stop growing, toughen more slowly, and bring more elites and
   more of the field's creatures instead. When the last wave is down, the boss
-  arrives, drawn for each sector: the **carrier** (kill its two hangar bays to
-  strip its armour and stop its fighters, and mind its turrets) or the
-  **dreadnought** (it charges, then sweeps a beam across you, so get behind a
-  rock or out of the beam's plane, and kill its two heat vents to strip its
-  armour), from sector 3 the **leviathan** too, from sector 4 the
+  arrives, drawn for each sector: the **carrier** (its four turrets armour it
+  first; then its two hangar bays open, launch fighters and armour it in their
+  turn) or the
+  **dreadnought** (its great guns fire a whole side at once: turn as their
+  barrels stop, and turn hard, for the last shell of each broadside is flak that
+  bursts beside what it passes; armour slabs guard it first, then the missile racks on its
+  spine; last, its bow falls away and it sweeps a beam across you, so get behind
+  a rock or out of the beam's plane), from sector 3 the **leviathan** too, from sector 4 the
   **ringfort** (kill its three shield pylons to strip its armour, then fly
   down the lane when its two turning rings' dark gaps line up), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
@@ -223,8 +226,11 @@ the **Tender** (the carrier: support, its modules running longer and cutting
 each other's cooldowns, carrying four consumable kinds of 4), the **Nightjar**
 (the dreadnought: stealth, it goes dark by itself after 2 s without firing, with
 no cloak module, and firing from the dark hits 50% harder for 3 s; the thin bar
-under its boost says whether it is dark, and why not) and the **Mattock** (the leviathan: a heavy
-missile carrier with up to four secondaries, each holding one more charge).
+under its boost says whether it is dark, and why not), the **Mattock** (the leviathan: a heavy
+missile carrier with up to four secondaries, each holding one more charge) and the **Switchblade**
+(the Prism: a swing-wing). Boost, or fly flat out, and its wings fold: faster and a smaller target, with
+lighter guns. Brake, or ease the throttle to 60% or less, and they swing open: heavier guns and a tougher hull,
+but slower and bigger. Come in folded, brake, fire, and boost away.
 Each ship has seven upgrade tracks of five levels: Hull, Engines, Boost, the
 primary's Fire rate, Range and Damage, and its own signature track; and its
 own secondary and module slots to open. The tracks and slots belong to each
@@ -278,6 +284,17 @@ with their dossier. **Reset progress** asks before it clears
 everything but your encounters, your log and your ships' mastery and perks. Progress
 and each ship's loadout are saved in the browser.
 
+Each navy brings a cruiser to a fleet battle, a ship a third of its capital's length that holds a place over its capital's
+shoulder. The Compact's **Vigil** burns down the missiles fired near it with six lamp guns: break all six and it breaks up.
+It leaves your own missiles alone, and yours burns what is chasing you, if you can reach it. The Hegemony's **Bombard** is
+one great gun: every 20 seconds its breech opens and glows for six, a lane lights from its muzzle to your capital, and a
+shot takes a bite of its hull bar. Hurt the breech while it glows and the shot is spoiled; break the breech and its two
+rams and the ship breaks up. Stay out of the lane, as of a broadside's. The small guns on both shoot at you and need not be
+broken. The enemy's gunboats go for your cruiser before your capital. A new one comes with your next battle.
+
+In a fleet battle you can place two paid orders from the bay (Fighters, Elite, a named pilot or Bombers, each once); one
+with your capital's bays broken, three with them improved twice.
+
 In a fleet battle you can also pay for repairs to your capital. Land on it once something of it is broken, and the bay
 panel puts forward the repair worth most: `0` buys it, `-` shows the next. What shields a section (its emitters, its
 batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you
@@ -294,9 +311,9 @@ the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
 Each part can also be improved, three times and for good, from the same tab: 5,000 credits, then 10,000 twice more once you
 have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
-and a battle takes a fourth; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
-then two gun platforms stand by it and fire on enemies that come near; then it throws flares that blow up missiles on their way in, four times a battle. Engines: its guns, shields, bays and engines have a tenth more hit points in a
-battle; then it throws decoys that draw bombers off, three times a battle; then three small drones crawl over it and mend one broken gun or bay a battle, back
+and a battle takes a third; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
+then two gun platforms stand by it and fire on enemies that come near; then it throws flares that blow up missiles on their way in, four times a battle. Engines: its guns, shields, bays and engines have a twentieth more hit points in a
+battle; then it throws decoys that draw bombers off, twice a battle; then three small drones crawl over it and mend one broken gun or bay a battle, back
 to half its hull. They can be shot, and are back at the next battle. Your own shots stop on the plates and
 platforms, and do them no harm. Decks: pilots shot down where it flies always live, and miss one run at most; then
 repair and rearm aboard cost half; then a small tug brings wrecks near the ship home for credits. An improvement sleeps while its part is broken. Each navy's ship has its own.
@@ -322,6 +339,16 @@ The lump of ice at its head is solid, and it breaks the rocks in its way. About
 one run in four to sector 10 meets a flare, and as many a comet, never in two
 sectors running.
 
+About half of runs to sector 10 come upon a **dead ship**: a huge wreck adrift,
+with halls and tight ways you can fly through, or leave alone. Nothing asks you to
+go in. A few of its own guns still work. One wakes as anyone comes near, with a
+growl and a red eye, and a second later fires in bursts at whoever is nearest, so
+whoever chases you in is shot at too. Shoot a gun and it stays broken. Two or
+three old **crates** drift deep inside, each with a small amber lamp: shoot one
+open and fly through the consumable it lets go. **Your shield recharges at half
+speed inside.** Fighters follow you in; a Gunboat, and anything as big, waits
+outside at the hole nearest you.
+
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past
 the ceiling to meet the boss back in space. The ground targets are optional;
@@ -344,8 +371,9 @@ wander the sea and throw whatever touches them, and a rocky world's cliffs near
 you puff dust before dropping boulders.
 
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
-round towers, slab blocks and civic domes with lit windows, open plazas, and an
-arcology for its landmark. Its buildings are solid and never break, and nothing
+round towers, slab blocks and civic domes with lit windows, open plazas, and
+one great landmark (an arcology, a tower a town lives in that stands over
+everything, a great open bowl or a split tower). Its buildings are solid and never break, and nothing
 lives there: no hives, mimics or creatures. Its targets stand in **districts**,
 each under a one-way shield dome: the guns inside fire out, but your fire stops
 at its surface and your ship is pushed back. Each dome's shield generator
@@ -354,8 +382,8 @@ stands on a plaza just outside it; shoot the generator down and the dome falls.
 A planet where the Bloom holds a sector (an incursion) or borders it (from
 sector 7) is an **alien world**: living ground in
 violet and deep green with glowing aqua veins, spores drifting in the air,
-towering stalks and polyp beds, and a wreck half swallowed by the ground for its
-landmark. Its flak guns and hives are creatures: a rooted spitter fires up
+towering stalks and polyp beds, and one great landmark (an old warship the
+growth has taken, an empty shell or a stalk hung with bells). Its flak guns and hives are creatures: a rooted spitter fires up
 wherever a flak gun would stand, and a hatching sac sends spores wherever a hive
 would.
 

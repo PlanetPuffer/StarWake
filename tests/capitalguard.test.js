@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
 import { lanePoint } from '../src/sim/broadside.js';
-import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATFORM_HULL } from '../src/sim/capitalguard.js';
+import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATFORM_GUNS, PLATFORM_HULL } from '../src/sim/capitalguard.js';
 import { arriving } from '../src/sim/hyperspace.js';
 import { createCapitalGuards } from '../src/render/capitalguards.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -146,12 +146,12 @@ test("bolts stop on them as on the hull: the enemy's hurt them, yours do not, no
 });
 
 test('its platforms fire on an enemy that comes near one, look at it, and cease once broken', () => {
-  const near = (sim, g) => {
-    const e = sim.spawnEnemy('dart', hullPoint({ flight: g.flight }, new Vector3(0, 90, 0), new Vector3()), undefined, 5, { side: 'hegemony' });
+  const near = (sim, g, off = 90) => {
+    const e = sim.spawnEnemy('dart', hullPoint({ flight: g.flight }, new Vector3(0, off, 0), new Vector3()), undefined, 5, { side: 'hegemony' });
     e.arrival = 0;
     let shots = 0;
-    for (let i = 0; i < 3 / DT; i++) {
-      e.flight.position.copy(hullPoint({ flight: g.flight }, new Vector3(0, 90, 0), new Vector3()));
+    for (let i = 0; i < 12 / DT; i++) {
+      e.flight.position.copy(hullPoint({ flight: g.flight }, new Vector3(0, off, 0), new Vector3()));
       e.flight.velocity.set(0, 0, 0);
       e.dmg.hull = e.dmg.hullMax;
       fly(sim, DT, (ev) => { if (ev.type === 'shot' && ev.owner === 'cover' && ev.pos.distanceTo(g.flight.position) < 60) shots++; });
@@ -162,6 +162,7 @@ test('its platforms fire on an enemy that comes near one, look at it, and cease 
   const sim = quiet('compact'), { ours } = capitalsOf(sim), [g] = of(ours, 'platform');
   assert.ok(near(sim, g) >= 3);
   assert.ok(g.guns[0].pitch > 1, 'its upper gun looks up at it');
+  assert.equal(near(sim, g, PLATFORM_GUNS.reach + 60), 0, 'out of its reach');
   g.struck({ owner: 'enemy', side: 'hegemony', damage: PLATFORM_HULL * sim.difficulty.damage });
   assert.ok(!g.alive);
   assert.equal(near(sim, g), 0);
@@ -179,7 +180,7 @@ function raider(sim, ours, off = 200) {
 }
 
 test('it throws its decoys as a bomber closes in, a few times a battle with a wait between, and the bomber goes for them while they burn', () => {
-  const sim = open('compact'), { ours } = capitalsOf(sim), throws = [];
+  const sim = open('hegemony'), { ours } = capitalsOf(sim), throws = [];
   let lured = 0;
   for (let t = 0; t < (DECOY_THROWS + 1) * DECOY_GAP + 10; t += 0.5) {
     fly(sim, 0.5, (e) => { if (e.type === 'decoysOut') { throws.push([sim.time, e.first]); assert.equal(of(ours, 'decoy').length, DECOYS); } });
@@ -206,6 +207,44 @@ test('a missile on its way to a part of it is not drawn off by a decoy near it, 
   fly(sim, 0.2);
   assert.ok(!into.active);
   assert.equal(of(ours, 'decoy').length, DECOYS - 1, 'one went with it');
+});
+
+test('a missile that meets a plate or a platform goes off on it and hurts it', () => {
+  const sim = quiet('hegemony'), { ours } = capitalsOf(sim); // the Compact's cruiser would burn it first
+  for (const g of [of(ours, 'plate')[0], of(ours, 'platform')[0]]) {
+    const whole = g.hp, out = new Vector3(0, 1, 0).applyQuaternion(g.flight.quaternion);
+    const missile = sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', side: 'compact', pos: out.clone().multiplyScalar(g.radius + 20).add(g.flight.position), vel: out.clone().multiplyScalar(-90), damage: 20, life: 6, target: null, targetId: null, turnRate: 0, speed: 90 });
+    fly(sim, 2);
+    assert.ok(!missile.active, `${g.kind}: it went by`);
+    assert.ok(g.hp < whole, `${g.kind}: whole`);
+  }
+});
+
+test("a bolt of the enemy's puts a decoy out, one of yours goes by it", () => {
+  const sim = quiet('compact'), { ours } = capitalsOf(sim);
+  raider(sim, ours);
+  fly(sim, 0.2);
+  const shoot = (shot) => {
+    const d = of(ours, 'decoy')[0], from = new Vector3(0, 30, 0).add(d.flight.position);
+    for (const e of sim.enemies) e.alive = false;
+    sim.projectiles.spawn({ radius: 0.5, pos: from, vel: new Vector3(0, -400, 0), damage: 5, life: 2, ...shot });
+    fly(sim, 0.15);
+    return of(ours, 'decoy').length;
+  };
+  assert.equal(shoot({ owner: 'player' }), DECOYS);
+  assert.equal(shoot({ owner: 'enemy', side: 'hegemony' }), DECOYS - 1);
+});
+
+test('no decoys are spent on, nor draw, a ship that is after its cruiser', () => {
+  const sim = quiet('compact'), { ours } = capitalsOf(sim), e = raider(sim, ours), [mark] = ours.cruiser.vital;
+  Object.assign(e.task, { kind: 'break', mark });
+  e.flight.position.copy(mark.flight.position).add(new Vector3(0, 200, 0));
+  fly(sim, 0.2);
+  assert.ok(ours.cruiser.vital.includes(e.task.mark), 'it holds the cruiser');
+  assert.equal(of(ours, 'decoy').length, 0);
+  raider(sim, ours); // another way: at the ship itself
+  fly(sim, 0.2);
+  assert.equal(of(ours, 'decoy').length, DECOYS);
 });
 
 test('all it has out goes with it when it falls, and nothing is said of it', () => {

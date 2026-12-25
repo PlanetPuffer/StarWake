@@ -22,7 +22,7 @@ test("a battle opens with a broken part's own at three quarters of their hull, t
   }
 });
 
-test("its engines improved, every working part of it has a tenth more hit points, its hull bar no more; none while they are broken, and not the rival's", () => {
+test("its engines improved, every working part of it has more hit points, its hull bar no more; none while they are broken, and not the rival's", () => {
   const more = 1 + TOUGHER, near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * b, `${what}: ${a}, not ${b}`);
   for (const side of ['compact', 'hegemony']) {
     const open = (over) => { const sim = battleSector({ side, rival: side === 'compact' ? 'hegemony' : 'compact', ...over }); fly(sim, 2 * DT); return capitalsOf(sim); };
@@ -43,7 +43,7 @@ test("its engines improved, every working part of it has a tenth more hit points
   }
 });
 
-test('with its bays broken it sends one order fewer: two in a battle, one elsewhere, and says so', () => {
+test('with its bays broken it sends one order, in a battle and elsewhere, and says so', () => {
   const said = (sim, id) => {
     const model = bayModel(...[bank(sim)[0], sim, bank(sim)[1]]);
     return model.send.orders.find((o) => o.id === id);
@@ -51,8 +51,7 @@ test('with its bays broken it sends one order fewer: two in a battle, one elsewh
   const fight = battle({ rank: 3, broken: ['bays'] });
   land(fight);
   assert.ok(send(fight, 'bombers'));
-  assert.equal(status(fight, 'elite').reason, null);
-  assert.ok(send(fight, 'elite'));
+  assert.equal(status(fight, 'elite').reason, 'bays');
   assert.equal(status(fight, 'fighters').reason, 'bays');
   assert.deepEqual([said(fight, 'fighters').price, said(fight, 'fighters').disabled], ['Bays broken', true]);
   assert.equal(said(fight, 'bombers').price, 'Already sent');

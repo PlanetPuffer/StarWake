@@ -13,6 +13,8 @@ import { groundRole } from '../src/gen/sites.js';
 import { encounterFacts } from '../src/sim/encounterfacts.js';
 import { createProps, fieldChunks } from '../src/gen/props.js';
 import { planLandmark } from '../src/gen/landmarks.js';
+import { UNIT } from '../src/gen/relickit.js';
+import { MOUND, OLD } from '../src/gen/relicsalien.js';
 import { DT, controls, inRun } from './simkit.js';
 
 test('the alien world is a biome, but not a wild one, so no scenic or descent draw shifts', () => {
@@ -155,16 +157,17 @@ test('its formations are towering stalks and polyp beds, never rock', () => {
   assert.deepEqual([...small].sort(), ['blister', 'frond', 'tendril']);
 });
 
-test('its landmark is a wreck half swallowed: a mound over its bow and tendrils over its hull, rooted in the ground', () => {
+test('its swallowed ship: her nose in the ground under a mound, roots up to her, her stern high', () => {
   for (const seed of [1, 2, 3, 4]) {
-    const t = createTerrain(planSurface(seed, 'alien')), l = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites: [] });
+    const t = createTerrain(planSurface(seed, 'alien')), l = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites: [], kinds: ['swallowed'] });
     assert.equal(l.kind, 'swallowed');
-    assert.ok(l.wreck.pieces.length >= 1, `seed ${seed}`);
-    assert.equal(l.orbs.length, 1, `seed ${seed}: the mound`);
-    const [mound] = l.orbs, [bx, , bz] = l.wreck.pieces[0].centers[0];
-    assert.ok(Math.hypot(mound.c[0] - bx, mound.c[2] - bz) < 1e-9 && mound.c[1] < t.heightAt(bx, bz), `seed ${seed}: the mound is not sunk over the bow`);
-    assert.ok(l.bars.length >= 4 * 8, `seed ${seed}: ${l.bars.length} tendril bars`);
-    for (const g of l.legs) assert.ok(l.spheres.some((s) => Math.hypot(s.pos[0] - g.x, s.pos[2] - g.z) < s.radius + 1 && s.pos[1] - s.radius < t.heightAt(g.x, g.z)), `seed ${seed}: a leg in the air`);
+    const [ship, growth] = l.relic.pieces;
+    assert.deepEqual([ship.shape, growth.shape], ['oldship', 'overgrowth'], `seed ${seed}`);
+    const at = (z) => ship.at.map((v, i) => v + ship.turn[i][2] * z * UNIT), [nose, stern] = [at(OLD.hull[0][0]), at(OLD.stern)];
+    assert.ok(nose[1] < t.heightAt(nose[0], nose[2]), `seed ${seed}: her nose is out of the ground`);
+    assert.ok(stern[1] > nose[1] + 150, `seed ${seed}: her stern is not raised`);
+    const [mound, r] = MOUND[0], world = growth.turn.map((row, i) => growth.at[i] + (row[0] * mound[0] + row[1] * mound[1] + row[2] * mound[2]) * UNIT);
+    assert.ok(world[1] + r * UNIT > t.heightAt(world[0], world[2]) && world[1] < t.heightAt(world[0], world[2]), `seed ${seed}: no mound sunk at her bow`);
   }
 });
 

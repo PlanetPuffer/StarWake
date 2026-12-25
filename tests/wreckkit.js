@@ -3,7 +3,10 @@
 import { Line3, Quaternion, Vector3 } from 'three';
 import { DEAD_SHIP_FROM, clearRound } from '../src/sim/deadship.js';
 import { ROLE_STATS, clamped, dormant, flightOf as shipFlight } from '../src/sim/ai.js';
-import { hullGap, nearHull } from '../src/sim/boss.js';
+import { hullGap, nearHull, shipHit } from '../src/sim/boss.js';
+import { hullAvoidance } from '../src/sim/capital.js';
+import { createRng } from '../src/core/rng.js';
+import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { SOLO } from '../src/sim/sectormix.js';
@@ -12,7 +15,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { seedFor } from '../src/gen/scene.js';
 import { flightOf } from './flightkit.js';
-import { squadronSim } from './handskit.js';
+import { HANDS, PILOTS, squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
 /** How long a wave has after you before it is razed for the next. */
@@ -37,10 +40,10 @@ export function wreckRun({ side = 'compact', slot = 'open', number = 8, environm
 
 /** That sector's sim; with `wreck` false, the same field, the place where the wreck would lie left empty. */
 export function wreckSim(options = {}) {
-  const { side = 'compact', number = 8, seed = 1, wreck = true } = options, run = wreckRun(options);
+  const { side = 'compact', number = 8, seed = 1, wreck = true, level = 3, abilities = {} } = options, run = wreckRun(options);
   const make = (deadShip) => createSim({
-    ...sectorOptions({ ...run, deadShip }), ship: squadronSim({ side, number, wing: 0, level: 3, seed }).ship, tuning: { ...TUNING_DEFAULTS },
-    loadout: mergeLoadout({ primary: { id: 'pulse', level: 3 }, secondaries: [], shield: { id: 'standard', level: 3 }, modules: [] }),
+    ...sectorOptions({ ...run, deadShip }), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    loadout: mergeLoadout({ primary: { id: 'pulse', level }, secondaries: [], shield: { id: 'standard', level }, modules: [], abilities }),
   });
   const sim = make(true);
   if (wreck) return { sim, ship: sim.deadShip };
@@ -152,4 +155,94 @@ export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = n
     }
   }
   return { spawned: seen.size, mates: mates.size, matesOnWalls, walls, others, stuck, stuckBy, scraped: scraped / Math.max(1, seen.size), taken, inside: inside / Math.max(1, foe), seconds: steps * DT, ms: us / 1000 / steps };
+}
+
+/** Pilots in it: handskit's two, and a weak one in a stock ship who flies slower and aims worse. `speed` is what they hold in its halls. */
+export const WRECK_HANDS = Object.freeze({
+  weak: Object.freeze({ level: 1, wander: 2.4, lag: 0.22, cone: 8, reach: 130, speed: 45 }),
+  average: Object.freeze({ ...HANDS.average, cone: 6, reach: 160, speed: 58 }),
+  good: Object.freeze({ ...HANDS.good, cone: 5, reach: 190, speed: 66 }),
+});
+const SEEN = Math.PI / 3, CLOSE = 40; // they shoot at what lies this near their nose, until they are this near it
+
+/**
+ * One flight through it from past its bow to past its stern without stopping, by `hands` (WRECK_HANDS), with nobody else
+ * there: with `shoots`, they shoot the guns that wake and the crates they see, and fetch what those let go. `guns` false:
+ * its guns broken beforehand. What came of it: `lost` (all the shield and hull taken off them) and `hull` (hull lost at its
+ * end), both as shares of a full ship's shield and hull, and of its hull; `died`; `broke` (guns), `got` (consumables), `seconds`.
+ */
+export function flyThrough({ hands = 'average', shoots = true, guns = true, seed = 1, seconds = 90, watch = null, ...options } = {}) {
+  const h = WRECK_HANDS[hands], { sim, ship } = wreckSim({ ...options, seed, level: h.level }), p = sim.player, f = p.flight;
+  const line = ship.plan.line.map((v) => v.clone().applyQuaternion(ship.flight.quaternion).add(ship.flight.position));
+  const rng = createRng(seed).fork('wreck hands'), phase = Array.from({ length: 4 }, () => rng.range(0, 2 * Math.PI));
+  const aim = new Vector3(), want = new Vector3(), nose = new Vector3(), to = new Vector3(), right = new Vector3(), up = new Vector3(), was = new Vector3();
+  const full = p.dmg.shieldMax + p.dmg.hullMax, clear = (at, pad) => shipHit(ship, f.position, at, pad, 1) === null;
+  const left = new Map(); // what they gave up on, and when
+  if (!guns) for (const g of ship.guns) sim.projectiles.spawn({ pos: g.pos.clone().addScaledVector(g.up, 6), vel: g.up.clone().multiplyScalar(-200), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  sim.phaseTimer = Infinity;
+  f.position.copy(line[0]);
+  f.quaternion.setFromUnitVectors(FORWARD, was.copy(line[1]).sub(line[0]).normalize());
+  f.velocity.copy(was).multiplyScalar(h.speed);
+  aim.copy(was);
+  let k = 1, lost = 0, got = 0, i = 0;
+  for (; i < seconds / DT && p.alive && k < line.length; i++) {
+    const t = sim.time;
+    while (k < line.length && (f.position.distanceTo(line[k]) < 26 || to.copy(line[k]).sub(line[k - 1]).dot(want.copy(f.position).sub(line[k])) > 0)) k++;
+    if (k === line.length) break;
+    want.copy(line[k]);
+    if (k + 1 < line.length && clear(line[k + 1], 9)) want.copy(line[k + 1]);
+    let mark = null, fetch = null;
+    if (shoots) {
+      forwardOf(f.quaternion, nose);
+      fetch = sim.pickups.find((q) => q.alive && q.kind === 'consumable' && clear(q.pos, 5));
+      let near = h.reach;
+      for (const g of [...ship.guns, ...ship.crates]) {
+        const d = g.pos.distanceTo(f.position);
+        if (!g.alive || g.mode === 'asleep' || d > near || t < (left.get(g) ?? 0) || nose.angleTo(to.copy(g.pos).sub(f.position)) > SEEN || !clear(to.copy(g.pos).addScaledVector(g.up ?? was.set(0, 0, 0), 5), 0)) continue;
+        if (d < CLOSE) left.set(g, t + 4);
+        else [mark, near] = [g, d];
+      }
+    }
+    if (fetch) want.copy(fetch.pos);
+    else if (mark) want.copy(mark.pos);
+    want.sub(f.position).normalize();
+    const wave = (a, b, j) => (Math.sin(a * t + phase[j]) + Math.sin(b * t + phase[j + 1])) / 2, wander = Math.tan((h.wander * Math.PI) / 180);
+    want.addScaledVector(rightOf(f.quaternion, right), wander * wave(1.7, 0.6, 0)).addScaledVector(upOf(f.quaternion, up), wander * wave(1.3, 0.8, 2)).normalize();
+    aim.lerp(want, 1 - Math.exp(-DT / h.lag)).normalize();
+    const off = mark ? forwardOf(f.quaternion, nose).angleTo(to.copy(mark.pos).sub(f.position)) : Infinity, had = p.dmg.shield + p.dmg.hull;
+    const v = f.velocity.length(), hold = fetch || mark ? h.speed * 0.7 : h.speed;
+    sim.step(DT, controls(sim, { aimDir: aim.clone(), throttle: v < hold - 2 ? 1 : v > hold + 2 ? -1 : 0, fire: off < (h.cone * Math.PI) / 180 }));
+    lost += Math.max(0, had - p.dmg.shield - Math.max(0, p.dmg.hull));
+    for (const e of sim.drainEvents()) if (e.type === 'pickup' && e.kind === 'consumable') got++;
+    watch?.(sim, ship, i);
+  }
+  return { lost: lost / full, hull: 1 - Math.max(0, p.dmg.hull) / p.dmg.hullMax, died: !p.alive, broke: guns ? ship.guns.filter((g) => !g.alive).length : 0, guns: ship.guns.length, got, crates: ship.crates.length, seconds: i * DT, through: k === line.length };
+}
+
+/**
+ * A sector with a dead ship in it fought to its end by `hands` (handskit's), at most `seconds`: `where` 'hall', from its middle hall, its guns broken beforehand,
+ * never leaving it; 'out', where the fight goes, kept off its walls as an enemy is; 'none', the same field without it. `clear` (seconds, or null) and
+ * `taken`, the hull and shield lost over the fight in full ships' worth (the hull is made good each step, so all fly to the end).
+ */
+export function fightThere({ where = 'out', hands = 'average', seconds = 400, seed = 1, ...options } = {}) {
+  const { sim, ship } = wreckSim({ ...options, seed, level: 3, wreck: where !== 'none' }), p = sim.player, f = p.flight, fly = PILOTS[hands](seed);
+  const middle = ship.plan.pieces[4].middles[0].clone().applyQuaternion(ship.flight.quaternion).add(ship.flight.position), home = new Vector3();
+  if (where === 'hall') {
+    f.position.copy(middle);
+    for (const g of ship.guns) g.alive = false; // the best such a place could be: its guns broken first, at no cost
+  }
+  let taken = 0, i = 0;
+  for (; i < seconds / DT && !sim.cleared; i++) {
+    const had = p.dmg.hull + p.dmg.shield;
+    let c = fly(sim);
+    if (where === 'hall') {
+      home.copy(middle).sub(f.position);
+      c = { ...c, boost: false, throttle: -1, brake: true, ...(home.length() > 14 && { aimDir: home.clone().normalize(), throttle: 0, brake: false }) };
+    } else if (where === 'out') c = { ...c, aimDir: hullAvoidance(p, ship, 2.5, 40, 4, c.aimDir.clone()).normalize() };
+    sim.step(DT, c);
+    taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
+    p.dmg.hull = p.dmg.hullMax;
+    sim.drainEvents();
+  }
+  return { clear: sim.cleared ? i * DT : null, taken: taken / (p.dmg.hullMax + p.dmg.shieldMax), wave: sim.waveIndex };
 }

@@ -66,6 +66,20 @@ test('every lane keeps 15 off what is solid, 20 off the domes and 80 off the tar
   }
 });
 
+test('no lane runs inside the bowl, though it is open over a crossing', () => {
+  let bowls = 0;
+  for (let seed = 1; bowls < 3; seed++) {
+    const sim = citySim(seed), l = sim.landmark;
+    if (l.kind !== 'bowl') continue;
+    bowls++;
+    const top = sim.terrain.surfaceAt(l.x, l.z) + l.height;
+    for (const { a, b } of planLife(sim).lanes) for (let t = 0; t <= 1; t += 0.02) {
+      const [x, y, z] = a.map((v, i) => v + (b[i] - v) * t);
+      assert.ok(y >= top || flat(x, z, l) >= l.reach - 1e-6, `seed ${seed}: a lane in the bowl at ${[x, y, z].map(Math.round)}`);
+    }
+  }
+});
+
 test('traffic runs both ways along the avenues, in the sky, and across downtown; over a rail it rides above the deck', () => {
   for (const { seed, sim, life } of cities) {
     for (const kind of ['avenue', 'sky', 'diagonal']) assert.ok(life.lanes.some((l) => l.kind === kind), `seed ${seed}: no ${kind} lane`);

@@ -27,7 +27,7 @@ import { bankVoyage, launchVoyage, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
-import { DEAD_SHIPS_OUT, DEAD_SHIP_FROM, FIELD_ODDS, ODDS } from './deadship.js';
+import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -55,12 +55,12 @@ const NONE = Object.freeze([]);
 /** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
 /** Each boss and the sector it joins the pool from: sectors 1 and 2 draw from the gentler two. */
-const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 /**
  * How often each boss comes up beside the others in its sector's pool (the Arsenal design, §10): the warships most, the
  * odd ones a third as often. 0: known but never drawn (a boss still being built). Every boss has one.
  */
-export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, ringfort: 2, maelstrom: 1, ovarch: 1, prism: 1, ironmaw: 2 });
+export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 0, ringfort: 2, maelstrom: 1, ovarch: 1, prism: 1, ironmaw: 2 });
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
@@ -915,14 +915,14 @@ export function snared(run, card) {
 
 /**
  * Whether the sector `card` (one of routeCards(run)) names has a dead ship adrift in it (see deadship.js): from
- * DEAD_SHIP_FROM, an ordinary solo sector with no boss, no planet and no Snare on the way, that no Bloom holds; then by
- * its odds, on the run's own seed. None while `out` is off, the one switch for them all.
+ * DEAD_SHIP_FROM, an ordinary solo sector with no boss and no planet, that no Bloom holds; then by its odds, on the run's
+ * own seed. Snared on the way there, you find it once you are out.
  */
-export function deadShipAt(run, card, out = DEAD_SHIPS_OUT) {
+export function deadShipAt(run, card) {
   const k = run.sector + 1;
-  if (!out || k < DEAD_SHIP_FROM || !isOrdinary(card) || card.mix?.kind !== SOLO.kind) return false;
-  if (card.boss || card.planet || bloomHeld(card.territory) || snared(run, card)) return false;
-  return createRng(hashSeed(run.seed, 'dead ship', k)).chance(environmentOf(card.sectorSeed) === 'wrecks' ? FIELD_ODDS : ODDS);
+  if (k < DEAD_SHIP_FROM || !isOrdinary(card) || card.mix?.kind !== SOLO.kind || card.boss || card.planet || bloomHeld(card.territory)) return false;
+  const odds = run.side === 'bloom' ? ODDS.bloom : run.side ? ODDS.navy : ODDS.none;
+  return createRng(hashSeed(run.seed, 'dead ship', k)).chance(odds * (environmentOf(card.sectorSeed) === 'wrecks' ? FIELD_TIMES : 1));
 }
 
 /**
@@ -1093,7 +1093,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home) : null,
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
-      ...(run.deadShip && { deadShip: true }),
+      ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
       ...(run.afterEvent && { afterEvent: true }),
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)

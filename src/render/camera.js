@@ -3,8 +3,11 @@
 // box and wrapped round the camera by the vertex shader) is shared with a surface's weather (see weather.js).
 import * as THREE from 'three';
 import { forwardOf, upOf } from '../sim/flight.js';
+import { hullGap, shipHit } from '../sim/boss.js';
 
-const OFFSET = new THREE.Vector3(0, 3.2, 11);
+/** Where the chase camera sits, from the ship it follows, in the ship's axes. */
+export const CHASE = Object.freeze([0, 3.2, 11]);
+const OFFSET = new THREE.Vector3(...CHASE);
 const LOOK_AHEAD = 40;
 export const BASE_FOV = 70;
 const FOLLOW_RATE = 14; // light smoothing on the aim, so mouse turns feel immediate but not jittery
@@ -42,6 +45,20 @@ export function updateChaseCamera(camera, rig, position, aimQuaternion, dt, boos
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
+}
+
+/** The camera keeps this far off a wall, goes back out at this rate, and this near the ship it is inside it. */
+const OFF_WALL = 2.5, EASE_OUT = 2.5, IN_SHIP = 4.5;
+
+/**
+ * Keep the placed camera out of the walls of `hull` (a solid one the ship can fly in: the dead ship), drawn in toward the ship at `position` as
+ * far as it must be, at once, and let back out slowly. Returns whether it stands clear of the ship itself: if not, the ship is best not drawn.
+ */
+export function keepOutOfWalls(camera, rig, position, hull, dt) {
+  const pad = Math.max(0, Math.min(OFF_WALL, hullGap(hull, position) - 0.3)), free = shipHit(hull, position, camera.position, pad, 1) ?? 1;
+  rig.arm = Math.min(free, 1 - (1 - (rig.arm ?? 1)) * Math.exp(-EASE_OUT * dt));
+  camera.position.lerpVectors(position, camera.position, rig.arm);
+  return camera.position.distanceTo(position) > IN_SHIP;
 }
 
 /**

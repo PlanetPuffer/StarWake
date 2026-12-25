@@ -86,7 +86,7 @@ function tally(plan, n) {
  */
 export function playerLook(ship, loadout) {
   const rng = createRng(ship.seed).fork('ship'); // the same ship in every sector: the plan's draws, then the livery's
-  const built = planShip(rng, ship.id, null, ship.turrets ? { ...loadout, turrets: ship.turrets } : loadout); // the Ironclad's mounts are its turrets'
+  const built = planShip(rng, ship.id, null, ship.turrets || ship.rack ? { ...loadout, turrets: ship.turrets, rack: ship.rack } : loadout); // the Ironclad's mounts are its turrets', the Grafter's its stolen guns'
   const { dress } = ship.perks;
   if (dress) markHull(built, createRng(ship.seed).fork('marking'));
   if (built.fitted) built.fitted.extra = ship.secondaries?.charges ?? 0; // Deep racks' rounds, or the fewer of Spare parts

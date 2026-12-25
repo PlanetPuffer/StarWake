@@ -79,9 +79,9 @@ test(`a full fleet battle, both fleets out to their cap of ${FLEET_OUT_MOST}, st
   });
 });
 
-/** The full fleet battle with everything your capital sells out as well, sent to Attack, once all of it has lifted off. */
+/** The full fleet battle with everything your capital sells out as well (three orders: its bays improved twice), sent to Attack, once all of it has lifted off. */
 function boughtBattle() {
-  const sim = fleetBattle({ ship: flying('compact', 3) });
+  const sim = fleetBattle({ ship: flying('compact', 3), levels: { bays: 2 } });
   assert.equal(sendOrders(sim, ['elite', 'fighters', 'bombers'], 'attack'), 3, 'all sent');
   for (let i = 0; i < 25 / DT; i++) {
     sim.step(DT, pilot(sim));

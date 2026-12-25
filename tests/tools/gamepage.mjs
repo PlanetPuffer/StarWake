@@ -70,7 +70,7 @@ const DOWN = (biome, seed) => `
 /** Page code: near by the landmark of `seed`'s `biome` surface, `far` off it and `up` over the ground, facing `high` up it. It must be a `kind`, or the biome's first (a build from before there were more). */
 const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
   const l = sw.sim.landmark, g = sw.sim.terrain.surfaceAt(l.x, l.z);
-  if (!['${kind}', 'obelisks', 'platform'].includes(l.kind)) throw new Error('its landmark is a ' + l.kind);
+  if (!['${kind}', 'obelisks', 'platform', 'wreck', 'ribcage', 'rig', 'arcology', 'swallowed'].includes(l.kind)) throw new Error('its landmark is a ' + l.kind);
   ${FACE(`{ x: l.x + ${far * 0.8}, y: g + ${up}, z: l.z + ${far * 0.6} }`, `{ x: l.x, y: g + ${high}, z: l.z }`)}
 }`;
 /** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
@@ -103,9 +103,9 @@ const FELL_FORE = `{ const s = sw.sim, cap = s.capitals[0];
       }
       if (due().length || !cap.fallen.has(0)) throw new Error('section 0 did not fall'); }`;
 
-/** Page code: the ovarch arrived and faced from `far` off its flank, its escort as it comes. */
-const OVARCH = (far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
-    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -600)), 'ovarch');
+/** Page code: boss `role` arrived and faced from `far` off its flank, its escort as it comes. */
+const BOSS = (role, far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -600)), '${role}');
     sw.advance(6);
     ${FACE(`boss.flight.position.clone().add(new V(${far}, ${far} * 0.15, 0).applyQuaternion(boss.flight.quaternion))`, 'boss.flight.position')} }`);
 
@@ -118,26 +118,28 @@ const YOURS = (design, far) => `
   if (!sw.sim.home) throw new Error('no capital of yours');
   ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
 
-/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip). */
-const PILOTS = (seeds) => SPACE('belt', 1, `{
+/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip), every ship with `hull` of its hull left, `far` times as far off. */
+const PILOTS = (seeds, { hull = 1, far = 1 } = {}) => SPACE('belt', 1, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
   if (!pilot) throw new Error('no pilot to fly them');
   s.killAllEnemies();
   const pose = ${JSON.stringify(seeds)}.map((seed, i) => {
-    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
+    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).multiplyScalar(${far}).applyQuaternion(f.quaternion).add(f.position);
     const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
     return [e, at];
   });
-  for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
+  for (let step = 0; step < 90; step++) { for (const { dmg } of [s.player, ...pose.map(([e]) => e)]) { dmg.hull = dmg.hullMax * ${hull}; if (${hull} < 1) dmg.shield = 0; } for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
-/** You and a full field of the common fighters ahead of you, every kind that flies in space, the sides that build them in turn: the nearest 45 off, times `far`. */
-const RAIDERS = (far) => SPACE('belt', 4, `{
+const COMMON = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'];
+const ODD = ['shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', 'aegis', 'tether', 'reaver'];
+/** You and a full field of raiders ahead of you, the kinds of `roles` that fly in space, by the sides that build them in turn: the nearest 45 off, times `far`. */
+const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor;
   s.killAllEnemies();
-  const roles = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'], pose = [];
+  const roles = ${JSON.stringify(roles)}, own = { aegis: 'compact', tether: 'hegemony', reaver: 'rogue' }, pose = [];
   for (let i = 0; ; i++) {
     const at = new V((i % 4) * 18 - 27, Math.floor(i / 4) * 18 - 9, -(45 + ((i * 3) % 4) * 10)).multiplyScalar(${far}).applyQuaternion(f.quaternion).add(f.position);
-    const e = s.spawnEnemy(roles[i % 7], at.clone(), f.quaternion.clone(), 100 + i, { side: ['compact', 'hegemony', 'rogue'][i % 3] });
+    const e = s.spawnEnemy(roles[i % roles.length], at.clone(), f.quaternion.clone(), 100 + i, { side: own[roles[i % roles.length]] ?? ['compact', 'hegemony', 'rogue'][i % 3] });
     if (!e) break; // the field is full
     pose.push([e, at]);
   }
@@ -192,6 +194,9 @@ export const SCENES = {
     }`,
   raiders: RAIDERS(1),
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
+  beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
+  odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
+  oddfar: RAIDERS(4, ODD),
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
     sw.progress.fleet.shepherd = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, hangar: 5 }, secondarySlots: 1, moduleSlots: 1 };
     sw.run.ship = 'shepherd';
@@ -205,15 +210,16 @@ export const SCENES = {
     sw.advance(1.2);
     sw.input.fire = false;
   }`),
-  grafter: SPACE('belt', 4, `{ // the Grafter with three stolen guns firing and its tendril on a ship ahead
+  grafter: SPACE('belt', 4, `{ // the Grafter with four stolen guns firing and its tendril on a ship ahead
     sw.progress.fleet.grafter = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, sap: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.progress.mastery.grafter = { points: 100, perks: ['a', 'a', 'a'] };
     sw.run.ship = 'grafter';
     if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
     const s = sw.sim, f = s.player.flight, V = f.position.constructor;
     s.invincible = true;
     const at = f.position.clone(), off = [[0, 0, -60], [40, 10, -180], [-50, 5, -200]].map((o) => at.clone().add(new V(...o).applyQuaternion(f.quaternion)));
     const held = off.map((p) => { const e = s.spawnEnemy('dart', p); e.stun = 100; e.dmg.hull = e.dmg.hullMax = 1e6; return [e, p]; });
-    s.rack.guns = ['repeater', 'cannon', 'lance'].map((kind) => ({ kind, paint: held[0][0].palette }));
+    s.rack.guns = ['repeater', 'cannon', 'lance', 'cannon'].map((kind) => ({ kind, paint: held[0][0].palette }));
     const hold = (n) => { for (let k = 0; k < n; k++) { f.position.copy(at); f.velocity.set(0, 0, 0); for (const [e, p] of held) { e.flight.position.copy(p); e.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); } };
     hold(150);
     held[0][0].dmg.shield = 0; held[0][0].dmg.hull = 4e5;
@@ -305,9 +311,15 @@ export const SCENES = {
   }`),
   ships: PILOTS([2, 20, 25, 37, 48, 50, 51, 52]), // Wayfarers
   shipsmix: PILOTS([1, 3, 6, 9, 7, 14, 0, 4]), // two Gunships, two Tenders, two Mattocks, a Nightjar, an Interceptor
-  ovarch: OVARCH(290),
-  ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
-  ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
+  shipshurt: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { hull: 0.08 }), // the same, all nearly gone: torn, burning and smoking
+  shipsfar: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { far: 2.6 }), // the same, about as far off as they take their far version (playership.js FAR_UNDER)
+  boost: SPACE('belt', 1, `{ const s = sw.sim, f = s.player.flight; f.throttle = 1; for (let k = 0; k < 60; k++) { f.boost = s.playerParams.boostMax; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); sw.advance(1 / 60); } if (!f.boosting) throw new Error('not boosting'); }`), // the Wayfarer's flame at its longest, the widest of any
+  ovarch: BOSS('ovarch', 290),
+  ringfort: BOSS('ringfort', 200),
+  ironmaw: BOSS('ironmaw', 260),
+  leviathan: BOSS('leviathan', 130),
+  ovarchnear: BOSS('ovarch', 130), // close by: its sac's see-through skin at its largest on screen
+  ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;
     boss.stun = 100;
     boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
@@ -336,6 +348,9 @@ export const SCENES = {
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
     sw.advance(60);
     ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`,
+  cruisers: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(20); // a battle's two cruisers whole and in their places, both and both capitals in view, from the middle and above
+    { const [a, b] = sw.sim.capitals.map((c) => c.flight.position), mid = a.clone().lerp(b, 0.5), off = b.clone().sub(a).normalize().cross({ x: 0, y: 1, z: 0 }).multiplyScalar(1150);
+      ${FACE('mid.clone().add(off).add({ x: 0, y: 330, z: 0 })', 'mid.clone().add({ x: 0, y: 160, z: 0 })')} }`,
   spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;
       for (let i = 0; i < 12; i++) {
@@ -413,6 +428,18 @@ export const SCENES = {
   walker: LANDMARK('desert', 'walker', 23757, 120, 50, 20),
   warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
   needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
+  dish: LANDMARK('rocky', 'dish', 31676, 190, 190, 60),
+  digger: LANDMARK('rocky', 'digger', 23757, 230, 100, 80),
+  icebound: LANDMARK('ice', 'icebound', 31676, 190, 80, 35),
+  drill: LANDMARK('ice', 'drill', 23757, 170, 100, 110),
+  foundry: LANDMARK('lava', 'foundry', 31676, 200, 110, 90),
+  dam: LANDMARK('lava', 'dam', 23757, 230, 130, 80),
+  bowl: LANDMARK('city', 'bowl', 31676, 230, 150, 50),
+  split: LANDMARK('city', 'split', 23757, 200, 110, 140),
+  shell: LANDMARK('alien', 'shell', 31676, 210, 110, 90),
+  stalk: LANDMARK('alien', 'stalk', 23757, 200, 80, 130),
+  arcology: LANDMARK('city', 'arcology', 1234, 330, 190, 180),
+  swallowed: LANDMARK('alien', 'swallowed', 1234, 280, 110, 90),
   city: SURFACE('city', 60),
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
@@ -444,11 +471,15 @@ export const SKIES = { rose: 5290, blue: 6562, dark: seedFor('belt', 4248) };
 const BROADSIDE = (put) => `${STAGE(SKIES.blue, 1.0)} ${put} warships.hold([230, 40, -60], [0, 0, 0], 20); warships.view({ eye: [250, 60, -110], look: [0, 4, 0], fov: 50 });`;
 /** Page code: from near enough that the ship fills the screen. */
 const NEAR = `warships.view({ eye: [90, 34, -40], look: [10, 6, -10], fov: 60 });`;
-/** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the same view of today's Dreadnought and of nothing. */
+/** Page code: a Dreadnought at its worst, its armour and its bow gone and every wound burning. */
+const BARED = "{ const s = warships.put('dreadnought'); for (const f of [...s.design.fittings, ...s.design.scars]) { if (f.kind === 'slab' || f.kind === 'prow') warships.set(f.name, { gone: 1 }); if (f.wound && f.kind !== 'break') s.hurt(f.name); } s.update(9); }";
+/** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the Dreadnought a run does, whole and at its worst, and the same view of nothing. */
 export const STAGED = {
   nothing: BROADSIDE(''),
   dreadnought: BROADSIDE("warships.boss('dreadnought');"),
   dreadnoughtnear: `${BROADSIDE("warships.boss('dreadnought');")} ${NEAR}`,
+  dreadnoughthurt: BROADSIDE(BARED),
+  dreadnoughthurtnear: `${BROADSIDE(BARED)} ${NEAR}`,
   arsenal: BROADSIDE("warships.put('arsenal');"),
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
   arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),
