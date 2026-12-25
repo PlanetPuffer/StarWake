@@ -42,6 +42,7 @@ export const ROLE_RADIUS = {
   turret: [3.4, 3.9], hangar: [8, 9.6], carrier: [222, 222], deckgun: [12, 12], vent: [6.4, 7.4],
   dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], // one size, as they are drawn (gen/warships)…
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
+  droneswarm: [8, 8], commanddrone: [9, 9], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
   ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
@@ -1654,6 +1655,36 @@ function emitterDesign(r) {
   return { design: coil ? 'coil' : 'lantern', parts, engines: [], guns: [] };
 }
 
+/** A drone of the Swarm's: a block with a gun out ahead and a pod at each corner, at `at`, `k` times its size. */
+const droneParts = (at, k) => {
+  const put = (x, y, z) => [at[0] + x * k, at[1] + y * k, at[2] + z * k], size = (...v) => v.map((n) => n * k);
+  return [
+    part('body', 'box', size(1.15, 1.15, 1.9), put(0, 0, 0.1)),
+    part('gun', 'box', size(0.4, 0.4, 2.2), put(0, 0, -1.7), { material: 'dark' }),
+    part('pod', 'box', size(0.74, 0.74, 1.7), put(1.55, 1.2, 0.25), { mirror: true }),
+    part('pod', 'box', size(0.74, 0.74, 1.7), put(1.55, -1.2, 0.25), { mirror: true }),
+  ];
+};
+
+/** The Swarm as its entry pictures it: drones in straight ranks. */
+function droneSwarmDesign() {
+  const parts = [];
+  for (let row = -1; row <= 1; row++) for (const x of [0, 6]) parts.push(...droneParts([x, row * 5, Math.abs(row) * 1.5], 1).filter((p) => x > 0 || !p.mirror), ...(x > 0 ? droneParts([-x, row * 5, Math.abs(row) * 1.5], 1).filter((p) => !p.mirror) : []));
+  return { design: 'ranks', parts, engines: [], guns: [] };
+}
+
+/** A command drone: a lantern between two plates, a big pod at each corner and a mast above and below. */
+function commandDroneDesign() {
+  const parts = [
+    part('lantern', 'sphere', [2.9, 2.9, 2.9], [0, 0, 0], { material: 'glow' }),
+    ...[-2.1, 2.1].map((z) => part('plate', 'box', [3.7, 3.7, 1], [0, 0, z])),
+    ...[3.5, -3.5].map((y) => part('pod', 'box', [2.1, 2.1, 5.2], [4.5, y, 0.4], { mirror: true })),
+    ...[3.5, -3.5].map((y) => part('band', 'box', [2.3, 2.3, 0.8], [4.5, y, -0.6], { mirror: true, material: 'accent' })),
+    ...[6, -6].map((y) => part('mast', 'box', [0.4, 8, 0.4], [0, y, 0], { material: 'metal' })),
+  ];
+  return { design: 'lantern', parts, engines: [], guns: [] };
+}
+
 /**
  * A Reaver's scrap plate, its top (+Y) facing out of the hull it is bolted to: a slab of Hegemony graphite torn from a
  * wreck, its edge bent or cut square, bolted down at its corners, a hazard bar across it.
@@ -1880,6 +1911,7 @@ function gearDesign(r) {
 }
 
 const DESIGNS = {
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).

@@ -361,6 +361,16 @@ export const ROLE_STATS = {
     class: 'structure', big: true, shield: 0, fireInterval: Infinity, // it is where it must be, fast
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 160, minSpeed: 0, accel: 120, boostSpeed: 160, pitchRate: 1.4, yawRate: 1.4, rollRate: 1.4, alignRate: 1.6 },
   },
+  // The Swarm (see droneswarm.js): hundreds of drones, which are no ships, flown by three command drones, which are its
+  // bodies; it flies and fires them all. `swarm`: a formation is made for it as it spawns (see the world's spawnBoss).
+  droneswarm: {
+    class: 'structure', big: true, hull: 1920, shield: 0, fireInterval: Infinity, knee: 0.038, free: 0.03, swarm: true,
+    bodies: Object.freeze({ into: 'commanddrone', at: Object.freeze([[-90, 0, 0], [0, 40, 0], [90, 0, 0]].map(Object.freeze)) }),
+    arrives: Object.freeze({ near: 450, far: 600, room: 150 }),
+    flight: FLIGHT_DEFAULTS,
+  },
+  // A command drone: it hardens and seals as a boss does (a seal at half), and flies as its formation has it.
+  commanddrone: { class: 'armoured', big: true, moored: true, hull: 640, shield: 0, fireInterval: Infinity, knee: 0.038, free: 0.03, marks: Object.freeze([0.5]), flight: FLIGHT_DEFAULTS },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
   reflector: { class: 'armoured', big: true, hull: 48, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
@@ -2837,6 +2847,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
+  droneswarm: () => HOLD, commanddrone: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,

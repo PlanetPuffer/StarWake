@@ -101,6 +101,7 @@ const CRUISERS = "the cruisers' sounds are build 3 of their design";
 export const QUIET = Object.freeze({
   despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
   waveStart: 'its ships are heard as they come (arrivals.js)', warp: 'your jump is heard part by part, as it is seen (arrivals.js createJumpEar)',
+  swarm: 'the Swarm has no sounds yet: PR 6 of its design (swarm-design.md §11)',
   waveClear: FILL, sectorClear: MUSIC, bossPhase: MUSIC,
   battleOpen: MUSIC, battleOver: MUSIC, duelOver: MUSIC, formUp: MUSIC,
   playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',

@@ -529,7 +529,7 @@ test('an Arsenal lays its lane at a wingman off its bow with you beside it, and 
 });
 
 test('left to its squadron by a pilot who only sits far off, a boss is still there at the end', () => {
-  for (const boss of ['carrier', 'maelstrom', 'arsenal', 'ghost', 'ironmaw']) {
+  for (const boss of ['carrier', 'maelstrom', 'arsenal', 'ghost', 'ironmaw', 'droneswarm']) {
     const r = flyBoss({ boss, hands: 'away', seconds: 150, seed: 2, number: 8, wing: 3, mates: 3 });
     assert.ok(r.down === null && r.left > 0.6, `${boss}: ${(100 * r.left).toFixed(0)}% left`);
   }
