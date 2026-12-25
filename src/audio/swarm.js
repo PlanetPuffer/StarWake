@@ -1,0 +1,117 @@
+// The Swarm's sounds (docs/superpowers/specs/2026-12-24-swarm-design.md §8): entries of sounds.js. When each is heard is
+// swarmear.js's. A machine, flat and electric: its hum has no flutter in it, or a few hundred drones would be insects.
+import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
+import { drop, leave } from './arrivals.js';
+
+const LOW = 60;      // Hz, the hum's note
+const RUN = 0.3;     // s a piece of a held sound lets go over, as long as the next takes to come up
+const TICK = 0.075;  // s from one radio tick to the next
+
+/** When a held note of `f` hertz begins at `t` or just after, so that each piece of it goes on where the last one is in its wave: two out of step would cancel as they cross. */
+const inStep = (f, t) => Math.ceil(t * f - 1e-6) / f;
+const RUNS_ON = Object.freeze({ a: RUN, rel: RUN });
+/** One note of a held sound, `seconds` of it and its letting go. */
+const held = (k, type, from, to, t, seconds, peak, out) => k.tone(type, from, to, inStep(from, t), seconds, peak, out, RUNS_ON);
+
+export const SWARM_SOUNDS = Object.freeze({
+  /** The mass, one voice for all of it: `piece` is `{ seconds, share, from, to }`, how much of it there still is and its pitch as it begins and ends, times its own note. Its weight goes first as it dies; what is left is a thin line. */
+  swarmHum: { bus: 'ships', takes: 1, dur: ({ seconds }) => seconds + RUN, play(k, t, out, { seconds, share, from, to }) {
+    held(k, 'thump', LOW * from, LOW * to, t, seconds, 0.075 * share, out);
+    held(k, 'square', 2 * LOW * from, 2 * LOW * to, t, seconds, 0.014 * share, out);
+    held(k, 'triangle', 5 * LOW * from, 5 * LOW * to, t, seconds, 0.02 * Math.sqrt(share), out); } },
+  /** A command drone gives the order: three short radio ticks. */
+  swarmOrders: { bus: 'warn', takes: 0, sure: true, dur: 0.24, play(k, t, out) {
+    for (let i = 0; i < 3; i++) {
+      k.tone('square', 1480, 1480, t + i * TICK, 0.022, 0.07, out);
+      k.burst(t + i * TICK, 0.018, 0.12, 'bandpass', 3100, 2600, out, { q: 1.5 });
+    } } },
+  /** The wall's guns lighting, `seconds` of it: a whine rising all the way to the shot. */
+  wallLights: { bus: 'warn', takes: 1, sure: true, dur: (seconds) => seconds, duck: 'warn', play(k, t, out, seconds) {
+    k.tone('triangle', 330, 1320, t, seconds, 0.09, out, { a: seconds * 0.9 });
+    k.tone('sawtooth', 332, 1328, t, seconds, 0.022, out, { a: seconds * 0.9 });
+    k.burst(t, seconds, 0.05, 'bandpass', 900, 3600, out, { q: 4, a: seconds * 0.9 }); } },
+  /** All of them at once: one flat crack. */
+  wallCracks: { bus: 'blasts', takes: 0, sure: true, dur: 0.24, play(k, t, out) {
+    k.burst(t, 0.07, 0.5, 'bandpass', 1500, 1100, out, { q: 0.6 });
+    k.tone('square', 210, 150, t, 0.11, 0.16, out);
+    k.tone('thump', 118, 66, t, 0.22, 0.26, out); } },
+  /** A drone's gun lighting: one dry tap, from where it is. A ring of them is a run of taps going round you. */
+  droneTap: { bus: 'warn', takes: 0, dur: 0.05, play(k, t, out) {
+    const f = 900 * k.about(0.04);
+    k.tone('triangle', f, f * 0.72, t, 0.045, 0.16, out);
+    k.burst(t, 0.012, 0.16, 'bandpass', 2300, 1700, out, { q: 1.4 }); } },
+  /** And its bolt away, half a second after: small, low and soft beside the tap. */
+  droneShot: { bus: 'guns', takes: 0, dur: 0.1, gap: 0.04, play(k, t, out) {
+    k.buzz('sawtooth', 310 * k.about(0.06), 120, 0.13, 2.4, t, 0.09, 0.06, out, { a: 0.004 }); } },
+  /** A stream straightening into its dive: an engine note falling as it comes. */
+  streamDives: { bus: 'warn', takes: 0, sure: true, dur: 1.7, duck: 'warn', hold: 0.7, play(k, t, out) {
+    k.buzz('sawtooth', 520, 116, 0.5, 0.7, t, 1.7, 0.1, out, { a: 0.1 });
+    k.tone('triangle', 780, 174, t, 1.7, 0.06, out, { a: 0.1 });
+    k.burst(t, 1.7, 0.1, 'bandpass', 2400, 420, out, { q: 1.2, a: 0.3 }); } },
+  /** A missile let go of its rack: a clunk. */
+  rackDrops: { bus: 'blasts', takes: 0, dur: 0.2, play(k, t, out) {
+    k.clang(172, t, 0.18, 0.12, out);
+    k.tone('thump', 132, 62, t, 0.13, 0.24, out);
+    k.burst(t + 0.05, 0.02, 0.12, 'bandpass', 1300, 800, out, { q: 2 }); } },
+  /** The spear drawing back, `seconds` till it charges: the hum falls out from under everything, and then nothing. */
+  spearDraws: { bus: 'warn', takes: 1, sure: true, dur: (seconds) => seconds - 0.5, duck: (seconds) => ({ kind: 'alarm', wait: 0, hold: seconds }), play(k, t, out, seconds) {
+    const falls = seconds - 0.5;
+    k.tone('thump', LOW, LOW * 0.42, t, falls, 0.17, out, { a: 0.03 });
+    k.tone('square', 4 * LOW, 1.6 * LOW, t, falls, 0.04, out, { a: 0.03 });
+    k.tone('triangle', 10 * LOW, 4 * LOW, t, falls, 0.05, out, { a: 0.03 }); } },
+  /** Its charge, half a second and a bit of one long roar, each run into the next; `opens`, the first of it, which comes out of the silence at once. */
+  spearRoars: { bus: 'warn', takes: 1, sure: true, dur: 0.5 + RUN, duck: 'warn', play(k, t, out, opens) {
+    const shape = opens ? { a: 0.05, rel: RUN } : RUNS_ON;
+    k.tone('sawtooth', 72, 72, inStep(72, t), 0.5, 0.1, out, shape);
+    k.tone('thump', 48, 48, inStep(48, t), 0.5, 0.2, out, shape);
+    k.burst(t, 0.5, 0.3, 'bandpass', 620, 620, out, { ...shape, q: 0.6 });
+    k.burst(t, 0.5, 0.1, 'bandpass', 2300, 2300, out, { ...shape, q: 0.8 }); } },
+  /** The cage closing, one side's half second and a bit of it: `shut` is how far it has, 0 to 1. The hum climbs an octave and a half, and once every gun is lit (`lit`) it beats. */
+  cageCloses: { bus: 'ships', takes: 2, dur: 0.5 + RUN, duck: 'warn', play(k, t, out, shut, lit) {
+    const f = LOW * 2.8 ** shut, loud = 0.6 + 0.8 * shut;
+    held(k, 'thump', f, f, t, 0.5, 0.08 * loud, out);
+    held(k, 'square', 2 * f, 2 * f, t, 0.5, 0.02 * loud, out);
+    held(k, 'triangle', 4 * f, 4 * f, t, 0.5, 0.04 * loud, out);
+    if (lit) for (const d of [0, 0.25]) k.tone('square', 6 * f, 6 * f, t + d, 0.09, 0.035, out, { a: 0.01 }); } },
+  /** It shuts on you. */
+  cageShuts: { bus: 'blasts', takes: 0, sure: true, dur: 0.62, play(k, t, out) {
+    k.burst(t, 0.06, 0.4, 'bandpass', 1900, 700, out, { q: 0.7 });
+    k.clang(148, t, 0.6, 0.14, out);
+    k.tone('thump', 120, 40, t, 0.4, 0.34, out); } },
+  /** The rest called back to one that is hurt: one sharp alarm chirp, then their rush. */
+  swarmRallies: { bus: 'warn', takes: 0, sure: true, dur: 1.1, duck: 'warn', play(k, t, out) {
+    k.tone('square', 1175, 2350, t, 0.13, 0.09, out, { slide: 0.05, hold: 0.07 });
+    k.tone('sine', 2350, 4700, t, 0.13, 0.05, out, { slide: 0.05, hold: 0.07 });
+    k.burst(t + 0.2, 0.9, 0.3, 'bandpass', 420, 2700, out, { q: 0.8, a: 0.55 });
+    k.tone('thump', LOW, 2 * LOW, t + 0.2, 0.9, 0.14, out, { a: 0.55 }); } },
+  /** A drone hit: a snap of thin tin. */
+  droneSnap: { bus: 'hits', takes: 0, dur: 0.07, play(k, t, out) {
+    const f = 1500 * k.about(0.12);
+    k.burst(t, 0.03, 0.2, 'bandpass', 2700 * k.about(0.1), 1500, out, { q: 1.1 });
+    k.tone('triangle', f, f * 0.8, t, 0.06, 0.06, out);
+    k.tone('triangle', f * 1.47, f * 1.2, t, 0.04, 0.035, out); } },
+  /** A hole torn in them: sheet metal ripping. */
+  droneRip: { bus: 'hits', takes: 0, dur: 0.34, gap: 0.12, play(k, t, out) {
+    for (let i = 0; i < 6; i++) k.burst(t + 0.02 + 0.045 * i * k.about(0.15), 0.04, 0.2 - 0.02 * i, 'bandpass', 2500 - 260 * i, 1100, out, { q: 1.6 });
+    k.burst(t, 0.33, 0.12, 'bandpass', 1500, 420, out, { q: 0.9 }); } },
+  /** The end: the hum winds down and stops. */
+  swarmStops: { bus: 'ships', takes: 0, sure: true, dur: 2.9, play(k, t, out) {
+    k.tone('thump', LOW, LOW * 0.3, t, 2.9, 0.2, out, { hold: 1.2 });
+    k.tone('square', 4 * LOW, LOW, t, 2.4, 0.035, out, { hold: 0.8 });
+    k.tone('triangle', 10 * LOW, 2 * LOW, t, 2, 0.05, out, { hold: 0.6 }); } },
+  /** The launch ship in from hyperspace: a long flat slab, and its racks unlatching down its side. */
+  launchShipIn: { bus: 'ships', takes: 0, sure: true, dur: HYPERSPACE_TIME + 1.62, duck: () => ({ kind: 'big', wait: HYPERSPACE_TIME * 0.6, hold: 1 }), play(k, t, out) {
+    const there = drop(k, t, out, { time: HYPERSPACE_TIME, size: 0.85 });
+    k.clang(98, there, 1.6, 0.09, out);
+    k.clang(147, there + 0.03, 1.1, 0.05, out);
+    for (let i = 0; i < 5; i++) k.burst(there + 0.45 + i * 0.09, 0.03, 0.14, 'bandpass', 1500 - 90 * i, 800, out, { q: 2 }); } },
+  /** One of its racks throwing its drones: a hard clack, a bolt thrown. A run of them goes down its side. */
+  rackThrown: { bus: 'blasts', takes: 0, dur: 0.19, gap: 0.03, play(k, t, out) {
+    k.burst(t, 0.022, 0.34, 'bandpass', 1900 * k.about(0.05), 900, out, { q: 1.3 });
+    k.clang(392 * k.about(0.02), t, 0.16, 0.08, out);
+    k.tone('thump', 150, 70, t, 0.09, 0.24, out); } },
+  /** Empty, it jumps away: two locks shot home, and it is gone. */
+  launchShipOut: { bus: 'ships', takes: 0, sure: true, dur: 1.82, play(k, t, out) {
+    for (const d of [0, 0.14]) k.clang(196, t + d, 0.3, 0.09, out);
+    leave(k, t + 0.32, out, 'capital'); } },
+});
