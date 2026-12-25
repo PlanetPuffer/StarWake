@@ -456,5 +456,9 @@ Rulings:
 - **Ways out**, hull a minute by phase, a pilot who does nothing else: never dodging 600, 1,328, 991; with flares 372, 1,064, 845; with the
   cloak 389, 858, 774; boosting across 28, 163, 14; shooting them 0; behind a large rock 0.
 - **A shallow climb**: its helm is never asked for more than 18 degrees (`ai.js`), whatever is above, below or in its way, and it arrives
-  level (`world.js`). Before, rocks' push and arriving nose-on to you took it past 20 degrees 16% of the time in real sectors, to 58.
+  heading your way on no steeper a slope (`world.js`). Before, rocks' push and arriving nose-on to you took it past 20 degrees 16% of the
+  time in real sectors, to 58; now never. Able to climb less over a body, its turn asks 200 of one, up from 100 (`swing`).
+- **Room for a pilot parked on the arena's edge**: the test's floor is 90 and one seed (belt, 5) comes to 89.95, not loosened. No climb
+  angle from 15 to 20 degrees passes every seed. Over 64 other fights it passes within 90 in 8 (nearest 21); before this round's climb
+  rule, in 6 (nearest 25).
 
