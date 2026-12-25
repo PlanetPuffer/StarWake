@@ -62,8 +62,8 @@ const MEANT = {
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   arsenal: ['hatch-1', 'hatch-2', 'reload'].map((part) => ({ kind: 'loose', part, why: 'a missile rising out of its cell as it is launched' })),
   'defence popup': [
-    { kind: 'carried', part: 'moving part 2 (hinge 0, 0, 0)', why: 'its column goes down out of sight under its lids' },
-    { kind: 'cuts', part: 'moving part 3 (hinge 0, 4.15, 0)', into: 'the hull', why: 'its barrel comes up through the floor of its pit' },
+    { kind: 'carried', part: 'moving part 2 (hinge 0, 0.35, 0)', why: 'its column goes down out of sight under its lids' },
+    { kind: 'cuts', part: 'moving part 3 (hinge 0, 4.5, 0)', into: 'the hull', why: 'its barrel comes up through the floor of its pit' },
   ],
   'buzzsaw hegemony other layout': [{ kind: 'cuts', part: 'moving part 0 (hinge 0, -1, 0)', into: 'the hull', why: 'its mount draws back into the hull off the saw' }],
 };

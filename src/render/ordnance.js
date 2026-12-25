@@ -394,11 +394,11 @@ export function createOrdnanceView(scene, effects, max) {
     wallMark(pos, radius, life, off) {
       ring(pos, radius, WALL_RING, life, 'wall', off);
     },
-    /** …and the burst that fills it: sparks and a small flash, for it comes every second or two and often on you, and a fireball would hide the fight. */
-    markedBurst(pos, radius) {
-      effects.explosion(pos, 0.25);
+    /** …and the burst that fills it: sparks and a small flash, for it comes every second or two and often on you, and a fireball would hide the fight. One of a `wall`'s ten is fainter. */
+    markedBurst(pos, radius, wall = false) {
+      effects.explosion(pos, wall ? 0.15 : 0.25);
       effects.sparks(pos, false, 'strong');
-      ring(pos, radius, WARN_RING, 0.3);
+      ring(pos, radius, wall ? WALL_RING : WARN_RING, 0.3);
     },
     /** A ripple out to `radius` where a ship arrived from hyperspace. */
     ripple(pos, radius) {

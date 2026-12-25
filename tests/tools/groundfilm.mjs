@@ -1,7 +1,7 @@
 // Ground defences as a player meets them, in the built game on the GPU with its screen: your ship flown at them by scripted
-// hands, the guns named stood on open ground before it with everything else there gone. For the look and the pace of a new one.
+// hands, on a surface whose sites hold the guns named, with everybody else there gone. For the look and the pace of a new one.
 //
-//   node tests/tools/groundfilm.mjs <out folder> --guns popup,flakbattery [--biome rocky] [--seed 7] [--seconds 20] [--stills 3.2,8] [--near]
+//   node tests/tools/groundfilm.mjs <out folder> --guns popup,flakbattery [--biome rocky] [--seed 1] [--seconds 20] [--stills 3.2,8] [--near]
 //
 // Writes `<guns>.mp4` (needs ffmpeg) and, at each second of `--stills`, `<guns>-<second>.jpg`. `--near`: no film but each
 // gun close by, from the side its mark is on, at each of the `--stills` seconds of its own fight, your ship held off it.
@@ -15,27 +15,31 @@ import { SECTOR, builtPage, openGame, setScene } from './gamepage.mjs';
 const args = process.argv.slice(2), out = args[0] && !args[0].startsWith('--') ? resolve(args[0]) : null;
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
 const guns = opt('guns', '').split(',').filter(Boolean), stills = opt('stills', '').split(',').filter(Boolean).map(Number);
-if (!out || !guns.length) throw new Error('usage: node tests/tools/groundfilm.mjs <out folder> --guns <role,role> [--biome rocky] [--seed 7] [--seconds 20] [--stills 3.2,8] [--near]');
+if (!out || !guns.length) throw new Error('usage: node tests/tools/groundfilm.mjs <out folder> --guns <role,role> [--biome rocky] [--seed 1] [--seconds 20] [--stills 3.2,8] [--near]');
 mkdirSync(out, { recursive: true });
 const biome = opt('biome', 'rocky'), near = args.includes('--near'), RATE = 30;
 
-/** Page code: down to a surface, `guns` stood 420 on, and `film.fly(seconds)` flying the ship at them, `film.hold(k, seconds)` holding it off gun `k`. */
+/** Page code: down to the first surface from `--seed` on whose sites hold `guns`, all else there gone, your ship 520 off; `film.fly(seconds)` flies it at them, `film.hold(k, seconds)` holds it off gun `k`. */
 const STAGE = `
-  if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${Number(opt('seed', 7))} })) throw new Error('no sector');
-  for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
+  const cast = [], find = (role) => sw.sim.enemies.find((e) => e.alive && e.grounded && e.role === role);
+  for (let seed = ${Number(opt('seed', 1))}, end = seed + 60; !cast.length; seed++) {
+    if (seed === end || !sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: seed * 7919 })) throw new Error('no such surface');
+    for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
+    const roles = ${JSON.stringify(guns)}, first = find(roles[0]);
+    const all = first && roles.map((role) => sw.sim.enemies.filter((e) => e.alive && e.grounded && e.role === role).sort((x, y) => x.flight.position.distanceTo(first.flight.position) - y.flight.position.distanceTo(first.flight.position))[0]);
+    if (all?.every((e) => e && e.flight.position.distanceTo(first.flight.position) < 450)) cast.push(...all);
+  }
   const sim = sw.sim, p = sim.player, f = p.flight, V = f.position.constructor, Q = f.quaternion.constructor, M = sw.gfx.camera.matrix.constructor, UP = new V(0, 1, 0);
-  if (sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} surface');
-  sim.invincible = true;
-  const cast = [], ground = (x, z) => sim.terrain.surfaceAt(x, z);
-  const clear = () => { for (const e of sim.enemies) if (e.alive && !cast.includes(e)) e.alive = false; };
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z);
+  const clear = () => { p.dmg.hull = p.dmg.hullMax; for (const e of sim.enemies) if (e.alive && !cast.includes(e)) e.alive = false; }; // (hit, but never down)
   clear();
   sw.advance(2.5);
-  const way = new V(0, 0, -1).applyQuaternion(f.quaternion).setY(0).normalize(), side = new V().crossVectors(way, UP), from = f.position.clone();
-  ${JSON.stringify(guns)}.forEach((role, i, all) => {
-    const at = from.clone().addScaledVector(way, 520 + 40 * i).addScaledVector(side, (i - (all.length - 1) / 2) * 110);
-    cast.push(sim.spawnGround(role, at.x, at.z, 977 + i, { objective: false }));
-  });
+  const here = cast[0].flight.position, way = here.clone().sub(f.position).setY(0).normalize(), side = new V().crossVectors(way, UP);
+  f.position.copy(here).addScaledVector(way, -520);
+  f.position.y = ground(f.position.x, f.position.z) + 150;
+  f.velocity.copy(way).multiplyScalar(60);
   const aim = way.clone(), want = new V(), q = new Q(), m = new M(), look = (dir) => sw.aim.reset(q.setFromRotationMatrix(m.lookAt(new V(), dir, UP)));
+  const walls = [];
   let away = false, foe = null;
   window.film = {
     fly(seconds) {
@@ -46,13 +50,20 @@ const STAGE = `
         if (foe) {
           const d = foe.flight.position.distanceTo(f.position);
           if (d < 130) { if (!away) want.copy(f.velocity).setY(0).normalize().applyAxisAngle(UP, 0.35).setY(0.1).normalize(); away = true; }
-          else if (d > 330 && away) { away = false; foe = left[(left.indexOf(foe) + 1) % left.length] ?? foe; }
+          else if (d > 260 && away) { away = false; foe = left[(left.indexOf(foe) + 1) % left.length] ?? foe; }
           if (!away) want.copy(foe.flight.position).addScaledVector(foe.flight.velocity, d / 420).sub(f.position).normalize();
+          const wall = left.find((e) => e.ai.laid?.till > sim.time)?.ai.laid; // the first wall it flies into; from the second on, for the gap
+          if (wall && !walls.includes(wall)) walls.push(wall);
+          const gap = wall && walls.length > 1;
+          if (gap) {
+            const across = new V().crossVectors(want.copy(wall.at).sub(f.position).normalize(), UP).normalize(), room = (n) => Math.min(...wall.marks.map((m) => m.distanceTo(new V().copy(wall.at).addScaledVector(across, 34 * n))));
+            want.copy(wall.at).addScaledVector(across, room(1) > room(-1) ? 34 : -34).sub(f.position).normalize();
+          }
           if (f.position.y + f.velocity.y < ground(f.position.x + f.velocity.x, f.position.z + f.velocity.z) + 30) want.setY(Math.max(want.y, 0.4)).normalize();
-          aim.lerp(want, away ? 0.05 : 0.08).normalize();
+          aim.lerp(want, gap ? 0.12 : away ? 0.05 : 0.08).normalize();
           look(aim);
-          f.throttle = 0.8;
-          sw.input.fire = !away && d < 420 && aim.angleTo(want) < 0.12;
+          f.throttle = 0.6;
+          sw.input.fire = !away && !gap && d < 420 && aim.angleTo(want) < 0.12;
         }
         sw.advance(1 / 60);
       }

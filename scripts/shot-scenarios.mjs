@@ -1480,7 +1480,7 @@ const DEFENCE_ROW = `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   for (const e of sim.enemies) if (e.alive) e.alive = false;
   window.__row = {};
-  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'flakbattery']].forEach(([name, role, design], i) => {
+  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'tenfold']].forEach(([name, role, design], i) => {
     for (let look = 1; look < 60; look++) {
       const e = sim.spawnGround(role, (i % 5) * 60 - 120, Math.floor(i / 5) * 70, look * 977, { objective: false });
       if (e.plan.design === design) { window.__row[name] = e; return; }
@@ -5597,7 +5597,7 @@ export const SCENARIOS = {
         ...['tank', 'silo', 'mast', 'wall', 'bunker'].flatMap((kind) => [{ call: AT_BUILDING(kind, 1) }, { shot: `${kind}-close` }, { call: AT_BUILDING(kind, 4.5) }, { shot: `${kind}-far` }]),
         ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
         ...series('rise', 'popup', [0.6, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5].map((seconds) => ({ seconds }))),
-        ...series('wall', 'flakbattery', [1, 1, 1, 1, 0.6, 0.6, 1, 1].map((seconds) => ({ seconds }))),
+        ...series('wall', 'flakbattery', [0.1, 1.8, 0.4, 0.4, 0.4, 0.4, 0.6, 1].map((seconds, i) => ({ seconds, warn: i === 0 }))),
       ];
     },
   },

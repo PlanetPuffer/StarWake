@@ -785,8 +785,9 @@ export function createActors(sim, root) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) {
-          ordnance.markedBurst(ev.pos, ev.radius);
-          if (ships.get(ev.by).ship.role === 'flakbattery') effects.smoke(ev.pos, WALL_SMOKE);
+          const wall = ships.get(ev.by).ship.role === 'flakbattery';
+          ordnance.markedBurst(ev.pos, ev.radius, wall);
+          if (wall) effects.smoke(ev.pos, WALL_SMOKE);
         }
         else ordnance.burst(ev.pos, ev.radius);
         break;
