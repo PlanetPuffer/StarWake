@@ -570,10 +570,11 @@ PR 3. What is drawn, hit, aimed and fired comes from the same places.
 - **Deviations from §5:** it turns at 26 (spec 24) and yaws 8° a second (spec 7°), to go 200° round you a minute as the
   course tests ask. Its flak ring shows 0.9 s ahead (spec 0.8 s): an ace with no boost left could not turn off it.
 - **Not yet on the Arsenal's turning law** (`uprightTo`), so it still banks in a climbing turn (about 30° at the middle,
-  50° at most; today's carrier 20° and 50°). On that law it stays within 2°, but two limits then fail at its size: it
-  goes 170° a minute round a still pilot (at least 200) while every other course test holds, and the guards-first pilot
-  of `tests/bosstime.test.js` never gets a bay to bear (8 of 10 kits must be quicker that way). Courses tuned to clear
-  the first break its side-on time or its last stand. PR 3 takes it up, once those two limits are decided.
+  50° at most; today's carrier 20° and 50°). On that law it stays within 2°, but no course found for it held every
+  limit at its size. The nearest goes 170° a minute round a still pilot (at least 200) with every other course test
+  holding. Courses tried that go round fast enough broke the side-on time against a circling pilot, or left the
+  guards-first pilot of `tests/bosstime.test.js` unable to finish (8 of 10 kits must be quicker that way). PR 3 takes it
+  up, once those limits are decided.
 - **Worn metal** (`look.worn`), with soot from its own guns, bays, catapults and flak.
 - **A carrier fight is longer from sector 4 in this PR already** (section 10's bands), not only from PR 3 as section 12
   had it: the longer hull is what takes the time.
