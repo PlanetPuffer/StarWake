@@ -7,7 +7,7 @@ import { DT, controls } from './simkit.js';
 import { hullGap, hullPoint, toLocal } from '../src/sim/boss.js';
 import { capitalPay, FINISH_SHARE } from '../src/sim/bosspay.js';
 import {
-  BLAST_TAIL, COLUMN, COLUMNS, FLASH_DAMAGE, FLASH_EVERY, FORGE_REACH, JUMP_PER_ENGINE, JUMP_TIME, LANE_END, RUN_TIME,
+  BLAST_TAIL, COLUMN, COLUMNS, FLASH_DAMAGE, FLASH_DEEP, FLASH_EVERY, FORGE_REACH, JUMP_PER_ENGINE, JUMP_TIME, LANE_END, RUN_TIME,
   columnAt, columnState, finisherMounts, lanePoint,
 } from '../src/sim/finisher.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -155,6 +155,23 @@ test('the rings flash in turn, hurting only a ship inside one', () => {
   hold(sim, cap, inside, FLASH_EVERY - 0.2);
   hold(sim, cap, inside, 0.4);
   assert.ok(Math.abs(before - hp() - FLASH_DAMAGE * sim.difficulty.damage) < 1, `${before - hp()}`);
+});
+
+test('a flash and a column of flame meet as much of you as a shot does', () => {
+  const taken = (holder, at, size, seconds) => {
+    const { sim, cap } = open(holder), p = sim.player;
+    sim.invincible = false;
+    p.hitRadius = size;
+    p.dmg.shield = 1000;
+    const before = p.dmg.hull + p.dmg.shield;
+    hold(sim, cap, at(cap, p.radius), seconds);
+    return before - p.dmg.hull - p.dmg.shield > 1;
+  };
+  const beside = (cap, r) => [0, 100, cap.plan.rings[0].z + FLASH_DEEP + r / 2], [x, z] = COLUMNS[0], near = (cap, r) => [x - COLUMN.radius - r / 2, 60, z];
+  for (const [holder, at, seconds] of [['compact', beside, FLASH_EVERY * 3], ['hegemony', near, 12]]) {
+    assert.equal(taken(holder, at, null, seconds), true, `${holder}'s, at its own radius`);
+    assert.equal(taken(holder, at, 0.1, seconds), false, `${holder}'s, a smaller target`);
+  }
 });
 
 test('the lane is 40 or more from every solid, and turns no harder than a ship can at cruise', () => {

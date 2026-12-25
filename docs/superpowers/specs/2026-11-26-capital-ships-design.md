@@ -23,6 +23,9 @@ launches the fighters you are fighting, and that later you can land on and fight
 - **Keep those sectors, rare.**
 - **It must not strain the computer.**
 
+Added 2026-12-24: both navies' capitals are to be redrawn, as the Talon and the Axe (`2026-12-24-capital-look-design.md`).
+(owner, 2026-12-24)
+
 ## Approaches considered
 
 - **What you do to an enemy capital.** (A) Cripple it by breaking its parts; (B) destroy it every time; (C) cripple in

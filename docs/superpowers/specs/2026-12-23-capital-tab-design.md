@@ -8,6 +8,19 @@ fleet battles flown for this spec, 48 a figure unless said (24 a side, sector 8,
 *(Owner)* "At the end of each run, we have a tab for the capital ship, to fix it, improve it, etc? It will be an
 expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion (Hegemony), the Hive-ark (Bloom).
 
+# Added by the owner (2026-12-24)
+
+- A third step for each part, 10,000 each; a fully improved ship may win at most 5 battles in 100 more than the same ship
+  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24)
+- Approved and being built: repair drones, launch rails, flares against missiles and a small salvage tug. Not picked:
+  stores, long-range radar, own colours. (owner, 2026-12-24)
+- Each side gets upgrades of its own. Compact: **Shelter** (your shield recharges faster near the ship) and **Pull-back**
+  (once a battle, about to be shot down, you are pulled into its bay). (owner, 2026-12-24)
+- Hegemony: **Bolt-on armour** (visible plates on your ship as you leave the bay, which take the first hits) and
+  **Foundry** (one free item each landing). Bloom: **Veil** (near it enemy missiles cannot lock on you), and
+  **Old codes** (once a battle the dead ships' radios give a false order, and the enemy's next group comes late). Passed on:
+  a grapple, feelers, feeding, old guns. (owner, 2026-12-24)
+
 # The owner's three questions
 
 ## Between battles: does damage stay?

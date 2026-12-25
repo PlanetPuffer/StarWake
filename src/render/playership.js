@@ -59,7 +59,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   const brace = new THREE.Color(0, 0, 0); // a boss's bracing, in its seams
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
-  const state = restState();
+  const state = restState(); // (its own motion set as its hull rests, once one is built)
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
@@ -72,7 +72,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
 
   function assemble(built) {
     use(built);
-    paints ??= paintsOf(palette, { night: built.night });
+    if (!paints) {
+      paints = paintsOf(palette, { night: built.night });
+      state.act = built.act;
+    }
     wounds ??= woundsFrom(built.wounds, createRng(seed).fork('wounds'), built.woundUnit);
     const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame, wounds });
     v.built = built;
@@ -160,10 +163,11 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     raider: role,
     state,
     get version() { return shown; },
-    /** Its moving parts eased over `dt` toward what `asked` of it (see flightWant; kick and spin as they are). */
+    /** Its moving parts eased over `dt` toward what `asked` of it (see flightWant; kick and spin as they are); a Switchblade's `wings` stand where they are told, no easing: its guns fire from there. */
     fly(dt, asked) {
       const turrets = state.turrets;
       easeState(state, asked, dt, calm());
+      state.act = asked.wings ?? state.act;
       state.turrets = turrets; // stood by setPivot and setPivotGlow
     },
     /** Its recoil (0 to 1, a share of a gun's full kick) and, while `firing`, its barrels' turn over `dt`. */
@@ -250,9 +254,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         for (let i = 1; i < mounts.length; i++) if (_at.fromArray(plan.pivots[i].at).distanceToSquared(local) < _from.fromArray(plan.pivots[k].at).distanceToSquared(local)) k = i;
         return out.fromArray(mounts[k]).multiplyScalar(scale).sub(_from.fromArray(plan.pivots[k].at)).add(local);
       }
-      if (!plan.guns.some((g) => Math.hypot(g[0] - local.x, g[1] - local.y) < SAME_GUN)) return out.copy(local);
+      const swept = plan.swept ? 1 - state.act : 0; // a wing's guns stand between their open and their folded places, as the sim has them (pivots.js gunLocal)
+      if (!plan.guns.some((g, i) => Math.hypot(g[0] + (swept && swept * (plan.swept[i][0] - g[0])) - local.x, g[1] + (swept && swept * (plan.swept[i][1] - g[1])) - local.y) < SAME_GUN)) return out.copy(local);
       let best = null, least = Infinity;
-      for (const m of variants[shown]?.built.muzzles ?? []) {
+      for (const m of variants[shown]?.built.muzzles(state.act) ?? []) {
         const d = (m[0] * scale - local.x) ** 2 + (m[1] * scale - local.y) ** 2;
         if (d < least) { least = d; best = m; }
       }
