@@ -59,7 +59,7 @@ function front(k, z0, z1, h) {
 
 // ---------- what they carry ----------
 
-/** A crate from z0 to z1, `top` high, its corners cut, its sides and lid ribbed in the other of the two paints, one bar of its lid marked. */
+/** A crate from z0 to z1, `top` high, its corners cut, its sides and lid ribbed in the other of the two paints; the pale ones' lids marked with one bar. */
 function crate(k, z0, z1, top, paint) {
   const outline = (q) => {
     const w = (2.66 - q) / 2, h = (top - 1.32 - q) / 2, y = (top + 1.32) / 2, c = 0.22;
@@ -68,7 +68,7 @@ function crate(k, z0, z1, top, paint) {
   const box = loft(k, [[z0, outline(0.1)], [z0 + 0.08, outline(0)], [z1 - 0.08, outline(0)], [z1, outline(0.1)]], { paint, ends: [paint, paint] });
   const [left, lid, right] = [2, 4, 6];
   for (const face of [left, right, lid]) for (let i = 0; i < 3; i++) {
-    plate(k, box.face(1, face), [0.08, 0.92], [0.05 + (i * 0.92) / 3, 0.02 + ((i + 1) * 0.92) / 3], { paint: face === lid && i === 1 ? 'accent' : paint === 'body' ? 'patch' : 'body', rise: 0.05 });
+    plate(k, box.face(1, face), [0.08, 0.92], [0.05 + (i * 0.92) / 3, 0.02 + ((i + 1) * 0.92) / 3], { paint: face === lid && i === 1 && paint === 'patch' ? 'accent' : paint === 'body' ? 'patch' : 'body', rise: 0.05 });
   }
 }
 
@@ -140,19 +140,20 @@ function wagon(k, load) {
 }
 
 const TRUCK_REACH = 5.42023;
+const floor = Object.freeze({ patch: 0.36 }); // its pale loads are lit to stay pale from their shaded side (render/groundlook.js): it drives over dark ground and light
 /**
  * The four vehicles, by their plans' designs (gen/shipplan.js), as ground.js GROUND has a defence: `foot` the height of
  * their middle over the ground they stand on, `reach` the radius their size goes by, and `deck` the top of their load,
  * where a flak gun rides.
  */
 export const VEHICLES = Object.freeze({
-  hauler: { foot: 1.2, reach: TRUCK_REACH, deck: 2.8, draw: (k) => truck(k, () => goods(k, [-1.2, 0.52, 2.24, 3.96], 2.8, 2.3)) },
-  tanker: { foot: 1.2, reach: TRUCK_REACH, deck: 3.8, draw: (k) => truck(k, () => {
+  hauler: { foot: 1.2, reach: TRUCK_REACH, deck: 2.8, floor, draw: (k) => truck(k, () => goods(k, [-1.2, 0.52, 2.24, 3.96], 2.8, 2.3)) },
+  tanker: { foot: 1.2, reach: TRUCK_REACH, deck: 3.8, floor, draw: (k) => truck(k, () => {
     for (const z of [0.02, 2.72]) tank(k, 2.5, z, 1.27);
     for (const z of [-1.3, 1.37, 4.0]) cradle(k, z, 1.9);
   }) },
-  'box car': { foot: 1, reach: 7.25, deck: 4.1, draw: (k) => wagon(k, () => goods(k, [-4.1, -2.0, 0.1, 2.2, 4.65], 3.95, 2.75)) },
-  'tank car': { foot: 1, reach: 7.5, deck: 4.1, draw: (k) => wagon(k, () => {
+  'box car': { foot: 1, reach: 7.25, deck: 4.1, floor, draw: (k) => wagon(k, () => goods(k, [-4.1, -2.0, 0.1, 2.2, 4.65], 3.95, 2.75)) },
+  'tank car': { foot: 1, reach: 7.5, deck: 4.1, floor, draw: (k) => wagon(k, () => {
     for (const z of [-2.75, 0.15, 3.05]) tank(k, 2.6, z, 1.4);
     for (const z of [-4.2, -1.3, 1.6, 4.5]) cradle(k, z, 1.95);
   }) },

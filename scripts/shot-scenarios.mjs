@@ -1362,6 +1362,16 @@ const LOOK_AT_COLUMN = (back, up) => `(() => {
   return c.plan.kind + ': ' + ${LOOK('eye', 'at')};
 })()`;
 
+/** A round from over the convoy's first vehicle takes `share` of its hull; `seconds` on, look where it stands or stood. */
+const HIT_THE_LEAD = (share, seconds) => `(() => {
+  const sim = starwake.sim, [e] = sim.convoy.ships, p = e.flight.position, v = e.flight.velocity.clone().setY(0).normalize();
+  const from = p.clone().set(p.x, p.y + 30, p.z);
+  if (${share}) sim.projectiles.spawn({ pos: from, vel: from.clone().set(0, -600, 0), damage: e.dmg.hullMax * ${share} * 3, owner: 'player', life: 1, radius: 0.6, kind: 'bolt' });
+  const before = e.dmg.hull;
+  starwake.advance(${seconds});
+  return 'hull ' + Math.round(before) + ' to ' + Math.round(e.dmg.hull) + ' of ' + Math.round(e.dmg.hullMax) + ', ' + ${LOOK('{ x: p.x - v.x * 45 + v.z * 30, y: p.y + 28, z: p.z - v.z * 45 - v.x * 30 }', 'p')};
+})()`;
+
 /** Look along the convoy's road at its `pick` (a page expression over `c`, the convoy, giving { x, z, dx, dz }), from `far` off and `up` over. */
 const LOOK_ALONG_ROAD = (pick, far, up) => `(() => {
   const c = starwake.sim.convoy, sim = starwake.sim, q = ${pick};
@@ -5476,9 +5486,10 @@ export const SCENARIOS = {
     describe: "one convoy close by, from over it and its road by its bridge and shelter (BIOME=ice, KIND=train, PAINT=compact for another; sector 9 up)",
     steps: ({ side, sector }) => [
       ...launchRun(side, Math.max(sector, 9)), ...invincible, { call: LIT_HELPERS },
-      { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 }, RUN_JS(`window.__lit.repaint(${convoyPick}, ${JSON.stringify(palettes.convoyPaint(process.env.PAINT ?? 'hegemony'))})`),
+      { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 }, ...(process.env.BIOME === 'alien' ? [] : [RUN_JS(`window.__lit.repaint(${convoyPick}, ${JSON.stringify(palettes.convoyPaint(process.env.PAINT ?? 'hegemony'))})`)]),
       { call: LOOK_AT_COLUMN(26, 16) }, { shot: 'close' }, ...CONVOY_SHOTS.slice(1),
       { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 60, 30) }, { shot: 'bridge' },
+      ...[['hurt', 0.75, 1.5], ['down', 2, 0.25], ['wreck', 0, 1]].flatMap(([name, share, seconds]) => [{ call: HIT_THE_LEAD(share, seconds) }, { shot: name }]),
     ],
   },
   network: {

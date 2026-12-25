@@ -13,15 +13,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
 import { paint } from './sites.js';
 import { radialFog } from './fog.js';
-import { CONVOYS } from '../gen/convoys.js';
+import { CONVOYS, ROAD_STEP } from '../gen/convoys.js';
 
 const SHADE = 0.06; // each corner's colour is up to this share lighter or darker
-/** By biome, a road's plates and its kerbs: paler than the dirt track it was, a step darker or lighter than its ground. */
+/** By biome, a road's plates and its kerbs: pale plates between dark kerbs, so what drives on it stands out from it (tests/tools/groundlit.mjs). */
 const TRACKS = {
-  rocky: [0xa4a5a1, 0x676b6f], ice: [0x97a3b0, 0x566270], desert: [0xa59986, 0x655d52], lava: [0x9a9692, 0x5f5e5c],
+  rocky: [0xb0b0ab, 0x3a3d40], ice: [0xcfd8e0, 0x4a5563], desert: [0xb9ad99, 0x4c453c], lava: [0xa8a4a0, 0x3c3b3a],
 };
 const KERB = 5.5, PLATE = 2; // a road's half width, its kerbs in it; a plate is this many points long
-const RAIL = { half: 1.15, top: 0.95, web: 0.7, neck: 0.6, crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x807b72 }; // over the ground; the wagons' shoes clasp its head (gen/shipkit/convoy.js)
+const RAIL = { half: 1.15, top: 0.95, web: 0.7, neck: 0.6, crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x95928a }; // over the ground; the wagons' shoes clasp its head (gen/shipkit/convoy.js)
 /**
  * Each road's faces, left to right across it, `[off, lift, off, lift, colour, plated]`: from one line along the bed to the next,
  * each `off` its middle and `lift` over it. A lift of null is the ground's own there, or a deck's top (its shoulder's foot).
@@ -30,9 +30,9 @@ const FACES = {
   track: (biome) => {
     const [plate, kerb] = TRACKS[biome];
     return [
-      [-KERB - 1.2, null, -KERB, 0.5, kerb], [-KERB, 0.5, -KERB + 0.7, 0.5, kerb],
-      [-KERB + 0.7, 0.32, -0.16, 0.32, plate, true], [-0.16, 0.3, 0.16, 0.3, kerb], [0.16, 0.32, KERB - 0.7, 0.32, plate, true],
-      [KERB - 0.7, 0.5, KERB, 0.5, kerb], [KERB, 0.5, KERB + 1.2, null, kerb],
+      [-KERB - 1.2, null, -KERB, 0.5, kerb], [-KERB, 0.5, -KERB + 0.7, 0.32, kerb],
+      [-KERB + 0.7, 0.32, -0.16, 0.32, plate, true], [-0.16, 0.32, 0.16, 0.32, kerb], [0.16, 0.32, KERB - 0.7, 0.32, plate, true],
+      [KERB - 0.7, 0.32, KERB, 0.5, kerb], [KERB, 0.5, KERB + 1.2, null, kerb],
     ];
   },
   rail: () => [
@@ -43,7 +43,7 @@ const FACES = {
   vein: () => [[-1.8, 0.4, 1.8, 0.4, 0x7be0c8], [-4.3, 0.35, -2.9, 0.35, 0x4fb8a4], [2.9, 0.35, 4.3, 0.35, 0x4fb8a4]],
 };
 const DEEP = [1, 14]; // a shoulder's foot is sunk this far in the ground, and reaches down for it at most this far
-const DECK = { half: { track: 6.8, rail: 2.6, vein: 6.5 }, depth: 2.4, pier: 1.4, every: 20, color: 0x77736a, alien: 0xc8bca0 }; // a bridge's, under the road
+const DECK = { half: { track: 6.8, rail: 2.6, vein: 6.5 }, depth: 2.4, pier: 1.4, every: 20, color: 0x6d7177, alien: 0xc8bca0 }; // a bridge's, under the road
 const PAINT = {
   hangar: { body: 0x6f7266, frame: 0xc9a23a, door: 0x0b0b0c },
   burrow: { body: 0x4a3550, frame: 0x8a5a7a, door: 0x07050a },
@@ -56,8 +56,8 @@ const waysOf = (points) => points.map((p, i) => {
   return { x: (b.x - a.x) / d, z: (b.z - a.z) / d };
 });
 
-const LEAN = 0.45;   // a bed leans across its road at most this steeply…
-const LEVEL = 2;    // …taken over this many points each side, and level on a bridge
+const LEAN = 0.45; // a bed leans across its road at most this steeply…
+const LEVEL = 2;   // …taken over this many points each side, and level on a bridge
 
 /**
  * The bed `plan`'s road lies on: at each of its points the height its vehicles drive at (`y`), its way (`x` and `z` of
@@ -88,7 +88,7 @@ const CUT = { reach: 20, under: 0.5, most: 4 }; // the ground drawn this near a 
  */
 export function roadCutting(plan, terrain) {
   if (plan.viaduct) return null;
-  const bed = bedOf(plan, terrain), cells = new Map(), key = (i, j) => `${i},${j}`, cell = (v) => Math.floor(v / CUT.reach);
+  const bed = bedOf(plan, terrain), cells = new Map(), key = (i, j) => i * 65536 + j, cell = (v) => Math.floor(v / CUT.reach);
   bed.points.forEach((p, i) => {
     const k = key(cell(p.x), cell(p.z));
     if (!cells.has(k)) cells.set(k, []);
@@ -155,7 +155,7 @@ export function roadGeometry(plan, terrain, road, biome) {
   if (road === 'track') {
     const [, kerb] = TRACKS[biome];
     for (let i = PLATE; i < n - 1; i += PLATE) {
-      const { x, z } = bed.ways[i], along = ([px, py, pz], d) => [px + x * d, py + ((bed.y[i + 1] - bed.y[i - 1]) / 10) * d, pz + z * d];
+      const { x, z } = bed.ways[i], along = ([px, py, pz], d) => [px + x * d, py + ((bed.y[i + 1] - bed.y[i - 1]) / (2 * ROAD_STEP)) * d, pz + z * d];
       const l = bed.at(i, -KERB + 0.7, 0.36), r = bed.at(i, KERB - 0.7, 0.36);
       out.quad([along(l, -0.18), along(r, -0.18), along(r, 0.18), along(l, 0.18)], kerb);
     }
