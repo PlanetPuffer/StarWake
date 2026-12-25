@@ -47,6 +47,7 @@ export const BOSS_PHASE_NOTES = {
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
   arsenal: { 2: 'TORPEDOES LOADED', 3: 'DOORS JAMMED OPEN' },
+  ghost: { 2: 'MINED WAKE', 3: 'VEIL FAILING' },
 };
 
 /** What the bar says as `role`'s stage `phase` begins: nothing for a boss with no word for it. */
@@ -122,6 +123,7 @@ const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW DOWN OR BOOST`;
 
 /** …and it fades, the first time, and shows itself again to strike. */
+const TAIL_GUN = 'TAIL GUN · GET OFF ITS SIX';
 const GONE_DARK = 'GONE DARK · WATCH FOR ITS WISPS';
 const _from = new Vector3(), _q = new Quaternion();
 /** Which way off your nose `pos` is, in words: HIGH LEFT, LOW, AHEAD, and with it behind you HIGH BEHIND, BEHIND LEFT. */
@@ -135,6 +137,7 @@ export function wayTo(pos, { position, quaternion }) {
 function ghostSays(ev, sim) {
   if (ev.mate) return onMate(ev, sim, BOSS_NAMES.ghost);
   if (ev.what === 'chase') return { news: news('bad', ev.first ? SHAKE_IT : ON_YOUR_SIX, { key: ON_YOUR_SIX }) };
+  if (ev.what === 'tail') return { news: news('plain', TAIL_GUN) };
   if (ev.what === 'fade') return ev.first ? { news: news('plain', GONE_DARK) } : null;
   return ev.what === 'strike' ? { news: news('bad', `${BOSS_NAMES.ghost} ${wayTo(ev.pos, sim.player.flight)}`, { key: 'ghost strikes' }) } : null;
 }

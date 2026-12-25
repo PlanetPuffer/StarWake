@@ -16,11 +16,12 @@ import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { guardsNow } from '../src/sim/stages.js';
+import { TAIL_GUN } from '../src/sim/ghostfight.js';
 import { createEye } from './eyekit.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -328,7 +329,7 @@ const PAST = 90;               // the ace flies on past a Ghost this near
 const TORPEDO_NEAR = [170, 120]; // the ace turns from a torpedo this near, and boosts from this near
 
 /**
- * The ace against a Ghost: off its line, boosting, as its nose guns are about to fire and as its shells are; away from a
+ * The ace against a Ghost: off its line, boosting, as its nose guns or its tail gun are about to fire and as its shells are; away from a
  * torpedo close in; braking and turning in with it on their tail, so it runs on ahead; into the dark after where they think it is (eyekit.js).
  */
 function aceOnGhost(sim, boss, mind) {
@@ -336,7 +337,7 @@ function aceOnGhost(sim, boss, mind) {
   const eye = (mind.eye ??= createEye('good'));
   eye.see(sim, boss, DT);
   const to = eye.pos.clone().sub(p.position), d = to.length();
-  const shells = ai.mode === 'strike' && ai.t > 0.75, guns = (ai.lay > 0 && ai.lay < 0.3) || ai.burst > 0, fire = shells || guns;
+  const shells = ai.mode === 'strike' && ai.t > 0.75, warm = ({ lay, burst }) => (lay > 0 && lay < 0.3) || burst > 0, guns = warm(ai) || (d < TAIL_GUN.reach && warm({ lay: ai.rear.lay, burst: ai.rear.left })), fire = shells || guns;
   if (fire && !mind.was) {
     const square = p.velocity.clone().cross(to).normalize();
     if (square.lengthSq() < 0.5) square.set(0, 1, 0);

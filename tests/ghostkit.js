@@ -26,6 +26,9 @@ export function hunted(sim, boss) {
   return !boss.hidden && d < 450 && forwardOf(f.quaternion, _nose).dot(_to) < 0 && forwardOf(boss.flight.quaternion, _nose).dot(_to) < -0.85 * d;
 }
 
+/** Whether `e` is a shot out of the nose guns of `boss`: its tail gun's go the other way. */
+export const fromNose = (boss, e) => e.type === 'shot' && e.id === boss.id && e.dir.dot(forwardOf(boss.flight.quaternion, _nose)) > 0;
+
 /** What a gun of `hand`'s ('average' or 'good', see handskit.js) carries: a Seeker is flown with the gun held. */
 export function kitOf(gun, hand) {
   const item = (id) => ({ id, level: HANDS[hand].level }), missile = gun === 'seeker';

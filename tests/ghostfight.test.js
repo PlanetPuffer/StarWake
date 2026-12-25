@@ -9,7 +9,7 @@ import { forwardOf } from '../src/sim/flight.js';
 import { GHOST_TEARS, GUNS, GUN_TELL, onYourTail } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
-import { ANSWERS, chased, dogfight, hunted, met } from './ghostkit.js';
+import { ANSWERS, chased, dogfight, fromNose, hunted, met } from './ghostkit.js';
 import { DT, controls } from './simkit.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6], HANDS = ['average', 'good'], WEAPONS = ['pulse', 'massdriver', 'scatter', 'beamcarbine', 'seeker'];
@@ -92,7 +92,7 @@ test('it does not ram: whoever fights it is not touched, nor whoever flies strai
 test('its nose guns glow before every burst, and nothing fires as it fades, in the dark or as it comes out', () => {
   let glowed = 0, lit = false, bursts = 0;
   for (const seed of SEEDS) dogfight({ seed, each: (sim, boss, lost, events) => {
-    const { ai } = boss, shots = events.filter((e) => e.type === 'shot' && e.id === boss.id).length;
+    const { ai } = boss, shots = events.filter((e) => fromNose(boss, e)).length;
     if (ai.lay > 0) glowed += DT;
     if (shots) {
       assert.ok(!['fade', 'dark', 'strike'].includes(ai.mode), `it fired in ${ai.mode}`);
@@ -205,10 +205,10 @@ test('it turns hard onto you when you are well off its nose, bought with its boo
 
 test("its guns swing after you no faster than they may, and never far off its nose", () => { // why turning hard works
   let shots = 0, last = null;
-  for (const seed of SEEDS) dogfight({ seed, each: (sim, { id, ai, flight }, lost, events) => {
-    const nose = forwardOf(flight.quaternion, new Vector3());
+  for (const seed of SEEDS) dogfight({ seed, each: (sim, boss, lost, events) => {
+    const { ai, flight } = boss, nose = forwardOf(flight.quaternion, new Vector3());
     if (last && ai.burst > 0 && last.burst > 0) assert.ok(ai.point.angleTo(last.point) <= GUNS.swing * DT + 1e-6);
-    for (const e of events) if (e.type === 'shot' && e.id === id) {
+    for (const e of events) if (fromNose(boss, e)) {
       shots++;
       assert.ok(nose.angleTo(e.dir) < GUNS.cone + 0.07, `${nose.angleTo(e.dir).toFixed(2)} off its nose`); // it turns on a step after they are aimed
     }

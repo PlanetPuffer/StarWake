@@ -2,9 +2,9 @@
 // shows itself, and how it falls. Its hull: ghosthull.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, PerspectiveCamera, Vector3, Vector4 } from 'three';
+import { Group, PerspectiveCamera, Quaternion, Vector3, Vector4 } from 'three';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
-import { FALLS } from '../src/sim/breakup.js';
+import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { applyBreach } from '../src/sim/breach.js';
 import { isGuarded } from '../src/sim/stages.js';
 import { debugCommand } from '../src/input/debugkeys.js';
@@ -174,17 +174,30 @@ test('in the dark nothing drawn round a boss shows it: no breach mark, no glow o
 
 test('killed by your own shot, in sight or in the dark, it is seen falling apart and the stars behind it are let go', () => {
   for (const mode of ['hunt', 'fade', 'dark', 'strike']) {
-    const { sim, boss, actors, draw, to, named, hull, veil } = drawn(), at = new Vector4();
+    const { sim, boss, actors, draw, to, named, hull, flame, veil } = drawn(), at = new Vector4();
     to(mode);
     draw(0.2);
     boss.dmg.shield = 0; boss.dmg.hull = 1;
     sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, -8, 0).applyQuaternion(boss.flight.quaternion)), vel: new Vector3(0, 600, 0).applyQuaternion(boss.flight.quaternion), damage: 500, owner: 'player', life: 1, radius: 0.6 });
-    draw(0.3);
+    for (let i = 0; i < 18 && boss.alive; i++) draw(DT);
     assert.equal(boss.alive, false, `${mode}: your shot kills it`);
     assert.deepEqual([hull.visible, veil.visible], [true, false], `${mode}: it is seen as it falls`);
+    let tries = 0, coughs = 0;
+    for (let i = 0; i < 85; i++) {
+      const was = [veil.visible, flame.visible];
+      draw(DT);
+      tries += veil.visible && !was[0];
+      coughs += flame.visible && !was[1];
+      assert.notEqual(hull.visible, veil.visible, `${mode}: whole, under its veil or not`);
+    }
+    assert.deepEqual([tries, coughs], [2, 3], `${mode}: its veil tries twice, its engines cough`);
+    draw(0.7);
+    const { fall } = sim.wreckHulks.find((h) => h.piece).piece, stood = (n) => { const at = new Vector3(); piecePose(fall, n, sim.time, at, new Quaternion()); return at; };
+    const apart = [0, 2].map((n) => stood(n).distanceTo(stood(1)) - fall.pieces[n].center.distanceTo(fall.pieces[1].center));
+    assert.deepEqual([apart.map((d) => d > 0.5), named('ghost piece').length], [[false, true], 3], `${mode}: one side hull tears loose first`);
     assert.equal(named('exhaust').length, 0, `${mode}: its lines go with it`);
     assert.equal(actors.bends(sim.player.flight.position, at), false);
-    draw(FALLS + 1);
+    draw(FALLS);
     assert.deepEqual([...new Set(sim.wreckHulks.filter((h) => h.piece).map((h) => h.piece.n))].sort(), [0, 1, 2], `${mode}: it parts in three`);
     assert.equal(named('ghost piece').length, 3, `${mode}: and is drawn so`);
     actors.dispose();

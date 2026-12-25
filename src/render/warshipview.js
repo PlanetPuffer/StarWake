@@ -11,12 +11,12 @@ import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
-import { FALLS, piecePose } from '../sim/breakup.js';
+import { piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
 import { hatchOpen } from '../sim/arsenalfight.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
-import { createGhostView, poseGhost } from './ghostview.js';
+import { createGhostView, ghostDies, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
 import { poseStormfort } from './stormfortview.js';
@@ -27,7 +27,7 @@ const WARSHIPS = {
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
   arsenal: { designs: { 1: ARSENAL }, paints: {}, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['bow', 0.15], ['bow-left', 0.15]] }, // nobody's: one paint
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
-  ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView }, // nobody's
+  ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
 const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
@@ -174,7 +174,7 @@ export function createWarshipViews(group) {
       v.ship.flame.visible = false;
       v.ship.brace.setScalar(0);
       group.add(v.ship.object);
-      wrecks.push({ ship: v.ship, fall, pieces: null });
+      wrecks.push({ ship: v.ship, fall, pieces: null, dies: WARSHIPS[v.host.role].dies });
       v.ship = null; // no more its mesh's to dispose of
     },
     /** A frame on, once every ship stands where it is drawn: `time` the sim's, `recoil(age)` a barrel's (actors.js), `you` where you are. */
@@ -224,7 +224,8 @@ export function createWarshipViews(group) {
           wrecks.splice(i, 1);
           continue;
         }
-        if (time < fall.time + FALLS) {
+        if (time < fall.time + fall.parts) {
+          wrecks[i].dies?.(ship, time - fall.time);
           piecePose(fall, 0, time, _p, ship.object.quaternion);
           ship.object.position.copy(fall.pieces[0].center).applyQuaternion(ship.object.quaternion).negate().add(_p);
         } else {

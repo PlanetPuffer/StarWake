@@ -14,6 +14,7 @@ const ENGINES_OUT = 0.5;         // its lines stop, and its fires are out, this 
 const EDGE = [70, 50, 0.25];     // in the dark a faint edge of it shows from this near, at its most from here, this much of the veil
 const GLINT = [0.3, 0.18];       // so long after a shot lands in the dark, this much of it shows
 const BEND = { size: 34, most: 0.5, rise: 0.5 }; // the stars are bent within so far of its middle; the sine of the widest that is ever seen; it comes on and goes over this long
+const TRIES = [[0.15, 0.6], [0.8, 1.35]], COUGHS = [[0, 0.2], [0.4, 0.52], [0.7, 0.78], [1.15, 1.22]]; // as it falls: when its veil tries to come down again, and when its engines catch
 const warm = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 const SEEN = { lines: 3, most: 90, life: 1.3, wide: 1.3, step: 4, hot: warm(0xffb88a, 0.41), cool: warm(0x6b3a28, 0.255) };
 const WISP = { lines: 1, most: 40, life: 0.9, wide: 1.5, step: 2, hot: warm(0x9aa6bc, 0.5), cool: warm(0x5b6474, 0.315) };
@@ -49,6 +50,13 @@ export function poseGhost(fittings, rows, host) {
     else if (part.role === 'tailgun') state.open = state.heat = host.ai.tailLit;
   }
   fittings.bays.open = mode === 'fade' ? ramp(t, 0, 0.3) : 0;
+}
+
+/** The Ghost `ship` (warship.js) as it falls, `t` in, still whole: its veil tries twice to run down it, and its engines cough. */
+export function ghostDies(ship, t) {
+  const at = TRIES.find(([a, b]) => t > a && t < b);
+  ship.veil(at ? ENDS * (1.6 * Math.sin((Math.PI * (t - at[0])) / (at[1] - at[0])) - 1) : null);
+  ship.flame.visible = COUGHS.some(([a, b]) => t >= a && t < b);
 }
 
 /** What one of them draws in `group` besides its hull: its lines, its wisps, and its veil. See the top of this file. */

@@ -90,11 +90,11 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     return out.copy(_best);
   }
 
-  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, or with none left its weak point once that is bare and before it, else its hull. */
-  function targetOf(sim, boss, guards) {
+  /** What to shoot: a boss's nearest shard while it is split, its nearest open part of role `first` if there is one asked for, its nearest guard in reach of a shot if `guards`, or with none left its weak point once that is bare and before it, else its hull. */
+  function targetOf(sim, boss, guards, first) {
     const from = sim.player.flight.position;
     let best = null, near = Infinity;
-    for (const p of boss.split ? boss.split.shards : guards ? guardsNow(boss) : []) {
+    for (const p of boss.split ? boss.split.shards : first ? boss.parts.filter((p) => p.role === first && !B.isShut(p)) : guards ? guardsNow(boss) : []) {
       if (!p.alive || p.hidden) continue;
       const d = p.flight.position.distanceTo(from);
       if (d < near) { near = d; best = p; }
@@ -165,6 +165,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /**
    * Seconds from the first shot to `role`'s fall, flown with loadout `name` at `sector`: `{ time, taken, guarded }`, with
    * the damage the pilot took and whether the boss came with guards; `time` is Infinity at `limit`. `guards`: its guards before its hull.
+   * `first`: a role of its parts, shot off it before all else.
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
    * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `watch(sim, boss, t)` each step.
    */
@@ -179,7 +180,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
   }
 
-  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, watch = null }) {
+  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, watch = null }) {
     const { level, side, loadout } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);
@@ -201,7 +202,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       const t = i * dt;
       if (first >= 0 && t - first >= limit) return { time: Infinity, taken, guarded };
       if (first < 0 && t > 30) return { time: Infinity, taken, guarded };
-      const target = targetOf(sim, boss, guards), body = target.mount && !target.mount.free ? boss : target;
+      const target = targetOf(sim, boss, guards, kind), body = target.mount && !target.mount.free ? boss : target;
       eye.see(sim, boss, dt, hitAt);
       if (boss.hidden) eye.aim(sim, _aim);
       else markOn(target, f.position, _aim);
