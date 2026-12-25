@@ -965,6 +965,7 @@ export function createActors(sim, root) {
       stormlight.draw(camera, heightPx);
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
+      turrets.lod(camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);

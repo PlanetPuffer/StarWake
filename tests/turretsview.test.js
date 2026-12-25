@@ -39,7 +39,7 @@ test('its turrets draw as one instance each, a handful of meshes for all 36, and
   const turrets = partsOf(cap, TURRET_ROLE), view = createTurrets();
   assert.ok(turrets.length <= MAX_TURRETS);
   view.update(entriesFor(turrets));
-  const meshes = view.object.children;
+  const meshes = view.object.children.filter((m) => m.visible); // those that draw: a far version's stand idle until one is far off
   assert.ok(meshes.length > 0 && meshes.length <= 8, `${meshes.length} meshes`);
   for (const m of meshes) assert.equal(m.count, turrets.length);
   turrets[0].alive = false;
@@ -55,17 +55,25 @@ test('each instance stands where its turret\'s own mesh would, its guns turned a
   t.pivots[0].pitch = 0.3;
   const [entry] = entriesFor([t]);
   view.update([entry]);
-  const own = buildShipMesh(t.plan, t.palette);
+  const own = buildShipMesh(t.plan, t.palette, { builder: cap.side }); // its gun is its side's, as actors.js builds it
   own.position.copy(t.flight.position);
   own.quaternion.copy(t.flight.quaternion);
   own.userData.setPivot(0, 0.7, 0.3, 0);
+  own.userData.setEngines(0); // stands its moving parts as told
   own.updateMatrixWorld(true);
-  const ownBox = new THREE.Box3().setFromObject(own);
-  const drawn = new THREE.Box3(), m = new THREE.Matrix4(), box = new THREE.Box3();
-  for (const mesh of view.object.children) {
+  // Its shader turns its parts: each corner of both is carried as drawn, and the two boxes compared.
+  const ownBox = new THREE.Box3(), drawn = new THREE.Box3(), m = new THREE.Matrix4(), p = new THREE.Vector3();
+  own.traverse((o) => {
+    if (!o.isMesh || !o.userData.standAt) return;
+    for (let v = 0; v < o.geometry.attributes.position.count; v++) {
+      o.userData.standAt(v, p.fromBufferAttribute(o.geometry.attributes.position, v));
+      ownBox.expandByPoint(p.applyMatrix4(o.matrixWorld));
+    }
+  });
+  for (const mesh of view.object.children.filter((x) => x.visible)) {
     mesh.getMatrixAt(0, m);
-    mesh.geometry.computeBoundingBox();
-    drawn.union(box.copy(mesh.geometry.boundingBox).applyMatrix4(m));
+    const { position } = mesh.geometry.attributes;
+    for (let v = 0; v < position.count; v++) drawn.expandByPoint(p.fromBufferAttribute(position, v).applyMatrix4(m));
   }
   for (const k of ['min', 'max']) assert.ok(drawn[k].distanceTo(ownBox[k]) < 0.05, `${k}: ${drawn[k].toArray()} vs ${ownBox[k].toArray()}`);
   view.dispose();

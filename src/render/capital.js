@@ -37,7 +37,9 @@ import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, bui
 import { craftLamps, layTraffic } from './capitaltraffic.js';
 import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, poseSolid } from './batteries.js';
 import { mainGuns } from '../sim/mainguns.js';
-import { GUN_HEIGHT, MOUNT_RISE, createBeacons, createPointGuns } from './pointguns.js';
+import { CAPITAL_PLANS } from '../gen/capitalplan.js';
+import { createBeacons, createPointGuns, pointMounts } from './pointguns.js';
+import { mainPieces, mountPieces, sectionGun } from './capitalguns.js';
 
 const GLOW_BOOST = 2.2;
 const SIDES = { high: 64, low: 24 }; // a round part's sides
@@ -146,14 +148,13 @@ function quadBatch() {
 const spokeEnd = (spec) => spec.half[2] - LAYER;
 
 /**
- * The geometries a solid is drawn as, each painted (a main battery's barrels as three gun tubes in their box). The
+ * The geometries a solid is drawn as, each painted (a main battery's two are not drawn here: see capitalguns.js). The
  * Meridian's core is drawn a layer short of its top, belly and ends: they lie in the planes of its decks', hub's and
  * bulkheads' faces, drawn over it in the hull's colour (the core's is the bays' dark), and in the same plane the two
  * would flicker into each other (on the whole ship, and on a broken one's sections).
  */
 function solidPieces(spec, sides, colors) {
-  const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
-  if (spec.part === 'barrels') return barrelPieces(spec, sides, colors);
+  const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
   if (spec.part === 'spoke') return [seat(paint(block(spec.half[0], spec.half[1], spokeEnd(spec)), color), spec)];
   if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2] - LAYER), color), spec)];
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
@@ -165,46 +166,6 @@ function solidPieces(spec, sides, colors) {
     paint(new THREE.RingGeometry(inner, outer, sides).translate(0, 0, half), color),
     paint(new THREE.RingGeometry(inner, outer, sides).rotateY(Math.PI).translate(0, 0, -half), color),
   ].map((g) => seat(g, spec));
-}
-
-/**
- * A main battery's barrels, in their box's own frame (its y up from the hull, its z along the aim): a mantlet and three
- * tubes, each ending inside its muzzle (not flush with the muzzle's face, which would flicker into it).
- */
-function barrelPieces(spec, sides, colors) {
-  const [hx, hy, hz] = spec.half, r = hy * 0.8, round = Math.max(8, sides >> 2), out = [], muzzle = 1.5;
-  out.push(paint(block(hx + 1, hy + 1, 4), colors.gun).translate(0, 0, -hz + 4)); // the mantlet, at the housing
-  for (const x of [-(hx - r), 0, hx - r]) {
-    out.push(paint(tube(r, hz - muzzle, round), colors.gun).translate(x, 0, -muzzle));
-    out.push(paint(tube(r * 1.25, muzzle, round), colors.trim).translate(x, 0, hz - muzzle)); // its muzzle
-  }
-  return out.map((g) => seat(g, spec));
-}
-
-/** A main battery's housing's fittings, in the housing's own frame (its z up from the hull, its y along the aim): a barbette ring and a rangefinder. */
-function turretFittings(spec, sides, colors) {
-  return [
-    paint(tube(spec.radius + 2, 1.5, sides, false), colors.trim).translate(0, 0, -spec.half + 1.5),
-    paint(block(spec.radius * 0.55, 3, 2), colors.gun).translate(0, -spec.radius * 0.35, spec.half + 2),
-  ].map((g) => seat(g, spec));
-}
-
-/**
- * A point-defence mount or a terrace battery at its mount point, in its own frame (y up from the hull, z along its
- * aim), in its parts' paint (the plan's partColors): base, dome, a mantlet and twin guns, all scaled by its size (the size
- * of the gun that stands there on a capital with parts) but no taller than one of MOUNT_RISE, so a terrace battery sits
- * low on its roof. Its mantlet and guns are coded `code` for the hull's shader to turn (see pointguns.js).
- */
-function mountPieces(m, { body, accent, dark }, code) {
-  const s = m.size, h = Math.min(s, MOUNT_RISE);
-  const parts = [
-    paint(new THREE.CylinderGeometry(s, s, 0.5 * h, 10), dark).translate(0, 0.25 * h, 0),
-    paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / s, 1), body).translate(0, 0.5 * h, 0),
-    aGun(paint(block(0.45 * s, 0.22 * h, 0.2 * s), dark).translate(0, GUN_HEIGHT * h, 0.58 * s), code),
-    ...[-0.27, 0.27].map((x) => aGun(paint(block(0.12 * s, 0.12 * h, 0.83 * s), accent).translate(x * s, GUN_HEIGHT * h, 0.77 * s), code)),
-  ];
-  const turn = basis(m.up, m.aim);
-  return parts.map((g) => seat(g, { turn, center: m.pos }));
 }
 
 /**
@@ -499,7 +460,7 @@ function fillPatch(shader) { // one function for every fill, so they share one p
   shader.uniforms.uDeadPaint = this.userData.dead;
   shader.uniforms.uDeadGrey = this.userData.deadGrey;
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;${MOUNT_HEAD}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nattribute float aGlow;\nvarying float vGlow;${MOUNT_HEAD}`)
     .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${MOUNT_NORMAL}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -507,9 +468,10 @@ function fillPatch(shader) { // one function for every fill, so they share one p
 #else
   vShipAt = position;
 #endif
+  vGlow = aGlow; // a gun's lamps; 0 on all else, which has no such thing
   ${MOUNT_POSITION}`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nvarying float vGunDead;\nuniform float uDeadPaint, uDeadGrey, uTime;${DEAD}${BREACH}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nvarying float vGunDead, vGlow;\nuniform float uDeadPaint, uDeadGrey, uTime;${DEAD}${BREACH}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
   vec4 breach = breachAt( vShipAt, uTime ); // where it is broken and burning (see breach.js)
   ${MOUNT_PAINT} // a battery knocked out
@@ -522,8 +484,11 @@ function fillPatch(shader) { // one function for every fill, so they share one p
   }`)
     // The fire lights the plate round it, shaded side and dead section alike, and the torn edges glow.
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * vGlow * ${LAMP_GLOW.toFixed(1)};
   totalEmissiveRadiance += ( 0.25 + firelit ) * ( 1.0 - 0.75 * breach.x ) * ${FIRE_LIGHT} * 0.9 * breach.w + ${EMBER} * breach.z;`);
 }
+/** How bright a gun's lamps burn over its paint, as a kit ship's gun's do (raiderlook.js gunLook). */
+const LAMP_GLOW = 2;
 /** How much of its paint a fallen section keeps: the Bastion's graphite more, so it still reads as a hull. */
 const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.42, hiveark: 0.5 });
 /** …and how far its colour goes grey: a dead body keeps more of its own than a dead hull. */
@@ -630,23 +595,19 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   if (detail.prepare) yield* detail.prepare(quality);
   // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.
   const plates = high && !plan.living ? plating(plan, ship, skin, colors) : 0;
-  // Which main battery a solid is of, and what a piece of it is to the shader that poses them (see batteries.js).
-  const mains = plan.mounts.filter((m) => m.kind === 'main').map((m) => m.name);
+  const mains = plan.living ? [] : mainGuns(plan);
   // A living one without its parts wears them all the same, its spitters' heads posed as a navy's mounts are.
   const bare = pd && plan.living ? detail.grown(plan, (i) => barrelCode(mains.length + i)) : null;
   yield;
-  const hullPieces = (plan.living ? [] : plan.solids).flatMap((s) => {
-    const pieces = solidPieces(s, sides, colors);
-    return s.part === 'barrels' ? pieces.map((g) => aGun(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
-  });
+  // A main battery is its gun's to draw, not its solids' (see gunsMesh).
+  const hullPieces = (plan.living ? [] : plan.solids).filter((s) => s.part !== 'turret' && s.part !== 'barrels').flatMap((s) => solidPieces(s, sides, colors));
+  hullPieces.push(...(bare?.hull ?? []));
   yield;
-  hullPieces.push(
-    ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => {
-      const [barbette, rangefinder] = turretFittings(s, sides, colors); // the ring stays with the hull; the rest turns
-      return [barbette, aGun(rangefinder, houseCode(mains.indexOf(s.mount)))];
-    }),
-    ...(bare ? bare.hull : pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m, i) => mountPieces(m, plan.partColors, barrelCode(mains.length + i))) : []),
-  );
+  // Its guns ride in the hull's mesh (see hullMesh): the far ones before the hull, the near ones after it.
+  const gunsAt = (fine) => (plan.living ? [] : [...mainPieces(plan, mains, fine, houseCode, barrelCode), ...mountPieces(plan, pd ? pointMounts(plan) : [], mains.length, fine, houseCode, barrelCode)]);
+  const farGuns = gunsAt(false);
+  yield;
+  const nearGuns = high ? gunsAt(true) : [];
   yield;
   hullPieces.push(
     ...detail.markings(plan, sides, skin, colors),
@@ -656,10 +617,10 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   );
   yield;
   for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
+  for (const g of hullPieces) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   const group = new THREE.Group();
   group.name = 'capital';
-  const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill, plan.design, uniforms));
-  hull.name = 'hull';
+  const hull = hullMesh(farGuns, hullPieces, nearGuns, hullMaterial(plan.fill, plan.design, uniforms));
   yield;
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
@@ -704,6 +665,26 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   setFlames(group, FLAME.top, ship.hull.reach); // at its cruise until the view reads its speed
   return group;
 }
+
+/**
+ * The hull's mesh, its guns in it: `far` then `hull` then `near` in one geometry, of which each frame draws the hull with
+ * its near guns up close, or its far ones from GUNS_FAR off (with no near ones, always): a gun costs no draw.
+ */
+function hullMesh(far, hull, near, material) {
+  const corners = (pieces) => pieces.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count), 0);
+  const geometry = mergeGeometries([...far, ...hull, ...near]), ahead = corners(far), body = corners(hull), after = corners(near);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'hull';
+  const draw = (close) => geometry.setDrawRange(close ? ahead : 0, body + (close ? after : ahead));
+  mesh.userData.gunCorners = [[0, ahead], [ahead + body, ahead + body + after]]; // which of its corners are its guns'
+  draw(after > 0);
+  if (after > 0) {
+    const at = new THREE.Vector3();
+    mesh.onBeforeRender = (renderer, scene, camera) => draw(at.setFromMatrixPosition(mesh.matrixWorld).distanceToSquared(camera.position) < GUNS_FAR ** 2);
+  }
+  return mesh;
+}
+const GUNS_FAR = 900; // how far off its middle the camera takes its guns' far versions: past anything of its hull
 
 /** Its bays' insides, a few pixels from far off; without parts, what moves round it rides in the same mesh (see capitaltraffic.js). */
 function bayInsides(plan, pd, high, uniforms, reach) {
@@ -769,12 +750,23 @@ function scorchedHulk(piece, quality, mid) {
 export function buildSectionMesh(solids, colors, material, quality = 'high', lay = null, mid = [0, 0, 0]) {
   const sides = SIDES[quality] ?? SIDES.high;
   const burnt = Object.fromEntries(Object.entries(colors).map(([k, c]) => [k, new THREE.Color(c).multiplyScalar(SECTION_SCORCH).getHex()]));
+  const gunCorners = [], ofGuns = new Set();
   const pieces = solids[0].piece ? scorchedHulk(solids[0].piece, quality, mid) : solids.flatMap((s) => {
-    const drawn = solidPieces(s, sides, burnt);
-    return lay ? drawn.map((g) => poseSolid(g, s, lay.plan, lay.pose)) : drawn;
+    if (s.part !== 'turret' && s.part !== 'barrels') return solidPieces(s, sides, burnt);
+    const plan = CAPITAL_PLANS[s.design], gun = mainGuns(plan).find((m) => m.name === s.mount);
+    return sectionGun(s, plan, gun, quality === 'high', SECTION_SCORCH).map(({ name, geometry }) => {
+      ofGuns.add(geometry);
+      return lay ? poseSolid(geometry, s, lay.plan, lay.pose, name) : geometry;
+    });
   });
   const mesh = new THREE.Mesh(mergeGeometries(pieces), material);
   mesh.name = 'section';
+  pieces.reduce((at, g) => {
+    const end = at + (g.index ? g.index.count : g.attributes.position.count);
+    if (ofGuns.has(g)) gunCorners.push([at, end]);
+    return end;
+  }, 0);
+  mesh.userData.gunCorners = gunCorners;
   return mesh;
 }
 
