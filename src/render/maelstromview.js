@@ -24,10 +24,10 @@ void main() { vP = position * ${UNIT.toFixed(1)}; vec4 mv = modelViewMatrix * ve
 /** The black ball: nothing inside, a thin violet-white rim, a faint crackle near it. */
 const BALL_FRAGMENT = `uniform float uTime, uHot; varying vec3 vN, vV, vP; ${NOISE}
 void main() {
-  float ndv = abs(dot(normalize(vN), normalize(vV)));
+  float edge = 1.0 - clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
   vec3 p = vP * 0.16 + vec3(0.0, uTime * 0.7, uTime * 0.4);
-  float rim = pow(1.0 - ndv, 6.0), crack = smoothstep(0.035, 0.0, abs(n3(p) - 0.5)) * smoothstep(0.55, 0.75, n3(p * 0.45 + 7.0)) * pow(1.0 - ndv, 1.2);
-  gl_FragColor = vec4(vec3(0.5, 0.34, 0.95) * rim * (1.25 + 0.7 * uHot) + vec3(0.8, 0.74, 1.0) * pow(1.0 - ndv, 12.0) * 0.8 + vec3(0.45, 0.3, 0.85) * crack * (0.5 + 0.6 * uHot), 1.0);
+  float rim = pow(edge, 6.0), crack = smoothstep(0.035, 0.0, abs(n3(p) - 0.5)) * smoothstep(0.55, 0.75, n3(p * 0.45 + 7.0)) * pow(edge, 1.2);
+  gl_FragColor = vec4(vec3(0.5, 0.34, 0.95) * rim * (1.25 + 0.7 * uHot) + vec3(0.8, 0.74, 1.0) * pow(edge, 12.0) * 0.8 + vec3(0.45, 0.3, 0.85) * crack * (0.5 + 0.6 * uHot), 1.0);
 }`;
 /** The little light round it: just past its edge, gone a quarter of its radius out. */
 const HALO_FRAGMENT = `uniform float uTime, uHot; varying vec3 vN, vV, vP;
