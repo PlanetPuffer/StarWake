@@ -99,7 +99,7 @@ test('a first purchase is affordable after one or two runs', () => {
 
 /**
  * Sector `s` flown to its stage boss of `role`, then each of the boss's parts and the boss itself (a boss that shatters
- * through its shards, as a fight goes) destroyed by a player blast on it, all inside one combo (a dart first starts
+ * through its ships, as a fight goes) destroyed by a player blast on it, all inside one combo (a dart first starts
  * it). Returns the sim, the boss's and its parts' kill events, the sector-clear event and the combo at the end.
  */
 function killBoss(role, s) {
@@ -133,7 +133,7 @@ function killBoss(role, s) {
   }
   boss.dmg.floor = 0;
   const shatter = ROLE_STATS[role].shatter;
-  if (shatter) { // into its shattering phase, and on until it breaks, then its shards, the last taking it down
+  if (shatter) { // into its shattering phase, and on until it breaks, then its ships, the last taking it down
     boss.dmg.hull = 0.9 * BOSS_PHASES[role].find((p) => p.shatters).at * boss.dmg.hullMax;
     sim.updateBossPhase();
     for (let i = 0; i < (shatter.whole + 1) / DT && !boss.split; i++) {

@@ -44,7 +44,7 @@ export const BOSS_PHASE_NOTES = {
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
-  prism: { 2: 'LANCE DOUBLING', 3: 'COMING APART' },
+  prism: { 2: 'SPLIT' },
   arsenal: { 2: 'TORPEDOES LOADED', 3: 'DOORS JAMMED OPEN' },
   ghost: { 2: 'MINED WAKE', 3: 'VEIL FAILING' },
 };
@@ -659,8 +659,11 @@ export function messageFor(ev, sim) {
       return ev.first ? swarmSays(ev.shape === 'defend' ? 'cover' : 'orders', sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
-    case 'beamCharge': if (ev.mate) return onMate(ev, sim, ev.role === 'dreadnought' ? 'BEAM' : 'LANCE');
-      return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
+    case 'beamCharge': return ev.mate ? onMate(ev, sim, 'BEAM') : { centre: windUp(sim, ev.id, 'BEAM CHARGING', { over: ev.role.toUpperCase() }) };
+    case 'prismLance': return ev.mate ? onMate(ev, sim, 'LANCE') : null;
+    case 'ramTell': return ev.mate ? onMate(ev, sim, 'RAM') : null;
+    case 'covering': return { news: news('plain', 'THE MIRROR SHIP ONLY COVERS ONE AT A TIME') };
+    case 'boost': return ev.stage === 'glow' ? { centre: windUp(sim, ev.id, 'BOOSTED SHOT', { over: BOSS_NAMES.prism, still: () => sim.enemies.some((e) => e.id === ev.id && e.ai.boost) }) } : null;
     case 'railCharge': if (ev.mate) return onMate(ev, sim, 'RAIL SHOT');
       return { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
     case 'bladeSpin': // an Ironmaw's launcher: said once a fight, and whenever its burst is a wingman's
@@ -669,8 +672,8 @@ export function messageFor(ev, sim) {
     case 'leviathanCharge': if (ev.mate) return onMate(ev, sim, 'LEVIATHAN');
       return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
     case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY ITS SHIPS', `${BOSS_NAMES[ev.role]} APART`) };
-    case 'shardsFusing': return { turn: turn(NOW, 'bad', 'THEY ARE LOCKING UP') };
-    case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} FUSED`) };
+    case 'lockingUp': return { turn: turn(NOW, 'bad', 'THEY ARE LOCKING UP') };
+    case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} LOCKED TOGETHER`) };
     case 'riderLatch': case 'riderFree': case 'riderFuse': { // on you the reticle warns while it holds on
       const text = riderText(ev);
       return text === null ? null : { news: news(ev.type === 'riderFree' ? 'good' : 'bad', text) };

@@ -301,6 +301,14 @@ export function createWarship(design, { paints = {} } = {}) {
       if (fittings[name]) { fittings[name].gone = true; pose(); }
       burn(wound, i * 0.23);
     },
+    /** That fitting, lost once, stands whole again. */
+    mend(name) {
+      const i = sites.findIndex((s) => s.name === name), wound = sites[i]?.wound;
+      u.uWound.value[i].w = 0;
+      fittings[name].gone = false;
+      pose();
+      for (let n = fires.length - 1; n >= 0; n--) if (fires[n].at === wound.at) fires.splice(n, 1);
+    },
     update(dt) {
       u.uTime.value = (u.uTime.value + dt) % 1000;
       for (const f of fires) f.age += dt;

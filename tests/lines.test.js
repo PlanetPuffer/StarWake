@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Vector3, Color } from 'three';
+import { Group, Vector3, Color, ShaderLib } from 'three';
 import { ABILITY_RING, abilityLines, createLines, raiderLines } from '../src/render/lines.js';
 import { createAbility } from '../src/sim/abilities.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -77,28 +77,25 @@ test("a dreadnought draws a thin charge line, then a wide beam round a core whil
   assert.ok(Math.abs(drawn[2].from.distanceTo(drawn[2].to) - 120) < 1e-6, 'each to its own reach');
 });
 
-test("a swept beam is drawn at shares of its own width: the dreadnought's 4.8 across round a 1.3 core inside its 6.4, the prism's each 6 round 1.625 inside its 8; a beam tower's keeps its own 1.8 and 0.48", () => {
+test("a swept beam is drawn at shares of its own width: the dreadnought's 4.8 across round a 1.3 core inside its 6.4, a beam tower's keeps its own 1.8 and 0.48", () => {
   const drawn = (role) => {
     const sim = createSim({ seed: 5 });
     const boss = sim.spawnBoss(new Vector3(0, 0, -400), role);
     const beam = boss.ai.beam;
     Object.assign(beam, { mode: 'sweep', split: 1, aims: [new Vector3(0, 0, 1)], reach: [300], burned: [false] });
     const widths = [];
-    raiderLines({ add: (from, to, color, width) => widths.push(width) }, sim, (ship) => ship.flight, 0);
+    raiderLines({ add: (from, to, color, width, near) => { widths.push(width); assert.ok(near > 4 * width, 'thinning away toward your eye'); } }, sim, (ship) => ship.flight, 0);
     return widths.map((w) => Math.round(w * 1000) / 1000);
   };
   assert.equal(BEAMS.dreadnought.width, 6.4);
   assert.deepEqual(drawn('dreadnought'), [4.8, 1.3]);
-  assert.equal(BEAMS.prism.width, 8);
-  assert.deepEqual(drawn('prism'), [6, 1.625]);
-  assert.ok(drawn('prism')[0] < BEAMS.prism.width, 'its glow inside where it hurts');
   const ground = createSim({ seed: 3, surface: { biome: 'ice' } });
   let x = 0;
   while (ground.terrain.liquidAt(x, 0)) x += 25;
   const tower = ground.spawnGround('beamtower', x, 0);
   Object.assign(tower.ai, { mode: 'fire', reach: 300 });
   const tw = [];
-  raiderLines({ add: (from, to, color, width) => tw.push(width) }, ground, (ship) => ship.flight, 0);
+  raiderLines({ add: (from, to, color, width, near) => { tw.push(width); assert.ok(near > 4 * width, 'and the tower\'s'); } }, ground, (ship) => ship.flight, 0);
   assert.deepEqual(tw.map((w) => Math.round(w * 100) / 100), [1.8, 0.48]);
 });
 
@@ -165,4 +162,18 @@ test('a running barrier draws its wall as a ring before the nose, facing ahead; 
   drawn.length = 0;
   abilityLines(sink, sim, poseOf);
   assert.equal(drawn.length, 0, 'a spent bubble is not drawn');
+});
+
+test('within its `near` of your eye a line thins away: the pool hands it to the shader, which dims by it', () => {
+  const scene = new Group(), lines = createLines(scene, 2), [mesh] = scene.children;
+  lines.begin();
+  lines.add(new Vector3(), new Vector3(0, 0, -10), new Color(1, 1, 1), 0.1);
+  lines.add(new Vector3(), new Vector3(0, 0, -10), new Color(1, 1, 1), 9, 72);
+  lines.end();
+  assert.deepEqual([...mesh.geometry.getAttribute('aNear').array], [0, 72]);
+  const shader = { vertexShader: ShaderLib.basic.vertexShader, fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.ok(shader.vertexShader.includes('vNear = aNear;') && shader.vertexShader.includes('vEye = mvPosition.xyz;'));
+  assert.match(shader.fragmentShader, /diffuseColor\.a \*= min\(1\.0, .*vNear/);
+  lines.dispose();
 });

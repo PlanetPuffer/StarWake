@@ -4,6 +4,7 @@
 import { Vector3 } from 'three';
 import { forwardOf, upOf } from './flight.js';
 import { STRUCTURES } from '../gen/sites.js';
+import { markable } from './ai.js';
 import { bodily } from './boss.js';
 import { guardsNow } from './stages.js';
 
@@ -41,7 +42,7 @@ function aimPoint(t) {
 
 /**
  * What the stand-in goes for: a launched ship closing within LAUNCHED_NEAR; else a boss's first standing guard it
- * can see, then its hull (as the boss tests' pilot does), or split into shards (see shatter.js) its nearest shard;
+ * can see, then its hull (as the boss tests' pilot does), or split into its ships (see shatter.js) the nearest;
  * else the nearest staged ship, structure or derelict.
  */
 export function targetOf({ sim, staged }) {
@@ -49,7 +50,7 @@ export function targetOf({ sim, staged }) {
   const near = (list) => list.reduce((a, t) => (a && aimPoint(a).at.distanceTo(p) <= aimPoint(t).at.distanceTo(p) ? a : t), null);
   const launched = near(sim.enemies.filter((e) => e.alive && !staged.ships.includes(e) && e.flight.position.distanceTo(p) < LAUNCHED_NEAR));
   if (launched) return launched;
-  if (sim.boss) return guardsNow(sim.boss).find((x) => !x.hidden) ?? (bodily(sim.boss) ? sim.boss : near(sim.boss.parts.filter((x) => x.alive)));
+  if (sim.boss) return guardsNow(sim.boss).find((x) => !x.hidden) ?? (bodily(sim.boss) ? sim.boss : near(sim.boss.parts.filter(markable)));
   return near([...staged.ships.filter((e) => e.alive), ...staged.structures.filter((s) => s.alive), ...staged.rocks.filter((r) => r.alive && r.satellite)]);
 }
 

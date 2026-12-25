@@ -417,6 +417,26 @@ function aceOnStorm(sim, boss, mind) {
   return controls(sim, { ...shoot(coil.flight.position, coil.flight.velocity), throttle: 1 });
 }
 
+/**
+ * The ace against a Prism, one ship or three (see PILOTS): as a line for them stops, or the Guard sets off to ram them,
+ * they turn square to it, the side they lean to, and boost till it has gone; else they go round it on the ring, the
+ * crystals left to land as they may.
+ */
+function aceOnPrism(sim, boss, mind) {
+  const p = sim.player.flight, ram = boss.split?.bodies.find((b) => b.alive && b.ai.ram?.left > 0)?.ai.ram;
+  const line = sim.lines.find((l) => l.phase === 'hold' && l.spec.damage > 0) ?? (ram && { dir: ram.way });
+  if (line) {
+    if (mind.line !== line.dir) {
+      mind.line = line.dir;
+      mind.jink = p.velocity.clone().addScaledVector(line.dir, -p.velocity.dot(line.dir));
+      if (mind.jink.lengthSq() < 1) rightOf(p.quaternion, mind.jink);
+      mind.jink.normalize();
+    }
+    return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
+  }
+  return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+}
+
 const PAST = 90;               // the ace flies on past a Ghost this near
 const TORPEDO_NEAR = [170, 120]; // the ace turns from a torpedo this near, and boosts from this near
 
@@ -472,7 +492,7 @@ function aceOnGhost(sim, boss, mind) {
  *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
  *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest
  *   bank, turning back to the ring NEAR the hull.
- *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm; a Ghost: aceOnGhost.
+ *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm; a Ghost: aceOnGhost; a Prism: aceOnPrism.
  */
 const PILOTS = {
   strafer: {
@@ -497,6 +517,7 @@ const PILOTS = {
       if (boss.role === 'arsenal') return aceOnArsenal(sim, boss, mind);
       if (boss.role === 'ovarch') return aceOnOvarch(sim, boss, mind);
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
+      if (boss.role === 'prism') return aceOnPrism(sim, boss, mind);
       if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss, mind);
       if (boss.role === 'stormfort') return aceOnStorm(sim, boss, mind);
       if (boss.role === 'ghost') return aceOnGhost(sim, boss, mind);
@@ -572,7 +593,7 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * difficulty and in the form it flies there (its FIGHT_SECTORS one if not given), in a bare field: the boss's hull held at the top of the phase's band (so it never leaves
  * it), the player a stock Wayfarer, mortal, whose hull never runs out. `setup(sim, boss)` runs once first. Returns a
  * minute's worth: `taken` (damage before the shield) and `hull` (hull lost), and the hits of each kind (`beam`,
- * `missiles`, `bolts`) with the beam's `passes`. Against a leviathan, also each of LEVIATHAN_SOURCES' damage taken,
+ * `missiles`, `bolts`) with the beam's `passes` (a Prism's are its line shots at them). Against a leviathan, also each of LEVIATHAN_SOURCES' damage taken,
  * hull lost and steps that hurt (`biteTaken`, `biteHull`, `biteHits`, …; a step put to two sources splits its loss).
  * Against a leviathan, too, its spits (`lobs`) and the globs that burst on the player (`splashed`), its `lunges` and its
  * `bites`; against any boss the seconds its acid was on them (`acid`). And the enemy's flak `shells` fired, with how many `landed` (burst with the player in their blast; not counted
@@ -656,6 +677,10 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
     for (const l of role === 'ovarch' ? sim.lines : []) {
       if (!jets.has(l)) { jets.set(l, false); tally.streams++; }
       if (!jets.get(l) && l.struck.has(id)) { jets.set(l, true); crossed++; }
+    }
+    for (const l of role === 'prism' ? sim.lines : []) {
+      if (!jets.has(l) && l.spec.damage > 0) { jets.set(l, false); tally.passes++; }
+      if (jets.get(l) === false && l.struck.has(id)) { jets.set(l, true); beam++; beamHits++; }
     }
     let walled = 0;
     if (wall?.struck && wall !== lastWall) { lastWall = wall; walled = 1; }

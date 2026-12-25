@@ -24,7 +24,7 @@ const shaped = (design) => { const it = shapeSteps(design); let r; while (!(r = 
 /** The four hulls: what is drawn, what is planned, and what is folded away or open on it as it flies. */
 const HULLS = [
   { name: 'the locked ship', design: PRISM, plan: planShip(createRng(1), 'prism'), reach: PRISM_REACH, pieces: 3 },
-  ...[1, 2, 3].map((n) => ({ name: `the ${PRISM_SHIPS[n].name}`, design: PRISM_SHIPS[n], plan: planShip(createRng(1), 'shard', null, null, 1, n), reach: SHIP_REACH[n - 1], pieces: 3, open: { radiators: 1, pods: 1, bridge: 1 }, gone: ['mirror-1', 'mirror-2'] })),
+  ...Object.entries(PRISM_SHIPS).map(([role, design]) => ({ name: `the ${design.name}`, role, design, plan: planShip(createRng(1), role), reach: SHIP_REACH[role], pieces: 3, open: { radiators: 1, pods: 1, bridge: 1 } })),
 ].map((h) => ({ ...h, shape: shaped(h.design) }));
 const [LOCKED] = HULLS;
 
@@ -72,14 +72,14 @@ test('nothing of any is drawn past its size, folded or unfolded, and what is dra
 test('apart, each of the three stands at first just where it was in the locked ship (but for the lines each is cut along to break)', () => {
   const places = LOCKED.plan.apart, tree = (hull) => new Set(pointsOf(drawn({ ...hull, open: {} }, (slot, f) => !f)).map((p) => p.toArray().map((v) => Math.round(v)).join()));
   const whole = tree(LOCKED);
-  HULLS.slice(1).forEach((hull, n) => {
-    const at = new THREE.Vector3(...places[n].at), own = pointsOf(drawn({ ...hull, open: {} }, (slot, f) => !f));
+  HULLS.slice(1).forEach((hull) => {
+    const at = new THREE.Vector3(...places[hull.role].at), own = pointsOf(drawn({ ...hull, open: {} }, (slot, f) => !f));
     const met = own.filter((p) => { const [x, y, z] = p.clone().add(at).toArray().map(Math.round); for (const dx of [0, 1, -1]) for (const dy of [0, 1, -1]) for (const dz of [0, 1, -1]) if (whole.has([x + dx, y + dy, z + dz].join())) return true; return false; }).length;
     assert.ok(met / own.length > 0.95, `${hull.name}: ${((100 * met) / own.length).toFixed(0)}% of it`);
   });
 });
 
-test('every lance leaves a lamp that is drawn there, and clears its own hull as it sweeps the front of it', () => {
+test('what each fires leaves a lamp that is drawn there, and clears its own hull all across its front', () => {
   for (const hull of HULLS) {
     const mouth = new THREE.Vector3(...hull.plan.emitter), lamps = pointsOf(drawn(hull, (slot) => slot === 'lamp'));
     const near = lamps.reduce((least, p) => Math.min(least, p.distanceTo(mouth)), Infinity);
@@ -164,23 +164,28 @@ test('what is hit is what is drawn: most shots at each from all round meet it wi
 });
 
 test('its lamps light with its lance, its yoke lets go as they part, and the Lancer unfolds, then folds to lock', () => {
-  assert.ok(lanceLit({ mode: 'idle' }) < lanceLit({ mode: 'charge', charge: 0.5 }) && lanceLit({ mode: 'sweep' }) === 1);
+  const lit = (aims) => lanceLit({ role: 'prism', ai: { aims } });
+  assert.ok(lit(0) < lit(1.2) && lit(1.2) < lit(0.6) && lit(0.4) === 1, 'filling as its line follows and holds');
   assert.equal(yokeOpen(0), 0);
   assert.equal(yokeOpen(1), 1);
   assert.equal(yokeOpen(9), 0);
   const fitted = (d) => Object.fromEntries(d.fittings.map((f) => [f.name, { open: 0, heat: 0 }]));
-  const boss = { role: 'prism', ai: { beam: { mode: 'charge', charge: 1 } }, split: null }, lancer = { role: 'shard', ai: { beam: { mode: 'idle' } }, mount: { host: boss } }, guard = { ...lancer };
-  const whole = fitted(PRISM), long = fitted(PRISM_SHIPS[1]), wide = fitted(PRISM_SHIPS[2]);
+  const boss = { role: 'prism', ai: { aims: 0.4, facets: 0 }, split: null }, lancer = { alive: true, role: 'lancer', ai: { aims: 0, facets: 0 }, mount: { host: boss } }, guard = { alive: true, role: 'guard', ai: { boost: null, facets: 0 }, mount: { host: boss } };
+  const whole = fitted(PRISM), long = fitted(PRISM_SHIPS.lancer), wide = fitted(PRISM_SHIPS.guard);
   const run = (from, to) => { for (let t = from; t <= to; t += 0.05) { posePrism(long, [], lancer, t); posePrism(wide, [], guard, t); } };
   posePrism(whole, [], boss, 0);
   assert.equal(whole.lance.heat, 1);
   assert.equal(whole['mirror-1'].heat, 1, 'the light on its mirrors');
   for (const n of ['radiators', 'pods', 'bridge', 'yoke-1']) assert.equal(whole[n].open, 0, `${n} folded`);
-  boss.split = { fusing: false };
+  boss.split = { fusing: false, bodies: [lancer, guard] };
   run(1, 2);
   assert.ok(wide['yoke-1'].open > 0.9, 'the yoke swings off');
   assert.ok(long.radiators.open > long.bridge.open, 'its radiators first');
-  assert.ok(wide['mirror-1'].gone && wide['mirror-2'].gone && !whole['mirror-1'].gone, 'its mirrors broke off as they parted');
+  assert.ok(wide['mirror-1'].heat < 0.4, 'its mirrors at rest');
+  guard.ai.boost = { stage: 'glow', t: 1.4 };
+  posePrism(wide, [], guard, 2.02);
+  assert.ok(wide['mirror-1'].heat > 0.9, 'and glowing with the shot it is about to send on');
+  guard.ai.boost = null;
   run(2.05, 7);
   assert.equal(wide['yoke-2'].open, 0, 'and shuts');
   for (const n of ['radiators', 'pods', 'bridge']) assert.equal(long[n].open, 1, n);
@@ -205,17 +210,18 @@ test('drawn in the sim: it comes apart into its three, and each, killed by your 
   const [mirror] = boss.parts, out = mirror.mount.up.clone().multiplyScalar(60);
   sim.projectiles.spawn({ pos: mirror.flight.position.clone().add(out), vel: out.clone().setLength(-800), damage: 1e7, owner: 'player', life: 1, radius: 0.6, pierce: 1 });
   frames(12);
-  mirror.dmg.hull = Math.min(mirror.dmg.hull, 1);
-  boss.dmg.hull = 0.29 * boss.dmg.hullMax;
+  assert.equal(mirror.alive, false);
+  boss.dmg.hull = 0.59 * boss.dmg.hullMax;
   sim.updateBossPhase();
   frames(4);
   assert.ok(boss.split, 'apart');
   assert.equal(named('prism'), 1, 'its hull is put by, to be drawn again if they lock');
-  assert.equal(named('prism piece'), 2, 'its mirrors thrown');
+  assert.equal(named('prism piece'), 1, 'the mirror broken before they parted');
+  assert.ok(boss.parts.filter((p) => p.role === 'reflector').every((p) => p.alive && p.dmg.hull === p.dmg.hullMax), 'both mended, on the Guard');
   for (const id of ['lancer', 'guard', 'splinter']) assert.equal(named(id), 2, id);
   frames(Math.ceil(4 / DT)); // clear of each other
   for (const s of boss.split.bodies) {
-    const id = PRISM_SHIPS[s.plan.warship].id;
+    const id = s.role;
     shoot(s);
     assert.equal(s.alive, false, id);
     frames(Math.ceil(3 / DT));
@@ -227,23 +233,25 @@ test('drawn in the sim: it comes apart into its three, and each, killed by your 
   actors.dispose();
 });
 
-test('locked again, it is the same hull, as hurt as it was, its mirrors gone', () => {
+test('locked again, it is the same hull, as hurt as it was, the mirror broken off the Guard still gone', () => {
   const sim = arena({}, {}, 5), group = new THREE.Group(), actors = createActors(sim, group);
   const boss = landed(sim.spawnBoss(new THREE.Vector3(0, 0, -500), 'prism'));
   const frame = () => { actors.beforeStep(); sim.step(DT, controls(sim)); actors.sync(DT, 1, sim.time); };
   const hullOf = () => { let h = null; group.traverse((o) => { if (o.name === 'prism' && o.children.some((c) => c.isMesh)) h = o; }); return h; };
   frame();
   const was = hullOf();
-  boss.dmg.hull = 0.29 * boss.dmg.hullMax;
+  boss.dmg.hull = 0.59 * boss.dmg.hullMax;
   sim.updateBossPhase();
   frame();
   assert.equal(was.visible, false);
+  const [mirror, other] = boss.parts;
+  sim.ordnance.spawn({ kind: 'flak', pos: mirror.flight.position.clone(), vel: new THREE.Vector3(0, 0, -1), damage: 1e3, blast: 0.5, fuse: 0, life: 0.001, owner: 'player' });
   for (let i = 0; i < 60 / DT && boss.split; i++) frame();
   assert.equal(boss.split, null, 'locked');
   frame();
   assert.equal(hullOf(), was);
   assert.equal(was.visible, true);
-  assert.ok(boss.parts.every((p) => !p.alive));
+  assert.deepEqual([mirror.alive, other.alive], [false, true]);
   assert.ok(ROLE_STATS.prism.shatter.fuse && BOSS_PHASES.prism.length === 3);
   assert.ok(emitterOf(boss, new THREE.Vector3()).distanceTo(boss.flight.position) > 190);
   actors.dispose();

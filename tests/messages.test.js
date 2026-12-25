@@ -52,12 +52,15 @@ const HOMES = [
   [{ type: 'battleOpen', rival: 'compact' }, ['turn']],
   [{ type: 'battleOver', won: false }, ['turn', 'news']],
   ...Object.keys(BOSS_NAMES).map((role) => [{ type: 'bossWarning', role }, ['turn']]),
-  ...Object.keys(BOSS_PHASE_NOTES).flatMap((role) => [2, 3].map((phase) => [{ type: 'bossPhase', role, phase }, ['boss']])),
-  ...['dreadnought', 'prism', 'shard'].map((role) => [{ type: 'beamCharge', role }, ['centre']]),
+  ...Object.entries(BOSS_PHASE_NOTES).flatMap(([role, notes]) => [2, 3].filter((phase) => notes[phase]).map((phase) => [{ type: 'bossPhase', role, phase }, ['boss']])),
+  [{ type: 'beamCharge', role: 'dreadnought' }, ['centre']],
+  [{ type: 'prismLance', thick: true, fires: false }, []], [{ type: 'ramTell' }, []], // the line, and the glint, are the warning
+  [{ type: 'covering' }, ['news']],
+  [{ type: 'boost', stage: 'glow' }, ['centre']], [{ type: 'boost', stage: 'feed' }, []], [{ type: 'boost', stage: 'broken' }, []],
   [{ type: 'railCharge' }, ['centre']],
   [{ type: 'leviathanCharge' }, ['centre']],
   [{ type: 'bossShatter', role: 'prism' }, ['turn']],
-  [{ type: 'shardsFusing' }, ['turn']],
+  [{ type: 'lockingUp' }, ['turn']],
   [{ type: 'bossFuse', role: 'prism' }, ['news']],
   [{ type: 'riderLatch', callsign: 'TALLOW' }, ['news']],
   [{ type: 'riderFree', callsign: 'TALLOW' }, ['news']],
@@ -146,7 +149,7 @@ test("every card's and turning point's head and line is within its length over t
 
 test('the centre takes your death and a great shot winding up, and no other event', () => {
   const taken = HOMES.filter(([ev]) => messageFor(ev, simOf())?.centre).map(([ev]) => ev.type);
-  assert.deepEqual([...new Set(taken)].sort(), ['beamCharge', 'leviathanCharge', 'playerDestroyed', 'railCharge']);
+  assert.deepEqual([...new Set(taken)].sort(), ['beamCharge', 'boost', 'leviathanCharge', 'playerDestroyed', 'railCharge']);
 });
 
 test('an arrival is a turning point in the comms, who attacks and the twist as news, and the goal line what to do', () => {
@@ -584,7 +587,7 @@ test('TURN BACK and a rival arriving are read out whatever else is said then', (
 test('a boss\'s attack on a squadmate puts nothing in the middle, of any kind: one line in the comms says whose it is', () => {
   const sim = { wing: [{ id: 7, callsign: 'KITE' }], enemies: [{ id: 1, alive: true }] };
   for (const [ev, what] of [
-    [{ type: 'beamCharge', role: 'dreadnought' }, 'BEAM'], [{ type: 'beamCharge', role: 'carrier' }, 'LANCE'], [{ type: 'railCharge' }, 'RAIL SHOT'],
+    [{ type: 'beamCharge', role: 'dreadnought' }, 'BEAM'], [{ type: 'prismLance' }, 'LANCE'], [{ type: 'ramTell' }, 'RAM'], [{ type: 'railCharge' }, 'RAIL SHOT'],
     [{ type: 'leviathanCharge' }, 'LEVIATHAN'], [{ type: 'gunsLaid' }, 'BROADSIDE'], [{ type: 'rocketLane' }, 'ROCKETS'], [{ type: 'missile' }, 'TORPEDO'],
     [{ type: 'klaxon', first: false }, 'MISSILES'],
   ]) {

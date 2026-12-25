@@ -2203,3 +2203,8 @@ it), and add new deferred findings here in the PR that defers them.
   (`src/render/smoke.js` `drawClouds`). It is how your own shots stay in sight inside one.
 - A flier can still come into being too low over steep ground, or diving, and hit it within half a second: on main, 1 of 64 fights as
   `tests/surfacefight.test.js` flies them (rocky and desert, sector 7, nebula and wrecks, seeds 1 to 16; a strafer).
+
+## The Prism's fight (prism-fight)
+
+- A beam's fan (`src/sim/beam.js` `split`, `fan`) has no user but the Dreadnought, whose split is 1: it could be cut to one beam.
+- With a planet or a star between them the Guard may not reach the place it would cover from (it keeps off them), so there it covers less.

@@ -60,6 +60,7 @@ import { mateOf } from '../sim/bossquarry.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
+import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
 import { goneDark, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { inBubble } from '../sim/stormfortfight.js';
@@ -75,7 +76,7 @@ import { stationHealth } from '../sim/defend.js';
  */
 export function dangerous(e) {
   const { mode } = e.ai;
-  return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance'))
+  return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai)) && !mateOf(e, 'strike')) || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
@@ -1022,7 +1023,7 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (see stages.js) still armours it, whether heavy fire has hardened
  * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares its bar is marked at, where its phases
- * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole, or once
+ * change, and while it is split into its ships (see shatter.js) the share of its fuse left (null while it is whole, or once
  * it can never be again). A boss in several bodies reads hardened or sealed only when every live one is (each says so
  * for itself on the bracket).
  */
@@ -1542,7 +1543,7 @@ export function createHud(root) {
 
   const topEl = el('div', 'top', root); // the goal at its left, the bars in its middle, the score and the enemy's cards at its right
   // Top centre while a boss lives: its name, its tags (see bossTags), the hull bar with a shield line and the phase marks, and
-  // while it is split into shards, and may fuse, a thin strip under it that empties as its fuse runs down.
+  // while it is split into its ships, and may lock again, a thin strip under it that empties as its fuse runs down.
   const bossEl = el('div', 'boss', topEl);
   const bossHead = el('div', 'boss-head', bossEl);
   const bossName = el('span', 'boss-name', bossHead);

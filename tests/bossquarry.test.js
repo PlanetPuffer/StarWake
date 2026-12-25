@@ -115,10 +115,10 @@ test('an attack given up because a wingman got away is yours next', () => {
   assert.ok(attacks(sim, 200) > 20, 'and then as ever');
 });
 
-test('what a shard owes you, those left make up', () => {
-  const sim = onMate(), { boss } = sim, shard = (id) => ({ ...ship(id, 0), ai: {}, mount: { host: boss } });
+test("what one of a Prism's three owes you, those left make up", () => {
+  const sim = onMate(), { boss } = sim, part = (id) => ({ ...ship(id, 0), ai: {}, mount: { host: boss } });
   restAfter(boss, 'lance', 6, 0); // the whole Prism's, in your place, as it shatters
-  const s = shard(50);
+  const s = part(50);
   s.ai.marks = { lance: { ...boss.ai.marks.lance, on: null, wing: false, spared: false } };
   assert.equal(restAfter(s, 'lance', 6, 0), 6 - GAP);
   assert.equal(restAfter(s, 'lance', 6, 0), 6);
@@ -269,19 +269,20 @@ test('with a squadron every boss goes for it as well as for you, and a warning s
   assert.ok(dodged > 0, 'they jink from what is lit for them');
 });
 
-test('after a lance at a wingman the Prism stays where it is, and its next comes at once', () => {
+test("after a lance at a wingman the Prism's next comes at once", () => {
   let over = null, met = 0;
   for (const seed of [1, 2, 3]) {
     over = null;
     flyBoss({ boss: 'prism', hands: 'average', seconds: 60, seed, number: 8, wing: 3, mates: 3, watch(sim) {
       const b = sim.boss, m = b?.ai.marks?.lance;
       if (!b?.alive || b.phase > 1 || b.dmg.staying?.seal > 0) return void (over = null);
-      if (b.ai.beam.mode !== 'idle') {
+      if (b.ai.aims > 0) {
+        assert.equal(dangerous(b), !m.flies, 'your edge arrow warns of yours alone');
         if (over !== null && over.at !== null) {
           assert.ok(sim.time - over.at < GAP + 0.1, `${sim.time - over.at} s`);
           met++;
         }
-        over = m.on ? { at: null } : null;
+        over = m.flies ? { at: null } : null;
       } else if (over?.at === null) over.at = sim.time;
     } });
   }
@@ -318,7 +319,7 @@ test('a broadside for a wingman rests, reaches and flies by how far off they are
 
 test('a beam or a charge at a wingman is no danger of yours at the screen\'s edge', () => {
   const [w] = scene().wing, at = (role, ai, attack) => [null, w].map((on) => dangerous({ role, ai: { mode: 'x', ...ai, marks: { [attack]: { on, held: true } } } }));
-  assert.deepEqual(at('prism', { beam: { mode: 'charge' } }, 'lance'), [true, false]);
+  assert.deepEqual(at('dreadnought', { beam: { mode: 'charge' } }, 'lance'), [true, false]);
   assert.deepEqual(at('leviathan', { mode: 'charge' }, 'strike'), [true, false]);
 });
 
