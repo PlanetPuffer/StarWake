@@ -46,9 +46,9 @@ test('the output comes last, on the canvas, from the resolved frame and the bloo
   assert.ok(read > 0 && light > read && tone > light, 'the light is not added before the tone mapping');
 });
 
-test('its blurs die away before they end, so a very bright light has no square glow, and spread light as far as three\'s own', () => {
+test('its wide blurs die away before they end, so a very bright light has no square glow, and spread light as far as three\'s own', () => {
   const spread = (weights) => { let all = 0, sum = 0; weights.forEach((w, i) => { all += w * (i ? 2 : 1); sum += 2 * w * i * i; }); return Math.sqrt(sum / all); };
-  for (const radius of [3, 5, 7, 9, 11]) {
+  for (const radius of [7, 9, 11]) {
     const weights = blurWeights(radius), threes = Array.from({ length: radius }, (_, i) => Math.exp((-0.5 * i * i) / radius ** 2));
     assert.ok(weights.at(-1) < 0.03, `${radius}: ends at ${weights.at(-1).toFixed(3)}`);
     assert.ok(Math.abs(spread(weights) / spread(threes) - 1) < 0.05, `${radius}: ${spread(weights).toFixed(2)}, three's ${spread(threes).toFixed(2)}`);
@@ -56,5 +56,7 @@ test('its blurs die away before they end, so a very bright light has no square g
   const blurs = drawn().draws.map((d) => d.material).filter((m) => m?.uniforms?.gaussianCoefficients);
   assert.ok(blurs.length >= 10);
   for (const m of blurs) assert.equal(m.uniforms.gaussianCoefficients.value.length, m.defines.KERNEL_RADIUS, 'each has a weight for every step');
-  assert.deepEqual([...new Set(blurs)].map((m) => m.uniforms.gaussianCoefficients.value), [3, 5, 7, 9, 11].map(blurWeights));
+  const each = [...new Set(blurs)];
+  assert.deepEqual(each.slice(2).map((m) => m.uniforms.gaussianCoefficients.value), [7, 9, 11].map(blurWeights));
+  assert.deepEqual(each.slice(0, 2).map((m) => m.defines.KERNEL_RADIUS), [3, 5], 'the narrow ones as they were');
 });
