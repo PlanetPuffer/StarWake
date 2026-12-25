@@ -10,15 +10,15 @@ const ENDS = 45;                 // its veil runs from this far ahead of its mid
 const CREEPS = [0.15, 1];        // when in its fade the veil sets out, and has come all the way…
 const GOES = [0.82, 1];          // …and when the last glimmer of it goes
 const LIFTS = 0.8;               // it draws off forward over the first this long of a strike
-const ENGINES_OUT = 0.55;        // its lines stop, and its fires are out, this far into the fade
+const ENGINES_OUT = 0.5;         // its lines stop, and its fires are out, this far into the fade
 const EDGE = [70, 50, 0.25];     // in the dark a faint edge of it shows from this near, at its most from here, this much of the veil
 const GLINT = [0.3, 0.18];       // so long after a shot lands in the dark, this much of it shows
-const BEND = { size: 34, most: 0.5 }; // the stars are bent within so far of its middle; the sine of the widest it is ever seen
+const BEND = { size: 34, most: 0.5, rise: 0.5 }; // the stars are bent within so far of its middle; the sine of the widest that is ever seen; it comes on and goes over this long
 const warm = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 const SEEN = { lines: 3, most: 90, life: 1.3, wide: 1.3, step: 4, hot: warm(0xffb88a, 0.41), cool: warm(0x6b3a28, 0.255) };
 const WISP = { lines: 1, most: 40, life: 0.9, wide: 1.5, step: 2, hot: warm(0x9aa6bc, 0.5), cool: warm(0x5b6474, 0.315) };
-const RIDES = ['left engine', 'middle engine', 'right engine'];
 
+/** How far `t` has come from `a` to `b`, either way round: 0 to 1. */
 const ramp = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const _p = new THREE.Vector3();
 
@@ -54,19 +54,20 @@ export function poseGhost(fittings, rows, host) {
 /** What one of them draws in `group` besides its hull: its lines, its wisps, and its veil. See the top of this file. */
 export function createGhostView(group) {
   const seen = createExhaust(group, SEEN), wisps = createExhaust(group, WISP), veil = {};
-  let dark = false, bend = 0; // whether nothing but a glimpse of it is there; how much the stars behind it are bent
+  let dark = false, bend = 0; // whether nothing but a glimpse of it is there; how much the stars behind it are bent, 0 to 1: less the more of it shows
   /** Where the mouth of engine `i` of `view` is, in the world: null once it is shot off. */
-  const mouth = (view, i) => (view.ship.fittings[`engine-${i + 1}`].gone ? null : view.ship.stood(LINES[i], RIDES[i], _p).applyQuaternion(view.mesh.quaternion).add(view.mesh.position));
+  const mouth = (view, i) => (view.ship.fittings[`engine-${i + 1}`].gone ? null : view.ship.stood(LINES[i].at, LINES[i].rides, _p).applyQuaternion(view.mesh.quaternion).add(view.mesh.position));
   return {
     /** A frame on, `view` (warshipview.js) standing where it is drawn: `time` the sim's, `you` where you are. */
     update(view, time, you) {
       const { host, ship, mesh } = view, { ai } = host;
-      veilOf(ai, mesh.position.distanceTo(you), time - ai.struck, veil);
+      const far = mesh.position.distanceTo(you), since = time - ai.struck;
+      veilOf(ai, far, since, veil);
       ship.veil(veil.aft, veil.out, veil.near);
       ship.fittings.brakes.open = ship.flying.brake;
       dark = ai.mode === 'dark' || (ai.mode === 'fade' && ai.t > ENGINES_OUT * FADE);
       ship.flame.visible = !dark;
-      bend = ai.mode === 'dark' && veil.out > 0.95 ? 1 : 0;
+      bend = (ai.mode === 'dark' ? Math.min(1, ai.t / BEND.rise) : ai.mode === 'strike' ? Math.max(0, 1 - ai.t / BEND.rise) : 0) * ramp(glimpse(far, since), EDGE[2], 0);
       const here = host.arrival <= 0;
       for (let i = 0; i < 3; i++) seen.lay(i, here && !dark ? mouth(view, i) : null, time);
       wisps.lay(0, ai.mode === 'dark' && ai.kick > 0 ? mouth(view, 1) ?? _p.copy(mesh.position) : null, time);
@@ -81,7 +82,7 @@ export function createGhostView(group) {
       const far = _p.copy(view.mesh.position).sub(eye).length();
       if (far < 1) return false;
       _p.divideScalar(far);
-      out.set(_p.x, _p.y, _p.z, Math.min(BEND.most, BEND.size / far));
+      out.set(_p.x, _p.y, _p.z, bend * Math.min(BEND.most, BEND.size / far));
       return true;
     },
     dispose() {

@@ -220,8 +220,8 @@ function* draw(k, rig) {
   for (const s of SIDES) { yield; sideHull(k, rig, s); }
 }
 
-/** Where its engines' lines come from, by the engine's fitting: a little behind each mouth, in the world's units. */
-export const LINES = Object.freeze([[-4.5, -1.58, 6.7], [0, 0.02, 10.9], [4.5, -1.58, 6.7]].map((p) => Object.freeze(world(p))));
+/** Where its engines' lines come from: each mouth, left, middle and right, in the world's units, and the moving part it is on. */
+export const LINES = Object.freeze(ENGINES.map(({ at, rides }) => Object.freeze({ at: Object.freeze(world(at)), rides })));
 
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 /** Its design, as the others' (stormfort.js), and what a fighter's has more: `flies`, its hull moves by how it is flown; `veil`, it can go under one; an engine's `rides`, the moving part that goes with it. In `look`, `grain`: its wounds are so many times finer than a great warship's; `plates`: so many panels to one of theirs. */

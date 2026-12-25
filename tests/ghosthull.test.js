@@ -78,13 +78,13 @@ test('its hull moves as it flies, and an engine shot off takes what moved with i
   for (let i = 0; i < 60; i++) ship.fly({ ...restState(), pitch: 1, roll: 1, boost: 1 }, 1 / 60);
   ship.pose();
   assert.ok(uTurn.value.filter((q, i) => still[i] && q.angleTo(still[i]) > 0.02).length >= 6, 'its flaps, rudders and foreplanes turn');
-  assert.ok(uAt.value.length >= moving.length);
   const i = moving.findIndex((p) => p.name === 'left engine');
-  const mouth = ship.stood(LINES[0], 'left engine', new V());
-  assert.ok(mouth.distanceTo(new V(...LINES[0])) < 4, `its mouth is ${mouth.distanceTo(new V(...LINES[0])).toFixed(1)} from where it is at rest`);
+  const mouth = ship.stood(LINES[0].at, LINES[0].rides, new V());
+  assert.ok(mouth.distanceTo(new V(...LINES[0].at)) < 4, `its mouth is ${mouth.distanceTo(new V(...LINES[0].at)).toFixed(1)} from where it is at rest`);
+  assert.ok(uAt.value[i].w > -1.5, 'its left engine is on it');
   ship.hurt('engine-1');
   ship.pose();
-  assert.ok(uTurn.value[i].length() < 0.01 || ship.fittings['engine-1'].gone, 'its left engine is gone');
+  assert.ok(uAt.value[i].w < -1.5, 'its left engine is gone');
   ship.dispose();
 });
 

@@ -54,7 +54,7 @@ export const deepTurret = () => {
   return { ...turret, pivots: turret.pivots.map((v) => ({ ...v, pitch: [-30 * DEG, 90 * DEG] })) };
 };
 
-/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js); the Ghost's lie where ghost.js has them, each about as big as the circle it is hit in, and its walls' rods fly off it (sim/stormwall.js); the core is the heart of the beam, bare once the prow has fallen away. */
+/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js), and its walls' rods fly off it (sim/stormwall.js); the Ghost's lie where ghost.js has them, each about as big as the circle it is hit in; the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
   broadside: greatGun,
   turret: twinTurret,

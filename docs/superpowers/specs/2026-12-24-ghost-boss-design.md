@@ -475,4 +475,4 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
   the view is 5.2 ms on High, seen, fading or dark, against 5.5 for the empty sky.
 - What burns on it is already put out in the dark, which §6 asks of PR 3.
 - Its masts are the role `veilmast`: `mast` is a ground target's.
-- `src/sim/ghostfight.js` only shows it for now: it wheels round you, fades, goes dark and comes back, and fires nothing. PR 2 replaces that.
+- `src/sim/ghostfight.js` only shows it for now: it wheels round you, fades, goes dark and comes back, and fires nothing. PR 2 replaces that. The view already reads its nose guns, its tail gun and the last shot that landed on it; nothing sets those before PRs 2 to 4.
