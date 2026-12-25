@@ -536,6 +536,33 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 - **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far, the 100 for clearing it counted from the start.
 - **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.
 
-@CREWMEASURED@
+**Measured** (sector 8, no orders, all eight improvements against as built; 576 battles a figure, chance moves one by about 3 points)
+
+| Battles won | Compact, as built | Improved | | Hegemony, as built | Improved | |
+|---|---|---|---|---|---|---|
+| Average pilot | 68.2% | 75.3% | **+7.1** | 44.4% | 55.0% | **+10.6** |
+| Weak pilot | 41.0% | 45.0% | +4.0 | 17.0% | 18.9% | +1.9 |
+
+- **Over the limit.** The average pilot wins more than the 5 battles in 100 allowed, for both navies. Not settled: see Open.
+- **Weaker numbers did not bring it down** (average pilot, points over as built, Compact then Hegemony):
+
+| What was cut | Compact | Hegemony |
+|---|---|---|
+| Platforms fire half as often | +6.6 | +10.3 |
+| …and drones mend to a quarter, in 60 s | +8.2 | +7.7 |
+| …and plates take 35, flares three times | +5.6 | +8.9 |
+| …the same on 576 new battles (as built 62.5%, 38.7%) | +9.2 | +12.7 |
+| Platforms a quarter as often, one throw of decoys, two of flares, plates and drones as above | +6.5 | +9.6 |
+| …and a fiftieth more hit points for a twentieth | +5.1 | +8.6 |
+| Platforms half as often, plates 35, flares three times, drones at full strength on small guns alone | +6.1 (new battles) | +9.2 |
+
+- **No one thing does it.** For the Hegemony the defences alone gave +3.7, the engines +5.9, the bays −0.3. All but the drones gave +5.1, all but
+  the flares +9.1 (both with the third row's cuts). For the Compact, on the new battles and with the last row's numbers, all but the engines gave +2.3 and
+  all but the defences +5.9. Each adds a point or few, and they add up.
+- **What can be counted**: the two plates stop one broadside, 100 of a hull bar of 7,000, and are gone a minute in. The platforms stop no shells.
+- **Nobody flying, everything bought**: mean margin +0.025 and +0.027, limit 0.25 (60 battles each).
+- **The tug** brings home 2 to 5 wrecks a sector, for a tenth of the sector's own pay on average and a fifth at most.
+
+**Open**: how the limit is to be met. Something has to stop counting in a battle, or the limit has to move.
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 10,000 more a part feels fair.
