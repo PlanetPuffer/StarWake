@@ -25,7 +25,7 @@ export const RELOAD = Object.freeze({ every: 4, rounds: 4, shut: 3.4 }); // the 
 const RELOAD_FIRST = 1;        // …the first this long after the last frame is gone
 
 /** Its missiles: their speed, how fast they turn (radians a second; `bent`, out of a jammed door), how long they burn, what each hurts, and how near one shot down sets off the next. */
-export const MISSILE = Object.freeze({ speed: 95, turn: 1.25, bent: 0.875, life: 9, damage: 9, blast: 9 });
+export const MISSILE = Object.freeze({ speed: 95, turn: 1.6, bent: 0.7 * 1.6, life: 8, damage: 9, blast: 9 });
 
 const LOADED = DOORS / 2;      // with this many still inside, a frame that blows takes them with it…
 export const TEAR = Object.freeze({ full: 0.075, empty: 0.0375 }); // …and tears this share of the ship's whole hull off it; an emptier one, that
