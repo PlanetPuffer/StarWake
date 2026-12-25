@@ -10,10 +10,14 @@ import { inStorm } from './hazards.js';
 
 /** The share of a boss's aimed attacks that go for your wing, while you are in reach of them. */
 export const SHARE = 0.25;
+/** An attack on a wingman in your place is over and above yours: its next is due this soon (seconds), or as its warning needs… */
+export const GAP = 1;
+/** …and the time it took is made up from your next rests, at most this share of each. */
+export const MAKES_UP = 0.5;
 /** A gun counts your distance as this much of it, so it prefers you… */
-export const YOU = 0.6;
+const YOU = 0.6;
 /** …and a ship's that did all the recent harm to the boss as this much of it (one that did a share of it, a share of the way there). */
-export const HARM = 0.5;
+const HARM = 0.5;
 /** Harm done to a boss is half forgotten after this long. */
 export const FORGETS = 5;
 /** A gun picks again this often. */
@@ -84,7 +88,7 @@ export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = fa
   const p = sim.player, you = seen && may(p.flight);
   const boss = ship.mount?.host ?? ship, was = ship.ai.marks?.[attack];
   if (boss !== sim.boss || (sim.wing.length === 0 && !was?.on)) return you ? p : null;
-  const m = was ?? ((ship.ai.marks ??= {})[attack] = { on: null, wing: null, spared: false, held: false });
+  const m = was ?? ((ship.ai.marks ??= {})[attack] = { on: null, wing: null, spared: false, held: false, from: 0, owed: 0 });
   if (held && m.held) {
     if (m.on === null) return you ? p : null;
     if (fairGame(m.on, sim) && mayMate(m.on.flight)) return m.on;
@@ -95,6 +99,7 @@ export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = fa
   const kept = m.on && fairGame(m.on, sim) && mayMate(m.on.flight) ? m.on : null;
   m.on = you && !m.wing ? null : kept ?? mateFor(boss, ship.flight.position, sim, mayMate);
   m.spared = you && m.on !== null;
+  if (held && !m.held) m.from = sim.time;
   m.held = held;
   return m.on ?? (you ? p : null);
 }
@@ -103,21 +108,33 @@ export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = fa
 export const mateOf = (ship, attack) => ship.ai.marks?.[attack]?.on ?? null;
 
 /** `attack` of `ship`'s is under way at its mark: what markFor is not asked about again (a lance once it charges) is held here. */
-export function holdMark(ship, attack) {
+export function holdMark(ship, attack, time) {
   const m = ship.ai.marks?.[attack];
-  if (m) m.held = true;
+  if (m) Object.assign(m, { held: true, from: time });
 }
 
 /**
- * The seconds `ship` rests after `attack` as it is marked now, `rest` as a rule: but one that went for a wingman in your
- * place is over and above yours, so the next follows as soon as its own warning, `tell` long, lets it.
+ * The seconds `ship` rests after `attack` as it is marked now, over at `time`: `rest` as a rule. One that went for a
+ * wingman in your place is over and above yours: its rest is but GAP, or its next one's warning, `tell`, and what it took
+ * is made up from the rests after yours (see MAKES_UP), so as many come at you as with no wing.
  */
-export const restAfter = (ship, attack, rest, tell = 0) => (ship.ai.marks?.[attack]?.spared ? Math.min(rest, tell) : rest);
+export function restAfter(ship, attack, rest, time, tell = 0) {
+  const m = ship.ai.marks?.[attack], least = Math.min(rest, Math.max(GAP, tell));
+  if (!m) return rest;
+  if (m.spared) {
+    m.owed += least + (m.held ? time - m.from : 0);
+    return least;
+  }
+  if (m.on || m.owed === 0) return rest;
+  const back = Math.min(m.owed, rest * MAKES_UP, rest - least);
+  m.owed -= back;
+  return rest - back;
+}
 
-/** `attack` of `ship`'s is over: the next takes a mark afresh. */
+/** `attack` of `ship`'s is over: the next takes a mark afresh, but yours if a wingman got away from this one. */
 export function spend(ship, attack) {
   const m = ship.ai.marks?.[attack];
-  if (m) Object.assign(m, { on: null, wing: null, spared: false, held: false });
+  if (m) Object.assign(m, { on: null, wing: m.on && m.wing === false ? false : null, spared: false, held: false });
 }
 
 /** Whether an attack of `e`'s under way is for wingman `w`: it is lit, and they can see it is for them. */

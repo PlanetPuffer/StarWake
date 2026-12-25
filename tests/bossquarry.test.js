@@ -3,14 +3,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { FORGETS, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, spend, warned } from '../src/sim/bossquarry.js';
+import { FORGETS, GAP, MAKES_UP, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, spend, warned } from '../src/sim/bossquarry.js';
+import { ACID_STREAM } from '../src/sim/ai.js';
 import { WARN, broadsideWarns } from '../src/sim/dreadnought.js';
+import { gunPoint } from '../src/sim/pivots.js';
 import { createRng } from '../src/core/rng.js';
+import { dangerous } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossFight } from './benchkit.js';
 import { pilot } from './bosskit.js';
 import { bossSim, flyBoss } from './bossquarrykit.js';
-import { DT, controls } from './simkit.js';
+import { DT, controls, landed } from './simkit.js';
 
 const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'];
 
@@ -38,7 +41,7 @@ test('with no wing there is nothing to choose: you or nobody, and nothing is dra
   assert.equal(markFor(boss, sim, 'lance', { seen: false, may: within(500) }), null);
   assert.equal(markFor(boss, sim, 'lance', { seen: true, may: within(200) }), null);
   assert.equal(boss.ai.marks, undefined);
-  assert.equal(restAfter(boss, 'lance', 6, 1), 6);
+  assert.equal(restAfter(boss, 'lance', 6, 0), 6);
   assert.equal(sim.bossDraws.next(), scene().bossDraws.next(), 'nothing was drawn');
 });
 
@@ -57,26 +60,39 @@ test('with you unseen or out of its reach it goes for a wingman, and with nobody
 
 /** A sector whose next attack is a wingman's. */
 function onMate(options) {
-  for (let seed = 1; ; seed++) {
+  for (let seed = 1; seed < 200; seed++) {
     const sim = scene({ ...options, seed });
     if (markFor(sim.boss, sim, 'lance', { seen: true, may: within(500) }) !== sim.player) return sim;
   }
+  throw new Error('no attack ever goes for a wingman');
 }
 
 test('its mark is kept from its warning to its end, and what follows one on a wingman comes sooner', () => {
   const sim = onMate({ mates: [300, 400] }), { boss, wing } = sim;
-  holdMark(boss, 'lance');
+  holdMark(boss, 'lance', 0);
   assert.equal(mateOf(boss, 'lance'), wing[0]);
   assert.ok(warned(boss, wing[0]) && !warned(boss, wing[1]));
   wing[0].flight.position.set(450, 0, 0);
   assert.equal(markFor(boss, sim, 'lance', { seen: true, may: within(500), held: true }), wing[0], 'farther off, still theirs');
   wing[0].alive = false;
   assert.equal(mateOf(boss, 'lance'), wing[0], 'and never handed to you, or to another, half way');
-  assert.equal(restAfter(boss, 'lance', 6, 1), 1, 'its warning\'s length, not its whole rest');
+  assert.equal(restAfter(boss, 'lance', 6, 5, 2), 2, 'its warning\'s length, not its whole rest');
   spend(boss, 'lance');
-  assert.equal(restAfter(boss, 'lance', 6, 1), 6);
   assert.equal(mateOf(boss, 'lance'), null);
   assert.ok(!warned(boss, wing[0]));
+});
+
+test('the time an attack on a wingman took in your place is made up from the rests after yours', () => {
+  const sim = onMate(), { boss, player } = sim;
+  const rest = (time) => { const s = restAfter(boss, 'lance', 6, time); spend(boss, 'lance'); return s; };
+  holdMark(boss, 'lance', 0);
+  assert.equal(rest(4), GAP); // it took 4 s, and a rest of GAP
+  boss.ai.marks.lance.wing = false; // yours, and the next two
+  for (const left of [6 * (1 - MAKES_UP), 6 - (4 + GAP - 6 * MAKES_UP), 6]) {
+    assert.equal(markFor(boss, sim, 'lance', { seen: true, may: within(500) }), player);
+    assert.ok(Math.abs(rest(4) - left) < 1e-9, `${left}`);
+    boss.ai.marks.lance.wing = false;
+  }
 });
 
 test('an attack given up because a wingman got away is yours next', () => {
@@ -85,13 +101,16 @@ test('an attack given up because a wingman got away is yours next', () => {
   wing[0].flight.position.set(900, 0, 0);
   assert.equal(ask(true), null);
   wing[0].flight.position.set(100, 0, 0);
-  assert.equal(ask(false), player);
+  spend(boss, 'lance');
+  assert.equal(ask(false), player, 'spent or not');
+  spend(boss, 'lance');
+  assert.ok(attacks(sim, 200) > 20, 'and then as ever');
 });
 
 test('one that goes for a wingman with you out of its reach spares you nothing, so nothing comes sooner', () => {
   const sim = scene({ you: 900 });
   assert.equal(markFor(sim.boss, sim, 'lance', { seen: true, may: within(500) }), sim.wing[0]);
-  assert.equal(restAfter(sim.boss, 'lance', 6, 1), 6);
+  assert.equal(restAfter(sim.boss, 'lance', 6, 0), 6);
 });
 
 test('those it leaves alone: your capital\'s allies, a mimic lying shut, one still arriving, one on another side, one hidden', () => {
@@ -162,28 +181,53 @@ test('alone, no boss chooses, draws or marks anything', () => {
 
 const WARNINGS = new Set(['gunsLaid', 'beamCharge', 'railCharge', 'railLock', 'lungeTell', 'leviathanCharge', 'spewGather']);
 
-test('with a squadron every boss fires at it as well as at you, and a warning says whose it is', () => {
+test('with a squadron every boss goes for it as well as for you, and a warning says whose it is', () => {
+  const said = { yours: 0, theirs: 0 };
+  let dodged = 0;
   for (const boss of BOSSES) {
-    let yours = 0, theirs = 0, hurt = 0;
-    for (const seed of [1, 2]) {
-      const r = flyBoss({ boss, hands: 'average', seconds: 60, seed, number: 8, wing: 3, mates: 3, watch(sim, events) {
+    let yours = 0, theirs = 0;
+    for (const seed of [1, 2, 3]) {
+      flyBoss({ boss, hands: 'average', seconds: 60, seed, number: 8, wing: 3, mates: 3, watch(sim, events) {
         for (const e of sim.enemies) {
           if (sim.boss && e.mount?.host === sim.boss && e.role === 'turret' && e.alive) e.ai.quarry ? theirs++ : yours++;
-          for (const m of Object.values(e.ai?.marks ?? {})) if (m.held) m.on ? theirs++ : yours++;
+          for (const m of Object.values(e.ai?.marks ?? {})) m.on ? theirs++ : yours++;
+          for (const w of sim.wing) if (warned(e, w) && w.flying?.dodge?.by === e.id && w.flying.dodge.left > 0) dodged++;
         }
         for (const ev of events) {
           if (!WARNINGS.has(ev.type)) continue;
+          said[ev.mate ? 'theirs' : 'yours']++;
           if (ev.mate) assert.ok(sim.wing.some((w) => w.id === ev.mate), `${ev.type} names a wingman`);
           const { centre } = messageFor(ev, sim) ?? {};
           if (ev.mate) assert.ok(!centre, `${ev.type} for a wingman puts nothing in your way`);
           else if (['beamCharge', 'railCharge', 'leviathanCharge'].includes(ev.type)) assert.ok(centre, `${ev.type} for you is told`);
         }
       } });
-      hurt += r.hurt;
     }
-    if (boss !== 'leviathan') assert.ok(hurt > 0, `${boss} hurts the squadron`);
-    if (yours + theirs > 0) assert.ok(yours > 0, `${boss} never leaves you out (${yours} to ${theirs})`);
+    assert.ok(theirs > 0 && yours > 0, `${boss}: ${yours} yours, ${theirs} theirs`);
   }
+  assert.ok(said.yours > 0 && said.theirs > 0, `warnings: ${said.yours} yours, ${said.theirs} theirs`);
+  assert.ok(dodged > 0, 'they jink from what is lit for them');
+});
+
+test('a Dreadnought\'s broadside is for one ship from its warning on, and each has its whole warning', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const was = {};
+    flyBoss({ boss: 'dreadnought', hands: 'average', seconds: 90, seed, number: 8, wing: 3, mates: 3, watch(sim) {
+      if (!sim.boss?.alive) return;
+      for (const [side, b] of Object.entries(sim.boss.ai.broadsides)) {
+        const now = { from: b.from, on: sim.boss.ai.marks?.[side]?.on ?? null }, then = was[side];
+        if (now.from < Infinity && now.from === then?.from) assert.equal(now.on, then.on, `${side} at ${sim.time}`);
+        if (now.from < Infinity && now.from !== then?.from) assert.ok(now.from - sim.time > WARN - 2 * DT);
+        was[side] = now;
+      }
+    } });
+  }
+});
+
+test('a beam or a charge at a wingman is no danger of yours at the screen\'s edge', () => {
+  const [w] = scene().wing, at = (role, ai, attack) => [null, w].map((on) => dangerous({ role, ai: { mode: 'x', ...ai, marks: { [attack]: { on, held: true } } } }));
+  assert.deepEqual(at('prism', { beam: { mode: 'charge' } }, 'lance'), [true, false]);
+  assert.deepEqual(at('leviathan', { mode: 'charge' }, 'strike'), [true, false]);
 });
 
 test('a Dreadnought\'s broadside warns only the one it is laid on', () => {
@@ -198,26 +242,70 @@ test('a Dreadnought\'s broadside warns only the one it is laid on', () => {
 /** A squadron sector whose one wingman left is held `at` off the boss, the rest gone, and you far away. */
 function oneMate(boss) {
   const sim = bossSim({ boss, number: 8, wing: 3, mates: 3, seed: 1 });
+  landed(sim.boss);
+  sim.step(DT, controls(sim));
   sim.wing.splice(1);
   sim.player.flight.position.copy(sim.boss.flight.position).add(new Vector3(0, 900, 0));
   return { sim, w: sim.wing[0], b: sim.boss };
 }
 const health = (s) => s.dmg.hull + s.dmg.shield;
 
-test('a rail shot and a blade hurt a wingman in their way', () => {
+test('a rail shot and a blade hurt a wingman in their way, and the blade flies on to you', () => {
   const { sim, w, b } = oneMate('ironmaw');
-  const from = w.flight.position.clone().add(new Vector3(100, 0, 0));
-  const had = health(w);
+  const from = w.flight.position.clone().add(new Vector3(100, 0, 0)), had = health(w);
   sim.fireRail(b, from, new Vector3(-1, 0, 0), { reach: 300, width: 5, damage: 20 });
   const railed = health(w);
   assert.ok(railed < had);
   sim.act(Object.assign(b.parts.find((p) => p.role === 'saw'), { alive: true }), 'throw');
   let blade = null;
   sim.ordnance.forEachActive((o) => { if (o.kind === 'blade') blade = o; });
-  blade.pos.copy(w.flight.position); // the step it reaches them
-  sim.step(DT, controls(sim));
-  assert.ok(sim.drainEvents().some((e) => e.type === 'bladeHit'));
+  for (let i = 0; i < 3; i++) {
+    blade.pos.copy(w.flight.position); // the step it reaches them
+    sim.step(DT, controls(sim));
+  }
   assert.ok(health(w) < railed);
+  assert.deepEqual([...blade.struck], [w], 'struck once');
+  assert.ok(blade.damage > 0, 'and it can still strike you');
+});
+
+test('flung debris strikes a wingman in its way, and breaks on the one it was flung at', () => {
+  for (const meant of [true, false]) {
+    const { sim, w } = oneMate('maelstrom'), p = sim.debris.pieces.find((x) => x.alive), had = health(w);
+    Object.assign(p, { mode: 'flung', life: 5, mark: meant ? w : null });
+    p.pos.copy(w.flight.position);
+    p.vel.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    assert.ok(health(w) < had);
+    assert.equal(p.alive, !meant);
+  }
+});
+
+test('an acid stream and a lunge strike a wingman in their way', () => {
+  const acid = oneMate('ovarch');
+  let had = health(acid.w);
+  acid.sim.act(acid.b, 'spray');
+  acid.b.ai.stream = ACID_STREAM.time;
+  for (let i = 0; i < 30; i++) {
+    acid.w.flight.position.copy(acid.b.ai.line).multiplyScalar(80).add(gunPoint(acid.b, 0, new Vector3()));
+    acid.sim.step(DT, controls(acid.sim));
+  }
+  assert.ok(health(acid.w) < had, 'burned');
+  const { sim, w, b } = oneMate('leviathan');
+  had = health(w);
+  Object.assign(b.ai, { mode: 'lunge', timer: 0.5, run: 200 });
+  b.ai.line.set(0, 0, -1);
+  w.flight.position.copy(b.flight.position).add(new Vector3(0, 0, -b.radius - 5));
+  sim.step(DT, controls(sim));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'leviathanBite'));
+  assert.ok(health(w) < had);
+});
+
+test('the harm a boss remembers is what each of you did to it', () => {
+  let most = [0, 0];
+  flyBoss({ boss: 'carrier', hands: 'average', seconds: 40, seed: 2, number: 8, wing: 3, mates: 3, watch(sim) {
+    if (sim.boss) most = [sim.player, sim.wing.at(0)].map((s, i) => Math.max(most[i], s ? harmShare(sim.boss, s.id, sim.time) : 0));
+  } });
+  assert.ok(most[0] > 0 && most[1] > 0, String(most));
 });
 
 test('left to its squadron by a pilot who only sits far off, a boss is still there at the end', () => {

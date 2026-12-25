@@ -84,7 +84,6 @@ export function gunWarning(part, time) {
 
 /** Whether Dreadnought `ship`'s guns are warning the player at `time`: a side laid on them, not on a wingman (see bossquarry.js), its first shell not yet away. */
 export const broadsideWarns = (ship, time) => ['right', 'left'].some((side) => { const { from } = ship.ai.broadsides[side]; return time >= from - WARN && time < from && !mateOf(ship, side); });
-export const broadsideMate = (ship, time) => (broadsideWarns(ship, time) ? null : ['right', 'left'].filter((side) => sideWarns(ship, side, time)).map((side) => mateOf(ship, side))[0] ?? null);
 
 /** One `side`'s guns a step on (see the top of this file), with `standing` those of them that stand, at the player or a wingman (see bossquarry.js); whether they start to warn their mark. */
 function stepBroadside(side, ship, sim, dt, standing, { attackAim, readTurn, visible }) {
@@ -98,12 +97,13 @@ function stepBroadside(side, ship, sim, dt, standing, { attackAim, readTurn, vis
   b.rest = Math.max(0, b.rest - dt);
   if (time > b.from + LAST) {
     Object.assign(b, { from: Infinity, locked: false });
-    b.rest = restAfter(ship, side, b.rest);
+    b.rest = restAfter(ship, side, b.rest, time);
     spend(ship, side);
+    if (on) return false; // the next takes a mark of its own first
   }
   if (b.locked) return false;
   if (!mark) {
-    if (b.from < Infinity) b.rest = restAfter(ship, side, b.rest); // given up on a wingman: not at your expense
+    if (b.from < Infinity && on) b.rest = restAfter(ship, side, b.rest, time); // given up on a wingman: not at your expense
     b.from = Infinity;
     b.rest = Math.max(b.rest, AFRESH);
     return false;
@@ -160,7 +160,7 @@ function racksDue(ship, sim, dt, every, { visible }) {
   }
   ai.salvo -= dt;
   if (ai.salvo > 0) return false;
-  ai.salvo = restAfter(ship, 'racks', every, RACK_TELL); // the world sends them at their mark, and spends it
+  ai.salvo = restAfter(ship, 'racks', every, sim.time, RACK_TELL); // the world sends them at their mark, and spends it
   return true;
 }
 
@@ -181,7 +181,9 @@ export function dreadnought(ship, sim, dt, helm) {
   if (beam.mode !== 'idle') carryBeam(beam, emitter, from, helm.attackAim(ship, sim, 'lance').position);
   emitter.copy(from);
   const charging = beamOut(phase) && helm.lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase, helm);
-  if (charging || warns) return { ...c, act: charging ? 'charge' : 'warn' };
+  if (!Number.isFinite(phase.salvo)) spend(ship, 'racks'); // a salvo its last stage cut short
+  const tells = charging && !(warns && !ship.ai.warned && mateOf(ship, 'lance')); // a warning of yours is never lost to a wingman's
+  if (charging || warns) return { ...c, act: tells ? 'charge' : 'warn' };
   return Number.isFinite(phase.salvo) && racksDue(ship, sim, dt, phase.salvo, helm) ? { ...c, act: 'launch' } : c;
 }
 

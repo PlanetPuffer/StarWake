@@ -7362,7 +7362,11 @@ export function createSim({
       split.timer = Math.max(0, split.timer - dt);
       if (split.timer > 0) return;
       split.fusing = true;
-      for (const s of shards) if (s.ai.beam) cancelBeam(s.ai.beam, Infinity);
+      for (const s of shards) {
+        if (!s.ai.beam) continue;
+        cancelBeam(s.ai.beam, Infinity);
+        spend(s, 'lance');
+      }
       emit({ type: 'shardsFusing', role: boss.role, pos: f.position.clone() });
     } else if (fuseReady(split, shards, rule.meet)) fuseBoss(boss, rule, shards);
   }
@@ -7377,7 +7381,10 @@ export function createSim({
   function shatterBoss(boss, rule) {
     const f = boss.flight, d = boss.dmg, stats = ROLE_STATS[rule.into], looks = createRng(boss.look).fork('shards');
     for (const p of boss.parts) if (p.alive) destroy(p, null);
-    if (boss.ai.beam) cancelBeam(boss.ai.beam, 0); // whole again, it lances at once
+    if (boss.ai.beam) {
+      cancelBeam(boss.ai.beam, 0); // whole again, it lances at once
+      spend(boss, 'lance');
+    }
     const shards = shardSpots(rule.count, rule.spread).map((spot, k) => {
       const out = spot.applyQuaternion(f.quaternion).normalize();
       const at = out.clone().multiplyScalar(rule.spread * boss.radius).add(f.position);
@@ -7591,12 +7598,10 @@ export function createSim({
     emit({ type: 'beam', from: _from.clone(), to: _to.clone(), owner: 'enemy' });
   }
 
-  /** The wingmen a boss's line of fire from `from` to `to`, `width` wide, is on, whomever it was meant for: a list of its own, for a beam, a rail shot, a stream. */
-  function wingOnLine(from, to, width) {
-    return sim.wing.filter((w) => mayStrike(w) && segmentSphereHit(from, to, w.flight.position, shotRadius(w) * HIT_SCALE + width) !== null);
-  }
   /** Wingman `w` flies with you, here: what a boss does to you it may do to them. */
   const mayStrike = (w) => w.alive && !arriving(w) && w.side === player.side;
+  /** A boss's line of fire from `from` to `to`, `width` wide, is on wingman `w`, whomever it was meant for: a beam, a rail shot, a stream. */
+  const onLine = (w, from, to, width) => mayStrike(w) && segmentSphereHit(from, to, w.flight.position, shotRadius(w) * HIT_SCALE + width) !== null;
 
   /**
    * A ship's beam (`ai.beam`, see beam.js) while it charges or sweeps: each beam of its fan from its emitter along its
@@ -7611,8 +7616,8 @@ export function createSim({
       beam.reach[i] = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : spec.range;
       if (beam.mode !== 'sweep') continue;
       _to.copy(beam.aims[i]).multiplyScalar(beam.reach[i]).add(_from);
-      for (const w of wingOnLine(_from, _to, spec.width)) {
-        if (beam.mates.has(w.id)) continue;
+      for (const w of sim.wing) {
+        if (beam.mates.has(w.id) || !onLine(w, _from, _to, spec.width)) continue;
         beam.mates.add(w.id);
         hurt(w, spec.damage * damageScale(ship), w.flight.position.clone(), beam.aims[i].clone().negate(), null, null, ship.id);
       }
@@ -7640,7 +7645,8 @@ export function createSim({
         hurt(player, spec.damage * damageScale(ship), _w.copy(from).lerp(_to, t), dir.clone().negate(), null, null, ship.id);
       }
     }
-    for (const w of wingOnLine(from, _to, spec.width)) {
+    for (const w of sim.wing) {
+      if (!onLine(w, from, _to, spec.width)) continue;
       w.flight.velocity.addScaledVector(dir, RAIL_SHOVE);
       hurt(w, spec.damage * damageScale(ship), w.flight.position.clone(), dir.clone().negate(), null, null, ship.id);
     }
@@ -7694,34 +7700,39 @@ export function createSim({
     const vel = _dir.copy(line).multiplyScalar(Math.cos(spec.bend)).addScaledVector(side, Math.sin(spec.bend)).multiplyScalar(spec.speed);
     const thrown = sim.ordnance.spawn({
       kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * damageScale(ship), fuse: spec.radius, life: (spec.reach / spec.speed) * BLADE_LIVES,
-      turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
+      struck: new Set(), turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
     });
     if (thrown) emit({ type: 'bladeThrow', id: ship.id, pos: from.clone(), dir: vel.clone().normalize() });
   }
 
-  /** The first of you and your wing that a boss's piece or blade, `radius` round, meets on its way from `p0` to `p1`: `{ ship, t }`, or null. */
-  function firstMet(p0, p1, radius) {
-    let met = null;
-    const meet = (s) => {
-      const t = shipHit(s, p0, p1, radius, HIT_SCALE);
-      if (t !== null && (!met || t < met.t)) met = { ship: s, t };
-    };
-    if (player.alive) meet(player);
-    for (const w of sim.wing) if (mayStrike(w)) meet(w);
-    return met;
+  /** A boss's piece or blade, `radius` round, goes from `p0` to `p1` through each wingman it meets, hurting them `damage` once (`struck`: those it has met): it was not stopped by them on its way to you. Whether `mark` was one. */
+  function throughWing(struck, p0, p1, radius, damage, source, mark = null) {
+    let hit = false;
+    for (const w of sim.wing) {
+      if (!mayStrike(w) || struck.has(w)) continue;
+      const t = shipHit(w, p0, p1, radius, HIT_SCALE);
+      if (t === null) continue;
+      struck.add(w);
+      hit ||= w === mark;
+      hurt(w, damage, p0.clone().lerp(p1, t), p0.clone().sub(w.flight.position).normalize(), null, null, source);
+    }
+    return hit;
   }
 
   /**
-   * A blade a step on (see throwBlade): one that passes within its fuse (its radius) of the player or a wingman hurts them its
-   * damage, once a throw; one on its way back that reaches its thrower (within its radius) is caught. Nothing stops it.
+   * A blade a step on (see throwBlade): one that passes within its fuse (its radius) of the player hurts them its damage, once
+   * a throw, and each wingman on the way until then; one on its way back that reaches its thrower (within its radius) is caught. Nothing stops it.
    */
   function flyBlade(o) {
-    const struck = o.damage > 0 ? firstMet(o.prev, o.pos, o.fuse) : null;
-    if (struck) {
-      const { ship: s, t } = struck, at = o.prev.clone().lerp(o.pos, t);
-      emit({ type: 'bladeHit', id: o.source, pos: at.clone() });
-      hurt(s, o.damage, at, o.prev.clone().sub(s.flight.position).normalize(), null, null, o.source);
-      o.damage = 0; // spent
+    if (o.damage > 0) throughWing(o.struck, o.prev, o.pos, o.fuse, o.damage, o.source);
+    if (o.damage > 0 && player.alive) {
+      const t = shipHit(player, o.prev, o.pos, o.fuse, HIT_SCALE);
+      if (t !== null) {
+        const at = o.prev.clone().lerp(o.pos, t);
+        emit({ type: 'bladeHit', id: o.source, pos: at.clone() });
+        hurt(player, o.damage, at, o.prev.clone().sub(player.flight.position).normalize(), null, null, o.source);
+        o.damage = 0; // spent
+      }
     }
     const home = o.target;
     if (o.out > 0 || !home) return;
@@ -7927,7 +7938,8 @@ export function createSim({
     ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : S.reach;
     _to.copy(ai.line).multiplyScalar(ai.reach).add(_from);
     emit({ type: 'acidStream', id: ship.id, pos: _from.clone(), dir: ai.line.clone(), reach: ai.reach });
-    for (const w of wingOnLine(_from, _to, S.width)) { // a wingman's own bite (see ovarch.js streamBite), struck as they are first met
+    for (const w of sim.wing) { // a wingman's own bite (see ovarch.js streamBite), struck as they are first met
+      if (!onLine(w, _from, _to, S.width)) continue;
       const met = ai.mates.get(w.id), theirs = met ?? { dealt: 0 }, bite = streamBite(theirs, dt, S) * damageScale(ship);
       if (!met) ai.mates.set(w.id, theirs);
       if (bite > 0) hurt(w, bite, met ? null : w.flight.position.clone(), ai.line.clone().negate(), null, null, ship.id);
@@ -8742,16 +8754,21 @@ export function createSim({
   }
 
   /**
-   * A flung piece that reaches the player or a wingman strikes them for its spec's damage (times the damage scale) and breaks; one
-   * meeting a rock, a hulk, another host's piece or a body breaks there (it never meets its own hold's, leaving
+   * A flung piece that reaches the player, or the wingman it was flung at, strikes them for its spec's damage (times the
+   * damage scale) and breaks; it strikes any other wingman and flies on. One meeting a rock, a hulk, another host's piece or a body breaks there (it never meets its own hold's, leaving
    * through them), and one whose life is spent breaks where it is.
    */
   function flyPiece(p) {
     if (p.life <= 0) return breakPiece(p);
-    const { host, spec } = p.hold, met = firstMet(p.prev, p.pos, p.radius);
-    if (met) {
-      const at = p.prev.clone().lerp(p.pos, met.t);
-      hurt(met.ship, spec.damage * damageScale(host), at, p.prev.clone().sub(met.ship.flight.position).normalize(), null, null, host.id);
+    const { host, spec } = p.hold, damage = spec.damage * damageScale(host);
+    if (throughWing(p.struck, p.prev, p.pos, p.radius, damage, host.id, p.mark)) {
+      emit({ type: 'debrisStrike', id: host.id, pos: p.pos.clone() });
+      return breakPiece(p);
+    }
+    const t = player.alive ? shipHit(player, p.prev, p.pos, p.radius, HIT_SCALE) : null;
+    if (t !== null) {
+      const at = p.prev.clone().lerp(p.pos, t);
+      hurt(player, damage, at, p.prev.clone().sub(player.flight.position).normalize(), null, null, host.id);
       emit({ type: 'debrisStrike', id: host.id, pos: at });
       return breakPiece(p);
     }
