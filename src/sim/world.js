@@ -1193,7 +1193,6 @@ export function createSim({
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
-    bossComing: sector?.boss ?? null, // the role of the boss the sector ends on, for the view to make its hull ahead
     boss: null,         // the live boss, while one flies
     // Your side's capital as your wing's berth, in a squadron sector (see standYourCapital) and in a fleet battle (see
     // berthAt): `{ cap, fleet (a battle's, else null), cover (its turrets, each `{ pos, up, wait }` in its frame), stowed

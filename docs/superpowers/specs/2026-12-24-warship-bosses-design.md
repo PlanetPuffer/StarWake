@@ -495,8 +495,8 @@ dodges half of it wins with less trouble than before. `BOSS_PHASES`' `rest` in t
 As first built it cost 9.0 whole and 10.5 burning. Almost all of that was the shader's loop over the wounds near a pixel, paid by a sound hull too; written out one by one, the same
 picture costs next to nothing, and the Arsenal's near view went from 8.3 to 5.9.
 
-**The jump**: its hull is made in slices behind it. In five jumps to a Dreadnought in each of two qualities, no frame was lost after the first of a session, which now and then has one 33 ms frame a second or two after you arrive. What it breaks
-into is made in the same slices, so its death sorts nothing out.
+**Its coming**: its shape is built in the kit's queue as the other kit bosses' are, from the moment it is said to be on its way (`wantBoss`'s moment, 4 s ahead), what it breaks into with it, and is
+drawn once very small before it is met. At sector 1 and then 8, in two sessions, no frame came late between the warning and three seconds after it arrived, and its death sorts nothing out.
 
 **Left**: the roll (PR 7); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
 

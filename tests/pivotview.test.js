@@ -17,7 +17,8 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { buildShipMesh, shipGeometries } = await import('../src/render/ships.js');
 const { recoil, RECOIL_IN, RECOIL_OUT } = await import('../src/render/actors.js');
 
-const ROLES = PIVOT_ROLES.filter((role) => role !== 'gunboat' && role !== 'frigate'); // the kit's: raiderlooks.test.js
+const KIT = ['gunboat', 'frigate', 'ringfort', 'ironmaw']; // raiderlooks.test.js, bosslooks.test.js
+const ROLES = PIVOT_ROLES.filter((role) => !KIT.includes(role));
 
 /** A ship of `role` at rest at the origin, its mounts turned at random within their limits; and its mesh. */
 function posed(role, seed) {

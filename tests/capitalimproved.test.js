@@ -1,5 +1,5 @@
 // What an improved part of your capital does in a sector (see docs/superpowers/specs/2026-12-23-capital-tab-design.md, §4):
-// its crews are quick from the start, a battle takes a fourth order and none is dearer than the first, its ward has every
+// its crews are quick from the start, a battle takes a third order and none is dearer than the first, its ward has every
 // mate shot down where it flies, and repair and rearm aboard cost half; and none of it while its part is broken.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,20 +37,21 @@ test('bays improved: a ship taken aboard is ready in 4 s from the start, landing
   assert.equal(squadron({ broken: ['bays'], levels: { bays: 2 } }).homeStatus().hurried, false, 'broken, they are as they were');
 });
 
-test("improved twice, a battle takes a fourth order, and every order anywhere is at the first one's price", () => {
-  const all = ['bombers', 'elite', 'fighters'], hires = toHire('compact', ['regular']);
+test("improved twice, a battle takes a third order, and every order anywhere is at the first one's price", () => {
+  const hires = toHire('compact', ['regular']);
   const whole = battle({ rank: 3, hires }), sim = battle({ rank: 3, hires, levels: { bays: 2 } });
-  for (const s of [whole, sim]) {
+  for (const [s, most] of [[whole, 2], [sim, 3]]) {
     land(s);
-    const first = all.map((id) => orderPrice(s, id));
-    for (const [i, id] of all.entries()) {
+    const all = ['bombers', 'elite', 'fighters'], first = all.map((id) => orderPrice(s, id));
+    for (const [i, id] of all.slice(0, most).entries()) {
       assert.equal(orderPrice(s, id) > first[i], s === whole && i > 0, `${id}, order ${i + 1}`);
       assert.ok(send(s, id));
     }
   }
-  assert.equal(status(whole, 'pilot').reason, 'limit');
-  assert.equal(status(sim, 'pilot').reason, null);
-  assert.ok(send(sim, 'pilot', 'with', hires[0].id));
+  assert.equal(status(whole, 'fighters').reason, 'limit');
+  assert.equal(status(sim, 'pilot').reason, 'limit', 'and no fourth');
+  const [r, progress] = bank(sim);
+  assert.equal(bayModel(r, sim, progress).send.pilots[0].price, 'Three sent');
   const sector = squadron({ wing: 0, rank: 3, levels: { bays: 2 } }), price = (land(sector), orderPrice(sector, 'fighters'));
   assert.ok(send(sector, 'elite'));
   assert.equal(orderPrice(sector, 'fighters'), price, 'in a squadron sector too');

@@ -133,7 +133,7 @@ add('capital sector', (k, seed) => k.bench.capitalSector({ seed }));
 add('capital exchange', (k, seed) => k.bench.capitalExchange({ seed, breakUp: true }));
 add('fleet battle', (k, seed) => k.bench.fleetBattle({ seed }));
 add('fleet battle, everything bought', (k, seed) => { // as tests/fleetperf.test.js times it
-  const sim = k.bench.fleetBattle({ seed, ship: k.battlekit.flying('compact', 3) });
+  const sim = k.bench.fleetBattle({ seed, ship: k.battlekit.flying('compact', 3), levels: { bays: 2 } });
   k.pilots.sendOrders(sim, ['elite', 'fighters', 'bombers'], 'attack');
   return sim;
 });
@@ -143,7 +143,7 @@ for (const side of ['compact', 'hegemony']) add(`your squadron ${side}`, (k, see
 
 // Ships sent out from your capital's bay (bayorders.js), in a squadron defence and a fleet battle, and the fight after.
 for (const side of ['compact', 'hegemony']) {
-  for (const buys of [['fighters', 'elite'], ['pilot', 'fighters'], ['elite', 'bombers', 'pilot']]) {
+  for (const buys of [['fighters', 'elite'], ['pilot', 'fighters'], ['bombers', 'pilot']]) {
     const battle = buys.includes('bombers');
     add(`bay orders ${side} ${buys.join(' ')}`, (k, seed) => {
       const hires = k.bay.toHire(side, ['regular']);

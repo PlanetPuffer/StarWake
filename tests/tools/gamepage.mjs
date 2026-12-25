@@ -103,9 +103,9 @@ const FELL_FORE = `{ const s = sw.sim, cap = s.capitals[0];
       }
       if (due().length || !cap.fallen.has(0)) throw new Error('section 0 did not fall'); }`;
 
-/** Page code: the ovarch arrived and faced from `far` off its flank, its escort as it comes. */
-const OVARCH = (far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
-    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -600)), 'ovarch');
+/** Page code: boss `role` arrived and faced from `far` off its flank, its escort as it comes. */
+const BOSS = (role, far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -600)), '${role}');
     sw.advance(6);
     ${FACE(`boss.flight.position.clone().add(new V(${far}, ${far} * 0.15, 0).applyQuaternion(boss.flight.quaternion))`, 'boss.flight.position')} }`);
 
@@ -194,6 +194,7 @@ export const SCENES = {
     }`,
   raiders: RAIDERS(1),
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
+  beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
   oddfar: RAIDERS(4, ODD),
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
@@ -312,9 +313,12 @@ export const SCENES = {
   shipshurt: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { hull: 0.08 }), // the same, all nearly gone: torn, burning and smoking
   shipsfar: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { far: 2.6 }), // the same, about as far off as they take their far version (playership.js FAR_UNDER)
   boost: SPACE('belt', 1, `{ const s = sw.sim, f = s.player.flight; f.throttle = 1; for (let k = 0; k < 60; k++) { f.boost = s.playerParams.boostMax; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); sw.advance(1 / 60); } if (!f.boosting) throw new Error('not boosting'); }`), // the Wayfarer's flame at its longest, the widest of any
-  ovarch: OVARCH(290),
-  ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
-  ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
+  ovarch: BOSS('ovarch', 290),
+  ringfort: BOSS('ringfort', 200),
+  ironmaw: BOSS('ironmaw', 260),
+  leviathan: BOSS('leviathan', 130),
+  ovarchnear: BOSS('ovarch', 130), // close by: its sac's see-through skin at its largest on screen
+  ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;
     boss.stun = 100;
     boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };

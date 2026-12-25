@@ -1050,7 +1050,7 @@ function hangarDesign(r) {
 const DEG = Math.PI / 180;
 // Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
-const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8], lit: true }); // its pitch from its droop, its kick from its drum
+const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8] }); // its pitch from its droop, its kick from its drum
 const HULL_FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5] }); // a carrier's, stood out of its hull's corners: a quarter of the sky and more each, all of it between them
 const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
@@ -2620,7 +2620,7 @@ export const designsOf = (role) => DESIGNS[role];
 
 // ---------- the Ironmaw: a mining engine with a railgun on its back ----------
 
-const RAIL_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [0.8, 0.6], kick: 0.4, lit: true }); // all the way round, up to overhead
+const RAIL_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [0.8, 0.6], kick: 0.4 }); // all the way round, up to overhead
 const BANKS_AT = [7, 4, 1];        // its capacitor banks: pairs across its spine at these z (it is 20 long), stern first…
 const BANK_OUT = 1.25;             // …this far out from its middle, on its back's top…
 const BANK_LEAN = 0.5;             // …leaning out by this much of their up (their normal's x to y)

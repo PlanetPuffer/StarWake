@@ -2,16 +2,17 @@
 // (warship.js), its parts only places on it. What the sim's parts do shows on its fittings: a gun aims, its lamps light
 // before its side fires, a rack's lids open, the beam's coils light; a part that is lost burns, a slab and the prow fall
 // away, its hull opens as it is worn down, and dying it breaks where the sim has it break (sim/breakup.js). A hull takes
-// long to make, so it is made in slices from the jump into a sector that ends on one (`want`, `make`); one called before
-// it is ready is made at once.
+// long to make, so it is built as any kit boss's is, a slice at a time from the moment it is said to be on its way
+// (kitbuild.js); then it stands ready, on the graphics card too, before it is met.
 import * as THREE from 'three';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
-import { HARD_GLOW, SEAL_GLOW } from './ships.js';
-import { createWarship, makeShapes, shapeMade, wantShape } from './warship.js';
+import { peek, want } from './kitbuild.js';
+import { HARD_GLOW, SEAL_GLOW } from './tells.js';
+import { createWarship } from './warship.js';
 
 /** Each warship boss's designs by form, and its holder's paints. */
 const WARSHIPS = { dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS } };
@@ -98,23 +99,20 @@ export function createWarshipViews(group) {
 
   return {
     fires, most: MOST_FIRES,
-    /** The hull boss `role` of `side` comes in at `curve` is to be made, and kept ready; nothing for a boss that is no warship. */
+    /** The hull boss `role` of `side` comes in at `curve` is to be built, and to stand ready; nothing for a boss that is no warship. */
     want(role, curve, side) {
       if (!WARSHIPS[role]) return;
       const design = designOf(role, bossForm(role, curve).fit);
-      wantShape(design);
+      want({ warship: design }, true);
       spare = { role, design, side, ship: null, shown: 0 };
     },
-    /** Get on with the hulls wanted for about `ms`; whether there is more to do. */
-    make(ms) {
-      const more = makeShapes(ms);
-      if (spare && !spare.ship && shapeMade(spare.design)) {
-        spare.ship = build(spare.role, spare.design, spare.side);
-        spare.ship.object.scale.setScalar(TINY);
-        spare.ship.hull.frustumCulled = spare.ship.flame.frustumCulled = false;
-        group.add(spare.ship.object);
-      }
-      return more;
+    /** The hull that is coming, once its shape is built (kitbuild.js), stands ready. */
+    ready() {
+      if (!spare || spare.ship || !peek({ warship: spare.design }, true)) return;
+      spare.ship = build(spare.role, spare.design, spare.side);
+      spare.ship.object.scale.setScalar(TINY);
+      spare.ship.hull.frustumCulled = spare.ship.flame.frustumCulled = false;
+      group.add(spare.ship.object);
     },
     /** Warship `ship`, come into the sector: what stands for it in the scene, as a drawn ship does. */
     add(ship) {

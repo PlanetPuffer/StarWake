@@ -4,14 +4,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ARSENAL } from '../src/gen/warships/arsenal.js';
-import { DIALS, SITES, bakeNear, createWarship, shapeOf } from '../src/render/warship.js';
+import { get } from '../src/render/kitbuild.js';
+import { createWarship } from '../src/render/warship.js';
+import { DIALS, SITES, bakeNear } from '../src/render/warshipshape.js';
 import { WHEN } from '../src/gen/warships/fittings.js';
 import { PARTS, createKit } from '../src/gen/shipkit/kit.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
 
 const count = (kind) => ARSENAL.fittings.filter((f) => f.kind === kind).length;
-const { geometry, acts } = shapeOf(ARSENAL), { position } = geometry.attributes;
+const { geometry, acts } = get({ warship: ARSENAL }, true), { position } = geometry.attributes;
 const point = (v) => new THREE.Vector3().fromBufferAttribute(position, v).multiplyScalar(ARSENAL.unit);
 /** The corners of fitting `name`'s pieces that are there `when` (1 while it stands, 2 once gone), in the world's units. */
 const corners = (name, when) => {
@@ -89,7 +91,7 @@ test('so does one long deck with more wounds along it than a triangle can show',
 
 test('there is room in the shader for all it is fitted with', () => {
   assert.ok(ARSENAL.fittings.length <= DIALS && ARSENAL.fittings.length + ARSENAL.scars.length <= SITES);
-  assert.ok(shapeOf(ARSENAL).parts.length <= PARTS);
+  assert.ok(get({ warship: ARSENAL }, true).parts.length <= PARTS);
 });
 
 test('a warship is two draws, under 38,000 triangles, and ships alike share one shape', () => {

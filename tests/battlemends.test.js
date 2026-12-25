@@ -1,24 +1,24 @@
-// The battle band with repairs bought too (the fleet war design, §9.1): every ship your capital sells and three repairs to
-// it, nobody flying, wins no battle by itself. The ships alone are in battleorders.test.js.
+// The battle band with repairs bought too (the fleet war design, §9.1): both orders a battle takes and three repairs to
+// your capital, nobody flying, wins no battle by itself. The ships alone are in battleorders.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
-// Three patches win by the most: nothing stops them (`fleetwar.mjs --buy all+fix-hull+fix-hull+fix-hull`).
-const BUY = ['elite', 'fighters', 'bombers', 'fix-hull', 'fix-hull', 'fix-hull'];
-const RANK = 3; // the rank that opens all three ships
+// Three patches win by the most: nothing stops them (`fleetwar.mjs --buy elite+bombers+fix-hull+fix-hull+fix-hull`).
+const BUY = ['elite', 'bombers', 'fix-hull', 'fix-hull', 'fix-hull'];
+const RANK = 3; // the rank that opens both
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}, ${r.mended} patches`;
 
 for (const way of ['attack', 'cover']) for (const side of ['compact', 'hegemony']) {
-  test(`every ship and three patches bought and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover (mean margin at most 0.25, every battle at least 5.5 minutes)`, (t) => {
+  test(`two orders and three patches bought and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover (mean margin at most 0.25, every battle at least 5.5 minutes)`, (t) => {
     const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy: BUY, way }));
     t.diagnostic(runs.map(said).join('; '));
     const margin = mean(runs.map((r) => r.margin));
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
-    for (const r of runs) assert.equal(r.away, 3, 'all three got out');
-    // Sold once something of yours is broken: all three then, and none where nothing breaks, as the Meridian while its
+    for (const r of runs) assert.equal(r.away, 2, 'both got out');
+    // Patches are sold once something of yours is broken: all three of them then, and none where nothing breaks, as the Meridian while its
     // Vigil burns the missiles fired at it. What patches can do is held flying for the Hegemony.
     for (const r of runs) assert.ok(r.mended === 3 || r.hurt.bay + r.hurt.engine + r.hurt.defence === 0, `${said(r)}, though something broke`);
     if (side === 'hegemony') assert.ok(mean(runs.map((r) => r.mended)) >= 2, 'patches bought');

@@ -22,7 +22,7 @@ test("a battle opens with a broken part's own at three quarters of their hull, t
   }
 });
 
-test('with its bays broken it sends one order fewer: two in a battle, one elsewhere, and says so', () => {
+test('with its bays broken it sends one order, in a battle and elsewhere, and says so', () => {
   const said = (sim, id) => {
     const model = bayModel(...[bank(sim)[0], sim, bank(sim)[1]]);
     return model.send.orders.find((o) => o.id === id);
@@ -30,8 +30,7 @@ test('with its bays broken it sends one order fewer: two in a battle, one elsewh
   const fight = battle({ rank: 3, broken: ['bays'] });
   land(fight);
   assert.ok(send(fight, 'bombers'));
-  assert.equal(status(fight, 'elite').reason, null);
-  assert.ok(send(fight, 'elite'));
+  assert.equal(status(fight, 'elite').reason, 'bays');
   assert.equal(status(fight, 'fighters').reason, 'bays');
   assert.deepEqual([said(fight, 'fighters').price, said(fight, 'fighters').disabled], ['Bays broken', true]);
   assert.equal(said(fight, 'bombers').price, 'Already sent');
