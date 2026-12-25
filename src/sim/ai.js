@@ -1906,8 +1906,7 @@ function strike(ship, sim) {
 /**
  * A ship's beam (`ai.beam`, see beam.js; its numbers BEAMS[role]), a step on, in `pattern` (a boss's phase): idle, it
  * rests; rested, it charges at its mark (you, seen, or a wingman: see bossquarry.js) inside its range of the emitter,
- * centred on them; charging and
- * sweeping, its arc's centre tracks where the enemies see that mark, from where it lay as its mouth moves (`ai.emitter`,
+ * centred on them; charging and sweeping, its arc's centre tracks where the enemies see that mark, from where it lay as its mouth moves (`ai.emitter`,
  * where that was: a long ship's swings far as it turns). True as a charge starts.
  */
 function lance(ship, sim, dt, pattern) {

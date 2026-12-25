@@ -60,7 +60,7 @@ test('the boss, its parts and a ground target keep their own look: no side mark'
   const part = boss.parts[0];
   assert.ok(part, 'the carrier has parts');
   assert.equal(markOf(part, sim), null);
-  const free = { ...part, mount: { host: boss, free: true } }; // a part flying free, or a split boss's shard
+  const free = { ...part, mount: { host: boss, free: true } }; // a part flying free, or one of a split boss's ships
   assert.equal(markOf(free, sim), null);
   const gun = { side: 'hegemony', grounded: true };
   assert.equal(markOf(gun, sim), null);
