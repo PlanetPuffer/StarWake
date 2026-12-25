@@ -242,7 +242,7 @@ function mortarTube(k) {
   loft(k, [S(-2.2, 0.8), S(-2.06, 0.86), S(-1.84, 0.86), S(-1.78, 0.66), S(-0.3, 0.7), S(-0.22, 0.8), S(0.2, 0.8), S(0.48, 0.44)], { paint: (b) => ['patch', 'patch', 'dark', 'body', 'dark', 'dark', 'body'][b], ends: [null, 'dark'] });
   for (const z of [-1.4, -0.86]) loft(k, [S(z, 0.75), S(z + 0.16, 0.76)], { paint: 'accent', ends: ['dark', 'dark'] });
   loft(k, [S(-2.2, 0.8), S(-2.2, 0.6), S(-1.0, 0.56)], { paint: (b) => (b ? 'soot' : 'patch'), ends: [null, null] });
-  loft(k, [S(-2.215, 0.71), S(-2.215, 0.59), S(-1.75, 0.57)], { paint: 'fire', ends: [null, null] }); // its lip and throat, that burn before a mine leaves
+  loft(k, [S(-2.215, 0.71), S(-2.215, 0.59), S(-1.75, 0.57)], { paint: 'fire', ends: [null, null] }); // its lip and throat, that burn as a mine leaves
   faces(k, [[[-0.56, -0.56, -1.5], [-0.56, 0.56, -1.5], [0.56, 0.56, -1.5], [0.56, -0.56, -1.5]]], 'soot');
   for (const x of [-0.42, 0.42]) { pipe(k, [x, 0.72, 0.1], [x, 0.7, -1.0], 0.13, { n: 7, paint: 'patch', ends: [true, true] }); pipe(k, [x, 0.7, -1.0], [x, 0.7, -1.8], 0.06, { n: 5, paint: 'metal', ends: [false, false] }); }
   for (const s of [1, -1]) solid(k, [s * 0.62, s * 0.7].map((x) => Array.from({ length: 6 }, (_, i) => { const a = (-150 + i * 30) * DEG; return [x, Math.sin(a) * 0.78, Math.cos(a) * 0.78]; })), { paint: 'metal', ends: ['metal', 'metal'] });
@@ -423,7 +423,7 @@ export const GROUND = Object.freeze({
         });
       }, towerFork, towerLens, [0, TOWER_TOP, 0], lifting(0), { at: [0, BEAM_AT, 0], size: [BEAM_SIZE, BEAM_SIZE, BEAM_SIZE] });
     } },
-  // Its tube stands as drawn, whatever the game's mount says of it (it never turns): it kicks back along itself.
+  // Its tube stands at one angle: its mount only turns it, and it kicks back along itself.
   mortar: { foot: 0.6, reach: 3.557, rest: 0, hinge: [0, MORTAR_Y, 0], guns: [[0, MORTAR_Y, -2.1]], draw: (k) => turret(k, mortarBase, mortarCradle, mortarTube, [0, MORTAR_Y, 0], lifting(0.4, MORTAR_REST)) },
   pointdef: { foot: 0.8, reach: 2.492, rest: 24 * DEG, hinge: [0, PD_Y, 0], guns: [[0, PD_Y + 0.08, -2.72]], draw: (k) => turret(k, pointBase, pointHead, pointGun, [0, PD_Y, 0], lifting(0.3)) },
   radar: { foot: 1.0, reach: 5.905, rest: 0, guns: [], draw: (k) => { radarBase(k); part(k, (s) => ({ turn: [0, s.turn ?? 0, 0] }), () => radarDish(k)); } },

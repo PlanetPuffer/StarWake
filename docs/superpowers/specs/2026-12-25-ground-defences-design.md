@@ -14,8 +14,8 @@ the whole model.
 | Flak, quad | four barrels on an open field carriage with legs | as the twin | 1128 |
 | Missile battery | three tubes on two arms over a turntable | lids open one after another and glow before a salvo; a small steady light at rest | 1260 |
 | Beam tower | a latticed mast and a lens held in three claws on a squared breech | five plates light up the mast as it charges, then the lens burns | 1150 |
-| Mine mortar | a fat ringed tube in a walled pit | turns, kicks, its mouth glows before a lob | 1142 |
-| Point defence | a sensor box and one thin gun on a post | turns and lifts; its eye brightens | 589 |
+| Mine mortar | a fat ringed tube in a walled pit | lays itself after you, kicks, its mouth flashes as a mine leaves | 1142 |
+| Point defence | a five-barrelled gun on three legs, a search panel behind it | turns and lifts; its eye brightens | 589 |
 | Radar | a dish on a mast over a cabin | the dish turns | 676 |
 | Shield generator, pylons | coils and a lit core between armoured claws | the core goes round; dark once destroyed | 1122 |
 | Shield generator, bowl | the same, low in a bowl | as above | 1044 |
@@ -31,7 +31,9 @@ the whole model.
   longer looks like a helmet from the front.
 - **Mortar** tube stands at a fixed angle: the game aims it by turning only.
 - **Battery** tubes follow the game's aim, which stops at 60 degrees.
-- **Hit shapes:** unchanged. Every body lies inside the sphere it had; thin barrel tips may stand outside it.
+- **Hit shapes:** spheres of the same size; every body lies inside, thin barrel tips may stand outside. Each model
+  stands on its own footing, so a centre sits up to half a unit higher or lower than it did (the pylon generator;
+  about 0.1 for the rest), where the old designs varied with their random mast heights.
 
 ## Built
 

@@ -101,3 +101,19 @@ test("a generator's core goes round, and a radar's dish where it is told", () =>
     assert.ok(moved(at, stood(mesh)) > 0, `${id}: still`);
   }
 });
+
+test('however it turns, lifts and opens, it is inside the sphere it is culled by', () => {
+  for (const [id, plan] of Object.entries(PLANS)) {
+    const mesh = build(id), object = hull(mesh), { center, radius } = object.geometry.boundingSphere;
+    const poses = plan.pivots ? plan.pivots[0].pitch.flatMap((pitch) => [0, 1.57, 3.14, 4.71].map((yaw) => [yaw, pitch])) : [null];
+    for (const glow of [0, 1]) for (const pose of poses) {
+      mesh.userData.setGlow(glow);
+      mesh.userData.fly(2, {});
+      if (pose) mesh.userData.setPivot(0, ...pose, 0);
+      else mesh.userData.setTurn(1.57);
+      const middle = center.clone().applyMatrix4(object.matrixWorld);
+      const far = Math.max(...stood(mesh).map((p) => p.distanceTo(middle))) / object.getWorldScale(new THREE.Vector3()).x;
+      assert.ok(far <= radius, `${id}: reaches ${(far / radius).toFixed(3)} of its sphere`);
+    }
+  }
+});

@@ -1451,7 +1451,6 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
 
-/** The weather held off the pictures: walls of dust and tornadoes put off the map, and no gust of snow while they are taken. */
 /** The ground defences stood in a row on open ground (window.__row, by name), everything else gone. */
 const DEFENCE_ROW = `(() => {
   const sim = starwake.sim;
@@ -1490,6 +1489,7 @@ const AT_DEFENCE = (name, { off = [60, 45, -150], from = [1.6, 1.1, -2.4], secon
   return e.plan.design + ' radius ' + e.radius.toFixed(1);
 })()`;
 
+/** The weather held off the pictures: walls of dust and tornadoes put off the map, and no gust of snow while they are taken. */
 const CALM = { call: `(() => { const h = starwake.sim.hazards; [...(h?.storms ?? []), ...(h?.spouts ?? [])].forEach((s, k) => { s.x = s.z = 9000 + k * 900; }); if (h?.gust) Object.assign(h.gust, { phase: 'idle', timer: 1e9 }); return 'ok'; })()` };
 const RUN_JS = (body) => ({ call: `(() => { ${body}; return 'ok'; })()` });
 
