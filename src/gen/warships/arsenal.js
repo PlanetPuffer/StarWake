@@ -1,8 +1,11 @@
 // The Arsenal (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md, shape A): a stolen navy missile ship, a roof with
 // engines behind it. One long slope runs down each flank from a narrow deck, and every slope is launch doors.
 // `ARSENAL` is its design, as render/warship.js builds it and as the sim may read it: its places and sizes are in the
-// world's units in its own frame, forward -z. `draw(k, rig)` draws it, in the ship kit's units.
-import { armour, bank, clutter, face, hatch, rocketBox, twinGun, windows } from './fittings.js';
+// world's units in its own frame, forward -z. `draw(k, rig)` draws it, in the ship kit's units, a section at a time. What the
+// sim flies is planned from the same places (`arsenalPlan`).
+import { part } from '../parts.js';
+import { armour, bank, bankCells, clutter, face, hash, hatch, rocketBox, twinGun, windows } from './fittings.js';
+import { TWIN } from './parts.js';
 
 export const UNIT = 8; // the world's units to one of the kit's
 const GABLE = [[0, 1], [0.34, 1], [1, -0.2], [1, -0.46], [0.5, -1], [0, -1]]; // a narrow deck, one long slope each side, a cut belt, a keel
@@ -34,29 +37,76 @@ const GUNS = [
   ...SIDES.map((s) => ({ at: [s * 2.55, -2.1, 8.4], r: 0.56, up: -1, yaw: -0.5 * s })),
 ];
 
+/** Where it breaks in two as it dies: this far along it, at the rib before each flank's last frame. */
+export const CUTS = Object.freeze([1.32 * UNIT]);
+
 const world = (p) => p.map((v) => v * UNIT);
 /** What burns where a fitting was, `r` the reach of the wound in the plate (units), its flames `long` and its smoke `smoke`. */
 const burns = (at, out, r, long, smoke = 0) => ({ at: world(at), out, r, long, smoke });
 const standing = (kind, name, f, out, size, r, long, smoke) => ({ name, kind, at: world(f.at(0, 0, out)), normal: f.n, size: world(size), wound: burns(f.at(0, 0, out), f.n, r, long, smoke) });
 
 const FITTINGS = [
-  ...FRAMES.map((f, i) => standing('frame', `frame-${i + 1}`, f, 0.9, [FRAME.L, FRAME.H], 20, 30, 260)),
+  ...FRAMES.map((f, i) => ({ ...standing('frame', `frame-${i + 1}`, f, 0.9, [FRAME.L, FRAME.H], 20, 30, 260), door: i })), // the number its doors go by (sim/launchdoors.js)
   ...HATCHES.map((f, i) => standing('hatch', `hatch-${i + 1}`, f, 0.3, [HATCH.L, HATCH.H], 12, 22)),
   ...CHEEKS.map((f, i) => standing('rockets', `rockets-${i + 1}`, f, 0.2, [3.3, 1.26], 13, 18)),
   ...GUNS.map(({ at, r, up, yaw }, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at: world(at), normal: [0, up, 0], size: world([2 * r, 2 * r]), yaw, wound: burns(at, [0, up, 0], 14 * r, 14) })),
   { ...standing('reload', 'reload', RELOADS, 0.9, [RELOAD.L, RELOAD.H]), wound: null }, // it cannot be shot off
+  ...CUTS.map((z, i) => ({ name: `break-${i + 1}`, kind: 'break', at: [0, 0, z], normal: [0, 1, 0], size: [2 * W * UNIT, (T + B) * UNIT], wound: { at: [0, 14, z], out: [0, 1, 0], r: 28, long: 44, smoke: 300 } })),
 ];
 /** Where the hull itself opens as it is worn down, on its right and on its left: the bow's brow, the engine house, the belt. */
 const SCARS = Object.entries({ bow: [[1.5, 1.25, -12.5], [0.75, 0.65, 0], 13, 13], stern: [[1.75, 1.75, 9.75], [0.83, 0.56, 0], 15, 22, 250], belt: [[2.75, -1.25, 5], [0.9, -0.4, 0], 9, 10] })
   .flatMap(([name, [at, out, r, long, smoke]]) => SIDES.map((s) => ({ name: s > 0 ? name : `${name}-left`, wound: burns([s * at[0], at[1], at[2]], [s * out[0], out[1], 0], r, long, smoke) })));
 
-function draw(k, rig) {
+// ---------- as the sim has it, in the world's units ----------
+
+// Its hull: boxes, [x, y, z] and half as wide, tall and long. Its flanks are a roof, so they go up in steps.
+const BODY = [
+  [0, -4, -4, 28, 7, 66], [0, 7, 14, 21, 5, 92], [0, 18, 6, 13, 7, 86], [0, -16, -2, 20, 6, 70], [0, -24, -4, 5, 5, 48],
+  [0, -5, -84, 25, 10, 16], [0, 10, -84, 13, 7, 15], [0, -7, -109, 17, 10, 11], [0, 5, -106, 8, 5, 12], [0, -8, -127, 8, 7, 10],
+  [0, -2, 86, 25, 14, 24], [0, 14, 106, 14, 8, 10], [0, -1, 114, 26, 11, 12],
+  [0, 29, 74, 11, 8, 26], [0, 40, 70, 7, 5, 15],
+];
+// The halves it falls into, bow first (sim/breakup.js): each its middle, and the spheres that stand for it.
+const BREAKS = [
+  { center: [0, -2, -58], spheres: [[0, -7, -118, 13], [0, -3, -88, 22], [0, -2, -48, 25], [0, -2, -10, 25]] },
+  { center: [0, 2, 70], spheres: [[0, -2, 32, 25], [0, -2, 72, 25], [0, 0, 108, 23], [0, 34, 74, 11]] },
+];
+const REACHES = 137; // as far as it does from its middle, to the tip of its ram
+const TUBE = 0.16;   // a missile leaves this far out of its door (kit units)
+const ROLE = { frame: 'frame', hatch: 'hatch', rockets: 'rockets', turret: 'turret' }; // the role of the part mounted at each kind of fitting
+const RADIUS = { frame: 20, hatch: 14, rockets: 12 };
+
+/** The mouths of bank `size` on face `f`, each missile's in the order they go, and the mount that holds them still, looking straight out of it: the plan's guns from `first`. */
+function mouths(f, size, first) {
+  const { w, h, cells } = bankCells(size), guns = cells.map(([a, b]) => world(f.at(a + w / 2, b + h / 2, size.D + TUBE)));
+  return { guns, pivot: { at: world(f.at(0, 0, size.D)), face: f.n, up: f.u, guns: guns.map((_, i) => first + i), yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0 } };
+}
+
+/** What it is planned from, for shipplan.js to finish: its mounts one to each fitting the sim has a part at, in their order; a gun for every missile, frame by frame as sim/launchdoors.js counts them and then the reload hatch's; `warship`, which the picture draws. */
+export function arsenalPlan() {
+  const banks = [...FRAMES.map((f, i) => mouths(f, FRAME, 8 * i)), mouths(RELOADS, { ...RELOAD, rows: 1 }, 8 * FRAMES.length)];
+  const mounts = FITTINGS.filter((f) => f.kind in ROLE).map((f) => ({
+    kind: ROLE[f.kind], variant: 'warship', pos: [...f.at], normal: [...f.normal], ...(f.door !== undefined && { door: f.door }),
+    size: (RADIUS[f.kind] ?? (TWIN.radius * f.size[0]) / (2 * TWIN.unit)) / REACHES, // a turret as big as it is drawn
+  }));
+  return {
+    design: 'arsenal', reach: REACHES, warship: 1, mounts, boxes: BODY, breaks: BREAKS,
+    parts: BODY.map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
+    guns: banks.flatMap((b) => b.guns), pivots: banks.map((b) => b.pivot),
+    engines: [[0, -0.1, 15.5, 0.9], [1.95, -0.3, 15.2, 0.74], [-1.95, -0.3, 15.2, 0.74]].map(world),
+  };
+}
+
+// ---------- its drawing, in the kit's ----------
+
+function* draw(k, rig) {
   // The bow: a blunt ram under a long brow, the deck coming down to it in one line.
   const bow = k.hull([shape(-17.0, 0.14, 0.16, 0.34, -0.62), shape(-16.1, 0.27, 0.32, 0.52, -0.5), shape(-12.4, 0.7, 0.76, 0.84, -0.1), shape(-8.7, 1, 1, 1)], { section: GABLE, cuts: [-9.3, -9.0], paint: (z, s) => (z > -9.3 && z < -9.0 ? 'accent' : z < -16.1 ? 'dark' : Math.abs(s) > 4 ? 'patch' : 'body') });
   armour(k, bow, [-15.9, -9.4], 3, [1.12, 1.88], { rise: 0.15, slant: 0.35, gap: 0.16 });
   armour(k, bow, [-15.9, -9.4], 3, [3.15, 3.9], { rise: 0.12, paint: 'patch' });
   armour(k, bow, [-15.2, -11.6], 3, [0.12, 0.86], { rise: 0.08, paint: (i) => (i % 2 ? 'patch' : 'body') });
   CHEEKS.forEach((f, i) => rocketBox(k, rig, `rockets-${i + 1}`, f, { salt: i }));
+  yield;
 
   // Amidships: a narrower core, and round it the frames, the rail under the deck and the belt that the doors stand between.
   k.hull([shape(-8.8, 1, 0.96, 1), shape(6.6, 1, 0.96, 1)], { section: CORE, paint: (z, s) => (Math.abs(s) > 1 && Math.abs(s) < 2 ? 'soot' : 'dark') });
@@ -73,7 +123,11 @@ function draw(k, rig) {
     k.plate(rib, [z - 0.16, z + 0.16], [1.06, 1.94], { rise: 0.16, both: true });
     k.box([0.3, 0.56, 0.62], [3.66, -1.1, z], { paint: 'dark' });
   }
-  FRAMES.forEach((f, i) => bank(k, rig, `frame-${i + 1}`, f, { ...FRAME, salt: i * 10 + 1 }));
+  yield;
+  for (const [i, f] of FRAMES.entries()) {
+    bank(k, rig, `frame-${i + 1}`, f, { ...FRAME, salt: i * 10 + 1 });
+    yield;
+  }
   // The deck: two great hatches, a rail each side of them, and the crane that feeds them.
   HATCHES.forEach((f, i) => hatch(k, rig, `hatch-${i + 1}`, f, { ...HATCH, salt: i }));
   k.box([0.09, 0.16, 14.6], [1.24, T + 0.1, -1.1], { paint: 'metal', cut: 0 });
@@ -82,6 +136,7 @@ function draw(k, rig) {
   k.box([0.8, 0.42, 0.9], [0.45, T + 1.06, -2.0], { paint: 'dark', both: false });
   clutter(k, [0.2, 1.0], T + 0.08, [-8.2, -7.4], 6, 4);
   clutter(k, [0.2, 1.0], T + 0.08, [3.6, 6.2], 10, 9);
+  yield;
 
   // The stern: an engine house in the same roof, vents down its slope, and the bridge standing on it with the flanks' own lean.
   const stern = k.hull([shape(6.2, 1, 1, 1), shape(9.6, 1, 1, 1), shape(12.6, 0.86, 0.82, 0.86), shape(13.4, 0.8, 0.74, 0.8)], { section: GABLE, cuts: [6.9, 7.2], ends: ['dark', 'dark'], paint: (z, s) => (z > 6.9 && z < 7.2 ? 'accent' : Math.abs(s) > 4 ? 'patch' : 'body') });
@@ -100,6 +155,7 @@ function draw(k, rig) {
   for (const x of [-0.32, 0.32]) k.rod([x, 5.3, 8.4], [x * 0.25, 7.3, 9.3], 0.07, { r1: 0.05, seg: 6, paint: 'patch' }); // a mast on three legs
   k.rod([0, 5.2, 10.0], [0, 8.3, 9.3], 0.08, { r1: 0.03, seg: 6, paint: 'patch' });
   for (const [y, w] of [[6.2, 1.5], [7.0, 1.0]]) k.box([w, 0.08, 0.14], [0, y, 9.0 + (y - 6) * 0.2], { paint: 'patch', cut: 0 });
+  yield;
   // Its engines: three broad mouths in one block, armoured cheeks either side; over them the doors it opens last.
   k.box([5.5, 3.2, 1.2], [0, -0.15, 13.5], { paint: 'dark', section: 'belt' });
   k.bell([0, -0.1, 15.5], 0.9, 1.12, { ring: 'square', still: true });
@@ -108,12 +164,31 @@ function draw(k, rig) {
   k.hull([[12.3, 1.5, 0.25, 0.9, 0, 2.1], [13.0, 1.8, 0.65, 0.9, 0, 2.1], [14.4, 1.8, 0.06, 0.4, 0, 1.0]], { section: [[0, 1], [1, 1], [1, -1], [0, -1]], paint: 'patch' });
   bank(k, rig, 'reload', RELOADS, { ...RELOAD, rows: 1, lost: false });
   GUNS.forEach(({ at, r, up }, i) => twinGun(k, rig, `turret-${i + 1}`, at, r, up));
+  CUTS.forEach((z, i) => rig.act(`break-${i + 1}`, { when: 'gone' }, () => bulkheads(k, z / UNIT, i)));
+}
+
+/** What shows where it breaks at `z`: a frame either side of the cut in its own shape, dark within, its decks and pipes torn off short. */
+function bulkheads(k, z, n) {
+  /** A plain box, a third of the triangles of the kit's own with its corners cut. */
+  const plank = ([w, h, l], [x, y, at], paint, rot = null) => k.hull([at - l / 2, at + l / 2].map((v) => [v, w / 2, h / 2, h / 2, x, y]), { section: [[0, 1], [1, 1], [1, -1], [0, -1]], paint, rot, pivot: [x, y, at] });
+  for (const d of [1, -1]) {
+    const at = (t) => z - d * (0.25 - t), wall = [at(-0.08), at(0.08)].sort((a, b) => a - b);
+    k.hull(wall.map((v) => shape(v, 0.97, 0.94, 0.97)), { section: CORE, paint: 'soot', ends: ['soot', 'soot'] });
+    for (const [y, wide] of [[-1.6, 3.8], [-0.4, 4.8], [0.8, 3.8], [1.9, 2.4]]) plank([wide, 0.15, 0.5], [0, y, at(0.1)], 'dark');
+    for (let i = 0; i < 5; i++) {
+      const y = -1.9 + 4 * hash(i, n + d + 4), x = (hash(i, n + d) - 0.5) * (4.4 - Math.abs(y)), long = 0.4 + 1.5 * hash(i, n + d + 8), bent = (hash(i, n + d + 12) - 0.5) * 0.9;
+      k.rod([x, y, at(0)], [x + bent, y + bent * 0.6, at(long)], 0.06 + 0.1 * hash(i, 3), { seg: 4, paint: i % 3 ? 'metal' : 'dark' });
+    }
+    for (const [i, [x, y, w, h]] of [[2.9, 0.4, 0.3, 1.2], [1.6, 2.3, 1.0, 0.24], [3.1, -1.2, 0.3, 1.0]].entries()) { // the ends of its flanks and its deck, peeled
+      plank([w, h, 0.9 + hash(i, 21)], [(i + d) % 2 ? x : -x, y, at(0.3)], i % 2 ? 'body' : 'patch', [d * (hash(i, 22) - 0.5), (hash(i, 23) - 0.5) * 0.8, 0]);
+    }
+  }
 }
 
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
-/** Its design: `length` its reach along z; `fittings` what works or can be shot off it ({ name, kind, at, normal, size, wound }, a turret's `yaw` at rest); `scars` where its hull itself opens; `look` its paints and lights. */
+/** Its design: `length` its reach along z; `fittings` what works or can be shot off it ({ name, kind, at, normal, size, wound }, a turret's `yaw` at rest, a frame's `door`); `scars` where its hull itself opens; `cuts` where it breaks; `look` its paints and lights. */
 export const ARSENAL = freeze({
-  id: 'arsenal', name: 'Arsenal', unit: UNIT, length: 260, fittings: FITTINGS, scars: SCARS, draw,
+  id: 'arsenal', name: 'Arsenal', unit: UNIT, length: 260, fittings: FITTINGS, scars: SCARS, cuts: CUTS, draw,
   look: { // a navy's grey-green gone dull, ochre on its door edges, pale warheads: nobody's colours
     paints: { body: 0x76837b, accent: 0xa07a38, patch: 0x59675f, dark: 0x2b3230, metal: 0x6f7678, glass: 0x0a1118, soot: 0x0b0b0c, fire: 0xffa35c, lamp: 0xff9a3a, flesh: 0xd9d4c6, vein: 0xffd9a4 },
     fill: 0.4, window: 0.9, lamp: 1.6, flame: { color: 0xffa35c, long: 24, radius: 120, burn: 0.55 },

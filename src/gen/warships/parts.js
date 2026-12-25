@@ -31,12 +31,21 @@ const twinTurret = () => {
   });
 };
 
+const LAUNCHER = [14.4, 6, 17.6]; // half of a frame of launch doors: up the flank, through it, and along the ship
+const HATCH = [8.4, 4, 16];       // half of a torpedo hatch, across the deck, through it and along it
+const TUBES = [5, 4, 13.2];       // half of a box of rocket tubes
+/** A part whose top (+Y) is out along its mount's normal, a box about its mount: half as wide, tall and long as `half`. */
+const cased = (design, radius, half) => () => plan(design, radius, [part('case', 'box', half.map((v) => 2 * v), [0, 0, 0])], { boxes: [[0, 0, 0, ...half]] });
+
 const SLAB = [30, 17, 5.5]; // half of a slab of flank armour: along the ship, up it, and through
-/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the core is the heart of the beam, bare once the prow has fallen away. */
+/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
   broadside: greatGun,
   turret: twinTurret,
   slab: () => plan('slab', 24, [part('plate', 'box', SLAB.map((v) => 2 * v), [0, 0, -1.5])], { boxes: [[0, 0, -1.5, ...SLAB]] }),
   rack: () => plan('rack', 13, [part('hatch', 'box', [15, 9, 26], [0, 0, 0])]),
+  frame: cased('frame', 20, LAUNCHER),
+  hatch: cased('hatch', 14, HATCH),
+  rockets: cased('rockets', 12, TUBES),
   core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),
 });
