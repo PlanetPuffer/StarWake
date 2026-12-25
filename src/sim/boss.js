@@ -12,6 +12,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { reachesSphere, segmentSphereHit } from './collision.js';
 import { FREE } from './staying.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, solidSpread } from './solids.js';
+import { frameOpen } from './launchdoors.js';
 import { work } from './work.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
@@ -39,7 +40,7 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * between sweeps, `cooldown`, Infinity while it is not out, passes per sweep, the arc's width in radians and the beams
  * in its fan, `split`), seconds between its racks' missiles (Infinity: none) and what a phase adds to the seconds
  * between its broadsides (`reload`); it flies a course too, and in a phase that `closes` it bears down on you for its
- * beam, to that near (see dreadnought.js). The leviathan's: seconds
+ * beam, to that near (see dreadnought.js). The Arsenal's are what its doors go by (see launchdoors.js). The leviathan's: seconds
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
@@ -60,6 +61,11 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 1, fire: 1, flak: 2.5, flares: 8 }),
     Object.freeze({ at: 0.65, launch: 6, fire: 1, flak: 2, flares: 8 }),
     Object.freeze({ at: 0.3, fire: 1, flak: 1.5, flares: 5 }),
+  ]),
+  arsenal: Object.freeze([
+    Object.freeze({ at: 1, fire: 1 }),
+    Object.freeze({ at: 0.6, fire: 1 }),
+    Object.freeze({ at: 0.3, fire: 1 }),
   ]),
   dreadnought: Object.freeze([
     Object.freeze({ at: 1, cooldown: Infinity, salvo: Infinity, reload: 0, fire: 1 }),
@@ -119,7 +125,7 @@ export const BOSS_FORMS = {
     dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
   ],
 };
-export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, rack: 0.3, core: 0, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, rack: 0.3, core: 0, frame: 0, hatch: 0, rockets: 0, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -151,10 +157,15 @@ export const bossForm = (role, s, forms = BOSS_FORMS) => (Object.hasOwn(forms, r
 export const stageOf = (host) => host.phase ?? 1;
 
 /**
- * Whether ship `e` is a boss's part whose stage has not come: shut away. It does nothing, nothing goes for it, and a
- * shot on it lands on the hull it is shut into (see the world's hurt).
+ * Whether ship `e` is a boss's part that is shut away: its stage has not come, or it is a frame of launch doors (its
+ * mount's `door`, see launchdoors.js) that is not open. It does nothing, nothing goes for it, and a shot on it lands on
+ * the hull it is shut into (see the world's hurt).
  */
-export const isShut = (e) => Boolean(e.mount?.stage) && e.mount.stage > stageOf(e.mount.host);
+export function isShut(e) {
+  const m = e.mount;
+  if (!m) return false;
+  return (Boolean(m.stage) && m.stage > stageOf(m.host)) || (m.kind === 'frame' && !frameOpen(m.host.ai.doors, m.door));
+}
 
 /** The ship a hit on `e` is a hit on: a shut part's boss, else `e` itself. */
 export const shutInto = (e) => (isShut(e) ? e.mount.host : e);
@@ -300,7 +311,7 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'rack', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'rack', 'frame', 'hatch', 'rockets', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
@@ -308,7 +319,8 @@ const UPRIGHT = new Set(['turret', 'rack', 'pdturret', 'terracegun', 'emitter', 
  * (-Z), to face along the normal. A node rides `on` a body segment, and a ringfort's turret on a ring (its mount is in that part's frame); a body segment
  * (`coil`) lies `dist` back along the host's trail. A ring or a saw is turned `spin` about its axis past its rest, and
  * the world turns it on in the way of `turn` (1 or -1; 0 holds it): a ring by its host's phase, a saw by its own. A turret fires at a player
- * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull). An ovarch's
+ * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull; below 0, a
+ * little under its deck too, and it fires past its hull, never through it: see ai.js turret). An ovarch's
  * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
  * then it is `free`, no longer pinned, and flies (see the world's launchPart). A gear `drives` a part (its ship) or an
@@ -316,6 +328,7 @@ const UPRIGHT = new Set(['turret', 'rack', 'pdturret', 'terracegun', 'emitter', 
  * shatter.js) has a mount of its host alone, free from its start. A capital ship's parts but its engines and
  * emitters lie in a `section`, an emitter `shields` one, a bay names its hangar slot, `bay`, and its `twin` group (those
  * that burn together), and a Bastion's terrace battery the bays whose doors it guards, `doors` (see gen/capitalplan.js, capitalraid.js and capitaldoors.js).
+ * `door`: which of an Arsenal's frames of launch doors a frame is (see launchdoors.js and isShut), else null.
  * `stage`: the one a boss's part guards it in, as its form says (see BOSS_FORMS and the world's addPart), else null.
  */
 /**
@@ -336,10 +349,10 @@ export const MOST_FREE_PARTS = 3;
 /** Whether `host`'s act `act` is held: a gear of its that drives it is jammed (see the world's jamGear). */
 export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0 && p.mount.drives === act);
 
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false, section = null, shields = null, bay = null, doors = null, twin = null }) {
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false, section = null, shields = null, bay = null, doors = null, door = null, twin = null }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, twin, stage: null,
+    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, door, twin, stage: null,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };

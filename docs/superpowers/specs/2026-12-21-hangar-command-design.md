@@ -301,7 +301,7 @@ duels, a wing that waits for your first shot). Rulings, and what differs:
 | Strong | 12, 12; 0.89, 0.98 | the same | the same | the same | the same |
 
 All three sent to `Attack` or `Cover the capital`, nobody flying: 0.13 / 0.08 and 0.15 / 0.11. The band (mean at most
-0.25, no battle under 5.5 min, `tests/battleorders.test.js`) holds every way.
+0.25, no battle under 5.5 min, `tests/battleorders.test.js`, `battlepairs`, `battlethree`) holds every way.
 
 ### PR 3: named pilots and the shuttle (`hangar-pilots`)
 

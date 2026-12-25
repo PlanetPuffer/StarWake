@@ -38,6 +38,10 @@ test('it is the size its spec says: 260 long, 60 wide, 93 tall with its mast', (
 
 test('each fitting is drawn where its plan has it, and what can be lost leaves something behind', () => {
   for (const f of ARSENAL.fittings) {
+    if (f.kind === 'break') { // where it will break nothing of it shows till it does
+      assert.deepEqual([corners(f.name, 1).length, corners(f.name, 2).length > 0], [0, true], f.name);
+      continue;
+    }
     const whole = corners(f.name, 1), middle = new THREE.Box3().setFromPoints(whole).getCenter(new THREE.Vector3());
     assert.ok(whole.length > 50, `${f.name} is drawn`);
     assert.ok(middle.distanceTo(new THREE.Vector3(...f.at)) < 14, `${f.name} stands ${middle.distanceTo(new THREE.Vector3(...f.at)).toFixed(0)} from its place`);
@@ -52,13 +56,13 @@ test('its right and left are alike: every place, the way it faces and how it bur
   for (const f of all) assert.ok(mirrored(f), f.name);
 });
 
-/** How many points spread over the triangles of `geometry`, with `wounds` burning (null: not), show less of the nearest than they should: each triangle shows only the first four it names. */
-function unburnt(geometry, wounds, unit) {
+/** How many points spread over the triangles of `geometry`, with `wounds` burning (null: not), show less of the nearest than they should: each triangle shows only the first four it names. Those that are `dark(v)` already burn no more. */
+function unburnt(geometry, wounds, unit, dark = () => false) {
   const { position, near, near2, part } = geometry.attributes, [a, b, c, p] = Array.from({ length: 4 }, () => new THREE.Vector3());
   const past = (w) => p.distanceTo(w.at) - w.r, spots = wounds.map((w) => w && { at: new THREE.Vector3(...w.at), r: w.r });
   let wrong = 0;
   for (let v = 0; v < position.count; v += 3) {
-    if (part.getX(v) >= 0) continue; // a gun is not where it was drawn, and goes whole
+    if (part.getX(v) >= 0 || dark(v)) continue; // a gun is not where it was drawn, and goes whole
     [a, b, c].forEach((q, i) => q.fromBufferAttribute(position, v + i).multiplyScalar(unit));
     const shown = [near, near2].flatMap((a) => [0, 1, 2, 3].map((k) => a.array[4 * v + k])).map((i) => spots[i]).filter(Boolean).slice(0, 4);
     for (const [x, y] of [[0.02, 0.02], [0.96, 0.02], [0.02, 0.96], [0.34, 0.33], [0.5, 0.48], [0.02, 0.5], [0.5, 0.02]]) {
@@ -72,7 +76,8 @@ function unburnt(geometry, wounds, unit) {
 
 test('every point of its hull burns with the wound nearest it, all of them open or some', () => {
   const wounds = [...ARSENAL.fittings, ...ARSENAL.scars].map((f) => f.wound);
-  for (const open of [() => true, (i) => i % 2, (i) => i % 3, (i) => i > 6]) assert.equal(unburnt(geometry, wounds.map((w, i) => (open(i) ? w : null)), ARSENAL.unit), 0);
+  const { act } = geometry.attributes, broken = (v) => ARSENAL.fittings[act.getX(v)]?.kind === 'break';
+  for (const open of [() => true, (i) => i % 2, (i) => i % 3, (i) => i > 6]) assert.equal(unburnt(geometry, wounds.map((w, i) => (open(i) ? w : null)), ARSENAL.unit, broken), 0);
 });
 
 test('so does one long deck with more wounds along it than a triangle can show', () => {

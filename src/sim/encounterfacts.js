@@ -16,7 +16,7 @@ import { bossStats } from './stages.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, CURVE_TOP, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, BOSS_DRAW, CURVE_TOP, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
 import { ACE_DODGE } from './pilots.js';
@@ -243,6 +243,10 @@ const ENTRIES = {
     name: 'Dreadnought', description: 'A command ship built round one great beam, over four hundred units long, that keeps its side to you. A row of great guns on each side fires together, rolling from bow to stern. Armour slabs guard it first. Hurt, it drops them, and three missile racks on its spine open. Nearly broken, its bow falls away and bares a beam: it turns on you, charges, and sweeps it across and back, following you as it goes.',
     tip: 'BROADSIDE shows as its guns swing after you: turn the moment they stop, and every shell misses. Above and below it the great guns cannot reach. Come in close and break its slabs, then the racks along its top: its hull is armoured while any of them stands. Flare its missiles. When the beam charges, turn square across its line and boost; the open core in its bow takes half as much again.',
   },
+  arsenal: {
+    name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on and slowly. Four twin turrets fire at you as it goes.',
+    tip: 'Its hull is armoured while a frame of launch doors stands, and a frame can be hurt only while it is open. Its turrets can be broken at any time.',
+  },
   leviathan: {
     name: 'Leviathan', description: `A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, and close by it stops, draws itself up with its jaws alight, then lunges down one straight line. It spits four big globs of acid that burst across your path, and trails acid behind its head. The acid clings: it burns on for ${CLING.time} seconds once you are out, and your shield does not refill while it does. Its body hurts to fly into. With its nodes gone it is in a frenzy and lunges twice in a row. Nearly broken, it coils round you between charges.`,
     tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. When it stops and its jaws light, turn square across its line and boost: it cannot turn with you. Save boost for that. Turn off the path of its globs, or shoot them far off, and stay out of its wake. Each node broken quickens it. When it starts to coil, break away early.`,
@@ -318,6 +322,9 @@ const ENTRIES = {
   broadside: { name: 'Great gun', description: "One of the row on a dreadnought's side. It fires three heavy shells in its turn, at where you were heading as its barrels stopped. Destroying it leaves a gap in the row." },
   slab: { name: 'Armour slab', description: "One of the long plates on a dreadnought's sides. The slabs guard its hull first: each one destroyed tears into it." },
   rack: { name: 'Missile rack', description: "One of three on a dreadnought's spine, shut until its armour is gone. Each throws a missile at you, and guards the hull until it is destroyed." },
+  frame: { name: 'Launch doors', description: "One of an Arsenal's six frames of eight launch doors, three down each side. It can be hurt only while it is open: shut, it is armoured hull." },
+  hatch: { name: 'Torpedo hatch', description: "One of two on an Arsenal's deck." },
+  rockets: { name: 'Rocket box', description: "One of two in an Arsenal's bow, a cheek each." },
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
@@ -418,7 +425,8 @@ function foundOf(id, section) {
   }
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
-    return { from, places: [`The boss of about half the sectors from ${from}; the route card says which`] }; // the boss odds design, §5 (see run.js BOSS_ODDS)
+    // Half the ordinary sectors have a boss, shared out by their weights (run.js BOSS_ODDS, BOSS_DRAW).
+    return { from, places: [`The boss of ${BOSS_DRAW[id] > 1 ? 'some' : 'a few'} of the sectors from ${from}; the route card says which`] };
   }
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (section === 'Ground') return groundPlaces(id);
