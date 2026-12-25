@@ -22,8 +22,8 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 50]; // 50: a rocky wreck whose stern onc
 /** Every biome's every kind, and `kind`'s landmark on a surface of `biome`, whichever one its seed draws. */
 const PLACES = BIOMES.flatMap((biome) => LANDMARKS[biome].map((kind) => [biome, kind]));
 const planOf = (kind, terrain, seed, sites) => planLandmark(terrain, seed, { start: START, sites, kinds: [kind] });
-/** How tall each kind may stand over the ground (or water) at its centre: a dead walker lies down, a warship lies on the bottom, a dish lies on its hill, a freighter is frozen in to its deck, a bowl is wide and low. */
-const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160], bowl: [130, 170] }, TALLEST = [150, 300];
+/** How tall each kind may stand over the ground (or water) at its centre: a dead walker lies down, a warship lies on the bottom, an arcology stands over every building, a dish lies on its hill, a freighter is frozen in to its deck, a bowl is wide and low. */
+const TALL = { arcology: [360, 420], walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160], bowl: [130, 170] }, TALLEST = [150, 300];
 const flat = (a, x, z) => Math.hypot(a[0] - x, a[2] - z);
 
 test('the landmark is the same for the same surface', () => {
@@ -54,8 +54,8 @@ test("each biome's kinds each stand on it, tall, far from the start and inside t
 
 test('a landmark from before there were more of its biome stands where it did', () => {
   for (const [biome, kind, seed, x, z] of [
-    ['rocky', 'wreck', 4, -784, -190], ['ice', 'ribcage', 4, 1185, -257], ['lava', 'rig', 4, 902, 791], ['city', 'arcology', 4, 218, -1202], ['alien', 'swallowed', 4, 902, 791],
-    ['desert', 'obelisks', 4, 770, -352], ['desert', 'ring', 4, -1088, 40], ['desert', 'walker', 4, -1168, -182], ['ocean', 'platform', 4, -1088, 40], ['ocean', 'warship', 4, 460, 1265],
+    ['city', 'arcology', 4, 240, -1200], ['alien', 'swallowed', 4, -881, -1144], // where their redrawing put them
+    ['rocky', 'wreck', 4, -784, -190], ['ice', 'ribcage', 4, 1185, -257], ['lava', 'rig', 4, 902, 791], ['desert', 'obelisks', 4, 770, -352], ['desert', 'ring', 4, -1088, 40], ['desert', 'walker', 4, -1168, -182], ['ocean', 'platform', 4, -1088, 40], ['ocean', 'warship', 4, 460, 1265],
     ['ocean', 'needles', 4, 451, 761], ['ocean', 'needles', 48, -793, 313], // 48: its beacon ends just under the tallest a landmark may stand
   ]) {
     const { terrain, sites } = surface(biome, seed), l = planOf(kind, terrain, seed, sites);
@@ -74,12 +74,21 @@ test("a surface draws one of its biome's kinds, each as often as the others, and
   }
 });
 
-test("a city's bowl stands on a crossing and its split tower inside one block, square to the streets, in a city of domes and rails too", () => {
-  for (const kind of ['bowl', 'split']) for (const [seed, run] of SEEDS.flatMap((s) => [[s, true], [s, false]])) {
+test("a city's arcology is the tallest thing in it", () => {
+  for (const seed of SEEDS) {
+    const sim = surfaceRun('city', 9, seed), l = planOf('arcology', sim.terrain, seed, sim.sites);
+    const top = sim.terrain.surfaceAt(l.x, l.z) + l.height;
+    const highest = Math.max(...sim.props.flatMap((p) => p.spheres.map((s) => s.pos[1] + s.radius)));
+    assert.ok(top > highest + 15, `city seed ${seed}: ${top.toFixed(0)} against a building's ${highest.toFixed(0)}`);
+  }
+});
+
+test("a city's bowl stands on a crossing and its towers inside one block, square to the streets, in a city of domes and rails too", () => {
+  for (const kind of ['arcology', 'bowl', 'split']) for (const [seed, run] of SEEDS.flatMap((s) => [[s, true], [s, false]])) {
     const { terrain, sites } = surface('city', seed, run), l = planOf(kind, terrain, seed, sites), where = `${kind} seed ${seed}`;
-    const half = CITY_BLOCK / 2, off = (v) => Math.abs(((v % CITY_BLOCK) + CITY_BLOCK) % CITY_BLOCK - (kind === 'split' ? half : 0));
+    const half = CITY_BLOCK / 2, off = (v) => Math.abs(((v % CITY_BLOCK) + CITY_BLOCK) % CITY_BLOCK - (kind === 'bowl' ? 0 : half));
     for (const v of [l.x, l.z]) assert.ok(Math.min(off(v), CITY_BLOCK - off(v)) < 1e-6, `${where}: off the streets at ${v}`);
-    if (kind === 'split') assert.ok(l.reach <= half - AVENUE / 2, `${where}: ${l.reach.toFixed(1)} reaches over an avenue`);
+    if (kind !== 'bowl') assert.ok(l.reach <= half - AVENUE / 2, `${where}: ${l.reach.toFixed(1)} reaches over an avenue`);
     else assert.ok(l.reach < CITY_BLOCK - AVENUE / 2, `${where}: ${l.reach.toFixed(1)} reaches the next avenue`);
   }
   // Among a run city's domes, rails and convoy each kind still finds its place, so the draw stays even.
@@ -135,11 +144,11 @@ test("a rig, a platform, a warship, the needles, a foundry and a dam stand in th
   }
 });
 
-test('a wreck (crashed or swallowed) is a hulk for the hulk renderer; no other kind has one', () => {
+test('a crashed wreck is a hulk for the hulk renderer; no other kind has one', () => {
   for (const [biome, kind] of PLACES) {
     const { terrain, sites } = surface(biome, 2);
     const l = planOf(kind, terrain, 2, sites);
-    if (l.kind !== 'wreck' && l.kind !== 'swallowed') { assert.equal(l.wreck, null); continue; }
+    if (l.kind !== 'wreck') { assert.equal(l.wreck, null); continue; }
     assert.ok(Number.isInteger(l.wreck.seed) && l.wreck.pieces.length >= 1);
     for (const p of l.wreck.pieces) assert.ok(p.centers.length >= 2 && p.radius > 0 && Math.abs(Math.hypot(...p.axis) - 1) < 1e-9);
   }

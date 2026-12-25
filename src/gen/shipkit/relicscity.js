@@ -1,8 +1,8 @@
-// The city's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's: the bowl and the split tower. What is
-// lit of them is `lamp`: a line under each tier's edge, the cut of the tower, and little else. gen/relicscity.js says where each
+// The city's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's: the arcology, the bowl and the split tower.
+// What is lit of them is `lamp`: a line under a deck's or a tier's edge, the cut of the split tower, a few windows, and little else. gen/relicscity.js says where each
 // stands and what it is solid with: whatever is drawn here has its solid there.
-import { onRing } from '../relickit.js';
-import { BLADE, BOWL, GATES, SPLIT, rimAt, roofAt, tierAt, twist, wallAt } from '../relicscity.js';
+import { onRing, round } from '../relickit.js';
+import { ARC, BLADE, BOWL, FINS, GATES, SPLIT, SPOKES, rimAt, roofAt, tierAt, twist, wallAt } from '../relicscity.js';
 
 const TAU = Math.PI * 2, SEG = 72;
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -16,7 +16,85 @@ function swept(k, rows) {
     () => k.drum([0, 0], rows.map(([, paint], i) => { const r = Math.max(1, at[i][1]); return [long[i], r, r, paint]; }), { both: false, seg: SEG }));
 }
 
+/** A drum stood upright on the middle: `rows` [height, how far out, paint of the band that follows]. */
+const stood = (k, rows, seg = 32) => k.drum([0, 0], rows.map(([y, r, paint]) => [y, r, r, paint]), { both: false, seg, stand: [0, 0] });
+/** A band round it from `y0` to `y1`, proud of a wall `R` out by `proud`. */
+const band = (k, y0, y1, R, proud, paint) => stood(k, [[y0, R - 0.05, paint], [y0, R + proud, paint], [y1, R + proud, paint], [y1, R - 0.05, paint]]);
+
 export const CITY_SHAPES = {
+  /**
+   * The arcology: a podium with shut gates, three tiers of dwellings with a ledge at every floor or two, a deck at the head of
+   * each with its plant and tanks, rooms built out from the flanks, four buttresses up its corners, the ring on its spokes,
+   * two decks to land on, and a lantern ringed with blades under the mast.
+   */
+  arcology(k) {
+    const [[y0, r0], [y1], [, r2], [y3]] = ARC.podium;
+    stood(k, [[y0, r0, 'dark'], [0.3, r0, 'body'], [y1 - 0.35, r0, 'patch'], [y1, r0, 'patch'], [y1, r2, 'glass'], [y3 - 0.6, r2, 'dark'], [y3 - 0.25, r2, 'patch'], [y3, r2, 'patch'], [y3, ARC.tiers[0][2] - 0.1, 'patch']]);
+    for (const a of round(4)) { // gates, shut, and the piers beside them
+      const c = Math.cos(a), q = Math.sin(a), o = { both: false, cut: 0 };
+      k.turned(([x, y, z]) => [c * x - q * z, y, q * x + c * z], () => {
+        k.box([0.12, 1.3, 2.2], [r0 - 0.03, 0.55, 0], { paint: 'soot', ...o });
+        k.box([0.16, 0.1, 2.2], [r0 - 0.01, 1.22, 0], { paint: 'lamp', ...o });
+        for (const z of [-1.3, 1.3]) k.box([0.3, 1.4, 0.35], [r0 - 0.14, 0.7, z], { paint: 'body', ...o });
+      });
+    }
+    each(24, (i) => { const a = ((i + 0.5) / 24) * TAU; k.rod(onRing(a, r2 + 0.02, y1), onRing(a, r2 + 0.02, y3 - 0.25), 0.09, { seg: 4, paint: 'body' }); });
+    // The tiers: glass between walls, a ledge standing out at every other floor, ribs up the upper two.
+    ARC.tiers.forEach(([from, to, R], t) => {
+      const floors = Math.round((to - from) / 1.25), h = (to - from) / floors, rows = [];
+      for (let i = 0; i < floors; i++) { const y = from + i * h; rows.push([y, R, t === 1 ? 'patch' : 'body'], [y + h * 0.55, R, 'glass']); }
+      rows.push([to - 0.02, R, 'glass']);
+      stood(k, rows);
+      for (let i = 1; i < floors; i += 2) band(k, from + i * h - 0.1, from + i * h + 0.04, R, 0.2, 'patch');
+      each(t ? 16 : 8, (i) => { const a = ((i + 0.5) / (t ? 16 : 8)) * TAU; k.rod(onRing(a, R + 0.03, from), onRing(a, R + 0.03, to), t ? 0.11 : 0.18, { seg: 4, paint: t === 2 ? 'patch' : 'body' }); });
+    });
+    // A deck at each tier's head: its slab, a line of light under its edge, a parapet, plant and tanks.
+    ARC.decks.forEach(([y, r], t) => {
+      const inner = ARC.tiers[t][2] - 0.1;
+      stood(k, [[y - 0.55, inner, 'dark'], [y - 0.42, r - 0.18, 'lamp'], [y - 0.34, r - 0.1, 'dark'], [y - 0.3, r, 'body'], [y, r, 'patch'], [y, inner, 'patch']]);
+      stood(k, [[y - 0.02, r - 0.2, 'body'], [y + 0.28, r - 0.14, 'patch'], [y + 0.28, r - 0.3, 'body'], [y - 0.02, r - 0.34, 'body']]);
+      each(t === 2 ? 3 : 5, (i) => {
+        const a = ((i + 0.3) / (t === 2 ? 3 : 5)) * TAU + t, at = onRing(a, (r + (ARC.tiers[t + 1]?.[2] ?? 1.4)) / 2, y + 0.2);
+        k.box([0.55, 0.4, 0.8], at, { paint: i % 2 ? 'dark' : 'accent', both: false, rot: [0, -a, 0] });
+      });
+    });
+    // Rooms built out from its flanks, a window in each, one in three of them lit.
+    ARC.pods.forEach(([a, y, R], i) => {
+      const o = { rot: [0, -a, 0], pivot: onRing(a, R + 0.12, y), both: false };
+      k.box([0.68, 0.9, 1.36], onRing(a, R + 0.12, y), { paint: i % 4 === 1 ? 'accent' : 'patch', ...o });
+      k.box([0.06, 0.24, 0.9], onRing(a, R + 0.47, y + 0.1), { paint: i % 3 === 0 ? 'lamp' : 'soot', cut: 0, rot: [0, -a, 0], pivot: onRing(a, R + 0.47, y + 0.1), both: false });
+    });
+    // The buttresses: up its corners from the podium, past the first deck, into the second tier.
+    for (const a of FINS) {
+      const c = Math.cos(a), s = Math.sin(a), outer = ARC.fin, inner = ARC.finIn;
+      k.turned(([x, y, z]) => [c * x + s * y, z, s * x - c * y], () => {
+        k.sheet([...outer.map(([r, h]) => [r, h]), [inner, outer.at(-1)[1]], [inner, outer[0][1]]], 0, ARC.thick, { paint: 'body', edge: 'patch', cut: 0.08 });
+      });
+      for (let i = 1; i < outer.length; i++) k.rod(onRing(a, outer[i - 1][0] - 0.02, outer[i - 1][1]), onRing(a, outer[i][0] - 0.02, outer[i][1]), 0.2, { seg: 6, paint: 'dark' });
+    }
+    // The ring of dwellings on its spokes, a band of windows round it.
+    const { y, r, wide, high } = ARC.ring, rin = r - wide, rout = r + wide;
+    stood(k, [[y - high, rin, 'dark'], [y - high, rout - 0.1, 'body'], [y - 0.16, rout, 'glass'], [y + 0.2, rout, 'body'], [y + high, rout - 0.1, 'patch'], [y + high, rin, 'accent'], [y - high, rin, 'accent']], 48);
+    each(8, (i) => { const a = ((i + 0.5) / 8) * TAU; k.box([0.06, 0.22, 0.7], onRing(a, rout + 0.01, y + 0.02), { paint: 'lamp', both: false, cut: 0, rot: [0, -a, 0] }); });
+    each(16, (i) => { const a = (i / 16) * TAU; k.box([0.2, high * 2.1, 0.22], onRing(a, rout - 0.02, y), { paint: 'dark', both: false, cut: 0, rot: [0, -a, 0] }); });
+    for (const a of SPOKES) k.rod(onRing(a, 3.1, y), onRing(a, rin + 0.1, y), 0.3, { seg: 8, paint: 'dark' });
+    // Two decks to land on.
+    for (const [a, h] of ARC.pads) {
+      const [x, , z] = onRing(a, ARC.pad.out, 0), R = ARC.pad.r;
+      k.drum([x, 0], [[h - 0.5, 0.001, 'dark'], [h - 0.5, R * 0.7, 'dark'], [h - 0.1, R, 'body'], [h + 0.05, R, 'patch'], [h + 0.05, R * 0.6, 'lamp'], [h + 0.05, R * 0.5, 'dark'], [h + 0.05, 0.001, 'dark']].map(([q, w, p]) => [q, w, w, p]), { both: false, seg: 20, stand: [0, z] });
+      k.rod(onRing(a, 2.8, h - 0.25), onRing(a, ARC.pad.out, h - 0.25), 0.26, { seg: 8, paint: 'dark' });
+    }
+    // The crown: a lantern, blades round it standing past its roof, and the mast.
+    const { from, to, core, blades, out } = ARC.crown;
+    stood(k, [[from, core, 'dark'], [from + 0.5, core, 'glass'], [to - 1.9, core, 'lamp'], [to - 1.6, core, 'body'], [to - 1.2, core, 'patch'], [to - 0.2, 0.3, 'patch'], [to - 0.2, 0.001, 'patch']], 24);
+    for (const a of round(blades, TAU / blades / 2)) {
+      const c = Math.cos(a), s = Math.sin(a);
+      k.turned(([x, y, z]) => [c * x + s * y, z, s * x - c * y], () => k.sheet([[out - 0.55, from], [out, from], [out + 0.15, to - 2], [out - 0.55, to], [out - 0.75, to - 0.3], [out - 0.45, to - 2]], 0, 0.22, { paint: 'patch', edge: 'body', cut: 0.04 }));
+    }
+    k.rod([0, to - 0.5, 0], [0, ARC.mast[1], 0], 0.22, { r1: 0.08, seg: 6, paint: 'metal' });
+    for (const [h, w] of [[36, 0.7], [37.4, 0.45]]) k.box([w, 0.1, 0.1], [0, h, 0], { paint: 'dark', both: false, cut: 0 });
+  },
+
   /** The bowl: a plinth in steps, a wall flaring up between fins to a rim that sweeps from low to high, tiers down inside it each with a line of light, a roof over its high side. */
   bowl(k) {
     const { floor, foot, deep, plinth, tiers, fins } = BOWL, flat = (y, r) => () => [y, r], rows = [[flat(-deep, plinth.at(-1)[1]), 'dark']];

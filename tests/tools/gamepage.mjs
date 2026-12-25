@@ -438,6 +438,8 @@ export const SCENES = {
   split: LANDMARK('city', 'split', 23757, 200, 110, 140),
   shell: LANDMARK('alien', 'shell', 31676, 210, 110, 90),
   stalk: LANDMARK('alien', 'stalk', 23757, 200, 80, 130),
+  arcology: LANDMARK('city', 'arcology', 1234, 330, 190, 180),
+  swallowed: LANDMARK('alien', 'swallowed', 1234, 280, 110, 90),
   city: SURFACE('city', 60),
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
