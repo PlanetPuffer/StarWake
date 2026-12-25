@@ -33,7 +33,7 @@ test('radius stays inside the role range', () => {
     ovarch: [28 * OVARCH_SIZE, 32 * OVARCH_SIZE], plate: [6.5 * OVARCH_SIZE * 0.8, 7.5 * OVARCH_SIZE * 0.8], gland: [3.6 * OVARCH_SIZE * 0.85, 4 * OVARCH_SIZE * 0.85], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
-    pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], root: [8, 9], station: [44, 48],
+    pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], root: [8, 9], lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], station: [44, 48],
     dropship: [21, 23], burner: [8, 9.5],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {

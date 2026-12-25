@@ -42,6 +42,7 @@ export const ROLE_RADIUS = {
   // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
+  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
@@ -2804,6 +2805,7 @@ const DESIGNS = {
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
+  lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],

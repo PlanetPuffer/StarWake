@@ -18,7 +18,10 @@ for (const way of ['attack', 'cover']) for (const side of ['compact', 'hegemony'
     const margin = mean(runs.map((r) => r.margin));
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
     for (const r of runs) assert.equal(r.away, 3, 'all three got out');
-    assert.ok(mean(runs.map((r) => r.mended)) >= 2, 'patches bought'); // none where nothing of yours breaks (seed 3, the Hegemony's)
+    // Sold once something of yours is broken: all three then, and none where nothing breaks, as the Meridian while its
+    // Vigil burns the missiles fired at it. What patches can do is held flying for the Hegemony.
+    for (const r of runs) assert.ok(r.mended === 3 || r.hurt.bay + r.hurt.engine + r.hurt.defence === 0, `${said(r)}, though something broke`);
+    if (side === 'hegemony') assert.ok(mean(runs.map((r) => r.mended)) >= 2, 'patches bought');
     for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
   });
 }
