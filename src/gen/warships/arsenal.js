@@ -61,8 +61,8 @@ const SCARS = Object.entries({ bow: [[1.5, 1.25, -12.5], [0.75, 0.65, 0], 13, 13
 
 // Its hull: boxes, [x, y, z] and half as wide, tall and long. Its flanks are a roof, so they go up in steps.
 const BODY = [
-  [0, -4, -4, 28, 7, 66], [0, 7, 14, 21, 5, 92], [0, 18, 6, 13, 7, 86], [0, -16, -2, 20, 6, 70], [0, -24, -4, 5, 5, 48],
-  [0, -5, -84, 25, 10, 16], [0, 10, -84, 13, 7, 15], [0, -7, -109, 17, 10, 11], [0, 5, -106, 8, 5, 12], [0, -8, -127, 8, 7, 10],
+  [0, -4, -4, 28, 7, 66], [0, 7, 14, 21, 5, 92], [0, 18, 10, 13, 7, 82], [0, -16, -12, 20, 6, 60], [0, -14, 74, 12, 6.5, 26], [0, -24, -4, 5, 5, 48],
+  [0, -7, -84, 25, 11.5, 16], [0, 10.5, -84, 13, 8, 15], [0, -7, -109, 17, 10, 11], [0, 5, -106, 8, 5, 12], [0, -8, -127, 8, 7, 10],
   [0, -2, 86, 25, 14, 24], [0, 14, 106, 14, 8, 10], [0, -1, 114, 26, 11, 12],
   [0, 29, 74, 11, 8, 26], [0, 40, 70, 7, 5, 15],
 ];
@@ -71,10 +71,11 @@ const BREAKS = [
   { center: [0, -2, -58], spheres: [[0, -7, -118, 13], [0, -3, -88, 22], [0, -2, -48, 25], [0, -2, -10, 25]] },
   { center: [0, 2, 70], spheres: [[0, -2, 32, 25], [0, -2, 72, 25], [0, 0, 108, 23], [0, 34, 74, 11]] },
 ];
-const REACHES = 137; // as far as it does from its middle, to the tip of its ram
+const REACHES = 141; // the ball that holds it, about its middle
 const TUBE = 0.16;   // a missile leaves this far out of its door (kit units)
 const ROLE = { frame: 'frame', hatch: 'hatch', rockets: 'rockets', turret: 'turret' }; // the role of the part mounted at each kind of fitting
 const RADIUS = { frame: 20, hatch: 14, rockets: 12 };
+const DIP = -0.105; // its guns bear a little under their own decks, so one level with it is never out of their reach
 
 /** The mouths of bank `size` on face `f`, each missile's in the order they go, and the mount that holds them still, looking straight out of it: the plan's guns from `first`. */
 function mouths(f, size, first) {
@@ -88,6 +89,7 @@ export function arsenalPlan() {
   const mounts = FITTINGS.filter((f) => f.kind in ROLE).map((f) => ({
     kind: ROLE[f.kind], variant: 'warship', pos: [...f.at], normal: [...f.normal], ...(f.door !== undefined && { door: f.door }),
     size: (RADIUS[f.kind] ?? (TWIN.radius * f.size[0]) / (2 * TWIN.unit)) / REACHES, // a turret as big as it is drawn
+    ...(f.kind === 'turret' && { cone: DIP }),
   }));
   return {
     design: 'arsenal', reach: REACHES, warship: 1, mounts, boxes: BODY, breaks: BREAKS,

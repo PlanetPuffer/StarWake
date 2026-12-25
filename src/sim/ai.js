@@ -22,7 +22,7 @@ import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { BURST } from './ovarch.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, hullGap, isShut, jammed, mawOf, phaseOf, shipGap } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
@@ -32,6 +32,7 @@ import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { createCourse, stepCourse } from './course.js';
+import { createDoors } from './launchdoors.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
 
 /**
@@ -167,6 +168,18 @@ export const ROLE_STATS = {
     steady: Object.freeze({ ...DREADNOUGHT_COURSE, run: 12, turn: 12, lead: 1 }), // …and those it flies from `lead` before its beam is ready until it is swept
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.1, yawRate: 0.1, rollRate: 0.2, alignRate: 0.28 },
   },
+  // The Arsenal: a missile ship, its launch doors down both sides (see launchdoors.js): its frames of them guard it, each
+  // hit only while it is open; two torpedo hatches, two boxes of rockets, and turrets.
+  arsenal: {
+    class: 'armoured', big: true, hull: 1600, shield: 150, fireInterval: Infinity, knee: 0.014,
+    holds: true, // its engines hold it against the bodies' pull, as the Dreadnought's do
+    arrives: Object.freeze({ near: 600, far: 850, room: 160 }),
+    course: Object.freeze({ reach: 480, round: (75 * Math.PI) / 180, moved: 470, run: 34, turn: 18, slow: 12, wide: 40 }), // see course.js
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.25, alignRate: 0.34 },
+  },
+  frame: { class: 'armoured', big: true, hull: 220, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  rockets: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
   // front: an intake (a gravity well, see wells.js) pulling into its maw within a cone off its nose, dragging rocks
   // and hulks in and chewing up what reaches its bite; a shrapnel `spew` from its maw (see the world's spew; its
@@ -1899,13 +1912,16 @@ function capitalGun(ship, sim, dt) {
  * A turret turns its mount after the player while they are on its side of the hull (above its mount), or on a
  * ringfort's ring within its mount's cone, and fires once its barrels are on them (see track). A fleet battle's
  * capital's turret (see the world's armParts) takes the nearest ship of a side hostile to its own in its sights as its
- * quarry instead (see turretQuarry), you among them while you are one; your side's never fires on you.
+ * quarry instead (see turretQuarry), you among them while you are one; your side's never fires on you. One that aims
+ * under its own deck too (its mount's cone below 0) holds its fire while the hull is in the way of its muzzle.
  */
 function turret(ship, sim, dt) {
   if (ship.mount.host.battle) turretQuarry(ship, sim, dt);
   const t = goesFor(ship, sim);
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
-  return sights(ship, sim, ship.mount.up, TURRET_RANGE, ship.mount.cone, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
+  const { host, up, cone } = ship.mount;
+  if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t) >= ON_AIM) return HOLD;
+  return cone < 0 && hullGap(host, gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _c)) <= 0 ? HOLD : FIRE;
 }
 
 /**
@@ -3053,6 +3069,7 @@ function roleState(role, rng) {
       course: createCourse(), veered: false, // off its leg to lie side-on or to close (see dreadnought.js)
     };
   }
+  if (role === 'arsenal') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), doors: createDoors() };
   if (role === 'leviathan') {
     return {
       axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,
@@ -3108,6 +3125,7 @@ function roleState(role, rng) {
 const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, boltSpeed, curveAhead, flyCourse, lance, readTurn, steer, target, track, visible });
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
+  arsenal: flyCourse, frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,

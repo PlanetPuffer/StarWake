@@ -603,7 +603,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       roster) leads it; once it is down the sector clears at once (`FINAL WAVE DOWN · SECTOR CLEAR`), the supply drop
       arrives and the gate opens, with no boss warning. Does the bigger final wave feel like a climax, not a slog?
 - [ ] After two boss-less sectors in a row, every ordinary card of the next warp names a boss.
-- [ ] Encounters: a boss's Found line reads `The boss of about half the sectors from N; the route card says which`.
+- [ ] Encounters: a boss's Found line reads `The boss of some of the sectors from N; the route card says which` (`a few` for the Leviathan, Maelstrom, Ovarch and Prism).
 - [ ] Boss weights: over a few runs, do the Carrier and Dreadnought come often enough, and the Leviathan, Maelstrom,
       Ovarch and Prism seldom enough without feeling gone?
 

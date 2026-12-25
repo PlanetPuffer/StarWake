@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { BOSS_PHASES, GUARD_TEARS } from '../src/sim/boss.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
 import { guardsNow } from '../src/sim/stages.js';
-import { DT, arena, controls, landed, run } from './simkit.js';
+import { DT, arena, controls, landed, openDoors, run } from './simkit.js';
 
 const BOSSES = Object.keys(BOSS_PHASES);
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -14,7 +14,7 @@ const ofType = (events, type) => events.filter((e) => e.type === type);
 /** `role`, still and quiet, its shield down and kept down, 300 ahead: `{ sim, boss, hit, wait }`. */
 function stage(role) {
   const sim = arena();
-  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -300), role));
+  const boss = openDoors(landed(sim.spawnBoss(new Vector3(0, 0, -300), role)));
   const still = () => { for (const e of sim.enemies) e.stun = 1000; if (boss.dmg.shieldMax) boss.dmg.shield = 0; };
   still();
   const step = (seconds) => run(sim, seconds, () => { still(); return controls(sim); });

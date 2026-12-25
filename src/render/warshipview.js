@@ -1,23 +1,27 @@
 // The warships that fly as bosses, in play (docs/superpowers/specs/2026-12-24-warship-bosses-design.md): each drawn whole
 // (warship.js), its parts only places on it. What the sim's parts do shows on its fittings: a gun aims, its lamps light
-// before its side fires, a rack's lids open, the beam's coils light; a part that is lost burns, a slab and the prow fall
-// away, its hull opens as it is worn down, and dying it breaks where the sim has it break (sim/breakup.js). A hull takes
-// long to make, so it is made in slices from the jump into a sector that ends on one (`want`, `make`); one called before
-// it is ready is made at once.
+// before its side fires, a rack's lids open, the beam's coils light, an Arsenal's launch doors swing as its rules have
+// them (sim/launchdoors.js); a part that is lost burns, a slab and the prow fall away, its hull opens as it is worn down,
+// and dying it breaks where the sim has it break (sim/breakup.js). A hull takes long to make, so it is made in slices from
+// the jump into a sector that ends on one (`want`, `make`); one called before it is ready is made at once.
 import * as THREE from 'three';
+import { ARSENAL } from '../gen/warships/arsenal.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
+import { doorPose } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { HARD_GLOW, SEAL_GLOW } from './ships.js';
 import { createWarship, makeShapes, shapeMade, wantShape } from './warship.js';
 
-/** Each warship boss's designs by form, and its holder's paints. */
-const WARSHIPS = { dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS } };
+/** Each warship boss's designs by form (1 where it has none), its holder's paints, and `worn`: its hull opens at these scars as it falls to these shares. */
+const WARSHIPS = {
+  dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
+  arsenal: { designs: { 1: ARSENAL }, paints: {}, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['bow', 0.15], ['bow-left', 0.15]] }, // nobody's: one paint
+};
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
 const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
-const WORN = [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]]; // its hull opens as it falls to these shares
 const FALLEN = 16, FADE = 2; // what falls off it drifts this long (s), shrinking away over its last this long…
 const AWAY = [6, 9], TUMBLE = [0.12, 0.35]; // …going out from its side this fast (u/s), turning this fast (radians a second)
 const TINY = 1e-6;           // a hull made ahead is drawn this small for a frame, so it is on the graphics card before it is met
@@ -64,6 +68,7 @@ export function createWarshipViews(group) {
     } else v.ship = build(role, v.design, side);
     v.mesh.add(v.ship.object);
     v.rows = v.host.parts.map((part, i) => ({ part, fitting: v.design.fittings[i], state: v.ship.fittings[v.design.fittings[i].name], open: 0 }));
+    v.reload = v.ship.fittings.reload ?? null; // an Arsenal's stern hatch, which is no part of the sim's
     for (const { part, fitting, state } of v.rows) if (!part.alive && !state.gone && fitting.wound) v.ship.hurt(fitting.name);
   }
 
@@ -93,7 +98,7 @@ export function createWarshipViews(group) {
     } else if (fitting.kind === 'core') {
       const { beam } = host.ai;
       state.heat = beam.mode === 'idle' ? Math.max(0, state.heat - dt / SHUTS) : beam.mode === 'charge' ? beam.charge : 1;
-    }
+    } else if (fitting.kind === 'frame') doorPose(host.ai.doors, fitting.door, state);
   }
 
   return {
@@ -101,7 +106,7 @@ export function createWarshipViews(group) {
     /** The hull boss `role` of `side` comes in at `curve` is to be made, and kept ready; nothing for a boss that is no warship. */
     want(role, curve, side) {
       if (!WARSHIPS[role]) return;
-      const design = designOf(role, bossForm(role, curve).fit);
+      const design = designOf(role, bossForm(role, curve)?.fit ?? 1);
       wantShape(design);
       spare = { role, design, side, ship: null, shown: 0 };
     },
@@ -159,7 +164,8 @@ export function createWarshipViews(group) {
           v.bare = true;
           for (const f of v.design.fittings) if (f.kind === 'prow') throwOff(v, f.name, [f.normal[0], 0.15, -0.5]);
         }
-        for (; v.worn < WORN.length && share <= WORN[v.worn][1]; v.worn++) ship.hurt(WORN[v.worn][0]);
+        if (v.reload) doorPose(host.ai.doors, null, v.reload);
+        for (const { worn } = WARSHIPS[host.role]; v.worn < worn.length && share <= worn[v.worn][1]; v.worn++) ship.hurt(worn[v.worn][0]);
         ship.pose();
         ship.update(dt);
         fires.push(...ship.fires);
