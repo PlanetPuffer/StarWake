@@ -611,6 +611,9 @@ word of 25 December on the craft standing on its deck.
 - **Deck guns** fire both barrels, 0.63, 0.72 and 1.11 s apart by form. **Flak** is 1.8, 2 and 2.15 s apart by form, a
   fifth sooner in stage 2, two fifths in stage 3. **Keel mines**, forms 2 and 3, stages 2 and 3: three every 14 s while you are
   under it.
+- **Its fighters' size:** every fighter of its own, on the deck, out of a bay or from its belly, is 4.5 in radius (a dart met
+  alone is 1.5 to 2.5), so the ones standing on a deck 420 long are seen. *(My call)*
+- **Lifts:** a pair at most every 9 s, and each lift's place pays and drops once, so lifts shot at are not worth farming.
 - **Words:** `TAKE ITS GUNS`, `ITS BAYS ARE OPEN`, `ITS BRIDGE IS BARE` on the boss bar; the `LAST STAND` card is gone.
 - **Where the figures differ from section 5:** the third form's deck guns 1.11 s (spec 1) and flak 2.15 s (spec 2.3): the
   owner's test that a pilot who never dodges loses more past sector 6 did not hold at 2.3 (424 hull a minute at sector 10

@@ -12,8 +12,12 @@ export const STRIKE = Object.freeze({ every: 9, first: 4, most: 6, taxi: 3, roll
 const UP = new Vector3(0, 1, 0);
 const _a = new Vector3(), _b = new Vector3(), _turn = new Quaternion(), _was = new Vector3();
 
-/** Its deck's state: seconds to its next strike. */
-export const createDeck = () => ({ next: STRIKE.first, tell: 0 }); // `tell`: how far its lamps have run
+/**
+ * Its deck's state: seconds to its next strike; `tell`, how far its lamps have run; seconds till its lifts may rise again;
+ * and each lift's place, which pays and drops once however many it brings up (as its reserve's do), so lifts shot at as
+ * they rise are not worth farming.
+ */
+export const createDeck = ({ lifts }) => ({ next: STRIKE.first, tell: 0, lift: 0, places: lifts.map(() => ({ paid: false })) });
 
 /** A place on its deck at `at` (its own frame), heading `yaw`, in `mode`: 'parked', 'rise', 'roll' or 'throw'. */
 const placeAt = (host, at, yaw, mode, more) => ({ host, at: new Vector3(...at), yaw, mode, t: 0, ...more });
@@ -74,15 +78,17 @@ export function stepDeck(host, sim, dt, { spawn, launched }) {
   deck.tell = due < STRIKE.tell ? 1 - due / STRIKE.tell : 0;
   if (!open || !sim.player.alive) return;
   deck.next -= dt;
+  deck.lift -= dt;
   if (deck.next > 0 || !host.ai.course.run) return;
   const moving = on.filter((c) => c.onStrip.mode === 'roll' || c.onStrip.mode === 'throw').length;
   if (host.fighters + moving > STRIKE.most - 2) return;
   const ready = on.filter((c) => c.onStrip.mode === 'parked').sort((a, b) => a.onStrip.at.z - b.onStrip.at.z); // nearest the bow first
   if (ready.length === 0) {
-    if (on.length === 0) for (const [x, y, z] of lifts) {
+    if (on.length === 0 && deck.lift <= 0) for (const [i, [x, y, z]] of lifts.entries()) {
       const craft = spawn();
       if (!craft) break;
-      Object.assign(craft, { idle: true, onStrip: placeAt(host, [x, y - 8, z], 0, 'rise', { dur: STRIKE.rise, from: new Vector3(x, y - 8, z), to: new Vector3(x, y, z) }) });
+      deck.lift = STRIKE.every;
+      Object.assign(craft, { idle: true, place: deck.places[i], onStrip: placeAt(host, [x, y - 8, z], 0, 'rise', { dur: STRIKE.rise, from: new Vector3(x, y - 8, z), to: new Vector3(x, y, z) }) });
       pinCraft(craft, 0);
     }
     return;
@@ -98,7 +104,7 @@ export function stepDeck(host, sim, dt, { spawn, launched }) {
 /** `craft` leaves the deck: out along the ship's bow, on its own from now. */
 function release(craft, launched) {
   const { host } = craft.onStrip, f = craft.flight;
-  delete craft.onStrip;
+  craft.onStrip = undefined;
   craft.idle = false;
   f.velocity.copy(_a.set(0, 0, -STRIKE.leaves).applyQuaternion(host.flight.quaternion)).add(_b.copy(host.flight.velocity));
   launched(craft);

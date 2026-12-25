@@ -87,6 +87,24 @@ test('a stage that outlasts them brings more up the lifts, never out of thin air
   assert.equal(flying(sim, boss).length, 2);
 });
 
+test('its lifts shot at as they rise bring up a pair a strike at most, and each lift pays once', () => {
+  const { sim, run, on } = deckArena();
+  run(1);
+  for (const c of on()) c.alive = false;
+  const rose = new Set(), before = sim.score, scores = [];
+  let tick = 0;
+  run(40, () => {
+    for (const c of on()) {
+      rose.add(c.id);
+      if (tick % 12 === 0 && c.onStrip.mode !== 'rise') shootDown(sim, c); // as soon as it has risen
+    }
+    if (++tick % Math.round(1 / DT) === 0) scores.push(sim.score);
+  });
+  assert.ok(rose.size >= 4 && rose.size <= 2 * Math.ceil(40 / STRIKE.every), `${rose.size} rose`);
+  assert.ok(sim.score > before);
+  assert.equal(sim.score, scores[12], 'nothing paid once each lift has');
+});
+
 test('with the fore deck gone, what stands aft stays and no longer launches', () => {
   const { sim, boss, run, on } = deckArena();
   run(1);

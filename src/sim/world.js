@@ -948,7 +948,7 @@ export function createSim({
       // A host's:
       parts: undefined, phase: undefined, debris: undefined,
       // A fleet's and a bay's:
-      carrier: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
+      carrier: undefined, escort: undefined, onStrip: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
       // A capital's part's:
       burnt: undefined, growing: undefined, mending: undefined, of: undefined,
@@ -1349,7 +1349,7 @@ export function createSim({
       callout('boss', voices(), { enemy: host });
       warpIn(host);
       if (host.plan.strip && !host.split) { // (in several bodies it has no deck)
-        host.deck = createDeck();
+        host.deck = createDeck(host.plan.strip);
         parkCraft(host, () => deckCraft(host));
       }
       return host;
@@ -7392,10 +7392,10 @@ export function createSim({
     };
   }
 
-  /** A fighter of `host`'s for its deck (see carrierfight.js), jumping in with it if it still is. Null with no room. */
   /** One of a boss's own fighters at `pos`: its design and livery, and the size its deck says (see the carrier's plan). */
   const spawnCraft = (host, pos, quaternion) => sim.spawnEnemy('dart', pos, quaternion, host.fighterLook, { fenced: host.fenced, radius: host.plan.strip?.craft });
 
+  /** A fighter of `host`'s for its deck (see carrierfight.js), jumping in with it if it still is. Null with no room. */
   function deckCraft(host) {
     const dart = spawnCraft(host, host.flight.position.clone(), host.flight.quaternion.clone());
     if (dart) dart.arrival = host.arrival;

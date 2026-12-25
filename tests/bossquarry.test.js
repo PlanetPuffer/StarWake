@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { FORGETS, GAP, MAKES_UP, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, showsTill, spend, warned } from '../src/sim/bossquarry.js';
+import { FORGETS, GAP, MAKES_UP, REPICK, SHARE, harmShare, harmer, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, showsTill, spend, warned } from '../src/sim/bossquarry.js';
 import { NEAR_REACH, WARN, broadsideWarns, shellLife } from '../src/sim/dreadnought.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { createRng } from '../src/core/rng.js';
@@ -204,6 +204,18 @@ test('harm is half forgotten in FORGETS seconds', () => {
   noteHarm(boss, 10, 50, FORGETS);
   assert.ok(Math.abs(harmShare(boss, 0, FORGETS) - 0.5) < 1e-9);
   assert.equal(harmShare(boss, 7, FORGETS), 0);
+});
+
+test("a carrier's escorts turn on whoever has done it the most harm, of those a boss goes for", () => {
+  const sim = scene({ mates: [150, 200] }), [a, b] = sim.wing;
+  assert.equal(harmer(sim.boss, sim), null, 'none done yet');
+  noteHarm(sim.boss, sim.player.id, 50, 0);
+  noteHarm(sim.boss, b.id, 80, 0);
+  assert.equal(harmer(sim.boss, sim), b);
+  b.alive = false;
+  assert.equal(harmer(sim.boss, sim), sim.player);
+  noteHarm(sim.boss, a.id, 90, 0);
+  assert.equal(harmer(sim.boss, sim), a);
 });
 
 test('alone, no boss chooses, draws or marks anything', () => {

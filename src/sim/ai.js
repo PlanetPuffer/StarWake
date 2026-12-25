@@ -22,7 +22,7 @@ import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } f
 import { createOvarch, ovarch } from './ovarchfight.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
-import { holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
+import { harmer, holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
 import { open, silenced, works } from './capitalraid.js';
@@ -3042,7 +3042,8 @@ export function aiControls(ship, sim, dt, dodge = null) {
   if (isShut(ship)) return HOLD;
   if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
-  if (ship.escort) { // a carrier's: back to a standing bay of its when it strays
+  if (ship.escort) { // a carrier's: on whoever is hurting it, and back to a standing bay of its when it strays
+    ship.ai.quarry = harmer(ship.escort, sim) ?? ship.ai.quarry;
     const bay = ship.escort.parts.find((p) => p.alive && p.role === 'hangar');
     if (!bay) ship.escort = null;
     else if (ship.flight.position.distanceTo(bay.flight.position) > BAY_REACH) return closeOn(ship, sim, bay.flight.position, ship.escort.flight.velocity, flightOf(ship), 1.5);
