@@ -1,6 +1,8 @@
 // A planet site's structures, drawn into the kit in the world's units, inside the spheres they are hit by
 // (gen/sites.js structureSpheres), each its length along x and its foot at the ground: the fuel drums, the silo, the signal
-// mast, the blast wall and the bunker (docs/superpowers/specs/2026-12-25-ground-defences-design.md).
+// mast, the blast wall and the bunker (docs/superpowers/specs/2026-12-25-ground-defences-design.md), and a nest's spore
+// pod and bone spire (bloomground.js).
+import { NESTLINGS } from './bloomground.js';
 import { TAU, block, door, faces, hatch, lamp, loft, ngon, pipe, plate, rect, round, run, rungs, solid, stack, stand } from './groundparts.js';
 
 /** Fuel: three squat armoured drums in one cradle, under a common deck with a hatch over each. */
@@ -87,7 +89,7 @@ function bunker(k) {
   stack(k, [[5.2, rect(1.7, 1.3, 0, -3.0, 0.3)], [6.1, rect(1.5, 1.1, 0, -3.0, 0.3)]], { paint: 'dark', ends: [null, 'metal'] });
   pipe(k, [-0.6, 5.2, 1.2], [-0.6, 6.4, 1.2], 0.12, { n: 4, paint: 'metal', ends: [false, true] });
 }
-export const WORKS = Object.freeze({ tank, silo, mast, wall, bunker });
+export const WORKS = Object.freeze({ tank, silo, mast, wall, bunker, ...NESTLINGS });
 
 /** By kind, how its drawing is stretched `[x, y, z]` to fit the spheres it is hit by (tests/render-pure.test.js holds both ways). */
-export const FIT = Object.freeze({ tank: [1.1, 1.005, 1.1], silo: [1, 1.002, 1], mast: [0.93, 1, 0.93], wall: [1.012, 1.08, 0.96], bunker: [1.028, 1.003, 1.149] });
+export const FIT = Object.freeze({ tank: [1.1, 1.005, 1.1], silo: [1, 1.002, 1], mast: [0.93, 1, 0.93], wall: [1.012, 1.08, 0.96], bunker: [1.028, 1.003, 1.149], pod: [1, 1, 1], spire: [1, 1, 1] });

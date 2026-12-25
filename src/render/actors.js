@@ -866,7 +866,7 @@ export function createActors(sim, root) {
       const events = sim.drainEvents();
       for (const ev of events) handle(ev, quality);
       events.unshift(...read.splice(0));
-      sites?.sync();
+      sites?.sync(time);
 
       const stepDt = sim.time - stepFrom;
       thrusters.begin(); // the player's ship is the first: its jets always find room

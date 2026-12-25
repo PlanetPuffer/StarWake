@@ -188,6 +188,9 @@ export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
   rogue: { body: 0x5a5c63, patch: 0xa8a496, dark: 0x303238, metal: 0x7d8088, accent: 0xd8b032, fire: 0xff5c12, glow: 0xffd23a },
 }).map(([side, paint]) => [side, Object.freeze({ concrete: 0x8a857b, ...paint, rim: 0x2c3442, finish: 'clean', glare: 0.55 })])));
 
+/** The Bloom's own on the ground (shipkit/bloomground.js): bone in two tones over plum, magenta sinew, brood light orange and acid green. */
+export const BLOOM_PAINT = Object.freeze({ body: 0xada28a, patch: 0xc4bba4, metal: 0x8c7f66, accent: 0x4e3048, dark: 0x241829, flesh: 0x7a3158, vein: 0xff7428, fire: 0x86e010, lamp: 0x86e010, rim: 0x3a2f45 });
+
 /** The faction whose palettes `role` wears: its own, else a creature's (`creature` true) or a raider's. */
 export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'creature' : 'raider');
 
