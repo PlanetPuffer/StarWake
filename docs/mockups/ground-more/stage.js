@@ -12,6 +12,7 @@ import { WORK_SECONDS, acts, work } from './work.js';
 import { SECOND, SECOND_SECONDS, hurtGun, lift, salvo, second, torches } from './second.js';
 import { SMOKE_SECONDS, cough, flying, mouthOf, smokeFilm, smokeStill } from './smoke.js';
 import { smokegun } from './smokegun.js';
+import { CONVOY, CONVOY_SECONDS, alone, convoyFilm, road } from './convoy.js';
 import { count, rig, today } from './rig.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), jpeg = (q = 0.92) => { gfx.render(); return gfx.renderer.domElement.toDataURL('image/jpeg', q); };
@@ -20,7 +21,7 @@ function both(id) {
   if (!cache.has(id)) { const t = today(id, BLOOM[id], GROWN[id] ?? 1.15); cache.set(id, { ...t, was: t.group, now: rig(BLOOM[id], 'bloom', t.s) }); }
   return cache.get(id);
 }
-const MADE = { ...DEFENCES, ...SECOND, smokegun }, machines = new Map(), machine = (id, side = 'hegemony') => { const key = `${id} ${side}`; if (!machines.has(key)) machines.set(key, rig(MADE[id], side, 2)); return machines.get(key); };
+const MADE = { ...DEFENCES, ...SECOND, smokegun, ...CONVOY }, machines = new Map(), machine = (id, side = 'hegemony') => { const key = `${id} ${side}`; if (!machines.has(key)) machines.set(key, rig(MADE[id], side, 2)); return machines.get(key); };
 const yourShip = (s, on) => s.view.poseOf(s.sim.player).traverse((o) => o.layers.set(on ? 0 : 5));
 export function bare(place, ship = false) { const s = surface({ sector: null, ...place }); s.extra.clear(); if (place.biome !== 'alien') { oldClouds(s, false); s.extra.add(newSky(s)); } // an alien world keeps the game's own sky
   s.yours.visible = false; yourShip(s, ship); return s; }
@@ -33,7 +34,9 @@ acts.smoke = (fx, m, p) => { const o = mouthOf(m, 0); cough(fx, o, 0.3); flying(
 
 window.more = {
   gfx,
-  films: { nest: [NEST_SECONDS, (t, dt) => nest(t, dt, bare)], work: [WORK_SECONDS, (t, dt) => work(t, dt, bare)], second: [SECOND_SECONDS, (t, dt) => second(t, dt, bare)], smoke: [SMOKE_SECONDS, (t, dt) => smokeFilm(t, dt, bare)] },
+  films: { nest: [NEST_SECONDS, (t, dt) => nest(t, dt, bare)], work: [WORK_SECONDS, (t, dt) => work(t, dt, bare)], second: [SECOND_SECONDS, (t, dt) => second(t, dt, bare)], smoke: [SMOKE_SECONDS, (t, dt) => smokeFilm(t, dt, bare)], convoy: [CONVOY_SECONDS, convoyFilm] },
+  /** A convoy's vehicle by itself, and a whole convoy on its road (convoy.js). */
+  alone: (id, o) => alone(bare, id, o), road,
   /** The smoke gun's cloud from outside (smoke.js), and one frame of its film. */
   smokeStill: (o) => smokeStill(bare, o), smokeAt: (t, says) => smokeFilm(t, 0.03, bare, says),
   /** The flattest spots of `place` near its middle, `r` across. */

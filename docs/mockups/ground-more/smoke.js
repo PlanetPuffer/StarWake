@@ -2,13 +2,14 @@
 //   The bomb is slow (75 a second), big and blinking, and one hit kills it: shot down it is a harmless puff, gone in half a second.
 //   It bursts a second and a half of flight ahead and off to one side, where you were heading as it left the gun: turn, and
 //   you never meet it. It never bursts on your nose. The blast is small, and only within 30.
-//   The cloud takes 0.8 s to open and is 72 across, 1.2 s at cruise and half that on boost: straight on is always the way out.
-//   It opens only where the next three seconds of your heading are clear of the ground and of cliffs, 40 or more up.
+//   Its place is marked first: the small barrel sends a spark straight there, which blinks where the cloud will open until it does.
+//   The cloud takes 0.8 s to open and is 88 across, a second and a half at cruise and half that on boost: straight on is always the way out.
+//   It opens only where the next four seconds of your heading are clear of the ground and of cliffs, 50 or more up.
 //   Inside: your ship, what is within 45 of you, the ground under you and every mark stay; the far view goes.
 //   It is blind both ways: guns and missiles lose whoever is inside, for as long as they are.
-//   One cloud a pilot, and 12 s of rest after it, however many smoke guns stand (they share the clock). It goes for
+//   One cloud a pilot, and 12 s of rest from when it is gone, however many smoke guns stand (they share the clock). It goes for
 //   squadmates as often as for you.
-//   It hangs for 5 s in still air. In wind, or within 250 of a tornado, it is carried, drawn out, torn and gone in 3 s.
+//   It hangs for 7 s in still air. In wind, or within 250 of a tornado, it is carried, drawn out, torn and gone in 3 s.
 //   It is one box, marched as the desert's own dust is (render/storm.js): one layer, inside or out, never a stack of them.
 import * as THREE from 'three';
 import { drawFrame, flyTo, gfx } from '../planet-fights/stage.js';
@@ -17,13 +18,13 @@ import { flash, tracer } from '../planet-fights/acts.js';
 import { model, today } from '../ground-look/model.js';
 import { stormNoise } from '../../../src/render/storm.js';
 import { sunDirection } from '../../../src/render/surface.js';
-import { LIP, MOUTHS, smokebomb, smokegun } from './smokegun.js';
+import { MOUTHS, smokebomb, smokegun } from './smokegun.js';
 import { clamp, ease } from './defences.js';
 import { from } from './work.js';
 import { rig } from './rig.js';
 
-export const SMOKE_SECONDS = 21;
-const R = 36, STILL = 5, WINDY = 3;
+export const SMOKE_SECONDS = 22.4;
+const R = 44, STILL = 7, WINDY = 3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ---------- the cloud ----------
@@ -66,8 +67,8 @@ void main() {
   // From inside, down is thin (the ground under you stays), ahead is not quite shut.
   cover *= mix(1.0, mix(0.95, 0.45, smoothstep(-0.1, -0.55, rd.y)), uInside);
   cover *= 1.0 - smoothstep(0.55, 1.0, uGone);
-  vec3 c = mix(vec3(0.020, 0.021, 0.025), vec3(0.155, 0.148, 0.142), smoothstep(0.08, 0.85, lit));
-  c = mix(c, vec3(0.062, 0.060, 0.062), uInside * 0.6);
+  vec3 c = mix(vec3(0.011, 0.012, 0.015), vec3(0.098, 0.093, 0.089), smoothstep(0.08, 0.85, lit));
+  c = mix(c, vec3(0.036, 0.035, 0.037), uInside * 0.6);
   c = mix(c, uHaze, smoothstep(uFog.x, uFog.y, met) * 0.85);
   float z = max(max(met, 45.0) * dot(rd, -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), 0.5); // what is within 45 of the eye is never covered: your own ship
   gl_FragDepth = clamp(0.5 + 0.5 * (projectionMatrix[2][2] * -z + projectionMatrix[3][2]) / z, 0.0, 1.0);
@@ -101,13 +102,19 @@ const smokePuff = (color, opacity, turn) => new THREE.Sprite(new THREE.SpriteMat
 /** The bomb on its way from `a` to `b`, `u` of it flown, a thread of dark smoke behind it. */
 export function flying(fx, a, b, u, time, lob = 26) {
   const way = (v) => a.clone().lerp(b, v).add(V(0, lob * 4 * v * (1 - v), 0)), p = way(u), blink = Math.sin(time * 13) > 0.2 ? 1 : 0;
-  ball ??= rig(smokebomb, 'hegemony', 2.3);
+  ball ??= rig(smokebomb, 'hegemony', 2);
   ball.set({ blink }); ball.group.position.copy(p); ball.group.rotation.set(time * 3, 0, time * 2); fx.add(ball.group);
   if (blink) fx.add(flare(p, 13, 0xff7a30, 0.6));
   for (let i = 1; i < 26; i++) { const v = u - i * 0.013; if (v < 0) break; const m = smokePuff(0x35312e, 0.62 * (1 - i / 26), i * 1.9); m.position.copy(way(v)); m.scale.setScalar(2.6 + i * 0.22); fx.add(m); }
 }
+/** The marker, `age` seconds out of the small barrel at `a`: straight to `b` in 0.6 s, then a spark that blinks there. */
+function marker(fx, a, b, age, time) {
+  const u = Math.min(1, age / 0.6), p = a.clone().lerp(b, u);
+  if (u < 1) return fx.add(tracer(a.clone().lerp(b, Math.max(0, u - 0.08)), p, 0.35, 0xff9a50, 1.2));
+  if (Math.sin(time * 13) > 0) fx.add(flare(p, 15, 0xff7a30, 0.9), flare(p, 4, 0xffe0b0, 1.4));
+}
 /** Where mouth `i` of a gun is, and which way it points. */
-export const mouthOf = (gun, i) => from(gun, 'yoke', MOUTHS[i][0], MOUTHS[i][1], MOUTHS[i][2] + LIP);
+export const mouthOf = (gun, i) => from(gun, 'yoke', MOUTHS[i][0], MOUTHS[i][1], MOUTHS[i][2]);
 /** The puff at a mouth as it fires: soot, not fire. */
 export function cough(fx, o, age) {
   if (age < 0.12) fx.add(flash(o, 14));
@@ -148,7 +155,7 @@ function display(camera, marks, { aim, says }) {
 
 // ---------- the film: still air, then a desert wind ----------
 
-const CUT = 10.6, FIRE = 1.5, BURST = 3.9, OUT = 5.95, SPEED = 60;
+const CUT = 11.9, FIRE = 1.5, BURST = 3.9, OUT = [7.2, 5.95], SPEED = 60;
 const PLACES = [{ biome: 'ice', seed: 11, spot: [-840, 720], side: 'hegemony' }, { biome: 'desert', seed: 9, spot: [60, 780], side: 'compact' }];
 let S = null;
 function open(bare, which) {
@@ -163,26 +170,27 @@ function open(bare, which) {
   return { which, s, fx, fly, gun, flak, tower, smoke, wind };
 }
 /** Where you are `u` seconds into a part, and your heading: straight down the way, then round to the right to look back. */
-function path(u, round) {
-  if (u < OUT) return [0, 330 - SPEED * u, 0];
-  const w = 1.6, a = Math.min((u - OUT) * w, round), r = SPEED / w, past = Math.max(0, u - OUT - round / w) * SPEED;
-  return [r - r * Math.cos(a) + Math.sin(a) * past, 330 - SPEED * OUT - r * Math.sin(a) - Math.cos(a) * past, a];
+function path(u, round, out) {
+  if (u < out) return [0, 330 - SPEED * u, 0];
+  const w = 1.6, a = Math.min((u - out) * w, round), r = SPEED / w, past = Math.max(0, u - out - round / w) * SPEED;
+  return [r - r * Math.cos(a) + Math.sin(a) * past, 330 - SPEED * out - r * Math.sin(a) - Math.cos(a) * past, a];
 }
-const AIM = [12, 5, 330 - SPEED * BURST - 86]; // where it bursts: a second and a half ahead, off to the right
+const AIM = [4, 3, 330 - SPEED * BURST - 88]; // where it bursts: a second and a half ahead; you hold your course, through the thick of it
 export function smokeFilm(t, dt, bare, says = t < CUT ? 'Still air' : 'Desert wind') {
   const which = t < CUT ? 0 : 1, u = which ? t - CUT : t;
   if (!S || S.which !== which || t === 0) S = open(bare, which);
-  const { s, fx, fly, gun, flak, tower, smoke, wind } = S, round = which ? 1.7 : 4.45, [x, z, a] = path(u, round), p = fly(x, 1.5 * Math.sin(u * 1.3), z), d = V(Math.sin(a), 0, -Math.cos(a)), turning = clamp((u - OUT + 0.25) / 0.5) * clamp((OUT + round / 1.6 + 0.2 - u) / 0.5), shaken = Math.max(0, 1 - Math.abs(u - BURST - 0.12) / 0.35);
+  const { s, fx, fly, gun, flak, tower, smoke, wind } = S, round = which ? 1.7 : 3.7, out = OUT[which], [x, z, a] = path(u, round, out), p = fly(x, 1.5 * Math.sin(u * 1.3), z), d = V(Math.sin(a), 0, -Math.cos(a)), turning = clamp((u - out + 0.25) / 0.5) * clamp((out + round / 1.6 + 0.2 - u) / 0.5), shaken = Math.max(0, 1 - Math.abs(u - BURST - 0.12) / 0.35);
   const aim = flyTo(s, p, p.clone().addScaledVector(d, 100), { roll: -0.95 * turning + 0.05 * Math.sin(u * 1.7) + 0.12 * shaken * Math.sin(u * 50) });
   fx.traverse((o) => { if (o.isSprite) o.material.dispose(); }); fx.clear();
   const fired = u - FIRE, age = u - BURST, B = fly(...AIM), lead = B.clone().sub(gun.group.position);
-  gun.set({ yaw: Math.atan2(-lead.x, -lead.z), pitch: 0.72, load: [fired < 0 ? 1 : ease((fired - 1.6) / 1.4), 1], charge: fired < 0 ? ease((fired + 0.9) / 0.8) : Math.max(0, 1 - fired * 4), kick: fired > 0 ? Math.max(0, 1 - fired / 0.7) : 0, time: u });
+  gun.set({ yaw: Math.atan2(-lead.x, -lead.z), pitch: 0.82, load: fired < 0 ? 1 : ease((fired - 1.6) / 1.4), charge: fired < 0 ? ease((fired + 0.9) / 0.8) : Math.max(0, 1 - fired * 4), kick: fired > 0 ? Math.max(0, 1 - fired / 0.7) : 0, time: u });
+  if (fired > -0.4 && age < 0) marker(fx, mouthOf(gun, 1).p, B, fired + 0.4, u);
   if (fired > 0) { S.mouth ??= mouthOf(gun, 0); cough(fx, S.mouth, fired); if (age < 0) flying(fx, S.mouth.p, B, fired / (BURST - FIRE), u); burst(fx, B, age); }
   // The chase camera: behind and over, coming round a little after the ship.
-  const late = path(Math.max(0, u - 0.22), round)[2], eye = p.clone().addScaledVector(V(Math.sin(late), 0, -Math.cos(late)), -27).add(V(0, 7.5, 0)), look = p.clone().addScaledVector(d, 70).add(V(0, 1.5, 0));
+  const late = path(Math.max(0, u - 0.22), round, out)[2], eye = p.clone().addScaledVector(V(Math.sin(late), 0, -Math.cos(late)), -27).add(V(0, 7.5, 0)), look = p.clone().addScaledVector(d, 70).add(V(0, 1.5, 0));
   eye.add(V(Math.sin(u * 71), Math.cos(u * 83), 0).multiplyScalar(0.5 * shaken));
   smoke.set({ at: B, age, wind, eye });
-  for (const m of [flak, tower]) { const v = p.clone().sub(m.group.position), lost = m === flak && age > 1.0 && age < 2.4; m.set({ yaw: lost ? 0.6 : Math.atan2(-v.x, -v.z), pitch: 0.35 }); } // the flak gun loses you while you are in it
+  for (const m of [flak, tower]) { const v = p.clone().sub(m.group.position), lost = m === flak && age > 0.8 && age < 2.3; m.set({ yaw: lost ? 0.6 : Math.atan2(-v.x, -v.z), pitch: 0.35 }); } // the flak gun loses you while you are in it
   drawFrame(s, aim, { dt, camera: { eye, aim: look, fov: 66 } });
   const up = (m, h) => m.group.position.clone().add(V(0, h, 0));
   return display(gfx.camera, [{ p: up(gun, 7), name: 'SMOKE', on: true }, { p: up(flak, 7), name: 'FLAK' }, { p: up(tower, 14), name: 'BEAM' }], { aim: p.clone().addScaledVector(d, 260), says });

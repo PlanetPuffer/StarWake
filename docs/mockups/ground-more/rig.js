@@ -2,7 +2,7 @@
 // other, `set(state)` handing them to the drawing's own `pose`. Today's own models beside them.
 import * as THREE from 'three';
 import { createRng } from '../../../src/core/rng.js';
-import { convoyPaint, pickPalette } from '../../../src/gen/palettes.js';
+import { CONVOY_PAINTS, convoyPaint, pickPalette } from '../../../src/gen/palettes.js';
 import { createKit } from '../../../src/gen/shipkit/kit.js';
 import { planShip } from '../../../src/gen/shipplan.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
@@ -20,6 +20,8 @@ export const PAINTS = {
 };
 /** A mender's torches and charges, the same whoever's it is: mint, since a pale blue sinks into the Compact's own. */
 const MENDS = { fire: c(0xa8ffd8), vein: c(0x48d2a2) };
+/** A convoy wears its holder's own paint (gen/palettes.js CONVOY_PAINTS), as the approved drawings mix it. */
+const convoyWear = (side) => { const { body, accent, dark } = CONVOY_PAINTS[side][0]; return { ...PAINTS[side], body: c(body), patch: c(body).lerp(c(0x8a857b), 0.55), accent: c(accent), dark: c(dark).lerp(c(0x2c3036), 0.5) }; };
 const NOMINAL = 3, baked = new Map();
 function piece(def, key, side) {
   const name = `${def.name}:${key}:${side}`;
@@ -27,7 +29,7 @@ function piece(def, key, side) {
     const k = createKit({ fine: true });
     k.grain = def.world ? 0.3 : 1;
     def.pieces[key].draw(k);
-    const g = bake(k.finish(), def.mends ? { ...PAINTS[side], ...MENDS } : PAINTS[side], def.world ? 1 : NOMINAL), glow = g.attributes.glow, pos = g.attributes.position, col = g.attributes.color, lit = g.attributes.lit;
+    const g = bake(k.finish(), def.convoy ? convoyWear(side) : def.mends ? { ...PAINTS[side], ...MENDS } : PAINTS[side], def.world ? 1 : NOMINAL), glow = g.attributes.glow, pos = g.attributes.position, col = g.attributes.color, lit = g.attributes.lit;
     for (let t = 0; t < glow.count; t++) {
       const kind = glow.getX(t);
       if (kind === 1) lit.setX(t, side === 'bloom' ? 0.82 : 0.3); // what warns burns as bright in a mouth as on a back; a machine's keeps its orange

@@ -55,7 +55,16 @@ const LINES = [['Spitter', 'spitter', { span: 14, state: { pitch: 0.6, open: 0.5
 
 const BLACK = [['Rocket truck, driving', 'rockettruck', {}], ['Rocket truck, firing', 'rockettruck', { state: { set: 1, yaw: 0.3 } }], ['Pop-up gun, shut', 'popup', {}], ['Pop-up gun, up', 'popup', { state: { up: 1, pitch: 0.5 } }], ['Repair rig, driving', 'rig', {}], ['Repair rig, working', 'rig', { state: { reach: 1 } }], ['Flak battery, laying', 'flakbattery', { state: { pitch: 0.5 } }], ['Flak battery, cooling', 'flakbattery', { state: { cool: 0.8, pitch: 1.36 } }]];
 
+/** The smoke gun as it is first met, 600 off, and at half that, facing you and a quarter turned, in each side's paint. */
+const far = async (page, bare = false) => {
+  await size(page, 397, 215);
+  let body = '';
+  for (const off of [600, 300]) for (const yaw of [0, 0.8]) { body += '<div class="two" style="grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px">'; for (const [n, [side, place]] of [['hegemony', { ...DESERT, spot: [60, 780] }], ['compact', { ...DESERT, spot: [-840, -420] }], ['rogue', { ...ICE, spot: [-880, 700] }]].entries()) body += row(await page.evaluate(([l, o]) => window.more.stand(l, o), [[['smokegun', 0, 0, yaw, {}]], { place, side, eye: [0, off * 0.2, -off * 0.98], aim: [0, 7, 0], fov: 9 }]), '', n || yaw || bare ? '' : `${off} away`); body += '</div>'; }
+  return `<div style="margin-bottom:10px">${body}</div>`;
+};
+
 export const SHEETS = {
+  'smoke-far': async (page) => lay(page, await far(page, true)),
   'nest-1': pairs([
     ['Spitter', 'spitter', { place: NEST, out: 2.9, from: 3.1, state: { pitch: 0.62, open: 0.35, charge: 0.12 } }],
     ['Egg sac', 'eggsac', { place: NEST, from: 4.7, out: 3.3 }],
@@ -111,7 +120,9 @@ export const SHEETS = {
   smoke: async (page) => {
     const take = (l, o) => page.evaluate(([a, b]) => window.more.stand(a, b), [l, o]), still = (o) => page.evaluate((q) => window.more.smokeStill(q), o);
     await size(page, 595, 470);
-    let body = `<div class="two">${row(await take([['smokegun', 0, 0, 0.4, {}]], { place: DESERT, eye: [-19, 15, -26], aim: [0, 4.4, 0], fov: 40 }), '', 'Loaded')}${row(await take([['smokegun', 0, 0, 0.4, { load: [0, 1], kick: 0.6 }]], { place: ICE, side: 'compact', act: 'smoke', eye: [-36, 12, 10], aim: [-3, 14.5, -9], fov: 58 }), '', 'Fires')}</div>`;
+    let body = `<div class="two">${row(await take([['smokegun', 0, 0, 0.75, {}]], { place: DESERT, eye: [-19, 17, -30], aim: [0, 7, 0], fov: 46 }), '', 'Loaded')}${row(await take([['smokegun', 0, 0, 0.4, { load: 0, kick: 0.6 }]], { place: ICE, side: 'compact', act: 'smoke', eye: [-42, 12, 13], aim: [-3, 17, -9], fov: 60 }), '', 'Fires')}</div>`;
+    await size(page, 1200, 620);
+    body += await far(page);
     await size(page, 1200, 620);
     body += row(await still({ age: 1.8, eye: [-105, 12, 95], aim: [6, -8, 0], ship: [-52, -6, 22], fov: 50 }), '', 'The cloud');
     body += row(await page.evaluate(() => window.more.smokeAt(5.4, '')), '', 'Inside');
@@ -125,7 +136,7 @@ export const SHEETS = {
     const S = { set: 1, yaw: 0.2, pitch: 0.7, charge: 0.6 }, rows = [
       ['Rocket carrier', 'split', { state: S, eye: [-20, 14, -29], aim: [0, 6, 0] }], ['Pop-up gun', 'popup', { state: { up: 1, yaw: 0.35, pitch: 0.45, charge: 0.7 }, eye: [-17, 13, -23], aim: [0, 6.5, 0] }],
       ['Repair rig', 'hand', { state: { left: 5 }, yaw: 2.4, eye: [-19, 17, -25], aim: [0, 3, 0] }], ['Repair rig, at work', 'hand', { state: { reach: 1, weld: 1, left: 3, time: 1 }, weld: 0.3, yaw: 1.2, eye: [-19, 20, -29], aim: [-3, 3, -1] }],
-      ['Flak battery', 'flakbattery', { state: { pitch: 0.5, lit: 0.62 }, eye: [-31, 15, -40], aim: [0, 9.5, -2] }], ['Smoke gun', 'smokegun', { state: { charge: 0.7, time: 0.07 }, yaw: 0.5, eye: [-19, 16, -27], aim: [0, 4.5, 0] }]];
+      ['Flak battery', 'flakbattery', { state: { pitch: 0.5, lit: 0.62 }, eye: [-31, 15, -40], aim: [0, 9.5, -2] }], ['Smoke gun', 'smokegun', { state: { charge: 0.7, time: 0.07 }, yaw: 0.95, eye: [-23, 18, -33], aim: [-1, 7, 0] }]];
     let body = '<style>.p .two{grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px}.p .row i{font-size:36px;bottom:12px}.p .row i.l{left:14px;white-space:nowrap}.p .row b{top:14px;bottom:auto;font-size:40px}</style><div class="p">';
     for (const [n, [name, id, { yaw = 0, state, ...o }]] of rows.entries()) { body += '<div class="two">'; for (const [m, [side, place]] of [['hegemony', DESERT], ['compact', ROCK], ['rogue', ICE]].entries()) body += row(await page.evaluate(([l, q]) => window.more.stand(l, q), [[[id, 0, 0, yaw, state]], { fov: 40, place, side, ...o }]), n ? '' : ['Hegemony', 'Compact', 'Rogue'][m], m ? '' : name); body += '</div>'; }
     return lay(page, `${body}</div>`);
