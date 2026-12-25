@@ -80,10 +80,13 @@ test('the ruins keep clear of the sites, the start and the landmark, over many s
 });
 
 test('the sites and the landmark stand exactly where they would without the ruins', () => {
+  let checked = 0;
   for (const biome of BIOMES) for (const seed of ruinSeeds(biome, 4)) {
     const sim = inRun(biome, 6, seed), plan = planSurface(seed, biome), where = `${biome} seed ${seed}`;
     const roles = sim.sites.flatMap((s) => s.targets.map((t) => t.role));
-    assert.ok(sim.ruins && sim.sites.length > 0, where);
+    if (!sim.ruins) continue; // a surface with no room for them; how many may have none: the test of a cluster's pieces
+    checked++;
+    assert.ok(sim.sites.length > 0, where);
     // The ruins change no height of the ground the sites are planned on, and the landmark is planned before them.
     const ground = createTerrain(plan), without = createTerrain({ ...plan, overlay: null });
     for (let k = 0; k < 2000; k++) {
@@ -95,6 +98,7 @@ test('the sites and the landmark stand exactly where they would without the ruin
     assert.deepEqual(sim.landmark, planLandmark(levelled, seed, { start: { x: 0, z: 0 }, sites: sim.sites, clear: convoy?.clear ?? [] }), `${where}: the landmark moved`);
     assert.equal(roles.length + (convoy?.count ?? 0), sim.objective.total, where);
   }
+  assert.ok(checked >= 15, `only ${checked} of 16 surfaces have ruins`);
 });
 
 test('every piece stands level on its pad: on dry ground, or in an ocean in the shallows, at least half out of the water', () => {
@@ -252,12 +256,16 @@ test('planning the ruins is cheap: a few thousand height samples', () => {
 });
 
 test("the ruins cost a height sample little: under half a pad test more than the ground without them (see workkit.js)", () => {
+  let checked = 0;
   for (const biome of BIOMES) for (const seed of ruinSeeds(biome, 3)) {
     const sim = inRun(biome, 6, seed), { plan, pads } = sim.terrain, tally = { n: 0 };
+    if (!sim.ruins) continue;
+    checked++;
     const sites = sim.sites.flatMap((s) => s.pads), count = () => tally.n;
     const without = perSample(createTerrain({ ...plan, overlay: null }, counted(sites, 'x', tally)).heightAt, count);
     const extra = perSample(createTerrain(plan, counted(pads, 'x', tally)).heightAt, count) - without;
     assert.ok(pads.length > sites.length, `${biome} seed ${seed}: no ruin pads`);
     assert.ok(extra < 0.5, `${biome} seed ${seed}: ${extra.toFixed(2)} more pad tests a sample`);
   }
+  assert.ok(checked >= 11, `only ${checked} of 12 surfaces have ruins`);
 });

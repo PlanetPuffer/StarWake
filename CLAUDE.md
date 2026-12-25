@@ -112,6 +112,9 @@ when the way of working changes (edit it in a PR like any other file).
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
 - `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three stolen
   guns, the four stolen guns, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
+- `node tests/tools/shiphurt.mjs <out folder> [sheets] [hulls] [film] [--sky blue|rose|dark] [--boost] [--near n]`: the ships you
+  fly, hurt step by step, from behind as flown, with their smoke and fire, in the real game on the GPU, for a change to a kit ship's
+  wounds or to what burns from them (see that file).
 - `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`, or `--seen`:
   the raiders, common and odd, by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
@@ -134,6 +137,8 @@ when the way of working changes (edit it in a PR like any other file).
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
+- `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n]`: how long a planet takes to load in
+  two builds, landing on the same planets in turn, by the landmark met, for a change to what a planet is made of (see that file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--launch] [--trap] [--wreck]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).

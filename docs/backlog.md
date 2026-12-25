@@ -2190,6 +2190,13 @@ it), and add new deferred findings here in the PR that defers them.
 - **Three bought orders** still take an average pilot to 78%, from 84 to 89%. Two in a battle would be about 73% (the design's "Build 2").
 - The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
 
+## The cruisers in the fleet battle (`cruisers-two`)
+
+- **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (64% against 51%; before them, 58% and 69%).
+  The limit is on both together, and is held.
+- **Three bought orders** still take an average pilot to 78%, from 84 to 89%. Two in a battle would be about 73% (the design's "Build 2").
+- The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
+
 ## The common enemy fighters (`enemy-looks-one`)
 
 - A kit ship's parts give new small arrays for their poses every frame (`shipkit/motion.js` `set`): 18 raiders make about
@@ -2199,7 +2206,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Landmarks (landmarks)
 
-- Three landmarks out of three on a desert and an ocean, one on the other five planets: the rest of the spec's table is still to build.
-- The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
-  before the spots are compared. Comparing first should cut most of it (not tried).
+- A city and an alien world still have one landmark each: the rest of the spec's table is still to build.
+- The digging wheel reaches 244 from its middle, so it crowds the ruins a little: 39 rocky surfaces of 42 that should have ruins have them
+  from sector 6, where 40 had (see PR B of the overlays above for the root fix).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
