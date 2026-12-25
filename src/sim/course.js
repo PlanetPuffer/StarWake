@@ -40,7 +40,7 @@ export const createCourse = () => ({
   from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, slow: false, legs: 0, phase: 0, spec: null, age: 0,
   // For a great ship that comes about (`about` in its spec): the side they were on for the last leg (1 its right, -1 its
   // left), how hard it is turning (0 to 1), and which sides it has something to show on.
-  shown: 1, turning: 0, runs: 0, armed: { 1: true, [-1]: true },
+  shown: 1, turning: 0, armed: { 1: true, [-1]: true },
 });
 
 /** The way from `at` to `to`, into `out` and of length 1, climbing or diving no steeper than CLIMB; returns how far on the level. */
@@ -145,8 +145,7 @@ function begin(course, ship, mark, going, spec, params, sim, about) {
   level(_b.copy(f.position).sub(mark).divideScalar(spec.reach), ship);
   _a.set(-_b.z, 0, _b.x); // across the line to it: the way its nose is on, or past them as they fly the other way
   if (forwardOf(f.quaternion, _v).dot(_a) < going.dot(_a) / PASSING) _a.negate();
-  if (about && ++course.runs >= (spec.runs ?? 1)) { // `runs` legs flown out the same way, and it comes about
-    course.runs = 0;
+  if (about) {
     const now = sideOfLeg(_a, _b), want = course.armed[-course.shown] ? -course.shown : course.shown;
     if (now !== want) _a.negate();
   }
