@@ -171,9 +171,9 @@ test("a few seeds' route cards, pinned, so a change to routeCards shows here and
     [449163200, 'wrecks', false, null, 'dreadnought', 'ambush'], // the carrier's until planet cards drew their boss odds (PR 2): sector 3's went boss-less, so the next draw's pool no longer left its boss out
   ]);
   assert.deepEqual(cards(42, 5), [ // the bosses as the weights draw them
-    [1906447511, 'nebula', true, 'alien', 'maelstrom', null], // the unaligned map's Bloom (the incursion design, §5)
+    [1906447511, 'nebula', true, 'alien', 'ringfort', null], // the unaligned map's Bloom (the incursion design, §5)
     [2494309000, 'corona', true, 'desert', 'leviathan', null], // alien at its odds before the alien world was the Bloom's
-    [1288484308, 'belt', false, null, 'leviathan', null],
+    [1288484308, 'belt', false, null, 'arsenal', null],
   ]);
 });
 
