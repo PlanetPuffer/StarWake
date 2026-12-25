@@ -13,11 +13,12 @@ import * as A from './star.js';
 import * as B from './siege.js';
 import * as C from './gyro.js';
 
-const UNIT = 10, still = createMoves([]);
+export const UNIT = 10;
+const still = createMoves([]);
 const c = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 const COMMON = { glass: c(0x0a1118), soot: c(0x0b0c0f), flesh: c(0x888888), mark: c(0x888888), bar: c(0x888888), heat: c(0x3a4048), fire: c(0xff9a3c), lamp: c(0xffdfa0), vein: c(0xffa040) };
 /** A navy's greys, one marking each, warm windows and one fire: the first the stone of a fort, the second olive drab, the third blue steel. */
-const PAINTS = {
+export const PAINTS = {
   star: { ...COMMON, body: c(0x87827a), patch: c(0x6c6862), dark: c(0x33322f), metal: c(0x625f59), accent: c(0xb8862c) },
   siege: { ...COMMON, body: c(0x7f847b), patch: c(0x646962), dark: c(0x2f3330), metal: c(0x5e625d), accent: c(0x74351d) },
   gyro: { ...COMMON, body: c(0x8b8e92), patch: c(0x6d7177), dark: c(0x2f3338), metal: c(0x62666b), accent: c(0xb8862c) },
@@ -25,10 +26,10 @@ const PAINTS = {
 // A piece inside or behind another stands a shade darker than it, to tell them apart.
 for (const name of ['star', 'siege', 'gyro']) PAINTS[`${name}-hull`] = Object.fromEntries(Object.entries(PAINTS[name]).map(([slot, hue]) => [slot, ['body', 'patch', 'metal'].includes(slot) ? hue.clone().multiplyScalar(0.62) : hue]));
 /** The world's size of each beside its drawing. */
-const SIZE = { star: 0.88, siege: 0.92, gyro: 0.86 };
+export const SIZE = { star: 0.88, siege: 0.92, gyro: 0.86 };
 
 const made = new Map();
-const keyed = (key, draw) => ({ key, draw });
+export const keyed = (key, draw) => ({ key, draw });
 const HOUSE = keyed('house', house), BARRELS = keyed('barrels', barrels), FLAK = keyed('flak', flak), MORTAR = keyed('mortar', mortar);
 /** A piece drawn once: its geometry in `ship`'s paint and its engines. */
 function piece(ship, { key, draw }) {
@@ -40,7 +41,7 @@ function piece(ship, { key, draw }) {
   }
   return made.get(id);
 }
-function paintFor(window = 0.12) {
+export function paintFor(window = 0.12) {
   const m = hullMaterial({ fill: 0.3, rim: 0x363a44, window });
   for (const w of m.userData.u.uWound.value) w.set(0, 0, 0, 0); // whole: no char anywhere
   m.userData.u.uFire.value = 1.15;
@@ -48,9 +49,9 @@ function paintFor(window = 0.12) {
   return m;
 }
 let count = 0;
-const mesh = (ship, draw, material) => { const p = piece(ship, draw), m = new THREE.Mesh(p.geo, material); count += p.triangles; m.frustumCulled = false; return m; };
+export const mesh = (ship, draw, material) => { const p = piece(ship, draw), m = new THREE.Mesh(p.geo, material); count += p.triangles; m.frustumCulled = false; return m; };
 /** The flames of a piece's engines, for its group. */
-function flames(ship, draw, long = 120) {
+export function flames(ship, draw, long = 120) {
   const f = flameMesh(flamesOf(piece(ship, draw).engines), 0xffb46a, long / UNIT, 24 / UNIT, still);
   f.scale.setScalar(UNIT);
   f.userData.set(0.4);
@@ -158,12 +159,12 @@ function gyro() {
 
 // ---------- the stage ---------------------------------------------------------------------------------------------------
 
-const BUILD = { star, siege, gyro };
-const S = { ships: {}, origin: new THREE.Vector3(), turn: new THREE.Quaternion(), cast: [], fire: null };
-const scene = () => starwake.gfx.scene;
-const at = (p) => new THREE.Vector3(...p).applyQuaternion(S.turn).add(S.origin);
-const back = (p) => p.clone().sub(S.origin).applyQuaternion(S.turn.clone().invert()).toArray();
-const faced = (yaw = 0, pitch = 0) => S.turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')));
+export const BUILD = { star, siege, gyro };
+export const S = { ships: {}, origin: new THREE.Vector3(), turn: new THREE.Quaternion(), cast: [], fire: null };
+export const scene = () => starwake.gfx.scene;
+export const at = (p) => new THREE.Vector3(...p).applyQuaternion(S.turn).add(S.origin);
+export const back = (p) => p.clone().sub(S.origin).applyQuaternion(S.turn.clone().invert()).toArray();
+export const faced = (yaw = 0, pitch = 0) => S.turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')));
 
 /** The redrawn `name` at `pos`, turned `yaw` and `pitch`, doing `state` (its `aim` and `at` in the stage's places). Returns its triangles. */
 function put(name, state = {}, pos = [0, 0, 0], yaw = 0, pitch = 0) {

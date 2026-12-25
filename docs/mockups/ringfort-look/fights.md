@@ -1,6 +1,6 @@
-# Three new Ringforts: how each would fight
+# New Ringforts: how each would fight
 
-Ideas to choose from; nothing here is built, and every number is a guess. In all three any gun and any order can win,
+Ideas to choose from; nothing here is built, and every number is a guess. In all of them any gun and any order can win,
 armour and shields only slow you, nothing sweeps, and there is no countdown. Who is aimed at follows the shared rule for
 bosses: small guns go for whoever is near or hurting it, a little more often you; big attacks mostly at you, about one in
 four at a squadmate, and the warning shows who is meant.
@@ -32,11 +32,43 @@ plane is hit too. Six turrets cover the rest. The rings stop some shots as they 
 crossed; nearly dead, another volley follows at once. Guns broken off leave holes in the wheel. Better than
 today: the rings are the weapon, and you can see where is safe.
 
-## Which one
+## Which one (the first round)
 
-The gyroscope. Its rings are the weapon, no other boss fights like it, and the warning is the ring itself. Doubts: a pilot who
-always climbs may find it easy, so its turrets must bite; from the side its shape is less clear than from the front.
+The owner took the star fort's look, not its fight, and neither of the others. Slinging iron from the ring was refused too.
+The Storm Fort below is that look with a new fight.
 
-The star fort looks the most solid and is the safe second. Doubts: its guns and stripes sit close to the Dreadnought's, and
-its fight is the least new. The siege ring has the biggest moment. Doubts: the Prism also comes apart, and the bare hull is
-the plainest thing here.
+## 4. Storm Fort: charge climbs, then lightning finds you
+
+Pictures: `storm-fort.jpg`; the fight in 21 seconds: `storm-fort.mp4`.
+
+The ring is a dynamo: as it turns, charge climbs between the coils.
+**Bolt**: a thin thread from a coil finds where you will be, then holds still half a second; lightning strikes along it and
+jumps to any ship close by. Usually you, about one in four a squadmate. **Walls**: rods go up in the way of whoever hurts it
+most, lightning between them. Fly round, through a gap, or shoot a rod.
+**Bubble**: shots from outside do about half. Fly in through it and they do full; inside, arcs cross the lanes at whoever is
+there, a thread first, and now and then a pulse throws everyone out. Either way wins. Spark horns nip at whoever is near.
+Half hurt, two threads at once, one for a squadmate. A coil shot off fires no more.
+**End**: the bubble bursts, every coil lets go, the ring breaks in three.
+
+### Size and colour
+
+About 420 across at its widest and 235 tall, spire and all; the Dreadnought is about 400 long. The lane between ring and
+keep is about 85 wide, open above and below, so a ship that turns in 40 can lap it or turn back in it; the gates are about 58 by 33. The bubble
+is 524 across. The lightning is ice white. Violet is an aimed beam and the Arc caster, sky blue is shields and your own shots,
+amber is chain arcs, teal is the aliens; white was free, and nothing else on the screen is as white. The bubble is the
+shields' own blue.
+
+### Doubts
+
+- **Is an instant bolt fair?** Only if the thread stops following you before it strikes. In half a second at cruise, a hard
+  turn puts you about 11 from where you would have been, two ship widths: enough, just. In a third of a second it is 5: not
+  enough. From behind or with the screen full, the thread is easy to miss; it needs a sound and a mark at the screen's edge.
+- **Would a dodging player be pressed?** Not by the bolt alone. Someone who never flies straight is missed by every one,
+  which is today's Ringfort again. The walls have to do the work, by taking away the room to weave, with the second thread at
+  half health. If a played test shows the walls are easily ignored, this fight is too easy.
+- **The bubble may make staying out right.** Half damage from safety beats full damage in danger for a patient player, so the
+  bolt and the walls must reach outside as hard as the arcs do inside.
+- **Flicker.** Lightning on the whole screen many times a second is tiring and a risk to some people. The walls must glow
+  steadily; only bolts may flash, small on the screen.
+- **Inside is close quarters.** Three bridges turn with the ring through the lane, and the camera can end up in a coil.
+- The Dreadnought and this share a grey. The copper, the ring and the white light tell them apart; far off, the outline must.

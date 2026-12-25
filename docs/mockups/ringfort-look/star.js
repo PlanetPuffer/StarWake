@@ -67,7 +67,8 @@ export function outer(k) {
   bent(k, OUT, () => { for (const x of [-0.55, 0.55]) loft(k, [[-THIRD * 1.5, mirrored([[0.11, -1.2], [0.11, -1.5]]).map(([a, c]) => [a + x, c])], [THIRD * 1.5, mirrored([[0.11, -1.2], [0.11, -1.5]]).map(([a, c]) => [a + x, c])]], { step: 0.45, paint: () => 'metal', ends: [null, null] }); });
 }
 
-export function inner(k) {
+/** The inner ring's walls and gate rails, bare of guns. */
+export function innerWalls(k) {
   const ring = (h, o) => mirrored([[h * 0.5, o], [h, o - 0.75], [h, -0.5], [h * 0.72, -0.82]]);
   for (let b = 0; b < 3; b++) about(k, (b * TAU) / 3, () => {
     bent(k, IN, () => {
@@ -81,6 +82,12 @@ export function inner(k) {
       // The rails across its gate.
       for (const x of [-1.35, 1.35]) loft(k, [[3.7, mirrored([[0.2, 0.2], [0.2, -0.45]]).map(([a, c]) => [a + x, c])], [INTHIRD - 3.7, mirrored([[0.2, 0.2], [0.2, -0.45]]).map(([a, c]) => [a + x, c])]], { step: 0.35, paint: () => 'dark', ends: [null, null] });
     });
+  });
+}
+
+export function inner(k) {
+  innerWalls(k);
+  for (let b = 0; b < 3; b++) about(k, (b * TAU) / 3, () => {
     // The trucks it carries the outer ring on: two arms a third, each a girder with rollers on the race.
     for (const t of [-0.45, 0.45]) about(k, t, () => {
       for (const y of [-0.5, 0.5]) k.box([0.55, 0.28, 2.3], [0, y, -6.6], { paint: 'dark', both: false, cut: 0.05 });
