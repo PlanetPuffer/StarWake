@@ -7,7 +7,7 @@
 // stream, so it changes nothing of the fight.
 import { backgroundOf } from './background.js';
 import { aboutRival, asking, rankKnown } from './facts.js';
-import { EXCHANGES, HAIL_TIME, RANK_HAILS, RANK_LINES, RIVAL_CALLS } from './rivals.js';
+import { EXCHANGES, RANK_HAILS, RANK_LINES, RIVAL_CALLS } from './rivals.js';
 import { nameOf } from '../radio.js';
 import { ago, deedWith } from '../memory.js';
 import { ACE_FLYING } from '../pilots.js';
@@ -217,7 +217,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     return rankKnown(sim) && said.length < RANK_HAILS && !said.includes(sector());
   };
 
-  /** `what`, or an exchange in its place: whether something was said. `history` takes the centre, the first in a sector. */
+  /** `what`, or an exchange in its place: whether something was said. `history` hails, the first in a sector. */
   function open(s, what, facts, sets, counts, names, history) {
     const talks = talksFor(what, s, sets, counts);
     const hail = history && notes().hailedIn !== sector();
@@ -225,15 +225,15 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     const line = sim.radio.say({ what, from: [s], is: (f) => facts.has(f), names: spelled(names), who: names.who ?? null, counts, talks }, sim.time);
     if (!line) return false;
     const { turns, ...said } = line;
-    const theirs = line.id === s.pilot.id, card = hail && theirs;
+    const theirs = line.id === s.pilot.id, hailing = hail && theirs;
     if (RANK_LINES.has(line.text)) (notes().rankedIn ??= []).push(sector());
     emit({
-      type: 'callout', ...said, ...(theirs ? marks(s) : {}), ...(turns ? { talk: { id, last: false } } : {}), ...(card ? { hail: true } : {}),
+      type: 'callout', ...said, ...(theirs ? marks(s) : {}), ...(turns ? { talk: { id, last: false } } : {}), ...(hailing ? { hail: true } : {}),
     });
-    if (card) notes().hailedIn = sector();
+    if (hailing) notes().hailedIn = sector();
     if (turns) {
       notes().exchangedIn = sector();
-      follow(turns, id, card ? HAIL_TIME + 0.1 : 0);
+      follow(turns, id, 0);
     }
     return { exchange: Boolean(turns) };
   }

@@ -1,7 +1,7 @@
 // Heads-up display: the flight deck under your ship (shield, hull, boost and everything you can use; see deck.js), the
 // aim circle at the screen centre (where the player is telling the ship to fly), the gun sight where the nose points
 // (warm when a shot would land), a bracket and lead marker on the sim's target, edge arrows for off-screen enemies, hit
-// flashes, what the game says in its five homes (see messages.js), the sector and its wave, the score and combo, the
+// flashes, what the game says (see messages.js), the sector and its wave, the score and combo, the
 // warp gate and, with the frame probe, FPS. Without pointer lock it also draws the cursor as a small dot (with the dead
 // zone's ring until steering starts), and says briefly why the mouse isn't held.
 // Secondaries get a lock diamond that closes onto the seeker's target, paint marks for the swarm and a charge ring for
@@ -759,6 +759,8 @@ export const runLabel = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
  * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
 export function phaseLabel(sim, status, raid, next = null, job = next && nextJob(next)) {
+  if (launchWarning(sim)) return launchWarning(sim);
+  if (sim.player?.outside && sim.player.alive) return 'TURN BACK';
   if (sim.snare && sim.phase === 'wave') return `CLAWS ${3 - sim.snare.whole}/3`;
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
@@ -767,9 +769,10 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const name = waveName(sim.waveIndex, sim.waveTotal, { elite: sim.twist === 'elite' && last, final: sim.finale && last }); // final: a boss-less sector's
       return `${name}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
-    case 'boss': return 'BOSS';
+    case 'boss': return sim.boss?.split ? 'DESTROY THE SHARDS' : 'BOSS';
     case 'formup': return `FORM UP · THEIR SQUADRON IN ${clock(sim.phaseTimer)}`;
-    case 'duel': return sim.duel.over ? DUEL_ENDS[sim.duel.over] : `BREAK THEIR SQUADRON · ${theirsIn(sim.duel)} LEFT`;
+    case 'duel': if (sim.duel.over === 'lost' && sim.gate) return 'WE BREAK OFF · LEAVE BY THE HOLE';
+      return sim.duel.over ? DUEL_ENDS[sim.duel.over] : `BREAK THEIR SQUADRON · ${theirsIn(sim.duel)} LEFT`;
     case 'raid': return raidGoal(raid === undefined ? sim.raidStatus?.() : raid);
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
@@ -1579,7 +1582,7 @@ export function createHud(root) {
   const probeEl = el('div', 'probe', board);
   probeEl.hidden = true;
   const debugEl = el('div', 'debug-note', board); // the debug keys' own line
-  // The centre's card (see messages.js): a small line over, the head, a line under.
+  // The centre's card (see messages.js), your death or a great shot winding up: a small line over, the head, a line under.
   const card = el('div', 'flight-card', topEl);
   const cardOver = el('div', 'flight-card-over', card);
   const cardHead = el('div', 'flight-card-head', card);
@@ -1597,21 +1600,26 @@ export function createHud(root) {
   const broadsideWarnEl = el('div', 'warn flying broadside-warn', warnRow);
   const tractorWarnEl = el('div', 'warn hold-warn', warnings);
   const latchWarnEl = el('div', 'warn hold-warn', warnings);
-  const launchWarnEl = el('div', 'warn calm launch-warn', warnings);
-  const noteWarns = el('div', 'reticle-notes', warnings); // shields down, a dome's first hit, a refusal
   const cloakTint = el('div', 'cloak-tint', root);
   const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
   const messages = createBoard();
-  const kitShown = new Map(), reticleShown = new Map();
+  const kitShown = new Map();
   let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownGoalEnds = -1, shownRoster = null;
 
-  // The log, standing on the left column over the roster without widening it: news over the pilots' voices.
+  // The log, standing on the left column over the roster without widening it: turning points over news over the pilots' voices.
   const log = el('div', 'log', leftColumn);
-  const newsBox = el('div', 'log-news', log), voiceBox = el('div', 'log-voices', log);
-  const newsShown = new Map(), voiceShown = new Map(), voiceLines = [];
+  const turnBox = el('div', 'log-turns', log), newsBox = el('div', 'log-news', log), voiceBox = el('div', 'log-voices', log);
+  const turnShown = new Map(), newsShown = new Map(), voiceShown = new Map(), voiceLines = [];
   const drawLog = () => {
+    showLines(turnBox, messages.turns, turnShown, (t) => {
+      const node = textNode('turn', { text: '' });
+      node.dataset.tone = t.tone;
+      el('div', 'turn-head', node, t.head);
+      if (t.under) el('div', 'turn-under', node, t.under);
+      return node;
+    }, () => {});
     showLines(newsBox, messages.news, newsShown, (l) => textNode('news', l), (node, l) => {
       if (node.textContent !== l.text) node.textContent = l.text;
       node.dataset.tone = l.tone;
@@ -1710,19 +1718,12 @@ export function createHud(root) {
     const c = messages.centre;
     card.hidden = !c;
     if (c) {
-      card.dataset.style = c.style;
-      card.style.setProperty('--mark', c.mark?.css ?? 'var(--ink)');
-      cardOver.textContent = c.over ? `${c.mark ? `${SHAPE_GLYPHS[c.mark.shape]} ` : ''}${c.over}` : '';
+      cardOver.textContent = c.over ?? '';
       cardHead.textContent = c.head;
       cardUnder.textContent = c.under ?? '';
     }
     drawLog();
     showLines(deck.kitNotes, messages.kit, kitShown, (l) => textNode('kit-note', l), (node, l) => { if (node.textContent !== l.text) node.textContent = l.text; });
-    const notes = messages.reticle.map((r) => ({ ...r, id: r.key }));
-    showLines(noteWarns, notes, reticleShown, (l) => textNode('warn reticle-note', l), (node, l) => {
-      if (node.textContent !== l.text) node.textContent = l.text;
-      node.classList.toggle('calm', l.calm);
-    });
     bossNote.textContent = messages.boss?.text ?? '';
   }
 
@@ -1749,7 +1750,7 @@ export function createHud(root) {
     /** Say a message in its homes (see messages.js messageFor), the one way in. */
     show(message) {
       messages.show(message);
-      if (message?.reticle?.flash) deck.shieldWarning();
+      if (message?.flash) deck.shieldWarning();
     },
     /** The comms give up lines until they stand clear (see fit): update does it whenever something has moved. */
     fit,
@@ -1763,8 +1764,8 @@ export function createHud(root) {
       debugLeft = DEBUG_TIME;
     },
     /** A new sector: nothing said in the last one carries over. */
-    clear(sector) {
-      messages.clear(sector);
+    clear() {
+      messages.clear();
       forgetBattle();
     },
     /** Blink the objective markers (or edge arrows) of the ships `ids` (one id, or a list) from sim time `now` for `seconds`. */
@@ -1847,7 +1848,6 @@ export function createHud(root) {
       setText(tractorWarnEl, tractorWarning(sim));
       setText(broadsideWarnEl, broadsideWarning(sim));
       setText(latchWarnEl, p.alive ? latchWarning(sim) : '');
-      setText(launchWarnEl, p.alive ? launchWarning(sim) : '');
       setText(fpsEl, `${Math.round(fps)} FPS`);
       const bar = bossBar(sim);
       setHidden(bossEl, bar === null);
