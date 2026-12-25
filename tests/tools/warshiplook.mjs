@@ -1,7 +1,7 @@
 // The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
-//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [film] [tones] [ovarch]
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch]
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
-// with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
+// with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `ghost` the Ghost from in front and behind, fading, in the dark, striking and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
 // docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its maw lit, a plate off and hurt. All but the film with none named. What a frame of one
 // costs: `npm run gpuframe -- --stage`.
@@ -14,7 +14,7 @@ import { SKIES, STAGE, openGame, setScene, stagePage } from './gamepage.mjs';
 
 const RATE = 30, SECONDS = 11;
 const [out, ...asked] = process.argv.slice(2);
-if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [film] [tones]');
+if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones]');
 const want = (name) => (asked.length ? asked.includes(name) : name !== 'film');
 mkdirSync(out, { recursive: true });
 
@@ -99,6 +99,34 @@ try {
     await shot('maw', 0.9, [24, 26, -92], { eye: [40, 46, -132], look: [0, -2, -40], fov: 34 }, [['maw', { heat: 1 }]]);
     await shot('plate-gone', 0.9, [50, 62, -50], { eye: [82, 112, -110], look: [0, 12, -8], fov: 34 }, [], ['plate-1', 'plate-3']);
     await shot('hurt', 1.0, [62, 8, -80], { eye: [160, 66, -170], look: [0, 0, 0], fov: 36 }, [['gland-1', { heat: 0 }]], ['plate-1', 'gland-1', 'flank', 'flank-left', 'bow', 'stern']);
+  }
+  if (want('ghost')) {
+    // It flies 60 a second along the stage's -z, leaning as it turns, to stand at the middle.
+    const ghost = async (name, sky, bearing, { mind, secs = 1.6, lean = [0.1, 0.3, 0.7], me = [40, 6, -30], look = [40, 6, -400], hurt = [] }, from) => {
+      await stage(sky, bearing);
+      await tab.evaluate(([mind, secs, lean, me, look, hurt]) => {
+        const way = new warships.THREE.Vector3(0, 0, -60).applyEuler(new warships.THREE.Euler(lean[0], lean[1], 0, 'YXZ')).toArray();
+        const path = (t) => ({ at: way.map((v) => v * t), turn: lean }), { sim } = starwake;
+        if (sim.boss) sim.boss.alive = false;
+        const run = (s, during = () => {}) => { let step = 0; warships.ghost((t) => { during(step++); return { ...mind, t: mind.t + t }; }, path, s, me, look); };
+        run(0.1);
+        run(secs, (step) => { // its parts shot off as it comes
+          if (step === 3) for (const p of hurt.map((i) => sim.boss.parts[i])) {
+            p.dmg.hull = 1;
+            sim.projectiles.spawn({ pos: p.flight.position.clone(), vel: sim.boss.flight.velocity.clone(), damage: 5, owner: 'player', life: 1, radius: 1 });
+          }
+        });
+      }, [mind, secs, lean, me, look, hurt]);
+      await save(name, from);
+    };
+    const hunt = { mode: 'hunt', t: 3, lay: 0, up: 0, tailLit: 0, kick: 0 };
+    await ghost('ghost-front', 'rose', 0.7, { mind: { ...hunt, lay: 0.2 } }, { eye: [34, 20, -62], look: [0, 0, 0], fov: 45 });
+    await ghost('ghost-behind', 'blue', -2.4, { mind: hunt }, { eye: [-26, 24, 72], look: [0, 0, 0], fov: 45 });
+    await ghost('ghost-fading', 'blue', 0.9, { mind: { mode: 'fade', t: 0.55 }, secs: 0.5 }, { eye: [70, 20, -40], look: [0, 0, 0], fov: 45 });
+    await ghost('ghost-striking', 'blue', 0.9, { mind: { mode: 'strike', t: 0.45 }, secs: 0.4 }, { eye: [34, 20, -62], look: [0, 0, 0], fov: 45 });
+    await ghost('ghost-dark-near', 'blue', 0.9, { mind: { mode: 'dark', t: 2, kick: 0 }, me: [48, 14, -14], look: [0, 0, 0] }, { eye: [38, 11, -11], look: [0, 0, 0], fov: 60 });
+    await ghost('ghost-dark-far', 'blue', 0.9, { mind: { mode: 'dark', t: 2, kick: 0.2 }, me: [100, 20, 60], look: [0, 0, 0] }, { eye: [90, 18, 54], look: [0, 0, 0], fov: 45 });
+    await ghost('ghost-hurt', 'rose', 0.9, { mind: hunt, hurt: [1, 0, 7] }, { eye: [-44, 30, 56], look: [0, 0, 0], fov: 45 });
   }
   if (want('film')) {
     await stage('rose', 1.0);

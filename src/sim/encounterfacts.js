@@ -252,7 +252,7 @@ const ENTRIES = {
     tip: 'BROADSIDE shows as its guns swing after you: turn hard the moment they stop, and every shell misses; a slight turn is caught by the last, a flak shell, which bursts beside you. Above and below it the great guns cannot reach. Come in close and break its slabs, then the racks along its top: its hull is armoured while any of them stands. Flare its missiles. When the beam charges, turn square across its line and boost; the open core in its bow takes half as much again.',
   },
   arsenal: {
-    name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on and slowly. Five twin turrets fire at you as it goes, hardest between its waves of missiles. Off its bow, it fires rockets down a red lane. Hurt, it rolls over to put fresh doors to you and sends slow torpedoes. Nearly broken, what doors it has left jam open.',
+    name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on like a warship. Five twin turrets fire at you as it goes, hardest between its waves of missiles. Off its bow, it fires rockets down a red lane. It steams past and comes about to show its other side, and its missiles hunt you from either. Hurt, it sends slow torpedoes. Nearly broken, what doors it has left jam open.',
     tip: 'Its hull is armoured while a frame of launch doors stands, and a frame can be hurt only while it is open. Its turrets can be broken at any time. A frame blown with missiles still in it tears far more off than an empty one. Boost across a wave, or shoot or flare it. Shoot a torpedo while it is still by the ship: it goes off in its own hull. Leave the red lane before the rockets come.',
   },
   leviathan: {
@@ -263,6 +263,14 @@ const ENTRIES = {
     name: 'Storm Fort', description: "A station that holds its ground: a ring that is a dynamo, three bridges, and a keep in its middle. Its spear guns fire darts on wires that shock you while one is in you. Its coils lay gas after you and send lightning down it, and let go slow balls of lightning. Hurt, it sends out rods that stand a live wall across your way. Nearly broken, its ring spins up and flings a surge out level with it. A bubble round it weakens what is fired from outside.",
     tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. Under the bubble your fire does its full damage. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
   },
+  ghost: {
+    name: 'Ghost', description: 'A slate fighter 54 long, three slim hulls on drooping wings, that flies as a pilot does and hides under a veil.',
+    tip: 'Under its veil its engines run cold. Watch for the wisp each time it kicks itself round, and for the stars bending.',
+  },
+  nose: { name: 'Nose guns', description: "A Ghost's, one long gun and a pair, let into the front of it." },
+  drive: { name: 'Ghost engine', description: 'One of a Ghost\'s three. Each it loses slows it and widens its turns.' },
+  veilmast: { name: 'Veil mast', description: "One of a Ghost's four, flush in its hull until it raises its veil." },
+  tailgun: { name: 'Tail gun', description: "A Ghost's, behind a panel over its middle engine." },
   stormcoil: { name: 'Storm coil', description: "One of a Storm Fort's six great coils, over and under each of its three bastions. Its lightning leaves by them. Destroying one weakens the bubble, and the bolt it was laying never strikes." },
   speargun: { name: 'Spear gun', description: "One of a Storm Fort's six, two to a bastion. Destroying one frees whoever is on its wire, and no more darts come from there." },
   stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Destroying one makes the wall beyond it go dead." },
