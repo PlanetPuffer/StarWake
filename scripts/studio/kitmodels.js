@@ -83,6 +83,9 @@ const GUNS = [['pd', 'pdturret'], ['medium', 'turret'], ['heavy', 'terracegun']]
   return { name: `turret ${kind} ${side}`, draw: (k) => { drawGun(k, side, fit); } };
 }));
 
+/** By defence, how far its guns are ever laid, where that is less than the check would try. */
+const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] } };
+
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
   { ...yours('wayfarer', FITTED), name: 'wayfarer with a shield and modules' },
@@ -98,7 +101,7 @@ const ALL = [
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
-  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0 })),
+  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),

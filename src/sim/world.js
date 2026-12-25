@@ -117,6 +117,7 @@ import {
 } from './capitalraid.js';
 import { WHOLE_PERKS, brokenBy, readyShip } from './capitalstate.js';
 import { createGuards } from './capitalguard.js';
+import { createCrew } from './capitalcrew.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
@@ -124,7 +125,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
-import { GHOST_PILOT, GHOST_TEARS, fireGhost, noteGhostHit } from './ghostfight.js';
+import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit } from './ghostfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { stepLines } from './lineshot.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
@@ -158,6 +159,7 @@ import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
+import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
@@ -180,13 +182,13 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -242,7 +244,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
-  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350,
+  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
@@ -898,6 +900,7 @@ export function createSim({
       climbOut: { until: -Infinity, dir: new Vector3() }, // its way out of the ground, held till then (see ai.js pullUp)
       wardedBy: null, // the id of the warder (a shield drone, an Aegis) sheltering this enemy, if one is…
       wardTakes: 1,   // …and the share of the damage it takes (see ward)
+      hurtAt: -Infinity, // the sim time it was last hurt (a repair rig waits for that to be a while ago: see groundcrew.js)
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss, an Aegis, a Reaver)
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       idle: false, // a capital's part that neither thinks, flies nor fires (see capitalraid.js IDLE_PARTS): the step's ship loops pass it over
@@ -1072,6 +1075,7 @@ export function createSim({
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
   let guards = null;  // what your capital puts out round itself, improved (see capitalguard.js)
+  let smallCraft = null; // …and its drones, flares and tug (see capitalcrew.js)
   let repairs = null; // what its crews mend of it in a fleet battle (see battlerepairs.js)
   let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
@@ -1224,7 +1228,7 @@ export function createSim({
     opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
     flawless: true,     // the hull has taken no damage in this sector
     seeds: [],          // the kinds of the seed pods collected in this sector
-    chips: 0,           // credits from chips collected in this sector
+    chips: 0,           // credits from chips collected in this sector, and from wrecks your capital's tug brought home (see salvagetug.js)
     bounty: 0,          // credits paid for bounties in this leg: an ace's (see twists.js) and every rogue's (see sides.js)
     acePaid: 0,         // of those, the ace's
     pilotLog: {},       // { [id]: { downed: null | { how, by, who?, sector?, kind? }, killedYou, felled?, kills, flight? } }: each named pilot met here (see addRival, seatMate), `kills` of your wing
@@ -4682,7 +4686,10 @@ export function createSim({
     if (sim.ship.rack) rack.died(ship);
     const wreck = bodily(ship) ? breakUp(ship) : null; // a boss split into shards has no body to break up
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck, ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
-    if (!noteClaim(ship, wreck)) noteFallen(ship, wreck);
+    if (!noteClaim(ship, wreck)) {
+      noteFallen(ship, wreck);
+      smallCraft?.fell(ship, wreck);
+    }
     if (ship.role === 'husk') {
       stopClaim(ship, by);
       return;
@@ -5220,13 +5227,14 @@ export function createSim({
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const ghost = ship.role === 'ghost' ? ship : ship.mount?.host.role === 'ghost' ? ship.mount.host : null;
-    if (ghost && (by !== null || source >= 0)) noteGhostHit(ghost, amount, source, sim.time);
+    if (ghost && (by !== null || source >= 0)) noteGhostHit(ghost, amount, source, sim.time, { landed: hitPos !== null, sweep });
     const armour = ship !== sim.boss || !isGuarded(ship) ? 1 : ship.role === 'stormfort' ? bubbleTakes(ship, shooterPos(by, source)) : BOSS_ARMOR; // on its hull alone in a fight in stages, on the whole hit in any other
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
     const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1);
+    ship.hurtAt = sim.time;
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -6401,8 +6409,9 @@ export function createSim({
     };
   }
 
-  /** What your capital `cap` puts out round itself, improved, against `foe`, the rival's (none in a squadron sector). */
+  /** What your capital `cap` puts out round itself, improved, its small craft with it, against `foe`, the rival's (none in a squadron sector). */
   function guardsOf(cap, foe) {
+    smallCraft = createCrew(cap, sim.yours.crew, { sim, emit, newId: () => nextId++ });
     return createGuards(cap, sim.yours.guards, foe, { sim, emit, newId: () => nextId++, cover: stepCover });
   }
 
@@ -8084,11 +8093,13 @@ export function createSim({
       const prey = sideQuarry(ship, sim) ?? player;
       if (player.alive) fireArsenal(ship, sim, { emit, forMate: (attack) => forMate(ship, attack), prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
     },
-    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship) }),
+    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship), mine: { ...hunting(ENEMY_MINE), blast: ENEMY_MINE.blast, fuse: ENEMY_MINE.fuse, arm: ENEMY_MINE.arm }, flares: throwFlares }),
     lob: lobMine,
     popShot: firePopup,
     wallWarn: (ship) => emit({ type: 'flakWall', id: ship.id, pos: ship.flight.position.clone(), radius: FLAK_WALL.blast, life: FLAK_WALL.light + FLAK_WALL.fly, ...forMate(ship, 'wall') }),
     wall: fireWall,
+    rocket: fireRocket,
+    weld: (ship) => emit({ type: 'weld', id: ship.id, pos: _v.set(0, 0, -1).applyQuaternion(ship.flight.quaternion).multiplyScalar(ship.radius).addScaledVector(ship.up, ship.radius * 0.3).add(ship.flight.position).clone() }),
     tend: tendMine,
     hullFlak: fireHullFlak,
     sideFlares: throwSideFlares,
@@ -9101,13 +9112,16 @@ export function createSim({
   /**
    * The player out of its bay: facing out of the mouth, flung out at FLING_SPEED against the capital at full throttle,
    * untouchable for LAUNCH_GUARD; from the deck when aboard, from where it is mid-glide. `forced` when its capital, no
-   * longer taking anyone in (see landing.js holdsAboard: fallen), throws it out.
+   * longer taking anyone in (see landing.js holdsAboard: fallen), throws it out. Its bays improved to launch rails
+   * (capitalstate.js), from the deck at the ship's boost speed.
    */
   function flingOut(forced) {
     const l = player.landing, f = player.flight;
     deckPose(l.cap, l.bay, player.radius, _flungFrom, f.quaternion);
     if (l.phase === 'aboard') f.position.copy(_flungFrom);
-    f.velocity.copy(forwardOf(f.quaternion, _w)).multiplyScalar(FLING_SPEED).add(l.cap.flight.velocity);
+    const rails = sim.yours.rails && !forced && l.phase === 'aboard'; // at full speed, the boost gauge full
+    if (rails) f.boost = playerParams.boostMax;
+    f.velocity.copy(forwardOf(f.quaternion, _w)).multiplyScalar(rails ? Math.max(FLING_SPEED, playerParams.boostSpeed) : FLING_SPEED).add(l.cap.flight.velocity);
     f.throttle = 1;
     f.knock = 0;
     f.spin.set(0, 0, 0);
@@ -9115,7 +9129,7 @@ export function createSim({
     if (sim.home) sim.home.hurried = sim.yours.quick;
     sim.opening = null; // out of the bay, a battle's opening is over however you left it
     player.guard = LAUNCH_GUARD;
-    emit({ type: 'launch', capital: l.cap.id, forced });
+    emit({ type: 'launch', capital: l.cap.id, forced, rails: rails ? docksOf(l.cap.plan).indexOf(l.bay) : null });
   }
 
   /** `controls` with the stick the game's while landing: the aim held along the nose, nothing pressed or held. */
@@ -10583,6 +10597,17 @@ export function createSim({
     if (sendFlak(ship, gunPoint(ship, 0, new Vector3()), barrel(ship, 0, new Vector3()), st, (POPUP.reach * 1.2) / POPUP.speed, fireOf(ship))) ship.pivots[0].fired = sim.time;
   }
 
+  /** A rocket carrier fires the next of its rockets: straight down its tube, hunting nobody (see groundcrew.js). */
+  function fireRocket(ship) {
+    const pos = new Vector3(), way = rocketOf(ship, pos, new Vector3());
+    ship.pivots[0].fired = sim.time;
+    if (!sim.ordnance.spawn({
+      kind: 'missile', pos, vel: way.multiplyScalar(ROCKETS.speed), damage: ROCKETS.damage * damageScale(ship), life: (ROCKETS.reach * 1.2) / ROCKETS.speed,
+      turnRate: 0, speed: ROCKETS.speed, target: null, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship),
+    })) return;
+    emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: false, owner: 'enemy', friendly: false, quiet: ship.ai.sent % 3 !== 1 });
+  }
+
   /** A flak battery fires its wall (see groundguns.js): a shell to each of its marks, there FLAK_WALL.fly later whatever its distance, heard as one shot. */
   function fireWall(ship) {
     const { marks } = ship.ai.laid, damage = FLAK_WALL.damage * damageScale(ship);
@@ -10655,6 +10680,7 @@ export function createSim({
     for (const e of foesOf(owner)) {
       if (!e.alive || isShut(e) || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome, nor a part shut away
       REVEALS[e.role]?.(e, owner);
+      if (e.role === 'ghost') breakVeil(e);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
       if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);
@@ -10717,13 +10743,16 @@ export function createSim({
    * its relay share), so overlapping segments never stack. `by`, `kind` and `source` as for hurt; `kind` may be a
    * function of the ship hurt (a spore cloud's, see stepSpores).
    */
+  let sweeps = 0, sweep = 0; // how many there have been, and which one is hurting them now (0: none)
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
     for (const h of hits) {
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
+    sweep = ++sweeps;
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, typeof kind === 'function' ? kind(h.ship) : kind, source);
+    sweep = 0;
   }
 
   /**
@@ -11073,6 +11102,7 @@ export function createSim({
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
     stepCapitals(dt);
     guards?.step(dt);
+    smallCraft?.step(dt);
     stepFleets(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
@@ -11140,6 +11170,7 @@ export function createSim({
     });
     stepFreighters(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
+    for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
     stepDecoy(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);

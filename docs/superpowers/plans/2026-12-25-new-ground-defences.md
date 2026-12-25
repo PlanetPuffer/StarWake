@@ -8,5 +8,6 @@ The spec is `docs/superpowers/specs/2026-12-25-new-ground-defences-design.md`; t
    and in districts (`gen/sites.js` `standIn`) off a stream of its own; lights, rings, sounds, pages. The tools
    `sitefight.mjs` (before and after) and `groundfilm.mjs` (the film). Tests: `tests/newguns.test.js`, the swap in
    `tests/sites.test.js`.
-2. **Rocket carrier and repair rig**, the same way: driving between stands, unguided rockets, mending.
+2. **Rocket carrier and repair rig**, the same way (`shipkit/groundcrew.js`, `sim/groundcrew.js`): driving between stands,
+   unguided rockets, mending; a rig's patients in its encounter show. Tests: `tests/groundcrew.test.js`.
 3. **Smoke gun and its cloud**: the bomb, the cloud in the sim (who it hides) and on screen, and its share of a fight.

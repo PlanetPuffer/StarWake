@@ -65,7 +65,7 @@ export const ROLE_RADIUS = {
   root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
-  popup: [7.5, 8.5], flakbattery: [9, 9.5], // a guard's most: under the smallest of the targets it stands among
+  popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], // a guard's most: under the smallest of the targets it stands among
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
   // The hostile satellites, anchored in space (twice the size they first came at).
@@ -1050,6 +1050,7 @@ const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], r
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
 const POPUP_MOUNT = Object.freeze({ yaw: null, pitch: [0, 80 * DEG], rate: [2, 1.6], kick: 1 }); // round to anywhere as it rises
 const FLAK_BATTERY_MOUNT = Object.freeze({ yaw: null, pitch: [5 * DEG, 80 * DEG], rate: [1.1, 0.9], kick: 1 }); // big and slow: round in three seconds
+const CARRIER_MOUNT = Object.freeze({ yaw: null, pitch: [6 * DEG, 75 * DEG], rate: [3.2, 1.6], kick: 1 }); // a rocket carrier's spine: round to anywhere as it sets
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
 export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
 export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
@@ -1395,6 +1396,8 @@ const BULK = Object.freeze({
   mortar: [[[3.8, 1, 3.8], [0, 0.4, 0], 'dark'], [[2, 0.6, 2], [0, 0.8, 0], 'body', TURNS], [[1.4, 1.4, 2], [0, 0.95, -1.1], 'body', LIFTS], beadAt(0.95, -2, LIFTS)],
   popup: [[[8, 1, 8], [0, 0, 0], 'dark'], [[2.6, 2.4, 1.6], [0, 1.75, 0], 'dark', TURNS], [[1.7, 1.7, 3.2], [0, 4.5, 0], 'body', LIFTS], [[1, 1, 3.8], [0, 4.5, -3.5], 'dark', LIFTS], beadAt(4.5, -5.4, LIFTS)],
   flakbattery: [[[12, 1, 12], [0, 0.4, 0], 'dark'], [[9.4, 1.2, 9], [0, 1.5, 0], 'dark', TURNS], [[9.4, 3.6, 4], [0, 3.35, 0.7], 'body', TURNS], [[7.8, 2.6, 8.6], [0, 5.35, -4.1], 'dark', LIFTS], beadAt(5.35, -8.2, LIFTS)],
+  rocketcarrier: [[[10.4, 1.7, 9.6], [0, 0.1, 0], 'dark'], [[5, 1.4, 10.4], [0, 0.95, 0], 'body'], [[2.4, 1.2, 2], [0, 2.7, 3], 'dark', TURNS], [[4.4, 1.6, 7.2], [0, 3.2, -0.2], 'body', LIFTS], [[1, 0.1, 0.1], [0, 1.6, -5.4], 'glow', undefined, 'eye']],
+  repairrig: [[[8.2, 1.4, 8.2], [0, 0.1, 0], 'dark'], [[8.6, 1.5, 8.6], [0, 0.5, 0], 'body'], [[5, 1.2, 5], [0, 2, 0], 'body'], [[1.6, 0.1, 0.1], [0, 1.58, -4.1], 'glow', undefined, 'eye']],
   pointdef: [[[2.6, 0.5, 2.6], [0, 0.2, 0], 'dark'], [[1.2, 1.2, 1.2], [0, 1.7, 0.2], 'body', TURNS], [[0.3, 0.3, 1.4], [0, 1.45, -1.6], 'dark', LIFTS], beadAt(2.1, -0.4, TURNS)],
   radar: [[[2.6, 1.2, 2.4], [0, 0.6, 0], 'dark'], [[0.8, 1.6, 0.8], [0, 1.9, 0], 'dark'], [[4.6, 3.8, 1.4], [0, 4.4, 0], 'body'], beadAt(1, -1.2)],
   generator: [[[4, 1, 4], [0, 0.5, 0], 'dark'], [[2.4, 4, 2.4], [0, 2.8, 0], 'body'], [[2, 1.8, 2], [0, 5.7, 0], 'glow', undefined, 'core']],
@@ -1413,11 +1416,11 @@ const BULK = Object.freeze({
 
 /** Defence `id` (ground.js GROUND) as `design`, with its one gun mount `mount` if it has guns, turning about its drawn hinge. */
 function defence(id, design, mount = null) {
-  const { foot, reach, guns = [], hinge } = GROUND[id];
+  const { foot, reach, guns = [], hinge, turnsAt = 0 } = GROUND[id];
   const shape = GROUND[id].bloom ? 'sphere' : 'box'; // a creature's bulk is round, a machine's square
   const parts = BULK[id].map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
   const built = { design, parts, engines: [], guns: guns.map(([x, y, z]) => [x, y - foot, z]), foot, reach };
-  if (mount) built.pivots = [{ ...mount, at: [hinge[0], hinge[1] - foot, 0], trunnion: -hinge[2], guns: guns.map((_, k) => k) }];
+  if (mount) built.pivots = [{ ...mount, at: [hinge[0], hinge[1] - foot, turnsAt], trunnion: turnsAt - hinge[2], guns: guns.map((_, k) => k) }];
   return built;
 }
 
@@ -1509,6 +1512,18 @@ function popupDesign(r) {
 function flakBatteryDesign(r) {
   r.next();
   return defence('flakbattery', 'tenfold', FLAK_BATTERY_MOUNT);
+}
+
+/** A rocket carrier: a split hull on four track pods, twelve rockets in three pods along its spine. */
+function rocketCarrierDesign(r) {
+  r.next();
+  return defence('rocketcarrier', 'crawler', CARRIER_MOUNT);
+}
+
+/** A repair rig: a round crawler whose shell opens like a hand, three arms and five charges. No guns. */
+function repairRigDesign(r) {
+  r.next();
+  return defence('repairrig', 'hand');
 }
 
 /** Point defence: a five-barrelled gun on three legs, a search panel behind it. */
@@ -2351,7 +2366,7 @@ const DESIGNS = {
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
-  battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
+  battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's

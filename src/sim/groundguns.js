@@ -27,7 +27,7 @@ const UP = new Vector3(0, 1, 0);
 const _at = new Vector3(), _from = new Vector3(), _way = new Vector3(), _side = new Vector3(), _over = new Vector3();
 
 /** Whom `attack` of ground gun `ship`'s, that carries `reach`, is for (see markFor): nobody while a storm is over it. */
-function preyOf(ship, sim, helm, attack, reach, held) {
+export function preyOf(ship, sim, helm, attack, reach, held) {
   const p = ship.flight.position;
   if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return null;
   return markFor(ship, sim, attack, { seen: helm.visible(sim, ship), may: (f) => f.position.distanceTo(p) <= reach, held, squad: true });
@@ -63,23 +63,23 @@ export function popup(ship, sim, dt, helm) {
   }
   if (ai.mode === 'rise') {
     ai.up = Math.min(1, ai.up + dt / POPUP.rise);
-    lay(ship, helm.attackAim(ship, sim, 'shot'), POPUP.aim + (1 - ai.up) * POPUP.rise, dt, helm);
+    layPivot(ship, helm.attackAim(ship, sim, 'shot'), POPUP.aim + (1 - ai.up) * POPUP.rise, POPUP.speed, dt, helm);
     if (ai.up < 1) return helm.HOLD;
     ai.mode = 'aim';
     return { ...helm.HOLD, act: 'cue' };
   }
   ai.charge = Math.min(1, ai.charge + dt / POPUP.aim);
-  if (!ai.locked) lay(ship, helm.attackAim(ship, sim, 'shot'), (1 - ai.charge) * POPUP.aim, dt, helm);
+  if (!ai.locked) layPivot(ship, helm.attackAim(ship, sim, 'shot'), (1 - ai.charge) * POPUP.aim, POPUP.speed, dt, helm);
   ai.locked = ai.charge > 1 - POPUP.lock / POPUP.aim;
   if (ai.charge < 1) return helm.HOLD;
   Object.assign(ai, { mode: 'stay', timer: POPUP.stay, charge: 0, locked: false });
   return { ...helm.HOLD, act: 'popShot' };
 }
 
-/** Turns a pop-up gun's barrel for `dt` to where its shell, fired in `wait` seconds, meets ship's flight `t` flying on as it is. */
-function lay(ship, t, wait, dt, helm) {
+/** Turns a ground gun's barrel for `dt` to where its shot, fired in `wait` seconds at `speed`, meets ship's flight `t` flying on as it is. */
+export function layPivot(ship, t, wait, speed, dt, helm) {
   const from = pivotPoint(ship, 0, _from), soon = _at.copy(t.velocity).multiplyScalar(wait).add(t.position);
-  if (!helm.leadTarget(from, soon, t.velocity, POPUP.speed, _way)) _way.copy(soon);
+  if (!helm.leadTarget(from, soon, t.velocity, speed, _way)) _way.copy(soon);
   turnPivot(ship, 0, _way.sub(from).normalize(), dt);
 }
 

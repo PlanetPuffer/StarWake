@@ -85,6 +85,7 @@ export function createCapital(id, plan, position, quaternion, side = plan.side) 
     id, design: plan.design, side, colors: plan.colors, plan, hull, doors, radius: hull.reach, alive: true, capital: true,
     hullBar: null,
     guards: [],     // your own's, what it has put out round itself (see capitalguard.js)
+    crew: [],       // …and its small craft at work (see capitalcrew.js)
     improved: null, // your own's, what is improved of it: `{ levels, dark }` (see capitalstate.js capitalPerks), for its view
     drive: 1,        // the share of its engines standing, its speed and its turn (see capitalraid.js driveOf)
     // With parts (see capitalraid.js settle): the sections shielded, silent and fallen, the one you are engaged with,

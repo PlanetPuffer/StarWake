@@ -72,11 +72,11 @@ const pieceOf = ([x]) => (x < -1.5 * UNIT ? 0 : x > 1.5 * UNIT ? 2 : 1);
 const BREAKS = [
   { center: world([-4, -1.4, -0.4]), out: [-1.2, -0.2, 0.2], spheres: [world([-4.4, SIDE[1], -3, 1]), world([-4, -1.3, 2.4, 1.1])] },
   { center: world([0, 0.1, 0.6]), out: [0, 0.3, -0.6], spheres: [world([0, 0, -4, 1.2]), world([0, 0, 1.5, 1.5]), world([0, 0, 6.4, 1.5])] },
-  { center: world([4, -1.4, -0.4]), out: [1.2, -0.1, 0.4], spheres: [world([4.4, SIDE[1], -3, 1]), world([4, -1.3, 2.4, 1.1])] },
+  { center: world([4, -1.4, -0.4]), from: 1.5, out: [1.2, -0.1, 0.4], spheres: [world([4.4, SIDE[1], -3, 1]), world([4, -1.3, 2.4, 1.1])] },
 ];
 const FALLS = {
-  runs: [[0.2, [4.4, SIDE[1], 4], 5], [0.8, [0, 0.6, 7], 6], [1.4, [-4.4, SIDE[1], 3], 5], [2, [0, 0.4, -4], 6]].map(([when, at, size]) => [when, world(at), size]),
-  at: [[0, 0, 2], [2.4, -0.6, 3.3], [-2.4, -0.6, 3.3]].map(world), large: 9,
+  runs: [[0.68, [4.4, SIDE[1], 4], 1.6], [1.5, [2.4, -0.6, 3.3], 3], [2, [0, 0.4, -4], 1.8]].map(([when, at, size]) => [when, world(at), size]), // the first between its veil's two tries
+  at: [[0, 0, 2], [-2.4, -0.6, 3.3]].map(world), large: 4.5,
 };
 
 /** What the sim flies, in the world's units: `mounts` are its parts, in the order its first fittings are. */
@@ -222,6 +222,10 @@ function* draw(k, rig) {
 
 /** The mouths of its nose guns in the order they fire, in the world's units: the long one, the right of the pair, the left. */
 export const NOSE_MOUTHS = Object.freeze([NOSE_GUN, CHEEK_GUN, [-CHEEK_GUN[0], CHEEK_GUN[1], CHEEK_GUN[2]]].map((at) => Object.freeze(world(at))));
+/** The two mouths of its tail gun, in the world's units. */
+export const TAIL_MOUTHS = Object.freeze(SIDES.map((s) => Object.freeze(world([TAIL[0] + 0.17 * s, TAIL[1], TAIL[2] + 0.2]))));
+/** Where its torpedoes drop from, in the world's units, and half as wide as they come out of. */
+export const BAY = Object.freeze(world([0, -1.6, 1.4])), BAY_HALF = 1.1 * UNIT;
 /** Where its engines' lines come from: each mouth, left, middle and right, in the world's units, and the moving part it is on. */
 export const LINES = Object.freeze(ENGINES.map(({ at, rides }) => Object.freeze({ at: Object.freeze(world(at)), rides })));
 

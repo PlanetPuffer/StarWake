@@ -2,6 +2,7 @@
 // and the lights that tell what it is about to do, from the one level the view sets on it (actors.js LOOKS).
 import * as THREE from 'three';
 import { GROUND } from '../gen/shipkit/ground.js';
+import { carrierStance, rigStance } from '../gen/shipkit/groundcrew.js';
 import { popStance } from '../gen/shipkit/groundguns.js';
 import { SLOTS } from '../gen/shipkit/kit.js';
 import { BLOOM_PAINT } from '../gen/palettes.js';
@@ -13,6 +14,7 @@ export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.0
 /** By the kit's slot, which floor it is held to; the rest (its lights, its bores) are given none. */
 export const FLOORED = Object.freeze({ body: 'body', accent: 'accent', patch: 'patch', flesh: 'flesh', dark: 'dark', metal: 'dark', mark: 'accent', bar: 'patch' });
 const DOME_VEIN = 0x8fd4ff; // a shield generator burns its dome's pale blue, whoever holds it
+const MENDS = Object.freeze({ fire: 0xa8ffd8, vein: 0x48d2a2 }); // a repair rig's torches and charges, the same whoever's: mint, since a pale blue sinks into the Compact's own
 
 const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
@@ -33,8 +35,8 @@ export function groundPaints(palette, id) {
     accent: c(palette.accent),
     metal: c(palette.metal ?? palette.dark),
     flesh: concrete, // the kit's flesh slot is poured concrete on a defence
-    fire: c(palette.fire ?? 0xff5c12),
-    vein: c(id === 'generator' || id === 'bowl' ? DOME_VEIN : palette.glow),
+    fire: c(id === 'repairrig' ? MENDS.fire : palette.fire ?? 0xff5c12),
+    vein: c(id === 'repairrig' ? MENDS.vein : id === 'generator' || id === 'bowl' ? DOME_VEIN : palette.glow),
     lamp: c(0xffdba0),
   };
 }
@@ -62,6 +64,12 @@ const LIGHTS = {
   mortar: { fire: (l) => 0.1 + 2.7 * share(l, 0.12, 1) },
   popup: { charge: (l) => l, fire: (l, charge, time, act) => { const { lid, lay } = popStance(act); return 0.6 + 2.6 * lid * (1 - lay) + 5.5 * charge; }, lamp: () => 0.75 },
   flakbattery: { charge: (l) => l, fire: () => 3.2, vein: (l, charge, time, act) => 0.1 + act ** 1.4, lamp: () => 0.7 }, // its mouths light pair by pair, its barrels glow after
+  rocketcarrier: { charge: (l) => l, fire: (l, charge, time, act) => 0.6 + 0.8 * carrierStance(act).lift + 4.6 * charge, vein: () => 1.6 }, // its rockets' noses brighten in their mouths
+  repairrig: { // its charges go dark one by one, its torches burn while it is at work, and spent it is dark all over
+    charge: (l) => l, vein: () => 1.7,
+    fire: (l, charge, time, act) => { const { reach, spent } = rigStance(act); return 0.05 + (reach === 1 ? 5.5 * (1 - spent) * (0.75 + 0.25 * Math.sin(time * 31) * Math.sin(time * 13)) : 0); },
+    lamp: (l, charge, time, act) => 0.9 * (1 - rigStance(act).spent),
+  },
   pointdef: { vein: (l) => 0.8 + 3 * l },
   radar: { lamp: (l) => 0.5 + 2 * l },
   generator: { vein: (l) => 2.4 + 3 * l },

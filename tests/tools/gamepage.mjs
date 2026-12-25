@@ -464,6 +464,16 @@ export const SCENES = {
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }`),
+  crew: SURFACE('ice', 0, `{ // four rocket carriers in the midst of a volley and four repair rigs before you (missile batteries and radars where a build has neither)
+    const s = sw.sim, f = s.player.flight, put = (role, kin, x, z) => { try { return s.spawnGround(role, x, z, 7, { objective: false }); } catch { return s.spawnGround(kin, x, z, 7, { objective: false }); } };
+    for (const e of s.enemies) e.alive = false;
+    for (let i = 0; i < 4; i++) { put('rocketcarrier', 'battery', i * 50 - 75, -200); put('repairrig', 'radar', i * 50 - 75, -140); }
+    let shots = 0;
+    for (let k = 0; k < 900 && shots < 16; k++) { shots = 0; s.ordnance.forEachActive(() => shots++); f.position.set(0, s.terrain.surfaceAt(0, 0) + 70, 0); f.velocity.set(0, 0, -40); sw.advance(1 / 60); }
+    f.quaternion.identity();
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }`),
   site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
     const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
     const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
