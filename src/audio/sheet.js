@@ -178,6 +178,8 @@ export const SHEET = Object.freeze({
   swarmRallies: 0.6,
   droneSnap: 1.3,
   droneRip: 1.5,
+  burstLights: 1.2,
+  burstDives: 1,
   swarmStops: 0.6,
   launchShipIn: 0.7,
   rackThrown: 1,

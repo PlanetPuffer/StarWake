@@ -34,7 +34,8 @@ const WAYS = {
   lockTick: { starting: [0], landing: [1] }, lockWarn: { starting: [0], landing: [1] }, missileWarn: { far: [false], urgent: [true] },
   gasLaid: { bolt: [1.5], arc: [0.95] }, boltStrikes: { bolt: [false], arc: [true] }, ringSpins: { surge: [3] }, ghostRises: { strike: [1.2] },
   swarmHum: Object.fromEntries(Object.entries({ all: [1, 1, 1], few: [0.2, 1, 1], bending: [1, 1, 1.5] }).map(([way, [share, from, to]]) => [way, [{ seconds: 1, share, from, to }]])),
-  wallLights: { tell: [1] }, spearDraws: { tell: [1.3] }, spearRoars: { opening: [true], on: [false] }, cageCloses: { wide: [0, false], shut: [1, true] },
+  wallLights: { tell: [1] }, spearDraws: { tell: [1.3] }, spearRoars: { opening: [true], on: [false] }, cageCloses: { wide: [0, false], shut: [1, true] }, burstDives: { by: [false], struck: [true] },
+  glassNote: { thin: [1.4, false], thick: [1.8, true] }, glassShot: { thin: [false], thick: [true] }, boostTell: { tell: [1.5] }, lockingUp: { long: [5] }, orbsDrawn: { drawn: [1.5] }, beamLines: { steady: [0], wild: [9] }, furnaceRoar: { spit: [1.6] },
   furnaceSwells: { pulse: [1.6] }, frameBlows: { full: [true], empty: [false] },
   gustTell: { tell: [1.5] }, groundTell: { rock: [1.5], geyser: [2] }, sacTell: { tell: [1.6] }, lungeTell: { tell: [1.1] },
   hail: { compact: ['compact'], hegemony: ['hegemony'] },
@@ -117,6 +118,7 @@ function swarmCues(h) {
   every(17, 20, 0.22, (t) => add(t, 'missileWarn', true));
   add(20, 'spearDraws', 1.3);
   every(21.3, 23, 0.5, (t) => add(t, 'spearRoars', t < 21.5, near(0.8, 0)));
+  every(6, 14, 0.8, (t, i) => { add(t, 'burstLights', near(0.6, Math.sin(i))); add(t + 1.4, 'burstDives', i % 3 === 0, near(0.8, Math.sin(i))); }); // a command drone fallen, its drones diving to ram you
   add(23, 'explosion', 9);
   add(23.1, 'swarmStops');
   return cues.sort((a, b) => a[0] - b[0]);

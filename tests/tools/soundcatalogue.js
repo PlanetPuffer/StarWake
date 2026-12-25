@@ -249,6 +249,8 @@ function swarm() {
     twice('The Swarm', 'Called back to defend', 'You hurt a command drone to half its hull, and the rest rush back to cover it', 'swarmRallies'),
     run('The Swarm', 'A drone hit', 'You hit a drone', 6, 0.2, 'droneSnap'),
     entry('The Swarm', 'A hole torn', 'One blow of yours takes three drones or more', 2.6, [0, 1.2].flatMap((at) => [[at, 'droneSnap'], [at, 'droneRip']])),
+    twice('The Swarm', 'Loose drones lighting up to ram', 'A command drone has fallen, and a burst of its drones lights up to ram you', 'burstLights'),
+    entry('The Swarm', 'Loose drones diving, and striking', 'A burst lights up and goes by you; the next one strikes', 5.4, [[0, 'burstLights'], [1.5, 'burstDives', false], [2.8, 'burstLights'], [4.3, 'burstDives', true]]),
     entry('The Swarm', 'Its end', 'You destroy the last command drone: the hum winds down and stops', 5.4, [...hums(0, 2, 0.4), [2, 'swarmStops']]),
     twice('The Swarm', 'The launch ship arriving', 'The ship that brings the drones jumps in', 'launchShipIn'),
     entry('The Swarm', 'The launch ship’s racks emptying', 'It throws its drones out, rack after rack down its side', 3.4, Array.from({ length: racks }, (_, i) => [i * 0.2, 'rackThrown', place(-0.8 + 1.6 * i / (racks - 1))])),

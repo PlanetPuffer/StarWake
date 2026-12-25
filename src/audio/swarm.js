@@ -107,6 +107,23 @@ export const SWARM_SOUNDS = Object.freeze({
   droneRip: { bus: 'hits', takes: 0, dur: 0.34, gap: 0.12, play(k, t, out) {
     for (let i = 0; i < 6; i++) k.burst(t + 0.02 + 0.045 * i * k.about(0.15), 0.04, 0.2 - 0.02 * i, 'bandpass', 2500 - 260 * i, 1100, out, { q: 1.6 });
     k.burst(t, 0.33, 0.12, 'bandpass', 1500, 420, out, { q: 0.9 }); } },
+  /** A burst of a fallen command drone's drones lighting up to ram you: their engines cough alight one after another, faster and faster, low and rough where the missile warning is high and clean. */
+  burstLights: { bus: 'warn', takes: 0, sure: true, dur: 0.8, gap: 0.4, play(k, t, out) {
+    [0, 0.22, 0.4, 0.54, 0.65, 0.73].forEach((at, i) => {
+      const loud = 0.6 + 0.08 * i, long = i === 5 ? 0.07 : 0.1;
+      k.burst(t + at, long, 0.3 * loud, 'bandpass', 520 + 90 * i, 380, out, { q: 0.9 });
+      k.buzz('sawtooth', 96 + 16 * i, 80 + 16 * i, 0.5, 1.2, t + at, long, 0.17 * loud, out, { a: 0.006 });
+    }); } },
+  /** The burst going by you, a rush that falls as it passes; or, `struck`, breaking on your hull. */
+  burstDives: { bus: 'blasts', takes: 1, dur: (struck) => (struck ? 0.34 : 0.5), gap: (struck) => (struck ? 0.1 : 0.35), play(k, t, out, struck) {
+    if (struck) {
+      k.burst(t, 0.08, 0.42, 'bandpass', 1250, 480, out, { q: 0.7 });
+      k.clang(233, t, 0.32, 0.12, out);
+      k.tone('thump', 128, 48, t, 0.24, 0.3, out);
+    } else {
+      k.burst(t, 0.5, 0.3, 'bandpass', 1700, 300, out, { q: 1, a: 0.14 });
+      k.tone('sawtooth', 210, 92, t, 0.5, 0.07, out, { a: 0.14 });
+    } } },
   /** The end: the hum winds down and stops. */
   swarmStops: { bus: 'ships', takes: 0, sure: true, dur: 2.9, play(k, t, out) {
     k.tone('thump', LOW, LOW * 0.3, t, 2.9, 0.2, out, { hold: 1.2 });

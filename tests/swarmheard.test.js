@@ -354,6 +354,24 @@ test('a second Swarm is heard like the first, to its end', () => {
   }
 });
 
+test('ten bursts in eight seconds, and all at once, never pile up; each warning of them is heard', () => {
+  for (const apart of [0.8, 0]) {
+    const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: { music: 1, effects: 1, off: false }, every: () => () => {} }), most = { warn: 0, blasts: 0 };
+    audio.resume();
+    let told = 0;
+    for (let i = 0; i < 10; i++) {
+      fake.clock().currentTime = 1 + i * apart;
+      const had = fake.nodes.length, place = { near: 0.6, side: 0, level: 1, theirs: true };
+      audio.burstLights(place);
+      if (fake.nodes.length > had) told++;
+      audio.burstDives(false, place);
+      for (const bus of ['warn', 'blasts']) most[bus] = Math.max(most[bus], audio.playing(bus));
+    }
+    assert.equal(told, apart ? 10 : 1);
+    assert.ok(most.warn <= 2 && most.blasts === 1, JSON.stringify(most)); // one just ending as the next begins
+  }
+});
+
 test('its end is heard though no drone is left as its last command drone falls', () => {
   const t = met(), { swarm, sim } = t;
   t.step(0.5);

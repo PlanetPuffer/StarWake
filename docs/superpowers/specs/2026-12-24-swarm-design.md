@@ -431,7 +431,9 @@ Left as it was *(not this PR's)*: the wall, the guns and Defend still light a la
 before they fire. They are no longer heard; the light itself is for the sim to stop.
 
 The launch ship's three sounds (`launchShipIn`, `rackThrown`, `launchShipOut`) are made and in the library, **not yet heard in
-the game**: they wait for the ship itself.
+the game**: they wait for the ship itself. So do two for the fallen command drone's drones, which will light up in bursts and dive to
+ram you: `burstLights`, engines coughing alight over 0.8 s, low and rough where the missile warning is high and clean, and `burstDives`, a
+burst going by or striking. At most one tell in 0.4 s and one pass in 0.35 s, however many come.
 
 Measured with `soundcheck.mjs`: the Swarm's fight at its busiest, over the boss's music and a squadron's guns, costs the
-audio thread 2.4 of its yardsticks (at most 3.5).
+audio thread 2.5 of its yardsticks (at most 3.5).
