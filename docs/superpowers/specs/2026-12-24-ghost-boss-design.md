@@ -515,10 +515,10 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 
 **PR 5, the switch** (25 December). Runs draw it from sector 5, at a weight of 3.
 
-- **Sounds**: ten, in `src/audio/ghost.js`; when each is heard is `src/audio/ghostear.js`'s. In the dark there are three and no more: its fade, a low hum from where it is, and a soft cough at each kick. They are never quieter than a set level however far it has
-  gone, so they say which way to turn, not how far it is. The music drops to under half while it hums.
-- **The difficulty model** has its new terms: soft for half of its fight, dark for a fifth of it, when next to nothing lands. Its timing pilots, stock to full at sectors 5 and 12, were soft on it for 47 to 55% and in the dark for 14 to 25%, and did 0 to 4% of
-  their damage there. By that model it lasts 84 to 93 s against a stock ship and 68 to 72 against a full one, in the middle of the bosses.
+- **Sounds**: ten, in `src/audio/ghost.js`; when each is heard is `src/audio/ghostear.js`'s. In the dark there are three and no more: its fade, a low hum from where it is, and a soft cough at each kick. Hum and cough are as loud wherever it is, so they
+  say which way to turn and not how far it is. The music drops to under half while it hums. On your tail you hear its engines from the moment it is there, and a thin tone each time its nose guns warm.
+- **The difficulty model** has its new terms: dark for 22% of its fight, when next to nothing lands (0 to 4% of its timing pilots' damage is done there), and soft for 64% of the rest. `tests/ghosttime.test.js` holds both to what those pilots, stock to full, really meet.
+  By that model it lasts 83 to 92 s against a stock ship and 67 to 70 against a full one, in the middle of the bosses. No band moved.
 - **The Nightjar** waits for it. Whoever has one keeps it.
 - **How soon a player can get the Nightjar**: played out from the game's own draw, cards picked at random, 400 players of 20 runs each, counting a Ghost as beaten when the run got past its sector.
 

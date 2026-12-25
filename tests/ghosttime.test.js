@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOADOUTS, loadFights } from './bosstimekit.js';
+import { GHOST } from './curvekit.js';
 import { averaged } from './fightkit.js';
 
 const { fight } = await loadFights((path) => import(`../src/${path}`));
@@ -12,6 +13,15 @@ function middle(n, name, options) {
   assert.ok(times.every(Number.isFinite), `${name}: every one is won`);
   return times[n >> 1];
 }
+
+test('the difficulty model has it soft and dark for the shares its fights are', (t) => {
+  let steps = 0, dark = 0, soft = 0;
+  const watch = (sim, { hidden, ai }) => { steps++; dark += hidden ? 1 : 0; soft += !hidden && ai.soft > 0 ? 1 : 0; };
+  for (const name of ['stock', 'half', 'rail']) for (const sector of [5, 12]) for (const seed of [1, 2, 3]) fight('ghost', name, { sector, seed, watch });
+  const shares = { dark: dark / steps, soft: soft / (steps - dark) };
+  t.diagnostic(`dark ${shares.dark.toFixed(3)}, soft ${shares.soft.toFixed(3)} of the rest`);
+  for (const what of ['dark', 'soft']) assert.ok(Math.abs(shares[what] - GHOST[what]) < 0.06, `${what}: ${shares[what].toFixed(3)}`);
+});
 
 test('where it is first met, at sector 5, it lasts every fully upgraded loadout 30 to 60 s, and a stock ship no more than 150', (t) => {
   const times = [...Object.keys(LOADOUTS), 'stock'].map((name) => [name, middle(3, name, { sector: 5 })]);

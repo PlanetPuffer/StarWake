@@ -1544,8 +1544,8 @@ export function raidCost(s, player, holder, { side = null, fireEvery = CAPITAL_P
   return { ...c, attrition: c.attrition + c.bossTime * felt, turretFire: fire };
 }
 
-/** Of a Ghost's fight, the share it is soft in, and the share it is dark in, when next to nothing lands (its timing pilots, stock to full, at sectors 5 and 12). */
-const GHOST = { soft: 0.5, dark: 0.2 };
+/** The share of a Ghost's fight it is dark in, when next to nothing lands, and the share of the rest it is soft in (held to its timing pilots by ghosttime.test.js). */
+export const GHOST = Object.freeze({ soft: 0.64, dark: 0.22 });
 
 /**
  * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool by each boss's weight (BOSS_DRAW) and

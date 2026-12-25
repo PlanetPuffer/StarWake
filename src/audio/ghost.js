@@ -19,7 +19,7 @@ export const GHOST_SOUNDS = Object.freeze({
     k.burst(t + 0.1, 1.3, 0.12, 'bandpass', 500, 5200, out, { q: 2.4, a: 0.8 });
     for (let i = 0; i < 3; i++) k.buzz('sawtooth', 132 - 14 * i, 30, 1.01, 0.8, t + 0.3 + i * 0.28, 0.4, 0.07, out, { a: 0.02 }); } },
   /** In the dark: a second and a bit of a low, slow hum, each run into the next. The music is held down under it. */
-  ghostHum: { bus: 'ships', takes: 0, dur: 1.5, duck: 'hush', hold: 1.2, play(k, t, out) {
+  ghostHum: { bus: 'ships', takes: 0, dur: 1.5, duck: 'hush', hold: 1.3, play(k, t, out) {
     k.tone('thump', 58, 58, t, 1.2, 0.05, out, { a: 0.4, rel: 0.29 });
     k.tone('triangle', 233, 233, t, 1.2, 0.035, out, { a: 0.5, rel: 0.29 });
     k.tone('sine', 350.6, 350.6, t, 1.2, 0.02, out, { a: 0.5, rel: 0.29 }); } },

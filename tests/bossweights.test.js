@@ -19,7 +19,7 @@ function sharesOf(pool, weights) {
   return Object.fromEntries(pool.map((b) => [b, count[b] / DRAWS]));
 }
 
-test("each boss has its weight: the warships 3, the Storm Fort and the Ironmaw 2, the odd ones and the Arsenal 1, the Ghost, still being built, 0", () => {
+test("each boss has its weight: the warships and the Ghost 3, the Storm Fort and the Ironmaw 2, the odd ones and the Arsenal 1", () => {
   assert.deepEqual(BOSS_DRAW, { carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 1, stormfort: 2, maelstrom: 1, ghost: 3, ovarch: 1, prism: 1, ironmaw: 2 });
   assert.deepEqual(Object.keys(BOSS_DRAW).sort(), [...ALL_BOSSES].sort());
 });
