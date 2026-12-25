@@ -7,6 +7,8 @@ import { UNIT } from '../src/gen/relickit.js';
 import { RELICS } from '../src/gen/relics.js';
 import { DISH, DRILL, HULL, bowlAt } from '../src/gen/relicsland.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
+import { SLOTS } from '../src/gen/shipkit/kit.js';
+import { LOOKS } from '../src/render/palettes.js';
 import { createRelic, flowGeometry, relicGeometry, rockGeometry } from '../src/render/relics.js';
 
 const PLACES = [['desert', 'ring'], ['desert', 'walker'], ['ocean', 'warship'], ['ocean', 'needles'],
@@ -110,6 +112,19 @@ test('a relic is one mesh, or two with its rock or its lava, and its shapes outl
     assert.equal(gone.length, relic.object.children.length, `${kind}: not freed`);
     createRelic(l).dispose(); // drawn again from the shapes kept
   }
+});
+
+test("a city's landmark wears its planet's colours and is lit in its windows' light; an alien one is not lit", () => {
+  const paintOf = (relic, slot) => relic.object.children[0].material.userData.u.uPaint.value[SLOTS.indexOf(slot)].getHex(), lampOf = (relic) => relic.object.children[0].material.userData.u.uLamp.value;
+  for (const kind of ['bowl', 'split']) {
+    const { l } = place('city', kind, 1), relic = createRelic(l, LOOKS[0]);
+    assert.equal(paintOf(relic, 'lamp'), LOOKS[0].window, kind);
+    assert.ok(lampOf(relic) > 0, `${kind}: unlit`);
+    relic.paint(LOOKS[1]);
+    assert.equal(paintOf(relic, 'body'), paintOf(createRelic(l, LOOKS[1]), 'body'), `${kind}: not repainted`);
+    assert.notEqual(paintOf(relic, 'body'), paintOf(createRelic(l, LOOKS[0]), 'body'), `${kind}: two looks alike`);
+  }
+  for (const kind of ['shell', 'stalk']) assert.equal(lampOf(createRelic(place('alien', kind, 1).l)), 0, kind);
 });
 
 test("the needles' 1,400 solids are laid out where they come to stand, not at every spot tried", () => {

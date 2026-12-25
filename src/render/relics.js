@@ -30,12 +30,12 @@ const WORN = {
   foundry: { body: 0x7a6e66, accent: 0x6e4a3a, patch: 0x908478, dark: 0x4c4644, fill: 0.4 },    // sooted brick, rust
   dam: { body: 0x8a8178, accent: 0x6a5548, patch: 0x7c736b, dark: 0x4e4a48, fill: 0.36 },       // old concrete
   shell: { body: 0xa89a90, accent: 0x6c5262, patch: 0xcabfb0, dark: 0x453a48, fill: 0.34, grown: true, own: { bar: 0xdccfc0, flesh: 0x74707e } }, // bone, bands of dull plum, grey nacre inside
-  stalk: { body: 0x5e6c58, accent: 0x7e6a80, patch: 0x98a088, dark: 0x4c4454, fill: 0.36, grown: true, own: { bar: 0xc6bca8, flesh: 0x5a4c60, vein: 0x9cc0a8 } }, // grey green, bells of dusty mauve
+  stalk: { body: 0x7a8a72, accent: 0x9c829c, patch: 0xb4bca2, dark: 0x635a6c, fill: 0.42, grown: true, own: { bar: 0xc6bca8, flesh: 0x5a4c60, vein: 0x9cc0a8 } }, // grey green, bells of dusty mauve
 };
 
 /** What a city's wear, from its palette (palettes.js): its downtown's walls, its windows' light. */
 const mixed = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
-const civic = (look, body) => ({ body, accent: mixed(look.accents[0], look.roof, 0.6), patch: look.clad.residential[2], dark: mixed(look.roof, 0x3c4046, 0.55), glow: look.window, fill: 0.16, lamp: 1.1 });
+const civic = (look, body) => ({ body, accent: mixed(look.accents[0], look.roof, 0.6), patch: look.clad.residential[2], dark: mixed(look.roof, 0x3c4046, 0.55), glow: look.window, fill: 0.16, lamp: 1.3 });
 const CIVIC = { bowl: (look) => civic(look, look.clad.downtown[1]), split: (look) => civic(look, look.clad.downtown[0]) };
 
 const shapes = new Map(); // by name, kept: every planet's are the same

@@ -3,7 +3,7 @@
 // along Z and bent onto a line of its own (relickit.js `bent`): the shell's coil, the stalk's crook. Drawn in
 // gen/shipkit/relicsalien.js.
 import { add, normalize, scale } from './geom.js';
-import { TAU, UNIT, about, ball, bent, between, euler, layer, onRing, rod, round, turned } from './relickit.js';
+import { TAU, UNIT, ball, bent, between, euler, layer, onRing, rod, round, turned } from './relickit.js';
 
 const DEG = Math.PI / 180;
 
@@ -134,7 +134,7 @@ export const outward = (yaw, [out, y, x]) => [Math.cos(yaw) * out - Math.sin(yaw
 const stalk = (() => {
   const out = [], n = 34;
   for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map((j) => -3 + ((STALK.to + 3) * j) / n); out.push(rod(crook([0, 0, a]), crook([0, 0, b]), stalkAt(a) * 0.92, stalkAt(b) * 0.92)); }
-  for (const s of STALK.nodes) for (const a of round(12)) { const r = stalkAt(s); for (const [k, up] of [[1, -0.1], [1.16, 0.45]]) out.push(ball(crook([Math.cos(a) * r * k, Math.sin(a) * r * k, s + r * up]), r * 0.37)); }
+  for (const s of STALK.nodes) for (const a of round(12)) { const r = stalkAt(s); for (const [k, up] of [[1, -0.1], [1.15, 0.38]]) out.push(ball(crook([Math.cos(a) * r * k, Math.sin(a) * r * k, s + r * up]), r * 0.37)); }
   for (const bell of BELLS) {
     const R = bell.wide, onto = lobed(bell), put = ([x, y, z]) => onto([x * R, z * R, y * R]);
     for (let i = 0; i < 4; i++) out.push(rod(stemAt(bell, i / 4), stemAt(bell, (i + 1) / 4), 0.32));
@@ -171,7 +171,7 @@ export const ALIEN_RELICS = {
   },
 
   /** A stalk hung with bells, on six roots. */
-  stalk(r, { P, floor, ground, leg, face }) {
+  stalk(r, { P, floor, leg, face }) {
     const feet = STALK.roots.map((yaw) => outward(yaw, [6.6, 0, 0])).map(([x, , z]) => [x * UNIT, z * UNIT]), beds = [...feet, [0, STALK.foot * UNIT]].map(([u, v]) => floor(u, v));
     const y = Math.min(...beds) + 6, high = Math.max(...beds) - y;
     if (high > 24) return null;
