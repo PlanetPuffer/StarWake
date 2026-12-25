@@ -91,6 +91,24 @@ const LINE_CLEAR = 10;         // the props keep this far off a trench or a netw
 /** The sector each ground defense first stands guard at sites from. */
 export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar: 5, beamtower: 6, pointdef: 7 });
 /**
+ * The defences that stand in for another (docs/superpowers/specs/2026-12-25-new-ground-defences-design.md): from sector
+ * `from`, at `odds` of the sites with a guard of role `for`, one such guard is this in its place. Dealt in this order.
+ */
+export const STAND_INS = Object.freeze({
+  flakbattery: Object.freeze({ for: 'flak', from: 7, odds: 1 / 3 }),
+  popup: Object.freeze({ for: 'flak', from: 5, odds: 1 / 3 }),
+});
+/**
+ * One site's (or district's) `guards` (`[{ role }]`) with the stand-ins of `sector` in their places, at most one of each
+ * kind, from `r`, a stream of its own: how many guards there are, and where, does not change. None on living ground.
+ */
+export function standIn(guards, sector, biome, r) {
+  for (const [role, s] of Object.entries(STAND_INS)) {
+    const chosen = r.chance(s.odds), guard = guards.find((g) => g.role === s.for);
+    if (chosen && guard && sector >= s.from && !livingGround(biome)) guard.role = role;
+  }
+}
+/**
  * The creatures that stand on a biome's ground in a role's place, as targets and as guards, with that role's numbers
  * and behaviour: on an alien world a rooted spitter where a flak gun would stand, a hatching sac where a hive would.
  */
@@ -170,7 +188,9 @@ export function planSites(terrain, seed, { roles, sector, start }) {
     const site = dealt[i % frames.length];
     if (site && site.length < PER_SITE) site.push(role);
   });
-  return frames.map((frame, i) => finish(ctx, frame, dealt[i], sector, createRng(seed).fork(`site ${i}`), createRng(seed).fork(`guards ${i}`)));
+  const sites = frames.map((frame, i) => finish(ctx, frame, dealt[i], sector, createRng(seed).fork(`site ${i}`), createRng(seed).fork(`guards ${i}`)));
+  sites.forEach((site, i) => standIn(site.guards, sector, terrain.plan.biome, createRng(seed).fork(`stand-ins ${i}`)));
+  return sites;
 }
 
 /** Up to `count` sites' frames from `r`, the biome's layouts in an order of its own turned on `turn`. */

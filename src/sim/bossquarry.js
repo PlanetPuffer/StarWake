@@ -3,8 +3,8 @@
 // salvo, a lunge) takes a mark as it starts: you, but one in SHARE goes for a wingman, and so does one you are out of
 // reach of; it keeps that mark to its end, so a warning never changes hands. A boss's movement, and what it does about
 // itself (a pulse, a burst, mines), are not asked here: they are yours, as they were.
-// A boss's alone: a fleet battle's ships and a raid's capital keep their own rules, and any other ship that has such an
-// attack goes for you with it.
+// A boss's, and those ground guns' that ask for it (`squad`: see markFor and groundguns.js): a fleet battle's ships and a
+// raid's capital keep their own rules, and any other ship that has such an attack goes for you with it.
 // With no wing there is nothing to choose and nothing is drawn: a boss fights you alone exactly as it did.
 import { inStorm } from './hazards.js';
 
@@ -84,12 +84,13 @@ export function pickGunMark(gun, boss, sim, dt, sights) {
  * is stricter. Until the attack is under way (`held`, its warning begun) the mark follows who may be hit; from then on
  * it is kept, null while it may not be hit (an attack given up so is yours next). spend() ends it.
  * With you out of its reach the wing's attacks come at their own pace (`next`: see restAfter), and it stays ready for you.
- * `share`: how often it is a wingman's with you in reach.
+ * `share`: how often it is a wingman's with you in reach. `squad`: a ship that is no boss goes for the wing so too (a
+ * ground gun's: see groundguns.js).
  */
-export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = false, share = SHARE }) {
+export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = false, share = SHARE, squad = false }) {
   const p = sim.player, you = seen && may(p.flight);
   const boss = ship.mount?.host ?? ship, was = ship.ai.marks?.[attack];
-  if (boss !== sim.boss || (sim.wing.length === 0 && !was?.on)) return you ? p : null;
+  if ((boss !== sim.boss && !squad) || (sim.wing.length === 0 && !was?.on)) return you ? p : null;
   const m = was ?? ((ship.ai.marks ??= {})[attack] = { on: null, wing: null, spared: false, held: false, picked: false, from: 0, next: 0, flies: null, until: 0 });
   if (held && (m.held || m.picked)) { // kept from the step it was lit in
     if (!m.held) holdMark(ship, attack, sim.time);

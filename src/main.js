@@ -407,7 +407,7 @@ function route(ev, cleared, arrivals) {
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
-    case 'leviathanCharge': case 'snipe':
+    case 'leviathanCharge': case 'snipe': case 'flakWall':
       if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
@@ -512,7 +512,7 @@ function route(ev, cleared, arrivals) {
     case 'refract': audio.refract(); break;
     case 'burst':
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
-      else audio.explosion(ev.radius / 15, heard(ev.pos));
+      else if (!ev.quiet) audio.explosion(ev.radius / 15, heard(ev.pos));
       break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
     case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE

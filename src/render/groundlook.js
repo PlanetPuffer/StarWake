@@ -2,6 +2,7 @@
 // and the lights that tell what it is about to do, from the one level the view sets on it (actors.js LOOKS).
 import * as THREE from 'three';
 import { GROUND } from '../gen/shipkit/ground.js';
+import { popStance } from '../gen/shipkit/groundguns.js';
 import { SLOTS } from '../gen/shipkit/kit.js';
 import { paintsOf } from './kitship.js';
 
@@ -37,11 +38,13 @@ export function groundPaints(palette, id) {
   };
 }
 
-/** By defence, how bright what it warns with burns (`fire`), its core or eye (`vein`) and its lamps at `level` (0 idle to 1), and the warning's progress `charge` in that level. */
+/** By defence, how bright what it warns with burns (`fire`), its core or eye (`vein`) and its lamps at `level` (0 idle to 1), the warning's progress `charge` in that level and `act` its own motion's (ground.js GROUND). */
 const LIGHTS = {
   battery: { charge: (l) => share(l, 0.08, 1), fire: (l, charge) => 0.55 + 2.2 * charge },
   beamtower: { charge: (l) => share(l, 0.25, 1), fire: () => 1.9, vein: (l, charge) => 1 + 6 * charge * charge },
   mortar: { fire: (l) => 0.1 + 2.7 * share(l, 0.12, 1) },
+  popup: { charge: (l) => l, fire: (l, charge, act) => { const { lid, lay } = popStance(act); return 0.6 + 2.6 * lid * (1 - lay) + 5.5 * charge; }, lamp: () => 0.75 },
+  flakbattery: { charge: (l) => l, fire: () => 3.2, vein: (l, charge, act) => 0.1 + act ** 1.4, lamp: () => 0.7 }, // its mouths light pair by pair, its barrels glow after
   pointdef: { vein: (l) => 0.8 + 3 * l },
   radar: { lamp: (l) => 0.5 + 2 * l },
   generator: { vein: (l) => 2.4 + 3 * l },

@@ -29,7 +29,7 @@ test('the encounters are 57, in seven sections, each once', () => {
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
   assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
-  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo']);
+  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });
@@ -253,7 +253,7 @@ test('where they are found', () => {
   assert.deepEqual(found('ringfort'), { from: 4, places: ['The boss of some of the sectors from 4; the route card says which'] });
   assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of a few of the sectors from 6; the route card says which'] });
   assert.equal(found('flak').from, 3);
-  for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7]]) {
+  for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7], ['popup', 5], ['flakbattery', 7]]) {
     assert.equal(found(id).from, from, id);
     assert.match(foundLine(encounterFacts(id)), new RegExp(`^From sector ${from}: `), id);
   }
@@ -309,7 +309,7 @@ test("an entry names its type's colour; ground targets have none", async () => {
   assert.equal(encounterFacts('dart').color, TYPE_COLORS.red);
   assert.equal(encounterFacts('shielder').color, TYPE_COLORS.green);
   assert.equal(encounterFacts('leviathan').color, TYPE_COLORS.gold);
-  for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar']) assert.equal(encounterFacts(id).color, null, id);
+  for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery']) assert.equal(encounterFacts(id).color, null, id);
 });
 
 test("the ringfort's entry names its core's flak cannon and how to slip a shell", () => {
