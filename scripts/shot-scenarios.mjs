@@ -4628,7 +4628,7 @@ export const SCENARIOS = {
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
   },
   encounters: {
-    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
+    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' and the three buildings' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {
       const open = (id, page) => [
         { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${page}"]'); if (!b) return 'FAIL: no page ${page}'; b.click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile ${id}'; t.click(); return 'ok'; })()` },
@@ -4636,11 +4636,11 @@ export const SCENARIOS = {
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
-        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower', 'tank', 'mast', 'silo']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
         { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
         ...open('meridian', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'meridian' },
         ...open('bastion', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'bastion' },
-        ...['flak', 'battery', 'beamtower'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
+        ...['flak', 'battery', 'beamtower', 'tank', 'mast', 'silo'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
         ...['compact', 'hegemony'].flatMap((navy) => [
           { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${navy}-pilots"]'); if (!b) return 'FAIL: no pilots page'; b.click(); return document.querySelector('.enc-page :is(.enc-tile, .dock-note)') ? 'ok' : 'FAIL: an empty pilots page'; })()` },
           { settle: 6 }, { wait: 4000 }, { shot: `${navy}-pilots` },
