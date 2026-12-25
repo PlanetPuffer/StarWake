@@ -60,8 +60,9 @@ const SCARS = Object.entries({ citadel: [[18, 24, -20], [0.9, 0.44, 0], 12, 18, 
   .flatMap(([name, [at, out, r, long, smoke]]) => SIDES.map((s) => ({ name: s > 0 ? name : `${name}-left`, wound: burns(mirror(at, s), mirror(out, s), r, long, smoke) })));
 
 /** Where it is blackened and where it is worn by hands (render/worn.js), on its right side; its engines' fans are their own. */
-const SOOT = [
-  ...RINGS.flatMap(([x, y, z]) => [
+/** `guns` the rings that have their gun. */
+const sootOf = (guns) => [
+  ...guns.map((i) => RINGS[i]).flatMap(([x, y, z]) => [
     { at: [x, y + GUN.high, z - GUN.long], r: 10, along: [0, 0, 1], long: 26, dark: 0.95, gun: true },
     { at: [49, 18, z], r: 11, along: [-0.05, -1, 0.2], long: 40, dark: 0.93 }, // its blast, down the deck's edge under its barrels
     { at: [45, 16, z + 19], r: 8, scuff: 1 },
@@ -331,7 +332,7 @@ const LOOK = { // one warm grey steel; only its stripe and its engines are its h
 export const DREADNOUGHT_PAINTS = freeze({ compact: { accent: 0x2f6db5, fire: 0x9fd8ff }, hegemony: { accent: 0x94683a, fire: 0xffb050 } });
 /** Its designs by form (1 to 3), as ARSENAL is one; `cuts`, where it breaks. */
 export const DREADNOUGHTS = freeze([null, 1, 2, 3].map((fit) => fit && {
-  id: 'dreadnought', name: 'Dreadnought', unit: UNIT, length: 425, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, soot: SOOT, draw: (k, rig) => draw(k, rig, fit), look: LOOK,
+  id: 'dreadnought', name: 'Dreadnought', unit: UNIT, length: 425, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, soot: sootOf(FITS[fit].guns), draw: (k, rig) => draw(k, rig, fit), look: LOOK,
 }));
 
 const ROLE = { gun: 'broadside', slab: 'slab', rack: 'rack', turret: 'turret', core: 'core' }; // the role of the part mounted at each kind of fitting

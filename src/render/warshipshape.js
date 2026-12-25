@@ -207,7 +207,7 @@ function* piecesOf(design, { attributes }) {
 /**
  * The shape of warship `design` (gen/warships), made a slice at a time for kitbuild.js to keep: its `geometry`, its `flames`,
  * what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), and what has been thrown off one
- * (`thrown`, by fitting).
+ * (`thrown`, by fitting); and the sources of its `soot` (worn.js).
  */
 export function* shapeSteps(design) {
   const k = createKit(), rig = createRig(k, design.fittings.map((f) => f.name));
@@ -224,7 +224,7 @@ export function* shapeSteps(design) {
   const { part, act } = geometry.attributes, plain = (v) => part.getX(v) < 0 && !(act.getX(v) >= 0 && design.fittings[act.getX(v)].kind === 'break');
   yield* nearSteps(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit, plain);
   yield;
-  const soot = design.soot ? [...design.soot, ...engineSoot(k.engines, design.unit)] : [];
+  const soot = [...(design.soot ?? []), ...engineSoot(k.engines, design.unit)];
   yield* sootSteps(geometry, soot, design.unit);
   yield;
   geometry.boundingSphere = boundsOf(geometry, k.parts);

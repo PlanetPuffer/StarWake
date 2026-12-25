@@ -7,7 +7,7 @@
 // Soot and patches are `sources`, all on the right side (x >= 0, the left is its mirror), in the ship's own lengths:
 // { at, r, along, long, dark } a fan of soot from `at`, `r` wide there, `long` the way `along` it spreads (no `along`: a
 // soft spot `r` round); `scuff` in place of `dark` a worn patch; `gun` one on a gun's mouth, which goes round with it.
-// Each triangle carries the few that reach it, so a pixel adds up no more than those, and they overlap with no edge.
+// Each triangle carries the few that reach it, so a pixel adds up no more than those, and they overlap with no edge (a triangle more than HEARD reach loses the faintest).
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 
@@ -74,6 +74,7 @@ export function* sootSteps(geometry, sources, unit) {
   const t = new THREE.Triangle(), mid = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3(), from = new THREE.Vector3();
   const list = sources.map((s, i) => ({ ...s, i, on: null, sides: [1, -1].map((side) => ({ at: new THREE.Vector3(side * s.at[0], s.at[1], s.at[2]), way: s.along ? new THREE.Vector3(side * s.along[0], s.along[1], s.along[2]).normalize() : null })) }));
   for (const s of list.filter((o) => o.gun)) {
+    yield;
     s.on = s.sides.map(({ at }) => {
       let best = Infinity, found = -1;
       for (let v = 0; v < position.count; v++) {
@@ -84,7 +85,6 @@ export function* sootSteps(geometry, sources, unit) {
       return found;
     });
   }
-  let dropped = 0;
   for (let v = 0; v < position.count; v += 3) {
     if (v % (3 * SLICE) === 0) yield;
     t.setFromAttributeAndIndices(position, v, v + 1, v + 2);
@@ -109,11 +109,9 @@ export function* sootSteps(geometry, sources, unit) {
       }
       if (near < 1.2) found.push([near, s.i]);
     }
-    if (found.length > HEARD) dropped++;
     found.sort((a, b) => a[0] - b[0]).slice(0, HEARD).forEach(([, i], k) => { for (let c = v; c < v + 3; c++) out[4 * c + k] = i; });
   }
   geometry.setAttribute('sootBy', new THREE.BufferAttribute(out, 4));
-  geometry.userData.sootDropped = dropped;
 }
 
 export const WORN_VERTEX = 'attribute vec4 sootBy; varying vec4 vSootBy;';

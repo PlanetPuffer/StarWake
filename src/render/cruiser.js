@@ -179,6 +179,7 @@ const restOf = (plan) => {
  * them so. `hurt(name)`: a part of its plan is broken, its gun or lamp gone and its plate burning; `breakUp()`: it dies
  * from now, coming apart DYING seconds on. `update(dt, eye, blast)` each frame, `blast(at, size)` called for each blast
  * then due (in the world); `fires` what of it burns, as wreckfire.js reads it. `draws` how many meshes it is drawn in.
+ * `worn` (0 to 1) how hard used its hull looks (worn.js).
  */
 export function createCruiser(design, { worn = 0 } = {}) {
   const plan = CRUISER_PLANS[design], look = LOOKS[plan.side], fine = shapeOf(design, true), far = shapeOf(design, false);
