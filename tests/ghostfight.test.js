@@ -2,11 +2,11 @@
 // chases you and lets you go, how much of a fight that is, its nose guns, what its parts are worth, and how you are told.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { ROLE_STATS, flightOf } from '../src/sim/ai.js';
 import { shipGap } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { CHASE, GHOST_TEARS, GUNS, GUN_TELL, onYourTail } from '../src/sim/ghostfight.js';
+import { GHOST_TEARS, GUNS, GUN_TELL, onYourTail } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
 import { ANSWERS, chased, dogfight, hunted, met } from './ghostkit.js';
@@ -37,7 +37,7 @@ test('a chase is never over four seconds, never comes again at once, and always 
           assert.ok(since > 4, `again after ${since.toFixed(1)} s`);
           chases++;
         }
-        assert.ok(ai.t <= CHASE.most + DT, `${ai.t.toFixed(1)} s on you`);
+        assert.ok(ai.t <= 4 + DT, `${ai.t.toFixed(1)} s on you`);
         since = 0;
       } else {
         if (was === 'chase') assert.ok(ai.mode === 'over' && ai.soft >= 2.4, `ends in ${ai.mode}, soft for ${ai.soft}`);
@@ -157,20 +157,65 @@ test('each part shot off tears its share off the hull, and guards nothing', () =
 
 test('it slips out of your line of fire, bought with its boost, but not in a burst nor just after a hard hit', () => {
   let slips = 0;
-  dogfight({ hand: 'good', each: (sim, { ai, flight }) => {
-    if (ai.slip > 0.89) {
-      slips++;
-      assert.ok(ai.steady <= 0 && ai.burst <= 0 && ai.lay <= 0);
-    }
-    assert.ok(flight.boost >= 0);
-  } });
-  assert.ok(slips >= 3, `${slips} slips`);
-  const { sim, boss } = met({});
+  for (const seed of SEEDS) {
+    let last = 0, boost = 100, steady = 0, firing = false;
+    dogfight({ hand: 'good', seed, each: (sim, { ai, flight }) => {
+      if (ai.dodge !== last) {
+        slips++;
+        assert.ok(steady <= DT && !firing);
+        assert.ok(boost - flight.boost > 39, `it paid ${(boost - flight.boost).toFixed(0)}`);
+        last = ai.dodge;
+      }
+      assert.ok(flight.boost >= 0);
+      [boost, steady, firing] = [flight.boost, ai.steady, ai.lay > 0 || ai.burst > 0];
+    } });
+  }
+  assert.ok(slips >= 3 * SEEDS.length, `${slips} slips`);
+  const { sim, boss } = met({}), dodges = (burst) => {
+    const was = boss.ai.dodge;
+    Object.assign(boss.ai, { mode: 'run', t: 0, runs: 9, veil: 9, lay: 0, burst, steady: 0 });
+    Object.assign(boss.flying.dodge, { left: 0.9, n: boss.flying.dodge.n + 1 });
+    boss.flight.boost = 100;
+    sim.step(DT, controls(sim));
+    return boss.ai.dodge !== was;
+  };
   sim.step(DT, controls(sim));
+  assert.deepEqual([dodges(0), dodges(5)], [true, false]);
   shoot(sim, boss, 100);
   for (let i = 0; i < 20 && boss.ai.steady === 0; i++) sim.step(DT, controls(sim));
   assert.ok(boss.ai.steady > 2.5, 'hit hard, it flies on as it was for a while');
-  assert.ok(boss.ai.struck > 0);
+  assert.ok(boss.ai.struck > 0, 'though it was a part that was hit');
+});
+
+test('it turns hard onto you when you are well off its nose, bought with its boost', () => {
+  const { sim, boss } = met({}), { ai, flight } = boss, f = sim.player.flight;
+  sim.step(DT, controls(sim));
+  Object.assign(ai, { mode: 'hunt', t: 0, flipRest: 0, veil: 99, gun: 99, steady: 0 });
+  Object.assign(flight, { boost: 100 });
+  const side = new Vector3(1, 0, 0).applyQuaternion(flight.quaternion), off = () => forwardOf(flight.quaternion, new Vector3()).angleTo(f.position.clone().sub(flight.position));
+  f.position.copy(flight.position).addScaledVector(side, 300);
+  f.velocity.set(0, 0, 0);
+  const was = off();
+  sim.step(DT, controls(sim, { throttle: -1 }));
+  assert.ok(ai.flip > 0 && flight.boost < 66, 'it paid for it');
+  assert.ok(Math.abs(flightOf(boss).yawRate / ROLE_STATS.ghost.flight.yawRate - 3) < 1e-9);
+  for (let t = 0; t < 0.6; t += DT) sim.step(DT, controls(sim, { throttle: -1 }));
+  assert.ok(was - off() > 0.9, `it came round ${(was - off()).toFixed(2)} in 0.6 s`);
+});
+
+test("its guns swing after you no faster than they may, and never far off its nose", () => { // why turning hard works
+  let shots = 0, last = null;
+  for (const seed of SEEDS) dogfight({ seed, each: (sim, { id, ai, flight }) => {
+    const nose = forwardOf(flight.quaternion, new Vector3());
+    if (last && ai.burst > 0 && last.burst > 0) assert.ok(ai.point.angleTo(last.point) <= GUNS.swing * DT + 1e-6);
+    for (const e of sim.drainEvents()) if (e.type === 'shot' && e.id === id) {
+      shots++;
+      assert.ok(nose.angleTo(e.dir) < GUNS.cone + 0.07, `${nose.angleTo(e.dir).toFixed(2)} off its nose`); // it turns on a step after they are aimed
+    }
+    last = { burst: ai.burst, point: ai.point.clone() };
+  } });
+  assert.ok(shots > 100);
+  assert.ok(GUNS.swing <= 0.7 && GUNS.cone <= 0.16);
 });
 
 test('while it is soft its hull hardens nearly half as much', () => {
@@ -188,49 +233,149 @@ test('while it is soft its hull hardens nearly half as much', () => {
   assert.ok(turns >= 2);
 });
 
+test('it is soft after it passes you, as after an overshoot', () => {
+  let passes = 0, was = '';
+  for (const seed of SEEDS) dogfight({ seed, each: (sim, { ai }) => {
+    if (ai.mode === 'pass' && was !== 'pass') {
+      passes++;
+      assert.ok(ai.soft > 1.9);
+    }
+    was = ai.mode;
+  } });
+  assert.ok(passes >= SEEDS.length);
+});
+
+test('under 30% it turns harder, and hunts again at once after a pass', () => {
+  const { sim, boss } = met({});
+  sim.step(DT, controls(sim));
+  Object.assign(boss.ai, { mode: 'hunt', flip: 0, lay: 0, burst: 0 });
+  boss.phase = 3;
+  assert.ok(Math.abs(flightOf(boss).yawRate / ROLE_STATS.ghost.flight.yawRate - 1.12) < 1e-9);
+  const after = (phase) => {
+    Object.assign(boss.ai, { mode: 'pass', t: 1.2, snaps: false });
+    boss.phase = phase;
+    sim.step(DT, controls(sim));
+    return boss.ai.mode;
+  };
+  assert.deepEqual([1, 2, 3].map(after), ['run', 'run', 'hunt']);
+});
+
 test('no two of its fights are alike, and the same one is always the same', () => {
   const flown = (seed) => { const to = []; dogfight({ seed, seconds: 40, each: (sim, { ai, t }) => to.push(ai.mode) }); return to.join(); };
   assert.equal(flown(1), flown(1));
   assert.notEqual(flown(1), flown(2));
+  const first = (seed) => { const { sim, boss } = met({ seed }); sim.step(DT, controls(sim)); return boss.ai.veil; };
+  assert.ok(new Set(SEEDS.map(first)).size === SEEDS.length, 'it draws its own times');
 });
 
-test('on your tail, its arrow blinks and the comms say so: what to do the first time, and no oftener than every 20 s', () => {
+test('behind you on your tail, and only then, its arrow blinks and the comms say so: what to do the first time, and no oftener than every 20 s', () => {
   const said = [];
-  let blinks = 0, chases = 0;
-  const { sim } = dogfight({ seconds: 90, each: (s, boss) => {
-    assert.equal(onYourTail(boss), boss.ai.mode === 'chase');
-    blinks += onYourTail(boss);
-    chases += boss.ai.mode === 'chase' && boss.ai.t === 0;
-    for (const e of s.drainEvents()) if (e.type === 'ghost') said.push({ at: s.time, e });
-  } });
-  assert.ok(blinks > 0 && said.length >= 2 && said.length < chases + 1);
-  said.forEach(({ at, e }, i) => {
-    const words = messageFor(e, sim);
+  let blinks = 0, ahead = 0, sim = null;
+  for (const seed of SEEDS) ({ sim } = dogfight({ seed, each: (s, boss) => {
+    const f = s.player.flight, behind = forwardOf(f.quaternion, new Vector3()).dot(boss.flight.position.clone().sub(f.position)) < 0;
+    if (boss.ai.mode !== 'chase') assert.ok(!onYourTail(boss));
+    if (onYourTail(boss)) {
+      blinks++;
+      ahead += !behind;
+    }
+    for (const e of s.drainEvents()) if (e.type === 'ghost') {
+      assert.ok(behind, 'said once it is there');
+      said.push({ seed, at: s.time, e });
+    }
+  } }));
+  assert.ok(blinks > 0 && ahead < 0.02 * blinks, `${ahead} of ${blinks} steps ahead of you`);
+  assert.ok(said.length >= 2 * SEEDS.length);
+  said.forEach(({ seed, at, e }, i) => {
+    const words = messageFor(e, sim), before = said[i - 1]?.seed === seed ? said[i - 1] : null;
     assert.deepEqual(Object.keys(words), ['news'], 'in the comms alone');
-    assert.equal(words.news.text, i === 0 ? 'ON YOUR SIX · TURN HARD, SLOW DOWN OR BOOST' : 'ON YOUR SIX');
-    if (i > 0) assert.ok(at - said[i - 1].at >= 20);
+    assert.equal(words.news.text, before ? 'ON YOUR SIX' : 'ON YOUR SIX · TURN HARD, SLOW DOWN OR BOOST');
+    if (before) assert.ok(at - before.at >= 20);
   });
 });
 
-test('with a squadron it goes for a wingman now and then: named in the comms, and your arrow does not blink', () => {
-  let mates = 0, yours = 0;
-  for (const seed of [1, 2, 3, 4]) {
+test('its arrow at the edge of the screen is drawn blinking', async () => {
+  const { installDom } = await import('./domkit.js');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  Object.assign(globalThis.window, { innerWidth: 1280, innerHeight: 720 });
+  const { createHud } = await import('../src/ui/hud.js');
+  const root = document.createElement('div'), hud = createHud(root), { sim, boss } = met({}), f = sim.player.flight;
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) }, camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
+  const blinking = () => {
+    camera.position.copy(f.position);
+    camera.quaternion.copy(f.quaternion);
+    camera.updateMatrixWorld(true);
+    hud.update(sim, view, camera, 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [], tell: null, seconds: 0 });
+    return root.querySelectorAll('.arrow-tail').length;
+  };
+  sim.step(DT, controls(sim));
+  boss.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), -100);
+  assert.equal(blinking(), 0);
+  boss.ai.mode = 'chase';
+  boss.ai.tail.on = true;
+  assert.equal(blinking(), 1);
+});
+
+test('unseen, or dead, it neither chases you nor fires at you, and nothing is said', () => {
+  for (const gone of ['cloaked', 'dead']) for (const seed of [1, 2, 3, 4]) {
+    const { sim, boss } = met({ seed });
+    for (let t = 0; t < 60; t += DT) {
+      if (t > 3 && gone === 'cloaked') Object.defineProperty(sim.player, 'cloaked', { configurable: true, get: () => true, set() {} });
+      if (t > 3 && gone === 'dead') sim.player.alive = false;
+      sim.step(DT, controls(sim));
+      const events = sim.drainEvents();
+      if (t < 4) continue;
+      assert.notEqual(boss.ai.mode, 'chase', gone);
+      assert.ok(!events.some((e) => (e.type === 'shot' && e.id === boss.id) || e.type === 'ghost'), gone);
+    }
+  }
+});
+
+/** Fights with a wing, you flying straight on: `each(sim, boss, events)` every step. */
+function withWing(seeds, each) {
+  for (const seed of seeds) {
     const sim = bossSim({ boss: 'ghost', seed });
     for (let t = 0; t < 90 && sim.boss?.alive; t += DT) {
       sim.step(DT, controls(sim, { throttle: 0.6 }));
-      sim.player.dmg.hull = sim.player.dmg.hullMax;
-      const boss = sim.boss, on = boss?.ai.marks?.chase?.on;
-      for (const w of sim.wing) w.dmg.hull = w.dmg.hullMax;
-      for (const e of sim.drainEvents()) if (e.type === 'ghost') {
-        if (e.mate === undefined) yours++;
-        else {
-          mates++;
-          assert.equal(e.mate, on.id);
-          assert.match(messageFor(e, sim).news.text, /^GHOST ON /);
-        }
-      }
-      if (boss && on) assert.ok(!onYourTail(boss));
+      for (const s of [sim.player, ...sim.wing]) s.dmg.hull = s.dmg.hullMax;
+      if (sim.boss) each(sim, sim.boss, sim.drainEvents());
     }
   }
-  assert.ok(mates >= 1 && yours >= 1, `${mates} at a wingman, ${yours} at you`);
+}
+
+test('with a squadron it goes for a wingman now and then: named in the comms, your arrow still, and your own chase no later for it', () => {
+  let mates = 0, yours = 0, was = null;
+  withWing([1, 2, 3, 4, 5, 6], (sim, boss, events) => {
+    const { ai } = boss, on = ai.marks?.chase?.on ?? null;
+    for (const e of events) if (e.type === 'ghost') {
+      if (e.mate === undefined) yours++;
+      else {
+        mates++;
+        assert.equal(e.mate, on.id);
+        assert.match(messageFor(e, sim).news.text, /^GHOST ON /);
+      }
+    }
+    if (on) assert.ok(!onYourTail(boss));
+    if (was?.mode === 'chase' && ai.mode === 'over') {
+      assert.equal(on, was.on, 'it overshoots whom it chased');
+      if (on?.alive) assert.ok(ai.tail.rest <= 1.01, `the next in ${ai.tail.rest.toFixed(1)} s`);
+      else if (!on) assert.ok(ai.tail.rest > 2);
+    }
+    if (was?.mode === 'over' && ai.mode === 'run') assert.equal(on, null, 'and whom the next is for is drawn afresh');
+    was = { mode: ai.mode, on };
+  });
+  assert.ok(mates >= 2 && yours >= 2, `${mates} at a wingman, ${yours} at you`);
+});
+
+test('the wingman it is on shot down, it lets them be: its burst does not come round to you', () => {
+  let lost = 0, seen = null, at = 0;
+  withWing([1, 2, 3, 4, 5, 6], (sim, boss, events) => {
+    const { ai } = boss, on = ai.marks?.chase?.on ?? null;
+    if (seen === sim && sim.time - at < 0.7) assert.ok(!events.some((e) => e.type === 'shot' && e.id === boss.id), 'it fires on');
+    if (!(on?.alive && ai.mode === 'chase' && ai.lay > 0 && ai.lay < 0.4)) return;
+    on.alive = false;
+    [seen, at] = [sim, sim.time];
+    lost++;
+  });
+  assert.ok(lost >= 1, `${lost} lost`);
 });

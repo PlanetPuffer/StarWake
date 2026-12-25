@@ -398,9 +398,9 @@ nothing solid bends and nothing is drawn twice.
 | Hard turn | three times its turn for up to 1.4, costs 35, at most every 7, 6, 4.5; when you are over 1.0 off its nose and within 480 |
 | Phase 3 | turns 1.12 times as hard |
 | Hunt | flies at your speed, more when far, boosts when over 330 off; a pass starts 76 off. Behind you within 300 for 0.6, it takes your tail |
-| On your tail | held by a push of 255 a second a second, braking 32, top speed 145, no slower than 64. Drains 10 a second, up to 34 more as you turn or boost hard |
+| On your tail | held by a push of 255 a second a second, braking 32, top speed 145, no slower than 64. Turns three times as fast as it cruises. It starts on 80 of boost at least; nothing comes back into the tank, and it drains up to 48 a second as you turn or boost hard |
 | Nose guns | fire when you are within 0.3 of its nose; a shot each 0.09; they swing after you at 0.7 a second and 0.16 off the nose at most |
-| Slip aside | a push of 78 and a roll, costs 40; 0.9 long, about 5 between them. None for 3 after a hit of 3.5% of its hull |
+| Slip aside | a push of 78 as it breaks hard that way on its boost, costs 40 and what it burns; 0.9 long, about 5 between them. None for 3 after a hit of 3.5% of its hull |
 | Fades | first at about 9, then 13, 12, 8 after a strike |
 | Dark | speed 100, 55 after the last kick. A kick: 0.45 long, turns its way at 3.6 a second, changes its speed by 160 a second. Every 1.7 (a fifth either way), the last 1.7 before the end. Between them its way bends at 0.6 a second. No shorter than 3.2, 2.8, 1.8 while its masts stand |
 | Shells | a place each 13 apart, 2.6 round, laid at where you will be, no more than 0.5 off its nose |
@@ -476,11 +476,12 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 - Its masts are the role `veilmast`: `mast` is a ground target's.
 - `src/sim/ghostfight.js` only shows it for now: it wheels round you, fades, goes dark and comes back, and fires nothing. PR 2 replaces that. The view already reads its nose guns, its tail gun and the last shot that landed on it; nothing sets those before PRs 2 to 4.
 
-**PR 2, the dogfight** (25 December). On Tab+S, and on the Encounters page; no run draws it.
+**PR 2, the dogfight** (25 December). On Tab+S; no run draws it. The Encounters page has it from now on, unmet and without its name, as any you have not beaten.
 
 - `src/sim/ghostfight.js` is the fight: hunt, pass, chase, overshoot, run, hard turns, slips, and its nose guns from the three mouths that are drawn. Its engines and its nose count as parts. Going dark still only shows the veil.
 - Being chased is 12% of a fight, in average hands and in good, and every answer in §4's table works as it says.
 - **Why it cost a circling pilot more at 54 long: its guns' place, and nothing else.** With the muzzles put where the 62 long ship had them, it costs exactly what that one did. Its nose shots do 6 instead of 8 for that, so the bursts
   of a circling pilot's fight cost what they cost at 62 long. The whole fight is measured again once all its weapons are in (PR 4).
-- You are told by the edge arrow, which blinks while it is on your tail, and by the comms: "ON YOUR SIX", with what to do the first time, and no oftener than every 20 s. On a wingman's tail the comms name them, and your arrow is still.
+- A chase takes its boost to 80 when it is lower, and turning back in at once after a pass to 35: so a pilot who makes it spend has fewer slips and hard turns of it, but never no chase. Cloaked or dead, you are let be: a cloak shakes it.
+- You are told by the edge arrow, which blinks while it is behind you on your tail, and by the comms as it gets there: "ON YOUR SIX", with what to do the first time, and no oftener than every 20 s. On a wingman's tail the comms name them, your arrow is still, and your own next chase comes no later for it. That wingman shot down, it breaks off.
   The sounds come with PR 5. Its nose guns lighting your own hull is left out: their shots light the view already.
