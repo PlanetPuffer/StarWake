@@ -92,7 +92,7 @@ const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' })
  */
 const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
 /** The Carrier's legs round you (see course.js): shorter than the Dreadnought's, closer in and turning a little faster. */
-const CARRIER_COURSE = Object.freeze({ reach: 500, round: (70 * Math.PI) / 180, moved: 560, run: 40, turn: 26, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]) });
+const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Math.PI) / 180, moved: 1000, run: 48, turn: 22, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]), heel: 0.04 }); // it comes about between legs, level, as the Arsenal does; a long `moved`, so a pilot can fly round it to its far bay
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
@@ -166,7 +166,7 @@ export const ROLE_STATS = {
     holds: true, // its engines hold it against the bodies' pull, which would stall a hull that follows its nose so late
     arrives: Object.freeze({ near: 750, far: 1000, room: 230 }), // the whole of it in view
     course: CARRIER_COURSE, // see course.js
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.11, yawRate: 0.14, rollRate: 0.2, alignRate: 0.5 }, // it climbs no faster than its nose can level again
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 42, minSpeed: 4, accel: 7, pitchRate: 0.12, yawRate: 0.16, rollRate: 0.2, alignRate: 1.2 }, // it goes where it points: a turn never slides it sideways
   },
   dreadnought: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
@@ -547,7 +547,7 @@ const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it a
  * till it does: all in its `blast` take up to `damage` (times the damage scale). It has no fuse, so one who turns off
  * the ring is clear of it, and one who flies on, or sits still, is not. It reaches past where its last stand holds.
  */
-export const HULL_FLAK = Object.freeze({ tell: 0.9, reach: 650, blast: 22, damage: 10 });
+export const HULL_FLAK = Object.freeze({ tell: 0.95, reach: 650, blast: 22, damage: 10 });
 /** This share of its shells go for a wingman, fewer than of any other attack (bossquarry.js SHARE): its fighters are on them already. */
 const FLAK_SHARE = 0.1;
 /**
@@ -558,7 +558,7 @@ const FLAK_SHARE = 0.1;
  */
 export const SIDE_FLARES = Object.freeze({ count: 4, look: 0.2, life: 3, leash: 250, speed: 120, damage: 15 });
 /** A carrier's last stand: its reserve topped up every `every` seconds, and the course it flies, farther off its foe. */
-export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ ...CARRIER_COURSE, reach: 600, round: (50 * Math.PI) / 180 }) });
+export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ ...CARRIER_COURSE, reach: 645, round: (25 * Math.PI) / 180, moved: 1100, run: 40, turn: 16 }) });
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
 export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
 /**
