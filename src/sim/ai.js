@@ -90,7 +90,7 @@ const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' })
  */
 const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
-const CARRIER_COURSE = Object.freeze({ reach: 600, round: (70 * Math.PI) / 180, moved: 560, run: 40, turn: 24, wide: 60, deck: Object.freeze([60, 40, 220]) });
+const CARRIER_COURSE = Object.freeze({ reach: 600, round: (70 * Math.PI) / 180, moved: 560, run: 40, turn: 28, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]) });
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
@@ -163,7 +163,7 @@ export const ROLE_STATS = {
     holds: true, // its engines hold it against the bodies' pull, which would stall a hull that follows its nose so late
     arrives: Object.freeze({ near: 750, far: 1000, room: 230 }), // the whole of it in view
     course: CARRIER_COURSE, // see course.js
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.12, yawRate: 0.12, rollRate: 0.2, alignRate: 0.3 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.12, rollRate: 0.2, alignRate: 0.3 },
   },
   dreadnought: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS

@@ -18,7 +18,7 @@ const GUNS = [[-48, 21, -20], [50, 21, -20], [-48, 21, 90], [47, 21, 152], [48, 
 /** Its bays' mouths, the two fitted first aft. */
 const BAYS = [[43, -6, 62], [-43, -6, 62], [43, -6, -62], [-43, -6, -62]];
 /** Its hull's flak guns: where each turns, and the way out of the hull it stands. */
-const FLAK = [[36, 8, 176, 0.75, 0.66], [-36, 8, 176, -0.75, 0.66], [22, -28, -138, 0.6, -0.8], [-22, -28, -138, -0.6, -0.8]];
+const FLAK = [[34, -3, 176, 0.75, 0.66], [-34, -3, 176, -0.75, 0.66], [26, -30, -138, 0.6, -0.8], [-26, -30, -138, -0.6, -0.8]];
 /** Its reserve's hatches in its belly. */
 const HATCHES = [[17, -38, -20], [-17, -38, -20], [17, -38, 50], [-17, -38, 50]];
 /** Its flare tubes, along each flank between the bays. */
@@ -556,7 +556,7 @@ export function carrierPlan(fit) {
     design: 'carrier', reach: REACHES, warship: fit, mounts,
     parts: BODY.map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
     boxes: BODY, bared: BARED, bareAt: 2, breaks: BREAKS,
-    guns: FLAK.map(([x, y, z], i) => [x + ways[i][0] * FLAK_LONG, y + ways[i][1] * FLAK_LONG, z]),
+    guns: FLAK.map(([x, y, z]) => [x, y, z - FLAK_LONG]), // as their mounts stand at rest, facing forward (pivots.js)
     pivots: FLAK.map(([x, y, z], i) => ({ at: [x, y, z], up: ways[i], face: [0, 0, -1], guns: [i], yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5], kick: 3 })),
     launchers: SIDES.flatMap((s) => FLARES.map((z) => [s * 37, -0.5, z])),
     hatches: HATCHES.map(([x, y, z]) => [x, y - 3, z]),
