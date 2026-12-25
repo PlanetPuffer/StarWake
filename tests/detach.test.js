@@ -1,5 +1,5 @@
 // The detaching part (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, Reusable parts), on a host that isn't
-// the Ironmaw: a dreadnought whose broadside batteries' mounts are made to detach.
+// the Ironmaw: a dreadnought whose great guns' mounts are made to detach.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -60,7 +60,6 @@ test('a socket whose part has no rebuild stays empty; a free part dies with its 
   assert.equal(boss.parts.length, n, 'never rebuilt');
   sim.launchPart(boss);
   assert.equal(other.mount.free, true);
-  for (const g of boss.parts) if (g.role === 'vent') { g.dmg.hull = 0.001; g.dmg.shield = 0; }
   boss.dmg.hull = 0.001;
   boss.dmg.shield = 0;
   sim.killAllEnemies();

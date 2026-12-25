@@ -1,0 +1,42 @@
+// The parts of a warship that the sim aims, fires and hits (docs/superpowers/specs/2026-12-24-warship-bosses-design.md):
+// each a plan in the world's units about its own middle, as shipplan.js finishes it. None is drawn from these: a warship
+// is drawn whole (render/warship.js), and its fitting stands where the part does. So a gun's muzzles, and what they turn
+// about, are its drawing's own (dreadnought.js greatGun, fittings.js twinGun).
+import { part } from '../parts.js';
+
+const DEG = Math.PI / 180;
+const SEATED = 0.35; // a gun's middle is this many of its radii out from its mount (sim/boss.js SEAT)
+const plan = (design, radius, parts, more = {}) => ({ design, reach: radius, parts, engines: [], guns: [], ...more });
+
+/** A great gun's place on the ship, in the world's units: how far its middle is over its ring, where its barrels hinge (over the ring's middle, and ahead of it), how long and how far apart they are, and the cosine of the widest angle off straight out it fires at. */
+export const GUN = Object.freeze({ radius: 16, rise: 6, high: 6.6, trunnion: 13, long: 45.6, abreast: 6.2, cone: Math.cos(75 * DEG) });
+/** A small twin turret's: `unit` is what fittings.js twinGun draws it at. */
+export const TWIN = Object.freeze({ radius: 11, unit: 8.6 });
+
+/** A great gun: three barrels in a house on a ring in the gun deck, looking straight out of the ship's side. */
+const greatGun = () => {
+  const back = GUN.radius * SEATED, y = GUN.high - GUN.rise;
+  return plan('greatgun', GUN.radius, [part('turret', 'chamfer', [30, 16, 35], [0, 0, back]), part('barrel', 'box', [14, 4, 30], [0, y, back - 30])], {
+    guns: [-1, 0, 1].map((x) => [x * GUN.abreast, y, back - GUN.long]),
+    pivots: [{ at: [0, y, back], trunnion: GUN.trunnion, guns: [0, 1, 2], yaw: [-75 * DEG, 75 * DEG], pitch: [-45 * DEG, 75 * DEG], rate: [1.1, 0.9], kick: 5 }],
+  });
+};
+
+/** A small twin turret, its top out along its mount's normal. */
+const twinTurret = () => {
+  const u = TWIN.unit, y = 0.1 * u - TWIN.radius * SEATED;
+  return plan('twin', TWIN.radius, [part('turret', 'chamfer', [2 * u, u, 2 * u], [0, y + 0.4 * u, 0]), part('barrel', 'box', [0.9 * u, 0.3 * u, 2 * u], [0, y, -1.9 * u])], {
+    guns: [-1, 1].map((x) => [x * 0.36 * u, y, -2.87 * u]),
+    pivots: [{ at: [0, y, 0], trunnion: 0.7 * u, guns: [0, 1], yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.35 * u }],
+  });
+};
+
+const SLAB = [30, 17, 5.5]; // half of a slab of flank armour: along the ship, up it, and through
+/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the core is the heart of the beam, bare once the prow has fallen away. */
+export const WARSHIP_PARTS = Object.freeze({
+  broadside: greatGun,
+  turret: twinTurret,
+  slab: () => plan('slab', 24, [part('plate', 'box', SLAB.map((v) => 2 * v), [0, 0, -1.5])], { boxes: [[0, 0, -1.5, ...SLAB]] }),
+  rack: () => plan('rack', 13, [part('hatch', 'box', [15, 9, 26], [0, 0, 0])]),
+  core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),
+});

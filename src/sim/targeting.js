@@ -3,7 +3,7 @@
 // can reach it, and your pick itself. Pure: no stream is drawn from, and time is the sim's.
 import { Vector3 } from 'three';
 import { markable, targetable, ROLE_STATS } from './ai.js';
-import { riding, shipHit } from './boss.js';
+import { isShut, riding, shipHit } from './boss.js';
 import { segmentSphereHit } from './collision.js';
 import { behindDoor, shielded } from './capitalraid.js';
 import { isSmallGun } from './cruiser.js';
@@ -35,19 +35,23 @@ function domed(sim, e) {
   return false;
 }
 
-/** The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'jammed' or 'domed'. */
+/**
+ * The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'shut' (a boss's part whose stage has not
+ * come), 'jammed' or 'domed'.
+ */
 export function closedBy(sim, e) {
   if (e.mount?.host.capital) {
     if (shielded(e)) return 'shield';
     if (behindDoor(e)) return 'door';
   }
+  if (isShut(e)) return 'shut';
   if (e.jam > 0) return 'jammed';
   return domed(sim, e) ? 'domed' : null;
 }
 
 /**
- * Targetable (see ai.js; a capital's closed part is not) and not a jammed gear: what may be asked of a thing in the air,
- * which no dome holds (your wing's question, see wing.js).
+ * Targetable (see ai.js; a capital's closed part and a boss's shut one are not) and not a jammed gear: what may be
+ * asked of a thing in the air, which no dome holds (your wing's question, see wing.js).
  */
 export const sound = (e) => targetable(e) && !(e.jam > 0);
 
@@ -167,7 +171,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
   /**
    * Choose the player's target for an aim along `aimDir`, firing the primary's `shot`: `player.target`
    * (what the guns converge on), or `player.closed` (what you point at and cannot hurt), and `player.why`: the closed
-   * one's reason ('shield', 'door', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
+   * one's reason ('shield', 'door', 'shut', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
    * ('sealed' or 'far'), or null.
    * `wanted(e)` is whether `e` is a thing of the other side's to be seen at all.
    */
@@ -189,6 +193,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       const a = aimDir.angleTo(_from);
       if (a >= TARGET_CONE * (e === was ? TARGET_KEEP : 1)) continue;
       const rule = closedBy(sim, e);
+      if (rule === 'shut' && ROLE_STATS[e.role].weak) continue; // the bow over a beam's core is only hull till it falls
       if (rule === null && !targetable(e)) continue; // a capital's gun gone dark: nothing to say of it
       if (a < pointedAngle && a <= Math.atan2(e.radius * hitScale, d)) [pointed, pointedAngle] = [e, a];
       if (rule !== null) continue;
@@ -251,9 +256,9 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       const seen = m.ok || (pointed === wasClosed && sim.time - m.seen < SIGHT_HOLD)
         || (rule === 'door' && facing(pointed, pos)); // its door is what stands before it, seen from its mouth's side
       // A ship in flight you hold is aimed at ahead of it, so a closed thing your aim crosses there never takes it; a
-      // held part gives way once your aim has rested.
+      // held part gives way once your aim has rested, and so does a boss's hull to a part shut into that hull.
       const holds = current !== null && current === was
-        && (fixed(current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
+        && (fixed(current) || (rule === 'shut' && pointed.mount.host === current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
       if (rule !== null && seen && pointedAngle < currentAngle && !holds) [player.closed, player.why, current] = [pointed, rule, null];
       else if (!current && !seen && m.by !== null) [player.closed, player.why] = [pointed, m.by];
     }

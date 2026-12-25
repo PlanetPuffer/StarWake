@@ -3,10 +3,11 @@
 import '../../src/main.js';
 import * as THREE from 'three';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { createWarship } from '../../src/render/warship.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
-const DESIGNS = { arsenal: ARSENAL };
+const DESIGNS = { arsenal: ARSENAL, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
 const S = { ship: null, fire: null, time: 0, turn: new THREE.Quaternion() };
 const scene = () => starwake.gfx.scene;
 /** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z (stand). */
@@ -35,7 +36,7 @@ function put(name, roll = 0) {
   return S.ship;
 }
 
-/** Today's boss `name` on the stage, at rest where a warship would stand. */
+/** Boss `name` as a run meets it, on the stage, at rest where a warship would stand. */
 function boss(name) {
   const { sim } = starwake, b = sim.spawnBoss(at([0, 0, 0]), name);
   b.arrival = 0;
@@ -51,7 +52,7 @@ function set(names, to) { for (const n of [names].flat()) Object.assign(S.ship.f
 function hold(me, look, n = 3, dt = 1 / 60) {
   const { sim, aim } = starwake, f = sim.player.flight, p = at(me);
   for (let i = 0; i < n; i++) {
-    for (const e of sim.enemies) if (e !== sim.boss) e.alive = false;
+    for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss) e.alive = false;
     f.position.copy(p);
     f.velocity.set(0, 0, 0);
     f.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(p, at(look), new THREE.Vector3(0, 1, 0)));

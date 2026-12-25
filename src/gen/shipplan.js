@@ -12,6 +12,8 @@ import { hardwareParts } from './hardware.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { mouthAt } from './shipkit/switchblade.js';
 import { planThrusters } from './thrusters.js';
+import { dreadnoughtPlan } from './warships/dreadnought.js';
+import { WARSHIP_PARTS } from './warships/parts.js';
 
 /**
  * How big the ovarch is, over its first size (30 across its reach, where a carrier's is 65): one dial for its body,
@@ -30,10 +32,10 @@ export const ROLE_RADIUS = {
   aegis: [4.6, 5.4], aegisring: [1.5, 1.7], // the Compact's own frigate (sidekits.js), a frigate's size; its ring planned at its share (AEGIS_RING)
   reaver: [7.5, 8.7], scrap: [2.2, 2.5], // the rogues' frigate (sidekits.js), half as big again as a gunboat; its plates planned at their share (SCRAP_PLATE)
   tether: [5, 5.8], tetherarm: [1.7, 2.1], // the Hegemony's own frigate (sidekits.js), a gunboat's size; its arms planned at their share (TETHER_ARM)
-  // The carrier and the dreadnought, and their bays, vents and batteries, stand about 1.6 times what they first came
-  // at, so they read as command ships beside the later bosses. A turret is a ringfort ring's; a carrier's or a
-  // dreadnought's is planned at its share of its host's radius (TURRET_SHARE).
-  carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], dreadnought: [70, 80], vent: [6.4, 7.4], broadside: [6.1, 6.9],
+  // The carrier and its bays stand about 1.6 times what they first came at, so they read as command ships beside the
+  // later bosses. A turret is a ringfort ring's; a carrier's is planned at its share of its host's radius (TURRET_SHARE).
+  carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], vent: [6.4, 7.4],
+  dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], // one size, as they are drawn (gen/warships)
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
   // the Bastion's terrace battery on a sponson roof 64 across, a fire-control node and a coolant line. Its guns are few
@@ -49,7 +51,7 @@ export const ROLE_RADIUS = {
   // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
   // the other plates.
   ovarch: dialled([28, 32]), plate: dialled([6.5, 7.5], 0.8), gland: dialled([3.6, 4], 0.85),
-  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss, twice the ringfort; a saw is planned at its share of its host's radius
+  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss but the Dreadnought, twice the ringfort; a saw is planned at its share of its host's radius
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)
@@ -513,8 +515,8 @@ export const eye = (w, pos, opts = {}) => part('eye', 'box', [w, w * 0.2, 0.04],
 /** The parts that make a carrier's shape: its hulls and what stands out of them (not windows, greebles, masts or engines). */
 const STRUCTURE = new Set(['hull', 'spike', 'keel', 'tower', 'deck', 'sponson', 'outrigger', 'boom', 'spine', 'barrel', 'fin', 'prong']);
 const TAPER_CUTS = 6; // a tapered part's hit box is cut this many times along its length
-/** The share of its host's radius a carrier's or a dreadnought's turret is planned at: what it stood at before they grew, as big as their decks have room for (tests/partsfit.test.js). */
-export const TURRET_SHARE = Object.freeze({ carrier: 0.0625, dreadnought: 0.055 });
+/** The share of its host's radius a carrier's turret is planned at: what it stood at before they grew, as big as its deck has room for (tests/partsfit.test.js). */
+export const TURRET_SHARE = 0.0625;
 
 /**
  * Hit boxes [x, y, z, hx, hy, hz] (a centre and half-sizes, in the ship's frame) holding its structural parts as
@@ -849,10 +851,10 @@ function carrierDesign(r) {
   const hatches = carrierHatches(parts, hull, L, W);
   const belly = -top - 0.4;
   const mounts = [
-    { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0], size: TURRET_SHARE.carrier },
-    { kind: 'turret', pos: [0, deckTop, L * 0.05], normal: [0, 1, 0], size: TURRET_SHARE.carrier },
-    { kind: 'turret', pos: [W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE.carrier },
-    { kind: 'turret', pos: [-W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE.carrier },
+    { kind: 'turret', pos: [0, deckTop, -L * 0.3], normal: [0, 1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [0, deckTop, L * 0.05], normal: [0, 1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE },
+    { kind: 'turret', pos: [-W * 0.25, belly, -L * 0.15], normal: [0, -1, 0], size: TURRET_SHARE },
     { kind: 'hangar', pos: [hangarX, 0, hangarZ], normal: [1, 0, 0] },
     { kind: 'hangar', pos: [-hangarX, 0, hangarZ], normal: [-1, 0, 0] },
   ];
@@ -1047,21 +1049,9 @@ function hangarDesign(r) {
   return { design: clam ? 'clam' : 'slot', parts, engines: [], guns: [] };
 }
 
-/**
- * A dreadnought: a long hull whose prow carries a beam emitter (`emitter`, the glowing muzzle's centre), with a
- * keel, a row of lit windows down each flank, a bank of engines, and mounts for its parts: four turrets (two on
- * the top, two on the belly), a heat vent on each flank aft, facing out, and two broadside batteries low on each
- * flank forward of it, facing out and firing within BROADSIDE_CONE of straight out (listed last, so the other parts'
- * looks are drawn as they were before the batteries came). Its `guns` are three missile tubes along its spine, each
- * under a hatch: it fires no bolts, and a salvo leaves one missile from each. A monitor is a slab with a raised
- * spine, a long barrel down the prow, radiator fins and a small tower aft; a trident's prow splits into three prongs, the
- * emitter in the middle one, with a command tower aft. Its plating, superstructure and prow detail are dreadnoughtDetail's,
- * drawn from its own stream (`detail`), so its shape's draws, and its radius, are what they were before the detail came.
- */
 const DEG = Math.PI / 180;
 // Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
-const BROADSIDE_MOUNT = Object.freeze({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG], rate: [1, 1], kick: 0.3 }); // its cone, BROADSIDE_CONE
 const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8] }); // its pitch from its droop, its kick from its drum
 const HULL_FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5] }); // a carrier's, stood out of its hull's corners: a quarter of the sky and more each, all of it between them
 const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
@@ -1071,181 +1061,11 @@ const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: 
 export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
 export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
 export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
-const HATCH_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: -0.3 }); // a dreadnought's hatches pop out
 const TUBE_MOUNT = Object.freeze({ face: [0, 1, 0], up: [0, 0, 1], yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.4 }); // a mortar's: it stands, and only kicks
 export const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
-const BROADSIDE_AT = [0.26, 0.482]; // a dreadnought's batteries sit these shares of the way down its hull from the prow (clear of its turrets on every hull)…
-const BROADSIDE_LOW = -0.2;      // …this far under its flank's middle, clear of the windows…
-const BROADSIDE_CONE = 0.5;      // …and fire at a player within acos(0.5), 60°, of straight out from their flank
-const TUBES_AT = [-0.22, -0.17, -0.12]; // its missile tubes (its `guns`) along its spine, these shares of its length from the middle
-
-function dreadnoughtDesign(r) {
-  const L = r.range(17, 19);
-  const monitor = r.chance(0.5);
-  const W = monitor ? r.range(3.4, 3.8) : r.range(3.8, 4.2), H = 1.8;
-  const top = H / 2, belly = -top - 0.4;
-  const hullZ = monitor ? 0 : L * 0.1, hullL = monitor ? L : L * 0.8;
-  const hull = part('hull', 'chamfer', [W, H, hullL], [0, 0, hullZ], { taper: monitor ? [0.6, 0.75] : [0.8, 0.8] });
-  const front = hullZ - hullL / 2;
-  const parts = [hull, part('keel', 'chamfer', [W * 0.4, 0.5, L * 0.6], [0, -top - 0.15, 0.4], { material: 'dark' })];
-  for (let i = 0; i < 8; i++) {
-    const z = front + hullL * (0.12 + i * 0.1);
-    parts.push(part('eye', 'box', [0.05, 0.1, 0.32], [halfAt(hull, z)[0] + 0.01, top - 0.22, z], { mirror: true, material: 'glow' }));
-  }
-  let tip, tower, deck = hull; // deck: the part its missile tubes lie along the top of
-  if (monitor) {
-    deck = part('spine', 'chamfer', [W * 0.35, 0.8, L * 0.7], [0, top + 0.35, L * 0.1], { material: 'accent', taper: [0.5, 0.8] });
-    parts.push(deck);
-    parts.push(part('barrel', 'chamfer', [0.7, 0.7, 4], [0, 0, front - 2], { material: 'dark' }));
-    for (const z of [L * 0.28, L * 0.38]) parts.push(part('fin', 'chamfer', [0.12, 1.6, 2.2], [W * 0.3, top + 0.6, z], { mirror: true, material: 'dark' }));
-    greebles(r, parts, 6, hull, (q) => [q.range(W * 0.2, W * 0.4), q.range(-L * 0.4, L * 0.1)], { mirror: true });
-    const z = L * 0.36;
-    tower = part('tower', 'chamfer', [1.0, 1.0, 1.6], [0, topAt(hull, 0, z) - SINK + 0.5, z], { taper: [0.8, 0.9] });
-    parts.push(tower);
-    tip = front - 4;
-  } else {
-    const prong = L * 0.35, z = L * 0.32, foot = topAt(hull, 0, z) - SINK;
-    parts.push(part('prong', 'chamfer', [W * 0.3, H * 0.55, prong], [0, 0, front - prong / 2], { taper: [0.6, 0.8] }));
-    parts.push(part('prong', 'chamfer', [W * 0.22, H * 0.45, prong * 0.8], [W * 0.38, 0, front - prong * 0.4], { mirror: true, taper: [0.5, 0.7], material: 'accent' }));
-    tower = part('tower', 'chamfer', [1.4, 1.8, 2.6], [0, foot + 0.9, z], { taper: [0.8, 0.9] });
-    parts.push(tower);
-    parts.push(eye(0.3, [0.36, foot + 1.5, z - 1.31], { mirror: true }), eye(0.3, [0, foot + 1.5, z - 1.31]));
-    greebles(r, parts, 6, hull, (q) => [q.range(W * 0.15, W * 0.38), q.range(-L * 0.25, L * 0.2)], { mirror: true });
-    tip = front - prong;
-  }
-  parts.push(part('muzzle', 'disc', [0.55, 0.55, 0.01], [0, 0, tip - 0.01], { rot: [0, Math.PI, 0], material: 'glow' }));
-
-  const back = hullZ + hullL / 2;
-  const centre = nacelle(parts, [0, 0, back + 0.6], 0.75, 1.6, { material: 'dark' });
-  const side = nacelle(parts, [W * 0.3, 0, back + 0.5], 0.55, 1.3, { material: 'dark' });
-  const ventZ = back - hullL * 0.22;
-  const mounts = [
-    { kind: 'turret', pos: [W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE.dreadnought },
-    { kind: 'turret', pos: [-W * 0.3, top, -L * 0.15], normal: [0, 1, 0], size: TURRET_SHARE.dreadnought },
-    { kind: 'turret', pos: [W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE.dreadnought },
-    { kind: 'turret', pos: [-W * 0.25, belly, L * 0.05], normal: [0, -1, 0], size: TURRET_SHARE.dreadnought },
-    { kind: 'vent', pos: [halfAt(hull, ventZ)[0], 0, ventZ], normal: [1, 0, 0] },
-    { kind: 'vent', pos: [-halfAt(hull, ventZ)[0], 0, ventZ], normal: [-1, 0, 0] },
-  ];
-  const guns = TUBES_AT.map((at) => [0, topAt(deck, 0, L * at) + 0.1, L * at]);
-  for (const [x, y, z] of guns) parts.push(part('hatch', 'chamfer', [0.45, 0.14, 0.5], [x, y - 0.05, z], { material: 'dark', ...KICKS }));
-  const pivots = [{ ...HATCH_MOUNT, at: guns[1], guns: guns.map((_, k) => k) }]; // its tubes launch straight up, the hatches popping out
-  for (const at of BROADSIDE_AT) {
-    const z = front + hullL * at, x = halfAt(hull, z)[0];
-    for (const side of [1, -1]) mounts.push({ kind: 'broadside', pos: [side * x, BROADSIDE_LOW, z], normal: [side, 0, 0], cone: BROADSIDE_CONE });
-  }
-  dreadnoughtDetail(r.fork('detail'), parts, { hull, deck, tower, L, W, H, front, back, tip, ventZ, monitor });
-  return { design: monitor ? 'monitor' : 'trident', parts, engines: [centre, ...pair(...side)], guns, boxes: hitBoxes(parts), mounts, emitter: [0, 0, tip], pivots };
-}
 
 /**
- * A dreadnought's detail, onto `parts` (see dreadnoughtDesign), its few draws from `d`: a second row of windows, an
- * armour belt down each flank under the batteries, seams and access panels across its top (clear of its missile
- * hatches), its superstructure (a bridge on its tower with a lit visor and window bands, a mast with crossbars and
- * beacons, whips and a dish), radiators and an engine housing aft, and its prow: a monitor's spinal gun banded with
- * accelerator rings between shroud plates, under a breech block; a trident's prongs ribbed and plated, glowing conduits
- * running down between them.
- */
-function dreadnoughtDetail(d, parts, { hull, deck, tower, L, W, H, front, back, tip, ventZ, monitor }) {
-  const top = H / 2;
-  for (let i = 0; i < 10; i++) {
-    const z = front + (back - front) * (0.1 + i * 0.085);
-    if (Math.abs(z - ventZ) < 1.1) continue; // the vent's frame stands there
-    parts.push(part('eye', 'box', [0.05, 0.07, 0.2], [halfAt(hull, z)[0] + 0.01, top - 0.45, z], { mirror: true, material: 'glow' }));
-  }
-  for (let i = 0; i < 7; i++) {
-    const z = front + (back - front) * (0.08 + i * 0.125);
-    parts.push(sidePanel('plate', hull, 1, -H * 0.32, z, H * 0.3, (back - front) * 0.11, { mirror: true, material: i % 2 ? 'accent' : 'dark' }));
-  }
-  for (const k of [0.06, 0.5, 0.62, 0.9]) {
-    const z = front + (back - front) * k, hw = halfAt(hull, z)[0] * 0.9;
-    parts.push(strip('seam', [-hw, z], [hw, z], topAt(hull, 0, z) + 0.005, 0.05, { material: 'dark' }));
-  }
-  for (const k of [0.12, 0.2, 0.28]) parts.push(topPanel('access', hull, W * 0.36, front + (back - front) * k, 0.4, 0.4, { mirror: true, material: 'dark' }));
-
-  // The superstructure: a bridge on its tower, a lit visor and window bands, a mast with crossbars and beacons, whips and a dish.
-  const [, , tz] = tower.pos, roof = tower.pos[1] + tower.size[1] / 2 - SINK, tl = tower.size[2];
-  for (const y of [tower.pos[1] - tower.size[1] * 0.15, tower.pos[1] + tower.size[1] * 0.15]) for (const k of [-0.25, 0, 0.25]) {
-    const z = tz + k * tl;
-    parts.push(part('eye', 'box', [0.04, 0.08, 0.26], [halfAt(tower, z)[0] + 0.01, y, z], { mirror: true, material: 'glow' }));
-  }
-  const bw = tower.size[0] * 1.15, bl = tl * 0.5;
-  parts.push(part('tower', 'chamfer', [bw, 0.45, bl], [0, roof + 0.22, tz - tl * 0.15], { taper: [0.85, 1] }));
-  parts.push(part('eye', 'box', [bw * 0.75, 0.1, 0.04], [0, roof + 0.27, tz - tl * 0.15 - bl / 2 - 0.01], { material: 'glow' }));
-  const mastAt = tz + tl * 0.25, foot = roof, mast = 1.5;
-  parts.push(part('mast', 'cylinder', [0.11, 0.11, mast], [0, foot + mast / 2, mastAt], { rot: UPRIGHT, material: 'dark' }));
-  for (const [y, w] of [[foot + mast * 0.6, 1.2], [foot + mast * 0.85, 0.7]]) {
-    parts.push(part('antenna', 'cylinder', [0.05, 0.05, w], [0, y, mastAt], { rot: [0, Math.PI / 2, 0], material: 'dark' }));
-    parts.push(beacon(0.1, [w / 2, y, mastAt], { mirror: true }));
-  }
-  parts.push(beacon(0.15, [0, foot + mast, mastAt]));
-  parts.push(part('antenna', 'cylinder', [0.05, 0.05, 0.55], [bw * 0.4, roof + 0.7, tz - tl * 0.15], { rot: UPRIGHT, mirror: true, material: 'dark' }));
-  parts.push(part('dish', 'sphere', [0.7, 0.16, 0.7], [0, roof + 0.55, tz + tl * 0.1], { rot: [-0.45, 0, 0], material: 'accent' }));
-
-  // Aft: radiators standing on the hull, a housing round the engines' roots, and its corner lights.
-  for (const x of [0.2, 0.36]) for (const k of [0.84, 0.9]) {
-    const z = front + (back - front) * k;
-    parts.push(part('radiator', 'chamfer', [0.07, 0.5, 0.7], [x * W, topAt(hull, x * W, z) + 0.25 - SINK, z], { mirror: true, material: 'dark' }));
-  }
-  parts.push(part('housing', 'chamfer', [W * 0.5, H * 0.55, 0.6], [0, 0, back], { material: 'dark' }));
-  parts.push(beacon(0.15, [halfAt(hull, back)[0], top * 0.6, back - 0.1], { mirror: true }));
-  greebles(d, parts, 6, hull, (q) => [q.range(W * 0.12, W * 0.4), q.range(L * 0.15, L * 0.3)], { mirror: true });
-
-  if (monitor) {
-    // The spinal gun: accelerator rings down its barrel between shroud plates, a breech block where it meets the hull.
-    for (let k = 0; k < 5; k++) parts.push(part('band', 'ring', [0.98, 0.98, 0.16], [0, 0, front - 0.45 - k * 0.72], { material: 'accent' }));
-    parts.push(part('band', 'ring', [1.0, 1.0, 0.22], [0, 0, tip + 0.5], { material: 'glow' }));
-    parts.push(part('plate', 'chamfer', [0.06, 0.45, 3.2], [0.37, 0, front - 2], { mirror: true, material: 'dark' }));
-    parts.push(part('armour', 'chamfer', [1.4, 1.1, 0.9], [0, 0, front + 0.45], { material: 'dark' })); // flush with the prow
-    for (const k of [0.4, 0.55, 0.7]) parts.push(topPanel('plate', deck, 0, deck.pos[2] + deck.size[2] * (k - 0.5), deck.size[0] * 0.6, deck.size[2] * 0.12, { material: 'dark' }));
-  } else {
-    // The prongs: ribs round each, armour along the middle one, and a glowing conduit down each gap to the emitter.
-    const [mid, outer] = parts.filter((p) => p.kind === 'prong');
-    for (const p of [mid, outer]) for (const k of [-0.3, 0, 0.3]) {
-      const z = p.pos[2] + k * p.size[2], [hw, hh] = halfAt(p, z);
-      parts.push(part('rib', 'chamfer', [hw * 2 + 0.08, hh * 2 + 0.08, 0.14], [p.pos[0], 0, z], { mirror: p.mirror, material: 'dark' }));
-    }
-    for (const k of [-0.2, 0.15]) parts.push(topPanel('plate', mid, 0, mid.pos[2] + k * mid.size[2], halfAt(mid, mid.pos[2] + k * mid.size[2])[0] * 1.5, mid.size[2] * 0.2, { material: 'accent' }));
-    const gap = (mid.size[0] / 2 + outer.pos[0] - outer.size[0] / 2) / 2; // midway between the middle prong and an outer one
-    parts.push(part('conduit', 'box', [0.08, 0.08, outer.size[2] * 0.9], [gap, 0, outer.pos[2]], { mirror: true, material: 'glow' }));
-  }
-}
-
-/**
- * A dreadnought's broadside battery, facing -Z out of the hull, its back (+Z) on a mounting plate against the hull: a
- * casemate (a wedge-fronted block with three barrels abreast, plated across its top) or a sponson (a drum in a collar
- * with two long barrels, one over the other, behind a mantlet ring). The block or drum, its plating or mantlet, its eye
- * and its barrels turn on its one gun mount, across its cone (BROADSIDE_MOUNT), the barrels elevating; the plate or
- * collar, and the bolts round it, stay on the hull.
- */
-function broadsideDesign(r) {
-  const casemate = r.chance(0.5);
-  const parts = [];
-  const guns = [];
-  const on = { pivot: 0 };
-  if (casemate) {
-    parts.push(part('base', 'chamfer', [2.4, 2.0, 0.3], [0, 0, 0.75], { material: 'dark' }));
-    const block = part('turret', 'chamfer', [2.2, 1.4, 1.2], [0, 0, 0], { taper: [0.75, 0.7], ...on });
-    parts.push(block);
-    parts.push(eye(0.3, [0, 0.3, -0.62], on));
-    for (const x of [-0.55, 0, 0.55]) guns.push(cannon(parts, [x, -0.15, -1.3], 1.4, 0.1, { mirror: false, rings: 1, ...on }));
-    parts.push(topPanel('plate', block, 0, 0.2, 1.5, 0.6, { material: 'accent', ...on }));
-    parts.push(sidePanel('plate', block, 1, 0, 0.1, 0.9, 0.8, { mirror: true, material: 'accent', ...on }));
-  } else {
-    parts.push(part('collar', 'ring', [2.0, 2.0, 0.3], [0, 0, 0.7], { material: 'accent' }));
-    parts.push(part('turret', 'sphere', [1.8, 1.8, 1.3], [0, 0, 0.1], on));
-    parts.push(eye(0.3, [0, 0.55, -0.43], on));
-    for (const y of [0.2, -0.2]) guns.push(cannon(parts, [0, y, -1.45], 1.9, 0.1, { mirror: false, rings: 2, ...on }));
-    parts.push(part('mantlet', 'ring', [1.1, 1.1, 0.2], [0, 0, -0.42], { material: 'dark', ...on }));
-    parts.push(part('base', 'chamfer', [2.2, 2.2, 0.2], [0, 0, 0.88], { material: 'dark' }));
-  }
-  for (const [x, y] of [[0.85, 0.75], [0.85, -0.75]]) parts.push(part('bolt', 'cylinder', [0.18, 0.18, 0.12], [x, y, 0.62], { mirror: true, material: 'dark' }));
-  const pivots = [{ ...BROADSIDE_MOUNT, at: [0, 0, casemate ? 0 : 0.1], guns: guns.map((_, k) => k) }];
-  return { design: casemate ? 'casemate' : 'sponson', parts, engines: [], guns, pivots };
-}
-
-/**
- * A dreadnought's heat vent, facing -Z: a frame round a glowing radiator crossed by slats, across (a grille) or upright
+ * A heat vent, facing -Z: a frame round a glowing radiator crossed by slats, across (a grille) or upright
  * (a louvre), heat fins standing along the frame's top and bottom, and a bolt at each corner of its face.
  */
 function ventDesign(r) {
@@ -3028,7 +2848,8 @@ const DESIGNS = {
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
   pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
   lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
-  dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
+  dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
+  broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
@@ -3061,19 +2882,23 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own; a
  * vehicle, whose trims size nothing).
+ * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given.
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
-export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
+export function planShip(rng, role, radius = null, loadout = null, grow = 1, form = undefined) {
   if (!DESIGNS[role]) throw new Error(`a ${role} has no design of its own`);
-  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng, loadout), radius, loadout, grow);
+  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng, loadout, form), radius, loadout, grow);
 }
+
+/** A warship's part of `kind`, as big as its own fitting is drawn (gen/warships/parts.js). */
+export const planWarshipPart = (rng, kind, radius) => finishPlan(rng, kind, WARSHIP_PARTS[kind](), radius);
 
 /**
  * `built` (what one of `role`'s designs returns) as its plan, sized and scaled as planShip says. A side's frames
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, tendrils, lifted } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, tendrils, lifted, warship, bared, breaks } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -3099,6 +2924,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     }
     return scaled;
   };
+  const boxed = (b) => b.map((v, i) => (i < 6 ? v * s : v)); // its yaw stays
   return {
     role,
     design,
@@ -3111,7 +2937,10 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     thrusters: engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],
     guns: guns.map((g) => scale3(g, s)),
     ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
-    ...(boxes && { boxes: boxes.map((b) => b.map((v, i) => (i < 6 ? v * s : v))) }), // a box's yaw stays
+    ...(boxes && { boxes: boxes.map(boxed) }),
+    ...(bared && { bared: bared.map(boxed) }),
+    ...(warship && { warship }),
+    ...(breaks && { breaks: breaks.map(({ center, spheres }) => ({ center: scale3(center, s), spheres: spheres.map((b) => b.map((v) => v * s)) })) }),
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),
@@ -3125,6 +2954,6 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(maw && { maw: scale3(maw, s) }),
     ...(launchers && { launchers: launchers.map((p) => scale3(p, s)) }),
     ...(hatches && { hatches: hatches.map((p) => scale3(p, s)) }),
-    ...(pivots && { pivots: pivots.map((p) => ({ ...p, at: scale3(p.at, s), kick: p.kick * s })) }),
+    ...(pivots && { pivots: pivots.map((p) => ({ ...p, at: scale3(p.at, s), kick: p.kick * s, ...(p.trunnion && { trunnion: p.trunnion * s }) })) }),
   };
 }

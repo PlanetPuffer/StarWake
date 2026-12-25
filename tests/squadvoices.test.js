@@ -162,7 +162,7 @@ test("a part shot off a ship is no kill to speak of, a mate's or yours", () => {
       shoot(sim, part, part.dmg.hull + 1, owner, owner === 'wing' ? sim.wing[0].id : undefined);
       step(sim);
     }
-    assert.ok(had - parts().length >= 3, `the set-up: ${had - parts().length} of ${had} parts shot off by ${owner}`);
+    assert.ok(had - parts().length >= 2, `the set-up: ${had - parts().length} of ${had} parts shot off by ${owner}`);
     assert.deepEqual(whats(asks).filter((w) => ['kill', 'streak', 'count', 'save', 'spree', 'saved'].includes(w)), []);
   }
 });

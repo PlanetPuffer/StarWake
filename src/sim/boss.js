@@ -10,11 +10,12 @@ import { drawnUp } from './lunge.js';
 import { OVARCH_GROWN } from '../gen/shipplan.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { reachesSphere, segmentSphereHit } from './collision.js';
+import { FREE } from './staying.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, solidSpread } from './solids.js';
 import { work } from './work.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
-export const GUARD_TEARS = 0.12;   // all of a boss's guards together tear this share of its maximum hull off it, each its even part
+export const GUARD_TEARS = 0.12;   // all of a boss's guards together tear this share of its maximum hull off it, each its even part; in a fight in stages (BOSS_FORMS) each stage's do
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
 /**
  * The swept beams (see beam.js) by the role that carries one: seconds it charges and sweeps a pass, how fast its arc's
@@ -32,11 +33,13 @@ export const BEAMS = Object.freeze({
 export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
- * from the player. The carrier's: seconds between a bay's launches, between its hull's flak shells and between its
+ * from the player. The carrier's: seconds between a bay's launches (in its second, the one its bays are open in; its
+ * turrets are gone by then, and `fire` keeps its parts' fire interval a number), between its hull's flak shells and between its
  * side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
- * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between
- * missile salvos (Infinity: none); it flies a course too, and in a phase that `closes` it bears down on you for its
- * beam, to that near (see ai.js sail). The leviathan's: seconds
+ * between sweeps, `cooldown`, Infinity while it is not out, passes per sweep, the arc's width in radians and the beams
+ * in its fan, `split`), seconds between its racks' missiles (Infinity: none) and what a phase adds to the seconds
+ * between its broadsides (`reload`); it flies a course too, and in a phase that `closes` it bears down on you for its
+ * beam, to that near (see dreadnought.js). The leviathan's: seconds
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
@@ -54,14 +57,14 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
-    Object.freeze({ at: 1, launch: 9, fire: 1, flak: 2.5, flares: 8 }),
-    Object.freeze({ at: 0.6, launch: 6, fire: 0.7, flak: 2, flares: 8 }),
-    Object.freeze({ at: 0.3, launch: 4, fire: 0.5, flak: 1.5, flares: 5 }),
+    Object.freeze({ at: 1, fire: 1, flak: 2.5, flares: 8 }),
+    Object.freeze({ at: 0.65, launch: 6, fire: 1, flak: 2, flares: 8 }),
+    Object.freeze({ at: 0.3, fire: 1, flak: 1.5, flares: 5 }),
   ]),
   dreadnought: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1 }),
-    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12, fire: 0.5, closes: 250 }),
+    Object.freeze({ at: 1, cooldown: Infinity, salvo: Infinity, reload: 0, fire: 1 }),
+    Object.freeze({ at: 0.65, cooldown: Infinity, salvo: 9, reload: -1, fire: 2 / 3 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, reload: 2, fire: 0.5, closes: 420 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
@@ -94,7 +97,29 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
-export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`. */
+const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) => ({ from, fit, hull: 1400, knee, free, parts: {
+  slab: { stage: 1, hull: guard }, rack: { stage: 2, hull: guard }, core: { stage: 3 }, broadside: { damage: shell, every }, turret: { fire: small },
+} });
+/**
+ * The bosses fought in stages (the warship bosses design, §4), each a list of its forms, in order: one is flown from
+ * sector `from` on, with its own `hull`, `knee` and `free` (see staying.js) and its `parts`: by role, the `stage` a
+ * part guards the hull in, which is the phase of that number, and its own `hull`. Until its stage comes a part is shut (see isShut); as the
+ * stage ends, what is left of it goes (see the world's updatePhase). A role with no `stage` stands open from first to last
+ * and guards nothing, and a part's `damage` (a bolt's) and `fire` (its fire interval's scale) are its form's. `fit`: which
+ * of its hulls it flies (see shipplan.js planShip). The Dreadnought's great guns fire a side at a time, `every` so many
+ * seconds (see dreadnought.js); its `core` is bare in its last stage, and no guard. Any other boss has no forms: its numbers are its role's, and so is who guards it (see stages.js).
+ * (Not frozen, as ai.js ROLE_STATS is not: tests/tools/bossfights.mjs --set tries other numbers.)
+ */
+export const BOSS_FORMS = {
+  carrier: [{ from: 1, hull: 1380, knee: 0.014, free: FREE, parts: { turret: { stage: 1, hull: 55 }, hangar: { stage: 2, hull: 120 } } }],
+  dreadnought: [
+    dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7 }),
+    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8 }),
+    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
+  ],
+};
+export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, rack: 0.3, core: 0, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -109,12 +134,30 @@ const _b = new Vector3();
 const _sa = new Vector3();
 const _t = new Quaternion();
 
-/** The phase (1–3) a boss of `role` is in at hull fraction `fraction`. */
-export function bossPhase(role, fraction) {
+/**
+ * The phase (1–3) a boss of `role` is in with `hull` left of `full` (a share, unless given): points against points, as
+ * damage.js stops a hull at its mark, since the share a hull at 0.65 of its points gives back can round to over 0.65.
+ */
+export function bossPhase(role, hull, full = 1) {
   let phase = 1;
-  BOSS_PHASES[role].forEach((p, i) => { if (fraction <= p.at) phase = i + 1; });
+  BOSS_PHASES[role].forEach((p, i) => { if (hull <= p.at * full) phase = i + 1; });
   return phase;
 }
+
+/** The form boss `role` flies at sector `s`: the last of its forms (`forms`) from there or before, or null with none. */
+export const bossForm = (role, s, forms = BOSS_FORMS) => (Object.hasOwn(forms, role) ? forms[role].findLast((f) => f.from <= s) ?? forms[role][0] : null);
+
+/** The stage the fight with `host` is in: its phase (its first while it has none, as phaseOf). */
+export const stageOf = (host) => host.phase ?? 1;
+
+/**
+ * Whether ship `e` is a boss's part whose stage has not come: shut away. It does nothing, nothing goes for it, and a
+ * shot on it lands on the hull it is shut into (see the world's hurt).
+ */
+export const isShut = (e) => Boolean(e.mount?.stage) && e.mount.stage > stageOf(e.mount.host);
+
+/** The ship a hit on `e` is a hit on: a shut part's boss, else `e` itself. */
+export const shutInto = (e) => (isShut(e) ? e.mount.host : e);
 
 /**
  * The phase of a host whose role has none (a small machine's, see the world's mountParts): its parts fire at their own
@@ -257,7 +300,7 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'rack', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
@@ -273,6 +316,7 @@ const UPRIGHT = new Set(['turret', 'pdturret', 'terracegun', 'emitter', 'firenod
  * shatter.js) has a mount of its host alone, free from its start. A capital ship's parts but its engines and
  * emitters lie in a `section`, an emitter `shields` one, a bay names its hangar slot, `bay`, and its `twin` group (those
  * that burn together), and a Bastion's terrace battery the bays whose doors it guards, `doors` (see gen/capitalplan.js, capitalraid.js and capitaldoors.js).
+ * `stage`: the one a boss's part guards it in, as its form says (see BOSS_FORMS and the world's addPart), else null.
  */
 /**
  * Whether ship `e` rides a host: a boss's part on its mount, pinned and held there, and marked by its host's mark; not
@@ -295,7 +339,7 @@ export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0
 export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false, section = null, shields = null, bay = null, doors = null, twin = null }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, twin,
+    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, twin, stage: null,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };

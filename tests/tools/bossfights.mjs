@@ -25,8 +25,11 @@ for (let i = 0; i < args.length; i++) {
 const src = resolve(opts.src ?? join(import.meta.dirname, '../../src'));
 const load = (path) => import(pathToFileURL(join(src, path)));
 const tries = JSON.parse(opts.set ?? '{}');
-const { ROLE_STATS } = await load('sim/ai.js');
-for (const [key, by] of Object.entries(tries)) for (const [role, value] of Object.entries(by)) ROLE_STATS[role][key] = value;
+const { ROLE_STATS } = await load('sim/ai.js'), { BOSS_FORMS = {} } = await load('sim/boss.js');
+const forms = Object.values(BOSS_FORMS).flat();
+/** Where `role`'s numbers are read from: a staged boss's from each of its forms, its guards' hulls from there too. */
+const heldBy = (role, key) => BOSS_FORMS[role] ?? [ROLE_STATS[role], ...(key === 'hull' ? forms.flatMap((f) => f.parts[role] ?? []) : [])];
+for (const [key, by] of Object.entries(tries)) for (const [role, value] of Object.entries(by)) for (const its of heldBy(role, key)) its[key] = value;
 
 const { quickest } = await loadFights(load);
 const names = opts.loadout?.split(',') ?? [...Object.keys(LOADOUTS), ...Object.keys(LIGHTER)], seeds = Number(opts.seeds ?? 3);

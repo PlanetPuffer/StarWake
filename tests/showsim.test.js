@@ -60,16 +60,16 @@ function carrier(seed = 4) {
 
 test("a guard's tear never takes a floored boss under its floor", () => {
   const { sim, boss } = carrier();
-  boss.dmg.floor = 0.62;
-  boss.dmg.hull = 0.63 * boss.dmg.hullMax;
-  const guard = boss.parts.find((p) => p.role === 'hangar');
+  boss.dmg.floor = 0.67;
+  boss.dmg.hull = 0.68 * boss.dmg.hullMax;
+  const guard = boss.parts.find((p) => p.role === 'turret' && p.mount.up.y > 0);
   guard.dmg.shield = 0;
   guard.dmg.hull = 1;
   sim.projectiles.spawn({ pos: guard.flight.position.clone().add(new Vector3(0, 40, 0)), vel: new Vector3(0, -600, 0), damage: 1e3, owner: 'player', life: 1, radius: 0.6 });
   run(sim, 0.2, () => controls(sim));
   assert.equal(guard.alive, false, 'the guard blew');
   assert.ok(boss.alive);
-  assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - 0.62) < 1e-9, `hull at ${boss.dmg.hull / boss.dmg.hullMax}`);
+  assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - 0.67) < 1e-9, `hull at ${boss.dmg.hull / boss.dmg.hullMax}`);
   assert.equal(boss.phase, 1);
 });
 

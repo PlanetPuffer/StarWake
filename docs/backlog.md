@@ -2199,6 +2199,10 @@ it), and add new deferred findings here in the PR that defers them.
   from sector 6, where 40 had (see PR B of the overlays above for the root fix).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
 
+## The Dreadnought (dreadnought-hull)
+
+- The mockup `docs/mockups/warship-bosses/` stays until the Carrier's hull is built: the two share its stage, paint and parts. That PR deletes its code; `trial.mjs` no longer runs.
+
 ## The Grafter's perks and big guns (grafter-two)
 
 - **Four cannons are just under a floor**: with Long tendril, Long meal and Fourth slot they put a Compact raid at 0.896 of the

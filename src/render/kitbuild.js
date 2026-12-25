@@ -17,6 +17,7 @@ import { mateShip } from '../sim/squadron.js';
 import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
 import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
+import { shapeSteps } from './warshipshape.js';
 import { partGeometries } from './partgeometry.js';
 import { CHASE } from './camera.js';
 
@@ -122,6 +123,7 @@ const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x,
  * Wayfarer's. A raider has no `ranges`, `anchors`, `act`, `band` or `night`.
  */
 function build(spec, fine) {
+  if (spec.warship) return shapeSteps(spec.warship); // a boss drawn whole (warship.js), by its design (gen/warships): it has no far one
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
 }
 
@@ -206,7 +208,10 @@ const kept = new Map(); // by key, the least lately asked for first
 const wanted = new Map(); // by key: `{ steps }`, a build under way or waiting
 
 const isFar = (key) => key.startsWith('far');
-const keyOf = (spec, fine) => `${fine ? 'near' : 'far'} ${JSON.stringify(spec)}`;
+const designs = new WeakMap(); // each warship design asked for, by a number of its own: it holds how it is drawn, which no key can tell
+let asked = 0;
+const numberOf = (design) => { if (!designs.has(design)) designs.set(design, ++asked); return designs.get(design); };
+const keyOf = (spec, fine) => `${fine ? 'near' : 'far'} ${spec.warship ? `warship ${numberOf(spec.warship)}` : JSON.stringify(spec)}`;
 
 function keep(key, built) {
   kept.set(key, built);
@@ -219,8 +224,7 @@ function trim(held = null) {
     if (kept.size <= KEPT) return;
     if (key === held || built.users > 0) continue;
     kept.delete(key);
-    built.geometry.dispose();
-    built.flames?.dispose();
+    for (const g of [built.geometry, built.flames, ...(built.broken ?? []), ...(built.thrown?.values() ?? [])]) g?.dispose();
   }
 }
 

@@ -10,7 +10,7 @@ import { BOSS_PHASES, CARRIER_FIGHTERS, hullGap, hullOf, shipGap } from '../src/
 import { HULL_FLAK, LAST_STAND, SIDE_FLARES, lastStand } from '../src/sim/ai.js';
 import { gunPoint, pivotPoint, turnPivot, createPivots } from '../src/sim/pivots.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { DT, arena, controls, landed, run } from './simkit.js';
+import { DT, arena, controls, inPhase, landed, run } from './simkit.js';
 
 const LOOKS = Array.from({ length: 40 }, (_, i) => i + 1);
 const ofType = (ev, type) => ev.filter((e) => e.type === type);
@@ -213,6 +213,7 @@ test('a flare strikes the ship it meets once, about 15, and seeks nothing past t
 test('a flare meets a missile homing on the carrier, or on a part of it, and spends it', () => {
   for (const on of ['hull', 'bay']) {
     const { sim, boss } = carrierArena({ off: 520 }), keep = pinned(boss);
+    if (on === 'bay') inPhase(boss, 2); // its bays open
     const mark = on === 'hull' ? boss : boss.parts.find((p) => p.role === 'hangar');
     let spent = 0;
     for (let k = 0; k < 10 / DT; k++) {
@@ -264,7 +265,7 @@ test('its throws leave the flares yours need', () => {
 
 // ---------- its launches ----------
 
-test('its bays launch on the straight, never in the turn, and a new phase starts a leg and launches along it', () => {
+test('its bays launch nothing in its first stage; from its second, on the straight, never in the turn, and a new phase starts a leg and launches along it', () => {
   const sim = arena({}, {}, 5);
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -450)));
   const launches = [], nose = new Vector3();
@@ -277,7 +278,8 @@ test('its bays launch on the straight, never in the turn, and a new phase starts
     if (began && began.new === undefined && boss.ai.course.legs > began.legs) began.new = sim.time;
     for (const e of ofType(sim.drainEvents(), 'scramble')) launches.push({ t: sim.time, off });
   }
-  assert.ok(launches.length >= 8, `${launches.length} launches`);
+  assert.ok(launches.every((l) => l.t >= began.t), 'none before its bays open');
+  assert.ok(launches.length >= 6, `${launches.length} launches`);
   for (const l of launches) assert.ok(l.off < 0.6, `${((l.off * 180) / Math.PI).toFixed(0)}° off its leg at ${l.t.toFixed(1)}`);
   assert.ok(began.new - began.t < 0.1, 'a leg as the phase begins');
   assert.ok(launches.filter((l) => l.t >= began.t && l.t < began.t + 9).length >= 2, 'and both bays launch along it');
@@ -354,15 +356,17 @@ test('a stand held open is not worth farming: six fighters pay, one for each pla
   assert.equal(paid, CARRIER_FIGHTERS);
 });
 
-test('a phase it enters in its last stand says so, having no bays to surge', () => {
-  for (const bays of [true, false]) {
-    const { sim, boss } = carrierArena({ bays });
-    boss.dmg.shield = 0;
-    boss.dmg.hull = 0.6 * boss.dmg.hullMax + 0.01;
-    sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -900, 0), damage: 500, owner: 'player', life: 1, radius: 0.6 });
-    const said = ofType(run(sim, 0.3, hold(sim)), 'bossPhase');
-    assert.deepEqual(said.map((e) => [e.phase, e.stands]), [[2, !bays]]);
-  }
+test('its last mark takes its bays and begins its last stand', () => {
+  const { sim, boss } = carrierArena();
+  inPhase(boss, 2);
+  boss.dmg.shield = 0;
+  boss.dmg.hull = 0.3 * boss.dmg.hullMax + 0.01;
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -900, 0), damage: 500, owner: 'player', life: 1, radius: 0.6 });
+  assert.equal(lastStand(boss), false);
+  const ev = run(sim, 0.3, hold(sim));
+  assert.deepEqual(ofType(ev, 'bossPhase').map((e) => e.phase), [3]);
+  assert.equal(lastStand(boss), true);
+  assert.equal(ofType(ev, 'lastStand').length, 1);
 });
 
 test('its reserve waits for a live player', () => {

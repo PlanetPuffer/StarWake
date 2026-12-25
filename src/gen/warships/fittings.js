@@ -39,12 +39,12 @@ export function createRig(k, names) {
 
 const flat = (p) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g; };
 
-/** Windows on hull `h` from `z0` to `z1` along station `s`, on both sides, the share `on` of them lit and the rest not there. */
-export function windows(k, h, z0, z1, s, { tall = 0.1, gap = 0.3, on = 0.5, salt = 0 } = {}) {
+/** Windows on hull `h` from `z0` to `z1` along station `s`, on both sides, the share `on` of them lit and the rest not there, `off` how far out from it (over its armour). */
+export function windows(k, h, z0, z1, s, { tall = 0.1, gap = 0.3, on = 0.5, salt = 0, off = 0.03 } = {}) {
   const p = [];
   for (const side of [1, -1]) for (let z = z0, i = 0; z < z1; z += gap, i++) {
     if (hash(i, salt + side * 0.3 + s) > on) continue;
-    const q = [[z, s], [z + gap * 0.55, s], [z + gap * 0.55, s + tall], [z, s + tall]].map(([a, b]) => h.at(a, side * b, 0.03));
+    const q = [[z, s], [z + gap * 0.55, s], [z + gap * 0.55, s + tall], [z, s + tall]].map(([a, b]) => h.at(a, side * b, off));
     const [a, b, c, d] = side > 0 ? q : [q[1], q[0], q[3], q[2]];
     p.push(...a, ...b, ...c, ...a, ...c, ...d);
   }
@@ -57,11 +57,12 @@ export function armour(k, h, [z0, z1], n, [s0, s1], { rise = 0.07, gap = 0.1, pa
   for (let i = 0; i < n; i++) k.plate(h, [z0 + i * long + gap / 2, z0 + (i + 1) * long - gap / 2], [s0, s1], { rise, lift, both: true, slant, paint: typeof paint === 'function' ? paint(i) : paint });
 }
 
-/** Small things scattered on a deck `y` high over [x0, x1] by [z0, z1], and as many on the other side: hatches, lockers, vents. */
-export function clutter(k, [x0, x1], y, [z0, z1], n, salt, tall = 0.16) {
+/** Small things scattered on a deck `y` high over [x0, x1] by [z0, z1], and as many on the other side: hatches, lockers, vents. None where `clear(x, z)` says not. */
+export function clutter(k, [x0, x1], y, [z0, z1], n, salt, tall = 0.16, clear = () => true) {
   k.detail(() => {
     for (let i = 0; i < n; i++) {
       const x = x0 + (x1 - x0) * hash(i, salt), z = z0 + (z1 - z0) * ((i + hash(i, salt + 1)) / n), w = 0.12 + 0.3 * hash(i, salt + 2);
+      if (!clear(x, z)) continue;
       k.box([w, 0.06 + tall * hash(i, salt + 3), w * (0.6 + 1.6 * hash(i, salt + 4))], [x, y, z], { paint: ['body', 'patch', 'dark', 'metal'][i % 4], both: true });
     }
   });
@@ -98,7 +99,7 @@ const minus = (v) => v.map((x) => -x);
 const times = (v, s) => v.map((x) => x * s);
 
 /** What a blast leaves round a hole `L` by `H` and `D` deep in face `f`: plate peeled outward along its rim, pipes cut short in it. */
-function torn(k, f, { L, H, D, salt }) {
+export function torn(k, f, { L, H, D, salt }) {
   const r = (i) => hash(i, salt), bend = (i) => (a, b, c) => [a + 1.3 * (r(i) - 0.5) * c * c, b + 1.3 * (r(i + 5) - 0.5) * c * c, c];
   for (let i = 0; i < 9; i++) {
     const t = i / 9, long = t < 0.5, a = long ? -L / 2 + (t * 2) * L : (t < 0.75 ? -L / 2 : L / 2 - 0.1), b = long ? (i % 2 ? H / 2 - 0.12 : -H / 2) : -H / 2 + (t % 0.25) * 4 * H * 0.8;

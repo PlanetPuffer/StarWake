@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { BOSS_FORMS } from '../src/sim/boss.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -66,7 +67,7 @@ test('a boss, its parts and its fighters are fenced and keep their own toughness
   const sim = field({ raiders: 'compact' });
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -400), 'carrier'));
   assert.equal(boss.fenced, true);
-  assert.deepEqual([boss.dmg.hullMax, boss.dmg.shieldMax], [ROLE_STATS.carrier.hull, ROLE_STATS.carrier.shield]);
+  assert.deepEqual([boss.dmg.hullMax, boss.dmg.shieldMax], [BOSS_FORMS.carrier[0].hull, ROLE_STATS.carrier.shield]);
   assert.ok(boss.parts.length > 0 && boss.parts.every((p) => p.fenced && p.side === boss.side));
   assert.equal(ahead(sim, 'dart', 200).fenced, false, 'a wave raider is not');
 });

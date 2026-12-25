@@ -116,13 +116,13 @@ export function cutMesh(root, cells, scorch = SCORCH) {
 }
 
 /**
- * The wrecks under `group`, smoking through `effects`, lit by the star at `sun`. `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
+ * The wrecks under `group`, smoking through `effects`, lit by the star at `sun`; the `warships`' fires burn with theirs (warshipview.js). `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
  * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground, capitals, quality)` flies every chunk a frame on
  * (`ground(x, z)`: the surface's height there, on which chunks fall and come to rest; null in space), the burning
  * wrecks clear of `capitals`; `raise(id)` takes a burning wreck away; `visual`, `hulks` and `fallen` count the chunks of
  * each kind and the wrecks burning; `dispose()` frees them all.
  */
-export function createWreckage(group, effects, sun) {
+export function createWreckage(group, effects, sun, warships) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.35 });
   // Shown to the view's compile from the start (hidden), so the first wreck compiles nothing mid-fight.
   const swatch = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
@@ -131,7 +131,7 @@ export function createWreckage(group, effects, sun) {
   group.add(swatch);
   const visual = []; // oldest first
   const hulks = [];
-  const fallen = createFallen(group, sun);
+  const fallen = createFallen(group, sun, warships);
 
   function drop(list, i) {
     const [chunk] = list.splice(i, 1);

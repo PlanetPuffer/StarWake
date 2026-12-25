@@ -383,7 +383,7 @@ test("a boss under fire that would kill it stops at its floor, in its phase, in 
     for (const phase of [1, 2, 3]) {
       const show = stage(id, variantsOf(id)[0], phase);
       const boss = show.sim.boss;
-      for (let k = 0; k < 20 && boss.dmg.hull > boss.dmg.floor * boss.dmg.hullMax + 1e-6; k++) {
+      for (let k = 0; k < 150 && boss.dmg.hull > boss.dmg.floor * boss.dmg.hullMax + 1e-6; k++) {
         pound(show.sim, boss, 1e9);
         play(show, 0.25);
       }

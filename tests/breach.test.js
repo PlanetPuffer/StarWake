@@ -223,15 +223,15 @@ test("a guard's death tears the same share of its boss as before, breach or not"
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -250)));
   for (const e of sim.enemies) e.stun = 1000;
   applyBreach(boss.breach, 1.6, 10, true);
-  const bay = boss.parts.find((p) => p.role === 'hangar');
-  bay.dmg.shield = 0;
-  bay.dmg.hull = 1;
+  const turret = boss.parts.find((p) => p.role === 'turret');
+  turret.dmg.shield = 0;
+  turret.dmg.hull = 1;
   const { hull, hullMax } = boss.dmg;
-  const out = bay.mount.up.clone();
-  sim.projectiles.spawn({ pos: bay.flight.position.clone().addScaledVector(out, 40), vel: out.clone().negate().multiplyScalar(500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  const out = turret.mount.up.clone();
+  sim.projectiles.spawn({ pos: turret.flight.position.clone().addScaledVector(out, 40), vel: out.clone().negate().multiplyScalar(500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
   run(sim, 0.3, () => controls(sim));
-  assert.equal(bay.alive, false, 'the bolt missed the bay');
-  close(boss.dmg.hull, hull - (GUARD_TEARS / 2) * hullMax);
+  assert.equal(turret.alive, false, 'the bolt missed the turret');
+  close(boss.dmg.hull, hull - (GUARD_TEARS / 4) * hullMax);
 });
 
 test('a timed breach runs down in the sim', () => {

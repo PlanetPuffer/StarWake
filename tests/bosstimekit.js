@@ -10,8 +10,12 @@ const NEAR = 80;      // …and the gap at which it breaks away, round to a new 
 const CLEAR = 260;    // …until it is this far off again, or for…
 const SLOW_TURN = 0.5; // a boss that turns slower than this (radians a second) never brings a turned-away guard round itself
 const FACING = 0.1;   // a guard is turned away with the line to it further off the guard's outward way than this (the cosine): it is flown round to…
-const FACED = 0.6;    // …until it is this near it
-const ROUND = 140;    // …flying round the hull this far off it
+const FACING_OWN = { dreadnought: 0.35 }; // …sooner on a hull whose own gun deck hides its guards from above
+const FACED = 0.6;    // …until it is this near it…
+const FACED_OWN = { dreadnought: 0.5 }; // …or this near, on a hull whose slabs lean out over it
+const ROUND = 140;    // …flying round the hull this far off it…
+const ROUND_OWN = { dreadnought: 260 }; // …wider round one four times as long as it is across…
+const LONG = new Set(['dreadnought']); // …and off its nearest solid: off its middle, a hull so long would send the pilot aft
 const BREAK = 2.5;    // …this long; it then stays on its mark at least…
 const PRESS = 4;      // …this long, however near
 const STALE = 3;      // firing this long with nothing off its mark (a ringfort's rings in the way, or the hull a guard is behind), it breaks round too
@@ -62,8 +66,10 @@ const _aim = new Vector3(), _to = new Vector3(), _rel = new Vector3(), _fwd = ne
  * The fights over one checkout's `src`, whose modules `m` holds (the tool compares two). `fight(role, name, options)`
  * flies one and `quickest` the better of the two ways: straight at the hull, and its guards first.
  */
-export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns, flight, tuning }) {
+export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns, flight, tuning, stages }) {
   const { TUNING_DEFAULTS } = tuning;
+  /** The guards of `boss` standing now; those of its roles, in a checkout from before the fights had stages. */
+  const guardsNow = stages?.guardsNow ?? ((boss) => boss.parts.filter((p) => p.alive && ai.ROLE_STATS[p.role].guard));
 
   /** The Wayfarer at `level` on every track, flying for `side`. */
   const shipAt = (level, side) => {
@@ -83,17 +89,18 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     return out.copy(_best);
   }
 
-  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, else its hull. */
+  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, or with none left its weak point once that is bare and before it, else its hull. */
   function targetOf(sim, boss, guards) {
     const from = sim.player.flight.position;
     let best = null, near = Infinity;
-    for (const p of boss.parts) {
-      if (!p.alive || p.hidden || !(boss.split ? boss.split.shards.includes(p) : guards && ai.ROLE_STATS[p.role].guard)) continue;
+    for (const p of boss.split ? boss.split.shards : guards ? guardsNow(boss) : []) {
+      if (!p.alive || p.hidden) continue;
       const d = p.flight.position.distanceTo(from);
       if (d < near) { near = d; best = p; }
     }
     if (best) return best;
     if (guards) for (const p of boss.parts) if (p.alive && p.role === 'plate') return p; // an ovarch's glands lie under its plates
+    if (guards) for (const p of boss.parts) if (p.alive && ai.ROLE_STATS[p.role].weak && !B.isShut(p) && facing(p, from) > (FACED_OWN[boss.role] ?? FACED)) return p;
     return boss;
   }
 
@@ -120,16 +127,31 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /** The hull and shield left on `boss` and its parts. */
   const standing = (boss) => boss.parts.reduce((n, p) => n + (p.alive ? p.dmg.hull + p.dmg.shield : 0), boss.dmg.hull + boss.dmg.shield);
 
+  /** How squarely `part` looks at `from`: the cosine of the line to it off its outward way. */
+  const facing = (part, from) => _to.copy(from).sub(part.flight.position).normalize().dot(part.mount.up);
+
   /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a leviathan brings its own round). */
   const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
-    && _to.copy(f.position).sub(part.flight.position).normalize().dot(part.mount.up) < (coming ? FACED : FACING);
+    && facing(part, f.position) < (coming ? FACED_OWN[boss.role] ?? FACED : FACING_OWN[boss.role] ?? FACING);
 
-  /** The way to a spot ROUND out from `part` along its outward way, kept off the hull by `gap` (into `out`). */
+  /** The way off `boss` at `from` (into `out`): from its middle, or a LONG one's nearest solid. */
+  function offHull(boss, from, out) {
+    out.copy(from).sub(boss.flight.position);
+    let near = Infinity;
+    if (LONG.has(boss.role)) for (const s of boss.hull.solids) {
+      const d = B.solidContact(boss, s, from, _best, near);
+      if (d < near) { near = d; out.copy(_best); }
+    }
+    return out.normalize();
+  }
+
+  /** The way to a spot well out from `part` along its outward way, kept off the hull by `gap` (into `out`). */
   function comeRound(boss, part, f, gap, out) {
-    out.copy(part.flight.position).addScaledVector(part.mount.up, ROUND).sub(f.position).normalize();
-    _to.copy(f.position).sub(boss.flight.position).normalize();
+    const round = ROUND_OWN[boss.role] ?? ROUND;
+    out.copy(part.flight.position).addScaledVector(part.mount.up, round).sub(f.position).normalize();
+    offHull(boss, f.position, _to);
     const inward = Math.min(0, out.dot(_to));
-    out.addScaledVector(_to, gap < ROUND ? 0.3 - inward : 0).normalize();
+    out.addScaledVector(_to, gap < round ? 0.3 - inward : 0).normalize();
     return out;
   }
 
@@ -170,7 +192,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     if (!mortal) d.hull = d.hullMax = DEEP;
     const shot = guns.primaryShot(me.primary, TUNING_DEFAULTS, null, sim.ship), reach = shot.speed * shot.life;
     const hold = Math.min(HOLD, STAND * reach), near = Math.min(NEAR, 0.6 * hold), clear = Math.min(CLEAR, 0.9 * hold);
-    const guarded = boss.parts.some((p) => ai.ROLE_STATS[p.role].guard);
+    const guarded = guardsNow(boss).length > 0;
     const mind = { slot: 0, held: false, heldFor: 0, away: 0, press: 0, stale: 0, left: Infinity, on: null, side: 1, come: false };
     let first = -1, taken = 0;
     for (let i = 0; ; i++) {
@@ -183,7 +205,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       _rel.copy(target.flight.velocity).sub(f.velocity);
       _aim.copy(ai.leadTarget(f.position, _aim, _rel, shot.speed, _to) ?? _aim).sub(f.position).normalize();
       flight.forwardOf(f.quaternion, _fwd);
-      const onIt = _fwd.angleTo(_aim) < Math.max(NOSE, Math.atan((BODY * target.radius) / Math.max(1, range))), left = target === boss ? standing(boss) : target.dmg.hull + target.dmg.shield;
+      const onIt = _fwd.angleTo(_aim) < Math.max(NOSE, Math.atan((BODY * target.radius) / Math.max(1, range))), left = target === boss || target.role === 'core' ? standing(boss) : target.dmg.hull + target.dmg.shield;
       mind.stale = left < mind.left || target !== mind.on || (boss.dmg.staying?.seal ?? 0) > 0 ? 0 : mind.stale + (onIt && !mind.come ? dt : 0);
       mind.left = left;
       mind.on = target;
@@ -227,7 +249,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
 
 /** The modules bossFights reads, by the path of each in `src`, and `load(path)` to import one. */
 export async function loadFights(load) {
-  const paths = { world: 'sim/world.js', boss: 'sim/boss.js', ai: 'sim/ai.js', run: 'sim/run.js', loadout: 'sim/loadout.js', progress: 'sim/progress.js', guns: 'sim/guns.js', flight: 'sim/flight.js', tuning: 'sim/tuning.js' };
-  const mods = await Promise.all(Object.entries(paths).map(async ([k, p]) => [k, await load(p)]));
+  const paths = { world: 'sim/world.js', boss: 'sim/boss.js', ai: 'sim/ai.js', run: 'sim/run.js', loadout: 'sim/loadout.js', progress: 'sim/progress.js', guns: 'sim/guns.js', flight: 'sim/flight.js', tuning: 'sim/tuning.js', stages: 'sim/stages.js' };
+  const mods = await Promise.all(Object.entries(paths).map(async ([k, p]) => [k, await (k === 'stages' ? load(p).catch(() => null) : load(p))]));
   return bossFights(Object.fromEntries(mods));
 }
