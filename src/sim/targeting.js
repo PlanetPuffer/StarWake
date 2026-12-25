@@ -77,7 +77,7 @@ export const sealed = (sim, e) => e === sim.boss && e.dmg.shield <= 0 && e.dmg.s
  */
 export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, boltRadius, hitScale }) {
   const memory = new WeakMap(); // by ship: when it was looked at, whether it was seen, what hid it, and when last seen
-  let looks = 0, blocker = null, rest = null, restSince = 0;
+  let looks = 0, blocker = null, rest = null, restSince = 0, fell = null; // `fell`: the frame of launch doors that shut as you held it
   const _from = new Vector3(), _to = new Vector3(), _at = new Vector3(), _end = new Vector3(), _mid = new Vector3(), _v = new Vector3();
   const near = [], cands = [], angles = [];
 
@@ -89,7 +89,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
 
   /**
    * What would stop a bolt from `from` toward the point `to` before it met `e`, or null: 'own' (the capital `e` rides),
-   * 'hull' (another capital, a boss or its ring) or 'cover' (ground, a body, what never breaks).
+   * 'hull' (another capital, a boss or its body) or 'cover' (ground, a body, what never breaks).
    */
   function stopper(from, to, e) {
     const length = from.distanceTo(to) + e.radius;
@@ -99,11 +99,10 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
     const hull = capitalEntry(from, _end, boltRadius);
     if (hull !== null && hull.t < mine) return hull.cap === e.mount?.host ? 'own' : 'hull';
     const host = e.mount?.host ?? sim.boss;
-    if (host && !host.capital && host.alive && !host.split) {
-      if (host !== e && before(host, hitScale, from, mine)) return 'hull';
-      for (const p of host.parts ?? []) { // its rings stop a shot, and its body takes what is behind it
-        const relay = ROLE_STATS[p.role].relay;
-        if (p !== e && p.alive && relay !== undefined && (relay === 0 || host !== e) && before(p, hitScale, from, mine)) return 'hull';
+    if (host && host !== e && !host.capital && host.alive && !host.split) {
+      if (before(host, hitScale, from, mine)) return 'hull';
+      for (const p of host.parts ?? []) { // its body takes what is behind it
+        if (p !== e && p.alive && ROLE_STATS[p.role].relay !== undefined && before(p, hitScale, from, mine)) return 'hull';
       }
     }
     for (const b of sim.bodies) {
@@ -208,6 +207,10 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       angles[i] = a;
     }
     const past = (e) => fixed(e) && e.flight.position.distanceTo(pos) - e.radius > reach; // past the gun
+    // A frame of launch doors you held has shut: the bracket falls to its own hull, and stays there though you still point at it.
+    if (was?.mount?.kind === 'frame' && was.alive && isShut(was) && hurtable(sim, was.mount.host)) {
+      [current, currentAngle, fell] = [was.mount.host, aimDir.angleTo(_from.copy(was.mount.host.flight.position).sub(pos)), was];
+    } else if (pointed !== fell) fell = null;
     if (current) { // held while it is seen, or was a moment ago
       const m = known(current);
       if (!m.ok && sim.time - m.seen >= SIGHT_HOLD) [current, currentAngle] = [null, Infinity];
@@ -257,8 +260,8 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
         || (rule === 'door' && facing(pointed, pos)); // its door is what stands before it, seen from its mouth's side
       // A ship in flight you hold is aimed at ahead of it, so a closed thing your aim crosses there never takes it; a
       // held part gives way once your aim has rested, and so does a boss's hull to a part shut into that hull.
-      const holds = current !== null && current === was
-        && (fixed(current) || (rule === 'shut' && pointed.mount.host === current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
+      const holds = (pointed === fell && current === fell.mount.host) || (current !== null && current === was
+        && (fixed(current) || (rule === 'shut' && pointed.mount.host === current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH));
       if (rule !== null && seen && pointedAngle < currentAngle && !holds) [player.closed, player.why, current] = [pointed, rule, null];
       else if (!current && !seen && m.by !== null) [player.closed, player.why] = [pointed, m.by];
     }

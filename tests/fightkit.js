@@ -5,11 +5,13 @@ import { Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
 import { BOSS_PHASES, mawOf, shipGap } from '../src/sim/boss.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { CORE_FLAK, HULL_FLAK, ROLE_STATS, SIDE_FLARES, leadTarget, pulseGlow } from '../src/sim/ai.js';
+import { HULL_FLAK, ROLE_STATS, SIDE_FLARES, leadTarget, pulseGlow } from '../src/sim/ai.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { BURST, sacOf } from '../src/sim/ovarch.js';
 import { createSim } from '../src/sim/world.js';
+import { ROCKETS } from '../src/sim/arsenalfight.js';
+import { frameOpen } from '../src/sim/launchdoors.js';
 import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -17,7 +19,7 @@ import { guardsNow } from '../src/sim/stages.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -34,7 +36,8 @@ const DECK_NEAR = 200;          // …and off a dreadnought, whose hull is far l
 const FIRE_CONE = 0.998;        // …and fires with its nose this near its target (the cosine)
 const FLARE_NEAR = 160;         // it throws flares at a missile homing on it this close
 const ACE_LOADOUT = Object.freeze({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
-const JINK = 1.5;               // the ace, as a ringfort's shell leaves, turns off its line and boosts this long
+const STORM_ROOM = 450;         // the ace, this near a Storm Fort's middle, breaks away from its hull
+const JINK = 1.5;               // the ace, as a dreadnought's barrels stop, turns off their line and boosts this long
 const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 const PREY = 350;               // the ace shoots an ovarch's running fins and eggs this close
 const AIMED = (3 * Math.PI) / 180; // …with its nose this near its lead on them
@@ -220,6 +223,103 @@ function aceOnMaelstrom(sim, boss) {
   return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
 }
 
+const WAVE_NEAR = 100; // the ace against an Arsenal boosts across a wave as its first missile comes this near…
+const WAVE_TIME = 0.8; // …for this long, and shoots at those nearer than PREY otherwise
+
+/**
+ * The ace against an Arsenal (see PILOTS), with no flares: off its rocket lane as it shows; across a wave as it closes,
+ * boosting, and with the bar empty shooting the wave; else shooting the nearest open frame, then turret, weaving.
+ */
+function aceOnArsenal(sim, boss, mind) {
+  const p = sim.player.flight, forward = forwardOf(p.quaternion, new Vector3());
+  const { lane } = boss.ai;
+  if (lane.tell > 0 || lane.firing) {
+    const off = p.position.clone().sub(lane.from);
+    off.addScaledVector(lane.dir, -off.dot(lane.dir));
+    if (off.length() < 4 * ROCKETS.width) {
+      if (off.lengthSq() < 1e-6) rightOf(boss.flight.quaternion, off);
+      return controls(sim, { aimDir: off.normalize(), throttle: 1, boost: true });
+    }
+  }
+  let near = null, bestD = Infinity;
+  sim.ordnance.forEachActive((o) => {
+    if (o.owner !== 'enemy' || o.kind !== 'missile' || o.target !== sim.player) return;
+    const d = o.pos.distanceTo(p.position);
+    if (d < bestD) { near = o; bestD = d; }
+  });
+  const across = () => { // square to the line to it, the side of its last
+    const line = near.pos.clone().sub(p.position).normalize();
+    const square = line.clone().cross(RING_AXIS).normalize();
+    mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square;
+    return mind.jink;
+  };
+  if (near && bestD < WAVE_NEAR && !(sim.time < (mind.until ?? -Infinity)) && p.boost > TUNING_DEFAULTS.boostMinStart) {
+    across();
+    mind.until = sim.time + WAVE_TIME;
+  }
+  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
+  const shoot = (pos, vel) => {
+    const aim = leadTarget(p.position, pos, vel.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? pos.clone();
+    const dir = aim.sub(p.position).normalize();
+    return { aimDir: dir, fire: forward.angleTo(dir) < AIMED };
+  };
+  if (near && bestD < PREY) return controls(sim, { ...shoot(near.pos, near.vel), throttle: -1 });
+  const nearest = (xs) => xs.sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
+  const seen = (x) => x.alive && x.mount.up.clone().applyQuaternion(boss.flight.quaternion).dot(p.position.clone().sub(x.flight.position)) > 0;
+  const mark = nearest(boss.parts.filter((x) => x.role === 'frame' && frameOpen(boss.ai.doors, x.mount.door) && seen(x)))
+    ?? nearest(boss.parts.filter((x) => x.role === 'turret' && seen(x)));
+  if (!mark || p.position.distanceTo(boss.flight.position) < NEAR) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  const at = shoot(mark.flight.position, mark.flight.velocity);
+  const weave = rightOf(p.quaternion, new Vector3()).multiplyScalar(0.12 * Math.sign(Math.sin(sim.time * 3)));
+  return controls(sim, { aimDir: at.aimDir.add(weave).normalize(), throttle: 1, fire: at.fire });
+}
+
+/**
+ * How the ace gets out of what a Storm Fort throws at it, or null with nothing to get out of: a wire in it, it boosts away
+ * from the gun; as a dart leaves for it, and as the gas of a bolt or an arc stops where it would be, it boosts square to its own motion. `mind.slow`, if there is one, says of each whether it was seen too late.
+ */
+export function dodgeStorm(sim, boss, mind) {
+  const p = sim.player.flight, { spears, bolts } = boss.ai;
+  const mine = spears.find((s) => s.who === sim.player && s.mode === 'in');
+  if (mine) return controls(sim, { aimDir: p.position.clone().sub(mine.part.flight.position).normalize(), throttle: 1, boost: true });
+  const seen = (mind.seen ??= new Set());
+  const jink = (what, line, time) => {
+    if (seen.has(what)) return;
+    seen.add(what);
+    if (mind.slow?.()) return;
+    const square = p.velocity.clone().cross(line).normalize();
+    const out = p.position.clone().sub(boss.flight.position);
+    const side = out.length() < STORM_ROOM ? out : mind.jink; // off its hull when near it, else the same side as its last
+    mind.jink = side?.dot(square) < 0 ? square.negate() : square;
+    mind.until = sim.time + time;
+  };
+  for (const s of spears) if (s.who === sim.player && s.mode === 'fly') jink(s, s.vel, 1);
+  for (const b of bolts) if (b.who === sim.player && b.t >= -b.hold && b.t < 0) jink(b, b.mark.clone().sub(b.from), b.hold);
+  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
+  return null;
+}
+
+/** The ace against a Storm Fort (see PILOTS): out of its attacks' way first (dodgeStorm); else it shoots a ball near it, then the nearest great coil, turning back to the ring NEAR its middle. */
+function aceOnStorm(sim, boss, mind) {
+  const out = dodgeStorm(sim, boss, mind);
+  if (out) return out;
+  const p = sim.player.flight, forward = forwardOf(p.quaternion, new Vector3());
+  const shoot = (pos, vel) => {
+    const aim = leadTarget(p.position, pos, vel.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? pos.clone();
+    const aimDir = aim.sub(p.position).normalize();
+    return { aimDir, fire: forward.angleTo(aimDir) < AIMED };
+  };
+  let ball = null, near = PREY;
+  sim.ordnance.forEachActive((o) => {
+    const d = o.ball && o.target === sim.player ? o.pos.distanceTo(p.position) : Infinity;
+    if (d < near) [ball, near] = [o, d];
+  });
+  if (ball) return controls(sim, { ...shoot(ball.pos, ball.vel), throttle: 0 });
+  const coil = guardsNow(boss).sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
+  if (!coil || p.position.distanceTo(boss.flight.position) < NEAR + 50) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  return controls(sim, { ...shoot(coil.flight.position, coil.flight.velocity), throttle: 1 });
+}
+
 /**
  * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
  * flies (merged over the stock one):
@@ -229,11 +329,10 @@ function aceOnMaelstrom(sim, boss) {
  * - the drifter circles at cruise as the strafer does but never steers back onto its ring, going wherever a pull
  *   takes it;
  * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
- *   the way it already leans) and boosts until the sweep ends; as a ringfort's shell leaves (its cannon's clock
- *   jumping back up), it turns square to its own motion and the line to the core, on the side of its last jink,
- *   and boosts for JINK, as a dreadnought's barrels stop the same way, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
- *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a ringfort's
- *   or a carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
+ *   the way it already leans) and boosts until the sweep ends; as a dreadnought's barrels stop, it turns square
+ *   to its own motion and the line to it, on the side of its last jink, and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
+ *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a
+ *   carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
  *   circles once none stands. Against an ovarch: from a burst's tell till the wall has met it or gone, it boosts
  *   straight out from the sac; as each lob leaves it turns square to the lob's line and its own motion
  *   and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its plane), boosting;
@@ -244,7 +343,7 @@ function aceOnMaelstrom(sim, boss) {
  *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
  *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest
  *   bank, turning back to the ring NEAR the hull.
- *   Against a maelstrom: see aceOnMaelstrom.
+ *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm.
  */
 const PILOTS = {
   strafer: {
@@ -266,9 +365,11 @@ const PILOTS = {
   ace: {
     loadout: ACE_LOADOUT,
     fly(sim, boss, mind) {
+      if (boss.role === 'arsenal') return aceOnArsenal(sim, boss, mind);
       if (boss.role === 'ovarch') return aceOnOvarch(sim, boss, mind);
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
       if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss);
+      if (boss.role === 'stormfort') return aceOnStorm(sim, boss, mind);
       const p = sim.player.flight, modules = [missileClose(sim)];
       const beam = chargingBeam(boss);
       if (beam) {
@@ -283,16 +384,6 @@ const PILOTS = {
           const square = p.velocity.clone().cross(boss.flight.position.clone().sub(p.position)).normalize();
           mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square; // the same side as its last
           mind.until = sim.time + HULL_FLAK.tell;
-        }
-        if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
-      }
-      if (boss.role === 'ringfort') {
-        const cannon = boss.ai.cannon, fired = cannon > (mind.cannon ?? Infinity) + CORE_FLAK.tell; // more than its hold could raise it
-        mind.cannon = cannon;
-        if (fired) {
-          const square = p.velocity.clone().cross(boss.flight.position.clone().sub(p.position)).normalize();
-          mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square; // the same side as its last
-          mind.until = sim.time + JINK;
         }
         if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
       }

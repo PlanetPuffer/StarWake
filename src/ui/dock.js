@@ -965,7 +965,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       const part = el('div', 'enc-part', card);
       el('span', 'enc-part-name', part, p.name);
       el('p', 'enc-desc', part, p.description);
-      if (p.weaknesses.length) drawWeaknesses(part, p.weaknesses); // a ringfort's ring has none
+      drawWeaknesses(part, p.weaknesses);
     }
   }
 

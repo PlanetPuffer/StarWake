@@ -1,0 +1,205 @@
+# The Storm Fort: it lays the way, then lightning runs down it
+
+Designed 2026-12-25. It takes the Ringfort's place. Builds on `2026-12-24-boss-quarry-design.md` (who a boss goes for),
+`2026-12-21-boss-presence-design.md` (how long a boss lasts), `2026-12-08-boss-offence-design.md` and
+`2026-12-24-warship-bosses-design.md` (how a hull is drawn). Pictures: `docs/mockups/storm-fort/`; the films they come from are
+on the branch `ringfort-look`.
+
+*(Owner)* said by the owner; *(Ruling)* settled here. Damage and hull are at sector 1 and grow with the sector, as every boss's do.
+Numbers marked ≈ are where the build starts; what simulated pilots settled is under "Built".
+
+*(Owner)* "I do like the current design of the ring fort. Make it so the walls show up in a logical way. Make it so the spear guns fire
+more frequently or the gas lightning more often." Then: "Properly built the ring fort as specced too, not just a rough one."
+
+# 1. What it is
+
+A station that is a machine: a ring 450 across that is a dynamo, its copper windings bare between three pointed bastions, joined by
+three bridges to a keep 235 tall in its middle. It holds its ground and turns once in two minutes. The lane between ring and keep
+is about 85 wide, open above and below; three gates 58 by 33 lead into it. Weathered grey steel, dull copper, ice-white lightning: nobody's colours.
+
+- **Six great coils**, over and under each bastion's point. They guard its hull and feed its bubble. A lost one topples off.
+- **Six spear guns**, two to a bastion. **Twelve cradles**, four to a bastion, each with a folded rod for the walls.
+- **The bubble**, 524 across, in the shields' own blue. You fly through it; it only weakens what is fired from outside.
+
+Lightning in space needs something to run along, so the fort **always lays that first**: a wire, or charged gas. See the way laid
+and you know where it will strike.
+
+# 2. What it does
+
+| Attack | At | What you see, then what lands | How to beat it |
+|---|---|---|---|
+| **Spear** | whoever is near or hurting it | A gun swings onto you and glints ≈0.7 s, then a dart on a wire: a jolt of ≈8, then ≈3 s of shocks (≈12 in all). It reaches ≈370, and flies faster each phase (300, 370, 420 u/s). You keep full control | Sidestep, pull until the wire snaps, or shoot the gun |
+| **Bolt** | the same, mostly you | A coil lights and lays a jet of gas that follows you ≈0.9 s, holds still (0.85 s, 0.7 and 0.6 by phase), then lightning runs down it: ≈17. It reaches ≈1,100 | Move off it once it holds still |
+| **Ball lightning** | anyone | Two slow balls (≈78 u/s) drift after a ship and burst in short arcs: ≈12 | Any weapon breaks one; or outrun it |
+| **Wall** | ahead of whoever it is for | Four rods leave their cradles one after another, strung on one cable, fly out ahead of you, brake, open, and spread their wires. About 4.5 s after the first left, current runs out along it, and it stands live ≈8 s: ≈22 to cross | Round, over, under, or shoot: break a rod and all beyond it is dead |
+| **Surge ring** | everyone | The ring spins up ≈3 s, then flings glowing gas off its rim, lightning in its front, level with the ring and spreading up and down as it goes: ≈26 and a shove | Go over or under it; behind the front it is harmless |
+| **Arcs** (inside) | whoever is in the lane | A coil on the keep lays gas across the lane to the ring's wall, which follows you ≈0.5 s and holds still ≈0.5 s; then an arc runs along it: ≈11. One every 2.4 s, 2.1 and 1.8 by phase | Climb, dive or fly on once it holds still |
+| **Pulse** (inside) | everyone in the bubble | With someone inside for 9 s the keep's coils light up ≈1.6 s, then a wave throws everyone out, up or down out of the lane: ≈12 | Be out of the bubble by then, or let it throw you and come back in. In a gate the ring holds you: it hurts, and throws you nowhere |
+
+**A squadmate** is hit by all of it as you are: the same dart, shocks, bolt, balls, wall and surge, at the damage a boss does a
+squadmate anywhere. One in four of its spears, bolts, pairs of balls and walls is meant for one, picked by `src/sim/bossquarry.js` (near it, or
+hurting it), and the glint and the gas point at whoever is meant.
+
+## The rounds
+
+Seconds into a round, which then starts again. Each is for you, or one in four for a squadmate; theirs is over and above yours, which
+comes a second after (`bossquarry.js`).
+
+| Hull left | Round | Spears | Bolts | Balls | Wall starts | Surge |
+|---|---|---|---|---|---|---|
+| All to 2/3 | 16 s | 0, 8 | 2.5, 10.6, 13.2 | two at 5.1 | none | none |
+| 2/3 to 1/3 | 18 s | 0, 7, 12.6 | 2.4, 9.2, 11.2, 16 | two at 14 | 5 | none |
+| Under 1/3 | 20.6 s | 0, 7, 13.2, each time two darts 0.6 s apart, from two guns | 2.2, 9.2, 11.2, 16.2, that at 11.2 with a second 0.9 s after it | two at 14.6 | 5.4 | 17.9 |
+
+*(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
+spears are over five apart. Where no wire can reach you, or with one still in you, a spear's turn is a bolt: staying far off is no rest.
+
+- One dart in a ship at a time, but for the last phase's pairs. No wall for a ship with a dart in it, nor while a surge is on its way. Nothing else is thrown while
+  the ring spins up, and its walls let go. *(Ruling)* A wall that has no ship to stop (one with a dart in it, out of reach, or going nowhere) is a bolt. Broken guns and coils drop out, and the rest keep the beat.
+- *(Ruling)* Shooting pays at once. With the spear gun nearest you gone, its darts drop out of the round. A coil shot away before its bolt strikes
+  takes the bolt with it. With one coil left there are no second bolts; with none, bolts come from the spire on the keep.
+- *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it at the speed it flies. Every rod stands clear of the fort's hull. Four rods of 45 hull; a
+  bastion's cradles take 20 s to fill, and with all three empty there is no wall.
+- *(Ruling)* In the lane its attacks are the arcs and the pulse, in place of the bolts, walls and balls. Under the bubble but over or under the ring, it is the round and the pulse.
+- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come two at once in every phase, and the bubble turns more aside: its share falls from 72% there to two thirds of that at 640. Far off is no place to rest.
+- *(Ruling)* Its ring spinning up stops what is thrown outside; the arcs and the pulse go on, since the surge does not reach the lane.
+- *(Ruling)* The furnace swells for whoever it can see in the bubble: a cloak keeps it quiet. Out of the bubble it runs down as it ran up.
+
+# 3. Every way to win
+
+No order, no weapon and no place is needed; each only makes it quicker.
+
+- **Outside, coils never**: shots through the bubble do 72% to its hull (it was 45%; see Built, 5), evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
+- **Outside, coils first**: each coil lost weakens the bubble and quiets the bolts from its bastion; the last bursts it.
+- **Inside**: shots do full from the start, and the arcs are at you.
+- **Staying far off must not pay**: the bolts outreach every gun and come in twos there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one.
+- **Hanging back while the squad fights** must not win either: one in four is all they draw.
+
+# 4. What is said and heard
+
+*(Owner)* The middle of the screen is for what is about to kill you. *(Ruling)* The Storm Fort puts **nothing** there. The bar names its
+phases (`WALLS UP`, `RING SPINNING UP`); the comms say each thing once a fight, as it first happens to you, the first coil lost too:
+
+- Bolt: `LAYING GAS · LIGHTNING FOLLOWS IT`
+- Dart in you: `WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN`
+- Wall: `RODS OUT AHEAD OF YOU · THAT'LL BE A WALL`
+- Surge: `ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT`
+- Coil lost: `COIL DOWN · ITS BUBBLE'S WEAKER`
+- First time inside: `UNDER ITS BUBBLE · FULL DAMAGE IN HERE`
+
+What is meant for a wingman is said as theirs, as for any boss.
+
+Sounds: a hiss as gas is laid and a crack as it strikes; the gun's glint, the dart and a wire's hum; a crackle that nears with a ball; a
+rod's kick, its motor and the wall's steady buzz; the ring's rising whine; a coil's fall; the bubble's burst.
+
+**Flicker**: walls, bubble and wires glow steadily. Only a bolt, an arc and a surge's front flash, each once, small on the screen, and
+with Reduce flashing on they fade in and out instead.
+
+# 5. Limits it is held to
+
+- Fight length inside the game's own bounds (`tests/bosstime.test.js`), none loosened.
+- What it takes off a pilot who keeps dodging, and off one who does not, about as much a minute as the Maelstrom and the Prism take, and more in
+  each phase than the one before, at sectors 5, 8 and 12.
+- All of §3 wins with the stock ship. With three wingmen and you hanging back, it does not fall.
+- A frame on High no dearer than the Dreadnought's, attacks and all.
+
+# 6. The end
+
+It holds together two and a half seconds, blasts walking round the ring, then the bubble's last light goes and it parts at its three gates: each
+third with its bridge one way, the keep another.
+
+# 7. In what order it is built
+
+Each is green alone, and **no run meets it until the last**; the Ringfort stays till then.
+
+1. The hull, its moving pieces, its parts and its fall, on a debug key. This spec.
+2. Spears, bolts and balls.
+3. Walls and the surge.
+4. The bubble and its coils, the inside, the end.
+5. The switch: how often it comes and what it pays, the guide, comms and sounds, the difficulty model; the Ringfort's plan, fight, sounds and
+   words deleted.
+
+# Pictures
+
+- `docs/mockups/storm-fort/walls-and-how-often.jpg`: where a wall comes from, and a round's beat.
+- `docs/mockups/storm-fort/whole-fight.jpg`: every attack, the inside, the end.
+- `docs/mockups/storm-fort/hull.jpg`: the hull in the game (PR 1).
+
+# Built
+
+**1. The hull** (`storm-fort`). `src/gen/warships/stormfort.js` draws it and says where the sim's parts, solids and pieces are;
+`ringwork.js` has the bent plates and frames it is made of. The sim's side: role `stormfort`, parts `stormcoil` and `speargun`,
+`src/sim/stormfortfight.js` (it only holds its ground and turns); a warship may now break along any lines (`breaks[].out`, `falls`), not only across its length.
+Weight 0 in `BOSS_DRAW`: Tab+T brings it in. 87,000 triangles in the two draws a warship takes; a frame of it costs less than the
+Dreadnought's on High (6.3 ms against 6.6, whole; 6.5 against 6.9, every wound burning).
+*(Ruling)* 450 across rather than the pictures' 420, counting the bastions' points.
+
+**2. Spears, bolts and balls** (`storm-fort-attacks`). `src/sim/stormfortfight.js` keeps the round and moves what is in the air, `world.js` lends it the
+world (`stormIo`), `src/render/stormlight.js` draws it: one draw, whose buffers are made once. A rock in the way stops a dart and a bolt.
+The balls are missiles, so flares, decoys and any gun work on them; they are marked at the screen's edge, but the MISSILE words and tone
+leave them out. There is no Reduce flashing setting in the game yet: the browser's "reduce motion" stands for it.
+A frame with two bolts striking, two on their way, two darts in you and four balls: 6.3 ms on High, the Dreadnought's 6.4.
+
+**3. Walls and the surge** (`storm-fort-walls`). `src/sim/stormwall.js` has a wall's rules: where it is laid, the way each rod flies, its current,
+what crosses it. A rod is a ship (`stormrod`) any weapon breaks; it pays nothing. `src/render/stormwalls.js` draws both: their light is in the one draw, and
+a rod is three more, only while it is out of its cradle.
+The last phase's bolts were too much for one who never dodges and nothing to one who does. *(Ruling)* So it grows in what a dodger feels: darts fly
+faster, gas holds still for less, and the last phase sends its darts in pairs, in place of most of its second bolts.
+Hull and shield together lost a minute, phase by phase (`tests/tools/stormfight.mjs`, from 12 starts for the ace, 6 for the strafer):
+
+| | Sector 5 | Sector 8 | Sector 12 |
+|---|---|---|---|
+| One who always dodges (ace) | 89, 144, 168 | 71, 125, 164 | 80, 131, 204 |
+| One who never does (strafer) | 468, 658, 748 | 521, 732, 833 | 581, 817, 929 |
+| The Prism's last phase, never dodging | 685 | 763 | 851 |
+
+The ace's hull hardly falls (0 to 27 a minute): its shield mends between hits, as against the Maelstrom's and the Prism's first two phases.
+A frame of it on High: 6.7 ms with a wall live across the view, 7.6 with the surge's front at the camera, 5.9 of the empty stage.
+
+**4. The bubble, its coils, the inside and the end** (`storm-fort-inside`). `stormfortfight.js` has the bubble's share (`bubbleTakes`), the arcs and the
+pulse; `world.js` asks it what part of a hit lands. The bar says ARMORED only while your own fire is weakened. `src/render/stormbubble.js` draws the
+bubble: it ripples where your fire comes through, thins and gutters with each coil lost, and tears with the last, or as the fort falls. A great coil's hit box now
+goes down into the deck: a ship flown into the corner under one was held there and crashed again every step.
+*(Ruling)* Hull 2,000 and `knee` 0.035 (it was 1,700 and 0.04): fully upgraded ships take 34 to 55 s at sectors 4 and 12, inside the game's 30 to 60; the stock
+ship 97 s at sector 4, of 150.
+
+Each way flown to its end by a pilot who sees two of every three attacks in time (`tests/tools/stormfight.mjs --ways`, six fights each; seconds, or hull left after 400):
+
+| | Stock, sector 4 | Half upgraded, sector 8 | Fully upgraded, sector 12 |
+|---|---|---|---|
+| Coils first | 177 to 222 | 109 to 131 | 81 to 112 |
+| Outside, never a coil | 368 to over 400 | 192 to 234 | 143 to 190 |
+| Under the bubble, over the ring | 179 to 249 | 108 to 175 | 94 to 130 |
+| In the lane | 159 to 325 | 126 to 239 | 98 to 195 |
+| Shooting from far off | 12 to 24% left | 211 to 281 | 147 to 210 |
+
+Inside is quicker and costs more. In the lane the stock ship would have fallen in two fights of six, and in no other way in any. With three wingmen and you hanging back or far off (`tests/tools/bossquarry.mjs`),
+it never fell in four minutes at sectors 5, 8 and 12, with 94 to 96% of its hull left.
+What it takes off a pilot outside, a minute by phase, at sector 8: 67, 148, 192 dodging, 511, 732, 851 never dodging.
+A frame on High: 6.8 ms from the lane with an arc and the pulse, 6.6 in the fight, the Dreadnought's 6.7, the empty stage's 6.0.
+
+**5. The switch** (`storm-fort-switch`). A run meets it from sector 4 at the Ringfort's weight, 2, and it pays the Ringfort's pay; the Ringfort's plan, fight,
+drawing, sounds and words are gone. `src/audio/storm.js` has its sounds, `stormear.js` what is heard when: a hiss while gas is laid and a crack as lightning runs down
+it; a gun's rising ticks, then the dart's thump and the wire paying out, its thud into you, a zap at each shock, a twang as the wire snaps; the balls' pop, and a
+crackle that comes faster as one nears; the rods' four kicks and their brakes, the current running out along the wall, its hum when you are near; the ring's rising
+whine and the surge's boom; the furnace's swell and the pulse; a coil's groan as it falls and the bubble tearing. The guide has a page for it.
+*(Ruling)* Outside with a stock ship took too long, and far off it did not fall at all. So the bubble lets 72% through (it was 45%), falling to 65% of that by 640 out, and the hull is
+1,800 with `knee` 0.043 and `free` 0.004, a great coil 160. A fully upgraded ship takes 30 to 42 s at sectors 4 and 12; the stock ship 76 s of 150. The game also
+asks that the slowest of ten full loadouts takes at least 1.2 times the quickest: 1.30, 1.33 and 1.21 at sectors 4, 8 and 12, and the same on three seeds.
+The last blasts are smaller (`falls.large` 10): at worst 13% of the screen is white for one flash from 300 off, 10% over the ring, 13% in the lane.
+
+Mean seconds by the pilot of 4's table, over 16, 6 and 6 fights:
+
+| | Stock, sector 4 | Half upgraded, sector 8 | Fully upgraded, sector 12 |
+|---|---|---|---|
+| Coils first | 213 (173 to 243) | 119 | 94 |
+| Outside, never a coil | 278 (222 to 357) | 168 | 113 |
+| Under the bubble, over the ring | 193 (145 to 234) | 130 | 102 |
+| In the lane | 242 (160 to 363) | 168 | 130 |
+| Shooting from far off | 318 (239 to 361) | 182 | 119 |
+
+The hull was refilled so that each fight had an end; the stock ship would have fallen in 1, 7, 2, 12 and none of the 16. With three wingmen and you hanging back or
+far off, over three seeds at each of sectors 5, 8 and 12 it never fell in four minutes, with 72% (back) and 78% (far) of its hull left on average, and you would
+have died in 7 and 9 of 9. What it takes off a pilot outside, a minute by phase: always dodging 73, 131, 178 at sector 5, 71, 149, 201 at 8, 112, 152, 215 at 12; never dodging
+459, 657, 765, then 511, 732, 851, then 571, 816, 950.
+A frame on High: 6.1 ms from the lane with an arc and the pulse, 6.2 in the fight, 6.3 with a wall across the view, the Dreadnought's 6.0, the empty stage's 5.7.

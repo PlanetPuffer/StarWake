@@ -18,7 +18,7 @@ const ROUND_OWN = { dreadnought: 260 }; // …wider round one four times as long
 const LONG = new Set(['dreadnought']); // …and off its nearest solid: off its middle, a hull so long would send the pilot aft
 const BREAK = 2.5;    // …this long; it then stays on its mark at least…
 const PRESS = 4;      // …this long, however near
-const STALE = 3;      // firing this long with nothing off its mark (a ringfort's rings in the way, or the hull a guard is behind), it breaks round too
+const STALE = 3;      // firing this long with nothing off its mark (the hull a guard is behind), it breaks round too
 const AHEAD = 420;    // the boss starts this far off its nose
 const NOSE = 3 * (Math.PI / 180); // it fires its gun with its nose this near its lead…
 const BODY = 0.7;     // …or inside this share of its mark's radius
@@ -55,7 +55,7 @@ export const LIGHTER = Object.freeze({
 });
 
 /** The first of sectors 1, 4, 8 and 12 each boss can come at (see run.js BOSS_FROM): where it is measured, and at 12. */
-export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, ringfort: 4, maelstrom: 8, ovarch: 8, prism: 8, ironmaw: 8 });
+export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, arsenal: 4, stormfort: 4, maelstrom: 8, ovarch: 8, prism: 8, ironmaw: 8 });
 
 /** The poorest of `times` over the best. */
 export const spreadOf = (times) => Math.max(...times) / Math.min(...times);

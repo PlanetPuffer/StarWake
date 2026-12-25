@@ -11,8 +11,8 @@ const WORN_SIDES = [...SIDE_IDS, null];
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter', 'switchblade'];
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
 // The shared raider roles have no design of their own: each side's look of them is tested in sidekits.test.js.
-const DRAWN_WHOLE = ['dreadnought', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets']; // a warship and what is on it (gen/warships): one design, drawn as one ship
-const ENEMIES = ['carrier', 'turret', 'hangar', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
+const DRAWN_WHOLE = ['dreadnought', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets', 'stormfort', 'stormcoil', 'speargun', 'stormrod']; // a warship and what is on it (gen/warships): one design, drawn as one ship
+const ENEMIES = ['carrier', 'turret', 'hangar', 'vent', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
 const HAULERS = ['freighter', 'dropship', 'burner']; // one design each
 const ROLES = [...SHIPS, ...ENEMIES, ...DRAWN_WHOLE, ...HAULERS];
 
@@ -24,12 +24,12 @@ test('radius stays inside the role range', () => {
   assert.deepEqual(ROLE_RADIUS, {
     wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
     sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6], pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], aegis: [4.6, 5.4], aegisring: [1.5, 1.7], tether: [5, 5.8], tetherarm: [1.7, 2.1],
-    carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], vent: [6.4, 7.4], dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12],
+    carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], vent: [6.4, 7.4], dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53],
     leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8],
     leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
     generator: [11, 14], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
-    battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5], truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
-    relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4], ringfort: [55, 65], ring: [36, 65], pylon: [5, 6.2],
+    battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5], popup: [7.5, 8.5], flakbattery: [9, 9.5], truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
+    relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4],
     ovarch: [28 * OVARCH_SIZE, 32 * OVARCH_SIZE], plate: [6.5 * OVARCH_SIZE * 0.8, 7.5 * OVARCH_SIZE * 0.8], gland: [3.6 * OVARCH_SIZE * 0.85, 4 * OVARCH_SIZE * 0.85], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
@@ -44,7 +44,7 @@ test('radius stays inside the role range', () => {
 });
 
 test('every part fits inside the stated radius', () => { // but what is on a warship, hit in the ball of its radius and drawn past it
-  for (const role of ROLES.filter((r) => r === 'dreadnought' || r === 'arsenal' || !DRAWN_WHOLE.includes(r))) for (let seed = 0; seed < 30; seed++) {
+  for (const role of ROLES.filter((r) => ['dreadnought', 'arsenal', 'stormfort'].includes(r) || !DRAWN_WHOLE.includes(r))) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);
     for (const part of p.parts) {
       if (part.tendril !== undefined) continue; // a tendril trails past what it is sized by
@@ -133,7 +133,7 @@ test("the type colours are far apart, and far from your own ship's lights", () =
 test("a ground target's lights are far from every type colour, the ally colour and your own ship's lights", () => {
   const taken = [...Object.values(TYPE_COLORS).map((c) => c.hex), ALLY_COLOR];
   for (const side of WORN_SIDES) for (let s = 0; s < 12; s++) taken.push(wornPalette(createRng(s), side).glow);
-  const ground = { raider: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar'], creature: ['hive'] };
+  const ground = { raider: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery'], creature: ['hive'] };
   for (const [faction, roles] of Object.entries(ground)) {
     for (const role of roles) {
       for (let s = 0; s < 40; s++) {

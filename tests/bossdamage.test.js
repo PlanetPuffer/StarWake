@@ -4,14 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES, bossPhase } from '../src/sim/boss.js';
-import { bossGrowth, difficulty } from '../src/sim/run.js';
+import { BOSS_DRAW, bossGrowth, difficulty } from '../src/sim/run.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
-const BOSSES = Object.keys(BOSS_PHASES);
+const BOSSES = Object.keys(BOSS_PHASES).filter((role) => BOSS_DRAW[role] > 0); // those a run meets
 const GROWN = 1.8 / 1.3; // the cap over sector 6's scale
 test('the growth is 0.04 a sector on the 1.3 of sector 6, to 1.8 at sector 19, and nothing up to sector 6', () => {
   const at = (s) => difficulty(s).damage * bossGrowth(s);
@@ -53,13 +53,16 @@ function fight(role, phase, curve, ring, seconds = 40) {
   return { sim, boss, losses, shots: [...shots.values()] };
 }
 
+/** How far out it is circled, where not 220 and 320: farther round a wider hull. */
+const RINGS = { dreadnought: [300, 340], stormfort: [300, 420] };
+
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 for (const role of BOSSES) {
   test(`a ${role}'s own attacks ${ROLE_STATS[role].grows === false ? 'do not grow' : 'grow'} past sector 6, in every phase, close and far`, () => {
     let lost = 0;
     for (const phase of [1, 2, 3]) {
-      for (const ring of role === 'dreadnought' ? [300, 340] : [220, 320]) { // clear of its hull, whose touch is no attack of its own
+      for (const ring of RINGS[role] ?? [220, 320]) { // clear of its hull, whose touch is no attack of its own
         const a = fight(role, phase, 6, ring), b = fight(role, phase, 19, ring);
         assert.equal(b.losses.length, a.losses.length, `phase ${phase} at ${ring}: the same hits`);
         a.losses.forEach((x, k) => {

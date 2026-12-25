@@ -27,13 +27,14 @@ const DRY = 3;                 // …with the pad at least this over any liquid
  * Its pieces and cover stand as they are.
  */
 export const TARGET_GROW = Object.freeze({ ground: 1.6, city: 2 });
+export const GROUND_SINK = 0.4; // a ground target's base sits this far into the ground, so a slope shows no gap under it
 /**
- * Its guards (flak guns, batteries, radars, mine mortars, beam towers, point defence: a site's or a district's) stand
- * this many times theirs, a little under the targets, so the targets stay the biggest things on the ground: the
- * biggest guard (a radar or a beam tower, 9.5) stays under the smallest required target (a flak gun, a battery, a
- * spitter or a convoy's truck or crawler, 7, grown by TARGET_GROW). They are placed as before (GUARD_RADIUS, and a
- * district's spacing): grown, they still stand clear of each other, the targets and the pieces. A convoy's gun rides
- * its vehicle as it is.
+ * Its guards (flak guns, pop-up guns, flak and missile batteries, radars, mine mortars, beam towers, point defence: a
+ * site's or a district's) stand this many times theirs, a little under the targets, so the targets stay the biggest
+ * things on the ground: the biggest guard (a radar, a beam tower or a flak battery, 9.5) stays under the smallest
+ * required target (a flak gun, a battery, a spitter or a convoy's truck or crawler, 7, grown by TARGET_GROW). They are
+ * placed as before (GUARD_RADIUS, and a district's spacing): grown, they still stand clear of each other, the targets
+ * and the pieces. A convoy's gun rides its vehicle as it is.
  */
 export const GUARD_GROW = Object.freeze({ ground: 1.15, city: 1.45 });
 const PER_SITE = 3;            // a site holds at most this many targets…
@@ -90,6 +91,25 @@ const LINE_CLEAR = 10;         // the props keep this far off a trench or a netw
 
 /** The sector each ground defense first stands guard at sites from. */
 export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar: 5, beamtower: 6, pointdef: 7 });
+/**
+ * The defences that stand in for another (docs/superpowers/specs/2026-12-25-new-ground-defences-design.md): from sector
+ * `from`, at `odds` of the sites with a guard of role `for`, one such guard is this in its place. Dealt in this order, so
+ * where two come up for one guard the first has it.
+ */
+export const STAND_INS = Object.freeze({
+  flakbattery: Object.freeze({ for: 'flak', from: 7, odds: 1 / 3 }),
+  popup: Object.freeze({ for: 'flak', from: 5, odds: 1 / 3 }),
+});
+/**
+ * One site's (or district's) `guards` (`[{ role }]`) with the stand-ins of `sector` in their places, at most one of each
+ * kind, from `r`, a stream of its own: how many guards there are, and where, does not change. None on living ground.
+ */
+export function standIn(guards, sector, biome, r) {
+  for (const [role, s] of Object.entries(STAND_INS)) {
+    const chosen = r.chance(s.odds), guard = guards.find((g) => g.role === s.for);
+    if (chosen && guard && sector >= s.from && !livingGround(biome)) guard.role = role;
+  }
+}
 /**
  * The creatures that stand on a biome's ground in a role's place, as targets and as guards, with that role's numbers
  * and behaviour: on an alien world a rooted spitter where a flak gun would stand, a hatching sac where a hive would.
@@ -170,7 +190,9 @@ export function planSites(terrain, seed, { roles, sector, start }) {
     const site = dealt[i % frames.length];
     if (site && site.length < PER_SITE) site.push(role);
   });
-  return frames.map((frame, i) => finish(ctx, frame, dealt[i], sector, createRng(seed).fork(`site ${i}`), createRng(seed).fork(`guards ${i}`)));
+  const sites = frames.map((frame, i) => finish(ctx, frame, dealt[i], sector, createRng(seed).fork(`site ${i}`), createRng(seed).fork(`guards ${i}`)));
+  sites.forEach((site, i) => standIn(site.guards, sector, terrain.plan.biome, createRng(seed).fork(`stand-ins ${i}`)));
+  return sites;
 }
 
 /** Up to `count` sites' frames from `r`, the biome's layouts in an order of its own turned on `turn`. */
@@ -812,10 +834,22 @@ function standWalls(site, court, corners) {
 /** `count` values from `from` to `to`, evenly spaced (just `from` for one). */
 const spaced = (from, to, count) => Array.from({ length: count }, (_, i) => (count === 1 ? from : from + ((to - from) * i) / (count - 1)));
 
+/** A bone spire's: up its spine, down the spurs that hang on its outer side, round its claws and out to its ribs. */
+function spireSpheres(at) {
+  const lean = (h) => 1.5 * (h / 40) ** 2, wide = (h) => 4 - (2.8 * h) / 40;
+  return [
+    ...spaced(2, 38.5, 17).map((h) => at(lean(h) + 0.12, h, 0, wide(h) * 0.86 + 0.4)),
+    at(-4.2, 1.2, 0.4, 2), // the lowest spur
+    ...spaced(0.5, 30, 9).slice(1).map((h) => at(lean(h) - wide(h) * 0.9 - 0.39, h, 0, wide(h) * 0.55 - 0.1)),
+    ...[0, 1, 2, 3, 4].map((i) => { const a = ((i + 0.5) / 5) * Math.PI * 2; return at(Math.sin(a) * 3.66, 1.2, -Math.cos(a) * 3.66, 1.5); }),
+    ...[6, 15, 24].flatMap((h) => [1, -1].map((side) => at(lean(h) + 0.3, h, side * wide(h) * 0.92, 1.55))),
+  ];
+}
+
 /**
  * The spheres a structure (`{ kind, x, z, yaw }`, standing at height `y`) is solid with, as [{ pos: [x, y, z],
  * radius }], fitted to the shape render/sites.js draws for it (its length along its yaw): a column of them up a
- * tank, silo, mast or spire, two rows along a wall or a bunker, one for a pod.
+ * tank, silo or mast, two rows along a wall or a bunker, two for a pod, and a spire's by its parts (spireSpheres).
  */
 export function structureSpheres({ kind, x, z, yaw }, y) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -826,10 +860,10 @@ export function structureSpheres({ kind, x, z, yaw }, y) {
   const rows = (layers) => layers.flatMap(([up, side, radius, count, half]) => spaced(-half, half, count).map((along) => at(along, up, side, radius)));
   switch (kind) {
     case 'tank': return column(() => 4.8, 6);
-    case 'pod': return [at(0, 3.5, 0, 4)];
+    case 'pod': return [at(0.25, 3.3, 0, 4), at(0, 5.5, 0, 1.75)]; // its split shell, and the sac standing out of it
     case 'mast': return spaced(1.2, 44.8, 20).map((h) => at(0, h, 0, 1.6)); // round a pole under 1 thick, its arms and beacon
     case 'silo': return column(() => 10, 24);
-    case 'spire': return column((h) => 4 - (2.8 * h) / 40, 40, (h) => 1.5 * (h / 40) ** 2);
+    case 'spire': return spireSpheres(at);
     case 'wall': return rows([[2.5, 0, 3.5, 10, 13], [7, 0, 3, 11, 13]]);
     case 'bunker': return rows([[1.5, -1.8, 3.4, 4, 6], [1.5, 1.8, 3.4, 4, 6], [4, 0, 2.4, 4, 5]]);
     default: throw new Error(`unknown structure '${kind}'`);

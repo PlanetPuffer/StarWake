@@ -14,6 +14,7 @@ import {
 import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf } from './flight.js';
 import { bodily, hullPoint } from './boss.js';
+import { warned } from './bossquarry.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
 import { AMBUSH_REACH } from './brood.js';
@@ -628,7 +629,7 @@ function keepApart(w, sim, out) {
 /**
  * The big ships' bulk, for a wingman to fly round as it does a rock: each freighter (a distress call's, a convoy's)
  * by its radius; a defend's station by its hull's reach; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
- * and each part a ship is pushed out of too (a ringfort's ring or a prism's shard by its hull, a leviathan's coil by
+ * and each part a ship is pushed out of too (a prism's shard by its hull, a leviathan's coil by
  * its radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
  */
 export function bulk(sim, w = null) {
@@ -778,13 +779,15 @@ export const createDodge = (pace = 1) => ({ lined: 0, left: 0, rest: 0, sign: 1,
 /**
  * Who has `w` in their sights: for a rival, an ace or a mate turned against you, you, with them as your target and your
  * lead on them within DODGE.cone; for a mate of yours, the first enemy hunting them (ai.js sideQuarry) within JINK_RANGE
- * with its nose within DODGE.cone of them. Else null.
+ * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned). Else null.
  */
 function linedUpBy(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= DODGE.cone ? p : null;
   for (const e of sim.enemies) {
-    if (!fair(e) || sideQuarry(e, sim) !== w) continue;
+    if (!fair(e)) continue;
+    if (warned(e, w, sim.time)) return e;
+    if (sideQuarry(e, sim) !== w) continue;
     const d = _b.copy(w.flight.position).sub(e.flight.position).length();
     if (d < JINK_RANGE && forwardOf(e.flight.quaternion, _fwd).angleTo(_b) <= DODGE.cone) return e;
   }

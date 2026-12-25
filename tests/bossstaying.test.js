@@ -87,7 +87,7 @@ test('while it is sealed its parts can still be hurt, and a guard lost then tear
 });
 
 test("all a boss's guards together (its first stage's, in a fight in stages) tear 12% of its hull off it, none of it past a mark", () => {
-  for (const role of BOSSES.filter((r) => r !== 'prism')) {
+  for (const role of BOSSES.filter((r) => r !== 'prism' && r !== 'arsenal')) { // an Arsenal's frames tear their own (arsenalwaves.test.js)
     const { sim, boss, wait, guards } = stage(role);
     assert.ok(guards.length > 0, role);
     for (const g of guards) {
@@ -161,7 +161,7 @@ test("a plain enemy of a boss's role, no boss, loses its guards' tears and chang
 });
 
 test('a boss staged into a phase (a show, a test) is not sealed there', () => {
-  const { sim, boss } = stage('ringfort');
+  const { sim, boss } = stage('leviathan');
   boss.dmg.hull = 0.5 * boss.dmg.hullMax;
   sim.updateBossPhase();
   assert.equal(boss.phase, 2);

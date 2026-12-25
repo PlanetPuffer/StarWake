@@ -1,0 +1,97 @@
+// How a ground defence's kit model (gen/shipkit/ground.js) is painted and lit: its holder's paint on poured concrete,
+// and the lights that tell what it is about to do, from the one level the view sets on it (actors.js LOOKS).
+import * as THREE from 'three';
+import { GROUND } from '../gen/shipkit/ground.js';
+import { popStance } from '../gen/shipkit/groundguns.js';
+import { SLOTS } from '../gen/shipkit/kit.js';
+import { BLOOM_PAINT } from '../gen/palettes.js';
+import { paintsOf } from './kitship.js';
+
+// A ground target's light (see ships.js `lightGround`): its own paint given off as light on every face. Each floor is
+// the linear luminance that light has where a face looks at you, the same for every paint.
+export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, flesh: 0.095 });
+/** By the kit's slot, which floor it is held to; the rest (its lights, its bores) are given none. */
+export const FLOORED = Object.freeze({ body: 'body', accent: 'accent', patch: 'patch', flesh: 'flesh', dark: 'dark', metal: 'dark', mark: 'accent', bar: 'patch' });
+const DOME_VEIN = 0x8fd4ff; // a shield generator burns its dome's pale blue, whoever holds it
+
+const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
+
+const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+/** By the kit's slot, the share of its paint in `paints` a defence gives off: whatever brings it to its floor, or to the higher one `own` gives that slot (a convoy's, palettes.js). */
+export const shares = (paints, own = {}) => SLOTS.map((slot) => (FLOORED[slot] ? (own[slot] ?? GROUND_FLOOR[FLOORED[slot]]) / Math.max(0.004, luma(paints[slot])) : 0));
+
+/** A defence's paints in `palette` (gen/palettes.js DEFENCE_PAINTS; a convoy gun in its vehicle's), by the kit's slots. */
+export function groundPaints(palette, id) {
+  const c = (hex) => new THREE.Color(hex), base = paintsOf({ patch: palette.body, ...palette });
+  // (a gun riding a vehicle is in its paint all over: no poured concrete, and nothing to grey it against the ground)
+  const body = c(palette.body), concrete = c(palette.concrete ?? palette.body);
+  const dark = c(palette.dark);
+  return {
+    ...base,
+    body, dark,
+    patch: palette.patch === undefined ? body.clone().lerp(c(palette.accent), 0.3) : c(palette.patch),
+    accent: c(palette.accent),
+    metal: c(palette.metal ?? palette.dark),
+    flesh: concrete, // the kit's flesh slot is poured concrete on a defence
+    fire: c(palette.fire ?? 0xff5c12),
+    vein: c(id === 'generator' || id === 'bowl' ? DOME_VEIN : palette.glow),
+    lamp: c(0xffdba0),
+  };
+}
+
+/** The Bloom's paints (gen/palettes.js BLOOM_PAINT), by the kit's slots. */
+export function bloomPaints() {
+  const paints = Object.fromEntries(Object.entries(BLOOM_PAINT).map(([slot, hex]) => [slot, new THREE.Color(hex)]));
+  return { ...paintsOf({ ...BLOOM_PAINT, glow: BLOOM_PAINT.lamp }), ...paints };
+}
+const RIM_SHARE = 0.35; // as a hull's own rim is taken from its palette (kitship.js)
+// The kit's vein and lamp slots give off less of their paint than a creature's drawing counts them in (kitship.js).
+export const VEIN_UNIT = 0.42, LAMP_UNIT = 0.75;
+/** A creature's lights (bloomground.js) in the kit's units. */
+const creatureLights = ({ lights }) => ({
+  charge: (l) => l,
+  fire: (l, charge, time) => lights(charge, time).fire,
+  vein: (l, charge, time) => lights(charge, time).vein / VEIN_UNIT,
+  lamp: (l, charge, time) => lights(charge, time).lamp / LAMP_UNIT,
+});
+
+/** By defence, how bright what it warns with burns (`fire`), its core or eye (`vein`) and its lamps at `level` (0 idle to 1), the warning's progress `charge` in that level, the `time` and `act`, its own motion's (ground.js GROUND). */
+const LIGHTS = {
+  battery: { charge: (l) => share(l, 0.08, 1), fire: (l, charge) => 0.55 + 2.2 * charge },
+  beamtower: { charge: (l) => share(l, 0.25, 1), fire: () => 1.9, vein: (l, charge) => 1 + 6 * charge * charge },
+  mortar: { fire: (l) => 0.1 + 2.7 * share(l, 0.12, 1) },
+  popup: { charge: (l) => l, fire: (l, charge, time, act) => { const { lid, lay } = popStance(act); return 0.6 + 2.6 * lid * (1 - lay) + 5.5 * charge; }, lamp: () => 0.75 },
+  flakbattery: { charge: (l) => l, fire: () => 3.2, vein: (l, charge, time, act) => 0.1 + act ** 1.4, lamp: () => 0.7 }, // its mouths light pair by pair, its barrels glow after
+  pointdef: { vein: (l) => 0.8 + 3 * l },
+  radar: { lamp: (l) => 0.5 + 2 * l },
+  generator: { vein: (l) => 2.4 + 3 * l },
+  bowl: { vein: (l) => 2.4 + 3 * l },
+};
+
+/** How defence `id` is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
+export function groundLook(palette, id) {
+  const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
+  return {
+    paints,
+    /** A version of it as built (kitship.js assembleKitShip): lit to be seen, its charge's plates dark. */
+    dress(v) {
+      const { uFill, uShare, uMottle, uRim } = v.hull.material.userData.u;
+      uFill.value = 0;
+      if (def.bloom) {
+        uMottle.value = 1; // what glows is a skin over something: never one flat colour
+        uRim.value.set(BLOOM_PAINT.rim).multiplyScalar(RIM_SHARE);
+      }
+      uShare.value = shares(paints, def.bloom ? undefined : palette.light);
+      v.moves.stock(0, 0);
+    },
+    /** Its charge (0 to 1) as the view sets its glow to `level`. */
+    charge: lights.charge ?? (() => 0),
+    fire: lights.fire ?? (() => 0.3),
+    vein: lights.vein ?? (() => 1.6),
+    lamp: lights.lamp ?? (() => 0.9),
+    /** How many of its charge's plates are lit at `charge` (of the beam tower's `plates`; none has any other). */
+    plates: (charge) => (def.plates ? Math.min(def.plates, Math.floor(charge * (def.plates + 0.5))) : 0),
+    rest: def.rest,
+    spins: def.spins === true,
+  };
+}

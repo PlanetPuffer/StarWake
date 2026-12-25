@@ -60,3 +60,30 @@ As above, in one PR. `src/render/batteries.js` (arcs, posing, the shader's GLSL)
 
 **Since fleet war build 6** (branch `war-spectacle`) the batteries' geometry is `src/sim/mainguns.js` and a broadside's
 shells are the sim's, one from each battery that bears, along a lane laid two seconds before: see that spec's "Built".
+
+**The turret family** (branch `ship-guns`, 2026-12-25). The drawings the owner approved are in `docs/mockups/turret-look`
+(their `draw.mjs` and `stage.js` drew them against the guns the game had then, so they are a record, not a tool to run).
+Looks only: health, damage, rates, arcs, turn speeds, aim limits, where shots leave from and hit shapes are as before.
+- **One family in code** (`src/gen/shipkit/guns.js`, nothing in it knows a hull): a light gun (gunboats, the dropship,
+  the Reaver's stolen gun, a capital's point defence), a medium one (the Carrier) and a heavy one (terrace and main
+  batteries), in a Compact, a Hegemony and (light only) a rogue outline.
+- **A capital's mesh guns** (`src/render/capitalguns.js`: main batteries, and your own capital's mounts) are built by
+  the kit with their paint baked into their corners, near and far, inside the hull's one mesh (no draw of their own; the
+  far set from 900 off, and always on Low). The turret parts are instanced, near and far (`src/render/turrets.js`); a
+  Hive-ark's spitters are drawn as before.
+- **Where the build differs from the drawings:** the light gun has square-edged blocks and fewer sides, so the raiders
+  stay inside their triangle limits; the main batteries and mesh mounts carry no panel lines or wear, their houses are
+  shorter fore and aft (0.7) to stay by their hit drums, and their aerials are left off; a main battery's trunnion is 9
+  over its foot, where its barrels' solid hinges; a mount's guns pitch where they did (0.8 of its size over its foot, so
+  they are still seen where its shots leave): its ring is deeper for it, a point defence's house squatter and a terrace
+  battery's barrels higher in its house; no
+  mount stands more than 6 high; a main battery's house reaches about 6 past its hit drum; the Meridian's gun plates are its hull's pale grey, with one more on the roof; a turret's
+  lamps burn brighter on its far version, so it is still found on its hull from attack range.
+- **Triangles** (near / far): a main battery 2692 / 984 (Meridian), 3136 / 896 (Bastion); a point-defence turret about
+  630 / 360 to 440; a terrace battery about 3000 / 900. All of one ship's guns: Meridian 27,000 / 12,000, Bastion 48,000 /
+  17,000 (the drawings: 60,000 close up on the Bastion).
+- Two of a gun's own parts are told apart as far off as its near version is drawn (900), not at twice the hull's length
+  as the hull's detail is (`tests/capitaldepth.test.js`).
+- The drawing-mistake check (`node tests/tools/modelcheck.mjs turret`) knows the six guns that stand alone, and finds
+  them clean: barrels running into their houses, and houses sitting down in their rings, are declared as meant.
+- `npm run shot -- turrets` frames each of them close and at fighting distance.

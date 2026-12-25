@@ -20,12 +20,13 @@ import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbui
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
 import { createWarshipViews, isWarship, onWarship, warshipPart } from './warshipview.js';
+import { createStormLight } from './stormlight.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
-import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
+import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { mawOf } from '../sim/boss.js';
 import { hardness } from '../sim/staying.js';
 import { forwardOf } from '../sim/flight.js';
@@ -58,12 +59,15 @@ const SEAL_FLARE = 2;   // …this many times over their sealed glow at first
 const SEAL_REACH = 0.5; // …under a flash of light sized for a ship this share of its radius
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
 const MARKED_FLAK = new Set(['carrier', 'broadside']); // whose flak shells burst inside a ring drawn for them (see ordnance.js)
+const WALL_SMOKE = 5; // a flak battery's bursts each leave a puff this big, that hangs a moment
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
 const MAW_GAPE = 0.6; // an ovarch's lower jaw drops this far (radians) as it gapes
 const HUSK_FROM = 0.35; // the Bloom's growth where a small ship died starts this share of its size, and swells to whole as it creeps
 const HUSK_ON_HULK = 1 / (HULK_FILL * HUSK_OVER); // on a hulk it starts as big as the hulk's chunk, so it shows over it from the first
 
+const SPIT_FILLS = 0.5, SPIT_WINDS = 0.6; // a spitter's sac fills over this after it spits, and slackens past this with no more
+const walks = new WeakMap(); // by crawler's mesh, where it last stood and how far it has gone
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
@@ -74,6 +78,7 @@ const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radian
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
+const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ribbons.js)
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -192,12 +197,6 @@ const LOOKS = {
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
-  ringfort(ship, mesh) { // the firing cap's lit collar runs up its barrel before its shell goes (its belt's shutters: raidertells.js)
-    ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === ship.ai.cap ? cannonGlow(ship) : 0));
-  },
-  pylon(ship, mesh, t) {
-    mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 7)); // its lamp, flickering with its beam to the core
-  },
   maelstrom(ship, mesh, t) { // its disc whirls round its core, spinning up as its pull surges, and its rings and eyes brighten (the tell)
     const ud = mesh.userData, surge = surgeShare(ship.well);
     ud.disc ??= { angle: 0, t };
@@ -265,19 +264,27 @@ const LOOKS = {
     mesh.userData.setGlow(0.15 + 0.15 * Math.sin(t * 2.2)); // the core's slow pulse
   },
   hive(ship, mesh, t) {
-    mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 1.4) + 0.5 * Math.max(0, 1 - ship.ai.timer / HIVE_TELL)); // breathing, swelling before a spore
+    mesh.userData.setGlow(Math.max(0, 1 - ship.ai.timer / HIVE_TELL)); // it swells and lights before a spore (its breathing is its model's own)
   },
   eggsac(ship, mesh, t) { LOOKS.hive(ship, mesh, t); }, // a hatching sac breathes and swells as a hive does
+  crawler(ship, mesh) { // its legs step it over the ground it covers
+    const at = mesh.position, gone = walks.get(mesh) ?? { last: at.clone(), far: 0 };
+    gone.far += gone.last.distanceTo(at);
+    gone.last.copy(at);
+    walks.set(mesh, gone);
+    mesh.userData.setWalk(gone.far);
+  },
   bay: heave, // a Hive-ark's sacs and bladders (a navy's bays and engines are still)
   engine: heave,
   burner(ship, mesh, t) {
     mesh.userData.setGlow(0.7 + 0.3 * Math.sin(t * 17 + ship.id)); // its pilot lights gutter
   },
-  spitter(ship, mesh, t) {
-    mesh.userData.setGlow(0.25 + 0.15 * Math.sin(t * 1.9)); // its gullet and eyes throb (its mount's kick jerks the gullet as it spits)
+  spitter(ship, mesh, t, now) {
+    const since = now - ship.pivots[0].fired; // its jaws gape and its sac fills after each gob, for the next
+    mesh.userData.setGlow(since < SPIT_WINDS ? Math.min(1, since / SPIT_FILLS) : 0);
   },
   battery(ship, mesh) {
-    mesh.userData.setGlow(0.08 + 0.92 * Math.max(0, 1 - ship.ai.timer / SALVO_TELL)); // its rails light before a salvo
+    mesh.userData.setGlow(0.08 + 0.92 * Math.max(0, 1 - ship.ai.timer / SALVO_TELL)); // its lids open and light before a salvo
   },
   mortar(ship, mesh) {
     mesh.userData.setGlow(0.12 + 0.88 * Math.min(1, ship.ai.flash * 4)); // its mouth flashes as a mine leaves it
@@ -286,12 +293,20 @@ const LOOKS = {
     const { mode, charge } = ship.ai;
     mesh.userData.setGlow(mode === 'fire' ? 1 : mode === 'aim' ? 0.25 + 0.75 * charge : 0.1); // its lens gathers as it aims
   },
+  popup(ship, mesh) {
+    mesh.userData.setAct(ship.ai.up); // its lids, its column and its barrel
+    mesh.userData.setGlow(ship.ai.charge);
+  },
+  flakbattery(ship, mesh) {
+    mesh.userData.setAct(ship.ai.cool); // its breeches open and its barrels glow till it is cold
+    mesh.userData.setGlow(ship.ai.charge); // its mouths light pair by pair
+  },
   pointdef(ship, mesh) {
     const { track, timer } = ship.ai;
     mesh.userData.setGlow(timer > 0 ? 0.9 : track ? 0.45 : 0.15); // its eye wakes as it turns and flares as it fires
   },
   radar(ship, mesh, t) {
-    mesh.userData.setTurn(t * DISH_TURN); // the dish turns on its mast; the plinth stands
+    mesh.userData.setTurn(t * DISH_TURN); // the dish turns on its mast; the cabin stands
     mesh.userData.setGlow(0.2 + 0.1 * Math.sin(t * 3));
   },
   relay(ship, mesh, t) {
@@ -378,6 +393,7 @@ export function createActors(sim, root) {
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
+  const stormlight = createStormLight(group); // what a Storm Fort throws
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
@@ -705,6 +721,7 @@ export function createActors(sim, root) {
         const entry = ev.wreck ? ships.get(ev.id) : null;
         if (ev.wreck?.fall) { // a warship: its blasts come as it falls
           if (entry) warships.fell(ev.id, ev.wreck.fall);
+          if (ev.role === 'arsenal') ordnance.laneOff();
           break;
         }
         if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
@@ -715,7 +732,7 @@ export function createActors(sim, root) {
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        const size = entry?.whole ? Math.min(ev.size, FITTING_BLAST) : ev.size;
+        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.size;
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         break;
@@ -723,6 +740,7 @@ export function createActors(sim, root) {
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
         if (entry) entry.own.struck = sim.time;
+        if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
         else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
@@ -743,15 +761,23 @@ export function createActors(sim, root) {
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
-      case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
+      case 'ordnanceHit': effects.explosion(ev.pos, ev.salvo ? 0.25 : 0.8); break;
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
         else effects.breachHit(ev.pos);
         break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
+      case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
+      case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
       case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
+      case 'flakWall': {
+        const gun = sim.enemies.find((e) => e.id === ev.id), wall = gun?.ai.laid;
+        const off = () => !wall.fired && (!gun.alive || gun.id !== ev.id || gun.ai.laid !== wall); // it died, or lost its shot, before it fired
+        if (wall) for (const mark of wall.marks) ordnance.wallMark(mark, ev.radius, ev.life, off);
+        break;
+      }
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
@@ -763,7 +789,10 @@ export function createActors(sim, root) {
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
-        else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
+        else if (ev.wall) { // (its gun may have been destroyed since it fired)
+          ordnance.markedBurst(ev.pos, ev.radius, true);
+          effects.smoke(ev.pos, WALL_SMOKE);
+        } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
         else ordnance.burst(ev.pos, ev.radius);
         break;
       case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
@@ -862,7 +891,7 @@ export function createActors(sim, root) {
       const events = sim.drainEvents();
       for (const ev of events) handle(ev, quality);
       events.unshift(...read.splice(0));
-      sites?.sync();
+      sites?.sync(time);
 
       const stepDt = sim.time - stepFrom;
       thrusters.begin(); // the player's ship is the first: its jets always find room
@@ -875,7 +904,7 @@ export function createActors(sim, root) {
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
-        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
+        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
@@ -892,6 +921,7 @@ export function createActors(sim, root) {
       fins.update(ships.values());
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil);
+      stormlight.sync(sim, time, (1 - alpha) * stepDt, poseOf);
 
       const player = sim.player;
       const p = ships.get(player.id);
@@ -955,8 +985,10 @@ export function createActors(sim, root) {
     draw(dt, camera, heightPx) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
+      stormlight.draw(camera, heightPx);
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
+      turrets.lod(camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
@@ -1001,6 +1033,7 @@ export function createActors(sim, root) {
       thrusters.dispose();
       wreckage.dispose();
       warships.dispose();
+      stormlight.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {

@@ -18,6 +18,7 @@ import { phaseOf } from '../sim/boss.js';
 import { litCount } from '../sim/charge.js';
 import { restOf } from '../sim/pivots.js';
 import { isKitPlan } from './kitbuild.js';
+import { GROUND_FLOOR } from './groundlook.js';
 import { buildPlayerShip } from './playership.js';
 import { partGeometries } from './partgeometry.js';
 import { GLOW_BOOST, HARD_GLOW, SEAL_GLOW } from './tells.js';
@@ -88,10 +89,7 @@ function rimPatch(shader) {
 void main() {`);
 }
 
-// A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
-// luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
-// same for every paint, so a navy and a plum are lifted as far as an ivory.
-export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, flesh: 0.095 });
+export { GROUND_FLOOR };
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
 
@@ -348,7 +346,6 @@ export const flameMaterial = (color) => new THREE.MeshBasicMaterial({
  * draws its rock parts like the field's rocks of that kind.
  */
 export function materialsFor(palette) {
-  const lamps = GLOW_BOOST * (palette.lamps ?? 1); // a convoy's lamps burn low, so they do not wash its paint out
   const painted = (color) => paintedMaterial(palette.finish, color, palette.rim);
   const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
@@ -359,7 +356,7 @@ export function materialsFor(palette) {
     chitin: painted(palette.horn ?? palette.accent), // a creature's hard parts: an ovarch's carapace, jaws and eggs
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
-    glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(lamps)),
+    glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST)),
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     membrane: membraneMaterial(palette.membrane ?? palette.body, palette.rim), // an ovarch's see-through skin
@@ -384,6 +381,30 @@ const CREATURE_VEIN = 0.95; // …and its veins, of their colour
  */
 const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.role) && !plan.parts.some((p) => p.material === 'flesh');
 
+/** Puts a beacon of colour `lit` over `top` (the drawn top of `ship`, a ship of `radius`), driven by `userData.setBeacon`: its slow pulse (see beaconPulse), brightness and size. */
+function wearBeacon(ship, lit, top, radius) {
+  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture(), color: new THREE.Color(lit).multiplyScalar(BEACON_GLOW),
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // seen through the haze, far off
+  }));
+  beacon.name = 'beacon';
+  beacon.position.set(0, top + radius * BEACON_LIFT, 0);
+  beacon.scale.setScalar(radius * BEACON_SIZE);
+  ship.add(beacon);
+  const { dispose } = ship.userData;
+  Object.assign(ship.userData, {
+    setBeacon(time) {
+      const k = beaconPulse(time);
+      beacon.material.opacity = k;
+      beacon.scale.setScalar(radius * BEACON_SIZE * (0.85 + 0.15 * k));
+    },
+    dispose() {
+      dispose();
+      beacon.material.dispose();
+    },
+  });
+}
+
 /**
  * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle, `mirrored` or not; `far`: it may be small on
  * screen; `builder`: who built a raider whose plan does not say, a dropship's; `host`: the role of the boss that carries it; `seed`: whose wounds it has; an `elite` (or ace) wears wingtip strobes
@@ -391,10 +412,13 @@ const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
 export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored, host, seed } = {}) {
-  if (isKitPlan(plan, host)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder, mirrored, host, seed }); // yours, a wingman's, a rival's, a raider's or a boss's
+  if (isKitPlan(plan, host)) { // yours, a wingman's, a rival's, a raider's, a boss's or a ground defence
+    const ship = buildPlayerShip(plan, palette, { elite, strobe, far: far && !ground, builder, mirrored, host, seed }); // (a defence is built at once: a site is stood whole)
+    if (lit) wearBeacon(ship, lit, ship.userData.top, plan.radius);
+    return ship;
+  }
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
-  const lamps = GLOW_BOOST * (palette.lamps ?? 1);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
   const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
@@ -429,7 +453,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   if (animal(plan, own)) { // one mesh in place of the plan's parts, built at radius 1
     beast = materials.creature = creatureMaterial({
       color: palette.body, kind: plan.role, self: own ? OWN_SELF : CREATURE_SELF,
-      eye: new THREE.Color(palette.glow).multiplyScalar(lamps * CREATURE_EYE / GLOW_BOOST),
+      eye: new THREE.Color(palette.glow).multiplyScalar(CREATURE_EYE),
       // A skimmer's and a mimic's veins are the Bloom's aqua; the others' markings their own light (a tell).
       vein: new THREE.Color(plan.role === 'skimmer' || plan.role === 'mimic' ? VEIN_COLOR : palette.glow).multiplyScalar(CREATURE_VEIN),
       rim: new THREE.Color(palette.rim ?? 0).multiplyScalar(RIM_STRENGTH * (own ? OWN_RIM : 1)),
@@ -483,17 +507,6 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     return { sprite, flame, size: flameBase(plan.radius, e[3]) };
   });
 
-  let beacon = null;
-  if (lit !== null) {
-    beacon = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(lit).multiplyScalar(BEACON_GLOW),
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // seen through the haze, far off
-    }));
-    beacon.name = 'beacon';
-    beacon.position.set(0, new THREE.Box3().setFromObject(group).max.y + plan.radius * BEACON_LIFT, 0); // over its drawn top
-    beacon.scale.setScalar(plan.radius * BEACON_SIZE);
-    group.add(beacon);
-  }
   const rims = Object.values(materials).filter((m) => m.userData.brace);
   const brace = new THREE.Color(0, 0, 0); // one for the whole hull
   for (const m of rims) m.userData.brace.value = brace;
@@ -516,7 +529,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     },
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
-      materials.glow.color.setHex(palette.glow).multiplyScalar(lamps * (base + level * 2.4));
+      materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (base + level * 2.4));
     },
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {
@@ -537,12 +550,12 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
         skin.emissive.copy(skin.userData.rest).lerp(_acid.copy(ACID).multiplyScalar(0.3), burst);
       }
       sac.scale.setScalar(1 + SAC_SWELL * level + BURST_SWELL * burst);
-      materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (SAC_GLOW + level * 2.2)).lerp(_acid.copy(ACID).multiplyScalar(0.8), burst);
+      materials.sac?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (SAC_GLOW + level * 2.2)).lerp(_acid.copy(ACID).multiplyScalar(0.8), burst);
       materials.membrane.emissiveIntensity = SKIN_GLOW + level * 1.4;
     },
     /** Light the veins gland `k` of an ovarch feeds at `level` (0: the gland gone, dark). */
     setFeed(k, level, burst = 0) {
-      feeds[k]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.03 + level * FEED_GLOW)).lerp(_acid.copy(ACID).multiplyScalar(level > 0 ? 0.6 : 0), burst);
+      feeds[k]?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.03 + level * FEED_GLOW)).lerp(_acid.copy(ACID).multiplyScalar(level > 0 ? 0.6 : 0), burst);
     },
     /** Sway its tendrils as they stand at `time` (s). */
     setSway(time) {
@@ -568,13 +581,8 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     setBrace(level, sealed = false, flash = 1) {
       brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
-    /** Its beacon at `time` (s), if it wears one: its slow pulse (see beaconPulse), brightness and size. */
-    setBeacon(time) {
-      if (!beacon) return;
-      const k = beaconPulse(time);
-      beacon.material.opacity = k;
-      beacon.scale.setScalar(plan.radius * BEACON_SIZE * (0.85 + 0.15 * k));
-    },
+    /** (A ship that wears a beacon is given its own by wearBeacon.) */
+    setBeacon() {},
     /** Draw the hull at `opacity` (1: solid, as built). Below 1 it is see-through and the engines are dark. */
     setCloak(opacity) {
       const see = opacity < 1;
@@ -597,10 +605,10 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
         flame.geometry.dispose();
         flame.material.dispose();
       }
-      beacon?.material.dispose();
     },
   };
   if (beast) Object.assign(group.userData, animalHandle(beast, plan.role, { own, rim: palette.rim ?? 0, group }));
   group.userData.setEngines(IDLE_FLAME);
+  if (lit !== null) wearBeacon(group, lit, new THREE.Box3().setFromObject(group).max.y, plan.radius); // over its drawn top
   return group;
 }

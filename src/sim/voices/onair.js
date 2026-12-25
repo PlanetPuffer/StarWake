@@ -7,7 +7,7 @@
 // stream, so it changes nothing of the fight.
 import { backgroundOf } from './background.js';
 import { aboutRival, asking, rankKnown } from './facts.js';
-import { EXCHANGES, HAIL_TIME, RANK_HAILS, RANK_LINES, RIVAL_CALLS } from './rivals.js';
+import { EXCHANGES, RANK_HAILS, RANK_LINES, RIVAL_CALLS } from './rivals.js';
 import { nameOf } from '../radio.js';
 import { ago, deedWith } from '../memory.js';
 import { ACE_FLYING } from '../pilots.js';
@@ -69,7 +69,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
   /** The oath rival `s` still flies under: over once whoever it is to is out, however long their hail has waited. */
   const oathOf = (s) => s.ship?.pilot?.sworn ?? null;
   /** What a `callout` of speaker `s` carries beside the line. */
-  const marks = (s) => ({ side: s.pilot.side, foe: true, rival: s.rival, ...(s.nemesis ? { title: s.nemesis.title } : {}), ...(oathOf(s) ? { sworn: oathOf(s).name } : {}) });
+  const marks = (s) => ({ side: s.pilot.side, foe: true, rival: s.rival });
   /** Speaker `s` calls `what`, the facts `facts` holding; `more` for the radio, `event` for the HUD. The line, or null. */
   function say(s, what, facts = new Set(), more = {}, event = {}) {
     const line = sim.radio.say({ what, from: [s], is: (f) => facts.has(f), ...more }, sim.time);
@@ -198,15 +198,15 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
   }
 
   /** The turns of exchange `talk` still to come, each said in its time while its speaker is there; `first` waits longer. */
-  function follow(turns, talk, first) {
+  function follow(turns, talk) {
     const [turn, ...rest] = turns;
     if (!turn) return;
-    later(Math.max(turn.after, first), 1, () => {
+    later(turn.after, 1, () => {
       const by = turn.by, theirs = speakers.has(by.ship?.id);
       if (!(theirs ? here(by) : by.alive && by.pilot)) return true;
       const said = sim.radio.turn?.(turn, sim.time);
       if (said) emit({ type: 'callout', ...said, ...(theirs ? marks(by) : {}), talk: { id: talk, last: rest.length === 0 } });
-      follow(rest, talk, 0);
+      follow(rest, talk);
       return true;
     });
   }
@@ -217,7 +217,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     return rankKnown(sim) && said.length < RANK_HAILS && !said.includes(sector());
   };
 
-  /** `what`, or an exchange in its place: whether something was said. `history` takes the centre, the first in a sector. */
+  /** `what`, or an exchange in its place: whether something was said. `history` hails, the first in a sector. */
   function open(s, what, facts, sets, counts, names, history) {
     const talks = talksFor(what, s, sets, counts);
     const hail = history && notes().hailedIn !== sector();
@@ -225,15 +225,15 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     const line = sim.radio.say({ what, from: [s], is: (f) => facts.has(f), names: spelled(names), who: names.who ?? null, counts, talks }, sim.time);
     if (!line) return false;
     const { turns, ...said } = line;
-    const theirs = line.id === s.pilot.id, card = hail && theirs;
+    const theirs = line.id === s.pilot.id, hailing = hail && theirs;
     if (RANK_LINES.has(line.text)) (notes().rankedIn ??= []).push(sector());
     emit({
-      type: 'callout', ...said, ...(theirs ? marks(s) : {}), ...(turns ? { talk: { id, last: false } } : {}), ...(card ? { hail: true } : {}),
+      type: 'callout', ...said, ...(theirs ? marks(s) : {}), ...(turns ? { talk: { id, last: false } } : {}), ...(hailing ? { hail: true } : {}),
     });
-    if (card) notes().hailedIn = sector();
+    if (hailing) notes().hailedIn = sector();
     if (turns) {
       notes().exchangedIn = sector();
-      follow(turns, id, card ? HAIL_TIME + 0.1 : 0);
+      follow(turns, id);
     }
     return { exchange: Boolean(turns) };
   }

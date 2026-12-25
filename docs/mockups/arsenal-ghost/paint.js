@@ -92,7 +92,7 @@ uniform vec4 uKeep;
 float torn(vec3 at) { float r = (noise3(at * 0.09) - 0.5) * 26.0 + (floor(noise3(at * vec3(0.3, 0.3, 0.05)) * 5.0) - 2.0) * 3.4; return min(at.z + r - uKeep.x, uKeep.y - at.z - r); }`;
 const FRAGMENT = `
 uniform float uFill, uFire, uLamp, uWindow, uTime, uDead; uniform vec3 uRim; uniform vec4 uWound[${WOUNDS}];
-uniform vec4 uVeil, uBare[${BARE}]; // the veil: how far aft it has come (z), how it stands (0 none, 1 whole), how near you are; what stays bare of it (x, z, radius)
+uniform vec4 uVeil, uBare[${BARE}]; // the veil: how far aft it has come (z), how it stands (0 none, 1 whole), how near you are, how much of its last glimmer is put out; what stays bare of it (x, z, radius)
 varying vec4 vFinish; varying vec3 vEdge, vAt; varying float vLit, vGlow, vHot;${NOISE}
 void main() {
   float tear = torn(vAt);
@@ -156,7 +156,7 @@ function patch(shader) {
       if (uVeil.y > 0.0) { // under the veil: only its edges, a little of the star sliding over it, and the closer you are the more of it
         float rim = pow(max(0.0, 1.0 - facing), 3.0), glint = smoothstep(0.72, 0.8, noise3(vAt * vec3(0.06, 0.06, 0.02) + vec3(0.0, 0.0, uTime * 0.5)));
         vec3 shade = vec3(0.50, 0.58, 0.72) * (rim * (0.26 + 0.5 * uVeil.z) + 0.035 * glint + 0.03 * uVeil.z) + vec3(0.5, 0.56, 0.85) * 0.3 * seam;
-        float thin = clamp(0.05 + 0.42 * rim + 0.25 * uVeil.z, 0.0, 0.6);
+        float thin = clamp(0.05 + 0.42 * rim + 0.25 * uVeil.z, 0.0, 0.6) * (1.0 - uVeil.w);
         outgoingLight = mix(outgoingLight + vec3(0.5, 0.56, 0.85) * 0.22 * seam, shade / max(thin, 0.05), veil);
         diffuseColor.a = mix(1.0, thin, veil);
       }

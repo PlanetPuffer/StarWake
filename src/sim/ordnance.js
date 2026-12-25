@@ -3,7 +3,7 @@
 // allocated per shot or per step. The pool only moves them (homing, a mine's chase, drag, arming, burning out); the
 // world does fusing and damage.
 import { Vector3 } from 'three';
-import { leadTarget, targetable } from './ai.js';
+import { leadTarget, markable, targetable } from './ai.js';
 import { pursue } from './minehunt.js';
 import { turnToward } from './steer.js';
 
@@ -29,6 +29,9 @@ export function createOrdnance(max = 160) {
   const slots = Array.from({ length: max }, (_, index) => ({
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
+    ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
+    torpedo: false, // an Arsenal's: shot down beside it, it hurts it
+    ball: false, // a Storm Fort's ball of lightning: a missile in all but its look (render/stormlight.js)
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
@@ -36,19 +39,25 @@ export function createOrdnance(max = 160) {
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (most dropped mines)
     dropped: false, // a mine dropped behind a ship, not lobbed: they share a limit (see the world's roomForMine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
+    through: null, // a blade's: the wingmen it has been through
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
-    drag: MINE_DRAG, size: 1, // a mine's: the share of its speed it keeps a second, and how big it is (a ringfort's is bigger)
-    reach: 0, accel: 0, chase: 0, // …and what it hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
+    size: 1, // how big it is drawn, and how near a shot must pass to break it (a Dreadnought's flak shell is bigger)
+    reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
+    wall: false,  // one of a flak battery's ten, its burst drawn fainter
+    quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
     puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
 
+  /** What a missile can still follow: what may be targeted, and a frame of launch doors that has shut, to strike its lid. */
+  const followable = (t) => targetable(t) || (t.mount?.kind === 'frame' && markable(t));
+
   /** A missile whose target is still the same live ship, not hiding, turns toward its intercept point by at most turnRate·dt. */
   function home(s, dt) {
     const t = s.target;
     if (!t) return;
-    if (!targetable(t) || t.id !== s.targetId) {
+    if (!followable(t) || t.id !== s.targetId) {
       s.target = null; // lost for good: a recycled, dead or hidden ship is never chased
       return;
     }
@@ -94,6 +103,9 @@ export function createOrdnance(max = 160) {
       s.pos.copy(spec.pos);
       s.prev.copy(spec.pos);
       s.vel.copy(spec.vel);
+      s.ribbon = spec.ribbon ?? false;
+      s.torpedo = spec.torpedo ?? false;
+      s.ball = spec.ball ?? false;
       s.damage = spec.damage ?? 0;
       s.blast = spec.blast ?? 0;
       s.fuse = spec.fuse ?? 0;
@@ -112,12 +124,14 @@ export function createOrdnance(max = 160) {
       s.source = spec.source ?? -1;
       s.dropped = spec.dropped ?? false;
       s.side = spec.side ?? null;
+      s.through = spec.through ?? null;
       s.out = spec.out ?? 0;
       s.curve = spec.curve ?? 0;
       s.axis.copy(spec.axis ?? Z0);
       s.linger = spec.linger ?? 0;
+      s.wall = spec.wall ?? false;
+      s.quiet = spec.quiet ?? false;
       s.puff = spec.puff ?? 0;
-      s.drag = spec.drag ?? MINE_DRAG;
       s.size = spec.size ?? 1;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
@@ -132,6 +146,21 @@ export function createOrdnance(max = 160) {
       free.push(s);
       api.activeCount--;
     },
+    /** Told of each missile shot down, and whether another's blast set it off (the world's). */
+    onDown: null,
+    /**
+     * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
+     * it goes, and they theirs (a missile has no other use for a blast).
+     */
+    shootDown(s, chained = false) {
+      api.kill(s);
+      api.onDown?.(s, chained);
+      if (s.kind !== 'missile' || !(s.blast > 0)) return;
+      for (const o of slots) {
+        if (!o.active || o.kind !== 'missile' || o.source !== s.source || o.pos.distanceTo(s.pos) > s.blast) continue;
+        api.shootDown(o, true);
+      }
+    },
     /** Move everything one step. `onExpire(slot)` runs for each one whose life runs out, before its slot is freed. */
     step(dt, onExpire) {
       for (const s of slots) {
@@ -145,7 +174,7 @@ export function createOrdnance(max = 160) {
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'blade') steerBlade(s, dt);
         else if (s.kind === 'mine' && s.target) pursue(s, dt);
-        else if (s.kind === 'mine' || s.kind === 'egg') s.vel.multiplyScalar(s.drag ** dt);
+        else if (s.kind === 'mine' || s.kind === 'egg') s.vel.multiplyScalar(MINE_DRAG ** dt);
         const arming = s.arm > 0;
         s.arm = Math.max(0, s.arm - dt);
         s.justArmed = arming && s.arm === 0; // true for the one step it arms on

@@ -15,28 +15,27 @@ const HIT_SCALE = 0.9; // bolts hit inside 90% of a ship's bounding radius (worl
 const LOOKS = Array.from({ length: 40 }, (_, i) => i + 1);
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 
-/** `role`'s host at look `look` in space, at the origin, with every part seated on it as the sim pins them, its rings (a ringfort's) turned `spin` their ways. */
-function seated(role, look, spin = 0) {
+/** `role`'s host at look `look` in space, at the origin, with every part seated on it as the sim pins them. */
+function seated(role, look) {
   const plan = CAPITAL_PLANS[role] ?? planShip(createRng(look), role);
   const host = { plan, hull: hullOf(plan), radius: plan.radius, flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } };
   const ships = [];
   for (const p of bossParts(plan, look)) {
     const ship = { role: p.role, plan: p.plan, radius: p.plan.radius, hull: hullOf(p.plan), flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } };
     ship.mount = createMount(host, mountOn(p.mount, ships));
-    ship.mount.spin += ship.mount.turn * spin;
     pin(ship);
     ships.push(ship);
   }
   return { host, ships };
 }
 
-const HOSTS = [...Object.keys(CAPITAL_PLANS), 'carrier', 'dreadnought', 'arsenal', 'ringfort', 'maelstrom'];
-const SMALL = new Set(['pdturret', 'terracegun', 'bay', 'engine', 'emitter', 'firenode', 'coolant', 'turret', 'broadside', 'hangar', 'vent', 'pylon', 'clamp', 'hatch', 'rockets']);
+const HOSTS = [...Object.keys(CAPITAL_PLANS), 'carrier', 'dreadnought', 'arsenal', 'maelstrom'];
+const SMALL = new Set(['pdturret', 'terracegun', 'bay', 'engine', 'emitter', 'firenode', 'coolant', 'turret', 'broadside', 'hangar', 'vent', 'clamp', 'hatch', 'rockets']);
 
 for (const role of HOSTS) {
   test(`${role}: no part's hit sphere reaches another's`, () => {
-    for (const look of LOOKS) for (const spin of role === 'ringfort' ? [0, 0.4, 0.8, 1.2, 1.6, 2, 2.4, 2.8] : [0]) {
-      const parts = seated(role, look, spin).ships.filter((p) => SMALL.has(p.role));
+    for (const look of LOOKS) {
+      const parts = seated(role, look).ships.filter((p) => SMALL.has(p.role));
       assert.ok(parts.length > 4);
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
         const gap = a.flight.position.distanceTo(b.flight.position) - HIT_SCALE * (a.radius + b.radius);
@@ -46,35 +45,23 @@ for (const role of HOSTS) {
   });
 }
 
-test("a ringfort's pylons stand clear of its rings all the way round their turn", () => {
-  for (const look of LOOKS) for (let k = 0; k < 48; k++) {
-    const { ships } = seated('ringfort', look, (k * Math.PI) / 24), rings = ships.filter((s) => s.role === 'ring');
-    assert.equal(rings.length, 2);
-    for (const p of ships.filter((s) => s.role === 'pylon')) for (const r of rings) {
-      const gap = hullGap(r, p.flight.position) - HIT_SCALE * p.radius;
-      assert.ok(gap > 0, `look ${look}: a pylon ${(-gap).toFixed(2)} into a ring`);
-    }
-  }
-});
-
 /** Every muzzle of `ship`'s guns in the world, its mount turned `yaw` and tilted `pitch` from rest. */
 function muzzles(ship, yaw, pitch) {
   const m = ship.plan.pivots[0], at = new Vector3(...m.at), turn = new Quaternion().setFromAxisAngle(Y, yaw).multiply(new Quaternion().setFromAxisAngle(X, pitch));
   return ship.plan.guns.map((g) => new Vector3(...g).sub(at).applyQuaternion(turn).add(at).applyQuaternion(ship.flight.quaternion).add(ship.flight.position));
 }
 
-for (const role of ['meridian', 'bastion', 'carrier', 'dreadnought', 'ringfort', 'maelstrom']) {
+for (const role of ['meridian', 'bastion', 'carrier', 'dreadnought', 'maelstrom']) {
   test(`${role}: its turrets stand on it, their muzzles clear of it whichever way they turn, over all they fire at`, () => {
     for (const look of LOOKS) {
       const { host, ships } = seated(role, look);
       for (const p of ships.filter((s) => ['pdturret', 'terracegun', 'turret'].includes(s.role))) {
-        const on = p.mount.on ?? host; // the hull, or the ring it rides
         for (let k = 0; k < 12; k++) for (const pitch of [Math.asin(p.mount.cone), 0.7, 1.2]) for (const at of muzzles(p, (k * Math.PI) / 6, pitch)) {
-          const gap = hullGap(on, at);
+          const gap = hullGap(host, at);
           assert.ok(gap > 0, `look ${look}: a ${p.role}'s muzzle ${gap.toFixed(2)} in the hull`);
         }
-        assert.ok(hullGap(on, p.flight.position) > 0, `look ${look}: a ${p.role} sunk in the hull`);
-        const foot = hullGap(on, p.mount.offset.clone().applyQuaternion(on.flight.quaternion).add(on.flight.position)); // the middle of its base
+        assert.ok(hullGap(host, p.flight.position) > 0, `look ${look}: a ${p.role} sunk in the hull`);
+        const foot = hullGap(host, p.mount.offset.clone().applyQuaternion(host.flight.quaternion).add(host.flight.position)); // the middle of its base
         assert.ok(Math.abs(foot) < 0.5 * p.radius, `look ${look}: a ${p.role} stands ${foot.toFixed(1)} off its mount`);
       }
     }

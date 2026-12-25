@@ -34,8 +34,8 @@ function shielder(k, side) {
     k.box([0.6, 0.12, 0.9], [0, 0.4, 0.2], { both: false, paint: 'accent' });
     for (const [x, y] of [[1, 1], [1, -1]]) k.rod([0.3 * x, 0.25 * y, 0.15], [1.12 * x, 1.12 * y, 0.15], 0.1, { paint: 'dark', both: true, seg: 6 });
     k.move([0, 0, 0.1], (s) => ({ slide: [0, 0, -0.18 * s.act] }), () => { // a square frame, a lit bar inside each side
-      k.box([0.34, 2.0, 0.5], [1.36, 0, 0.1], { cut: 0.08 });
-      for (const y of [1.36, -1.36]) k.box([2.0, 0.34, 0.5], [0, y, 0.1], { both: false, cut: 0.08 });
+      k.box([0.34, 2.2, 0.5], [1.36, 0, 0.1], { cut: 0.08 });
+      for (const y of [1.36, -1.36]) k.box([2.2, 0.34, 0.5], [0, y, 0.1], { both: false, cut: 0.08 });
       for (const y of [1.3, -1.3]) k.box([0.5, 0.5, 0.62], [1.3, y, 0.1], { paint: 'accent', cut: 0.12 });
       k.box([0.08, 1.5, 0.16], [1.16, 0, -0.1], { paint: 'lamp', cut: 0 });
       for (const y of [1.16, -1.16]) k.box([1.5, 0.08, 0.16], [0, y, -0.1], { both: false, paint: 'lamp', cut: 0 });
@@ -180,7 +180,7 @@ function buzzsaw(k, side, { alt: edge }) {
     k.box([0.6, 0.1, 0.06], [0, 0.18, -0.1], { both: false, paint: 'lamp', cut: 0 });
     const mount = () => {
       k.box([0.5, 0.2, 2.4], [0, 0.42, -1.0], { both: false, paint: 'body', nose: [0.8, 0.8] });
-      k.move([1.0, 0, 0], (s) => ({ slide: [edge ? 0 : 0.12 * s.act, 0, 0.5 * s.act] }), () => { k.box([0.36, 0.6, 2.3], [1.86, 0.1, -1.1], { cut: 0.08, nose: [0.7, 0.6] }); k.box([0.42, 0.66, 0.2], [1.86, 0.1, -0.5], { paint: 'accent', cut: 0.06 }); k.box([1.0, 0.4, 0.5], [1.35, 0.1, 0.05], { paint: 'dark', cut: 0.06 }); }, { far: true });
+      k.move([1.0, 0, 0], (s) => ({ slide: [edge ? 0 : 0.12 * s.act, 0, 0.5 * s.act] }), () => { k.box([0.36, 0.6, 2.3], [1.86, 0.1, -1.1], { cut: 0.08, nose: [0.7, 0.6] }); k.box([0.42, 0.66, 0.2], [1.86, 0.1, -0.5], { paint: 'accent', cut: 0.06 }); k.box([edge ? 1.7 : 1.0, 0.4, 0.5], [edge ? 1.0 : 1.35, 0.1, 0.05], { paint: 'dark', cut: 0.06 }); }, { far: true });
     };
     if (edge) k.turned(flatToEdge, mount); else mount();
     engine(k, [0.45, 0, 2.8], 0.4, 0.28, 1.8, { ring: 'square', long: 1.2 });

@@ -578,7 +578,7 @@ export function lampList(plan, hull, markers, quality) {
   const high = quality === 'high', c = plan.colors, out = [];
   const add = (pos, kind, color, size, phase = 0, bay = -1) => out.push({ pos, kind, color, size, phase, bay });
   for (const m of markers) add(m, LAMP.marker, c.marker, 2.4);
-  pointMounts(plan).forEach((m, i) => add(m.pos.clone().addScaledVector(m.up, 1.22 * m.height + BEACON_OVER).toArray(), LAMP.beacon, BEACON.color, BEACON.size, scatter(i + 7)));
+  pointMounts(plan).forEach((m, i) => add(m.pos.clone().addScaledVector(m.up, m.top + BEACON_OVER).toArray(), LAMP.beacon, BEACON.color, BEACON.size, scatter(i + 7)));
   const prow = plan.solids.find((s) => s.part === 'prow');
   const engine = plan.solids.find((s) => s.part === 'engine');
   const bow = prow ? [[0, 0, hull.min.z - 1.5]] : plan.solids.filter((s) => s.part === 'prong').map((s) => [s.center[0], s.center[1] + s.half[1] + 1.5, s.center[2] - s.half[2] + 2]);

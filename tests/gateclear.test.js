@@ -142,7 +142,7 @@ function toBoss(sim) {
 
 test("a boss killed as you face it: the gate opens clear of its wreck's hulks and they never drift into it", () => {
   let hulked = 0;
-  for (const boss of ['carrier', 'dreadnought', 'ringfort', 'prism', 'ironmaw', 'ovarch']) {
+  for (const boss of ['carrier', 'dreadnought', 'stormfort', 'prism', 'ironmaw', 'ovarch']) {
     for (const seed of [1, 2]) {
       const sim = createSim({ seed, environment: 'belt', sector: { number: 1, boss } });
       sim.invincible = true;

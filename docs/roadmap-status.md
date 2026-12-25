@@ -204,7 +204,7 @@ What each spec has on main, and what it still has to build. Spec names are witho
 | `cruisers` | plans and looks #406; in the fleet battle #421 | | `NEXT`, map mark, comms, pay and sounds; the Trawler; later, a rival's boss-less last wave |
 | `warship-bosses` | design #392 | guards by stage, open #408 (held until the Dreadnought's attacks are in); the Dreadnought's hull and fight (`dreadnought-hull`) | the Carrier's hull and fight; breaking; from sector 4 |
 | `arsenal-boss` | design #388; how often each boss comes #403; its hull #417 (in no run) | the next part (`arsenal-two`) | met from the debug keys with name and pay, doors and waves, phases 2 and 3, into runs |
-| `ghost-boss` | design #388 | | all five PRs |
+| `ghost-boss` | design #388, made a dogfight #453; look B slimmed to 62 long, no line in the dark, and the Nightjar's unlock, 2026-12-25 | | all five PRs |
 | `swarm` | design #390 | | all six PRs |
 | `planet-fights` | design #383; new clouds and signs of war #405; landmarks #415, #426 | city and alien landmarks (`landmarks-three`) | the walkers, the surface tool, the grazer, warden and airfield, the diving warship, sky fortress, gas giant and forest |
 | `ship-looks` | design #367, #376; kit and weapons #377; hulls #393, #402; damage in steps #427 | | |
@@ -265,7 +265,10 @@ private in a commit, a PR or a doc.
 | What | The owner's word | Where |
 |---|---|---|
 | Every design drawn that day | "I've agreed with all the rest of your designs" | the five specs of 2026-12-24 |
-| The Ghost's attacks | "4 torpedoes. 12 shells good. No sweeping beams we've seen too many of that. And deck turrets yes." | `ghost-boss-design` |
+| The Ghost's attacks | "4 torpedoes. 12 shells good. No sweeping beams we've seen too many of that. And deck turrets yes." (the turrets since replaced by a tail gun and mines, see the next row) | `ghost-boss-design` |
+| The Ghost becomes a dogfight, with the Gunship's fight; no separate Gunship | "A ship that we can have dogfight and goes invisible." Being chased "like 10-15%"; "we don't need to abuse and have every new enemy have the turret" | `ghost-boss-design` |
+| The Ghost: look B, smaller and slimmer, and lost in the dark | "I agree with you on the Ghosts second design B. It is still too big and bulky. And even tho it's invisible it's still super easy to track." 62 long, not 90; its engines leave no line while dark | `ghost-boss-design` |
+| The Nightjar is unlocked by beating the Ghost, not the Dreadnought | "Make sure that nightjar (the one that automatically goes invisible) is unlocked after beating shadow (once that's in the game)": in the Ghost's PR 5, not before | `ghost-boss-design`, §9 |
 | Fights against the Bloom's capital | "Can we have fights against the bloom capital in the bloom sector?": a Bloom solo sector from 8 on always holds it | #418 |
 | All the sounds of sound PRs 3, 4 and 5 | "Yes sounds are good for the rest" | #384, #395, #400 |
 | How often: the dead ship in about half of runs, the solar flare in about a quarter | yes, in the same answer | #423, #416 |
@@ -276,7 +279,7 @@ private in a commit, a PR or a doc.
 
 - **Bosses are warships and war machines.** "I like the carrier and dreadnoughts, only that they were too weak and simple. But they work
   as bosses as it fits the theme. Our later bosses kind of got a bit weird." The Carrier and the Dreadnought come first, bigger and in
-  layers, about 90 s a fight. New ones liked: the **Arsenal** (missiles behind launch doors), the **Ghost** (stealth) and the **Swarm**
+  layers, about 90 s a fight. New ones liked: the **Arsenal** (missiles behind launch doors), the **Ghost** (a dogfighter that goes dark) and the **Swarm**
   (drones that shoot, bomb, charge, cage and defend their command drones). The odder bosses then come up less often (the session's pick).
 - **A cruiser for each side**: "I like the cruisers."
 - **Planets' mini-bosses must be hard** ("It looks too easy, such as the walker"), all three walker shapes are used, and an airfield has a
@@ -333,6 +336,7 @@ pilot who dodges half its fire (the owner, 2026-12-23: "ok to be hard").
 
 The coordinating session's pick first where there is one.
 
+- *The Ghost*: nothing to choose. Fly its PR 2 (is being chased by it fun?), then its PR 3 (is it too hard to find in the dark, or still too easy?).
 - *Incursions (#346, merged)*: accepted with the coordinating session: the step out of one is not
   held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
   Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is

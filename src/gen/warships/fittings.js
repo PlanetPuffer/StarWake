@@ -103,7 +103,7 @@ export function torn(k, f, { L, H, D, salt }) {
   const r = (i) => hash(i, salt), bend = (i) => (a, b, c) => [a + 1.3 * (r(i) - 0.5) * c * c, b + 1.3 * (r(i + 5) - 0.5) * c * c, c];
   for (let i = 0; i < 9; i++) {
     const t = i / 9, long = t < 0.5, a = long ? -L / 2 + (t * 2) * L : (t < 0.75 ? -L / 2 : L / 2 - 0.1), b = long ? (i % 2 ? H / 2 - 0.12 : -H / 2) : -H / 2 + (t % 0.25) * 4 * H * 0.8;
-    f.box(k, [a, a + 0.35 + 0.5 * r(i + 60)], [b, b + 0.12], [D * 0.5, D + 0.5 + 0.9 * r(i + 70)], i % 3 ? 'patch' : 'body', { top: 0.14, turn: (r(i + 80) - 0.5) * 1.6, warp: bend(i + 90) });
+    f.box(k, [a, a + 0.35 + 0.5 * r(i + 60)], [b, b + 0.12], [D * 0.5, D + 0.5 + 0.9 * r(i + 70)], i % 3 ? 'patch' : 'body', { top: 0.04, turn: (r(i + 80) - 0.5) * 1.6, warp: bend(i + 90) });
   }
   for (let i = 0; i < 6; i++) k.rod(f.at((r(i + 100) - 0.5) * L * 0.9, (r(i + 110) - 0.5) * H * 0.8, 0), f.at((r(i + 120) - 0.5) * L, (r(i + 130) - 0.5) * H, D * (0.6 + 0.8 * r(i + 140))), 0.05, { seg: 5, paint: 'metal' });
 }
@@ -136,13 +136,13 @@ export function twinGun(k, rig, name, at, r, up = 1) {
 }
 
 /** A missile standing at [a, b] of face `f` from `c0`, `h` tall: a pale body, dark bands, a long nose with a dark tip above a coloured collar. */
-function missile(k, f, a, b, c0, h, r) {
+function missile(k, f, a, b, c0, h, r, sides = 12) {
   const p = (t) => f.at(a, b, c0 + h * t);
-  k.rod(p(0), p(0.56), r, { seg: 12, paint: 'flesh' });
-  for (const t of [0.12, 0.42]) k.rod(p(t), p(t + 0.06), r * 1.07, { seg: 12, paint: 'dark' });
-  k.rod(p(0.56), p(0.62), r, { seg: 12, paint: 'accent' });
-  k.rod(p(0.62), p(0.82), r, { r1: r * 0.72, seg: 12, paint: 'flesh' });
-  k.rod(p(0.82), p(1), r * 0.72, { r1: r * 0.08, seg: 12, paint: 'dark' });
+  k.rod(p(0), p(0.56), r, { seg: sides, paint: 'flesh' });
+  for (const t of [0.12, 0.42]) k.rod(p(t), p(t + 0.06), r * 1.07, { seg: sides, paint: 'dark' });
+  k.rod(p(0.56), p(0.62), r, { seg: sides, paint: 'accent' });
+  k.rod(p(0.62), p(0.82), r, { r1: r * 0.72, seg: sides, paint: 'flesh' });
+  k.rod(p(0.82), p(1), r * 0.72, { r1: r * 0.08, seg: sides, paint: 'dark' });
 }
 
 /** How a bank of launch doors is laid out (see bank): the walls between its cells, how wide and high each is, and `cells`, each its near corner along the face and up it, in the order their missiles go. */
@@ -158,7 +158,7 @@ export function bankCells({ L, H, cols = 4, rows = 2 }) {
  * long, `H` high, `D` deep. Its missiles rise a little as it opens, and go one by one as they are spent. Gone, it leaves
  * the pit: bent dividers, lids hanging, plates peeled out; one that is never `lost` has none of that.
  */
-export function bank(k, rig, name, f, { L, H, D, cols = 4, rows = 2, salt = 0, lost = true }) {
+export function bank(k, rig, name, f, { L, H, D, cols = 4, rows = 2, salt = 0, lost = true, sides }) {
   const { wall, w, h, cells } = bankCells({ L, H, cols, rows }), count = cells.length;
   const bars = Array.from({ length: rows + 1 }, (_, i) => -H / 2 + i * (h + wall)), rim = (i) => i === 0 || i === rows;
   rig.act(name, {}, () => {
@@ -170,7 +170,7 @@ export function bank(k, rig, name, f, { L, H, D, cols = 4, rows = 2, salt = 0, l
     const n = i * rows + row, [a, b] = cells[n], up = row === rows - 1, delay = (n + 0.5) / count;
     // The cell: a strip of light up each wall, and its missile.
     rig.act(name, {}, () => { for (const s of [0, 1]) f.box(k, [a + 0.02 + s * (w - 0.1), a + 0.08 + s * (w - 0.1)], [b + 0.12, b + h - 0.12], [D - 0.46, D - 0.26], 'lamp'); });
-    rig.act(name, { how: 'round', delay, way: times(f.n, 0.8) }, () => missile(k, f, a + w / 2, b + h / 2, 0.12, D - 0.2, Math.min(w, h) * 0.3));
+    rig.act(name, { how: 'round', delay, way: times(f.n, 0.8) }, () => missile(k, f, a + w / 2, b + h / 2, 0.12, D - 0.2, Math.min(w, h) * 0.3, sides));
     rig.act(name, { how: 'turn', delay, hinge: f.at(a + w / 2, up ? b + h : b, D + 0.02), axis: up ? minus(f.u) : f.u }, () => {
       f.box(k, [a + 0.02, a + w - 0.02], [b + 0.02, b + h - 0.02], [D - 0.12, D + 0.05], 'body', { top: 0.03 });
       f.box(k, [a + 0.16, a + w - 0.16], [b + 0.18, b + h - 0.18], [D + 0.05, D + 0.11], (i + row) % 3 ? 'body' : 'patch', { top: 0.04 });
@@ -214,7 +214,7 @@ export function hatch(k, rig, name, f, { L, H, D, salt = 0 }) {
     f.box(k, [-L / 2 + wall + 0.05, L / 2 - wall - 0.05], s > 0 ? [0.03, 0.11] : [-0.11, -0.03], [D + 0.05, D + 0.1], 'accent');
   });
   rig.act(name, { when: 'gone' }, () => {
-    for (let i = 0; i < 6; i++) { const b = (i % 2 ? 1 : -1) * (H / 2 - 0.15); f.box(k, [-L / 2 + (i * L) / 6, -L / 2 + ((i + 0.7) * L) / 6], [b, b + 0.12], [0.1, 0.9 + hash(i, salt)], i % 3 ? 'dark' : 'body', { top: 0.12, turn: (hash(i + 9, salt) - 0.5) * 1.4 }); }
+    for (let i = 0; i < 6; i++) { const b = (i % 2 ? 1 : -1) * (H / 2 - 0.15); f.box(k, [-L / 2 + (i * L) / 6, -L / 2 + ((i + 0.7) * L) / 6], [b, b + 0.12], [0.1, 0.9 + hash(i, salt)], i % 3 ? 'dark' : 'body', { top: 0.04, turn: (hash(i + 9, salt) - 0.5) * 1.4 }); }
   });
 }
 

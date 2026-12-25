@@ -8,7 +8,7 @@ import { eachNear, shotChunks } from '../src/sim/broadphase.js';
 import { shipGap } from '../src/sim/boss.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { LOSE, hunting } from '../src/sim/minehunt.js';
-import { ENEMY_MINE, FORT_MINE, createSim } from '../src/sim/world.js';
+import { ENEMY_MINE, createSim } from '../src/sim/world.js';
 import { incomingMissiles, missileWarning } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { DT, arena, controls, run } from './simkit.js';
@@ -76,16 +76,14 @@ test('a ship that lingers is caught; its blast is the mine’s', () => {
   assert.ok(sim.player.dmg.hull < sim.player.dmg.hullMax || sim.player.dmg.shield < sim.player.dmg.shieldMax);
 });
 
-test('a boost from cruise outruns every enemy mine, even one that wakes close behind', () => {
-  for (const [name, m] of Object.entries({ ENEMY_MINE, FORT_MINE })) {
-    const { sim, mine } = near(m.fuse * 2.5, { ...hunting(m), fuse: m.fuse, blast: m.blast });
-    sim.player.flight.quaternion.identity(); // facing -z, away from it
-    sim.player.flight.velocity.set(0, 0, -60);
-    const events = run(sim, m.chase + 1, () => controls(sim, { throttle: 1, boost: true }));
-    assert.equal(ofType(events, 'mineWake').length, 1, `${name} woke`);
-    assert.equal(ofType(events, 'burst').length, 0, `${name} never reached you`);
-    assert.equal(mine.target, null, `${name} let go`);
-  }
+test('a boost from cruise outruns an enemy mine, even one that wakes close behind', () => {
+  const m = ENEMY_MINE, { sim, mine } = near(m.fuse * 2.5, { ...hunting(m), fuse: m.fuse, blast: m.blast });
+  sim.player.flight.quaternion.identity(); // facing -z, away from it
+  sim.player.flight.velocity.set(0, 0, -60);
+  const events = run(sim, m.chase + 1, () => controls(sim, { throttle: 1, boost: true }));
+  assert.equal(ofType(events, 'mineWake').length, 1, 'it woke');
+  assert.equal(ofType(events, 'burst').length, 0, 'it never reached you');
+  assert.equal(mine.target, null, 'it let go');
 });
 
 test('its chase ends: its thrust spent it stops, wakes for nobody again, and still blows for a foe on top of it', () => {
@@ -269,7 +267,6 @@ test('every hand that lays a mine lays one that hunts', () => {
   ground.invincible = true;
   const mortar = ground.spawnGround('mortar', 0, 0);
   huntsBy(laid(ground, 20, () => true, () => { hold(ground.player, mortar.flight.position.clone().add(new Vector3(0, 300, 350))); return controls(ground); }), ENEMY_MINE, "a mortar's");
-  assert.deepEqual(hunting(FORT_MINE), { ...hunting(ENEMY_MINE), reach: 70 }, "a ringfort's, that wakes nearer"); // laid: tests/ringfort.test.js
 });
 
 test('a mine after you is warned of where a missile is, as MINE with its time, and has one mark on the radar; one asleep has neither', () => {

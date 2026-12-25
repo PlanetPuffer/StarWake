@@ -75,6 +75,8 @@ when the way of working changes (edit it in a PR like any other file).
   lands, for a pilot who dodges the rest). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
+- `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
+  off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
   moves and what its lance and batteries do, phase by phase (time side-on, speeds, degrees round you, hits, hull lost),
   and its track seen from above, for a change to how a boss flies (see that file).
@@ -111,6 +113,18 @@ when the way of working changes (edit it in a PR like any other file).
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+- `node tests/tools/modelcheck.mjs [name ...] [--from <module.js>] [--no-tones] [--pictures <dir>]`: drawing mistakes in a
+  kit model, at rest and through every moving part's travel (lumps joined to nothing, parts that come away or cut into
+  each other, faces inside out, shapes with no area), and how light it reads, for every model in the game or a mockup's
+  (`--from`: a module exporting `MODELS`, see `scripts/studio/check.js`). **Run it on any new or changed model.** A part
+  meant to float or to pass into another is declared by name with why (`allow`).
+- `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
+  paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
+  `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
+- `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
+  new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
+  poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,
+  triangles, draws and flicker printed. See `docs/drawing.md`.
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
   `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
@@ -120,10 +134,10 @@ when the way of working changes (edit it in a PR like any other file).
   fly, hurt step by step, from behind as flown, with their smoke and fire, in the real game on the GPU, for a change to a kit ship's
   wounds or to what burns from them (see that file).
 - `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`, or `--seen`:
-  the raiders, common and odd, by every side that builds them, the wild animals and the two bosses drawn a part at a time (`ringfort`, `ironmaw`), close by and at fighting distance, against dark space and a bright sky,
+  the raiders, common and odd, by every side that builds them, the wild animals and the boss drawn a part at a time (`ironmaw`), close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
   stands out at 300 and 600 off and how light its hull is (see that file).
-- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
+- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
@@ -175,7 +189,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '<json>']`: what your capital's turrets land in a squadron
   sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
-  how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
+  how long `NEXT` stays on a part and why it leaves, news lines a minute and the comms' turning points (see that file).
+- `node tests/tools/middlewords.mjs [--seeds n] [--scenes ordinary,boss,fleet,raid,planet] [--root <checkout>]`: how often
+  and for how long there are words in the middle of the screen, by message, over seeded runs, for a change to what is
+  said there (see that file).
 - `node tests/tools/wreckcount.mjs [--kinds squadron,battle] [--skies ...] [--sectors ...] [--sides ...] [--seeds n]`: the wrecks near a capital, by sky, and what its salvage tug brings home and earns of them
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
   [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
@@ -199,6 +216,11 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
+- `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed]`: what a
+  planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
+  them (see that file); for a new ground defence or a change to one.
+- `node tests/tools/groundfilm.mjs <out folder> --guns <role,role>`: ground defences as a player meets them, filmed in
+  the built game (needs ffmpeg), or with `--near` each close by at given seconds of its fight.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
@@ -212,6 +234,9 @@ when the way of working changes (edit it in a PR like any other file).
   squadron sector's killing your wing does and how long the sector takes, flown by scripted pilots (idle, firing at
   nothing, average, good), for tuning the wing (see that file); `tests/winghelps.test.js` stays the authority.
   `--sides bloom --brood 0,1,2,3 [--kinds ...]` does the same for a Bloom pilot's brood, with its falls a sector.
+- `node tests/tools/bossquarry.mjs [<boss>,...] [--hands away,back,idle,average,good] [--sectors ...] [--wing n] [--seeds n]`: how a boss's
+  fight goes in a squadron sector, fought by you or left to your wing (its time, mates lost, what lands on you and on them), for a change to
+  whom a boss goes for (`src/sim/bossquarry.js`) or to what its attacks do to the wing (see that file).
 - `node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--seeds n] [--from n]`, `--report <files>`:
   what feeding a creature does to a Bloom pilot's sector, by stage and number, paired flight by flight (clear time,
   falls, share of kills, hull lost), for a change to the brood's numbers (see that file).
@@ -337,6 +362,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - = [ ] \ ; and M (the Arsenal). Tab works
+Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal) and T (the Storm Fort). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

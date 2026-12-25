@@ -115,11 +115,11 @@ test("a group without a look draws its own from the sim's stream, as before", ()
 test('a boss given a look is built in it, its parts from it', () => {
   const sim = createSim({ seed: 9, environment: 'belt' });
   const look = 4242;
-  const boss = sim.spawnBoss(new Vector3(0, 0, -600), 'ringfort', look);
+  const boss = sim.spawnBoss(new Vector3(0, 0, -600), 'maelstrom', look);
   assert.equal(boss.look, look);
-  const want = bossParts(planShip(createRng(look), 'ringfort'), look);
+  const want = bossParts(planShip(createRng(look), 'maelstrom'), look);
   assert.deepEqual(boss.parts.map((p) => p.plan.design), want.map((p) => p.plan.design));
-  const plain = createSim({ seed: 9, environment: 'belt' }).spawnBoss(new Vector3(0, 0, -600), 'ringfort');
+  const plain = createSim({ seed: 9, environment: 'belt' }).spawnBoss(new Vector3(0, 0, -600), 'maelstrom');
   assert.equal(plain.look, createRng(9).fork('sim').int(0, 0xffffffff), 'without one, the first draw of the stream');
 });
 

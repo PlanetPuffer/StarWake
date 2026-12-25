@@ -20,8 +20,8 @@ const bandOf = (role, sector) => GROWS[role]?.findLast(([at]) => sector >= at).s
 const GUARDS_FIRST = 8;
 /** The most a stock ship may take: at sector 1, and at a boss first met later; the leviathan's own. */
 const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { leviathan: 210 };
-/** Fights that turn on when a ring's gap or a coil's pass comes round are the median of this many seeds; the rest, one. */
-const SEEDS = { ringfort: 3, leviathan: 3 };
+/** Fights that turn on when a coil's pass comes round are the median of this many seeds; the rest, one. */
+const SEEDS = { leviathan: 3, arsenal: 3 }; // (the Arsenal's design asks three tries)
 
 const { quickest } = await loadFights((path) => import(`../src/${path}`));
 /** The middle one of its fights, by time. */

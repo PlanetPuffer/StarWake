@@ -4,6 +4,7 @@
 // cuts slabs (square bells, lapped armour, forks), a rogue bolts what it found to a frame (girders, one of each, nothing
 // matching left to right). `state.act` is how near it is to attacking, 0 to 1 (its tell: render/raidertells.js). A part
 // with a `name` can come off.
+import { landingLeg, roundLiftPod, squareLiftPod } from './shelf.js';
 import { BOSS_DRAW, BOSS_MOUNTS } from './bosses.js';
 import { ODD, ODD_PARTS } from './oddraiders.js';
 import { accentBand, ball, bounty, engine, hoop, mine, spar, truss, turret, wanted } from './raiderparts.js';
@@ -427,7 +428,7 @@ function gunboat(k, side, { alt: abreast }) {
 function dropship(k, side) {
   const lift = (x, y, z, w, draw) => k.move([x - w * 0.6, y, z], (s) => ({ turn: [(Math.PI / 2) * s.act - 0.1 * s.pitch, 0, 0] }), draw, { far: true, name: z < 0 ? 'fore' : 'aft' });
   const mounts = MOUNTS.dropship[side], turrets = (chin = 'body') => mounts.forEach((at, n) => turret(k, side, at, n, { u: 1.9, out: at[1] > 0 ? 1 : -1, paint: n ? chin : 'body' }));
-  const foot = -4.95, leg = (x, z, both = true) => k.move([x, -2.6, z], (s) => ({ slide: [0, 1.7 * (1 - s.act), 0] }), () => { k.rod([x, -2.0, z], [x, foot + 0.3, z], 0.26, { paint: 'metal', both, seg: 6 }); k.box([1.1, 0.34, 2.0], [x, foot + 0.17, z], { paint: 'dark', both }); });
+  const leg = (x, z) => landingLeg(k, x, z, { top: -1.6, foot: -4.95 });
   const ramp = (y, z0, z1, w, paint) => k.move([0, y, z0], (s) => ({ turn: [0.5 * s.act, 0, 0] }), () => k.box([w, 0.36, z1 - z0], [0, y, (z0 + z1) / 2], { both: false, paint }), { far: true });
   if (side === 'compact') {
     const h = k.hull([[-16.6, 0.5, 0.2, 0.4, 0, -0.5], [-14.6, 2.4, 1.2, 1.7, 0, -0.3], [-9, 4.2, 2.0, 3.0, 0, 0], [9, 4.5, 2.2, 3.2, 0, 0], [18.3, 3.0, 1.6, 1.4, 0, 0.3]], { section: 'fold', smooth: true, steps: 3, paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['accent', 'dark'] });
@@ -438,9 +439,7 @@ function dropship(k, side) {
     for (const [z, y] of [[-6.4, 2.3], [8.2, 2.3]]) {
       k.wing([[2.2, y - 0.9, z - 1.9, z + 2.1, 0.9], [6.4, y, z - 1.2, z + 1.5, 0.7]], { paint: (i, c) => (c < 0.2 ? 'accent' : 'body') });
       lift(7.6, y, z, 2, () => {
-        const n = k.hull([[z - 3.2, 1.7, 1.7, 1.7, 7.9, y], [z - 2.4, 2.2, 2.2, 2.2, 7.9, y], [z + 1.6, 2.05, 2.05, 2.05, 7.9, y]], { section: 'round', both: true, ends: ['soot', 'dark'] });
-        for (const s of [[0, 8], [-8, 0]]) k.plate(n, [z - 2.1, z - 1.5], s, { rise: 0.05, paint: 'accent', both: true });
-        k.bell([7.9, y, z + 3.9], 1.9, 1.9, { seg: 16, long: 1.0 });
+        roundLiftPod(k, [7.9, y, z], { rows: [[-3.2, 1.7], [-2.4, 2.2], [1.6, 2.05]], bell: [1.9, 3.9, 16], dress: (n) => { for (const s of [[0, 8], [-8, 0]]) k.plate(n, [z - 2.1, z - 1.5], s, { rise: 0.05, paint: 'accent', both: true }); } });
       });
     }
     for (const z of [-6, 1.5, 7]) k.plate(h, [z, z + 4.6 * 0.3], [2.4, 3.8], { rise: 0.05, paint: 'dark', both: true });
@@ -456,10 +455,7 @@ function dropship(k, side) {
     for (const z of [-6.4, 7.6]) {
       k.box([4.6, 1.2, 3.0], [4.8, 1.8, z], { paint: 'dark', rot: [0, 0, 0.12] });
       lift(7.6, 2.3, z, 2, () => {
-        k.box([3.7, 4.1, 5.4], [8.0, 2.3, z - 0.4], { cut: 0.5, nose: [0.85, 0.8] });
-        k.box([3.85, 4.25, 0.9], [8.0, 2.3, z - 1.4], { paint: 'accent', cut: 0.4 });
-        k.box([2.4, 2.5, 0.1], [8.0, 2.3, z - 3.12], { paint: 'soot' });
-        k.bell([8.0, 2.3, z + 3.9], 1.6, 1.75, { ring: 'square', long: 1.0 });
+        squareLiftPod(k, [8.0, 2.3, z], { size: [3.7, 4.1, 5.4], back: 0.4, cut: 0.5, bandAt: 1.4, bandLong: 0.9, bandCut: 0.4, bell: [1.6, 1.75, 3.9], intake: true });
       });
     }
     ramp(-3.2, -4.5, 6.5, 5.4, 'accent'); leg(3.8, -5.6); leg(3.8, 9.0);
@@ -478,8 +474,8 @@ function dropship(k, side) {
       const x = 7.9 * s, name = `${z < 0 ? 'fore' : 'aft'}${s < 0 ? '-left' : ''}`;
       spar(k, [1.0 * s, 1.6, z], [6.2 * s, 2.3, z], 1.1, 0.28, { n: 4 });
       k.move([6.4 * s, 2.3, z], (st) => ({ turn: [(Math.PI / 2) * st.act, 0, 0] }), () => {
-        if (round) { k.hull([[z - 3.0, 1.5, 1.5, 1.5, x, 2.3], [z - 2.3, 2.05, 2.05, 2.05, x, 2.3], [z + 1.6, 1.9, 1.9, 1.9, x, 2.3]], { section: 'round', paint: 'patch', ends: ['soot', 'dark'] }); hoop(k, [x, 2.3], z - 0.7, z - 0.1, 1.8, 2.25, 'dark', { both: false }); k.bell([x, 2.3, z + 3.8], 1.8, 1.8, { both: false, seg: 14, long: 1 }); }
-        else { k.box([3.6, 3.9, 5.0], [x, 2.3, z - 0.3], { both: false, cut: 0.46, nose: [0.85, 0.8] }); k.box([3.75, 4.05, 0.8], [x, 2.3, z - 1.2], { both: false, paint: 'accent', cut: 0.3 }); k.bell([x, 2.3, z + 3.8], 1.6, 1.7, { both: false, ring: 'square', long: 1 }); }
+        if (round) roundLiftPod(k, [x, 2.3, z], { rows: [[-3.0, 1.5], [-2.3, 2.05], [1.6, 1.9]], paint: 'patch', bell: [1.8, 3.8, 14], both: false, dress: () => hoop(k, [x, 2.3], z - 0.7, z - 0.1, 1.8, 2.25, 'dark', { both: false }) });
+        else squareLiftPod(k, [x, 2.3, z], { size: [3.6, 3.9, 5.0], back: 0.3, cut: 0.46, bandAt: 1.2, bandLong: 0.8, bandCut: 0.3, bell: [1.6, 1.7, 3.8], both: false });
       }, { far: true, name });
     });
     ramp(-3.1, -3.0, 3.0, 5.6, 'dark'); leg(2.6, -8.2); leg(2.6, 9.4);

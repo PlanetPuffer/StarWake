@@ -1,7 +1,7 @@
 // How a great warship dies (docs/superpowers/specs/2026-12-24-warship-bosses-design.md, §7): small blasts run along its
 // hull for FALLS seconds, it breaks at the places its design has for it (`plan.breaks`, one for each piece: its `center`
-// and the `spheres` that stand for it), a larger blast at each, and its pieces drift apart, turning. Where a piece is
-// comes from the time alone, so the sim's hulks and what the view draws (render/warshipview.js) are one. Nothing of it
+// and the `spheres` that stand for it; the way it goes, `out`, for one that does not break along its length), a larger
+// blast at each, and its pieces drift apart, turning. Where a piece is comes from the time alone, so the sim's hulks and what the view draws (render/warshipview.js) are one. Nothing of it
 // hurts anyone: its fight is over at the first moment.
 import { Quaternion, Vector3 } from 'three';
 import { hullPoint } from './boss.js';
@@ -9,22 +9,25 @@ import { HULK_DRAG, HULK_LIFE, HULK_MOMENTUM, createHulk } from './wreck.js';
 
 export const FALLS = 2.5;  // it holds together this long…
 const SMALL = [[0.2, -0.5, 9], [0.9, 0.55, 10], [1.5, -0.15, 11], [2.1, 0.3, 12]]; // …blasts running along it: when, where (a share of its reach, aft) and how big…
-const LARGE = 30;          // …and one this big at each break
+// …an Arsenal's are its magazines, going up one after another from bow to stern.
+const MAGAZINES = [[0.1, -0.7, 8], [0.4, -0.45, 9], [0.7, -0.2, 10], [1.0, 0, 9], [1.3, 0.2, 10], [1.6, 0.4, 9], [1.9, 0.6, 8]];
+const LARGE = 30;          // …and one this big at each break (its plan's `falls` instead: its small ones' places, `runs`, and its large ones', `at`, and how big, `large`)
 const APART = 9;           // its pieces drift apart at this speed (u/s)…
 const SPIN = [0.05, 0.11]; // …turning this fast (radians a second)…
 const GOING = 1.2;         // …both over about this long as they part
 
-const _q = new Quaternion();
+const _q = new Quaternion(), _way = new Vector3();
 
 /** The fall of warship `ship` at `time`, its pieces' ways apart drawn from `rng`. */
 export function createFall(ship, time, rng) {
-  const f = ship.flight, breaks = ship.plan.breaks.map(({ center }) => new Vector3(...center)), middle = (breaks.length - 1) / 2;
-  const pieces = breaks.map((center, n) => {
-    const out = new Vector3(rng.range(-0.35, 0.35), rng.range(-0.3, 0.3), (n - middle) / (middle || 1)).applyQuaternion(f.quaternion).multiplyScalar(APART);
+  const f = ship.flight, { breaks, falls } = ship.plan, middle = (breaks.length - 1) / 2;
+  const pieces = breaks.map((b, n) => {
+    const center = new Vector3(...b.center), way = b.out ?? [0, 0, (n - middle) / (middle || 1)];
+    const out = new Vector3(rng.range(-0.35, 0.35), rng.range(-0.3, 0.3), 0).add(_way.fromArray(way)).applyQuaternion(f.quaternion).multiplyScalar(APART);
     const axis = new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-0.4, 0.4)).normalize();
     return { center, out, axis, spin: rng.range(...SPIN) };
   });
-  return { time, pos: f.position.clone(), quaternion: f.quaternion.clone(), vel: f.velocity.clone().multiplyScalar(HULK_MOMENTUM), pieces, blasts: 0 };
+  return { time, pos: f.position.clone(), quaternion: f.quaternion.clone(), vel: f.velocity.clone().multiplyScalar(HULK_MOMENTUM), pieces, blasts: 0, along: falls?.runs ?? (ship.role === 'arsenal' ? MAGAZINES : SMALL) };
 }
 
 /** Where piece `n` of `fall` is at `time`, its centre into `pos` and its turn into `quaternion`. */
@@ -60,16 +63,19 @@ export function rideHulk(h, time, dt) {
 
 /** `ship`'s blasts due by `time` in its `fall`, each given to `blast(pos, size)`; whether more are to come. */
 export function stepFall(ship, fall, time, blast) {
-  const since = time - fall.time, reach = ship.plan.radius, breaks = ship.plan.breaks;
-  const at = new Vector3(), turn = new Quaternion();
-  /** The point `z` down its middle, on the piece it is in. */
-  const point = (z) => {
-    const n = breaks.reduce((best, b, i) => (Math.abs(b.center[2] - z) < Math.abs(breaks[best].center[2] - z) ? i : best), 0);
+  const since = time - fall.time, { breaks, radius: reach, falls } = ship.plan, turn = new Quaternion();
+  /** Point `p` of it, on the piece whose middle is nearest. */
+  const point = (p) => {
+    const at = new Vector3(), off = breaks.map(({ center: [x, y, z] }) => (falls ? Math.hypot(x - p[0], y - p[1], z - p[2]) : Math.abs(z - p[2]))), n = off.indexOf(Math.min(...off)), [x, y, z] = breaks[n].center;
     piecePose(fall, n, time, at, turn);
-    return new Vector3(0, 0, z - breaks[n].center[2]).applyQuaternion(turn).add(at);
+    return (falls ? new Vector3(p[0] - x, p[1] - y, p[2] - z) : new Vector3(0, 0, p[2] - z)).applyQuaternion(turn).add(at);
   };
-  for (; fall.blasts < SMALL.length && since >= SMALL[fall.blasts][0]; fall.blasts++) blast(point(SMALL[fall.blasts][1] * reach), SMALL[fall.blasts][2]);
+  for (; fall.blasts < fall.along.length && since >= fall.along[fall.blasts][0]; fall.blasts++) {
+    const [, where, size] = fall.along[fall.blasts];
+    blast(point(falls ? where : [0, 0, where * reach]), size);
+  }
   if (since < FALLS) return true;
-  for (let n = 1; n < breaks.length; n++) blast(point((breaks[n - 1].center[2] + breaks[n].center[2]) / 2), LARGE);
+  const last = falls?.at ?? breaks.slice(1).map((b, n) => [0, 0, (breaks[n].center[2] + b.center[2]) / 2]);
+  for (const at of last) blast(point(at), falls?.large ?? LARGE);
   return false;
 }

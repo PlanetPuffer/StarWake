@@ -6,12 +6,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, CHARGE, emitAlong } from './effects.js';
 import { createJagArcs, hashNoise } from './jagarcs.js';
+import { createRibbons } from './ribbons.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
 
 const MAX_BEAMS = 4;
-const MAX_RINGS = 12;
+const MAX_RINGS = 24; // a flak battery's ten, and as many of anything else
 const BEAM_LIFE = 0.35;
 // The Arc caster's leaps: a hard three-kink bolt, three strands close by each other, there for a blink. Violet for yours,
 // red for an enemy's, the ally colour for a wingman's.
@@ -93,6 +94,8 @@ export const BEAM_LOOKS = {
 };
 const THIN_BEAM = 0.14;     // the stolen Lance beside a whole beam
 const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
+const WALL_RING = new THREE.Color(1.3, 0.3, 0.13); // …and where a flak battery's will, ten at once: dimmer, so their glow does not fill the screen as you pass
+const WALL_THINS = 9;                                      // …and thinning from this many radii of you in
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
 const SHOCK_RING = new THREE.Color(1.6, 1.2, 0.8);
@@ -239,6 +242,8 @@ export function createOrdnanceView(scene, effects, max) {
   const carry = new Float32Array(max);
   const serials = new Uint32Array(max);
   let clock = 0;
+  const ribbons = createRibbons(scene, effects);
+  let laid = 0; // the sim's time as the ribbons were last laid
   const leaps = createJagArcs(scene, { name: 'leapArcs', max: MAX_LEAPS, strands: 3, pieces: 4, sway: 0.11, spread: LEAP_SPREAD, hold: LEAP_HOLD, fade: 3, edge: ARC_RIM, noise: hashNoise });
   // Each arc bolt's first strike, from the muzzle to where it ended: thinner and dimmer than a leap, straying less (it
   // is far longer), and held past the next shot so a held trigger reads as one stream and not a strobe.
@@ -264,7 +269,7 @@ export function createOrdnanceView(scene, effects, max) {
     mesh.name = 'ring';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, life: 0, maxLife: 1, radius: 1, way: 'burst' };
+    return { mesh, life: 0, maxLife: 1, radius: 1, way: 'burst', off: null };
   });
   // An elite's EMP wind-up, drawn each frame it lasts from the elite's own state (see windRing), so it rides on the
   // elite and is gone the frame the wind is called off or the elite dies.
@@ -279,9 +284,9 @@ export function createOrdnanceView(scene, effects, max) {
 
   /**
    * A ring facing the camera for `life`, by its `way`: it grows to `radius` and fades, fast then slow ('burst') or at a
-   * constant speed ('steady'), or stands at `radius`, brightening, till it is gone ('held').
+   * constant speed ('steady'), or stands at `radius`, brightening, till it is gone ('held'; 'wall', one of many, thinning as you come among them). It goes at once when `off()` says so.
    */
-  function ring(pos, radius, color, life, way = 'burst') {
+  function ring(pos, radius, color, life, way = 'burst', off = null) {
     const r = rings.reduce((a, b) => (b.life < a.life ? b : a)); // a free one, else the one nearest its end
     r.mesh.position.copy(pos);
     r.mesh.material.color.copy(color);
@@ -289,6 +294,7 @@ export function createOrdnanceView(scene, effects, max) {
     r.life = life;
     r.maxLife = life;
     r.way = way;
+    r.off = off;
     r.mesh.visible = true;
   }
 
@@ -384,11 +390,15 @@ export function createOrdnanceView(scene, effects, max) {
       ring(pos, radius, WARN_RING, life, 'held');
       ring(pos, radius * 0.97, WARN_RING, life, 'steady');
     },
-    /** …and the burst that fills it: sparks and a small flash, for it comes every second or two and often on you, and a fireball would hide the fight. */
-    markedBurst(pos, radius) {
-      effects.explosion(pos, 0.25);
+    /** One of the ten places a flak battery's shells will burst in `life` seconds, out to `radius`; gone if `off()`. */
+    wallMark(pos, radius, life, off) {
+      ring(pos, radius, WALL_RING, life, 'wall', off);
+    },
+    /** …and the burst that fills it: sparks and a small flash, for it comes every second or two and often on you, and a fireball would hide the fight. One of a `wall`'s ten is fainter. */
+    markedBurst(pos, radius, wall = false) {
+      effects.explosion(pos, wall ? 0.15 : 0.25);
       effects.sparks(pos, false, 'strong');
-      ring(pos, radius, WARN_RING, 0.3);
+      ring(pos, radius, wall ? WALL_RING : WARN_RING, 0.3);
     },
     /** A ripple out to `radius` where a ship arrived from hyperspace. */
     ripple(pos, radius) {
@@ -398,6 +408,10 @@ export function createOrdnanceView(scene, effects, max) {
     shockwave(pos, radius) {
       ring(pos, radius, SHOCK_RING, 0.5);
     },
+    /** A frame of an Arsenal's launch doors blows up (see ribbons.js). */
+    frameBlow: ribbons.frameBlow,
+    rocketLane: ribbons.rocketLane,
+    laneOff: ribbons.laneOff,
     /** Place every live missile, shell, mine, egg, glob, blade and spore pod; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;
@@ -449,10 +463,12 @@ export function createOrdnanceView(scene, effects, max) {
         const i = o.index;
         follow(o);
         if (o.kind === 'missile') {
+          if (o.ball) return; // lightning, not a missile (stormlight.js)
           missiles.setMatrixAt(nm, m);
-          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85), q, s.setScalar(1));
+          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
-          carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);
+          if (o.ribbon) ribbons.follow(o);
+          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);
         } else {
           const charge = o.source === TURRET_SOURCE;
           shells.setColorAt(ns, charge ? CHARGE : FLAK);
@@ -461,6 +477,8 @@ export function createOrdnanceView(scene, effects, max) {
         }
         last[i].copy(o.pos);
       });
+      ribbons.update(Math.max(0, time - laid));
+      laid = time;
       for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [enemyMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np]]) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
@@ -484,11 +502,13 @@ export function createOrdnanceView(scene, effects, max) {
       }
       for (const r of rings) {
         if (r.life <= 0) continue;
-        r.life -= dt;
+        r.life = r.off?.() ? 0 : r.life - dt;
         r.mesh.visible = r.life > 0;
         const t = 1 - Math.max(0, r.life / r.maxLife);
-        r.mesh.scale.setScalar(r.radius * (r.way === 'held' ? 1 : r.way === 'steady' ? Math.max(t, 0.01) : 0.15 + 0.85 * Math.sqrt(t)));
-        r.mesh.material.opacity = r.way === 'held' ? 0.6 + 0.4 * t : r.way === 'steady' ? 1 - t * t : 1 - t;
+        const still = r.way === 'held' || r.way === 'wall';
+        r.mesh.scale.setScalar(r.radius * (still ? 1 : r.way === 'steady' ? Math.max(t, 0.01) : 0.15 + 0.85 * Math.sqrt(t)));
+        r.mesh.material.opacity = still ? 0.6 + 0.4 * t : r.way === 'steady' ? 1 - t * t : 1 - t;
+        if (r.way === 'wall') r.mesh.material.opacity *= THREE.MathUtils.clamp(r.mesh.position.distanceTo(camera.position) / (r.radius * WALL_THINS), 0.2, 1);
         r.mesh.quaternion.copy(camera.quaternion);
       }
       windRings.forEach((mesh, i) => {
@@ -502,6 +522,7 @@ export function createOrdnanceView(scene, effects, max) {
     dispose() {
       leaps.dispose();
       strikes.dispose();
+      ribbons.dispose();
       for (const mesh of [missiles, tails, shells, mines, enemyMines, eggs, globs, blades, pods]) {
         scene.remove(mesh);
         mesh.geometry.dispose();

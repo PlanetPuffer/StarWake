@@ -7,20 +7,24 @@
 // graphics card too, before it is met.
 import * as THREE from 'three';
 import { ARSENAL } from '../gen/warships/arsenal.js';
+import { STORMFORT } from '../gen/warships/stormfort.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
-import { doorPose } from '../sim/launchdoors.js';
+import { hatchOpen } from '../sim/arsenalfight.js';
+import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
+import { poseStormfort } from './stormfortview.js';
 import { createWarship } from './warship.js';
 
-/** Each warship boss's designs by form (1 where it has none), its holder's paints, and `worn`: its hull opens at these scars as it falls to these shares. */
+/** Each warship boss's designs by form (1 where it has none), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, and what else stands its fittings each frame (`pose`). */
 const WARSHIPS = {
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
   arsenal: { designs: { 1: ARSENAL }, paints: {}, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['bow', 0.15], ['bow-left', 0.15]] }, // nobody's: one paint
+  stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
 const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
@@ -40,9 +44,9 @@ export function warshipPart() {
   return pose;
 }
 
-/** Whether `ship` is drawn as a warship, and whether it is a part of one. */
+/** Whether `ship` is drawn as a warship, and whether it is a part of one (a jump trap's joints are on a machine with no plan). */
 export const isWarship = (ship) => Boolean(ship.plan.warship);
-export const onWarship = (ship) => Boolean(ship.mount?.host.plan.warship);
+export const onWarship = (ship) => Boolean(ship.mount?.host.plan?.warship);
 
 /** Set `state`, a gun fitting's, as `pivot` of the sim's part there stands: a great gun's rest is out of its side, and one under the hull is upside down. */
 export function aimed(fitting, { yaw, pitch }, state) {
@@ -91,6 +95,7 @@ export function createWarshipViews(group) {
     if (part.pivots.length) {
       aimed(fitting, part.pivots[0], state);
       state.kick = recoil(time - part.pivots[0].fired);
+      if (host.ai.doors) state.heat = part.ai.bears && !(part.stun > 0) ? gunsGlow(host.ai.doors) : 0; // its muzzles before they fire together
     }
     if (fitting.kind === 'gun') state.heat = gunWarning(part, time);
     else if (fitting.kind === 'rack') {
@@ -101,6 +106,8 @@ export function createWarshipViews(group) {
       const { beam } = host.ai;
       state.heat = beam.mode === 'idle' ? Math.max(0, state.heat - dt / SHUTS) : beam.mode === 'charge' ? beam.charge : 1;
     } else if (fitting.kind === 'frame') doorPose(host.ai.doors, fitting.door, state);
+    else if (fitting.kind === 'hatch') state.open = state.heat = hatchOpen(host, fitting.name === 'hatch-1' ? 0 : 1);
+    else if (fitting.kind === 'rockets') state.heat = host.ai.lane.tell > 0 || host.ai.lane.firing ? 1 : 0;
   }
 
   return {
@@ -134,11 +141,11 @@ export function createWarshipViews(group) {
       dress(v);
       return mesh;
     },
-    /** Its part `part` is lost: a slab falls away, anything else burns where it stood. */
+    /** Its part `part` is lost: a slab or a storm coil's stack falls away, anything else burns where it stood. */
     lost(part) {
       const v = views.get(part.mount.host.id), row = v?.rows.find((r) => r.part === part);
       if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound) return;
-      if (row.fitting.kind === 'slab') throwOff(v, row.fitting.name, row.fitting.normal);
+      if (row.fitting.kind === 'slab' || row.fitting.kind === 'stormcoil') throwOff(v, row.fitting.name, row.fitting.normal);
       else v.ship.hurt(row.fitting.name);
     },
     /** Warship `id` is down, in `fall` (sim/breakup.js): it is drawn from here as that falls. */
@@ -165,6 +172,7 @@ export function createWarshipViews(group) {
         }
         if (v.reload) doorPose(host.ai.doors, null, v.reload);
         for (const { worn } = WARSHIPS[host.role]; v.worn < worn.length && share <= worn[v.worn][1]; v.worn++) ship.hurt(worn[v.worn][0]);
+        WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host);
         ship.pose();
         ship.update(dt);
         fires.push(...ship.fires);

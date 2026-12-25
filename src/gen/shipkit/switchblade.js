@@ -1,5 +1,6 @@
 // The Switchblade (docs/superpowers/specs/2026-12-23-switchblade-design.md, §7), drawn into the ship kit as ships.js draws
 // the rest. Its own motion (`act`) is how far open its wings stand, 0 folded to 1 open, as the sim has them (sim/swing.js).
+import { ram } from './shelf.js';
 import { gunIn, hungIn } from './bladeguns.js';
 
 const ease = (t, a, b) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -17,11 +18,10 @@ const FOLD = -1.6;             // radians it turns back by, folded: its edge out
 const CRANK = [0.06, 0.34];    // the crank on the bolt's head the ram pushes, from the bolt, wings open
 const RAM = [0.42, 0.8];      // the ram's own pin on the spine
 
-/** The bolt's crank for a wing turned by `a`, and the ram from its pin to it: its heading and its length. */
-function ram(a) {
-  const c = Math.cos(a), s = Math.sin(a), x = PIN[0] + CRANK[0] * c + CRANK[1] * s, z = PIN[2] - CRANK[0] * s + CRANK[1] * c;
-  const dx = x - RAM[0], dz = z - RAM[1];
-  return { x, z, yaw: Math.atan2(-dx, -dz), long: Math.hypot(dx, dz) };
+/** Where the bolt's crank stands for a wing turned by `a`: its pin, which the ram pushes. */
+function crankPin(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return { x: PIN[0] + CRANK[0] * c + CRANK[1] * s, z: PIN[2] - CRANK[0] * s + CRANK[1] * c };
 }
 const TABLE = [1.12, -0.2];    // the gun's socket, out along the blade from its bolt, and forward
 const REACH = 0.92;            // how far ahead of its socket the gun's mouth stands, open
@@ -63,7 +63,7 @@ export function switchblade(k) {
   k.hull([[-0.74, 0.1, 0.05, 0.05, 0, 0.42], [-0.4, 0.13, 0.09, 0.05, 0, 0.42], [0.5, 0.12, 0.08, 0.05, 0, 0.41], [WELL - 0.46, 0.115, 0.07, 0.05, 0, 0.41]], { section: 'block', paint: 'accent' });
   k.detail(() => {
     for (const z of [0.05, 0.98]) k.drum([0.27, 0], [[0.36, 0.055, 0.055, 'metal'], [0.425, 0.055, 0.055, 'metal'], [0.425, 0.001, 0.001, 'metal']], { seg: 10, stand: [0, z] });
-    k.rod([0.12, 0.44, 1.7], [0.14, 0.8, 1.92], 0.012, { r1: 0.005, paint: 'metal' });
+    k.rod([0.12, 0.37, 1.657], [0.14, 0.8, 1.92], 0.012, { r1: 0.005, paint: 'metal' });
   });
 
   // The shoulders: a lug over and under each blade's root, the bolt through them.
@@ -110,13 +110,9 @@ export function switchblade(k) {
   }, { far: true });
 
   // The rams that drive them: a cylinder pinned to the spine, its bright rod out to the crank.
-  const open = ram(0), y = 0.44, dir = [(open.x - RAM[0]) / open.long, (open.z - RAM[1]) / open.long], on = (d) => [RAM[0] + dir[0] * d, y, RAM[1] + dir[1] * d];
+  const crank = (a) => { const { x, z } = crankPin(a); return [x, 0.44, z]; };
   k.detail(() => {
-    k.move([RAM[0], y, RAM[1]], (s) => ({ turn: [0, ram(swung(s)).yaw - open.yaw, 0] }), () => {
-      k.rod(on(-0.08), on(0.56), 0.075, { paint: 'dark', both: true, seg: 10 });
-      k.rod(on(0.5), on(0.58), 0.09, { paint: 'accent', both: true, seg: 10 });
-      k.move([RAM[0], y, RAM[1]], (s) => { const d = ram(swung(s)).long - open.long; return { slide: [dir[0] * d, 0, dir[1] * d] }; }, () => k.rod(on(0.3), on(open.long), 0.04, { paint: 'metal', both: true, seg: 8 }));
-    });
+    ram(k, [RAM[0], 0.44, RAM[1]], crank(0), (s) => crank(swung(s)), { both: true });
     k.box([0.2, 0.14, 0.18], [RAM[0], 0.42, RAM[1] + 0.04], { paint: 'dark' });
   });
 

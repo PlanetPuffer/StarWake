@@ -47,8 +47,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   bursts beside what it passes; armour slabs guard it first, then the missile racks on its
   spine; last, its bow falls away and it sweeps a beam across you, so get behind
   a rock or out of the beam's plane), from sector 3 the **leviathan** too, from sector 4 the
-  **ringfort** (kill its three shield pylons to strip its armour, then fly
-  down the lane when its two turning rings' dark gaps line up), and from sector 6
+  **Storm Fort** (a ring that throws lightning: move off its gas once it holds
+  still, pull its wires till they snap, go round its walls, and over or under
+  its surge; its bubble weakens your fire from outside till its six great coils are
+  gone, or fly in under it, where all of it lands), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a
@@ -71,7 +73,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   down to its surface and back, against bigger waves: in a **defence** the
   rival named on the card attacks your space, in an **attack** you go into
   theirs. Their kills pay their full points, and a cleared squadron sector
-  earns a point of standing more. Sectors 1 and 2 are solo; after that about
+  earns a point of standing more. A boss fights all of you: its guns take
+  whoever is near or hurting it, you first, and about one big attack in four is
+  for a wingman; a warning on your screen is always yours. Sectors 1 and 2 are
+  solo; after that about
   three sectors in ten are squadron sectors, more as the war nears either end,
   mostly attacks when your side is pushing forward and defences when it is
   pushed back. A solo sector is never in your space. **A rival's space** solo
@@ -148,6 +153,13 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   turns its nose onto you, then dashes; if its saw meets you it holds on and
   grinds you. Boost away when it dashes, and shoot it as it circles; an EMP
   stops its saw.
+- The **Arsenal**, a missile ship you meet from sector 3, sounds a warning, swings a frame of launch doors up and fires eight
+  homing missiles from it, about every five seconds, two frames at once when it
+  is hurt. Boost across them. Shoot a frame while it is open: blown up with
+  missiles still in it, it tears a long piece off the ship's hull. A shut frame
+  cannot be locked. Its turrets fire between the waves. Hurt, it rolls over to
+  show a fresh side and looses slow torpedoes: shoot one while it is still by
+  the ship. Ahead of its bow a red lane warns of rockets: leave it.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8; a boss and its parts pay about one hangar upgrade,
   with no combo, half of it as the sector clears. Clearing a sector pays a
@@ -198,13 +210,20 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
   itself in belts and wreck fields.
 - **Mines**, theirs and yours, lie asleep once armed until an enemy of whoever
-  laid them comes near (about 100 for theirs, 70 for a ringfort's). Then one wakes with a flash and
+  laid them comes near (about 100 for theirs). Then one wakes with a flash and
   a double pip and flies after that ship for a few seconds, blinking fast and
   trailing a flame, and blows beside it. One after you is warned of where a
   missile is: `MINE` with its time to impact, a diamond or an edge arrow, and a red
   blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
   into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
   ship. Yours (the mine dropper) do the same to whoever is on your tail.
+- **The middle of the screen** is only for what is about to hit you or holds you
+  (under the sight: `LOCK`, `MISSILE`, `MINE`, `BROADSIDE`, a tractor or a leech
+  and how to shake it), a boss's great shot winding up, and your own death.
+  Everything else is said in the **comms**, over the radar at the bottom left: a
+  turning point (the sector, a clear, a boss inbound, a fleet's turns) as a larger
+  line, then the news, then your pilots' voices. What to do is always on the line
+  at the top left.
 - The **radar** at the bottom left shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),
@@ -389,18 +408,20 @@ wherever a flak gun would stand, and a hatching sac sends spores wherever a hive
 would.
 
 The ground fights back. Besides flak guns, sites stand **ground defenses** that
-unlock by sector: missile batteries (from 3; their rails glow before a salvo,
+unlock by sector: missile batteries (from 3; their tube lids open and glow before a salvo,
 and flares meet the missiles), radar dishes (from 4; while one stands, enemy
 groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
-ACTIVE`), mine mortars (from 5), beam towers (from 6; put the ground or a rock
-between you, or cross the line once it locks) and point defense (from 7; it
-shoots down your missiles and mines). Batteries and beam towers can also be
+ACTIVE`), mine mortars (from 5), pop-up guns (from 5; sunk under armored lids till they rise to
+fire one shell, and best hit while up), beam towers (from 6; lights climb the mast as it charges;
+put the ground or a rock between you, or cross the line once it locks), point defense (from 7; it
+shoots down your missiles and mines) and flak batteries (from 7; rings show where a
+wall of shells will burst across your way: fly for the gap). Batteries and beam towers can also be
 required targets.
 
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+=` / `Tab+[` a
-carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
+missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` a
+carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector

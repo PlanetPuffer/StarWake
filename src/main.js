@@ -52,10 +52,11 @@ import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
 import { createGroaning, windOn } from './audio/ambient.js';
+import { createStormEar } from './audio/stormear.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
-import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, incomingMissiles } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -115,7 +116,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning();
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -264,7 +265,7 @@ function buildSector(options) {
 /** The HUD made ready for the sector just shown. The orbit leg arrives unannounced: its boss warning speaks for it. */
 function announceSector() {
   hud.blinkTarget(null, 0, 0); // a blink is its sector's: ids and the clock start again in the next
-  hud.clear(`${run.seed} ${sim.sector}`);
+  hud.clear();
   if (sim.terrain || run.leg !== 'orbit') hud.show(arrivalMessage(sim, Boolean(run.battle || run.capital)));
 }
 
@@ -347,7 +348,8 @@ function route(ev, cleared, arrivals) {
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
-      audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
+      if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
+      else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
     case 'kill': if (ev.by === 'player') audio.killed(cleared); break; // its knocks, under its blast
     case 'targetDown': audio.killed(false); break;
@@ -406,14 +408,14 @@ function route(ev, cleared, arrivals) {
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
-    case 'leviathanCharge': case 'snipe':
-      if (ev.friendly) break; // your fleet's own Aegis taking aim is no warning of yours
+    case 'leviathanCharge': case 'snipe': case 'flakWall':
+      if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
     case 'debrisFling': audio.droneLaunch(heard(ev.pos, AFAR)); break; // a piece of its debris leaves its orbit
     case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'spew': audio.flak(0, heard(ev.pos, AFAR)); break; // an Ironmaw's shrapnel
-    case 'spewGather': audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
+    case 'spewGather': if (!ev.mate) audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
     case 'haul': audio.heatRoar(heard(ev.pos, AFAR)); break; // an Ironmaw's engines roar
     case 'bladeThrow': audio.droneLaunch(heard(ev.pos, AFAR)); break;
     case 'gearJam': audio.hit('armoured', null, heard(ev.pos, { level: 0.6 })); break;
@@ -441,7 +443,7 @@ function route(ev, cleared, arrivals) {
     case 'mimicWake': audio.explosion(0.4, heard(ev.pos)); break;
     case 'sacTell': audio.sacTell(BURST.tell, heard(ev.pos, TELL)); break;
     case 'sacBurst': audio.sacBurst(heard(ev.pos, TELL)); break;
-    case 'lungeTell': audio.lungeTell(LUNGE.tell, heard(ev.pos, TELL)); break;
+    case 'lungeTell': if (!ev.mate) audio.lungeTell(LUNGE.tell, heard(ev.pos, TELL)); break;
     case 'leviathanLunge': audio.explosion(0.5, heard(ev.pos)); break;
     case 'leviathanBite': audio.explosion(0.35, heard(ev.pos)); break;
     case 'domeHit':
@@ -483,8 +485,14 @@ function route(ev, cleared, arrivals) {
     case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
+    case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
+    case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
+    case 'frameBlow': audio.frameBlows(ev.full, heard(ev.pos)); break;
+    case 'doorsJammed': audio.doorsJam(heard(ev.pos)); break;
+    case 'rocketLane': if (!ev.mate) audio.tell(ev.tell, heard(ev.pos)); break; // ahead of the volley
     case 'missile': // one homing on you is warned of for its whole flight (hud.js)
-      if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
+      if (ev.torpedo) { if (!ev.mate) audio.torpedoRun(heard(ev.pos)); }
+      else if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
       else if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos));
       else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));
@@ -508,7 +516,7 @@ function route(ev, cleared, arrivals) {
     case 'refract': audio.refract(); break;
     case 'burst':
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
-      else audio.explosion(ev.radius / 15, heard(ev.pos));
+      else if (!ev.quiet) audio.explosion(ev.radius / 15, heard(ev.pos));
       break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
     case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
@@ -568,6 +576,7 @@ function frame(dt, alpha, interval = null) {
   const { cover } = jump.look; // the tunnel shuts your engines and the wind out with the sector
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
   audio.setWind(windOn(sim) * (1 - cover));
+  hearStorm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
@@ -585,7 +594,8 @@ function frame(dt, alpha, interval = null) {
   const lock = p.alive && mode !== 'jump' ? enemyLock(sim) : null; // in the tunnel, what you left behind warns of nothing
   if (lock) audio.lockWarn(lock.progress);
   const incoming = mode !== 'jump' ? incomingMissiles(sim) : [];
-  if (incoming.length > 0) audio.missileWarn(incoming[0].urgent);
+  const [alarm] = alarming(incoming);
+  if (alarm) audio.missileWarn(alarm.urgent);
   hud.update(sim, view, gfx.camera, fps, dt, input, { lock, incoming });
   if (mode === 'aboard') {
     const model = bayModel(run, sim, progress);

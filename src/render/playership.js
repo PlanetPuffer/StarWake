@@ -5,8 +5,10 @@ import { createRng } from '../core/rng.js';
 import { easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
 import { assembleKitShip, hurtHull, paintsOf } from './kitship.js';
-import { bandsOf, get, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
-import { raiderLook } from './raiderlook.js';
+import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
+import { gunLook, raiderLook } from './raiderlook.js';
+import { groundLook } from './groundlook.js';
+import { groundOf } from '../gen/shipkit/ground.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
 import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, HARD_GLOW, SEAL_GLOW, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
@@ -19,6 +21,9 @@ const SPIN_RATE = 25;        // a mass driver's barrels turn this fast while it 
 const SAME_GUN = 0.5;        // a shot this near a muzzle across the ship left that gun
 const TEARS = 0.2, MENDS = 1.2; // seconds for a new hurt to come most of the way, and for one mended to close
 const IDLE_FLAME = 1.2;      // a ship's flame as it is built, before it is read
+const IDLE_LEVEL = 0.15;     // a defence's glow as it is built, before it is told
+const COOLS = 1.6;           // a defence's warning dies away this much of itself a second, once what it warned of is done
+const CORE_SPIN = 0.5;       // a shield generator's core goes round this fast (radians a second)
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
 const unit = (v) => Math.min(1, Math.max(-1, v));
@@ -55,11 +60,15 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  */
 export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false, host = null, seed = 0 } = {}) {
   const spec = specOf(plan, builder, host), scale = kitScale(plan, host);
-  const role = raiderOf(plan, builder, host)?.role ?? null, raider = role && raiderLook(plan, palette, role);
+  const role = raiderOf(plan, builder, host)?.role ?? null, raider = role && (gunOf(plan, host) ? gunLook(palette) : raiderLook(plan, palette, role));
+  const defence = groundOf(plan), ground = defence && groundLook(palette, defence);
+  let level = IDLE_LEVEL; // a defence's glow as last told
   const brace = new THREE.Color(0, 0, 0); // a boss's bracing, in its seams
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
-  let paints = raider?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
+  let paints = raider?.paints ?? ground?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState(); // (its own motion set as its hull rests, once one is built)
+  if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, act: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
+    (state.turrets[0].pitch = ground.rest);
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
@@ -83,6 +92,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const u = v.hull.material.userData.u;
     u.uUnit.value = built.woundUnit;
     if (raider) raider.dress(v);
+    else if (ground) ground.dress(v);
     else u.uBand.value.fromArray(bands ??= bandsOf(plan, built.band));
     v.rim = u.uRim.value.clone();
     for (let slot = 0; slot < stocks.length; slot++) if (stocks[slot] !== undefined) v.moves.stock(slot, stocks[slot]);
@@ -97,10 +107,15 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     if (!v) return;
     const u = v.hull.material.userData.u;
     u.uLamp.value = raider ? raider.lamps(state.act, lamps, risen) : lamps;
+    if (ground) {
+      u.uLamp.value = ground.lamp(level, state.charge, state.time, state.act);
+      u.uFire.value = ground.fire(level, state.charge, state.time, state.act);
+      v.moves.stock(0, ground.plates(state.charge));
+    }
     u.uHeat.value = heat;
     hurtHull(u, hurt ?? 0);
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
-    u.uVein.value = 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
+    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
     u.uBrace.value = brace;
     v.pose(state, length, steady);
@@ -165,6 +180,12 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     get version() { return shown; },
     /** Its moving parts eased over `dt` toward what `asked` of it (see flightWant; kick and spin as they are); a Switchblade's `wings` stand where they are told, no easing: its guns fire from there. */
     fly(dt, asked) {
+      if (ground) { // a defence flies nowhere: its warning dies away, and a generator's core goes round
+        state.charge = Math.max(ground.charge(level), state.charge - COOLS * dt);
+        if (!calm()) state.time += dt; // what grows breathes
+        if (ground.spins) state.turn = (state.turn + CORE_SPIN * dt) % (Math.PI * 20);
+        return;
+      }
       const turrets = state.turrets;
       easeState(state, asked, dt, calm());
       state.act = asked.wings ?? state.act;
@@ -182,8 +203,22 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       apply();
     },
     /** As buildShipMesh's: its lamps at `level` over a `base` brightness (0.6 as built). */
-    setGlow(level, base = 0.6) {
-      lamps = (base + level * 2.4) / 0.6;
+    setGlow(to, base = 0.6) {
+      lamps = (base + to * 2.4) / 0.6;
+      level = base === 0 ? 0 : to; // (stunned: dark)
+      if (ground) state.charge = Math.max(state.charge, ground.charge(level));
+    },
+    /** A crawler gone `far` in all, in the world's units: its legs step it. */
+    setWalk(far) {
+      state.walk = far / scale;
+    },
+    /** A radar's dish turned `angle` about its mast. */
+    setTurn(angle) {
+      state.turn = angle;
+    },
+    /** A ground gun's own motion at `to` of the way (0 to 1; see ground.js GROUND). */
+    setAct(to) {
+      state.act = to;
     },
     setPivot(k, yaw, pitch, kick) {
       const t = state.turrets[k], full = plan.pivots[k].kick;
@@ -204,9 +239,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       hurt = Math.abs(want - hurt - by) < 0.01 ? want : hurt + by;
       if (hurt > 0) smoulder += dt;
     },
-    /** A loaded flank's hoist stands up with its shell; a Ringfort's siege gun runs its lit collar up to the mouth, `level` of the way. */
+    /** A loaded flank's hoist stands up with its shell. */
     setPivotGlow(k, level) {
-      state.turrets[k].load = raider ? level : level > 0 ? 1 : 0;
+      state.turrets[k].load = level > 0 ? 1 : 0;
     },
     setHeat(level) {
       heat = level;
@@ -235,7 +270,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setBrace(level, sealed = false, flash = 1) {
       brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
-    setBeacon() {},
+    setBeacon() {}, // (ships.js gives one that wears a beacon its own)
+    /** Its drawn top over its origin, in the world's units (a defence's: its beacon stands over it). */
+    get top() { return (variants[shown]?.built.top ?? 0) * scale; },
     setCloak(o) {
       if (o === opacity) return;
       opacity = o;
