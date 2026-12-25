@@ -172,6 +172,6 @@ Each way flown to its end by a pilot who sees two of every three attacks in time
 | Shooting from far off | 12 to 24% left | 211 to 281 | 147 to 210 |
 
 Inside is quicker and costs more. In the lane the stock ship would have fallen in two fights of six, and in no other way in any. With three wingmen and you hanging back or far off (`tests/tools/bossquarry.mjs`),
-it never fell in four minutes at sectors 5, 8 and 12, with 69 to 81% of its hull left.
+it never fell in four minutes at sectors 5, 8 and 12, with 94 to 96% of its hull left.
 What it takes off a pilot outside, a minute by phase, at sector 8: 67, 148, 192 dodging, 511, 732, 851 never dodging.
 A frame on High: 6.8 ms from the lane with an arc and the pulse, 6.6 in the fight, the Dreadnought's 6.7, the empty stage's 6.0.
