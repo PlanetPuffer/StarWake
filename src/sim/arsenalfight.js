@@ -5,8 +5,9 @@
 // that file imports this one. The world calls `fireArsenal`, `blowFrame` and `torpedoTears`.
 import { Quaternion, Vector3 } from 'three';
 import { stageOf } from './boss.js';
+import { beatAfter, holdMark, markFor, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { forwardOf, rightOf } from './flight.js';
-import { CAP, DOORS, FRAMES, MISSILE, createDoors, gunSpeaks, gunsTogether, loseFrame, sideOf, sideToShow, stepDoors } from './launchdoors.js';
+import { CAP, DOORS, EVERY, FRAMES, JAM_EVERY, MISSILE, RELOAD, SHUT, createDoors, gunSpeaks, gunsTogether, jammed, loseFrame, sideOf, sideToShow, stepDoors, waving } from './launchdoors.js';
 import { barrel, gunPoint, pivotOf } from './pivots.js';
 
 /** A frame's blast knocks the ship this fast (u/s) away from the side it was on, harder with its missiles in it. */
@@ -83,11 +84,33 @@ function stepRoll(ship, sim, dt, facing) {
   return true;
 }
 
+/** A test of a ship's flight: near enough to `ship` for a missile at `speed` for `life` seconds to get there. */
+const within = (ship, { speed, life }) => (f) => f.position.distanceTo(ship.flight.position) <= speed * life;
+
+/**
+ * Its doors a step on (launchdoors.js), each wave for one ship from its klaxon to its last missile, and each missile of
+ * the jammed doors for one: you, or a wingman (see bossquarry.js). It keeps `facing` you whomever a wave is for.
+ */
+function stepWaves(ship, sim, dt, facing, seen) {
+  const { doors } = ship.ai, under = !jammed(doors) && waving(doors);
+  if (!under && ship.ai.marks?.doors?.held) spend(ship, 'doors');
+  markFor(ship, sim, 'doors', { seen, may: within(ship, MISSILE), held: under });
+  stepDoors(doors, dt, { phase: stageOf(ship), facing, flying: flyingOf(ship, sim) });
+  for (const { type, frames } of doors.did) {
+    if (type === 'klaxon') {
+      const every = frames.length > 0 ? EVERY[doors.phase] : RELOAD.every;
+      doors.next += beatAfter(ship, 'doors', every, sim.time, frames.length > 0 ? SHUT : RELOAD.shut) - every; // no two waves at once
+      holdMark(ship, 'doors', sim.time);
+    } else if (type === 'launch' && jammed(doors)) doors.jam += beatAfter(ship, 'doors', JAM_EVERY, sim.time, 0, 0) - JAM_EVERY; // the world sends it at its mark, and spends it
+  }
+}
+
 /** Its torpedo hatches a step on: one leaves the hatch whose turn it is as it falls due, if it has it still and the cap has room. */
-function stepTorpedoes(ship, sim, dt) {
+function stepTorpedoes(ship, sim, dt, seen) {
   const { torpedo, did } = ship.ai;
   torpedo.since += dt;
   if (stageOf(ship) < 2) return;
+  markFor(ship, sim, 'torpedo', { seen, may: within(ship, TORPEDO), held: torpedo.clock < TORPEDO.tell });
   torpedo.clock -= dt;
   if (torpedo.clock > 0) return;
   const hatch = ship.parts.filter((p) => p.role === 'hatch')[torpedo.hatch];
@@ -97,7 +120,7 @@ function stepTorpedoes(ship, sim, dt) {
     torpedo.since = 0;
   }
   torpedo.hatch = 1 - torpedo.hatch;
-  torpedo.clock += TORPEDO.every;
+  torpedo.clock += hatch?.alive ? beatAfter(ship, 'torpedo', TORPEDO.every, sim.time, TORPEDO.tell) : TORPEDO.every; // the world sends it at its mark, and spends it
 }
 
 /** How far hatch `i` of its two stands open, 0 to 1: up before its torpedo leaves, and a moment after. */
@@ -110,8 +133,8 @@ export function hatchOpen(ship, i) {
 /** Its rocket boxes that stand. */
 const boxes = (ship) => ship.parts.filter((p) => p.role === 'rockets' && p.alive);
 
-/** Its rocket lane a step on: laid at a player off its bow, shown, then its rockets down it one after another. */
-function stepLane(ship, sim, dt, t) {
+/** Its rocket lane a step on: laid at you or a wingman off its bow (see bossquarry.js), shown, then its rockets down it one after another. */
+function stepLane(ship, sim, dt, seen, attackAim) {
   const { lane, did, roll } = ship.ai;
   lane.clock -= dt;
   if (!lane.firing && lane.tell <= 0 && lane.clock > 0) return;
@@ -136,26 +159,28 @@ function stepLane(ship, sim, dt, t) {
     if (lane.tell <= 0) Object.assign(lane, { firing: true, sent: 0, wait: 0 });
     return;
   }
-  if (roll.left > 0 || sim.player.unseen || !sim.player.alive) return;
-  _v.copy(t).sub(ship.flight.position);
-  const far = _v.length();
-  if (far > ROCKETS.reach || forwardOf(ship.flight.quaternion, _fwd).angleTo(_v) > ROCKETS.cone) return;
+  if (roll.left > 0) return;
+  forwardOf(ship.flight.quaternion, _fwd);
+  const mark = markFor(ship, sim, 'lane', { seen, may: (f) => _v.copy(f.position).sub(ship.flight.position).length() <= ROCKETS.reach && _fwd.angleTo(_v) <= ROCKETS.cone });
+  if (!mark) return;
+  const t = attackAim(ship, sim, 'lane').position;
   lane.from.copy(ship.flight.position).addScaledVector(_fwd, BOW);
   lane.dir.copy(t).sub(lane.from).normalize();
   lane.far = lane.from.distanceTo(t);
   lane.tell = ROCKETS.tell;
-  lane.clock = ROCKETS.every;
+  lane.clock = restAfter(ship, 'lane', ROCKETS.every, sim.time, ROCKETS.tell + ROCKETS.over);
+  showsTill(ship, 'lane', sim.time + ROCKETS.tell + ROCKETS.over);
   did.push({ type: 'lane' });
 }
 
 /** Its controls this step: its course, held on its back once it has rolled over, with `act: 'doors'` when its doors, hatches or rocket boxes do something (see the world's ACTS). */
-export function arsenal(ship, sim, dt, { flyCourse, target }) {
-  const { doors, roll, did } = ship.ai, t = target(sim).position, facing = sideTo(ship, t);
+export function arsenal(ship, sim, dt, { attackAim, flyCourse, target, visible }) {
+  const { doors, roll, did } = ship.ai, facing = sideTo(ship, target(sim).position), seen = visible(sim, ship);
   did.length = 0;
-  stepDoors(doors, dt, { phase: stageOf(ship), facing, flying: flyingOf(ship, sim) });
+  stepWaves(ship, sim, dt, facing, seen);
   const rolling = stepRoll(ship, sim, dt, facing);
-  stepTorpedoes(ship, sim, dt);
-  stepLane(ship, sim, dt, t);
+  stepTorpedoes(ship, sim, dt, seen);
+  stepLane(ship, sim, dt, seen, attackAim);
   const c = flyCourse(ship, sim, dt);
   // The helm rights a ship it steers: rolling it is left alone, and belly up it is held so.
   const held = rolling ? { ...c, roll: 0 } : roll.up < 0 ? { ...c, roll: clamp1(-rightOf(ship.flight.quaternion, _right).y * 3) } : c;
@@ -165,14 +190,22 @@ export function arsenal(ship, sim, dt, { flyCourse, target }) {
 /** The gun of its doors that door `cell` of frame `frame` is (null: the reload hatch's; see gen/warships/arsenal.js arsenalPlan). */
 const doorGun = (frame, cell) => (frame ?? FRAMES) * DOORS + cell;
 
-/** A torpedo out of `hatch`, up off its deck (whichever way up that is now), and after `prey`. */
-function sendTorpedo(ship, sim, hatch, { emit, prey, scale, kind, side }) {
+/** Whom a missile or torpedo (`attack`) goes after: its wingman, null once they are down (it flies on straight), else `prey`. */
+function sentAt(ship, attack, prey) {
+  const mate = mateOf(ship, attack);
+  return mate ? (mate.alive ? mate : null) : prey;
+}
+
+/** A torpedo out of `hatch`, up off its deck (whichever way up that is now), and after its mark. */
+function sendTorpedo(ship, sim, hatch, { emit, forMate, prey: you, scale, kind, side }) {
+  const prey = sentAt(ship, 'torpedo', you);
   const up = hatch.mount.normal.clone().applyQuaternion(ship.flight.quaternion), pos = hatch.flight.position.clone().addScaledVector(up, 8);
   const spawned = sim.ordnance.spawn({
     kind: 'missile', torpedo: true, size: TORPEDO.size, pos, vel: up.clone().multiplyScalar(TORPEDO.speed), damage: TORPEDO.damage * scale, blast: MISSILE.blast, life: TORPEDO.life,
     turnRate: TORPEDO.turn, speed: TORPEDO.speed, target: prey, targetId: prey?.id ?? -1, owner: 'enemy', source: ship.id, damageKind: kind, side,
   });
-  if (spawned) emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: prey !== null, owner: 'enemy', friendly: false, torpedo: true });
+  if (spawned) emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: prey !== null, owner: 'enemy', friendly: false, torpedo: true, ...forMate('torpedo') });
+  spend(ship, 'torpedo');
 }
 
 /** Rocket `n` of a lane: from a place of its own at the lane's start, straight down it, as the lane showed it. */
@@ -187,24 +220,26 @@ function sendRocket(ship, sim, n, { scale, kind, side }) {
 
 /**
  * What its doors, hatches and rocket boxes did this step, in the world: a missile out of each mouth its doors sent one
- * from and a torpedo out of a hatch, at `prey` (null: they fly on straight), rockets down its lane, each doing its
- * damage `scale`d, of `kind`, for `side`; and what is seen and heard of it (`emit`).
+ * from and a torpedo out of a hatch, each at the wingman it is for (see bossquarry.js) or at `prey` (null: they fly on
+ * straight), rockets down its lane, each doing its damage `scale`d, of `kind`, for `side`; and what is seen and heard of
+ * it (`emit`; `forMate(attack)`: whose it is, for an event).
  */
 export function fireArsenal(ship, sim, to) {
-  const { emit, prey, scale, kind, side } = to, mouths = [];
+  const { emit, forMate, scale, kind, side } = to, prey = sentAt(ship, 'doors', to.prey), mouths = [];
   for (const ev of ship.ai.did) {
     if (ev.type === 'torpedo') sendTorpedo(ship, sim, ev.hatch, to);
     else if (ev.type === 'rocket') sendRocket(ship, sim, ev.n, to);
     else {
       const { from, dir, far } = ship.ai.lane;
-      emit({ type: 'rocketLane', id: ship.id, pos: from.clone(), dir: dir.clone(), length: far + 120, width: ROCKETS.width, tell: ROCKETS.tell, life: ROCKETS.tell + ROCKETS.over });
+      emit({ type: 'rocketLane', id: ship.id, pos: from.clone(), dir: dir.clone(), length: far + 120, width: ROCKETS.width, tell: ROCKETS.tell, life: ROCKETS.tell + ROCKETS.over, ...forMate('lane') });
+      spend(ship, 'lane');
     }
   }
   for (const ev of ship.ai.doors.did) {
     if (ev.type !== 'launch') {
       const at = ev.frames.length > 0 ? ship.parts.find((p) => p.mount.door === ev.frames[0]) : null;
       const type = ev.type === 'klaxon' ? 'klaxon' : 'doorsJammed';
-      emit({ type, id: ship.id, frames: [...ev.frames], pos: (at ?? ship).flight.position.clone(), ...(type === 'klaxon' && !ship.ai.called && { first: true }) });
+      emit({ type, id: ship.id, frames: [...ev.frames], pos: (at ?? ship).flight.position.clone(), ...(type === 'klaxon' && !ship.ai.called && { first: true }), ...(type === 'klaxon' && forMate('doors')) });
       ship.ai.called ||= type === 'klaxon';
       continue;
     }
@@ -217,6 +252,7 @@ export function fireArsenal(ship, sim, to) {
     });
     if (spawned) mouths.push(mouth);
   }
+  if (jammed(ship.ai.doors) && mouths.length > 0) spend(ship, 'doors'); // each of the jammed doors' takes its own mark
   if (mouths.length > 0) emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: mouths.length, homing: prey !== null, owner: 'enemy', friendly: false });
 }
 

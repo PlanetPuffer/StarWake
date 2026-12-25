@@ -8,14 +8,15 @@ import { ACID_STREAM } from '../src/sim/ai.js';
 import { NEAR_REACH, WARN, broadsideWarns, shellLife } from '../src/sim/dreadnought.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { createRng } from '../src/core/rng.js';
-import { dangerous } from '../src/ui/hud.js';
+import { JAM_EVERY, OPENS, SHUT } from '../src/sim/launchdoors.js';
+import { dangerous, incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossFight } from './benchkit.js';
 import { pilot } from './bosskit.js';
 import { bossSim, flyBoss } from './bossquarrykit.js';
-import { DT, controls, landed } from './simkit.js';
+import { DT, controls, inPhase, landed } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'];
+const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal'];
 
 const ship = (id, x, more = {}) => ({ id, alive: true, arrival: 0, side: 'compact', flight: { position: new Vector3(x, 0, 0), velocity: new Vector3() }, ...more });
 /** A bare sector: `boss` at the middle, you `you` off it, wingmen at `mates`. */
@@ -398,8 +399,72 @@ test('the harm a boss remembers is what each of you did to it', () => {
   assert.ok(most[0] > 0 && most[1] > 0, String(most));
 });
 
+test('an Arsenal\'s wave is all for one ship, told as theirs, and the next comes sooner after a wingman\'s; you are warned of no missile of theirs', () => {
+  const seen = { yours: 0, theirs: 0 };
+  let after = 0;
+  for (const seed of [1, 2, 3]) {
+    let wave = null;
+    const fresh = new Set();
+    flyBoss({ boss: 'arsenal', hands: 'average', seconds: 50, seed, number: 5, wing: 3, mates: 3, watch(sim, events) {
+      const b = sim.boss;
+      if (!b?.alive) return;
+      const loosed = [];
+      sim.ordnance.forEachActive((o) => {
+        const key = `${o.index} ${o.serial}`;
+        if (o.kind === 'missile' && !o.torpedo && o.source === b.id && !fresh.has(key)) { fresh.add(key); loosed.push(o); }
+      });
+      if (b.ai.doors.phase === 3) return void (wave = null);
+      for (const o of loosed) if (wave && o.target) assert.equal(o.target.id, wave.mate ?? sim.player.id, 'the whole wave');
+      for (const m of incomingMissiles(sim)) assert.equal(m.missile.target, sim.player);
+      const k = events.find((e) => e.type === 'klaxon');
+      if (!k) return;
+      if (wave?.mate && b.ai.doors.phase === wave.phase && wave.stood && k.frames.length > 0) { assert.ok(sim.time - wave.at < SHUT + 0.1, `${sim.time - wave.at}`); after++; }
+      wave = { mate: k.mate ?? null, at: sim.time, phase: b.ai.doors.phase, stood: k.frames.length > 0 };
+      k.mate ? seen.theirs++ : seen.yours++;
+      if (k.mate && !k.first) assert.match(messageFor(k, sim).news.text, /^MISSILES ON /);
+    } });
+  }
+  assert.ok(seen.yours > seen.theirs && seen.theirs > 0 && after > 0, JSON.stringify({ ...seen, after }));
+});
+
+test('an Arsenal\'s jammed doors send one at a wingman beside yours, not instead', () => {
+  const { sim, w, b } = oneMate('arsenal'), at = new Map();
+  let steps = 0;
+  inPhase(b, 3);
+  b.dmg.hull = 0.29 * b.dmg.hullMax;
+  sim.invincible = true;
+  for (; steps < 20 / DT; steps++) {
+    sim.player.flight.position.copy(b.flight.position).add(new Vector3(300, 0, 0));
+    w.flight.position.copy(b.flight.position).add(new Vector3(300, 60, 0));
+    w.dmg.hull = w.dmg.hullMax;
+    sim.step(DT, controls(sim));
+    sim.ordnance.forEachActive((o) => { if (o.source === b.id && !o.torpedo && o.target) at.set(`${o.index} ${o.serial}`, o.target); });
+  }
+  const theirs = [...at.values()].filter((t) => t === w).length, yours = [...at.values()].filter((t) => t === sim.player).length;
+  assert.ok(theirs > 0);
+  assert.ok(yours >= Math.floor((20 - OPENS) / JAM_EVERY) - 2, `${yours} at you, ${theirs} at them`);
+});
+
+test('an Arsenal lays its lane at a wingman off its bow with you beside it, and says so in the comms alone', () => {
+  const { sim, w, b } = oneMate('arsenal');
+  let lane = null;
+  sim.invincible = true;
+  for (let i = 0; i < 9 / DT && !lane; i++) {
+    b.flight.quaternion.identity();
+    sim.player.flight.position.copy(b.flight.position).add(new Vector3(400, 0, 0));
+    w.flight.position.copy(b.flight.position).add(new Vector3(0, 0, -400));
+    w.dmg.hull = w.dmg.hullMax;
+    sim.step(DT, controls(sim));
+    lane = sim.drainEvents().find((e) => e.type === 'rocketLane') ?? null;
+  }
+  assert.equal(lane?.mate, w.id);
+  assert.ok(warned(b, w, sim.time), 'they see it');
+  const { centre, news } = messageFor(lane, sim);
+  assert.ok(!centre && /^ROCKETS ON /.test(news.text));
+});
+
 test('left to its squadron by a pilot who only sits far off, a boss is still there at the end', () => {
-  for (const boss of ['carrier', 'maelstrom']) {
+  for (const boss of ['carrier', 'maelstrom', 'arsenal']) {
     const r = flyBoss({ boss, hands: 'away', seconds: 150, seed: 2, number: 8, wing: 3, mates: 3 });
     assert.ok(r.down === null && r.left > 0.6, `${boss}: ${(100 * r.left).toFixed(0)}% left`);
   }

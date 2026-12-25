@@ -56,7 +56,7 @@ const standing = (doors, side = 0) => doors.frames.filter((f, i) => !f.gone && (
 /** Whether its hull is armoured: while a frame stands. */
 export const doorsStand = (doors) => doors.frames.some((f) => !f.gone);
 /** Whether its doors are jammed open: in its third phase, while any stand. */
-const jammed = (doors) => doors.phase === 3 && doorsStand(doors);
+export const jammed = (doors) => doors.phase === 3 && doorsStand(doors);
 
 /** Whether frame `i` can be hit: while it is open. Shut, it is hull. */
 export const frameOpen = (doors, i) => !doors.frames[i].gone && doors.frames[i].age !== null;
@@ -93,6 +93,9 @@ const open = (f, over = false) => Object.assign(f, { age: 0, wait: OPENS, over }
 
 /** Whether bank `f` has a missile yet to send. */
 const sending = (f) => !f.gone && f.age !== null && f.age < DONE && f.rounds > 0;
+
+/** Whether a wave is under way: doors open with a missile yet to send. */
+export const waving = (doors) => doors.frames.some(sending) || sending(doors.reload);
 
 /** Missile `cell` of bank `f`, frame `i` (null: the reload hatch), goes, if the cap has room; whether it did. */
 function launch(doors, f, i, cell) {
@@ -146,7 +149,7 @@ export function stepDoors(doors, dt, { phase, facing, flying }) {
   }
   for (let i = 0; i < FRAMES; i++) if (frameOpen(doors, i)) cycle(doors, frames[i], i, dt);
   if (reload.age !== null) cycle(doors, reload, null, dt);
-  doors.lull = frames.some(sending) || sending(reload) ? null : doors.lull === null ? 0 : doors.lull + dt;
+  doors.lull = waving(doors) ? null : doors.lull === null ? 0 : doors.lull + dt;
   return did;
 }
 

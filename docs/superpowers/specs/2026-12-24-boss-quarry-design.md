@@ -50,6 +50,7 @@ leave you nothing to answer.
 | Maelstrom | turrets | flung debris | well, pulse |
 | Ovarch | | acid lob, stream | burst ring, births, eggs |
 | Prism, its shards | | lance | |
+| Arsenal | deck guns | each wave of missiles, each missile of its jammed doors, torpedo, rocket lane | |
 | Ironmaw | | rail, spit, each saw's blade | jaws, machines, pulsers |
 
 The Ringfort's fight is to be redrawn: it asks the rule in one place, as the others do. The Prism's lance and the Ovarch's stream
@@ -58,6 +59,13 @@ take a wingman only within 70° of dead ahead, so they never fire out of the bac
 **What crosses a wingman now hurts them.** The beams, the rail shot, the blade, the stream, flung debris and the lunge passed through
 everyone but you. They now strike any wingman they touch, as they do you, whoever they were meant for, and go on
 to you: a wingman never stops what was coming at you. A piece of debris breaks only on you or on the one it was flung at.
+
+**The Arsenal.** A wave is one attack, from its klaxon to its last missile, so a klaxon has one meaning. Its doors go by their clock
+whoever is in reach: after a wave at a wingman in your place the next opens as the last lids shut (4.2 s, not 5.1 or 6), as no two
+waves may be open at once. Jammed open, a missile at a wingman goes beside yours, not instead. The lane is laid at a wingman off its bow
+as at you. **The side it opens its doors on, and its roll, stay by where you are**: which side you see is what you play by. The klaxon
+sounds for every wave, as it tells you doors are open to be hit; `MISSILE` under your reticle counts only those after you, and a
+wingman's wave, torpedo and lane are a line in the comms (`MISSILES ON TALLOW`).
 
 # 3. Telling whose it is
 
@@ -117,7 +125,6 @@ you should hurt a wingman it touches.
 |---|---|---|---|
 | Carrier (new) | deck guns | hull flak | flares and keel mines (whoever is at that side or under it); strikes choose for themselves |
 | Dreadnought (new) | turrets | broadsides, racks, beam | |
-| Arsenal | twin turrets | each wave's missiles as one attack, so its klaxon has one meaning; torpedo; reload hatch | rocket lane, down its bow at whoever sits there; jammed doors: each missile chooses |
 | Ghost | deck turrets | ambush and volleys, spine gun; each pair of torpedoes | mines. **The side it strikes from is always chosen by you**, and the dark's call is yours |
 | Ironmaw (new) | each launcher's burst of blades | rail; pull, spit and jaws take whoever is before the bow, you favoured | the machines' waves, all round |
 | Maelstrom (new) | turrets, orbs | | aimed beams are **always yours**; up to three of a volley's wild ones may be laid on wingmen, clear of your door and your way to it |

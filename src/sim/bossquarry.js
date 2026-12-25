@@ -125,9 +125,10 @@ export function holdMark(ship, attack, time) {
  * wingman with you out of its reach leaves it as ready for you (what it took once you were back is made up too), and only the
  * next such one waits `rest`. `pace`: how
  * much of `rest` goes by in a second (a Dreadnought's broadside's rests run the slower the farther off its mark is).
+ * `gap`: GAP, but for shots that come one by one.
  */
-export function restAfter(ship, attack, rest, time, tell = 0, pace = 1) {
-  const m = ship.ai.marks?.[attack], least = Math.min(rest, Math.max(GAP, tell) * pace);
+export function restAfter(ship, attack, rest, time, tell = 0, pace = 1, gap = GAP) {
+  const m = ship.ai.marks?.[attack], least = Math.min(rest, Math.max(gap, tell) * pace);
   if (!m) return rest;
   const owed = ((ship.mount?.host ?? ship).owed ??= {}); // seconds, by attack: the whole boss's, so what a shard owes outlives it
   owed[attack] ??= 0;
@@ -141,6 +142,9 @@ export function restAfter(ship, attack, rest, time, tell = 0, pace = 1) {
   owed[attack] -= back / pace;
   return rest - back;
 }
+
+/** As restAfter, for an attack that goes off by its clock whoever is in reach (an Arsenal's doors): one for a wingman with you out of its reach has cost you nothing, and rests its whole `rest`. */
+export const beatAfter = (ship, attack, rest, time, tell, gap) => (mateOf(ship, attack) && !ship.ai.marks[attack].spared ? rest : restAfter(ship, attack, rest, time, tell, 1, gap));
 
 /** `attack` of `ship`'s is over: the next takes a mark afresh, but yours if a wingman got away from this one. */
 export function spend(ship, attack) {

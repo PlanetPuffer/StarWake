@@ -8112,7 +8112,7 @@ export function createSim({
     launch: launchEnemyMissiles,
     doors: (ship) => {
       const prey = sideQuarry(ship, sim) ?? player;
-      if (player.alive) fireArsenal(ship, sim, { emit, prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
+      if (player.alive) fireArsenal(ship, sim, { emit, forMate: (attack) => forMate(ship, attack), prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
     },
     lob: lobMine,
     tend: tendMine,
