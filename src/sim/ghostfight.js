@@ -11,7 +11,6 @@ import { NOSE_MOUTHS } from '../gen/warships/ghost.js';
 import { stageOf } from './boss.js';
 import { markFor, mateOf, restAfter, spend } from './bossquarry.js';
 import { forwardOf, rightOf, upOf } from './flight.js';
-import { createFlying } from './wing.js';
 
 // Three figures are by phase.
 export const GUN_TELL = 0.8;   // its nose guns glow this long before a burst (s)
@@ -28,6 +27,8 @@ const PASS = 1.1;              // it is this long flying on past them
 const RUN = { time: [4.2, 4.2, 0], speed: 40, weave: 0.35 }; // slower than you, so you close
 const FLIP = { turn: 3, time: 1.4, cost: 35, every: [7, 6, 4.5], off: 1, within: 480 }; // a hard turn on turned nozzles: so many times its turn, its mark this far off its nose
 const SLIP = { push: 78, cost: 40, pace: 3.4 }; // a slip out of a line of fire: a push across it, as it breaks that way
+/** Who flies it, for its dodges: what wing.js createFlying makes `ship.flying` of (world.js, as it comes). */
+export const GHOST_PILOT = Object.freeze([{ traits: { nerve: 0.5 }, habit: null }, () => ({ react: 0.7, press: 1, spread: 1, lead: 1 }), SLIP.pace]);
 const HIT_HARD = { share: 0.035, time: 3 }; // one hit of this much of its hull, and it does not slip for so long
 const SOFT = { times: 1.8, pass: 2, over: 2.5 }; // soft, heavy fire wears it down so many times as fast: for so long after a pass, and after an overshoot
 /**
@@ -363,7 +364,6 @@ export function ghost(ship, sim, dt, helm) {
     ai.veil = some(ai, ai.veil);
     ai.side = ai.rng.next() < 0.5 ? 1 : -1;
     if (staying) ai.staying = { knee: staying.knee, free: staying.free };
-    ship.flying = createFlying({ traits: { nerve: 0.5 }, habit: null }, () => ({ react: 0.7, press: 1, spread: 1, lead: 1 }), SLIP.pace);
   }
   ai.did.length = 0;
   ai.t += dt;
