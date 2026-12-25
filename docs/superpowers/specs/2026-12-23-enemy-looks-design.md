@@ -184,7 +184,7 @@ Triangles include the flames. The worst builder of each; "far" is the simpler ve
 | Leech, jelly, barbshell, rider | 1,376 to 4,604 in 3 to 5 | 3,036 to 5,204 in 1 | the same |
 | Leviathan, all of it | 127,520 in 48 | 28,594 in 17 | the same |
 | Ringfort, all of it | 28,972 in 64 | 15,192 in 1 (one a part in the game, 8) | 8,972 |
-| Ironmaw, all of it (redrawn 25 December, four bosses design) | 32,218 in 85 | 28,178 in 2 (one a part, about 20) | 19,396 |
+| Ironmaw, all of it (redrawn 25 December, four bosses design) | 32,218 in 85 | 28,322 in 2 (one a part, about 20) | 19,188 |
 
 By count, not by a timing. Every ship of a wave out at once is more than the field holds (8 in an ordinary sector):
 

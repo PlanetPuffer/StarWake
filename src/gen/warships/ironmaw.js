@@ -11,15 +11,15 @@ const DEG = Math.PI / 180;
 export const REACH = 14.2;
 const MID = 0.7;
 /** A thrown blade's radius: 7 of the world's across at the tips of its cutters (your ship is 4.6). */
-export const BLADE = 0.35;
+const BLADE = 0.35;
 /** A launcher (`s` 1 the right's, -1 the left's): the post its rail turns on, how far ahead of it the muzzle is, how far
  *  the rail toes out at rest, where its queue of blades lies along the rail, and its rack's nine, in the order taken. */
 export const LAUNCHER = Object.freeze({ pivot: (s) => [s * 5.6, 0, 0.7], muzzle: -4.3, rest: 0.1, queue: [-2.6, -1.75, -0.9] });
-export const RACK = Object.freeze([2.15, 3.0, 3.85].flatMap((z) => [0.86, 0, -0.86].map((y) => [y, z])));
+const RACK = Object.freeze([2.15, 3.0, 3.85].flatMap((z) => [0.86, 0, -0.86].map((y) => [y, z])));
 /** Its railgun: the trunnion its barrel tips about and how long it is, and how low it can be laid without crossing the bow. */
-const RAIL = Object.freeze({ at: [0, 3.1, -0.8], long: 7, pitch: [-8 * DEG, 90 * DEG] });
+const RAIL = Object.freeze({ at: [0, 3.5, -0.8], long: 7, pitch: [-8 * DEG, 90 * DEG] });
 /** The hinge each half of the bow swings on, how far it swings and how far it slides out, open. */
-const BOW = Object.freeze({ at: (s) => [s * 4.3, 0, -3.6], turn: 0.2, slide: 1.5 });
+const BOW = Object.freeze({ at: (s) => [s * 4.3, 0, -3.6], turn: 0.06, slide: 0.5 });
 const DECK = 1.9;
 const SIDES = [1, -1];
 const BOTH = [[0, 9], [1, 8], [2, 7], [3, 6], [4, 5]]; // a face of the trunk's right and the left's that mirrors it
@@ -79,7 +79,7 @@ function slab(k, c, outline, thick, paint) {
   k.other(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2).rotateY(Math.PI / 2).translate(...c), paint);
 }
 /** A blade at `c`, its axle across the ship: three heavy hooked cutters on a thick hub, dark steel. */
-export function blade(k, c) {
+function blade(k, c) {
   const third = TAU / 3;
   for (let i = 0; i < 3; i++) {
     slab(k, c, [[0.28, i * third - 0.45], [0.74, i * third - 0.12], [1.13, i * third + 0.85], [0.58, i * third + 0.55], [0.28, i * third + 0.75]], 0.14, 'dark');
@@ -89,7 +89,7 @@ export function blade(k, c) {
 }
 
 /** A launcher's rail, pointing ahead of its post: two armoured guides the blade runs between, open outward, a yoke at the muzzle. */
-export function launchRail(k, s) {
+function launchRail(k, s) {
   const [x, y, z] = LAUNCHER.pivot(s), ahead = z + LAUNCHER.muzzle;
   for (const up of SIDES) k.rod([x, y + up * 0.48, z], [x, y + up * 1.38, z], 0.42, { seg: 10, paint: 'dark' });
   for (const up of SIDES) {
@@ -142,6 +142,13 @@ function flank(k, s) {
   for (const z of [7.0, 9.3, 11.45]) box(k, [0.06, 2.16, 2.04], [s * 5.02, 0, z], 'soot');
 }
 
+/** The arm saw `s` turns on, out along the bow from the trunk's face, its hub at the wheel. */
+function sawArm(k, s) {
+  const root = [s * 5.1, 0.2, -3.2], end = [s * 4.7, 0.2, -10.3];
+  k.rod(root, end, 0.3, { r1: 0.24, seg: 8, paint: 'dark' });
+  k.rod([s * 4.5, 0.2, -10.3], [s * 5.3, 0.2, -10.3], 0.42, { seg: 10, paint: 'metal' });
+}
+
 /** What stands on its deck, its engines and its belly. */
 function deck(k) {
   // The bay to port that holds no gear or machine: louvres.
@@ -150,7 +157,7 @@ function deck(k) {
   // The deck: the last shock machine's well, the gun's barbette, the banks' coamed wells, the island.
   for (const [dx, dz, w, l] of [[1.35, 0, 0.4, 3.1], [-1.35, 0, 0.4, 3.1], [0, 1.35, 2.3, 0.4], [0, -1.35, 2.3, 0.4]]) box(k, [w, 0.75, l], [dx, DECK + 0.18, 10.4 + dz], 'body', 0.14);
   k.hull([[-3.2, 0.9, 0.35, 0.2, 0, 1.75], [-2.2, 1.7, 0.75, 0.2, 0, 1.75], [0.6, 1.7, 0.75, 0.2, 0, 1.75], [1.4, 1.0, 0.35, 0.2, 0, 1.75]], { section: 'belt', paint: 'body' });
-  k.drum([0, RAIL.at[2]], [[1.5, 1.62, 1.62, 'dark'], [2.28, 1.62, 1.62, 'dark'], [2.4, 1.45, 1.45, 'soot'], [2.4, 0.01, 0.01, 'soot']], { stand: [0, RAIL.at[2]], seg: 24, both: false });
+  k.drum([0, RAIL.at[2]], [[1.5, 1.62, 1.62, 'dark'], [2.68, 1.62, 1.62, 'dark'], [2.8, 1.45, 1.45, 'soot'], [2.8, 0.01, 0.01, 'soot']], { stand: [0, RAIL.at[2]], seg: 24, both: false });
   for (const s of SIDES) {
     const wall = loft(k, [[-3.2, strip(s, 2.0, 1.7, 1.95, 1.55)], [-2.2, strip(s, 2.35, 1.7, 2.6, 1.7)], [0.8, strip(s, 2.35, 1.7, 2.6, 1.7)], [1.8, strip(s, 2.1, 1.7, 2.0, 1.6)]], { paint: () => 'patch' });
     panel(k, wall, 0, [-2.0, 0.6], [0.1, 0.9], { rise: 0.08, paint: 'dark' });
@@ -231,7 +238,7 @@ export function* drawIronmaw(k, unit) {
   put(() => trunk(k));
   yield;
   for (const s of SIDES) {
-    put(() => flank(k, s));
+    put(() => { flank(k, s); sawArm(k, s); });
     yield;
   }
   put(() => deck(k));
@@ -254,7 +261,7 @@ const BODY = [
   [0, 0, 4.6, 5.0, 1.9, 8.2], // the trunk
   [5.6, 0, 1.0, 0.75, 2.2, 4.6], [-5.6, 0, 1.0, 0.75, 2.2, 4.6], // the launchers' bays
   [0, 0, -5.6, 4.6, 1.7, 2.0], [0, 0, -9.2, 3.3, 1.4, 1.6], [0, 0, -11.9, 1.4, 0.9, 1.1], // the bow
-  [0, 2.1, -0.8, 2.3, 0.5, 2.5], // the barbette
+  [0, 2.3, -0.8, 2.3, 0.7, 2.5], // the barbette
   [3.0, 3.2, 8.6, 1.1, 1.5, 1.7], // the island
   [1.92, -0.1, 12.9, 1.8, 0.9, 0.9], [-1.92, -0.1, 12.9, 1.8, 0.9, 0.9], // the engines
 ];

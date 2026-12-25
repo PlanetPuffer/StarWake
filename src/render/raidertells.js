@@ -11,7 +11,6 @@ const LAND_TIME = 1.6; // …taking at least this long (s)
 const RING = [0.5, 3];  // a shield drone's ring turns this fast at rest, and while it wards another (radians a second)
 const COIL = [1, 9];    // a rogue pulse drone's coil: at rest, and as its pulse is due
 const CHEW = 0.18, CHEW_RATE = 9; // a scavenger's jaws work this far (a share of their gape) and this fast (radians a second) on what it has caught
-const ROLLER = [1.2, 5]; // the roller in an Ironmaw's mouth turns this fast at rest, and as its jaws open (radians a second)
 const TURNS_BEFORE = 1; // a courier's load turns to its next mine over this long before it can drop it (s)
 const share = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
@@ -77,9 +76,8 @@ const TELLS = {
     const { ai } = ship.mount.host;
     out.act = ai.mode === 'aim' ? ai.charge : 0;
   },
-  ironmaw(out, { ship, own }, sim, since, dt) { // its jaws open before they slam
+  ironmaw(out, { ship }) { // its bow parts before its jaws slam
     out.act = jawsOpen(ship.ai, ROLE_STATS.ironmaw.jaws);
-    out.spin = own.spun = (own.spun ?? 0) + (ROLLER[0] + (ROLLER[1] - ROLLER[0]) * out.act) * dt;
   },
   reaver(out, { ship }) { // its cutting arm reaches out as it strips a wreck
     const w = ship.ai.wreck, at = w?.alive && !w.stripped && !(ship.stun > 0) ? stripSpot(w, ship.flight.position) : null;

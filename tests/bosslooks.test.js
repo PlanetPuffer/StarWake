@@ -53,7 +53,7 @@ test('every part of it is a kit ship, and what other bosses carry too is drawn s
 test('each part is one draw, or two with engines; the whole of it inside its triangles, near and far', () => {
   // Near and far, its parts with it, and a twentieth more. The Ironmaw: what its redrawn hull was measured at (the four
   // bosses design, "Built": the frame there cost no more for it, 5.7 ms on High before and after).
-  for (const [role, most] of Object.entries({ ironmaw: [28178, 19396] })) {
+  for (const [role, most] of Object.entries({ ironmaw: [28322, 19188] })) {
     const parts = partsOf(role, 1);
     for (const [i, fine] of [true, false].entries()) {
       const n = parts.reduce((sum, p) => sum + triangles(get(specOf(p.plan, null, p.host), fine)), 0);
@@ -151,11 +151,10 @@ function told(role, ai, more = {}, steps = 1) {
   return seen;
 }
 
-test('its moving parts tell what the sim is about to do: the jaws their slam', () => {
-  const { tell } = ROLE_STATS.ironmaw.jaws, still = told('ironmaw', { jaws: 0 }, {}, 60), opens = told('ironmaw', { jaws: tell / 50 }, {}, 60);
-  assert.equal(still.at(-1).act, 0);
-  assert.equal(opens.at(-1).act, 1);
-  assert.ok(still.at(-1).spin > still[0].spin && opens.at(-1).spin > 2 * still.at(-1).spin, 'the roller turns, and faster as they open');
+test('its moving parts tell what the sim is about to do: the bow the slam of its jaws', () => {
+  const { tell } = ROLE_STATS.ironmaw.jaws;
+  assert.equal(told('ironmaw', { jaws: 0 }, {}, 60).at(-1).act, 0);
+  assert.equal(told('ironmaw', { jaws: tell / 50 }, {}, 60).at(-1).act, 1);
 });
 
 /** Boss `role` in the game: its `actors` drawn up to and with it. */
