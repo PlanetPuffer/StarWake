@@ -37,8 +37,9 @@ function stage() {
   const me = sim.player.flight.position;
   const incoming = [[200, 30, 0], [-200, 0, 80], [0, -150, 60]].map((d) => ({ missile: { kind: 'missile', pos: new G.Vector3(...d).add(me) }, eta: 1.4, urgent: false }));
   const said = {
-    centre: { head: 'THE FLEETS CLOSE', under: 'Hegemony against Compact', style: 'chapter', seconds: 99, weight: 1 },
-    kit: { key: 'a', text: 'OVERCHARGE CELL · 8 S' }, reticle: { key: 'shields', text: 'SHIELDS DOWN', seconds: 99 },
+    centre: { head: 'LEVIATHAN CHARGING', under: 'Its jump', seconds: 99 },
+    turn: { key: 't', head: 'THE FLEETS CLOSE', under: 'Hegemony against Compact', rank: 1, tone: 'plain' },
+    kit: { key: 'a', text: 'OVERCHARGE CELL · 8 S' },
     news: [{ key: 'n1', text: 'HAWSER ARRIVES · VETERAN · SQUADRON OF 4', tone: 'bad' }, { key: 'n2', text: 'BREAKERS INBOUND', tone: 'bad' }],
   };
   hud.show(said);
@@ -50,8 +51,8 @@ function stage() {
     camera.updateMatrixWorld(true);
     draw();
   };
-  /** Your target a named pilot too far to hurt, seen (`dx`, `dy`) px from the sight, locking you, `notes` timed notes up. */
-  globalThis.aimAt = (dx, dy, notes) => {
+  /** Your target a named pilot too far to hurt, seen (`dx`, `dy`) px from the sight, locking you, `holds` of the holds on you up. */
+  globalThis.aimAt = (dx, dy, holds) => {
     const foe = sim.enemies.find((e) => e.alive && !e.hidden);
     foe.pilot ??= { callsign: 'VEX', tier: 'veteran', rival: false, id: 'vex' };
     foe.ace = null;
@@ -64,7 +65,7 @@ function stage() {
     camera.updateMatrixWorld(true);
     sim.player.flight.position.copy(foe.flight.position).add(from.set(0, 0, 900));
     sim.player.target = foe;
-    for (let i = 0; i < notes; i++) hud.show({ reticle: { key: i ? 'charges' : 'shields', text: i ? 'NO CHARGES' : 'SHIELDS DOWN', seconds: 99 } });
+    sim.enemies.filter((e) => e !== foe).slice(0, holds).forEach((e, i) => Object.assign(e, { alive: true, role: i ? e.role : 'leech', latch: i ? null : { host: sim.player }, ai: i ? { ...e.ai, held: sim.player } : e.ai }));
     hud.update(sim, view, camera, 60, 0, { locked: false, lockPending: false, lockFailed: false, lockWorked: true, cursor: { x: 0, y: 0 }, steerArmed: false }, { lock: { from: foe, t: 0.5 }, incoming });
   };
   globalThis.frame = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
@@ -77,13 +78,13 @@ async function muddles() {
   const up = (q) => [...document.querySelectorAll(q)].filter((e) => e.textContent && e.getClientRects().length > 0);
   const out = [];
   let lines = 0;
-  for (let notes = 0; notes <= 2; notes++) for (let dy = -60; dy <= 90; dy += 10) {
-    aimAt(0, dy, notes);
+  for (let holds = 0; holds <= 2; holds++) for (let dy = -60; dy <= 90; dy += 10) {
+    aimAt(0, dy, holds);
     await frame();
-    aimAt(0, dy, notes);
+    aimAt(0, dy, holds);
     const words = up('.pilot-mark text, .target-line'), warns = up('.warn'), hint = up('.steer-hint.show');
     if (words.some((e) => e.classList.contains('target-line')) && words.length > 1) lines++;
-    words.forEach((e, i) => { for (const o of [...words.slice(i + 1), ...warns]) if (on(box(e), box(o))) out.push(`${e.textContent} on ${o.textContent} at ${dy}, ${notes} notes: ${JSON.stringify([box(e), box(o)])}`); });
+    words.forEach((e, i) => { for (const o of [...words.slice(i + 1), ...warns]) if (on(box(e), box(o))) out.push(`${e.textContent} on ${o.textContent} at ${dy}, ${holds} holds: ${JSON.stringify([box(e), box(o)])}`); });
     for (const h of hint) for (const o of warns) if (on(box(h), box(o))) out.push(`the hint on ${o.textContent}`);
   }
   return { out, lines, hint: up('.steer-hint.show').length };
@@ -93,7 +94,7 @@ async function muddles() {
 async function strays(looks) {
   const box = (e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
   const shown = (e) => e.getClientRects().length > 0 && box(e).right > box(e).left && getComputedStyle(e).visibility !== 'hidden';
-  const PANELS = '.status, .battle, .points, .flight-card, .news, .voice, .roster, .radar, .radar-legend, .deck, .kit-note, .lock-notice, .warn';
+  const PANELS = '.status, .battle, .points, .flight-card, .turn, .news, .voice, .roster, .radar, .radar-legend, .deck, .kit-note, .lock-notice, .warn';
   const out = [];
   let arrows = 0, words = 0;
   for (let i = 0; i < looks; i++) {
@@ -136,14 +137,15 @@ test('looking every way round a fleet battle, no arrow and no word over the scen
       assert.deepEqual(mud.out, [], `${at}: your target's words are clear of one another and of the warnings`);
       await t.test(`${at}: the warnings are a row of panels under the sight, clear of it, of the ship's deck and of one another`, async () => {
         const warns = await page.evaluate(() => {
-          for (const [q, words] of [['.lock-warn', 'LOCK'], ['.missile-warn', 'MISSILE ×12 11.4s'], ['.broadside-warn', 'BROADSIDE'], ['.hold-warn', 'LEECHED']]) document.querySelector(q).textContent = words;
+          for (const [q, words] of [['.lock-warn', 'LOCK'], ['.missile-warn', 'MISSILE ×12 11.4s'], ['.broadside-warn', 'BROADSIDE']]) document.querySelector(q).textContent = words;
+          document.querySelectorAll('.hold-warn').forEach((e, i) => { e.textContent = i ? 'LEECH · BOOST TO SHAKE IT OFF' : 'TRACTOR LOCK · BOOST TO BREAK FREE'; });
           return { deck: document.querySelector('.deck').getBoundingClientRect().top, boxes: [...document.querySelectorAll('.warn')].filter((e) => e.textContent).map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { words: e.textContent, left, right, top, bottom }; }) };
         });
-        const [lock, missile, broadside, hold, note] = warns.boxes;
-        assert.equal(warns.boxes.length, 6);
+        const [lock, missile, broadside, hold, held] = warns.boxes;
+        assert.equal(warns.boxes.length, 5);
         assert.ok(lock.top === missile.top && missile.top === broadside.top, 'one row');
-        assert.ok(hold.top > missile.bottom && note.top > hold.bottom, 'then what holds you, then the note');
-        assert.ok(lock.top >= height / 2 + 24 && note.bottom < warns.deck, JSON.stringify(warns));
+        assert.ok(hold.top > missile.bottom && held.top > hold.bottom, 'then what holds you');
+        assert.ok(lock.top >= height / 2 + 24 && held.bottom < warns.deck, JSON.stringify(warns));
         for (const b of warns.boxes) assert.ok(b.left >= 0 && b.right <= width, b.words);
         assert.ok(lock.right < missile.left && missile.right < broadside.left);
       });

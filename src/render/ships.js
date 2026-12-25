@@ -18,6 +18,7 @@ import { phaseOf } from '../sim/boss.js';
 import { litCount } from '../sim/charge.js';
 import { restOf } from '../sim/pivots.js';
 import { isKitPlan } from './kitbuild.js';
+import { GROUND_FLOOR } from './groundlook.js';
 import { buildPlayerShip } from './playership.js';
 import { partGeometries } from './partgeometry.js';
 import { GLOW_BOOST, HARD_GLOW, SEAL_GLOW } from './tells.js';
@@ -88,10 +89,7 @@ function rimPatch(shader) {
 void main() {`);
 }
 
-// A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
-// luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
-// same for every paint, so a navy and a plum are lifted as far as an ivory.
-export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, flesh: 0.095 });
+export { GROUND_FLOOR };
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
 
@@ -384,6 +382,30 @@ const CREATURE_VEIN = 0.95; // …and its veins, of their colour
  */
 const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.role) && !plan.parts.some((p) => p.material === 'flesh');
 
+/** Puts a beacon of colour `lit` over `top` (the drawn top of `ship`, a ship of `radius`), driven by `userData.setBeacon`: its slow pulse (see beaconPulse), brightness and size. */
+function wearBeacon(ship, lit, top, radius) {
+  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture(), color: new THREE.Color(lit).multiplyScalar(BEACON_GLOW),
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // seen through the haze, far off
+  }));
+  beacon.name = 'beacon';
+  beacon.position.set(0, top + radius * BEACON_LIFT, 0);
+  beacon.scale.setScalar(radius * BEACON_SIZE);
+  ship.add(beacon);
+  const { dispose } = ship.userData;
+  Object.assign(ship.userData, {
+    setBeacon(time) {
+      const k = beaconPulse(time);
+      beacon.material.opacity = k;
+      beacon.scale.setScalar(radius * BEACON_SIZE * (0.85 + 0.15 * k));
+    },
+    dispose() {
+      dispose();
+      beacon.material.dispose();
+    },
+  });
+}
+
 /**
  * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle, `mirrored` or not; `far`: it may be small on
  * screen; `builder`: who built a raider whose plan does not say, a dropship's; `host`: the role of the boss that carries it; `seed`: whose wounds it has; an `elite` (or ace) wears wingtip strobes
@@ -391,7 +413,11 @@ const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
 export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored, host, seed } = {}) {
-  if (isKitPlan(plan, host)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder, mirrored, host, seed }); // yours, a wingman's, a rival's, a raider's or a boss's
+  if (isKitPlan(plan, host)) { // yours, a wingman's, a rival's, a raider's, a boss's or a ground defence
+    const ship = buildPlayerShip(plan, palette, { elite, strobe, far: far && !ground, builder, mirrored, host, seed }); // (a defence is built at once: a site is stood whole)
+    if (lit) wearBeacon(ship, lit, ship.userData.top, plan.radius);
+    return ship;
+  }
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
@@ -483,17 +509,6 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     return { sprite, flame, size: flameBase(plan.radius, e[3]) };
   });
 
-  let beacon = null;
-  if (lit !== null) {
-    beacon = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTexture(), color: new THREE.Color(lit).multiplyScalar(BEACON_GLOW),
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, // seen through the haze, far off
-    }));
-    beacon.name = 'beacon';
-    beacon.position.set(0, new THREE.Box3().setFromObject(group).max.y + plan.radius * BEACON_LIFT, 0); // over its drawn top
-    beacon.scale.setScalar(plan.radius * BEACON_SIZE);
-    group.add(beacon);
-  }
   const rims = Object.values(materials).filter((m) => m.userData.brace);
   const brace = new THREE.Color(0, 0, 0); // one for the whole hull
   for (const m of rims) m.userData.brace.value = brace;
@@ -568,13 +583,8 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     setBrace(level, sealed = false, flash = 1) {
       brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
-    /** Its beacon at `time` (s), if it wears one: its slow pulse (see beaconPulse), brightness and size. */
-    setBeacon(time) {
-      if (!beacon) return;
-      const k = beaconPulse(time);
-      beacon.material.opacity = k;
-      beacon.scale.setScalar(plan.radius * BEACON_SIZE * (0.85 + 0.15 * k));
-    },
+    /** (A ship that wears a beacon is given its own by wearBeacon.) */
+    setBeacon() {},
     /** Draw the hull at `opacity` (1: solid, as built). Below 1 it is see-through and the engines are dark. */
     setCloak(opacity) {
       const see = opacity < 1;
@@ -597,10 +607,10 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
         flame.geometry.dispose();
         flame.material.dispose();
       }
-      beacon?.material.dispose();
     },
   };
   if (beast) Object.assign(group.userData, animalHandle(beast, plan.role, { own, rim: palette.rim ?? 0, group }));
   group.userData.setEngines(IDLE_FLAME);
+  if (lit !== null) wearBeacon(group, lit, new THREE.Box3().setFromObject(group).max.y, plan.radius); // over its drawn top
   return group;
 }

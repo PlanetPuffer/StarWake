@@ -264,7 +264,7 @@ function buildSector(options) {
 /** The HUD made ready for the sector just shown. The orbit leg arrives unannounced: its boss warning speaks for it. */
 function announceSector() {
   hud.blinkTarget(null, 0, 0); // a blink is its sector's: ids and the clock start again in the next
-  hud.clear(`${run.seed} ${sim.sector}`);
+  hud.clear();
   if (sim.terrain || run.leg !== 'orbit') hud.show(arrivalMessage(sim, Boolean(run.battle || run.capital)));
 }
 

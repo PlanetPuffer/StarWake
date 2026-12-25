@@ -66,12 +66,12 @@ test("a squadron says itself as you arrive: a defence and who attacks, or an att
     return null;
   };
   const said = (held) => arrivalSaid(plain(held));
-  assert.match(said(DEFENCE).card, / \/ SQUADRON DEFENCE$/);
+  assert.match(said(DEFENCE).turn, /^SQUADRON DEFENCE \/ /);
   assert.deepEqual(said(DEFENCE).news, ['THE HEGEMONY ATTACKS']); // who flies with you is the roster's
-  assert.match(said(ATTACK).card, / \/ SQUADRON ATTACK$/);
+  assert.match(said(ATTACK).turn, /^SQUADRON ATTACK \/ /);
   assert.deepEqual(said(ATTACK).news, ['ATTACK INTO HEGEMONY SPACE']);
   const solo = arrivalSaid(sector(RIVAL).sim);
-  assert.match(solo.card, /^SECTOR \d+ \/ /);
+  assert.match(solo.turn, /^SECTOR \d+ \/ /);
   assert.deepEqual(solo.news, [], 'a solo sector says nothing more');
 });
 

@@ -217,7 +217,7 @@ test('point defense switching to a nearer shot starts its dwell again', () => {
   assert.ok(hit >= PD_TURN, `brought down ${hit} s after it came: its tell started again`);
 });
 
-test("a mortar's tube kicks as each mine leaves it, from its standing mouth", () => {
+test("a mortar's tube lays itself toward you and kicks as each mine leaves its mouth", () => {
   const { sim, gun: mortar, local } = ground('mortar');
   const where = () => local([150, 200, -200]);
   let lobs = 0;
@@ -227,11 +227,12 @@ test("a mortar's tube kicks as each mine leaves it, from its standing mouth", ()
       lobs++;
       assert.equal(mortar.pivots[0].fired, sim.time, 'its kick stamped');
       assert.ok(ev.pos.distanceTo(gunPoint(mortar, 0, new Vector3())) < 1e-9, 'from its mouth');
-      assert.ok(barrel(mortar, 0, new Vector3()).angleTo(mortar.up) < 1e-9, 'its tube standing');
+      const tube = barrel(mortar, 0, new Vector3()), flat = (v) => v.addScaledVector(mortar.up, -v.dot(mortar.up));
+      assert.ok(Math.abs(tube.angleTo(mortar.up) - 32 * Math.PI / 180) < 1e-9, 'its tube at its angle');
+      assert.ok(flat(tube).angleTo(flat(where().sub(mortar.flight.position))) < 0.05, 'laid toward you');
     }
   });
   assert.ok(lobs >= 1, 'it never lobbed');
-  assert.deepEqual([mortar.pivots[0].yaw, mortar.pivots[0].pitch], [0, 0], 'it never turns');
 });
 
 test('two runs of a seed agree, the ground guns turning and firing alike', () => {

@@ -1403,16 +1403,34 @@ const LIT_HELPERS = `(() => {
   const meshes = (ships) => { const out = []; starwake.gfx.scene.traverse((o) => { if (o.userData?.setGlow && near(o, ships)) out.push(o); }); return out; };
   const kept = [];
   const set = (o, key, value) => { kept.push([o, key, o[key]]); o[key] = value; };
+  // A kit model (a ground defence) is one mesh: its lamps are dials of its one material, and its mask keeps its motion.
+  const masked = (material) => {
+    const flat = material.clone();
+    flat.userData = material.userData;
+    flat.onBeforeCompile = function (shader) {
+      material.onBeforeCompile.call(this, shader);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0);');
+    };
+    flat.customProgramCacheKey = () => 'lit-mask';
+    return flat;
+  };
   window.__lit = {
     reset() { while (kept.length) { const [o, key, was] = kept.pop(); o[key] = was; } starwake.view.redraw(); },
-    bare(ships) { for (const g of meshes(ships)) g.traverse((m) => { if (m.isSprite || /^(glow|engine|vein|pivot\\d+|sac)$/.test(m.material?.name)) set(m, 'visible', false); }); starwake.view.redraw(); },
+    bare(ships) {
+      for (const g of meshes(ships)) g.traverse((m) => {
+        if (m.isSprite || /^(glow|engine|vein|pivot\\d+|sac)$/.test(m.material?.name)) set(m, 'visible', false);
+        for (const dial of ['uLamp', 'uVein', 'uFire']) if (m.material?.userData.u?.[dial]) set(m.material.userData.u[dial], 'value', 0);
+      });
+      starwake.view.redraw();
+    },
     none(ships) { for (const g of meshes(ships)) set(g, 'visible', false); starwake.view.redraw(); },
     mask(ships) {
       let flat = null;
       for (const g of meshes(ships)) g.traverse((m) => { if (m.material?.name === 'glow') flat ??= m.material.clone(); });
-      if (!flat) return 'FAIL: no glow material to make the mask of';
-      flat.color.setRGB(1, 0, 1); flat.fog = false; flat.toneMapped = false;
-      for (const g of meshes(ships)) g.traverse((m) => { if (m.isSprite) set(m, 'visible', false); else if (m.isMesh) set(m, 'material', flat); });
+      if (flat) { flat.color.setRGB(1, 0, 1); flat.fog = false; flat.toneMapped = false; }
+      const kit = (m) => Boolean(m.material?.userData.u?.uPaint);
+      if (!flat && !meshes(ships).some((g) => g.userData.kit)) return 'FAIL: no glow material to make the mask of';
+      for (const g of meshes(ships)) g.traverse((m) => { if (m.isSprite) set(m, 'visible', false); else if (m.isMesh) set(m, 'material', kit(m) ? masked(m.material) : flat); });
       starwake.view.redraw();
       return 'ok';
     },
@@ -1432,6 +1450,44 @@ const LIT_HELPERS = `(() => {
 const LOOK_SHADED = (pick, n, far, up) => LOOK(
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
+
+/** The ground defences stood in a row on open ground (window.__row, by name), everything else gone. */
+const DEFENCE_ROW = `(() => {
+  const sim = starwake.sim;
+  sim.invincible = true;
+  document.getElementById('hud').style.visibility = 'hidden';
+  for (const e of sim.enemies) if (e.alive) e.alive = false;
+  window.__row = {};
+  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish']].forEach(([name, role, design], i) => {
+    for (let look = 1; look < 60; look++) {
+      const e = sim.spawnGround(role, (i % 5) * 60 - 120, Math.floor(i / 5) * 70, look * 977, { objective: false });
+      if (e.plan.design === design) { window.__row[name] = e; return; }
+      e.alive = false;
+    }
+  });
+  return Object.keys(window.__row).join(' ');
+})()`;
+/**
+ * `seconds` on, your ship held `off` from defence `name` (a world offset) so it turns on you, and seen from `from` of the
+ * way there (radii of it, a world offset): a frame of it at work.
+ */
+const AT_DEFENCE = (name, { off = [60, 45, -150], from = [1.6, 1.1, -2.4], seconds = 1, warn = false } = {}) => `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, e = window.__row['${name}'], at = e.flight.position;
+  const you = at.clone().add({ x: ${off[0]}, y: ${off[1]}, z: ${off[2]} });
+  ${warn ? "if (e.ai.timer !== undefined && !window.__warned) { e.ai.timer = e.role === 'beamtower' ? 0.1 : 1.4; window.__warned = true; }" : 'window.__warned = false;'}
+  for (let t = 0; t < ${Math.max(1, Math.round(seconds * 60))}; t++) {
+    sim.player.flight.position.copy(you);
+    sim.player.flight.velocity.set(0, 0, 0);
+    for (const x of sim.enemies) if (x.alive && !x.grounded) x.alive = false;
+    sw.advance(1 / 60);
+  }
+  cam.position.set(at.x + ${from[0]} * e.radius, at.y + ${from[1]} * e.radius, at.z + ${from[2]} * e.radius);
+  cam.up.set(0, 1, 0);
+  cam.lookAt(at.x, at.y + e.radius * 0.1, at.z);
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  return e.plan.design + ' radius ' + e.radius.toFixed(1);
+})()`;
 
 /** The weather held off the pictures: walls of dust and tornadoes put off the map, and no gust of snow while they are taken. */
 const CALM = { call: `(() => { const h = starwake.sim.hazards; [...(h?.storms ?? []), ...(h?.spouts ?? [])].forEach((s, k) => { s.x = s.z = 9000 + k * 900; }); if (h?.gust) Object.assign(h.gust, { phase: 'idle', timer: 1e9 }); return 'ok'; })()` };
@@ -2188,7 +2244,7 @@ const FLEET_WAR = ({ side, sector }) => {
     PASS(60, `(${runner(true, ['bomb', 'break'])})`), behind(runner(true, ['bomb', 'break']), 90), { shot: '4-run' },
     PASS(90, `(${runner(false, ['bomb', 'break'])})`), behind(runner(false, ['bomb', 'break']), 90), { shot: '5-ours-under' },
     STAND(between(0.45, 60), 'theirs'), { shot: '6-away' },
-    BAR_AT('theirs', 0.49), PASS(60, `document.querySelector('.flight-card')?.textContent.includes('RESERVES OUT')`), { wait: 300 }, { shot: '7-reserves' },
+    BAR_AT('theirs', 0.49), PASS(60, `document.querySelector('.log-turns')?.textContent.includes('RESERVES OUT')`), { wait: 300 }, { shot: '7-reserves' },
     PASS(40), STAND(between(0.25, 140), 'theirs'), { shot: '8-fullest' },
     STAND('ours.clone().add(new V(500, 250, 500))', 'ours'), { shot: '9-ours' },
   ];
@@ -3512,8 +3568,8 @@ const HUD_STATE = (name) => ({ call: `(() => {
     sector: text('.status-sector'), phase: text('.status-phase'), steps: all('.status-step').filter(shown).map((e) => ({ text: e.textContent, state: e.dataset.state })), twist: text('.status-twist'), calls: text('.status-calls'),
     score: text('.score'), combo: sim.combo > 1 ? text('.combo-text') : '', comboLeft: share($('.combo-fill')), wing: cards('.roster:not(.foes)'), foes: cards('.foes'),
     battle: shown($('.battle')) ? { ours: bars('.battle-side.ours'), theirs: bars('.battle-side.theirs') } : null, boss: shown($('.boss')) ? { name: text('.boss-name'), tag: text('.boss-tag'), hull: share($('.boss-hull')), shield: share($('.boss-shield')) } : null,
-    news: all('.log .news').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), voices: all('.log .voice').map((e) => ({ foe: e.classList.contains('foe'), css: e.style.getPropertyValue('--mark'), mark: text('.voice-mark', e), name: text('.voice-name', e), text: text('.voice-text', e) })),
-    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warn:not(.missile-warn, .reticle-note)').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
+    turns: all('.log .turn').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), news: all('.log .news').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), voices: all('.log .voice').map((e) => ({ foe: e.classList.contains('foe'), css: e.style.getPropertyValue('--mark'), mark: text('.voice-mark', e), name: text('.voice-name', e), text: text('.voice-text', e) })),
+    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warn:not(.missile-warn)').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
 })()` });
 /** The frame as it is, then with no HUD at all, and what the HUD said: one state of the HUD's shots. */
 const HUD_PAIR = (name) => {
@@ -4114,7 +4170,7 @@ export const SCENARIOS = {
     steps: FLEET_WAR,
   },
   warrivals: {
-    describe: "the rival's named squadron in a fleet battle: its hail at 1:00 and its strikers on your capital; then the battle lost, its card and the way out (--side compact|hegemony; --sector 8)",
+    describe: "the rival's named squadron in a fleet battle: its hail at 1:00 and its strikers on your capital; then the battle lost, said in the comms, and the way out (--side compact|hegemony; --sector 8)",
     steps: ({ side, sector }) => {
       const rival = side === 'compact' ? 'hegemony' : 'compact';
       const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
@@ -4160,6 +4216,36 @@ export const SCENARIOS = {
       ];
     },
   },
+  comms: {
+    describe: "where what happens is said (--side compact|hegemony; --sector 9): a sector's arrival, a boss arriving, a sector cleared, a fleet battle's opening, a raid's step and a missile coming",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 9), rival = side === 'compact' ? 'hegemony' : 'compact';
+      const open = { planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, territory: fillTerritory('rival1', side, rival) };
+      const at = (changes) => ({ call: JUMP(n, JSON.stringify({ ...open, ...changes }), 'true') });
+      const fly = (seconds) => ({ call: `(() => { for (let i = 0; i < ${seconds} * 60; i++) starwake.advance(1 / 60); return 'ok'; })()` });
+      const say = (events) => ({ call: INJECT(JSON.stringify(events)) });
+      return [
+        ...launchRun(side, n), ...invincible,
+        at({ boss: null, sectorSeed: SKIES.bright }), fly(1), { wait: 400 }, { shot: '1-arrival' },
+        QUIET(), at({ boss: 'dreadnought', sectorSeed: SKIES.dark }),
+        { call: BOSS_IN.replace('starwake.advance(6)', 'starwake.advance(1)') }, { wait: 400 }, { shot: '2-boss' },
+        QUIET(), at({ boss: null, sectorSeed: SKIES.dark }), QUIET(),
+        { call: `(() => { const sim = starwake.sim; for (let i = 0; i < 80 && !sim.gate; i++) { sim.skipWave(); sim.killAllEnemies(); starwake.advance(0.5); } return sim.gate ? 'cleared' : 'FAIL: no gate'; })()` }, { wait: 400 }, { shot: '3-clear' },
+        at({ boss: null, mix: { kind: 'battle', wing: 0 }, battle: { rival }, sectorSeed: SKIES.dark }),
+        { call: FLY_UNTIL(`sim.opening?.phase === 'bay'`) }, fly(0.5), { wait: 400 }, { shot: '4-fleet' },
+        QUIET(), at({ boss: null, capital: 'meridian', territory: { kind: 'rival', sides: [rival] }, sectorSeed: SKIES.dark }), QUIET(),
+        say([{ type: 'alarm', count: 7 }, { type: 'sectionShield' }]), { wait: 400 }, { shot: '5-raid' },
+        QUIET(), at({ boss: null, sectorSeed: SKIES.bright }), fly(10),
+        { call: `(() => {
+          const sim = starwake.sim, p = sim.player, V = p.flight.position.constructor;
+          const side = new V(0.75, 0.1, 0.55).applyQuaternion(p.flight.quaternion);
+          sim.ordnance.spawn({ kind: 'missile', pos: p.flight.position.clone().addScaledVector(side, 210), vel: side.clone().multiplyScalar(-150), damage: 1, life: 6, turnRate: 3, owner: 'enemy', target: p, targetId: p.id });
+          starwake.advance(1 / 60);
+          return document.querySelector('.missile-warn').textContent || 'FAIL: no missile';
+        })()` }, { shot: '6-missile' },
+      ];
+    },
+  },
   radio: {
     describe: 'your squadmates on the radio, as the sim has them talk: an escort (an ordinary fight) at its first two lines and a squadron sector at its first four; then the longest line',
     steps: ({ side, sector }) => {
@@ -4177,7 +4263,7 @@ export const SCENARIOS = {
     },
   },
   rivals: {
-    describe: "the other side on the radio, over a squadron sector: a rival's hail at the centre with its line, the exchange it opens in the log, their last words, the Bloom's echo, a carrier's LAST STAND taking the card from a hail, and the run-over screen's quoted word",
+    describe: "the other side on the radio, over a squadron sector: a rival's hail and the exchange it opens in the log, their last words, the Bloom's echo, a carrier's LAST STAND over them, and the run-over screen's quoted word",
     steps: ({ side, sector }) => {
       const n = Math.max(sector, 5);
       const talk = (last) => ({ talk: { id: 'h1', ...(last ? { last } : {}) } });
@@ -4560,7 +4646,7 @@ export const SCENARIOS = {
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
   },
   encounters: {
-    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
+    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {
       const open = (id, page) => [
         { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${page}"]'); if (!b) return 'FAIL: no page ${page}'; b.click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile ${id}'; t.click(); return 'ok'; })()` },
@@ -4568,10 +4654,11 @@ export const SCENARIOS = {
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
-        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
         { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
         ...open('meridian', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'meridian' },
         ...open('bastion', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'bastion' },
+        ...['flak', 'battery', 'beamtower'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
         ...['compact', 'hegemony'].flatMap((navy) => [
           { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${navy}-pilots"]'); if (!b) return 'FAIL: no pilots page'; b.click(); return document.querySelector('.enc-page :is(.enc-tile, .dock-note)') ? 'ok' : 'FAIL: an empty pilots page'; })()` },
           { settle: 6 }, { wait: 4000 }, { shot: `${navy}-pilots` },
@@ -4593,7 +4680,7 @@ export const SCENARIOS = {
     ],
   },
   nemesis: {
-    describe: "a score to settle and the nemesis: the War tab with them at the head of the rivals and their dossier, the hail's card, the names under the ships, the nemesis beaten a last time, the run-over screen's news, and the bars painted on each of your ships",
+    describe: "a score to settle and the nemesis: the War tab with them at the head of the rivals and their dossier, the hail, the names under the ships, the nemesis beaten a last time, the run-over screen's news, and the bars painted on each of your ships",
     steps: ({ side, sector }) => {
       const n = Math.max(sector, 9), theirs = side === 'compact' ? 'hegemony' : 'compact';
       const news = (callsign, what) => ({ id: callsign, side: theirs, name: 'Magnar Kolvane', callsign, what, title: 'the Closer' });
@@ -5369,6 +5456,20 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible,
         ...biomes.flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')]),
+      ];
+    },
+  },
+  defences: {
+    describe: 'every ground defence close by and at the distance you come in at, a battery through its salvo, a gun following you and a beam tower charging (BIOME=desert for another ground; sector 9 up)',
+    steps: ({ side, sector }) => {
+      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish'];
+      const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
+      return [
+        ...launchRun(side, Math.max(sector, 9)), ...invincible, ...SURFACE(process.env.BIOME ?? 'rocky'), CALM, { settle: 1 }, { call: DEFENCE_ROW },
+        ...names.flatMap((name) => [{ call: AT_DEFENCE(name, { seconds: 2 }) }, { shot: `${name}-close` }, { call: AT_DEFENCE(name, { from: [3, 5, -14], seconds: 0.1 }) }, { shot: `${name}-far` }]),
+        ...series('salvo', 'battery', [0.1, 0.5, 0.3, 0.3, 0.25, 0.25].map((seconds) => ({ seconds, warn: true }))),
+        ...series('follow', 'flak', [[-120, 40, -90], [-50, 70, -140], [40, 90, -130], [120, 60, -60], [130, 40, 50]].map((off) => ({ off, seconds: 0.9 }))),
+        ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
       ];
     },
   },

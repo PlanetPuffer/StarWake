@@ -279,7 +279,7 @@ const LOOKS = {
     mesh.userData.setGlow(0.25 + 0.15 * Math.sin(t * 1.9)); // its gullet and eyes throb (its mount's kick jerks the gullet as it spits)
   },
   battery(ship, mesh) {
-    mesh.userData.setGlow(0.08 + 0.92 * Math.max(0, 1 - ship.ai.timer / SALVO_TELL)); // its rails light before a salvo
+    mesh.userData.setGlow(0.08 + 0.92 * Math.max(0, 1 - ship.ai.timer / SALVO_TELL)); // its lids open and light before a salvo
   },
   mortar(ship, mesh) {
     mesh.userData.setGlow(0.12 + 0.88 * Math.min(1, ship.ai.flash * 4)); // its mouth flashes as a mine leaves it
@@ -293,7 +293,7 @@ const LOOKS = {
     mesh.userData.setGlow(timer > 0 ? 0.9 : track ? 0.45 : 0.15); // its eye wakes as it turns and flares as it fires
   },
   radar(ship, mesh, t) {
-    mesh.userData.setTurn(t * DISH_TURN); // the dish turns on its mast; the plinth stands
+    mesh.userData.setTurn(t * DISH_TURN); // the dish turns on its mast; the cabin stands
     mesh.userData.setGlow(0.2 + 0.1 * Math.sin(t * 3));
   },
   relay(ship, mesh, t) {
