@@ -403,6 +403,8 @@ export function createOrdnanceView(scene, effects, max) {
     },
     /** A frame of an Arsenal's launch doors blows up (see ribbons.js). */
     frameBlow: ribbons.frameBlow,
+    rocketLane: ribbons.rocketLane,
+    laneOff: ribbons.laneOff,
     /** Place every live missile, shell, mine, egg, glob, blade and spore pod; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;
@@ -455,7 +457,7 @@ export function createOrdnanceView(scene, effects, max) {
         follow(o);
         if (o.kind === 'missile') {
           missiles.setMatrixAt(nm, m);
-          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85), q, s.setScalar(1));
+          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
           else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);

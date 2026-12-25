@@ -44,6 +44,7 @@ export const BOSS_PHASE_NOTES = {
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
+  arsenal: { 2: 'TORPEDOES LOADED', 3: 'DOORS JAMMED OPEN' },
 };
 
 /** What the bar says as `role`'s stage `phase` begins: nothing for a boss with no word for it. */

@@ -74,6 +74,7 @@ const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radian
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
+const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ribbons.js)
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -705,6 +706,7 @@ export function createActors(sim, root) {
         const entry = ev.wreck ? ships.get(ev.id) : null;
         if (ev.wreck?.fall) { // a warship: its blasts come as it falls
           if (entry) warships.fell(ev.id, ev.wreck.fall);
+          if (ev.role === 'arsenal') ordnance.laneOff();
           break;
         }
         if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
@@ -715,7 +717,7 @@ export function createActors(sim, root) {
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        const size = entry?.whole ? Math.min(ev.size, FITTING_BLAST) : ev.size;
+        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.size;
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         break;
@@ -743,7 +745,7 @@ export function createActors(sim, root) {
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
-      case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
+      case 'ordnanceHit': effects.explosion(ev.pos, ev.salvo ? 0.25 : 0.8); break;
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
         else effects.breachHit(ev.pos);
@@ -751,6 +753,7 @@ export function createActors(sim, root) {
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
+      case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
       case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)

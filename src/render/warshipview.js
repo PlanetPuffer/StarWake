@@ -11,6 +11,7 @@ import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
+import { hatchOpen } from '../sim/arsenalfight.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { peek, want } from './kitbuild.js';
@@ -102,6 +103,8 @@ export function createWarshipViews(group) {
       const { beam } = host.ai;
       state.heat = beam.mode === 'idle' ? Math.max(0, state.heat - dt / SHUTS) : beam.mode === 'charge' ? beam.charge : 1;
     } else if (fitting.kind === 'frame') doorPose(host.ai.doors, fitting.door, state);
+    else if (fitting.kind === 'hatch') state.open = state.heat = hatchOpen(host, fitting.name === 'hatch-1' ? 0 : 1);
+    else if (fitting.kind === 'rockets') state.heat = host.ai.lane.tell > 0 || host.ai.lane.firing ? 1 : 0;
   }
 
   return {
