@@ -375,6 +375,7 @@ test("a battle capital's parts take YOUR_FIRE of your damage", () => {
 
 test("a bomber you shoot from close by turns on you, then goes back to its part; its capital's foe's guns turn nobody", () => {
   const sim = quiet(), { ours, theirs } = capitalsOf(sim);
+  for (const c of sim.cruisers.splice(0)) for (const p of c.parts) c.alive = p.alive = false; // a breaker goes for these first (see cruiser.test.js)
   let bomber = null;
   fly(sim, 30, () => (bomber = fleetOf(sim, theirs).find((e) => e.bomber && !e.arrival)) !== undefined);
   fly(sim, DT);

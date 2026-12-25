@@ -12,7 +12,8 @@ try { chrome = findChrome(); } catch { /* none here: the test says so */ }
 
 const PAGE = `
 import * as THREE from 'three';
-import { DYING, createCruiser } from './src/render/cruiser.js';
+import { DYING } from './src/gen/cruiserplan.js';
+import { createCruiser } from './src/render/cruiser.js';
 
 const SIZE = 160, renderer = new THREE.WebGLRenderer(), gl = renderer.getContext();
 renderer.setSize(SIZE, SIZE);
