@@ -1,8 +1,8 @@
 // The alien world's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's, but grown: each part is a hull
 // drawn straight and bent onto its line, ribbed and lobed, in paints that render/relics.js gives no panels.
 // gen/relicsalien.js says where each stands and what it is solid with: whatever is drawn here has its solid there.
-import { bent, turned } from '../relickit.js';
-import { BELL, BELLS, GONE, HORNS, LEAVES, MOUTH, RIBS, ROOT, ROUND, SEPTA, SHELL, SIDE, STALK, coil, crook, hornOf, isGone, outward, ribAt, stalkAt, stemAt, tubeAt } from '../relicsalien.js';
+import { bent } from '../relickit.js';
+import { BELL, BELLS, GONE, HORNS, LEAVES, MOUTH, RIBS, ROOT, ROUND, SEPTA, SHELL, SIDE, STALK, coil, crook, hornOf, isGone, lobed, outward, ribAt, stalkAt, stemAt, tubeAt } from '../relicsalien.js';
 
 const TAU = Math.PI * 2;
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -21,14 +21,14 @@ export const ALIEN_SHAPES = {
     const paint = (z, station) => {
       if (!bands.has(z)) { const i = gapOf(z), a = i < RIBS ? ribAt(i) : keys[0][0], b = i ? ribAt(i - 1) : MOUTH; bands.set(z, [i, (z - a) / (b - a)]); }
       const [i, t] = bands.get(z), s = Math.abs(station);
-      if (isGone(i, station) || (s > 8 && i > 16)) return null; // gone, or lying on the turn within
+      if (isGone(i - 1, station)) return null;
       if (t < 0.14 || t > 0.85) return 'patch';
       return i % 5 < 2 && s < 4 + ((i * 7) % 4) ? 'accent' : 'body';
     };
     const tube = (map, list, name) => k.turned(map, () => k.hull(list, { section: ROUND, paint: name, ends: [null, null] }));
     tube(coil, keys, paint);
     // Inside it where the wall is gone.
-    const [from, to] = [ribAt(GONE[1] + 1), ribAt(GONE[0] - 2)], open = keys.filter(([z]) => z >= from && z <= to);
+    const [from, to] = [ribAt(GONE[1] + 1), ribAt(GONE[0] - 1)], open = keys.filter(([z]) => z >= from && z <= to);
     tube(mirrored(coil), open, (z, station) => paint(z, -station) && 'flesh');
     k.turned(coil, () => {
       const h = { at: (z, s, k_ = 1) => { const r = tubeAt(z) * k_, i = Math.min(SIDE - 1, Math.floor(Math.abs(s))), f = Math.abs(s) - i; return [Math.sign(s) * r * (ROUND[i][0] + (ROUND[i + 1][0] - ROUND[i][0]) * f), r * (ROUND[i][1] + (ROUND[i + 1][1] - ROUND[i][1]) * f), z]; } };
@@ -62,14 +62,9 @@ export const ALIEN_SHAPES = {
       }
     });
     for (const bell of BELLS) {
-      const { top, wide: R, turn } = bell, seg = R > 2.5 ? 36 : 24;
+      const { wide: R } = bell, seg = R > 2.5 ? 36 : 24;
       each(6, (i) => k.rod(stemAt(bell, i / 6), stemAt(bell, (i + 1) / 6), 0.34 - i * 0.02, { r1: 0.32 - i * 0.02, seg: 7, paint: 'body' }));
-      // Drawn upright: along Z its height, then stood up, lobed, its points turned out.
-      const lobed = ([x, y, z]) => {
-        const a = Math.atan2(y, x), q = Math.cos(a * BELL.lobes), low = Math.max(0, (-1.2 * R - z) / (0.8 * R)), f = 1 + q * (0.05 + 0.07 * low), p = [x * f, z - 0.2 * R * q * low * low, -y * f];
-        return turned(turn, p).map((v, i) => v + top[i]);
-      };
-      k.turned(lobed, () => {
+      k.turned(lobed(bell), () => { // drawn straight, along Z its height
         const out = BELL.out.map(([y, r]) => [y * R, r * R]), t = BELL.thick * R;
         ringed(k, [
           [-0.5 * R, 0.001, 'vein'], [-0.52 * R, 0.4 * R, 'vein'], [-0.66 * R, 0.56 * R, 'flesh'], ...out.slice(1, 4).reverse().map(([y, r]) => [y, r - t, 'flesh']),
@@ -78,7 +73,7 @@ export const ALIEN_SHAPES = {
         ], seg);
         // The ribs down its outside, over each lobe.
         each(BELL.lobes, (j) => { const a = (j / BELL.lobes) * TAU; for (let i = 1; i < 7; i++) { const [p, q] = [out[i - 1], out[i]].map(([y, r]) => [Math.cos(a) * r, Math.sin(a) * r, y]); k.rod(p, q, 0.035 * R + 0.03, { seg: 4, paint: 'patch' }); } });
-        each(3, (j) => { const a = -(j / 3) * TAU - 0.4, p = (r, y) => [Math.cos(a) * r * R, Math.sin(a) * r * R, y * R]; k.rod(p(0.1, -0.5), p(0.24, -2.1), 0.05 * R, { seg: 5, paint: 'patch' }); k.rod(p(0.24, -2.04), p(0.26, -2.34), 0.1 * R, { r1: 0.05 * R, seg: 7, paint: 'bar' }); });
+        each(3, (j) => { const a = (j / 3) * TAU + 0.4, p = (r, y) => [Math.cos(a) * r * R, Math.sin(a) * r * R, y * R]; k.rod(p(0.1, -0.5), p(0.24, -2.1), 0.05 * R, { seg: 5, paint: 'patch' }); k.rod(p(0.24, -2.04), p(0.26, -2.34), 0.1 * R, { r1: 0.05 * R, seg: 7, paint: 'bar' }); }); // what hangs in it
       });
     }
     /** What grows from the foot: `rows` [out, height, half width, over, under] along a line of its own in the plane it grows in. */

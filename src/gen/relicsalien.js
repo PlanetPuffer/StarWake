@@ -35,8 +35,8 @@ export const GONE = SHELL.gone.map((a) => Math.round((SHELL.mouth - a) / (TAU / 
 /** Half round the tube from its back, in SIDE steps: a corner at the shoulder, where the horns stand. */
 export const SIDE = 10, SHOULDER = 3;
 export const ROUND = Array.from({ length: SIDE + 1 }, (_, i) => { const a = (i / SIDE) * Math.PI, k = 1 + 0.07 * Math.exp(-(((i - SHOULDER) / 0.9) ** 2)); return [Math.sin(a) * k, Math.cos(a) * k]; });
-/** The ribs with a wall across the tube behind them, one chamber from the next. */
-export const SEPTA = [GONE[0], GONE[0] + 2, GONE[0] + 4, GONE[1]];
+/** The ribs with a wall across the tube behind them, one chamber from the next: the first and the last close off what is open. */
+export const SEPTA = [GONE[0] - 1, GONE[0] + 2, GONE[0] + 4, GONE[1] + 1];
 const TORN = [5, 6, 6.6, 6, 6.8, 5.4, 6.2]; // how far down its flanks the wall is gone, gap by gap
 /** Whether the wall is gone in the gap after rib `i` (toward the middle) at station `s` round it, minus for the left. */
 export function isGone(i, s) {
@@ -52,32 +52,36 @@ export function hornOf(i, side) {
   return [0.92, 1.34, 1.62].map((k, j) => [side * out[0] * r * k, out[1] * r * k, s - r * [0, 0.05, 0.28][j]]);
 }
 
-/** Balls down the tube's middle from `a` to `b` along it, filling it. */
-function filled(a, b) {
+/** Balls in its wall from `a` to `b` along it, the tube left open. */
+function walled(a, b, flare = () => 0) {
   const out = [];
-  for (let s = b; s > a;) { const r = tubeAt(s); out.push(ball(coil([0, 0, s]), r * 1.06)); s -= r * 0.55; }
+  for (let s = b; s > a;) { const r = tubeAt(s), q = r * (0.95 + flare(s)); for (const t of round(28, s)) out.push(ball(coil([Math.cos(t) * q, Math.sin(t) * q, s]), r * 0.175)); s -= r * 0.22; }
   return out;
 }
-/** A wall across the tube at `s`. */
-const across = (s, k = 0.9) => { const r = tubeAt(s) * k; return [[0, 0], ...round(5).map((a) => [Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42]), ...round(11).map((a) => [Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8])].map(([x, y]) => ball(coil([x, y, s]), r * 0.3)); };
+/** The tube solid from `a` to `b`: balls down its middle, which its flat ends would let bulge, so there its wall alone. */
+function filled(a, b) {
+  const [first, last] = [a + tubeAt(a) * 0.98, b - tubeAt(b) * 0.8], out = [...walled(a, first), ...walled(last, b)];
+  for (let s = first; s < last;) { const r = tubeAt(s); out.push(ball(coil([0, 0, s]), r * 1.1)); s += r * 0.45; }
+  out.push(ball(coil([0, 0, last]), tubeAt(last) * 1.1));
+  return out;
+}
+/** A wall across the tube at `s`, its middle `dish` of the way round it out. */
+const across = (s, dish) => { const r = tubeAt(s) * 0.92; return [[0, 0], ...[[6, 0.31], [12, 0.6], [18, 0.86]].flatMap(([n, q]) => round(n).map((a) => [Math.cos(a) * r * q, Math.sin(a) * r * q]))].map(([x, y], i) => ball(coil([x, y, i ? s : s + r * dish]), r * 0.21)); };
 /** A point of its wall at station `s` round it, `k` of the way out. */
 const onTube = (at, s, k = 1) => { const r = tubeAt(at) * k, i = Math.min(SIDE - 1, Math.floor(Math.abs(s))), f = Math.abs(s) - i, [x, y] = [0, 1].map((c) => ROUND[i][c] + (ROUND[i + 1][c] - ROUND[i][c]) * f); return coil([Math.sign(s) * x * r, y * r, at]); };
 
 const shell = (() => {
-  const [from, to] = GONE, out = [...filled(ribAt(RIBS), ribAt(to) - 0.5), ...filled(ribAt(from) + 0.4, MOUTH - SHELL.deep - 1.4)];
+  const [from, to] = GONE, out = [...filled(ribAt(RIBS), ribAt(to + 1) - 0.1), ...filled(ribAt(from - 1), MOUTH - SHELL.deep - 1.4)];
   // Where its wall is gone: the ribs, what is left of the wall between them, and the walls across it.
-  for (let i = from; i <= to; i++) {
-    const s = ribAt(i);
-    for (let q = -8; q < 8; q++) out.push(rod(onTube(s, q, 0.98), onTube(s, q + 1, 0.98), tubeAt(s) * 0.1));
-    if (i < to) {
-      const mid = (s + ribAt(i + 1)) / 2, wide = (s - ribAt(i + 1)) / 2;
-      for (let q = -7.5; q < 8; q++) if (!isGone(i, q)) for (const d of [-0.5, 0.5]) out.push(ball(onTube(mid + d * wide, q, 0.86), tubeAt(mid) * 0.2));
-    }
+  for (let i = from; i <= to; i++) for (let q = -8; q < 8; q++) { const s = ribAt(i); out.push(rod(onTube(s, q, 0.98), onTube(s, q + 1, 0.98), tubeAt(s) * 0.1)); }
+  for (let i = from - 1; i <= to; i++) {
+    const [a, b] = [ribAt(i + 1), ribAt(i)], mid = (a + b) / 2;
+    for (let q = 0.5 - SIDE; q < SIDE; q++) if (!isGone(i, q)) for (const d of [-0.25, 0.25]) out.push(ball(onTube(mid + d * (b - a), q, 0.96), tubeAt(mid) * 0.21));
   }
-  for (const i of SEPTA) out.push(...across(ribAt(i) - 0.12));
-  // Its mouth: rings of balls in the wall of the hollow, the lip, and the wall that closes it.
-  for (let s = MOUTH - SHELL.deep - 1; s < MOUTH; s += 0.95) { const r = tubeAt(s) * (0.98 + 0.13 * Math.max(0, 1 - (MOUTH - s) / 1.2)); for (const a of round(26, s)) out.push(ball(coil([Math.cos(a) * (r - 0.42), Math.sin(a) * (r - 0.42), s]), 0.72)); }
-  out.push(...across(MOUTH - SHELL.deep - 0.3, 0.92));
+  for (const i of SEPTA) out.push(...across(ribAt(i) - 0.12, 0.14));
+  // Its mouth: the wall of the hollow, the lip, and the wall that closes it.
+  out.push(...walled(MOUTH - SHELL.deep - 1.4, MOUTH, (s) => 0.18 * Math.max(0, 1 - (MOUTH - s) / 1.4)));
+  out.push(...across(MOUTH - SHELL.deep - 0.8, -0.1));
   for (const i of HORNS) for (const side of [-1, 1]) { const [a, b, c] = hornOf(i, side), r = tubeAt(ribAt(i)); out.push(rod(coil(a), coil(b), r * 0.15, r * 0.09), rod(coil(b), coil(c), r * 0.09, 0.3)); }
   return out;
 })();
@@ -112,6 +116,11 @@ export const BELLS = [
 });
 /** A bell's wall from its lip up over it: [height under its top, how far out], in widths of its lip. */
 export const BELL = { out: [[-2.0, 1.0], [-1.86, 0.92], [-1.6, 0.8], [-1.2, 0.72], [-0.75, 0.66], [-0.36, 0.55], [-0.12, 0.36], [0, 0.14]], thick: 0.07, lobes: 6 };
+/** A bell's way out of the straight, drawn along Z with its top at 0: stood up where it hangs, six lobes round it, the points of its lip turned out. */
+export const lobed = ({ top, wide, turn }) => ([x, y, z]) => {
+  const q = Math.cos(Math.atan2(y, x) * BELL.lobes), low = Math.min(1, Math.max(0, (-1.2 * wide - z) / (0.8 * wide))), f = 1 + q * (0.05 + 0.07 * low);
+  return add(top, turned(turn, [x * f, z - 0.2 * wide * q * low * low, -y * f]));
+};
 /** The stem of a bell at `t` of its way out. */
 export const stemAt = ({ from, bow, top }, t) => from.map((v, i) => v * (1 - t) ** 2 + 2 * bow[i] * t * (1 - t) + top[i] * t * t);
 
@@ -123,21 +132,21 @@ export const LEAVES = [{ yaw: 1.9, size: 1, rib: [[1.2, 0.5, 1.1], [2.2, 4, 1.7]
 export const outward = (yaw, [out, y, x]) => [Math.cos(yaw) * out - Math.sin(yaw) * x, y, STALK.foot + Math.sin(yaw) * out + Math.cos(yaw) * x];
 
 const stalk = (() => {
-  const out = [], n = 26;
+  const out = [], n = 34;
   for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map((j) => -3 + ((STALK.to + 3) * j) / n); out.push(rod(crook([0, 0, a]), crook([0, 0, b]), stalkAt(a) * 0.92, stalkAt(b) * 0.92)); }
-  for (const s of STALK.nodes) for (const a of round(8)) { const r = stalkAt(s); out.push(ball(crook([Math.cos(a) * r, Math.sin(a) * r, s]), r * 0.42)); }
+  for (const s of STALK.nodes) for (const a of round(12)) { const r = stalkAt(s); for (const [k, up] of [[1, -0.1], [1.16, 0.45]]) out.push(ball(crook([Math.cos(a) * r * k, Math.sin(a) * r * k, s + r * up]), r * 0.37)); }
   for (const bell of BELLS) {
-    const R = bell.wide, put = (p) => add(bell.top, turned(bell.turn, scale(p, R)));
+    const R = bell.wide, onto = lobed(bell), put = ([x, y, z]) => onto([x * R, z * R, y * R]);
     for (let i = 0; i < 4; i++) out.push(rod(stemAt(bell, i / 4), stemAt(bell, (i + 1) / 4), 0.32));
-    const rows = BELL.out.slice(0, -1).flatMap(([y0, r0], i) => { const [y1, r1] = BELL.out[i + 1], m = Math.max(1, Math.round((Math.hypot(y1 - y0, r1 - r0) * R) / 1.05)); return Array.from({ length: m }, (_, j) => { const t = (j + 0.5) / m; return [y0 + (y1 - y0) * t, r0 + (r1 - r0) * t]; }); });
+    const rows = BELL.out.slice(0, -1).flatMap(([y0, r0], i) => { const [y1, r1] = BELL.out[i + 1], m = Math.max(1, Math.round((Math.hypot(y1 - y0, r1 - r0) * R) / 0.95)); return Array.from({ length: m }, (_, j) => { const t = (j + 0.5) / m; return [y0 + (y1 - y0) * t, r0 + (r1 - r0) * t]; }); });
     const b = 0.62 / R;
-    for (const [y, r] of rows) for (const a of round(Math.max(4, Math.ceil((TAU * r * R) / 1.05)), y)) out.push(ball(put(onRing(a, Math.max(0, r - b * 0.72), y)), 0.62));
-    for (const a of round(3, 0.4)) out.push(rod(put(onRing(a, 0.1, -0.5)), put(onRing(a, 0.24, -2.1)), 0.3), ball(put(onRing(a, 0.25, -2.2)), 0.12 * R));
+    for (const [y, r] of rows) for (const a of round(Math.max(4, Math.ceil((TAU * r * R) / 0.95)), y)) out.push(ball(put(onRing(a, Math.max(0, r - b * 0.45), y)), 0.62));
+    for (const a of round(3, 0.4)) out.push(rod(put(onRing(a, 0.1, -0.5)), put(onRing(a, 0.27, -2.34)), 0.3, 0.42));
   }
   for (const yaw of STALK.roots) for (let i = 1; i < ROOT.length; i++) out.push(rod(outward(yaw, [...ROOT[i - 1].slice(0, 2), 0]), outward(yaw, [...ROOT[i].slice(0, 2), 0]), ROOT[i - 1][2] * 0.9, ROOT[i][2] * 0.9));
-  for (const { yaw, size, rib } of LEAVES) for (let i = 1; i < rib.length; i++) for (const t of [0.25, 0.75]) {
-    const [o, y, w] = rib[i].map((v, k) => (rib[i - 1][k] + (v - rib[i - 1][k]) * t) * size), m = Math.max(1, Math.round((2 * w) / 1.1));
-    for (let j = 0; j < m; j++) { const x = m > 1 ? -w * 0.8 + (1.6 * w * j) / (m - 1) : 0; out.push(ball(outward(yaw, [o - 0.35 * Math.abs(x / w) * w * 0.6, y + 0.1, x]), 0.8)); }
+  for (const { yaw, size, rib } of LEAVES) for (let i = 1; i < rib.length; i++) for (const t of [1 / 6, 0.5, 5 / 6]) {
+    const [o, y, w] = rib[i].map((v, k) => (rib[i - 1][k] + (v - rib[i - 1][k]) * t) * size), m = Math.max(1, Math.round((2 * w) / 0.85));
+    for (let j = 0; j < m; j++) { const x = m > 1 ? -w * 0.88 + (1.76 * w * j) / (m - 1) : 0; out.push(ball(outward(yaw, [o - 0.35 * Math.abs(x / w) * w * 0.6, y + 0.1, x]), 0.59)); }
   }
   return out;
 })();

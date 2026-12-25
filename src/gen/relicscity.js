@@ -25,14 +25,15 @@ export const GATES = round(4);
 const bowl = (() => {
   const out = [];
   for (const y of [0.15, 1.25]) { const r = wallAt(-Math.PI / 2, y / 5)[1]; for (const a of round(Math.ceil((TAU * r) / 1.25), y)) out.push(ball(onRing(a, r - 0.5, y), 1)); }
-  for (const [y, r] of BOWL.plinth) for (const a of round(Math.ceil((TAU * r) / 1.5), y)) out.push(ball(onRing(a, r - 1.05, y - 0.95), 1.12));
+  for (const [y, r] of BOWL.plinth) for (const a of round(Math.ceil((TAU * r) / 1.5), y)) out.push(ball(onRing(a, r - 0.95, y - 0.85), 1.12));
   for (const r of [1.2, 3.3, 5.2]) for (const a of round(Math.ceil((TAU * r) / 1.9), r)) out.push(ball(onRing(a, r, -0.95), 1.4)); // its floor
   // Its outer face, then its tiers, ring by ring.
-  for (const a of round(62)) { const { high } = rimAt(a), n = Math.round(high / 1.15); for (let i = 1; i <= n; i++) { const [y, r] = wallAt(a, i / n); if (y > 1.9) out.push(ball(onRing(a, r - 0.42, y - 0.5), 0.86)); } }
+  for (const a of round(62)) { const { high } = rimAt(a), n = Math.round(high / 1.15); for (let i = 1; i <= n; i++) { const [y, r] = wallAt(a, i / n); if (y > 1.9) out.push(ball(onRing(a, r - 0.42, y - 0.5), 0.91)); } }
   for (let i = 0; i < BOWL.tiers; i++) { const [, r] = tierAt(0, i + 0.5); for (const a of round(Math.ceil((TAU * r) / 1.25), i * 0.3)) for (const t of rimAt(a).high > 9 ? [0.25, 0.75] : [0.5]) { const [y, q] = tierAt(a, i + t); out.push(ball(onRing(a, q + 0.25, y - 0.62), 0.92)); } }
-  for (const a of round(64)) { const roof = roofAt(a); if (!roof) continue; const { out: o } = rimAt(a), n = Math.max(1, Math.round(roof.wide / 1)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; out.push(ball(onRing(a, o + 0.3 - roof.wide * t, roof.up + roof.rise * t), 0.6)); } }
+  for (const a of round(80)) { const roof = roofAt(a); if (!roof) continue; const { out: o } = rimAt(a), n = Math.max(1, Math.round(roof.wide / 0.8)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; out.push(ball(onRing(a, o + 0.35 - roof.wide * t, roof.up + roof.rise * t), 0.64)); } }
   for (const a of round(BOWL.fins, TAU / BOWL.fins / 2)) { const roof = roofAt(a), { high, out: o } = rimAt(a); out.push(rod(onRing(a, o + 0.1, high - 0.3), onRing(a, o + 0.25, (roof ? roof.up : high) + 0.35), 0.34)); }
-  out.push(rod([0, -0.4, 0], [0, 0.5, 0], 1.7));
+  for (const a of round(6)) out.push(ball(onRing(a, 0.95, -0.35), 0.9));
+  for (const a of GATES) out.push(box([Math.cos(a) * 8.75, 1.15, Math.sin(a) * 8.75], [0.95, 1.25, 1.8], { turn: about.y(-a) }));
   return out;
 })();
 
@@ -49,7 +50,7 @@ export const SPLIT = {
     { side: -1, top: 22, rows: [[-2, 4.5, 3.4, 0], [4.6, 4.35, 3.3, 0], [5.2, 4.3, 3.0, 0.8], [9, 4.0, 2.55, 1.6], [14, 3.3, 2.05, 2.15], [18.5, 2.5, 1.6, 2.3], [21, 1.5, 1.05, 2.15], [22, 0.6, 0.45, 1.95]] },
   ],
   bridges: [[8.6, 0.9], [13.4, -0.6], [18.0, 0.3]], // how high, and how far along the cut
-  podium: [[-2, 5.75], [1.1, 5.75], [1.1, 5.2], [2.2, 5.2]],
+  podium: [[-2, 5.6], [1.1, 5.6], [1.1, 5.1], [2.2, 5.1]],
 };
 /** Turned about its middle as far as it is at height `y`: [x, y, z]. */
 export const twist = ([x, y, z]) => { const a = SPLIT.turn * Math.max(0, y / SPLIT.top), c = Math.cos(a), s = Math.sin(a); return [c * x + s * z, y, c * z - s * x]; };
@@ -62,13 +63,13 @@ const split = (() => {
   const out = [];
   for (const { side, rows, top } of SPLIT.blades) {
     for (let y = -1; y < top;) {
-      const [w, d, off] = between(rows, y), n = Math.max(1, Math.round((2 * w) / 1.9)), step = Math.min(1.7, 0.6 + d * 0.45);
-      for (let i = 0; i < n; i++) { const u = n > 1 ? -1 + (2 * (i + 0.5)) / n : 0, deep = d * depthAt(Math.abs(u)), r = Math.max(0.5, Math.min(1.9, deep / 2 + 0.25)); out.push(ball(twist([u * w, y, side * (off + deep / 2)]), r)); if (deep > 3) out.push(ball(twist([u * w, y, side * (off + deep - 1.2)]), 1.4)); }
+      const [w, d, off] = between(rows, y), n = Math.max(1, Math.round((2 * w) / 1.9)), step = Math.min(1.5, 0.45 + d * 0.4);
+      for (let i = 0; i < n; i++) { const u = n > 1 ? -1 + (2 * (i + 0.5)) / n : 0, deep = d * depthAt(Math.abs(u)), r = Math.max(0.6, Math.min(1.9, deep / 2 + 0.39)); out.push(ball(twist([u * w, y, side * (off + deep / 2)]), r)); if (deep > 3) out.push(ball(twist([u * w, y, side * (off + deep - 1.2)]), 1.4)); }
       y += step;
     }
   }
   for (const [y, u] of SPLIT.bridges) out.push(rod(twist([u, y, -2.3]), twist([u, y, 2.3]), 0.62));
-  for (const a of round(24)) out.push(ball(onRing(a, 4.85, 0.1), 1.05));
+  for (const [y, q] of [[-1.1, 4.8], [0.2, 4.8], [1.5, 4.35]]) for (const a of round(24)) out.push(ball(onRing(a, q, y), 1.15));
   out.push(rod(twist([0.2, 26, 2.3]), twist([0.2, 28.2, 2.3]), 0.12));
   return out;
 })();

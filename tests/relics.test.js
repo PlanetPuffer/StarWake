@@ -10,7 +10,7 @@ import { createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createRelic, flowGeometry, relicGeometry, rockGeometry } from '../src/render/relics.js';
 
 const PLACES = [['desert', 'ring'], ['desert', 'walker'], ['ocean', 'warship'], ['ocean', 'needles'],
-  ['rocky', 'dish'], ['rocky', 'digger'], ['ice', 'icebound'], ['ice', 'drill'], ['lava', 'foundry'], ['lava', 'dam']];
+  ['rocky', 'dish'], ['rocky', 'digger'], ['ice', 'icebound'], ['ice', 'drill'], ['lava', 'foundry'], ['lava', 'dam'], ['city', 'bowl'], ['city', 'split'], ['alien', 'shell'], ['alien', 'stalk']];
 const g2d = new Proxy({}, { get: (_, k) => (k === 'createImageData' || k === 'getImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => g2d }) }; // the kit's material paints its wear on a canvas
 const place = (biome, kind, seed) => {
