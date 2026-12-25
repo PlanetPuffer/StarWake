@@ -1,8 +1,9 @@
 // The ground's defences, drawn into the kit (kit.js): the flak gun (twin, and the quad on its field carriage), the
 // missile battery, the beam tower, the mine mortar, point defence, the radar and the shield generator (on pylons, or low
-// in its bowl). Each stands on a poured footing and turns, lifts, opens or charges as the game has it do
-// (docs/superpowers/specs/2026-12-25-ground-defences-design.md).
-import { TAU, block, cable, door, faces, footing, hatch, lamp, loft, ngon, pipe, plate, rect, round, run, rungs, solid, stack, stand } from './groundparts.js';
+// in its bowl); the pop-up gun and the flak battery are in groundguns.js. Each stands on a poured footing and turns,
+// lifts, opens or charges as the game has it do (docs/superpowers/specs/2026-12-25-ground-defences-design.md).
+import { FLAK_BATTERY, POPUP_GUN } from './groundguns.js';
+import { ONE, TAU, block, cable, door, eased, faces, footing, hatch, into, lamp, lifting, loft, ngon, part, pipe, plate, rect, round, run, rungs, solid, stack, stand, yawing } from './groundparts.js';
 
 const DEG = Math.PI / 180;
 /** The ring a house turns in: a bolted skirt with a pale lip. */
@@ -375,15 +376,6 @@ function bowlBase(k) {
 
 // ---------- put together ----------
 
-const ONE = [1, 1, 1];
-/** `draw()` in a frame of its own: `size` times as big, its middle put at `to`. */
-const into = (k, [x, y, z], [sx, sy, sz], draw) => k.turned((p) => [x + p[0] * sx, y + p[1] * sy, z + p[2] * sz], draw);
-/** What `draw` puts down, hinged at its own middle: a part that moves far off too. */
-const part = (k, pose, draw) => k.move([0, 0, 0], pose, draw, { far: true });
-const gun = (s) => s.turrets[0];
-const yawing = (s) => ({ turn: [0, gun(s).yaw, 0] });
-/** Guns that lift as they are aimed (at `rest` where the game gives them no pitch of their own), sliding `back` as they fire. */
-const lifting = (back, rest = null) => (s) => ({ turn: [rest ?? gun(s).pitch, 0, 0], slide: [0, 0, back * gun(s).kick] });
 /** A house that turns on `base`, and in it at `hinge` what lifts. */
 function turret(k, base, house, lift, hinge, pose, { at = [0, 0, 0], size = ONE } = {}) {
   base(k);
@@ -392,7 +384,6 @@ function turret(k, base, house, lift, hinge, pose, { at = [0, 0, 0], size = ONE 
     into(k, hinge, ONE, () => part(k, pose, () => lift(k)));
   }));
 }
-const eased = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 /** How far lid `i` of the battery stands open at `charge` of its salvo's warning: one after another, all open before it fires. */
 export const lidOpen = (charge, i) => eased((charge - 0.4 - i * 0.14) / 0.24);
 
@@ -403,7 +394,7 @@ const MORTAR_REST = 58 * DEG, BEAM_SIZE = 1.62, BEAM_AT = 7.3 - 7.95 * BEAM_SIZE
  * ground is, `reach` what its plan is sized by (its radius is this many units; see shipplan.js), `guns` where its shots
  * leave at rest, `hinge` the point its guns turn and lift about, `rest` the pitch they lie at with nothing to aim at, and
  * `draw`. Its moving parts stand as the ship's state says (motion.js): the gun's yaw, pitch and kick in `turrets[0]`,
- * `charge` (0 to 1) its warning, `turn` the radians its dish or core has gone round.
+ * `charge` (0 to 1) its warning, `turn` the radians its dish or core has gone round, `act` (0 to 1) a motion of its own.
  */
 export const GROUND = Object.freeze({
   flak: { foot: 0.9, reach: 2.32, rest: 38 * DEG, hinge: [0, FLAK_Y, 0], guns: [[-0.3, FLAK_Y, -2.55], [0.3, FLAK_Y, -2.55]], draw: (k) => turret(k, flakBase, flakHouse, flakTwin, [0, FLAK_Y, 0], lifting(0.3)) },
@@ -425,6 +416,8 @@ export const GROUND = Object.freeze({
     } },
   // Its tube stands at one angle: its mount only turns it, and it kicks back along itself.
   mortar: { foot: 0.6, reach: 3.557, rest: 0, hinge: [0, MORTAR_Y, 0], guns: [[0, MORTAR_Y, -2.1]], draw: (k) => turret(k, mortarBase, mortarCradle, mortarTube, [0, MORTAR_Y, 0], lifting(0.4, MORTAR_REST)) },
+  popup: POPUP_GUN,
+  flakbattery: FLAK_BATTERY,
   pointdef: { foot: 0.8, reach: 2.492, rest: 24 * DEG, hinge: [0, PD_Y, 0], guns: [[0, PD_Y + 0.08, -2.72]], draw: (k) => turret(k, pointBase, pointHead, pointGun, [0, PD_Y, 0], lifting(0.3)) },
   radar: { foot: 1.0, reach: 5.905, rest: 0, guns: [], draw: (k) => { radarBase(k); part(k, (s) => ({ turn: [0, s.turn ?? 0, 0] }), () => radarDish(k)); } },
   generator: { foot: 2.2, reach: 4.779, rest: 0, guns: [], spins: true,
