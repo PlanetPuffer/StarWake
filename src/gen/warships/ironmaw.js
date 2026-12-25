@@ -103,15 +103,15 @@ function blade(k, c) {
 /** A launcher's rail, about where it turns, pointing ahead: two armoured guides the blade runs between, open outward
  *  (+x), a yoke at the muzzle. The left's is rolled over on its mount, so it opens outward too. */
 function launchRail(k) {
-  for (const up of SIDES) k.rod([0, up * 0.48, 0], [0, up * 1.38, 0], 0.42, { seg: 10, paint: 'dark' });
   for (const up of SIDES) {
-    box(k, [0.8, 0.44, 4.45], [0, up * 0.66, -1.93], 'dark', 0.12);
+    box(k, [0.8, 0.44, 4.45], [0, up * 0.66, -1.93], 'patch', 0.12); // painted, as the flank it sits in: its hurt is laid on it
     box(k, [0.44, 0.16, 4.1], [0.12, up * 0.42, -2.05], 'soot');
     box(k, [1.0, 0.52, 0.6], [0, up * 0.7, 0.42 - MUZZLE], 'dark', 0.14);
     for (const d of [1.3, 2.4, 3.5]) box(k, [0.98, 0.54, 0.3], [0, up * 0.66, d - MUZZLE], 'soot', 0.07);
   }
   box(k, [0.24, 1.05, 4.0], [-0.42, 0, -1.8], 'dark', 0.04);
   lamp(k, [0.16, 0.1, 0.4], [0.42, 0.86, -0.3]);
+  for (const up of SIDES) k.rod([0, up * 0.48, 0], [0, up * 1.38, 0], 0.42, { seg: 10, paint: 'dark' }); // its trunnion's drums
 }
 
 /** A launcher's bay, let into the flank: an armoured brow and sill running back onto deck and keel, stout ends, the rack's cradle. */
@@ -265,7 +265,7 @@ const BODY = [
   ...SIDES.flatMap((x) => [
     [x * 5.5, 1.83, 1.0, 0.85, 0.39, 4.6], [x * 5.5, -1.83, 1.0, 0.85, 0.39, 4.6], [x * 5.5, 0, -3.2, 0.85, 1.45, 0.4], [x * 5.55, 0, 4.9, 0.6, 1.45, 0.5],
     [x * 5.4, 1.29, 9.1, 0.42, 0.21, 3.4], [x * 5.4, -1.29, 9.1, 0.42, 0.21, 3.4], // the aft belt's two strips
-    ...[5.84, 8.15, 10.45, 12.5].map((z) => [x * 5.4, 0, z, 0.42, 1.5, 0.17]), // and its posts
+    ...[5.84, 8.15, 10.45, 12.5].flatMap((z) => [1, -1].map((up) => [x * 5.4, up * 0.75, z, 0.42, 0.75, 0.17])), // and its posts
   ]),
   ...SIDES.flatMap((x) => [[x * 2.3, 0, -5.6, 2.3, 1.7, 2.0], [x * 1.65, 0, -9.2, 1.65, 1.4, 1.6], [x * 0.7, 0, -11.9, 0.7, 0.9, 1.1]]), // the bow, a half a side
   [0, 2.3, -0.8, 2.3, 0.7, 2.5], // the barbette
@@ -325,15 +325,25 @@ export const ironmawSoot = (unit) => [
  */
 export function drawLauncher(k, unit) {
   const put = (draw) => k.place([0, 0, 0], unit, draw), mouth = [0, 0, LAUNCHER.queue * unit];
-  k.move([0, 0, 0], (st) => ({ slide: [LAUNCHER_OUT * unit * st.act, 0, 0] }), () => {
-    k.move([0, 0, 0], (st) => ({ turn: [st.turrets[0].pitch, st.turrets[0].yaw, 0] }), () => {
+  put(() => box(k, [0.4, 0.9, 0.9], [-0.6, 0, 0.6], 'patch', 0.08)); // the seat its ram runs in, fast to the hull: its hurt is laid on it
+  const out = (st) => [LAUNCHER_OUT * unit * st.act, 0, 0];
+  // Its rail: turned about its post, then tipped, run out with the arm.
+  // A part's slide is turned with it (kitmoves.js), so the slide is given turned back: it runs out along the arm, wherever it looks.
+  const swung = (st) => { const yaw = st.turrets[0].yaw, [x] = out(st); return { slide: [x * Math.cos(yaw), 0, x * Math.sin(yaw)], turn: [0, yaw, 0] }; };
+  k.move([0, 0, 0], swung, () => {
+    put(() => { // the pin its rail turns about upright, and across it the trunnion it tips on
+      k.rod([0, -0.56, 0], [0, 0.56, 0], 0.17, { seg: 8, paint: 'metal' });
+      k.rod([-0.55, 0, 0], [0.2, 0, 0], 0.17, { seg: 8, paint: 'metal' });
+    });
+    k.move([0, 0, 0], (st) => ({ turn: [st.turrets[0].pitch, 0, 0] }), () => {
       put(() => launchRail(k));
       k.move(mouth, (st) => ({ turn: [-st.spin, 0, 0] }), () => put(() => k.load(1, 0, () => blade(k, [0, 0, LAUNCHER.queue]))), { far: true }); // the mesh's stock 1: whether one is in its mouth
     }, { far: true });
+  }, { far: true });
+  k.move([0, 0, 0], (st) => ({ slide: out(st) }), () => {
     put(() => {
-      box(k, [0.3, 0.3, 1.4], [0, 0, 0.6], 'metal', 0.08); // the arm it runs out on, from a ram that stays seated in the bay
-      k.rod([0, -0.56, 0], [0, 0.56, 0], 0.17, { seg: 8, paint: 'metal' }); // the pin its rail turns on
-      box(k, [LAUNCHER_OUT + 0.5, 0.26, 0.26], [-(LAUNCHER_OUT + 0.3) / 2, 0, 0.9], 'dark', 0.05);
+      box(k, [0.4, 0.3, 1.8], [0, 0, 0.45], 'metal', 0.08); // the arm it runs out on, from a ram that stays seated in the bay
+      box(k, [LAUNCHER_OUT + 0.8, 0.26, 0.26], [-(LAUNCHER_OUT + 0.6) / 2, 0, 0.9], 'dark', 0.05);
       box(k, [0.14, 0.14, 2.6], [-0.25, 0, 2.3], 'dark', 0.03); // the rack's spine, and a shelf under each row of blades
       for (const y of [0.86, 0, -0.86]) box(k, [0.14, 0.1, 2.3], [-0.25, y - 0.12, 2.3], 'dark', 0.02);
       box(k, [0.12, 1.9, 0.14], [-0.25, -0.06, 3.5], 'dark', 0.02);
@@ -347,8 +357,8 @@ export function drawLauncher(k, unit) {
 export function launcherPlan() {
   return {
     design: 'breaker', reach: LAUNCHER_REACH,
-    parts: [part('hull', 'box', [1.6, 2.9, 7.8], [0, 0, -0.4])],
-    boxes: [[0, 0, -0.4, 0.8, 1.45, 3.9]],
+    parts: [part('hull', 'box', [1.8, 3.1, 7.9], [0, 0, -0.4]), part('hull', 'box', [2.7, 0.4, 0.4], [-1.2, 0, 0.9])],
+    boxes: [[0, 0, -0.4, 0.9, 1.55, 3.95], [-1.2, 0, 0.9, 1.35, 0.2, 0.2]], // its rail and rack, and the ram it runs out on
     mounts: [], engines: [], guns: [[0, 0, -MUZZLE]],
     pivots: [{ yaw: null, pitch: [-80 * DEG, 80 * DEG], rate: [2.5, 2.5], kick: 0.25, at: [0, 0, 0], guns: [0] }],
   };

@@ -68,8 +68,8 @@ test('each part is one draw, or two with engines; the whole of it inside its tri
 });
 
 test('what is drawn of each part stands where the sim hits it, at every look, and all of it inside the sphere it is left undrawn by', () => {
-  // How far a corner may stand out of what is hit: a share of the part's radius, a saw's its hooks.
-  const OUT = { saw: 0.27, capacitor: 0.2, pulser: 0.1, gear: 0.24, vent: 0.06 };
+  // How far a corner may stand out of what is hit: a share of the part's radius, its own.
+  const OUT = { launcher: 0.02, capacitor: 0.2, pulser: 0.1, gear: 0.24, vent: 0.06 };
   for (const role of BOSSES) for (const seed of LOOKS) for (const p of partsOf(role, seed)) {
     const built = get(specOf(p.plan, null, p.host), true), scale = kitScale(p.plan, p.host), r = p.plan.radius, out = { least: Infinity, most: 0, inside: 0, all: 0 };
     const ship = { plan: p.plan, hull: hullOf(p.plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }, box = new THREE.Box3();
@@ -122,8 +122,8 @@ test('a gun on a boss’s left is drawn as on its right, never its mirror image:
   const guns = partsOf('carrier', 1).filter((p) => p.plan.pivots?.length && isKitPlan(p.plan, p.host));
   assert.ok(guns.some((p) => p.mount.pos[0] < 0), 'none on its left');
   for (const p of guns) assert.ok(shipOf(p.plan, paintOf('carrier'), { host: p.host, mirrored: p.mount.pos[0] < 0 }).children[0].scale.x > 0);
-  const saw = partsOf('ironmaw', 1).find((p) => p.role === 'saw');
-  assert.ok(shipOf(saw.plan, paintOf('ironmaw'), { host: saw.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
+  const gear = partsOf('ironmaw', 1).find((p) => p.role === 'gear');
+  assert.ok(shipOf(gear.plan, paintOf('ironmaw'), { host: gear.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
 });
 
 test('its paint is its own, every look of it: rust, lifted off the black of space, its furnace an ember', () => {
@@ -144,6 +144,8 @@ test('its paint is its own, every look of it: rust, lifted off the black of spac
   }
 });
 
+const { BOW } = await import('../src/sim/ironmawfight.js');
+
 /** What `ship`'s tell shows (raidertells.js), step by step. */
 function told(role, ai, more = {}, steps = 1) {
   const entry = { ship: { role, ai, ...more }, own: {}, mesh: { userData: { raider: role } } }, seen = [];
@@ -151,10 +153,8 @@ function told(role, ai, more = {}, steps = 1) {
   return seen;
 }
 
-test('its moving parts tell what the sim is about to do: the bow the slam of its jaws', () => {
-  const { tell } = ROLE_STATS.ironmaw.jaws;
-  assert.equal(told('ironmaw', { jaws: 0 }, {}, 60).at(-1).act, 0);
-  assert.equal(told('ironmaw', { jaws: tell / 50 }, {}, 60).at(-1).act, 1);
+test('its moving parts tell what the sim is about to do: the bow stands as far parted as its hit boxes', () => {
+  for (const open of [0, 0.5, 1, BOW.wide]) assert.equal(told('ironmaw', { open }).at(-1).act, open);
 });
 
 /** Boss `role` in the game: its `actors` drawn up to and with it. */
@@ -167,17 +167,17 @@ function met(role) {
   return { sim, boss, actors, frame, dials: (ship) => actors.meshOf(ship).children[0].children.find((o) => o.visible).children[0].material.userData.u, mesh: (ship) => actors.meshOf(ship) };
 }
 
-test('in the game a saw’s lamps go out while it is jammed, a bank lights in its turn, and the Ironmaw’s furnace burns hotter as it is hurt', () => {
-  const { boss, actors, frame, dials } = met('ironmaw'), saw = boss.parts.find((p) => p.role === 'saw'), bank = boss.parts.find((p) => p.role === 'capacitor');
+test('in the game a launcher’s lamps go out while it is jammed, a bank lights in its turn, and the Ironmaw’s furnace burns hotter as it is hurt', () => {
+  const { boss, actors, frame, dials } = met('ironmaw'), launcher = boss.parts.find((p) => p.role === 'launcher'), bank = boss.parts.find((p) => p.role === 'capacitor');
   frame(1);
-  const calm = dials(saw).uLamp.value, cold = dials(boss).uVein.value, dark = dials(bank).uLamp.value;
-  saw.stun = 1;
+  const calm = dials(launcher).uLamp.value, cold = dials(boss).uVein.value, dark = dials(bank).uLamp.value;
+  launcher.stun = 1;
   boss.dmg.hull = boss.dmg.hullMax * 0.1;
   Object.assign(boss.ai.charge, { mode: 'lock', charge: 1 });
   frame(1);
   frame(1);
   assert.ok(calm > 0.5);
-  assert.equal(dials(saw).uLamp.value, 0, 'its lamps still lit');
+  assert.equal(dials(launcher).uLamp.value, 0, 'its lamps still lit');
   assert.ok(dials(boss).uVein.value > cold + 0.4, 'its furnace no hotter');
   assert.ok(dials(bank).uLamp.value > 2 * dark, 'its bank dark');
   actors.dispose();

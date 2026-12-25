@@ -608,6 +608,9 @@ export function messageFor(ev, sim) {
       return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
     case 'railCharge': if (ev.mate) return onMate(ev, sim, 'RAIL SHOT');
       return { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
+    case 'bladeSpin': // an Ironmaw's launcher: said once a fight, and whenever its burst is a wingman's
+      if (ev.first) return { news: news('plain', 'BLADE LAUNCHERS ON BOTH SIDES · THEY HAVE TO RELOAD') };
+      return ev.mate ? onMate(ev, sim, 'BLADES') : null;
     case 'leviathanCharge': if (ev.mate) return onMate(ev, sim, 'LEVIATHAN');
       return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
     case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY THE SHARDS', `${BOSS_NAMES[ev.role]} SHATTERED`) };

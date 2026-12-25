@@ -12,7 +12,7 @@ const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', '
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
 // The shared raider roles have no design of their own: each side's look of them is tested in sidekits.test.js.
 const DRAWN_WHOLE = ['ironmaw', 'dreadnought', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets', 'stormfort', 'stormcoil', 'speargun', 'stormrod', 'ghost', 'nose', 'drive', 'veilmast', 'tailgun']; // a warship and what is on it (gen/warships): one design, drawn as one ship
-const ENEMIES = ['carrier', 'turret', 'hangar', 'vent', 'ovarch', 'plate', 'gland', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
+const ENEMIES = ['carrier', 'turret', 'hangar', 'vent', 'ovarch', 'plate', 'gland', 'capacitor', 'pulser', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
 const HAULERS = ['freighter', 'dropship', 'burner']; // one design each
 const ROLES = [...SHIPS, ...ENEMIES, ...DRAWN_WHOLE, ...HAULERS];
 
@@ -30,7 +30,7 @@ test('radius stays inside the role range', () => {
     generator: [11, 14], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
     battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5], popup: [7.5, 8.5], flakbattery: [9, 9.5], truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4],
-    ovarch: [28 * OVARCH_SIZE, 32 * OVARCH_SIZE], plate: [6.5 * OVARCH_SIZE * 0.8, 7.5 * OVARCH_SIZE * 0.8], gland: [3.6 * OVARCH_SIZE * 0.85, 4 * OVARCH_SIZE * 0.85], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
+    ovarch: [28 * OVARCH_SIZE, 32 * OVARCH_SIZE], plate: [6.5 * OVARCH_SIZE * 0.8, 7.5 * OVARCH_SIZE * 0.8], gland: [3.6 * OVARCH_SIZE * 0.85, 4 * OVARCH_SIZE * 0.85], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], launcher: [38, 42], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
     pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], root: [8, 9], lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], station: [44, 48],

@@ -57,7 +57,7 @@ export const DRAWN = Object.freeze({ ironmaw: 120, launcher: LAUNCHER_REACH * U,
 /** The parts of each host that are drawn here under another name than their role's: other bosses carry them too, drawn as they were. */
 export const HOSTED = Object.freeze({ ironmaw: { vent: 'mawvent' } });
 /** Where each one's gun mounts stand, in its plan's order. */
-export const BOSS_MOUNTS = { ironmaw: [gunMount(U)] };
+export const BOSS_MOUNTS = { ironmaw: [gunMount(U)], launcher: [[0, 0, 0]] };
 /** How many of the world's units one drawn unit of `plan` is: a host's by where its gun turns, whatever its look reaches to besides. */
 const UNIT = {
   ironmaw: (plan) => plan.pivots[0].at[1] / gunMount(U)[1],

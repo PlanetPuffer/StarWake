@@ -331,13 +331,16 @@ function oneMate(boss) {
 }
 const health = (s) => s.dmg.hull + s.dmg.shield;
 
-test('a rail shot and a blade hurt a wingman in their way, and the blade flies on to you', () => {
+test('a rail shot and a blade hurt a wingman in their way, and the blade shatters on them', () => {
   const { sim, w, b } = oneMate('ironmaw');
   const from = w.flight.position.clone().add(new Vector3(100, 0, 0)), had = health(w);
   sim.fireRail(b, from, new Vector3(-1, 0, 0), { reach: 300, width: 5, damage: 20 });
   const railed = health(w);
   assert.ok(railed < had);
-  sim.act(Object.assign(b.parts.find((p) => p.role === 'saw'), { alive: true }), 'throw');
+  const launcher = b.parts.find((p) => p.role === 'launcher');
+  launcher.ai.from.copy(from);
+  launcher.ai.dir.set(-1, 0, 0);
+  sim.throwBlade(launcher);
   let blade = null;
   sim.ordnance.forEachActive((o) => { if (o.kind === 'blade') blade = o; });
   for (let i = 0; i < 3; i++) {
@@ -345,8 +348,7 @@ test('a rail shot and a blade hurt a wingman in their way, and the blade flies o
     sim.step(DT, controls(sim));
   }
   assert.ok(health(w) < railed);
-  assert.deepEqual([...blade.through], [w], 'struck once');
-  assert.ok(blade.damage > 0, 'and it can still strike you');
+  assert.ok(!blade.alive || !(blade.damage > 0), 'spent');
 });
 
 test('flung debris strikes a wingman in its way, and breaks on the one it was flung at', () => {
@@ -516,8 +518,21 @@ test('an Arsenal lays its lane at a wingman off its bow with you beside it, and 
 });
 
 test('left to its squadron by a pilot who only sits far off, a boss is still there at the end', () => {
-  for (const boss of ['carrier', 'maelstrom', 'arsenal']) {
+  for (const boss of ['carrier', 'maelstrom', 'arsenal', 'ironmaw']) {
     const r = flyBoss({ boss, hands: 'away', seconds: 150, seed: 2, number: 8, wing: 3, mates: 3 });
     assert.ok(r.down === null && r.left > 0.6, `${boss}: ${(100 * r.left).toFixed(0)}% left`);
   }
+});
+
+test("an Ironmaw's blades go for you, and sometimes for a squadmate, whom the comms name; its first burst says what they are", () => {
+  const spins = [];
+  flyBoss({
+    boss: 'ironmaw', hands: 'average', seconds: 150, seed: 2, number: 8, wing: 3, mates: 3,
+    watch: (sim, events) => { for (const e of events) if (e.type === 'bladeSpin') spins.push([e, messageFor(e, sim)]); },
+  });
+  const [first, ...rest] = spins, mates = rest.filter(([e]) => e.mate);
+  assert.equal(first[1].news.text, 'BLADE LAUNCHERS ON BOTH SIDES · THEY HAVE TO RELOAD');
+  assert.ok(rest.every(([e]) => !e.first));
+  assert.ok(mates.length > 0 && mates.length < rest.length, `${mates.length} of ${rest.length}`);
+  for (const [, said] of mates) assert.match(said.news.text, /^BLADES ON /);
 });

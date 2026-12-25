@@ -235,8 +235,9 @@ const LOOKS = {
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
   },
-  launcher(ship, mesh) { // its rack of nine as it empties, and the blade in its mouth from its spin-up through its burst
+  launcher(ship, mesh) { // its rack of nine as it empties, the blade in its mouth from its spin-up through its burst, its lamps out while jammed
     const { ai } = ship;
+    mesh.userData.setGlow(0, ship.stun > 0 ? 0 : 0.6);
     mesh.userData.stock(0, ai.loaded);
     mesh.userData.stock(1, ai.mode === 'reload' ? 0 : 1);
   },
