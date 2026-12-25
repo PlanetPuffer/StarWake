@@ -32,3 +32,16 @@ the whole model.
 - **Mortar** tube stands at a fixed angle: the game aims it by turning only.
 - **Battery** tubes follow the game's aim, which stops at 60 degrees.
 - **Hit shapes:** unchanged. Every body lies inside the sphere it had; thin barrel tips may stand outside it.
+
+## Built
+
+**Guns and generators** (the first PR).
+
+- Ported to the kit: `shipkit/ground.js`, `shipkit/groundparts.js`, painted and lit by `render/groundlook.js`.
+- The mortar has a real mount: its tube lays itself round after you while you are in reach, and the mine leaves its
+  mouth. When it lobs and where the mine comes to rest are unchanged. Its tests no longer say it never turns.
+- Frame cost on a full site (High / Low): 6.3 / 1.7 ms before, 6.3 / 1.6 ms after; draw calls 190 / 178 before,
+  152 / 140 after.
+- Readability (`tests/tools/groundlit.mjs`): every paint meets the targets on every ground.
+- The `radar` shot scenario fails on main as well (it finds no radar to stand beside), so the radar was looked at
+  with the new `defences` scenario.
