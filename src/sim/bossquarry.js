@@ -24,7 +24,7 @@ export const FORGETS = 5;
 export const REPICK = 1.5;
 
 /** The wingmen a boss goes for: yours, here and showing, no storm round them; not your capital's allies, which never go for it (see wing.js spares), nor a mimic lying shut. */
-const fairGame = (w, sim) => w.alive && !(w.arrival > 0) && !w.hidden && w.side === sim.player.side && (w.carrier ?? null) === null && !w.brood?.shut
+export const fairGame = (w, sim) => w.alive && !(w.arrival > 0) && !w.hidden && w.side === sim.player.side && (w.carrier ?? null) === null && !w.brood?.shut
   && !inStorm(sim.hazards, sim.terrain, w.flight.position.x, w.flight.position.y, w.flight.position.z);
 
 /** `boss` takes `amount` of harm from ship `id` at `time`. */

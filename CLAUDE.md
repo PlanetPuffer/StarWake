@@ -76,7 +76,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
-  off a pilot a minute by phase, from many starts, for a change to its round or its numbers (see that file).
+  off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
   moves and what its lance and batteries do, phase by phase (time side-on, speeds, degrees round you, hits, hull lost),
   and its track seen from above, for a change to how a boss flies (see that file).

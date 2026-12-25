@@ -55,7 +55,7 @@ export const LIGHTER = Object.freeze({
 });
 
 /** The first of sectors 1, 4, 8 and 12 each boss can come at (see run.js BOSS_FROM): where it is measured, and at 12. */
-export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, arsenal: 4, ringfort: 4, maelstrom: 8, ovarch: 8, prism: 8, ironmaw: 8 });
+export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, arsenal: 4, ringfort: 4, stormfort: 4, maelstrom: 8, ovarch: 8, prism: 8, ironmaw: 8 });
 
 /** The poorest of `times` over the best. */
 export const spreadOf = (times) => Math.max(...times) / Math.min(...times);
