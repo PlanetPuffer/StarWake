@@ -10,6 +10,7 @@ import { ARSENAL } from '../gen/warships/arsenal.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
 import { OVARCH } from '../gen/warships/ovarch.js';
+import { MAELSTROM } from '../gen/warships/maelstrom.js';
 import { PRISM, PRISM_SHIPS } from '../gen/warships/prism.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
@@ -21,6 +22,7 @@ import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { createGhostView, ghostDies, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
+import { createMaelstromView, maelstromDies, poseMaelstrom } from './maelstromview.js';
 import { poseOvarch } from './ovarchview.js';
 import { posePrism } from './prismview.js';
 import { poseStormfort } from './stormfortview.js';
@@ -33,6 +35,7 @@ const WARSHIPS = {
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
   arsenal: { designs: { 1: ARSENAL }, paints: {}, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['bow', 0.15], ['bow-left', 0.15]] }, // nobody's: one paint
   ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
+  maelstrom: { designs: { 1: MAELSTROM }, paints: {}, worn: [['belt', 0.75], ['belt-left', 0.6], ['shoulder', 0.45], ['shoulder-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseMaelstrom, more: createMaelstromView, dies: maelstromDies }, // nobody's
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
   prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: 'shard' }, // nobody's
   shard: { designs: PRISM_SHIPS, paints: {}, worn: PRISM_WORN, pose: posePrism },
@@ -63,6 +66,11 @@ export const onWarship = (ship) => Boolean(ship.mount?.host.plan?.warship);
 
 /** Set `state`, a gun fitting's, as `pivot` of the sim's part there stands: a great gun's rest is out of its side, and one under the hull is upside down. */
 export function aimed(fitting, { yaw, pitch }, state) {
+  if (fitting.frame) { // drawn in the very frame the sim's part stands in (maelstromgun.js)
+    state.yaw = yaw;
+    state.pitch = pitch;
+    return;
+  }
   const over = fitting.kind === 'turret' && fitting.normal[1] < 0 ? -1 : 1;
   state.yaw = (fitting.kind === 'gun' ? fitting.yaw : 0) + over * yaw;
   state.pitch = over * pitch;
@@ -77,7 +85,7 @@ export function createWarshipViews(group) {
   const spares = []; // those that are coming, made ahead, and a hull put by while its own ship (`of`) is apart: `{ role, design, side, ship, more, shown, of }`
 
   const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
-  const moreOf = (role) => WARSHIPS[role].more?.(group) ?? null;
+  const moreOf = (role, ship) => WARSHIPS[role].more?.(group, ship) ?? null;
   const designOf = (role, fit) => WARSHIPS[role].designs[fit];
 
   const drop = ({ ship, more }) => { ship?.dispose(); more?.dispose(); };
@@ -95,7 +103,7 @@ export function createWarshipViews(group) {
       v.more = spare.more;
     } else {
       v.ship = build(role, v.design, side);
-      v.more = moreOf(role);
+      v.more = moreOf(role, v.ship);
     }
     v.mesh.add(v.ship.object);
     v.rows = (v.host.parts ?? []).map((part, i) => ({ part, fitting: v.design.fittings[i], state: v.ship.fittings[v.design.fittings[i].name], open: 0 }));
@@ -154,7 +162,7 @@ export function createWarshipViews(group) {
       spare.ship = build(spare.role, spare.design, spare.side);
       spare.ship.object.scale.setScalar(TINY);
       for (const m of spare.ship.object.children) m.frustumCulled = false;
-      spare.more = moreOf(spare.role);
+      spare.more = moreOf(spare.role, spare.ship);
       group.add(spare.ship.object);
     },
     /** Warship `ship`, come into the sector: what stands for it in the scene, as a drawn ship does. */
@@ -172,7 +180,7 @@ export function createWarshipViews(group) {
             v.ship.object.visible = false;
             group.add(v.ship.object);
             spares.push({ role: ship.role, design, side: ship.side, ship: v.ship, more: v.more, shown: SHOWN, of: ship });
-          } else { v.ship?.dispose(); v.more?.dispose(); }
+          } else drop(v);
         },
       };
       views.set(ship.id, v);
@@ -196,8 +204,10 @@ export function createWarshipViews(group) {
       v.ship.flame.visible = false;
       v.ship.brace.setScalar(0);
       group.add(v.ship.object);
-      wrecks.push({ ship: v.ship, fall, pieces: null, dies: WARSHIPS[v.host.role].dies });
+      const { dies } = WARSHIPS[v.host.role], more = v.more?.falls ? v.more : null; // what is drawn besides its hull that goes down with it
+      wrecks.push({ ship: v.ship, fall, pieces: null, dies, more });
       v.ship = null; // no more its mesh's to dispose of
+      if (more) v.more = null;
     },
     /** A frame on, once every ship stands where it is drawn: `time` the sim's, `recoil(age)` a barrel's (actors.js), `you` where you are. */
     update(dt, time, recoil, you) {
@@ -244,17 +254,18 @@ export function createWarshipViews(group) {
       for (let i = wrecks.length - 1; i >= 0; i--) {
         const { ship, fall } = wrecks[i], left = fall.time + HULK_LIFE.big - time;
         if (left <= 0) {
-          ship.dispose();
-          wrecks.splice(i, 1);
+          wrecks.splice(i, 1).forEach(drop);
           continue;
         }
         if (time < fall.time + fall.parts) {
-          wrecks[i].dies?.(ship, time - fall.time);
+          wrecks[i].dies?.(ship, time - fall.time, wrecks[i].more);
           piecePose(fall, 0, time, _p, ship.object.quaternion);
           ship.object.position.copy(fall.pieces[0].center).applyQuaternion(ship.object.quaternion).negate().add(_p);
         } else {
           if (!wrecks[i].pieces) {
             wrecks[i].pieces = ship.breakUp();
+            wrecks[i].more?.dispose(); // over by now: its end is before the hull's breaking
+            wrecks[i].more = null;
             for (const p of wrecks[i].pieces) group.add(p.object);
           }
           wrecks[i].pieces.forEach(({ object, at }, n) => {
@@ -274,7 +285,7 @@ export function createWarshipViews(group) {
     },
     dispose() {
       for (const l of loose) l.dispose();
-      for (const w of wrecks) w.ship.dispose();
+      wrecks.forEach(drop);
       dropSpares();
     },
   };

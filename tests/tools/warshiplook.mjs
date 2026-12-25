@@ -1,10 +1,11 @@
 // The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
-//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [prism] [--of prism,lancer]
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [--of prism,lancer]
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
 // with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `ghost` the Ghost from in front and behind, fading, in the dark, striking and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
 // docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its
-// maw lit, a plate off and hurt. `prism` the Prism locked from three sides, charged and hurt, and each of its three ships
+// maw lit, a plate off and hurt. `maelstrom` the Maelstrom as a run meets it, from three sides, beside your ship, hurt
+// and ending. `prism` the Prism locked from three sides, charged and hurt, and each of its three ships
 // alone, the Lancer unfolded. All but the film with none named; `--of` whose tones, the Arsenal's with none given. What a
 // frame of one costs: `npm run gpuframe -- --stage`.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ import { SKIES, STAGE, openGame, setScene, stagePage } from './gamepage.mjs';
 
 const RATE = 30, SECONDS = 11;
 const { values: { of }, positionals: [out, ...asked] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'arsenal' } } });
-if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [prism]');
+if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism]');
 const want = (name) => (asked.length ? asked.includes(name) : name !== 'film');
 mkdirSync(out, { recursive: true });
 
@@ -157,6 +158,49 @@ try {
     await ghost('ghost-dark-near', 'blue', 0.9, { mind: { mode: 'dark', t: 2, kick: 0 }, me: [48, 14, -14], look: [0, 0, 0] }, { eye: [38, 11, -11], look: [0, 0, 0], fov: 60 });
     await ghost('ghost-dark-far', 'blue', 0.9, { mind: { mode: 'dark', t: 2, kick: 0.2 }, me: [100, 20, 60], look: [0, 0, 0] }, { eye: [90, 18, 54], look: [0, 0, 0], fov: 45 });
     await ghost('ghost-hurt', 'rose', 0.9, { mind: hunt, hurt: [1, 0, 7] }, { eye: [-44, 30, 56], look: [0, 0, 0], fov: 45 });
+  }
+  if (want('maelstrom')) {
+    // As a run meets it (its turrets and ball the game's own): three sides, beside your ship, hurt, and its end.
+    const shot = async (name, bearing, me, from, todo = 'whole') => {
+      await stage('rose', bearing);
+      await tab.evaluate(([me, todo]) => {
+        const { sim } = starwake;
+        sim.boss && (sim.boss.alive = false);
+        warships.boss('maelstrom');
+        sim.invincible = true;
+        warships.hold(me, [0, 0, 0], 90);
+        const b = sim.boss;
+        if (todo === 'hurt') {
+          for (const p of b.parts.filter((p) => p.role === 'clamp').slice(0, 1).concat(b.parts.filter((p) => p.role === 'turret').slice(0, 3))) p.alive = false;
+          b.dmg.hull = 0.2 * b.dmg.hullMax;
+          warships.hold(me, [0, 0, 0], 120);
+        }
+      }, [me, todo]);
+      await save(`maelstrom-${name}`, from);
+    };
+    await shot('front', 0.9, [420, 60, -420], { eye: [170, 80, -330], look: [0, 0, -10], fov: 40 });
+    await shot('side', 1.1, [520, -60, 80], { eye: [420, 40, -5], look: [0, 0, -5], fov: 36 });
+    await shot('behind', -2.5, [-360, 80, 480], { eye: [-170, 120, 310], look: [0, 0, 0], fov: 40 });
+    await shot('beside-ship', 0.9, [150, 34, -230], { eye: [165, 43, -251], look: [30, -16, -70], fov: 62 });
+    await shot('hurt', 1.0, [420, 120, -360], { eye: [200, 110, -300], look: [0, 0, -5], fov: 40 }, 'hurt');
+    // Killed by your own shot, at moments into its fall.
+    await shot('ending-0', 0.9, [130, 60, -200], { eye: [200, 90, -300], look: [0, 0, -30], fov: 46 }, 'hurt');
+    await tab.evaluate(() => {
+      const { sim } = starwake, b = sim.boss;
+      for (const p of b.parts) p.alive = false;
+      b.dmg.hull = 1;
+      b.dmg.shield = 0;
+      const from = b.flight.position.clone().add({ x: 0, y: 100, z: 0 });
+      sim.projectiles.spawn({ pos: from, vel: b.flight.position.clone().sub(from).setLength(800), damage: 1e7, owner: 'player', life: 1, radius: 0.6, pierce: 1 });
+      warships.hold([130, 60, -200], [0, 0, 0], 36);
+      if (b.alive) throw new Error('not killed');
+    });
+    const from = { eye: [200, 90, -300], look: [0, 0, -30], fov: 46 };
+    await save('maelstrom-ending-1', from);
+    for (const [name, frames] of [['ending-2', 50], ['ending-3', 24], ['ending-4', 90]]) {
+      await tab.evaluate((n) => warships.hold([130, 60, -200], [0, 0, 0], n), frames);
+      await save(`maelstrom-${name}`, from);
+    }
   }
   if (want('film')) {
     await stage('rose', 1.0);
