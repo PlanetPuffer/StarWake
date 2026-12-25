@@ -2222,3 +2222,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker
   swing, a harder brake, turn or boost, so Spring hinges and Air brake are set by eye (`tests/tools/switchblade.mjs --perks aaa` flies them).
+
+## Ground defences (ground-defences)
+
+- A kit model's moving parts make a few small objects each frame (`kitship.js` `set`), as every kit ship's do; a site's
+  defences now pay it too. Frame cost held (see the design note); worth pooling if a profile says so.

@@ -129,8 +129,8 @@ const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's 
  * 1); set them and `pose()`. `hurt(name)`: that fitting is lost, or that scar of the hull opens, for good: its wreck stands
  * there and the plate round it burns. `update(dt)` each frame, once `object` stands where it is drawn; `fires` is what of
  * it burns, as wreckfire.js reads it. A `piece` of it is for the caller to place in the world: its own `object`, about
- * `at`, a point of the ship. `throwOff(name)` hurts that fitting and gives what stood there; `breakUp()` takes a ship of a
- * design with `cuts` out of the picture for the pieces it falls into, bow first, each keeping its wounds and its fires.
+ * `at`, a point of the ship. `throwOff(name)` hurts that fitting and gives what stood there; `breakUp()` takes a ship out of
+ * the picture for the pieces its design falls into, in their order (warshipshape.js pieceAt), each keeping its wounds and its fires.
  */
 export function createWarship(design, { paints = {} } = {}) {
   const shape = get({ warship: design }, true), { look, unit } = design, moves = createMoves(shape.parts), all = { ...look.paints, ...paints };
@@ -162,7 +162,7 @@ export function createWarship(design, { paints = {} } = {}) {
   function burn({ at, out, r, long, smoke }, seed) {
     const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
     fires.push({
-      mesh: pieces?.[pieceAt(design, at[2])].stand ?? stand, wind, age: 0, z: at[2],
+      mesh: pieces?.[pieceAt(design, at)].stand ?? stand, wind, age: 0, at,
       tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / FIRE).addScaledVector(across, (b * r) / FIRE), out: way, long: (share * long) / FIRE, seed: (seed + i * 0.37) % 1 })),
       trails: smoke ? [{ at: foot, long: smoke / FIRE, seed: (seed * 0.61 + 0.2) % 1 }] : [],
     });
@@ -185,7 +185,7 @@ export function createWarship(design, { paints = {} } = {}) {
       const i = design.fittings.findIndex((f) => f.name === name), whole = u.uDial.value.map((d) => d.clone());
       const geometry = thrownOf(shape, name, i);
       this.hurt(name);
-      whole[i].w = 0;
+      whole[i].w = whole[i].y = 0; // there, its lamps out
       const material = materialOf({ ...u, uDial: { value: whole }, uWound: { value: fours(SITES) } });
       return { ...pieceOn(geometry, material, new THREE.Vector3(...design.fittings[i].at)), dispose() { this.object.removeFromParent(); material.dispose(); } };
     },
@@ -197,7 +197,7 @@ export function createWarship(design, { paints = {} } = {}) {
         const { center, radius } = geometry.boundingSphere;
         return { ...pieceOn(geometry, hull.material, center.clone().multiplyScalar(unit)), radius: radius * unit, stand: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: stand.scale } };
       });
-      for (const f of fires) f.mesh = pieces[pieceAt(design, f.z)].stand;
+      for (const f of fires) f.mesh = pieces[pieceAt(design, f.at)].stand;
       names.filter((_, i) => design.fittings[i].kind === 'break').forEach(this.hurt);
       return pieces;
     },

@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createRng } from '../src/core/rng.js';
+import { planShip } from '../src/gen/shipplan.js';
+import { DEFENCE_PAINTS } from '../src/gen/palettes.js';
+import { createPivots, gunPoint } from '../src/sim/pivots.js';
+import { GROUND, groundOf } from '../src/gen/shipkit/ground.js';
+
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+const { buildShipMesh } = await import('../src/render/ships.js');
+
+/** A plan of each defence model, by its id. */
+const PLANS = (() => {
+  const found = {};
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator']) {
+    for (let seed = 1; seed < 40; seed++) {
+      const plan = planShip(createRng(seed), role);
+      found[groundOf(plan)] ??= plan;
+    }
+  }
+  return found;
+})();
+const build = (id) => buildShipMesh(PLANS[id], { ...DEFENCE_PAINTS.compact }, { ground: true });
+const hull = (mesh) => { let found = null; mesh.traverse((o) => { if (o.isMesh) found = o; }); return found; };
+/** Its vertices as they stand now, in the world's units. */
+function stood(mesh) {
+  const object = hull(mesh), { position } = object.geometry.attributes;
+  mesh.userData.setEngines(0);
+  mesh.updateMatrixWorld(true);
+  return Array.from({ length: position.count }, (_, v) => object.userData.standAt(v, new THREE.Vector3().fromBufferAttribute(position, v)).applyMatrix4(object.matrixWorld));
+}
+const moved = (a, b) => a.filter((p, v) => p.distanceTo(b[v]) > 1e-4).length;
+
+test('every defence has a model, drawn once', () => {
+  assert.deepEqual(Object.keys(PLANS).sort(), Object.keys(GROUND).sort());
+  for (const id of Object.keys(GROUND)) {
+    let meshes = 0;
+    build(id).traverse((o) => { if (o.isMesh) meshes++; });
+    assert.equal(meshes, 1, id);
+  }
+});
+
+test('its shots leave the muzzles it is drawn with, at any turn and lift of its mount', () => {
+  for (const [id, plan] of Object.entries(PLANS)) {
+    if (!plan.pivots) continue;
+    const mesh = build(id), scale = plan.foot / GROUND[id].foot, rng = createRng(7);
+    const ship = { plan, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, pivots: createPivots(plan) };
+    for (let n = 0; n < 6; n++) {
+      const v = plan.pivots[0];
+      ship.pivots[0].yaw = rng.range(-Math.PI, Math.PI);
+      ship.pivots[0].pitch = rng.range(...v.pitch);
+      mesh.userData.setPivot(0, ship.pivots[0].yaw, ship.pivots[0].pitch, 0);
+      const points = stood(mesh);
+      for (const g of v.guns) {
+        const muzzle = gunPoint(ship, g, new THREE.Vector3());
+        const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
+        assert.ok(near < 0.7 * scale /* (a mouth is that wide: the mortar's) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
+      }
+    }
+  }
+});
+
+test('a gun turns and lifts with its mount, its footing still', () => {
+  for (const [id, plan] of Object.entries(PLANS)) {
+    if (!plan.pivots) continue;
+    const mesh = build(id), rest = createPivots(plan)[0].pitch, pose = (yaw, pitch) => { mesh.userData.setPivot(0, yaw, pitch, 0); return stood(mesh); };
+    const at = pose(0, rest), turned = pose(1, rest), lifted = pose(0, rest + 0.3);
+    assert.ok(moved(at, turned) > 0 && moved(at, turned) < at.length, `${id}: nothing turns, or everything does`);
+    if (id !== 'mortar') assert.ok(moved(at, lifted) > 0 && moved(at, lifted) < moved(at, turned), `${id}: its barrels do not lift by themselves`);
+  }
+});
+
+test('a battery opens its lids and lights as its salvo comes, and shuts again', () => {
+  const mesh = build('battery'), u = hull(mesh).material.userData.u;
+  const shut = stood(mesh), dark = u.uFire.value;
+  mesh.userData.setGlow(1);
+  mesh.userData.fly(1 / 60, {});
+  assert.ok(moved(shut, stood(mesh)) > 0, 'the lids stayed shut');
+  assert.ok(u.uFire.value > dark, 'nothing lit');
+  mesh.userData.setGlow(0);
+  for (let t = 0; t < 120; t++) mesh.userData.fly(1 / 60, {});
+  assert.equal(moved(shut, stood(mesh)), 0, 'the lids stayed open');
+});
+
+test("a beam tower's lights climb its mast as it charges", () => {
+  const mesh = build('beamtower'), moves = [0, 0.5, 1].map((level) => {
+    mesh.userData.setGlow(level);
+    mesh.userData.fly(10, {});
+    mesh.userData.setEngines(0);
+    return [...hull(mesh).material.userData.u.uStock.value];
+  });
+  assert.ok(moves[0][0] < moves[1][0] && moves[1][0] < moves[2][0], `plates lit: ${moves.map((m) => m[0])}`);
+});
+
+test("a generator's core goes round, and a radar's dish where it is told", () => {
+  for (const id of ['generator', 'bowl']) {
+    const mesh = build(id), at = stood(mesh);
+    mesh.userData.fly(1, {});
+    assert.ok(moved(at, stood(mesh)) > 0, `${id}: still`);
+  }
+});
+
+test('however it turns, lifts and opens, it is inside the sphere it is culled by', () => {
+  for (const [id, plan] of Object.entries(PLANS)) {
+    const mesh = build(id), object = hull(mesh), { center, radius } = object.geometry.boundingSphere;
+    const poses = plan.pivots ? plan.pivots[0].pitch.flatMap((pitch) => [0, 1.57, 3.14, 4.71].map((yaw) => [yaw, pitch])) : [null];
+    for (const glow of [0, 1]) for (const pose of poses) {
+      mesh.userData.setGlow(glow);
+      mesh.userData.fly(2, {});
+      if (pose) mesh.userData.setPivot(0, ...pose, 0);
+      else mesh.userData.setTurn(1.57);
+      const middle = center.clone().applyMatrix4(object.matrixWorld);
+      const far = Math.max(...stood(mesh).map((p) => p.distanceTo(middle))) / object.getWorldScale(new THREE.Vector3()).x;
+      assert.ok(far <= radius, `${id}: reaches ${(far / radius).toFixed(3)} of its sphere`);
+    }
+  }
+});
