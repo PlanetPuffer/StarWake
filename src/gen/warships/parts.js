@@ -6,6 +6,7 @@ import { part } from '../parts.js';
 import { CLAMP } from './maelstrom.js';
 import { GUN as MAEL_GUN, GUN_UNIT, HOUSE, PITCH } from './maelstromgun.js';
 import { GLAND_R, PLATE_R } from './ovarch.js';
+import { MIRROR_R, mirrorSolids } from './prism.js';
 
 const DEG = Math.PI / 180;
 const SEATED = 0.35; // a gun's middle is this many of its radii out from its mount (sim/boss.js SEAT)
@@ -57,6 +58,9 @@ export const deepTurret = () => {
   return { ...turret, pivots: turret.pivots.map((v) => ({ ...v, pitch: [-30 * DEG, 90 * DEG] })) };
 };
 
+/** One of the Prism's mirrors: a whole face of its Guard's, on its right side (`s` 1) or its left (-1; their frames are each other's mirror images). */
+export const mirrorFace = (s) => () => plan('mirror', MIRROR_R, [part('mirror', 'box', [44, 3, 84], [0, 0, 0])], { solids: mirrorSolids(s) });
+
 /** A Maelstrom's gun house (maelstromgun.js): its ball of a hit about its middle, and its two barrels, which turn all the way round and lift from just under its deck to nearly straight up. */
 export const gunHouse = () => {
   const hinge = MAEL_GUN.y * GUN_UNIT - HOUSE.high, ahead = -MAEL_GUN.long * GUN_UNIT;
@@ -70,6 +74,7 @@ export const gunHouse = () => {
 export const WARSHIP_PARTS = Object.freeze({
   // An Ovarch's plate and the gland under it (ovarch.js), each hit in the ball of its radius.
   plate: () => plan('plate', PLATE_R, [part('case', 'box', [16, 5, 16], [0, 0, 0])]),
+  reflector: mirrorFace(1),
   gland: () => plan('gland', GLAND_R, [part('case', 'box', [9, 6, 9], [0, 0, 0])]),
   broadside: greatGun,
   turret: twinTurret,
