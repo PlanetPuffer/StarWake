@@ -59,7 +59,7 @@ export const SILENT_SOUNDS = Object.freeze({
       k.tone('triangle', 180 * k.about(0.08), 90, at, 0.05, 0.08, out);
     } } },
   /** A frame of doors blown up: with rounds still in it, deep bangs running together and a long groan; empty, one flat one. */
-  frameBlows: { bus: 'blasts', takes: 1, dur: (full) => (full ? 2.6 : 0.5), play(k, t, out, full) {
+  frameBlows: { bus: 'blasts', takes: 1, dur: (full) => (full ? 2.47 : 0.5), play(k, t, out, full) {
     for (let i = 0; i < (full ? 6 : 1); i++) {
       const at = t + i * 0.12 * k.about(0.2);
       k.tone('thump', 84 * k.about(0.1), 32, at, 0.45, full ? 0.34 : 0.3, out, { slide: 0.2 });
