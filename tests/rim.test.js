@@ -22,7 +22,7 @@ const compiled = (material) => {
 test("a rimmed hull carries a rim of its colour, added to its light toward the hull's edge, in every finish", () => {
   const hulls = [
     ['carrier', pickPalette(createRng(3), 'raider', 'carrier'), typeColor('carrier').hex, 'clean'], // bump-mapped
-    ['leech', pickPalette(createRng(3), 'creature', 'leech'), TYPE_COLORS.lime.hex, 'flesh'],
+    ['spore', pickPalette(createRng(3), 'creature', 'spore'), TYPE_COLORS.pink.hex, 'flesh'],
     ['freighter', wornPalette(createRng(3), null, true), ALLY_COLOR, 'worn'], // your convoy's: bump-mapped
   ];
   assert.deepEqual(hulls.map(([, p]) => p.finish).sort(), [...RIMMED_FINISHES].sort(), 'a rimmed finish untested');
@@ -93,7 +93,7 @@ test("hidden swatches hold every enemy hull's program, so the view compiles them
   assert.equal(swatches.object.visible, false, 'the swatches show');
   const ready = new Set();
   swatches.object.traverse((o) => o.material && ready.add(programOf(o.material)));
-  for (const [role, faction] of [['carrier', 'raider'], ['prism', 'raider'], ['leech', 'creature'], ['jelly', 'creature']]) {
+  for (const [role, faction] of [['carrier', 'raider'], ['prism', 'raider'], ['mimic', 'creature'], ['spore', 'creature']]) {
     for (const m of painted(buildShipMesh(planBuilt(createRng(5), role), pickPalette(createRng(5), faction, role)))) {
       assert.ok(ready.has(programOf(m)), role + ' ' + m.name + ' has no swatch');
     }

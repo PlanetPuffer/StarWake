@@ -40,7 +40,7 @@ async function load(root) {
     if (fight === 'prism') return bench.bossFight(bench.BUSIEST_BOSS);
     if (fight === 'battle') return bench.fleetBattle({ seed });
     if (fight !== 'bought') throw new Error(`no fight ${fight}`);
-    const sim = bench.fleetBattle({ seed, ship: flying('compact', 3) });
+    const sim = bench.fleetBattle({ seed, ship: flying('compact', 3), levels: { bays: 2 } });
     sendOrders(sim, ['elite', 'fighters', 'bombers'], 'attack');
     steps(sim, 25 / DT);
     return sim;

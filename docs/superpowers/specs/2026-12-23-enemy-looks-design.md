@@ -328,3 +328,67 @@ What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after):
 Drawing the field takes the page 5.4 million instructions a frame, from 6.5 (`drawcost`). Over ten jumps the
 longest seen frame was 83 ms and 29 frames were lost, against 250 ms and 69 on main (`jumpframes`): no worse. Main's went first on a
 busy machine, so the difference is not all these looks'.
+
+### Steps 5 and 6: the animals and the leviathan
+
+`src/render/creature.js` draws the leech, the jelly, the barbshell, the rider and the leviathan's head, coil and node with the good creatures' own
+`sheet`, `cord`, `bead` and `flesh`, one draw each; `flesh.js` is left with what the Bloom's ships still use. The coil and the node are the leviathan's own ships
+and hold their pose with it. `warmCreatures()` builds every shape in the jump, a slice at a time.
+
+What differs from the design:
+
+- **The wild ones shine by themselves** as a side's ships do far off (`FAR_SHINE`), so that a leech is found at 600.
+- **What each does before it strikes follows its `ai`**: the leech's and the rider's lights rise as they hold on, the jelly swells, the barbshell opens, the leviathan's jaws part.
+- **The leviathan's hide blanches** as it hardens and seals, as its old one did.
+
+### Step 7: the Ringfort and the Ironmaw
+
+`src/gen/shipkit/bosses.js` draws them a part at a time, each in the frame of its own mount: the fort, its ring, a ring's turret, a pylon; the maw, its
+saw, capacitor, pulser, gear and vent. `playership.js` draws them as it does the raiders, and the parts come and go with the sim's.
+
+What differs from the design:
+
+- **A turret or a vent shared with other ships** is drawn as the boss's by the ship it is mounted on (`HOSTED`).
+- **Hard fire shows in the joints of the plates** (`kitship.js` `uBrace`): they glow as the hull hardens and go white as it is sealed. The old drawing had its own heated material; that is gone.
+- **Its left guns are not mirrored**: they are drawn where the sim turns them.
+- **The shapes are built when the boss is announced**, four seconds before it comes, not in the jump: the drawing is not told of a sector's boss sooner. The longest frame of
+  its coming is 14 to 19 ms of the page's own work, from 45 to 61.
+- **A siege gun about to fire runs a lit collar up its barrel**, seen from any side; the drawing had a light inside its mouth.
+- **The jaws, engine bells, grapples and railgun stand out of the Ironmaw's hit boxes**, by up to 21 of its 120, and shots pass through them there, as in the approved drawing and as through today's bells and barrel.
+- **The plans keep their parts**, not drawn any more: they size and shape what is hit.
+- **The Ironmaw's furnace burns hotter as it is hurt**, by `heat`.
+- **They tear as the other kit ships do** when hurt (the ship looks design, "Step 6"), each part in three places; a part with no paint, such as a gear, on its bare metal (`spots.js`).
+
+Group 3 is gone from the mockup page (`beasts.js`, `hulks.js`): `raiderlooks` draws it from the game. The approved pictures stay.
+
+| All parts, triangles | Near | Far | Draws |
+|---|---|---|---|
+| Ringfort | 28,972 → 15,920 | 9,364 | 64 → 14 |
+| Ironmaw | 32,218 → 15,130 | 10,554 | 85 → 21 |
+
+How light they are, by the design's own measure (CIE L* on black space): the Ringfort half under 45 and a quarter under 35 with none black, at 300 and at 900; the
+Ironmaw half under 43 and 44, a quarter under 29 and 31, 2% and 1% black. The approved drawings read 46 and 36, and 44 and 31.
+
+How easily each animal is found, against main (`raiderlooks --seen`: the light it adds, at 300 and at 600 off, on black space, a nebula and a rock):
+
+| | Times today's light | Half its hull over L*, at 300 | Near black, at 300 |
+|---|---|---|---|
+| Leech | 4.3 to 21 | 20 → 50 | 14% → 4% |
+| Jelly | 1.3 to 1.9 | 14 → 30 | 36% → 2% |
+| Barbshell | 4.3 to 6.1 | 16 → 34 | 28% → 2% |
+| Rider | 4.8 to 14 | 33 → 56 | 8% → 0% |
+| Leviathan | 0.95 to 1.03 | 73 → 68 | 0% → 0% |
+
+What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after; new `gpuframe` scenes):
+
+| | High | Low | Draws, High |
+|---|---|---|---|
+| `ringfort`, 200 off | 5.5 → 6.6 ms | 1.1 → 1.0 ms | 110 → 56 |
+| `ironmaw`, 260 off | 5.4 → 5.5 ms | 1.2 → 1.0 ms | 133 → 65 |
+| `leviathan`, 130 off | 6.7 → 6.4 ms | 2.2 → 2.0 ms | 104 → 57 |
+| `beasts`, a full field of the four | 5.5 → 5.3 ms | 1.0 → 1.0 ms | 80 → 55 |
+
+Drawing them takes the page 4.9, 5.3, 4.1 and 3.7 million instructions a frame, from 6.6, 6.9, 5.7 and 4.5 (`drawcost`).
+
+The jump is no worse (`jumpframes`, each build's in turn on a busy machine): the longest seen frame of ten jumps 33 ms, from 50; of eighteen launches 100 ms, from 133, and 8 frames lost, from 15.
+The animals’ shapes are built in 72 steps, the longest 16 ms; main built its 36 in a single step of 230.
