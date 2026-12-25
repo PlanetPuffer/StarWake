@@ -60,3 +60,22 @@ As above, in one PR. `src/render/batteries.js` (arcs, posing, the shader's GLSL)
 
 **Since fleet war build 6** (branch `war-spectacle`) the batteries' geometry is `src/sim/mainguns.js` and a broadside's
 shells are the sim's, one from each battery that bears, along a lane laid two seconds before: see that spec's "Built".
+
+**The turret family** (branch `ship-guns`, 2026-12-25). The drawings the owner approved are in `docs/mockups/turret-look`
+(their `draw.mjs` and `stage.js` drew them against the guns the game had then, so they are a record, not a tool to run).
+Looks only: health, damage, rates, arcs, turn speeds, aim limits, where shots leave from and hit shapes are as before.
+- **One family in code** (`src/gen/shipkit/guns.js`, nothing in it knows a hull): a light gun (gunboats, the dropship,
+  the Reaver's stolen gun, a capital's point defence), a medium one (the Carrier) and a heavy one (terrace and main
+  batteries), in a Compact, a Hegemony and (light only) a rogue outline.
+- **A capital's mesh guns** (`src/render/capitalguns.js`: main batteries, and your own capital's mounts) are built by
+  the kit with their paint baked into their corners, near and far, inside the hull's one mesh (no draw of their own; the
+  far set from 900 off, and always on Low). The turret parts are instanced, near and far (`src/render/turrets.js`); a
+  Hive-ark's spitters are drawn as before.
+- **Where the build differs from the drawings:** the light gun has square-edged blocks and fewer sides, so the raiders
+  stay inside their triangle limits; the main batteries and mesh mounts carry no panel lines or wear, their houses are
+  shorter fore and aft (0.7) to stay by their hit drums, and their aerials are left off; a main battery's trunnion is 9
+  over its foot, where its barrels' solid hinges; a mount's ring is 1.2 deeper, clear of the hull's plating, and no
+  mount stands more than 6 high; the Meridian's gun plates are its hull's pale grey.
+- **Triangles** (near / far): a main battery 2664 / 956 (Meridian), 3136 / 896 (Bastion); a point-defence turret about
+  630 / 440; a terrace battery about 3000 / 900. All of one ship's guns: Meridian 27,000 / 12,000, Bastion 48,000 /
+  17,000 (the drawings: 60,000 close up on the Bastion).

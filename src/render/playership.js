@@ -5,8 +5,8 @@ import { createRng } from '../core/rng.js';
 import { easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
 import { assembleKitShip, hurtHull, paintsOf } from './kitship.js';
-import { bandsOf, get, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
-import { raiderLook } from './raiderlook.js';
+import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
+import { gunLook, raiderLook } from './raiderlook.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
 import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, HARD_GLOW, SEAL_GLOW, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
@@ -55,7 +55,7 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  */
 export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false, host = null, seed = 0 } = {}) {
   const spec = specOf(plan, builder, host), scale = kitScale(plan, host);
-  const role = raiderOf(plan, builder, host)?.role ?? null, raider = role && raiderLook(plan, palette, role);
+  const role = raiderOf(plan, builder, host)?.role ?? null, raider = role && (gunOf(plan, host) ? gunLook(palette) : raiderLook(plan, palette, role));
   const brace = new THREE.Color(0, 0, 0); // a boss's bracing, in its seams
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built

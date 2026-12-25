@@ -51,16 +51,17 @@ test('every painted part of a capital\'s wears the rim the bosses wear, its turr
   for (const { design, partColors } of Object.values(CAPITAL_PLANS)) {
     const { cap } = withParts(5, design), want = new THREE.Color(partColors.rim).multiplyScalar(RIM_STRENGTH).toArray();
     assert.ok(RIMMED_FINISHES.includes(cap.palette.finish), 'no swatch holds its program');
-    const painted = (m) => ['body', 'accent'].includes(m.name) || m.userData.rim;
+    const rimOf = (m) => m.userData.u?.uRim ?? m.userData.rim; // a kit ship's is among its dials (kitship.js)
+    const painted = (m) => ['body', 'accent'].includes(m.name) || rimOf(m);
     for (const role of new Set(cap.parts.map((p) => p.role))) {
       const p = cap.parts.find((x) => x.role === role), materials = [];
       buildShipMesh(p.plan, p.palette).traverse((o) => { if (o.isMesh && painted(o.material)) materials.push(o.material); });
       assert.ok(materials.length > 0, role);
-      for (const m of materials) assert.deepEqual(m.userData.rim.value.toArray(), want, role);
+      for (const m of materials) assert.deepEqual(rimOf(m).value.toArray(), want, role);
     }
     const view = createTurrets(), t = cap.parts.find((p) => p.role === 'pdturret'), mesh = turretPose();
     view.update([{ ship: t, mesh }]);
-    const rims = view.object.children.map((m) => m.material.userData.rim).filter(Boolean);
+    const rims = view.object.children.map((m) => rimOf(m.material)).filter(Boolean);
     assert.ok(rims.length > 0);
     for (const r of rims) assert.deepEqual(r.value.toArray(), want);
     view.dispose();

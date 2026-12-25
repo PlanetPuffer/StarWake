@@ -137,7 +137,10 @@ function patch(shader) {
         totalEmissiveRadiance += mix(vec3(0.012, 0.02, 0.032), vec3(0.16, 0.25, 0.33), smoothstep(-0.1, 0.75, back.y)) * (0.45 + 0.8 * pow(max(0.0, 1.0 - facing), 2.0));
       }
       else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5);
-      if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates`)
+      if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates
+      #ifdef USE_COLOR
+        totalEmissiveRadiance *= vColor.rgb; // an instance's shade takes its glow with it (turrets.js: a gun gone dark)
+      #endif`)
     .replace('#include <aomap_fragment>', 'if (vFire < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.35 + 0.65 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }
 

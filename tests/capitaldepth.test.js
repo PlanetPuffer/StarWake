@@ -10,7 +10,10 @@ import { buildCapitalMesh, buildSectionMesh, setDoors } from '../src/render/capi
 import { VIEW_NEAR } from '../src/render/renderer.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 
-/** How far off a bay's fittings are still told apart by eye. */
+/**
+ * How far off a bay's fittings, and a gun's own parts, are still told apart by eye: from farther each is a few dozen
+ * pixels across. A gun (see src/render/capitalguns.js) is a model of the turret family, its parts let into one another.
+ */
 const BAY_READ = 600;
 
 /** The smallest distance along a view ray a 24-bit depth buffer tells apart at `distance`, with the view's near plane. */
@@ -26,17 +29,19 @@ function trianglesOf(group) {
   group.traverse((o) => {
     if (!o.isMesh) return;
     const pos = o.geometry.attributes.position, colors = o.geometry.attributes.color, idx = o.geometry.index;
-    const count = idx ? idx.count : pos.count, sides = o.material.side === THREE.DoubleSide ? [1, -1] : [1];
+    const { start, count: most } = o.geometry.drawRange; // what is drawn of it: a capital's hull holds its guns near and far, one set at a time
+    const end = Math.min(idx ? idx.count : pos.count, start + most), guns = o.userData.gunCorners ?? [], sides = o.material.side === THREE.DoubleSide ? [1, -1] : [1];
     for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
       if (o.isInstancedMesh) o.getMatrixAt(k, m);
-      for (let t = 0; t < count; t += 3) {
+      for (let t = start; t < end; t += 3) {
         const [i, j, l] = [0, 1, 2].map((d) => (idx ? idx.getX(t + d) : t + d));
         const pts = [a.fromBufferAttribute(pos, i), b.fromBufferAttribute(pos, j), c.fromBufferAttribute(pos, l)].map((p) => (o.isInstancedMesh ? p.clone().applyMatrix4(m) : p.clone()));
         const n = new THREE.Vector3().subVectors(pts[1], pts[0]).cross(new THREE.Vector3().subVectors(pts[2], pts[0]));
         if (n.length() < 1e-6) continue;
         n.normalize();
         const color = colors ? col.fromBufferAttribute(colors, i).getHexString() : o.material.color.getHexString();
-        for (const s of sides) out.push({ mesh: o.name, color, n: n.clone().multiplyScalar(s), pts });
+        const gun = guns.some(([from, to]) => t >= from && t < to);
+        for (const s of sides) out.push({ mesh: o.name, gun, color, n: n.clone().multiplyScalar(s), pts });
       }
     }
   });
@@ -102,7 +107,7 @@ function fighting(group, plan, gap) {
         p.copy(n).multiplyScalar(over.off + 0.05).addScaledVector(u, f[0]).addScaledVector(v, f[1]);
         if (hullGap(ship, p) > 0) at = p.toArray().map((q) => Math.round(q));
       }
-      if (at) found.push({ gap: over.off - under.off, over: `${over.mesh} #${over.color}`, under: `${under.mesh} #${under.color}`, at });
+      if (at && !(under.gun && over.gun && over.off - under.off >= depthStep(BAY_READ))) found.push({ gap: over.off - under.off, over: `${over.mesh} #${over.color}`, under: `${under.mesh} #${under.color}`, at });
     }
   }
   return found;
