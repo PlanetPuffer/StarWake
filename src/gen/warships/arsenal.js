@@ -26,6 +26,8 @@ const cheek = (s) => {
 };
 const FRAME = { L: 4.4, H: 3.6, D: 1.22 }, HATCH = { L: 4.0, H: 2.1, D: 0.42 }, RELOAD = { L: 3.5, H: 1.5, D: 0.95 };
 const SIDES = [1, -1], STERNWARD = [0, 0.64, 0.768];
+const ROUND = 11; // a missile's sides: there are 56 of them, and most of its triangles are theirs
+const DIP = -0.25; // its guns bear under their own decks (about 14°), so one level with it is never out of their reach
 
 const FRAMES = SIDES.flatMap((s) => [-6.08, -1.15, 3.8].map((z) => flank(s, z))); // the right flank's from the bow, then the left's
 const HATCHES = [-5.2, 1.2].map((z) => face([0, T + 0.02, z], [0, 0, -1], [-1, 0, 0]));
@@ -33,8 +35,9 @@ const CHEEKS = SIDES.map(cheek);
 const RELOADS = face([0, 1.87, 13.73], [1, 0, 0], [0, STERNWARD[2], -STERNWARD[1]]); // in its stern, over the engines
 /** Its twin guns: where each stands, its size, whether it hangs (-1), and the way it looks at rest. */
 const GUNS = [
-  { at: [0, 2.625, -10.3], r: 0.78, up: 1, yaw: 0 }, { at: [0, -2.5, -9.9], r: 0.66, up: -1, yaw: 0 },
+  { at: [0, 2.72, -10.3], r: 0.78, up: 1, yaw: 0 }, { at: [0, -2.5, -9.9], r: 0.66, up: -1, yaw: 0 },
   ...SIDES.map((s) => ({ at: [s * 2.55, -2.1, 8.4], r: 0.56, up: -1, yaw: -0.5 * s })),
+  { at: [0, 4.6, 12.2], r: 0.66, up: 1, yaw: Math.PI, dip: -0.45 }, // behind the bridge, over the engines: it covers you astern
 ];
 
 /** Where it breaks in two as it dies: this far along it, at the rib before each flank's last frame. */
@@ -49,7 +52,7 @@ const FITTINGS = [
   ...FRAMES.map((f, i) => ({ ...standing('frame', `frame-${i + 1}`, f, 0.9, [FRAME.L, FRAME.H], 20, 30, 260), door: i })), // the number its doors go by (sim/launchdoors.js)
   ...HATCHES.map((f, i) => standing('hatch', `hatch-${i + 1}`, f, 0.3, [HATCH.L, HATCH.H], 12, 22)),
   ...CHEEKS.map((f, i) => standing('rockets', `rockets-${i + 1}`, f, 0.2, [3.3, 1.26], 13, 18)),
-  ...GUNS.map(({ at, r, up, yaw }, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at: world(at), normal: [0, up, 0], size: world([2 * r, 2 * r]), yaw, wound: burns(at, [0, up, 0], 14 * r, 14) })),
+  ...GUNS.map(({ at, r, up, yaw, dip = DIP }, i) => ({ name: `turret-${i + 1}`, kind: 'turret', at: world(at), normal: [0, up, 0], size: world([2 * r, 2 * r]), yaw, dip, wound: burns(at, [0, up, 0], 14 * r, 14) })),
   { ...standing('reload', 'reload', RELOADS, 0.9, [RELOAD.L, RELOAD.H]), wound: null }, // it cannot be shot off
   ...CUTS.map((z, i) => ({ name: `break-${i + 1}`, kind: 'break', at: [0, 0, z], normal: [0, 1, 0], size: [2 * W * UNIT, (T + B) * UNIT], wound: { at: [0, 14, z], out: [0, 1, 0], r: 28, long: 44, smoke: 300 } })),
 ];
@@ -63,8 +66,8 @@ const SCARS = Object.entries({ bow: [[1.5, 1.25, -12.5], [0.75, 0.65, 0], 13, 13
 const BODY = [
   [0, -4, -4, 28, 7, 66], [0, 7, 14, 21, 5, 92], [0, 18, 10, 13, 7, 82], [0, -16, -12, 20, 6, 60], [0, -14, 74, 12, 6.5, 26], [0, -24, -4, 5, 5, 48],
   [0, -7, -84, 25, 11.5, 16], [0, 10.5, -84, 13, 8, 15], [0, -7, -109, 17, 10, 11], [0, 5, -106, 8, 5, 12], [0, -8, -127, 8, 7, 10],
-  [0, -2, 86, 25, 14, 24], [0, 14, 106, 14, 8, 10], [0, -1, 114, 26, 11, 12],
-  [0, 29, 74, 11, 8, 26], [0, 40, 70, 7, 5, 15],
+  [0, -2, 86, 25, 14, 24], [0, 14, 106, 14, 8, 10], [0, -1, 114, 26, 11, 12], [0, 25, 101, 7, 8, 7],
+  [0, 29, 71, 11, 8, 23], [0, 40, 70, 7, 5, 15],
 ];
 // The halves it falls into, bow first (sim/breakup.js): each its middle, and the spheres that stand for it.
 const BREAKS = [
@@ -75,7 +78,6 @@ const REACHES = 141; // the ball that holds it, about its middle
 const TUBE = 0.16;   // a missile leaves this far out of its door (kit units)
 const PARTS = ['frame', 'hatch', 'rockets', 'turret']; // the kinds of fitting the sim has a part at, of that role
 const RADIUS = { frame: 20, hatch: 14, rockets: 12 };
-const DIP = -0.105; // its guns bear a little under their own decks, so one level with it is never out of their reach
 
 /** The mouths of bank `size` on face `f`, each missile's in the order they go, and the mount that holds them still, looking straight out of it: the plan's guns from `first`. */
 function mouths(f, size, first) {
@@ -87,9 +89,9 @@ function mouths(f, size, first) {
 export function arsenalPlan() {
   const banks = [...FRAMES.map((f, i) => mouths(f, FRAME, 8 * i)), mouths(RELOADS, { ...RELOAD, rows: 1 }, 8 * FRAMES.length)];
   const mounts = FITTINGS.filter((f) => PARTS.includes(f.kind)).map((f) => ({
-    kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], ...(f.door !== undefined && { door: f.door }),
+    kind: f.kind, variant: f.kind === 'turret' ? 'deepturret' : 'warship', pos: [...f.at], normal: [...f.normal], ...(f.door !== undefined && { door: f.door }),
     size: (RADIUS[f.kind] ?? (TWIN.radius * f.size[0]) / (2 * TWIN.unit)) / REACHES, // a turret as big as it is drawn
-    ...(f.kind === 'turret' && { cone: DIP }),
+    ...(f.kind === 'turret' && { cone: f.dip }),
   }));
   return {
     design: 'arsenal', reach: REACHES, warship: 1, mounts, boxes: BODY, breaks: BREAKS,
@@ -127,7 +129,7 @@ function* draw(k, rig) {
   }
   yield;
   for (const [i, f] of FRAMES.entries()) {
-    bank(k, rig, `frame-${i + 1}`, f, { ...FRAME, salt: i * 10 + 1 });
+    bank(k, rig, `frame-${i + 1}`, f, { ...FRAME, salt: i * 10 + 1, sides: ROUND });
     yield;
   }
   // The deck: two great hatches, a rail each side of them, and the crane that feeds them.
@@ -152,6 +154,7 @@ function* draw(k, rig) {
   k.plate(lower, [9.2, 10.7], [1.14, 1.82], { rise: 0.08, both: true, paint: 'patch' });
   const upper = k.hull([[6.6, 0.7, 0.15, 0.3, 0, 4.7], [7.3, 1.15, 0.72, 0.3, 0, 4.7], [9.4, 1.0, 0.72, 0.3, 0, 4.7], [10.6, 0.6, 0.1, 0.3, 0, 4.6]], { section: HOUSE });
   k.plate(upper, [7.02, 7.26], [0.05, 1.7], { rise: 0.05, both: true, paint: 'glass' });
+  k.hull([[11.3, 0.95, 0.05, 1.6, 0, 4.1], [13.1, 0.75, 0.05, 1.6, 0, 4.1]], { section: HOUSE }); // the barbette of the gun that looks aft
   windows(k, lower, 9.4, 11.4, 1.9, { tall: 0.07, gap: 0.36, on: 0.5, salt: 2 });
   windows(k, upper, 7.5, 9.6, 1.45, { tall: 0.12, gap: 0.3, on: 0.35, salt: 6 });
   for (const x of [-0.32, 0.32]) k.rod([x, 5.3, 8.4], [x * 0.25, 7.3, 9.3], 0.07, { r1: 0.05, seg: 6, paint: 'patch' }); // a mast on three legs
@@ -164,7 +167,7 @@ function* draw(k, rig) {
   k.bell([1.95, -0.3, 15.2], 0.74, 0.9, { ring: 'square', still: true });
   k.hull([[11.4, 0.2, 0.7, 0.9, 3.2, -0.35], [12.6, 0.36, 1.1, 1.2, 3.18, -0.35], [14.6, 0.32, 0.95, 1.05, 3.04, -0.35], [15.3, 0.14, 0.5, 0.6, 2.98, -0.35]], { both: true });
   k.hull([[12.3, 1.5, 0.25, 0.9, 0, 2.1], [13.0, 1.8, 0.65, 0.9, 0, 2.1], [14.4, 1.8, 0.06, 0.4, 0, 1.0]], { section: [[0, 1], [1, 1], [1, -1], [0, -1]], paint: 'patch' });
-  bank(k, rig, 'reload', RELOADS, { ...RELOAD, rows: 1, lost: false });
+  bank(k, rig, 'reload', RELOADS, { ...RELOAD, rows: 1, lost: false, sides: ROUND });
   GUNS.forEach(({ at, r, up }, i) => twinGun(k, rig, `turret-${i + 1}`, at, r, up));
   CUTS.forEach((z, i) => rig.act(`break-${i + 1}`, { when: 'gone' }, () => bulkheads(k, z / UNIT, i)));
 }

@@ -38,6 +38,12 @@ const TUBES = [5, 4, 13.2];       // half of a box of rocket tubes
 const cased = (design, radius, half) => () => plan(design, radius, [part('case', 'box', half.map((v) => 2 * v), [0, 0, 0])], { boxes: [[0, 0, 0, ...half]] });
 
 const SLAB = [30, 17, 5.5]; // half of a slab of flank armour: along the ship, up it, and through
+/** A twin turret whose barrels go well under its own deck, as the Arsenal's must to leave no way out of every gun's reach. */
+export const deepTurret = () => {
+  const turret = twinTurret();
+  return { ...turret, pivots: turret.pivots.map((v) => ({ ...v, pitch: [-30 * DEG, 90 * DEG] })) };
+};
+
 /** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
   broadside: greatGun,
