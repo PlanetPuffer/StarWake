@@ -16,6 +16,7 @@ import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
@@ -64,7 +65,6 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
 const MEANT = {
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
-  'turret medium compact': turns(0.32, 0.91, { ring: false, dips: true }), 'turret medium hegemony': turns(0.32, 0.91, { ring: false, dips: true }),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   'creature spitter': [
     { kind: 'cuts', part: 'moving part 1 (hinge 0, 3, 0)', into: 'the hull', why: 'its breech settles into the collar of its neck as it cranes up' },
@@ -91,7 +91,7 @@ const MEANT = {
 };
 
 /** The turret family's guns that stand alone (gen/shipkit/guns.js), each as fitted to the turret it stands for. */
-const GUNS = [['pd', 'pdturret'], ['medium', 'turret'], ['heavy', 'terracegun']].flatMap(([kind, role]) => ['compact', 'hegemony'].map((side) => {
+const GUNS = [['pd', 'pdturret'], ['heavy', 'terracegun']].flatMap(([kind, role]) => ['compact', 'hegemony'].map((side) => {
   const fit = fitGun(planShip(createRng(3), role), kind);
   return { name: `turret ${kind} ${side}`, draw: (k) => { drawGun(k, side, fit); } };
 }));
@@ -119,6 +119,7 @@ const ALL = [
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
+  ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
   { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
   { name: 'maelstrom', warship: MAELSTROM, show: { kind: 'warship', id: 'maelstrom' }, allow: [
     ...[1, 2, 3].map((n) => ({ kind: 'loose', part: `clamp-${n} (wrecked)`, why: 'torn plate flung out of its wound' })),

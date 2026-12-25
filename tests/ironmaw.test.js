@@ -18,7 +18,7 @@ const plans = [1, 2, 3, 4, 5].map((seed) => planShip(createRng(seed), 'ironmaw')
 
 test('the Ironmaw is the biggest boss but the warships: radius 115 to 125, past every other', () => {
   assert.deepEqual(ROLE_RADIUS.ironmaw, [115, 125]);
-  const biggest = Math.max(...Object.entries(ROLE_RADIUS).filter(([role]) => !['ironmaw', 'dreadnought', 'arsenal', 'stormfort', 'prism', 'shard'].includes(role)).map(([, [, hi]]) => hi));
+  const biggest = Math.max(...Object.entries(ROLE_RADIUS).filter(([role]) => !['ironmaw', 'carrier', 'dreadnought', 'arsenal', 'stormfort', 'prism', 'shard'].includes(role)).map(([, [, hi]]) => hi));
   assert.ok(ROLE_RADIUS.ironmaw[0] > biggest, `${biggest}`);
   for (const p of plans) assert.ok(p.radius >= 115 && p.radius <= 125, `${p.radius}`);
 });

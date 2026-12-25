@@ -20,7 +20,7 @@ const { CAPITAL_SPEED } = await import('../src/sim/capital.js');
 const SHIP_PALETTE = Object.freeze({ finish: 'clean', glare: 0.45, body: 0x808890, accent: 0x445566, dark: 0x16191d, glow: 0x8ff0ff });
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const plan = (role, seed = 3) => planShip(createRng(seed).fork(role), role);
-const PARTS_SHIPS = ['carrier', 'freighter'].map((role) => plan(role)); // drawn from their parts (yours and the raiders are the kit's: kitgame.test.js, raiderlooks.test.js)
+const PARTS_SHIPS = ['freighter'].map((role) => plan(role)); // drawn from their parts (yours and the raiders are the kit's: kitgame.test.js, raiderlooks.test.js)
 const enginesOf = (group) => {
   const flames = [], sprites = [];
   group.traverse((o) => {

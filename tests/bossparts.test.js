@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { hullGap, hullOf, shipHit, solidContact } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { createRng } from '../src/core/rng.js';
-import { TURRET_SHARE, planShip } from '../src/gen/shipplan.js';
 import { arena } from './simkit.js';
 
 const BOSSES = ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'ovarch', 'maelstrom', 'prism'];
@@ -27,15 +25,6 @@ test('the parts are the ones the sim pins on, with their plans and mounts', () =
       assert.equal(p.mount.on ?? null, m.on ? boss.parts.indexOf(m.on) : null, at);
       assert.equal(p.mount.under ?? null, m.under ? boss.parts.indexOf(m.under) : null, at);
     });
-  }
-});
-
-test("a carrier's turrets are planned at the share of its radius they stood at before it grew", () => {
-  assert.equal(TURRET_SHARE, 0.0625); // 2.6 of a 41.5 carrier
-  for (let seed = 0; seed < 10; seed++) {
-    const host = planShip(createRng(seed), 'carrier'), turrets = bossParts(host, seed).filter((p) => p.role === 'turret');
-    assert.equal(turrets.length, 4);
-    for (const t of turrets) assert.ok(Math.abs(t.plan.radius - TURRET_SHARE * host.radius) < 1e-9, `seed ${seed}: turret ${t.plan.radius}`);
   }
 });
 

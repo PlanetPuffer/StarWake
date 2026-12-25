@@ -39,7 +39,7 @@ function steps(sim, hold, where, seconds, each = () => {}) {
 
 /** A carrier with one top turret live, the player `out` along its mount's up and `aside` along its host's right. */
 function turretArena(aside = 0, out = 200) {
-  const a = bossArena('carrier', (parts) => [parts.find((p) => p.role === 'turret' && p.mount.normal.y > 0)]);
+  const a = bossArena('carrier', (parts) => [parts.find((p) => p.role === 'deckgun')]);
   const turret = a.live[0];
   const where = () => turret.flight.position.clone().addScaledVector(turret.mount.up, out)
     .addScaledVector(new Vector3(1, 0, 0).applyQuaternion(a.boss.flight.quaternion), aside);
@@ -90,7 +90,7 @@ test("a turret's base stays on its mount whatever it aims at, straight overhead 
 
 test('a turret with the player straight overhead holds its yaw, and fires up at them', () => {
   const { sim, hold, turret, where } = turretArena(0, 200);
-  steps(sim, hold, where, 2);
+  steps(sim, hold, where, Math.PI / turret.plan.pivots[0].rate[0] + 0.5); // time to have turned any way round
   let travel = 0, was = turret.pivots[0].yaw, shots = 0;
   steps(sim, hold, where, 6, (events) => {
     travel += Math.abs(turret.pivots[0].yaw - was);

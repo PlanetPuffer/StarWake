@@ -223,7 +223,7 @@ test("a guard's death tears the same share of its boss as before, breach or not"
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -250)));
   for (const e of sim.enemies) e.stun = 1000;
   applyBreach(boss.breach, 1.6, 10, true);
-  const turret = boss.parts.find((p) => p.role === 'turret');
+  const turret = boss.parts.find((p) => p.role === 'deckgun');
   turret.dmg.shield = 0;
   turret.dmg.hull = 1;
   const { hull, hullMax } = boss.dmg;

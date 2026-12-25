@@ -9,7 +9,7 @@ import { planShip } from '../src/gen/shipplan.js';
 import { BOSS_PHASES, CARRIER_FIGHTERS, hullGap, hullOf, shipGap } from '../src/sim/boss.js';
 import { HULL_FLAK, LAST_STAND, SIDE_FLARES, lastStand } from '../src/sim/ai.js';
 import { gunPoint, pivotPoint, turnPivot, createPivots } from '../src/sim/pivots.js';
-import { forwardOf } from '../src/sim/flight.js';
+import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { DT, arena, controls, inPhase, landed, run } from './simkit.js';
 
 const LOOKS = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -17,11 +17,11 @@ const ofType = (ev, type) => ev.filter((e) => e.type === type);
 const hold = (sim) => () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim, { throttle: -1 }); };
 const alone = (sim, boss) => { for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false; };
 
-/** A carrier `off` from the player, its turrets gone (and with `bays` off, its bays), so only its hull's own weapons speak. */
+/** A carrier `off` from the player, its deck guns gone (and with `bays` off, its bays), so only its hull's own weapons speak. */
 function carrierArena({ off = 400, bays = true, seed = 5, loadout = {} } = {}) {
   const sim = arena(loadout, {}, seed);
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -off)));
-  for (const p of boss.parts) if (p.role === 'turret' || !bays) p.alive = false;
+  for (const p of boss.parts) if (p.role === 'deckgun' || !bays) p.alive = false;
   return { sim, boss };
 }
 /** The carrier fixed where it stands, thinking still. */
@@ -42,7 +42,7 @@ test('four flak guns stand on its hull, no parts of it: one always bears, its mu
     const ship = planned(look);
     assert.equal(ship.plan.pivots.length, 4);
     assert.deepEqual(ship.plan.pivots.map((p) => p.guns), [[0], [1], [2], [3]]);
-    assert.ok(ship.plan.mounts.every((m) => m.kind === 'turret' || m.kind === 'hangar'), 'none is a part');
+    assert.ok(ship.plan.mounts.every((m) => m.kind === 'deckgun' || m.kind === 'hangar'), 'none is a part');
     for (const way of ways) {
       let bear = 0;
       for (let k = 0; k < 4; k++) {
@@ -85,8 +85,8 @@ function shells(sim, boss, seconds, make, keep = () => {}) {
 
 test('each shell bursts where its ring was drawn, 0.8 s after it, as big as the ring, as often as its phase says', () => {
   BOSS_PHASES.carrier.forEach((phase, i) => {
-    const { sim, boss } = carrierArena({ off: 380 });
-    const all = shells(sim, boss, 12, () => controls(sim, { throttle: 1 }), () => { boss.phase = i + 1; }); // flying on, so it meets nothing first
+    const { sim, boss } = carrierArena({ off: 560 }); // clear of its hull, long as it is
+    const all = shells(sim, boss, 12, () => controls(sim, { aimDir: round(sim, boss), throttle: 1 }), () => { boss.phase = i + 1; }); // flying round it, so it meets nothing first
     const done = all.filter((s) => s.burst);
     assert.ok(done.length >= 3, `phase ${i + 1}: ${done.length} shells`);
     for (const s of done) {
@@ -220,7 +220,7 @@ test('a flare meets a missile homing on the carrier, or on a part of it, and spe
       keep();
       alone(sim, boss);
       if (k % 60 === 0) {
-        const from = boss.flight.position.clone().add(mark === boss ? new Vector3(0, 0, 330) : mark.mount.up.clone().multiplyScalar(330));
+        const from = boss.flight.position.clone().add(mark === boss ? rightOf(boss.flight.quaternion, new Vector3()).multiplyScalar(330) : mark.mount.up.clone().multiplyScalar(330));
         const o = sim.ordnance.spawn({ kind: 'missile', pos: from, vel: mark.flight.position.clone().sub(from).setLength(60), damage: 1, blast: 0, life: 8, owner: 'player', target: mark, turnRate: 3, speed: 60 });
         if (o) { o.target = mark; o.targetId = mark.id; }
       }

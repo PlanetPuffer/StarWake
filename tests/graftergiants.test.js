@@ -68,7 +68,7 @@ for (const role of [...GUNNED, ...CAPITALS]) test(`a gun of the ${role}'s, at ha
 test("of a big ship's parts only its small guns have a gun to give", () => {
   for (const role of [...GUNNED, 'leviathan', 'prism', 'ironmaw', 'ovarch', ...CAPITALS]) {
     const { host } = facing(role);
-    for (const p of host.parts) assert.equal(gunOn(p), ['turret', 'broadside', TURRET].includes(p.role) ? 'cannon' : null, `${role}'s ${p.role}`);
+    for (const p of host.parts) assert.equal(gunOn(p), ['turret', 'deckgun', 'broadside', TURRET].includes(p.role) ? 'cannon' : null, `${role}'s ${p.role}`);
     assert.equal(gunOn(host), null, `${role}: its hull's own guns stay`);
   }
   assert.ok(facing('bastion').host.parts.some((p) => p.role === BATTERY));
