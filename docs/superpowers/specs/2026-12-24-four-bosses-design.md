@@ -607,8 +607,10 @@ fight; the old fight must work on it.
   slice at a time (no slice longer than the Dreadnought's longest).
 - A drawing slip in `gen/warships/ringwork.js` (a panel's ends wound inside out) is put right; the Storm Fort's panels
   use it too.
-- **Worn metal** (`render/worn.js`) is now open to a boss of the kit's (`BOSS_WEAR`). Its paint is its own gunmetal and
-  rust, not lifted as other bosses' are.
+- **Worn metal** (`render/worn.js`) is now open to a boss of the kit's (`BOSS_WEAR`). Its paint is its own cool gunmetal and
+  dark rust, matched to the approved drawing (it gives off 0.4 of it, its edge a cool one, its lamps and its parts' no
+  brighter far off). *(Ruling)* It reads L* 26, 25 and 21 by `modelcheck`, between the drawing (20, 21, 12) and the
+  warships' 32, 32 and 25.
 - **Until PR 7:** the old fight is unchanged. The bow is shut and only parts a little as the jaws tell their slam. The two
   saws are drawn on arms at its bow, the launchers stand loaded and do not fire.
 - **What moved:** the parts sit on the new hull's mounts; the gun on its back turns where the rail did, and now looks

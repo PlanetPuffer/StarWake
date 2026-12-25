@@ -138,7 +138,7 @@ test('its paint is its own, every look of it: rust, lifted off the black of spac
     // Its parts give off more of their paint than a ship does; its own hull, worn (render/worn.js) in its own gunmetal unlifted, the most, so it still reads.
     for (const p of partsOf(role, 1)) {
       const material = shipOf(p.plan, looks[0], { host: p.host }).children[0].children[0].children[0].material;
-      assert.equal(material.userData.u.uFill.value, p.role === role ? 0.65 : 0.2, `${p.role}: the share of its paint it gives off`);
+      assert.equal(material.userData.u.uFill.value, p.role === role ? 0.4 : 0.2, `${p.role}: the share of its paint it gives off`);
       assert.equal('WORN' in (material.defines ?? {}), p.role === role, `${p.role}: worn`);
     }
   }

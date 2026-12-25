@@ -37,11 +37,12 @@ function capacitor(k) {
   for (const x of [-3.8, 0, 3.8]) k.box([0.4, 0.3, 1.6], [x * 0.75, 2.45, 0], { both: false, paint: lit, cut: 0 });
 }
 
-/** A shock machine: a horn on a stub, a lit ring at its mouth, and the small engine it flies free on. */
+/** A shock machine: a horn on a stub, the lit core in its dark mouth, and the small engine it flies free on. */
 function pulser(k) {
   k.rod([0, 0, 2.7], [0, 0, 0.3], 3.2, { paint: 'dark', seg: 10 });
   k.rod([0, 0, 0.3], [0, 0, -2.05], 2.6, { r1: 3.6, paint: 'body', seg: 12 });
-  k.rod([0, 0, -1.87], [0, 0, -2.3], 3.0, { paint: lit, seg: 12 });
+  k.rod([0, 0, -1.87], [0, 0, -2.2], 3.0, { paint: 'dark', seg: 12 });
+  k.rod([0, 0, -2.1], [0, 0, -2.4], 1.3, { paint: lit, seg: 10 });
   k.bell([0, 0, 3.9], 1.2, 1.2, { long: 1, seg: 8, both: false });
 }
 
