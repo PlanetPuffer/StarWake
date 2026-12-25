@@ -240,7 +240,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, ringfort: 3000, pylon: 250, stormfort: 3000, stormcoil: 200, speargun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, ringfort: 3000, pylon: 250, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -5129,6 +5129,7 @@ export function createSim({
       const at = new Vector3(0, 0, z * boss.radius);
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }
+    for (const e of sim.enemies) if (e.role === 'stormrod') destroy(e, null);
     sim.boss = null;
     callout('bossDown', voices());
   }
@@ -8105,6 +8106,7 @@ export function createSim({
   const forMate = (ship, attack) => meantFor(mateOf(ship, attack));
 
   /** What a Storm Fort's darts, bolts and balls need of the world (stormfortfight.js stepStorm). */
+  let rodPlan = null; // every rod's (stormwall.js)
   const stormIo = {
     each(fn) {
       if (player.alive) fn(player);
@@ -8113,6 +8115,19 @@ export function createSim({
     radius: (ship) => shotRadius(ship) * HIT_SCALE,
     damage: (ship, amount, at, from, by) => hurt(ship, amount * damageScale(by), at, from, null, null, by.id),
     stopped: (from, to, out) => Boolean(hitsTerrain(from, to, out)),
+    shove: (ship, way) => ship.flight.velocity.add(way),
+    addRod(fort, pos) {
+      const { flight, class: under, hull } = ROLE_STATS.stormrod, dmg = createDamageable({ hull: hull * sim.difficulty.hull });
+      const rod = makeShip('stormrod', rodPlan ??= planShip(createRng(0), 'stormrod'), fort.palette, flight, dmg, pos.clone(), new Quaternion(), { side: fort.side, class: under, fenced: fort.fenced });
+      Object.assign(rod, { wave: null, place: { paid: true }, mount: { host: fort, free: true } }); // it pays nothing, and flies as its wall has it
+      sim.enemies.push(rod);
+      emit({ type: 'spawn', ship: rod });
+      return rod;
+    },
+    dropRod(rod) {
+      rod.alive = false;
+      emit({ type: 'despawn', id: rod.id });
+    },
     emit: (what, pos, who = null, to = null) => emit({ type: 'storm', what, pos, to, ...(who !== player && meantFor(who)) }),
     throwBall: (by, pos, way, who) => sim.ordnance.spawn({
       kind: 'missile', ball: true, size: BALL.size, pos, vel: way.multiplyScalar(BALL.speed), damage: BALL.damage * damageScale(by), life: BALL.life,

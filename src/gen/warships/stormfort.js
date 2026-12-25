@@ -49,7 +49,7 @@ export const CRADLES = THIRDS.flatMap((third) => SIDES.flatMap((up) => SIDES.map
   return { third, p: spun(mix(2.45 * up, OUT + 3.25, 0), turnOf(third)), n: spun(n.map((v) => v / k), turnOf(third)), ahead: spun(mix(0, (-0.5 * s) / slope, s / slope), turnOf(third)) };
 })));
 /** How high a rod lies over its cradle's foot, and how far its masts' hinges are from its middle, in the kit's units. */
-const LIE = 1.05, HINGE = 0.42;
+export const LIE = 1.05, HINGE = 0.42;
 
 const up = (p, n, d) => p.map((v, i) => v + n[i] * d);
 /** Where its lightning leaves it, in the world's units: a great coil's head, this far out from the middle of the part the sim has there, and the head of the coil on its spire. */

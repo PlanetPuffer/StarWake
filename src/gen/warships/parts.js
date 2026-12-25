@@ -46,6 +46,7 @@ const spearGun = () => plan('speargun', SPEAR.radius, [part('barrel', 'box', [11
   guns: [[0, 0, -SPEAR.long]], pivots: [{ at: [0, 0, 0], guns: [0], yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [1.8, 1.4], kick: 5, stow: 60 * DEG }],
 });
 
+const ROD = [6, 52, 6]; // half of a storm wall's rod, opened
 const SLAB = [30, 17, 5.5]; // half of a slab of flank armour: along the ship, up it, and through
 /** A twin turret whose barrels go well under its own deck, as the Arsenal's must to leave no way out of every gun's reach. */
 export const deepTurret = () => {
@@ -53,7 +54,7 @@ export const deepTurret = () => {
   return { ...turret, pivots: turret.pivots.map((v) => ({ ...v, pitch: [-30 * DEG, 90 * DEG] })) };
 };
 
-/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js); the core is the heart of the beam, bare once the prow has fallen away. */
+/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js), and its walls' rods fly off it (sim/stormwall.js); the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
   broadside: greatGun,
   turret: twinTurret,
@@ -64,5 +65,6 @@ export const WARSHIP_PARTS = Object.freeze({
   rockets: cased('rockets', 12, TUBES),
   stormcoil: cased('stormcoil', COIL.radius, COIL.half),
   speargun: spearGun,
+  stormrod: cased('stormrod', 53, ROD),
   core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),
 });

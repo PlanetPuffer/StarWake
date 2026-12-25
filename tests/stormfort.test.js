@@ -70,10 +70,10 @@ test('it drifts after you round a world, never into it', () => {
 // ---------- what it throws ----------
 
 /** A Storm Fort whose round is `due`, `[seconds, what]` from now, and then nothing; you `off` ahead of it. */
-function throwing(what, { off = 300, phase = 1, seed = 3 } = {}) {
+function throwing(what, { off = 300, phase = 1, seed = 3, many } = {}) {
   const { sim, boss } = met({ off, seed });
   Object.assign(boss, { phase });
-  const next = ROUNDS[phase - 1].at.findIndex((a) => a[1] === what);
+  const next = ROUNDS[phase - 1].at.findIndex((a) => a[1] === what && a[2] === many);
   Object.assign(boss.ai, { phase, next, wait: 0 });
   sim.invincible = false;
   return { sim, boss };
@@ -156,7 +156,7 @@ test('a bolt: gas that follows you, then holds still, then the lightning down it
     assert.ok(b.mark.distanceTo(here) < 1, 'it follows');
     run(sim, 0.15, () => still(here)(sim));
     const held = b.mark.clone(), to = leaves ? here.clone().add(new Vector3(40, 0, 0)) : here;
-    run(sim, BOLT.hold - 0.2, () => still(to)(sim));
+    run(sim, BOLT.hold[0] - 0.2, () => still(to)(sim));
     assert.ok(b.mark.equals(held), 'and then does not');
     assert.equal(layers(sim.player), had, 'gas alone does nothing');
     const events = run(sim, 0.4, () => still(to)(sim)), [hit] = did(events, 'bolt');
@@ -167,8 +167,8 @@ test('a bolt: gas that follows you, then holds still, then the lightning down it
   }
 });
 
-test('a bolt leaves the nearest great coil that stands; in the last phase a second follows from another; with none, the spire', () => {
-  const { sim, boss } = throwing('bolt', { phase: 3, off: 600 }), fly = still(sim.player.flight.position.clone());
+test('a bolt leaves the nearest great coil that stands; of two at once the second follows from another; with none, the spire', () => {
+  const { sim, boss } = throwing('bolt', { phase: 3, off: 600, many: 2 }), fly = still(sim.player.flight.position.clone());
   until(sim, 'gas', fly);
   const parts = boss.ai.bolts.map((b) => b.part), near = (p) => p.flight.position.distanceTo(sim.player.flight.position);
   assert.deepEqual(parts, kindOf(boss, 'stormcoil').sort((a, b) => near(a) - near(b)).slice(0, 2));
@@ -181,11 +181,26 @@ test('a bolt leaves the nearest great coil that stands; in the last phase a seco
   assert.ok(headOf(boss, null, new Vector3()).y - boss.flight.position.y > 130, 'from the top of its keep');
 });
 
-test('with one great coil left the last phase has no second bolt', () => {
-  const { sim, boss } = throwing('bolt', { phase: 3, off: 600 });
+test('with one great coil left there is no second bolt', () => {
+  const { sim, boss } = throwing('bolt', { phase: 3, off: 600, many: 2 });
   for (const p of kindOf(boss, 'stormcoil').slice(1)) p.alive = false;
   until(sim, 'gas', still(sim.player.flight.position.clone()));
   assert.deepEqual(boss.ai.bolts.map((b) => b.part), [kindOf(boss, 'stormcoil')[0]]);
+});
+
+test('of two darts at once the second leaves another gun, and SPEAR.second later', () => {
+  const { sim, boss } = throwing('spear', { phase: 3, many: 2 }), fly = still(sim.player.flight.position.clone());
+  until(sim, 'dart', fly);
+  lull(boss);
+  const first = sim.time;
+  until(sim, 'dart', fly);
+  assert.ok(Math.abs(sim.time - first - SPEAR.second) < 0.25, `${(sim.time - first).toFixed(2)} s apart`);
+  assert.equal(new Set(boss.ai.spears.map((s) => s.part)).size, 2);
+});
+
+test('from phase to phase a dart flies faster and a bolt holds still for less, though never under what is seen and answered', () => {
+  for (const by of [SPEAR.speed, BOLT.hold.map((t) => -t)]) assert.ok(by[0] < by[1] && by[1] < by[2], by.join(' '));
+  assert.ok(BOLT.hold[2] >= 0.6);
 });
 
 test('its coil shot away before a bolt strikes, it does not', () => {
@@ -298,8 +313,8 @@ test('with no wing its round keeps its beat: what is due, when it is due, in eve
     }
     assert.deepEqual(seen.map((s) => s[1]), at.map((a) => a[1]));
     seen.forEach(([t], i) => assert.ok(Math.abs(t - at[i][0]) < 0.1, `${at[i]} at ${t.toFixed(2)}`));
-    const of = (what) => at.filter((a) => a[1] === what).length;
-    assert.deepEqual([wires, gas, balls], off < SPEAR.reach ? [of('spear'), of('bolt'), of('balls')] : [0, of('bolt') + of('spear'), of('balls')], `phase ${phase} at ${off}`);
+    const of = (what) => at.filter((a) => a[1] === what).length, darts = at.reduce((n, a) => n + (a[1] === 'spear' ? a[2] ?? 1 : 0), 0); // still, you have no way for a wall to cross: a bolt
+    assert.deepEqual([wires, gas, balls], off < SPEAR.reach ? [darts, of('bolt') + of('wall'), of('balls')] : [0, of('bolt') + of('wall') + of('spear'), of('balls')], `phase ${phase} at ${off}`);
   }
 });
 

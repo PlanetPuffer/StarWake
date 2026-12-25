@@ -20,7 +20,7 @@ function scene({ calm = false, off = 420 } = {}) {
   const light = () => { const { shape } = mesh().geometry.attributes; let sum = 0; for (let i = 0; i < quads() * 4; i++) sum += shape.getW(i); return sum; };
   return { sim, boss, root, view, step, mesh, quads, light };
 }
-const bolt = (boss, to, t = -(BOLT.grow + BOLT.hold)) => ({ part: boss.parts[0], who: null, t, from: boss.parts[0].flight.position.clone(), mark: to.clone(), to: null, serial: ++boss.ai.serial });
+const bolt = (boss, to, t = -(BOLT.grow + BOLT.hold[0])) => ({ part: boss.parts[0], who: null, t, hold: BOLT.hold[0], from: boss.parts[0].flight.position.clone(), mark: to.clone(), to: null, serial: ++boss.ai.serial });
 
 test('with no Storm Fort there is nothing: nothing is even made', () => {
   const root = new Group(), view = createStormLight(root);

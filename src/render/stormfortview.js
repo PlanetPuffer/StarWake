@@ -7,7 +7,7 @@ const REST = 0.16; // its lamps glow so much at rest
 /** How far coil `part` of `host` is charged, 0 to 1: up as it lays its gas, full as its bolt goes, and down again. */
 function charge(host, part) {
   let most = 0;
-  for (const b of host.ai.bolts) if (b.part === part) most = Math.max(most, b.t < 0 ? 1 + b.t / (BOLT.grow + BOLT.hold) : 1 - b.t / BOLT.fades);
+  for (const b of host.ai.bolts) if (b.part === part) most = Math.max(most, b.t < 0 ? 1 + b.t / (BOLT.grow + b.hold) : 1 - b.t / BOLT.fades);
   return most;
 }
 

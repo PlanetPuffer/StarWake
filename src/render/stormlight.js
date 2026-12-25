@@ -261,11 +261,11 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
 
   /** Bolt `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
   function bolt(b, time) {
-    const seed = b.serial * 13 + 1, before = -b.t, laid = BOLT.grow + BOLT.hold;
+    const seed = b.serial * 13 + 1, before = -b.t, laid = BOLT.grow + b.hold;
     if (before > laid) return; // the last phase's second waits its turn
     if (!b.to) {
-      const grown = Math.min(1, (laid - before) / (0.6 * BOLT.grow)), held = Math.max(0, 1 - before / BOLT.hold), n = Math.max(1, Math.round(WAY * grown));
-      streamWay(b.from, b.mark, seed, Math.min(b.t, -BOLT.hold), n, way);
+      const grown = Math.min(1, (laid - before) / (0.6 * BOLT.grow)), held = Math.max(0, 1 - before / b.hold), n = Math.max(1, Math.round(WAY * grown));
+      streamWay(b.from, b.mark, seed, Math.min(b.t, -b.hold), n, way);
       ribbon(way, 0, n, 2.2, (u) => (0.45 + 0.35 * held) * Math.min(1, (1 - u) * 12 + (grown === 1 ? 0.6 : 0)), { kind: JET, wide1: 7 });
       ribbon(way, 0, n, 0.06, 0.12 + 0.5 * held, { most: 1.2 });
       glow(b.from, 12 + 14 * held, 0.5 + 0.8 * held);
@@ -280,7 +280,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       shape = struck[nextStruck];
       nextStruck = (nextStruck + 1) % BOLTS;
       shape.bolt = b;
-      streamWay(b.from, b.to, seed, -BOLT.hold, WAY, way);
+      streamWay(b.from, b.to, seed, -b.hold, WAY, way);
       strikeShape(way, seed, shape.points);
     }
     const soft = calm(), light = Math.max(0, 1 - b.t / BOLT.fades) ** 1.6 * (soft ? 0.6 * Math.min(1, b.t / EASE) : 1);
