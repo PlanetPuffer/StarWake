@@ -620,6 +620,7 @@ test('a wingman refitted mid-fight is drawn as they were until their new ship is
   const e = sim.spawnEnemy('strafer', new THREE.Vector3(0, 0, -100));
   const fitted = (primary) => planShip(createRng(9), 'wayfarer', null, { primary: { id: primary, level: 1 }, secondaries: [], shield: null, modules: [] });
   e.plan = fitted('pulse');
+  e.dmg.hull = e.dmg.hullMax * 0.2;
   const emit = emitting(sim);
   frame(actors, 0);
   for (let i = 0; i < 200 && !actors.meshOf(e).userData.version; i++) frame(actors, i * DT);
@@ -631,6 +632,9 @@ test('a wingman refitted mid-fight is drawn as they were until their new ship is
   assert.ok(under(root, old));
   for (let i = 0; i < 200 && actors.meshOf(e) === old; i++) frame(actors, DT);
   assert.ok(actors.meshOf(e) !== old && actors.meshOf(e).userData.version, 'the new one, built');
+  let hurt = null;
+  actors.meshOf(e).traverse((o) => { hurt ??= o.material?.userData.u?.uHurt?.value; });
+  assert.ok(hurt >= 3, `as badly hurt as the old one from its first frame: ${hurt}`);
   assert.ok(under(root, actors.meshOf(e)) && !under(root, old));
   actors.dispose();
 });
