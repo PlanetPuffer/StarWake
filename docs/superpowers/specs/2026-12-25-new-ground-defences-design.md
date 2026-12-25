@@ -193,6 +193,37 @@ ten shells. A battery waits while another's wall hangs near you.
 
 ### Build 2: the rocket carrier and the repair rig
 
-**Sites before and after.** The aim, written before measuring: against the same flights with missile batteries and radars
-in their places, damage a flight and time to clear both within 5 %, for the pilot who heeds no warning and for the one who
-heeds them all; the last measurement on surfaces not used to choose a number.
+As above, in `src/sim/groundcrew.js` and `src/gen/shipkit/groundcrew.js`. A site has room for one of them at most.
+
+**Sites before and after.** 960 flights, as for build 1 (sectors 6, 7, 9 and 12), each set against the same flight with
+missile batteries and radars in their places. The aim, written before measuring and measured on surfaces not used to
+choose a number, was within 5 % on both:
+
+| Pilot | Damage a flight | Time to clear |
+|---|---|---|
+| Heeds no warning | -13, give or take 8 (-2 %) | -2 s, give or take 3 |
+| Heeds every warning | **-40, give or take 11 (-6 %)** | +1 s, give or take 3 |
+
+The second pilot's damage misses the aim, a little on the easy side. It turns out of the carrier's lanes; no scripted
+pilot dodges the homing missiles of the battery it stands in for. As many flights clear their sites (59 % against 58 %).
+At first it was easier (-6 % and -13 %): the rockets went from 150 a second and 9 damage to 190 and 14, so that one lane
+lands what a battery's salvo does. More would down whoever is caught in one.
+
+**The rig left alive.** 240 flights by pilots who never shoot at it and go for another target at every pass, with a rig for
+every radar against none: 5 to 8 s longer to clear (2 %, within the noise), and 99 cleared against 105.
+The scripted pilots finish what they start, so a rig begins about one repair in five flights, and one in a flight or
+two for pilots who do not. It is a small threat by the owner's own rule: only what is hurt and not destroyed.
+
+**Frame cost** (`gpuframe.mjs`, High / Low, ms): four carriers in a volley and four rigs 5.6 / 1.4, as with batteries and
+radars there; a site 6.2 / 1.7 before and after; rocky ground 5.7 / 1.3 before and after.
+
+**Against the drawings.** The carrier's spine turns on an axle a little higher, with taller cheeks and a pin through them,
+so that its pods clear the hull as it turns; the rig's six fingers open a little less far, and its spent arms fall less.
+They are drawn with their own parts: the shelf's track pod and folding arm are the convoys', and look unlike these.
+
+**Not as first written.** Rockets burst on a hit, not within 5. The noses brighten together, not one after another. The rig
+goes to its patient at once and waits there, or it would come too late to mend anything; it looks within 200, not 150.
+None on ocean worlds. About one rig in six stands where it can drive to nothing.
+
+**Not checked:** flown by a person. The radar's calls for help are not in the measurement, which clears fliers away: a site
+whose radar is a rig calls none.
