@@ -342,7 +342,9 @@ function planBeams(sim, r) {
 export function planLife(sim) {
   const r = createRng(sim.seed).fork('city life'), plan = planCity(sim.seed), keeps = keepsOf(sim);
   const blocked = obstructions(solidsOf(sim), sim.domes ?? [], keeps);
-  const lanes = planLanes(sim, plan, blocked, r.fork('lanes'));
+  // No lane inside a landmark, solid or not: the bowl is open over a crossing.
+  const l = sim.landmark, top = l && sim.terrain.surfaceAt(l.x, l.z) + l.height;
+  const lanes = planLanes(sim, plan, (x, y, z) => (l && y < top && Math.hypot(x - l.x, z - l.z) < l.reach) || blocked(x, y, z), r.fork('lanes'));
   const shuttles = planShuttles(sim, blocked, r.fork('shuttles'));
   return {
     lanes, shuttles,

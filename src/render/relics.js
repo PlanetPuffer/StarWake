@@ -1,5 +1,5 @@
 // The landmarks drawn with the ship kit (gen/relics.js, gen/shipkit/relics.js), the sea's needles of rock and the lava behind
-// a dam. A relic is one mesh in the kit ships' own material, weathered and unlit, its shapes built once and kept; the
+// a dam. A relic is one mesh in the kit ships' own material, weathered and unlit but for the city's two, its shapes built once and kept; the
 // needles' rock, or the dam's lava, is one more.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -179,7 +179,8 @@ function relicMaterial(kind, look) {
   u.uLamp.value = lamp;
   if (grown) {
     material.map = growthMap();
-    for (const finish of u.uFinish.value) finish.set(0.78, 0, 1, finish.w); // no metal in it, and its lines on every part
+    u.uVein.value = 0.8; // no brighter than its shaded side: it does not glow
+    for (const finish of u.uFinish.value) finish.set(0.78, 0, 1, 0); // no metal in it nor paint to wear off, and its lines on every part
   }
   const { onBeforeCompile: fogged } = radialFog(material);
   material.onBeforeCompile = function (shader) { painted.call(this, shader); fogged(shader); };

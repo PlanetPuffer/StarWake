@@ -30,9 +30,11 @@ export function facing(z, up) {
 /** `n` angles round a circle from `from`. */
 export const round = (n, from = 0) => Array.from({ length: n }, (_, i) => from + (i / n) * TAU);
 export const onRing = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
-/** `keys` ([at, ...values], at rising) at `at`: straight between them. */
+/** `keys` ([at, ...values], at rising) at `at`: straight between them, the first or the last past either end. */
 export function between(keys, at) {
-  const i = Math.max(1, Math.min(keys.length - 1, keys.findIndex((k) => k[0] >= at))), [a, b] = [keys[i - 1], keys[i]], t = Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])));
+  let i = 1;
+  while (i < keys.length - 1 && keys[i][0] < at) i++;
+  const [a, b] = [keys[i - 1], keys[i]], t = Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])));
   return a.slice(1).map((v, k) => v + (b[k + 1] - v) * t);
 }
 /**

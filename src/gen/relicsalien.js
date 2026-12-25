@@ -35,6 +35,8 @@ export const GONE = SHELL.gone.map((a) => Math.round((SHELL.mouth - a) / (TAU / 
 /** Half round the tube from its back, in SIDE steps: a corner at the shoulder, where the horns stand. */
 export const SIDE = 10, SHOULDER = 3;
 export const ROUND = Array.from({ length: SIDE + 1 }, (_, i) => { const a = (i / SIDE) * Math.PI, k = 1 + 0.07 * Math.exp(-(((i - SHOULDER) / 0.9) ** 2)); return [Math.sin(a) * k, Math.cos(a) * k]; });
+/** A point of its wall at `at` along it and station `s` round it, `k` of the way out, in the straight. */
+export const wallOf = (at, s, k = 1) => { const r = tubeAt(at) * k, i = Math.min(SIDE - 1, Math.floor(Math.abs(s))), f = Math.abs(s) - i, [x, y] = [0, 1].map((c) => ROUND[i][c] + (ROUND[i + 1][c] - ROUND[i][c]) * f); return [Math.sign(s) * x * r, y * r, at]; };
 /** The ribs with a wall across the tube behind them, one chamber from the next: the first and the last close off what is open. */
 export const SEPTA = [GONE[0] - 1, GONE[0] + 2, GONE[0] + 4, GONE[1] + 1];
 const TORN = [5, 6, 6.6, 6, 6.8, 5.4, 6.2]; // how far down its flanks the wall is gone, gap by gap
@@ -67,8 +69,7 @@ function filled(a, b) {
 }
 /** A wall across the tube at `s`, its middle `dish` of the way round it out. */
 const across = (s, dish) => { const r = tubeAt(s) * 0.92; return [[0, 0], ...[[6, 0.31], [12, 0.6], [18, 0.86]].flatMap(([n, q]) => round(n).map((a) => [Math.cos(a) * r * q, Math.sin(a) * r * q]))].map(([x, y], i) => ball(coil([x, y, i ? s : s + r * dish]), r * 0.21)); };
-/** A point of its wall at station `s` round it, `k` of the way out. */
-const onTube = (at, s, k = 1) => { const r = tubeAt(at) * k, i = Math.min(SIDE - 1, Math.floor(Math.abs(s))), f = Math.abs(s) - i, [x, y] = [0, 1].map((c) => ROUND[i][c] + (ROUND[i + 1][c] - ROUND[i][c]) * f); return coil([Math.sign(s) * x * r, y * r, at]); };
+const onTube = (...a) => coil(wallOf(...a));
 
 const shell = (() => {
   const [from, to] = GONE, out = [...filled(ribAt(RIBS), ribAt(to + 1) - 0.1), ...filled(ribAt(from - 1), MOUTH - SHELL.deep - 1.4)];
@@ -126,8 +127,9 @@ export const stemAt = ({ from, bow, top }, t) => from.map((v, i) => v * (1 - t) 
 
 /** A root, from the stalk out and down: [out, height, how thick]. */
 export const ROOT = [[0.4, 4.2, 1.0], [1.9, 2.9, 1.05], [3.6, 1.7, 0.95], [5.4, 0.7, 0.85], [6.9, -0.7, 0.7], [7.9, -2.8, 0.5]];
-/** The two great leaves at its foot: which way round, and the line up each: [out, height, half width]. */
-export const LEAVES = [{ yaw: 1.9, size: 1, rib: [[1.2, 0.5, 1.1], [2.2, 4, 1.7], [3.2, 7.5, 1.9], [4.8, 10.4, 1.7], [7, 12.2, 1.2], [9.3, 12.3, 0.6], [10.6, 11.3, 0.12]] }, { yaw: -1.5, size: 0.8, rib: [[1.2, 0.5, 1.1], [2.2, 4, 1.7], [3.2, 7.5, 1.9], [4.8, 10.4, 1.7], [7, 12.2, 1.2], [9.3, 12.3, 0.6], [10.6, 11.3, 0.12]] }];
+/** The two great leaves at its foot: which way round, how large, and the line up each: [out, height, half width]. */
+const LEAF = [[1.2, 0.5, 1.1], [2.2, 4, 1.7], [3.2, 7.5, 1.9], [4.8, 10.4, 1.7], [7, 12.2, 1.2], [9.3, 12.3, 0.6], [10.6, 11.3, 0.12]];
+export const LEAVES = [[1.9, 1], [-1.5, 0.8]].map(([yaw, size]) => ({ yaw, rib: LEAF.map((row) => row.map((v) => v * size)) }));
 /** A point [out, height, across] of what grows from the foot toward `yaw` round it. */
 export const outward = (yaw, [out, y, x]) => [Math.cos(yaw) * out - Math.sin(yaw) * x, y, STALK.foot + Math.sin(yaw) * out + Math.cos(yaw) * x];
 
@@ -144,8 +146,8 @@ const stalk = (() => {
     for (const a of round(3, 0.4)) out.push(rod(put(onRing(a, 0.1, -0.5)), put(onRing(a, 0.27, -2.34)), 0.3, 0.42));
   }
   for (const yaw of STALK.roots) for (let i = 1; i < ROOT.length; i++) out.push(rod(outward(yaw, [...ROOT[i - 1].slice(0, 2), 0]), outward(yaw, [...ROOT[i].slice(0, 2), 0]), ROOT[i - 1][2] * 0.9, ROOT[i][2] * 0.9));
-  for (const { yaw, size, rib } of LEAVES) for (let i = 1; i < rib.length; i++) for (const t of [1 / 6, 0.5, 5 / 6]) {
-    const [o, y, w] = rib[i].map((v, k) => (rib[i - 1][k] + (v - rib[i - 1][k]) * t) * size), m = Math.max(1, Math.round((2 * w) / 0.85));
+  for (const { yaw, rib } of LEAVES) for (let i = 1; i < rib.length; i++) for (const t of [1 / 6, 0.5, 5 / 6]) {
+    const [o, y, w] = rib[i].map((v, k) => rib[i - 1][k] + (v - rib[i - 1][k]) * t), m = Math.max(1, Math.round((2 * w) / 0.85));
     for (let j = 0; j < m; j++) { const x = m > 1 ? -w * 0.88 + (1.76 * w * j) / (m - 1) : 0; out.push(ball(outward(yaw, [o - 0.35 * Math.abs(x / w) * w * 0.6, y + 0.1, x]), 0.59)); }
   }
   return out;
@@ -157,7 +159,7 @@ const lay = layer(ALIEN);
 // ---------- the landmarks ----------
 
 export const ALIEN_RELICS = {
-  /** An empty shell as big as a hill, half its first turn sunk in the living ground, its wall gone along the top. */
+  /** An empty shell as big as a hill, sunk a little into the living ground, its wall gone along the top. */
   shell(r, { P, floor, leg, face }) {
     const turn = euler(r.range(-0.08, 0.1), 0, r.range(0.1, 0.24) * (r.chance(0.5) ? 1 : -1));
     // It lies on the ground under its lowest turn, sunk into it.

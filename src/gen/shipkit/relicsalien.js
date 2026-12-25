@@ -2,7 +2,7 @@
 // drawn straight and bent onto its line, ribbed and lobed, in paints that render/relics.js gives no panels.
 // gen/relicsalien.js says where each stands and what it is solid with: whatever is drawn here has its solid there.
 import { bent } from '../relickit.js';
-import { BELL, BELLS, GONE, HORNS, LEAVES, MOUTH, RIBS, ROOT, ROUND, SEPTA, SHELL, SIDE, STALK, coil, crook, hornOf, isGone, lobed, outward, ribAt, stalkAt, stemAt, tubeAt } from '../relicsalien.js';
+import { BELL, BELLS, GONE, HORNS, LEAVES, MOUTH, RIBS, ROOT, ROUND, SEPTA, SHELL, STALK, coil, crook, hornOf, isGone, lobed, outward, ribAt, stalkAt, stemAt, tubeAt, wallOf } from '../relicsalien.js';
 
 const TAU = Math.PI * 2;
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
@@ -31,8 +31,7 @@ export const ALIEN_SHAPES = {
     const [from, to] = [ribAt(GONE[1] + 1), ribAt(GONE[0] - 1)], open = keys.filter(([z]) => z >= from && z <= to);
     tube(mirrored(coil), open, (z, station) => paint(z, -station) && 'flesh');
     k.turned(coil, () => {
-      const h = { at: (z, s, k_ = 1) => { const r = tubeAt(z) * k_, i = Math.min(SIDE - 1, Math.floor(Math.abs(s))), f = Math.abs(s) - i; return [Math.sign(s) * r * (ROUND[i][0] + (ROUND[i + 1][0] - ROUND[i][0]) * f), r * (ROUND[i][1] + (ROUND[i + 1][1] - ROUND[i][1]) * f), z]; } };
-      for (let i = GONE[0]; i <= GONE[1]; i++) { const s = ribAt(i); for (let q = -8; q < 8; q++) k.rod(h.at(s, q || 0.001, 0.98), h.at(s, q + 1, 0.98), tubeAt(s) * 0.1, { seg: 6, paint: 'patch' }); }
+      for (let i = GONE[0]; i <= GONE[1]; i++) { const s = ribAt(i); for (let q = -8; q < 8; q++) k.rod(wallOf(s, q || 0.001, 0.98), wallOf(s, q + 1, 0.98), tubeAt(s) * 0.1, { seg: 6, paint: 'patch' }); }
       for (const i of SEPTA) { const s = ribAt(i) - 0.12, r = tubeAt(s); ringed(k, [[s + 0.1 * r, 0.001, 'flesh'], [s - 0.04 * r, 0.5 * r, 'flesh'], [s - 0.02 * r, 0.93 * r, 'bar'], [s + 0.05 * r, 0.93 * r, 'flesh'], [s + 0.05 * r, 0.5 * r, 'flesh'], [s + 0.18 * r, 0.001, 'flesh']], 22); }
       for (const i of HORNS) for (const side of [-1, 1]) {
         const [a, b, c] = hornOf(i, side), r = tubeAt(ribAt(i));
@@ -90,6 +89,6 @@ export const ALIEN_SHAPES = {
       k.turned((p) => { const [x, y, o] = line(p); return outward(yaw, [o, y, -x]); }, () => k.hull(rows.map(([, , w, t, b], i) => [long[i], w, t, b]), { section, paint, smooth: true, steps: 3 }));
     };
     for (const yaw of STALK.roots) grown(yaw, ROOT.map(([o, y, r]) => [o, y, r, r * 1.15, r]), [[0, 1], [0.3, 0.62], [0.72, 0.4], [1, -0.1], [0.7, -0.75], [0, -1]], (z, s) => (Math.abs(s) < 1 ? 'patch' : 'body'));
-    for (const { yaw, size, rib } of LEAVES) grown(yaw, rib.map((r) => { const [o, y, w] = r.map((v) => v * size); return [o, y, w, w * 0.42 + 0.05, 0.18 * w + 0.02]; }), [[0, 0.3], [0.1, 0.05], [0.55, 0.42], [1, 1], [0.97, 0.86], [0.55, 0.12], [0.12, -0.5], [0, -1]], (z, s) => (Math.abs(s) < 1 || Math.abs(s) > 6 ? 'patch' : Math.abs(s) < 3 ? 'accent' : 'dark'));
+    for (const { yaw, rib } of LEAVES) grown(yaw, rib.map(([o, y, w]) => [o, y, w, w * 0.42 + 0.05, 0.18 * w + 0.02]), [[0, 0.3], [0.1, 0.05], [0.55, 0.42], [1, 1], [0.97, 0.86], [0.55, 0.12], [0.12, -0.5], [0, -1]], (z, s) => (Math.abs(s) < 1 || Math.abs(s) > 6 ? 'patch' : Math.abs(s) < 3 ? 'accent' : 'dark'));
   },
 };
