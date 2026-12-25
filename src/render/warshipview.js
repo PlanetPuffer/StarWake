@@ -55,6 +55,9 @@ export function aimed(fitting, { yaw, pitch }, state) {
   state.pitch = over * pitch;
 }
 
+const TURN_BURN = 0.6;  // a ship coming about burns its engines this much longer
+const SHUDDER = { time: 0.45, reach: 1.6 }; // s, and units either way
+
 /** The warships under `group`. What of them burns (`fires`, at most `most` tongues and trails) is drawn with the fallen wrecks' fire (fallen.js). See the top of this file. */
 export function createWarshipViews(group) {
   const views = new Map(), wrecks = [], loose = [], fires = [];
@@ -133,7 +136,7 @@ export function createWarshipViews(group) {
       mesh.name = design.id;
       mesh.userData = {
         ...PLACE,
-        setEngines: (l) => v.ship.flame.userData.set(l * design.look.flame.burn),
+        setEngines: (l) => v.ship.flame.userData.set(l * design.look.flame.burn * (1 + TURN_BURN * (v.host.ai.course?.turning ?? 0))),
         setBrace: (level, sealed = false, flash = 1) => v.ship.brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash),
         dispose() { views.delete(ship.id); v.ship?.dispose(); },
       };
@@ -145,6 +148,7 @@ export function createWarshipViews(group) {
     lost(part) {
       const v = views.get(part.mount.host.id), row = v?.rows.find((r) => r.part === part);
       if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound) return;
+      if (part.role === 'frame') v.shudder = SHUDDER.time;
       if (row.fitting.kind === 'slab' || row.fitting.kind === 'stormcoil') throwOff(v, row.fitting.name, row.fitting.normal);
       else v.ship.hurt(row.fitting.name);
     },
@@ -165,6 +169,11 @@ export function createWarshipViews(group) {
       if (spare?.ship && spare.shown++ > 1) spare.ship.object.visible = false;
       for (const v of views.values()) {
         const { host, ship } = v, share = host.dmg.hull / host.dmg.hullMax;
+        if (v.shudder > 0) { // a rack blown: it shakes where it is, and keeps its way
+          v.shudder = Math.max(0, v.shudder - dt);
+          const a = SHUDDER.reach * (v.shudder / SHUDDER.time);
+          ship.object.position.set(a * Math.sin(v.shudder * 61), a * Math.sin(v.shudder * 47), 0);
+        }
         for (const row of v.rows) if (row.part.alive) work(row, v, time, dt, recoil);
         if (!v.bare && host.phase === BOSS_PHASES[host.role].length) {
           v.bare = true;
