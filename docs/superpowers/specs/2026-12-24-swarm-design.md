@@ -403,3 +403,39 @@ A shape flown, holding straight / heeding:
 
 How long it lasts, the middle of five fights: with the stock ship 128, 192 and 212 s at sectors 5, 8 and 12 (139, 210 and 281
 before this PR); half upgraded 50, 56 and 64 s.
+
+
+## PR 5: into the runs
+
+The Swarm is drawn from sector 5 (`BOSS_DRAW` 2, between the warships' 3 and the odd ones' 1: a ruling).
+
+- **Numbers moved** to hold the bands with no band loosened: a command drone's hull 640 to 480 and knee .038 to .0265, a
+  drone's hull 12 to 8. No count, bolt, damage, warning or timing moved.
+- **Model** (`tests/curvekit.js`): three command drones' hulls, each hardening and sealing by itself; the drones are soft
+  work at their raw hull, all of them, which is more than a fight shoots down.
+- **Boss times** (`tests/bosstime.test.js`): at sectors 5, 8 and 12, the middle of five fights.
+- **Pay:** 4/8 on the ladder, now in eighths. Half with the clear, a third of the rest with each command drone
+  (`POINTS.droneswarm` 0). The last one's fall is the Swarm defeated, and no kill, points or combo of its own.
+- **Comms** (`ui/messages.js` `SWARM_SAYS`): §8's lines and two other ways of saying each; a fight keeps to one way. The
+  second fall has its own line, and SWARM DOWN says the last. They are in the comms' capitals.
+
+Seconds it lasts (`tests/tools/bossfights.mjs`, middle of five), before and after:
+
+| Sector | | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half | Stock |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | before | 50 | 36 | 39 | 34 | 28 | 41 | 50 | 46 | 39 | 44 | 50 | 128 |
+| 5 | after | 49 | 42 | 48 | 34 | 30 | 37 | 47 | 48 | 47 | 50 | 53 | 125 |
+| 8 | before | 58 | 41 | 49 | 40 | 36 | 44 | 60 | 55 | 37 | 56 | 56 | 192 |
+| 8 | after | 56 | 45 | 51 | 39 | 34 | 45 | 52 | 50 | 49 | 59 | 57 | 135 |
+| 12 | before | 68 | 43 | 51 | 52 | 42 | 50 | 60 | 62 | 44 | 53 | 64 | 212 |
+| 12 | after | 59 | 46 | 48 | 41 | 36 | 46 | 57 | 55 | 47 | 57 | 64 | 175 |
+
+The floor and ceiling are close: Ricochet at sector 5 has 0.1 s to spare, and Driver + Lance and Pulse under 1 s. Its
+shapes are chosen as it goes, so a small change to it can move one fight by several seconds.
+
+Hull and shield the scripted pilot, who never dodges, loses in a fight at sectors 5 / 8 / 12: stock 1,494 / 2,441 / 3,559
+before and 1,448 / 1,605 / 2,888 after (a minute: 700 / 763 / 1,007 and 695 / 713 / 990). What it lands a minute on a
+pilot who does not fire is unchanged: at sector 8 sitting still 1,197, straight 803, circling 675, heeding 166.
+
+In a squadron sector (`tests/tools/bossquarry.mjs`, sectors 5, 8 and 12): a pilot who sits it out never downs it, as
+before. Fighting, with a wing of three against alone: 98 s against 133 (average hands), 81 against 107 (good).
