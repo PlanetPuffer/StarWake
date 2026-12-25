@@ -200,8 +200,9 @@ The one new attack, and the heart of this ship. *(Ruling)*
 2. **0.5 s before**, the barrels stop. That is your moment.
 3. The guns fire bow to stern, 0.3 s apart, three shells each, at **where you would be if you had flown on as you were**.
 
-It starts one only at a ship it can see, within 650, on that side. Lose it (a cloak, a rock, distance) before the barrels stop and it
-starts again; after that they fire where they were laid. The first comes 2 s after it arrives. The shells are 3 round and stray 0.4° (today's bolts 1°),
+It starts one only at a ship it can see, on that side, as far off as any shot of yours can hit it from (3,300; see *The long guns*
+under Built). Lose it (a cloak, a storm, off its arc) before the barrels stop and it starts again; after that they fire where they
+were laid. A rock in the way stops the shells. The first comes 2 s after it arrives, and later far off, as every rest there is longer. The shells are 3 round and stray 0.4° (today's bolts 1°),
 so a ship that turned is missed by all of them.
 
 So a pilot who holds the line is hit, and one who changes course is not. The other answers: leave its arc (75° either side of straight
@@ -215,7 +216,7 @@ third of the last gun that can still fire) is a flak shell; it replaces that she
 
 | Attack | Stage | How often: 1 to 3 / 4 to 7 / 8 on | Damage | How you see it | Your answer |
 |---|---|---|---|---|---|
-| Rolling broadside, 3 shells a gun, 640 a second | all | 6 / 7 / 8 s; 1 s sooner in stage 2, 2 s later in stage 3 | 7.5 / 6 / 6 a shell | Above | Turn as the barrels stop |
+| Rolling broadside, 3 shells a gun, 640 a second | all | 6 / 7 / 8 s; 1 s sooner in stage 2, 2 s later in stage 3; past 650 off, as much longer as you are farther | 7.5 / 6 / 6 a shell | Above | Turn as the barrels stop |
 | Missiles, one a standing rack | 2 | Every 9 s | Today's | The racks' lids glow 1 s; they go straight up first | Flares, or lead them round |
 | Small turrets, 70 hull, not guards | all | 0.63 / 0.72 / 1 s each; a third sooner in stage 2, half in stage 3 | 6 a bolt | Bolts | Keep moving, or break them. They cover above and below |
 | The beam | 3 only | 4 s of rest, 2 of charge, two passes of 3: about every 12 s (today's last pattern) | 45, today's | The core lights ring by ring for 2 s, a thin line shows, then 3 s of sweep | Turn square across the line and hold, or boost |
@@ -520,3 +521,36 @@ drawn once very small before it is met. At sector 1 and then 8, in two sessions,
   with its edge marked, and fainter still over its head and coils. Where it hurts is unchanged; the ovarch's acid and
   spore clouds look as before.
 - A danger card for a boss's charge goes when the boss that sent it dies.
+
+## The long guns
+
+*Owner (24 December 2026), asked whether the big side guns should fire at any distance you can hit it from, slower and easier to
+dodge when you are far away:* "Yeah update the big side guns."
+
+The guns fired only within 650, while a rail driver reaches 1,400 and more with upgrades, so a player far off shot it for free.
+
+- **They reach 3,300.** The longest shot is the Interceptor's rail driver, fully upgraded: 2,576, about 3,020 fired at full boost,
+  plus the 240 the ship reaches from its middle. `tests/broadside.test.js` works that out from the ships, perks and weapons as they
+  are, so a longer one fails the test until the guns are lengthened. In a sector's arena (1,600 across its radius) this is anywhere.
+- *(My call)* **Past 650 a side's rest runs slower**, by 650 over your distance: twice as far, broadsides twice as far apart. It runs
+  down step by step, so coming in close after a long-range broadside brings the close pace back at once. Up to 650 nothing changes:
+  the warning, the lock, the gaps, the shells, the interval and the flak.
+- **Laid on you past 650, a shell flies 0.5 s past where it was laid**, where that is longer than the 2 s any enemy's bolt lives.
+  The flak already flew to where it was laid. The longer flight is what makes them easier to dodge.
+- **The warning carries.** `BROADSIDE` and the growl have no range (the growl plays at full from anywhere). The lamps are small at
+  1,400 off, three warm points, but seen.
+- *(My call)* **How it sails is unchanged.** Against a pilot who keeps 1,000 or 1,400 off, a great gun bears 72% and 63% of the time,
+  and it warns 5.9 and 4.3 times a minute, against 6.5 and 4.6 at the most.
+
+**Measured** (stage 1 at sector 1, the ship held side-on, 16 broadsides each; broadsides a minute from a side, and damage a minute to a
+pilot who holds still / flies straight). One who turns or boosts as the barrels stop takes none at any distance.
+
+| Off | Broadsides a minute | Still / straight | Before |
+|---|---|---|---|
+| 300, 500, 650 | 10 | 688 / 688 | the same (at 650 only while still within it) |
+| 800 | 8.1 | 559 / 533 | none |
+| 1,000 | 6.5 | 336 / 311 | none |
+| 1,400 | 4.6 | 159 / 157 | none |
+
+Far off less than a full row lands, as the shells stray 0.4°.
+
