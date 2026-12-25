@@ -1563,7 +1563,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
     const left = hull * (role === 'arsenal' ? 1 - (FRAMES * (TEAR.full + TEAR.empty)) / 2 : 1);
     const whole = shield / layerMul(kind, 'shield') + left / mul, hard = ((1 - broken) * left) / mul;
     const eased = role === 'ghost' ? 1 + (SOFT.times - 1) * GHOST.soft : 1, dark = role === 'ghost' ? GHOST.dark : 0;
-    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - broken, mul, knee: knee * eased, free: free * eased, dark, seals: phases.filter((p) => !p.shatters).length };
+    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - broken, mul, knee: knee * eased, free: free * eased, dark, seals: phases.filter((p) => !p.shatters && p.fallen === undefined).length }; // a stage a fallen body makes seals no host
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };
 }

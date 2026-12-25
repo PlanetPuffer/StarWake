@@ -320,3 +320,48 @@ bodies jumps in as any); EMP stuns a body as it does a shard, though no boss (2)
 whether a command drone breaks rocks (4); the model's boss of three, the pay split of a third a drone and whether the
 boss's own fall counts as a kill (5). A body with parts of its own is not supported.
 
+
+## PR 2: the formation
+
+The Swarm flies from its debug key (Tab+=) and has its Encounters entry. It is in no run (`BOSS_DRAW` 0).
+
+- **Where:** `src/sim/droneswarm.js` (every number is in `SWARM`), its roles `droneswarm` and `commanddrone`, and a plain
+  first drawing in `src/render/droneswarmview.js`, the one file PR 4 replaces.
+- **Built:** the ranks and changes, tears, chains and the shove, the wall, the guns, Defend, choosing what comes next,
+  command drones lit and dark, their deaths and the last wave, rocks parting the drones, and every weapon's effect on
+  drones, the swarm pod's paint included (one dart to a drone, when there is no ship to paint).
+- **Bar:** a third to each command drone, 70% its hull and 30% its drones.
+- **Wing:** with no ship to go for, a wingman shoots the drone nearest it.
+
+Rulings:
+- A wall's bolt lives 2.4 s, not 3.6, so only one volley is in the air and your own shots are never crowded out of the
+  shot pool.
+- The wall and the rings are on whom the shared boss rule picks (`bossquarry.js`): you, at times a wingman. Each command
+  drone picks whom its drones' guns are on.
+- Its pay weight is 1/2 until PR 5 re-cuts the ladder; its points are 100, and 800 a command drone.
+- Defend begins at the command drone's seal at half hull.
+- A drone's gun fires only if it has been lit for the whole warning: one knocked loose while it lights sits that volley
+  out. It holds its fire on a ship it cannot see.
+- An arc's leaps and a Ricochet slug's glances take one drone each, the leaping being theirs already, and a slug yet to
+  glance tears with less carry (`glance`). Six seconds into the wall, fully upgraded, sector 5: rail 81, ricochet 67,
+  arc 60, mass driver 49, scatter 45, pulse 26, needle 26, acid 25 (the table in §3 has arc 38: the prototype's arc did
+  not leap).
+- The Lance reaches two ranks (`lance`) and throws the drones beside its tunnel. Spore clouds eat drones too.
+- Planets part its drones and command drones as rocks do.
+- Its stages are its command drones': three, two and one left (`BOSS_PHASES`, each entry's `fallen`). The bar is marked in thirds, one a
+  command drone; the stage changes as one falls, whatever the bar reads. The Encounters page stages each.
+
+Figures (`tests/tools/swarmfight.mjs`), hull and shield a shape flown, a stock ship having 100 of each:
+
+| Sector | Wall, holding / heeding | Guns | Defend |
+|---|---|---|---|
+| 5 | 78 / 1 | 33 / 5 | 28 / 9 |
+| 8 | 62 / 2 | 26 / 5 | 28 / 9 |
+| 12 | 46 / 2 | 31 / 7 | 28 / 9 |
+
+The fight lasts, against a scripted pilot: 28 to 77 s fully upgraded, 59 to 77 s half upgraded, and 139, 208 and 267 s
+with the stock ship at sectors 5, 8 and 12. A pilot who heeds takes very little: PR 3's attacks are the room to raise it.
+The step costs 0.09 ms with its drones, against 0.25 ms for the Prism's fight.
+
+Left for later PRs: the bombing run, spear and cage (3); the look, the white pulse, wreck pieces, its arrival, the boss
+arrow and radar diamond (4); pool, pay, bands and comms lines (5); sounds (6).

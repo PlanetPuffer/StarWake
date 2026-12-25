@@ -10,6 +10,7 @@ import { encounterVariants } from '../src/sim/encountervariants.js';
 import { buildersOf } from '../src/gen/sidekits.js';
 import { FLOOR, OPENING, SHOW_GAP, SHOW_LOOP, stageShow } from '../src/sim/show.js';
 import { showControls } from '../src/sim/showpilot.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ELITE_HULL, createSim } from '../src/sim/world.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
@@ -48,7 +49,7 @@ function play(show, seconds, each = () => {}) {
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
-  'chew', 'spew', 'storm', 'weld', 'smokeFire',
+  'chew', 'spew', 'storm', 'weld', 'smokeFire', 'swarm', // the Swarm's change of shape: its drones are no ships
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
@@ -194,9 +195,10 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
       const band = BOSS_PHASES[id][phase - 1].at;
       assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - band) < 1e-9, `${id} ${phase}: staged at the top of its band`);
       let left = null, shattered = false;
+      const inBodies = Boolean(ROLE_STATS[id]?.bodies); // in several bodies from the start: that is no shatter
       play(show, 30, () => {
         if (left === null && (boss.phase !== phase || !boss.alive)) left = show.sim.time;
-        if (boss.split) shattered = true;
+        if (boss.split && !inBodies) shattered = true;
       });
       assert.equal(left, null, `${id} ${variant.key} phase ${phase}: left it at ${left?.toFixed(1)} s`);
       assert.equal(shattered, phase === 3 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
@@ -383,12 +385,16 @@ test("a boss under fire that would kill it stops at its floor, in its phase, in 
     for (const phase of [1, 2, 3]) {
       const show = stage(id, variantsOf(id)[0], phase);
       const boss = show.sim.boss;
-      for (let k = 0; k < 150 && boss.dmg.hull > boss.dmg.floor * boss.dmg.hullMax + 1e-6; k++) {
-        pound(show.sim, boss, 1e9);
+      const hit = boss.split?.bodies.filter((b) => b.alive) ?? [boss]; // a boss in several bodies is hit, and floored, on them
+      const over = (e) => e.dmg.hull > e.dmg.floor * e.dmg.hullMax + 1e-6;
+      for (let k = 0; k < 150 && hit.some(over); k++) {
+        pound(show.sim, hit.find(over), 1e9);
         play(show, 0.25);
       }
-      assert.ok(boss.alive, `${id} phase ${phase}: died`);
-      assert.ok(Math.abs(boss.dmg.hull / boss.dmg.hullMax - boss.dmg.floor) < 1e-9, `${id} phase ${phase}: hull at ${(boss.dmg.hull / boss.dmg.hullMax).toFixed(3)}, floor ${boss.dmg.floor}`);
+      for (const e of hit) {
+        assert.ok(e.alive, `${id} phase ${phase}: died`);
+        assert.ok(Math.abs(e.dmg.hull / e.dmg.hullMax - e.dmg.floor) < 1e-9, `${id} phase ${phase}: hull at ${(e.dmg.hull / e.dmg.hullMax).toFixed(3)}, floor ${e.dmg.floor}`);
+      }
       assert.equal(boss.phase, phase, `${id}: left phase ${phase}`);
     }
   }

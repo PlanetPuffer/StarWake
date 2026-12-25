@@ -1021,7 +1021,7 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (see stages.js) still armours it, whether heavy fire has hardened
- * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares where its phases
+ * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares its bar is marked at, where its phases
  * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole, or once
  * it can never be again). A boss in several bodies reads hardened or sealed only when every live one is (each says so
  * for itself on the bracket).
@@ -1033,10 +1033,10 @@ export function bossBar(sim) {
     return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [], fuse: null };
   }
   if (!b?.alive) return null;
-  const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive);
+  const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
   return {
     name: BOSS_NAMES[b.role],
-    hull: d.hull / d.hullMax,
+    hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: a third to each command drone, its hull and its drones
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
     armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
     hardened: bodies ? bodies.every((x) => x.dmg.staying?.hard) : d.staying.hard, // in bodies, they are all there is to hit

@@ -34,7 +34,7 @@ test('every boss carries what makes it last: its knee, its marks where its phase
     assert.ok(boss.dmg.staying.knee > 0, role);
     assert.deepEqual(boss.dmg.staying.marks, BOSS_PHASES[role].slice(1).map((p) => p.at));
     assert.equal(boss.dmg.staying.full, boss.dmg.hullMax);
-    for (const e of [sim.player, ...boss.parts]) assert.equal(e.dmg.staying, null, `${role}: its ${e.role}`);
+    for (const e of [sim.player, ...(boss.split ? [] : boss.parts)]) assert.equal(e.dmg.staying, null, `${role}: its ${e.role}`); // a body hardens as its boss would (manybodies.test.js)
   }
   const sim = arena();
   const cap = sim.warpCapital(new Vector3(0, 0, -900), sim.player.flight.quaternion.clone(), 'meridian', { parts: true, arrived: true });
@@ -87,7 +87,7 @@ test('while it is sealed its parts can still be hurt, and a guard lost then tear
 });
 
 test("all a boss's guards together (its first stage's, in a fight in stages) tear 12% of its hull off it, none of it past a mark", () => {
-  for (const role of BOSSES.filter((r) => !['prism', 'arsenal', 'ghost'].includes(r))) { // an Arsenal's frames tear their own (arsenalwaves.test.js), and a Ghost's parts guard nothing
+  for (const role of BOSSES.filter((r) => !['prism', 'arsenal', 'ghost', 'droneswarm'].includes(r))) { // an Arsenal's frames tear their own (arsenalwaves.test.js), a Ghost's parts guard nothing, and a Swarm's command drones are its hull
     const { sim, boss, wait, guards } = stage(role);
     assert.ok(guards.length > 0, role);
     wait(DT);

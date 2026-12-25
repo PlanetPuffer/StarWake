@@ -20,6 +20,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: "Tab+'", keys: { Quote: ['reaver'] }, text: 'Spawn a Reaver ahead with its two escorts, a Compact and a Hegemony wreck beside it to strip' },
   { tab: true, label: 'Tab+U', keys: { KeyU: ['spawn', 'tether'] }, text: "Spawn a Tether ahead: the Hegemony's, whoever the raiders are (an ally while you fly for the Hegemony)" },
   { tab: true, label: 'Tab+9 / Tab+0 / Tab+− / Tab+[ / Tab+] / Tab+\\ / Tab+;', keys: { Digit9: ['boss', 'carrier'], Digit0: ['boss', 'dreadnought'], Minus: ['boss', 'leviathan'], BracketLeft: ['boss', 'ovarch'], BracketRight: ['boss', 'ironmaw'], Backslash: ['boss', 'maelstrom'], Semicolon: ['boss', 'prism'] }, text: 'Bring in a carrier / a dreadnought / a leviathan / an ovarch / an Ironmaw / a maelstrom / a prism (no gate when it dies)' },
+  { tab: true, label: 'Tab+=', keys: { Equal: ['boss', 'droneswarm'] }, text: 'Bring in a Swarm, the drones and their three command drones (no gate when it dies)' },
   { tab: true, label: 'Tab+M', keys: { KeyM: ['boss', 'arsenal'] }, text: 'Bring in an Arsenal, the missile ship (no gate when it dies)' },
   { tab: true, label: 'Tab+T', keys: { KeyT: ['boss', 'stormfort'] }, text: 'Bring in a Storm Fort (no gate when it dies)' },
   { tab: true, label: 'Tab+S', keys: { KeyS: ['boss', 'ghost'] }, text: 'Bring in a Ghost, the ship that dogfights you and hides (no gate when it dies)' },
