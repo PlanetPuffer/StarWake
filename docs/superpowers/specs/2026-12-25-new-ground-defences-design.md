@@ -92,7 +92,7 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 - **Its own threat:** missiles follow you and can be dodged late; these fly straight in three lanes of four. Hold your
   course in a lane and you take the pod; turn out of it as they fire and none reach you; turn before, and it turns after you. A hard turn may carry you into the next lane.
   The spine keeps turning after you as it fires, so the lanes sweep; each rocket goes straight once it has left.
-- It drives between stands within 60 of its spot, over dry level ground clear of all that stands there, and never fires on
+- It drives between stands within 60 of its spot, over dry ground no steeper than 32 degrees, clear of all that stands there, and never fires on
   the move. With no clear way to one it stays where it is.
 - It aims no lower than 6 degrees up: hugging the ground, you are under its lanes.
 - Rockets can be shot down, and point defence of yours stops them, as any missile.

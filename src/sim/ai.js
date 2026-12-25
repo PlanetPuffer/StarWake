@@ -3067,7 +3067,7 @@ function roleState(role, rng) {
   if (role === 'popup') return popupState(rng);
   if (role === 'flakbattery') return flakBatteryState(rng);
   if (role === 'rocketcarrier') return carrierState(rng);
-  if (role === 'repairrig') return rigState(rng);
+  if (role === 'repairrig') return rigState();
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4), phase: 1 };
   if (role === 'leech') return { cooldown: 0, shake: 0 }; // latched or not: its `latch` (see latch.js)

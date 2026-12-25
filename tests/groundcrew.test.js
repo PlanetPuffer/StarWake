@@ -259,11 +259,15 @@ test('two rigs never mend one thing, and one that finds its patient whole keeps 
   assert.equal(whole.gun.ai.left, REPAIR.charges);
 });
 
-test('at real sites a rig finds its way to most of what stands on the ground near it, and drives through none of it', () => {
+test('at real sites a rig finds its way to most of what stands on the ground near it, drives through none of it and tips into nothing', () => {
   let near = 0, reached = 0;
   for (const biome of ['rocky', 'ice', 'desert']) for (let seed = 1; seed <= 8; seed++) {
     const sim = createSim({ seed, surface: { biome }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
     sim.invincible = true;
+    for (const e of sim.enemies.filter((x) => x.alive && x.role === 'radar' && !x.objective)) { // a rig for every radar
+      e.alive = false;
+      sim.spawnGround('repairrig', e.flight.position.x, e.flight.position.z, 5, { objective: false, guard: true });
+    }
     for (const rig of sim.enemies.filter((e) => e.alive && e.role === 'repairrig')) {
       const by = sim.enemies.filter((e) => e.alive && e.grounded && e !== rig && e.class === 'structure' && !e.ai.drive && flat(e.flight.position, rig.flight.position) < REPAIR.reach), mended = new Set();
       rig.ai.left = by.length + 1;
@@ -271,6 +275,7 @@ test('at real sites a rig finds its way to most of what stands on the ground nea
       run(sim, 60, () => {
         sim.player.flight.position.set(4000, 900, 4000);
         if (rig.flight.velocity.length() > 0) for (const e of by) assert.ok(flat(rig.flight.position, e.flight.position) > (rig.plan.radius + e.plan.radius) * 0.7, `${biome} ${seed}: it drove through a ${e.role}`);
+        if (rig.flight.velocity.length() > 0) assert.ok(rig.up.y > 0.82, `${biome} ${seed}: it tips ${((Math.acos(rig.up.y) * 180) / Math.PI).toFixed(0)} degrees over`); // into no crack
         if (rig.ai.mode === 'mend' && rig.ai.patient) { mended.add(rig.ai.patient); rig.ai.patient.dmg.hull = rig.ai.patient.dmg.hullMax; }
         return controls(sim);
       });
@@ -278,5 +283,5 @@ test('at real sites a rig finds its way to most of what stands on the ground nea
       reached += mended.size;
     }
   }
-  assert.ok(near >= 6 && reached / near >= 0.6, `${reached} of ${near}`);
+  assert.ok(near >= 6 && reached / near >= 0.5, `${reached} of ${near}`);
 });

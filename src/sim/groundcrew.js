@@ -10,7 +10,7 @@ import { layPivot, preyOf } from './groundguns.js';
 import { gunPoint } from './pivots.js';
 
 /** How both drive: their most (units a second) and how fast they come up to it, how fast they turn (radians a second), and the least level ground (its normal's y) they cross. */
-export const DRIVE = Object.freeze({ speed: 22, gather: 30, turn: 1.9, level: 0.9 });
+export const DRIVE = Object.freeze({ speed: 22, gather: 30, turn: 1.9, level: 0.85 });
 /**
  * A rocket carrier drives to another stand, `move` off its last and within `roam` of the first, then sets: it settles, lifts its spine
  * and fans its side pods over `set` seconds, fires a rocket `every` so often, turning after its mark, and packs up over
@@ -27,7 +27,8 @@ export const REPAIR = Object.freeze({ reach: 200, under: 0.9, calm: 3, open: 1, 
 
 const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
 const SPARKS = 4;       // sprays of sparks a second from a rig's torches
-const STRIDE = 12;      // a way is looked at this often along it
+const STRIDE = 4;       // a way is looked at this often along it: no crack or bank it would tip into is narrower
+const LONG = 0.6;       // its nose and its tail stand on the ground this share of its radius from its middle
 const ROOM = 0.8;       // two that stand on the ground keep this share of their radii apart
 const OFF_GROUND = 4;   // one that stands this far over the ground is on a roof: nothing drives to it or from it
 const WAYS = [0, 45, -45, 90, -90].flatMap((aside) => [0, 0.9, -0.9, 1.8, -1.8, 2.7].map((round) => [round, aside])); // how a rig comes at its patient: from this far round it, by way of a point this far aside
@@ -53,13 +54,15 @@ function fits(sim, ship, x, z) {
   const y = terrain.surfaceAt(x, z), room = ship.plan.radius * ROOM;
   _near.length = 0;
   for (const s of sim.obstacleGrid.query(_at.set(x, y + room * 0.5, z), room, _near)) if (s.alive && s.pos.distanceTo(_at) < s.radius + room) return false;
-  return !terrain.liquidAt(x, z) && terrain.normalAt(x, z, _up).y >= DRIVE.level;
+  return !terrain.liquidAt(x, z) && level(terrain, x, z);
 }
-/** Whether `ship` can drive straight from (ax, az) to (bx, bz). */
+const level = (terrain, x, z) => terrain.normalAt(x, z, _up).y >= DRIVE.level;
+/** Whether `ship` can drive straight from (ax, az) to (bx, bz), and turn there. */
 function clearWay(sim, ship, ax, az, bx, bz) {
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / STRIDE);
   for (let i = n; i > 0; i--) if (!fits(sim, ship, ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
-  return true;
+  const long = ship.plan.radius * LONG;
+  return level(sim.terrain, bx + long, bz) && level(sim.terrain, bx - long, bz) && level(sim.terrain, bx, bz + long) && level(sim.terrain, bx, bz - long);
 }
 
 /**
@@ -97,7 +100,7 @@ export function stepDrive(ship, terrain, sink, dt) {
     }
   } else d.speed = 0;
   // Upright on the slope under it: the mean of the ground's normals under its nose and its tail.
-  const nx = -Math.sin(d.yaw), nz = -Math.cos(d.yaw), long = ship.plan.radius * 0.6;
+  const nx = -Math.sin(d.yaw), nz = -Math.cos(d.yaw), long = ship.plan.radius * LONG;
   terrain.normalAt(x + nx * long, z + nz * long, ship.up);
   ship.up.add(terrain.normalAt(x - nx * long, z - nz * long, _up)).normalize();
   _fwd.set(nx, 0, nz).addScaledVector(ship.up, -(nx * ship.up.x + nz * ship.up.z)).normalize();
@@ -178,7 +181,7 @@ export function rocketOf(ship, from, way) {
 // ---------- the repair rig ----------
 
 /** A repair rig's state: `open` how far it is open (0 shut to 1 at work), `patient` whom it mends or goes to, `left` its charges, `spent` how far it has fallen once they are gone, `looked` the ways it has looked at in vain. */
-export const rigState = (rng) => ({ mode: 'wait', timer: rng.range(0.5, 1.5), open: 0, patient: null, left: REPAIR.charges, spent: 0, looked: 0, home: null, drive: drives() });
+export const rigState = () => ({ mode: 'wait', timer: 1, open: 0, patient: null, left: REPAIR.charges, spent: 0, looked: 0, home: null, drive: drives() });
 
 const hurt = (e) => e.dmg.hull < e.dmg.hullMax * REPAIR.under;
 /** Whether a rig may mend `e`: a gun or a target of its side that stands still on its site's ground, is hurt, and has no other rig on it. */
