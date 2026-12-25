@@ -161,7 +161,7 @@ test("a plain enemy of a boss's role, no boss, loses its guards' tears and chang
 });
 
 test('a boss staged into a phase (a show, a test) is not sealed there', () => {
-  const { sim, boss } = stage('ringfort');
+  const { sim, boss } = stage('leviathan');
   boss.dmg.hull = 0.5 * boss.dmg.hullMax;
   sim.updateBossPhase();
   assert.equal(boss.phase, 2);

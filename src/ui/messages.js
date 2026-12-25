@@ -30,7 +30,7 @@ import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { SIDE_MARKS } from './sidemarks.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', stormfort: 'STORM FORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', stormfort: 'STORM FORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
@@ -40,7 +40,7 @@ export const BOSS_PHASE_NOTES = {
   carrier: { 2: 'ITS BAYS ARE OPEN', 3: 'ITS HULL IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
-  ringfort: { 2: 'RINGS ACCELERATING', 3: 'SOWING MINES' },
+  stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
   maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
@@ -104,6 +104,18 @@ const kit = (text, more) => ({ key: text, text, ...more });
 
 /** The first plate and the first platform your capital loses in a battle (see capitalguard.js), by role. */
 const GUARDS_LOST = Object.freeze({ shieldplate: 'OUR CAPITAL LOST A SHIELD PLATE', gunplatform: 'OUR CAPITAL LOST A GUN PLATFORM' });
+
+/** What a Storm Fort's doings mean, each said once a fight, as it first comes at you. */
+const STORM_FIRST = Object.freeze({
+  gas: 'LAYING GAS · LIGHTNING FOLLOWS IT',
+  speared: 'WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN',
+  wall: "RODS OUT AHEAD OF YOU · THAT'LL BE A WALL",
+  spin: "ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT",
+  coil: "COIL DOWN · ITS BUBBLE'S WEAKER",
+  inside: 'UNDER ITS BUBBLE · FULL DAMAGE IN HERE',
+});
+/** …and what of its is on a wingman. */
+const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 
 /** What a distress call says: as it comes, when its freighter jumps clear with its pay, and when it is lost. */
 export function distressText(ev) {
@@ -584,6 +596,9 @@ export function messageFor(ev, sim) {
     case 'rocketLane': return ev.mate ? onMate(ev, sim, 'ROCKETS') : null;
     case 'missile': return ev.mate ? onMate(ev, sim, 'TORPEDO') : null; // an Arsenal's; its missiles are told of by the klaxon
     case 'klaxon': return ev.mate && !ev.first ? onMate(ev, sim, 'MISSILES') : ev.first ? { news: news('plain', "DOORS OPENING · HIT THEM WHILE THEY'RE LOADED") } : null;
+    case 'storm':
+      if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
+      return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);

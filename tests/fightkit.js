@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
 import { BOSS_PHASES, mawOf, shipGap } from '../src/sim/boss.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { CORE_FLAK, HULL_FLAK, ROLE_STATS, SIDE_FLARES, leadTarget, pulseGlow } from '../src/sim/ai.js';
+import { HULL_FLAK, ROLE_STATS, SIDE_FLARES, leadTarget, pulseGlow } from '../src/sim/ai.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { BURST, sacOf } from '../src/sim/ovarch.js';
@@ -19,7 +19,7 @@ import { guardsNow } from '../src/sim/stages.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, ringfort: 4, stormfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -37,7 +37,7 @@ const FIRE_CONE = 0.998;        // …and fires with its nose this near its targ
 const FLARE_NEAR = 160;         // it throws flares at a missile homing on it this close
 const ACE_LOADOUT = Object.freeze({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
 const STORM_ROOM = 450;         // the ace, this near a Storm Fort's middle, breaks away from its hull
-const JINK = 1.5;               // the ace, as a ringfort's shell leaves, turns off its line and boosts this long
+const JINK = 1.5;               // the ace, as a dreadnought's barrels stop, turns off their line and boosts this long
 const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 const PREY = 350;               // the ace shoots an ovarch's running fins and eggs this close
 const AIMED = (3 * Math.PI) / 180; // …with its nose this near its lead on them
@@ -332,11 +332,10 @@ function aceOnStorm(sim, boss, mind) {
  * - the drifter circles at cruise as the strafer does but never steers back onto its ring, going wherever a pull
  *   takes it;
  * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
- *   the way it already leans) and boosts until the sweep ends; as a ringfort's shell leaves (its cannon's clock
- *   jumping back up), it turns square to its own motion and the line to the core, on the side of its last jink,
- *   and boosts for JINK, as a dreadnought's barrels stop the same way, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
- *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a ringfort's
- *   or a carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
+ *   the way it already leans) and boosts until the sweep ends; as a dreadnought's barrels stop, it turns square
+ *   to its own motion and the line to it, on the side of its last jink, and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
+ *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a
+ *   carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
  *   circles once none stands. Against an ovarch: from a burst's tell till the wall has met it or gone, it boosts
  *   straight out from the sac; as each lob leaves it turns square to the lob's line and its own motion
  *   and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its plane), boosting;
@@ -388,16 +387,6 @@ const PILOTS = {
           const square = p.velocity.clone().cross(boss.flight.position.clone().sub(p.position)).normalize();
           mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square; // the same side as its last
           mind.until = sim.time + HULL_FLAK.tell;
-        }
-        if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
-      }
-      if (boss.role === 'ringfort') {
-        const cannon = boss.ai.cannon, fired = cannon > (mind.cannon ?? Infinity) + CORE_FLAK.tell; // more than its hold could raise it
-        mind.cannon = cannon;
-        if (fired) {
-          const square = p.velocity.clone().cross(boss.flight.position.clone().sub(p.position)).normalize();
-          mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square; // the same side as its last
-          mind.until = sim.time + JINK;
         }
         if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
       }

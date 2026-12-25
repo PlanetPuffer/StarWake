@@ -810,3 +810,28 @@ test('your hit that kills a boss, whichever it is, is drawn though the boss is g
     frames(200); // its fall, its last light and its wreck
   }
 });
+
+test('a jump trap is drawn, its joints on a machine that is no planned ship, from the fall in to its gate and past it', async () => {
+  const { trapRun, trapSim } = await import('./snarekit.js');
+  for (const side of ['compact', 'hegemony']) {
+    const sim = trapSim(trapRun(8, side)), actors = createActors(sim, new THREE.Group()), { snare } = sim;
+    sim.invincible = true;
+    const frames = (n) => {
+      for (let i = 0; i < n; i++) {
+        step(sim, actors);
+        frame(actors, sim.time);
+      }
+    };
+    frames(30);
+    assert.equal(snare.parts.length, 3);
+    for (const joint of snare.parts) assert.ok(actors.meshOf(joint), 'a joint not drawn');
+    for (const joint of snare.parts) { // each shot off from the open air outside it
+      const out = joint.mount.normal.clone().applyQuaternion(snare.flight.quaternion);
+      sim.projectiles.spawn({ pos: joint.flight.position.clone().addScaledVector(out, joint.radius + 10), vel: out.multiplyScalar(-900), damage: 1e6, owner: 'player', life: 0.5, radius: 2 });
+      frames(30);
+      assert.ok(!joint.alive, 'a joint stood');
+    }
+    assert.ok(sim.gate, 'no gate');
+    frames(120);
+  }
+});

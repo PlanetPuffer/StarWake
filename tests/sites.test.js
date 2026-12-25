@@ -2,10 +2,11 @@
 // and guards round them, and (in the sim) the structures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRng } from '../src/core/rng.js';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { Vector3 } from 'three';
 import {
-  APPROACH_REACH, GUARD_FROM, LAYOUTS, PAD_RADIUS, STRUCTURES, TARGET_GAP, TARGET_GROW, groundRole, inApproach, layoutsOf, planSites, structureSpheres,
+  APPROACH_REACH, GUARD_FROM, LAYOUTS, PAD_RADIUS, STAND_INS, STRUCTURES, TARGET_GAP, TARGET_GROW, groundRole, inApproach, layoutsOf, planSites, standIn, structureSpheres,
 } from '../src/gen/sites.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { COMBO_WINDOW } from '../src/sim/world.js';
@@ -197,12 +198,40 @@ test('each layout has its shape: a ridge stands high, a canyon low, a spread out
   assert.deepEqual([...met].sort(), ['base', 'camp', 'canyon', 'islands', 'network', 'ridge', 'spread'].filter((k) => met.has(k) || k !== 'camp'));
 });
 
+/** The role a guard stands in for, or its own. */
+const plainRole = (role) => STAND_INS[role]?.for ?? role;
+
+test('a stand-in takes the place of its kin and changes nothing else about a site', () => {
+  for (const biome of ['ice', 'rocky', 'desert', 'ocean']) for (let seed = 1; seed <= 12; seed++) {
+    const t = raw(biome, seed), at = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
+    assert.deepEqual(at(9), at(9));
+    for (const s of at(9)) {
+      for (const role of Object.keys(STAND_INS)) assert.ok(s.guards.filter((g) => g.role === role).length <= 1, `${biome} seed ${seed}: two of ${role} at a site`);
+      assert.ok(s.targets.every((x) => !STAND_INS[x.role]), 'a stand-in is a required target');
+    }
+    for (const [role, s] of Object.entries(STAND_INS)) for (const site of at(s.from - 1)) assert.ok(!site.guards.some((g) => g.role === role), `a ${role} before sector ${s.from}`);
+  }
+  const counts = { popup: 0, flakbattery: 0 }, times = 3000;
+  for (let seed = 1; seed <= times; seed++) {
+    const guards = [{ role: 'battery', x: 1, z: 2 }, { role: 'flak', x: 3, z: 4 }, { role: 'flak', x: 5, z: 6 }], were = structuredClone(guards);
+    standIn(guards, 9, 'ice', createRng(seed));
+    assert.deepEqual(guards.map((g) => ({ ...g, role: plainRole(g.role) })), were);
+    for (const g of guards) if (g.role in counts) counts[g.role]++;
+  }
+  for (const [role, n] of Object.entries(counts)) assert.ok(Math.abs(n / times - STAND_INS[role].odds) < 0.03, `${n} of ${role} in ${times} sites`);
+});
+
+test('no stand-in on living ground', () => {
+  const t = raw('alien', 4);
+  for (let seed = 1; seed <= 10; seed++) for (const s of planSites(t, seed, { roles: ROLES[5], sector: 12, start: { x: 0, z: 0 } })) assert.ok(!s.guards.some((g) => STAND_INS[g.role]));
+});
+
 test('optional flak: none before sector 4, one a site from sector 4, two from sector 9', () => {
   for (const [biome, seed] of [['ice', 5], ['rocky', 2], ['desert', 3], ['alien', 4]]) {
     const t = raw(biome, seed);
     for (const [sector, each] of [[2, 0], [3, 0], [4, 1], [8, 1], [9, 2], [14, 2]]) {
       for (const s of planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } })) {
-        assert.equal(s.guards.filter((g) => g.role === groundRole(biome, 'flak')).length, each, `${biome} seed ${seed} sector ${sector} ${s.kind}`);
+        assert.equal(s.guards.filter((g) => plainRole(g.role) === groundRole(biome, 'flak')).length, each, `${biome} seed ${seed} sector ${sector} ${s.kind}`);
       }
     }
   }
@@ -214,14 +243,14 @@ test('sites stand guards only from their sectors, at most three a site, and ever
     for (const sector of [2, 3, 5, 7, 10]) {
       for (const s of planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } })) {
         assert.ok(s.guards.length <= 3, `seed ${seed} sector ${sector}: ${s.guards.length} guards`);
-        for (const g of s.guards) assert.ok(GUARD_FROM[g.role] <= sector, `a ${g.role} at sector ${sector}`);
+        for (const g of s.guards) assert.ok((GUARD_FROM[g.role] ?? STAND_INS[g.role].from) <= sector, `a ${g.role} at sector ${sector}`);
         if (sector === 2) assert.equal(s.guards.length, 0);
         if (sector === 3) assert.ok(s.guards.every((g) => g.role === 'battery'));
         if (sector === 7) for (const g of s.guards) seen.add(g.role);
       }
     }
   }
-  assert.deepEqual([...seen].sort(), ['battery', 'beamtower', 'flak', 'mortar', 'pointdef', 'radar']);
+  assert.deepEqual([...seen].sort(), ['battery', 'beamtower', 'flak', 'flakbattery', 'mortar', 'pointdef', 'popup', 'radar']);
 });
 
 test('guards never displace targets, pieces or flak', () => {
@@ -229,9 +258,10 @@ test('guards never displace targets, pieces or flak', () => {
     const t = raw(biome, seed);
     const at = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
     const early = at(4), late = at(7), flak = groundRole(biome, 'flak');
+    const spots = (s) => s.guards.filter((g) => plainRole(g.role) === flak).map(({ x, z }) => ({ x, z }));
     assert.deepEqual(late.map((s) => s.targets), early.map((s) => s.targets));
     assert.deepEqual(late.map((s) => s.pieces), early.map((s) => s.pieces));
-    assert.deepEqual(late.map((s) => s.guards.filter((g) => g.role === flak)), early.map((s) => s.guards.filter((g) => g.role === flak)));
+    assert.deepEqual(late.map(spots), early.map(spots));
   }
 });
 
@@ -285,7 +315,7 @@ test('in a run, every required target stands at its site and counts, and the opt
     }
     const guards = sim.sites.flatMap((s) => s.guards);
     assert.equal(optional.length, guards.length, where);
-    assert.equal(optional.filter((e) => e.role === 'flak').length, 6, `${where}: two optional flak a site from sector 9`);
+    assert.equal(optional.filter((e) => plainRole(e.role) === 'flak').length, 6, `${where}: two optional flak a site from sector 9`);
     for (const g of guards) assert.ok(optional.some((e) => e.role === g.role && flatDist(e.flight.position, g) < 1e-6), `${where}: no ${g.role} at its spot`);
   }
 });

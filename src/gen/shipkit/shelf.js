@@ -2,10 +2,7 @@
 // drew it best (docs/drawing.md "The parts shelf", which also lists those that live elsewhere). Mechanisms, not
 // weapons: what a boss fights with is its own. tests/shelf.test.js runs the drawing check on each through its travel,
 // and tests/tools/samedrawing.mjs says whether a change here moved anything on a model that uses it.
-import { block, solid } from './groundparts.js';
-
-/** A solid across x from `x0` to `x1`, its side view `line` of [z, y]. */
-export const slab = (k, line, x0, x1, o = {}) => solid(k, [x0, x1].map((x) => line.map(([z, y]) => [x, y, z])), { ends: ['body', 'body'], ...o });
+import { block, slab } from './groundparts.js';
 
 /**
  * A hydraulic ram from the pin `from` to what it drives: a cylinder `shell` long and `r` thick, its collar, and the

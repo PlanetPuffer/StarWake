@@ -44,9 +44,9 @@ export function warshipPart() {
   return pose;
 }
 
-/** Whether `ship` is drawn as a warship, and whether it is a part of one. */
+/** Whether `ship` is drawn as a warship, and whether it is a part of one (a jump trap's joints are on a machine with no plan). */
 export const isWarship = (ship) => Boolean(ship.plan.warship);
-export const onWarship = (ship) => Boolean(ship.mount?.host.plan.warship);
+export const onWarship = (ship) => Boolean(ship.mount?.host.plan?.warship);
 
 /** Set `state`, a gun fitting's, as `pivot` of the sim's part there stands: a great gun's rest is out of its side, and one under the hull is upside down. */
 export function aimed(fitting, { yaw, pitch }, state) {

@@ -9,9 +9,8 @@
 // then how often each thing happened, all a minute. `--rounds`: times over the six seeds.
 // `--ways` flies each way to win (tests/stormways.js) to its end with those loadouts of bosstimekit.js, once a round: seconds, or the
 // hull left on it after 400; when you would have fallen; and hull and shield, then hull, lost a minute. `--misses`: the share of attacks seen too late.
-import { Vector3 } from 'three';
 import { averaged } from '../fightkit.js';
-import { WAYS, flyStorm } from '../stormways.js';
+import { WAYS, flyStorm, fromAllSides } from '../stormways.js';
 
 const o = { pilots: 'ace,strafer', sectors: '5,8,12', rounds: '2', ways: '', misses: '0.34' };
 for (let i = 2; i < process.argv.length; i += 2) {
@@ -19,7 +18,7 @@ for (let i = 2; i < process.argv.length; i += 2) {
   if (!(name in o) || process.argv[i + 1] === undefined) throw new Error(`${process.argv[i]}: --pilots, --sectors, --rounds, --ways or --misses, and its value`);
   o[name] = process.argv[i + 1];
 }
-const UP = new Vector3(0, 1, 0), add = (sums, what, n) => { sums[what] = (sums[what] ?? 0) + n; };
+const add = (sums, what, n) => { sums[what] = (sums[what] ?? 0) + n; };
 
 /** What took what `player` lost in a step, from what the fort did in it. */
 function by({ boss, player }, events, storm, met) {
@@ -36,12 +35,11 @@ if (o.ways) for (const name of o.ways.split(',')) for (const sector of o.sectors
 }
 else for (const pilot of o.pilots.split(',')) for (const sector of o.sectors.split(',')) for (const phase of [1, 2, 3]) {
   const thrown = {}, took = {};
+  const start = fromAllSides();
   let fights = 0;
   const setup = (sim, boss) => {
     fights++;
-    boss.flight.quaternion.setFromAxisAngle(UP, fights * 1.9);
-    sim.player.flight.position.add(new Vector3(37 * fights - 120, 60 * Math.sin(fights * 2.1), 20 * fights));
-    boss.ai.wait = 1 + 0.35 * fights;
+    start(sim, boss);
     const drain = sim.drainEvents.bind(sim), d = sim.player.dmg;
     let had = d.hull + d.shield, struck = null;
     sim.drainEvents = () => {

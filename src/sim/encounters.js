@@ -12,8 +12,8 @@ export const ENCOUNTER_SECTIONS = Object.freeze([
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
-  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo'] },
-  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'] },
+  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo'] },
+  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
 ]);
 

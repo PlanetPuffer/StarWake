@@ -14,7 +14,7 @@ import { DT, arena, controls, openSpace, run } from './simkit.js';
 
 const owned = buy({ ...startingProgress(7), credits: 100000, side: 'bloom', standing: { bloom: { points: 60 } } }, { kind: 'ship', id: 'grafter' }).progress;
 const grafter = () => openSpace(arena({}, {}, 5, { ship: shipStats(owned, 'grafter') }));
-const GUNNED = ['carrier', 'dreadnought', 'ringfort', 'maelstrom'], CAPITALS = ['meridian', 'bastion'];
+const GUNNED = ['carrier', 'dreadnought', 'maelstrom'], CAPITALS = ['meridian', 'bastion'];
 
 /** A Grafter with boss `role`, or a capital of that design, carrying its parts: `{ sim, host }`, the player safe. */
 function facing(role) {

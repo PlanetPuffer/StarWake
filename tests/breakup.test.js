@@ -15,7 +15,7 @@ test('a wreck is big by its kind of ship (a missile frigate and up), capital for
   const ship = (role, extra = {}) => ({ role, plan: { role }, radius: ROLE_RADIUS[role][1], mount: null, ...extra });
   for (const role of ['dart', 'strafer', 'mattock', 'jelly', 'veilwing', 'barbshell']) assert.equal(wreckClass(ship(role), true), 'small', role);
   for (const role of ['frigate', 'gunboat', 'mimic', 'freighter', 'relay', 'tender']) assert.equal(wreckClass(ship(role), true), 'big', role);
-  for (const role of ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'ringfort', 'ironmaw', 'ovarch']) assert.equal(wreckClass(ship(role), true), 'capital', role);
+  for (const role of ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'ironmaw', 'ovarch']) assert.equal(wreckClass(ship(role), true), 'capital', role);
   assert.equal(wreckClass(ship('dreadnought'), false), 'small', 'a wreck on a surface leaves no hulk');
   assert.equal(wreckClass(ship('plate', { mount: {} }), true), 'small', "a boss's part breaks with it");
   assert.equal(wreckClass(ship('gunboat', { role: 'player' }), true), 'small');

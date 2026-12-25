@@ -32,8 +32,8 @@ test('every boss role has a weight, and nothing else does: a new boss must opt i
   assert.throws(() => bossPay('dart', 1), /no weight/);
 });
 
-test('the weights follow the bosses\' toughness: the order each joins the pool, the dreadnought above the carrier, the Arsenal between the leviathan and the ringfort', () => {
-  const ladder = ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'stormfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'];
+test('the weights follow the bosses\' toughness: the order each joins the pool, the dreadnought above the carrier, the Arsenal between the leviathan and the Storm Fort', () => {
+  const ladder = ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw'];
   assert.deepEqual([...BOSS_ROLES].sort((a, b) => BOSS_WEIGHT[a] - BOSS_WEIGHT[b]), ladder);
   assert.deepEqual([BOSS_WEIGHT.carrier, BOSS_WEIGHT.ironmaw], [0, 1], 'the weakest at the bottom of each band, the toughest at the top');
   const hp = (role) => bossStats(role, 1).hull + bossStats(role, 1).shield;

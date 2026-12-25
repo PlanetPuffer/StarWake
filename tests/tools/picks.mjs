@@ -26,7 +26,7 @@ const { shielded, behindDoor, settle } = await load('sim/capitalraid.js');
 const { inStorm } = await load('sim/hazards.js');
 const DT = 1 / 60, HIT = 0.9, BOLT = 0.6, RANGE = 462; // HIT_SCALE, BOLT_RADIUS, the stock pulse's speed × life
 const FORWARD = new Vector3(0, 0, -1), UP = new Vector3(0, 1, 0);
-const BOSSES = ['carrier', 'dreadnought', 'ringfort', 'leviathan', 'ovarch', 'ironmaw', 'maelstrom', 'prism'];
+const BOSSES = ['carrier', 'dreadnought', 'stormfort', 'leviathan', 'ovarch', 'ironmaw', 'maelstrom', 'prism'];
 const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien', 'city'];
 
 const rng = createRng(20261222).fork('views');

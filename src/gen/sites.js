@@ -29,12 +29,12 @@ const DRY = 3;                 // …with the pad at least this over any liquid
 export const TARGET_GROW = Object.freeze({ ground: 1.6, city: 2 });
 export const GROUND_SINK = 0.4; // a ground target's base sits this far into the ground, so a slope shows no gap under it
 /**
- * Its guards (flak guns, batteries, radars, mine mortars, beam towers, point defence: a site's or a district's) stand
- * this many times theirs, a little under the targets, so the targets stay the biggest things on the ground: the
- * biggest guard (a radar or a beam tower, 9.5) stays under the smallest required target (a flak gun, a battery, a
- * spitter or a convoy's truck or crawler, 7, grown by TARGET_GROW). They are placed as before (GUARD_RADIUS, and a
- * district's spacing): grown, they still stand clear of each other, the targets and the pieces. A convoy's gun rides
- * its vehicle as it is.
+ * Its guards (flak guns, pop-up guns, flak and missile batteries, radars, mine mortars, beam towers, point defence: a
+ * site's or a district's) stand this many times theirs, a little under the targets, so the targets stay the biggest
+ * things on the ground: the biggest guard (a radar, a beam tower or a flak battery, 9.5) stays under the smallest
+ * required target (a flak gun, a battery, a spitter or a convoy's truck or crawler, 7, grown by TARGET_GROW). They are
+ * placed as before (GUARD_RADIUS, and a district's spacing): grown, they still stand clear of each other, the targets
+ * and the pieces. A convoy's gun rides its vehicle as it is.
  */
 export const GUARD_GROW = Object.freeze({ ground: 1.15, city: 1.45 });
 const PER_SITE = 3;            // a site holds at most this many targets…
@@ -91,6 +91,25 @@ const LINE_CLEAR = 10;         // the props keep this far off a trench or a netw
 
 /** The sector each ground defense first stands guard at sites from. */
 export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar: 5, beamtower: 6, pointdef: 7 });
+/**
+ * The defences that stand in for another (docs/superpowers/specs/2026-12-25-new-ground-defences-design.md): from sector
+ * `from`, at `odds` of the sites with a guard of role `for`, one such guard is this in its place. Dealt in this order, so
+ * where two come up for one guard the first has it.
+ */
+export const STAND_INS = Object.freeze({
+  flakbattery: Object.freeze({ for: 'flak', from: 7, odds: 1 / 3 }),
+  popup: Object.freeze({ for: 'flak', from: 5, odds: 1 / 3 }),
+});
+/**
+ * One site's (or district's) `guards` (`[{ role }]`) with the stand-ins of `sector` in their places, at most one of each
+ * kind, from `r`, a stream of its own: how many guards there are, and where, does not change. None on living ground.
+ */
+export function standIn(guards, sector, biome, r) {
+  for (const [role, s] of Object.entries(STAND_INS)) {
+    const chosen = r.chance(s.odds), guard = guards.find((g) => g.role === s.for);
+    if (chosen && guard && sector >= s.from && !livingGround(biome)) guard.role = role;
+  }
+}
 /**
  * The creatures that stand on a biome's ground in a role's place, as targets and as guards, with that role's numbers
  * and behaviour: on an alien world a rooted spitter where a flak gun would stand, a hatching sac where a hive would.
@@ -171,7 +190,9 @@ export function planSites(terrain, seed, { roles, sector, start }) {
     const site = dealt[i % frames.length];
     if (site && site.length < PER_SITE) site.push(role);
   });
-  return frames.map((frame, i) => finish(ctx, frame, dealt[i], sector, createRng(seed).fork(`site ${i}`), createRng(seed).fork(`guards ${i}`)));
+  const sites = frames.map((frame, i) => finish(ctx, frame, dealt[i], sector, createRng(seed).fork(`site ${i}`), createRng(seed).fork(`guards ${i}`)));
+  sites.forEach((site, i) => standIn(site.guards, sector, terrain.plan.biome, createRng(seed).fork(`stand-ins ${i}`)));
+  return sites;
 }
 
 /** Up to `count` sites' frames from `r`, the biome's layouts in an order of its own turned on `turn`. */
