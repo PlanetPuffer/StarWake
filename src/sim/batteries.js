@@ -44,7 +44,7 @@ export const flankOf = (spec) => (spec.face[0] < 0 ? 0 : 1);
  * hurt now, not one to leave to your own hand (nor anything while you are one on one), and seen (`hidden(point)`: a storm).
  */
 export const mayFire = (sim, e, from, hidden) => e.alive && !e.friendly && e.latch?.host !== sim.player && !sim.parley.single && !yoursToAnswer(sim, e)
-  && hurtable(sim, e) && !closedBy(sim, e) && !sealed(sim, e) && facing(e, from) && !hidden(e.flight.position);
+  && hurtable(sim, e) && !closedBy(sim, e) && !sealed(e) && facing(e, from) && !hidden(e.flight.position);
 
 /** Whether world direction `to` (from a mount) lies inside mount `spec`'s arc on a ship turned `quaternion` (no `yaw`: all the way round). */
 export function inArc(spec, quaternion, to) {

@@ -141,7 +141,7 @@ function killBoss(role, s) {
       events.push(...run(sim, DT, hold(sim)));
     }
     assert.ok(boss.split, `${role}: it never shattered`);
-    for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss.split.shards.find((x) => x.alive));
+    for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss.split.bodies.find((x) => x.alive));
   }
   boss.dmg.hull = Math.min(boss.dmg.hull, 1); // its last point: no blow takes a boss past its phase marks (see staying.js)
   for (let tries = 0; tries < 30 && boss.alive; tries++) blow(boss);
