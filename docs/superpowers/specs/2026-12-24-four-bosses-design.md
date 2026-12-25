@@ -398,7 +398,7 @@ you, as a mirror must: the shot comes in off the Lancer, leaves off the same fac
 the one that turns its bow away from you, so its side and back open as it glows. If the angle at it between the Lancer and you is
 over 125°, it first steps aside (taking up to 2.2 s, not 0.8). With that cheek broken it uses the other.
 
-The range is tested only as it starts. The Lancer's thin clock holds meanwhile; a rejoin waits for it; the Lancer or Guard dying or
+The range is tested only as it starts. The Lancer lays no thin lance meanwhile (its clock runs on, so one may follow at once); a rejoin waits for it; the Lancer or Guard dying or
 being stunned cancels it.
 
 **As each dies.**

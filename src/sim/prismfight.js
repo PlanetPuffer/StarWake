@@ -302,7 +302,7 @@ const STEPS = {
     flash(ship, io, from);
   },
   lancer(ship, dt, io, phase) {
-    if (boosting(ship.mount.host)) return; // its clock holds till the boosted shot is away
+    if (boosting(ship.mount.host)) return void (ship.ai.next = Math.max(0, ship.ai.next - dt)); // none of its own beside that one: ready, it waits
     stepLance(ship, dt, io, THIN, phase.thin);
   },
   guard(ship, dt, io, phase) {
