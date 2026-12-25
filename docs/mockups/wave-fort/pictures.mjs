@@ -54,10 +54,10 @@ if (wanted('attacks')) await studioAt([1600, 900], async (shoot, save) => {
   const band = 6 * UNIT, BEARING = -0.2;
   const wall = await shoot(`
     const [fort] = w.stage([['split away']]), band = arg.band;
-    const y = (i) => fort[1] + arg.heights[i] * arg.unit, gap = y(2), z = fort[2] - 420, you = [fort[0] - 70, gap + 14, z - 230];
+    const y = (i) => fort[1] + arg.heights[i] * arg.unit, gap = y(2), z = fort[2] - 420, you = [fort[0] + 4, gap + 14, z - 230];
     w.stage([['split away'], ['your ship', { spot: you, yaw: Math.PI }]]);
     // Camera, ship and silent band in one line, so the ship is seen in the gap it is in.
-    w.camera([you[0] - 6, gap + 15, you[2] - 100], [fort[0], fort[1] + 4, fort[2]], 50);
+    w.camera([fort[0] - 30, gap + 15, you[2] - 100], [fort[0], fort[1] + 4, fort[2]], 50);
     arg.heights.forEach((h, i) => { if (i !== 2) w.front({ y0: y(i) - band * 0.46, y1: y(i) + band * 0.46, line: (s) => [fort[0] + (s - 0.5) * 360, z + 150 * (s - 0.5) ** 2] }); });
     w.waves();
     return w.take([['you, in the silent band', you, -52]]);`, { band, heights: HEIGHTS.split, unit: UNIT }, BEARING);
