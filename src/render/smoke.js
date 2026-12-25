@@ -120,7 +120,13 @@ function bombGeometry() {
 }
 
 const ease = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _one = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _one = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3(), _line = new THREE.Line3(), _on = new THREE.Vector3();
+
+/** Whether the shell of `dome` (its mesh) lies between `eye` and `pos`. */
+function inFront(dome, eye, pos) {
+  const r = dome.scale.x, near = _line.set(eye, pos).closestPointToPoint(dome.position, true, _on).distanceTo(dome.position) < r;
+  return near && Math.max(eye.distanceTo(dome.position), pos.distanceTo(dome.position)) > r; // (both under it: its walls are all round them)
+}
 
 /**
  * The smoke of the surface `sim` in `root`, its puffs and flashes `effects`'. Nothing of it is made before `ready()` (a
@@ -255,8 +261,8 @@ export function createSmokeView(sim, root, scene, effects) {
       _p.copy(c.pos).sub(eye);
       const off = _p.length();
       mesh.position.copy(eye).addScaledVector(_p, Math.max(CLEAR, off - SMOKE.radius) / Math.max(off, 1));
-      // A shield's dome is drawn over all that is see-through, but for smoke nearer than its shell: over puffs and clouds still.
-      if (domes) for (const d of domes.children) if (Math.abs(d.position.distanceTo(eye) - d.scale.x) > off - SMOKE.radius) d.renderOrder = -0.5;
+      // A shield's dome is drawn over all that is see-through, but for smoke its shell is not in front of: over puffs and clouds still.
+      if (domes) for (const d of domes.children) if (!inFront(d, eye, c.pos)) d.renderOrder = -0.5;
     });
     // The pooled lights (shots, sparks, trails) lie at the sector's middle for all three knows: while there is smoke they go over it.
     actors.renderOrder = any ? 1 : 0;

@@ -104,6 +104,11 @@ test("a shield's dome behind the smoke goes under it, and one in front of it ove
   s.camera.position.copy(c.pos);
   view.update(0, 1, s.camera, 'high');
   assert.ok(far.renderOrder < 0 && near.renderOrder < 0, 'from inside it');
+  far.position.copy(c.pos).z += 200; // the cloud and you both under it, you by its wall
+  far.scale.setScalar(250);
+  s.camera.position.copy(c.pos).z += 420;
+  view.update(0, 1, s.camera, 'high');
+  assert.ok(far.renderOrder < 0, 'under one dome with it');
   s.sim.smoke.clouds.length = 0;
   view.update(0, 1, s.camera, 'high');
   assert.ok(far.renderOrder > 0 && near.renderOrder > 0);
