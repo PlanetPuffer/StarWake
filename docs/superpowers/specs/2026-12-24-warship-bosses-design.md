@@ -202,7 +202,7 @@ The one new attack, and the heart of this ship. *(Ruling)*
 
 It starts one only at a ship it can see, on that side, as far off as any shot of yours can hit it from (3,300; see *The long guns*
 under Built). Lose it (a cloak, a storm, off its arc) before the barrels stop and it starts again; after that they fire where they
-were laid. A rock in the way stops the shells. The first comes 2 s after it arrives. The shells are 3 round and stray 0.4° (today's bolts 1°),
+were laid. A rock in the way stops the shells. The first comes 2 s after it arrives, and later far off, as every rest there is longer. The shells are 3 round and stray 0.4° (today's bolts 1°),
 so a ship that turned is missed by all of them.
 
 So a pilot who holds the line is hit, and one who changes course is not. The other answers: leave its arc (75° either side of straight
@@ -535,8 +535,8 @@ The guns fired only within 650, while a rail driver reaches 1,400 and more with 
 - *(My call)* **Past 650 a side's rest runs slower**, by 650 over your distance: twice as far, broadsides twice as far apart. It runs
   down step by step, so coming in close after a long-range broadside brings the close pace back at once. Up to 650 nothing changes:
   the warning, the lock, the gaps, the shells, the interval and the flak.
-- **A shell flies 0.5 s past where it was laid**, where that is longer than the 2 s any enemy's bolt lives. The flak already flew to
-  where it was laid. The longer flight is what makes them easier to dodge.
+- **Laid on you past 650, a shell flies 0.5 s past where it was laid**, where that is longer than the 2 s any enemy's bolt lives.
+  The flak already flew to where it was laid. The longer flight is what makes them easier to dodge.
 - **The warning carries.** `BROADSIDE` and the growl have no range (the growl plays at full from anywhere). The lamps are small at
   1,400 off, three warm points, but seen.
 - *(My call)* **How it sails is unchanged.** Against a pilot who keeps 1,000 or 1,400 off, a great gun bears 72% and 63% of the time,

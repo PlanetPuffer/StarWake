@@ -19,7 +19,7 @@ import { ON_AIM, gunPoint, reaches, turnPivot } from './pivots.js';
 
 export const NEAR_REACH = 650; // with you this close a side's broadsides rest their own time, and past it longer (twice as far, twice as long)…
 export const REACH = 3300;     // …and are fired at you this close, in at least one of its guns' arcs: no shot of yours hits the ship from farther (tests/broadside.test.js)
-export const SHELL_PAST = 0.5; // a great gun's shell flies on this long past where it was laid, where that is longer than any enemy's bolt lives
+const SHELL_PAST = 0.5; // laid on you past NEAR_REACH, a great gun's shell flies this long past where it was laid, if any enemy's bolt lives less
 export const WARN = 1.2;  // …this long after their lamps light…
 export const LOCK = 0.5;  // …their barrels still for the last this long of it…
 export const GAP = 0.3;   // …each gun this long after the one before it, bow to stern…
@@ -29,8 +29,8 @@ export const SHELL_GAP = 0.12; // …this long apart
 // clear, and the wider it bursts: from `near`'s blast and fuse, as the bow gun's alone would leave, to `far`'s (the
 // ringfort's core's), `over` seconds later. Its harm is that core's too.
 export const BROADSIDE_FLAK = Object.freeze({ damage: 11, near: Object.freeze({ blast: 16, fuse: 6 }), far: Object.freeze({ blast: 28, fuse: 10 }), over: 1.2 });
-const FIRST = 2;       // the first warning comes this long after it arrives
-const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this after they are back
+const FIRST = 2;       // a side's first rest: with you within NEAR_REACH, its first warning comes this long after it arrives
+const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this rest after they are back
 const LAST = 2.5;      // a broadside is over this long after its first shot, whatever held a gun up
 export const SALVO_FIRST = 3;  // its racks fire this long into the stage that brings them…
 export const RACK_TELL = 1;    // …their lids aglow over the last this long before…
@@ -68,6 +68,9 @@ export function takeShell(part, time) {
   const { near, far, over } = BROADSIDE_FLAK, late = Math.min(1, Math.max(0, (time - b.from + LOCK - (LOCK + (SHELLS - 1) * SHELL_GAP)) / over));
   return { life: ai.flies, blast: near.blast + (far.blast - near.blast) * late, fuse: near.fuse + (far.fuse - near.fuse) * late };
 }
+
+/** How long great gun `part`'s shell lives, any enemy bolt living `bolt`: longer only where it was laid on a player past NEAR_REACH. */
+export const shellLife = (part, bolt) => (broadsideOf(part).pos.distanceTo(part.mount.host.flight.position) > NEAR_REACH ? Math.max(bolt, part.ai.flies + SHELL_PAST) : bolt);
 
 /** Its state for its broadsides, its right side's (+X) and its left's. */
 export const createBroadsides = () => ({ right: createBroadside(), left: createBroadside() });

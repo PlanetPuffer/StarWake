@@ -362,17 +362,21 @@ test('they fire at a player as far off as that, its shells and its flak arriving
   for (const off of FAR) {
     const world = sideOn({ off }), { guns } = world;
     const ids = new Set(guns.map((g) => g.id)), shots = [];
-    let near = Infinity, mark = null;
+    let near = Infinity, mark = null, burst = null, hits = 0;
     for (let i = 0; i < Math.round((FIRST * (off / NEAR_REACH) + WARN + GAP * guns.length + off / boltSpeed + 0.5) / DT); i++) {
       for (const e of world.step()) {
         if ((e.type === 'shot' || e.type === 'flakMark') && ids.has(e.id)) shots.push(e);
         if (e.type === 'flakMark') mark = e.pos;
+        if (e.type === 'burst' && e.kind === 'flak') burst = e.pos;
+        if (e.type === 'playerHit') hits++;
       }
       world.sim.projectiles.forEachActive((b) => { if (ids.has(b.source)) near = Math.min(near, b.pos.distanceTo(world.home)); });
     }
     assert.equal(shots.length, SHELLS * guns.length, `${off} off`);
     assert.ok(mark.distanceTo(world.home) < 40, `${off} off: the flak is laid on you, ${mark.distanceTo(world.home).toFixed(0)} from you`);
     assert.ok(near < 45, `${off} off: the nearest shell came ${near.toFixed(0)} from you`);
+    assert.ok(burst && burst.distanceTo(world.home) < 40, `${off} off: the flak never burst by you`);
+    if (off <= 1400) assert.ok(hits > 0, `${off} off: sitting still cost you nothing`);
     const hidden = sideOn({ off, loadout: { modules: [{ id: 'cloak', level: 1 }] } }), cloak = hidden.sim.player.modules.find((m) => m.id === 'cloak');
     let fired = 0;
     for (let i = 0; i < Math.round(20 / DT); i++) {
@@ -427,13 +431,31 @@ test('from far off too, a turn or a boost made as the barrels stop is out of the
 });
 
 test('a rock between you stops its shells from far off too', () => {
-  const world = sideOn({ off: 1400 }), { sim, home } = world, rock = sim.asteroids[0];
-  rock.pos.copy(home).x -= 60;
-  rock.radius = 45;
-  rock.alive = true;
-  sim.obstacleGrid.clear();
-  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
-  let hits = 0;
-  for (let i = 0; i < Math.round(12 / DT); i++) hits += world.step().filter((e) => e.type === 'playerHit').length;
-  assert.equal(hits, 0);
+  const hitsWith = (rocked) => {
+    const world = sideOn({ off: 1400 }), { sim, home } = world, rock = sim.asteroids[0];
+    if (rocked) {
+      rock.pos.copy(home).x -= 60;
+      rock.radius = 45;
+      rock.alive = true;
+      sim.obstacleGrid.clear();
+      sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+    }
+    let hits = 0;
+    for (let i = 0; i < Math.round(12 / DT); i++) hits += world.step().filter((e) => e.type === 'playerHit').length;
+    return hits;
+  };
+  assert.ok(hitsWith(false) > 0);
+  assert.equal(hitsWith(true), 0);
+});
+
+test('with you within NEAR_REACH as they were laid, its shells live no longer than any bolt, however fast you run', () => {
+  const world = sideOn({ off: 600 }), { sim, guns } = world, ids = new Set(guns.map((g) => g.id)), away = new Vector3(260, 0, 0);
+  sim.player.flight.position.x -= 260 * (FIRST + WARN - LOCK - 0.1); // still within it as its barrels stop, and laid far past it
+  let longest = 0;
+  for (let i = 0; i < Math.round((FIRST + WARN + GAP * guns.length + 1) / DT); i++) {
+    world.step(away);
+    sim.projectiles.forEachActive((b) => { if (ids.has(b.source)) longest = Math.max(longest, b.life); });
+  }
+  assert.ok(longest > 0, 'it fired');
+  assert.ok(longest <= 2, `a shell lives ${longest.toFixed(2)} s`);
 });
