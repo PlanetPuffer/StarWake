@@ -2199,7 +2199,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Landmarks (landmarks)
 
-- A city and an alien world still have one landmark each: the rest of the spec's table is still to build.
 - The digging wheel reaches 244 from its middle, so it crowds the ruins a little: 39 rocky surfaces of 42 that should have ruins have them
   from sector 6, where 40 had (see PR B of the overlays above for the root fix).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.

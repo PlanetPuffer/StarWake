@@ -155,9 +155,9 @@ test('its formations are towering stalks and polyp beds, never rock', () => {
   assert.deepEqual([...small].sort(), ['blister', 'frond', 'tendril']);
 });
 
-test('its landmark is a wreck half swallowed: a mound over its bow and tendrils over its hull, rooted in the ground', () => {
+test('its swallowed wreck: a mound over its bow and tendrils over its hull, rooted in the ground', () => {
   for (const seed of [1, 2, 3, 4]) {
-    const t = createTerrain(planSurface(seed, 'alien')), l = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites: [] });
+    const t = createTerrain(planSurface(seed, 'alien')), l = planLandmark(t, seed, { start: { x: 0, z: 0 }, sites: [], kinds: ['swallowed'] });
     assert.equal(l.kind, 'swallowed');
     assert.ok(l.wreck.pieces.length >= 1, `seed ${seed}`);
     assert.equal(l.orbs.length, 1, `seed ${seed}: the mound`);

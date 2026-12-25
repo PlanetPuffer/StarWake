@@ -1,5 +1,5 @@
 // The battle band with repairs bought too (the fleet war design, §9.1): both orders a battle takes and three repairs to
-// your capital, nobody flying, wins no battle by itself. The ships alone are in battleorders.test.js.
+// your capital, nobody flying, wins no battle by itself. The ships alone are in orderskit.js's tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS_MOST } from '../src/sim/capitalstate.js';

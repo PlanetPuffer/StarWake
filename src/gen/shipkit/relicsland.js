@@ -1,11 +1,11 @@
 // The rocky, the ice and the lava planet's landmarks, drawn into a kit as relics.js draws the desert's and the ocean's.
 // gen/relicsland.js says where each stands and what it is solid with: whatever is drawn here has its solid there.
+import { onRing } from '../relickit.js';
 import { DAM, DIGGER, DISH, DRILL, HATCHES, HULL, POSTS, TORN_WALL, TOWERS, WALL_WIDE, bowlAt, mastOf, radiusOf, towerAt, webOf } from '../relicsland.js';
 
 const TAU = Math.PI * 2;
 const SNOW = 'bar'; // the one paint that shows no panels: a relic has no kill bars, and render/relics.js gives it the snow's white
 const each = (n, f) => { for (let i = 0; i < n; i++) f(i); };
-const onRing = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
 const PLAIN = { cut: 0, section: [[0, 1], [1, 1], [1, -1], [0, -1]] }; // a box with nothing cut from it, for what there are many of
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
