@@ -104,6 +104,14 @@ test('a boss’s part flying free, or a split boss’s shard, is a dot in the bo
   assert.deepEqual(blips(field({ boss, enemies: [free] })).map((b) => [b.shape, b.color]), [['dot', 0xffe6a0]]);
 });
 
+test('a Swarm is a diamond at the middle of its drones, its command drones dark or lit', () => {
+  const boss = ship(0, 0, -300, { palette: { glow: 0xffe6a0 } }), dark = ship(50, 0, -300, { hidden: true, palette: { glow: 0xffe6a0 }, mount: { host: boss, free: true } });
+  boss.split = { bodies: [dark] };
+  assert.deepEqual(blips({ ...field({ boss, enemies: [dark] }), swarm: { boss } }).map((b) => b.shape), ['diamond']);
+  dark.hidden = false;
+  assert.deepEqual(blips({ ...field({ boss, enemies: [dark] }), swarm: { boss } }).map((b) => b.shape), ['diamond', 'dot']);
+});
+
 test('a boss’s parts, the dead and the hidden stay off; a scan shows the hidden, hollow', () => {
   const host = ship(0, 0, -300);
   const enemies = [host, ship(5, 0, -300, { mount: {} }), ship(50, 0, 0, { alive: false }), ship(60, 0, 0, { hidden: true })];

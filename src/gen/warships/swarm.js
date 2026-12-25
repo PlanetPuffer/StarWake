@@ -1,5 +1,5 @@
 // The Swarm's machines (docs/superpowers/specs/2026-12-24-swarm-design.md): the drone, the command drone and the ship that
-// brings them. Drawn into the ship kit, nose -z, up +y; the drone and the command drone by themselves (render/swarmships.js),
+// brings them. Drawn into the ship kit, nose -z, up +y; the drone and the command drone by themselves (render/swarmlook.js),
 // the launch ship as a warship's design (render/warship.js). The sim reads the launch ship's cells and cradles from here, so
 // a drone leaves the very cell it is drawn in.
 import { armour, clutter, face, hash, windows } from './fittings.js';
@@ -19,7 +19,7 @@ export const COMMAND_POD = Object.freeze({ x: 4.5, y: 3.5, z: 3.7, r: 0.92 });
 
 /**
  * A drone: a long gun through a small armoured body, and four engines held out on a cross of girders. Its gun is lit in
- * three slits down each side and round its muzzle, so the light is seen from wherever it points. (About 840 triangles.)
+ * three slits down each side and round its muzzle, so the light is seen from wherever it points. (About 1,000 triangles.)
  */
 export function drawDrone(k) {
   k.tag(1, () => { // its gun, one of the pieces it breaks into (DRONE_PIECES)
@@ -198,7 +198,7 @@ function* drawLauncher(k, rig) {
 
 const freeze = (o) => { Object.values(o).forEach((v) => v && typeof v === 'object' && freeze(v)); return Object.freeze(o); };
 /** The steel, the one band of paint and the lights of all three: ochre for nobody's, and each side's own over it. */
-const PAINT = { body: 0xa9b1bb, accent: 0x9c7a28, patch: 0x858e9a, dark: 0x4a525e, metal: 0x9aa3ae, glass: 0x0a1118, soot: 0x0c0d10, fire: 0xd8ecff, lamp: 0xff8a30, flesh: 0x888888, vein: 0xf4f8ff };
+const PAINT = { body: 0xa9b1bb, accent: 0x9c7a28, patch: 0x858e9a, dark: 0x4a525e, metal: 0x9aa3ae, glass: 0x0a1118, soot: 0x0c0d10, fire: 0xd8ecff, lamp: 0xff8a30, flesh: 0x888888, vein: 0xf4f8ff, mark: 0xffffff, bar: 0xffffff, heat: 0x333333 };
 export const SWARM_PAINTS = freeze({ compact: { accent: 0x2f6db5, fire: 0x9fd8ff }, hegemony: { accent: 0x94683a, fire: 0xffcf96 } });
 export const SWARM_PAINT = freeze(PAINT);
 
@@ -210,4 +210,3 @@ export const LAUNCH_SHIP = freeze({
   draw: drawLauncher,
   look: { paints: { ...PAINT, lamp: 0xdcecff, vein: 0xffe2b0 }, fill: 0.4, window: 0.7, lamp: 1.2, worn: 1, flame: { color: 0xd8ecff, long: 34, radius: 150, burn: 0.5 } },
 });
-export const LAUNCH_MIDDLE = MIDDLE * LAUNCH_UNIT, LAUNCH_HALF = 201;

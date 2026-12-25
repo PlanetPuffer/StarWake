@@ -356,6 +356,9 @@ export const riding = (e) => Boolean(e.mount) && !e.mount.free;
  */
 export const bodily = (boss) => !boss.split;
 
+/** Whether `sim`'s boss is a Swarm: marked at the middle of its drones (its place), as its command drones are mostly dark. */
+export const swarming = (sim) => Boolean(sim.boss?.alive && sim.swarm?.boss === sim.boss);
+
 /** The most parts a boss flies free at once: the Ironmaw's three sockets (see the world's launchPart). */
 export const MOST_FREE_PARTS = 3;
 

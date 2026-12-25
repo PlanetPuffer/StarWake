@@ -30,7 +30,7 @@ import { MAX_RELAYS } from '../gen/sites.js';
 import { MAX_DISTRICTS } from '../gen/districts.js';
 import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { fullName } from '../sim/pilots.js';
-import { BOSS_PHASES, MOST_FREE_PARTS, riding, shipHit } from '../sim/boss.js';
+import { BOSS_PHASES, MOST_FREE_PARTS, riding, shipHit, swarming } from '../sim/boss.js';
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { boresight, projectToScreen } from './aim.js';
 import { createOvarchMarks } from './ovarchmarks.js';
@@ -1957,8 +1957,10 @@ export function createHud(root) {
       radar.place(radarPlace(sim, me, place));
       radar.update(blips, radarBlips(sim, me, incoming, blips), sidesPresent(sim), p.side, links, radarLinks(sim, me, links));
       const scanning = sim.scan > 0 && p.alive, warned = sim.aid?.warned?.ship ?? null;
+      const { enemies } = sim, arrowed = enemies.length + (swarming(sim) ? 1 : 0); // a Swarm's middle too, no ship of its own
       let shown = 0, scanned = 0;
-      for (const e of sim.enemies) {
+      for (let i = 0; i < arrowed; i++) {
+        const e = enemies[i] ?? sim.boss;
         const scan = scanning ? scanMark(e) : null;
         if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks
         const arrow = arrows[shown++];
