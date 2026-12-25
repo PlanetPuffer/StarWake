@@ -554,3 +554,23 @@ pilot who holds still / flies straight). One who turns or boosts as the barrels 
 
 Far off less than a full row lands, as the shells stray 0.4°.
 
+
+## PR 2: the Carrier's hull
+
+The approved drawing as a warship (`src/gen/warships/carrier.js`), 420 long in three forms, with today's fight on it until
+PR 3. What is drawn, hit, aimed and fired comes from the same places.
+
+- **Forms** (by sector 1, 4, 8): 4, 6 and 8 deck guns; 2, 4 and 4 bays; four flak guns of the hull's own always. The deck
+  guns are a new part, `deckgun`; the old carrier's four turrets are gone. A bay opens as it winds up to launch.
+- **It guards by stage** as PR 1 set out: at 65% the deck guns left are torn away with the fore deck and catapults, and the
+  bays are stage 2's.
+- **It arrives** 750 to 1,000 off, with 230 clear round it, and flies level: a course 500 round you, climbing only as fast as
+  its nose can level again. Its last stand holds 600 off (was 640 in this build's first try: its flak fell silent).
+- **It breaks in three** as it dies, at the two cuts.
+- **Numbers** (`BOSS_FORMS.carrier`): hull, `knee`, free share and part hulls by form, tuned to section 10's limits, which
+  `tests/bosstime.test.js` now holds for it too.
+- **Cost:** up to 86,200 triangles (the limit, 57,000 over the old ship's 30,600); a frame 0.5 ms more than today's on High
+  in the broadside view (6.1 against 5.6 ms), under section 11's 3.
+- *(My call)* The harness's pilots ring it 500 off (was nearer): at its length the old ring ran along its own hull.
+- **Waiting on the Arsenal's turning law** (PR 471): it steers with the old helm, tuned to stay level. It moves to the new
+  one when that is on main.
