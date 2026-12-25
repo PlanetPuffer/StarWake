@@ -135,14 +135,16 @@ export function twinGun(k, rig, name, at, r, up = 1) {
   }, up);
 }
 
+const ROUND = 11; // a missile's sides: there are 56 of them, and most of a warship's triangles are theirs
+
 /** A missile standing at [a, b] of face `f` from `c0`, `h` tall: a pale body, dark bands, a long nose with a dark tip above a coloured collar. */
 function missile(k, f, a, b, c0, h, r) {
   const p = (t) => f.at(a, b, c0 + h * t);
-  k.rod(p(0), p(0.56), r, { seg: 12, paint: 'flesh' });
-  for (const t of [0.12, 0.42]) k.rod(p(t), p(t + 0.06), r * 1.07, { seg: 12, paint: 'dark' });
-  k.rod(p(0.56), p(0.62), r, { seg: 12, paint: 'accent' });
-  k.rod(p(0.62), p(0.82), r, { r1: r * 0.72, seg: 12, paint: 'flesh' });
-  k.rod(p(0.82), p(1), r * 0.72, { r1: r * 0.08, seg: 12, paint: 'dark' });
+  k.rod(p(0), p(0.56), r, { seg: ROUND, paint: 'flesh' });
+  for (const t of [0.12, 0.42]) k.rod(p(t), p(t + 0.06), r * 1.07, { seg: ROUND, paint: 'dark' });
+  k.rod(p(0.56), p(0.62), r, { seg: ROUND, paint: 'accent' });
+  k.rod(p(0.62), p(0.82), r, { r1: r * 0.72, seg: ROUND, paint: 'flesh' });
+  k.rod(p(0.82), p(1), r * 0.72, { r1: r * 0.08, seg: ROUND, paint: 'dark' });
 }
 
 /** How a bank of launch doors is laid out (see bank): the walls between its cells, how wide and high each is, and `cells`, each its near corner along the face and up it, in the order their missiles go. */

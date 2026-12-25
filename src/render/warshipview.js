@@ -11,7 +11,7 @@ import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
-import { doorPose } from '../sim/launchdoors.js';
+import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
@@ -91,6 +91,7 @@ export function createWarshipViews(group) {
     if (part.pivots.length) {
       aimed(fitting, part.pivots[0], state);
       state.kick = recoil(time - part.pivots[0].fired);
+      if (host.ai.doors) state.heat = part.ai.bears ? gunsGlow(host.ai.doors) : 0; // its muzzles before they fire together
     }
     if (fitting.kind === 'gun') state.heat = gunWarning(part, time);
     else if (fitting.kind === 'rack') {

@@ -365,8 +365,29 @@ Rulings:
 - Its guns bear 6° under their own decks, so one level with it is not out of all of them (but for a sliver close before its bow); each fires only
   from a barrel whose shot clears the ship's own hull. A cone of 0 or more, every other turret, is as it was.
 - With the frames gone, the deck guns' burst is 1.5 s, not 2: the reload hatch's next klaxon ends it, every time.
-- **Nothing on it bears on you astern and above** (within 45° of its stern; level with it, within 15°): the bridge stands before the one gun on its deck. Left as the
-  approved shape has it. It turns its side to you, so you are there only by keeping up with it.
+- Astern and above was out of every gun's reach: the bridge stands before the one gun on its deck. PR 4 closed it.
 - The Found line of a rare boss reads `The boss of a few of the sectors from N`; the usual ones, `some of the sectors`.
   The Arsenal has no page in the guide until it can be met.
 - A ship breaking in two parts as fast as the ends of one that breaks in three.
+
+## PR 4: its doors fight
+
+Its doors open and fire (`src/sim/arsenalfight.js`, stepping the rules of `launchdoors.js`): the klaxon, the ripple out
+of a frame, two frames under 60%, the jam under 30%, the reload hatch, the cap of 24, a frame blown with its tear, the
+bracket falling back to the hull, ribbon trails, and three edge arrows for its missiles. Still at weight 0: `Tab` + `M`.
+Waves come every 5.1 s; a ship sitting still 420 off is hit by all 24, one boosting across by none.
+
+**A fifth twin turret**, on a barbette behind the bridge, facing astern (the owner: "ensure the turrets cover"). With the
+others now dipping 14.5° below their decks, and these its own guns reaching 30° down (the Dreadnought's are as they were),
+no direction from 200 to 450 off is out of every gun's reach, which a test holds. The bridge's solid was trimmed so the
+new gun's muzzle stands clear of it. A missile's sides went from 12 to 11 to stay under 38,000 triangles.
+
+Rulings:
+- A missile shot down sets off the rest of its salvo within 9 (the spec's chain), for your bolts as for anything else
+  that shoots it.
+- Your own homing missile on a frame that shuts flies on and strikes the lid: a hit on the armoured hull.
+- A frame shut under your bracket drops it to the hull, where it stays while you still point at that frame.
+- The klaxon, the launches and the jam have no sounds or comms yet (PR 6).
+- Its ribbons are their own draw, so its missiles take no smoke from the explosions' pool.
+- High, 1728x1000 at 2x (`npm run gpuframe`, scenes `arsenal`, `arsenalquiet`): 5.1 ms with 24 missiles out, 5.3 without,
+  against the budget of 12.

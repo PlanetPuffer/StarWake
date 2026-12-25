@@ -1605,8 +1605,13 @@ const BESIDE = ({ from, off = 460, until = 'true', more = 0.5, first = '', quiet
   }
   return 'FAIL: never came to it';
 })()`;
-/** For BESIDE's `first`: the arsenal's doors held up, some of their missiles away, as a launch leaves them (sim/launchdoors.js). */
-const DOORS_UP = 'for (const [i, b] of [...ai.doors.frames, ai.doors.reload].entries()) { b.age = 2; b.rounds = b.full - (i % 4); }';
+/** For BESIDE's `until`: as many of an Arsenal's missiles in the air. */
+const WAVE = (n) => `sim.ordnance.homingOn(sim.player, []).length >= ${n}`;
+/** For BESIDE's `first`: every frame on its right hangs fire with its missiles in it, and the middle one is shot away. */
+const ARSENAL_BLOW = `boss.dmg.shield = 0;
+  const e = boss.parts.find((p) => p.alive && p.mount.door === 1), out = e.mount.normal.clone().applyQuaternion(boss.flight.quaternion);
+  Object.assign(ai.doors.frames[1], { age: 1, rounds: 8 });
+  sim.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(out, 30), vel: out.multiplyScalar(-900), damage: 2000, owner: 'player', life: 1, radius: 0.6 })`;
 /** For BESIDE's `first`: the two foremost frames on its right shot away, and its hull at two fifths. */
 const ARSENAL_HURT = `boss.dmg.shield = 0; boss.dmg.hull = 0.4 * boss.dmg.hullMax;
   for (const e of boss.parts.filter((p) => p.role === 'frame' && p.mount.offset.x > 0).slice(0, 2)) {
@@ -4805,7 +4810,7 @@ export const SCENARIOS = {
     ],
   },
   arsenal: {
-    describe: 'the arsenal beside a carrier for size, from its side, its bow and over its stern, its turrets firing, its launch doors up (posed: nothing in the fight opens them yet), hurt, and the way it breaks in two',
+    describe: 'the arsenal beside a carrier for size, from its side, its bow and over its stern, its turrets firing, a wave out of its launch doors, a full frame blown, hurt, and the way it breaks in two',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector),
       { call: JUMP(sector, JSON.stringify({ boss: 'arsenal', planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES.red }), `starwake.run.boss === 'arsenal'`) },
@@ -4815,7 +4820,9 @@ export const SCENARIOS = {
       { call: BESIDE({ from: [0, 0.06, -1], off: 330, quiet: true }) }, { shot: 'front' },
       { call: BESIDE({ from: [-0.6, 0.6, 0.9], quiet: true }) }, { shot: 'stern' },
       { call: BESIDE({ from: [0.8, -0.3, -0.5], off: 330, until: 'sim.projectiles.activeCount > 1', more: 0.8 }) }, { shot: 'turrets' },
-      { call: BESIDE({ from: [1, 0.2, -0.35], off: 330, quiet: true, first: DOORS_UP }) }, { shot: 'doors' },
+      { call: BESIDE({ from: [1, 0.2, -0.35], off: 330, until: WAVE(5), more: 0.5 }) }, { shot: 'wave' },
+      { call: BESIDE({ from: [1, 0.3, 0.2], off: 420, until: WAVE(8), more: 1.6 }) }, { shot: 'trails' },
+      { call: BESIDE({ from: [1, 0.2, -0.1], off: 250, first: ARSENAL_BLOW, more: 0.8 }) }, { shot: 'blown' },
       { call: BESIDE({ from: [1, 0.25, -0.5], off: 330, quiet: true, first: ARSENAL_HURT, more: 7 }) }, { shot: 'hurt' },
       { call: BESIDE({ from: [1, 0.25, -0.2], first: `boss.dmg.staying.seal = 0; ${TO_MARK(0)}`, until: '!boss.alive', more: 1.7 }) }, { shot: 'dying' },
       { call: BESIDE({ from: [1, 0.25, -0.2], more: 6 }) }, { shot: 'broken' },
