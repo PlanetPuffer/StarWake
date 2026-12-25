@@ -43,7 +43,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   first; then its two hangar bays open, launch fighters and armour it in their
   turn) or the
   **dreadnought** (its great guns fire a whole side at once: turn as their
-  barrels stop; armour slabs guard it first, then the missile racks on its
+  barrels stop, and turn hard, for the last shell of each broadside is flak that
+  bursts beside what it passes; armour slabs guard it first, then the missile racks on its
   spine; last, its bow falls away and it sweeps a beam across you, so get behind
   a rock or out of the beam's plane), from sector 3 the **leviathan** too, from sector 4 the
   **ringfort** (kill its three shield pylons to strip its armour, then fly
