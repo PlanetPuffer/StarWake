@@ -34,10 +34,9 @@ import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
 import { planRuins } from '../gen/ruins.js';
 import { gravityAt } from './gravity.js';
-import { bentLead, createWell, placeWell, pullOfWells, stepWell, wellDrag } from './wells.js';
-import { createZone, placeZone, zonesDps } from './zones.js';
-import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
-import { stepCollapse } from './collapse.js';
+import { createWell, placeWell, pullOfWells, wellDrag } from './wells.js';
+import { createDebris, dropHold, fling, holdDebris, inBall, stepDebris } from './debris.js';
+import { clampTakes, stepMaelstrom } from './maelstromfight.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
@@ -189,7 +188,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -652,7 +651,6 @@ const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and wher
 const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
 const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
 const _flung = [];   // …and the flung debris
-const _dragged = [], _crumbled = []; // what a collapse drags in this step, and what crumbles (see stepCollapses)
 const _flingAim = new Vector3();
 
 const lookRotation = (from, to, out) => out.setFromRotationMatrix(_m.lookAt(from, to, UP));
@@ -686,7 +684,6 @@ const AXIS_X = new Vector3(1, 0, 0);
 const _u = new Vector3();
 const _t = new Vector3();
 const _mateAim = new Vector3();
-const _bend = new Vector3();
 
 /** A unit direction drawn uniformly from the cone of `degrees` half-angle around `dir`. `out` may be `dir`. */
 export function spreadDirection(dir, degrees, rng, out) {
@@ -839,6 +836,7 @@ export function createSim({
   let falling = null; // the warship falling apart, and its fall (see fallApart)
   const fittings = []; // the dead ship's guns and crates (see wreckinside.js), met as derelict satellites are
   const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
+  const maelstromRng = createRng(seed).fork('maelstrom'); // a maelstrom's volleys, the same way
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
   // one is not, striking what it reaches instead (see stepDebrisField).
   const debris = createDebris(MAX_DEBRIS);
@@ -848,7 +846,7 @@ export function createSim({
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
     for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks, ...underWay, ...fittings]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
-    for (const p of debris.pieces) if (p.alive && p.mode !== 'flung') obstacleGrid.insert(p, p.pos, p.radius);
+    for (const p of debris.pieces) if (p.alive && p.mode !== 'flung' && !inBall(p)) obstacleGrid.insert(p, p.pos, p.radius);
   };
   rebuildObstacleGrid();
   let gridMoved = false; // something in the grid moved this step: it is rebuilt once, before the shots move (see step)
@@ -909,7 +907,6 @@ export function createSim({
       caller: false, // a surface's guard that calls reinforcements (the radar) as its plan stands it: hit past its look, a beacon and a HUD marker on it (see spawnGround)
       breach: createBreach(), // a penetration missile's mark (see breach.js); the player's stays unbreached
       well: null, // a gravity well it carries (see wells.js), from its role's stats or set on it
-      zone: null, // a danger zone it carries (see zones.js), likewise
       side, // the side it is on (see sides.js): yours (YOURS) for you, your wing and the freighter; null unaligned
       // On your side (see sides.js hostile): you, your wing, the freighter, and an NPC built on your side and not fenced
       // (a fleet battle's ships of your capital, the Bloom's free creatures for a Bloom pilot; never for an unaligned
@@ -1158,7 +1155,6 @@ export function createSim({
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
     spores: createCloud(MAX_SPORES), // your spore pods' clouds (see stepSpores)
     wells: [], // the gravity wells pulling this step (see stepWells and wells.js)…
-    zones: [], // …the danger zones hurting (see zones.js)…
     wellOf: new Map(), // …and each well's carrier by its id and its parts' ids
     debris, // every host's orbiting and flung debris (see debris.js and stepDebrisField)
     flares: createFlares(MAX_FLARES), // the flares module's burning flares
@@ -4342,7 +4338,6 @@ export function createSim({
     enemy.draws = draws === rng ? null : draws; // its own stream for its flight's and its shots' draws (see ai.js drawsOf), or the sim's
     enemy.hidden = stats.disguised === true || stats.veiled === true; // a hidden enemy is never targeted or marked until it shows itself
     if (stats.well) enemy.well = createWell(stats.well, shipPlan); // a gravity well it carries (see wells.js)
-    if (stats.zone) enemy.zone = createZone(stats.zone, enemy); // a danger zone it carries (see zones.js)
     if (stats.disguised) enemy.flight.throttle = 0;
     if (stats.strip) enemy.stolen = createRng(look).fork('stolen').pick(SIDE_IDS.map((s) => fireKind(s, role)));
     if (stats.plating) enemy.bolted = 0; // the plates it has bolted on (see plate)
@@ -5195,6 +5190,7 @@ export function createSim({
       hurt(ship.mount.host, amount * passes, hitPos, fromDir, by, kind, source);
       if (!ship.alive) return;
     }
+    if (ship.role === 'clamp') amount *= clampTakes(ship);
     const finisher = isFinisherPart(ship);
     if (ship.mount?.host.battle && by !== 'player' && (finisher || (!battle?.ships.get(source)?.bomber && !pilotShips.has(source) && !mateShips.has(source)))) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them; its finisher only you
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
@@ -5687,6 +5683,16 @@ export function createSim({
    * read the sector's alone. (A declaration, as kitDamage is.)
    */
   const heldDebris = (a) => a.hold !== undefined; // a host's orbiting piece: its own line shots pass it
+  /** What the Maelstrom's breath needs of the world (maelstromfight.js stepMaelstrom). */
+  const maelstromIo = {
+    sim,
+    rng: maelstromRng,
+    target: () => enemyAim(sim),
+    seen: (ship) => visible(sim, ship),
+    ahead: (p, turn, t, out) => curveAhead(p.position, p.velocity, turn, t, out),
+    emit,
+  };
+
   /** What a line shot meets and whom it hurts (see lineshot.js): you, and a wingman as any boss's line of fire does. */
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
@@ -8605,10 +8611,12 @@ export function createSim({
     attacked();
   }
 
+  /** Where to aim a `shot` of yours leaving `from` so it meets flight `t` (into `out`; null if nothing meets it): it carries your own velocity. */
+  const leadPlayer = (from, t, shot, out) => leadTarget(from, t.position, _rel.copy(t.velocity).sub(player.flight.velocity), shot.speed, out);
+
   /**
    * Choose the player's target (nearest the aim, inside the cone and range, sticky against near-ties)
-   * and work out its lead point (for `shot`, through the wells' bend: see bentLead) and whether a shot fired now would
-   * be on target.
+   * and work out its lead point (for `shot`) and whether a shot fired now would be on target.
    */
   function aimAtTarget(aimDir, shot) {
     player.onTarget = false;
@@ -8622,7 +8630,7 @@ export function createSim({
     targeting.pick(aimDir, shot, wantedTarget);
     const current = player.target;
     if (!current) return;
-    if (!bentLead(sim.wells, { from: pos, carry: player.flight.velocity, speed: shot.speed, life: shot.life }, current.flight.position, current.flight.velocity, player.lead)) return;
+    if (!leadPlayer(pos, current.flight, shot, player.lead)) return;
     player.hasLead = true;
     _v.copy(player.lead).sub(pos);
     player.leadAngle = forwardOf(player.flight.quaternion, _n).angleTo(_v);
@@ -8631,7 +8639,7 @@ export function createSim({
   }
 
   /**
-   * The direction for a player `shot` leaving `gun`: onto the target's lead point (through the wells' bend) when the
+   * The direction for a player `shot` leaving `gun`: onto the target's lead point when the
    * nose is inside the aim-assist cone and no rider rides you (it pulls the nose, see drifted, and the assist with it), otherwise along a line that meets the boresight at the target's range
    * (or CONVERGE_RANGE), so the two wing guns converge where the player is aiming.
    */
@@ -8639,7 +8647,7 @@ export function createSim({
     const f = player.flight;
     if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG && !riderOnYou()) {
       const t = player.target.flight;
-      if (bentLead(sim.wells, { from: gun, carry: f.velocity, speed: shot.speed, life: shot.life }, t.position, t.velocity, _gunLead)) {
+      if (leadPlayer(gun, t, shot, _gunLead)) {
         out.copy(_gunLead).sub(gun).normalize();
         return;
       }
@@ -8655,51 +8663,23 @@ export function createSim({
   function pull(ship, dt) {
     const f = ship.flight;
     if (!ROLE_STATS[ship.role]?.holds) f.velocity.addScaledVector(gravityAt(bodies, f.position, _g), dt);
-    if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, false, sim.wellOf.get(ship.id) ?? ship), dt);
+    if (sim.wells.length) f.velocity.addScaledVector(pullOfWells(sim.wells, f.position, _g, sim.wellOf.get(ship.id) ?? ship), dt);
   }
 
   /**
-   * The wells and zones this step: those carried by live ships that have landed (one still jumping in pulls and hurts
-   * nothing), each placed on its carrier; each well's pulse runs, its period its carrier's phase's `pulse` if it has
-   * one, and a surge's rise is announced. `sim.wellOf` maps a carrier's id, and its parts' ids, to it, so the shots its
-   * guns fire are never bent by its own well (see bendShots).
+   * The wells this step: those carried by live ships that have landed (one still jumping in pulls nothing), each placed
+   * on its carrier. `sim.wellOf` maps a carrier's id, and its parts' ids, to it, so none is pulled by its own.
    */
-  function stepWells(dt) {
-    sim.wells.length = sim.zones.length = 0;
+  function stepWells() {
+    sim.wells.length = 0;
     sim.wellOf.clear();
     for (const e of sim.enemies) {
-      if (!e.alive || arriving(e)) continue;
-      if (e.zone) {
-        placeZone(e.zone, e);
-        sim.zones.push(e.zone);
-      }
-      if (!e.well || e.well.off) continue; // an Ironmaw's stands off while its bow is shut
+      if (!e.alive || arriving(e) || !e.well || e.well.off) continue; // an Ironmaw's stands off while its bow is shut
       placeWell(e.well, e);
-      const period = e.phase ? BOSS_PHASES[e.role]?.[e.phase - 1]?.period : undefined;
-      if (stepWell(e.well, dt, period)) emit({ type: 'wellSurge', id: e.id, pos: e.well.center.clone() });
       sim.wells.push(e.well);
       sim.wellOf.set(e.id, e);
       for (const p of e.parts ?? []) sim.wellOf.set(p.id, e);
     }
-  }
-
-  /**
-   * Every unguided shot (a bolt, pellet, slug or barb; a flak shell or a glob) takes the wells' pull, each well's times
-   * its `bend`, before it moves; one fired by a well's carrier or its parts is not bent by that well. Missiles home,
-   * and mines and eggs drift on their own drag, so the wells leave them be.
-   */
-  function bendShots(dt) {
-    if (!sim.wells.length) return;
-    const bend = (s) => s.vel.addScaledVector(pullOfWells(sim.wells, s.pos, _bend, true, sim.wellOf.get(s.source) ?? null), dt);
-    sim.projectiles.forEachActive(bend);
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'flak' || o.kind === 'shell' || o.kind === 'glob' || o.kind === 'pod') bend(o); });
-  }
-
-  /** A player inside a danger zone is drained its damage a second (the highest zone's, times the damage scale), once a step. */
-  function stepZones(dt) {
-    if (!player.alive || !sim.zones.length) return;
-    const dps = zonesDps(sim.zones, player.flight.position, damageScale);
-    if (dps > 0) drain(player, dps * dt, -1, false); // a place's harm: a shed's skin is no proof against it
   }
 
   /**
@@ -8776,25 +8756,6 @@ export function createSim({
     p.alive = false;
     gridMoved = true;
     emit({ type: 'debrisBreak', pos: p.pos.clone(), radius: p.radius });
-  }
-
-  /**
-   * In a phase that collapses (its `collapse`, see collapse.js), a landed carrier's zone drags the field's rocks and
-   * wreck hulks in and grows; a rock that comes inside crumbles whole (unscored), and a hulk is crushed.
-   */
-  function stepCollapses(dt) {
-    for (const e of sim.enemies) {
-      const spec = e.phase && e.zone && e.alive && !arriving(e) ? BOSS_PHASES[e.role]?.[e.phase - 1]?.collapse : null;
-      if (!spec) continue;
-      _dragged.length = _crumbled.length = 0;
-      for (const a of asteroids) if (a.alive) _dragged.push(a);
-      _dragged.push(...wreckHulks);
-      for (const o of stepCollapse(spec, e.zone, _dragged, dt, _crumbled)) {
-        if (wreckHulks.includes(o)) crushHulk(o);
-        else shatter(o, false, false);
-      }
-      gridMoved = true;
-    }
   }
 
   /**
@@ -9309,7 +9270,7 @@ export function createSim({
       obstacleGrid.queryBox(_lo, _hi, _near);
     } else obstacleGrid.query(ship.flight.position, ship.radius, _near);
     for (const a of _near) {
-      if (!a.alive || a.hp === Infinity || a.structure || (ship.hull && !nearHull(ship, a.pos, a.radius))) continue; // a long hull's box first
+      if (!a.alive || a.hp === Infinity || a.structure || a.hold?.host === ship || (ship.hull && !nearHull(ship, a.pos, a.radius))) continue; // its own pieces ride among its prongs; a long hull's box first
       if (shipGap(ship, a.pos, 1) < a.radius) crumble(a);
     }
   }
@@ -11116,7 +11077,7 @@ export function createSim({
     rescue.step(dt);
     stepStation(dt);
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
-    stepWells(dt);
+    stepWells();
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
@@ -11180,7 +11141,6 @@ export function createSim({
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);
     stepSpores(dt);
-    stepZones(dt);
     for (const e of sim.enemies) if (e.parts) turnParts(e, dt);
     for (const e of sim.enemies) if (riding(e)) pin(e);
     pinRiders();
@@ -11212,6 +11172,7 @@ export function createSim({
         if (!(e.stun > 0)) stepAcid(e, dt, acidIo);
         stepSac(e, dt);
       }
+      if (e.role === 'maelstrom' && e.alive && !(e.stun > 0)) stepMaelstrom(e, dt, maelstromIo);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)
@@ -11235,7 +11196,6 @@ export function createSim({
     stepFlares(dt);
 
     stepDebrisField(dt); // these move rocks, hulks and debris before the shots move, so they meet them where they are now
-    stepCollapses(dt);
     stepIntakes(dt);
     stepStrips(dt);
     stepWrecks(dt);
@@ -11247,7 +11207,6 @@ export function createSim({
       rebuildObstacleGrid();
       gridMoved = false;
     }
-    bendShots(dt);
     sim.projectiles.step(dt);
     stepBarrier(sim.projectiles); // a barrier stops what met it, before it can land
     pack.soakBolts();

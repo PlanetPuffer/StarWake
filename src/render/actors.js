@@ -45,10 +45,9 @@ import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
 import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
-import { createZoneView } from './zones.js';
 import { createDebrisView } from './debris.js';
-import { ROCK_LOOKS } from './asteroids.js';
 import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
+import { createDarkBeams } from './darkbeams.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
 import { createConvoyView } from './convoy.js';
@@ -389,8 +388,7 @@ export function createActors(sim, root) {
   let fumes = 0; // until the acid on you next fumes
   const cloud = createCloudView(group, sim.cloud.max);
   const spores = createCloudView(group, sim.spores.max, SPORE_PUFF, 'sporeCloud'); // your spore pods' clouds
-  const zones = createZoneView(group);
-  const debris = createDebrisView(group, sim.debris.pieces.length, ROCK_LOOKS[sim.plan.material] ?? ROCK_LOOKS.rock);
+  const debris = createDebrisView(group, sim.debris.pieces.length);
   const drone = createDroneView(group);
   const pack = createPackView(group, sim.pack.drones.length);
   const lash = createLash(sim, group, (ship) => poseOf(ship)); // a Grafter's tendril and stolen guns
@@ -848,6 +846,7 @@ export function createActors(sim, root) {
   }
 
   const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
+  const beams = createDarkBeams(group, MAX_SHOTS);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -966,15 +965,15 @@ export function createActors(sim, root) {
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
       lines.end();
+      beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time, sim.boss);
       spores.sync(sim.spores, time);
-      zones.sync(sim.zones);
       bursts.sync(sim, poseOf, time);
-      debris.sync(sim.debris, time);
+      debris.sync(sim.debris);
       domes?.update(dt, time);
       return events;
     },
@@ -1018,9 +1017,9 @@ export function createActors(sim, root) {
       carbine.dispose();
       cloud.dispose();
       spores.dispose();
-      zones.dispose();
       debris.dispose();
       lines.dispose();
+      beams.dispose();
       drone.dispose();
       lash.dispose();
       pack.dispose();

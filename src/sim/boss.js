@@ -50,9 +50,9 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its
  * railgun rests between shots, seconds between launching its shock machines and the most of them it has flying,
  * seconds between its shrapnel spits (`spew`), between each saw's blades (`blade`) and between its jaws' slams (`slam`,
- * Infinity: shut, until its third); its range is how far off it closes to. The maelstrom's: seconds between its well's
- * surges (its `period`, see wells.js) and between the debris it flings (`fling`, see debris.js), and in the third its
- * `collapse` (see collapse.js); its range is how far off it lets the player be before it drifts after them.
+ * Infinity: shut, until its third); its range is how far off it closes to. The maelstrom's: how long its arms stay
+ * shut in a breath (`closed`) and how many orbs it flings at once (`orbs`, see maelstromfight.js); its range is how far
+ * off it lets the player be before it drifts after them.
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
@@ -93,9 +93,9 @@ export const BOSS_PHASES = Object.freeze({
   ghost: Object.freeze([{ at: 1, fire: 1 }, { at: 0.6, fire: 0.85 }, { at: 0.3, fire: 0.7 }].map(Object.freeze)), // (ghostfight.js)
   stormfort: Object.freeze([1, 2 / 3, 1 / 3].map((at) => Object.freeze({ at, fire: 1, range: 480 }))),
   maelstrom: Object.freeze([
-    Object.freeze({ at: 1, period: 10, fling: 6, fire: 1, range: 600 }),
-    Object.freeze({ at: 0.6, period: 8, fling: 4.5, fire: 0.7, range: 600 }),
-    Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
+    Object.freeze({ at: 1, closed: 5, orbs: 2, fire: 1, range: 600 }),
+    Object.freeze({ at: 0.6, closed: 5, orbs: 3, fire: 0.7, range: 600 }),
+    Object.freeze({ at: 0.3, closed: 4, orbs: 4, fire: 0.5, range: 600 }),
   ]),
 });
 /** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`. */

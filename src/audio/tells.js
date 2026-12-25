@@ -17,7 +17,6 @@ export function tellSeconds(ev, ship) {
     case 'flakWall': return FLAK_WALL.light + FLAK_WALL.fly;
     case 'railCharge': return RAIL.time;
     case 'railLock': return RAIL.lock;
-    case 'wellSurge': return ship?.well?.spec.pulse?.rise ?? ROLE_STATS.maelstrom.well.pulse.rise;
     case 'jawsOpen': return ROLE_STATS.ironmaw.jaws.tell;
     case 'sawRev': return BUZZ_TELL;
     case 'tractorCue': return ROLE_STATS.tether.tractor.aim;

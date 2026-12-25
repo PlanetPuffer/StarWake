@@ -154,12 +154,12 @@ const _nose = new Vector3(), _right = new Vector3();
  * hull that is climbing rolls onto its side half way round. The one law its helm flies (ai.js) and its course forecasts
  * (course.js).
  */
-export function uprightTo(q, way, { pitchRate, yawRate, rollRate }, heel) {
+export function uprightTo(q, way, { pitchRate, yawRate, rollRate, climbMost = CLIMB_MOST }, heel) {
   const nose = forwardOf(q, _nose);
   const off = Math.atan2(way.z * nose.x - way.x * nose.z, way.x * nose.x + way.z * nose.z); // round the upright: + to its right
   const turn = clamp1(off * STEER_GAIN), spin = -turn * yawRate; // radians a second about the world's up…
   _local.copy(UP).applyQuaternion(_inv.copy(q).invert()); // …which is this way in its own frame
-  const climb = (Math.max(-CLIMB_MOST, Math.min(CLIMB_MOST, Math.asin(way.y))) - Math.asin(nose.y)) * CLIMB_GAIN;
+  const climb = (Math.max(-climbMost, Math.min(climbMost, Math.asin(way.y))) - Math.asin(nose.y)) * CLIMB_GAIN;
   const lean = clamp1((rightOf(q, _right).y + Math.sin(turn * heel)) * 3);
   return {
     pitch: clamp1((spin * _local.x + climb) / pitchRate),
