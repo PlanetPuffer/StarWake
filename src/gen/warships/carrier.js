@@ -166,7 +166,7 @@ function gallery(k) {
   for (let z = -16.4, i = 0; z <= 15.4; z += 0.92, i++) {
     k.box([0.2, 1.4, 0.22], [Math.min(3.5, wide(z) - 0.85), 0.95, z], { paint: i % 4 ? 'metal' : 'body', both: true, cut: 0 });
     if (hash(i, 3) > 0.6) lamp(k, [0.05, 0.13, 0.4], [2.33, 1.35, z + 0.46], { both: true, paint: 'vein' });
-    if (hash(i, 4) > 0.45) k.box([0.5, 0.3 + 0.4 * hash(i, 6), 0.5], [2.65, 0.55, z + 0.46], { paint: ['patch', 'metal', 'dark'][i % 3], both: true, cut: 0.02 });
+    if (hash(i, 4) > 0.45) k.box([0.5, 0.3 + 0.4 * hash(i, 6), 0.5], [2.65, 0.55, z + 0.46], { paint: ['patch', 'metal', 'dark'][i % 3], both: true, cut: 0 });
     if (i % 5 === 2 && z > -8) k.detail(() => { for (const s of SIDES) parked(k, [s * 2.9, 0.34, z + 0.4], 0.8, s * Math.PI / 2); });
   }
   k.box([0.16, 0.12, 31.8], [3.36, 0.42, -0.5], { paint: 'body', both: true, cut: 0 });
@@ -190,13 +190,13 @@ function deck(k) {
   for (let i = 0; i < 7; i++) one(k, [0.17, 0.07, 1.3], [-3.1 + i * 0.3, DECK + 0.05, 17.3], { paint: 'accent', cut: 0 });
   for (const z of [9.6, 11.4, 13.2, 15]) {
     k.rod([-3.42, DECK + 0.13, z], [-0.98, DECK + 0.13, z], 0.022, { seg: 4, paint: 'metal' });
-    for (const x of [-3.5, -0.9]) one(k, [0.18, 0.12, 0.22], [x, DECK + 0.08, z], { paint: 'dark', cut: 0.02 });
+    for (const x of [-3.5, -0.9]) one(k, [0.18, 0.12, 0.22], [x, DECK + 0.08, z], { paint: 'dark', cut: 0 });
   }
   deckEdge(k, [[FORE_Z, 2], [4, 12], [14, 18.4]], FORE_Z);
   // Two lifts, one down with a craft on it; craft parked, tractors and stores.
   for (const [x, z, down] of [[1.2, -3.4, 0], [1.2, 1.4, 1]]) {
-    one(k, [2.1, 0.05, 2.5], [x, DECK + 0.03, z], { paint: 'accent', cut: 0.02 });
-    one(k, [1.86, 0.06, 2.26], [x, DECK + 0.045, z], { paint: down ? 'soot' : 'dark', cut: 0.02 });
+    one(k, [2.1, 0.05, 2.5], [x, DECK + 0.03, z], { paint: 'accent', cut: 0 });
+    one(k, [1.86, 0.06, 2.26], [x, DECK + 0.045, z], { paint: down ? 'soot' : 'dark', cut: 0 });
     for (const [a, b] of [[-0.95, -1.15], [0.95, -1.15], [-0.95, 1.15], [0.95, 1.15]]) lamp(k, [0.12, 0.06, 0.12], [x + a, DECK + 0.07, z + b]);
   }
   k.detail(() => {
@@ -208,8 +208,8 @@ function deck(k) {
       for (const s of SIDES) one(k, [0.1, 0.14, 0.14], [x + s * 0.2, DECK + 0.08, z + 0.18], { paint: 'soot' });
     }
     for (const [x, z] of [[0.4, 5.2], [1.6, 8.4], [0.2, 12.6]]) { // deck hatches and what is stacked by them
-      one(k, [1.0, 0.07, 1.4], [x, DECK + 0.04, z], { paint: 'dark', cut: 0.02 });
-      one(k, [0.84, 0.09, 1.2], [x, DECK + 0.05, z], { paint: 'body', cut: 0.02 });
+      one(k, [1.0, 0.07, 1.4], [x, DECK + 0.04, z], { paint: 'dark', cut: 0 });
+      one(k, [0.84, 0.09, 1.2], [x, DECK + 0.05, z], { paint: 'body', cut: 0 });
       posts(k, [x + 0.75, DECK + 0.14, z - 0.4], [x + 0.75, DECK + 0.14, z + 0.4], 3, [0.3, 0.26, 0.3], { paint: 'patch', both: false });
     }
     for (let z = -7.6; z < 2; z += 0.5) for (const x of [-4.45]) one(k, [0.04, 0.3, 0.04], [x, DECK + 0.28, z], { paint: 'metal', cut: 0 }); // the port rail
@@ -223,7 +223,7 @@ function plating(k, z0, z1) {
   k.detail(() => {
     for (let z = -20.4, i = 0; z < 18; z += 1.9, i++) for (let x = -3.6, j = 0; x < 4.2; x += 1.3, j++) {
       if (z < z0 - 0.05 || z > z1 || Math.abs(x) > wide(z) - 0.8 || hash(i, j) < 0.4) continue;
-      one(k, [1.18, 0.05, 1.76], [x, DECK + 0.01, z + 0.95], { paint: ['body', 'patch', 'body', 'dark'][Math.floor(hash(j, i + 9) * 4)], cut: 0.015 });
+      one(k, [1.18, 0.05, 1.76], [x, DECK + 0.01, z + 0.95], { paint: ['body', 'patch', 'body', 'dark'][Math.floor(hash(j, i + 9) * 4)], cut: 0 });
     }
   });
 }
@@ -298,7 +298,7 @@ function tubsOf(k, fitted, keep) {
   GUNS.map(kit).forEach(([X, , Z], i) => {
     if (!keep(Z)) return;
     const s = Math.sign(X);
-    k.drum([X, 0], [[0.55, 0.75, 0.75, 'body'], [1.05, 1.24, 1.24, 'body'], [1.5, 1.3, 1.3, 'patch'], [2.12, 1.3, 1.3, 'patch'], [2.26, 1.28, 1.28, 'patch'], [2.26, 1.08, 1.08, 'dark'], [2.02, 1.06, 1.06, 'soot'], [2.02, 0.01, 0.01, 'soot']], { stand: [0, Z], seg: 18, both: false });
+    k.drum([X, 0], [[0.55, 0.75, 0.75, 'body'], [1.05, 1.24, 1.24, 'body'], [1.5, 1.3, 1.3, 'patch'], [2.12, 1.3, 1.3, 'patch'], [2.26, 1.28, 1.28, 'patch'], [2.26, 1.08, 1.08, 'dark'], [2.02, 1.06, 1.06, 'soot'], [2.02, 0.01, 0.01, 'soot']], { stand: [0, Z], seg: 16, both: false });
     for (let a = 0; a < 8; a++) { const t = (a / 8) * 2 * Math.PI; one(k, [0.14, 0.12, 0.14], [X + Math.sin(t) * 1.19, 2.3, Z + Math.cos(t) * 1.19], { paint: 'metal', cut: 0 }); }
     if (i >= fitted) k.drum([X, 0], [[2.0, 1.02, 1.02, 'patch'], [2.3, 1.02, 1.02, 'patch'], [2.42, 0.7, 0.7, 'body'], [2.42, 0.01, 0.01, 'body']], { stand: [0, Z], seg: 14, both: false });
     // Its foot: a housing built out from the hull's side under it, on two raked girders.
@@ -330,10 +330,10 @@ function deckGun(k, rig, name, at) {
       k.move(pivot, ({ fittings }) => ({ turn: [fittings[name].pitch, 0, 0], slide: [0, 0, 0.35 * r * fittings[name].kick] }), () => {
         one(k, [1.22, 0.46, 0.34], [0, 0.55, -1.12], { paint: 'dark' });
         for (const x of [-0.36, 0.36]) {
-          k.rod([x, 0.55, -1.1], [x, 0.55, -1.72], 0.23, { r1: 0.2, seg: 10, paint: 'dark' });
-          k.rod([x, 0.55, -1.72], [x, 0.55, -2.4], 0.13, { r1: 0.11, seg: 10, paint: 'metal' });
-          k.rod([x, 0.55, -2.35], [x, 0.55, -2.7], 0.18, { seg: 10, paint: 'dark' });
-          k.rod([x, 0.55, -2.7], [x, 0.55, -2.71], 0.11, { seg: 8, paint: 'lamp' });
+          k.rod([x, 0.55, -1.1], [x, 0.55, -1.72], 0.23, { r1: 0.2, seg: 8, paint: 'dark' });
+          k.rod([x, 0.55, -1.72], [x, 0.55, -2.4], 0.13, { r1: 0.11, seg: 8, paint: 'metal' });
+          k.rod([x, 0.55, -2.35], [x, 0.55, -2.7], 0.18, { seg: 8, paint: 'dark' });
+          k.rod([x, 0.55, -2.7], [x, 0.55, -2.71], 0.11, { seg: 6, paint: 'lamp' });
         }
       });
     }));
@@ -421,7 +421,7 @@ function bay(k, rig, at, s, name) {
       const y = -H / 2 + (i + 0.5) * (H / 7), way = map([0, H / 2 - y, 0]).map((v, c) => v - map([0, 0, 0])[c]);
       rig.act(name, { how: 'slide', way, delay: (6 - i) / 6 }, () => {
         one(k, [W - 0.06, H / 7 - 0.05, 0.2], [0, y, -0.34], { paint: i % 2 ? 'patch' : 'body', cut: 0.04 });
-        for (const x of [-1.5, 1.5]) one(k, [0.2, H / 7 - 0.02, 0.26], [x, y, -0.35], { paint: 'dark', cut: 0.03 });
+        for (const x of [-1.5, 1.5]) one(k, [0.2, H / 7 - 0.02, 0.26], [x, y, -0.35], { paint: 'dark', cut: 0 });
       });
     }
     rig.act(name, { when: 'gone' }, () => {
@@ -445,8 +445,8 @@ function hullArms(k, rig) {
     k.rod(at_(-1.2), at_(-0.3), 0.55, { r1: 0.7, seg: 12, paint: 'patch' });
     k.rod(at_(-0.3), at_(-0.2), 0.82, { seg: 14, paint: 'dark' });
     rig.act(name, {}, () => k.move(at, ({ fittings }) => ({ turn: fittings[name].turn ?? [0, 0, 0] }), () => {
-      k.rod(at_(-0.25), at_(0.2), 0.62, { r1: 0.56, seg: 12, paint: 'body' });
-      k.rod(at_(0.2), at_(0.55), 0.56, { r1: 0.24, seg: 12, paint: 'body' });
+      k.rod(at_(-0.25), at_(0.2), 0.62, { r1: 0.56, seg: 10, paint: 'body' });
+      k.rod(at_(0.2), at_(0.55), 0.56, { r1: 0.24, seg: 10, paint: 'body' });
       k.rod(at_(0.4), at_(FLAK_LONG / UNIT - 0.2), 0.24, { r1: 0.2, seg: 10, paint: 'dark' });
       k.rod(at_(FLAK_LONG / UNIT - 0.36), at_(FLAK_LONG / UNIT), 0.31, { seg: 10, paint: 'accent' });
       k.rod(at_(FLAK_LONG / UNIT), at_(FLAK_LONG / UNIT + 0.01), 0.18, { seg: 8, paint: 'soot' });

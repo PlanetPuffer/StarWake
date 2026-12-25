@@ -28,10 +28,10 @@ function stand(bearing) {
   bare();
 }
 
-/** Warship `name` on the stage at its middle, leaning `roll`: the ship (render/warship.js), its fittings and its wounds the caller's to set. */
-function put(name, roll = 0) {
+/** Warship `name` on the stage at its middle, leaning `roll`, in `paints` over its own: the ship (render/warship.js), its fittings and its wounds the caller's to set. */
+function put(name, roll = 0, paints = {}) {
   S.ship?.dispose();
-  S.ship = createWarship(DESIGNS[name]);
+  S.ship = createWarship(DESIGNS[name], { paints });
   S.ship.object.quaternion.copy(S.turn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll));
   scene().add(S.ship.object);
   S.fire ??= createWreckFire(scene(), 200, new THREE.Vector3(...starwake.sim.plan.star.pos));
