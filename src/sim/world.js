@@ -2248,10 +2248,9 @@ export function createSim({
   function placeConvoy(plan) {
     sim.clearings.push(...plan.clear);
     const spec = CONVOYS[plan.kind], looks = createRng(seed).fork('convoy looks'), [at] = plan.points;
-    // The holder's paint for the column and its gun (see palettes.js convoyPaint); a brood's sacs each wear one
-    // of its own (broodPaint), and its spitter keeps its flesh.
-    const paints = createRng(seed).fork('convoy paint');
-    const brood = plan.kind === 'brood', paint = () => (brood ? broodPaint(paints) : convoyPaint(raiders, surface.biome));
+    // The holder's paint for the column and its gun (see palettes.js convoyPaint); a brood's crawlers are flesh
+    // (broodPaint), and the spitter riding them is painted as any spitter is.
+    const brood = plan.kind === 'brood', paint = () => (brood ? broodPaint(raiders) : convoyPaint(raiders, surface.biome));
     const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint() }));
     const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: brood ? null : paint() });
     sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };
