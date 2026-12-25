@@ -17,10 +17,12 @@ import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { guardsNow } from '../src/sim/stages.js';
+import { TAIL_GUN } from '../src/sim/ghostfight.js';
+import { createEye } from './eyekit.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -344,6 +346,41 @@ function aceOnStorm(sim, boss, mind) {
   return controls(sim, { ...shoot(coil.flight.position, coil.flight.velocity), throttle: 1 });
 }
 
+const PAST = 90;               // the ace flies on past a Ghost this near
+const TORPEDO_NEAR = [170, 120]; // the ace turns from a torpedo this near, and boosts from this near
+
+/**
+ * The ace against a Ghost: off its line, boosting, as its nose guns or its tail gun are about to fire and as its shells are; away from a
+ * torpedo close in; braking and turning in with it on their tail, so it runs on ahead; into the dark after where they think it is (eyekit.js).
+ */
+function aceOnGhost(sim, boss, mind) {
+  const p = sim.player.flight, { ai } = boss, modules = [missileClose(sim)], t = sim.time, nose = forwardOf(p.quaternion, new Vector3());
+  const eye = (mind.eye ??= createEye('good'));
+  eye.see(sim, boss, DT);
+  const to = eye.pos.clone().sub(p.position), d = to.length();
+  const shells = ai.mode === 'strike' && ai.t > 0.75, warm = ({ lay, burst }) => (lay > 0 && lay < 0.3) || burst > 0, guns = warm(ai) || (d < TAIL_GUN.reach && warm({ lay: ai.rear.lay, burst: ai.rear.left })), fire = shells || guns;
+  if (fire && !mind.was) {
+    const square = p.velocity.clone().cross(to).normalize();
+    if (square.lengthSq() < 0.5) square.set(0, 1, 0);
+    mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square;
+    mind.until = t + (shells ? 1.5 : 1.3);
+  }
+  if (ai.mode === 'strike' && ai.fired > 0) mind.until = Math.max(mind.until ?? 0, t + 0.9); // the second wall
+  mind.was = fire;
+  if (t < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink.clone().addScaledVector(to, -0.25 / d).normalize(), throttle: 1, boost: true, modules });
+  let torpedo = null, near = TORPEDO_NEAR[0];
+  sim.ordnance.forEachActive((o) => {
+    const far = o.owner === 'enemy' ? o.pos.distanceTo(p.position) : Infinity;
+    if (far < near) [torpedo, near] = [o, far];
+  });
+  if (torpedo) return controls(sim, { aimDir: p.position.clone().sub(torpedo.pos).normalize().addScaledVector(to, 0.4 / d).normalize(), throttle: 1, boost: near < TORPEDO_NEAR[1], modules });
+  if (boss.hidden) return controls(sim, { aimDir: to.normalize(), throttle: 1, modules });
+  const aim = leadTarget(p.position, boss.flight.position, boss.flight.velocity.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? boss.flight.position.clone();
+  const dir = aim.sub(p.position).normalize();
+  if (ai.mode === 'chase' && nose.dot(to) < 0.3 * d) return controls(sim, { aimDir: dir, throttle: -1, brake: true, modules });
+  if (d < PAST) return controls(sim, { aimDir: nose, throttle: 1, modules });
+  return controls(sim, { aimDir: dir, throttle: 1, fire: nose.angleTo(dir) < AIMED, modules });
+}
 /**
  * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
  * flies (merged over the stock one):
@@ -367,7 +404,7 @@ function aceOnStorm(sim, boss, mind) {
  *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
  *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest
  *   bank, turning back to the ring NEAR the hull.
- *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm.
+ *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm; a Ghost: aceOnGhost.
  */
 const PILOTS = {
   strafer: {
@@ -394,6 +431,7 @@ const PILOTS = {
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
       if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss);
       if (boss.role === 'stormfort') return aceOnStorm(sim, boss, mind);
+      if (boss.role === 'ghost') return aceOnGhost(sim, boss, mind);
       const p = sim.player.flight, modules = [missileClose(sim)];
       const beam = chargingBeam(boss);
       if (beam) {

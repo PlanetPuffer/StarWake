@@ -11,7 +11,7 @@ expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion
 # Added by the owner (2026-12-24)
 
 - A third step for each part, 10,000 each; a fully improved ship may win at most 5 battles in 100 more than the same ship
-  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24)
+  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24) The 5 no longer holds. The owner, 2026-12-25: "Leave the upgrades as strong as they are."
 - Approved and being built: repair drones, launch rails, flares against missiles and a small salvage tug. Not picked:
   stores, long-range radar, own colours. (owner, 2026-12-24)
 - Each side gets upgrades of its own. Compact: **Shelter** (your shield recharges faster near the ship) and **Pull-back**
@@ -106,7 +106,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
   upgrade? But rather other things such as its defenses(more hit points etc)." The defences and the engines above are the changed
   ones. Before, the first of the defences was a free repair a battle, and the engines had it join 80% of attacks and then every
   squadron sector.
-- **They help a little**: at most 5 points more battles won ("Decided", 7; "Built", PR 3).
+- **They help a little**: at most 5 points more battles won ("Decided", 7; "Built", PR 3). **Changed by the owner on 2026-12-25**: "Leave the upgrades as strong as they are." ("Built", PR 5).
 - **Quick crews** are what `Hurry` sells today for 100 a landing. **The ward** does what the rescue shuttle does for 300: the
   pilot always lives and misses one run, not up to three.
 - **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today. No improvement
@@ -218,7 +218,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 ## 9. Under the hood
 - `src/sim/capitalstate.js` (new, pure): the parts, `brokenBy(cap)`, `mend`, `fix`, `improve`, prices, and
   `capitalPerks(state)`, the one place that turns a state into numbers: orders, odds, prices, repair time, part hulls.
-- `progress.capitals = { [side]: { broken: [ids], levels: { [id]: 0..2 } } }`, merged field by field (`progress.js`
+- `progress.capitals = { [side]: { broken: [ids], levels: { [id]: 0..3 } } }`, merged field by field (`progress.js`
   `mergeProgress`, `platform/savemerge.js`). `warsWon` by side is counted when a campaign ends (`run.js` `endRun`); an old save starts it
   from the wars its history still holds (the last five).
 - The rival's scars are `campaign.scars = { side, broken }`, for the look alone; they are dropped if you switch sides.
@@ -235,6 +235,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 | **2. Improvements** | Bays, Engines, Decks, both levels, and their looks | full | new `render/capitallook.js`; `capitalstate.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, `rescue.js`, `run.js` and `progress.js` (wars won), `ui/capital.js`, **`world.js`** (little) | each effect; `warpace`; `battlemodel` with four orders; draw calls | 900 |
 | **3. Defences and engines** | Both improvements of each, as changed in §4, and their looks | full | new `capitalguard.js`, `gen/shipkit/guards.js`, `render/capitalguards.js`; `capitalstate.js`, `broadside.js`, `render/capitallook.js`, **`world.js`** (little) | each effect; the battle's limits; the sector bands | 900 |
 | **4. The other side and the Bloom** | Your old ship met in battle, its crew's lines; the rival's scars; the Hive-ark | full | `hangar.js` (the side screen), `voices/lines.js`, `campaign.js` (scars), `yourcapital.js`, `brood.js`, `bayorders.js`, `landing.js`, `render/capitallook.js` | a switch there and back; no exploit; the Bloom's bands | 600 |
+| **5. A third improvement each** | Launch rails, flares, repair drones, the salvage tug | full | new `gen/shipkit/crew.js` and the rules' own files; `capitalstate.js`, `capitalguard.js`, `landing.js`, `render/capitallook.js`, `render/capitalguards.js`, **`world.js`** (little) | each effect; the battle's limits; the sector bands; pay | 900 |
 
 - PR 3 needs the battle repairs (fleet war build 5) merged.
 - `src/sim/world.js` is edited by one build at a time: 1 and 2 wait for `ark-regrow` and for fleet war builds 5 and 6.
@@ -265,8 +266,54 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
    Built, it is a twentieth, on its guns, shields, bays and engines and not on its hull bar: on the bar it broke the rule below (see Built, PR 3).
    They work by themselves, can be shot, and are whole again at the next battle. A fully improved ship may raise an average or a
    weak pilot's share of battles won by at most 5 points over the same ship as built, in either navy.
+   **Changed by the owner on 2026-12-25**, told what all twelve are worth: "Help more than first agreed.", then "Leave the upgrades as strong as they are." The limit is 12 for the Compact and 16 for the Hegemony (Built, PR 5).
 
 The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
+
+**2026-12-24, on four more things for the ship:**
+8. "I like repair drones. Launch rails sure. Salvage tug sure, but it has to be small - ensure there are actually wrecks for it to
+   collect. Can also upgrade so it sends out flares to preemptively detonate missiles." The design is the next section.
+
+# A third improvement for each part (designed 2026-12-24; built, see PR 5)
+
+*(Proposal)* **Each part gets a third improvement, 10,000**, open after a war won as the second is. The whole ship then costs
+**100,000**, not 60,000. New parts would each need a way to be broken, a price to fix and a place in what a battle breaks; a third
+step needs none of it. The tab is as it was, with three bars to a part. The Hive-ark keeps its own list.
+
+| Part | Third | What the tab says |
+|---|---|---|
+| Bays | **Launch rails**: two lit rails run out of each mouth | You launch at full speed with a full boost gauge. |
+| Defences | **Flares**: thrown ahead of missiles and torpedoes coming at the ship, and set them off early | It throws flares that blow up missiles on their way in, four times a battle. |
+| Engines | **Repair drones**: three crawl over the hull to a broken small gun or bay, one a battle, a welding light where they work | Small drones mend one small gun or bay in each battle. |
+| Decks | **Salvage tug**: about twice your ship's length, it takes hold of a wreck and brings it to a bay | A small tug brings wrecks home for credits. |
+
+- **Decoys are for bombers, flares for missiles.** Built, decoys draw missiles too; with flares beside them few would land. So decoys
+  stop drawing missiles, for everyone, and their line says "bombers" alone. Decoys burn in the navy's colour and fly on; flares are
+  small, white and gone at once.
+- **Drones** can be shot, and one lost is lost for the battle. What they mend comes back at half its hull, as a paid repair does.
+- **Balance**: the limit of 7, above, are for all twelve improvements together, shared with PR 3's. What each gives alone is
+  measured in the build.
+
+**Are there wrecks for the tug?** Counted before it was built, its trips worked out (`tests/tools/wreckcount.mjs` now flies the tug itself: PR 5): squadron sectors 4, 8 and 12, both navies, 24 flights a sky, an
+average scripted pilot, five minutes at most. "Near" is within 900 of the ship. A trip is one the tug would have had time for.
+
+| Sky | Ships killed | Big ones | Flights with a big wreck near | Trips, big wrecks only | Trips, with fighters' wrecks (fewest) |
+|---|---|---|---|---|---|
+| Belt | 51 | 8.1 | 100% | 1.9 | 5.3 (3) |
+| Corona | 63 | 3.0 | 83% | 1.3 | 6.1 (3) |
+| Nebula | 70 | 2.1 | 58% | 0.7 | 7.0 (5) |
+| Ringed planet | 62 | 2.7 | 54% | 0.6 | 5.4 (2) |
+| Wreck field | 48 | 6.2 | 75% | 1.5 | 5.7 (2) |
+| *Fleet battle, belt, 12 flights* | 52 | 16.6 | 100% | 7.8 | 10.8 (7) |
+
+- **Too few as it stands**: only a big ship leaves a wreck, for 20 seconds, and in one flight of four none was near. Keeping them longer
+  hardly helps (0.0 to 0.3 trips more): there are too few big ships.
+- So, once the tug is bought, **up to three fighters' wrecks near the ship wait for it**, 60 seconds each. Every flight measured then had at
+  least two trips. They are drawn, not solid, and nothing else in the game knows of them: three draws at most.
+- **It takes nothing from anyone.** No ship a player flies uses wrecks: the Grafter tears guns off hurt enemies, and the Mattock carries
+  missiles. The enemy's Reaver and Scavenger and the Bloom's waking do, and the tug leaves any wreck one of them is at. It leaves the
+  drifting satellites too, which are yours to shoot.
+- **Pay** is set in the build, small beside what the sector pays: about a tenth of it, never over a fifth.
 
 # Built
 
@@ -444,7 +491,7 @@ pilot, 288 for the weak one. Chance alone moves a figure by about 3 points, and 
 
 - **About 2 points more on average without orders, 5 with two.** The margin, the steadier measure, grows by 0.03 of a hull bar
   on average either way: with orders more battles are close ones. Two of the cells with orders are over 5, by no more than chance.
-- **There is no room for more.** The Hegemony's average pilot is at the 5 points allowed. What is added next has to be paid for by
+- **There is no room for more** (until the owner moved the limit, see PR 5). The Hegemony's average pilot is at the 5 points allowed. What is added next has to be paid for by
   cutting something here; the platforms' fire first.
 - **Each alone**, without orders, measured before the last cuts (288 battles a cell; Compact and Hegemony, average, then weak):
 
@@ -464,3 +511,75 @@ pilot, 288 for the weak one. Chance alone moves a figure by about 3 points, and 
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 5,000 and 10,000 feel fair; a real
 screen reader.
+
+## PR 5, a third improvement for each part (2026-12-24)
+Row 5 of §10. The rules are in files of their own, `src/sim/capitalflares.js`, `menddrones.js` and `salvagetug.js`, run by
+`capitalcrew.js`; `src/gen/shipkit/crew.js` has the shapes, `src/render/capitalguards.js` draws them and `src/render/capitalcrew.js`
+adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in `capitalstate.js`.
+
+**Rulings while building**
+- **Launch rails**: your ship's boost speed, straight off the deck, where a launch without them is 110. Not when the bay throws you out.
+- **Few lights** (the owner). The rails are dark metal with seven small lamps each, which shine only as you launch, running out ahead of you.
+  The lamps along the landing decks and their walls, from PR 2, burned a whole bay mouth yellow on the Hegemony: they are thinner and dimmer, on both ships.
+- **Flares** go out when three or more missiles are on their way to the ship and one is within 220 of its mark: six, four times a battle, at least 25 s
+  apart. Each burns 2.5 s and sets off one missile that passes within 16. Missiles alone: there is no torpedo in the game.
+- **Drones mend one part a battle.** Without a limit they won a weak pilot up to 25 more battles in 100.
+- They set out 8 s after a small gun or a bay breaks, from the nearest bay. All three mend a part in 45 s, two in 68, one in 135; they go to the nearest
+  broken part, but never a small gun whose fire control is down, which would stand there dark, and leave one that goes dark as they weld. A bay of a
+  fallen section they mend: that brings it back. **Not the Hegemony's big batteries**: one is a twentieth of all its defences, and the enemy's
+  broadside grows with those down. In battles won it measured the same either way. Then they go home, to the nearest bay standing; with none, they start at the broken part, and wait on the hull. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it, a cruiser's too. A part
+  a paid crew is on is theirs.
+- **The tug** takes only the pieces that wait for it. This is less than the design, which had it take big wrecks first: those are what the Reaver,
+  the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too, but not in a fleet battle, where its wreck stays whole. Nothing hurts it, and it falls with the ship.
+- **It slides round a rock** that comes in its way, comes round the ship when the ship is between it and every bay, gives up a wreck it cannot
+  reach in 40 s, never sets out from the bay you are in, and leaves you the one it is coming in at. If you come in just as it leaves, it passes you; now and then it brushes a ring of
+  the Compact's ship (4 sectors in 80, a second at most). Nothing touches it, so neither does harm. It keeps pace with a bay as the ship turns. A piece the ship's own hull comes upon fades. It takes nothing larger than itself.
+- **A small fighter's piece is drawn larger than it is**, or it could not be seen in the claws.
+- **On the capital tab** the tug and the three drones are out beside the ship once bought, drawn larger there: at their own size they are a speck. In a
+  sector they are seen only while they work.
+- **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far, the 100 for clearing it counted from the start.
+- **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.
+
+**They stay as strong as they are.** The owner, 2026-12-25, told of about 9 more wins in 100 for the Compact and 14 for the Hegemony: "Leave the upgrades as strong as they are."
+`tests/tools/improvedwins.mjs` lets these figures pass and fails a drift past 12 for the Compact or 16 for the Hegemony. It takes thousands of
+battles, so it is flown on GitHub and not in the suite. At 38b635c2, average pilot, no orders, 1,152 battles a figure:
+
+| Battles won | As built | Improved | More in 100 | |
+|---|---|---|---|---|
+| Compact | 65.4% | 74.6% | **+9.2**, give or take 1.9 | limit 12 |
+| Hegemony | 41.6% | 55.5% | **+13.9**, give or take 2.1 | limit 16 |
+
+The first half of the Hegemony's battles gave +10.8 and the second +17.0: one figure alone may be a few points out.
+
+**Measured before that**, against the first limit of 5 (sector 8, no orders, all twelve improvements against as built; 576 battles a figure, chance moves one by about 3 points)
+
+| Battles won | Compact, as built | Improved | | Hegemony, as built | Improved | |
+|---|---|---|---|---|---|---|
+| Average pilot | 68.2% | 75.3% | **+7.1** | 44.4% | 55.0% | **+10.6** |
+| Weak pilot | 41.0% | 45.0% | +4.0 | 17.0% | 18.9% | +1.9 |
+| **With two orders** (elite, veteran; 192 battles): average | 79.2% | 88.0% | +8.8 | 72.4% | 84.9% | +12.5 |
+| …weak | 55.2% | 60.9% | +5.7 | 29.2% | 29.2% | 0 |
+
+The rows without orders were measured before the drones left the batteries alone, those with orders after.
+
+- **Over the first limit.** The average pilot won more than the 5 battles in 100 then allowed, for both navies.
+- **Weaker numbers did not bring it down** (average pilot, points over as built, Compact then Hegemony):
+
+| What was cut | Compact | Hegemony |
+|---|---|---|
+| Platforms fire half as often | +6.6 | +10.3 |
+| …and drones mend to a quarter, in 60 s | +8.2 | +7.7 |
+| …and plates take 35, flares three times | +5.6 | +8.9 |
+| …the same on 576 new battles (as built 62.5%, 38.7%) | +9.2 | +12.7 |
+| Platforms a quarter as often, one throw of decoys, two of flares, plates and drones as above | +6.5 | +9.6 |
+| …and a fiftieth more hit points for a twentieth | +5.1 | +8.6 |
+| Platforms half as often, plates 35, flares three times, drones at full strength on small guns alone | +6.1 (new battles) | +9.2 |
+
+- **No one thing does it.** For the Hegemony the defences alone gave +3.7, the engines +5.9, the bays −0.3. All but the drones gave +5.1, all but
+  the flares +9.1 (both with the third row's cuts). For the Compact, on the new battles and with the last row's numbers, all but the engines gave +2.3 and
+  all but the defences +5.9. Each adds a point or few, and they add up.
+- **What can be counted**: the two plates stop one broadside, 100 of a hull bar of 7,000, and are gone a minute in. The platforms stop no shells.
+- **Nobody flying, everything bought**: mean margin +0.025 and +0.027, limit 0.25 (60 battles each).
+- **The tug** brings home 2 to 5 wrecks a sector, for a tenth of the sector's own pay on average and a fifth at most.
+
+**Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 10,000 more a part feels fair.

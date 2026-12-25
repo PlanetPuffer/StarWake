@@ -211,9 +211,9 @@ test('a stand-in takes the place of its kin and changes nothing else about a sit
     }
     for (const [role, s] of Object.entries(STAND_INS)) for (const site of at(s.from - 1)) assert.ok(!site.guards.some((g) => g.role === role), `a ${role} before sector ${s.from}`);
   }
-  const counts = { popup: 0, flakbattery: 0 }, times = 3000;
+  const counts = { popup: 0, flakbattery: 0, rocketcarrier: 0, repairrig: 0 }, times = 3000;
   for (let seed = 1; seed <= times; seed++) {
-    const guards = [{ role: 'battery', x: 1, z: 2 }, { role: 'flak', x: 3, z: 4 }, { role: 'flak', x: 5, z: 6 }], were = structuredClone(guards);
+    const guards = [{ role: 'battery', x: 1, z: 2 }, { role: 'flak', x: 3, z: 4 }, { role: 'flak', x: 5, z: 6 }, { role: 'radar', x: 7, z: 8 }], were = structuredClone(guards);
     standIn(guards, 9, 'ice', createRng(seed));
     assert.deepEqual(guards.map((g) => ({ ...g, role: plainRole(g.role) })), were);
     for (const g of guards) if (g.role in counts) counts[g.role]++;
@@ -224,6 +224,12 @@ test('a stand-in takes the place of its kin and changes nothing else about a sit
 test('no stand-in on living ground', () => {
   const t = raw('alien', 4);
   for (let seed = 1; seed <= 10; seed++) for (const s of planSites(t, seed, { roles: ROLES[5], sector: 12, start: { x: 0, z: 0 } })) assert.ok(!s.guards.some((g) => STAND_INS[g.role]));
+});
+
+test('no repair rig on an ocean world, whose isles it could not drive off', () => {
+  const rigs = (biome) => { let n = 0; for (let seed = 1; seed <= 40; seed++) { const guards = [{ role: 'radar', x: 0, z: 0 }]; standIn(guards, 9, biome, createRng(seed)); n += guards[0].role === 'repairrig'; } return n; };
+  assert.equal(rigs('ocean'), 0);
+  assert.ok(rigs('rocky') > 10);
 });
 
 test('optional flak: none before sector 4, one a site from sector 4, two from sector 9', () => {
@@ -250,7 +256,7 @@ test('sites stand guards only from their sectors, at most three a site, and ever
       }
     }
   }
-  assert.deepEqual([...seen].sort(), ['battery', 'beamtower', 'flak', 'flakbattery', 'mortar', 'pointdef', 'popup', 'radar']);
+  assert.deepEqual([...seen].sort(), ['battery', 'beamtower', 'flak', 'flakbattery', 'mortar', 'pointdef', 'popup', 'radar', 'repairrig', 'rocketcarrier']);
 });
 
 test('guards never displace targets, pieces or flak', () => {

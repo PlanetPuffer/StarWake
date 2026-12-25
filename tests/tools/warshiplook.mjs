@@ -1,9 +1,9 @@
 // The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
-//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones]
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch]
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
 // with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `ghost` the Ghost from in front and behind, fading, in the dark, striking and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
-// docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). All but the film with none named. What a frame of one
+// docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its maw lit, a plate off and hurt. All but the film with none named. What a frame of one
 // costs: `npm run gpuframe -- --stage`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -77,6 +77,28 @@ try {
     await save('fort-over', { eye: [40, 470, -300], look: [0, 0, 0], fov: 42 });
     await fort('blue', 1.0, [], ['coil-1', 'coil-3', 'gun-1', 'gun-4', 'wall-1', 'bastion-2', 'keep', 'wall-3']);
     await save('fort-hurt', { eye: [330, 150, -430], look: [0, 0, 0], fov: 42 });
+  }
+  if (want('ovarch')) {
+    const shot = async (name, bearing, me, from, sets = [], hurt = []) => {
+      await stage('rose', bearing);
+      await tab.evaluate(([me, sets, hurt]) => {
+        const ship = warships.put('ovarch');
+        warships.set(['gland-1', 'gland-2', 'gland-3', 'gland-4'], { heat: 0.8 });
+        warships.set('maw', { heat: 0.16 });
+        for (const [names, to] of sets) warships.set(names, to);
+        for (const part of hurt) ship.hurt(part);
+        warships.hold(me, [0, 0, 0], hurt.length ? 60 : 20);
+      }, [me, sets, hurt]);
+      await save(`ovarch-${name}`, from);
+    };
+    await shot('front', 1.0, [62, 8, -80], { eye: [150, 52, -205], look: [0, -4, -4], fov: 34 });
+    await shot('side', 1.1, [70, -22, -30], { eye: [262, 20, 0], look: [0, -2, -2], fov: 34 });
+    await shot('behind', -2.2, [-60, 30, 84], { eye: [-125, 105, 195], look: [0, -4, 2], fov: 34 });
+    await shot('birth', 1.0, [74, -30, -60], { eye: [150, -105, -170], look: [0, -12, 0], fov: 36 }, [['doors', { open: 1 }], ['bays', { open: 0.45, heat: 0.35 }]]);
+    await shot('burst', 1.0, [74, -20, -60], { eye: [180, -20, -175], look: [0, -8, -4], fov: 34 }, [['doors', { open: 0.6 }], ['bays', { open: 1, heat: 1 }]]);
+    await shot('maw', 0.9, [24, 26, -92], { eye: [40, 46, -132], look: [0, -2, -40], fov: 34 }, [['maw', { heat: 1 }]]);
+    await shot('plate-gone', 0.9, [50, 62, -50], { eye: [82, 112, -110], look: [0, 12, -8], fov: 34 }, [], ['plate-1', 'plate-3']);
+    await shot('hurt', 1.0, [62, 8, -80], { eye: [160, 66, -170], look: [0, 0, 0], fov: 36 }, [['gland-1', { heat: 0 }]], ['plate-1', 'gland-1', 'flank', 'flank-left', 'bow', 'stern']);
   }
   if (want('ghost')) {
     // It flies 60 a second along the stage's -z, leaning as it turns, to stand at the middle.

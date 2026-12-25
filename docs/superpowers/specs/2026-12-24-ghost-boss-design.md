@@ -161,15 +161,15 @@ for about 6 s, or a little less if the phase ended in the middle of a chase (mea
 
 | You | The chase lasts | You lose | Then it is in your sights, soft, for |
 |---|---|---|---|
-| **Do nothing** | 4.0 s | 100 | 2.6 s |
-| Weave gently | 2.6 s | 19 | 1.7 s |
+| **Do nothing** | 4.0 s | 99 | 2.7 s |
+| Weave gently | 2.6 s | 17 | 1.6 s |
 | **Turn hard, to face it** | 1.2 s | 0 | 1.3 s |
-| Turn hard, round and round | 2.6 s | 61 | 1.5 s |
+| Turn hard, round and round | 2.6 s | 57 | 1.5 s |
 | **Cut the throttle** | 1.1 s | 0 | 2.6 s |
 | Brake | 0.9 s | 0 | 2.6 s |
 | **Boost, straight** | 2.2 s | 53 | 1.3 s |
 | Boost and turn | 1.9 s | 0 | 1.7 s |
-| Cut the throttle and turn | 1.0 s | 0 | 1.4 s |
+| Cut the throttle and turn | 1.0 s | 0 | 1.3 s |
 
 All three answers work, none is the only one, and even doing nothing is survived and pays with a shot. Slowing is the quickest and opens the
 best shot, but leaves you slow for whatever comes next; boosting keeps you moving and gives a shorter one.
@@ -178,12 +178,12 @@ best shot, but leaves you slow for whatever comes next; boosting keeps you movin
 
 | | Before the owner's answer | Now |
 |---|---|---|
-| Average hands, over five weapons | 1 to 7% | **12%** (11 to 13% by weapon) |
-| Good hands, over five weapons | 1 to 7% | **12%** (10 to 14%) |
+| Average hands, over five weapons | 1 to 7% | **12%** (10 to 17% by weapon) |
+| Good hands, over five weapons | 1 to 7% | **11%** (8 to 18%) |
 | A pilot who never turns to fight | 23% | 30% |
 | Chases a minute | not kept | 3 to 5 |
 
-(As built in PR 2, twenty-four flights of 90 s a weapon. In the prototype average hands sat at the low edge, 10%: it now turns faster while it chases, so its nose stays on you.)
+(As built in PR 3, with the dark in it, sixteen flights of 90 s a weapon. The high one is the seeker's, in both hands. In the prototype average hands sat at the low edge, 10%: it now turns faster while it chases, so its nose stays on you.)
 
 **How you know**, without a word in the middle of the screen: the arrow at the screen's edge that every enemy has, which for the Ghost **blinks** while it is on your tail, as
 a missile's does (new: today a boss's arrow is red and still); its engine note behind you, and a rising tone as the guns warm; the light of its nose guns on your own hull; and the comms, "On your six!",
@@ -210,7 +210,7 @@ the first time and then no oftener than every 20 s.
 # 6. The dark, and its parts
 
 The rule *(Ruling)*: **there is always something to shoot and somewhere to be; the dark is never longer than 6 s at a stretch nor two-fifths of the fight.**
-Measured: 6.0, 5.0 and 3.0 s at the longest by the phase it began in, 21 to 27% of a fight on average by weapon, 30% in the darkest one.
+Measured: 6.0, 5.0 and 3.0 s at the longest by the phase it began in, 21 to 23% of a fight.
 
 - **No line, no arrow, no mark.** Its engines run cold and it coasts. Its lines while it can be seen are dim, last 1.3 s, and stop being laid half a second into the fade: what is left of them is gone 0.8 s into the dark and points the way it *was* flying, which its first kick has already changed.
 - **Five small signs, and you must look for them:**
@@ -398,11 +398,11 @@ nothing solid bends and nothing is drawn twice.
 | Hard turn | three times its turn for up to 1.4, costs 35, at most every 7, 6, 4.5; when you are over 1.0 off its nose and within 480 |
 | Phase 3 | turns 1.12 times as hard |
 | Hunt | flies at your speed, more when far, boosts when over 330 off; a pass starts 76 off. Behind you within 300 for 0.6, it takes your tail |
-| On your tail | held by a push of 255 a second a second, braking 32, top speed 145, no slower than 64. Turns three times as fast as it cruises. It starts on 80 of boost at least; nothing comes back into the tank, and it drains up to 48 a second as you turn or boost hard |
+| On your tail | held by a push of 255 a second a second, braking 32, top speed 145, no slower than 64. Turns two and a half times as fast as it cruises. It starts on 80 of boost at least; nothing comes back into the tank, and it drains up to 48 a second as you turn or boost hard |
 | Nose guns | fire when you are within 0.3 of its nose; a shot each 0.09; they swing after you at 0.7 a second and 0.16 off the nose at most |
 | Slip aside | a push of 78 as it breaks hard that way on its boost, costs 40 and what it burns; 0.9 long, about 5 between them. None for 3 after a hit of 3.5% of its hull |
 | Fades | first at about 9, then 13, 12, 8 after a strike |
-| Dark | speed 100, 55 after the last kick. A kick: 0.45 long, turns its way at 3.6 a second, changes its speed by 160 a second. Every 1.7 (a fifth either way), the last 1.7 before the end. Between them its way bends at 0.6 a second. No shorter than 3.2, 2.8, 1.8 while its masts stand |
+| Dark | speed 100, 55 after the last kick. A kick: 0.45 long, turns its way at 3.6 a second, changes its speed by 160 a second. Every 1.7 (a fifth either way), the last 1.7 before the end. Between them its way bends at 0.6 a second. After the last it strikes as soon as it has you ahead |
 | Shells | a place each 13 apart, 2.6 round, laid at where you will be, no more than 0.5 off its nose |
 | Torpedoes | turn 0.7 a second |
 | Tail gun | a cone of 0.62; a shot each 0.12 |
@@ -485,3 +485,49 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 - A chase takes its boost to 80 when it is lower, and turning back in at once after a pass to 35: so a pilot who makes it spend has fewer slips and hard turns of it, but never no chase. Cloaked or dead, you are let be: a cloak shakes it.
 - You are told by the edge arrow, which blinks while it is behind you on your tail, and by the comms as it gets there: "ON YOUR SIX", with what to do the first time, and no oftener than every 20 s. On a wingman's tail the comms name them, your arrow is still, and your own next chase comes no later for it. That wingman shot down, it breaks off.
   The sounds come with PR 5. Its nose guns lighting your own hull is left out: their shots light the view already.
+
+**PR 3, the dark** (25 December). On Tab+S; no run draws it.
+
+- Fade, dark, strike, shells, torpedoes, masts and forcing it out are in `src/sim/ghostfight.js`, flown by §9's numbers. Each fade works round to the other side from the last. The dark ends as soon as, after its last kick, it has you ahead,
+  so it is often under its 6, 5 and 3 s; the prototype's least of 3.2, 2.8 and 1.8 s is gone, as that rule never let it be shorter anyway. While it chases it turns two and a half times as fast as it cruises, not three: with the dark in the fight, three had it behind you 16% of the time.
+- **What else gave it away, and is put out with it**: the call for a close pass, a breach's mark, the flash of its shield, the sparks of a stun, the flash as its hull seals and where that is heard from, the panels shed at a phase, the fumes of a burn, a solar flare's flames, a wingman steering round it, and a part's ring. An EMP
+  that hits it in the dark breaks the veil instead of only stunning it. A pulse's dashed ring stands for a second where it was.
+- **What the game's own scripted pilots know of it in the dark** is only §6's signs: `tests/eyekit.js`, which the timing, dodging and dogfighting pilots all fly by.
+- Before a strike the comms say which way to look ("GHOST HIGH LEFT"), and whom it is for when that is a wingman ("GHOST ON TALLOW"). The first fade says "GONE DARK · WATCH FOR ITS WISPS", in the comms as well.
+- Upgraded ships take 29 to 54 s at sectors 5, 8 and 12, a stock ship 90 to 125. A pilot who circles loses about 660, 650 and 990 a minute by phase at sector 8, one who dodges 8, 17 and 107. Tail gun, mines and flares are still to come, so all of it is measured again in PR 4.
+- A strike in plain sight, with its masts gone, sends no torpedoes and shows no veil. Its last mast lost while it fades, the veil draws straight off again and it strikes.
+- A blast that meets its hull and its parts at once counts once toward forcing it out. A folded mast cannot be pointed at.
+- **Left as it is**: a rock it flies into in the dark still bursts, as round any boss (seen 4 times in 135 s of dark).
+
+**PR 4, the rest of its fight and its end** (25 December). On Tab+S; no run draws it.
+
+- Tail gun, mines, flares and the brake are in `src/sim/ghostfight.js`, by §5's and §9's numbers. **Nothing of its damage was changed**: a circling pilot loses 681, 648 and 1,014 a minute by phase at sector 8 (30 fights each), against 678, 769 and 1,173
+  before the nose guns were set in PR 2, and 612 to 911 and 724 to 1,132 at sectors 5 and 12.
+- The pilot who dodges loses 37, 72 and 150 a minute there (mean 86, under the Carrier's 97), 3, 6 and 16 of it hull (24 fights each); the limit of 15 is taken at the sector a boss is first met in, as for the others, where it loses 12 at most. Phase 3 is the hard one now, not the easiest. The harness's pilot moves off its six as the tail panel lights, as §5 says to.
+- A pilot who chases it and never dodges loses about 450 a minute, at the easy end of the bosses: the Dreadnought takes about 350, the Ovarch 500 to 600, the Carrier 1,000. Most of it is the tail gun, for sitting right behind it.
+- It brakes only from 1.2 s into a run, once it is no longer soft, with you within 45° of dead behind it and 230 off: in about three flights out of four through phase 2. Gone by, or out of its sight, it turns in at once.
+- **Rulings**: a run's mines are laid only with you behind it within 380, so none are left where nobody goes. Cloaked, you get no mines and no brake. Flares are only for a missile that homes on it or a part of it, none while it fades or just after a heavy hit. An EMP silences the tail gun.
+- **Length**: upgraded 30 to 53 s at sectors 5, 8 and 12, a stock ship 93 to 133; it is in `bosstime`'s table at 8 and 12, and its own test has sector 5 and each part first. Chased 12.2% of a fight in average hands and 11.7% in good (24 seeds, four guns and the seeker).
+- **Every order wins**, sector 8, a stock ship, twelve tries each, by the game's own timing pilot (`first` in `tests/bosstimekit.js`): masts 133 s in the middle (95 to 166), engines 121 (95 to 138), tail gun 130 (99 to 149), nose guns 140 (108 to 172). Every one was won.
+- In a squadron sector its wing alone does not beat it: left to them for four minutes it keeps 85% of its hull, and 74% with you just behind them.
+- **Its end** runs 2.5 s: the veil tries twice to run down it, the engines cough three times, one side hull tears loose at 1.5 s, then a flash and the rest comes apart. A piece of a warship may go before the others now (`from`, in its `breaks`).
+  Its blasts are a third to a half of the first draft's, which hid all of that behind a white screen.
+
+**PR 5, the switch** (25 December). Runs draw it from sector 5, at a weight of 3.
+
+- **Sounds**: ten, in `src/audio/ghost.js`; when each is heard is `src/audio/ghostear.js`'s. In the dark there are three and no more: its fade, a low hum from where it is, and a soft cough at each kick. Hum and cough are as loud wherever it is, so they
+  say which way to turn and not how far it is. The music drops to under half while it hums. On your tail you hear its engines from the moment it is there, and a thin tone each time its nose guns warm.
+- **The difficulty model** has its new terms: dark for 22% of its fight, when next to nothing lands (0 to 4% of its timing pilots' damage is done there), and soft for 64% of the rest. `tests/ghosttime.test.js` holds both to what those pilots, stock to full, really meet.
+  By that model it lasts 83 to 92 s against a stock ship and 67 to 70 against a full one, in the middle of the bosses. No band moved.
+- **The Nightjar** waits for it. Whoever has one keeps it.
+- **How soon a player can get the Nightjar**: played out from the game's own draw, cards picked at random, 400 players of 20 runs each, counting a Ghost as beaten when the run got past its sector.
+
+| A player whose runs end in sector | Has met and beaten a Ghost: half of them by | Three in four by | Within five runs |
+|---|---|---|---|
+| 4 to 6 | run 15 | not in 20 | 20% |
+| 5 to 8 | run 4 | run 7 | 63% |
+| 6 to 10 | run 2 | run 4 | 83% |
+| 8 to 14 | run 1 | run 2 | 99% |
+
+  The Dreadnought was beaten by run 2 at the latest by nine in ten of all of them. The Mattock's Leviathan, met from sector 3, takes 5, 4, 3 and 2 runs for the first half. So for whoever often ends about sector 5 the Nightjar is now a long wait: the Ghost's first sector is what to
+  change if that is too long, and that is the owner's call.

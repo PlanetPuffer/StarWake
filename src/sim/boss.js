@@ -153,13 +153,13 @@ export const stageOf = (host) => host.phase ?? 1;
 
 /**
  * Whether ship `e` is a boss's part that is shut away: its stage has not come, or it is a frame of launch doors (its
- * mount's `door`, see launchdoors.js) that is not open. It does nothing, nothing goes for it, and a shot on it lands on
+ * mount's `door`, see launchdoors.js) that is not open, or a Ghost's veil mast that is not up. It does nothing, nothing goes for it, and a shot on it lands on
  * the hull it is shut into (see the world's hurt).
  */
 export function isShut(e) {
   const m = e.mount;
   if (!m) return false;
-  return (Boolean(m.stage) && m.stage > stageOf(m.host)) || (m.kind === 'frame' && !frameOpen(m.host.ai.doors, m.door));
+  return (Boolean(m.stage) && m.stage > stageOf(m.host)) || (m.kind === 'veilmast' && m.host.ai.up <= 0) || (m.kind === 'frame' && !frameOpen(m.host.ai.doors, m.door));
 }
 
 /** The ship a hit on `e` is a hit on: a shut part's boss, else `e` itself. */

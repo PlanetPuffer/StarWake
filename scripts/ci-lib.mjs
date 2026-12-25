@@ -19,30 +19,54 @@ export function where(names) {
   return { remote: tests.filter((f) => !isPerf(f)), local: tests.filter(isPerf) };
 }
 
+/** A test file longer than this (seconds) is run in parts, each its share of the file's tests (scripts/test-part.mjs). */
+export const PART_SECONDS = 240;
+
+/** What the shards run: each of `files`, or the parts of a long one, named `<file>#<k>/<n>`. */
+export const pieces = (files, times) => files.flatMap((f) => {
+  const n = Math.ceil((times[f] ?? 0) / PART_SECONDS);
+  return n > 1 ? Array.from({ length: n }, (_, k) => `${f}#${k + 1}/${n}`) : [f];
+});
+
+/** A piece's file and its part (`k/n`, undefined for a whole file). */
+export const pieceOf = (piece) => { const [file, part] = piece.split('#'); return { file, part }; };
+
 /**
- * `files` in `shards` lists. The longest file sets how long the whole run takes, so it has the first to itself. The
- * others, the longest first, each go to the least loaded of the places left (`slots` files run at once in a shard), so
- * long files are spread. A file with no time in `times` (`{file: seconds}`) counts as the median. Each list is longest
- * first, the order to start them in.
+ * The `pieces` of `files` in `shards` lists: the longest first, each to the least loaded place (`slots` run at once in a
+ * shard), so long ones are spread. A part never timed counts as its share of its file, a file never timed as the median.
+ * Each list is longest first, the order to start them in.
  */
 export function split(files, times, shards = SHARDS, slots = SLOTS) {
   const known = Object.values(times).sort((a, b) => a - b);
   const median = known[Math.floor(known.length / 2)] ?? 1;
-  const cost = (f) => times[f] ?? median;
-  const order = [...files].sort((a, b) => cost(b) - cost(a) || a.localeCompare(b));
-  const alone = order.splice(0, 1);
-  const load = new Array((shards - 1) * slots).fill(0);
-  const out = Array.from({ length: shards - 1 }, () => []);
-  for (const f of order) {
+  const cost = (p) => { const { file, part } = pieceOf(p); return times[p] ?? (part ? times[file] / Number(part.split('/')[1]) : median); };
+  const load = new Array(shards * slots).fill(0);
+  const out = Array.from({ length: shards }, () => []);
+  for (const p of pieces(files, times).sort((a, b) => cost(b) - cost(a) || a.localeCompare(b))) {
     const at = load.indexOf(Math.min(...load));
-    load[at] += cost(f);
-    out[at % out.length].push(f);
+    load[at] += cost(p);
+    out[at % shards].push(p);
   }
-  return [alone, ...out];
+  return out;
+}
+
+/** `{piece or file: seconds}` for scripts/test-times.json from runs' results (each run its shards' `{ files }`): the median over the runs, a file run in parts counting as their sum. */
+export function timesOf(runs) {
+  const seen = {};
+  for (const shards of runs) {
+    const run = {};
+    for (const { file: piece, seconds } of shards.flatMap((s) => s.files)) {
+      const { file, part } = pieceOf(piece);
+      if (part) run[piece] = seconds;
+      run[file] = (run[file] ?? 0) + seconds;
+    }
+    for (const [k, v] of Object.entries(run)) (seen[k] ??= []).push(v);
+  }
+  return Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, Math.round(v.sort((a, b) => a - b)[Math.floor(v.length / 2)] * 10) / 10]));
 }
 
 /**
- * The shards' results (`{ files: [{ file, counts, failures }] }` each) as one `{ counts, failures }`. A file of
+ * The shards' results (`{ files: [{ file, counts, failures }] }` each) as one `{ counts, failures }`. A piece of
  * `expected` that no shard ran is a failure by name.
  */
 export function gather(expected, results) {
@@ -118,12 +142,11 @@ export function suiteRun(runs, sha) {
 /** Whether a run's `artifacts` still hold results (they expire after a few days). */
 export const hasResults = (artifacts) => artifacts.some((a) => !a.expired);
 
-/** Of a PR's changed `paths`, those that decide what its own GitHub run checks: a green run means less when it has any. */
-export const ownCheckFiles = (paths) => paths.filter((p) => /^(\.github\/|scripts\/(ci-|test-)|package(-lock)?\.json$)/.test(p));
+/** Of a PR's changed `paths`, those that decide what a GitHub run of it checks: a green run means less when it has any. */
+export const ownCheckFiles = (paths) => paths.filter((p) => /^(\.github\/|scripts\/(ci-|test-|land)|package(-lock)?\.json$)/.test(p));
 
 /** One line on a head's suite run (from `suiteRun`). */
 export function suiteLine(run) {
-  if (!run) return 'no run for this head';
-  const how = run.event === 'pull_request' ? 'head merged with main' : 'head alone';
-  return `${run.status === 'completed' ? run.conclusion : run.status} (${how}) ${run.html_url}`;
+  if (!run) return 'no run for this head: it is tested as it lands (scripts/land.sh)';
+  return `${run.status === 'completed' ? run.conclusion : run.status} ${run.html_url}`;
 }

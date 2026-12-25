@@ -31,7 +31,7 @@ export function stood(k, p, n, ahead, s, draw) {
 export const mirrored = (half) => [...half, ...half.toReversed().filter(([x]) => x > 1e-6).map(([x, y]) => [-x, y])];
 
 /** Flat quads (four points, wound to face out), each with its own corners on the panel map (`uvs`), in one paint. */
-function quads(k, list, paint, uvs = null) {
+export function quads(k, list, paint, uvs = null) {
   if (!list.length) return;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap(([a, b, c, d]) => [...a, ...b, ...c, ...(d ? [...a, ...c, ...d] : [])]), 3));

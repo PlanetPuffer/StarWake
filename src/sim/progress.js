@@ -102,7 +102,7 @@ export const SHIPS = {
   nightjar: {
     name: 'Nightjar', role: 'Stealth', blurb: 'A flat flying wing: small and quick to fire, and deadliest as it strikes from the dark.',
     speed: 1.1, turn: 1.05, boost: 1.1, hull: 0.9, shield: 0.9, fireRate: 1.15, range: 1, damage: 1,
-    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'baffles', milestone: 'dreadnought', barred: ['cloak'],
+    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'baffles', milestone: 'ghost', barred: ['cloak'],
     traits: [{ id: 'shade', name: 'Shade', rule: 'Goes dark by itself after 2 s without firing, with no module. Firing from the dark: +50% damage for 3 s.', wait: 2, time: 4, cooldown: 10, window: 3, damageMul: 1.5 }],
     perks: [
       [perk('deepshade', 'Deep shade', 'Cloak +1 s; cloak cooldown +20%.', [['cloak.time', 'add', 1]], [['cloak.cooldown', 'mul', 1.2]]),

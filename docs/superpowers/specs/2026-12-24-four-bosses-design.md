@@ -600,6 +600,17 @@ fight; the old fight must work on it.
 - *(Ruling)* A shot that does not burn hurts as it fires and is drawn 0.2 s more. A shot goes with the ship that fires it.
 - *(Ruling)* `volleys.js` holds the five glob shapes; the jets are line shots and come with the fight, as do the sounds.
 
+## PR 2: the Ovarch's hull (`ovarch-hull`)
+
+- `src/gen/warships/ovarch.js`, `src/render/ovarchview.js`. One size, 73 from its middle to its prongs' tips (the
+  approved drawing's; the creature was 59 to 67), one paint, no worn metal.
+- The sac point is under it now, so its burst goes out from its belly and its brood leaves downward and aft.
+- Its belly doors part before a birth; its sacs stand out green before a burst; the studs along its prongs are the maw
+  lit. It breaks into three.
+- *(Ruling)* Its hull is 1,420 (was 1,500). The bigger ship lasted about 5 s longer under the same guns, past the 60 s band
+  for one loadout; with this a stock ship takes as long as before and every loadout is back in its band.
+- `ringwork.js` `panel` wound its two end faces inside out; fixed, which also shows them on the Storm Fort.
+
 ## PR 3: the Ironmaw's hull (`ironmaw-hull`)
 
 - The hull is drawn as version 2 of the mockups (`src/gen/warships/ironmaw.js`) and planned from there: hit boxes, mounts,
@@ -621,3 +632,25 @@ fight; the old fight must work on it.
   far either way (a tiny change to the hull sends a fight another way). The bands in `tests/ironmawfight.test.js` hold.
 - **Cost:** 28,322 triangles near and 19,188 far (were about 14,500 and 10,200). On the GPU at 1728 by 1000, ratio 2: High
   5.7 ms a frame before and after, Low 1.2, also with the ship filling the view. The owner's budget is 12 ms.
+
+## PR 7: the Ironmaw's fight (`ironmaw-fight`)
+
+- The fight is `src/sim/ironmawfight.js`. The saws, the returning blade, `blade.test.js` and the intake that always pulled
+  are gone. Each launcher is a part with its own drawing, rail, rack of nine and jam.
+- **The bow** pulls and is wide as §3 has it, and its hit boxes swing with it. *(Ruling, not yet the owner's)* Its pull
+  starts within **300** of the maw, not 350: at 350 the close band fails in phases 1 and 2.
+- **The launchers.** *(Ruling)* A mouth swivels from 15° inward of dead ahead to 195° round its side, and 80° up and
+  down; aimed astern or steeply it runs out on its arm, so nothing leaves through the hull. With the bow parted, a blade
+  spins up behind it and leaves as the halves shut; a blade spun up waits, screaming, for a clear line and a laid rail.
+- **The rail** looks down 30° (the hull's PR had 8), so there is no safe place low and close. It holds its shot while the
+  line to its mark crosses its own hull.
+- A blade is straight, led along the turn you are flying. It hurts the first ship it meets and shatters. The first burst of
+  a fight is told of in the comms, and a squadmate is named when a burst is meant for them.
+- **Not held: "close is twice as deadly" in phase 2** (`tests/ironmawfight.test.js`, left as it was): the strafer at 250
+  loses 687 hull a minute against 357 at 450, where 714 is needed. Phases 1 and 3 hold. §3's figures were flown with no
+  swivel limit, hull block or bow clearance; with them, close in usually only one launcher bears.
+- **Danger** (the measure of PR 3): damage taken 671 a minute against 578 before the new fight, hull lost 416 against 307.
+  A good pilot loses no hull, every phase.
+- **Stock ships** at sector 8 win in 78 to 145 s by their quickest way (`tests/ironmawends.test.js`). The scripted pilot
+  cannot fly the side ships that fire by themselves (Mattock, Shepherd, Ironclad), here or before this change.
+- **Cost:** with its launchers 28,250 triangles near and 18,976 far. The frame was not measured again.

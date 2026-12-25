@@ -216,8 +216,8 @@ test('a ship flown into the gap is not hurt, and one flown straight on meets two
   assert.equal(fly(false), 2);
 });
 
-test('both go for the whole wing: one shot in four in your reach, all of them out of it, and their warnings say so', () => {
-  for (const [role, warning] of [['popup', 'snipe'], ['flakbattery', 'flakWall']]) {
+test('they and the rocket carrier go for the whole wing: one shot in four in your reach, all of them out of it, and their warnings say so', () => {
+  for (const [role, warning] of [['popup', 'snipe'], ['flakbattery', 'flakWall'], ['rocketcarrier', 'snipe']]) {
     const near = { you: 0, mate: 0 }, away = { you: 0, mate: 0 };
     for (const [tally, z] of [[near, 250], [away, 1500]]) for (let seed = 1; seed <= 4; seed++) {
       const { sim, gun, from } = range(role, { seed });
