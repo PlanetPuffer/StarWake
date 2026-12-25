@@ -67,7 +67,7 @@ export const createStormfort = () => ({
   cradles: [0, 0, 0], // seconds till each bastion's cradles are full again
   arcT: 0,         // seconds till its next arc
   brews: 0,        // seconds that someone has been in its bubble
-  pulse: null,     // { t: 0 as it goes, met: the ships it has hit, by id }
+  pulse: null,     // { t: 0 as it goes, met: the ships it has hit, by id, serial }
   burst: null,     // when its bubble burst
   surge: null,     // { t: 0 as it is let go, met: the ships it has hit, by id, serial }
   did: [],         // what it did since the world last asked: { what, pos, who: whom it is for }
@@ -191,7 +191,7 @@ function keepInside(ship, sim, dt, seen) {
   const brewing = [sim.player, ...sim.wing].some((o) => o.alive && inBubble(ship, o.flight.position));
   ai.brews = brewing ? ai.brews + dt : Math.max(0, ai.brews - dt);
   if (ai.brews >= PULSE.every) {
-    Object.assign(ai, { brews: 0, pulse: { t: -PULSE.tell, met: new Set() } });
+    Object.assign(ai, { brews: 0, pulse: { t: -PULSE.tell, met: new Set(), serial: ++ai.serial } });
     ai.did.push({ what: 'swell', who: null, pos: ship.flight.position.clone() });
     return;
   }

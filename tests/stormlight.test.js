@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { createStormLight } from '../src/render/stormlight.js';
-import { BALL, BOLT, SPEAR, SURGE } from '../src/sim/stormfortfight.js';
+import { ARC, BALL, BOLT, BUBBLE, PULSE, SPEAR, SURGE } from '../src/sim/stormfortfight.js';
 import { LIVE, WALL, layWall, letGo } from '../src/sim/stormwall.js';
 import { alarming, incomingMissiles } from '../src/ui/hud.js';
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
@@ -47,6 +47,7 @@ test('all it can have in the air at once is one draw, inside buffers made once',
   for (let i = 0; i < 40; i++) { step(); top = Math.max(top, quads()); }
   for (const w of boss.ai.walls) letGo(w); // …and then the surge, as they fall
   boss.ai.surge = { t: 0, met: new Set(), serial: 1 };
+  boss.ai.pulse = { t: 0, met: new Set(), serial: 2 };
   for (let i = 0; i < 40; i++) { step(); top = Math.max(top, quads()); }
   assert.ok(top > 1500 && top < 0.95 * most, `${top} of ${most}`);
   assert.ok(root.children.filter((c) => c.name === 'stormlight').length === 1 && mesh().geometry === geometry && geometry.attributes.position.array === array);
@@ -59,7 +60,7 @@ test('it leaves nothing on the graphics card', () => {
   boss.ai.walls.push(layWall(boss, sim.player.flight.position.clone(), new Vector3(0, 0, -60), sim.player));
   step(90);
   root.traverse((o) => { if (o.isMesh) { all.add(o.geometry); o.geometry.addEventListener('dispose', () => gone.add(o.geometry)); } });
-  assert.ok(all.size >= 4, 'its light, the dart in you, a rod and its masts');
+  assert.ok(all.size >= 5, 'its light, its bubble, the dart in you, a rod and its masts');
   view.dispose();
   assert.equal(gone.size, all.size);
   assert.equal(root.children.length, 0);
@@ -129,4 +130,86 @@ test('a bolt laid while a surge is out moves none of the surge', () => {
   step();
   const moved = Array.from({ length: Math.min(100, n) }, (_, i) => Math.hypot(array[i * 12] - was[i * 12], array[i * 12 + 1] - was[i * 12 + 1], array[i * 12 + 2] - was[i * 12 + 2]));
   assert.ok(Math.max(...moved) < 12, `${Math.max(...moved).toFixed(0)} in a step`);
+});
+
+/** The fort's bubble and its pulse's wave as drawn. */
+const shells = (root) => { const [bubble, wave] = root.children.filter((c) => c.name === 'stormbubble'); return { bubble, wave, u: bubble.material.uniforms }; };
+
+test('its bubble comes up, thins with each great coil lost and gutters where the last one stood, tears with the sixth, and is gone', () => {
+  const { sim, boss, root, step } = scene({ off: 500 }), coils = boss.parts.filter((p) => p.role === 'stormcoil');
+  step();
+  const { bubble, u } = shells(root), early = u.uShare.value;
+  step(120);
+  assert.ok(bubble.visible && u.uShare.value > early && u.uPatch.value.w === 0 && u.uThin.value === 0);
+  coils.slice(0, 5).forEach((c, i) => {
+    c.alive = false;
+    step(2);
+    assert.ok(Math.abs(u.uThin.value - (i + 1) / 6) < 1e-9 && u.uPatch.value.w > 0);
+    const { x, y, z } = u.uPatch.value;
+    assert.ok(new Vector3(x, y, z).angleTo(c.mount.offset) < 1e-6, 'over that coil');
+  });
+  coils[5].alive = false;
+  step(20);
+  assert.ok(bubble.visible && u.uBurst.value > 0 && u.uBurst.value < 1, `torn ${u.uBurst.value}`);
+  step(120);
+  assert.equal(bubble.visible, false);
+  assert.ok(sim.boss === boss);
+});
+
+test('it ripples where your fire comes through it, never faster than it can be seen, and not from inside', () => {
+  const { sim, boss, view, root, step } = scene({ off: 500 });
+  step();
+  const { u } = shells(root), running = () => u.uRipple.value.filter((r) => r.w >= 0);
+  for (let i = 0; i < 30; i++) { view.struck(sim, boss, boss.flight.position.clone()); step(); }
+  assert.ok(running().length >= 3 && running().length <= 5, `${running().length} in half a second`);
+  for (const r of running()) {
+    const at = new Vector3(r.x, r.y, r.z).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), me = sim.player.flight.position;
+    assert.ok(Math.abs(at.distanceTo(boss.flight.position) - BUBBLE.radius) < 1 && at.distanceTo(me) < boss.flight.position.distanceTo(me), 'on it, your side of it');
+  }
+  step(60);
+  assert.equal(running().length, 0);
+  sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, 200, 0));
+  view.struck(sim, boss, boss.flight.position.clone());
+  step();
+  assert.equal(running().length, 0);
+});
+
+test('its last light goes as it falls, before its ring has parted', () => {
+  const { sim, root, step } = scene({ off: 500 });
+  step(120);
+  const { bubble, u } = shells(root);
+  sim.boss = null;
+  step(30);
+  assert.ok(bubble.visible && u.uBurst.value === 0, 'it holds a moment');
+  step(60);
+  assert.ok(u.uBurst.value > 0);
+  step(70);
+  assert.equal(bubble.visible, false);
+});
+
+test('a pulse: the wave goes out from its keep to its bubble and no farther; with less motion it is half as bright', () => {
+  const tops = {};
+  for (const calm of [false, true]) {
+    const { boss, root, step } = scene({ calm, off: 500 });
+    step();
+    const { wave } = shells(root), sizes = [];
+    boss.ai.pulse = { t: -0.2, met: new Set(), serial: 1 };
+    step(3);
+    assert.equal(wave.visible, false, 'not while it swells');
+    for (let i = 0; i < 40; i++) { step(); if (wave.visible) sizes.push([wave.scale.x, wave.material.uniforms.uShare.value]); }
+    assert.ok(sizes.length > 15 && sizes.every(([r], i) => r <= 1 && (i === 0 || r > sizes[i - 1][0])), `${sizes.length} frames`);
+    assert.ok(Math.abs(sizes.length * DT - BUBBLE.radius / PULSE.speed) < 0.05);
+    tops[calm] = Math.max(...sizes.map(([, s]) => s));
+  }
+  assert.ok(Math.abs(tops.true / tops.false - 0.5) < 0.05);
+});
+
+test('an arc is laid from its keep and struck as a bolt is, and gone in its own time', () => {
+  const { sim, boss, step, quads } = scene({ off: 114 });
+  boss.ai.arcT = 99;
+  boss.ai.bolts.push({ ...bolt(boss, sim.player.flight.position, -(ARC.grow + 0.5) + 0.2), of: ARC, who: sim.player, part: null, head: 0, hold: 0.5 });
+  step(2);
+  assert.ok(quads() > 0);
+  step(Math.ceil((ARC.grow + 0.5 + ARC.fades) / DT));
+  assert.equal(boss.ai.bolts.length, 0);
 });

@@ -156,7 +156,7 @@ test('with someone inside, its furnace swells and throws them out, up out of the
 test('the pulse reaches as far as its bubble and no farther, and strikes each ship once', () => {
   for (const [off, struck] of [[BUBBLE.radius - 12, 1], [BUBBLE.radius + 12, 0]]) {
     const { sim, boss, hold } = met(), at = new Vector3(0, off, 0);
-    boss.ai.pulse = { t: -DT, met: new Set() };
+    boss.ai.pulse = { t: -DT, met: new Set(), serial: 1 };
     const had = layers(sim.player);
     let hits = 0, was = had;
     for (let i = 0; i < 1 / DT; i++) {

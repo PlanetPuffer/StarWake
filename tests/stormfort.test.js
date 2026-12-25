@@ -205,7 +205,7 @@ test('from phase to phase a dart flies faster and a bolt holds still for less, t
 
 test('its coil shot away before a bolt strikes, it does not', () => {
   for (const after of [0.1, BOLT.grow + 0.2]) {
-    const { sim, boss } = throwing('bolt', { off: 600 }), here = sim.player.flight.position.clone(), had = layers(sim.player);
+    const { sim, boss } = throwing('bolt', { off: 440 }), here = sim.player.flight.position.clone(), had = layers(sim.player);
     until(sim, 'gas', still(here));
     lull(boss);
     run(sim, after, () => still(here)(sim));

@@ -1,13 +1,14 @@
 // What a Storm Fort throws, drawn (docs/superpowers/specs/2026-12-25-storm-fort-design.md): its darts on their wires, the
-// gas it lays and the lightning that runs down it, its balls of lightning; its walls and its surge are stormwalls.js's. All of the light is one draw of quads whose
+// gas it lays and the lightning that runs down it, its balls of lightning; its walls and its surge are stormwalls.js's, its bubble stormbubble.js's. All of the light is one draw of quads whose
 // buffers are made once, laid anew each frame from the sim's own state (sim/stormfortfight.js) and turned to the eye by the
 // shader; a dart is a model of the ship kit's. Nothing it draws covers the screen, and a bolt flashes once.
 import * as THREE from 'three';
-import { UNIT, dart } from '../gen/warships/stormfort.js';
+import { CROWN_HEADS, SPIRE_HEAD, UNIT, dart } from '../gen/warships/stormfort.js';
 import { createKit } from '../gen/shipkit/kit.js';
-import { BALL, BOLT, SPEAR, headOf } from '../sim/stormfortfight.js';
+import { BALL, BUBBLE, PULSE, SPEAR } from '../sim/stormfortfight.js';
 import { gunPoint } from '../sim/pivots.js';
 import { assembleKitShip } from './kitship.js';
+import { createStormBubble } from './stormbubble.js';
 import { createStormWalls } from './stormwalls.js';
 
 const QUADS = 4000;
@@ -19,6 +20,7 @@ const BOLTS = 6;       // struck and still seen at once
 const WIRE = 20;
 const WAVES = 10;
 const POOL = 15;       // the gas gathers this wide where it ends
+const BLAST = 60;      // puffs of gas in a pulse
 const BALL_LOOK = 7;   // half as wide as a ball of lightning is drawn
 const EASE = 0.14;     // with flashes reduced a bolt takes this long to come up
 const HAZE = [0.62, 0.76, 1], GAS = [0.55, 0.68, 0.9];
@@ -264,12 +266,12 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     ribbon(wire, 0, 8, 0.07, light, { most: 1.5 });
   }
 
-  /** Bolt `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
+  /** Bolt or arc `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
   function bolt(b, time) {
-    const seed = b.serial * 13 + 1, before = -b.t, laid = BOLT.grow + b.hold;
+    const seed = b.serial * 13 + 1, before = -b.t, laid = b.of.grow + b.hold;
     if (before > laid) return; // the last phase's second waits its turn
     if (!b.to) {
-      const grown = Math.min(1, (laid - before) / (0.6 * BOLT.grow)), held = Math.max(0, 1 - before / b.hold), n = Math.max(1, Math.round(WAY * grown));
+      const grown = Math.min(1, (laid - before) / (0.6 * b.of.grow)), held = Math.max(0, 1 - before / b.hold), n = Math.max(1, Math.round(WAY * grown));
       streamWay(b.from, b.mark, seed, Math.min(b.t, -b.hold), n, way);
       ribbon(way, 0, n, 2.2, (u) => (0.45 + 0.35 * held) * Math.min(1, (1 - u) * 12 + (grown === 1 ? 0.6 : 0)), { kind: JET, wide1: 7 });
       ribbon(way, 0, n, 0.06, 0.12 + 0.5 * held, { most: 1.2 });
@@ -288,7 +290,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       streamWay(b.from, b.to, seed, -b.hold, WAY, way);
       strikeShape(way, seed, shape.points);
     }
-    const soft = calm(), light = Math.max(0, 1 - b.t / BOLT.fades) ** 1.6 * (soft ? 0.6 * Math.min(1, b.t / EASE) : 1);
+    const soft = calm(), light = Math.max(0, 1 - b.t / b.of.fades) ** 1.6 * (soft ? 0.6 * Math.min(1, b.t / EASE) : 1);
     ribbon(shape.points, 0, KINKS, 0.5, (u) => light * (0.7 + 0.6 * rnd(seed, 300 + Math.floor(u * 14))), { most: 3.2 });
     for (let f = 0; f < FORKS; f++) {
       const o = KINKS + 1 + f * FORK_POINTS;
@@ -311,6 +313,22 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     for (let i = 0; i < 7; i++) crawl(_y, BALL_LOOK * 0.65, beat * 7 + i, 0.8);
   }
 
+  /** The pulse of `boss`, `t` seconds after it goes: before that the coils round its keep and on its spire light up as its furnace swells, then gas flies off the keep with the wave (stormbubble.js). */
+  function pulse(boss, t, serial) {
+    const { position: middle, quaternion } = boss.flight;
+    if (t < 0) {
+      const up = 1 + t / PULSE.tell;
+      for (const h of [...CROWN_HEADS, SPIRE_HEAD]) glow(_p.fromArray(h).applyQuaternion(quaternion).add(middle), 12 + 34 * up, 1.1 * up * up);
+      return;
+    }
+    const out = t * PULSE.speed, left = Math.max(0, 1 - out / BUBBLE.radius);
+    for (let i = 0; i < BLAST; i++) {
+      const y = 1 - (2 * i + 1) / BLAST, a = i * 2.39996 + serial, flat = Math.sqrt(1 - y * y); // evenly round it
+      glow(_p.set(Math.cos(a) * flat, y, Math.sin(a) * flat).multiplyScalar(out * (0.8 + 0.2 * rnd(serial, i))).add(middle), 22 + 0.2 * out, 0.5 * left * (calm() ? 0.5 : 1), rnd(serial, i + 90));
+    }
+  }
+
+  const bubble = createStormBubble(scene, { calm });
   const walls = createStormWalls(scene, { glow, kink, ribbon, rnd, calm });
 
   return {
@@ -319,6 +337,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       const { boss } = sim, storm = boss?.role === 'stormfort' ? boss : null;
       for (const d of darts) if (d) d.object.visible = false;
       quads = 0;
+      bubble.sync(storm, sim.time - lag, lag);
       if (!storm) {
         walls.sync(null);
         if (mesh) mesh.visible = false;
@@ -329,6 +348,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       for (const b of storm.ai.bolts) bolt(b, time);
       sim.ordnance.forEachActive((o) => { if (o.ball) ball(o, time, lag); });
       walls.sync(storm, time, lag);
+      if (storm.ai.pulse) pulse(storm, storm.ai.pulse.t - lag, storm.ai.pulse.serial);
       mesh.visible = quads > 0;
       mesh.geometry.setDrawRange(0, quads * 6);
       for (const a of Object.values(at)) {
@@ -338,7 +358,10 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       }
       mesh.material.uniforms.uTime.value = time;
     },
+    /** `ship`'s hull was struck at `at`: that may have come through its bubble, from where you are. */
+    struck: (sim, ship, at) => bubble.struck(ship, sim.player.flight.position, at, sim.time),
     draw(camera, heightPx) {
+      bubble.draw(camera);
       if (!mesh?.visible) return;
       mesh.material.uniforms.uPixel.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / (camera.zoom * heightPx);
       mesh.material.uniforms.uFine.value = heightPx / 900;
@@ -347,6 +370,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       for (const d of darts) { d?.object.removeFromParent(); d?.hull.material.dispose(); }
       model?.geometry.dispose();
       walls.dispose();
+      bubble.dispose();
       if (!mesh) return;
       scene.remove(mesh);
       mesh.geometry.dispose();
