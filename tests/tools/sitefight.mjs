@@ -11,7 +11,8 @@
 // battery's gap; `--wing`: a beacon's wing flies with it. The fliers are cleared away and its hull never runs out, so
 // what lands is counted whole. Prints, a line for each: seconds to clear the targets (CAP where it never did, and how many
 // did), what the guns land on it in all and a minute, and by gun the
-// damage each lands a minute with you in 700 of it, and how long it lasts from your first hit.
+// damage each lands a minute with you in 700 of it, and how long it lasts from your first hit. Every row but the first is
+// then set against the first, flight by flight, with the standard error, and what each gun lands in a flight likewise.
 import { Vector3 } from 'three';
 import { createRng } from '../../src/core/rng.js';
 import { STAND_INS } from '../../src/gen/sites.js';
@@ -111,12 +112,23 @@ function fly(biome, sector, seed, hands, how) {
   return { clear: clear ?? CAP, done: clear !== null, taken, time: sim.time, by };
 }
 
+/** How far `rows` stand from `were`, the same flights, in what `of` reads: the mean, and its standard error. */
+function apart(rows, were, of) {
+  const d = rows.map((r, i) => of(r) - of(were[i])), m = mean(d);
+  return `${m < 0 ? '' : '+'}${m.toFixed(0)} (give or take ${Math.sqrt(mean(d.map((x) => (x - m) ** 2)) / d.length).toFixed(0)})`;
+}
+
 const seeds = Number(opt('seeds', 6)), from = Number(opt('from', 1)), mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
-for (const hands of list('hands', 'average,good')) for (const sector of list('sectors', '5,7,9,12').map(Number)) for (const how of list('guards', 'plain,dealt')) {
-  const rows = [];
-  for (const biome of list('biomes', 'rocky,ice,desert')) for (let seed = from; seed < from + seeds; seed++) rows.push(fly(biome, sector, seed, hands, how));
-  const all = {};
-  for (const r of rows) for (const [role, b] of Object.entries(r.by)) for (const k in b) (all[role] ??= { landed: 0, near: 0, falls: 0, lasts: 0 })[k] += b[k];
-  const guns = Object.entries(all).filter(([, b]) => b.landed > 0 || b.falls).map(([role, b]) => `${role} ${(b.landed / (b.near / 60 || 1)).toFixed(1)}/min ${b.falls ? `${(b.lasts / b.falls).toFixed(1)} s` : ''}`).join(', ');
-  console.log(`${hands.padEnd(7)} sector ${String(sector).padEnd(2)} ${how.padEnd(15)} clear ${mean(rows.map((r) => r.clear)).toFixed(0).padStart(3)} s (${rows.filter((r) => r.done).length}/${rows.length})  taken ${mean(rows.map((r) => r.taken)).toFixed(0).padStart(4)}, ${(mean(rows.map((r) => r.taken / r.time)) * 60).toFixed(1)}/min  ${guns}`);
+for (const hands of list('hands', 'average,good')) for (const sector of list('sectors', '5,7,9,12').map(Number)) {
+  let first = null;
+  for (const how of list('guards', 'plain,dealt')) {
+    const rows = [];
+    for (const biome of list('biomes', 'rocky,ice,desert')) for (let seed = from; seed < from + seeds; seed++) rows.push(fly(biome, sector, seed, hands, how));
+    const all = {};
+    for (const r of rows) for (const [role, b] of Object.entries(r.by)) for (const k in b) (all[role] ??= { landed: 0, near: 0, falls: 0, lasts: 0 })[k] += b[k];
+    const guns = Object.entries(all).filter(([, b]) => b.landed > 0 || b.falls).map(([role, b]) => `${role} ${(b.landed / (b.near / 60 || 1)).toFixed(1)}/min ${b.falls ? `${(b.lasts / b.falls).toFixed(1)} s` : ''}`).join(', ');
+    console.log(`${hands.padEnd(7)} sector ${String(sector).padEnd(2)} ${how.padEnd(15)} clear ${mean(rows.map((r) => r.clear)).toFixed(0).padStart(3)} s (${rows.filter((r) => r.done).length}/${rows.length})  taken ${mean(rows.map((r) => r.taken)).toFixed(0).padStart(4)}, ${(mean(rows.map((r) => r.taken / r.time)) * 60).toFixed(1)}/min  ${guns}`);
+    if (first) console.log(`${' '.repeat(11)}against ${first.how}, flight by flight: clear ${apart(rows, first.rows, (r) => r.clear)} s, taken ${apart(rows, first.rows, (r) => r.taken)}: ${[...new Set([...first.rows, ...rows].flatMap((r) => Object.keys(r.by)))].map((role) => [role, apart(rows, first.rows, (r) => r.by[role]?.landed ?? 0)]).filter(([, d]) => !d.startsWith('+0 ')).map(([role, d]) => `${role} ${d}`).join(', ')}`);
+    first ??= { how, rows };
+  }
 }
