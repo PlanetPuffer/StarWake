@@ -143,7 +143,7 @@ test("a prism's last seal is its shattering: it breaks at once, and its shards a
   assert.equal(boss.dmg.staying.seal, 0);
   wait(DT);
   assert.ok(boss.split);
-  for (const s of boss.split.shards) assert.equal(s.dmg.staying, null);
+  for (const s of boss.split.bodies) assert.equal(s.dmg.staying, null);
 });
 
 test("a plain enemy of a boss's role, no boss, loses its guards' tears and changes phase unsealed", () => {

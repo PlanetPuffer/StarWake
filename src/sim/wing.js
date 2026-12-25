@@ -629,8 +629,8 @@ function keepApart(w, sim, out) {
 /**
  * The big ships' bulk, for a wingman to fly round as it does a rock: each freighter (a distress call's, a convoy's)
  * by its radius; a defend's station by its hull's reach; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
- * and each part a ship is pushed out of too (a prism's shard by its hull, a leviathan's coil by
- * its radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
+ * and each part a ship is pushed out of too (a body of a boss in several by its hull or its
+ * radius, a leviathan's coil by its radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
  */
 export function bulk(sim, w = null) {
   _bulk.length = 0;
@@ -642,7 +642,7 @@ export function bulk(sim, w = null) {
   for (const p of b.parts) {
     if (!p.alive) continue;
     if (p.hull) _bulk.push({ pos: p.flight.position, radius: p.hull.reach });
-    else if (p.role === 'coil') _bulk.push({ pos: p.flight.position, radius: p.radius });
+    else if (p.role === 'coil' || b.split?.bodies.includes(p)) _bulk.push({ pos: p.flight.position, radius: p.radius });
   }
   return _bulk;
 }

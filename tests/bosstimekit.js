@@ -94,7 +94,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   function targetOf(sim, boss, guards, first) {
     const from = sim.player.flight.position;
     let best = null, near = Infinity;
-    for (const p of boss.split ? boss.split.shards : first ? boss.parts.filter((p) => p.role === first && !B.isShut(p)) : guards ? guardsNow(boss) : []) {
+    for (const p of boss.split ? boss.split.bodies : first ? boss.parts.filter((p) => p.role === first && !B.isShut(p)) : guards ? guardsNow(boss) : []) {
       if (!p.alive || p.hidden) continue;
       const d = p.flight.position.distanceTo(from);
       if (d < near) { near = d; best = p; }
