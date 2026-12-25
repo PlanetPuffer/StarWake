@@ -6,7 +6,7 @@
 // of flame rise round it. The numbers and the lane are pure; `openFinisher` flies one with what the world hands it
 // (see world.js). Every draw is from the stream it is handed.
 import { Quaternion, Vector3 } from 'three';
-import { hullPoint, toLocal } from './boss.js';
+import { hullPoint, shotRadius, toLocal } from './boss.js';
 import { mountOn, bossParts } from './bossparts.js';
 import { chaseBlasts, cutSection } from './capitalbreak.js';
 import { FLANK_GUNS, VOLLEY_STAGGER, layLast } from './broadside.js';
@@ -250,7 +250,7 @@ export function openFinisher(cap, world, { flown = true } = {}) {
     f.flash += FLASH_EVERY;
     const { z, inner } = cap.plan.rings[f.ring], r = Math.hypot(local.x, local.y);
     emit({ type: 'ringFlash', id: cap.id, ring: f.ring });
-    if (r < inner && Math.abs(local.z - z) < FLASH_DEEP + player.radius) {
+    if (r < inner && Math.abs(local.z - z) < FLASH_DEEP + shotRadius(player)) {
       _way.set(local.x, local.y, 0).normalize().applyQuaternion(cap.flight.quaternion); // out from the ring's middle
       player.flight.velocity.addScaledVector(_way, FLASH_SHOVE);
       world.hurt(FLASH_DAMAGE * sim.difficulty.damage, _way.clone().negate(), fireKind(cap.side, TURRET));
@@ -270,7 +270,7 @@ export function openFinisher(cap, world, { flown = true } = {}) {
       return;
     }
     f.time += dt;
-    const c = kind === 'maw' ? (inBreath(local, player.radius) ? 0 : -1) : columnAt(local, player.radius);
+    const c = kind === 'maw' ? (inBreath(local, shotRadius(player)) ? 0 : -1) : columnAt(local, shotRadius(player));
     if (c < 0 || columnState(c, f.time) !== 'fire') {
       bite = 0;
       return;

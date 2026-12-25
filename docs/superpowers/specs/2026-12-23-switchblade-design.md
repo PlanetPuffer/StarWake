@@ -1,6 +1,6 @@
 # The Switchblade
 
-Designed 2026-12-23, **approved by the owner on 2026-12-24**. A ninth ship, one every side can fly. Not built: a picture, a film and this spec. Builds on
+Designed 2026-12-23, **approved by the owner on 2026-12-24**. A ninth ship, one every side can fly. Built the same day (see "Built" at the end). Builds on
 `2026-11-12-ships-design.md` (ships, traits, perks), `2026-12-21-brake-and-flames-design.md` (the brake) and
 `2026-12-23-ship-looks-design.md` (branch `ship-looks`: the hull kit, moving parts, weapons and damage). Look at `docs/mockups/switchblade/switchblade.jpg`
 and `switchblade.mp4` first; `mounts.jpg` has the weapons before and after.
@@ -236,3 +236,59 @@ damage, nor folded fly less than 15% faster**; a test holds both. The ship's car
    a ship new rivals can come in.
 3. **The Prism unlocks it, 2,800 credits?** *Pick: yes.*
 4. **Is the name shown on its perks and trait enough, with no word on the HUD?** *Pick: yes*, the ship says it itself.
+
+## Built (2026-12-24, `switchblade-two`)
+
+Both parts of §7, as one branch. The rule is `src/sim/swing.js`; what each stance multiplies is the ship's own trait in `progress.js`.
+
+| | Folded | Open |
+|---|---|---|
+| Top speed (beside the Wayfarer's) | 118% | 100% |
+| Damage, every weapon | 80% | 115% |
+| Damage taken | 100% | 72% |
+| Size to shots | 0.59 of its radius | 0.81 |
+
+**What differs from the text above, and why.**
+
+- **Tapping the brake at full throttle does not flutter the wings:** by the throttle alone they fold only once the brake has been let go for
+  0.3 s, and only at a speed that is its own (a boost's coast does not count).
+- **"Up to speed" is 97% of what its throttle asks for with the wings open**, the same speed as §1's 92% flat out. Taken of its top speed, a
+  throttle of 95% or 96% could never get there, and the wings stayed open.
+- **Over a planet it comes in folded** and stays so until you brake or ease off: a surface starts at a throttle of 0.7, not a half.
+- **Hull and shield are 0.94 each**, not 0.91. The wings were measured again on today's game (below) and are worth 11.4% at level 1 but only
+  6.3% at level 5, not 10%, so its hull makes up the rest. Sector 12 fully upgraded it stands at 1.003 of a Wayfarer, 0.969 of the
+  Hegemony's and the Bloom's best (the Nightjar), and with any of the eight perk choices at 1.000 to 1.013: every wave band and the 3.5%
+  parity hold for all of them, none loosened. The room is narrower than the measurement is sure of: that 6.3% is the mean of six figures
+  good to about 7% each, and the margins are 0.3 to 3%, so "holds" is for the figure as measured.
+- **Perks.** *Even blades* is +5% damage, folded or open, for 6% of its hull and shield: as written it left open guns only 1.19 times folded
+  ones, under the 1.4 of §9. *Spring hinges* costs 5% of its turn, not of its hull; *Thin edge* 5% of its shield, not 10%; *Shutters* 12% of
+  its hull, not 5% of its speed; *Cleaver*, which cost nothing, 5% of its hull and shield. The model does not see a quicker swing, a harder
+  brake, turn or boost, so what rank 1 is worth is not measured.
+- **Its fixed radius is for everything but shots**, as §6 says, and jaws, rams and pickups too: only bolts, beams, missiles, blasts (a shock
+  ring's and a capital's last fires' among them) and clouds read the size of a stance.
+- **Hurt, it smokes and burns from its hull only**, never from a wing, whose place is empty once it has folded.
+- **The blades are a hair shorter** (0.03) than the mock's, so nothing leaves the ship's sphere with the fattest growth on the tip.
+- **For every ship on the ship kit:** its wreck is cut with its moving parts where they stood, and a Bloom pilot's growths ride the part they
+  grow on. Both were needed here and are the same code.
+- **The camera's shake** is half of a full one, fading over 0.16 s: a hit does not shake the view in the game, so there was none to halve.
+- **The dock** has the two stances under the ship's name in the Shop, and in the Loadout's band. The bars stay the ship's own numbers, between
+  its stances.
+
+**Measured again** (`node tests/tools/switchblade.mjs`, 48 seeds a sector, 32 for weak hands; sectors 4, 8 and 12, pulse blasters and a seeker). Kills a
+minute, then damage taken for damage dealt, for the ship's hull and shield, beside the Wayfarer's (under 1 is better; good to about ±7%). Flown with
+0.91 hull and shield: at 0.94 each cost is 3% lower.
+
+| How it is flown | Average, level 1 | Average, level 5 | Good, level 1 | Good, level 5 | Weak, level 1 |
+|---|---|---|---|---|---|
+| Wayfarer | 2.7, 1.00 | 7.0, 1.00 | 3.5, 1.00 | 8.9, 1.00 | 2.3, 1.00 |
+| Never minds its wings | 2.9, 0.92 | 6.3, 1.00 | 3.2, 1.05 | 7.2, 1.11 | 2.2, 0.88 |
+| Eases the throttle on a target | 3.2, 1.06 | 7.7, 0.91 | 4.0, 0.97 | 10.4, 0.93 | 2.7, 0.96 |
+| Brakes on a target | 3.6, 0.85 | 9.3, 0.93 | 4.4, 0.91 | 11.9, 1.06 | 2.9, 0.89 |
+| Brakes, then folds and runs | 3.7, 0.75 | 9.2, 0.92 | 4.5, 0.81 | 12.3, 0.97 | 3.1, 0.79 |
+| Slow and open all the time | 3.3, 1.17 | 7.3, 1.18 | 4.1, 0.98 | 9.5, 1.09 | 3.0, 1.02 |
+
+In, open and out costs the least, or within the error of the least, for every hand and level, and kills as fast as any. Sitting slow and open costs an average pilot the most of all, and never beats diving in. The weak pilot, who
+paid for braking in the first measurement, no longer does. The flown test (`tests/switchbladebands.test.js`) is far shorter: it shows only that
+diving in beats both never minding the wings and sitting slow and open.
+
+**Not checked:** nobody has flown it; the perks, other guns and bosses were not flown by the scripted hands; frame time on a phone.

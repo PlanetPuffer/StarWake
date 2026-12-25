@@ -326,6 +326,24 @@ test('the ship sheet has its eight rows for every ship, each bar inside its scal
   }
 });
 
+test("the Switchblade's sheet has its two stances side by side, by its levels and perks, and no other ship's has", async () => {
+  const { shipSheet, trackEffect } = await import('../src/ui/dockmodel.js');
+  const { SHIP_IDS } = await import('../src/sim/progress.js');
+  for (const id of SHIP_IDS) if (id !== 'switchblade') assert.equal(shipSheet(startingProgress(1), id).stances, null, id);
+  const shop = shipSheet(startingProgress(1), 'switchblade').stances; // not yet owned: as it is sold
+  assert.deepEqual(shop, [
+    { label: 'Speed', folded: '118%', open: '100%', best: 'folded' },
+    { label: 'Damage', folded: '80%', open: '115%', best: 'open' },
+    { label: 'Damage taken', folded: '100%', open: '72%', best: 'open' },
+  ]);
+  const p = { ...startingProgress(1), ship: 'switchblade', fleet: { switchblade: { tracks: { hinges: 5 }, secondarySlots: 1, moduleSlots: 1 } }, mastery: { switchblade: { points: 100, perks: ['a', 'b', 'a'] } } };
+  const { folded, open } = shipStats(p).wings, now = shipSheet(p, 'switchblade').stances;
+  assert.equal(now[1].open, `${Math.round(100 * shipStats(p).damage * open.damage)}%`);
+  assert.equal(now[1].folded, `${Math.round(100 * shipStats(p).damage * folded.damage)}%`);
+  assert.equal(now[2].open, `${Math.round(100 * open.taken)}%`);
+  assert.match(trackEffect(startingProgress(1), 'switchblade', 'hinges'), /^Hinges 1 → 2 · Damage taken, open 72% → /);
+});
+
 test("the sheet's now is the flown ship's shipStats, its value a percentage of the stock Wayfarer", async () => {
   const { shipSheet } = await import('../src/ui/dockmodel.js');
   const p = startingProgress(1);

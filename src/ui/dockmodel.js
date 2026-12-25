@@ -92,6 +92,7 @@ const SIGNATURE_MEASURES = {
   hangar: { label: 'Drone damage', of: (s) => s.pack.damage, text: percent },
   mounts: { label: 'Turret damage', of: (s) => s.turrets.damage, text: percent },
   sap: { label: 'Stolen gun damage', of: (s) => s.rack.damage, text: percent },
+  hinges: { label: 'Damage taken, open', of: (s) => s.wings.open.taken, text: percent },
   loaders: { label: 'Secondary recharge', of: (s) => s.secondaries.recharge, text: percent },
 };
 
@@ -139,13 +140,22 @@ const FLEET = Object.fromEntries(SHEET_STATS.map(({ stat }) => {
   }];
 }));
 
+/** A swing-wing ship's two stances side by side, on `stats` (progress.js shipStats): each number that changes, folded and open, and which is the better. Null for a ship with no wings. */
+function stancesOf(stats) {
+  if (!stats.wings) return null;
+  const { folded, open } = stats.wings;
+  return [['Speed', stats.speed, 'speed', 1], ['Damage', stats.damage, 'damage', 1], ['Damage taken', 1, 'taken', -1]].map(([label, own, key, better]) => ({
+    label, folded: percent(own * folded[key]), open: percent(own * open[key]), best: (open[key] - folded[key]) * better > 0 ? 'open' : 'folded',
+  }));
+}
+
 /** A slot group's layout: what the ship comes with, to the most it can open ("1–2 secondaries", "1 module"). */
 const layoutOf = ([stock, most], one, many) => `${stock === most ? '' : `${stock}–`}${most} ${most === 1 ? one : many}`;
 
 /**
  * Ship `id`'s sheet, as the dock draws it: its name and role; its slot layout; what it carries, where that is more than
  * every ship's; its traits, each with its rule (then, on a ship with a pack, what its chosen perks teach it); its
- * signature track and what it does; and its eight stat rows (SHEET_STATS). Each row has the ship's own multiplier (`base`), it with the levels bought and the perks chosen
+ * signature track and what it does; on a swing-wing ship its two `stances` (stancesOf); and its eight stat rows (SHEET_STATS). Each row has the ship's own multiplier (`base`), it with the levels bought and the perks chosen
  * (`now`: the base for a ship you do not own), with every track that raises it at level 5 and those perks (`most`, for
  * a ship you do not own the perks its kept mastery would bring), what the next level of each track that raises
  * it would give (`next`, by track), the fleet's highest "most" and average base (`scale`, `mean`), whether the base is
@@ -173,6 +183,7 @@ export function shipSheet(progress, id) {
     layout: `${layoutOf(s.slots.secondary, 'secondary', 'secondaries')} · ${layoutOf(s.slots.module, 'module', 'modules')}`,
     carry: more ? `Carries ${carry.kinds} kinds of ${carry.each}` : null,
     traits: [...s.traits, ...(now?.pack ? chosenPerks(progress, id) : [])].map((t) => ({ name: t.name, rule: t.rule })),
+    stances: stancesOf(now ?? shipStats(startingProgress(0), id)),
     signature: `Signature track: ${sig.name}, ${does[0].toLowerCase()}${does.slice(1)}`,
     rows,
   };

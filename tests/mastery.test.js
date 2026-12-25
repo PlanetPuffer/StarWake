@@ -33,7 +33,7 @@ test('every ship has three ranks of two perks, each with a rule, a gain and a co
       }
     }
   }
-  assert.equal(ids.size, 48); // the six shared ships' and the two side ships'
+  assert.equal(ids.size, 54); // the six shared ships', the two side ships' and the Switchblade's
 });
 
 test('every perk effect names a field of the ship record, of its kind', () => {

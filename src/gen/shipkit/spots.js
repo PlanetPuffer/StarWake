@@ -6,7 +6,7 @@ export const WOUNDS = 3; // a ship's, and no more
 const PLACES = 6;        // where a hull may be wounded, at most: each ship of it takes its own three of them
 const APART = 1.3;       // how far apart a ship's wounds are, if they can be
 
-/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side (`fixed`: none on a moving part): the middle of each. `unit`: how big the ship is to one of yours, so a small one's plates count as broad as they look. `anywhere`: any point of a plate, not its middle alone. */
+/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side (`fixed`: none on a moving part): `{ at, on }` each, its middle and the moving part it is on (-1 none). `unit`: how big the ship is to one of yours, so a small one's plates count as broad as they look. `anywhere`: any point of a plate, not its middle alone. */
 export function spotsOn(geometry, rng, { count, faces, apart, clear = [], fixed = false, unit = 1, anywhere = false }) {
   const { position: p, normal: n, slot, part } = geometry.attributes, open = [], out = [];
   const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), middle = (v) => [0, 1, 2].reduce((sum, i) => sum.add(a.fromBufferAttribute(p, v + i)), new THREE.Vector3()).divideScalar(3);
@@ -26,14 +26,14 @@ export function spotsOn(geometry, rng, { count, faces, apart, clear = [], fixed 
     if (anywhere && (!open.length || tries > 1e4)) throw new Error('no plate clear of the seats to put it on');
     const v = rng.pick(open), at = anywhere ? within(v) : middle(v);
     if (anywhere && seated(at)) continue;
-    if (tries > 60 * (anywhere ? count : 1) || out.every((o) => o.distanceTo(at) > apart)) out.push(at);
+    if (tries > 60 * (anywhere ? count : 1) || out.every((o) => o.at.distanceTo(at) > apart)) out.push({ at, on: part.getX(v) });
   }
   return out;
 }
 
 const SEEN = (n) => n.y * 0.45 + n.z * 0.9 >= 0.4; // a plate that faces up or aft, so the hurt is seen as the ship is flown
 /** Where a ship of `geometry` is wounded. */
-export const woundsOf = (geometry, rng) => spotsOn(geometry, rng, { count: WOUNDS, apart: APART, faces: SEEN });
+export const woundsOf = (geometry, rng) => spotsOn(geometry, rng, { count: WOUNDS, apart: APART, faces: SEEN }).map(({ at }) => at);
 
 const LAID = 0.15; // a plate laid over a point no further off than this does not hide it: it is wounded with it
 /** Whether nothing of `geometry` stands between `at`, on it, and `eye`. */
@@ -61,7 +61,7 @@ function steady(parts, k) {
 export function placesOn(geometry, rng, { parts, clear, unit = 1, eye = null }) {
   const { part } = geometry.attributes, still = parts.map((_, k) => steady(parts, k));
   for (let v = 0; v < part.count; v++) if (still[part.getX(v)]) part.setX(v, -1);
-  const spots = spotsOn(geometry, rng, { count: eye ? 4 * PLACES : PLACES, apart: (eye ? 0.3 : 0.6) * unit, faces: SEEN, clear, fixed: true, unit, anywhere: true });
+  const spots = spotsOn(geometry, rng, { count: eye ? 4 * PLACES : PLACES, apart: (eye ? 0.3 : 0.6) * unit, faces: SEEN, clear, fixed: true, unit, anywhere: true }).map(({ at }) => at);
   if (!eye) return spots;
   const out = [], seen = spots.filter((at) => open(geometry, at, eye)).sort((a, b) => a.distanceTo(eye) - b.distanceTo(eye));
   for (const at of seen) if (out.length < PLACES && out.every((o) => o.distanceTo(at) > 0.6 * unit)) out.push(at);
