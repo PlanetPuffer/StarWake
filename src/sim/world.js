@@ -241,7 +241,7 @@ export const GATE_CLEAR = 60;
  */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
-  carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
+  carrier: 2000, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
@@ -5180,7 +5180,7 @@ export function createSim({
     const shed = phaseOf(boss).shed;
     if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, null);
     for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) destroy(p, staged ? null : 'player');
-    if (boss.plan.bared && phase === BOSS_PHASES[boss.role].length) boss.hull = hullOf({ boxes: boss.plan.bared }); // what is left of it with its prow gone
+    if (boss.plan.bared && phase >= (boss.plan.bareAt ?? BOSS_PHASES[boss.role].length)) boss.hull = hullOf({ boxes: boss.plan.bared }); // what is left of it with its prow gone
   }
 
   /** The boss's hull, or a body's, a step on (see staying.js): as its seal ends, what its guards tore meanwhile comes off, and may bring its next phase. */

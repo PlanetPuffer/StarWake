@@ -2192,7 +2192,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Dreadnought (dreadnought-hull)
 
-- The mockup `docs/mockups/warship-bosses/` stays until the Carrier's hull is built: the two share its stage, paint and parts. That PR deletes its code; `trial.mjs` no longer runs.
 
 ## The Grafter's perks and big guns (grafter-two)
 

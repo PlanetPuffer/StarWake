@@ -92,6 +92,8 @@ const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' })
  * with `strain` seconds of boost; the Tether rests `rest` seconds after each hold or miss.
  */
 const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
+/** The Carrier's legs round you (see course.js): shorter than the Dreadnought's, closer in and turning a little faster. */
+const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Math.PI) / 180, moved: 1000, run: 42, turn: 22, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]), heel: 0.04 }); // it comes about between legs, level, as the Arsenal does; a long `moved`, so a pilot can fly round it to its far bay
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
@@ -162,8 +164,10 @@ export const ROLE_STATS = {
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
-    course: Object.freeze({ reach: 470, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }), // see course.js
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 44, minSpeed: 4, accel: 8, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.4 },
+    holds: true, // its engines hold it against the bodies' pull, which would stall a hull that follows its nose so late
+    arrives: Object.freeze({ near: 750, far: 1000, room: 230 }), // the whole of it in view
+    course: CARRIER_COURSE, // see course.js
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 42, minSpeed: 4, accel: 7, pitchRate: 0.12, yawRate: 0.16, rollRate: 0.2, alignRate: 1.2 }, // it goes where it points: a turn never slides it sideways
   },
   dreadnought: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
@@ -255,6 +259,7 @@ export const ROLE_STATS = {
   // (see the world's jamGear and boss.js jammed), and it takes no damage until the jam ends.
   gear: { class: 'armoured', big: true, hull: 80, shield: 0, fireInterval: Infinity, jam: 5, flight: FLIGHT_DEFAULTS },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
+  deckgun: { class: 'armoured', big: true, hull: 55, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS }, // a carrier's, on its flight deck
   // A capital ship's parts (see capitalraid.js): a point-defence turret, the aimed gun on each of its small mounts; a
   // hangar bay, which launches and takes back its fighters; an engine, its drive; a shield emitter on a ring, which
   // keeps the turrets, bays and node of its ring's section from harm while it stands; a section's fire-control node,
@@ -543,7 +548,7 @@ const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it a
  * till it does: all in its `blast` take up to `damage` (times the damage scale). It has no fuse, so one who turns off
  * the ring is clear of it, and one who flies on, or sits still, is not. It reaches past where its last stand holds.
  */
-export const HULL_FLAK = Object.freeze({ tell: 0.8, reach: 650, blast: 22, damage: 10 });
+export const HULL_FLAK = Object.freeze({ tell: 0.95, reach: 650, blast: 22, damage: 10 });
 /** This share of its shells go for a wingman, fewer than of any other attack (bossquarry.js SHARE): its fighters are on them already. */
 const FLAK_SHARE = 0.1;
 /**
@@ -554,7 +559,7 @@ const FLAK_SHARE = 0.1;
  */
 export const SIDE_FLARES = Object.freeze({ count: 4, look: 0.2, life: 3, leash: 250, speed: 120, damage: 15 });
 /** A carrier's last stand: its reserve topped up every `every` seconds, and the course it flies, farther off its foe. */
-export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ reach: 600, round: (50 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }) });
+export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ ...CARRIER_COURSE, reach: 645, round: (25 * Math.PI) / 180, moved: 1100, run: 40, turn: 16 }) });
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
 export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
 /**
@@ -2455,13 +2460,14 @@ function track(ship, sim, dt, t = target(sim)) {
   return k >= 0 ? _left[k] : Infinity;
 }
 
+const BAY_OPENING = 1.5; // s a bay has to roll open before the first launch of a phase
 /**
  * A hangar bay launches fighters every launch gap of its carrier's phase, and as each new phase begins, while fewer than
  * CARRIER_FIGHTERS of them fly: always on the straight, never in its carrier's turn (see course.js).
  */
 function hangar(ship, sim, dt) {
   const ai = ship.ai, host = ship.mount.host;
-  ai.timer = ai.phase === host.phase ? ai.timer - dt : 0;
+  ai.timer = ai.phase === host.phase ? ai.timer - dt : BAY_OPENING;
   ai.phase = host.phase;
   if (ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;
   if (host.fighters >= CARRIER_FIGHTERS) {
@@ -2895,7 +2901,7 @@ function roleState(role, rng) {
   // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), emitter: new Vector3(), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
   if (role === 'shard') return { beam: createBeam(Infinity), emitter: new Vector3(), axis: randomUnit(rng, new Vector3()), drift: new Vector3() }; // its lance's first rest is set as it breaks off
-  if (role === 'turret' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter' || role === 'broadside') return {};
+  if (role === 'turret' || role === 'deckgun' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter' || role === 'broadside') return {};
   if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
@@ -2923,7 +2929,7 @@ function roleState(role, rng) {
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
 const HELM = Object.freeze({ FIRE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadTarget, readTurn, sideways, slide, steer, target, throttleFor, track, visible });
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,

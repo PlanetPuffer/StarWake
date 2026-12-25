@@ -25,18 +25,18 @@ import { partGeometries } from './partgeometry.js';
 import { CHASE } from './camera.js';
 
 const UNSIDED = 'hegemony'; // who builds a ship whose plan does not say, with no one to say it
-/** Which gun of the family (gen/shipkit/guns.js) stands for the turret `plan`: a capital's point defence or terrace battery, a carrier's own turret; else null. */
-export function gunOf({ role, design, pivots }, host = null) {
+/** Which gun of the family (gen/shipkit/guns.js) stands for the turret `plan`: a capital's point defence or terrace battery; else null. */
+export function gunOf({ role, design, pivots }) {
   if (!pivots || (design !== 'twin' && design !== 'quad')) return null; // only a turret of the game's gun design: a Hive-ark's spitter is its own organ
   if (role === 'pdturret') return 'pd';
   if (role === 'terracegun') return 'heavy';
-  return role === 'turret' && host === 'carrier' ? 'medium' : null;
+  return null;
 }
 
 /** What of a raider or a boss `plan` is drawn by, `{ role, side }`, or null for any other plan. Its design says who built it, but a dropship's and a part's on its host's mount: `builder` does; a part some bosses share is told by its `host`'s role (bosses.js HOSTED). */
 export function raiderOf(plan, builder = null, host = null) {
   const { role: named, design } = plan;
-  if (gunOf(plan, host)) return { role: named, side: builder === 'compact' ? 'compact' : UNSIDED }; // there is no rogue one
+  if (gunOf(plan)) return { role: named, side: builder === 'compact' ? 'compact' : UNSIDED }; // there is no rogue one
   const role = HOSTED[host]?.[named] ?? named;
   if (BOSS_DRAW[role]) return { role, side: 'alone' };
   if (!RAIDER_ROLES.includes(role)) return null;
@@ -50,7 +50,7 @@ export const isKitPlan = (plan, host) => (KIT_DESIGNS.includes(plan.design) && B
 const middleOf = (role) => DRAWN[role] ?? (ROLE_RADIUS[role][0] + ROLE_RADIUS[role][1]) / 2;
 /** How many units of the world one unit of `plan`'s kit ship is: each is drawn at the middle of its role's radius, a boss as its plan says (bosses.js unitOf). */
 export function kitScale(plan, host) {
-  if (gunOf(plan, host)) return 1; // a gun is drawn to its plan's own measures
+  if (gunOf(plan)) return 1; // a gun is drawn to its plan's own measures
   const defence = groundOf(plan);
   if (defence) return plan.foot / GROUND[defence].foot; // it stands on the ground its plan stands it on
   const role = raiderOf(plan, null, host)?.role ?? plan.design;
@@ -64,7 +64,7 @@ export const raiderSpec = (role, side, { alt = false, growth = false } = {}) => 
 
 /** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts }`; or a raider's (raiderSpec), `builder`'s if its plan does not say, `host` the role of what carries it. */
 export function specOf(plan, builder = null, host = null) {
-  const raider = raiderOf(plan, builder, host), gun = gunOf(plan, host);
+  const raider = raiderOf(plan, builder, host), gun = gunOf(plan);
   if (gun) return { ...raiderSpec(raider.role, raider.side, { growth: grown(plan) }), gun: fitGun(plan, gun) };
   if (raider) return raiderSpec(raider.role, raider.side, { alt: altOf(raider.role, plan), growth: grown(plan) });
   const ground = groundOf(plan);
