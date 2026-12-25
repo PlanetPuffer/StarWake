@@ -299,6 +299,10 @@ const LOOKS = {
     mesh.userData.setAct((open + spent) / 2); // its shell opens and its arms reach; then they fall
     mesh.userData.setGlow(left / REPAIR.charges);
   },
+  smokegun(ship, mesh) {
+    mesh.userData.setAct(ship.ai.load); // the next bomb rolls down its chute
+    mesh.userData.setGlow(ship.ai.charge);
+  },
   pointdef(ship, mesh) {
     const { track, timer } = ship.ai;
     mesh.userData.setGlow(timer > 0 ? 0.9 : track ? 0.45 : 0.15); // its eye wakes as it turns and flares as it fires
