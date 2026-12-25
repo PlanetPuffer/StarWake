@@ -11,7 +11,7 @@ expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion
 # Added by the owner (2026-12-24)
 
 - A third step for each part, 10,000 each; a fully improved ship may win at most 5 battles in 100 more than the same ship
-  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24) The 5 became about 10 on 2026-12-25: "Help more than first agreed."
+  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24) The 5 no longer holds. The owner, 2026-12-25: "Leave the upgrades as strong as they are."
 - Approved and being built: repair drones, launch rails, flares against missiles and a small salvage tug. Not picked:
   stores, long-range radar, own colours. (owner, 2026-12-24)
 - Each side gets upgrades of its own. Compact: **Shelter** (your shield recharges faster near the ship) and **Pull-back**
@@ -106,7 +106,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
   upgrade? But rather other things such as its defenses(more hit points etc)." The defences and the engines above are the changed
   ones. Before, the first of the defences was a free repair a battle, and the engines had it join 80% of attacks and then every
   squadron sector.
-- **They help a little**: at most 5 points more battles won ("Decided", 7; "Built", PR 3). **Changed by the owner on 2026-12-25**: about 10 ("Built", PR 5).
+- **They help a little**: at most 5 points more battles won ("Decided", 7; "Built", PR 3). **Changed by the owner on 2026-12-25**: "Leave the upgrades as strong as they are." ("Built", PR 5).
 - **Quick crews** are what `Hurry` sells today for 100 a landing. **The ward** does what the rescue shuttle does for 300: the
   pilot always lives and misses one run, not up to three.
 - **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today. No improvement
@@ -266,7 +266,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
    Built, it is a twentieth, on its guns, shields, bays and engines and not on its hull bar: on the bar it broke the rule below (see Built, PR 3).
    They work by themselves, can be shot, and are whole again at the next battle. A fully improved ship may raise an average or a
    weak pilot's share of battles won by at most 5 points over the same ship as built, in either navy.
-   **Changed by the owner on 2026-12-25**, told what all twelve are worth: "Help more than first agreed." The limit is about 10 (Built, PR 5).
+   **Changed by the owner on 2026-12-25**, told what all twelve are worth: "Help more than first agreed.", then "Leave the upgrades as strong as they are." The limit is 12 for the Compact and 16 for the Hegemony (Built, PR 5).
 
 The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
 
@@ -540,15 +540,16 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 - **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far, the 100 for clearing it counted from the start.
 - **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.
 
-**The limit now is about 10** (the owner, 2026-12-25: "Help more than first agreed."), held at 12 by `tests/tools/improvedwins.mjs`. It takes thousands of
+**They stay as strong as they are.** The owner, 2026-12-25, told of about 9 more wins in 100 for the Compact and 14 for the Hegemony: "Leave the upgrades as strong as they are."
+`tests/tools/improvedwins.mjs` lets these figures pass and fails a drift past 12 for the Compact or 16 for the Hegemony. It takes thousands of
 battles, so it is flown on GitHub and not in the suite. At 38b635c2, average pilot, no orders, 1,152 battles a figure:
 
 | Battles won | As built | Improved | More in 100 | |
 |---|---|---|---|---|
-| Compact | 65.4% | 74.6% | **+9.2**, give or take 1.9 | within |
-| Hegemony | 41.6% | 55.5% | **+13.9**, give or take 2.1 | **over** |
+| Compact | 65.4% | 74.6% | **+9.2**, give or take 1.9 | limit 12 |
+| Hegemony | 41.6% | 55.5% | **+13.9**, give or take 2.1 | limit 16 |
 
-The first half of the Hegemony's battles gave +10.8 and the second +17.0: chance alone does not put it safely on either side of 12.
+The first half of the Hegemony's battles gave +10.8 and the second +17.0: one figure alone may be a few points out.
 
 **Measured before that**, against the first limit of 5 (sector 8, no orders, all twelve improvements against as built; 576 battles a figure, chance moves one by about 3 points)
 
@@ -580,7 +581,5 @@ The rows without orders were measured before the drones left the batteries alone
 - **What can be counted**: the two plates stop one broadside, 100 of a hull bar of 7,000, and are gone a minute in. The platforms stop no shells.
 - **Nobody flying, everything bought**: mean margin +0.025 and +0.027, limit 0.25 (60 battles each).
 - **The tug** brings home 2 to 5 wrecks a sector, for a tenth of the sector's own pay on average and a fifth at most.
-
-**Open**: the Hegemony measures over the new limit. The owner chooses: leave it so, or have something of the Hegemony's count for less in a battle.
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 10,000 more a part feels fair.

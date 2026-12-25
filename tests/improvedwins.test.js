@@ -18,17 +18,19 @@ test('the battles of every job are added up, as built and improved apart', () =>
   ]);
 });
 
-test("7 and 11 battles more in 100 are within the owner's limit, and past 12 is not", () => {
-  const more = (n) => gain({ built: { won: 440, of: 1000 }, improved: { won: 440 + 10 * n, of: 1000 } });
-  assert.equal(IMPROVED_MOST, 12);
-  assert.deepEqual([7, 11, 12.5].map((n) => more(n).over), [false, false, true]);
-  assert.ok(Math.abs(more(11).give - 2.2) < 0.1);
+test("what was measured is within the owner's limit for each side, 9.2 and 13.9 battles more in 100, and a drift past 12 and 16 is not", () => {
+  const more = (side, n) => gain({ side, built: { won: 440, of: 1000 }, improved: { won: 440 + 10 * n, of: 1000 } });
+  assert.deepEqual(IMPROVED_MOST, { compact: 12, hegemony: 16 });
+  assert.deepEqual([9.2, 12.5].map((n) => more('compact', n).over), [false, true]);
+  assert.deepEqual([13.9, 16.5].map((n) => more('hegemony', n).over), [false, true]);
+  assert.ok(Math.abs(more('compact', 11).give - 2.2) < 0.1);
 });
 
 test('it holds only on whole battles of both sides, flown as they should be', () => {
   const [c, C, h] = [said('compact', '{}', 60), said('compact', all, 67), said('hegemony', '{}', 44)], whole = c + C + h;
   assert.equal(verdict(whole + said('hegemony', all, 55)).held, true);
-  assert.equal(verdict(whole + said('hegemony', all, 57)).held, false, 'one side over');
+  assert.equal(verdict(whole + said('hegemony', all, 61)).held, false, 'the Hegemony over');
+  assert.equal(verdict(c + said('compact', all, 73) + h + said('hegemony', all, 55)).held, false, 'the Compact over');
   assert.equal(verdict(c + C).held, false, 'one side alone');
   assert.equal(verdict(whole).held, false, 'nothing to set the other side against');
   const more = whole + said('hegemony', all, 55);

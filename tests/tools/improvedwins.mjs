@@ -13,8 +13,11 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LEVELS_MOST } from '../../src/sim/capitalstate.js';
 
-/** The most battles more in 100 a fully improved ship may win. The owner, 2026-12-25, told that all twelve give about 7 more for the Compact and 11 for the Hegemony, where 5 had been agreed: "Help more than first agreed." */
-export const IMPROVED_MOST = 12;
+/**
+ * The most battles more in 100 a fully improved ship may win, by side: a drift past what was measured fails. The owner, 2026-12-25,
+ * told that all twelve give about 9 more for the Compact and 14 for the Hegemony, where 5 had been agreed first: "Leave the upgrades as strong as they are."
+ */
+export const IMPROVED_MOST = Object.freeze({ compact: 12, hegemony: 16 });
 const LOT = 96; // battles a job
 
 /**
@@ -44,11 +47,11 @@ export function tally(text) {
   return { rows: [...rows.values()], refused };
 }
 
-/** Of a tally's `row`: the points `more` in 100 the improved ship wins, `give`, one standard error of that, and whether it is `over` the limit. */
-export function gain({ built, improved }) {
+/** Of a tally's `row`: the points `more` in 100 the improved ship wins, `give`, one standard error of that, its side's limit (`most`) and whether it is `over` it. */
+export function gain({ side, built, improved }) {
   const share = ({ won, of }) => won / of, noise = (c) => (share(c) * (1 - share(c))) / c.of;
-  const more = 100 * (share(improved) - share(built));
-  return { more, give: 100 * Math.sqrt(noise(built) + noise(improved)), over: more > IMPROVED_MOST };
+  const more = 100 * (share(improved) - share(built)), most = IMPROVED_MOST[side];
+  return { more, give: 100 * Math.sqrt(noise(built) + noise(improved)), most, over: more > most };
 }
 
 /** What `text` (see tally) comes to: `{ lines, held }`, what to print, and whether both sides are whole and within the limit. */
@@ -61,8 +64,8 @@ export function verdict(text) {
       held = false;
       continue;
     }
-    const { more, give, over } = gain(r), near = Math.abs(more - IMPROVED_MOST) < 2 * give ? ' (chance alone could move it across: fly more to be sure)' : '';
-    lines.push(`${r.side.padEnd(8)} ${r.hands}: as built ${said(r.built)}, improved ${said(r.improved)}: ${more.toFixed(1)} more in 100, give or take ${give.toFixed(1)}${r.hands !== 'average' ? '' : `${over ? `, OVER the limit of ${IMPROVED_MOST}` : `, within ${IMPROVED_MOST}`}${near}`}`);
+    const { more, give, most, over } = gain(r), near = Math.abs(more - most) < 2 * give ? ' (chance alone could move it across: fly more to be sure)' : '';
+    lines.push(`${r.side.padEnd(8)} ${r.hands}: as built ${said(r.built)}, improved ${said(r.improved)}: ${more.toFixed(1)} more in 100, give or take ${give.toFixed(1)}${r.hands !== 'average' ? '' : `${over ? `, OVER the limit of ${most}` : `, within ${most}`}${near}`}`);
     if (r.hands === 'average' && over) held = false;
   }
   if (rows.filter((r) => r.hands === 'average').length < 2) {
