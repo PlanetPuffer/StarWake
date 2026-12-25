@@ -1,9 +1,12 @@
 // Sketches of a new boss, a heavy fort satellite that throws blasts of sound that go past shields to the hull. Three
-// shapes to choose from: the Organ (a fortress faced with horns), the Hammerhead (a long hull with a wide head) and the
-// Citadel (a length of city wall on a keel). Its satellites ride in berths; its guards drop from a bay underneath.
+// shapes were drawn. The Organ (a fortress that is a bank of horns) was chosen and is developed here (organ*.js,
+// guards.js). The Hammerhead (a long hull with a wide head) and the Citadel (a city wall on a keel) stay as sketched.
 // Sheets and checks:  node scripts/studio/draw.mjs docs/mockups/wave-fort/design.js <out dir> --no-films
-// The owner's pictures: node docs/mockups/wave-fort/pictures.mjs <out dir>
-import { organ, BERTHS as ORGAN } from './organ.js';
+// The Organ's pictures: node docs/mockups/wave-fort/organ-pictures.mjs <out dir>    its film: .../organ-film.mjs <out dir>
+// The other two:        node docs/mockups/wave-fort/pictures.mjs <out dir>
+import { ORGAN } from './organ-parts.js';
+import { organFort, guard, lone } from './organ-rig.js';
+import { UNIT, GUARD } from './organ-layout.js';
 import { hammerhead, BERTHS as HAMMER } from './hammerhead.js';
 import { citadel, BERTHS as CITADEL } from './citadel.js';
 import { satellite } from './satellite.js';
@@ -12,12 +15,12 @@ import { sketch } from './shots.js';
 
 const model = (name, draw, unit) => ({ name, draw, paints: PAINTS, palette: {}, unit, travel: {} });
 export const FORTS = [
-  { id: 'organ', draw: organ, unit: 5.6, berths: ORGAN },
   { id: 'hammerhead', draw: hammerhead, unit: 5.4, berths: HAMMER },
   { id: 'citadel', draw: citadel, unit: 5.6, berths: CITADEL },
 ];
 
 export const MODELS = [
+  ...ORGAN,
   ...FORTS.flatMap(({ id, draw, unit, berths }) => [
     model(id, (k) => draw(k), unit),
     model(`${id} out`, (k) => draw(k, { out: true }), unit),
@@ -26,4 +29,4 @@ export const MODELS = [
   ]),
 ];
 
-if (typeof window !== 'undefined') window.waveFort = { ...sketch, FORTS: FORTS.map(({ id, unit, berths }) => ({ id, unit, berths })) };
+if (typeof window !== 'undefined') window.waveFort = { ...sketch, organFort, guard, lone, UNIT, GUARD, FORTS: FORTS.map(({ id, unit, berths }) => ({ id, unit, berths })) };

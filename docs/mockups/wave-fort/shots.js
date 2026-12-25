@@ -26,15 +26,16 @@ function camera(eye, target, fov = 30) {
   starwake.view.redraw();
 }
 
-/** Look at models on the stage from toward `from`, all of them filling the picture, or its middle part `aspect` wide to high. */
+/** Look at what stands on the stage ([model, opts] lists or objects) from toward `from`, all of them filling the picture, or its middle part `aspect` wide to high. */
 function frame(names, from, fill = 1, aspect = 0, fov = 30) {
   const box = new THREE.Box3(), inverse = turn.clone().invert(), v = new THREE.Vector3(), pts = [];
   starwake.gfx.scene.updateMatrixWorld(true);
   for (const name of names) {
-    const { holder } = studio.put(name[0], { ...name[1], keep: true });
+    const holder = name.isObject3D ? name : studio.put(name[0], { ...name[1], keep: true }).holder;
     holder.updateMatrixWorld(true);
-    holder.traverse((o) => {
-      if (!o.isMesh) return;
+    // What is hidden, and light drawn over the picture, is not framed.
+    holder.traverseVisible((o) => {
+      if (!o.isMesh || o.material.transparent) return;
       const p = o.geometry.attributes.position;
       for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyQuaternion(inverse); pts.push(v.clone()); box.expandByPoint(v); }
     });
@@ -44,9 +45,10 @@ function frame(names, from, fill = 1, aspect = 0, fov = 30) {
   // Twice: centre the silhouette as it is seen, then stand just far enough back for every point.
   let away = 0;
   for (let pass = 0; pass < 3; pass++) {
-    away = Math.max(...pts.map((p) => { const d = p.clone().sub(mid); return d.dot(back) + Math.max(Math.abs(d.dot(right)) / tx, Math.abs(d.dot(up)) / ty) * fill; }));
-    const on = pts.map((p) => { const d = p.clone().sub(mid), z = away - d.dot(back); return [d.dot(right) / z, d.dot(up) / z]; });
-    const cx = (Math.min(...on.map((q) => q[0])) + Math.max(...on.map((q) => q[0]))) / 2, cy = (Math.min(...on.map((q) => q[1])) + Math.max(...on.map((q) => q[1]))) / 2;
+    // Folded, not spread: a whole fort has more points than a call takes arguments.
+    away = pts.reduce((m, p) => { const d = p.clone().sub(mid); return Math.max(m, d.dot(back) + Math.max(Math.abs(d.dot(right)) / tx, Math.abs(d.dot(up)) / ty) * fill); }, -Infinity);
+    const on = pts.reduce((r, p) => { const d = p.clone().sub(mid), z = away - d.dot(back), x = d.dot(right) / z, y = d.dot(up) / z; return [Math.min(r[0], x), Math.max(r[1], x), Math.min(r[2], y), Math.max(r[3], y)]; }, [Infinity, -Infinity, Infinity, -Infinity]);
+    const cx = (on[0] + on[1]) / 2, cy = (on[2] + on[3]) / 2;
     if (pass < 2) mid.addScaledVector(right, cx * away).addScaledVector(up, cy * away);
   }
   camera(mid.clone().addScaledVector(back, away).toArray(), mid.toArray(), fov);

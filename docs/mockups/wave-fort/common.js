@@ -11,6 +11,14 @@ export const PAINTS = {
   body: 0xcac7bc, patch: 0xa8aba9, dark: 0x767b81, metal: 0xb0b6bc, accent: 0x6fae9f, mark: 0x5f77a3, flesh: 0xd8d4c6,
   soot: 0x34383d, glass: 0x0a1118, vein: 0xbfe6dc, lamp: 0xc8fff0, fire: 0xc8fff0, bar: 0x777777, heat: 0x54585d,
 };
+/**
+ * The same drawings in a side's paint, as the game's capital guards wear it (render/capitalguards.js): the side's colour
+ * stands where the fort's green trim is, and its own light in the diamonds and slits.
+ */
+export const SIDES = {
+  compact: { ...PAINTS, body: 0xe2dbc8, patch: 0xb9b3a1, dark: 0x343a44, metal: 0x8b929b, accent: 0x2d7fd6, flesh: 0xe2dbc8, vein: 0x9fd8ff, lamp: 0x58c8ff, fire: 0x58c8ff },
+  hegemony: { ...PAINTS, body: 0x6d747d, patch: 0x51575f, dark: 0x26292e, metal: 0x80868d, accent: 0xf07818, flesh: 0x80868d, vein: 0xffc070, lamp: 0xff9a2a, fire: 0xff9a2a },
+};
 
 const sub = (a, b) => a.map((v, i) => v - b[i]);
 const add = (a, b) => a.map((v, i) => v + b[i]);

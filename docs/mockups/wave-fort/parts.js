@@ -135,35 +135,47 @@ function mounted(k, p, n, s, draw) {
   k.turned(([x, y, z]) => [0, 1, 2].map((i) => p[i] + s * (x * a[i] + y * up[i] + z * b[i])), draw);
 }
 
-/**
- * The forts' own turret on the face at `p` looking `n`: a six-cornered ring, two kite-shaped cheeks, and between them a
- * faceted head with two long barrels one over the other like a tuning fork, a lit crystal in the fork. Turned `yaw`
- * about n and lifted `lift` from level.
- */
+/** The forts' own turret, in its own frame (+y out of what carries it): its height to the trunnions. */
+export const PIVOT = 1.9;
+const hex = (y, r) => Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * r, y, Math.sin((i * Math.PI) / 3) * r]);
+
+/** Its fixed ring. */
+export function turretRing(k) {
+  skinned(k, [hex(-0.6, 2.1), hex(0.15, 2.0), hex(0.35, 1.5)], (j, i) => (i ? 'metal' : 'dark'), ['dark', 'patch']);
+}
+
+/** What turns: the turning floor and two kite-shaped cheeks with their trunnions. */
+export function turretYoke(k) {
+  skinned(k, [hex(0.3, 1.45), hex(0.75, 1.1)], (j) => (j % 2 ? 'patch' : 'body'), ['dark', 'patch']);
+  for (const side of [-1, 1]) {
+    const kite = [[0.95, 0.5], [0.65, 2.45], [0, 2.75], [-0.7, 2.1], [-1.15, 0.5]];
+    skinned(k, [0.85, 1.25].map((x) => kite.map(([z, y]) => [side * x, y, z])), (j, i) => (i === 1 || i === 2 ? 'accent' : 'body'), ['patch', 'body']);
+    k.rod([side * 0.6, 1.9, 0], [side * 1.45, 1.9, 0], 0.34, { seg: 6, paint: 'metal' });
+  }
+}
+
+/** What lifts, about its trunnions: a faceted head with two long barrels one over the other, a crystal in the fork. */
+export function turretHead(k) {
+  const ring = (z, w, h) => [[0, h, z], [w, h * 0.25, z], [w * 0.7, -h * 0.8, z], [-w * 0.7, -h * 0.8, z], [-w, h * 0.25, z]];
+  skinned(k, [ring(1.2, 0.45, 0.55), ring(0.4, 0.8, 0.95), ring(-0.65, 0.68, 0.85), ring(-1.35, 0.38, 0.68)], (j, i) => (i === 1 && (j === 0 || j === 4) ? 'body' : j === 2 ? 'dark' : 'patch'), ['dark', 'dark']);
+  for (const y of [0.5, -0.5]) {
+    k.rod([0, y, -1.0], [0, y, -2.5], 0.32, { seg: 6, paint: 'body' });
+    k.rod([0, y, -2.4], [0, y, -4.4], 0.19, { seg: 6, paint: 'metal' });
+    k.box([0.55, 0.38, 0.4], [0, y, -4.35], { paint: 'dark', both: false, cut: 0 });
+  }
+  k.rod([0, -0.5, -3.2], [0, 0.5, -3.2], 0.1, { seg: 4, paint: 'dark' });
+  crystal(k, [0, 0, -2.1], 0.27, 0.62);
+  k.box([0.7, 0.16, 0.9], [0, 0.98, 0.1], { paint: 'accent', both: false, cut: 0 });
+}
+
+/** The whole turret on the face at `p` looking `n`, turned `yaw` about n and lifted `lift` from level, `s` big. */
 export function turret(k, p, n, yaw = 0, lift = 0.25, s = 1) {
   mounted(k, p, n, s, () => {
-    const hex = (y, r) => Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * r, y, Math.sin((i * Math.PI) / 3) * r]);
-    skinned(k, [hex(-0.6, 2.1), hex(0.15, 2.0), hex(0.35, 1.5)], (j, i) => (i ? 'metal' : 'dark'), ['dark', 'patch']);
+    turretRing(k);
     placed(k, [0, 0, 0], yaw, () => {
-      skinned(k, [hex(0.3, 1.45), hex(0.75, 1.1)], (j) => (j % 2 ? 'patch' : 'body'), ['dark', 'patch']);
-      for (const side of [-1, 1]) {
-        const kite = [[0.95, 0.5], [0.65, 2.45], [0, 2.75], [-0.7, 2.1], [-1.15, 0.5]];
-        skinned(k, [0.85, 1.25].map((x) => kite.map(([z, y]) => [side * x, y, z])), (j, i) => (i === 1 || i === 2 ? 'accent' : 'body'), ['patch', 'body']);
-        k.rod([side * 0.6, 1.9, 0], [side * 1.45, 1.9, 0], 0.34, { seg: 6, paint: 'metal' });
-      }
+      turretYoke(k);
       const c = Math.cos(lift), q = Math.sin(lift);
-      k.turned(([x, y, z]) => [x, 1.9 + y * c - z * q, y * q + z * c], () => {
-        const ring = (z, w, h) => [[0, h, z], [w, h * 0.25, z], [w * 0.7, -h * 0.8, z], [-w * 0.7, -h * 0.8, z], [-w, h * 0.25, z]];
-        skinned(k, [ring(1.2, 0.45, 0.55), ring(0.4, 0.8, 0.95), ring(-0.65, 0.68, 0.85), ring(-1.35, 0.38, 0.68)], (j, i) => (i === 1 && (j === 0 || j === 4) ? 'body' : j === 2 ? 'dark' : 'patch'), ['dark', 'dark']);
-        for (const y of [0.5, -0.5]) {
-          k.rod([0, y, -1.0], [0, y, -2.5], 0.32, { seg: 6, paint: 'body' });
-          k.rod([0, y, -2.4], [0, y, -4.4], 0.19, { seg: 6, paint: 'metal' });
-          k.box([0.55, 0.38, 0.4], [0, y, -4.35], { paint: 'dark', both: false, cut: 0 });
-        }
-        k.rod([0, -0.5, -3.2], [0, 0.5, -3.2], 0.1, { seg: 4, paint: 'dark' });
-        crystal(k, [0, 0, -2.1], 0.27, 0.62);
-        k.box([0.7, 0.16, 0.9], [0, 0.98, 0.1], { paint: 'accent', both: false, cut: 0 });
-      });
+      k.turned(([x, y, z]) => [x, PIVOT + y * c - z * q, y * q + z * c], () => turretHead(k));
     });
   });
 }

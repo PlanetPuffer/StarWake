@@ -1,16 +1,15 @@
-// The owner's pictures: a sheet for each shape (satellites docked; out, from the same view at the same size; from below
-// with its bay open; beside your ship) and one of the three side by side.
-//   node docs/mockups/wave-fort/pictures.mjs <out dir> [organ|hammerhead|citadel|contact2 ...]
+// The pictures of the two shapes not chosen, a sheet each (satellites docked; out, from the same view at the same size;
+// from below with its bay open; beside your ship).
+//   node docs/mockups/wave-fort/pictures.mjs <out dir> [hammerhead|citadel ...]
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStudio } from '../../../scripts/studio/open.mjs';
 
 const [out, ...only] = process.argv.slice(2);
-if (!out) throw new Error('node docs/mockups/wave-fort/pictures.mjs <out dir> [organ|hammerhead|citadel|contact2 ...]');
+if (!out) throw new Error('node docs/mockups/wave-fort/pictures.mjs <out dir> [hammerhead|citadel ...]');
 const wanted = (n) => !only.length || only.includes(n);
 
 const LOOKS = [
-  { id: 'organ', title: 'A. The Organ', words: ['A broad fortress faced with horns. Its sound comes out of them.'], from: [0.38, 0.22, -1] },
   { id: 'hammerhead', title: 'B. The Hammerhead', words: ['A long armoured hull with a wide head that carries the emitters.'], from: [0.16, 0.24, -1] },
   { id: 'citadel', title: 'C. The Citadel', words: ['A length of city wall on a deep keel, bastions and a keep on top.'], from: [0.36, 0.24, -1] },
 ];
@@ -26,7 +25,6 @@ const save = async (file, title, words, rows) => {
 
 try {
   await studio.sky('rose', 0.9);
-  const fronts = [];
   for (const look of LOOKS) {
     // The satellites out, each flown forward and outward from its berth; the camera that fits that fits the docked one too.
     const pair = await shoot(`
@@ -42,7 +40,6 @@ try {
       w.stage([[arg.id]]);
       w.redraw();
       return { away, docked: w.take() };`, look);
-    fronts.push(pair.docked);
     if (!wanted(look.id)) continue;
     const below = await shoot(`const n = arg.id + ' open'; w.stage([[n]]); w.frame([[n]], [arg.from[0], -0.85, -0.75], 1.0); return w.take();`, look);
     const beside = await shoot(`
@@ -57,10 +54,5 @@ try {
       [{ url: below, label: 'From below: the guard bay open' }],
       [{ url: beside, label: 'Beside your ship' }],
     ]);
-  }
-  if (wanted('contact2')) {
-    const urls = [];
-    for (const look of LOOKS) urls.push(await shoot(`w.stage([[arg.id]]); w.frame([[arg.id]], arg.from, 1.02, 0.9); return w.take([], 0.9);`, look));
-    await save('contact2.jpg', 'Three heavy forts', [], [urls.map((url, i) => ({ url, label: LOOKS[i].title }))]);
   }
 } finally { await studio.close(); }
