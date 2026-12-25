@@ -5252,14 +5252,17 @@ export const SCENARIOS = {
     },
   },
   landmarks: {
-    describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them, or wreck,ribcage,rig, older ones; add --gpu)",
+    describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them, or wreck,ribcage,rig,arcology,swallowed, older ones; add --gpu)",
     steps: ({ side, sector }) => {
       const kinds = { ring: ['desert', [60, 460, 100, 110], [330, 200, 150, 100], [150, 330, 60, 120]], walker: ['desert', [60, 270, 80, 30], [20, 150, 60, 20], [180, 130, 55, 20]],
         warship: ['ocean', [110, 270, 60, 40], [0, 170, 50, 45], [200, 260, 50, 40]], needles: ['ocean', [60, 520, 110, 130], [20, 170, 120, 130], [180, 300, 120, 150]],
         dish: ['rocky', [25, 420, 190, 70, true], [-15, 230, 150, 50, true], [100, 230, 110, 60, true]], digger: ['rocky', [70, 420, 130, 80, true], [35, 270, 90, 70, true], [215, 270, 110, 80, true]],
         icebound: ['ice', [70, 420, 80, 40, true], [50, 230, 80, 35, true], [215, 200, 90, 40, true]], drill: ['ice', [60, 520, 100, 110], [330, 230, 100, 110], [180, 170, 130, 120]],
         foundry: ['lava', [20, 520, 110, 90, true], [35, 250, 110, 90, true], [205, 200, 60, 90, true]], dam: ['lava', [25, 480, 130, 70, true], [-20, 290, 90, 80, true], [140, 330, 190, 60, true]],
-        wreck: ['rocky', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], ribcage: ['ice', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], rig: ['lava', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]] };
+        bowl: ['city', [20, 520, 150, 60, true], [-35, 300, 170, 50, true], [150, 330, 110, 70, true]], split: ['city', [60, 520, 130, 140, true], [10, 230, 140, 150, true], [180, 170, 60, 130, true]],
+        shell: ['alien', [90, 520, 110, 100, true], [50, 260, 110, 90, true], [235, 260, 160, 100, true]], stalk: ['alien', [80, 520, 100, 130, true], [40, 260, 90, 140, true], [10, 120, 60, 170, true]],
+        wreck: ['rocky', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], ribcage: ['ice', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], rig: ['lava', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]],
+        arcology: ['city', [60, 520, 130, 110], [330, 220, 130, 100], [180, 300, 130, 90]], swallowed: ['alien', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]] };
       const only = process.env.KINDS?.split(',') ?? Object.keys(kinds);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible,

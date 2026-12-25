@@ -1,18 +1,23 @@
 // The landmarks drawn with the ship kit (gen/relics.js, gen/shipkit/relics.js), the sea's needles of rock and the lava behind
-// a dam. A relic is one mesh in the kit ships' own material, weathered and unlit, its shapes built once and kept; the
+// a dam. A relic is one mesh in the kit ships' own material, weathered and unlit but for the city's two, its shapes built once and kept; the
 // needles' rock, or the dam's lava, is one more.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNIT } from '../gen/relickit.js';
 import { rockAt } from '../gen/relics.js';
 import { SPILL, flowAt, flowEdge } from '../gen/relicsland.js';
-import { createKit } from '../gen/shipkit/kit.js';
+import { SLOTS, createKit } from '../gen/shipkit/kit.js';
+import { createRng } from '../core/rng.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { RELIC_SHAPES } from '../gen/shipkit/relics.js';
 import { radialFog } from './fog.js';
 import { paintsOf, shipMaterial } from './kitship.js';
+import { LOOKS } from './palettes.js';
 
-/** Who built it, worn down: muted, and never so dark that its shaded side loses its detail (`fill`: the share of its paint it gives off). */
+/**
+ * Who built it, worn down: muted, and never so dark that its shaded side loses its detail (`fill`: the share of its paint it gives off); `own`
+ * colours in place of the kit's for paints that show no panels; `grown`: nobody built it, so it has the lines of its growth for panels.
+ */
 const WORN = {
   ring: { body: 0xaeb0ac, accent: 0x586782, patch: 0xd0ccbe, dark: 0x3d4450, fill: 0.2 },     // pale stone and slate blue
   walker: { body: 0x6b6a5e, accent: 0x9c8146, patch: 0x8d8878, dark: 0x3c3a36, fill: 0.34 },  // soot olive, hazard yellow, bleached by the sun
@@ -20,11 +25,18 @@ const WORN = {
   needles: { body: 0x6e7270, accent: 0x9c8146, patch: 0x918c7e, dark: 0x3e4242, fill: 0.34 },
   dish: { body: 0xa9aaa4, accent: 0x8a6a48, patch: 0xc2bfb2, dark: 0x565a5c, fill: 0.3 },       // chalked white gone grey, dull ochre
   digger: { body: 0x9a8a5c, accent: 0x7c5a42, patch: 0xaaa48e, dark: 0x4c4e4e, fill: 0.32 },    // a faded works yellow, rust
-  icebound: { body: 0xa39c8c, accent: 0x7c5148, patch: 0xb8b2a4, dark: 0x4c5358, snow: 0xc6d3de, fill: 0.26 },  // a cream house, a dull red hull, snow
-  drill: { body: 0x84909a, accent: 0x9a6c48, patch: 0xa8b0b4, dark: 0x4a5158, snow: 0xc6d3de, fill: 0.26 },     // blue-grey, dull orange, snow
+  icebound: { body: 0xa39c8c, accent: 0x7c5148, patch: 0xb8b2a4, dark: 0x4c5358, fill: 0.26, own: { bar: 0xc6d3de } },  // a cream house, a dull red hull, snow
+  drill: { body: 0x84909a, accent: 0x9a6c48, patch: 0xa8b0b4, dark: 0x4a5158, fill: 0.26, own: { bar: 0xc6d3de } },     // blue-grey, dull orange, snow
   foundry: { body: 0x7a6e66, accent: 0x6e4a3a, patch: 0x908478, dark: 0x4c4644, fill: 0.4 },    // sooted brick, rust
   dam: { body: 0x8a8178, accent: 0x6a5548, patch: 0x7c736b, dark: 0x4e4a48, fill: 0.36 },       // old concrete
+  shell: { body: 0xa89a90, accent: 0x6c5262, patch: 0xcabfb0, dark: 0x453a48, fill: 0.34, grown: true, own: { bar: 0xdccfc0, flesh: 0x74707e } }, // bone, bands of dull plum, grey nacre inside
+  stalk: { body: 0x7a8a72, accent: 0x9c829c, patch: 0xb4bca2, dark: 0x635a6c, fill: 0.42, grown: true, own: { bar: 0xc6bca8, flesh: 0x5a4c60, vein: 0x9cc0a8 } }, // grey green, bells of dusty mauve
 };
+
+/** What a city's wear, from its palette (palettes.js): its downtown's walls, its windows' light. */
+const mixed = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
+const civic = (look, body) => ({ body, accent: mixed(look.accents[0], look.roof, 0.6), patch: look.clad.residential[2], dark: mixed(look.roof, 0x3c4046, 0.55), glow: look.window, fill: 0.16, lamp: 1.3 });
+const CIVIC = { bowl: (look) => civic(look, look.clad.downtown[1]), split: (look) => civic(look, look.clad.downtown[0]) };
 
 const shapes = new Map(); // by name, kept: every planet's are the same
 function shapeOf(name) {
@@ -117,14 +129,59 @@ export function flowGeometry(flow) {
   return merged;
 }
 
+let growth = null;
+/** The lines of growth across what grew, in place of a hull's panels: fine and uneven, with a darker one now and then, on blotches. */
+function growthMap() {
+  if (growth) return growth;
+  const size = 512, c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d'), r = createRng(29);
+  x.fillStyle = 'rgb(228,226,224)';
+  x.fillRect(0, 0, size, size);
+  for (let i = 0; i < 260; i++) { // blotches, those over an edge drawn again at the other
+    const [px, py, w, dark] = [r.range(0, size), r.range(0, size), r.range(14, 60), r.chance(0.5)], h = w * r.range(0.3, 0.8);
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+      if (px + dx < -w || px + dx > size + w || py + dy < -w || py + dy > size + w) continue;
+      x.fillStyle = dark ? 'rgba(96,88,100,0.10)' : 'rgba(255,255,255,0.12)';
+      x.beginPath(); x.ellipse(px + dx, py + dy, w, h, 0, 0, Math.PI * 2); x.fill();
+    }
+  }
+  for (let y = 0; y < size; y += r.range(5, 13)) {
+    const deep = r.chance(0.2), a = r.range(1, 3), turns = r.int(1, 3), from = r.range(0, 6);
+    x.strokeStyle = `rgba(52,44,56,${deep ? 0.42 : r.range(0.1, 0.24)})`;
+    x.lineWidth = deep ? 2.4 : r.range(0.8, 1.8);
+    x.beginPath();
+    for (let q = 0; q <= 32; q++) x.lineTo((q / 32) * size, y + a * Math.sin(from + (q / 32) * Math.PI * 2 * turns));
+    x.stroke();
+  }
+  growth = new THREE.CanvasTexture(c);
+  growth.wrapS = growth.wrapT = THREE.RepeatWrapping;
+  growth.repeat.set(0.24, 0.24);
+  growth.anisotropy = 8;
+  growth.colorSpace = THREE.SRGBColorSpace;
+  return growth;
+}
+
+/** Every paint of a `kind` (in `look`, a city's), by name. */
+function colours(kind, look) {
+  const { own = {}, glow = 0, ...palette } = CIVIC[kind]?.(look) ?? WORN[kind], paints = paintsOf({ ...palette, glow });
+  for (const [name, hex] of Object.entries(own)) paints[name] = new THREE.Color(hex);
+  return paints;
+}
+
 /** The kit ships' material in the ground's fog. */
-function relicMaterial(kind) {
-  const { fill, snow, ...palette } = WORN[kind], moves = createMoves([]), paints = paintsOf({ ...palette, glow: 0 });
+function relicMaterial(kind, look) {
+  const { fill, grown = false, lamp = 0 } = CIVIC[kind]?.(look) ?? WORN[kind], moves = createMoves([]);
   moves.set(restState());
-  if (snow) paints.bar = new THREE.Color(snow); // see gen/shipkit/relicsland.js
-  const material = shipMaterial(paints, { moves, rim: 0x8a8f98 }), painted = material.onBeforeCompile, { u } = material.userData;
+  const material = shipMaterial(colours(kind, look), { moves, rim: 0x8a8f98 }), painted = material.onBeforeCompile, { u } = material.userData;
   u.uFill.value = fill;
-  u.uFire.value = u.uLamp.value = 0;
+  u.uFire.value = 0;
+  u.uLamp.value = lamp;
+  if (grown) {
+    material.map = growthMap();
+    u.uVein.value = 0.8; // no brighter than its shaded side: it does not glow
+    for (const finish of u.uFinish.value) finish.set(0.78, 0, 1, 0); // no metal in it nor paint to wear off, and its lines on every part
+  }
   const { onBeforeCompile: fogged } = radialFog(material);
   material.onBeforeCompile = function (shader) { painted.call(this, shader); fogged(shader); };
   material.customProgramCacheKey = () => 'relic';
@@ -185,13 +242,17 @@ function flowMaterial() {
   return material;
 }
 
-/** Landmark `landmark` (one with a `relic`) as an object to put in the scene, and `dispose()`. */
-export function createRelic({ kind, relic }) {
-  const object = new THREE.Group(), hull = new THREE.Mesh(relicGeometry(relic), relicMaterial(kind));
+/** Landmark `landmark` (one with a `relic`) as an object to put in the scene, a city's in `look`: `paint(look)` repaints that, and `dispose()`. */
+export function createRelic({ kind, relic }, look = LOOKS[0]) {
+  const object = new THREE.Group(), hull = new THREE.Mesh(relicGeometry(relic), relicMaterial(kind, look));
   hull.scale.setScalar(UNIT);
   object.add(hull);
   if (relic.stacks.length) object.add(new THREE.Mesh(rockGeometry(relic.stacks), rockMaterial()));
   if (relic.flow) object.add(new THREE.Mesh(flowGeometry(relic.flow), flowMaterial()));
   for (const { geometry } of object.children) geometry.computeBoundingSphere();
-  return { object, dispose() { for (const { geometry, material } of object.children) { geometry.dispose(); material.dispose(); } } };
+  return {
+    object,
+    paint(next) { const paints = colours(kind, next); hull.material.userData.u.uPaint.value = SLOTS.map((slot) => paints[slot]); },
+    dispose() { for (const { geometry, material } of object.children) { geometry.dispose(); material.dispose(); } },
+  };
 }

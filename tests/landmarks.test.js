@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { planSites } from '../src/gen/sites.js';
 import { Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { AVENUE, CITY_BLOCK } from '../src/gen/city.js';
 import { LANDMARKS, planLandmark } from '../src/gen/landmarks.js';
 import { SPOT_CLEAR, createSim } from '../src/sim/world.js';
 import { controls, run } from './simkit.js';
@@ -20,8 +22,8 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 50]; // 50: a rocky wreck whose stern onc
 /** Every biome's every kind, and `kind`'s landmark on a surface of `biome`, whichever one its seed draws. */
 const PLACES = BIOMES.flatMap((biome) => LANDMARKS[biome].map((kind) => [biome, kind]));
 const planOf = (kind, terrain, seed, sites) => planLandmark(terrain, seed, { start: START, sites, kinds: [kind] });
-/** How tall each kind may stand over the ground (or water) at its centre: a dead walker lies down, a warship lies on the bottom, a dish lies on its hill, a freighter is frozen in to its deck. */
-const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160] }, TALLEST = [150, 300];
+/** How tall each kind may stand over the ground (or water) at its centre: a dead walker lies down, a warship lies on the bottom, a dish lies on its hill, a freighter is frozen in to its deck, a bowl is wide and low. */
+const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160], bowl: [130, 170] }, TALLEST = [150, 300];
 const flat = (a, x, z) => Math.hypot(a[0] - x, a[2] - z);
 
 test('the landmark is the same for the same surface', () => {
@@ -69,6 +71,21 @@ test("a surface draws one of its biome's kinds, each as often as the others, and
       drawn.set(kind, drawn.get(kind) + 1);
     }
     for (const [kind, n] of drawn) assert.ok(n >= 90 / drawn.size / 2 && n <= (90 / drawn.size) * 1.6, `${biome}: ${kind} ${n} times in 90`);
+  }
+});
+
+test("a city's bowl stands on a crossing and its split tower inside one block, square to the streets, in a city of domes and rails too", () => {
+  for (const kind of ['bowl', 'split']) for (const [seed, run] of SEEDS.flatMap((s) => [[s, true], [s, false]])) {
+    const { terrain, sites } = surface('city', seed, run), l = planOf(kind, terrain, seed, sites), where = `${kind} seed ${seed}`;
+    const half = CITY_BLOCK / 2, off = (v) => Math.abs(((v % CITY_BLOCK) + CITY_BLOCK) % CITY_BLOCK - (kind === 'split' ? half : 0));
+    for (const v of [l.x, l.z]) assert.ok(Math.min(off(v), CITY_BLOCK - off(v)) < 1e-6, `${where}: off the streets at ${v}`);
+    if (kind === 'split') assert.ok(l.reach <= half - AVENUE / 2, `${where}: ${l.reach.toFixed(1)} reaches over an avenue`);
+    else assert.ok(l.reach < CITY_BLOCK - AVENUE / 2, `${where}: ${l.reach.toFixed(1)} reaches the next avenue`);
+  }
+  // Among a run city's domes, rails and convoy each kind still finds its place, so the draw stays even.
+  for (const seed of Array.from({ length: 24 }, (_, i) => i + 1)) {
+    const { landmark } = surfaceRun('city', 5 + (seed % 8), seed), [first] = LANDMARKS.city.slice(createRng(seed).fork('landmark kind').int(0, 2));
+    assert.equal(landmark?.kind, first, `city seed ${seed}`);
   }
 });
 
