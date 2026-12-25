@@ -42,6 +42,7 @@ export function createOrdnance(max = 160) {
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (most dropped mines)
     dropped: false, // a mine dropped behind a ship, not lobbed: they share a limit (see the world's roomForMine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
+    through: null, // a blade's: the wingmen it has been through
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
     drag: MINE_DRAG, size: 1, // a mine's: the share of its speed it keeps a second, and how big it is (a ringfort's is bigger)
     reach: 0, accel: 0, chase: 0, // …and what it hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
@@ -131,6 +132,7 @@ export function createOrdnance(max = 160) {
       s.source = spec.source ?? -1;
       s.dropped = spec.dropped ?? false;
       s.side = spec.side ?? null;
+      s.through = spec.through ?? null;
       s.out = spec.out ?? 0;
       s.curve = spec.curve ?? 0;
       s.axis.copy(spec.axis ?? Z0);

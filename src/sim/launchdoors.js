@@ -25,7 +25,7 @@ export const RELOAD = Object.freeze({ every: 4, rounds: 4, shut: 3.4 }); // the 
 const RELOAD_FIRST = 1;        // …the first this long after the last frame is gone
 
 /** Its missiles: their speed, how fast they turn (radians a second; `bent`, out of a jammed door), how long they burn, what each hurts, and how near one shot down sets off the next. */
-export const MISSILE = Object.freeze({ speed: 95, turn: 1.25, bent: 0.875, life: 11, damage: 9, blast: 9 });
+export const MISSILE = Object.freeze({ speed: 95, turn: 1.25, bent: 0.875, life: 9, damage: 9, blast: 9 });
 
 const LOADED = DOORS / 2;      // with this many still inside, a frame that blows takes them with it…
 export const TEAR = Object.freeze({ full: 0.075, empty: 0.0375 }); // …and tears this share of the ship's whole hull off it; an emptier one, that
@@ -56,7 +56,7 @@ const standing = (doors) => doors.frames.filter((f) => !f.gone).length;
 /** Whether its hull is armoured: while a frame stands. */
 export const doorsStand = (doors) => doors.frames.some((f) => !f.gone);
 /** Whether its doors are jammed open: in its third phase, while any stand. */
-const jammed = (doors) => doors.phase === 3 && doorsStand(doors);
+export const jammed = (doors) => doors.phase === 3 && doorsStand(doors);
 
 /** Whether frame `i` can be hit: while it is open. Shut, it is hull. */
 export const frameOpen = (doors, i) => !doors.frames[i].gone && doors.frames[i].age !== null;
@@ -101,21 +101,23 @@ const open = (f) => Object.assign(f, { age: 0, wait: OPENS });
 /** Whether bank `f` has a missile yet to send. */
 const sending = (f) => !f.gone && f.age !== null && f.age < DONE && f.rounds > 0;
 
+/** Whether a wave is under way: doors open with a missile yet to send. */
+export const waving = (doors) => doors.frames.some(sending) || sending(doors.reload);
+
 /** Missile `cell` of bank `f`, frame `i` (null: the reload hatch), goes, if the cap has room; whether it did. */
-function launch(doors, i, cell, facing) {
+function launch(doors, i, cell) {
   if (doors.room <= 0) return false;
   doors.room--;
-  const far = i !== null && sideOf(i) !== facing; // from the side turned from you, it must come over or under
-  doors.did.push({ type: 'launch', frame: i, cell, far, turn: jammed(doors) ? MISSILE.bent : MISSILE.turn });
+  doors.did.push({ type: 'launch', frame: i, cell, turn: jammed(doors) ? MISSILE.bent : MISSILE.turn });
   return true;
 }
 
 /** Open bank `f`, frame `i`, a step on: its next out if it is due and has room, and shut again at its time with new ones inside. */
-function cycle(doors, f, i, dt, facing) {
+function cycle(doors, f, i, dt) {
   f.age += dt;
   f.wait -= dt;
   if (f.wait <= 0 && sending(f)) {
-    if (launch(doors, i, f.full - f.rounds, facing)) {
+    if (launch(doors, i, f.full - f.rounds)) {
       f.rounds--;
       f.wait += RIPPLE;
     } else f.wait = 0; // held at the cap: those that wait still go one by one
@@ -126,8 +128,8 @@ function cycle(doors, f, i, dt, facing) {
 /**
  * Its doors `dt` on, in `phase`, its side `facing` you (1 its right, -1 its left), `flying` of its missiles in flight.
  * What happens, in order: `{ type: 'klaxon', frames }` (the frames that begin to open; none: the reload hatch),
- * `{ type: 'launch', frame, cell, far, turn }` (a missile out of door `cell` of a frame, or with `frame` null of the
- * hatch, that turns at `turn`; `far`: out of the side turned from you), `{ type: 'jam', frames }` (what stands is open for good). The list is the doors' own:
+ * `{ type: 'launch', frame, cell, turn }` (a missile out of door `cell` of a frame, or with `frame` null of the
+ * hatch, that turns at `turn`), `{ type: 'jam', frames }` (what stands is open for good). The list is the doors' own:
  * the next step empties it.
  */
 export function stepDoors(doors, dt, { phase, facing, flying }) {
@@ -140,21 +142,21 @@ export function stepDoors(doors, dt, { phase, facing, flying }) {
     if (jammed(doors)) did.push({ type: 'jam', frames: jamOpen(doors) });
   }
   if (jammed(doors)) {
-    stepJammed(doors, dt, facing);
+    stepJammed(doors, dt);
     doors.lull = null;
     return did;
   }
   doors.next -= dt;
-  if (doors.next <= 0) {
+  if (doors.next <= 0 && reload.age === null && frames.every((f) => f.age === null)) { // no wave over the last: it waits for every lid to be down
     const stands = doorsStand(doors), next = stands ? nextFrames(doors, facing) : [];
     for (const i of next) open(frames[i]);
     if (!stands) open(reload);
     doors.next += stands ? EVERY[phase] : RELOAD.every;
     did.push({ type: 'klaxon', frames: next });
   }
-  for (let i = 0; i < FRAMES; i++) if (frameOpen(doors, i)) cycle(doors, frames[i], i, dt, facing);
-  if (reload.age !== null) cycle(doors, reload, null, dt, facing);
-  doors.lull = frames.some(sending) || sending(reload) ? null : doors.lull === null ? 0 : doors.lull + dt;
+  for (let i = 0; i < FRAMES; i++) if (frameOpen(doors, i)) cycle(doors, frames[i], i, dt);
+  if (reload.age !== null) cycle(doors, reload, null, dt);
+  doors.lull = waving(doors) ? null : doors.lull === null ? 0 : doors.lull + dt;
   return did;
 }
 
@@ -167,14 +169,14 @@ function jamOpen(doors) {
 }
 
 /** The jammed doors a step on: one missile every JAM_EVERY between them, each frame in its turn; one the cap holds goes as soon as there is room. */
-function stepJammed(doors, dt, facing) {
+function stepJammed(doors, dt) {
   for (const f of doors.frames) if (!f.gone) f.age += dt;
   doors.jam -= dt;
   if (doors.jam > 0) return;
   let i = doors.turn;
   do i = (i + 1) % FRAMES; while (doors.frames[i].gone);
   const f = doors.frames[i];
-  if (!launch(doors, i, f.sent % DOORS, facing)) {
+  if (!launch(doors, i, f.sent % DOORS)) {
     doors.jam = 0;
     return;
   }

@@ -56,6 +56,7 @@ import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf }
 import { nextPart } from '../sim/battlenext.js';
 import { inLane } from '../sim/broadside.js';
 import { broadsideWarns } from '../sim/dreadnought.js';
+import { mateOf } from '../sim/bossquarry.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
@@ -67,13 +68,14 @@ import { stationHealth } from '../sim/defend.js';
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
- * wreck, which rises as a fusion unless shot first (see wake.js).
+ * wreck, which rises as a fusion unless shot first (see wake.js). A boss's attack on a wingman (see bossquarry.js) is
+ * no danger of yours.
  */
 export function dangerous(e) {
   const { mode } = e.ai;
-  return e.role === 'rammer' || emitterTell(e) > 0 || spitTell(e) > 0 || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle')
+  return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance'))
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
-    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai))) || (e.role === 'veilwing' && mode !== 'glide')
+    || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai)) && !mateOf(e, 'strike')) || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
 }
 

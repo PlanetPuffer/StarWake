@@ -40,7 +40,7 @@ test('a frame opens for 1.6 s, then its eight go one after another, a door each,
   assert.deepEqual(out.map((e) => e.cell), [0, 1, 2, 3, 4, 5, 6, 7]);
   assert.ok(near(out[0].t, OPENS) && out.at(-1).t <= DONE);
   for (let i = 1; i < out.length; i++) assert.ok(near(out[i].t - out[i - 1].t, RIPPLE), 'a ripple, not a volley');
-  assert.ok(out.every((e) => e.frame === 0 && !e.far && e.turn === MISSILE.turn));
+  assert.ok(out.every((e) => e.frame === 0 && e.turn === MISSILE.turn));
 });
 
 test('it can be hit from the first instant it opens until its lids are down, and shut it is hull', () => {
@@ -64,8 +64,6 @@ test('its lids, lamps and missiles are drawn as it goes: up over 1.6 s, its nose
 test('in its first phase every third wave is out of the side turned from you, to come over the hull', () => {
   const log = fly(createDoors(), FIRST + EVERY[1] * 5 + 4), klaxons = of(log, 'klaxon').map((k) => k.frames);
   assert.deepEqual(klaxons.map((f) => sideOf(f[0])), [1, 1, -1, 1, 1, -1]);
-  const out = of(log, 'launch');
-  assert.ok(out.every((e) => e.far === (sideOf(e.frame) === -1)));
 });
 
 test('in its second phase one of each side opens together, 16 missiles', () => {
@@ -74,7 +72,7 @@ test('in its second phase one of each side opens together, 16 missiles', () => {
   assert.ok(near(klaxons[1].t - klaxons[0].t, EVERY[2]));
   const first = of(log, 'launch').filter((e) => e.t < klaxons[1].t);
   assert.equal(first.length, 2 * DOORS);
-  assert.equal(first.filter((e) => e.far).length, DOORS);
+  assert.deepEqual([0, 3].map((f) => first.filter((e) => e.frame === f).length), [DOORS, DOORS]);
 });
 
 test('a side with no frame left leaves it all to the other; its last alone', () => {
@@ -86,7 +84,7 @@ test('a side with no frame left leaves it all to the other; its last alone', () 
   for (const i of [0, 1, 2, 3, 4]) loseFrame(one, i);
   const last = fly(one, 6, { phase: 2 });
   assert.deepEqual(of(last, 'klaxon')[0].frames, [5]);
-  assert.ok(of(last, 'launch').length === DOORS && of(last, 'launch').every((e) => e.far));
+  assert.ok(of(last, 'launch').length === DOORS && of(last, 'launch').every((e) => e.frame === 5));
 });
 
 test('a frame blown up never opens or fires again, and the rest go on in their turn', () => {

@@ -36,7 +36,7 @@ function go(sim, seconds, each = () => {}, fly = () => { sim.player.flight.veloc
 function loose(sim, boss, n) {
   const { did } = boss.ai.doors;
   did.length = 0;
-  for (let k = 0; k < n; k++) did.push({ type: 'launch', frame: k % 3, cell: Math.floor(k / 3) % DOORS, far: false, turn: MISSILE.turn });
+  for (let k = 0; k < n; k++) did.push({ type: 'launch', frame: k % 3, cell: Math.floor(k / 3) % DOORS, turn: MISSILE.turn });
   sim.act(boss, 'doors');
   did.length = 0;
 }
