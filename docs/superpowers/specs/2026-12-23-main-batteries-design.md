@@ -84,4 +84,6 @@ Looks only: health, damage, rates, arcs, turn speeds, aim limits, where shots le
   17,000 (the drawings: 60,000 close up on the Bastion).
 - Two of a gun's own parts are told apart as far off as its near version is drawn (900), not at twice the hull's length
   as the hull's detail is (`tests/capitaldepth.test.js`).
+- The drawing-mistake check (`node tests/tools/modelcheck.mjs turret`) knows the six guns that stand alone, and finds
+  them clean: barrels running into their houses, and houses sitting down in their rings, are declared as meant.
 - `npm run shot -- turrets` frames each of them close and at fighting distance.

@@ -42,7 +42,7 @@ function lightHouse(k, side, u, t, { x: apart = 0.2, quad = false, tips = false,
   const fine = k.fine, B = (size, at, o = {}) => slab(k, size.map((v) => v * u), at.map((v) => v * u), o);
   const H = (rows, o) => k.hull(rows.map(([z, w, top, bot, y]) => [z * u, w * u, top * u, bot * u, 0, y * u]), { both: false, ...o });
   if (side === 'compact') { // a teardrop blister, its tail drawn out aft, the guns out of one slot in its face
-    H([[-0.56, 0.3, 0.2, 0.3, -0.04], [-0.3, 0.6, 0.38, 0.34, 0], [0.12, 0.66, 0.4, 0.34, 0], [0.62, 0.4, 0.24, 0.32, -0.04], [1.02, 0.1, 0.06, 0.26, -0.1]], { section: 'round', smooth: fine, steps: 1, paint: 'body', ends: ['dark', 'body'] });
+    H([[-0.56, 0.3, 0.2, 0.3, -0.04], [-0.3, 0.6, 0.38, 0.34, 0], [0.12, 0.66, 0.4, 0.34, 0], [0.62, 0.4, 0.24, 0.32, -0.04], [1.02, 0.1, 0.06, 0.1, -0.1]], { section: 'round', smooth: fine, steps: 1, paint: 'body', ends: ['dark', 'body'] });
     B([0.6, 0.2, 0.12], [0, 0, -0.55], { paint: 'soot' });
     B([1.34, 0.07, 0.16], [0, -0.3, 0.1], { paint: 'accent' });
     k.detail(() => { B([0.16, 0.13, 0.22], [0.34, 0.37, -0.12], { paint: 'dark' }); B([0.1, 0.05, 0.05], [0.34, 0.38, -0.25], { paint: 'lamp' }); });
@@ -85,7 +85,7 @@ export function pointDefence(k, side, { axis, quad, x, back }) {
   k.drum([0, 0], [[-0.15, 1.15, 1.15, 'dark'], [0.1, 1.1, 1.1, 'dark'], [0.16, 0.9, 0.9, 'soot'], [0.16, 0.01, 0.01, 'soot']], { seg: fine ? 14 : 8, both: false, stand: [0, 0] });
   k.move([0, 0, 0], (s) => ({ turn: [0, s.turrets[0].yaw, 0] }), () => k.place([0, axis + 0.1, 0.1], 1, () => {
     lightHouse(k, side, 1.5, (s) => s.turrets[0], { x, quad, tips: true, back, hinge: -0.1 }); // (pitched over its yaw's axis, where its ship aims it)
-    k.box([0.42, 0.14, 0.42], [0, side === 'compact' ? 0.66 : 0.72, 0.45], { paint: 'lamp', both: false, cut: 0.04 });
+    k.box([0.42, 0.14, 0.42], [0, side === 'compact' ? 0.55 : 0.72, 0.45], { paint: 'lamp', both: false, cut: 0.04 });
   }), { far: true });
 }
 
@@ -100,7 +100,7 @@ export function medium(k, side, { axis, long, xs, back }) {
   k.move([0, 0, 0], (s) => ({ turn: [0, s.turrets[0].yaw, 0] }), () => {
     k.place([0, 0, 0], [1, 1, Math.min(1, long / 2.9)], () => {
     if (side === 'compact') {
-      k.hull([[-1.25, 0.2, 0.1, 0.1, 0, 0.36], [-0.7, 0.86, 0.42, 0.2, 0, 0.4], [0.1, 1.12, 0.52, 0.22, 0, 0.42], [0.95, 0.8, 0.42, 0.2, 0, 0.42], [1.55, 0.16, 0.12, 0.08, 0, 0.42]], { section: 'fold', smooth: true, steps: fine ? 3 : 1, both: false, paint: 'body', ends: ['dark', 'body'] });
+      k.hull([[-1.25, 0.2, 0.1, 0.15, 0, 0.36], [-0.7, 0.86, 0.42, 0.25, 0, 0.4], [0.1, 1.12, 0.52, 0.27, 0, 0.42], [0.95, 0.8, 0.42, 0.25, 0, 0.42], [1.55, 0.16, 0.12, 0.13, 0, 0.42]], { section: 'fold', smooth: true, steps: fine ? 3 : 1, both: false, paint: 'body', ends: ['dark', 'body'] });
       for (const s of [1, -1]) {
         k.hull([[-0.45, 0.04, 0.04, 0.04, s * 1.14, 0.5], [-0.15, 0.2, 0.18, 0.18, s * 1.14, 0.5], [0.55, 0.13, 0.12, 0.12, s * 1.14, 0.5], [0.85, 0.03, 0.03, 0.03, s * 1.14, 0.5]], { section: 'round', smooth: true, steps: fine ? 2 : 1, both: false, paint: 'accent' });
         k.detail(() => B([0.12, 0.09, 0.05], [s * 1.14, 0.52, -0.4], { paint: 'lamp', cut: 0 }));
@@ -115,7 +115,7 @@ export function medium(k, side, { axis, long, xs, back }) {
       for (const s of [1, -1]) B([0.12, 0.42, 0.9], [s * 0.93, 0.62, -0.05], { paint: 'accent', nose: [1, 0.5] });
       k.detail(() => {
         B([0.42, 0.24, 0.42], [-0.45, 1.34, 0.35], { paint: 'body' }); B([0.24, 0.07, 0.05], [-0.45, 1.36, 0.12], { paint: 'lamp', cut: 0 });
-        for (let i = 0; i < 4; i++) B([0.9, 0.05, 0.08], [0, 0.55 + i * 0.13, 1.55], { paint: 'metal', cut: 0 });
+        for (let i = 0; i < 4; i++) B([0.9, 0.05, 0.08], [0, 0.64 + i * 0.13, 1.52], { paint: 'metal', cut: 0 });
         k.rod([0.62, 1.2, 1.2], [0.66, 2.0, 1.3], 0.03, { seg: 4, paint: 'metal' });
       });
     }
@@ -164,7 +164,7 @@ export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep 
       k.detail(() => {
         B([0.7, 0.06, 0.05], [0, 1.32, 0.2], { paint: 'lamp', cut: 0 });
         for (let i = 0; i < 5; i++) B([1.6, 0.05, 0.07], [0, 0.34 + i * 0.12, 1.57], { paint: 'metal', cut: 0 });
-        for (const s of [1, -1]) { if (masts) k.rod([s * 0.62, 1.2, 0.9], [s * 0.64, 2.05, 1.0], 0.03, { seg: 4, paint: 'metal' }); B([0.24, 0.16, 0.24], [s * 0.62, 1.26, -0.05], { paint: 'dark' }); }
+        for (const s of [1, -1]) { if (masts) k.rod([s * 0.62, 1.2, 0.9], [s * 0.64, 2.05, 1.0], 0.03, { seg: 4, paint: 'metal' }); B([0.24, 0.16, 0.24], [s * 0.62, 1.16, -0.05], { paint: 'dark' }); }
       });
     }
     });
