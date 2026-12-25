@@ -417,3 +417,17 @@ Rulings:
   lane shown is the lane they take even as the ship flies on. The boxes light; each standing one sends six.
 - The roll owed for phase 2 is dropped if the side to you then has more frames than the other.
 
+
+## PR 6: a run meets it
+
+- Weight **1** in `BOSS_DRAW`, a third of a warship's, as PR 6 was ordered (the §10 table says 3, a warship's).
+- The guide's page and the Encounters list have it; the debug key still brings it in.
+- **Sounds** (§7): the klaxon and latches from the side that opens, the frame blowing (full or empty), a torpedo's throb,
+  the doors jamming, its end. A launch is heard as an enemy missile is, and the rocket lane's tell as a gun's.
+- **Comms**, once a fight: `DOORS OPENING · HIT THEM WHILE THEY'RE LOADED`.
+- **Numbers changed**: a frame's hull is **300**, up from 220: a ricochet gun took it at sector 4 in 27 s. The ten
+  upgraded loadouts now take 36 to 47 s at sector 4 and 36 to 53 at 12; a stock ship 81 at 4 (median of three).
+- **Fight bands** (`tests/arsenalfight.test.js`, sector 3, a minute a phase): one who never dodges loses 600 to 1280 hull;
+  an ace with no flares, who boosts across each wave as it closes and shoots it with the bar empty, loses 3 to 9. The
+  cap of eight a wave stands.
+- The difficulty model (`tests/curvekit.js`) takes a tear off its hull.

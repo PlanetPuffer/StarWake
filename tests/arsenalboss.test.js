@@ -8,14 +8,13 @@ import { isShut, shipHit } from '../src/sim/boss.js';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { ON_AIM, barrel, gunPoint, pivotPoint, turnPivot } from '../src/sim/pivots.js';
 import { GRAZE } from '../src/sim/ai.js';
-import { BOSS_DRAW, bossPool, drawBoss } from '../src/sim/run.js';
+import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
 import { bossStats, isGuarded } from '../src/sim/stages.js';
 import { closedWord } from '../src/ui/hud.js';
 import { BOSS_NAMES } from '../src/ui/messages.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 import { ENCOUNTER_IDS } from '../src/sim/encounters.js';
 import { encounterName } from '../src/sim/encounterfacts.js';
-import { createRng } from '../src/core/rng.js';
 import { DT, arena, controls, landed, openDoors, openSpace, run } from './simkit.js';
 
 const FORWARD = new Vector3(0, 0, -1);
@@ -38,12 +37,10 @@ function hit(sim, ship, damage, up = ship.mount?.up ?? new Vector3(0, 1, 0)) {
   return run(sim, 0.2, () => controls(sim));
 }
 
-test('no run meets it: known from sector 3 and drawn never, whatever the sector', () => {
-  assert.equal(BOSS_DRAW.arsenal, 0);
+test('a run meets it from sector 3, a third as often as a warship, and the guide counts it', () => {
+  assert.equal(BOSS_DRAW.arsenal, BOSS_DRAW.carrier / 3);
   assert.ok(!bossPool(2).includes('arsenal') && bossPool(3).includes('arsenal'));
-  const rng = createRng(3);
-  for (const s of [3, 4, 8, 12]) for (let i = 0; i < 5000; i++) assert.notEqual(drawBoss(rng, bossPool(s)), 'arsenal');
-  assert.ok(!ENCOUNTER_IDS.includes('arsenal'), 'nor is it in the encounters guide, which counts what can be met');
+  assert.ok(ENCOUNTER_IDS.includes('arsenal'));
 });
 
 test('the debug key brings it in, with its name and its parts', () => {

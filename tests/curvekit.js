@@ -7,6 +7,7 @@
 // quarry roles of every other off you, rogue raids join, and a squadron's wing fights beside you (the sector mix: in
 // your space or the rival's, see sectormix.js); with the creature
 // expansion (§7) the creatures that hunt are drawn off you by the other sides' ships in turn.
+import { FRAMES, TEAR } from '../src/sim/launchdoors.js';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -1554,8 +1555,10 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
     const broken = phases.find((p) => p.shatters)?.at ?? 0; // its shards take the rest of its hull, and never harden
     let parts = 0;
     for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role, null, null, 1, bossForm(role, s)?.fit), look).reduce((n, p) => n + soak(p.role, 1, kind, null, null, null, 1, staged[p.role]?.hull), 0) / looks;
-    const whole = shield / layerMul(kind, 'shield') + hull / mul, hard = ((1 - broken) * hull) / mul;
-    return { role, work: whole + parts, soft: whole + parts - hard, hull, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
+    // An Arsenal's frames each tear a share of its hull off as they blow, some loaded and some not.
+    const left = hull * (role === 'arsenal' ? 1 - (FRAMES * (TEAR.full + TEAR.empty)) / 2 : 1);
+    const whole = shield / layerMul(kind, 'shield') + left / mul, hard = ((1 - broken) * left) / mul;
+    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };
 }
@@ -1564,7 +1567,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
  * Seconds boss `b` (one of bossSoak's `pool`) lasts at hull multiplier `tough` under `dps`: its soft work at the whole
  * of it, its hull at what steady fire takes off a hardened one (see staying.js: the free share, and past it `knee` over
  * `knee` and the excess), and its seals. Like the rest of the model it leaves out the armour its guards give and the
- * tears they leave, and every weapon but the gun.
+ * tears they leave (but an Arsenal's: see bossSoak), and every weapon but the gun.
  */
 export function bossSeconds(b, tough, dps) {
   const fire = dps / (b.hull * tough), past = Math.max(0, fire - b.free); // shares of its full hull a second

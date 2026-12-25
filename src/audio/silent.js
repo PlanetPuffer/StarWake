@@ -1,5 +1,6 @@
 // What the game did in silence and should not (see the sound design, §7): entries of sounds.js for the capitals' great
-// guns, a capital breaking, one of yours lost and a planet's weather about to turn on you, and, for every event the sim sends that has no sound of its own, why
+// guns, a capital breaking, one of yours lost, a planet's weather about to turn on you, the Arsenal's doors, torpedoes
+// and end, and, for every event the sim sends that has no sound of its own, why
 // (tests/soundevents.test.js reads it: an event is heard in main.js or has its reason here).
 import { blast } from './fight.js';
 
@@ -49,6 +50,41 @@ export const SILENT_SOUNDS = Object.freeze({
     k.burst(t, seconds, 0.5, 'lowpass', 180, 420, out, { deep: true, a: seconds * 0.9 });
     k.tone('thump', 41, 62, t, seconds, 0.2, out, { a: seconds * 0.9 });
     for (let i = 0; i < 7; i++) k.burst(t + seconds * (0.2 + 0.75 * (i / 7) ** 0.8), 0.03, 0.05 + 0.02 * i, 'bandpass', 700 + 900 * k.rnd(), 500, out, { q: 3 }); } },
+  /** An Arsenal's frame opening, on the side it is: two notes of a ship's klaxon, then eight latches, quick. */
+  doorsOpen: { bus: 'warn', takes: 0, dur: 1.08, gap: 0.5, play(k, t, out) {
+    for (const [d, f] of [[0, 370], [0.24, 294]]) k.buzz('square', f, f, 1.01, 0.5, t + d, 0.22, 0.06, out, { a: 0.02 });
+    for (let i = 0; i < 8; i++) {
+      const at = t + 0.52 + i * 0.07;
+      k.burst(at, 0.03, 0.14, 'bandpass', 1900 * k.about(0.1), 900, out, { q: 2 });
+      k.tone('triangle', 180 * k.about(0.08), 90, at, 0.05, 0.08, out);
+    } } },
+  /** A frame of doors blown up: with rounds still in it, deep bangs running together and a long groan; empty, one flat one. */
+  frameBlows: { bus: 'blasts', takes: 1, dur: (full) => (full ? 2.6 : 0.5), play(k, t, out, full) {
+    for (let i = 0; i < (full ? 6 : 1); i++) {
+      const at = t + i * 0.12 * k.about(0.2);
+      k.tone('thump', 84 * k.about(0.1), 32, at, 0.45, full ? 0.34 : 0.3, out, { slide: 0.2 });
+      k.burst(at, 0.3, full ? 0.2 : 0.16, 'lowpass', full ? 1300 : 700, 120, out);
+    }
+    if (full) groan(k, t + 0.6, 1.8, out); } },
+  /** A torpedo out: a slow, low screw of a throb, swelling as it comes. */
+  torpedoRun: { bus: 'warn', takes: 0, dur: 3, gap: 1, play(k, t, out) {
+    for (let i = 0; i < 9; i++) {
+      const at = t + i * 0.32, peak = 0.08 + 0.022 * i;
+      k.tone('thump', 74, 46, at, 0.26, peak, out, { a: 0.07 });
+      k.burst(at, 0.22, peak * 0.4, 'bandpass', 210, 130, out, { q: 2, a: 0.08 });
+    } } },
+  /** Its doors jamming: hydraulics whining, straining, and stuck. */
+  doorsJam: { bus: 'warn', takes: 0, dur: 2, play(k, t, out) {
+    k.buzz('sawtooth', 240, 410, 1.7, 0.5, t, 0.9, 0.05, out, { a: 0.2 });
+    k.buzz('sawtooth', 390, 300, 2.3, 1.4, t + 0.8, 0.8, 0.06, out, { a: 0.1 });
+    k.tone('thump', 120, 50, t + 1.6, 0.3, 0.28, out);
+    k.clang(190, t + 1.6, 0.35, 0.07, out); } },
+  /** An Arsenal's end: blasts walking down her, a crack, then only the air getting out. */
+  arsenalEnds: { bus: 'blasts', takes: 0, dur: 4.6, duck: 'big', hold: 2, play(k, t, out) {
+    for (let i = 0; i < 7; i++) blast(k, t + i * 0.3, out, 14 + i);
+    k.burst(t + 2.3, 0.08, 0.34, 'highpass', 2600, 900, out);
+    k.tone('square', 190, 40, t + 2.3, 0.2, 0.16, out);
+    k.burst(t + 2.5, 2, 0.07, 'highpass', 3200, 1800, out, { a: 0.4 }); } },
   /** A dead ship's hull giving as you pass: a section's groan, slower and with no blast. */
   hullGroan: { bus: 'ships', takes: 0, dur: 2.7, play(k, t, out) { groan(k, t, 2.6, out); } },
 });
@@ -60,7 +96,6 @@ const SHOWN = 'seen, and said on the HUD';
 const BOOKKEEPING = 'bookkeeping: nothing happens in the world to hear';
 const NONE = 'the sound design gives it none';
 const HEARD = 'what it does is heard: the shots, hits and blasts of it';
-const ARSENAL = "the Arsenal's sounds come before any run meets it";
 const CRUISERS = "the cruisers' sounds are build 3 of their design";
 
 /** Event type to why it makes no sound. */
@@ -72,7 +107,6 @@ export const QUIET = Object.freeze({
   playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
-  klaxon: ARSENAL, doorsJammed: ARSENAL, frameBlow: ARSENAL, rocketLane: ARSENAL,
   lampBurn: CRUISERS, cruiserCharge: CRUISERS, shotSpoiled: CRUISERS, cruiserDown: CRUISERS, cruiserOut: CRUISERS,
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
   calledGone: 'what your ability brought scatters or lets go: it jumps nowhere', shoalRun: "a shoal turning in on its prey, seen; it jumps nowhere",
