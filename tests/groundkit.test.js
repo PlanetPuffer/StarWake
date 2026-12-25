@@ -159,10 +159,14 @@ test("what a creature is drawn as is what a shot can hit: its taller body is ins
       const e = sim.spawnGround(role, 400 * look, 0, look, how), mesh = buildShipMesh(e.plan, { ...DEFENCE_PAINTS.compact }, { ground: true });
       mesh.position.copy(e.flight.position);
       mesh.quaternion.copy(e.flight.quaternion);
-      const points = stood(mesh), out = new THREE.Vector3(), from = new THREE.Vector3();
-      // A shot flying straight in at a drawn point from outside must meet the creature.
-      const met = points.filter((p) => shipHit(e, from.copy(e.flight.position).add(out.subVectors(p, e.flight.position).multiplyScalar(4)), p, 0, 0.9) !== null);
-      assert.ok(met.length > 0.97 * points.length, `${role}/${e.plan.design}: ${(100 - (100 * met.length) / points.length).toFixed(1)}% of it drawn where no shot can meet it`);
+      for (const charge of [0, 0.5, 1]) { // at rest, and as it swells toward a send or a spit
+        mesh.userData.setGlow(charge);
+        mesh.userData.fly(0, {});
+        const points = stood(mesh), out = new THREE.Vector3(), from = new THREE.Vector3();
+        // A shot flying straight in at a drawn point from outside must meet the creature.
+        const met = points.filter((p) => shipHit(e, from.copy(e.flight.position).add(out.subVectors(p, e.flight.position).multiplyScalar(4)), p, 0, 0.9) !== null);
+        assert.ok(met.length > 0.97 * points.length, `${role}/${e.plan.design} at charge ${charge}: ${(100 - (100 * met.length) / points.length).toFixed(1)}% of it drawn where no shot can meet it`);
+      }
     }
   }
 });

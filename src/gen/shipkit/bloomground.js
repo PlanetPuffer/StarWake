@@ -209,7 +209,7 @@ function spitter(k) {
     piece(k, [0, NECK, 0], (s) => ({ turn: [gun(s).pitch, 0, 0], slide: [0, 0, 0.25 * gun(s).kick] }), () => {
       spitterBody(k);
       piece(k, [0, 0.12, 0.62], (s) => {
-        const q = 1 + 0.03 * breathOf(s, 1.9) + 0.16 * (s.charge ?? 0) - 0.2 * gun(s).kick;
+        const q = 1 + 0.03 * breathOf(s, 1.9) + 0.1 * (s.charge ?? 0) - 0.2 * gun(s).kick;
         return { size: [q, q, 1 + 0.06 * (s.charge ?? 0)] };
       }, () => acid(k));
       for (let i = 0; i < 3; i++) {
@@ -222,22 +222,20 @@ function spitter(k) {
 
 /** What a hive or a sac does as it sends its young: breathing, swelling to `o` (0 to 1) as it comes due. */
 const swell = (s) => ({ b: breathOf(s, 1.4), o: ease(s.charge ?? 0) });
-const sac = (s) => { const { b, o } = swell(s), q = 1 + 0.025 * b + 0.13 * o; return [q, 1 + 0.02 * b + 0.06 * o, q]; };
+const sac = (s, wider = 0.08) => { const { b, o } = swell(s), q = 1 + 0.025 * b + wider * o; return [q, 1 + 0.02 * b, q]; };
 
 function hive(k) {
   hiveFoot(k);
-  piece(k, [0, 0, 0], (s) => {
-    const { o } = swell(s), q = 1 + 0.05 * o;
-    return { size: [q, q, q], slide: [0, 0.03 * Math.sin((s.time ?? 0) * 1.4) + 0.34 * o, 0] };
-  }, () => hiveShell(k));
-  piece(k, [0, 0, 0], (s) => ({ size: sac(s), slide: [0, 0.3 * swell(s).o, 0] }), () => hiveLungs(k));
+  // It swells little, and mostly in its light: what is drawn must stay where a shot can meet it.
+  piece(k, [0, 0, 0], (s) => ({ slide: [0, 0.03 * Math.sin((s.time ?? 0) * 1.4) + 0.02 * swell(s).o, 0] }), () => hiveShell(k));
+  piece(k, [0, 0, 0], (s) => ({ size: sac(s, 0.04), slide: [0, 0.03 * swell(s).o, 0] }), () => hiveLungs(k));
 }
 
 function tallhive(k) {
   bent(stalkFoot)(k);
   piece(k, [0, 0, 0], (s) => ({ size: sac(s) }), () => bent(stalkThroat)(k));
   piece(k, [0, 0, 0], (s) => {
-    const { o } = swell(s), y = 1.4 + 4.1 * o, q = 0.62 + 0.5 * Math.sin(Math.min(1, o * 1.15) * 2.6), turn = -0.062 * y;
+    const { o } = swell(s), y = 1.4 + 3.9 * o, q = 0.62 + 0.5 * Math.sin(Math.min(1, o * 1.15) * 2.6), turn = -0.062 * y;
     const c = Math.cos(turn), n = Math.sin(turn), z = -0.031 * y * y;
     return { size: [q, q, q], turn: [turn, 0, 0], slide: [0, y * c + z * n, z * c - y * n] }; // its place, told in its own turned axes
   }, () => gulp(k));
@@ -284,7 +282,7 @@ const creature = (foot, reach, draw, lights, more = {}) => ({ foot, reach, rest:
  * `draw` and its `lights`. `bloom`: it wears the Bloom's paint, whoever holds the ground.
  */
 export const CREATURES = Object.freeze({
-  spitter: creature(1.4, 4.654, spitter, (charge, time) => {
+  spitter: creature(1.45, 4.654, spitter, (charge, time) => {
     const b = breathOf({ time }, 1.9);
     return { vein: 0.8, lamp: 0.5 + 0.14 * b + 0.7 * charge, fire: 0.42 + 0.1 * b + 2.2 * charge * charge };
   }, { rest: 0.66, hinge: [0, NECK, 0], guns: [[0, NECK, -1.95]] }),

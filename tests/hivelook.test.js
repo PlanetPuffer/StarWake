@@ -7,8 +7,8 @@ import { BoxGeometry, CylinderGeometry, DoubleSide, LatheGeometry, Mesh, MeshBas
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HIVE, MAW } from '../src/gen/hiveplan.js';
 import { MOUTH_Y } from '../src/gen/hivehull.js';
-import { planHivePart } from '../src/gen/hiveparts.js';
-import { spitterDesign, finishPlan } from '../src/gen/shipplan.js';
+import { bareSpitter, planHivePart } from '../src/gen/hiveparts.js';
+import { finishPlan } from '../src/gen/shipplan.js';
 import { createRng } from '../src/core/rng.js';
 import { HIVE_DETAIL, createIris } from '../src/render/hiveark.js';
 import { buildSectionMesh } from '../src/render/capital.js';
@@ -125,7 +125,7 @@ test('its parts are drawn within their size, and its spitters keep the muzzle an
     }
   }
   for (let seed = 0; seed < 20; seed++) {
-    const rng = createRng(seed), plain = finishPlan(rng, 'pdturret', spitterDesign(rng)), grown = planHivePart(createRng(seed), 'pdturret');
+    const rng = createRng(seed), plain = finishPlan(rng, 'pdturret', bareSpitter(rng)), grown = planHivePart(createRng(seed), 'pdturret');
     assert.equal(grown.radius, plain.radius);
     assert.deepEqual(grown.guns, plain.guns);
     assert.deepEqual(grown.pivots, plain.pivots);

@@ -1,9 +1,8 @@
 // Shapes for what grows, over the solid pieces of groundparts.js: a bent beam (a rib, a claw, a root, a sinew) and a
 // curved shell of armour with its own thickness. +y is up from the ground, -z ahead.
-import { faces, solid } from './groundparts.js';
+import { cross, faces, mean, solid, sub, unit } from './groundparts.js';
 
-const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mean = (l) => l[0].map((_, i) => l.reduce((s, p) => s + p[i], 0) / l.length);
+const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 export const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 /** The point `r` out from the upright axis at angle `a` (0: ahead, -z) and `y` up. */
 export const at = (a, r, y) => [Math.sin(a) * r, y, -Math.cos(a) * r];

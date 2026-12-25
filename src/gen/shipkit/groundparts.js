@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 
 export const TAU = Math.PI * 2;
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const mean = (list) => [0, 1, 2].map((i) => list.reduce((s, p) => s + p[i], 0) / list.length);
+export const mean = (list) => [0, 1, 2].map((i) => list.reduce((s, p) => s + p[i], 0) / list.length);
 
 const GRAIN = 3; // how big the panels drawn on its armour are
 

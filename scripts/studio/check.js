@@ -122,7 +122,7 @@ function readKit(model) {
   const poses = sweep(travel, base).map(({ label, values }) => ({
     label,
     place(body, out) { moves.set(kitState(values)); return carried(moves, body.kit, body.p, out); },
-    key() { moves.set(kitState(values)); return JSON.stringify([moves.uniforms.uTurn.value, moves.uniforms.uSlide.value]); },
+    key() { moves.set(kitState(values)); return JSON.stringify([moves.uniforms.uTurn.value, moves.uniforms.uSlide.value, moves.uniforms.uSize.value]); },
   }));
   return { bodies, poses, empty };
 }
@@ -217,7 +217,7 @@ function readWarship(model) {
       }
       return out;
     },
-    key() { set(values); return JSON.stringify([values.open, values.gone, moves.uniforms.uTurn.value, moves.uniforms.uSlide.value]); },
+    key() { set(values); return JSON.stringify([values.open, values.gone, moves.uniforms.uTurn.value, moves.uniforms.uSlide.value, moves.uniforms.uSize.value]); },
   }));
   return { bodies, poses, empty };
 }

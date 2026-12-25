@@ -67,7 +67,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? ground?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState(); // (its own motion set as its hull rests, once one is built)
-  if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0 }), (state.turrets[0].pitch = ground.rest);
+  if (ground) Object.assign(state, { charge: 0, turn: 0, walk: 0, time: plan.radius * 31 }), // each breathes out of step with its neighbours
+    (state.turrets[0].pitch = ground.rest);
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();

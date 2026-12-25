@@ -1046,7 +1046,7 @@ const DEG = Math.PI / 180;
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8] }); // its pitch from its droop, its kick from its drum
 const HULL_FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5] }); // a carrier's, stood out of its hull's corners: a quarter of the sky and more each, all of it between them
-const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
+export const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
 const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: [5, 4], kick: 0.2 }); // quick: it turns to each shot it brings down
@@ -1080,7 +1080,7 @@ function ventDesign(r) {
 // ---------- the creatures: soft round bodies with glowing spots, no guns or engines ----------
 
 /** A glowing spot (a photophore, or a maw's light). */
-const spot = (d, pos, opts = {}) => part('core', 'sphere', [d, d, d], pos, { material: 'glow', ...opts });
+export const spot = (d, pos, opts = {}) => part('core', 'sphere', [d, d, d], pos, { material: 'glow', ...opts });
 
 /**
  * A leech: a lamprey (tapering segments behind a glowing ring mouth, barbs swept back, a row of lights down its
@@ -1369,7 +1369,7 @@ export function rootDesign(r) {
 // ---------- ground targets: they stand on a planet's surface, up (+Y) along the ground's normal ----------
 
 /** Lowers a ground target's parts and guns by `foot` so its base sits that far under its centre; returns `foot`. */
-function sink(parts, guns, foot) {
+export function sink(parts, guns, foot) {
   for (const p of parts) p.pos = [p.pos[0], p.pos[1] - foot, p.pos[2]];
   for (const g of guns) g[1] -= foot;
   return foot;
@@ -1397,10 +1397,10 @@ const BULK = Object.freeze({
   generator: [[[4, 1, 4], [0, 0.5, 0], 'dark'], [[2.4, 4, 2.4], [0, 2.8, 0], 'body'], [[2, 1.8, 2], [0, 5.7, 0], 'glow', undefined, 'core']],
   spitter: [[[3.2, 1.1, 3.2], [0, 0.3, 0], 'accent'], [[1, 2.2, 1], [0, 1.7, 0], 'dark'], [[1.5, 1.5, 2], [0, 3, 0], 'body', TURNS], [[1.3, 1.3, 1.8], [0, 3, -1.7], 'body', LIFTS], beadAt(3, -1.9, LIFTS)],
   eggsac: [[[5.6, 0.9, 5.6], [0, 0.2, 0], 'accent'], [[3, 3.4, 3], [0, 2.2, 0], 'body'], beadAt(3.9, 0)],
-  hive: [[[5.4, 1.6, 5.4], [0, 0.3, 0], 'accent'], [[4.4, 1.8, 4.4], [0, 1.9, 0], 'body'], [[2.4, 2, 2.4], [0, 3.4, 0], 'dark'], beadAt(4, 0)],
-  tallhive: [[[4.4, 1.6, 4.4], [0, 0.1, 0], 'accent'], [[1.8, 3.4, 1.8], [0, 2.6, 0], 'body'], [[2.4, 2.4, 2.4], [0, 6, -1.6], 'body'], beadAt(6.8, -2.2)],
-  crawler: [[[2.4, 1.6, 6.8], [0, 1.9, 0], 'body'], [[1.6, 1.2, 1.8], [0, 1.4, -4], 'body'], beadAt(1.6, -4.9)],
-  laden: [[[2.4, 1.6, 6.8], [0, 1.9, 0], 'body'], [[1.6, 1.2, 1.8], [0, 1.4, -4], 'body'], [[2, 2, 3.4], [0, 3.6, 1.6], 'accent'], beadAt(1.6, -4.9)],
+  hive: [[[5.1, 1.6, 5.1], [0, 0.3, 0], 'accent'], [[4.4, 1.8, 4.4], [0, 1.9, 0], 'body'], [[2.4, 2, 2.4], [0, 3, 0], 'dark'], beadAt(4, 0)],
+  tallhive: [[[4.4, 1.6, 4.4], [0, 0.1, 0], 'accent'], [[1.8, 3.4, 1.8], [0, 2.6, 0], 'body'], [[2.4, 2.4, 2.4], [0, 5.6, -1.6], 'body'], beadAt(6.4, -2.1)],
+  crawler: [[[2.4, 1.6, 6.8], [0, 1.9, 0], 'body'], [[1.6, 1.2, 1.8], [0, 1.4, -3.6], 'body'], beadAt(1.6, -4.3)],
+  laden: [[[2.4, 1.6, 6.8], [0, 1.9, 0], 'body'], [[1.6, 1.2, 1.8], [0, 1.4, -3.6], 'body'], [[2, 2, 2.6], [0, 3.6, 1.6], 'accent'], beadAt(1.6, -4.3)],
   bowl: [[[4.2, 1.6, 4.2], [0, 0.8, 0], 'dark'], [[3.6, 2.4, 3.6], [0, 2.4, 0], 'body'], [[1.8, 1.8, 1.8], [0, 3.1, 0], 'glow', undefined, 'core']],
   hauler: [[[3, 0.8, 8.2], [0, 0.8, 0], 'dark'], [[3, 1.1, 2.7], [0, 1.5, -2.85], 'body'], [[2.7, 1.5, 5.2], [0, 2.05, 1.4], 'body'], lampAt(1.47, -4.05)],
   tanker: [[[3, 0.8, 8.2], [0, 0.8, 0], 'dark'], [[3, 1.1, 2.7], [0, 1.5, -2.85], 'body'], [[2.5, 2.5, 5.2], [0, 2.5, 1.4], 'body'], lampAt(1.47, -4.05)],
@@ -1411,7 +1411,8 @@ const BULK = Object.freeze({
 /** Defence `id` (ground.js GROUND) as `design`, with its one gun mount `mount` if it has guns, turning about its drawn hinge. */
 function defence(id, design, mount = null) {
   const { foot, reach, guns = [], hinge } = GROUND[id];
-  const parts = BULK[id].map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, 'box', size, [x, y - foot, z], { material, ...on }));
+  const shape = GROUND[id].bloom ? 'sphere' : 'box'; // a creature's bulk is round, a machine's square
+  const parts = BULK[id].map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
   const built = { design, parts, engines: [], guns: guns.map(([x, y, z]) => [x, y - foot, z]), foot, reach };
   if (mount) built.pivots = [{ ...mount, at: [hinge[0], hinge[1] - foot, 0], trunnion: -hinge[2], guns: guns.map((_, k) => k) }];
   return built;
@@ -1446,7 +1447,7 @@ function hiveDesign(r) {
  * long jaws round the gullet that is its one gun. It turns and cranes on its gun mount (FLAK_MOUNT, as a flak gun's
  * turret does); its foot stays rooted.
  */
-export function spitterDesign(r) {
+function spitterDesign(r) {
   r.next();
   for (let k = r.int(3, 4); k > 0; k--) r.next();
   return defence('spitter', 'stalk', FLAK_MOUNT);
@@ -1473,7 +1474,7 @@ const railcarDesign = (r) => vehicle(r.chance(0.4) ? 'tank car' : 'box car');
  * back.
  */
 function crawlerDesign(r) {
-  const [id, design, deck] = r.chance(0.5) ? ['laden', 'humped', 3.4] : ['crawler', 'long', 2.8];
+  const [id, design, deck] = r.chance(0.5) ? ['laden', 'humped', 4.1] : ['crawler', 'long', 2.8]; // (a laden one's rider roots in its first egg)
   return { ...defence(id, design), deck: deck - GROUND[id].foot };
 }
 

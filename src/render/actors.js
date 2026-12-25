@@ -273,7 +273,7 @@ const LOOKS = {
   },
   eggsac(ship, mesh, t) { LOOKS.hive(ship, mesh, t); }, // a hatching sac breathes and swells as a hive does
   crawler(ship, mesh) { // its legs step it over the ground it covers
-    const at = ship.flight.position, gone = walks.get(mesh) ?? { last: at.clone(), far: 0 };
+    const at = mesh.position, gone = walks.get(mesh) ?? { last: at.clone(), far: 0 };
     gone.far += gone.last.distanceTo(at);
     gone.last.copy(at);
     walks.set(mesh, gone);
