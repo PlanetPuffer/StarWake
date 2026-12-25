@@ -218,7 +218,7 @@ export function berthLeaf(k, s) {
 export function bayDoor(k, s) {
   const { half: X, fore, aft } = BAY, x = (u) => -s * u * X, z0 = fore - (fore + aft) / 2, z1 = -z0;
   const face = (y) => [[x(0.02), y, z0], [x(0.99), y, z0], [x(0.99), y, z1], [x(0.02), y, z1]];
-  skinned(k, [face(-0.55), face(0.1)], () => 'dark', ['patch', 'dark']);
+  skinned(k, [face(-0.55), face(0.1)], () => 'patch', ['body', 'patch']);
   armour(k, face(-0.55), [x(0.5), 1, 0], 7 + s, { cell: 3.4, rise: 0.2 });
   for (let n = 0; n < 7; n++) k.box([0.7, 0.2, 1.1], [x(0.93), -0.85, z0 + 1.1 + n * 2.2], { paint: n % 2 ? 'soot' : 'accent', both: false, cut: 0 });
   for (let n = 0; n < 5; n++) k.box([X * 0.9, 0.45, 0.45], [x(0.5), 0.28, z0 + 0.9 + (n * (z1 - z0 - 1.8)) / 4], { paint: 'metal', both: false, cut: 0 });

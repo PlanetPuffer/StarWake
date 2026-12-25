@@ -141,7 +141,7 @@ const hex = (y, r) => Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI
 
 /** Its fixed ring. */
 export function turretRing(k) {
-  skinned(k, [hex(-0.6, 2.1), hex(0.15, 2.0), hex(0.35, 1.5)], (j, i) => (i ? 'metal' : 'dark'), ['dark', 'patch']);
+  skinned(k, [hex(-0.6, 2.1), hex(0.15, 2.0), hex(0.35, 1.5)], () => 'metal', ['metal', 'patch']);
 }
 
 /** What turns: the turning floor and two kite-shaped cheeks with their trunnions. */
