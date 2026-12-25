@@ -498,3 +498,16 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 - A strike in plain sight, with its masts gone, sends no torpedoes and shows no veil. Its last mast lost while it fades, the veil draws straight off again and it strikes.
 - A blast that meets its hull and its parts at once counts once toward forcing it out. A folded mast cannot be pointed at.
 - **Left as it is**: a rock it flies into in the dark still bursts, as round any boss (seen 4 times in 135 s of dark).
+
+**PR 4, the rest of its fight and its end** (25 December). On Tab+S; no run draws it.
+
+- Tail gun, mines, flares and the brake are in `src/sim/ghostfight.js`, by §5's and §9's numbers. **Nothing of its damage was changed**: a circling pilot loses 681, 648 and 1,014 a minute by phase at sector 8 (30 fights each), against 678, 769 and 1,173
+  before the nose guns were set in PR 2, and 612 to 911 and 724 to 1,132 at sectors 5 and 12.
+- The pilot who dodges loses 37, 72 and 150 a minute there (mean 86, under the Carrier's 97), 3, 6 and 16 of it hull (24 fights each). Phase 3 is the hard one now, not the easiest. The harness's pilot moves off its six as the tail panel lights, as §5 says to.
+- A pilot who chases it and never dodges loses about 450 a minute, at the easy end of the bosses: the Dreadnought takes about 350, the Ovarch 500 to 600, the Carrier 1,000. Most of it is the tail gun, for sitting right behind it.
+- It brakes only once it is no longer soft and you have been dead behind it for 1.2 s of a run, about nine times in twelve flights through phase 2.
+- **Length**: upgraded 30 to 53 s at sectors 5, 8 and 12, a stock ship 93 to 133. Chased 12.2% of a fight in average hands and 11.7% in good (24 seeds, four guns and the seeker).
+- **Every order wins**, sector 8, a stock ship, twelve tries each, by the game's own timing pilot (`first` in `tests/bosstimekit.js`): masts 133 s in the middle (95 to 166), engines 121 (95 to 138), tail gun 130 (99 to 149), nose guns 140 (108 to 172). Every one was won.
+- In a squadron sector its wing alone does not beat it: left to them for four minutes it keeps 85% of its hull, and 74% with you just behind them.
+- **Its end** runs 2.5 s: the veil tries twice to run down it, the engines cough three times, one side hull tears loose at 1.5 s, then a flash and the rest comes apart. A piece of a warship may go before the others now (`from`, in its `breaks`).
+  Its blasts are a third to a half of the first draft's, which hid all of that behind a white screen.

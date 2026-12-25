@@ -65,7 +65,8 @@ test('its tail gun goes for a wingman who sits behind it, with you nowhere near'
     mate.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), -120);
     sim.player.flight.position.copy(f.position).addScaledVector(rightOf(f.quaternion, new Vector3()), 600);
     sim.step(DT, controls(sim));
-    for (const e of sim.drainEvents()) if (ofTail(boss, e)) toMate += e.dir.angleTo(mate.flight.position.clone().sub(e.pos)) < 0.2;
+    for (const e of sim.drainEvents()) if (e.type === 'ghost' && e.what === 'tail') assert.fail('it is not you who are behind it');
+    else if (ofTail(boss, e)) toMate += e.dir.angleTo(mate.flight.position.clone().sub(e.pos)) < 0.2;
   }
   assert.ok(toMate >= 5, `${toMate}`);
 });
@@ -98,16 +99,30 @@ test('from its second phase it brakes with you close behind it, once it is soft 
   let braked = 0;
   for (const seed of SEEDS) {
     let brake = 0;
-    dogfight({ hand: 'good', seed, each: (sim, { ai, phase }) => {
+    dogfight({ hand: 'good', seed, each: (sim, { ai, phase, flight: f }) => {
       if (ai.brake > 0 && brake <= 0) {
         braked++;
         assert.ok(phase >= 2 && ai.soft <= 0, `phase ${phase}, soft for ${ai.soft}`);
+        const back = f.position.clone().sub(sim.player.flight.position), d = back.length();
+        assert.ok(d < 240 && back.dot(forwardOf(f.quaternion, new Vector3())) > 0.6 * d, `you ${d.toFixed(0)} off, not behind it`);
       }
       if (brake > 0 && ai.brake <= 0) assert.equal(ai.mode, 'hunt');
       brake = ai.brake;
     } });
   }
   assert.ok(braked > 2, `${braked}`);
+});
+
+test('it brakes for whoever is behind it, not for one beside it', () => {
+  for (const [back, side, brakes] of [[150, 0, true], [0, 150, false]]) {
+    const { sim, boss } = met({}), { ai, flight: f } = boss;
+    sim.step(DT, controls(sim));
+    boss.phase = ai.phase = 2;
+    Object.assign(ai, { mode: 'run', t: 2, runs: 99, veil: 99, soft: 0 });
+    sim.player.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), -back).addScaledVector(rightOf(f.quaternion, new Vector3()), side);
+    sim.step(DT, controls(sim));
+    assert.equal(ai.brake > 0, brakes, `${back} behind, ${side} beside`);
+  }
 });
 
 test('a missile near it draws four flares, no more of them for 9 s, and none in the dark', () => {

@@ -75,8 +75,8 @@ const BREAKS = [
   { center: world([4, -1.4, -0.4]), from: 1.5, out: [1.2, -0.1, 0.4], spheres: [world([4.4, SIDE[1], -3, 1]), world([4, -1.3, 2.4, 1.1])] },
 ];
 const FALLS = {
-  runs: [[0.2, [4.4, SIDE[1], 4], 5], [0.8, [0, 0.6, 7], 6], [1.5, [2.4, -0.6, 3.3], 8], [1.7, [-4.4, SIDE[1], 3], 5], [2, [0, 0.4, -4], 6]].map(([when, at, size]) => [when, world(at), size]),
-  at: [[0, 0, 2], [-2.4, -0.6, 3.3]].map(world), large: 9,
+  runs: [[0.68, [4.4, SIDE[1], 4], 1.6], [1.5, [2.4, -0.6, 3.3], 3], [2, [0, 0.4, -4], 1.8]].map(([when, at, size]) => [when, world(at), size]), // the first between its veil's two tries
+  at: [[0, 0, 2], [-2.4, -0.6, 3.3]].map(world), large: 4.5,
 };
 
 /** What the sim flies, in the world's units: `mounts` are its parts, in the order its first fittings are. */
