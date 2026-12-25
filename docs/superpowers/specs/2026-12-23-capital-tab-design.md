@@ -542,6 +542,10 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 |---|---|---|---|---|---|---|
 | Average pilot | 68.2% | 75.3% | **+7.1** | 44.4% | 55.0% | **+10.6** |
 | Weak pilot | 41.0% | 45.0% | +4.0 | 17.0% | 18.9% | +1.9 |
+| **With two orders** (elite, veteran; 192 battles): average | 79.2% | 88.0% | +8.8 | 72.4% | 84.9% | +12.5 |
+| …weak | 55.2% | 60.9% | +5.7 | 29.2% | 29.2% | 0 |
+
+The rows without orders were measured before the drones left the batteries alone, those with orders after.
 
 - **Over the limit.** The average pilot wins more than the 5 battles in 100 allowed, for both navies. Not settled: see Open.
 - **Weaker numbers did not bring it down** (average pilot, points over as built, Compact then Hegemony):
