@@ -18,7 +18,7 @@ export const upright = (k, draw, dir = 1) => k.turned(dir > 0 ? ([x, y, z]) => [
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** A stand's right, up and aft: up along `n`, forward as near `ahead` as it can. */
-export function frame(n, ahead) {
+function frame(n, ahead) {
   const U = unit(n), d = U.reduce((s, v, i) => s + v * ahead[i], 0), F = unit(ahead.map((v, i) => d * U[i] - v));
   return [cross(U, F), U, F];
 }

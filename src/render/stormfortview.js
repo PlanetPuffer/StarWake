@@ -2,8 +2,8 @@
 // coils, furnace and rim glow, from the sim's.
 const REST = 0.16; // its lamps glow so much at rest
 
-/** `fittings` (warship.js, by name) of the Storm Fort `host` this frame. */
-export function poseStormfort(host, fittings) {
-  host.parts.forEach((part, i) => { if (part.role === 'stormcoil') fittings[`coil-${i + 1}`].heat = part.alive ? REST : 0; });
+/** The Storm Fort's `fittings` (warship.js, by name) this frame, and those of its parts, `rows` (warshipview.js). */
+export function poseStormfort(fittings, rows) {
+  for (const { part, state } of rows) if (part.role === 'stormcoil') state.heat = part.alive ? REST : 0;
   fittings.furnace.heat = fittings.rim.heat = REST;
 }

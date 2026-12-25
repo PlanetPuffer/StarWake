@@ -1,7 +1,7 @@
 // How a great warship dies (docs/superpowers/specs/2026-12-24-warship-bosses-design.md, §7): small blasts run along its
 // hull for FALLS seconds, it breaks at the places its design has for it (`plan.breaks`, one for each piece: its `center`
-// and the `spheres` that stand for it; the way it goes, `out`, for one that does not break along its length), a larger blast at each, and its pieces drift apart, turning. Where a piece is
-// comes from the time alone, so the sim's hulks and what the view draws (render/warshipview.js) are one. Nothing of it
+// and the `spheres` that stand for it; the way it goes, `out`, for one that does not break along its length), a larger
+// blast at each, and its pieces drift apart, turning. Where a piece is comes from the time alone, so the sim's hulks and what the view draws (render/warshipview.js) are one. Nothing of it
 // hurts anyone: its fight is over at the first moment.
 import { Quaternion, Vector3 } from 'three';
 import { hullPoint } from './boss.js';

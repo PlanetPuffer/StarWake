@@ -57,15 +57,12 @@ test('it holds its ground, turning on its upright axis; far off, it drifts after
   assert.ok(off.z > 60 && Math.abs(off.y) < 2, `it came ${off.z.toFixed(0)} your way, ${off.y.toFixed(1)} up`);
 });
 
-test('a ship can cross it, in by one gate and out by another, and never touch its hull', () => {
-  const { sim, boss } = met(), gate = (k, r) => { const a = (k + 0.5) * ((2 * Math.PI) / 3); return new Vector3(-Math.sin(a) * r, 0, -Math.cos(a) * r).applyQuaternion(boss.flight.quaternion).add(boss.flight.position); };
-  const lane = (k, y) => { const a = (k * Math.PI) / 12, p = new Vector3(-Math.sin(a) * 114, y, -Math.cos(a) * 114); return p.applyQuaternion(boss.flight.quaternion).add(boss.flight.position); };
-  const { hull, shield } = sim.player.dmg;
-  for (const stop of [() => gate(0, 260), () => gate(0, 150), ...Array.from({ length: 9 }, (_, i) => () => lane(4 + i, i > 1 && i < 7 ? 26 : 0)), () => gate(1, 260)]) {
-    const from = sim.player.flight.position.clone();
-    for (let i = 1; i <= 30; i++) { sim.player.flight.position.lerpVectors(from, stop(), i / 30); sim.player.flight.velocity.set(0, 0, 0); if (from.distanceTo(stop()) < 200) sim.step(DT, controls(sim)); }
-  }
-  assert.deepEqual([sim.player.dmg.hull, sim.player.dmg.shield], [hull, shield]);
+test('it drifts after you round a world, never into it', () => {
+  const { sim, boss } = met(), body = { pos: boss.flight.position.clone().add(new Vector3(0, 0, 450)), radius: 60, harm: 60 };
+  sim.bodies.push(body);
+  let near = Infinity;
+  for (let i = 0; i < 60; i++) { held(sim, 1, body.pos.clone().add(new Vector3(60, 0, 700))); near = Math.min(near, boss.flight.position.distanceTo(body.pos)); }
+  assert.ok(near > boss.radius + body.radius, `${near.toFixed(0)} off its middle`);
 });
 
 test('downed, it holds together for FALLS seconds, its blasts walking round its ring, then its thirds part from its keep each its own way', () => {

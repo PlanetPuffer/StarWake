@@ -104,8 +104,8 @@ test('its three gates and the lane round its keep are open: a ship flies in one,
   for (let a = 0; a < 6.28; a += 0.05) for (const y of [26, -26]) clear(at.set(-Math.sin(a) * 114, y, -Math.cos(a) * 114), 12, `the lane at ${a.toFixed(2)}, ${y} up`);
 });
 
-test('its walls\' rods all lie with their thrusters the same way round the ring', () => {
-  for (const { p: [x, , z], ahead: [ax, , az] } of CRADLES) assert.ok(typeof ax === 'number' && Math.abs(Math.hypot(ax, az) - 1) < 0.02 && Math.hypot(x, z) * unit < plan.radius);
+test('its walls\' rods all leave the same way round the ring', () => {
+  for (const { p: [x, , z], ahead: [ax, , az] } of CRADLES) assert.ok((ax * z - az * x) / Math.hypot(x, z) > 0.8, `${(ax * z - az * x) / Math.hypot(x, z)} of its way is along the ring`);
 });
 
 test('it is made in slices, and drawn in two draws of no more than 90,000 triangles', () => {

@@ -92,7 +92,7 @@ with Reduce flashing on they fade in and out instead.
 
 # 6. The end
 
-It holds together three seconds, blasts walking round the ring, then the bubble's last light goes and it parts at its three gates: each
+It holds together two and a half seconds, blasts walking round the ring, then the bubble's last light goes and it parts at its three gates: each
 third with its bridge one way, the keep another.
 
 # 7. In what order it is built

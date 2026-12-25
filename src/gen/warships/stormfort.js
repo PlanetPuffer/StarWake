@@ -32,7 +32,6 @@ const CROWN = SIDES.flatMap((up) => THIRDS.map((i) => seat(0, turnOf(i + 0.25 * 
 const SPIRE = { p: [0, 7.3 * HEART, 0.55 * HEART], n: [0, 1, 0], ahead: [0, 0, -1], s: 1.14 };
 
 const GUN_AT = 3.0;  // how far along the ring from its bastion's point a spear gun stands…
-const GUN_SIZE = 1;
 /** …two to a bastion, one on each face of its point. `ahead`: how it lies at rest, as the sim's part does (sim/boss.js createMount). */
 const GUNS = THIRDS.flatMap((t) => SIDES.map((s) => {
   const a = (s * GUN_AT) / OUT, out = [-Math.sin(a), 0, -Math.cos(a)], along = [-Math.cos(a), 0, Math.sin(a)], mix = (u, v) => out.map((o, i) => o * u + along[i] * v);
@@ -50,7 +49,7 @@ export const CRADLES = THIRDS.flatMap((third) => SIDES.flatMap((up) => SIDES.map
   return { third, p: spun(mix(2.45 * up, OUT + 3.25, 0), turnOf(third)), n: spun(n.map((v) => v / k), turnOf(third)), ahead: spun(mix(0, (-0.5 * s) / slope, s / slope), turnOf(third)) };
 })));
 /** How high a rod lies over its cradle's foot, and how far its masts' hinges are from its middle, in the kit's units. */
-export const LIE = 1.05, HINGE = 0.42;
+const LIE = 1.05, HINGE = 0.42;
 
 const up = (p, n, d) => p.map((v, i) => v + n[i] * d);
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
@@ -64,7 +63,7 @@ const FITTINGS = [
   ...GUNS.map(({ p, n }, i) => ({ name: `gun-${i + 1}`, kind: 'speargun', at: world(up(p, n, SPEAR.up)), normal: n, size: [26, 26], wound: burns(world(up(p, n, 0.3)), n, 14, 18) })),
   ...CRADLES.map(({ p, n }, i) => ({ name: `cradle-${i + 1}`, kind: 'cradle', at: world(up(p, n, LIE)), normal: n, size: [50, 20], wound: null })),
   { name: 'furnace', kind: 'furnace', at: [0, 0, 0], normal: [0, 1, 0], size: [60, 20], wound: null },
-  { name: 'rim', kind: 'rim', at: [0, 0, 0], normal: [0, 1, 0], size: [420, 60], wound: null },
+  { name: 'rim', kind: 'rim', at: [0, 0, 0], normal: [0, 1, 0], size: [450, 60], wound: null },
   ...THIRDS.map((t) => { const at = world([-Math.sin(turnOf(t + 0.5)) * OUT, 0, -Math.cos(turnOf(t + 0.5)) * OUT]); return { name: `break-${t + 1}`, kind: 'break', at, normal: [0, 1, 0], size: [60, 60], wound: burns(at, [0, 1, 0], 26, 40, 240) }; }),
 ];
 /** Where its hull itself opens as it is worn down: a wall of each third, then its keep. */
@@ -280,11 +279,11 @@ const coilStump = (k, salt) => upright(k, () => {
 /**
  * Spear gun `name` standing at `p` on slope `n`: a turntable and two arms, and between them two long open rails with a
  * drum of wire at the breech and a dart lying in the muzzle. Its fitting's `yaw` and `pitch` aim it as the sim's part is
- * aimed; `kick` runs its rails back, `reel` turns its drum, and its dart is gone while it has `spent` it.
+ * aimed; `kick` runs its rails back, and its dart is gone while it has `spent` it.
  */
 function spearGun(k, rig, name, { p, n, ahead }) {
-  const R = [n[1] * -ahead[2] + n[2] * ahead[1], n[2] * -ahead[0] + n[0] * ahead[2], n[0] * -ahead[1] + n[1] * ahead[0]], s = GUN_SIZE, over = up(p, n, SPEAR.up * s);
-  const by = (v, d) => v.map((x) => x * d), stand = (at, draw) => stood(k, at, n, ahead, s, draw);
+  const R = [n[1] * -ahead[2] + n[2] * ahead[1], n[2] * -ahead[0] + n[0] * ahead[2], n[0] * -ahead[1] + n[1] * ahead[0]], over = up(p, n, SPEAR.up);
+  const by = (v, d) => v.map((x) => x * d), stand = (at, draw) => stood(k, at, n, ahead, 1, draw);
   rig.act(name, {}, () => k.move(p, ({ fittings }) => ({ turn: by(n, fittings[name].yaw) }), () => {
     stand(p, () => {
       k.rod([0, -0.02, 0], [0, 0.22, 0], 1.05, { seg: 12, paint: 'metal' });
@@ -305,14 +304,14 @@ function spearGun(k, rig, name, { p, n, ahead }) {
         for (const z of [-1.0, -2.2]) k.box([0.95 + z * 0.06, 0.14, 0.2], [0, -0.36 - z * 0.06, z], { paint: 'patch', both: false, cut: 0 });
         k.drum([0, 0], [[-3.62, 0.27, 0.27, 'patch'], [-3.62, 0.39, 0.39, 'patch'], [-3.24, 0.45, 0.45, 'patch'], [-3.24, 0.27, 0.27, 'soot'], [-3.62, 0.27, 0.27, 'soot']], { seg: 10, both: false });
       });
-      k.move(over, ({ fittings }) => ({ turn: by(R, fittings[name].reel ?? 0) }), () => stand(over, () => {
+      stand(over, () => {
         for (const x of SIDES) {
           k.rod([x * 0.64, 0, 0], [x * 0.74, 0, 0], 0.82, { seg: 12, paint: 'patch' });
           for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; k.rod([x * 0.75, Math.sin(a) * 0.55, Math.cos(a) * 0.55], [x * 0.8, Math.sin(a) * 0.55, Math.cos(a) * 0.55], 0.15, { seg: 5, paint: i ? 'dark' : 'accent' }); }
         }
         k.rod([-0.62, 0, 0], [0.62, 0, 0], 0.7, { seg: 12, paint: 'metal' });
-      }));
-      rig.act(name, { how: 'round', way: [0, 0, 0] }, () => stand(up(over, ahead, 3.1 * s), () => dart(k)));
+      });
+      rig.act(name, { how: 'round', way: [0, 0, 0] }, () => stand(up(over, ahead, 3.1), () => dart(k)));
     });
   }));
   rig.act(name, { when: 'gone' }, () => stand(p, () => {
@@ -322,7 +321,7 @@ function spearGun(k, rig, name, { p, n, ahead }) {
   }));
 }
 /** A dart, its point toward -z, its middle at 0: a shaft, a head with four barbs swept back, a glazed collar where the wire is made fast. */
-export function dart(k) {
+function dart(k) {
   k.rod([0, 0, 0.45], [0, 0, -0.42], 0.06, { seg: 6, paint: 'metal' });
   k.rod([0, 0, -0.4], [0, 0, -0.86], 0.14, { r1: 0.008, seg: 6, paint: 'patch' });
   for (let i = 0; i < 4; i++) { const a = (i * TAU) / 4 + 0.785, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.07, y * 0.07, -0.56], [x * 0.2, y * 0.2, -0.14], 0.045, { r1: 0.012, seg: 4, paint: 'metal' }); }
@@ -339,19 +338,19 @@ function cradle(k) {
   k.rod([-0.6, 0.55, 2.7], [0.6, 0.55, 2.7], 0.34, { seg: 9, paint: 'accent' });
   for (const x of SIDES) k.rod([x * 0.6, 0.55, 2.7], [x * 0.72, 0.55, 2.7], 0.62, { seg: 9, paint: 'patch' });
 }
-/** Half a rod's mast, from its hinge at 0 up +y: an open lattice drawn to a point, horned at two heights and its tip for the wires; `stowed`: as it lies on the hull, with less of the lattice. */
-export function mast(k, stowed = false) {
+/** Half a rod's mast, from its hinge at 0 up +y: an open lattice drawn to a point, horned at two heights and its tip for the wires. */
+function mast(k) {
   upright(k, () => {
-    const leg = (i, z) => { const a = ((i % 3) * TAU) / 3, r = 0.16 + 0.4 * (1 - Math.abs(z) / 4.7) ** 1.2; return [Math.cos(a) * r, Math.sin(a) * r, z]; }, rungs = stowed ? [0.1, 2.5, 4.7] : [0.1, 1.5, 2.8, 3.9, 4.7];
+    const leg = (i, z) => { const a = ((i % 3) * TAU) / 3, r = 0.16 + 0.4 * (1 - Math.abs(z) / 4.7) ** 1.2; return [Math.cos(a) * r, Math.sin(a) * r, z]; }, rungs = [0.1, 2.5, 4.7];
     for (let n = 0; n < rungs.length - 1; n++) for (let i = 0; i < 3; i++) { k.rod(leg(i, rungs[n]), leg(i, rungs[n + 1]), 0.085, { seg: 4, paint: 'patch' }); k.rod(leg(i, rungs[n]), leg(i + 1, rungs[n + 1]), 0.045, { seg: 3, paint: 'metal' }); }
     k.rod([-0.42, 0, 0], [0.42, 0, 0], 0.2, { seg: 6, paint: 'metal' }); // the hinge
     for (const z of [1.7, 3.1]) k.rod([-0.92, 0, z + 0.05], [0.92, 0, z + 0.05], 0.09, { seg: 5, paint: 'accent' });
     k.rod([0, 0, 4.5], [0, 0, 4.72], 0.32, { seg: 6, paint: 'body' });
-    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3 + 0.5, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.24, y * 0.24, 4.66], [x * 0.36, y * 0.36, 5.05], 0.06, { seg: stowed ? 3 : 4, paint: 'metal' }); if (!stowed) k.rod([x * 0.36, y * 0.36, 5.05], [x * 0.12, y * 0.12, 5.4], 0.05, { r1: 0.02, seg: 4, paint: 'metal' }); }
+    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3 + 0.5, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.24, y * 0.24, 4.66], [x * 0.36, y * 0.36, 5.05], 0.06, { seg: 3, paint: 'metal' }); }
   });
 }
 /** A rod's middle, that carries both masts: a block with a cable's eye behind it and three motors that push it toward -z. */
-export function rodBlock(k) {
+function rodBlock(k) {
   k.drum([0, 0], [[-0.62, 0.3, 0.42, 'dark'], [-0.4, 0.5, 0.62, 'body'], [0.55, 0.5, 0.62, 'dark'], [0.8, 0.3, 0.42, 'dark']], { ring: 'square', both: false });
   for (const [x, y] of [[0, 0.98], [0.86, -0.5], [-0.86, -0.5]]) {
     k.rod([x * 0.4, y * 0.4, 0.4], [x, y, 0.6], 0.1, { seg: 4, paint: 'patch' });
@@ -362,7 +361,7 @@ export function rodBlock(k) {
 /** A whole rod, folded, its middle at 0, to leave toward -z: both masts laid along the way it goes. */
 function rodFolded(k) {
   rodBlock(k);
-  for (const s of SIDES) k.turned(([x, y, z]) => [s * x, s * (HINGE + z), -y], () => mast(k, true));
+  for (const s of SIDES) k.turned(([x, y, z]) => [s * x, s * (HINGE + z), -y], () => mast(k));
 }
 
 /** What shows of the ring's gate once it has broken there: rails torn off short, cables hanging. */
@@ -406,7 +405,7 @@ function* draw(k, rig) {
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 /** Its design: `length` across; `fittings` what works or can be shot off it; `scars` where its hull itself opens; `pieces` how many it breaks into and `pieceOf` which a point of it goes to; `look` its paints and light. */
 export const STORMFORT = freeze({
-  id: 'stormfort', name: 'Storm Fort', unit: UNIT, length: 420, fittings: FITTINGS, scars: SCARS, pieces: BREAKS.length, pieceOf, draw,
+  id: 'stormfort', name: 'Storm Fort', unit: UNIT, length: 450, fittings: FITTINGS, scars: SCARS, pieces: BREAKS.length, pieceOf, draw,
   look: { // weathered stone-grey steel and dull copper, its lightning ice white: nobody's colours
     paints: { body: 0x7c7871, patch: 0x605d58, dark: 0x2c2b2b, metal: 0x6a6862, accent: 0x744830, flesh: 0x7f776b, soot: 0x0b0b0c, glass: 0x0a1118, vein: 0xffdfa0, lamp: 0xdfeaff, fire: 0xdfeaff },
     fill: 0.4, window: 0.9, lamp: 2.4, flame: { color: 0xdfeaff, long: 24, radius: 120, burn: 0 },
