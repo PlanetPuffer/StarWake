@@ -60,14 +60,14 @@ const FIGHTS = {
   },
   carrier: { // its fight from your seat, hurt as you are: over its deck as the strikes leave, along its bays, at its bridge, and its end
     seconds: 76,
-    set: `${SECTOR(8, "boss: 'carrier'")} sw.sim.invincible = false; for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
-      if (!sw.sim.boss) throw new Error('no carrier'); sw.advance(1);
+    set: `${SECTOR(8, "boss: 'carrier'")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no carrier'); sw.advance(1); // unhurt along its deck, so nothing flashes over it
       Object.assign(sw.sim.player.dmg, { hull: 250, hullMax: 250 }); // tough enough to be filmed through its salvos`,
     // [second, where you fly and what you look at (both in its frame), what you shoot]
-    path: [[0, [85, 85, 45], [10, 15, -40]], [12, [75, 68, 30], [18, 22, -30]], [15, [68, 60, 25], [27, 22, -16], 'parked'], [21, [72, 66, 35], [27, 22, -16], 'parked'],
-      [25, [90, 85, -40], [0, 20, -120]], [32, [230, 50, 0], [0, 0, 0]], [40, [150, 15, 60], [0, 0, 0], 'hangar'], [50, [170, 40, -60], [0, 0, 0], 'hangar'],
+    path: [[0, [70, 80, 45], [12, 22, -62]], [9, [62, 62, 5], [10, 22, -76]], [13, [58, 56, 0], [20, 22, -60], 'parked'], [19, [58, 56, -6], [20, 22, -60], 'parked'],
+      [25, [80, 70, -110], [0, 20, -150]], [32, [230, 50, 0], [0, 0, 0]], [40, [150, 15, 60], [0, 0, 0], 'hangar'], [50, [170, 40, -60], [0, 0, 0], 'hangar'],
       [56, [120, 100, -120], [41, 50, 50], 'bridge'], [66, [95, 85, -90], [41, 57, 50], 'bridge'], [70, [260, 130, -220], [0, 0, 0]], [76, [320, 150, -260], [0, 0, 0]]],
-    cues: [...Array.from({ length: 750 }, (_, i) => [0.1 * i + 0.1, 'const d = sw.sim.player.dmg; if (d.hull < 0.85 * d.hullMax) d.hull = d.hullMax;']), [27, BREAK(0.6)], [52, BREAK(0.3)], [68, BREAK(0)]].sort((a, b) => a[0] - b[0]),
+    cues: [...Array.from({ length: 750 }, (_, i) => [0.1 * i + 0.1, 'const d = sw.sim.player.dmg; if (d.hull < 0.85 * d.hullMax) d.hull = d.hullMax;']), [25, 'sw.sim.invincible = false;'], [27, BREAK(0.6)], [52, BREAK(0.3)], [68, BREAK(0)]].sort((a, b) => a[0] - b[0]),
   },
   maelstrom: { // its fight from your seat, out of each volley's way, a clamp broken while its arm is open, through its phases to its end with its beams in the air
     seconds: 86, orbit: 340, round: true,

@@ -82,7 +82,7 @@ export function stepDeck(host, sim, dt, { spawn, launched }) {
   if (deck.next > 0 || !host.ai.course.run) return;
   const moving = on.filter((c) => c.onStrip.mode === 'roll' || c.onStrip.mode === 'throw').length;
   if (host.fighters + moving > STRIKE.most - 2) return;
-  const ready = on.filter((c) => c.onStrip.mode === 'parked').sort((a, b) => a.onStrip.at.z - b.onStrip.at.z); // nearest the bow first
+  const ready = on.filter((c) => c.onStrip.mode === 'parked').sort((a, b) => a.onStrip.at.z - b.onStrip.at.z || b.onStrip.at.x - a.onStrip.at.x); // nearest the bow first, the starboard of two to the starboard catapult, so they never cross
   if (ready.length === 0) {
     if (on.length === 0 && deck.lift <= 0) for (const [i, [x, y, z]] of lifts.entries()) {
       const craft = spawn();

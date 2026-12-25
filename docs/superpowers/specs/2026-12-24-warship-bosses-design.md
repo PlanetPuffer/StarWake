@@ -613,6 +613,9 @@ word of 25 December on the craft standing on its deck.
   under it.
 - **Its fighters' size:** every fighter of its own, on the deck, out of a bay or from its belly, is 4.5 in radius (a dart met
   alone is 1.5 to 2.5), so the ones standing on a deck 420 long are seen. *(My call)*
+- **The places:** one on the forward lift, seven in two lines on the open deck ahead of it, where the island and the gun houses
+  do not hide them. Under each, a pale pad edged in the holder's paint (the Compact's a middle steel-blue, its fighters being
+  ivory), a small steady lamp at each corner; the pad stays when its fighter has gone. *(My call)*
 - **Lifts:** a pair at most every 9 s, and each lift's place pays and drops once, so lifts shot at are not worth farming.
 - **Words:** `TAKE ITS GUNS`, `ITS BAYS ARE OPEN`, `ITS BRIDGE IS BARE` on the boss bar; the `LAST STAND` card is gone.
 - **Where the figures differ from section 5:** the third form's deck guns 1.11 s (spec 1) and flak 2.15 s (spec 2.3): the
