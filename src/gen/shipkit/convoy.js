@@ -116,10 +116,12 @@ function truck(k, load) {
 
 // ---------- the wagons ----------
 
-const HEAD = [0.68, 0.76, 0.52]; // the rail's head where a wagon stands on it: half its width, its top, and its underside
+/** The one rail a wagon rides (render/convoy.js draws it, as much bigger as its wagons stand): its head's half width, its top and its underside, and its web's half width. */
+export const RAIL = Object.freeze({ half: 0.63, top: 0.745, neck: 0.55, web: 0.385 });
+const LOOSE = [0.05, 0.015, 0.03]; // the shoe's play round its head: at its sides, over it and under it
 /** What clasps the rail at `z`: a pad on its head, a jaw down each side and a lip under it. It passes over the rail's own clamps. */
 function shoe(k, z) {
-  const [half, top, under] = HEAD;
+  const half = RAIL.half + LOOSE[0], top = RAIL.top + LOOSE[1], under = RAIL.neck - LOOSE[2];
   block(k, [2 * half + 0.5, 0.2, 2.7], [0, top + 0.02, z], { paint: 'dark' });
   for (const s of SIDES) {
     block(k, [0.2, top + 0.1 - 0.42, 2.5], [s * (half + 0.12), 0.42, z], { paint: 'metal' });

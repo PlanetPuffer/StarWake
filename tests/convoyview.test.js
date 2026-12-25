@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BIOMES } from '../src/gen/terrain.js';
 import { CONVOYS, convoyKind } from '../src/gen/convoys.js';
-import { createConvoyView, roadCutting, roadGeometry, standingGeometry } from '../src/render/convoy.js';
+import { createConvoyView, drawnSize, roadCutting, roadGeometry, standingGeometry } from '../src/render/convoy.js';
+import { GROUND_SINK } from '../src/gen/sites.js';
 import { PROP_CHUNK } from '../src/gen/props.js';
+import { buildShipMesh } from '../src/render/ships.js';
 import { inRun } from './simkit.js';
 
 /** The first run's surface of `biome` at sector 9 with a convoy (of `kind`, if given). */
@@ -28,7 +30,7 @@ function convoyRuns(biome, most) {
 
 /** How far each corner of `sim`'s drawn road is from its middle at the point nearest it, and that point: `{ x, y, z, off, p, base }`, `base` the height its vehicles drive at there. */
 function roadCorners(sim) {
-  const { plan } = sim.convoy, geo = roadGeometry(plan, sim.terrain, CONVOYS[plan.kind].road, sim.terrain.plan.biome), pos = geo.attributes.position, out = [];
+  const { plan } = sim.convoy, geo = roadGeometry(plan, sim.terrain, CONVOYS[plan.kind].road, sim.terrain.plan.biome, drawnSize(sim.convoy)), pos = geo.attributes.position, out = [];
   for (let k = 0; k < pos.count; k++) {
     const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
     let p = null, off = Infinity;
@@ -110,4 +112,20 @@ test('the view adds the road and what stands as two meshes, built once, and take
   view.dispose();
   assert.equal(root.children.length, 0);
   assert.equal(createConvoyView(inRun('rocky', 3, 1), root), null, 'none without a convoy');
+});
+
+test("a train's wagons ride their rail: its head under their pad and between their jaws, in a city as on open ground", () => {
+  for (const biome of ['desert', 'city']) {
+    const sim = convoyRun(biome, 'train'), { plan, palette } = sim.convoy.ships[1], size = drawnSize(sim.convoy);
+    const corners = roadCorners(sim).filter((c) => c.off < 2 * size && c.up > 0.9 && Math.abs(c.y - c.base) < 3); // the crown's
+    const top = corners.reduce((n, c) => n + c.y - c.base, 0) / corners.length, half = Math.max(...corners.map((c) => c.off));
+    const mesh = buildShipMesh(plan, palette, { ground: true }), over = plan.foot - GROUND_SINK; // its middle, over the bed
+    mesh.updateMatrixWorld(true);
+    const hit = (from, way) => new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...way)).intersectObject(mesh, true)[0];
+    let pad = 0;
+    while (pad < 3 && !(hit([0, pad - over, 0], [0, 0, 1])?.distance < 2.2 * size)) pad += 0.01; // seen from between its shoes, the lowest over the rail
+    const jaw = hit([0, top - 0.1 - over, 3.3 * size], [1, 0, 0]).distance;
+    assert.ok(pad >= top && pad < top + 0.1, `${biome}: its pad ${pad.toFixed(2)} over the bed, the rail's top ${top.toFixed(2)}`);
+    assert.ok(jaw >= half - 0.05 && jaw < half + 0.2, `${biome}: its jaw ${jaw.toFixed(2)} out, the rail's side ${half.toFixed(2)}`);
+  }
 });

@@ -1523,8 +1523,6 @@ function eggsacDesign(r) {
 }
 
 export const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upright
-const ACROSS = [0, Math.PI / 2, 0]; // a cylinder laid across (a wheel's axle)
-
 /** A convoy's vehicle (see gen/convoys.js) as `design`: drawn from the kit as a defence is (shipkit/convoy.js), its plan its bulk; a flak gun rides on its `deck`. */
 function vehicle(design) {
   return { ...defence(design, design), deck: GROUND[design].deck - GROUND[design].foot };

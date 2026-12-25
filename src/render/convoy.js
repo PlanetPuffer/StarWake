@@ -14,6 +14,9 @@ import { hash } from './props.js';
 import { paint } from './sites.js';
 import { radialFog } from './fog.js';
 import { CONVOYS, ROAD_STEP } from '../gen/convoys.js';
+import { GROUND_SINK } from '../gen/sites.js';
+import { RAIL } from '../gen/shipkit/convoy.js';
+import { GROUND } from '../gen/shipkit/ground.js';
 
 const SHADE = 0.06; // each corner's colour is up to this share lighter or darker
 /** By biome, a road's plates and its kerbs: pale plates between dark kerbs, so what drives on it stands out from it (tests/tools/groundlit.mjs). */
@@ -21,7 +24,9 @@ const TRACKS = {
   rocky: [0xb0b0ab, 0x3a3d40], ice: [0xcfd8e0, 0x4a5563], desert: [0xcdb588, 0x4c453c], lava: [0xa8a4a0, 0x3c3b3a],
 };
 const KERB = 5.5, PLATE = 2; // a road's half width, its kerbs in it; a plate is this many points long
-const RAIL = { half: 1.15, top: 0.95, web: 0.7, neck: 0.6, crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x95928a }; // over the ground; the wagons' shoes clasp its head (gen/shipkit/convoy.js)
+const STEEL = { crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x95928a }; // the rail's
+/** The rail over its bed where its wagons are drawn `size` times over: what their shoes clasp (gen/shipkit/convoy.js RAIL), sunk as they are. */
+const railAt = (size) => ({ half: RAIL.half * size, web: RAIL.web * size, top: RAIL.top * size - GROUND_SINK, neck: RAIL.neck * size - GROUND_SINK });
 /**
  * Each road's faces, left to right across it, `[off, lift, off, lift, colour, plated]`: from one line along the bed to the next,
  * each `off` its middle and `lift` over it. A lift of null is the ground's own there, or a deck's top (its shoulder's foot).
@@ -35,11 +40,14 @@ const FACES = {
       [KERB - 0.7, 0.32, KERB, 0.5, kerb], [KERB, 0.5, KERB + 1.2, null, kerb],
     ];
   },
-  rail: () => [
-    [-RAIL.web, null, -RAIL.web, RAIL.neck, RAIL.side], [-RAIL.half, RAIL.neck, -RAIL.half, RAIL.top, RAIL.side],
-    [-RAIL.half, RAIL.top, RAIL.half, RAIL.top, RAIL.crown],
-    [RAIL.half, RAIL.top, RAIL.half, RAIL.neck, RAIL.side], [RAIL.web, RAIL.neck, RAIL.web, null, RAIL.side],
-  ],
+  rail: (biome, size) => {
+    const { half, web, top, neck } = railAt(size);
+    return [
+      [-web, null, -web, neck, STEEL.side], [-half, neck, -half, top, STEEL.side],
+      [-half, top, half, top, STEEL.crown],
+      [half, top, half, neck, STEEL.side], [web, neck, web, null, STEEL.side],
+    ];
+  },
   vein: () => [[-1.8, 0.4, 1.8, 0.4, 0x7be0c8], [-4.3, 0.35, -2.9, 0.35, 0x4fb8a4], [2.9, 0.35, 4.3, 0.35, 0x4fb8a4]],
 };
 const DEEP = [1, 14]; // a shoulder's foot is sunk this far in the ground, and reaches down for it at most this far
@@ -94,6 +102,7 @@ export function roadCutting(plan, terrain) {
     if (!cells.has(k)) cells.set(k, []);
     cells.get(k).push(i);
   });
+  const { liquid } = terrain.plan, dry = (h) => (liquid && h > liquid.level ? liquid.level + 0.05 : -Infinity); // a shore stays one: none of it is cut under its liquid
   return (x, z, h) => {
     let near = CUT.reach, y = h;
     for (let a = cell(x) - 1; a <= cell(x) + 1; a++) for (let b = cell(z) - 1; b <= cell(z) + 1; b++) for (const i of cells.get(key(a, b)) ?? []) {
@@ -102,7 +111,7 @@ export function roadCutting(plan, terrain) {
       near = Math.hypot(dx, dz);
       y = bed.y[i] + bed.lean[i] * off - CUT.under;
     }
-    return Math.min(h, Math.max(y, h - CUT.most));
+    return Math.min(h, Math.max(y, h - CUT.most, dry(h)));
   };
 }
 
@@ -141,13 +150,17 @@ function quads() {
 /** `geo` with no index, its faces apart, to be merged with what `paint` gives. */
 const apart = (geo) => { const out = geo.toNonIndexed(); geo.dispose(); return out; };
 
+/** How many times over `convoy`'s vehicles are drawn (a brood's sacs, not the kit's, 1). */
+export const drawnSize = ({ ships: [{ plan }] }) => (GROUND[plan.design] ? plan.foot / GROUND[plan.design].foot : 1);
+
 /**
  * The road of `plan` (a convoy's, see gen/convoys.js) on `terrain`, as one geometry with position, normal and colour: its
- * faces (see FACES) along its bed, each segment of it whole, its two ends, and a plated road's joints.
+ * faces (see FACES) along its bed, each segment of it whole, its two ends, and a plated road's joints. `size`: how
+ * many times over its vehicles are drawn, for the rail they clasp.
  */
-export function roadGeometry(plan, terrain, road, biome) {
+export function roadGeometry(plan, terrain, road, biome, size) {
   const bed = bedOf(plan, terrain), out = quads(), n = bed.points.length;
-  for (const [a, up, b, down, hex, plated] of FACES[road](biome)) {
+  for (const [a, up, b, down, hex, plated] of FACES[road](biome, size)) {
     const edge = (off, lift) => Array.from({ length: n }, (_, i) => bed.at(i, off, lift ?? footLift(bed, terrain, i, off)));
     const left = edge(a, up), right = edge(b, down);
     for (let i = 0; i < n - 1; i++) out.quad([left[i], right[i], right[i + 1], left[i + 1]], hex, plated ? 1 + 0.16 * (hash(Math.floor(i / PLATE), 0, a) - 0.5) : 1);
@@ -161,10 +174,14 @@ export function roadGeometry(plan, terrain, road, biome) {
     }
   }
   // Its two ends, closed: what stands over the ground there is not hollow.
-  const caps = { track: [[[-KERB - 1.2, null], [KERB + 1.2, null], [KERB, 0.5], [-KERB, 0.5]]], rail: [[[-RAIL.web, null], [RAIL.web, null], [RAIL.web, RAIL.neck], [-RAIL.web, RAIL.neck]], [[-RAIL.half, RAIL.neck], [RAIL.half, RAIL.neck], [RAIL.half, RAIL.top], [-RAIL.half, RAIL.top]]] }[road] ?? [];
+  const { half, web, top, neck } = railAt(size), wide = KERB + 1.2; // (only a rail has a size)
+  const caps = {
+    track: [[[-wide, null], [wide, null], [KERB, 0.5], [-KERB, 0.5]]],
+    rail: [[[-web, null], [web, null], [web, neck], [-web, neck]], [[-half, neck], [half, neck], [half, top], [-half, top]]],
+  }[road] ?? [];
   for (const cap of caps) for (const i of [0, n - 1]) {
     const ring = cap.map(([off, lift]) => bed.at(i, off, lift ?? footLift(bed, terrain, i, off)));
-    out.quad(i ? ring.reverse() : ring, road === 'track' ? TRACKS[biome][1] : RAIL.side);
+    out.quad(i ? ring.reverse() : ring, road === 'track' ? TRACKS[biome][1] : STEEL.side);
   }
   const geo = out.build();
   geo.computeBoundingSphere();
@@ -186,8 +203,8 @@ export function standingGeometry(plan, terrain, road, biome) {
   };
   if (road === 'rail') {
     for (let i = 0; i < points.length; i += 2) {
-      onBed(i, 4.6, 1.1, 2, -0.8, RAIL.foot);
-      onBed(i, 2.9, 0.25, 1.1, 0.05, RAIL.clamp);
+      onBed(i, 4.6, 1.1, 2, -0.8, STEEL.foot);
+      onBed(i, 2.9, 0.25, 1.1, 0.05, STEEL.clamp);
     }
   }
   // Each bridge: a run of points with a deck, its beam from the bank before it to the bank after.
@@ -248,7 +265,7 @@ export function createConvoyView(sim, root) {
     ? new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
     : new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   const standMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
-  const roadMesh = new THREE.Mesh(roadGeometry(convoy.plan, sim.terrain, road, biome), roadMaterial);
+  const roadMesh = new THREE.Mesh(roadGeometry(convoy.plan, sim.terrain, road, biome, drawnSize(convoy)), roadMaterial);
   const standMesh = new THREE.Mesh(standingGeometry(convoy.plan, sim.terrain, road, biome), standMaterial);
   roadMesh.name = 'convoyRoad';
   standMesh.name = 'convoyStanding';

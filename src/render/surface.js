@@ -225,6 +225,12 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   if (life) root.add(life.object);
   detail.setDusk(look?.dusk ?? 0); // a city's street lamps light the road at dusk
   const cut = sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null;
+  /** A small prop (nothing hits one) on the ground as `cut` draws it. */
+  const onDrawn = (p) => {
+    if (p.big) return p;
+    const y = terrain.heightAt(p.x, p.z);
+    return { ...p, y: p.y + cut(p.x, p.z, y) - y };
+  };
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
 
@@ -250,7 +256,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       const key = chunkKey(i, j);
       if (chunks.has(key)) continue;
       const meshes = [new THREE.Mesh(buildChunk(terrain, i, j, colors, cut), ground)];
-      const all = props.chunk(i, j);
+      const all = cut ? props.chunk(i, j).map(onDrawn) : props.chunk(i, j);
       const drawn = propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors);
       if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
       const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)), look ? { look } : undefined);
