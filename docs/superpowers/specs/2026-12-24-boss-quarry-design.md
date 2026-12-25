@@ -25,9 +25,13 @@ its sights it shoots at them.
   fighters are on them already, and with more it shot down more than one a fight.
 - **A wingman whenever you are out of its reach or unseen**, where it used to wait for you.
 - **It comes on top of yours, not instead** *(Ruling)*: after an attack that went for a wingman in your place the boss rests one second,
-  or as long as its next warning needs, and the time that attack took is made up from its rests after yours, at most half of each.
+  or as long as its next warning needs, and the time that attack took is made up from its rests after yours, at most half of each. The
+  debt is the whole boss's, so a shard's outlives it. The Prism does not glide to a new place after a lance at a wingman, and after a
+  rest cut short it glides the less far.
+- **One fired with you out of its reach leaves it as ready for you** as if it had not been: only the next such one waits the whole rest.
 - **A warning never changes hands.** If the wingman goes down, a shot already lined up goes off where they were; a charge, a lunge or a
-  piece of debris is given up, as it is when it loses you. If they get out of reach first it is given up too. The next is then yours.
+  piece of debris is given up, as it is when it loses you. If they get out of reach first it is given up too. The next is then yours. An acid stream alone, once lit, goes
+  off the way they were.
 - **How far off its mark is counts for that mark**: a Dreadnought's broadside for a wingman rests, reaches and flies by their distance.
 
 **With no wing nothing is chosen, drawn or kept**: a solo fight is the same, bit for bit. The draws have a stream of their own.
@@ -60,7 +64,7 @@ to you: a wingman never stops what was coming at you. A piece of debris breaks o
 - **For you: nothing changed**, sight, sound or word.
 - **For a wingman**: the lamps, the charge glow, the line and the ring are where they always are, pointing at them. The centre card
   (`BEAM CHARGING`, `RAIL CHARGING`, `LEVIATHAN CHARGING`), the warning sound and the reticle's `BROADSIDE` stay away: a line in the
-  comms says it instead, short, with their callsign (`BEAM ON TALLOW`). *(Owner, 25 December)* "can we ensure that we aren't throwing
+  comms says it instead, short, with their callsign (`BEAM ON TALLOW`), one line that the next replaces. *(Owner, 25 December)* "can we ensure that we aren't throwing
   texts in the middle of the screen that often? It should fall in the comms if it's not super deadly". The event carries `mate`, their
   id, and yours carries nothing.
 - With one broadside laid on you and the other on a wingman, you are warned. The arrow at the screen's edge does not flash danger for theirs.
@@ -83,7 +87,25 @@ hull, one 380 to 520 off. **No boss fell to the wing, before or after.** Wingmen
 
 # 6. Measured
 
-MEASURED
+`node tests/tools/bossquarry.mjs`, a wing of three regulars, sectors 5, 8 and 12, all eight bosses, 240 s at most (the two who sit it out:
+150 s). Today is main with the Dreadnought's long guns. 192 fights a cell for those who fight, 96 for those who sit it out.
+
+| | Boss falls in | Hull left | Mates lost a fight | Harm the wing takes | Harm you take a minute |
+|---|---|---|---|---|---|
+| A good pilot, today | 169 s | 10% | 0.04 | 181 | 1,092 |
+| new | 176 s | 10% | 0.19 | 480 | 1,047 |
+| An average pilot, today | 210 s | 28% | 0.04 | 211 | 836 |
+| new | 210 s | 28% | 0.17 | 485 | 836 |
+| Sitting back, today | never | 88% | 0.00 | 65 | 200 |
+| new | never | 88% | 0.06 | 237 | 215 |
+| Sitting far off, today | never | 93% | 0.00 | 31 | 193 |
+| new | never | 94% | 0.07 | 166 | 174 |
+
+(A fight the boss outlasts counts as 240 s.) Most of the mates lost are the Carrier's, 0.6 to 0.75 a fight against 0.2 to 0.3 today.
+
+**What comes at you.** Big attacks at you are not quite as many as today, as a debt still open when a stage or a fight ends goes unpaid: a
+minute, broadsides 3.7 to 3.3, lances 4.9 to 4.2, rail shots 4.1 to 3.7, the Leviathan's charges 6.9 to 6.4. In harm that is nothing for an
+average pilot and 4% for a good one; the most is a good pilot's Prism, 12% less.
 
 # 7. Bosses still to be built
 
@@ -118,7 +140,7 @@ hurt), so it is kept beside it. The Guard answers your aim, not theirs: a squadr
 
 `tests/bossquarry.test.js`: the rule on its own; every boss alone draws, marks and says nothing new; with a squadron each boss goes for it
 and for you, a warning for a wingman names one and puts no card up, and they jink from it; a broadside's warning never changes hands and
-goes by its mark's distance; each kind of shot strikes a wingman in its way, once, and goes on to you; a pilot who sits far off does not
+goes by its mark's distance; the Prism's next lance follows one at a wingman at once; each kind of shot strikes a wingman in its way, once, and goes on to you; a pilot who sits far off does not
 win. The solo fights were compared with main step for step (`simtrace.mjs`, every boss): the same to the last bit.
 `node tests/tools/bossquarry.mjs` gives §6. Every boss time and difficulty test passes untouched.
 

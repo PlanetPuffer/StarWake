@@ -2608,7 +2608,8 @@ function hangOff(ship, sim, range, params) {
 /**
  * A prism keeps off the player at its phase's range, its face (its nose) to them, and fires its lance (see lance).
  * After each lance, and as a phase seals it, it glides in silence round you (its role's `glide`), one way then the
- * other, to a place marked as it starts, and settles before it charges again. Else it closes when you are past its
+ * other, to a place marked as it starts, and settles before it charges again (after one at a wingman it stays, its next
+ * at once: see bossquarry.js). Else it closes when you are past its
  * range and its lance is far enough off to stop again first; it holds still while its lance charges and sweeps.
  */
 function prism(ship, sim, dt) {
@@ -2616,13 +2617,14 @@ function prism(ship, sim, dt) {
   _a.copy(t.position).sub(f.position);
   const d = _a.length();
   _a.normalize();
-  const sweeping = ai.beam.mode === 'sweep', charged = lance(ship, sim, dt, phase), sealed = ship.dmg.staying?.seal > 0;
+  const sweeping = ai.beam.mode === 'sweep' && !mateOf(ship, 'lance'), charged = lance(ship, sim, dt, phase), sealed = ship.dmg.staying?.seal > 0;
   if (ai.beam.mode === 'idle' && (sweeping || (sealed && !ai.sealed))) {
     // Round about the upright through you, squared to the line to it, so it slides as far from over or under you.
     _way.copy(_a).negate();
     _side.copy(UP).addScaledVector(_way, -_way.y);
     if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0).addScaledVector(_way, -_way.x);
-    ai.spot.copy(_way).applyAxisAngle(_side.normalize(), ai.turn * glide.round).multiplyScalar(phase.range).add(t.position);
+    const far = sweeping ? ai.beam.timer / phase.cooldown : 1; // a rest cut short (see bossquarry.js restAfter) is a glide cut short
+    ai.spot.copy(_way).applyAxisAngle(_side.normalize(), ai.turn * glide.round * far).multiplyScalar(phase.range).add(t.position);
     ai.turn = -ai.turn;
     ai.glide = glide.most;
   }

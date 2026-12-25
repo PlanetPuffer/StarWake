@@ -92,10 +92,10 @@ const windUp = (sim, id, head, more) => danger(head, { still: () => sim.enemies.
  * joins it, `join(values)` wording the lot (the newest text without one). `ends` a goal, or is one come up mid-fight: read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
-/** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): a line in the comms, nothing in your way. */
+/** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
   const callsign = sim.wing.find((w) => w.id === ev.mate)?.callsign;
-  return callsign ? { news: news('plain', `${what} ON ${callsign}`) } : null;
+  return callsign ? { news: news('plain', `${what} ON ${callsign}`, { key: 'on a wingman' }) } : null;
 };
 const kit = (text, more) => ({ key: text, text, ...more });
 
