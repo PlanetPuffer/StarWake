@@ -166,7 +166,7 @@ restart the breath; the stage is read as each set of lines is laid.
 | Lines, 1.4 s | The beams' violet lines appear, still | Find the gap, boost into it |
 | Beams, 0.8 s | Straight, thick, black with a pale edge | Stay off the lines |
 | Lines 1.4 s, beams 0.8 s | A second volley, laid afresh | Again |
-| Arms close, 1 s | Orbs come back out | |
+| Arms close, 1 s | **All nine orbs come back out** of the ball to their round of the arms, shot and flung ones too | |
 
 **The beams** *(Owner: straight, never turning)*. Half-width 7, reach 1,500, 40 damage, **at most one hit a volley**. *(Owner asked:
 random, or towards you?)* Both. The draws are **pseudo-random**, from the fight's seeded stream (the same seed gives the same
@@ -206,6 +206,14 @@ glow.
 **The ball keeps its bow on you** *(Ruling)*: today's slow spin goes, it steers bow on at 0.25 rad/s (yaw and pitch, from 0.15), and
 beams leave within 60° of its bow. If you are more than 60° off as the breath would open, the arms stay shut until it has come
 round; turrets and orbs go on. So behind it is not a safe place.
+
+**No beam ever meets an arm** *(Owner: "we need to ensure it doesn't do this thing where the beams are shot into the arms")*:
+- The arms swing out **46°** (the drawing's 36° is clear only to 60° off the bow; 46° is clear to 70°, a broken arm's hang to 85°:
+  measured on the drawn shape with beams 7 in half-width).
+- Lines are laid only once every arm is fully open, and no arm moves until the last beam is out.
+- **The ship holds its heading from the first line to the last beam.** At 0.25 rad/s it would turn 31° under one volley and bring an
+  arm across a beam that is already laid. It comes round again while the arms are shut.
+- The first film drew its beams nearly square to the bow, past the arms. That was the drawing, not the rule.
 
 **The orbs** *(Owner)*. Nine, radius 4 to 6, black with a thin pale rim, circling the ship's long axis (the held pieces need an axis
 to circle: today they circle its up) 45 to 70 out, among the prongs. 40 hull each. Flung and shot ones come back as the arms close.
@@ -448,6 +456,8 @@ guide's entries for the four and their parts are rewritten. The release that car
   under 150 s); **each playable ship, stock**, beats each of the four within 150 s; and a pilot who ignores every part still wins.
 - Maelstrom turrets: from 200,000 directions none is out of all their reach while they stand; in the built fight, from a shell of
   points at 300, at least one has a clear line.
+- Maelstrom: over many volleys, every count, every arm whole or broken, no beam passes within its half-width of an arm's solid from
+  the first line to the last beam; its heading does not change in that time; nine orbs circle again once the arms are shut.
 - Maelstrom: over many draws each stage's odds come out as the table, and no count outside its stage's row is ever drawn; at every
   count the door is open and no line crosses it or the way to it; wild beams stay 70 to 220 out and inside the cone; the same seed
   draws the same volleys; no well, zone or collapse left.
