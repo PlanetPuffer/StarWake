@@ -79,8 +79,8 @@ function pace(course, spec, at, nose, mark, far) {
 const _leg = createCourse(); // …and the leg it flies there
 
 /**
- * The way `ship` would fly a leg to `to` with nothing in its way: `see(at, nose)` as it is now and a STEP apart after,
- * till it gets there or `steps` are up. Returns how it ends: `{ at, nose }`. A ship that comes about is flown by its own
+ * The way `ship` would fly a leg to `to` with nothing in its way: `see(at, nose)` each STEP on from where it is now (not
+ * where it is: every way starts there, so it would tell none from another), till it gets there or `steps` are up. Returns how it ends: `{ at, nose }`. A ship that comes about is flown by its own
  * helm and flight (flight.js uprightTo and stepFlight), at the speeds of `pace`; any other swings its nose onto the leg
  * at its yaw rate, its path following late (`alignRate`), at `turning` off it and `spec.run` on it.
  */
@@ -95,7 +95,6 @@ export function flyAhead(ship, to, mark, spec, params, see, steps = STEPS, turni
     Object.assign(s, { throttle: f.throttle, knock: f.knock, knockMax: f.knockMax });
     Object.assign(leg, { run: ship.ai.course.run, slow: turning !== spec.turn });
     const nose = forwardOf(s.quaternion, _nose);
-    see(s.position, nose);
     for (let k = 0; k < steps * PARTS; k++) {
       const far = toward(s.position, to, leg.dir);
       if (far < CORNER) break;
@@ -110,7 +109,6 @@ export function flyAhead(ship, to, mark, spec, params, see, steps = STEPS, turni
   }
   const follow = 1 - Math.exp(-params.alignRate * STEP);
   const at = _at.copy(f.position), nose = forwardOf(f.quaternion, _nose), vel = _vel.copy(f.velocity);
-  see(at, nose);
   for (let k = 0; k < steps; k++) {
     if (toward(at, to, _w) < CORNER) break;
     const off = nose.angleTo(_w), turn = params.yawRate * STEP;
@@ -147,6 +145,7 @@ function roomFor(ship, to, mark, spec, params, sim, steps, turning) {
     least = Math.min(least, room - wide, berth < 0 ? berth * YIELD : berth);
   };
   const end = flyAhead(ship, to, mark, spec, params, asks, steps, turning);
+  asks(end.at, end.nose); // (where it is already, if it has no step to take)
   asks(end.at.addScaledVector(end.nose, OVERRUN), end.nose);
   return least;
 }

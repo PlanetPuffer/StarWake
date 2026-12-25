@@ -15,7 +15,7 @@ import { DT, controls, landed } from './simkit.js';
 const COURSED = Object.keys(BOSS_PHASES).filter((role) => ROLE_STATS[role].course);
 const SEEDS = [1, 2, 3];
 // Arsenal fights (a pilot parked on the edge) in which it has passed within 90 of them.
-const CLOSED = [['belt', 9], ['wrecks', 12], ['belt', 17], ['wrecks', 33], ['belt', 38]];
+const CLOSED = [['wrecks', 12], ['belt', 17], ['wrecks', 33], ['belt', 38]];
 // Where it arrives in open space, by seed: ahead, above to starboard, below astern, near overhead.
 const START = [new Vector3(0, 0, -600), new Vector3(420, 300, -300), new Vector3(-250, -420, 350), new Vector3(60, 580, 90)];
 const SIDE_ON = Math.cos(Math.PI / 4); // side-on: the player within 45° of straight off its flank
@@ -163,6 +163,14 @@ for (const role of COURSED) {
     }
   });
 
+  test(`the ${role}'s forecast of a leg starts a step on from where it is, which every leg shares`, () => {
+    const sim = createSim({ seed: 1, environment: 'belt', bare: {} });
+    const boss = landed(sim.spawnBoss(START[1].clone(), role));
+    const { flight, course: spec } = ROLE_STATS[role], here = boss.flight.position, seen = [];
+    flyAhead(boss, new Vector3(600, 0, 600), sim.player.flight.position, spec, flight, (at) => seen.push(at.distanceTo(here)));
+    assert.ok(seen.length > 2 && seen[0] > 1, `first seen ${seen[0]?.toFixed(1)} on`);
+  });
+
   if (ROLE_STATS[role].course.about) test(`the ${role} flies the path its course forecast for a leg, in open space`, () => {
     const { flight, course: spec } = ROLE_STATS[role];
     for (const seed of SEEDS) {
@@ -175,7 +183,7 @@ for (const role of COURSED) {
           path = [];
           if (leg > 0) flyAhead(boss, c.to, c.from, spec, flight, (p) => path.push(p.clone()), 60, c.slow ? spec.slow : spec.turn);
         } else if (++held % Math.round(1 / DT) === 0) {
-          const second = path[held * DT + 0.5 | 0];
+          const second = path[Math.round(held * DT) - 1];
           if (second) most = Math.max(most, second.distanceTo(at));
         }
         return still(sim);
