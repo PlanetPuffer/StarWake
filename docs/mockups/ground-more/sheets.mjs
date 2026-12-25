@@ -63,7 +63,19 @@ const far = async (page, bare = false) => {
   return `<div style="margin-bottom:10px">${body}</div>`;
 };
 
+/** The convoy: each vehicle as it is beside the new one, then the trucks and the train whole, from the air on the game's own road and rail. */
+const convoy = async (page) => {
+  const at = { ...DESERT }, pic = (id, side, o) => page.evaluate(([a, b]) => window.more.alone(a, b), [id, { place: at, side, ...o }]);
+  let body = '';
+  await size(page, 595, 400);
+  for (const [name, id, side, fov] of [['Hauler', 'hauler', 'hegemony', 31], ['Tanker', 'tanker', 'compact', 31], ['Goods wagon', 'goods', 'compact', 38], ['Tank wagon', 'fuel', 'hegemony', 38]]) body += `<div class="two">${row(await pic(id, null, { fov }), '', name, body ? '' : 'Today')}${row(await pic(id, side, { fov }), '', '', body ? '' : 'New')}</div>`;
+  await size(page, 1200, 680);
+  body += row(await page.evaluate(() => window.more.road('trucks', { out: 62, up: 56, fov: 46 })), '', 'Hegemony, by road');
+  return lay(page, body + row(await page.evaluate(() => window.more.road('train', { out: 66, up: 58, fov: 46 })), '', 'Compact, by rail'));
+};
+
 export const SHEETS = {
+  convoy,
   'smoke-far': async (page) => lay(page, await far(page, true)),
   'nest-1': pairs([
     ['Spitter', 'spitter', { place: NEST, out: 2.9, from: 3.1, state: { pitch: 0.62, open: 0.35, charge: 0.12 } }],
