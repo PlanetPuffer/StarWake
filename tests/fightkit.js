@@ -14,8 +14,7 @@ import { puffReach } from '../src/sim/cloud.js';
 import { createSim } from '../src/sim/world.js';
 import { ROCKETS } from '../src/sim/arsenalfight.js';
 import { frameOpen } from '../src/sim/launchdoors.js';
-import { bentLead } from '../src/sim/wells.js';
-import { zonesDps } from '../src/sim/zones.js';
+import { BEAM, ballOf } from '../src/sim/maelstromfight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { guardsNow } from '../src/sim/stages.js';
 import { TAIL_GUN } from '../src/sim/ghostfight.js';
@@ -238,14 +237,15 @@ function aceOnIronmaw(sim, boss, mind) {
   return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
 }
 
-const CLEAR = 80; // the ace against a maelstrom keeps this far outside its horizon
-const DODGE = 6; // …dodges a flung piece that would pass this much nearer than its own and the ace's radii…
-const SURGING = 0.02; // …and reads a surge in its well's level rising this far over its rest
+const DODGE = 6; // the ace dodges a flung orb that would pass this much nearer than its own and the ace's radii…
+const BEAM_ROOM = 6; // …and flies to be this far clear of every beam's line
+const MAEL_NEAR = 180; // …closing on a clamp, turns back to its ring this near its middle
+const BEAM_TRIES = 16; // it weighs this many ways square to its line to the ball (and holding on as it is)
 
 /**
- * The way off a piece of `boss`'s flung debris on course to strike the player (passing within DODGE of touching, on
- * the course both fly now, still coming): straight away from where it would pass nearest, square to its line (into
- * `out`); null with none on course.
+ * The way off a flung orb of `boss`'s on course to strike the player (passing within DODGE of touching, on the course
+ * both fly now, still coming): straight away from where it would pass nearest, square to its line (into `out`); null
+ * with none on course.
  */
 function dodgeFrom(sim, boss, out) {
   const p = sim.player.flight;
@@ -254,7 +254,7 @@ function dodgeFrom(sim, boss, out) {
     const rel = q.pos.clone().sub(p.position), closing = q.vel.clone().sub(p.velocity);
     const t = -rel.dot(closing) / Math.max(closing.lengthSq(), 1e-9);
     if (t < 0) continue; // past
-    const miss = rel.addScaledVector(closing, t); // from the ship to where the piece passes nearest
+    const miss = rel.addScaledVector(closing, t); // from the ship to where the orb passes nearest
     if (miss.length() > q.radius + sim.player.radius + DODGE) continue;
     out.copy(miss).negate().projectOnPlane(closing.normalize());
     if (out.lengthSq() < 1e-6) out.copy(closing).cross(RING_AXIS); // dead on: any way across
@@ -263,26 +263,56 @@ function dodgeFrom(sim, boss, out) {
   return null;
 }
 
+/** How clear of `lines` the player would be while they burn, flying `dir` from now (boosting) with the velocity it has. */
+function clearOfLines(sim, lines, dir) {
+  const p = sim.player.flight, { boostSpeed, maxSpeed } = TUNING_DEFAULTS, speed = dir ? boostSpeed : Math.min(p.velocity.length(), maxSpeed);
+  const want = (dir ?? p.velocity.clone().normalize()).clone().multiplyScalar(speed), turns = 0.45; // it comes round to a new way in about this long
+  let least = Infinity;
+  for (const line of lines) {
+    const lit = line.phase === 'burn' ? 0 : line.t; // seconds until it burns
+    for (const t of [lit, lit + 0.3, lit + BEAM.burn * (line.phase === 'burn' ? 0 : 1)]) {
+      const eased = turns * (1 - Math.exp(-t / turns));
+      const at = p.position.clone().addScaledVector(p.velocity, eased).addScaledVector(want, t - eased).sub(line.from);
+      at.addScaledVector(line.dir, -Math.max(0, at.dot(line.dir)));
+      least = Math.min(least, at.length() - line.spec.width - sim.player.radius);
+    }
+  }
+  return least;
+}
+
 /**
- * The ace against a maelstrom (see PILOTS): within CLEAR of its horizon, straight away from its core, boosting; with a
- * piece of its debris flung on course to strike it, away from the piece's line (see dodgeFrom), boosting; through a
- * surge (its well's level over its rest: the rise is its tell) while inside its ring, away from the core, boosting;
- * otherwise it shoots the nearest standing clamp, then turret, aimed through the bend (bentLead), and circles once
- * none stands or it is NEAR the boss.
+ * The ace against a maelstrom (see PILOTS): with its beams' lines up it flies the way that leaves them all farthest (the
+ * door, or any gap), holding its way once that is clear; with a flung orb on course to strike it, off the orb's line;
+ * otherwise it shoots the nearest standing clamp, then turret, and circles once none stands or it is MAEL_NEAR the boss.
  */
-function aceOnMaelstrom(sim, boss) {
-  const p = sim.player.flight, well = boss.well, zone = boss.zone;
-  const away = p.position.clone().sub(boss.flight.position), d = away.length();
-  if (zone && d < zone.radius + CLEAR) return controls(sim, { aimDir: away.normalize(), throttle: 1, boost: true });
+function aceOnMaelstrom(sim, boss, mind) {
+  const p = sim.player.flight;
+  const lines = sim.lines.filter((l) => l.ship === boss);
+  if (lines.length) {
+    if (!mind.way || clearOfLines(sim, lines, mind.way) < BEAM_ROOM) {
+      const line = ballOf(boss, new Vector3()).sub(p.position).normalize();
+      const u = line.clone().cross(RING_AXIS).normalize(), w = u.clone().cross(line);
+      let best = null, room = -Infinity;
+      for (let k = 0; k < BEAM_TRIES; k++) {
+        const a = (k / BEAM_TRIES) * 2 * Math.PI, dir = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(w, Math.sin(a));
+        const clear = clearOfLines(sim, lines, dir);
+        if (clear > room) [best, room] = [dir, clear];
+      }
+      mind.way = best;
+    }
+    return controls(sim, { aimDir: mind.way, throttle: 1, boost: clearOfLines(sim, lines, null) < BEAM_ROOM });
+  }
+  mind.way = null;
   const dodge = dodgeFrom(sim, boss, new Vector3());
   if (dodge) return controls(sim, { aimDir: dodge, throttle: 1, boost: true });
-  const surge = well?.spec.pulse && well.level > well.spec.pulse.rest + SURGING;
-  if (surge && d < RINGS.maelstrom) return controls(sim, { aimDir: away.normalize(), throttle: 1, boost: true });
-  const mark = ['clamp', 'turret'].map((role) => boss.parts.filter((x) => x.alive && x.role === role)
-    .sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0]).find(Boolean);
-  if (!mark || p.position.distanceTo(boss.flight.position) < NEAR) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
-  const shot = { from: p.position, carry: p.velocity, speed: TUNING_DEFAULTS.boltSpeed, life: TUNING_DEFAULTS.boltLife };
-  const aim = bentLead(sim.wells, shot, mark.flight.position, mark.flight.velocity, new Vector3()) ?? mark.flight.position.clone();
+  // With the arms shut a clamp takes half: it takes the turrets then, and the clamps while they are bare, finishing
+  // what it has begun (the part nearest breaking, the nearer of two alike).
+  const off = (x) => x.flight.position.distanceTo(p.position);
+  const bare = boss.ai.mode === 'open' || boss.ai.mode === 'clear';
+  const mark = (bare ? ['clamp', 'turret'] : ['turret', 'clamp']).map((role) => boss.parts.filter((x) => x.alive && x.role === role)
+    .sort((a, b) => a.dmg.hull - b.dmg.hull || off(a) - off(b))[0]).find(Boolean);
+  if (!mark || p.position.distanceTo(boss.flight.position) < MAEL_NEAR) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  const aim = leadTarget(p.position, mark.flight.position, mark.flight.velocity.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? mark.flight.position.clone();
   const toward = aim.sub(p.position).normalize();
   return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
 }
@@ -488,7 +518,7 @@ const PILOTS = {
       if (boss.role === 'ovarch') return aceOnOvarch(sim, boss, mind);
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
       if (boss.role === 'prism') return aceOnPrism(sim, boss, mind);
-      if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss);
+      if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss, mind);
       if (boss.role === 'stormfort') return aceOnStorm(sim, boss, mind);
       if (boss.role === 'ghost') return aceOnGhost(sim, boss, mind);
       const p = sim.player.flight, modules = [missileClose(sim)];
@@ -574,9 +604,9 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * are not counted among the bolts. Against an Ironmaw, its rail shots (`rails`) and those that hit the player
  * (`railed`), its shrapnel spits (`spits`; their bolts are bolts), its launchers' blades thrown (`blades`) and those that hit
  * (`bladed`), and its jaws' slams (`slams`) and those that caught the player
- * (`slammed`); none but the spits' bolts counted among the bolts. Against any boss with a danger zone, the damage taken in steps the player
- * ends inside one (`horizon`) and the seconds spent there (`inside`). Against any boss with debris, the pieces it
- * flung (`flung`) and those that struck the player (`struck`; not counted among the bolts). The boss's parts broken in
+ * (`slammed`); none but the spits' bolts counted among the bolts. Against a maelstrom, the volleys of beams it lays
+ * (`volleys`) and those that hit the player (`beamed`), and the orbs it flings (`flung`) with those that struck them
+ * (`struck`); neither counted among the bolts. The boss's parts broken in
  * the fight (`broken`).
  */
 function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS[role]) {
@@ -591,7 +621,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
   const tally = {
-    taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, flung: 0, struck: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
+    taken: 0, hull: 0, broken: 0, flung: 0, struck: 0, volleys: 0, beamed: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
     lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, slams: 0, slammed: 0, lunges: 0, bites: 0, acid: 0,
   };
   const bySource = role === 'leviathan';
@@ -600,6 +630,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
   const beams = new Map(); // each beam the boss's bodies carry, as it stood last step: { mode, pass, burned }
   const jets = new Map(); // each line of the boss's, whether it has been counted as a hit
   let lastWall = null; // the last wall that struck them
+  let volley = true; // whether the volley up has been counted as a hit
   for (let i = 0; i < Math.round(FIGHT_TIME / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
     inPhase(boss, phase);
@@ -608,7 +639,6 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
     sim.step(DT, pilot.fly(sim, boss, mind));
     const taken = Math.max(0, before - d.hull - d.shield);
     tally.taken += taken;
-    if (zonesDps(sim.zones, sim.player.flight.position) > 0) { tally.horizon += taken; tally.inside += DT; }
     const events = sim.drainEvents();
     if (bySource && taken > 0) {
       const from = sourcesOf(events, sim.player);
@@ -618,7 +648,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, flared = 0, splashed = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, slammed = 0;
+    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, flared = 0, splashed = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, slammed = 0, beamed = 0;
     const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
@@ -637,11 +667,13 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
       if (ev.type === 'acidMark' && ev.id === boss.id) tally.lobs++;
       if (ev.type === 'debrisFling' && ev.id === boss.id) tally.flung++;
       if (ev.type === 'debrisStrike' && ev.id === boss.id) struck++;
+      if (ev.type === 'maelstrom' && ev.what === 'volley') { tally.volleys++; volley = false; }
       if (ev.type === 'spew' && ev.id === boss.id) tally.spits++;
       if (ev.type === 'bladeThrow') tally.blades++;
       if (ev.type === 'bladeHit') bladed++;
       if (ev.type === 'jawsSlam' && ev.id === boss.id) { tally.slams++; if (ev.hit) slammed++; }
     }
+    if (!volley && role === 'maelstrom' && sim.lines.some((l) => l.struck.has(id))) { volley = true; tally.beamed++; beamed++; }
     for (const l of role === 'ovarch' ? sim.lines : []) {
       if (!jets.has(l)) { jets.set(l, false); tally.streams++; }
       if (!jets.get(l) && l.struck.has(id)) { jets.set(l, true); crossed++; }
@@ -680,7 +712,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
     tally.bladed += bladed;
     tally.slammed += slammed;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - bladed - slammed - walled;
+    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - beamed - bladed - slammed - walled;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;

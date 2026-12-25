@@ -19,7 +19,6 @@ export function tellSeconds(ev, ship) {
     case 'smokeMark': return ev.life; // the farther off its gun, the longer its bomb flies
     case 'railCharge': return RAIL.time;
     case 'railLock': return RAIL.lock;
-    case 'wellSurge': return ship?.well?.spec.pulse?.rise ?? ROLE_STATS.maelstrom.well.pulse.rise;
     case 'jawsOpen': return ROLE_STATS.ironmaw.jaws.tell;
     case 'sawRev': return BUZZ_TELL;
     case 'ramTell': return RAM.tell;

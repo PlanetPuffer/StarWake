@@ -11,7 +11,7 @@ import { CONE, GUN, GUN_UNIT, HOUSE, TURRETS, barbette, barrels, house } from '.
 import { TAU, loft, louvres, panel, plating, quads } from './ringwork.js';
 
 export const UNIT = 9;
-/** The radius the sim flies it by, world units: what it holds its debris and its horizon by. Its arms and stern reach past it. */
+/** The radius the sim flies it by, world units. Its arms and stern reach past it. */
 export const RADIUS = 100;
 /** The black ball: how far along its axis (hull units) and how big. */
 export const BALL = { z: -6.6, r: 2.75 };
@@ -302,6 +302,23 @@ const ARM_SOLIDS = [[-11.8, -9.6, 2.8, 5.5], [-9.2, -4.4, 4.0, 4.9], [-4.0, -0.6
 const SOLIDS = ARMS.flatMap((a) => ARM_SOLIDS.map(([z0, z1, y0, y1]) => ({
   center: world(spunZ([0, (y0 + y1) / 2, (z0 + z1) / 2], a)), half: world([1.45, (y1 - y0) / 2, (z1 - z0) / 2]), roll: -a,
 })));
+const AHEAD = new Vector3(0, 0, 1);
+/** The turn that carries arm `i` as it is swung `open` (0 shut, 1 hanging loose). */
+const armTurn = (i, open) => new Quaternion().setFromAxisAngle(new Vector3(...hinge(ARMS[i]).axis), open * SWING);
+/** A point of arm `i`'s, in world units, shut, as it lies with the arm swung `open`. */
+const carried = (i, p, open) => swung(i, p.map((v) => v / UNIT), open).map((v) => v * UNIT);
+/** Where arm `i`'s solids stand, swung `open`: each its middle and its turn, in their order in the plan. */
+export const armSolids = (i, open) => SOLIDS.slice(i * ARM_SOLIDS.length, (i + 1) * ARM_SOLIDS.length)
+  .map(({ center, roll }) => ({ center: carried(i, center, open), turn: armTurn(i, open).multiply(new Quaternion().setFromAxisAngle(AHEAD, roll)) }));
+/** Where arm `i`'s clamp is mounted, swung `open`: its mount's place and its normal (the normal is turned, not moved). */
+export function clampMount(i, open) {
+  const { at, n } = CLAMPS[i];
+  const pos = carried(i, world(at).map((v, c) => v - n[c] * 0.4 * CLAMP.half[0]), open);
+  return { pos, normal: new Vector3(...n).applyQuaternion(armTurn(i, open)), turn: armTurn(i, open) };
+}
+/** The share of SWING an arm is swung out to fire. */
+export const FIRES_AT = OPEN / SWING;
+
 /** The three it breaks into, bow first (sim/breakup.js): each its middle, and the spheres that stand for it. */
 const BREAKS = [
   // The bow with its arms, which its end has splayed by now: two spheres along each, where it has swung to.
@@ -312,7 +329,7 @@ const BREAKS = [
 /** Its end: blasts run back down it from the arms' roots, then a greater one at each break. */
 const FALLS_AS = { runs: [[0.3, [0, 3, -1], 16], [0.9, [-3.4, -1, 3], 18], [1.5, [3.4, 1, 6], 20], [2.1, [0, 3, 9.5], 22]].map(([when, at, size]) => [when, world(at), size]), at: CUT_AT.map((z) => world([0, 0, z])), large: 44 };
 
-const AHEAD_AFT = new Vector3(0, 0, 1), UP = new Vector3(0, 1, 0);
+const UP = new Vector3(0, 1, 0);
 
 /** What it is planned from, for shipplan.js to finish: its mounts, a gun house to each turret and then a clamp to each arm. */
 export function maelstromPlan() {
@@ -325,7 +342,7 @@ export function maelstromPlan() {
     ],
     boxes: BODY,
     solids: [
-      ...SOLIDS.map(({ center, half, roll }) => ({ type: 'box', center, half, turn: new Quaternion().setFromAxisAngle(AHEAD_AFT, roll) })),
+      ...SOLIDS.map(({ center, half, roll }) => ({ type: 'box', center, half, turn: new Quaternion().setFromAxisAngle(AHEAD, roll) })),
       // The seat under each turret's ring, so it stands on something a shot lands on.
       ...TURRETS.map((t) => ({ type: 'box', center: world(along(t.p, t.n, -0.75)), half: world([0.9, 0.75, 0.9]), turn: new Quaternion().setFromUnitVectors(UP, new Vector3(...t.n)) })),
     ],

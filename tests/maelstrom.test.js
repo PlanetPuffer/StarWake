@@ -1,5 +1,5 @@
 // The maelstrom (the Maelstrom's design): an armoured warship with three arms round a black ball, its turrets and
-// clamps, its station, and its well and horizon.
+// clamps, its station, and its breath (src/sim/maelstromfight.js): the orbs, the arms and the beams.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -8,8 +8,10 @@ import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { ARMS, BALL, RADIUS, UNIT } from '../src/gen/warships/maelstrom.js';
 import { HOUSE } from '../src/gen/warships/maelstromgun.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, hullGap } from '../src/sim/boss.js';
-import { MAELSTROM_TURN, ROLE_STATS } from '../src/sim/ai.js';
-import { bentLead } from '../src/sim/wells.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
+import { AIMED, BALL_AT, BEAM, BOW, BREATH, COUNTS, WILD, ballOf, drawCount, layVolley, lineNear } from '../src/sim/maelstromfight.js';
+import { solidGap } from '../src/sim/solids.js';
+import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
 const SEEDS = Array.from({ length: 20 }, (_, i) => i);
@@ -92,7 +94,7 @@ test('it arrives with its nine parts, ten ships, and while a clamp stands its hu
   assert.ok(Math.abs(was - boss.dmg.hull - 10) < 1e-6, 'no longer armoured');
 });
 
-test('it holds station: far off it drifts after the player, near it slows and turns slowly about its axis', () => {
+test('it holds station with its bow on you, coming about upright: far off it drifts after you, near it holds', () => {
   const far = maelArena({ at: new Vector3(0, 0, -1200) });
   steps(far.sim, 3, () => {
     far.sim.player.flight.position.set(0, 0, 0);
@@ -101,137 +103,299 @@ test('it holds station: far off it drifts after the player, near it slows and tu
   assert.ok(far.boss.flight.velocity.z > 1, `closing: ${far.boss.flight.velocity.z.toFixed(2)}`);
   const near = maelArena();
   near.boss.flight.velocity.set(0, 0, 0);
-  const up = new Vector3(0, 1, 0).applyQuaternion(near.boss.flight.quaternion), was = near.boss.flight.quaternion.clone();
-  steps(near.sim, 5, () => {
-    near.sim.player.flight.position.set(0, 0, 0);
+  const at = new Vector3(400, 200, -450); // abeam of it and above
+  steps(near.sim, 12, () => {
+    near.sim.player.flight.position.copy(at);
+    near.sim.player.flight.velocity.set(0, 0, 0);
     return controls(near.sim);
   });
-  const turned = was.angleTo(near.boss.flight.quaternion);
-  assert.ok(Math.abs(turned - MAELSTROM_TURN * 5) < MAELSTROM_TURN * 1.5, `turned ${(turned * 180 / Math.PI).toFixed(1)}°`);
-  assert.ok(new Vector3(0, 1, 0).applyQuaternion(near.boss.flight.quaternion).angleTo(up) < 0.01, 'about its axis');
+  const bow = new Vector3(0, 0, -1).applyQuaternion(near.boss.flight.quaternion);
+  assert.ok(bow.angleTo(at.clone().sub(near.boss.flight.position)) < BOW.open, `bow ${(bow.angleTo(at.clone().sub(near.boss.flight.position)) * 180 / Math.PI).toFixed(0)}° off`);
+  const right = new Vector3(1, 0, 0).applyQuaternion(near.boss.flight.quaternion);
+  assert.ok(Math.abs(right.y) < 0.02, `upright: ${right.y.toFixed(3)}`);
   assert.ok(near.boss.flight.velocity.length() < 1, 'held');
 });
 
-test('its turrets fire faster as it is hurt, by its phase\'s fire', () => {
+test("its turrets fire faster as it is hurt, by its phase's fire", () => {
   assert.deepEqual(BOSS_PHASES.maelstrom.map((p) => p.fire), [1, 0.7, 0.5]);
   assert.deepEqual(BOSS_PHASES.maelstrom.map((p) => p.at), [1, 0.6, 0.3]);
+  assert.deepEqual(BOSS_PHASES.maelstrom.map((p) => [p.orbs, p.closed]), [[2, 5], [3, 5], [4, 4]]);
   assert.equal(ROLE_STATS.clamp.guard, true);
 });
 
-/** A maelstrom's arena with the player `d` out in its middle plane, its well put `at` seconds into its cycle. */
-function inWell(d, at) {
-  const m = maelArena({ at: new Vector3() });
-  const { boss, sim } = m;
-  boss.well.clock = at;
-  const out = new Vector3(1, 0, 0).applyQuaternion(boss.flight.quaternion);
-  sim.player.flight.position.copy(out).multiplyScalar(d);
-  return { ...m, out };
+test("each stage's counts come out as the owner's table, and never outside it", () => {
+  assert.deepEqual(COUNTS, [
+    [[3, 0.7], [4, 0.15], [5, 0.1], [6, 0.05]],
+    [[6, 0.6], [7, 0.15], [8, 0.12], [9, 0.13]],
+    [[12, 0.6], [13, 0.2], [14, 0.12], [15, 0.08]],
+  ]);
+  const rng = createRng(3), draws = 20000;
+  COUNTS.forEach((row, i) => {
+    const seen = new Map();
+    for (let k = 0; k < draws; k++) {
+      const n = drawCount(i + 1, rng);
+      seen.set(n, (seen.get(n) ?? 0) + 1);
+    }
+    assert.deepEqual([...seen.keys()].sort((a, b) => a - b), row.map(([n]) => n));
+    for (const [n, chance] of row) assert.ok(Math.abs(seen.get(n) / draws - chance) < 0.012, `stage ${i + 1}, ${n}: ${(seen.get(n) / draws).toFixed(3)} of ${chance}`);
+  });
+});
+
+const BALL_HERE = new Vector3(0, 0, -59.4), BOW_WAY = new Vector3(0, 0, -1);
+/** Volleys at every count of every stage, `n` of each, from `seed`: a player `d` out, anywhere within 80° of its bow. */
+function* volleys(n = 60, seed = 7) {
+  const rng = createRng(seed), where = createRng(seed + 1);
+  for (const [i, row] of COUNTS.entries()) {
+    for (const [count] of row) {
+      let door = null;
+      for (let k = 0; k < n; k++) {
+        const d = where.range(150, 900), off = where.range(0, 1.4), round = where.range(0, 2 * Math.PI);
+        const from = new Vector3(Math.sin(off) * Math.cos(round), Math.sin(off) * Math.sin(round), -Math.cos(off)).multiplyScalar(d).add(BALL_HERE);
+        const lead = from.clone().add(new Vector3(where.range(-60, 60), where.range(-60, 60), where.range(-60, 60)));
+        const was = door, laid = layVolley({ ball: BALL_HERE, bow: BOW_WAY, lead, from, count, stage: i + 1, rng, door });
+        door = laid.door;
+        yield { stage: i + 1, count, from, lead, was, ...laid };
+      }
+    }
+  }
 }
-/** The pulse's clock at the start of its hold, and in its rest, in phase 1. */
-const HOLD_AT = () => ROLE_STATS.maelstrom.well.pulse.rise; // its well's clock at the start of its hold (see wells.js)…
-const REST_AT = (() => { const { rise, hold, fall } = ROLE_STATS.maelstrom.well.pulse; return rise + hold + fall + 0.5; })(); // …and resting
+const around = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-test('at the peak of its pull, cruising straight away from it loses speed and boosting gains it; at rest, cruising holds', () => {
-  const radial = (at, boost, seconds = 1) => {
-    const { sim, boss, out } = inWell(450, at);
-    const f = sim.player.flight;
-    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), out);
-    f.velocity.copy(out).multiplyScalar(60);
-    f.throttle = 1;
-    steps(sim, seconds, () => controls(sim, { aimDir: f.position.clone().sub(boss.flight.position).normalize(), throttle: 1, boost }));
-    return f.velocity.dot(f.position.clone().sub(boss.flight.position).normalize());
-  };
-  assert.ok(radial(HOLD_AT(), false) < 56, `cruising at the peak: ${radial(HOLD_AT(), false).toFixed(1)} out`);
-  assert.ok(radial(HOLD_AT(), true) > 100, `boosting at the peak: ${radial(HOLD_AT(), true).toFixed(1)} out`);
-  assert.ok(radial(REST_AT, false) > 59, `cruising at rest: ${radial(REST_AT, false).toFixed(1)} out`);
-});
-
-test('at its peak a cruiser circling it is dragged in', () => {
-  const { sim, boss, out } = inWell(450, HOLD_AT());
-  const f = sim.player.flight, up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
-  const round = () => up.clone().cross(f.position.clone().sub(boss.flight.position)).normalize();
-  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), round());
-  f.velocity.copy(round()).multiplyScalar(60);
-  steps(sim, 2.5, () => controls(sim, { aimDir: round(), throttle: 1 }));
-  assert.ok(f.position.distanceTo(boss.flight.position) < 450 - 30, `${f.position.distanceTo(boss.flight.position).toFixed(1)} out`);
-  assert.ok(out.length() > 0);
-});
-
-test('at its peak a bolt aimed straight at a clamp curves off it, and one led round the pull meets it', () => {
-  const { sim, boss, clamps } = maelArena({ at: new Vector3() });
-  sim.step(DT, controls(sim));
-  boss.stun = 1e6; // it holds still, so its clamps do
-  const clamp = clamps[0], c = clamp.flight.position.clone();
-  const out = c.clone().sub(boss.flight.position).normalize(), side = new Vector3(0, 1, 0).cross(out).normalize();
-  const from = c.clone().addScaledVector(out.clone().add(side).normalize(), 450); // off to its side, across the pull
-  /** Whether a bolt from `from` aimed at `aim` hits the clamp. */
-  const hitsClamp = (aim) => {
-    boss.well.clock = HOLD_AT();
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-    sim.projectiles.spawn({ pos: from.clone(), vel: aim.clone().sub(from).normalize().multiplyScalar(420), damage: 0, owner: 'player', life: 1.5, radius: 0.5 });
-    let hit = false;
-    for (let i = 0; i < 90; i++) {
-      sim.player.flight.position.set(0, 5000, 0);
-      sim.step(DT, controls(sim));
-      for (const ev of sim.drainEvents()) if (ev.type === 'hit' && ev.targetId === clamp.id) hit = true;
-    }
-    return hit;
-  };
-  assert.equal(hitsClamp(c), false, 'straight at it, it curves off');
-  boss.well.clock = HOLD_AT();
-  sim.step(DT, controls(sim));
-  const led = bentLead(sim.wells, { from, carry: new Vector3(), speed: 420, life: 1.5 }, clamp.flight.position, new Vector3(), new Vector3());
-  assert.equal(hitsClamp(led), true, 'led round the pull, it meets it');
-});
-
-test('inside its horizon the player burns, more the deeper they are, times the damage scale', () => {
-  const burn = (share) => {
-    const { sim, boss, out } = inWell(0, REST_AT);
-    const at = out.clone().multiplyScalar(boss.zone.radius * share);
-    const d = sim.player.dmg, before = d.hull;
-    steps(sim, 1, () => {
-      sim.player.flight.position.copy(at);
-      boss.flight.position.set(0, 0, 0);
-      return controls(sim);
-    });
-    return before - d.hull;
-  };
-  const z = ROLE_STATS.maelstrom.zone, scale = arena().difficulty.damage;
-  assert.ok(Math.abs(burn(0.9) - z.dps * (1 + (z.core - 1) * 0.1) * scale) < 1, `at 0.9: ${burn(0.9).toFixed(2)}`);
-  assert.ok(Math.abs(burn(0.5) - z.dps * (1 + (z.core - 1) * 0.5) * scale) < 1, `at 0.5: ${burn(0.5).toFixed(2)}`);
-  assert.equal(burn(1.05), 0, 'outside it, nothing');
-});
-
-test("its surges come by its phase's period: every 10 s whole, 8 s hurt, 7 s nearly broken", () => {
-  for (const [phase, period] of [[1, 10], [2, 8], [3, 7]]) {
-    const { sim, boss } = maelArena({ at: new Vector3() });
-    sim.player.flight.position.set(0, 3000, 0);
-    const surges = [];
-    for (let i = 0; i < Math.round(25 / DT); i++) {
-      boss.phase = phase;
-      sim.player.flight.position.set(0, 3000, 0);
-      sim.step(DT, controls(sim));
-      for (const ev of sim.drainEvents()) if (ev.type === 'wellSurge' && ev.id === boss.id) surges.push(sim.time);
-    }
-    assert.ok(surges.length >= 2, `phase ${phase}: ${surges.length} surges`);
-    for (let k = 1; k < surges.length; k++) assert.ok(Math.abs(surges[k] - surges[k - 1] - period) < 0.05, `phase ${phase}: ${surges.map((t) => t.toFixed(2)).join()}`);
+test('every volley has its count, the aimed beams first on your lead and its ring; its door a quarter turn or more from the last', () => {
+  for (const v of volleys()) {
+    assert.equal(v.beams.length, v.count, `stage ${v.stage}`);
+    const aimed = 1 + AIMED.angles[v.stage - 1].length;
+    assert.equal(v.beams.filter((b) => !b.wild).length, Math.min(aimed, v.count));
+    assert.equal(aimed, [3, 6, 6][v.stage - 1]);
+    if (v.was !== null) assert.ok(around(v.door, v.was) >= Math.PI / 2 - 1e-9, 'the door moved');
+    for (const b of v.beams) assert.ok(b.dir.angleTo(BOW_WAY) <= BOW.beam + 1e-6, `${(b.dir.angleTo(BOW_WAY) * 180 / Math.PI).toFixed(1)}° off the bow`);
   }
 });
 
-test("its turrets' bolts fly straight through its well, as its own would", () => {
-  const { sim, boss } = maelArena({ at: new Vector3() });
-  boss.well.clock = HOLD_AT();
-  sim.step(DT, controls(sim));
-  const turret = boss.parts.find((p) => p.role === 'turret');
-  const pos = boss.flight.position.clone().add(new Vector3(300, 40, 0)), vel = new Vector3(0, 0, -260);
-  sim.projectiles.spawn({ pos: pos.clone(), vel: vel.clone(), damage: 0, owner: 'enemy', life: 2, radius: 0.5, source: turret.id });
-  sim.projectiles.spawn({ pos: pos.clone().add(new Vector3(0, 1, 0)), vel: vel.clone(), damage: 0, owner: 'enemy', life: 2, radius: 0.5, source: -1 });
-  sim.player.flight.position.set(0, 3000, 0);
-  sim.step(DT, controls(sim));
-  const shots = [];
-  sim.projectiles.forEachActive((s) => { if (Math.abs(s.pos.x - pos.x) < 5) shots.push(s); });
-  const [own, stray] = shots.sort((a, b) => a.pos.y - b.pos.y);
-  assert.ok(own.vel.distanceTo(vel) < 1e-9, "its turret's");
-  assert.ok(stray.vel.distanceTo(vel) > 1, 'a stray shot bends');
+test('the door is open: no beam passes through it or within 25 of the way there; wild beams cross wide of you, inside the cone', () => {
+  for (const v of volleys()) {
+    const centre = BALL_HERE.clone().addScaledVector(v.beams[0].dir, 1); // on the line to the lead point
+    const axis = centre.sub(BALL_HERE).normalize();
+    const u = new Vector3(0, 1, 0).cross(axis).normalize(), w = axis.clone().cross(u);
+    // The lead the pattern is laid round: the plane square to the middle beam, where the ring's radius puts the others.
+    const ringed = v.beams[1].dir, far = AIMED.ring / Math.tan(ringed.angleTo(axis));
+    const middle = BALL_HERE.clone().addScaledVector(axis, far);
+    const at = (dir) => {
+      const hit = BALL_HERE.clone().addScaledVector(dir, far / dir.dot(axis)).sub(middle);
+      return { r: hit.length(), a: Math.atan2(hit.dot(w), hit.dot(u)) };
+    };
+    for (const b of v.beams) {
+      const { r, a } = at(b.dir);
+      if (r > 1) assert.ok(around(a, v.door) >= (b.wild ? WILD.keep : AIMED.door) - 1e-6, `stage ${v.stage}, ${b.wild ? 'wild' : 'aimed'} at ${(around(a, v.door) * 180 / Math.PI).toFixed(0)}° from the door`);
+      if (b.wild) {
+        assert.ok(r >= WILD.cross[0] - 1e-6 && r <= WILD.cross[1] + 1e-6, `wild crosses ${r.toFixed(1)} out`);
+        assert.ok(b.dir.angleTo(BOW_WAY) <= WILD.cone + 1e-6, 'inside its cone');
+        const exit = middle.clone().addScaledVector(u, AIMED.ring * Math.cos(v.door)).addScaledVector(w, AIMED.ring * Math.sin(v.door));
+        assert.ok(lineNear(BALL_HERE, b.dir, v.from, exit) >= WILD.path - 1e-6, 'clear of your way out');
+      }
+    }
+  }
+});
+
+test('a lead right by the ball, or behind it, gets a full volley and no beam more than 70° off the bow', () => {
+  const where = createRng(31), rng = createRng(32);
+  for (const d of [0, 0.5, 5, 15, 30, 60, 100]) {
+    for (const [i, row] of COUNTS.entries()) {
+      for (const [count] of row) {
+        for (let k = 0; k < 20; k++) {
+          const lead = new Vector3(where.range(-1, 1), where.range(-1, 1), where.range(-1, 1)).setLength(d).add(BALL_HERE);
+          // where you are: from just off the ball out, ahead of it, running at it
+          const from = new Vector3(where.range(-1, 1), where.range(-1, 1), where.range(-1, 1)).setLength(where.range(20, 120)).add(lead);
+          if (from.distanceTo(BALL_HERE) < 40) from.sub(BALL_HERE).setLength(40).add(BALL_HERE);
+          const { beams } = layVolley({ ball: BALL_HERE, bow: BOW_WAY, lead, from, count, stage: i + 1, rng });
+          assert.equal(beams.length, count, `stage ${i + 1}, ${d} out`);
+          for (const b of beams) assert.ok(b.dir.angleTo(BOW_WAY) <= BOW.beam + 1e-6, `${(b.dir.angleTo(BOW_WAY) * 180 / Math.PI).toFixed(1)}° off, ${d} out`);
+        }
+      }
+    }
+  }
+});
+
+test('a string for a squadmate comes on top of yours', () => {
+  const sim = bossSim({ boss: 'maelstrom', ahead: 450, sector: 8 });
+  sim.invincible = true;
+  let both = false, hers = false;
+  for (let i = 0; i < Math.round(60 / DT) && !both; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    const told = sim.debris.pieces.filter((p) => p.alive && p.mode === 'tell');
+    if (told.some((p) => p.mark)) { hers = true; both = told.some((p) => !p.mark); }
+  }
+  assert.ok(hers, 'one went for a squadmate');
+  assert.ok(both, 'and yours with it');
+});
+
+test('its first string is not lost while it is still jumping in', () => {
+  const sim = arena({}, {}, 5);
+  sim.invincible = true;
+  sim.spawnBoss(new Vector3(0, 0, -450), 'maelstrom');
+  const boss = sim.boss;
+  let flung = 0;
+  for (let i = 0; i < Math.round(6 / DT) && !flung; i++) {
+    sim.step(DT, controls(sim));
+    flung += sim.drainEvents().filter((e) => e.type === 'debrisFling').length;
+    if (boss.arrival > 0) assert.equal(boss.ai.flung ?? 0, 0, 'no string spent on the way in');
+  }
+  assert.ok(flung > 0);
+});
+
+test('the same seed draws the same volleys', () => {
+  const run = () => [...volleys(5, 11)].map((v) => v.beams.map((b) => b.dir.toArray()));
+  assert.deepEqual(run(), run());
+});
+
+/** A maelstrom's fight on to the step `until` holds (the player held `at`, unhurt); the step's events and all before. */
+function until(m, done, at = new Vector3(0, 0, 0), seconds = 60) {
+  const events = [];
+  for (let i = 0; i < Math.round(seconds / DT) && !done(); i++) {
+    m.sim.invincible = true;
+    m.sim.player.flight.position.copy(at);
+    m.sim.player.flight.velocity.set(0, 0, 0);
+    m.sim.step(DT, controls(m.sim));
+    events.push(...m.sim.drainEvents());
+  }
+  assert.ok(done(), 'it came');
+  return events;
+}
+const mine = (m) => m.sim.lines.filter((l) => l.ship === m.boss);
+const solidsOf = (boss) => boss.hull.solids.slice(boss.plan.boxes.length, boss.plan.boxes.length + 9);
+/** How near the line from `from` along `dir` comes to solid `s` of a ship (its frame carried by `f`), looked at every half unit. */
+function nearSolid(f, s, from, dir) {
+  const back = f.quaternion.clone().invert(), start = from.clone().sub(f.position).applyQuaternion(back), way = dir.clone().applyQuaternion(back);
+  const at = new Vector3();
+  let best = Infinity;
+  for (let t = 0; t <= 200; t += 0.5) best = Math.min(best, solidGap(s, at.copy(start).addScaledVector(way, t)));
+  return best;
+}
+
+test('its arms swing open before its lines, its turrets silent; no beam meets an arm, and it holds its heading till the last is out', () => {
+  for (const broken of [false, true]) {
+    const m = maelArena({ at: new Vector3(0, 0, -450) });
+    if (broken) { m.clamps[1].alive = false; }
+    for (let volley = 0; volley < 6; volley++) {
+      until(m, () => mine(m).length > 0);
+      assert.equal(m.boss.ai.mode, 'volley');
+      const heading = m.boss.flight.quaternion.clone(), arms = [...m.boss.ai.arms];
+      assert.ok(arms.every((a, i) => (broken && i === 1 ? a > 0.99 : Math.abs(a - 46 / 66) < 0.05)), `arms ${arms}`);
+      for (const line of mine(m)) {
+        for (const s of solidsOf(m.boss)) assert.ok(nearSolid(m.boss.flight, s, line.from, line.dir) >= BEAM.width, 'clear of every arm');
+      }
+      while (mine(m).length) {
+        m.sim.player.flight.position.set(250, 150, -200); // you make off to one side: it may not turn after you
+        m.sim.invincible = true;
+        m.sim.step(DT, controls(m.sim));
+        m.sim.drainEvents();
+        assert.ok(m.boss.flight.quaternion.angleTo(heading) < 1e-9, 'held');
+        assert.deepEqual(m.boss.ai.arms, arms);
+      }
+    }
+  }
+});
+
+test('two volleys an opening, a clear second between with nothing left of the first, then the arms shut', () => {
+  const m = maelArena({ at: new Vector3(0, 0, -450) });
+  const events = [];
+  let emptyFrom = null, gap = null, opened = false;
+  for (let i = 0; i < Math.round(20 / DT); i++) {
+    m.sim.player.flight.position.set(0, 0, 0);
+    m.sim.invincible = true;
+    m.sim.step(DT, controls(m.sim));
+    events.push(...m.sim.drainEvents().filter((e) => e.type === 'maelstrom').map((e) => e.what));
+    if (m.boss.ai.mode === 'clear') {
+      assert.equal(mine(m).length, 0, 'no line or beam in the air');
+      emptyFrom ??= m.sim.time;
+    } else if (emptyFrom !== null && gap === null) gap = m.sim.time - emptyFrom;
+    if (m.boss.ai.mode === 'close') opened = true;
+    if (opened && m.boss.ai.mode === 'closed') break;
+  }
+  assert.deepEqual(events, ['draw', 'open', 'volley', 'beams', 'volley', 'beams', 'close']);
+  assert.ok(Math.abs(gap - BREATH.clear) < 2 * DT, `clear for ${gap}`);
+  assert.equal(m.boss.ai.arms.every((a) => a === 0), true, 'shut');
+});
+
+test('its turrets fire while its arms are shut, and none while they are open', () => {
+  const m = maelArena({ at: new Vector3(0, 0, -450) });
+  const shots = { closed: 0, open: 0 };
+  for (let i = 0; i < Math.round(30 / DT); i++) {
+    m.sim.player.flight.position.set(0, 100, 0);
+    m.sim.invincible = true;
+    m.sim.step(DT, controls(m.sim));
+    const silent = m.boss.ai.silent;
+    for (const e of m.sim.drainEvents()) if (e.type === 'shot' && m.turrets.some((t) => t.id === e.id)) shots[silent ? 'open' : 'closed']++;
+  }
+  assert.ok(shots.closed > 10, `${shots.closed} shut`);
+  assert.equal(shots.open, 0);
+});
+
+test('from further than 60° off its bow its arms stay shut until it has come round; its turrets and orbs go on', () => {
+  const m = maelArena({ at: new Vector3() });
+  m.boss.flight.quaternion.identity();
+  const events = [];
+  let late = 0;
+  for (let i = 0; i < Math.round(45 / DT); i++) { // you hold dead astern of it, however it turns
+    m.sim.player.flight.position.set(0, 0, 400).applyQuaternion(m.boss.flight.quaternion);
+    m.sim.invincible = true;
+    m.sim.step(DT, controls(m.sim));
+    const now = m.sim.drainEvents();
+    if (i * DT > 30) late += now.filter((e) => e.type === 'debrisFling').length;
+    events.push(...now);
+  }
+  assert.ok(late >= 4, `${late} orbs after 30 s: it does not run out`);
+  assert.equal(m.boss.ai.mode, 'closed');
+  assert.ok(!events.some((e) => e.type === 'maelstrom'));
+  assert.ok(events.filter((e) => e.type === 'debrisFling').length >= 4, 'still flinging');
+});
+
+test('a clamp takes half while its arm is shut, all of it once open; broken, its arm hangs loose for good', () => {
+  const m = maelArena({ at: new Vector3(0, 0, -450) });
+  const [clamp] = m.clamps;
+  const hit = () => {
+    m.sim.step(DT, controls(m.sim));
+    for (const p of m.sim.debris.pieces) p.alive = false; // no orb in the way
+    const was = clamp.dmg.hull;
+    shootAt(m.sim, clamp.flight.position.clone().addScaledVector(clamp.mount.up, 30), clamp.flight.position, 10);
+    return was - clamp.dmg.hull;
+  };
+  assert.ok(Math.abs(hit() - 5) < 1e-6, 'shut');
+  until(m, () => m.boss.ai.mode === 'volley');
+  assert.ok(Math.abs(hit() - 10) < 1e-6, 'open');
+  clamp.dmg.hull = 1;
+  hit();
+  assert.equal(clamp.alive, false);
+  until(m, () => m.boss.ai.mode === 'closed' && m.boss.ai.arms[1] === 0, new Vector3(), 30);
+  assert.ok(m.boss.ai.arms[clamp.mount.arm] > 0.99, `${m.boss.ai.arms}`);
+});
+
+test('the hull and the clamps a shot meets move with the arms', () => {
+  const m = maelArena({ at: new Vector3(0, 0, -450) });
+  m.sim.step(DT, controls(m.sim));
+  const shut = m.clamps.map((c) => c.flight.position.distanceTo(ballOf(m.boss, new Vector3())));
+  const solid = solidsOf(m.boss)[0].center.clone();
+  until(m, () => m.boss.ai.mode === 'volley');
+  m.clamps.forEach((c, i) => assert.ok(c.flight.position.distanceTo(ballOf(m.boss, new Vector3())) > shut[i] + 10, `clamp ${i + 1} swung out`));
+  assert.ok(solidsOf(m.boss)[0].center.distanceTo(solid) > 1, 'its solid moved');
+  assert.equal(BALL_AT[2], BALL.z * UNIT);
+});
+
+test('with a squadron, the wild beams are sometimes meant for a squadmate, and you are still aimed at every time', () => {
+  const sim = bossSim({ boss: 'maelstrom' });
+  const { boss } = sim;
+  let volleys = 0, onMate = 0;
+  for (let i = 0; i < Math.round(300 / DT) && volleys < 24; i++) {
+    sim.invincible = true;
+    boss.phase = 3;
+    boss.dmg.hull = boss.dmg.hullMax * 0.2;
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) {
+      if (e.type !== 'maelstrom' || e.what !== 'volley') continue;
+      volleys++;
+      if (e.mate !== undefined) onMate++;
+    }
+  }
+  assert.ok(volleys >= 12 && onMate >= 1 && onMate <= volleys * 0.6, `${onMate} of ${volleys}`);
 });

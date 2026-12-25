@@ -238,6 +238,7 @@ test('drawn in the sim, shut over its ball; killed by your own shot, its arms sp
   assert.equal(named('maelstrom').length, 2, 'its group and its hull');
   assert.equal(named('maelstrom ball').length, 1);
   const clamp = boss.parts.find((p) => p.role === 'clamp');
+  for (const p of sim.debris.pieces) p.alive = false; // no orb in the way
   shoot(clamp, clamp.mount.up.clone().applyQuaternion(boss.flight.quaternion).multiplyScalar(60));
   assert.equal(clamp.alive, false, 'a clamp shot off');
   for (const p of boss.parts) p.alive = false;
@@ -251,5 +252,29 @@ test('drawn in the sim, shut over its ball; killed by your own shot, its arms sp
   frames(Math.ceil(2 / DT));
   assert.equal(named('maelstrom ball').length, 0, 'gone with it');
   assert.equal(named('maelstrom piece').length, 3, 'the three it breaks into');
+  actors.dispose();
+});
+
+test('killed with its arms open and its beams in the air, your own shot: nothing of them is left, and its arms splay from where they were', () => {
+  const sim = arena({}, {}, 5), group = new THREE.Group(), actors = createActors(sim, group);
+  const boss = landed(sim.spawnBoss(new THREE.Vector3(0, 0, -450), 'maelstrom'));
+  const frames = (n) => { for (let i = 0; i < n; i++) { actors.beforeStep(); sim.step(DT, controls(sim)); actors.sync(DT, 1, sim.time); } };
+  const named = (n) => { const all = []; group.traverse((o) => { if (o.name === n) all.push(o); }); return all; };
+  let beams = null;
+  for (let i = 0; i < Math.round(30 / DT) && !sim.lines.some((l) => l.phase === 'burn'); i++) frames(1);
+  [beams] = named('dark beams');
+  assert.ok(boss.ai.mode === 'volley' && beams.count >= 3, `${beams.count} beams drawn`);
+  for (const p of boss.parts) p.alive = false;
+  for (const p of sim.debris.pieces) p.alive = false;
+  boss.dmg.hull = 1;
+  boss.dmg.shield = 0;
+  const out = new THREE.Vector3(0, 90, 0).applyQuaternion(boss.flight.quaternion);
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(out), vel: out.clone().setLength(-800), damage: 1e7, owner: 'player', life: 1, radius: 0.6, pierce: 1 });
+  frames(12);
+  assert.equal(boss.alive, false);
+  assert.equal(sim.lines.length, 0, 'its beams gone with it');
+  assert.equal(beams.count, 0, 'and none drawn');
+  frames(Math.ceil(3.2 / DT));
+  assert.equal(named('maelstrom piece').length, 3);
   actors.dispose();
 });

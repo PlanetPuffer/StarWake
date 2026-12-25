@@ -19,6 +19,7 @@ import { createJump } from './render/jump.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { burnsAt } from './sim/spaceevents.js';
+import { BREATH } from './sim/maelstromfight.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
@@ -408,7 +409,6 @@ function route(ev, cleared, arrivals) {
     case 'lastStand': audio.stand(ev.side); break;
     case 'bossSeal': audio.bossSeal(heard(sim.boss?.hidden ? gfx.camera.position : ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long. In the dark it is heard all round you
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
-    case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
     case 'leviathanCharge': case 'snipe': case 'flakWall': case 'smokeMark': case 'ramTell':
       if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
@@ -444,6 +444,12 @@ function route(ev, cleared, arrivals) {
     case 'spit': audio.breach(0, heard(ev.pos)); break; // a leviathan's spit
     case 'acidVolley': audio.acidGulp(ev.name, heard(ev.pos, TELL)); break; // the Ovarch's, a gulp of its own for each shape
     case 'acidJets': audio.acidJets(heard(ev.pos, TELL)); break;
+    case 'maelstrom': // its breath: the arms' gears, the orbs drawn in, its lines and its beams
+      if (ev.what === 'draw') audio.orbsDrawn(BREATH.drawn, heard(ev.pos, TELL));
+      else if (ev.what === 'volley') audio.beamLines(ev.wild, heard(ev.pos, TELL));
+      else if (ev.what === 'beams') audio.beamsHum(heard(ev.pos, TELL));
+      else audio.armsGear(heard(ev.pos, AFAR));
+      break;
     case 'leechLatch': // a leech on another ship (a rival, a wingman) is no warning of yours
       if (ev.you) audio.hitYou(true);
       break;

@@ -42,7 +42,6 @@ export const BOSS_PHASE_NOTES = {
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
-  maelstrom: { 2: 'PULL SURGING', 3: 'COLLAPSE' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'SPLIT' },
@@ -630,6 +629,9 @@ export function messageFor(ev, sim) {
       return ev.mate ? onMate(ev, sim, 'ACID') : null;
     case 'acidJets': return ev.mate ? onMate(ev, sim, 'ACID JETS') : null;
     case 'klaxon': return ev.mate && !ev.first ? onMate(ev, sim, 'MISSILES') : ev.first ? { news: news('plain', "DOORS OPENING · HIT THEM WHILE THEY'RE LOADED") } : null;
+    case 'maelstrom':
+      if (ev.what === 'draw') return ev.first ? { news: news('plain', "IT'S DRAWING THE ORBS IN · BEAMS NEXT") } : null;
+      return ev.what === 'volley' && ev.mate ? onMate(ev, sim, 'BEAM') : null;
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
