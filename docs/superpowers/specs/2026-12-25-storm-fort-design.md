@@ -42,13 +42,17 @@ hurting it), and the glint and the gas point at whoever is meant. *(Ruling)* A w
 
 ## The rounds
 
-Seconds into a round, which then starts again. "Mate": a squadmate if there is one, else you.
+Seconds into a round, which then starts again. Each is for you, or one in four for a squadmate; theirs is over and above yours, which
+comes a second after (`bossquarry.js`).
 
 | Hull left | Round | Spears | Bolts | Balls | Wall starts | Surge |
 |---|---|---|---|---|---|---|
-| All to 2/3 | 14 s | 0, 4.6 (mate), 9.2 | 2.4, 7, 11.6 | two at 5.5 | none | none |
-| 2/3 to 1/3 | 18 s | 0, 13.4, 15.6 (mate) | 2.4, 6.8 (mate), 9, 11.2, 17.8 | two at 14.5 | 4.6 | none |
-| Under 1/3 | 22 s | 0, 11.2, 13.4 (mate) | 2.2, 6.6 (mate), 8.8, 15.6 | two at 12.3 | 4.4 | 17.8 |
+| All to 2/3 | 14 s | 0, 4.6, 9.2 | 2.4, 7, 11.6 | two at 5.6 | none | none |
+| 2/3 to 1/3 | 18 s | 0, 9 | 2.4, 6.8, 11.2, 14, 16 | two at 12.6 | 4.6 | none |
+| Under 1/3 | 22 s | 0, 8.8 | 2.2, 6.6, 11, 13.6, 15.8, each with a second 0.9 s after it | two at 12.2 | 4.4 | 17.8 |
+
+*(Ruling)* A dart takes four seconds to run its course and a ship has one in it at a time, so spears are no closer than that. Out of the
+wires' reach a spear's turn is a bolt: staying far off is no rest.
 
 - One dart in a ship at a time. No wall for a ship with a dart in it, nor while a surge is on its way. Nothing else is thrown while
   the ring spins up. Broken guns and coils drop out, and the rest keep the beat.
@@ -120,3 +124,12 @@ Each is green alone, and **no run meets it until the last**; the Ringfort stays 
 Weight 0 in `BOSS_DRAW`: Tab+T brings it in. 87,000 triangles in the two draws a warship takes; a frame of it costs less than the
 Dreadnought's on High (6.3 ms against 6.6, whole; 6.5 against 6.9, every wound burning).
 *(Ruling)* 450 across rather than the pictures' 420, counting the bastions' points.
+
+**2. Spears, bolts and balls** (`storm-fort-attacks`). `src/sim/stormfortfight.js` keeps the round and moves what is in the air, `world.js` lends it the
+world (`stormIo`), `src/render/stormlight.js` draws it: one draw, whose buffers are made once. A rock in the way stops a dart and a bolt.
+The balls are missiles, so flares, decoys and any gun work on them; they are marked at the screen's edge, but the MISSILE words and tone
+leave them out. There is no Reduce flashing setting in the game yet: the browser's "reduce motion" stands for it.
+Hull and shield together lost a minute by a ship that never dodges and by one that always does, phase by phase at sector 8: 432, 529, 967
+and 17, 25, 146 (the Maelstrom: 313, 408, 478 and 62, 21, 44; the Prism: 431, 646, 763 and 0, 0, 132). The last phase is too much
+for one that never dodges and is settled with the walls and the surge, which join it.
+A frame with two bolts striking, two on their way, two darts in you and four balls: 6.3 ms on High, the Dreadnought's 6.4.

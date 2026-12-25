@@ -122,6 +122,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
+import { BALL, stepStorm } from './stormfortfight.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -179,7 +180,7 @@ export const EVENT_TYPES = [
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
-  'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
+  'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
@@ -5109,7 +5110,7 @@ export function createSim({
 
   /**
    * The boss is down, its parts with it (see destroy): so are the eggs an ovarch has in flight, unhatched, a
-   * leviathan's globs and its acid, on you as well, a ringfort's mines, and its parts' blades; its hull breaks up. (The director clears the sector.)
+   * leviathan's globs and its acid, on you as well, a ringfort's mines, a Storm Fort's balls of lightning, and its parts' blades; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
     sim.cloud.clear();
@@ -5117,7 +5118,7 @@ export function createSim({
     const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
       if (boss.role === 'arsenal' && o.kind === 'missile' && o.source === boss.id) o.target = null; // its missiles and torpedoes lose you, and fly on
-      const own = (o.kind === 'egg' || o.kind === 'glob' || o.kind === 'mine') ? o.source === boss.id : o.kind === 'blade' && parts.has(o.source);
+      const own = (o.kind === 'egg' || o.kind === 'glob' || o.kind === 'mine' || o.ball) ? o.source === boss.id : o.kind === 'blade' && parts.has(o.source);
       if (!own) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
@@ -8100,6 +8101,22 @@ export function createSim({
   /** What a warning's event says when it is wingman `w`'s, not yours: `{ mate }`, their id; nothing for yours. */
   const meantFor = (w) => (w ? { mate: w.id } : null);
   const forMate = (ship, attack) => meantFor(mateOf(ship, attack));
+
+  /** What a Storm Fort's darts, bolts and balls need of the world (stormfortfight.js stepStorm). */
+  const stormIo = {
+    each(fn) {
+      if (player.alive) fn(player);
+      for (const w of sim.wing) if (mayStrike(w)) fn(w);
+    },
+    radius: (ship) => shotRadius(ship) * HIT_SCALE,
+    damage: (ship, amount, at, from) => hurt(ship, amount * damageScale(sim.boss), at, from, null, null, sim.boss.id),
+    stopped: (from, to, out) => Boolean(hitsTerrain(from, to, out)),
+    emit: (what, pos, who = null, to = null) => emit({ type: 'storm', what, pos, to, ...(who !== player && meantFor(who)) }),
+    throwBall: (pos, way, who) => sim.ordnance.spawn({
+      kind: 'missile', ball: true, size: BALL.size, pos, vel: way.multiplyScalar(BALL.speed), damage: BALL.damage * damageScale(sim.boss), life: BALL.life,
+      turnRate: BALL.turn, speed: BALL.speed, target: who, targetId: who.id, owner: 'enemy', source: sim.boss.id, side: firesFor(sim.boss),
+    }),
+  };
 
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
@@ -11267,6 +11284,7 @@ export function createSim({
     hatch();
     sim.landing?.step(dt); // after the enemies' loops, which what it brings would upset
     if (sim.boss) stepStay(sim.boss, dt);
+    if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its shards (and its ship, leaving or back) would upset
     if (sim.boss) rebuildSockets(sim.boss);
     compactEnemies();

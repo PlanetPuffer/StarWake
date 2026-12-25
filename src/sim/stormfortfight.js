@@ -1,23 +1,240 @@
-// The Storm Fort's fight (docs/superpowers/specs/2026-12-25-storm-fort-design.md): how it holds its ground, turning. What
-// any ship flies by is ai.js's, which hands it in (its HELM): that file imports this one.
+// The Storm Fort's fight (docs/superpowers/specs/2026-12-25-storm-fort-design.md): how it holds its ground, turning; the
+// round it keeps, and whom each thing in it is for (bossquarry.js); and what it throws: a dart on a wire, gas that a bolt
+// then runs down, balls of lightning. Each is laid first and strikes after. What any ship flies and aims by is ai.js's,
+// which hands it in (its HELM): that file imports this one. The world calls `stepStorm` for what is in the air already,
+// which a stun does not stop; the balls are its missiles (ordnance.js).
 import { Vector3 } from 'three';
-import { phaseOf } from './boss.js';
+import { COIL_HEAD, SPIRE_HEAD } from '../gen/warships/stormfort.js';
+import { phaseOf, stageOf } from './boss.js';
+import { beatAfter, markFor, mateOf, showsTill, spend } from './bossquarry.js';
+import { segmentSphereHit } from './collision.js';
+import { barrel, gunPoint, reaches, turnPivot } from './pivots.js';
 
 export const TURN = 0.05;  // it turns this fast about its upright axis (radians a second): a whole turn in two minutes
 const DRIFT = 12;          // farther off than its phase's range it drifts after you this fast (u/s)
 
-const _way = new Vector3();
+/** Its round in each phase, `long` seconds and then again: `[seconds in, what]`. What goes for a wingman in your place is over and above yours (bossquarry.js beatAfter). */
+export const ROUNDS = Object.freeze([
+  { long: 14, at: [[0, 'spear'], [2.4, 'bolt'], [4.6, 'spear'], [5.6, 'balls'], [7, 'bolt'], [9.2, 'spear'], [11.6, 'bolt']] },
+  { long: 18, at: [[0, 'spear'], [2.4, 'bolt'], [4.6, 'bolt'], [6.8, 'bolt'], [9, 'spear'], [11.2, 'bolt'], [12.6, 'balls'], [14, 'bolt'], [16, 'bolt']] },
+  { long: 18, at: [[0, 'spear'], [2.2, 'bolt'], [4.4, 'bolt'], [6.6, 'bolt'], [8.8, 'spear'], [11, 'bolt'], [12.2, 'balls'], [13.6, 'bolt'], [15.8, 'bolt']] },
+]);
+const FIRST = 2;     // seconds before its first round…
+const CHANGES = 1.2; // …and before a new phase's
+
+/**
+ * A dart: its gun swings onto them, for `patience` at most, and glints for `tell` once it is on them; then it flies at
+ * `speed` on a wire `reach` long. In a ship it does `damage`, then `shock` every `beat` for `time`, unless the wire is
+ * pulled past its reach and snaps or the gun is shot away.
+ */
+export const SPEAR = Object.freeze({ tell: 0.7, patience: 2.4, speed: 320, reach: 370, damage: 8, shock: 2, beat: 0.5, time: 3, width: 2.5, reload: 5, reel: 0.8 });
+/** A bolt: gas follows them for `grow` and holds still for `hold`; then lightning runs down it, `width` to each side of its end and `jet` of the way there. In the last phase a second comes `second` after it, from another coil. */
+export const BOLT = Object.freeze({ grow: 0.95, hold: 0.75, reach: 1100, damage: 17, width: 9, jet: 4, second: 0.9, fades: 0.6 });
+/** Balls of lightning: `count` at a time out of a coil, drifting after them; any shot breaks one. */
+export const BALL = Object.freeze({ count: 2, speed: 78, turn: 0.9, life: 9, damage: 12, size: 3 });
+const TELLS = Object.freeze({ spear: SPEAR.tell, bolt: BOLT.grow + BOLT.hold, balls: 2 });
+const ON = 0.05; // a spear gun is on them this near its aim (radians)
+
+const _way = new Vector3(), _at = new Vector3(), _was = new Vector3(), _hit = new Vector3();
 
 /** Its mind as it arrives. */
-export const createStormfort = () => ({ drift: new Vector3() });
+export const createStormfort = () => ({
+  drift: new Vector3(),
+  next: 0, wait: FIRST, phase: 1, // its round: what is next in it, and seconds till then
+  read: new Map(), // how you and each wingman turn, by id: as ai.js readTurn keeps it
+  spears: [],      // { part: its gun, who, mode: 'aim', 'fly', 'in' (them) or 'reel', t, beat, pos, vel }
+  bolts: [],       // { part: its coil (null: the spire), who, t: 0 as it strikes, from, mark, to: where it struck, serial }
+  serial: 0,       // …and which it is, for how it looks
+  did: [],         // what it did since the world last asked: { what, pos, who: whom it is for }
+});
 
-/** Its controls this step: turning always, and drifting level after you while you are out of its range. */
-export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, slide, target }) {
-  const params = ROLE_STATS.stormfort.flight;
-  _way.copy(target(sim).position).sub(ship.flight.position);
+/** Its parts of `role` that stand and are not stunned. */
+const standing = (ship, role) => ship.parts.filter((p) => p.role === role && p.alive && !(p.stun > 0));
+/** Where the lightning of coil `part` leaves it, or with none the spire's (into `out`). */
+export const headOf = (ship, part, out) => (part ? out.copy(part.mount.up).multiplyScalar(COIL_HEAD).add(part.flight.position) : out.fromArray(SPIRE_HEAD).applyQuaternion(ship.flight.quaternion).add(ship.flight.position));
+
+/** Of its great coils that stand, the one nearest `at` but for `not`, if there is another; null with none: the spire. */
+function coilFor(ship, at, not = null) {
+  let best = null, near = Infinity;
+  for (const p of standing(ship, 'stormcoil')) {
+    const d = p.flight.position.distanceTo(at);
+    if (p !== not && d < near) [best, near] = [p, d];
+  }
+  return best ?? not;
+}
+
+/** The loaded gun nearest `f` of those that can bear on it, or null. */
+function gunFor(ship, f) {
+  let best = null, near = SPEAR.reach;
+  for (const g of standing(ship, 'speargun')) {
+    const d = g.flight.position.distanceTo(f.position);
+    if (d < near && !(g.ai.reload > 0) && !ship.ai.spears.some((s) => s.part === g) && reaches(g, 0, _way.copy(f.position).sub(g.flight.position).normalize())) [best, near] = [g, d];
+  }
+  return best;
+}
+/** Whether the ship that flies `f` has a dart in it, or one on its way. */
+const speared = (ship, f) => ship.ai.spears.some((s) => s.mode !== 'reel' && s.who.flight === f);
+
+/** What its round has due, `what`, begun at whom it is for: the attack that was, or null with nobody it may go for. */
+function begin(ship, sim, what, seen) {
+  const { ai } = ship, pos = new Vector3();
+  const within = (reach) => (f) => f.position.distanceTo(ship.flight.position) < reach;
+  const catches = (f) => !speared(ship, f) && gunFor(ship, f) !== null;
+  if (what === 'spear' && !(seen && catches(sim.player.flight))) what = 'bolt'; // with you out of its reach a dart is a bolt, which is not
+  if (what === 'spear') {
+    const who = markFor(ship, sim, 'spear', { seen, may: catches }), part = gunFor(ship, who.flight);
+    ai.spears.push({ part, who, mode: 'aim', t: 0, on: 0, beat: 0, pos: gunPoint(part, 0, pos), vel: new Vector3() });
+  } else {
+    const who = markFor(ship, sim, what, { seen, may: within(what === 'balls' ? BALL.speed * BALL.life : BOLT.reach) });
+    if (!who) return null;
+    const at = who.flight.position, part = coilFor(ship, at);
+    headOf(ship, part, pos);
+    if (what === 'balls') ai.did.push({ what, who, pos });
+    else {
+      const lay = (from, late) => ai.bolts.push({ part: from, who, t: -(BOLT.grow + BOLT.hold + late), from: headOf(ship, from, new Vector3()), mark: at.clone(), to: null, serial: ++ai.serial });
+      lay(part, 0);
+      if (ai.phase === 3) lay(coilFor(ship, at, part), BOLT.second);
+      ai.did.push({ what: 'gas', who, pos });
+    }
+  }
+  return what;
+}
+
+/** Its round a step on. */
+function keepRound(ship, sim, dt, seen) {
+  const { ai } = ship, phase = stageOf(ship);
+  if (phase !== ai.phase) Object.assign(ai, { phase, next: 0, wait: CHANGES });
+  ai.wait -= dt;
+  if (ai.wait > 0) return;
+  const { long, at } = ROUNDS[phase - 1], [since, what] = at[ai.next], rest = (at[ai.next + 1]?.[0] ?? long) - since;
+  const began = begin(ship, sim, what, seen), mate = began !== null && mateOf(ship, began) !== null;
+  ai.wait += began ? beatAfter(ship, began, rest, sim.time) : rest;
+  if (!mate || !ship.ai.marks[began].spared) ai.next = (ai.next + 1) % at.length; // one in your place: yours is still to come
+  if (!began) return;
+  showsTill(ship, began, sim.time + TELLS[began]);
+  spend(ship, began);
+}
+
+/**
+ * Its controls this step: turning always, and drifting level after you while you are out of its range; its round kept,
+ * its guns brought onto whom their darts are for (else onto you as you come near), and its gas laid where they will be.
+ */
+export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, curveAhead, readTurn, slide, target, visible }) {
+  const params = ROLE_STATS.stormfort.flight, { ai } = ship, you = target(sim);
+  const flightOf = (who) => (who === sim.player ? you : who.flight); // as it sees them
+  const turnOf = (who) => ai.read.get(who.id)?.turn ?? sim.zero;
+  const read = (who) => {
+    if (!who.alive) return;
+    if (!ai.read.has(who.id)) ai.read.set(who.id, { seen: null, turn: new Vector3() });
+    readTurn(ai.read.get(who.id), flightOf(who), dt);
+  };
+  read(sim.player);
+  for (const w of sim.wing) read(w);
+  keepRound(ship, sim, dt, visible(sim, ship));
+
+  for (const g of standing(ship, 'speargun')) {
+    g.ai.reload = Math.max(0, (g.ai.reload ?? 0) - dt);
+    const s = ai.spears.find((x) => x.part === g);
+    if (s && s.mode !== 'aim') continue; // it holds its wire
+    const who = s?.who ?? sim.player, f = flightOf(who), from = g.flight.position;
+    if (!s && from.distanceTo(f.position) > 1.5 * SPEAR.reach) continue;
+    _way.copy(f.position);
+    for (let i = 0; i < 3; i++) curveAhead(f.position, f.velocity, turnOf(who), _way.distanceTo(from) / SPEAR.speed, _way);
+    const off = turnPivot(g, 0, _way.sub(from).normalize(), dt);
+    if (!s) continue;
+    gunPoint(g, 0, s.pos);
+    if (off < ON && s.on === 0) ai.did.push({ what: 'glint', who, pos: s.pos.clone() });
+    if (off < ON || s.on > 0) s.on += dt;
+    s.t += dt;
+    if (s.on < SPEAR.tell) {
+      if (s.on === 0 && s.t > SPEAR.patience) Object.assign(s, { mode: 'reel', t: SPEAR.reel }); // it never came to bear
+      continue;
+    }
+    barrel(g, 0, s.vel).multiplyScalar(SPEAR.speed);
+    Object.assign(s, { mode: 'fly', t: 0 });
+    g.pivots[0].fired = sim.time;
+    g.ai.reload = SPEAR.reload;
+    ai.did.push({ what: 'dart', who, pos: s.pos.clone() });
+  }
+  for (const b of ai.bolts) if (b.t < -BOLT.hold && b.who.alive) curveAhead(flightOf(b.who).position, flightOf(b.who).velocity, turnOf(b.who), BOLT.hold, b.mark);
+
+  _way.copy(you.position).sub(ship.flight.position);
   const off = _way.length();
   _way.setY(0);
   if (off > phaseOf(ship).range && _way.lengthSq() > 1) _way.setLength(DRIFT);
   else _way.set(0, 0, 0);
   return { ...HOLD, ...slide(ship, sim, _way, params), yaw: TURN / params.yawRate };
+}
+
+/** Dart `s` a step on: flying, in a ship, or winding in. */
+function stepSpear(ship, s, dt, { damage, each, emit, radius, stopped }) {
+  const from = gunPoint(s.part, 0, _at);
+  s.t += dt;
+  if (s.mode === 'fly') {
+    _was.copy(s.pos);
+    s.pos.addScaledVector(s.vel, dt);
+    let met = null, near = 1;
+    each((o) => {
+      const t = speared(ship, o.flight) && o !== s.who ? null : segmentSphereHit(_was, s.pos, o.flight.position, radius(o) + SPEAR.width);
+      if (t !== null && t <= near) [met, near] = [o, t];
+    });
+    if (met) {
+      Object.assign(s, { mode: 'in', t: 0, beat: SPEAR.beat, who: met });
+      emit('speared', s.pos.clone(), met);
+      damage(met, SPEAR.damage, s.pos.clone(), _was.clone().sub(s.pos).normalize());
+    } else if (s.pos.distanceTo(from) > SPEAR.reach || stopped(_was, s.pos, _hit)) Object.assign(s, { mode: 'reel', t: 0 });
+  } else if (s.mode === 'in') {
+    s.pos.copy(s.who.flight.position);
+    const snaps = s.pos.distanceTo(from) > SPEAR.reach;
+    if (snaps || !s.part.alive || !s.who.alive || s.t > SPEAR.time + 1e-6) {
+      if (snaps || !s.part.alive) emit('snap', s.pos.clone(), s.who);
+      Object.assign(s, { mode: 'reel', t: 0 });
+      return;
+    }
+    s.beat -= dt;
+    if (s.beat > 1e-6) return;
+    s.beat += SPEAR.beat;
+    damage(s.who, SPEAR.shock, null, null); // a shock, not a hit: nothing says where from
+  }
+}
+
+/** Bolt `b` a step on: its gas hanging, then what its lightning runs through, once. */
+function stepBolt(b, dt, { damage, each, emit, radius, stopped }) {
+  b.t += dt;
+  if (b.t < 0 || b.to) return;
+  b.to = stopped(b.from, b.mark, _hit) ? _hit.clone() : b.mark.clone();
+  emit('bolt', b.from.clone(), null, b.to.clone());
+  each((o) => {
+    const at = o.flight.position, r = radius(o);
+    if (at.distanceTo(b.to) >= BOLT.width + r && segmentSphereHit(b.from, b.to, at, BOLT.jet + r) === null) return;
+    damage(o, BOLT.damage, at.clone(), _way.copy(b.from).sub(at).normalize().clone());
+  });
+}
+
+/**
+ * What it has in the air, a step on, in the world. `io`: `each(fn)`, you and every wingman it may hit; `radius(ship)`, how
+ * near is a hit; `damage(ship, amount, at, from)`; `stopped(from, to, out)`, whether a rock or a body is in the way, and
+ * where; `emit(what, pos, who, to)`; and `throwBall(from, way, who)`.
+ */
+export function stepStorm(ship, dt, io) {
+  const { ai } = ship;
+  for (const s of ai.spears) {
+    if (s.mode === 'aim' && !(s.part.alive && s.who.alive)) Object.assign(s, { mode: 'reel', t: SPEAR.reel });
+    else if (s.mode !== 'aim') stepSpear(ship, s, dt, io);
+  }
+  for (const b of ai.bolts) {
+    if (!b.to) headOf(ship, b.part, b.from);
+    stepBolt(b, dt, io);
+  }
+  for (const d of ai.did) {
+    if (d.what === 'balls') for (let n = 0; n < BALL.count; n++) {
+      _way.copy(d.pos).sub(ship.flight.position).normalize();
+      _way.y += n ? 0.5 : -0.2;
+      io.throwBall(d.pos.clone(), _way.normalize(), d.who);
+    }
+    io.emit(d.what, d.pos, d.who);
+  }
+  ai.did.length = 0;
+  ai.spears = ai.spears.filter((s) => s.mode !== 'reel' || (s.t < SPEAR.reel && s.part.alive));
+  ai.bolts = ai.bolts.filter((b) => b.t < BOLT.fades);
 }
