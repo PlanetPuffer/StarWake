@@ -94,6 +94,9 @@ const windUp = (sim, id, head, more) => danger(head, { still: () => sim.enemies.
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 const kit = (text, more) => ({ key: text, text, ...more });
 
+/** The first plate and the first platform your capital loses in a battle (see capitalguard.js), by role. */
+const GUARDS_LOST = Object.freeze({ shieldplate: 'OUR CAPITAL LOST A SHIELD PLATE', gunplatform: 'OUR CAPITAL LOST A GUN PLATFORM' });
+
 /** What a distress call says: as it comes, when its freighter jumps clear with its pay, and when it is lost. */
 export function distressText(ev) {
   if (ev.type === 'distress') return 'DISTRESS CALL · PROTECT THE FREIGHTER';
@@ -505,6 +508,7 @@ export function messageFor(ev, sim) {
     case 'explode': {
       const lines = fightNews(ev, sim);
       if (lines) return lines.length > 0 ? { news: lines } : null;
+      if (GUARDS_LOST[ev.role]) return ev.first ? { news: news('plain', GUARDS_LOST[ev.role]) } : null;
       if (ev.role === 'relay') return { news: news('good', 'RELAY DOWN · REINFORCEMENTS CUT') };
       return ev.role === 'tender' ? { news: news('good', 'MINE TENDER DOWN') } : null;
     }
@@ -531,6 +535,7 @@ export function messageFor(ev, sim) {
     case 'podFetched': return { news: news('good', `POD FETCHED · ${ev.callsign} LIVES`) };
     case 'shuttleLost': return { news: news('bad', `SHUTTLE LOST${ev.had ? ` · ${ev.callsign} WITH IT` : ''}`) };
     case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
+    case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'repairDone': return { news: news('good', ev.kind === 'hull' ? 'OUR HULL IS PATCHED' : `OUR ${repairName(ev).toUpperCase()} REPAIRED`) };
     case 'repairLost': return { news: news('bad', `REPAIR LOST · OUR ${repairName(ev).toUpperCase()}${creditsBack(ev.amount)}`) };
     case 'repairStopped': return ev.amount > 0 ? { news: news('plain', `REPAIR STOPPED${creditsBack(ev.amount)}`) } : null;

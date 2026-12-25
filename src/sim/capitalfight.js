@@ -1,7 +1,7 @@
 // Two capital ships fighting (see docs/superpowers/specs/2026-11-26-fleet-battles-design.md, PR 2). A capital may
 // carry a hull bar (`armHull`); without one, as outside a fleet battle, nothing hurts it. Two hostile armed capitals
 // within BROADSIDE_RANGE turn slowly to bring a flank to bear and trade broadsides at one base rate: a few heavy shells
-// a volley (see broadside.js), which are no projectiles (nothing stops them) and land only on the other's bar. At zero its core is
+// a volley (see broadside.js), which are no projectiles (only what the other puts out round itself stops them, see capitalguard.js) and land only on its bar. At zero its core is
 // exposed for CORE_WINDOW, and its finisher opens (see finisher.js): the player takes it, or else the guns that exposed
 // it end it. Then it breaks up: blasts down its length, and its hull splits into sections along it (the wreck system's
 // cut, by its solids), each solid as drawn, drifting apart and gone after a hulk's life. Pure but for the ships it is

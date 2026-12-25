@@ -138,6 +138,7 @@ export const createTask = (kind, home, foe) => ({
   deaf: -Infinity,  // it is turned by nobody before this
   look: 0,          // when it next looks for someone to fight
   hitBy: null,      // the last ship to hit it, not yet answered (see wasHit)
+  lure: null,       // a decoy a heavy ship goes for while it burns, before what it holds (see capitalguard.js)
   charge: null,     // whom a screen flies with, and an Aegis shelters
 });
 
@@ -236,7 +237,7 @@ function goal(e, war, fleet, now, you, open) {
   t.hitBy = null;
   const on = stillOn(e, t, now);
   if (on) return on;
-  const held = HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'chase' && fair(you) ? you : t.kind === 'hunt' || t.kind === 'chase' ? heavy(e, t, fleet, now) : null;
+  const held = t.lure?.alive ? t.lure : HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'chase' && fair(you) ? you : t.kind === 'hunt' || t.kind === 'chase' ? heavy(e, t, fleet, now) : null;
   return turnOn(e, t, held ? hit : null, now) ?? held ?? company(e, t, war, fleet, now);
 }
 

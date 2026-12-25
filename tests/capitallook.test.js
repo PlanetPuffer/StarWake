@@ -4,39 +4,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
-import { buildCapitalMesh, setDark, setFlames } from '../src/render/capital.js';
+import { buildCapitalMesh, setDark } from '../src/render/capital.js';
 import { lookOf } from '../src/render/capitallook.js';
 import { hullOf } from '../src/sim/boss.js';
 import { LEVELS_MOST } from '../src/sim/capitalstate.js';
 import { squadron, battle } from './baykit.js';
 import { capitalsOf } from './battlekit.js';
 
-const NAVY = ['meridian', 'bastion'], SOLD = ['bays', 'engines', 'decks'], ALL = { bays: 2, engines: 2, decks: 2 };
-const half = (p) => (p.radius ? [p.radius, p.radius, p.half] : p.half);
-/** Each box's (or round piece's) two corners. */
-const spans = (p) => half(p).map((h, i) => [p.at[i] - h, p.at[i] + h]);
+const NAVY = ['meridian', 'bastion'], SOLD = ['bays', 'engines', 'decks'], ALL = { bays: 2, defences: 2, engines: 2, decks: 2 };
+/** Each box's two corners. */
+const spans = (p) => p.half.map((h, i) => [p.at[i] - h, p.at[i] + h]);
 const meets = (a, b) => a.every(([lo, hi], i) => lo < b[i][1] && hi > b[i][0]);
 const vertices = (mesh, name) => mesh.getObjectByName(name).geometry.attributes.position.count;
 const draws = (mesh) => { let n = 0; mesh.traverse((o) => { if (o.isMesh || o.isPoints) n++; }); return n; };
 
-test('every improvement sold shows, each level something more, and none sold shows nothing', () => {
+test('every improvement sold shows on the hull but those of its defences, which stand round it; each level something more, and none sold shows nothing', () => {
   for (const design of NAVY) {
-    const count = (levels) => { const l = lookOf(design, levels); return l.hull.length + l.lit.length + l.engines.length; };
+    const count = (levels) => { const l = lookOf(design, levels); return l.hull.length + l.lit.length; };
     assert.equal(count({}), 0);
     for (const id of SOLD) {
       assert.equal(LEVELS_MOST[id], 2);
       assert.ok(count({ [id]: 1 }) > 0 && count({ [id]: 2 }) > count({ [id]: 1 }), `${design}: ${id}`);
       for (const list of Object.values(lookOf(design, { [id]: 2 }))) assert.ok(list.every((p) => p.of === id));
     }
-    assert.deepEqual([1, 2].map((n) => lookOf(design, { engines: n }).engines.length), [2, 4], 'two more engines, then two more');
+    assert.equal(count({ defences: 2 }), 0, 'see capitalguards.js');
   }
   assert.equal(lookOf('hiveark', ALL).hull.length, 0);
 });
 
 test('the way in and out of every bay is clear, 80 out from its mouth and as wide as its opening', () => {
   for (const design of NAVY) {
-    const { hull, lit, engines } = lookOf(design, ALL);
-    assert.equal(engines.length, 4);
+    const { hull, lit } = lookOf(design, ALL);
     for (const b of CAPITAL_PLANS[design].bays) {
       const s = b.open[0], mouth = b.center[0] + s * b.half[0];
       const way = [[Math.min(mouth, mouth + 80 * s), Math.max(mouth, mouth + 80 * s)], [b.center[1] - b.half[1], b.center[1] + b.half[1]], [b.center[2] - b.half[2], b.center[2] + b.half[2]]];
@@ -66,7 +64,7 @@ test('improved, a ship is as many draws as plain, and plain it is as it was', ()
     assert.equal(draws(all), draws(plain));
     for (const name of ['hull', 'lights']) assert.ok(vertices(none, name) === vertices(plain, name) && vertices(all, name) > vertices(plain, name), `${design} ${name}`);
     assert.ok(vertices(all, 'hull') < 1.4 * vertices(plain, 'hull'), `${design} at ${quality}: ${vertices(all, 'hull')} against ${vertices(plain, 'hull')}`);
-    assert.equal(all.userData.flames.count, plan.engines.length + 4);
+    assert.equal(all.userData.flames.count, plan.engines.length, 'no engine more');
   }
 });
 
@@ -75,22 +73,15 @@ function lit(mesh, of) {
   const { array } = mesh.getObjectByName('lights').geometry.attributes.color;
   return mesh.userData.added.filter((a) => a.of === of).reduce((n, { start, own }) => n + array.slice(start, start + own.length).reduce((x, y) => x + y, 0), 0);
 }
-const wide = (mesh, i) => mesh.userData.flames.instanceMatrix.array[16 * i];
 
-test("a broken part's improvements go dark and its engines cold, no other's; whole again they are lit", () => {
+test("a broken part's improvements go dark, no other's; whole again they are lit", () => {
   for (const design of NAVY) {
-    const plan = CAPITAL_PLANS[design], n = plan.engines.length, mesh = buildCapitalMesh(plan, 'high', false, { levels: ALL, dark: ['engines', 'bays'] });
+    const plan = CAPITAL_PLANS[design], mesh = buildCapitalMesh(plan, 'high', false, { levels: ALL, dark: ['engines', 'bays'] });
     const whole = buildCapitalMesh(plan, 'high', false, { levels: ALL, dark: [] });
     for (const id of ['engines', 'bays']) assert.ok(lit(mesh, id) < 0.1 * lit(whole, id), `${design}: ${id}`);
     assert.equal(lit(mesh, 'decks'), lit(whole, 'decks'));
-    assert.deepEqual([wide(mesh, 0) > 0, wide(mesh, n)], [true, 0], "its own burn (a battle's parts say which), the added do not");
     setDark(mesh, []);
-    setFlames(mesh, 1, 100);
     for (const id of SOLD) assert.equal(lit(mesh, id), lit(whole, id));
-    assert.ok(wide(mesh, n) > 0);
-    const parts = plan.engines.map(() => ({ alive: false }));
-    setFlames(mesh, 1, 100, parts);
-    assert.equal(wide(mesh, n), 0, 'every engine of its own shot out');
   }
 });
 
