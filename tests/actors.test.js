@@ -784,25 +784,28 @@ test('your hit that kills a boss, whichever it is, is drawn though the boss is g
     boss.arrival = 0;
     sim.invincible = true;
     let late = 0;
+    const bodies = boss.split?.bodies ?? [boss]; // a boss in several bodies is hit on them, the last one's death its own
     const frames = (n) => {
       for (let i = 0; i < n; i++) {
         step(sim, actors);
         for (const ev of frame(actors, sim.time)) { // drained and drawn, then said, as the game's loop does
           messageFor(ev, sim);
-          if (ev.type === 'hit' && ev.targetId === boss.id && ev.by === 'player' && sim.boss === null) late++;
+          if (ev.type === 'hit' && bodies.some((b) => b.id === ev.targetId) && (boss.split || ev.by === 'player') && sim.boss === null) late++; // only a whole boss's hit says whose
         }
         bossBar(sim);
       }
     };
     frames(20); // met, and drawn whole
     assert.equal(sim.boss, boss);
-    for (const p of [...boss.parts]) p.alive = false;
-    Object.assign(boss.dmg, { shield: 0, hull: 0.01 });
-    boss.dmg.staying.marks = [];
-    for (const way of [[0, 0, 1], [0, 1, 0], [1, 0, 0], [0, -1, 0], [0, 0, -1], [-1, 0, 0]]) { // from close by, whichever side of it is open
-      if (!sim.boss) break;
+    for (const p of [...boss.parts]) if (!bodies.includes(p)) p.alive = false;
+    for (const body of bodies) {
+      Object.assign(body.dmg, { shield: 0, hull: 0.01 });
+      body.dmg.staying.marks = [];
+    }
+    for (const body of bodies) for (const way of [[0, 0, 1], [0, 1, 0], [1, 0, 0], [0, -1, 0], [0, 0, -1], [-1, 0, 0]]) { // from close by, whichever side of it is open
+      if (!body.alive) break;
       const out = new THREE.Vector3(...way);
-      sim.projectiles.spawn({ pos: boss.flight.position.clone().addScaledVector(out, boss.radius + 10), vel: out.multiplyScalar(-900), damage: 1e6, owner: 'player', life: 0.5, radius: 2 });
+      sim.projectiles.spawn({ pos: body.flight.position.clone().addScaledVector(out, body.radius + 10), vel: out.multiplyScalar(-900), damage: 1e6, owner: 'player', life: 0.5, radius: 2 });
       frames(30);
     }
     assert.equal(sim.boss, null, `the ${role} stood`);
