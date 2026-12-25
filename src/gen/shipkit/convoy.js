@@ -141,7 +141,7 @@ function wagon(k, load) {
   load();
 }
 
-const TRUCK_REACH = 5.42023;
+const TRUCK_REACH = 5.4202314752800005;
 /**
  * The four vehicles, by their plans' designs (gen/shipplan.js), as ground.js GROUND has a defence: `foot` the height of
  * their middle over the ground they stand on, `reach` the radius their size goes by, and `deck` the top of their load,
