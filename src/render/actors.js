@@ -19,6 +19,7 @@ import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
+import { createWarshipViews, isWarship, onWarship, warshipPart } from './warshipview.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -69,10 +70,10 @@ const DISC_SURGE = 2;   // …and this many times faster again at the peak of a 
 const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
 const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
-const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
 const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's cone (see abilities.js SPIT_CONE)
+const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -186,10 +187,6 @@ const LOOKS = {
   },
   coil(ship, mesh, t) {
     dimmed(mesh, ship, 0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
-  },
-  broadside(ship, mesh, t) { // its eye flares over the last VOLLEY_TELL before each volley, and through it
-    const { volley, timer, sees } = ship.ai;
-    mesh.userData.setGlow(volley > 0 ? 1 : sees && timer < VOLLEY_TELL ? 0.6 + 0.3 * Math.sin(t * 24) : 0.2);
   },
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
@@ -379,7 +376,8 @@ export function createActors(sim, root) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
-  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos));
+  const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
+  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
   const cloud = createCloudView(group, sim.cloud.max);
@@ -616,13 +614,13 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    const mesh = meshFor(ship);
+    const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
-      ship, mesh,
+      ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt and has no jets
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
+      jets: isWarship(ship) ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**
@@ -668,7 +666,7 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
-      case 'bossWarning': wantBoss(ev.role); break; // its hull is built while it is on its way
+      case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
@@ -704,14 +702,21 @@ export function createActors(sim, root) {
           }
         }
         const entry = ev.wreck ? ships.get(ev.id) : null;
-        if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
+        if (ev.wreck?.fall) { // a warship: its blasts come as it falls
+          if (entry) warships.fell(ev.id, ev.wreck.fall);
+          break;
+        }
+        if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
+        if (entry?.whole) warships.lost(entry.ship);
+        else if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
         if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
           effects.sparks(ev.pos, false, 'strong');
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        effects.explosion(ev.pos, Math.max(1, ev.size * 0.6));
-        ordnance.shockwave(ev.pos, ev.size * SHOCK_REACH);
+        const size = entry?.whole ? Math.min(ev.size, FITTING_BLAST) : ev.size;
+        effects.explosion(ev.pos, Math.max(1, size * 0.6));
+        ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         break;
       }
       case 'hit': {
@@ -794,7 +799,7 @@ export function createActors(sim, root) {
       }
       case 'bossPhase': { // the boss sheds armour at its phase mark
         const entry = sim.boss ? ships.get(sim.boss.id) : null;
-        if (entry) damage.shed(entry);
+        if (entry && !entry.whole) damage.shed(entry);
         break;
       }
       case 'bossSeal': { // and its hull seals: its seams flare and a white flash runs over it
@@ -805,7 +810,7 @@ export function createActors(sim, root) {
       }
       case 'bossUnseal': { // a guard lost while it was sealed tears into it now
         const entry = ev.torn ? ships.get(ev.id) : null;
-        if (entry) damage.shed(entry);
+        if (entry && !entry.whole) damage.shed(entry);
         break;
       }
       case 'domeHit': domes?.hit(ev); break;
@@ -880,11 +885,12 @@ export function createActors(sim, root) {
           mawOf(ship, _maw);
           mawRings(ship, ringOnMaw);
         }
-        damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
+        if (!entry.whole) damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();
       fins.update(ships.values());
       turrets.update(ships.values(), dt);
+      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil);
 
       const player = sim.player;
       const p = ships.get(player.id);
@@ -963,6 +969,7 @@ export function createActors(sim, root) {
         entry.coming = null;
       }
       buildSlices(BUILD_MS);
+      warships.ready();
     },
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
@@ -992,6 +999,7 @@ export function createActors(sim, root) {
       chains.dispose();
       thrusters.dispose();
       wreckage.dispose();
+      warships.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {

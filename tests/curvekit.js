@@ -20,9 +20,10 @@ import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
+import { bossStats } from '../src/sim/stages.js';
 import { SQUAD } from '../src/sim/squad.js';
 import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, STAGE_FIRE, broodWave } from '../src/sim/brood.js';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BOSS_PHASES, bossForm } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, followOn, primaryShot, taperAt } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
@@ -1011,10 +1012,10 @@ const buildOf = (role, side = null, host = null) => (host ? fusionStats(role, ho
 
 /**
  * How much of the player's damage (of `kind`) a `role` at hull multiplier `tough` soaks, built so (see buildOf), layer
- * by layer, in environment `env` (see platesIn).
+ * by layer, in environment `env` (see platesIn). `own`: the hull a boss's form gives its part (see boss.js BOSS_FORMS).
  */
-const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1) => {
-  const { hull, shield, flesh, class: cls } = buildOf(role, side, host);
+const soak = (role, tough, kind, side = null, host = null, env = null, edge = 1, own = null) => {
+  const { shield, flesh, class: cls, ...build } = buildOf(role, side, host), hull = own ?? build.hull;
   const plated = 1 - (ROLE_STATS[role].plating?.cover ?? 0) * platesIn(env); // a Reaver's plates (see REAVER_PLATES)
   return (tough * (shield / (layerMul(kind, 'shield') * edge) + flesh / layerMul(kind, 'creature') + hull / layerMul(kind, cls))) / plated; // edge: your hits on a shield (the Bloom's, see sides.js)
 };
@@ -1545,15 +1546,15 @@ export function raidCost(s, player, holder, { side = null, fireEvery = CAPITAL_P
  * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool by each boss's weight (BOSS_DRAW) and
  * `looks` looks each: `work`, host and parts, and `pool`, for how long each lasts (see bossSeconds): its `soft` work (its shield and its parts, which never
  * harden, and what a prism's shards have), its `hull` that hardens with the kind's multiplier on it, `mul`, its knee and
- * free share, and the `seals` its hull stops at.
+ * free share, and the `seals` its hull stops at. A boss with forms (see boss.js BOSS_FORMS) is read in the one it flies at `s`.
  */
 export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
   const pool = bossPool(s).map((role) => {
-    const { class: cls, hull, knee, free = FREE } = ROLE_STATS[role], phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
+    const { class: cls, hull, shield, knee, free = FREE, parts: staged = {} } = bossStats(role, s), phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
     const broken = phases.find((p) => p.shatters)?.at ?? 0; // its shards take the rest of its hull, and never harden
     let parts = 0;
-    for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role), look).reduce((n, p) => n + soak(p.role, 1, kind), 0) / looks;
-    const whole = soak(role, 1, kind), hard = ((1 - broken) * hull) / mul;
+    for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role, null, null, 1, bossForm(role, s)?.fit), look).reduce((n, p) => n + soak(p.role, 1, kind, null, null, null, 1, staged[p.role]?.hull), 0) / looks;
+    const whole = shield / layerMul(kind, 'shield') + hull / mul, hard = ((1 - broken) * hull) / mul;
     return { role, work: whole + parts, soft: whole + parts - hard, hull, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };

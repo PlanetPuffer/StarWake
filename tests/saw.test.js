@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ROLE_STATS, targetable } from '../src/sim/ai.js';
+import { guardsNow } from '../src/sim/stages.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
 const SAW = ROLE_STATS.saw;
@@ -65,7 +66,7 @@ test('a saw never breaks and is never a target; a hit on it passes its relay to 
   const { sim, boss, saws } = host();
   const [saw] = saws;
   boss.dmg.shield = 0;
-  for (const p of boss.parts) if (ROLE_STATS[p.role].guard) p.alive = false; // no armour
+  for (const p of guardsNow(boss)) p.alive = false; // no armour
   const before = boss.dmg.hull;
   sim.projectiles.spawn({ pos: saw.flight.position.clone().addScaledVector(saw.mount.up, 15), vel: saw.mount.up.clone().multiplyScalar(-800), damage: 30, owner: 'player', life: 1, radius: 0.6 }); // light enough to land in full (see staying.js)
   steps(sim, 0.1);

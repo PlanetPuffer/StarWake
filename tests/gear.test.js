@@ -18,7 +18,7 @@ function host(act = 'slam') {
   const sim = arena();
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -500), 'dreadnought'));
   const battery = boss.parts.find((p) => p.role === 'broadside');
-  const gear = (drives, side) => sim.addPart(boss, planShip(createRng(3), 'gear'), { kind: 'gear', pos: [side * 12, 0, 0], normal: [side, 0, 0], drives });
+  const gear = (drives, side) => sim.addPart(boss, planShip(createRng(3), 'gear'), { kind: 'gear', pos: [side * 80, 0, 0], normal: [side, 0, 0], drives });
   return { sim, boss, battery, toPart: gear(battery, 1), toAct: gear(act, -1) };
 }
 const steps = (sim, seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) sim.step(DT, controls(sim)); return sim.drainEvents(); };

@@ -465,11 +465,15 @@ export const SKIES = { rose: 5290, blue: 6562, dark: seedFor('belt', 4248) };
 const BROADSIDE = (put) => `${STAGE(SKIES.blue, 1.0)} ${put} warships.hold([230, 40, -60], [0, 0, 0], 20); warships.view({ eye: [250, 60, -110], look: [0, 4, 0], fov: 50 });`;
 /** Page code: from near enough that the ship fills the screen. */
 const NEAR = `warships.view({ eye: [90, 34, -40], look: [10, 6, -10], fov: 60 });`;
-/** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the same view of today's Dreadnought and of nothing. */
+/** Page code: a Dreadnought at its worst, its armour and its bow gone and every wound burning. */
+const BARED = "{ const s = warships.put('dreadnought'); for (const f of [...s.design.fittings, ...s.design.scars]) { if (f.kind === 'slab' || f.kind === 'prow') warships.set(f.name, { gone: 1 }); if (f.wound && f.kind !== 'break') s.hurt(f.name); } s.update(9); }";
+/** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the Dreadnought a run does, whole and at its worst, and the same view of nothing. */
 export const STAGED = {
   nothing: BROADSIDE(''),
   dreadnought: BROADSIDE("warships.boss('dreadnought');"),
   dreadnoughtnear: `${BROADSIDE("warships.boss('dreadnought');")} ${NEAR}`,
+  dreadnoughthurt: BROADSIDE(BARED),
+  dreadnoughthurtnear: `${BROADSIDE(BARED)} ${NEAR}`,
   arsenal: BROADSIDE("warships.put('arsenal');"),
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
   arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),

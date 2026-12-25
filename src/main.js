@@ -403,7 +403,7 @@ function route(ev, cleared, arrivals) {
     case 'bossWarning': audio.inbound(ev.side); break;
     case 'lastStand': audio.stand(ev.side); break;
     case 'bossSeal': audio.bossSeal(heard(ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long
-    case 'beamCharge': case 'railCharge': case 'railLock':
+    case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
     case 'leviathanCharge': case 'snipe':

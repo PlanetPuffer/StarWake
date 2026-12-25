@@ -27,6 +27,7 @@ if (!bosses.length) bosses.push('dreadnought');
 const src = resolve(opts.src ?? join(import.meta.dirname, '../../src'));
 const load = (path) => import(pathToFileURL(join(src, path)));
 const { Vector3 } = await import('three');
+const { inPhase } = await import('../simkit.js');
 const { createSim } = await load('sim/world.js');
 const { BOSS_PHASES, shipGap } = await load('sim/boss.js');
 const { forwardOf, upOf } = await load('sim/flight.js');
@@ -70,7 +71,7 @@ function fly(role, phase, pilot, seed, { noTurrets = false, each = null } = {}) 
   let beam = { mode: null, pass: 0, burned: 0 };
   for (let i = 0; i < SECONDS / DT; i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * BOSS_PHASES[role][phase - 1].at);
-    boss.phase = phase;
+    inPhase(boss, phase);
     sim.step(DT, PILOTS[pilot](sim, boss));
     const batteries = new Set(boss.parts.filter((p) => p.role === 'broadside').map((p) => p.id));
     for (const ev of sim.drainEvents()) {

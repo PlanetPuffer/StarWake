@@ -302,7 +302,7 @@ test('a hurt ship smokes and burns as it is drawn; a cloaked one shows nothing',
 test("a boss's phase mark tears panels off its hull", () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'dreadnought');
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'carrier');
   boss.arrival = 0; // here now: a boss still jumping in sheds nothing
   frame(actors, DT);
   boss.dmg.hull = 0.3 * boss.dmg.hullMax;
@@ -313,18 +313,18 @@ test("a boss's phase mark tears panels off its hull", () => {
   actors.dispose();
 });
 
-test("a boss's seams heat as it hardens, flare white as it seals and cool after; its parts' never do", () => {
+for (const role of ['carrier', 'dreadnought']) test(`a ${role}'s seams heat as it hardens, flare white as it seals and cool after; its parts' never do`, () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'dreadnought');
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), role);
   boss.arrival = 0;
   let t = 0;
   const step = () => { for (const e of sim.enemies) e.stun = 100; sim.step(DT, controls(sim)); return frame(actors, ++t * DT); };
   frame(actors, t);
   const glowOf = (ship) => {
     let hull = null;
-    actors.meshOf(ship).traverse((m) => { if (m.material?.userData.brace) hull = m.material; });
-    return hull.userData.brace.value;
+    actors.meshOf(ship).traverse((m) => { hull ??= m.material?.userData.brace ?? m.material?.userData.u?.uBrace ?? null; }); // a kit hull's, or a warship's
+    return hull.value;
   };
   const s = boss.dmg.staying;
   assert.equal(glowOf(boss).r, 0);
@@ -334,6 +334,7 @@ test("a boss's seams heat as it hardens, flare white as it seals and cool after;
   s.heat = 0;
   sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new THREE.Vector3(0, 0, 60)), vel: new THREE.Vector3(0, 0, -900), damage: 1e9, owner: 'player', life: 1, radius: 1, pierce: 4 });
   boss.dmg.shield = 0;
+  boss.dmg.hull = 0.7 * boss.dmg.hullMax;
   let sealed = false;
   while (t < 60 && !sealed) sealed = step().some((e) => e.type === 'bossSeal');
   assert.ok(sealed, 'it never sealed');
@@ -341,7 +342,7 @@ test("a boss's seams heat as it hardens, flare white as it seals and cool after;
   assert.ok(flare > glowOf(boss).r, 'white');
   for (let k = 0; k < 90; k++) step();
   assert.ok(glowOf(boss).b > 0 && glowOf(boss).b < flare / 2, 'the flare dies down to a steady glow');
-  for (const p of boss.parts) if (p.alive) assert.equal(glowOf(p).b, 0, p.role);
+  if (role === 'carrier') for (const p of boss.parts) if (p.alive) assert.equal(glowOf(p).b, 0, p.role);
   s.heat = 0;
   for (let k = 0; k < 20 / DT; k++) step();
   assert.equal(s.seal, 0);

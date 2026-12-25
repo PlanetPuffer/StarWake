@@ -39,7 +39,7 @@ test("a ship's cut is its own: the same from the same draws, spread along its le
 
 /** `sim` with one `role` spawned `ahead` of the player, here now (its jump in over). */
 function oneAhead(sim, role, ahead = 300) {
-  const [e] = role === 'dreadnought' ? [sim.spawnBoss(new Vector3(0, 0, -ahead), role)] : sim.spawnGroup(role, new Vector3(0, 0, -ahead), 1);
+  const [e] = role === 'carrier' ? [sim.spawnBoss(new Vector3(0, 0, -ahead), role)] : sim.spawnGroup(role, new Vector3(0, 0, -ahead), 1);
   e.arrival = 0;
   for (const p of e.parts ?? []) p.arrival = 0;
   return e;
@@ -71,9 +71,9 @@ test('a missile frigate leaves two hulks in the obstacle grid; a dart none', () 
   assert.equal(darts.wreckHulks.length, 0);
 });
 
-test("a boss leaves three hulks, its parts none; a ground target's wreck leaves none", () => {
+test("a boss (but a Dreadnought, whose pieces tests/dreadnought.test.js has) leaves three hulks, its parts none; a ground target's wreck leaves none", () => {
   const sim = arena();
-  oneAhead(sim, 'dreadnought', 600);
+  oneAhead(sim, 'carrier', 600);
   killAll(sim);
   assert.equal(sim.wreckHulks.length, 3);
   const ground = inRun('rocky', 6);
