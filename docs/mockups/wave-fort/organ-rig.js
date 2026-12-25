@@ -1,14 +1,14 @@
 // The Organ stood together from its parts and moved: horns shudder, berths shut, satellites fly to their stations, the
 // guns follow a mark, the keel opens and its guards ride the rails out.
 import * as THREE from 'three';
-import { HORNS, BERTHS, MOUNTS, JETS, NOZZLE, SEAT, LEAF, SAT, SATGUN, BAY, STATIONS, UNIT, GUARD, hornAt, berthAt, mountAt, mouths, rack, kindAt } from './organ-layout.js';
+import { SHAPES, HORNS, BERTHS, MOUNTS, JETS, NOZZLE, SEAT, LEAF, SAT, SATGUN, BAY, STATIONS, UNIT, GUARD, hornAt, berthAt, mountAt, mouths, rack, kindAt } from './organ-layout.js';
 import { leafTurn, SAT_JETS } from './organ-parts.js';
 import { createThrusters } from '../../../src/render/thrusters.js';
 import { PIVOT } from './parts.js';
 import { RING, ANVIL_JETS } from './guards.js';
 
 /** A stream is this much of a thruster flame's width, and this much of its brightness: hard, thin and pale. */
-const SLIM = 0.26, PALE = 0.85;
+const SLIM = 0.34, PALE = 0.75;
 /**
  * The game's manoeuvring thrusters drawn as streams, under \`parent\`, at most \`max\` in one draw: the same mesh, each
  * flame drawn narrower and paler (the game's own would take a slenderness for this).
@@ -31,13 +31,50 @@ function streams(parent, max) {
   };
 }
 const levels = (list, level) => list.map(() => level);
-/** Every bank's jets, one stream a nozzle: a nozzle's is about thirteen of the fort's units long. */
-const BANK_JETS = JETS.map((j) => mouths(j).map((at) => ({ at, dir: j.n, size: NOZZLE.half * 4.6 })));
+/** Every bank's jets, one stream a nozzle: a nozzle's is about eighteen of the fort's units long. */
+const BANK_JETS = JETS.map((j) => mouths(j).map((at) => ({ at, dir: j.n, size: NOZZLE.half * 6.2 })));
 const scaled = (list, by) => list.map((j) => ({ ...j, at: j.at.map((x) => x * by), size: j.size * by }));
 const SAT_STREAMS = SAT_JETS.map((j) => ({ ...j, size: j.size * 2.4 })), ANVIL_STREAMS = ANVIL_JETS.map((j) => ({ ...j, size: j.size * 2 }));
 const STILL = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
 /** The three great bells astern, as they burn under way: the game's thruster flame at their size. */
 const DRIVE = [[1.5, 3.2, 46, 4.2], [8.2, 2.4, 43.5, 2.4], [-5.2, 2.4, 43.5, 2.4]].map(([x, y, z, r]) => ({ at: [x, y, z], dir: [0, 0, 1], size: r * 1.7 }));
+// A mouth filling with sound: a pale skin across it that swells out, shudders and draws rings in to its middle.
+const FILL_VERT = `uniform float charge; uniform float time; uniform float swell; varying float vIn;
+void main() {
+  vIn = uv.x;
+  float shake = charge * sin(time * 90.0 + uv.y * 31.0 + uv.x * 9.0);
+  vec3 p = position;
+  p.xy *= 1.0 + 0.025 * shake;
+  p.z -= swell * charge * (1.0 - uv.x * uv.x) + 0.3 * shake * (1.0 - uv.x);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const FILL_FRAG = `uniform float charge; uniform float time; varying float vIn;
+void main() {
+  float rings = pow(0.5 + 0.5 * cos((vIn * 3.0 + time * 5.0) * 6.28318), 4.0);
+  gl_FragColor = vec4(0.74, 0.86, 0.90, charge * (0.2 + 0.3 * rings));
+}`;
+/** A skin across a mouth of outline \`ring\` ([x, y]) at its frame's z, swelling \`swell\` out toward -z: \`set(charge, time)\`. */
+function filling(parent, ring, z, swell) {
+  const RINGS = 6, EACH = 3, round = ring.length * EACH, pos = [], uv = [], index = [];
+  for (let i = 0; i <= RINGS; i++) for (let j = 0; j <= round; j++) {
+    const s = Math.floor(j / EACH) % ring.length, f = (j % EACH) / EACH, [a, b] = [ring[s], ring[(s + 1) % ring.length]], k = i / RINGS;
+    pos.push((a[0] + (b[0] - a[0]) * f) * k, (a[1] + (b[1] - a[1]) * f) * k, z);
+    uv.push(k, j / round);
+  }
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j < round; j++) { const a = i * (round + 1) + j, b = a + round + 1; index.push(a, b, b + 1, a, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  const uniforms = { charge: { value: 0 }, time: { value: 0 }, swell: { value: swell } };
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: FILL_VERT, fragmentShader: FILL_FRAG, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  return { set(charge, time) { uniforms.charge.value = charge; uniforms.time.value = time; mesh.visible = charge > 0.01; } };
+}
+/** A satellite's sounding board, its tips, in the fort's units (see board.js). */
+const BOARD = [[0, 3.1], [2.75, 0.2], [0, -2.5], [-2.75, 0.2]].map(([x, y]) => [x * SAT, y * SAT]);
+
 /** How hard a burst lit \`since\` seconds ago still fires: at once, held a moment, gone inside a second. */
 export const burst = (since) => (since < 0 ? 0 : since < 0.22 ? 1 : Math.max(0, 1 - (since - 0.22) / 0.55));
 
@@ -121,8 +158,8 @@ export function anvilJets(g, level = 1) {
 /**
  * The fort stood on the stage, turned `yaw`. `.pose(state)`: `out[i]` 0 berthed to 1 at its station; `shut[i]` a berth's
  * doors; `bay` its doors; `rails` run down; `drop` how far the front five have ridden; `fly` how far they have gone on
- * from the rails; `glow[i]` a horn lit, `shake[i]` its shudder, `jets[i]` a bank's level, `satJets[i]` a satellite's, `drive`
- * the main engines', all at time `t`.
+ * from the rails; \`glow[i]\` how full a horn's mouth is of sound, \`shake[i]\` its shudder, \`jets[i]\` a bank's level,
+ * \`satJets[i]\` a satellite's, \`satGlow[i]\` how full its board is, \`drive\` the main engines', all at time \`t\`.
  */
 export function organFort({ yaw = 0 } = {}) {
   const world = studio.put('turret ring', { keep: true }).holder, turn = world.quaternion.clone();
@@ -138,18 +175,11 @@ export function organFort({ yaw = 0 } = {}) {
   const horns = HORNS.map((h, i) => {
     const g = framed(root, hornAt(h));
     part(`organ horn ${i}`, g);
-    // The light that wells up in its throat: two pale sheets, one behind the other.
-    const lamps = [0.5, 0.82].map((u) => {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(1, 6), new THREE.MeshBasicMaterial({ color: 0xbfeee0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-      const s = lerp(0.8, 0.4, u);
-      m.scale.set((s * h.w) / 2, (s * h.h) / 2, 1);
-      m.position.z = h.deep * u;
-      g.add(m);
-      return m;
-    });
+    // Sound fills its whole mouth before it throws.
+    const fill = filling(g, SHAPES[h.shape].map(([x, y]) => [(x * 0.95 * h.w) / 2, (y * 0.95 * h.h) / 2]), 0.2, 0.22 * Math.min(h.w, h.h));
     const t = Math.min(h.w, h.h), cone = part('organ driver', g, [0, 0, h.deep - 1.2]);
     cone.scale.setScalar(t / 10);
-    return { g, at: v(h.at), lamps, cone, rest: h.deep - 1.2, throw: t * 0.13 };
+    return { g, at: v(h.at), fill, cone, rest: h.deep - 1.2, throw: t * 0.13 };
   });
 
   const berths = BERTHS.map((b, i) => {
@@ -160,10 +190,10 @@ export function organFort({ yaw = 0 } = {}) {
     const seat = v(SEAT).applyMatrix4(g.matrix), station = v(STATIONS[i]);
     const sat = new THREE.Group();
     root.add(sat);
-    const docked = part('sat docked', sat), flying = part('sat flying', sat);
+    const docked = part('sat docked', sat), flying = part('sat flying', sat), fill = filling(sat, BOARD, -1.1 * SAT, 1.6 * SAT);
     const gun = turret(sat, new THREE.Matrix4().compose(v(SATGUN.p).multiplyScalar(SAT).addScaledVector(Y, -1.9 * SATGUN.s * SAT + 1.9 * SATGUN.s * SAT), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1).multiplyScalar(SATGUN.s * SAT)), root, { lift: 0.3 });
     const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion);
-    return { g, leaves, sat, docked, flying, seat, station, ahead, gun, turn: g.quaternion.clone() };
+    return { g, leaves, sat, docked, flying, fill, seat, station, ahead, gun, turn: g.quaternion.clone() };
   });
   const guns = MOUNTS.map((m, i) => turret(root, mountAt(m), root, { yaw: ((i % 3) - 1) * 0.5, lift: 0.2 + (i % 4) * 0.12 }));
 
@@ -180,13 +210,13 @@ export function organFort({ yaw = 0 } = {}) {
 
   const self = {
     root, guns, berths, horns, leaving: leaving.map((q) => q.g),
-    pose({ out = [], shut = [], bay = 0, rails: run = 0, drop = 0, fly = 0, glow = [], shake = [], jets = [], satJets = [], drive = 0, t = 0 } = {}) {
+    pose({ out = [], shut = [], bay = 0, rails: run = 0, drop = 0, fly = 0, glow = [], shake = [], jets = [], satJets = [], satGlow = [], drive = 0, t = 0 } = {}) {
       horns.forEach((h, i) => {
         const s = shake[i] ?? 0;
         h.g.position.copy(h.at).add(new THREE.Vector3(Math.sin(t * 71 + i), Math.cos(t * 87 + i * 2), Math.sin(t * 53 + i)).multiplyScalar(0.22 * s));
         // The driver pumps as the horn sounds.
         h.cone.position.z = h.rest - s * h.throw * Math.abs(Math.sin(t * 19 + i));
-        h.lamps.forEach((m, n) => { m.material.opacity = (glow[i] ?? 0) * (n ? 0.55 : 0.3); m.visible = m.material.opacity > 0.01; });
+        h.fill.set(glow[i] ?? 0, t);
       });
       berths.forEach((b, i) => {
         const a = out[i] ?? 0, k = ease(a);
@@ -197,6 +227,7 @@ export function organFort({ yaw = 0 } = {}) {
         b.docked.visible = a < 0.25;
         b.flying.visible = a >= 0.25;
         for (const l of b.leaves) l.g.rotation.y = leafTurn(l.s, ease(shut[i] ?? 0));
+        b.fill.set(satGlow[i] ?? 0, t);
       });
       for (const d of doors) d.g.rotation.z = d.s * ease(bay) * 2.45;
       rails.forEach((r) => { r.position.y = lerp(BAY.roof - 0.8, BAY.sill + 0.5, ease(run)); r.scale.y = lerp(0.04, 1, ease(run)); });

@@ -1,5 +1,5 @@
-// The Organ's pictures: the fort (organ3.jpg), its Anvil (anvil-1..3.jpg) and its sound (organ-attacks-*).
-//   node docs/mockups/wave-fort/organ-pictures.mjs <out dir> [organ3|anvil|organ-attacks ...]
+// The Organ's pictures: the fort (organ3.jpg), its Anvil (anvil-1..3.jpg) and its blast (organ-blast.jpg).
+//   node docs/mockups/wave-fort/organ-pictures.mjs <out dir> [organ3|anvil|organ-blast ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStudio } from '../../../scripts/studio/open.mjs';
@@ -63,25 +63,18 @@ try {
     ]);
   }
 
-  // The great horn's mouth; blasts leave it at where you are heading.
-  const horns = `const mouth = [14, 3, -100], f = o.fort(); const lit = () => f.pose({ glow: [1, 0.35, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3], shake: [1], t: 0.08 });`;
-  if (wanted('organ-attacks')) {
-    const view = `w.camera([10, 2, -640], [4, -20, -200], 44);`;
-    await sheet('organ-attacks', 'The sound', ['No lanes, no quiet spots: get out of its way.'], [
-      [['The horns shudder and throw a blast ahead of you', 1.6, `${horns} lit(); const you = [-4, -24, -540]; o.ship(you, Math.PI); ${view} return { marks: [['your ship', you, -90, 30]], sound: [o.flight(mouth, you, 0.45)] };`]],
-      [['Turn away: it passes where you were heading', 1.6, `${horns} lit(); const you = [-48, -24, -532]; o.ship(you, Math.PI + 0.9); ${view} return { marks: [['your ship', you, -90, 30]], sound: [o.flight(mouth, [-4, -24, -540], 0.95)] };`]],
-      [['Satellites throw smaller ones from the sides', 1.6, `const f = o.fort(); f.pose({ out: [1, 1, 1, 1, 1, 1], shut: [1, 1, 1, 1, 1, 1] }); const you = [0, -60, -430]; o.ship(you, Math.PI); w.camera([24, 60, -620], [-6, -30, -230], 50); const sat = (i) => { const p = f.berths[i].sat.position; return [p.x * w.UNIT, p.y * w.UNIT, p.z * w.UNIT]; }; return { marks: [['your ship', you, -90, 30]], sound: [o.flight(sat(0), you, 0.55, 0.7), o.flight(sat(5), you, 0.62, 0.7)] };`]],
+  // The blast: filling, leaving, then from the side, from your seat and from a satellite.
+  if (wanted('organ-blast')) {
+    // The fort side on, its great horn toward the picture's left, throwing that way.
+    const side = (flown, charge) => `const f = o.fort({ yaw: -Math.PI / 2 }); f.pose({ glow: [${charge}], shake: [${charge}], t: 0.31 }); const mouth = [95, 3, 14], to = [1100, 3, 14];`;
+    const near = `w.camera([190, 40, -440], [170, -5, 0], 40);`;
+    const seat = (flown) => `const f = o.fort(); f.pose({ glow: [0], t: 0.3 }); const mouth = [14, 3, -95], you = [0, -20, -520]; o.ship(you, Math.PI); o.seat(you, Math.PI); return { hud: [['+', 0.5, 0.47, '#bfe6ff']], sound: [o.flight(mouth, you, ${flown} / Math.hypot(14, 23, 425))] };`;
+    const sat = `const f = o.fort(); f.pose({ out: [1, 1, 1, 1, 1, 1], shut: [1, 1, 1, 1, 1, 1], t: 0.3 }); const p = f.berths[0].sat.position, from = [p.x * w.UNIT, p.y * w.UNIT, p.z * w.UNIT - 12], to = [from[0] + 260, from[1] - 40, from[2] - 420]; w.camera([from[0] - 150, from[1] + 50, from[2] - 130], [from[0] + 30, from[1] - 10, from[2] - 68], 58); return { sound: [o.flight(from, to, 190 / Math.hypot(260, 40, 420), 0.7)] };`;
+    await sheet('organ-blast', 'The blast, with its weight', ['Only the front hurts: radius 8 + 0.04 a unit flown.'], [
+      [['1 s before: the mouth fills', 1.25, `${side(0, 1)} ${near}`], ['Leaving: squeezed into the front', 1.25, `${side(35, 0)} ${near} return { sound: [o.flight(mouth, to, 32 / 1005)] };`]],
+      [['From the side: the front, its ripples, its column', 2, `${side(330, 0)} w.camera([260, 90, -700], [200, -20, 0], 40); return { sound: [o.flight(mouth, to, 330 / 1005)] };`]],
+      [['From your seat: on its way', 1.25, seat(300)], ['Thrown by a satellite', 1.25, sat]],
     ]);
   }
 
-  // From your seat, 600 off: the warning, the blast on its way, and it going by. `sheet` numbers it 3, after the two above.
-  if (wanted('organ-attacks')) {
-    const from = [0, -20, -700];
-    const seat = (x, turn, body) => `${horns} const you = [${x}, -20, -700], aim = ${JSON.stringify(from)}; o.ship(you, Math.PI + ${turn}); o.seat(you, Math.PI + ${turn}); ${body}`;
-    await sheet('organ-attacks-3', 'From your seat, 600 off', ['150 a second. 40 across at 300 off, 64 at 600.', 'No boost needed: turn, or change speed.'], [
-      [['1. Warning: the horns shudder (1 second)', 1.76, seat(0, 0, `lit(); return { hud: [['+', 0.5, 0.47, '#bfe6ff'], ['SOUND: MOVE', 0.5, 0.93, '#ffb36b']] };`)]],
-      [['2. It comes at you: 4 seconds, turn now', 1.76, seat(-16, 0.32, `lit(); return { hud: [['+', 0.5, 0.47, '#bfe6ff'], ['SOUND: MOVE', 0.5, 0.93, '#ffb36b']], sound: [o.flight(mouth, aim, 0.78)] };`)]],
-      [['3. It goes by beside you', 1.76, seat(-50, 0.3, `return { hud: [['+', 0.5, 0.47, '#bfe6ff']], sound: [o.flight(mouth, aim, 0.94)] };`)]],
-    ]);
-  }
 } finally { await studio.close(); }

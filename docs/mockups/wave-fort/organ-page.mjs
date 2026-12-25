@@ -22,8 +22,8 @@ export const PAGE = `(() => {
     },
     fort(opts) { const f = w.organFort(opts); own(f.root); return f; },
     guard(kind, p, yaw, pitch = 0, side = '', roll = 0) { const g = w.guard(kind, scene, side); own(g.body); at(g.body, p, yaw, pitch, roll); g.body.scale.setScalar(w.GUARD[kind]); return g; },
-    /** A blast thrown from \`from\` at \`to\`, \`u\` of the way there: where it is, its way, and its size there (\`size\` of the horns'). */
-    flight(from, to, u, size = 1) { const dir = to.map((x, i) => x - from[i]); return { at: from.map((x, i) => x + dir[i] * u), dir, r: size * w.radiusAt(Math.hypot(...dir) * u), phase: u * 7 }; },
+    /** A blast thrown from \`from\` at \`to\`, \`u\` of the way there, \`size\` of the horns': its mouth the great horn's, or a satellite's board. */
+    flight(from, to, u, size = 1) { const way = to.map((x, i) => x - from[i]), far = Math.hypot(...way); return { from, dir: way.map((x) => x / far), flown: far * u, size, mouth: size < 1 ? 22 : 52 }; },
     /** The camera in your seat, as the game's chase camera sits: behind and above your ship at \`p\`, its heading turned \`yaw\`. */
     seat(p, yaw) {
       const way = [Math.sin(yaw), 0, Math.cos(yaw)].map((x) => -x);
