@@ -75,8 +75,8 @@ else if (mode === 'gather' && a) {
   process.exitCode = code;
 } else if (mode === 'times' && a) {
   const run = timesOf([a, b, ...more].filter(Boolean).map(results));
-  const known = files(), all = { ...times(), ...run }, kept = known.flatMap((f) => [f, ...pieces([f], all)]).filter((f, i, l) => f in all && l.indexOf(f) === i);
-  writeFileSync(TIMES, `${JSON.stringify(Object.fromEntries(kept.map((f) => [f, all[f]])), null, 0).replace(/,"/g, ',\n"')}\n`);
+  const known = files(), all = { ...times(), ...run };
+  writeFileSync(TIMES, `${JSON.stringify(Object.fromEntries(known.filter((f) => f in all).map((f) => [f, all[f]]))).replace(/,"/g, ',\n"')}\n`);
   console.log(`${Object.keys(run).length} times read, ${known.length} test files in ${pieces(known, all).length} pieces`);
 } else {
   console.error('usage: node scripts/ci-suite.mjs shard <i> <n> | gather <dir> | times <dir>...');

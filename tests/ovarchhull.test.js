@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OVARCH, REACH, ovarchPlan } from '../src/gen/warships/ovarch.js';
 import { WHEN } from '../src/gen/warships/fittings.js';
 import { SEAT } from '../src/sim/boss.js';
-import { SAC_TELL } from '../src/sim/ai.js';
+import { SAC_TELL } from '../src/sim/ovarchfight.js';
 import { BURST } from '../src/sim/ovarch.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
@@ -81,7 +81,7 @@ test('nothing of it is drawn past its size, and its maw is at the gun', () => {
 
 test('its doors part before a birth, its sacs stand out green before a burst, and a dead gland stops beating', () => {
   const fittings = Object.fromEntries(OVARCH.fittings.map((f) => [f.name, { open: 0, heat: 0 }]));
-  const host = { role: 'ovarch', phase: 1, ai: { brood: SAC_TELL + 1, burst: BURST.tell + 1, lob: 9, stream: 0, spray: Infinity } };
+  const host = { role: 'ovarch', phase: 1, ai: { brood: SAC_TELL + 1, burst: BURST.tell + 1, next: 9, pick: null, volley: null } };
   const rows = parts.map((p, i) => ({ part: { role: p.role, alive: true }, state: fittings[OVARCH.fittings[i].name] }));
   const pose = (t) => poseOvarch(fittings, rows, host, t);
   pose(0);
@@ -98,7 +98,7 @@ test('its doors part before a birth, its sacs stand out green before a burst, an
   pose(9);
   assert.ok(fittings.bays.open > 0.9 && fittings.bays.heat > 0.6);
   assert.equal(fittings['gland-1'].heat, 0);
-  host.ai.lob = 0;
+  host.ai.volley = {};
   pose(9.1);
   assert.ok(fittings.maw.heat > 0.55);
 });

@@ -344,6 +344,16 @@ export const SCENES = {
     boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
     sw.advance(0.15);
   }`,
+  ovarchacid: `${BOSS('ovarch', 290)} { // its acid at its fullest: three curtains on their way, their rings and the first one's clouds
+    const boss = sw.sim.boss;
+    sw.sim.invincible = true;
+    boss.phase = 3;
+    for (let i = 0; i < 3; i++) {
+      Object.assign(boss.ai, { brood: 9, burst: Infinity, volley: null, pick: 'curtain', next: 0 });
+      boss.stun = 0;
+      sw.advance(0.55);
+    }
+  }`,
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
