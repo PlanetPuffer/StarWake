@@ -4,6 +4,7 @@ import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
+import { CREATURES, NESTLINGS } from '../../src/gen/shipkit/bloomground.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
@@ -60,6 +61,12 @@ const MEANT = {
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
   'turret medium compact': turns(0.32, 0.91, { ring: false, dips: true }), 'turret medium hegemony': turns(0.32, 0.91, { ring: false, dips: true }),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
+  'creature spitter': [
+    { kind: 'cuts', part: 'moving part 1 (hinge 0, 3, 0)', into: 'the hull', why: 'its breech settles into the collar of its neck as it cranes up' },
+    { kind: 'cuts', part: 'moving part 1 (hinge 0, 3, 0)', into: 'moving part 0 (hinge 0, 0, 0)', why: 'its breech is cradled in its yoke' },
+    ...[4, 5].map((n) => ({ kind: 'cuts', part: `moving part ${n} (hinge 0, 3, -0.86)`, into: 'moving part 0 (hinge 0, 0, 0)', why: 'its lower jaws gape past the yoke under them' })),
+  ],
+  'creature tallhive': [{ kind: 'carried', part: 'moving part 1 (hinge 0, 0, 0)', why: 'the bulge of what it sends climbs inside its throat' }],
   arsenal: ['hatch-1', 'hatch-2', 'reload'].map((part) => ({ kind: 'loose', part, why: 'a missile rising out of its cell as it is launched' })),
   'defence popup': [
     { kind: 'carried', part: 'moving part 2 (hinge 0, 0.35, 0)', why: 'its column goes down out of sight under its lids' },
@@ -91,6 +98,8 @@ const ALL = [
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
   ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0 })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
+  ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
+  ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];

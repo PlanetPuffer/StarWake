@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 
 export const TAU = Math.PI * 2;
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const mean = (list) => [0, 1, 2].map((i) => list.reduce((s, p) => s + p[i], 0) / list.length);
+export const mean = (list) => [0, 1, 2].map((i) => list.reduce((s, p) => s + p[i], 0) / list.length);
 
 const GRAIN = 3; // how big the panels drawn on its armour are
 
@@ -27,9 +27,11 @@ export function faces(k, list, paint) {
 /**
  * A convex solid through `rings` of points (as many in each). `paint(band, side)` names a side's colour, `ends` its two
  * flat ends' (null: open, for what is never seen), `bore` the bands that are a hole's wall and face into it (an end next
- * to one is its floor). `face(band, side)` gives a side back, wound to face out.
+ * to one is its floor). `face(band, side)` gives a side back, wound to face out. `turned`: not convex but turned on a
+ * lathe, its rings (going round as ngon's do) a profile from its foot up, over its lips and back down into any bore,
+ * which is faced from inside it.
  */
-export function solid(k, rings, { paint = 'body', ends = [null, 'body'], bore = [] } = {}) {
+export function solid(k, rings, { paint = 'body', ends = [null, 'body'], bore = [], turned = false } = {}) {
   const n = rings[0].length, all = mean(rings.flat()), by = {}, kept = [], name = typeof paint === 'function' ? paint : () => paint;
   // Turned to face out from `mid`; turned over, a side still runs the same way from ring to ring.
   const out = (q, mid = all) => { const m = mean(q), c = q.length > 3 ? cross(sub(q[2], q[0]), sub(q[3], q[1])) : cross(sub(q[1], q[0]), sub(q[2], q[0])), v = sub(m, mid), d = c[0] * v[0] + c[1] * v[1] + c[2] * v[2]; return d >= 0 ? q : q.length > 3 ? [q[1], q[0], q[3], q[2]] : [q[0], q[2], q[1]]; };
@@ -38,11 +40,11 @@ export function solid(k, rings, { paint = 'body', ends = [null, 'body'], bore = 
   for (let i = 0; i < rings.length - 1; i++) {
     kept.push([]);
     const mid = midOf(i), level = Math.hypot(...sub(mean(rings[i]), mean(rings[i + 1]))) < 1e-6; // two rings in one plane: a flat lip
-    for (let j = 0; j < n; j++) { const q = [rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]]; kept[i].push(bore.includes(i) ? out(q, mid).toReversed() : out(q, level ? all : mid)); add(kept[i][j], name(i, j)); }
+    for (let j = 0; j < n; j++) { const q = [rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]]; kept[i].push(turned ? [q[0], q[3], q[2], q[1]] : bore.includes(i) ? out(q, mid).toReversed() : out(q, level ? all : mid)); add(kept[i][j], name(i, j)); }
   }
   [rings[0], rings.at(-1)].forEach((r, e) => {
     const band = e * (rings.length - 2), floor = bore.includes(band);
-    if (ends[e]) for (let j = 1; j < n - 1; j += 2) { const q = j + 2 < n ? [r[0], r[j], r[j + 1], r[j + 2]] : [r[0], r[j], r[j + 1]]; add(floor ? out(q, midOf(band)).toReversed() : out(q), ends[e]); }
+    if (ends[e]) for (let j = 1; j < n - 1; j += 2) { const q = j + 2 < n ? [r[0], r[j], r[j + 1], r[j + 2]] : [r[0], r[j], r[j + 1]]; add(turned ? (e ? q.toReversed() : q) : floor ? out(q, midOf(band)).toReversed() : out(q), ends[e]); }
   });
   for (const [p, list] of Object.entries(by)) faces(k, list, p);
   return { face: (i, j) => kept[i][j], rings };

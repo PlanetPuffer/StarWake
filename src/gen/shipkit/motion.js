@@ -30,11 +30,11 @@ const _v = new Vector3(), _p = new Vector3();
 /** The moving `parts` of a ship as its shaders read them, stood by `set(state)`. */
 export function createMoves(parts) {
   const fill = (make) => Array.from({ length: PARTS }, (_, k) => make(parts[k]));
-  const uAt = fill((p) => new Vector4(...(p?.at ?? [0, 0, 0]), p?.on ?? -1)), uTurn = fill(() => new Quaternion()), uSlide = fill(() => new Vector4());
+  const uAt = fill((p) => new Vector4(...(p?.at ?? [0, 0, 0]), p?.on ?? -1)), uTurn = fill(() => new Quaternion()), uSlide = fill(() => new Vector4()), uSize = fill(() => new Vector3(1, 1, 1));
   const uStock = Array.from({ length: MAX_SECONDARY_SLOTS }, () => 99); // the rounds each slot's rack holds
   const other = {}; // the state as a mirrored part sees it: left for right
   return {
-    uniforms: { uAt: { value: uAt }, uTurn: { value: uTurn }, uSlide: { value: uSlide }, uStock: { value: uStock } },
+    uniforms: { uAt: { value: uAt }, uTurn: { value: uTurn }, uSlide: { value: uSlide }, uSize: { value: uSize }, uStock: { value: uStock } },
     /** The rack of slot `slot` holds `count` rounds. */
     stock(slot, count) { uStock[slot] = count; },
     /** The part named `name` comes off the ship (`gone`), or is back on it. */
@@ -50,7 +50,7 @@ export function createMoves(parts) {
       for (let k = part, i = 0; i < DEEP && k >= 0; i++, k = uAt[k].w) {
         const wide = 1 + uSlide[k].w * Math.max(0, p.z - uAt[k].z);
         _p.copy(uAt[k]);
-        p.sub(_p);
+        p.sub(_p).multiply(uSize[k]);
         p.x *= wide;
         p.y *= wide;
         p.add(uSlide[k]).applyQuaternion(uTurn[k]).add(_p);
@@ -63,11 +63,12 @@ export function createMoves(parts) {
       other.roll = -state.roll;
       for (let k = 0; k < parts.length; k++) {
         const p = parts[k];
-        const { turn, slide, flare = 0 } = p.pose(p.mirror ? other : state), m = p.mirror ? -1 : 1;
+        const { turn, slide, size, flare = 0 } = p.pose(p.mirror ? other : state), m = p.mirror ? -1 : 1;
         // A turn vector; its mirror image turns the other way about Y and Z.
         _v.set(turn?.[0] ?? 0, m * (turn?.[1] ?? 0), m * (turn?.[2] ?? 0));
         const angle = _v.length();
         uTurn[k].setFromAxisAngle(_v.divideScalar(angle || 1), angle);
+        uSize[k].set(size?.[0] ?? 1, size?.[1] ?? 1, size?.[2] ?? 1);
         uSlide[k].set(slide ? m * slide[0] : 0, slide ? slide[1] : 0, slide ? slide[2] : 0, flare);
       }
     },
