@@ -8,7 +8,8 @@ const square = (r) => [[-r, -r], [r, -r], [r, r], [-r, r]];
 
 // ---------- the pop-up gun ----------
 
-const LIP = 3.1;   // its pit's lip, this far out
+const LIP = 3.1;   // its pit's lip, this far out to its flat sides, which its lids fill
+const CORNER = LIP / Math.cos(TAU / 16);
 const HINGE = 4.15; // its barrel turns this high up its column
 const SUNK = 10.4;  // its column goes this far down
 const SWING = 1.95; // its lids stand this far open (radians)
@@ -17,9 +18,9 @@ const SWING = 1.95; // its lids stand this far open (radians)
 export const popStance = (up) => ({ lid: eased(up / 0.4), rise: eased((up - 0.25) / 0.45), lay: eased((up - 0.68) / 0.32) });
 
 function popRing(k) {
-  stack(k, [[-1.4, ngon(8, 4.5)], [0.34, ngon(8, 4.2)], [0.62, ngon(8, 3.75)], [0.62, ngon(8, LIP)], [0.06, ngon(8, LIP - 0.05)]], { paint: (b, j) => (b === 3 ? 'dark' : b === 1 && j % 2 ? 'accent' : 'flesh'), ends: [null, 'soot'], bore: [3] });
+  stack(k, [[-1.4, ngon(8, 4.5)], [0.34, ngon(8, 4.2)], [0.62, ngon(8, 3.9)], [0.62, ngon(8, CORNER)], [0.06, ngon(8, CORNER - 0.05)]], { paint: (b, j) => (b === 3 ? 'dark' : b === 1 && j % 2 ? 'accent' : 'flesh'), ends: [null, 'soot'], bore: [3] });
   for (let i = 0; i < 4; i++) stand(k, [0, 0, 0], [0, (-i / 4) * TAU, 0], () => { block(k, [0.7, 0.34, 0.5], [0, 0.5, -3.95], { paint: 'dark', top: [0.8, 0.7] }); lamp(k, [0.36, 0.12, 0.1], [0, 0.62, -4.18]); });
-  stand(k, [0, 0, 0], [0, 135 * DEG, 0], () => { block(k, [1.5, 0.9, 1.2], [0, -0.1, -4.7], { paint: 'flesh', top: [0.86, 0.8], cut: 0.1 }); door(k, [0, -0.1, -5.28], 0.8); });
+  stand(k, [0, 0, 0], [0, 135 * DEG, 0], () => { block(k, [1.5, 0.9, 1.2], [0, -0.1, -4.35], { paint: 'flesh', top: [0.86, 0.8], cut: 0.1 }); door(k, [0, -0.1, -4.93], 0.8); });
 }
 /** Half its lid, hinged at x = 0, its teeth toward the other: thick, plated above, ribbed below, a strip of light along the seam. */
 function popLid(k) {
