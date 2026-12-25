@@ -761,6 +761,56 @@ test('a hit on any ship is drawn, a capital’s turrets and a shoal’s needlefi
   }
 });
 
+test('your fire into a Storm Fort from outside makes its bubble ripple; nobody else\'s does', () => {
+  const sim = arena({}, {}, 3), scene = new THREE.Group(), actors = createActors(sim, scene), boss = sim.spawnBoss(new THREE.Vector3(0, 0, -500), 'stormfort');
+  boss.arrival = 0;
+  sim.invincible = true;
+  const ripples = () => scene.getObjectByName('stormbubble').material.uniforms.uRipple.value.filter((r) => r.w >= 0).length;
+  const shot = (owner) => {
+    const top = boss.flight.position.clone().add(new THREE.Vector3(0, 100, 1));
+    sim.projectiles.spawn({ pos: top, vel: new THREE.Vector3(0, -600, 0), damage: 5, owner, life: 0.2, radius: 0.6 });
+    for (let i = 0; i < 8; i++) { step(sim, actors); frame(actors, sim.time); }
+  };
+  shot('wing');
+  assert.equal(ripples(), 0);
+  shot('player');
+  assert.equal(ripples(), 1);
+});
+
+test('your hit that kills a boss, whichever it is, is drawn though the boss is gone by then, and so are the frames after it', async () => {
+  const { BOSS_NAMES, messageFor } = await import('../src/ui/messages.js'), { bossBar } = await import('../src/ui/hud.js');
+  for (const role of Object.keys(BOSS_NAMES)) {
+    const sim = arena({}, {}, 3), actors = createActors(sim, new THREE.Group()), boss = sim.spawnBoss(new THREE.Vector3(0, 0, -500), role);
+    boss.arrival = 0;
+    sim.invincible = true;
+    let late = 0;
+    const frames = (n) => {
+      for (let i = 0; i < n; i++) {
+        step(sim, actors);
+        for (const ev of frame(actors, sim.time)) { // drained and drawn, then said, as the game's loop does
+          messageFor(ev, sim);
+          if (ev.type === 'hit' && ev.targetId === boss.id && ev.by === 'player' && sim.boss === null) late++;
+        }
+        bossBar(sim);
+      }
+    };
+    frames(20); // met, and drawn whole
+    assert.equal(sim.boss, boss);
+    for (const p of [...boss.parts]) p.alive = false;
+    Object.assign(boss.dmg, { shield: 0, hull: 0.01 });
+    boss.dmg.staying.marks = [];
+    for (const way of [[0, 0, 1], [0, 1, 0], [1, 0, 0], [0, -1, 0], [0, 0, -1], [-1, 0, 0]]) { // from close by, whichever side of it is open
+      if (!sim.boss) break;
+      const out = new THREE.Vector3(...way);
+      sim.projectiles.spawn({ pos: boss.flight.position.clone().addScaledVector(out, boss.radius + 10), vel: out.multiplyScalar(-900), damage: 1e6, owner: 'player', life: 0.5, radius: 2 });
+      frames(30);
+    }
+    assert.equal(sim.boss, null, `the ${role} stood`);
+    assert.ok(late > 0, `the ${role}'s last hit was not yours`);
+    frames(200); // its fall, its last light and its wreck
+  }
+});
+
 test('a jump trap is drawn, its joints on a machine that is no planned ship, from the fall in to its gate and past it', async () => {
   const { trapRun, trapSim } = await import('./snarekit.js');
   for (const side of ['compact', 'hegemony']) {
