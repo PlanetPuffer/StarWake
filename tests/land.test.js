@@ -16,8 +16,15 @@ set -e
 git=(git -c user.name=t -c user.email=t@t)
 case "$1 $2" in
   "auth token") echo token ;;
-  "pr view") if [[ "$*" == *"--json title"* ]]; then echo "Title $3"; else cat "$FAKE/pr$3"; fi ;;
+  "pr view")
+    case "$*" in
+      *"--json title"*) echo "Title $3" ;;
+      *"--json isDraft"*) echo false ;;
+      *"--json mergeable"*) cut -f2-4 "$FAKE/pr$3" ;;
+      *) cat "$FAKE/pr$3" ;;
+    esac ;;
   "pr merge")
+    [ "$3" != "$FAKE_MERGE_FAILS" ] || exit 1
     work="$FAKE/squash$3"; git clone -q "$FAKE/origin.git" "$work"; cd "$work"
     "\${git[@]}" merge -q --squash "origin/b$3"; "\${git[@]}" commit -qm "$8"; git push -q origin main
     sed -i.bak 's/^OPEN/MERGED/' "$FAKE/pr$3" ;;
@@ -76,23 +83,36 @@ test('land tests the PRs together, then merges each under its own title', { skip
   s.tidy();
 });
 
-test('land says so when main moved while they were tested', { skip }, (t) => {
-  const s = setup(t, TWO), r = s.run({ FAKE_DURING: 'cd "$FAKE/main" && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && echo z > z && git add z && git -c user.name=t -c user.email=t@t commit -qm moved && git push -q origin main' });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /main moved since/);
-  assert.equal(s.log()[0], 'Title 2 (#2)');
+test('land says what went in when GitHub fails between two merges', { skip }, (t) => {
+  const s = setup(t, TWO), r = s.run({ FAKE_MERGE_FAILS: '2' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /PR #2 did not merge[^]*merged before it: #1\. Main now holds what was not tested alone/);
+  assert.deepEqual(s.log(), ['Title 1 (#1)', 'first']);
+  s.tidy();
 });
 
-for (const [what, files, env, message] of [
+test('land leaves alone a branch of its name that it did not make', { skip }, (t) => {
+  const s = setup(t, TWO);
+  s.git(s.main, 'push', '-q', 'origin', 'main:land-1-2');
+  const r = s.run();
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /land-1-2 is being landed already/);
+  assert.match(s.git(s.main, 'ls-remote', '--heads', 'origin', 'land-1-2'), /land-1-2/);
+});
+
+const MOVE_MAIN = 'git clone -q "$FAKE/origin.git" "$FAKE/other" && cd "$FAKE/other" && echo z > z && git add z && git -c user.name=t -c user.email=t@t commit -qm moved && git push -q origin main';
+for (const [what, files, env, message, log = ['first']] of [
   ['two that do not fit together', [['a.txt', 'one\n'], ['a.txt', 'two\n']], {}, /PR #2 does not fit onto main with those before it: a\.txt/],
   ['the suite failed', TWO, { FAKE_SUITE: '1' }, /the suite failed on land-1-2/],
+  ['one could not be merged after the other', TWO, { FAKE_DURING: 'echo loose > "$FAKE/tree2/loose"' }, /tree2 is not clean[^]*PR #2 cannot be merged: nothing was/],
+  ['main moved meanwhile', TWO, { FAKE_DURING: MOVE_MAIN }, /main moved since they were tested/, ['moved', 'first']],
   ['one has a new commit since', TWO, { FAKE_DURING: 'sed -i.bak "s/[0-9a-f]\\{40\\}/$(printf "0%.0s" {1..40})/" "$FAKE/pr2"' }, /PR #2 has a new commit since it was tested/],
 ]) {
   test(`land merges nothing: ${what}`, { skip }, (t) => {
     const s = setup(t, files), r = s.run(env);
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, message);
-    assert.deepEqual(s.log(), ['first']);
+    assert.deepEqual(s.log(), log);
     s.tidy();
   });
 }

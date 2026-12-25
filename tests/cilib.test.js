@@ -51,9 +51,17 @@ test("a long file's parts between them run each of its tests once", (t) => {
   assert.deepEqual(ran, [[0, 3, 6], [1, 4], [2, 5]]);
 });
 
-test('every file long enough to be run in parts can be: it takes `{ test }`, itself or through its kit', () => {
-  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'));
-  for (const f of where(readdirSync(join(root, 'tests'))).remote.filter((f) => pieces([f], times).length > 1)) assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), /import test[ ,]/, f);
+test('every file long enough to be run in parts can be: it and the kits it imports take `{ test }`', () => {
+  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), long = where(readdirSync(join(root, 'tests'))).remote.filter((f) => pieces([f], times).length > 1);
+  assert.ok(long.length > 0);
+  const read = new Set(), todo = long.map((f) => join(root, f));
+  while (todo.length) {
+    const file = todo.pop(), text = readFileSync(file, 'utf8');
+    if (read.has(file)) continue;
+    read.add(file);
+    assert.doesNotMatch(text, /^import (test[ ,]|.*\b(it|describe|suite)\b.*'node:test')/m, file);
+    for (const [, kit] of text.matchAll(/from '(\.\/[^']+)'/g)) todo.push(join(root, 'tests', kit));
+  }
 });
 
 test('a file no shard ran fails the whole, by name', () => {
@@ -89,7 +97,7 @@ test('the run that answers for a head: one still going, else the newest with a r
   assert.equal(suiteRun([run(1, 'success'), run(2, null)], 's').id, 2);
   assert.equal(suiteRun([run(3, 'success', { head_sha: 't' }), run(4, 'success', { path: '.github/workflows/measure.yml' })], 's'), null);
   assert.equal(suiteLine(run(1, 'failure')), 'failure u1');
-  assert.equal(suiteLine(null), 'no run for this head');
+  assert.match(suiteLine(null), /^no run for this head: /);
 });
 
 test('a run whose results have expired counts for nothing; a PR that changes its own checks is told apart', () => {

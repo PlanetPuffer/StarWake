@@ -142,11 +142,11 @@ export function suiteRun(runs, sha) {
 /** Whether a run's `artifacts` still hold results (they expire after a few days). */
 export const hasResults = (artifacts) => artifacts.some((a) => !a.expired);
 
-/** Of a PR's changed `paths`, those that decide what its own GitHub run checks: a green run means less when it has any. */
+/** Of a PR's changed `paths`, those that decide what a GitHub run of it checks: a green run means less when it has any. */
 export const ownCheckFiles = (paths) => paths.filter((p) => /^(\.github\/|scripts\/(ci-|test-|land)|package(-lock)?\.json$)/.test(p));
 
 /** One line on a head's suite run (from `suiteRun`). */
 export function suiteLine(run) {
-  if (!run) return 'no run for this head';
+  if (!run) return 'no run for this head: it is tested as it lands (scripts/land.sh)';
   return `${run.status === 'completed' ? run.conclusion : run.status} ${run.html_url}`;
 }
