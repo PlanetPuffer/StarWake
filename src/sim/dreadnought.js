@@ -3,7 +3,9 @@
 // a side to them that still has armour. Each side's great guns fire together, rolling from bow to stern: WARN of warning,
 // a lamp on each gun as its barrels swing after the player, each laid where they would be as its own shells reach them,
 // did they fly on as they are; at LOCK before the first shot the barrels stop; then each gun fires GAP after the one
-// before. So a turn made as the barrels stop is a turn out of every shell's way. Its racks throw missiles in its second
+// before. So a turn made as the barrels stop is a turn out of every shell's way. The last shell of the whole broadside
+// (the last gun's that can still fire it) is a flak shell, which bursts beside what it passes: a real turn clears it too,
+// a slight or a late one does not. Its racks throw missiles in its second
 // stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 // What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Quaternion, Vector3 } from 'three';
@@ -19,6 +21,9 @@ export const LOCK = 0.5;  // …their barrels still for the last this long of it
 export const GAP = 0.3;   // …each gun this long after the one before it, bow to stern…
 export const SHELLS = 3;  // …this many shells each
 export const SHELL_GAP = 0.12; // …this long apart
+// The broadside's last shell, a flak shell: what of the ringfort's and the carrier's it does its harm with, its blast and
+// fuse smaller, so that a real turn made as the barrels stop clears it from as near as one gun alone can be fought.
+export const BROADSIDE_FLAK = Object.freeze({ damage: 11, blast: 16, fuse: 6 });
 const FIRST = 2;       // the first warning comes this long after it arrives
 const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this after they are back
 const LAST = 2.5;      // a broadside is over this long after its first shot, whatever held a gun up
@@ -30,8 +35,21 @@ const NEAR = 330;      // farther off than this, and in reach, it turns its side
 
 const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
 
-/** One side's guns: seconds until they warn again (`rest`), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
-const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
+/** One side's guns: seconds until they warn again (`rest`), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
+const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
+
+/**
+ * Whether the shell great gun `part` fires at `time` is its side's flak shell, and then the seconds that shell flies to
+ * where it was laid (else 0); asked once a shell, as it is fired. It is the last shell of the last gun of the side that
+ * can still fire one: standing, not stunned, and with the player in its arc.
+ */
+export function takeFlak(part, time) {
+  const b = broadsideOf(part), { order, host, offset } = part.mount;
+  if (b.flak === b.from || time - b.from - GAP * order < (SHELLS - 1.5) * SHELL_GAP) return 0; // not yet the third shell
+  if (host.parts.some((p) => p.role === 'broadside' && p.alive && !(p.stun > 0) && p.mount.order > order && p.mount.offset.x * offset.x > 0 && bears(p, b.pos))) return 0;
+  b.flak = b.from;
+  return part.ai.flies;
+}
 
 /** Its state for its broadsides, its right side's (+X) and its left's. */
 export const createBroadsides = () => ({ right: createBroadside(), left: createBroadside() });
@@ -97,6 +115,7 @@ export function greatGun(ship, sim, dt, { FIRE, HOLD, boltSpeed, curveAhead, tra
     curveAhead(b.pos, b.vel, b.bend, time + wait + flies - b.at, _aim);
     flies = _aim.distanceTo(muzzle) / speed;
   }
+  ship.ai.flies = flies;
   _aim.addScaledVector(host.flight.velocity, -flies - wait).sub(muzzle).normalize(); // a shell keeps the ship's own way, and so will the gun until it fires
   const off = turnPivot(ship, 0, _aim, dt);
   return b.locked && into >= 0 && into < SHELLS * SHELL_GAP && off < ON_AIM ? FIRE : HOLD;
