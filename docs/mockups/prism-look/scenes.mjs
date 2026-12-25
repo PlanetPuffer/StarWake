@@ -18,10 +18,10 @@ const empty = (p, bearing) => p.evaluate(({ seed, bearing }) => {
 const jpeg = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 const snap = (p, v) => p.evaluate((v) => ironmaws.snap(v), v);
 
-/** A still of `names`. */
-const still = (name, { names = ALL, bearing = 1.0, eye, look, fov, w = 1200, h = 800 }) => async (p, save) => {
+/** A still of `names` (turned about `middle`, units aft of the drawing's middle). */
+const still = (name, { names = ALL, bearing = 1.0, eye, look, fov, w = 1200, h = 800, yaw = 0, middle = 0 }) => async (p, save) => {
   await empty(p, bearing);
-  await p.evaluate((names) => prisms.only(names), names);
+  await p.evaluate(({ names, yaw, middle }) => prisms.only(names, yaw, middle), { names, yaw, middle });
   save(name, await snap(p, { eye, look, fov, w, h }));
 };
 const FRONT = { eye: [250, 170, -360], look: [0, -5, -30], fov: 32 };
@@ -32,10 +32,10 @@ const VIEWS = {
   top: { bearing: 1.2, eye: [1, 640, -30], look: [0, 0, -30], fov: 33 },
   ahead: { bearing: 0.55, eye: [0, 40, -520], look: [0, 0, 0], fov: 23 },
 };
-/** One ship alone, from its outer side and from the other. */
-const alone = (name, out) => ({
-  [`${name}-outer`]: still(`${name}-outer`, { names: [name], eye: [out * 230, 240, -290], look: [0, 0, 0], fov: 30 }),
-  [`${name}-inner`]: still(`${name}-inner`, { names: [name], bearing: -2.1, eye: [-out * 270, 150, -270], look: [0, 0, 0], fov: 30 }),
+const alone = (name, middle) => ({
+  [`${name}-front`]: still(`${name}-front`, { names: [name], middle, eye: [220, 160, -300], look: [0, 0, 0], fov: 29 }),
+  [`${name}-ahead`]: still(`${name}-ahead`, { names: [name], middle, bearing: 0.55, eye: [0, 50, -470], look: [0, 0, 0], fov: 23 }),
+  [`${name}-back`]: still(`${name}-back`, { names: [name], middle, bearing: -2.1, eye: [-200, 170, 300], look: [0, 0, 0], fov: 29 }),
 });
 
 const opening = async (p, save) => {
@@ -59,7 +59,7 @@ const SEAT = { eye: [290, 240, -620], look: [0, -15, -80], fov: 33, w: 1280, h: 
 const fight = async (p, save, out) => {
   await empty(p, 1.0);
   await p.evaluate(() => ironmaws.you([0, -40, -430], [0, 0, 0], 4));
-  const dir = mkdtempSync(join(tmpdir(), 'prism-')), FPS = 24, stills = [1.2, 2.1, 4.2, 5.9, 7.0, 9.9, 10.7, 11.25];
+  const dir = mkdtempSync(join(tmpdir(), 'prism-')), FPS = 24, stills = [1.0, 2.1, 4.2, 5.4, 7.0, 9.9, 10.7, 11.25];
   for (let f = 0; f < 13.8 * FPS; f++) {
     const url = await p.evaluate(({ t, v }) => { prisms.play(t); return ironmaws.snap(v); }, { t: f / FPS, v: SEAT });
     writeFileSync(join(dir, `${String(f).padStart(4, '0')}.jpg`), jpeg(url));
@@ -73,6 +73,6 @@ const fight = async (p, save, out) => {
 
 export const SCENES = {
   ...Object.fromEntries(Object.entries(VIEWS).map(([key, v]) => [key, still(key, v)])),
-  ...alone('lancer', 1), ...alone('guard', 1), ...alone('splinter', -1),
+  ...alone('lancer', -3), ...alone('guard', -3), ...alone('splinter', 6),
   opening, sizes, fight,
 };
