@@ -1480,7 +1480,7 @@ const DEFENCE_ROW = `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   for (const e of sim.enemies) if (e.alive) e.alive = false;
   window.__row = {};
-  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish']].forEach(([name, role, design], i) => {
+  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'tenfold']].forEach(([name, role, design], i) => {
     for (let look = 1; look < 60; look++) {
       const e = sim.spawnGround(role, (i % 5) * 60 - 120, Math.floor(i / 5) * 70, look * 977, { objective: false });
       if (e.plan.design === design) { window.__row[name] = e; return; }
@@ -5585,9 +5585,9 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you and a beam tower charging (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and the wall of a flak battery (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
-      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish'];
+      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible, ...SURFACE(process.env.BIOME ?? 'rocky'), CALM, { settle: 1 }, { call: DEFENCE_ROW },
@@ -5596,6 +5596,8 @@ export const SCENARIOS = {
         ...series('follow', 'flak', [[-120, 40, -90], [-50, 70, -140], [40, 90, -130], [120, 60, -60], [130, 40, 50]].map((off) => ({ off, seconds: 0.9 }))),
         ...['tank', 'silo', 'mast', 'wall', 'bunker'].flatMap((kind) => [{ call: AT_BUILDING(kind, 1) }, { shot: `${kind}-close` }, { call: AT_BUILDING(kind, 4.5) }, { shot: `${kind}-far` }]),
         ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
+        ...series('rise', 'popup', [0.6, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5].map((seconds) => ({ seconds }))),
+        ...series('wall', 'flakbattery', [0.1, 1.8, 0.4, 0.4, 0.4, 0.4, 0.6, 1].map((seconds, i) => ({ seconds, warn: i === 0 }))),
       ];
     },
   },

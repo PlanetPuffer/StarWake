@@ -7,7 +7,7 @@
 // place of sites.
 import { createRng } from '../core/rng.js';
 import { CITY_FROM } from './scene.js';
-import { GUARD_FROM } from './sites.js';
+import { GUARD_FROM, standIn } from './sites.js';
 
 export const DOME_RADIUS = [150, 250]; // a dome's radius over its district's centre
 export const MAX_DISTRICTS = 5;
@@ -112,6 +112,7 @@ export function planDistricts(terrain, seed, { sector, start, count = districtCo
     const guard = roles.length ? { role: r.pick(roles), x: gx + Math.cos(a) * GENERATOR_GUARD, z: gz + Math.sin(a) * GENERATOR_GUARD } : null;
     out.push({ x, z, dome, pad: pad(x, z, TARGET_PAD), stand, target, guards, generator: { x: gx, z: gz, pad: pad(gx, gz, GENERATOR_PAD), guard }, relays: [] });
   }
+  out.forEach((d, i) => standIn([...d.guards, ...(d.generator.guard ? [d.generator.guard] : [])], sector, 'city', createRng(seed).fork(`stand-ins ${i}`)));
   placeRelays(out, createRng(seed).fork('district relays'), sector, pad);
   return out;
 }

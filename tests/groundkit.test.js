@@ -15,7 +15,7 @@ const { buildShipMesh } = await import('../src/render/ships.js');
 /** A plan of each defence's and each convoy vehicle's model, by its id. */
 const PLANS = (() => {
   const found = {};
-  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler']) {
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery']) {
     for (let seed = 1; seed < 40; seed++) {
       const plan = planShip(createRng(seed), role);
       found[groundOf(plan)] ??= plan;
@@ -23,7 +23,11 @@ const PLANS = (() => {
   }
   return found;
 })();
-const build = (id) => buildShipMesh(PLANS[id], { ...DEFENCE_PAINTS.compact }, { ground: true });
+const build = (id) => {
+  const mesh = buildShipMesh(PLANS[id], { ...DEFENCE_PAINTS.compact }, { ground: true });
+  if (id === 'popup') mesh.userData.setAct(1); // out of the ground, as it aims and fires
+  return mesh;
+};
 const hull = (mesh) => { let found = null; mesh.traverse((o) => { if (o.isMesh) found = o; }); return found; };
 /** Its vertices as they stand now, in the world's units. */
 function stood(mesh) {

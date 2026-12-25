@@ -8,7 +8,7 @@ import { BLOOM_FROM, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
-import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STRUCTURES } from '../gen/sites.js';
+import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STAND_INS, STRUCTURES } from '../gen/sites.js';
 import { CONVOY_FROM } from '../gen/convoys.js';
 import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, SIDE_FLARES, WARD_FACTOR } from './ai.js';
 import { BOSS_PHASES } from './boss.js';
@@ -178,6 +178,14 @@ const ENTRIES = {
   beamtower: {
     name: 'Beam tower', description: 'A tall tower that tracks you with a thin aiming line, then fires a heavy beam along it.',
     tip: 'Put the ground, a rock or a building between you, or cross its line as the beam fires.',
+  },
+  popup: {
+    name: 'Pop-up gun', description: 'Sunk under armoured lids that turn most of your fire. It rises to shoot one heavy shell, stands a moment, then sinks.',
+    tip: 'Hit it while it is up. Turn when its barrel stops following you.',
+  },
+  flakbattery: {
+    name: 'Flak battery', description: 'Ten barrels that throw a wall of bursts across your path. Rings show where, with a gap to one side of dead ahead.',
+    tip: 'Turn a little into the gap, or go over or under the rings. They do not move once they show.',
   },
   mortar: {
     name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site, and fly after you once you come near.',
@@ -387,7 +395,7 @@ const CONVOY_PLACES = {
 
 /**
  * Where a ground role or structure stands: as a surface's target (targetKinds; where creatures live, if only there),
- * on guard at the sites (GUARD_FROM), and in the sites' layouts; a biome's own creature (GROUND_CREATURES) where the role
+ * on guard at the sites (GUARD_FROM, STAND_INS), and in the sites' layouts; a biome's own creature (GROUND_CREATURES) where the role
  * it stands for would, on that biome.
  */
 function groundPlaces(id) {
@@ -404,6 +412,8 @@ function groundPlaces(id) {
     list.push({ from: target[0], text: anywhere ? 'Planet surfaces, as a target' : 'Planet surfaces where creatures live, as a target' });
   }
   if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Ground sites and nests, standing guard' });
+  const other = STAND_INS[id];
+  if (other) list.push({ from: Math.max(PLANET_FROM, other.from), text: `Ground sites, in place of a ${ENTRIES[other.for].name.toLowerCase()}` });
   if (id === 'generator') list.push({ from: PLANET_FROM, text: 'Shield networks, as their relays' });
   if (id === 'flak') list.push({ from: Math.max(PLANET_FROM, CONVOY_FROM), text: 'Convoys on planet surfaces, riding the last vehicle' });
   const convoy = CONVOY_PLACES[id];

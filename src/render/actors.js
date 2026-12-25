@@ -59,6 +59,7 @@ const SEAL_FLARE = 2;   // …this many times over their sealed glow at first
 const SEAL_REACH = 0.5; // …under a flash of light sized for a ship this share of its radius
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
 const MARKED_FLAK = new Set(['carrier', 'broadside']); // whose flak shells burst inside a ring drawn for them (see ordnance.js)
+const WALL_SMOKE = 5; // a flak battery's bursts each leave a puff this big, that hangs a moment
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
 const MAW_GAPE = 0.6; // an ovarch's lower jaw drops this far (radians) as it gapes
@@ -297,6 +298,14 @@ const LOOKS = {
   beamtower(ship, mesh) {
     const { mode, charge } = ship.ai;
     mesh.userData.setGlow(mode === 'fire' ? 1 : mode === 'aim' ? 0.25 + 0.75 * charge : 0.1); // its lens gathers as it aims
+  },
+  popup(ship, mesh) {
+    mesh.userData.setAct(ship.ai.up); // its lids, its column and its barrel
+    mesh.userData.setGlow(ship.ai.charge);
+  },
+  flakbattery(ship, mesh) {
+    mesh.userData.setAct(ship.ai.cool); // its breeches open and its barrels glow till it is cold
+    mesh.userData.setGlow(ship.ai.charge); // its mouths light pair by pair
   },
   pointdef(ship, mesh) {
     const { track, timer } = ship.ai;
@@ -769,6 +778,12 @@ export function createActors(sim, root) {
       case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
       case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
+      case 'flakWall': {
+        const gun = sim.enemies.find((e) => e.id === ev.id), wall = gun?.ai.laid;
+        const off = () => !wall.fired && (!gun.alive || gun.id !== ev.id || gun.ai.laid !== wall); // it died, or lost its shot, before it fired
+        if (wall) for (const mark of wall.marks) ordnance.wallMark(mark, ev.radius, ev.life, off);
+        break;
+      }
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
@@ -780,7 +795,10 @@ export function createActors(sim, root) {
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
-        else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
+        else if (ev.wall) { // (its gun may have been destroyed since it fired)
+          ordnance.markedBurst(ev.pos, ev.radius, true);
+          effects.smoke(ev.pos, WALL_SMOKE);
+        } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
         else ordnance.burst(ev.pos, ev.radius);
         break;
       case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
