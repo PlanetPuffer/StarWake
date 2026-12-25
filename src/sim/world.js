@@ -158,6 +158,7 @@ import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
+import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
@@ -180,7 +181,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
@@ -242,7 +243,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
-  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350,
+  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
@@ -897,6 +898,7 @@ export function createSim({
       climbOut: { until: -Infinity, dir: new Vector3() }, // its way out of the ground, held till then (see ai.js pullUp)
       wardedBy: null, // the id of the warder (a shield drone, an Aegis) sheltering this enemy, if one is…
       wardTakes: 1,   // …and the share of the damage it takes (see ward)
+      hurtAt: -Infinity, // the sim time it was last hurt (a repair rig waits for that to be a while ago: see groundcrew.js)
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss, an Aegis, a Reaver)
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       idle: false, // a capital's part that neither thinks, flies nor fires (see capitalraid.js IDLE_PARTS): the step's ship loops pass it over
@@ -5230,6 +5232,7 @@ export function createSim({
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
     const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1);
+    ship.hurtAt = sim.time;
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -8160,6 +8163,8 @@ export function createSim({
     popShot: firePopup,
     wallWarn: (ship) => emit({ type: 'flakWall', id: ship.id, pos: ship.flight.position.clone(), radius: FLAK_WALL.blast, life: FLAK_WALL.light + FLAK_WALL.fly, ...forMate(ship, 'wall') }),
     wall: fireWall,
+    rocket: fireRocket,
+    weld: (ship) => emit({ type: 'weld', id: ship.id, pos: _v.set(0, 0, -1).applyQuaternion(ship.flight.quaternion).multiplyScalar(ship.radius).addScaledVector(ship.up, ship.radius * 0.3).add(ship.flight.position).clone() }),
     tend: tendMine,
     hullFlak: fireHullFlak,
     sideFlares: throwSideFlares,
@@ -10656,6 +10661,17 @@ export function createSim({
     if (sendFlak(ship, gunPoint(ship, 0, new Vector3()), barrel(ship, 0, new Vector3()), st, (POPUP.reach * 1.2) / POPUP.speed, fireOf(ship))) ship.pivots[0].fired = sim.time;
   }
 
+  /** A rocket carrier fires the next of its rockets: straight down its tube, hunting nobody (see groundcrew.js). */
+  function fireRocket(ship) {
+    const pos = new Vector3(), way = rocketOf(ship, pos, new Vector3());
+    ship.pivots[0].fired = sim.time;
+    if (!sim.ordnance.spawn({
+      kind: 'missile', pos, vel: way.multiplyScalar(ROCKETS.speed), damage: ROCKETS.damage * damageScale(ship), life: (ROCKETS.reach * 1.2) / ROCKETS.speed,
+      turnRate: 0, speed: ROCKETS.speed, target: null, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship),
+    })) return;
+    emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: false, owner: 'enemy', friendly: false, quiet: ship.ai.sent % 3 !== 1 });
+  }
+
   /** A flak battery fires its wall (see groundguns.js): a shell to each of its marks, there FLAK_WALL.fly later whatever its distance, heard as one shot. */
   function fireWall(ship) {
     const { marks } = ship.ai.laid, damage = FLAK_WALL.damage * damageScale(ship);
@@ -11214,6 +11230,7 @@ export function createSim({
     });
     stepFreighters(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
+    for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
     stepDecoy(dt);
     if (sim.boss?.trail) follow(sim.boss.trail, sim.boss.flight.position);
     stepCloud(dt);

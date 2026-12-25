@@ -84,16 +84,20 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 |---|---|---|
 | Hull | 140 | a battery's 130, on tracks |
 | Reach | 650 | between the battery's 600 and the mortar's 700 |
-| Cycle | drives to another stand of its own 1.5 to 3 s; stands and fans its three racks 1.1 s; fires for 1 s; packs up 1 s; about 7 s in all | the battery's 5.5 to 6.5 s, slower for its bigger salvo |
-| Rockets | twelve, unguided, four a rack, 150 a second, 9 damage each within 5 | a battery's salvo is 54 damage homing; this is twice that and does not follow |
-| The fan | the middle rack at where you will be, the others 16 degrees either side | clean lanes between the three trails |
-| Warning | it stops, lifts and fans its racks, whose mouths light one after another | nobody misses it: 1.1 s, a battery's 1 s |
+| Cycle | drives to another stand of its own and rests, 2.5 to 4 s in all; stands and fans its three pods 1.1 s; fires for 1 s; packs up 1 s; about 7 s in all | the battery's 5.5 to 6.5 s, slower for its bigger salvo |
+| Rockets | twelve, unguided, four a pod, one after another, 190 a second, 14 damage each on a hit | by measurement: see below. A lane of four lands 56, what a battery's homing salvo does; these do not follow |
+| The fan | the middle pod at where you will be, the others 23 degrees either side | the drawing's angle; clean lanes between the three trails |
+| Warning | it stops, lifts its spine and fans its pods, the rockets brightening in their mouths | nobody misses it: 1.1 s, a battery's 1 s |
 
-- **Its own threat:** missiles follow you and can be dodged late; these fly straight in three lanes of four. Hold still in
-  a lane and you take the rack; move out of it early and none reach you. A hard turn may carry you into the next lane.
-- It drives between stands within 60 of its spot, on ground its site keeps clear, and never fires on the move.
+- **Its own threat:** missiles follow you and can be dodged late; these fly straight in three lanes of four. Hold your
+  course in a lane and you take the pod; turn out of it as they fire and none reach you; turn before, and it turns after you. A hard turn may carry you into the next lane.
+  The spine keeps turning after you as it fires, so the lanes sweep; each rocket goes straight once it has left.
+- It drives between stands within 60 of its spot, over dry ground no steeper than 32 degrees, clear of all that stands there, and never fires on
+  the move. With no clear way to one it stays where it is.
+- It aims no lower than 6 degrees up: hugging the ground, you are under its lanes.
 - Rockets can be shot down, and point defence of yours stops them, as any missile.
-- **Counter:** hit it while it stands with its racks out, or catch it driving.
+- **Counter:** hit it while it stands with its pods out, or catch it driving. Stunned, or with you cloaked or out of its
+  reach, it packs up with the rockets it has left.
 
 ## Repair rig (`repairrig`)
 
@@ -102,11 +106,14 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 | Hull | 130 | above the radar's 100: it moves and it is worth finding |
 | Repairs | 5 in all, a cell on its back going dark for each | the owner's |
 | A repair | 20 % of a structure's hull a second, 5 s for a full one; never its shield | the owner's |
-| Whom | the most hurt target or guard of its own site within 150, not hit for 4 s, under 90 % of its hull | what you are shooting stays hurt; what you left is mended |
+| Whom | the most hurt target or guard within 200, under 90 % of its hull. It goes at once, and starts once nothing has hit it for 3 s | what you are shooting stays hurt; what you left is mended. At 150 nearly 1 rig in 3 had nothing it could reach, at 200 1 in 6 (1 in 4 since it keeps off cracks and steep banks) |
 | Pace | drives at 22 a second, one job at a time | a target 60 off is reached in 3 s, so you see it go |
 
-- **Never the only way:** keep shooting anything and it dies as it did; the rig stops while its patient is being hit.
-  Spent, it does nothing more. It has no gun.
+- **Never the only way:** keep shooting anything and it dies as it did; one hit on its patient ends a repair, and the
+  charge in it is gone. Two rigs never mend one thing. Spent, it does nothing more. It has no gun.
+- A charge goes in as the torches light, and is spent whatever comes of it: five at most, then its arms fall and its
+  lights go out. It mends no other rig, no rocket carrier (which will not stand still) and nothing up on a roof.
+- None on an ocean world: its isles are too steep to drive off, and it would do nothing.
 - **Warning:** its torches light on what it mends, whose bracket shows its hull rising.
 - **Counter:** shoot it first, finish what you start, or make it waste its five.
 
@@ -183,3 +190,42 @@ It was worse at first (+7 % and +11 %, and 20 s longer): the pop-up gun's rest w
 ten shells. A battery waits while another's wall hangs near you.
 
 **Not checked:** flown by a person.
+
+### Build 2: the rocket carrier and the repair rig
+
+As above, in `src/sim/groundcrew.js` and `src/gen/shipkit/groundcrew.js`. A site has room for one of them at most.
+
+**Sites before and after.** 960 flights, as for build 1 (sectors 6, 7, 9 and 12), each set against the same flight with
+missile batteries and radars in their places. The aim, written before measuring and measured on surfaces not used to
+choose a number, was within 5 % on both:
+
+| Pilot | Damage a flight | Time to clear |
+|---|---|---|
+| Heeds no warning | -30 of 638, give or take 9 (-5 %) | +3 s, give or take 3 |
+| Heeds every warning | **-47 of 672, give or take 11 (-7 %)** | +3 s, give or take 4 |
+
+The second pilot's damage misses the aim, a little on the easy side. It turns out of the carrier's lanes; no scripted
+pilot dodges the homing missiles of the battery it stands in for. As many flights clear their sites (559 of 960 against 564).
+At first it was easier (-6 % and -13 %): the rockets went from 150 a second and 9 damage to 190 and 14, so that one lane
+lands what a battery's salvo does. More would down whoever is caught in one.
+
+**The rig left alive.** 240 flights by pilots who never shoot at it and go for another target at every pass, with a rig for
+every radar against none: 3 s longer to clear, give or take 2 (1 %), and 104 cleared against 105.
+The scripted pilots finish what they start, so a rig begins about one repair in five flights, and one in a flight or
+two for pilots who do not. It is a small threat by the owner's own rule: only what is hurt and not destroyed.
+
+**Frame cost** (`gpuframe.mjs`, High / Low, ms): four carriers in a volley and four rigs 5.6 / 1.4, as with batteries and
+radars there; a site 6.2 / 1.7 before and after; rocky ground 5.7 / 1.3 before and after.
+
+**Against the drawings.** The carrier's spine turns on an axle a little higher, with taller cheeks and a pin through them,
+so that its pods clear the hull as it turns; the rig's six fingers open a little less far, and its spent arms fall less.
+They are drawn with their own parts: the shelf's track pod and folding arm are the convoys', and look unlike these.
+
+**Not as first written.** Rockets burst on a hit, not within 5. The noses brighten together, not one after another. The rig
+goes to its patient at once and waits there, or it would come too late to mend anything; it looks within 200, not 150.
+None on ocean worlds. Both keep off cracks and steep banks: neither leaned past about 32 degrees at 160 sites on rocky,
+ice, desert and lava ground. The price: 28 rigs of 100 there found no way to anything hurt near them, and 7 carriers of 49
+fought a minute from their first place.
+
+**Not checked:** flown by a person. The radar's calls for help are not in the measurement, which clears fliers away: a site
+whose radar is a rig calls none.
