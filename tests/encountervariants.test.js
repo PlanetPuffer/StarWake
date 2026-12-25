@@ -101,7 +101,7 @@ test("a boss's variants are every combination of its designs, once each, a step 
     const scanned = Array.from({ length: 512 }, (_, look) => bossDesigns(id, look));
     const slots = scanned[0].map((_, k) => new Set(scanned.map((d) => d[k])));
     // (The Ironmaw's hull and the launchers let into it are one drawing; the rest it carries comes in two each.)
-    if (!['dreadnought', 'arsenal', 'stormfort', 'ghost', 'maelstrom', 'ovarch', 'prism'].includes(id)) assert.ok(slots.every((s, k) => s.size >= 2 || (id === 'ironmaw' && (k === 0 || k === 4))), `${id}: a kind with one design (${slots.map((s) => s.size)})`);
+    if (!['carrier', 'dreadnought', 'arsenal', 'stormfort', 'ghost', 'maelstrom', 'ovarch', 'prism'].includes(id)) assert.ok(slots.every((s, k) => s.size >= 2 || (id === 'ironmaw' && (k === 0 || k === 4))), `${id}: a kind with one design (${slots.map((s) => s.size)})`);
     slots.forEach((s, k) => assert.deepEqual(new Set(built.map((d) => d[k])), s, `${id}: place ${k}'s designs`));
     assert.equal(variants.length, slots.reduce((a, s) => a * s.size, 1), `${id}: missing combinations`);
     assert.equal(new Set(built.map((d) => d.join())).size, variants.length, `${id}: a combination twice`);
@@ -111,9 +111,9 @@ test("a boss's variants are every combination of its designs, once each, a step 
     }
     counts[id] = variants.length;
   }
-  assert.deepEqual(counts, { carrier: 8, dreadnought: 1, arsenal: 1, leviathan: 8, stormfort: 1, ghost: 1, maelstrom: 1, ovarch: 1, ironmaw: 16, prism: 1 });
+  assert.deepEqual(counts, { carrier: 1, dreadnought: 1, arsenal: 1, leviathan: 8, stormfort: 1, ghost: 1, maelstrom: 1, ovarch: 1, ironmaw: 16, prism: 1 });
   assert.equal(encounterVariants('carrier', {})[0].label.split(' · ').length, 3);
-  assert.match(encounterVariants('carrier', {})[0].label, /^[A-Z][a-z]+ hull · [a-z]+ turrets · [a-z]+ bays$/);
+  assert.match(encounterVariants('carrier', {})[0].label, /^[A-Z][a-z]+ hull · deck guns · bays$/);
   assert.match(encounterVariants('leviathan', {})[0].label, /^[A-Z][a-z]+ head · [a-z]+ body · [a-z]+ nodes$/);
 });
 

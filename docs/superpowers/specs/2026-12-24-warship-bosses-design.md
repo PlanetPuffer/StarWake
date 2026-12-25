@@ -389,8 +389,8 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 
 # 13. How the pictures were made
 
-`node docs/mockups/warship-bosses/draw.mjs <out>` draws every picture and film in the real game's page and light, then `sheets.sh` labels
-them. `cost.mjs` times the frames, `trial.mjs` makes the trial of the fights. In the pictures and films the ships and their pieces are the
+They were drawn by mockup code that went once both ships were built (it is in git history): every picture and film in the real
+game's page and light. In the pictures and films the ships and their pieces are the
 mockup's; your ship, the fighters, the Meridian, the sky and the blasts are the game's. The blasts look a little square: that is the
 game's known square glow, which has its own fix coming.
 
@@ -554,3 +554,32 @@ pilot who holds still / flies straight). One who turns or boosts as the barrels 
 
 Far off less than a full row lands, as the shells stray 0.4°.
 
+
+## PR 2: the Carrier's hull
+
+The approved drawing as a warship (`src/gen/warships/carrier.js`), 420 long in three forms, with today's fight on it until
+PR 3. What is drawn, hit, aimed and fired comes from the same places.
+
+- **Forms** (by sector 1, 4, 8): 4, 6 and 8 deck guns; 2, 4 and 4 bays; four flak guns of the hull's own always. The deck
+  guns are a new part, `deckgun`; the old carrier's four turrets are gone. A bay rolls open at the
+  mark that unshuts it, and first launches once it is open.
+- **It guards by stage** as PR 1 set out: at 65% the deck guns left are destroyed, the fore deck and catapults are torn away, and the
+  bays are stage 2's.
+- **It arrives** 750 to 1,000 off, with 230 clear round it, and flies the Arsenal's turning law (`about`, `uprightTo`):
+  it comes about between legs, level and bow first, leaning 2 degrees and pitching 15 at most. Its course is 480 round
+  you in legs of 65 degrees, and it keeps a leg until you have moved 1,000 from where it began, so you can fly round to
+  its far bay. Its last stand holds about 600 off.
+- **It goes at least 155 degrees round a still pilot a minute**, not 200: that figure was set while it was the smallest
+  of the warships. Any steady figure from 150 to 185 was allowed; 155 is what holds every time and danger limit at this
+  length. It turns 9 degrees a second (spec 7), 42 top speed, and its flak ring shows 0.95 s ahead (spec 0.8 s): an ace
+  with no boost left could not turn off it sooner.
+- **Worn metal** (`look.worn`), with soot from its own guns, bays, catapults and flak.
+- **A carrier fight is longer from sector 4 in this PR already** (section 10's bands), not only from PR 3 as section 12
+  had it: the longer hull is what takes the time.
+- **It breaks in three** as it dies, at the two cuts.
+- **Numbers** (`BOSS_FORMS.carrier`): hull, `knee`, free share and part hulls by form, tuned to section 10's limits, which
+  `tests/bosstime.test.js` now holds for it too.
+- **Cost:** up to 86,200 triangles, within 57,000 over the old ship's 30,600 (worn metal adds none); on High a frame in
+  the broadside view 7.1 to 7.4 ms, against 6.6 with today's ship in it, under section 11's 3 ms more.
+- **Wingmen** break off a great ship at its hull, not its middle: at this length their old rule flew them into it.
+- *(My call)* The harness's pilots ring it 500 off (was nearer): at its length the old ring ran along its own hull.

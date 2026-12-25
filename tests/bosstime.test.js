@@ -1,6 +1,6 @@
 // How long a boss lasts (the boss presence design, §3 and §5): flown in the sim by the survey's scripted pilot
 // (bosstimekit.js), the quicker of straight at the hull and guards first, at the first sector of 1, 4, 8 and 12 each
-// boss can come at and at 12 (a Dreadnought's fight grows with the sector: at all of them). The tool tests/tools/bossfights.mjs prints the same table over three seeds.
+// boss can come at and at 12 (a warship's fight grows with the sector: at all of them). The tool tests/tools/bossfights.mjs prints the same table over three seeds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LOADOUTS, SURVEY_FROM, loadFights, spreadOf } from './bosstimekit.js';
@@ -14,7 +14,7 @@ const SPREAD = 1.2;
 /** A boss whose own shape spreads the loadouts wider than the band, so its limits are its own (§3, "Where it lands"). */
 const OWN = { leviathan: [28, 62] };
 /** A fight that grows (the warship bosses design, §10, approved 2026-12-24): its band from each sector on. */
-const GROWS = { dreadnought: [[1, 30, 60], [4, 45, 80], [8, 60, 110]] };
+const GROWS = { dreadnought: [[1, 30, 60], [4, 45, 80], [8, 60, 110]], carrier: [[1, 30, 60], [4, 45, 80], [8, 60, 110]] };
 const bandOf = (role, sector) => GROWS[role]?.findLast(([at]) => sector >= at).slice(1) ?? OWN[role] ?? [BOSS_FLOOR, BOSS_CEILING];
 /** Of the ten full kits, this many at least must find its guards first the quicker way, in a fight that grows. */
 const GUARDS_FIRST = 8;

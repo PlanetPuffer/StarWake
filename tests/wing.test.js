@@ -755,7 +755,7 @@ function atBoss(seed, role) {
 }
 
 test('a wingman fighting a boss never flies into its hull', () => {
-  for (const [seed, role] of [[3, 'carrier'], [5, 'dreadnought'], [6, 'carrier']]) {
+  for (const [seed, role] of [[3, 'carrier'], [5, 'dreadnought'], [6, 'carrier'], [8, 'carrier']]) {
     const sim = atBoss(seed, role);
     const boss = sim.boss, n = new Vector3();
     assert.equal(boss?.role, role);

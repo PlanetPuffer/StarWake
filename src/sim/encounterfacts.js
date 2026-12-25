@@ -256,8 +256,8 @@ const ENTRIES = {
     tip: 'Explosives make short work of it.',
   },
   carrier: {
-    name: 'Carrier', description: 'A command ship that parades past you on long straight runs, surging along each and slowing to swing wide onto the next. Its turrets guard it first, its two hangar bays shut; hurt, it sheds the turrets and the bays open, launching fighters on the straight. Flak guns on its hull burst shells where you are heading, each in a ring drawn before it lands. Come near its flanks and it throws flares at you, which meet your missiles too. With both bays gone it makes a last stand: it opens the range and scrambles its reserve from hatches in its belly, an elite among them.',
-    tip: `Its hull is armoured while a turret stands, then while a bay does. Break them: each one tears into the hull, and one you miss blows off at the next stage and still pays you. When a red ring appears ahead, turn off it at once: fly on, or sit still, and the shell bursts on you. Its flares burn ${SIDE_FLARES.life} seconds and only chase you within ${SIDE_FLARES.leash} of its hull: stay outside, shoot them down or boost clear.`,
+    name: 'Carrier', description: 'A command ship that parades past you on long straight runs, surging along each and slowing to swing wide onto the next. Its deck guns guard it first, its hangar bays shut; hurt, it loses its fore deck and catapults and the bays open, launching fighters on the straight. Flak guns on its hull burst shells where you are heading, each in a ring drawn before it lands. Come near its flanks and it throws flares at you, which meet your missiles too. With every bay gone it makes a last stand: it opens the range and scrambles its reserve from hatches in its belly, an elite among them.',
+    tip: `Its hull is armoured while a deck gun stands, then while a bay does. Break them: each one tears into the hull, and one you miss blows off at the next stage and still pays you. When a red ring appears ahead, turn off it at once: fly on, or sit still, and the shell bursts on you. Its flares burn ${SIDE_FLARES.life} seconds and only chase you within ${SIDE_FLARES.leash} of its hull: stay outside, shoot them down or boost clear.`,
   },
   dreadnought: {
     name: 'Dreadnought', description: 'A command ship built round one great beam, over four hundred units long, that keeps its side to you. A row of great guns on each side fires together, rolling from bow to stern, its last shell flak. Armour slabs guard it first. Hurt, it drops them, and three missile racks on its spine open. Nearly broken, its bow falls away and bares a beam: it turns on you, charges, and sweeps it across and back, following you as it goes.',
@@ -333,6 +333,7 @@ const ENTRIES = {
   gland: { name: 'Gland', description: "Lies under one of the ovarch's plates, hidden until the plate breaks. Destroying it tears into the body." },
   turret: { name: 'Turret', description: "A gun on the hull. It fires at you while you are on its side of the ship." },
   clamp: { name: 'Containment clamp', description: "Holds one of the Maelstrom's arms over its ball, lit violet. It takes half while the arm is shut. Destroying it tears into the hull, and its arm hangs loose." },
+  deckgun: { name: 'Deck gun', description: "Twin guns on the carrier's flight deck. They fire at you while you are over it, and cannot reach low along it. They guard it first: each one destroyed tears into the hull." },
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. It is shut until the carrier's first stage is over. Destroying it tears into the hull." },
   pdturret: { name: 'Point-defence turret', description: "One of a capital ship's small guns. It fires its side's shells, which burst beside you, while you are on its side of the hull; it cannot fire low along the hull. It goes dark with its section's fire control." },
   bay: { name: 'Bay', description: "A capital ship's hangar: it launches its fighters and takes its hurt ones in to repair them. Destroyed, it does neither, and the fighters aboard it are lost." },
@@ -554,9 +555,6 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
  */
 /** What a design calls, and says of, a part it shares with others, where theirs is not true of it. */
 const PARTS_OF = Object.freeze({
-  carrier: Object.freeze({
-    turret: { description: 'A gun on the hull. It fires at you while you are on its side of the ship. The four guard the hull first: each one destroyed tears into it.' },
-  }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },
     emitter: { name: 'Veil gland', description: 'One of the pair that keeps the membrane over a section. While one stands, the sacs, nerve knot and spitters there take no damage.' },
