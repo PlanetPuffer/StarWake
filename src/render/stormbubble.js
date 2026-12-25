@@ -114,7 +114,7 @@ export function createStormBubble(scene, { calm }) {
   return {
     /** Fire from `from` struck `ship`'s hull at `at`, at `time`: if that came through the bubble it ripples there. */
     struck(ship, from, at, time) {
-      if (ship !== fort || fell !== null || fort.ai.burst !== null || inBubble(fort, from) || time - ripples[(next + RIPPLES - 1) % RIPPLES].since < APART) return;
+      if (!fort || ship !== fort || fell !== null || fort.ai.burst !== null || inBubble(fort, from) || time - ripples[(next + RIPPLES - 1) % RIPPLES].since < APART) return;
       const u = segmentSphereHit(from, at, fort.flight.position, BUBBLE.radius);
       if (u === null) return;
       const r = ripples[next];
