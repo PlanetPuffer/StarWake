@@ -42,7 +42,7 @@ function aimPoint(t) {
 
 /**
  * What the stand-in goes for: a launched ship closing within LAUNCHED_NEAR; else a boss's first standing guard it
- * can see, then its hull (as the boss tests' pilot does), or split into shards (see shatter.js) its nearest shard;
+ * can see, then its hull (as the boss tests' pilot does), or split into its ships (see shatter.js) the nearest;
  * else the nearest staged ship, structure or derelict.
  */
 export function targetOf({ sim, staged }) {

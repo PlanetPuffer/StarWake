@@ -1,4 +1,4 @@
-// A swept beam, as a part any ship can carry by data (the dreadnought's beam, the prism's lance, a shard's): it charges
+// A swept beam, as a part any ship can carry by data (the dreadnought's beam): it charges
 // along its line, then sweeps across an arc in the plane square to its arc axis, and back for each further pass. From
 // the charge on, the arc's centre turns after its target no faster than `track` across the line. It is `split` beams
 // fanned `fan` apart in that plane, so a split of 1 is a single beam. Each beam is stopped on its own line (`reach`,

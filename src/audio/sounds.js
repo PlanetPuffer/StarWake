@@ -208,6 +208,43 @@ export const SOUNDS = Object.freeze({
     k.burst(t + seconds, 0.3, 0.3, 'bandpass', 900, 160, out);
     k.tone('sine', 140, 45, t + seconds, 0.28, 0.2, out); } },
 
+  // ---- the Prism
+  /** Its Splinter's facets flash, before a volley: four ticks of glass, closing up. */
+  facets: { bus: 'warn', takes: 0, dur: 0.34, play(k, t, out) {
+    [0, 0.12, 0.21, 0.28].forEach((at, i) => k.tone('triangle', 2300 + 260 * i, 2300 + 260 * i, t + at, 0.05, 0.05, out)); } },
+  /** The volley leaves: a handful of crystal thrown. */
+  crystals: { bus: 'blasts', takes: 0, dur: 0.3, play(k, t, out) {
+    k.burst(t, 0.12, 0.12, 'highpass', 5200, 3000, out);
+    for (const [i, f] of [1870, 2490, 3150].entries()) k.tone('sine', f, f * 0.94, t + i * 0.02, 0.26, 0.022, out); } },
+  /** A lance's line is laid: a glass note held for the `seconds` till it comes; the locked ship's (`thick`) an octave down. */
+  glassNote: { bus: 'warn', takes: 2, dur: (seconds) => seconds, duck: 'warn', play(k, t, out, seconds, thick) {
+    const f = thick ? 330 : 660;
+    for (const [part, loud] of [[1, 0.07], [2.01, 0.03], [3.98, 0.012]]) k.tone('sine', f * part, f * part, t, seconds, loud, out, { a: seconds * 0.6 });
+    if (thick) k.tone('triangle', f / 2, f / 2, t, seconds, 0.08, out, { a: seconds * 0.6 }); } },
+  /** The lance itself: the note breaks, over a blow; the `thick` one and the boosted heavier. */
+  glassShot: { bus: 'blasts', takes: 1, dur: (thick) => (thick ? 0.8 : 0.4), play(k, t, out, thick) {
+    const f = thick ? 330 : 660, long = thick ? 0.8 : 0.4;
+    k.tone('sine', f * 4, f, t, long, 0.09, out);
+    k.burst(t, long * 0.6, thick ? 0.2 : 0.1, 'bandpass', f * 6, f, out);
+    k.tone('sine', thick ? 120 : 200, 45, t, long * 0.8, thick ? 0.3 : 0.14, out); } },
+  /** The Guard glows with the shot it will send on: two glass notes climbing through its `seconds`. */
+  boostTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', play(k, t, out, seconds) {
+    const half = seconds / 2;
+    for (const [i, f] of [494, 740].entries()) {
+      k.tone('sine', f, f * 1.06, t + i * half, half, 0.1, out, { a: 0.05 });
+      k.tone('triangle', f * 2, f * 2.12, t + i * half, half, 0.035, out, { a: 0.05 });
+      k.tone('sawtooth', f / 2, (f / 2) * 1.06, t + i * half, half, 0.03, out, { a: half * 0.5 });
+    } } },
+  /** …and broken off: a sour crack. */
+  boostBroken: { bus: 'blasts', takes: 0, dur: 0.6, play(k, t, out) {
+    k.burst(t, 0.1, 0.22, 'highpass', 2600, 1500, out);
+    k.tone('triangle', 740, 520, t, 0.55, 0.08, out);
+    k.tone('triangle', 784, 500, t, 0.6, 0.07, out); } },
+  /** Its three ships fly together to lock: one tone rising through the `seconds` it takes. */
+  lockingUp: { bus: 'ships', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
+    k.tone('sine', 82, 330, t, seconds, 0.09, out, { a: 0.5 });
+    k.tone('triangle', 123, 494, t, seconds, 0.04, out, { a: 0.5 }); } },
+
   // ---- what you gain
   /** A drop collected: a short bright blip, higher for a credit chip. */
   pickup: { bus: 'dock', takes: 1, dur: 0.15, play(k, t, out, kind) {

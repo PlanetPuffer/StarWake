@@ -32,7 +32,7 @@ export const markKey = (side, yours) => (side === yours ? 'ally' : side);
 
 /**
  * The side mark `ship` wears in `sim` (see SIDE_MARKS), or null where it keeps its own look: the boss, any part of it
- * (riding, flying free, or a split boss's shard) and a ground target or a part of one (but on a Bloom pilot's own
+ * (riding, flying free, or one of a split boss's ships) and a ground target or a part of one (but on a Bloom pilot's own
  * ground, where both sides stand: see landingforce.js). A part on any other ship
  * wears its host's. A fenced ship, which comes for you whatever your side, wears its own side's, even your side's.
  */
