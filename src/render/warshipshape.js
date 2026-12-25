@@ -36,11 +36,12 @@ function bakeActs(geometry, acts) {
 /**
  * Which of `sites` (wounds, or null) can reach each triangle of `geometry`, the nearest NEAR of them, as attributes of it.
  * It shows the first HEARD of them that burn: a triangle so long that a point of it could be left without the wound nearest
- * it, whichever of them burn, is cut in two, and again. None reaches a triangle that `takes(v)` says takes none.
+ * it, whichever of them burn, is cut in two, and again. None reaches a triangle that `takes(v)` says takes none. A wound's
+ * soot, and the shortest such triangle, are `grain` times finer than a great warship's.
  */
 export const bakeNear = (geometry, sites, unit, takes) => runOut(nearSteps(geometry, sites, unit, takes));
-function* nearSteps(geometry, sites, unit, takes = () => true) {
-  const spots = sites.map((w) => w && { at: new THREE.Vector3(...w.at).divideScalar(unit), r: w.r / unit }), reach = SPREAD / unit, shortest = FACE / unit;
+function* nearSteps(geometry, sites, unit, takes = () => true, grain = 1) {
+  const spots = sites.map((w) => w && { at: new THREE.Vector3(...w.at).divideScalar(unit), r: w.r / unit }), reach = SPREAD / unit / grain, shortest = FACE / unit / grain;
   const from = Object.entries(geometry.attributes), whole = geometry.attributes.position, t = new THREE.Triangle(), mid = new THREE.Vector3(), foot = new THREE.Vector3();
   /** The places that can reach triangle `t`, nearest first. */
   const inReach = () => {
@@ -219,9 +220,10 @@ export function* shapeSteps(design) {
   bakeActs(geometry, rig.acts);
   yield;
   if (design.cuts) yield* cutThrough(geometry, design.cuts.map((z) => z / design.unit));
-  // What turns is not where it was drawn, and what shows where a hull has broken is dark already.
-  const { part, act } = geometry.attributes, plain = (v) => part.getX(v) < 0 && !(act.getX(v) >= 0 && design.fittings[act.getX(v)].kind === 'break');
-  yield* nearSteps(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit, plain);
+  // What turns is not where it was drawn (but on a ship whose hull moves as it flies, and never far), and what shows where a hull has broken is dark already.
+  const { part, act, uv } = geometry.attributes, plain = (v) => (design.flies || part.getX(v) < 0) && !(act.getX(v) >= 0 && design.fittings[act.getX(v)].kind === 'break');
+  if (design.look.plates) for (let i = 0; i < uv.array.length; i++) uv.array[i] *= design.look.plates;
+  yield* nearSteps(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit, plain, design.look.grain);
   yield;
   geometry.boundingSphere = boundsOf(geometry, k.parts);
   yield;

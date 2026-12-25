@@ -14,6 +14,7 @@ try { chrome = findChrome(); } catch { /* none here: the test says so */ }
 const PAGE = `
 import * as THREE from 'three';
 import { ARSENAL } from './src/gen/warships/arsenal.js';
+import { GHOST } from './src/gen/warships/ghost.js';
 import { bank, face, twinGun } from './src/gen/warships/fittings.js';
 import { createWarship } from './src/render/warship.js';
 
@@ -96,6 +97,22 @@ const small = {
   sound: mean(sheet, ring(0, 15)), hole: [0, 0.2, 0.5, 0.9].map((share) => holed.light.filter((v, i) => ring(0, 24)((i % SIZE) - 100, Math.floor(i / SIZE) - 100)).sort((a, b) => a - b)[Math.floor(share * 1789)]), soot: [mean(sheet, ring(32, 38)), mean(holed, ring(32, 38))], reach: Math.max(...changed),
 };
 renderer.setSize(WIDE, TALL);
+// The Ghost under its veil, from its right, four pixels a unit: how light its fore and its after half are, and its calls.
+const veiled = [null, [-45], [8], [1e3], [1e3, 1]].map((at) => {
+  const ship = createWarship(GHOST), scene = new THREE.Scene().add(ship.object, new THREE.AmbientLight(0xffffff, 3)), side = new THREE.OrthographicCamera(-35, 35, 15, -15, 1, 2000);
+  side.position.set(600, 0, 0);
+  side.lookAt(0, 0, 0);
+  ship.flame.visible = false;
+  ship.veil(...(at ?? [null]));
+  ship.pose();
+  renderer.info.reset();
+  renderer.render(scene, side);
+  const px = new Uint8Array(WIDE * TALL * 4), light = [0, 0];
+  gl.readPixels(0, 0, WIDE, TALL, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  for (let i = 0; i < px.length; i += 4) light[(i / 4) % WIDE < WIDE / 2 ? 1 : 0] += px[i] + px[i + 1] + px[i + 2]; // its bow is to the right
+  ship.dispose();
+  return { light, calls: renderer.info.render.calls };
+});
 window.drawn = {
   small,
   calls, lit: sound.filter((v, i) => i % 4 === 0 && v > 12).length,
@@ -109,7 +126,7 @@ window.drawn = {
   hurt: apart(sound, seen((ship) => ship.hurt('rockets-1'))),
   behind: apart(seen(undefined, -1), seen((ship) => ship.hurt('rockets-1'), -1)),
   all: apart(sound, seen((ship) => { for (const s of [...ARSENAL.fittings, ...ARSENAL.scars]) if (s.wound) ship.hurt(s.name); })),
-  programs, error: gl.getError(),
+  programs, veiled, error: gl.getError(),
 };
 `;
 
@@ -136,6 +153,12 @@ test('a warship\'s shader compiles, draws it in two calls, and draws its fitting
     assert.ok(drawn.hurt.from > -93 - 40 && drawn.hurt.to < -93 + 40, `a wound where it is: ${said}`);
     assert.ok(drawn.behind.count < 40, `and hardly seen from the other side: ${said}`);
     assert.ok(drawn.all.count > 3000, said);
+
+    const [bare, off, half, under, out] = drawn.veiled, hidden = JSON.stringify(drawn.veiled), near = (a, b) => Math.abs(a - b) < 0.03 * b;
+    assert.ok(near(off.light[0], bare.light[0]) && near(off.light[1], bare.light[1]), `a veil that has not come yet changes nothing: ${hidden}`);
+    assert.ok(half.light[0] < 0.6 * bare.light[0] && half.light[1] > 0.9 * bare.light[1], `it comes from the nose aft: ${hidden}`);
+    for (const end of [0, 1]) assert.ok(under.light[end] < 0.35 * bare.light[end] && under.light[end] > 0, `under it only its edges show: ${hidden}`);
+    assert.deepEqual([bare.calls, under.calls, out.calls, out.light], [1, 2, 0, [0, 0]], `and out, nothing: ${hidden}`);
 
     const { small } = drawn, told = JSON.stringify(small);
     assert.ok(small.wide.right > small.shut.right + 15 && small.wide.left > small.shut.left - 3, `its doors swing out of the ship, not into it: ${told}`);

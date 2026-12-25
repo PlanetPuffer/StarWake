@@ -1,0 +1,92 @@
+// How a Ghost is drawn as it flies and hides (docs/superpowers/specs/2026-12-24-ghost-boss-design.md, §2 and §6), for
+// warshipview.js: what its rules have it do (sim/ghostfight.js) shown on its hull, its masts, doors and lamps, its veil,
+// the short lines its engines leave while it can be seen, and in the dark a wisp at each kick and the stars behind it bent.
+import * as THREE from 'three';
+import { LINES } from '../gen/warships/ghost.js';
+import { FADE, GUN_TELL } from '../sim/ghostfight.js';
+import { createExhaust } from './exhaust.js';
+
+const ENDS = 45;                 // its veil runs from this far ahead of its middle to this far behind it
+const CREEPS = [0.15, 1];        // when in its fade the veil sets out, and has come all the way…
+const GOES = [0.82, 1];          // …and when the last glimmer of it goes
+const LIFTS = 0.8;               // it draws off forward over the first this long of a strike
+const ENGINES_OUT = 0.55;        // its lines stop, and its fires are out, this far into the fade
+const EDGE = [70, 50, 0.25];     // in the dark a faint edge of it shows from this near, at its most from here, this much of the veil
+const GLINT = [0.3, 0.18];       // so long after a shot lands in the dark, this much of it shows
+const BEND = { size: 34, most: 0.5 }; // the stars are bent within so far of its middle; the sine of the widest it is ever seen
+const warm = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
+const SEEN = { lines: 3, most: 90, life: 1.3, wide: 1.3, step: 4, hot: warm(0xffb88a, 0.41), cool: warm(0x6b3a28, 0.255) };
+const WISP = { lines: 1, most: 40, life: 0.9, wide: 1.5, step: 2, hot: warm(0x9aa6bc, 0.5), cool: warm(0x5b6474, 0.315) };
+const RIDES = ['left engine', 'middle engine', 'right engine'];
+
+const ramp = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+const _p = new THREE.Vector3();
+
+/** How much of a Ghost in the dark shows, `far` from you and `since` a shot last landed on it: 0 none of it. */
+export const glimpse = (far, since) => Math.max(EDGE[2] * ramp(far, EDGE[0], EDGE[1]), since < GLINT[0] ? GLINT[1] * (1 - since / GLINT[0]) : 0);
+
+/**
+ * How its veil stands: `out.aft` how far it has come (null: none), `out.out` how much of the last of it is put out,
+ * `out.near` how much more shows for being close. `far`: how far it is from you; `since`: how long since a shot landed.
+ */
+export function veilOf({ mode, t }, far, since, out = {}) {
+  out.near = 0.1;
+  out.out = 0;
+  if (mode === 'fade') Object.assign(out, { aft: 2 * ENDS * ramp(t / FADE, ...CREEPS) - ENDS, out: ramp(t / FADE, ...GOES), near: 0 });
+  else if (mode === 'dark') Object.assign(out, { aft: 1e3, out: 1 - glimpse(far, since), near: 0.25 });
+  else if (mode === 'strike' && t < LIFTS) out.aft = ENDS - 2 * ENDS * ramp(t, 0, LIFTS);
+  else out.aft = null;
+  return out;
+}
+
+/** The Ghost `host`'s `fittings` (warship.js, by name) this frame, and those of its parts, `rows` (warshipview.js). */
+export function poseGhost(fittings, rows, host) {
+  const { mode, t, lay, burst, up } = host.ai, lit = mode === 'strike' ? 1 : lay > 0 ? 1 - lay / GUN_TELL : burst > 0 ? 1 : 0;
+  const masts = mode === 'fade' ? ramp(t, 0, 0.5) : ramp(up, 0, 0.5);
+  for (const { part, state } of rows) {
+    if (part.role === 'veilmast') state.open = masts;
+    else if (part.role === 'nose') state.heat = lit;
+    else if (part.role === 'tailgun') state.open = state.heat = host.ai.tailLit;
+  }
+  fittings.bays.open = mode === 'fade' ? ramp(t, 0, 0.3) : 0;
+}
+
+/** What one of them draws in `group` besides its hull: its lines, its wisps, and its veil. See the top of this file. */
+export function createGhostView(group) {
+  const seen = createExhaust(group, SEEN), wisps = createExhaust(group, WISP), veil = {};
+  let dark = false, bend = 0; // whether nothing but a glimpse of it is there; how much the stars behind it are bent
+  /** Where the mouth of engine `i` of `view` is, in the world: null once it is shot off. */
+  const mouth = (view, i) => (view.ship.fittings[`engine-${i + 1}`].gone ? null : view.ship.stood(LINES[i], RIDES[i], _p).applyQuaternion(view.mesh.quaternion).add(view.mesh.position));
+  return {
+    /** A frame on, `view` (warshipview.js) standing where it is drawn: `time` the sim's, `you` where you are. */
+    update(view, time, you) {
+      const { host, ship, mesh } = view, { ai } = host;
+      veilOf(ai, mesh.position.distanceTo(you), time - ai.struck, veil);
+      ship.veil(veil.aft, veil.out, veil.near);
+      ship.fittings.brakes.open = ship.flying.brake;
+      dark = ai.mode === 'dark' || (ai.mode === 'fade' && ai.t > ENGINES_OUT * FADE);
+      ship.flame.visible = !dark;
+      bend = ai.mode === 'dark' && veil.out > 0.95 ? 1 : 0;
+      const here = host.arrival <= 0;
+      for (let i = 0; i < 3; i++) seen.lay(i, here && !dark ? mouth(view, i) : null, time);
+      wisps.lay(0, ai.mode === 'dark' && ai.kick > 0 ? mouth(view, 1) ?? _p.copy(mesh.position) : null, time);
+      seen.update(time);
+      wisps.update(time);
+    },
+    /** Whether its engines, and what of it burns, are out of sight. */
+    get dark() { return dark; },
+    /** Where the stars are bent as seen from `eye`: into `out` (a Vector4: the way there, and the sine of how wide), and whether they are. */
+    bends(view, eye, out) {
+      if (!bend) return false;
+      const far = _p.copy(view.mesh.position).sub(eye).length();
+      if (far < 1) return false;
+      _p.divideScalar(far);
+      out.set(_p.x, _p.y, _p.z, Math.min(BEND.most, BEND.size / far));
+      return true;
+    },
+    dispose() {
+      seen.dispose();
+      wisps.dispose();
+    },
+  };
+}
