@@ -34,6 +34,11 @@ shot's line its edge is; your ship's own radius (about 3) comes on top.
   two? ... When separated the splinter should be the one that fires more frequently. It should almost feel like the scattergun, tho
   with more range."
 - *(Owner)* Ovarch: "send more acid, with more shot arrangement varieties."
+- *(Owner)* The Prism's shape is the first drawing (`ironmaw-look`, cf2e1a1f, `docs/mockups/prism-look/`), not the side-by-side
+  one: "I like your initial design that you passed better, where it's more integrated as pieces instead of a left and right piece."
+  "Yes this is the one."
+- *(Owner)* The Lancer apart: "make it look a bit more better than a needle when it comes apart."
+- *(Owner)* The Splinter: "to confirm with you, the splinter does shoot when the ship is in one piece correct?" It does.
 
 # 1. Shared pieces, built once
 
@@ -52,7 +57,7 @@ Violet aims a line, orange is a missile or a mine, as everywhere. The Ironmaw's 
 |---|---|---|---|
 | Ironmaw | 31 to 41 today; hull and armour unchanged (not re-flown) | 123 | heedless ≥40 hull a minute; ≥50% of rails hit it, ≤15% a good pilot; close ≥2× far; good ≤10; banks matter |
 | Maelstrom | **35 to 46 measured** (36 to 47 at 12) | 104 | heedless ≥40; good ≤10 and breaks ≥2 parts a minute; phase 3 ≥ 2 ≥ 1; beams hit heedless ≥50%, good ≤15% (today's flung rocks'; orbs only reported) |
-| Prism | **36 to 52 measured, in every kill order** | 101 to 119 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
+| Prism | **31 to 49 measured, in every kill order** (sector 8) | 84 to 95 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
 | Ovarch | 35 to 54 today; unchanged by design | 112 | heedless ≥150 (≥60 each phase); far ≥25; good ≤10; each jet hits heedless ≥50%, good ≤15% (today the stream's); burst ring ≥80% and 0; harder past sector 6 |
 
 The owner's rule of 30 to 60 s is `tests/bosstime.test.js`, which none of the four is excused from.
@@ -199,7 +204,7 @@ the harness's horizon tallies and its Maelstrom pilot, and the guide's words.
 
 # 5. The Prism
 
-Three ships round one lance. **Stays:** its hull bar, mirror, the glide after a lance, coming apart and back. **Goes:** every sweep,
+Three ships round one lance. **Stays:** its hull bar, mirrors, the glide after a lance, coming apart and back. **Goes:** every sweep,
 three identical shards, fusing that heals. **New:** three different ships, the Guard's cover, the boosted shot.
 
 *(Ruling)* **Hull 1,700 becomes 2,000, and the three ships apart harden under heavy fire** as the whole does (knee 0.044 of their
@@ -221,9 +226,19 @@ all three, so a kill is permanent. No healing on joining.
   it parts at once. At 30% only the clocks change.
 - They meet at their mean, attacking nothing, then 8 s as one and a fresh 20 s apart. A ship dying on the way ends rejoining.
 
+**One ship.** The Lancer runs through its middle; the Guard sits round it, two mirrored cheeks in a V facing **forward**, joined
+by a bridge under the Lancer, bare at the **back**; the Splinter lies over the stern and covers the Guard's back. It keeps its bow
+on you, so head-on fire meets a cheek or, between the two, the Lancer's bow, which takes it in full. Past the cheeks, from astern
+(the Splinter), above and below there is no mirror.
+
 **Together: the thick lance.** *(Owner: much thicker.)* The line follows 1.0 s, holds 0.8 s, burns 0.5 s; **half-width 12** (today
 three beams of width 8, fanned and swept), 55 damage. The clock runs shot to shot; it fires while gliding, holding still while it
-aims. Answer: **boost as it stops following**: cruising or braking will not clear it. Its mirror is the Guard's flank.
+aims. Answer: **boost as it stops following**: cruising or braking will not clear it. Its mirrors are the Guard's cheeks.
+
+**Together: the Splinter fires too** *(Owner)*: the same spread as apart, **two volleys in each gap** between lances, 0.6 s after a
+lance is loosed and again at 1.4, 1.3 or 1.2 s by phase (apart: every 1.0 or 0.85 s). A volley that would reach you after the next
+line has stopped following is not fired, so a spread and a lance are never dodged at once. With the Splinter dead there is no
+joining, so this ends with it.
 
 **Apart:**
 
@@ -231,36 +246,44 @@ They fly as today's shards do.
 
 | Ship | Keeps | Its attack | Warning | Answer |
 |---|---|---|---|---|
-| **Splinter** | 250 off you, strafing | 10 crystals in an 8° cone, 5 each, speed 300, reach **600** (your scatter gun: 300) *(Owner)* | its facets flash 0.35 s | get across it; distance thins it |
+| **Splinter** | 250 off you, strafing | 16 crystals: one dead on where you will be, 15 round it in a 5° cone (your scatter gun's), 5 each, speed 300, reach **600** (your scatter gun: 300) *(Owner)* | its facets flash 0.35 s | get across it; distance thins it |
 | **Lancer** | 450 off | thin line shot: follows 0.8 s, holds 0.6 s, half-width 3, 28 damage | the violet line | change course once it holds |
 | **Guard** | by whoever it covers | none of its own | | |
 
-**The Guard** is one long hull whose whole **outer flank is a mirror**; its inner flank is bare (drawing: `ironmaw-look`,
-`docs/mockups/prism-look/`). It covers by **turning that flank to you**. *(It answers "how will the guard protect the other two?")*
-It is the pack's one shield and can only be in one place:
-- It covers **the ship your bracket is on**: it flies to 45 (hull to hull) off that ship, on the line to you, flank to you. With the
+**The Guard** is the two cheeks and their bridge. Its mirrors are the cheeks' faces, left and right, looking forward and out; its
+back is bare (tanks, pipes and core to be seen), as are its deck and belly. It covers by **pointing its V at you**. *(It answers
+"how will the guard protect the other two?")* It is the pack's one shield and can only be in one place:
+- It covers **the ship your bracket is on**: it flies to 45 (hull to hull) off that ship, on the line to you, bow to you. With the
   bracket on nothing or on the Guard, it stays with the ship it last covered.
 - Moving takes time (at most 120 a second; about 1.5 s between ships) and it covers nobody on the way.
-- It swings round the ship it covers at most 0.7 rad/s: fly round to the bare flank, the bow or the stern.
-- **It must vent:** after 6 s covering, it turns end on for 3 s and covers nobody. A player who never switches and never flanks
-  still hurts the covered ship a third of the time.
-- **The mirror wears.** Bolts bounce off it (the plate takes 25%, 60% of the shot's damage goes back, as today's), and every one
-  takes it nearer breaking: two plates, fore and aft, 75 hull each. Missiles and your lance break them faster. A broken half stays
-  broken and bounces nothing. With both gone it cannot boost, and its body still blocks: what it blocks, it takes, so no shot is
-  wasted.
+- **Getting round it.** A level shot meets a cheek's face from dead ahead to about 140° off its bow: only its last 40° astern, and
+  steeply above or below, is bare. It swings round the ship it covers at most 0.7 rad/s, so from far off you will not outfly it:
+  close in and boost past, or come over the top, or wait for the vent.
+- **It must vent:** after 6 s covering, it swings out of the line and turns its back to you for 3 s, covering nobody. A player who
+  never switches and never flanks still hurts the covered ship a third of the time, and sees the Guard's bare back.
+- **The mirrors wear.** Bolts bounce off a cheek (it takes 25%, 60% of the shot's damage goes back, as today's), and every one takes
+  it nearer breaking: 75 hull each. Missiles and your lance break them faster. A broken cheek bounces nothing. With both gone it
+  cannot boost, and its body still blocks: what it blocks, it takes, so no shot is wasted.
+- **Both cheeks are mended when the three first part** *(Ruling)*: facing forward, they take the joined fight's head-on fire, and
+  without this the Guard would often come out bare. After that, broken stays broken.
 - **It can be killed first**, by a stock ship's gun, from any side.
 
 **The boosted shot** *(Owner)*. When you are **more than 350 from the Guard** and the Lancer lives:
 
 | Time | What happens |
 |---|---|
-| 0.8 s | The Guard turns its mirror flank to the Lancer. It covers nobody |
+| 0.8 s | The Guard turns one cheek to catch the Lancer (below). It covers nobody |
 | 0.6 s | A violet line from Lancer to Guard, then the shot into it (it harms nobody) |
 | 1.5 s | The Guard glows white; its line to you follows 0.75 s, holds 0.75 s |
 | shot | **75 damage** (2.7 times a thin lance), half-width 7, instant |
 
 Answer: boost as the line holds; or **hit the Guard with 120 damage while it glows and the shot is lost** (counted as fired, before
 a mirror's share, mirrors or hull); or stay inside 350, where it guards instead. This is also the best time to hit any of the three.
+
+**How it catches and sends it.** It turns so that the face of the cheek on the Lancer's side halves the angle between the Lancer and
+you, as a mirror must: the shot comes in off the Lancer, leaves off the same face toward you. Of the two ways to do that it takes
+the one that turns its bow away from you, so its side and back open as it glows. If the angle at it between the Lancer and you is
+over 120°, it first steps aside (within the 0.8 s). With that cheek broken it uses the other.
 
 Range is tested only as it starts. The Lancer's thin clock holds meanwhile; a rejoin waits for it; the Lancer or Guard dying or
 being stunned cancels it.
@@ -269,33 +292,38 @@ being stunned cancels it.
 
 | Dead | Lost | Left |
 |---|---|---|
-| Guard | all cover, the mirror, the boosted shot | two bare guns |
+| Guard | all cover, the mirrors, the boosted shot | two bare guns |
 | Lancer | the thin lance, the boosted shot | the Splinter, still covered |
 | Splinter | the fast fire | the lance and boost, covered |
-| Lancer and Splinter | | **the Guard alone rams**: it shows its mirror flank and drives at you every 4 s (0.8 s glint, then 150 a second along the line to your lead point without turning, one 40 hit) *(Ruling: otherwise the last third is a target that does nothing)* |
+| Lancer and Splinter | | **the Guard alone rams**: it drives at you bow first, V forward, every 4 s (0.8 s glint, then 150 a second along the line to your lead point without turning, one 40 hit); as it goes by, its back is to you *(Ruling: otherwise the last third is a target that does nothing)* |
 
-**Every weapon against the mirror** (locked, the Prism shows it on the Guard's side only; its other sides are bare):
+**Every weapon against the mirrors** (locked or apart):
 
-| Weapon | On the mirror | Anywhere else |
+| Weapon | On a cheek's face | Anywhere else (back, deck, belly, the other ships) |
 |---|---|---|
-| Bolts, pellets, darts, acid, arc, beam carbine, rail and mass driver slugs, ricochet (all projectiles) | bounce back; the mirror takes a quarter; no pierce, leap or second bounce | full |
-| Your lance | passes through, full damage, to the mirror and the ship behind | full |
+| Bolts, pellets, darts, acid, arc, beam carbine, rail and mass driver slugs, ricochet (all projectiles) | bounce back; the cheek takes a quarter; no pierce, leap or second bounce | full |
+| Your lance | passes through, full damage, to the cheek and the ship behind | full |
 | Missiles | full damage to what they strike: the Guard in the way takes it, **that is its cover** | full |
 | Flak, mines, pods | full; a blast reaches round the Guard | full |
 | EMP and stuns | stun whichever ship they catch, as today's shards: a stunned Guard cannot move or boost | |
 
-Your wingmen may shoot any of them; the mirror turns their bolts too.
+Your wingmen may shoot any of them; the mirrors turn their bolts too.
 
 **Targeting** *(Ruling)*: three marks, named `SPLINTER`, `LANCER`, `GUARD`, on screen and radar. **A covering Guard does not steal
 the bracket** from the ship behind it: the bracket moves to the Guard only when you aim nearer the Guard than that ship by the usual
 rule, or cycle to it. A missile lock on a covered ship holds. One boss bar; while apart, the thin strip under it shows the time
 until they join. **Its end:** the last ship shatters in place.
 
-**Measured**, every order of killing the three, upgraded and stock (2,000 hull, the hardening above; the pilot never flanks, the
-mirror takes a quarter of each hit until 150 is gone, the covered ship is safe 6 s in 9, after that its hits go to the Guard): 36 to
-50 s with the upgraded loadouts, stock 101 to 115; Guard first 40 to 50, stock 114. With the plates at twice the hull, stock 119 at
-most. A line shot of each kind, 0.3 s to react, 100 tries: one who never reacts is hit by every one, one who boosts across by 0 to
-3.
+**Measured**, every order of killing the three (2,000 hull, the hardening above; two cheeks of 75, mended at the parting; the Guard
+as a stand-in: the pilot never flanks, a cheek takes a quarter of each hit, the covered ship is safe 6 s in 9, after that its hits
+go to the Guard): **31 to 49 s** with the upgraded loadouts, stock 84 to 95; Guard first 37 to 49, stock 94 and 95. A line shot of
+each kind, 0.3 s to react, 100 tries: one who never reacts is hit by every one, one who boosts across by 0 to 3.
+
+**Measured, together** (a minute in each phase, the thick lance and the Splinter's two volleys as written): a pilot who never
+dodges, stock, is hit by every lance and loses 671, 889, 1,183 hull (413, 612, 960 without the Splinter); upgraded 429, 620, 960
+(the Splinter hardly touches it). A good pilot, who boosts across a held line and does nothing about the crystals, loses no hull,
+stock or upgraded (at most 16 a minute off the shield), and is hit by no lance. The fight's limits pass, so the Splinter is not
+slowed.
 
 # 6. The Ovarch
 
@@ -335,7 +363,7 @@ The numbers above for spacing, damage and cadence are **guesses**: the build fli
 |---|---|---|
 | Ironmaw | bow split left and right, hinged, with a furnace and crushing edges inside; a blade launcher on each side of the prow (no saws or arms: the drawing's cutters come off); six banks down the spine, railgun on its back; three machine sockets; a gear each for the two launchers and the jaws; belly vents | bow shut, open, wide and slammed; launcher idle with its rack full, spinning up, firing, reloading, jammed, broken off; a small blade in flight and buried in a rock; molten gouts and threads |
 | Maelstrom | black ball forward of the hull; three arms hinged at their roots (one up, two low), a clamp on the inner face of each root, covered when shut; six turrets on turning rings with barrels that raise (-10° to 85°), decks facing: shoulders up 15° out, flanks out 14° up, belly down 15° out. No casemate, hood or arm may stand in a turret's near line | arms shut, open, loose; orbs (circling, drawn in, lit rim); beam and its line; ball tearing free. Arm solids must move with the arms |
-| Prism | as `prism-look` draws it: three slim hulls side by side round the lance. Apart: a Splinter (short barrels along bow and outer flank), a Lancer (the forked lance), a Guard (mirror outer flank in two halves, bare inner flank) | the three told apart at 450; parting and joining; each mirror half broken; the Guard end on (venting) and glowing |
+| Prism | as `prism-look` draws it at cf2e1a1f (being refined there): the Lancer through the middle; the Guard round it, two mirrored cheeks in a V facing forward, a bridge between, bare back; the Splinter over the stern, its wings shutting the Guard's back, its drum of short barrels on its face | apart: the three told apart at 450, and **the Lancer a warship of its own, not a needle** (fins, radiators or side engines unfolding as it leaves; no number changes unless its hit shape grows); parting and joining; each cheek broken; the Guard venting (back to you), banking and glowing; the Splinter's volley while joined |
 | Ovarch | four plates with a gland under each; the sac (bays); maw gun forward | maw lit, a glob's ring mark, jets, the curtain's gap |
 
 # 8. Sounds, in words, and the few words on screen
@@ -372,8 +400,10 @@ guide's entries for the four and their parts are rewritten. The release that car
   points at 300, at least one has a clear line.
 - Maelstrom: 3, 6, 9 beams; every volley has a door and a ship on the door's way at boost is never hit; no well, zone or collapse
   left.
-- Prism: covers only the bracketed ship; uncovered while moving and venting; the mirror breaks under any gun; 120 damage cancels the
-  glow; lock again only with three alive; each weapon of the table; a covering Guard does not take the bracket.
+- Prism: covers only the bracketed ship, bow to you; uncovered while moving and venting; each cheek breaks under any gun and is
+  mended at the first parting; its back never bounces; the boosted shot leaves the cheek toward you from any bearing; joined, the
+  Splinter's two volleys a gap, none arriving in a lance's hold or burn; 120 damage cancels the glow; lock again only with three
+  alive; each weapon of the table; a covering Guard does not take the bracket.
 - Ovarch: never more than 24 globs or 64 puffs, over six seeds. `gpuframe` with a full arrangement, under 12 ms; step tests
   unchanged.
 - New sounds go in `tests/tools/soundcatalogue.js`.
@@ -381,10 +411,11 @@ guide's entries for the four and their parts are rewritten. The release that car
 # 11. What was not flown
 
 No person has played any of it. Flown: beam layouts and line shots against the sim's own flight; straight blade bursts through the
-Ironmaw's fight test; the Maelstrom and Prism times (the Prism's six orders with a stand-in for the Guard); the acid's GPU cost.
-**Not flown:** the launchers' spin-up, swivel and breaking; the Maelstrom's and Prism's damage bands; its turrets' new mounts; the
-arms' moving solids; the orbs, the Splinter, the boosted shot, the Guard's flight, the lock-together, the arrangements, the bow
-cycle; any stock ship but the Wayfarer.
+Ironmaw's fight test; the Maelstrom and Prism times (the Prism's six orders with a stand-in for the Guard); the Prism's joined
+phases with a rough thick lance and the Splinter's volleys; the acid's GPU cost. **Not flown:** the launchers' spin-up, swivel and
+breaking; the Maelstrom's and Prism's damage bands; its turrets' new mounts; the arms' moving solids; the orbs, the Splinter apart,
+the boosted shot, the cheeks' real arc, the Guard's flight, the lock-together, the arrangements, the bow cycle; any stock ship but
+the Wayfarer.
 
 # 12. Build, in small PRs
 
