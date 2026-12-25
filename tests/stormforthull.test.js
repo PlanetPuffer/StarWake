@@ -10,7 +10,7 @@ import { createWarship } from '../src/render/warship.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { createMount, hullGap, hullOf, pin, shipHit } from '../src/sim/boss.js';
+import { createMount, hullGap, hullOf, pin, shipHit, solidContact } from '../src/sim/boss.js';
 import { createPivots, gunPoint } from '../src/sim/pivots.js';
 import { aimed } from '../src/render/warshipview.js';
 
@@ -138,4 +138,17 @@ test('it breaks into its ring\'s thirds and its keep: every plate in one of them
   });
   assert.ok(seen.every((n) => n === 1));
   ship.dispose();
+});
+
+test('a ship in the corner of a great coil and the deck is pushed out past the coil, never back down onto the deck', () => {
+  const { host, parts } = standing(), coil = parts[0], out = new V(), pad = 3;
+  const up = coil.mount.up, across = new V(1, 0, 0).applyQuaternion(coil.flight.quaternion), along = new V(0, 0, 1).applyQuaternion(coil.flight.quaternion);
+  let tried = 0;
+  for (const way of [across, along]) for (const s of [1, -1]) for (let down = 20; down < 60; down += 1) {
+    const at = coil.flight.position.clone().addScaledVector(up, -down).addScaledVector(way, s * 12);
+    if (hullGap(host, at) < 0 || solidContact(coil, coil.hull.solids[0], at, out, pad) >= pad) continue;
+    tried++;
+    assert.ok(Math.abs(out.dot(up)) < 0.5, `${down} down its coil it is pushed ${out.dot(up).toFixed(2)} along it`);
+  }
+  assert.ok(tried > 20, `${tried} places`);
 });

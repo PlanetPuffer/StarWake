@@ -1,0 +1,187 @@
+// The Storm Fort's bubble, its great coils and what it does to whoever flies inside
+// (docs/superpowers/specs/2026-12-25-storm-fort-design.md). Its darts, bolts and balls: stormfort.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BOLT, ARC, BUBBLE, PULSE, ROUNDS, bubbleTakes, inBubble, inLane } from '../src/sim/stormfortfight.js';
+import { isGuarded } from '../src/sim/stages.js';
+import { bossBar, bossTags } from '../src/ui/hud.js';
+import { bossSim } from './bossquarrykit.js';
+import { DT, arena, controls, landed, openSpace, run, shoot } from './simkit.js';
+
+const coilsOf = (boss) => boss.parts.filter((p) => p.role === 'stormcoil');
+const layers = (ship) => ship.dmg.hull + ship.dmg.shield;
+const did = (events, what) => events.filter((e) => e.type === 'storm' && e.what === what);
+
+/** A Storm Fort in open space whose round has stopped; `hold(seconds, at, ship)` keeps you `at` from its middle and gives the events. */
+function met({ seed = 3 } = {}) {
+  const sim = openSpace(arena({}, {}, seed)), boss = landed(sim.spawnBoss(new Vector3(0, 0, -420), 'stormfort'));
+  boss.ai.wait = Infinity;
+  sim.invincible = false;
+  const hold = (seconds, at) => run(sim, seconds, () => {
+    sim.player.flight.position.copy(boss.flight.position).add(at);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    return controls(sim, { throttle: -1 });
+  });
+  return { sim, boss, hold };
+}
+const OUTSIDE = new Vector3(0, 30, 400), OVER = new Vector3(0, 200, 60), LANE = new Vector3(0, 30, 114);
+
+test('fire from outside does part of its harm to the hull, more with each great coil lost; from inside, all of it', () => {
+  const harm = (at, lost = 0) => { // a shot of yours into the top of its keep, with you `at`
+    const { sim, boss } = met(), top = boss.flight.position.clone().add(new Vector3(0, 100, 1)), was = boss.dmg.hull;
+    coilsOf(boss).slice(0, lost).forEach((c) => { c.alive = false; });
+    shoot(sim, top, top.clone().setY(top.y - 60), { damage: 10, hold: boss.flight.position.clone().add(at) });
+    return was - boss.dmg.hull;
+  };
+  const whole = harm(OVER);
+  assert.ok(whole > 5);
+  assert.ok(Math.abs(harm(LANE) - whole) < 1e-9, 'the lane is inside too');
+  const shares = [0, 1, 2, 3, 4, 5, 6].map((lost) => harm(OUTSIDE, lost) / whole);
+  assert.ok(Math.abs(shares[0] - BUBBLE.takes) < 1e-9, `${shares[0]}`);
+  for (let i = 1; i < shares.length; i++) assert.ok(shares[i] > shares[i - 1] + 0.05, shares.map((v) => v.toFixed(2)).join());
+  assert.equal(shares.at(-1), 1);
+});
+
+test('whose fire it is decides it by where they fly; what nobody is known to have fired is from outside', () => {
+  const { boss } = met();
+  assert.equal(bubbleTakes(boss, boss.flight.position.clone().add(OVER)), 1);
+  assert.equal(bubbleTakes(boss, boss.flight.position.clone().add(OUTSIDE)), BUBBLE.takes);
+  assert.equal(bubbleTakes(boss, undefined), BUBBLE.takes);
+});
+
+test('its bar says ARMORED only while your own fire is weakened', () => {
+  const { sim, boss, hold } = met(), tags = () => bossTags(bossBar(sim));
+  hold(DT, OUTSIDE);
+  assert.equal(tags(), 'ARMORED');
+  hold(DT, OVER);
+  assert.equal(tags(), '');
+  for (const c of coilsOf(boss)) c.alive = false;
+  hold(DT, OUTSIDE);
+  assert.equal(tags(), '');
+});
+
+test('the bubble bursts once, with the last great coil', () => {
+  const { boss, hold } = met(), coils = coilsOf(boss);
+  for (const c of coils.slice(1)) c.alive = false;
+  assert.equal(did(hold(1, OUTSIDE), 'burst').length, 0);
+  coils[0].alive = false;
+  assert.equal(did(hold(1, OUTSIDE), 'burst').length, 1);
+  assert.equal(did(hold(1, OUTSIDE), 'burst').length, 0);
+  assert.equal(isGuarded(boss), false);
+});
+
+test('who holds still in the lane is struck by its arcs, faster in each phase; over it or outside, nobody is', () => {
+  const struck = [1, 2, 3].map((phase) => {
+    const { sim, boss, hold } = met();
+    Object.assign(boss, { phase });
+    boss.ai.phase = phase;
+    const had = layers(sim.player), events = hold(5, LANE);
+    assert.ok(layers(sim.player) < had);
+    return did(events, 'arc').length;
+  });
+  assert.ok(struck[0] >= 2 && struck[2] >= struck[0], struck.join());
+  for (const at of [OVER, OUTSIDE]) {
+    const { hold } = met();
+    assert.equal(did(hold(5, at), 'arcs').length, 0);
+  }
+});
+
+test('an arc holds still before it strikes, so moving off it in that time is enough', () => {
+  const { sim, boss } = met(), at = LANE.clone();
+  let hit = false, arcs = 0;
+  const had = layers(sim.player), step = 60 * DT; // at the speed it cruises
+  for (let i = 0; i < 6 / DT; i++) {
+    const b = boss.ai.bolts.find((x) => x.of === ARC && x.t < 0 && x.t >= -x.hold);
+    at.y += b ? step : Math.max(-step, Math.min(step, LANE.y - at.y));
+    sim.player.flight.position.copy(boss.flight.position).add(at);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    arcs += did(sim.drainEvents(), 'arc').length;
+    hit ||= layers(sim.player) < had;
+  }
+  assert.ok(arcs >= 2 && !hit, `${arcs} arcs`);
+});
+
+test('an arc ends at the ring, not beyond it', () => {
+  const { boss, hold } = met();
+  hold(5, LANE);
+  hold(ARC.grow + ARC.hold[0] - 0.05, LANE);
+  for (const b of boss.ai.bolts) {
+    const off = (b.to ?? b.mark).clone().sub(boss.flight.position), out = Math.hypot(off.x, off.z);
+    assert.ok(out > 114 && out < 175, `${out.toFixed(0)} out`);
+  }
+});
+
+test('in the lane its arcs come in place of its bolts and balls', () => {
+  const { boss, hold } = met();
+  Object.assign(boss.ai, { next: ROUNDS[0].at.findIndex((a) => a[1] === 'bolt'), wait: 0 });
+  const events = hold(8, LANE);
+  assert.deepEqual([did(events, 'gas').length, did(events, 'balls').length], [0, 0]);
+  assert.ok(did(events, 'arc').length > 0);
+});
+
+test('a wingman in the lane is for its arcs too', () => {
+  const sim = bossSim({ boss: 'stormfort', number: 8, wing: 1, mates: 1, seed: 2 }), { boss, player } = sim, [mate] = sim.wing;
+  sim.obstacleGrid.clear();
+  landed(boss);
+  boss.ai.wait = Infinity;
+  const had = layers(mate), events = run(sim, 4, () => {
+    for (const [s, at] of [[player, OUTSIDE], [mate, LANE]]) { s.flight.position.copy(boss.flight.position).add(at); s.flight.velocity.set(0, 0, 0); }
+    return controls(sim, { throttle: -1 });
+  });
+  assert.ok(did(events, 'arcs').some((e) => e.mate === mate.id));
+  assert.ok(layers(mate) < had);
+});
+
+test('with someone inside, its furnace swells and throws them out, up out of the lane; with nobody inside it never does', () => {
+  const { sim, boss, hold } = met(), events = hold(PULSE.every - 0.5, LANE);
+  assert.equal(did(events, 'swell').length, 0);
+  assert.equal(did(hold(1, LANE), 'swell').length, 1, 'said before it comes');
+  const from = sim.time;
+  let threw = null;
+  for (let i = 0; i < 3 / DT && !threw; i++) {
+    sim.player.flight.position.copy(boss.flight.position).add(LANE);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    if (boss.ai.pulse?.met.has(sim.player.id)) threw = sim.player.flight.velocity.clone();
+  }
+  assert.ok(threw && threw.y > 0.8 * threw.length() && threw.length() > 100, `${threw?.toArray().map((v) => v.toFixed(0))}`);
+  assert.ok(sim.time - from > PULSE.tell - 0.6);
+  const alone = met();
+  assert.equal(did(alone.hold(PULSE.every * 2, OUTSIDE), 'swell').length, 0);
+});
+
+test('the pulse reaches as far as its bubble and no farther, and strikes each ship once', () => {
+  for (const [off, struck] of [[BUBBLE.radius - 12, 1], [BUBBLE.radius + 12, 0]]) {
+    const { sim, boss, hold } = met(), at = new Vector3(0, off, 0);
+    boss.ai.pulse = { t: -DT, met: new Set() };
+    const had = layers(sim.player);
+    let hits = 0, was = had;
+    for (let i = 0; i < 1 / DT; i++) {
+      hold(DT, at);
+      if (layers(sim.player) < was - 1) hits++;
+      was = layers(sim.player);
+    }
+    assert.equal(hits, struck, `${off} out`);
+    assert.equal(boss.ai.pulse, null, 'and it is over');
+  }
+});
+
+test('its bubble holds the ring, and its lane is inside it', () => {
+  const { boss } = met(), at = (v) => boss.flight.position.clone().add(v);
+  assert.ok(inBubble(boss, at(LANE)) && inLane(boss, at(LANE)));
+  assert.ok(inBubble(boss, at(OVER)) && !inLane(boss, at(OVER)));
+  assert.ok(!inBubble(boss, at(OUTSIDE)));
+  assert.ok(BUBBLE.radius > boss.radius);
+});
+
+test('two bolts at once for whoever keeps past its range, one for whoever does not', () => {
+  for (const [off, laid] of [[300, 1], [600, 2]]) {
+    const { boss, hold } = met();
+    Object.assign(boss.ai, { next: ROUNDS[0].at.findIndex((a) => a[1] === 'bolt'), wait: 0 });
+    hold(DT, new Vector3(0, 40, off));
+    assert.equal(boss.ai.bolts.filter((b) => b.of === BOLT).length, laid, `${off} off`);
+  }
+});

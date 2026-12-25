@@ -34,11 +34,11 @@ const twinTurret = () => {
 const LAUNCHER = [14.4, 6, 17.6]; // half of a frame of launch doors: up the flank, through it, and along the ship
 const HATCH = [8.4, 4, 16];       // half of a torpedo hatch, across the deck, through it and along it
 const TUBES = [5, 4, 13.2];       // half of a box of rocket tubes
-/** A part whose top (+Y) is out along its mount's normal, a box about its mount: half as wide, tall and long as `half`. */
-const cased = (design, radius, half) => () => plan(design, radius, [part('case', 'box', half.map((v) => 2 * v), [0, 0, 0])], { boxes: [[0, 0, 0, ...half]] });
+/** A part whose top (+Y) is out along its mount's normal, a box about its mount, or `up` from there: half as wide, tall and long as `half`. */
+const cased = (design, radius, half, up = 0) => () => plan(design, radius, [part('case', 'box', half.map((v) => 2 * v), [0, up, 0])], { boxes: [[0, up, 0, ...half]] });
 
-/** A great storm coil of the Storm Fort's: how far its middle and its head are up from its foot (kit units, at the size stormfort.js draws it), and half as wide, tall and deep as it is hit (world units). */
-export const COIL = Object.freeze({ radius: 38, middle: 2.8, head: 4.9, half: Object.freeze([15, 33, 15]) });
+/** A great storm coil of the Storm Fort's: how far its middle and its head are up from its foot (kit units, at the size stormfort.js draws it), and what is hit of it: half as wide, tall and deep, and so far down from its middle (world units), its foot well in the deck, so whoever flies into the corner there slides off it. */
+export const COIL = Object.freeze({ radius: 38, middle: 2.8, head: 4.9, half: Object.freeze([15, 43, 15]), down: 10 });
 /** Its spear gun: what a shot hits of it, how far its pivot is off its foot (kit units), and how far its dart's point is from there (world units). */
 export const SPEAR = Object.freeze({ radius: 16, up: 1.25, long: 40 });
 /** A spear gun: one dart between two rails, that swings and tips about the one point. */
@@ -63,7 +63,7 @@ export const WARSHIP_PARTS = Object.freeze({
   frame: cased('frame', 20, LAUNCHER),
   hatch: cased('hatch', 14, HATCH),
   rockets: cased('rockets', 12, TUBES),
-  stormcoil: cased('stormcoil', COIL.radius, COIL.half),
+  stormcoil: cased('stormcoil', COIL.radius, COIL.half, -COIL.down),
   speargun: spearGun,
   stormrod: cased('stormrod', 53, ROD),
   core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),

@@ -175,7 +175,7 @@ function begin(ship, sim, what, twice, seen, wayOf) {
         pointsAt(sim, from ?? ship, 'laid', who, sim.time + t);
       };
       lay(part, 0);
-      const other = twice ? coilFor(ship, at, part) : null;
+      const other = twice || at.distanceTo(ship.flight.position) > phaseOf(ship).range ? coilFor(ship, at, part) : null; // two at once for whoever keeps out of its wires' reach
       if (other) lay(other, BOLT.second);
       ai.did.push({ what: 'gas', who, pos });
     }

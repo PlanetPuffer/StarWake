@@ -37,7 +37,7 @@ test('the debug key brings it in, with its name, six great coils that guard it a
   assert.deepEqual(debugCommand({ code: 'KeyT', shiftKey: false }, 'playing', true), ['boss', 'stormfort']);
   assert.equal(BOSS_NAMES.stormfort, 'STORM FORT');
   const { boss } = met();
-  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [1700, 0]);
+  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [2000, 0]);
   assert.deepEqual(['stormcoil', 'speargun'].map((role) => kindOf(boss, role).length), [6, 6]);
   for (const [role, name] of [['stormfort', 'Storm Fort'], ['stormcoil', 'Storm coil'], ['speargun', 'Spear gun']]) assert.equal(encounterName(role), name);
   assert.equal(isGuarded(boss), true);
@@ -225,7 +225,7 @@ test('the spear gun near you shot away, its darts are gone from the round, and n
 
 test('the fort can fall to what one of its own hits sets off: the rest of what was in the air goes with it', () => {
   const { sim, boss } = throwing('bolt', { off: 300 }), me = sim.player;
-  boss.ai.bolts = [0, 1].map((i) => ({ part: boss.parts.filter((p) => p.role === 'stormcoil')[i], who: me, t: -DT / 2, from: new Vector3(), mark: me.flight.position.clone(), to: null, serial: i + 1 }));
+  boss.ai.bolts = [0, 1].map((i) => ({ of: BOLT, part: boss.parts.filter((p) => p.role === 'stormcoil')[i], who: me, t: -DT / 2, from: new Vector3(), mark: me.flight.position.clone(), to: null, serial: i + 1 }));
   let hits = 0;
   stepStorm(boss, DT, {
     each: (fn) => fn(me), radius: () => 5, stopped: () => false, emit() {}, throwBall: assert.fail,

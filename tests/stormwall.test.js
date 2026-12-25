@@ -223,7 +223,7 @@ test('the surge: a long wind-up with nothing else thrown, then a front that stri
   assert.equal(level.boss.ai.surge, null);
   assert.equal(surged(new Vector3(0, 200, 420)).lost, 0, 'over it');
   assert.equal(surged(new Vector3(0, -200, 420)).lost, 0, 'under it');
-  assert.equal(surged(new Vector3(0, 40, 120)).lost, 0, 'inside its ring');
+  assert.equal(surged(new Vector3(0, 80, 120)).lost, 0, 'inside its ring');
   const round = ROUNDS[2], from = round.at.at(-1);
   assert.equal(from[1], 'surge');
   assert.ok(round.long >= from[0] + SURGE.spin - 0.3, 'nothing else till its front has left');

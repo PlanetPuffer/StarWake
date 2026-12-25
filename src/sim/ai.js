@@ -309,7 +309,7 @@ export const ROLE_STATS = {
   // The Storm Fort: a ring round a keep that holds its ground, turning (see stormfortfight.js); its great coils (its
   // guards) and its spear guns stand on the ring.
   stormfort: {
-    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.04,
+    class: 'structure', big: true, hull: 2000, shield: 0, fireInterval: Infinity, knee: 0.035,
     holds: true, // its engines hold it against the bodies' pull
     arrives: Object.freeze({ near: 800, far: 950, room: 270 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },

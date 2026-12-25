@@ -1,0 +1,26 @@
+// Every way to beat a Storm Fort wins, and shooting at it from far off is the slowest (docs/superpowers/specs/2026-12-25-storm-fort-design.md §3): flown by
+// a pilot with the ship you start with, who sees two of every three attacks in time (stormways.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { WAYS, flyStorm } from './stormways.js';
+
+const LATE = 1 / 3, LONGEST = 480;
+const flown = Object.fromEntries(Object.keys(WAYS).map((way) => [way, [1, 2, 3].map((seed) => flyStorm(way, { sector: 4, seed, misses: LATE, limit: LONGEST }))]));
+const say = (fights) => fights.map((f) => (f.time === Infinity ? `${f.died ? 'fell' : 'stood'} at ${f.for.toFixed(0)}, ${(100 * f.left).toFixed(0)}% left` : f.time.toFixed(0))).join('; ');
+
+for (const way of Object.keys(WAYS).filter((w) => w !== 'sniper')) test(`${way}: a stock ship can win so`, (t) => {
+  t.diagnostic(say(flown[way]));
+  assert.ok(flown[way].some((f) => f.time < Infinity), say(flown[way]));
+});
+
+test('shooting at it from as far off as a stock gun reaches wears it down, but not to its fall in eight minutes', (t) => {
+  t.diagnostic(say(flown.sniper));
+  assert.ok(flown.sniper.every((f) => f.time === Infinity && f.left < 0.5), say(flown.sniper));
+});
+
+test('no way is the only one: the quickest is not three times as quick as the slowest that stays in the fight, and farthest off is slowest of all', () => {
+  const pace = (way) => flown[way].reduce((n, f) => n + (1 - f.left) / f.for, 0) / flown[way].length; // the share of its hull a second
+  const paces = Object.fromEntries(Object.keys(WAYS).map((way) => [way, pace(way)])), near = Object.entries(paces).filter(([way]) => way !== 'sniper').map(([, v]) => v);
+  assert.ok(Math.max(...near) < 3 * Math.min(...near), JSON.stringify(paces));
+  assert.ok(near.every((v) => v > paces.sniper), JSON.stringify(paces));
+});
