@@ -29,7 +29,7 @@ const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) 
 const unit = (v) => Math.min(1, Math.max(-1, v));
 const _q = new THREE.Quaternion(), _at = new THREE.Vector3(), _from = new THREE.Vector3();
 let lessMotion; // the player's own setting, asked for once
-const calm = () => (lessMotion ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false }).matches;
+export const calm = () => (lessMotion ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false }).matches;
 
 /**
  * What a ship flying as `flight`, turned from `prevQuat` over a step of `dt` seconds by the numbers `p`, asks of its

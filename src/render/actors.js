@@ -48,7 +48,8 @@ import { createZoneView, zoneGlow } from './zones.js';
 import { createDebrisView } from './debris.js';
 import { ROCK_LOOKS } from './asteroids.js';
 import { surgeShare } from '../sim/wells.js';
-import { abilityLines, createLines, raiderLines } from './lines.js';
+import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
+import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
 import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
@@ -511,6 +512,7 @@ export function createActors(sim, root) {
     const change = stepDt > 0 ? (speed - entry.prevSpeed) / stepDt : 0;
     const target = stepDt > 0 ? flameLength(speed, change, ship.params) : steady;
     if (mesh.userData.kit) move(entry, stepDt, change, dt);
+    else mesh.userData.setFlight?.(flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params), dt); // a warship whose hull moves as it flies
     // Both ease, so a knock flashes neither the flame nor its glow.
     entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
     entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
@@ -869,7 +871,7 @@ export function createActors(sim, root) {
     }
   }
 
-  const lines = createLines(group, MAX_LINES);
+  const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -937,7 +939,7 @@ export function createActors(sim, root) {
       thrusters.end();
       fins.update(ships.values());
       turrets.update(ships.values(), dt);
-      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil);
+      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position);
       stormlight.sync(sim, time, (1 - alpha) * stepDt, poseOf);
 
       const player = sim.player;
@@ -986,6 +988,7 @@ export function createActors(sim, root) {
       lines.begin();
       raiderLines(lines, sim, poseOf, time);
       abilityLines(lines, sim, poseOf);
+      lineShotLines(lines, sim.lines, time);
       lines.end();
       effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();
@@ -1021,6 +1024,8 @@ export function createActors(sim, root) {
       buildSlices(BUILD_MS);
       warships.ready();
     },
+    /** Where the stars are bent as seen from `eye` (backdrop.js), into `out`: whether they are. */
+    bends: warships.bends,
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
       for (const child of group.children) child.visible = child === p;
