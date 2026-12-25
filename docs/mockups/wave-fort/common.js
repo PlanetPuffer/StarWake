@@ -1,11 +1,10 @@
 // What the two wave towers share, drawn into the ship kit: angular solids, lattice trusses, solar wings, tanks,
 // antennas and gun blocks. Kit units; forward is -z, up +y.
 import * as THREE from 'three';
-import { loft, plating, panel, lights, quads, stood, upright, TAU, lerp } from '../../../src/gen/warships/ringwork.js';
+import { loft, plating, quads, lerp } from '../../../src/gen/warships/ringwork.js';
 import { face, hash } from '../../../src/gen/warships/fittings.js';
 
-export { loft, plating, panel, lights, stood, upright, TAU, lerp, hash, face };
-export const DEG = Math.PI / 180;
+export { loft, plating, lerp, hash };
 
 /** Worn space greys and one calm accent, a verdigris: nobody's side. */
 export const PAINTS = {
@@ -78,23 +77,6 @@ export function antenna(k, a, b, { r = 0.11, bars = 3, wide = 0.8, across = [1, 
   k.rod(at(0.5), b, r, { r1: r * 0.5, seg: 5, paint: 'metal' });
   for (let i = 0; i < bars; i++) { const t = 0.6 + (i * 0.34) / Math.max(1, bars - 1), w = wide * (1 - i * 0.18); k.rod(add(at(t), mul(across, -w)), add(at(t), mul(across, w)), r * 0.55, { seg: 4, paint: 'metal' }); }
   k.rod(at(0.98), at(1.03), r * 1.3, { seg: 6, paint: 'accent' });
-}
-
-/** A gun block standing at `p` on a face looking `n`, its barrels toward `ahead`: a plinth, a sloped armoured house, a sensor, two sleeved barrels. */
-export function gunBlock(k, p, n, ahead, s = 1) {
-  stood(k, p, n, ahead, s, () => {
-    k.box([1.9, 0.5, 2.3], [0, 0.15, 0], { paint: 'dark', both: false });
-    const q = (w, h) => [[-w, 0.35], [w, 0.35], [w, 0.35 + h * 0.6], [w * 0.55, 0.35 + h], [-w * 0.55, 0.35 + h], [-w, 0.35 + h * 0.6]];
-    const H = loft(k, [[-0.95, q(0.55, 0.5)], [-0.45, q(0.82, 0.95)], [0.7, q(0.86, 1.0)], [1.1, q(0.6, 0.62)]], { paint: (j) => (j === 3 ? 'body' : 'patch') });
-    panel(k, H, 3, [-0.3, 0.55], [0.12, 0.88], { rise: 0.09, paint: 'body' });
-    k.box([0.3, 0.22, 0.5], [0.42, 1.42, 0.45], { paint: 'dark', both: false, cut: 0.03 });
-    k.box([0.18, 0.1, 0.04], [0.42, 1.43, 0.19], { paint: 'vein', both: false, cut: 0 });
-    for (const x of [-0.34, 0.34]) {
-      k.rod([x, 0.82, -0.7], [x, 0.82, -1.55], 0.19, { r1: 0.16, seg: 8, paint: 'dark' });
-      k.rod([x, 0.82, -1.45], [x, 0.82, -2.5], 0.09, { seg: 7, paint: 'metal' });
-      k.rod([x, 0.82, -2.35], [x, 0.82, -2.65], 0.13, { seg: 7, paint: 'dark' });
-    }
-  });
 }
 
 /** A plate on the flat four-cornered face `q` (in order round it): the part of it between u0..u1 and v0..v1, `rise` proud. */
