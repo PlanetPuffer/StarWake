@@ -10870,7 +10870,7 @@ export function createSim({
     _v.copy(o.prev).lerp(o.pos, t);
     if (e === player) closeCalls.touched(o);
     if (goesOff(o, _v)) return true;
-    emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
+    emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone(), ...(o.ribbon && { salvo: true }) }); // one of many at once: a small flash
     sim.ordnance.kill(o);
     const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain; // its own hit lands first, unboosted by its breach
     if (chain) stripShield(bodyOf(e));

@@ -391,3 +391,27 @@ Rulings:
 - Its ribbons are their own draw, so its missiles take no smoke from the explosions' pool.
 - High, 1728x1000 at 2x (`npm run gpuframe`, scenes `arsenal`, `arsenalquiet`): 5.1 ms with 24 missiles out, 5.3 without,
   against the budget of 12.
+
+## PR 5: its later phases and its end
+
+Still at weight 0: `Tab` + `M`. All in `src/sim/arsenalfight.js`.
+
+- **The half roll**: as phase 2 comes it rolls belly up in 5 s, a fresh side to you; and whenever every frame on your side
+  is gone, early. No two within 12 s. It flies on inverted.
+- **Torpedoes**: from phase 2, one every 14 s, its hatches in turn (the lid lifts for 1.2 s first; a lost hatch's turn goes
+  by). 60 u/s, 30 damage, counted in the cap of 24. One bolt downs it, or a flare; within 70 of the hull that tears 3% off.
+- **The rocket lane**: for a player within 25° of dead ahead and 600, a red lane for 1.2 s, then 12 rockets down it in 1.5 s,
+  8 each; 6 with one box gone, none with both. Flares do nothing to them. No sooner than every 12 s.
+- **The bar**: `TORPEDOES LOADED`, `DOORS JAMMED OPEN`.
+- **Its end**: seven magazine blasts bow to stern over 2 s, then it breaks in two; what it had in flight loses you and flies on.
+- **Never unarmed**: with every part gone the reload hatch fires within 6 s.
+
+Rulings:
+- It rolls on entering phase 2 even with nothing broken, so the change is seen.
+- It does not swing further toward you as a frame opens (§5): on its legs its side is already to you, and its missiles
+  come round.
+- A torpedo the EMP or a discharge takes tears nothing: those take what their rings reach, they do not shoot it.
+- A missile of a salvo that lands flashes small: eight at once washed the screen white.
+- A frame's own part blast is small (its blow is `frameBlow`'s).
+- Its rockets leave from the box that stands and converge down the lane, all within half its width.
+
