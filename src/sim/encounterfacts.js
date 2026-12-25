@@ -189,7 +189,7 @@ const ENTRIES = {
   },
   rocketcarrier: {
     name: 'Rocket carrier', description: 'Drives to a new spot, stops, fans out three launchers and fires twelve rockets. They fly straight, in three lanes.',
-    tip: 'Turn out of the middle lane as it fans out, but not as far as the next. You can shoot its rockets down.',
+    tip: 'It follows you till its last rocket is gone, so turn as it fires, not before. You can shoot its rockets down.',
   },
   repairrig: {
     name: 'Repair rig', description: 'Drives to what you have hurt and left, and mends it. It has five repairs, one for each lit cell on its back, and no gun.',

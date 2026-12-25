@@ -2221,3 +2221,6 @@ it), and add new deferred findings here in the PR that defers them.
 - `node tests/tools/modelcheck.mjs "defence"` finds drawing mistakes on seven of the older defences (26 in all) and two of the Bloom's (5): fire tubes
   and mouths turned inside out on the missile battery, the mortar and the bowl generator, and small gaps and cuts on the
   quad flak gun, beam tower, point defence and generators. The kit's `bore` (`groundparts.js` `solid`) mends the first kind.
+- A rocket carrier and a repair rig look where others stand as they choose a way, not where they are driving, so two whose
+  ways cross could pass through each other. No site deals both and none stood near another in 150 surfaces; look again
+  if sites ever hold two that drive (`src/sim/groundcrew.js` `fits`).

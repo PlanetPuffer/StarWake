@@ -45,6 +45,9 @@ const WRECK_SPREAD = 70;
 /** The ship staged past an encounter that takes ships (a rider), BAIT_GAP beyond it: one for it to take and turn on you. */
 const PREY = Object.freeze({ rider: 'gunboat' });
 const WRECK_SIZE = 8;
+/** The defences staged hurt to either side of an encounter that mends them (a repair rig), PATIENT_AT off. */
+const PATIENTS = Object.freeze({ repairrig: Object.freeze(['pointdef', 'pointdef']) });
+const PATIENT_AT = 45;
 
 /**
  * The weapons the show lends where an encounter answers only one the loadout may lack: point defense brings down
@@ -133,7 +136,13 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
       const n = STRUCTURES[id].blast ? ROW : 1;
       const along = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ROW_GAP).sort((a, b) => Math.abs(a) - Math.abs(b));
       for (const x of along) sim.placeStructure(id, x, 0, 0);
-    } else sim.spawnGround(id, 0, 0, variant.look, { objective: false });
+    } else {
+      sim.spawnGround(id, 0, 0, variant.look, { objective: false });
+      (PATIENTS[id] ?? []).forEach((role, k) => {
+        const { dmg } = sim.spawnGround(role, (2 * k - 1) * PATIENT_AT, 0, variant.look, { objective: false });
+        dmg.hull = dmg.hullMax * (FLOOR + 0.05);
+      });
+    }
   } else if (pilot) sim.spawnRival(pilot, new Vector3(0, 0, -AHEAD));
   else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
   else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it

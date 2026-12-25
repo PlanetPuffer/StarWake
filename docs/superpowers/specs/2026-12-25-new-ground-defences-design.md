@@ -84,13 +84,13 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 |---|---|---|
 | Hull | 140 | a battery's 130, on tracks |
 | Reach | 650 | between the battery's 600 and the mortar's 700 |
-| Cycle | drives to another stand of its own 1.5 to 4 s; stands and fans its three pods 1.1 s; fires for 1 s; packs up 1 s; about 7 s in all | the battery's 5.5 to 6.5 s, slower for its bigger salvo |
-| Rockets | twelve, unguided, four a pod, one after another, 150 a second, 9 damage each on a hit | a battery's salvo is 54 damage homing; this is twice that and does not follow |
+| Cycle | drives to another stand of its own and rests, 2.5 to 4 s in all; stands and fans its three pods 1.1 s; fires for 1 s; packs up 1 s; about 7 s in all | the battery's 5.5 to 6.5 s, slower for its bigger salvo |
+| Rockets | twelve, unguided, four a pod, one after another, 190 a second, 14 damage each on a hit | by measurement: see below. A lane of four lands 56, what a battery's homing salvo does; these do not follow |
 | The fan | the middle pod at where you will be, the others 23 degrees either side | the drawing's angle; clean lanes between the three trails |
 | Warning | it stops, lifts its spine and fans its pods, the rockets brightening in their mouths | nobody misses it: 1.1 s, a battery's 1 s |
 
 - **Its own threat:** missiles follow you and can be dodged late; these fly straight in three lanes of four. Hold your
-  course in a lane and you take the pod; turn out of it and none reach you. A hard turn may carry you into the next lane.
+  course in a lane and you take the pod; turn out of it as they fire and none reach you; turn before, and it turns after you. A hard turn may carry you into the next lane.
   The spine keeps turning after you as it fires, so the lanes sweep; each rocket goes straight once it has left.
 - It drives between stands within 60 of its spot, over dry level ground clear of all that stands there, and never fires on
   the move. With no clear way to one it stays where it is.
@@ -106,11 +106,11 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 | Hull | 130 | above the radar's 100: it moves and it is worth finding |
 | Repairs | 5 in all, a cell on its back going dark for each | the owner's |
 | A repair | 20 % of a structure's hull a second, 5 s for a full one; never its shield | the owner's |
-| Whom | the most hurt target or guard of its own site within 150, not hit for 4 s, under 90 % of its hull | what you are shooting stays hurt; what you left is mended |
+| Whom | the most hurt target or guard within 200, under 90 % of its hull. It goes at once, and starts once nothing has hit it for 3 s | what you are shooting stays hurt; what you left is mended. At 150 nearly 1 rig in 3 had nothing it could reach, at 200 1 in 6 |
 | Pace | drives at 22 a second, one job at a time | a target 60 off is reached in 3 s, so you see it go |
 
 - **Never the only way:** keep shooting anything and it dies as it did; one hit on its patient ends a repair, and the
-  charge in it is gone. Spent, it does nothing more. It has no gun.
+  charge in it is gone. Two rigs never mend one thing. Spent, it does nothing more. It has no gun.
 - A charge goes in as the torches light, and is spent whatever comes of it: five at most, then its arms fall and its
   lights go out. It mends no other rig, no rocket carrier (which will not stand still) and nothing up on a roof.
 - None on an ocean world: its isles are too steep to drive off, and it would do nothing.

@@ -2,7 +2,7 @@
 
 On a planet (`L` cycles the ground; not alien, nor ocean for the rig), from sector 6; `I` for invincible.
 
-- [ ] Rocket carrier: do you see it stop and fan out in time to turn out of the middle lane?
+- [ ] Rocket carrier: do you see it stop and fan out, and does turning as it fires get you out of the lanes?
 - [ ] Is it plain that its rockets fly straight and do not follow you?
 - [ ] Do its side launchers look joined to it, folded and fanned?
 - [ ] Repair rig: can you tell what it is mending, and that a hit on that stops it?

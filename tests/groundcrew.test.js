@@ -182,12 +182,13 @@ test('it mends nothing destroyed, no shield, nothing barely scratched, no carrie
   dead.watch(8, dead.away);
   assert.equal(dead.gun.ai.left, REPAIR.charges);
   const shield = mending({ role: 'generator' });
-  shield.patient.dmg.shield = 0;
-  shield.patient.dmg.sinceHit = 0;
-  shield.watch(1.4, shield.away);
-  const was = shield.patient.dmg.shield;
-  shield.watch(1 / 60, shield.away);
-  assert.ok(shield.patient.dmg.shield - was < 1);
+  let mended = 0;
+  Object.assign(shield.patient.dmg, { shield: 0, regenTimer: 99 }); // (so its shield does not come back by itself)
+  shield.watch(16, shield.away, undefined, () => {
+    if (shield.gun.ai.mode === 'mend') mended++;
+    assert.equal(shield.patient.dmg.shield, 0, 'its shield is mended');
+  });
+  assert.ok(mended > 100 && share(shield.patient) > 0.99);
   const scratched = mending({ share: 0.95 });
   scratched.watch(8, scratched.away);
   assert.ok(flat(scratched.gun.flight.position, scratched.from) < 1, 'it went to one barely scratched');
@@ -247,7 +248,18 @@ test('both can be killed at every moment of what they do, and a stun stops eithe
   }
 });
 
-test('at real sites a rig finds its way to most of what stands on the ground near it', () => {
+test('two rigs never mend one thing, and one that finds its patient whole keeps its charge', () => {
+  const { sim, gun, patient, from, away, watch } = mending({ share: 0.2 });
+  const other = sim.spawnGround('repairrig', from.x + 140, from.z + 20, 9, { guard: true });
+  watch(16, away, undefined, () => assert.ok(!(gun.ai.patient && gun.ai.patient === other.ai.patient)));
+  assert.equal(share(patient), 1);
+  assert.equal(gun.ai.left + other.ai.left, 2 * REPAIR.charges - 1);
+  const whole = mending();
+  whole.watch(12, whole.away, undefined, () => { if (whole.gun.ai.mode === 'go') whole.patient.dmg.hull = whole.patient.dmg.hullMax; });
+  assert.equal(whole.gun.ai.left, REPAIR.charges);
+});
+
+test('at real sites a rig finds its way to most of what stands on the ground near it, and drives through none of it', () => {
   let near = 0, reached = 0;
   for (const biome of ['rocky', 'ice', 'desert']) for (let seed = 1; seed <= 8; seed++) {
     const sim = createSim({ seed, surface: { biome }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
@@ -258,6 +270,7 @@ test('at real sites a rig finds its way to most of what stands on the ground nea
       for (const e of by) e.dmg.hull = e.dmg.hullMax * 0.3;
       run(sim, 60, () => {
         sim.player.flight.position.set(4000, 900, 4000);
+        if (rig.flight.velocity.length() > 0) for (const e of by) assert.ok(flat(rig.flight.position, e.flight.position) > (rig.plan.radius + e.plan.radius) * 0.7, `${biome} ${seed}: it drove through a ${e.role}`);
         if (rig.ai.mode === 'mend' && rig.ai.patient) { mended.add(rig.ai.patient); rig.ai.patient.dmg.hull = rig.ai.patient.dmg.hullMax; }
         return controls(sim);
       });
