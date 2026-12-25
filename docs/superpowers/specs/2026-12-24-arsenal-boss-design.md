@@ -446,19 +446,20 @@ Rulings:
 - **Missiles** (`launchdoors.js`): turn 1.6 (was 1.0), life 8 s (was 7). A far side's fly 75 over the hull first (`ordnance.js`, `via`).
 - **Numbers changed**: hull **1,680** (was 1,600): with the new course the rail took it in 29 s at sector 4. Now the ten take 30 to
   44 s at sector 4 and 33 to 49 at 12; a stock ship 96 at 4. The rail and the driver are at the floor.
-- **Fight bands**: one who never dodges loses 550 or more a minute; the ace loses at most 3. **The ace flies differently**: the old one
+- **Fight bands**: one who never dodges loses 550 or more a minute; the ace loses at most 4. **The ace flies differently**: the old one
   lost 26 to 250 against missiles that hunt, so it now shoots whatever is closing on it and boosts late. The band is not moved, and the
   figure is sensitive to how that pilot flies: it shows the waves can be beaten, not how hard they are for a person.
 - **A quiet warning** (`hud.js`, `alarming`): `MISSILE` under the sight and the warning tone are for its missiles and torpedoes only within
-  1 s of hitting; the red marks, the klaxon and the comms tell of the rest. The ace saw the word 15%, 24% and 35% of a minute by phase
-  (at 1.2 s: 20, 31, 49). From a wave behind, the tone leaves about 0.85 s: a boost started 0.55 s after it shook all eight. Other fights
-  are unchanged.
+  1.2 s of hitting; the red marks, the klaxon and the comms tell of the rest. The ace saw the word 20%, 31% and 49% of a minute by phase
+  (at 1.0 s: 15, 24, 35, but a pilot dodging on the tone alone then lost 144 hull a minute in phase 1, and next to none at 1.2). From a wave
+  behind, the tone leaves about 0.85 s: a boost started 0.55 s after it shook all eight. Other fights are unchanged.
 - **Ways out**, hull a minute by phase, a pilot who does nothing else: never dodging 600, 1,328, 991; with flares 372, 1,064, 845; with the
-  cloak 389, 858, 774; boosting across 28, 163, 14; shooting them 0; behind a large rock 0.
-- **A shallow climb**: its helm is never asked for more than 18 degrees (`ai.js`), whatever is above, below or in its way, and it arrives
-  heading your way on no steeper a slope (`world.js`). Before, rocks' push and arriving nose-on to you took it past 20 degrees 16% of the
-  time in real sectors, to 58; now never. Able to climb less over a body, its turn asks 200 of one, up from 100 (`swing`).
-- **Room for a pilot parked on the arena's edge**: the test's floor is 90 and one seed (belt, 5) comes to 89.95, not loosened. No climb
-  angle from 15 to 20 degrees passes every seed. Over 64 other fights it passes within 90 in 8 (nearest 21); before this round's climb
-  rule, in 6 (nearest 25).
+  cloak 389, 858, 774; boosting across 28, 225, 14; shooting them 0; behind a large rock 0.
+- **A shallow climb**: its helm is never asked for more than 18 degrees (`flight.js`, `uprightTo`), whatever is above, below or in its way,
+  and it arrives heading your way on no steeper a slope (`world.js`). Before, rocks' push and arriving nose-on to you took it past 20 degrees
+  16% of the time in real sectors, to 58; now never.
+- **Its course forecasts the helm it flies** (`course.js`, `flyAhead`): the same law and flight, so a leg's room is asked along the path it
+  will take. In open space the largest miss over 48 legs went from 56 to 8. Among rocks it still misses by up to hundreds where the helm is
+  pushed off its way (`avoidance`), which no forecast counts. With no way that has room at its reach, it looks 1.3 times as far out, and goes
+  there only for one that has room. A pilot parked on the arena's edge, 64 fights: within 90 in one (80), where no way it has keeps 90.
 

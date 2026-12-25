@@ -572,7 +572,7 @@ export function incomingMissiles(sim) {
 }
 
 /** An Arsenal's missile or torpedo is warned of only when this near to hitting, s: they hunt, so one is in the air most of the fight. */
-export const HUNTER_WARNED = 1;
+export const HUNTER_WARNED = 1.2;
 /** Whether `i`'s missile is one the words and the tone leave to its mark: a Storm Fort's slow ball of lightning, or an Arsenal's not yet about to hit (the comms tell of its waves). */
 const unsaid = (i) => i.missile.ball === true || ((i.missile.ribbon || i.missile.torpedo) === true && i.eta > HUNTER_WARNED);
 /** Those of `incoming` (see incomingMissiles) the words and the tone warn of. */

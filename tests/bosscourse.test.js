@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES, shipGap } from '../src/sim/boss.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { flyAhead } from '../src/sim/course.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { createSim } from '../src/sim/world.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
@@ -13,6 +14,8 @@ import { DT, controls, landed } from './simkit.js';
 /** The bosses that fly a course. */
 const COURSED = Object.keys(BOSS_PHASES).filter((role) => ROLE_STATS[role].course);
 const SEEDS = [1, 2, 3];
+// Arsenal fights (a pilot parked on the edge) in which it has passed within 90 of them.
+const CLOSED = [['belt', 9], ['wrecks', 12], ['belt', 17], ['wrecks', 33], ['belt', 38]];
 // Where it arrives in open space, by seed: ahead, above to starboard, below astern, near overhead.
 const START = [new Vector3(0, 0, -600), new Vector3(420, 300, -300), new Vector3(-250, -420, 350), new Vector3(60, 580, 90)];
 const SIDE_ON = Math.cos(Math.PI / 4); // side-on: the player within 45° of straight off its flank
@@ -150,6 +153,34 @@ for (const role of COURSED) {
     for (const environment of ENVIRONMENTS) for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const { near } = fly(role, edged(seed), { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
       assert.ok(near > 90, `${environment}, seed ${seed}: came to ${near.toFixed(0)}`);
+    }
+  });
+
+  if (role === 'arsenal') test(`the arsenal gives one there room in fights where its forecast of its own turn once let it close`, () => {
+    for (const [environment, seed] of CLOSED) {
+      const { near } = fly(role, edged(seed), { seed, seconds: 120, options: { environment, sector: { number: 1, boss: role } } });
+      assert.ok(near > 90, `${environment}, seed ${seed}: came to ${near.toFixed(0)}`);
+    }
+  });
+
+  if (ROLE_STATS[role].course.about) test(`the ${role} flies the path its course forecast for a leg, in open space`, () => {
+    const { flight, course: spec } = ROLE_STATS[role];
+    for (const seed of SEEDS) {
+      let leg = 0, path, held = 0, most = 0;
+      fly(role, (sim, boss) => {
+        const c = boss.ai.course, at = boss.flight.position;
+        if (c.legs !== leg) {
+          leg = c.legs;
+          held = 0;
+          path = [];
+          if (leg > 0) flyAhead(boss, c.to, c.from, spec, flight, (p) => path.push(p.clone()), 60, c.slow ? spec.slow : spec.turn);
+        } else if (++held % Math.round(1 / DT) === 0) {
+          const second = path[held * DT + 0.5 | 0];
+          if (second) most = Math.max(most, second.distanceTo(at));
+        }
+        return still(sim);
+      }, { seed });
+      assert.ok(most > 0 && most < 20, `seed ${seed}: ${most.toFixed(0)} off the path`);
     }
   });
 

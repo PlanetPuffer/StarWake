@@ -15,7 +15,7 @@
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
-import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
+import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf, STEER_GAIN, throttleFor, uprightTo } from './flight.js';
 import { inStorm } from './hazards.js';
 import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
@@ -176,7 +176,7 @@ export const ROLE_STATS = {
     class: 'armoured', big: true, hull: 1680, shield: 150, fireInterval: Infinity, knee: 0.014,
     holds: true, // its engines hold it against the bodies' pull, as the Dreadnought's do
     arrives: Object.freeze({ near: 600, far: 850, room: 160 }),
-    course: Object.freeze({ about: true, swing: 200, reach: 320, round: (85 * Math.PI) / 180, moved: 500, run: 35, turn: 18, slow: 12, wide: 40, heel: 0.09 }), // see course.js: it comes about between legs, heeling `heel` radians into a turn
+    course: Object.freeze({ about: true, reach: 320, round: (85 * Math.PI) / 180, moved: 500, run: 35, turn: 18, slow: 12, wide: 40, heel: 0.09 }), // see course.js: it comes about between legs, heeling `heel` radians into a turn
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.17, rollRate: 0.25, alignRate: 1.2 }, // it goes where it points: a turn never slides it sideways
   },
   frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
@@ -594,7 +594,7 @@ const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or 
 const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
 const GLIDE_BRAKE = 0.8;       // a gliding prism brakes for its spot on this share of its acceleration, so it does not pass it
-const _side = new Vector3(), _eased = new Vector3();
+const _side = new Vector3();
 const UP = Object.freeze(new Vector3(0, 1, 0));
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
@@ -635,7 +635,6 @@ const COIL_SPEED = 12;         // …then springs, boosting while its nose stays
 const LUNGE_CONE = (20 * Math.PI) / 180;
 const MIMIC_CIRCLE = 80;       // circling this far from its prey between lunges
 
-const STEER_GAIN = 2.5;
 const BANK = 0.7;
 const DART_FIRE_CONE = (8 * Math.PI) / 180;
 const DART_FIRE_RANGE = 250;
@@ -1132,12 +1131,6 @@ function breakWaypoint(t, side, out) {
   _right.crossVectors(_fwd, _a.set(0, 1, 0));
   if (_right.lengthSq() < 1e-6) _right.set(1, 0, 0);
   return out.copy(t.position).addScaledVector(_fwd, BREAK_POINT).addScaledVector(_right.normalize(), BREAK_SIDE * side);
-}
-
-/** A throttle input (a rate, like the player's W/S) that brings the ship to `speed`. */
-export function throttleFor(f, params, speed) {
-  const want = (speed - params.minSpeed) / (params.maxSpeed - params.minSpeed);
-  return clamp1((want - f.throttle) * 5);
 }
 
 /**
@@ -1665,29 +1658,14 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
 
-const CLIMB_GAIN = 0.6; // a ship that comes about takes up its climb this much of what is left a second…
-export const CLIMB_MOST = (18 * Math.PI) / 180; // …and is never asked for a steeper one, whatever is above, below or in its way: a great ship gains height on a long shallow climb
-
 /**
- * The helm of a great ship that comes about, toward `dir` and clear of what is in its way: it turns about the upright,
- * nose level with its climb, heeling `heel` radians into the turn. Turned about its own axes instead, a long hull that
- * is climbing rolls onto its side half way round. What is in its way it goes round, or over on the same shallow climb.
+ * The helm of a great ship that comes about (see flight.js uprightTo), toward `dir`: what is in its way it goes round,
+ * or over on the same shallow climb.
  */
-function uprightHelm(ship, sim, dir, { pitchRate, yawRate, rollRate }, heel) {
+function uprightHelm(ship, sim, dir, params, heel) {
   const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid), 0.5);
   if (way.lengthSq() < 1e-12) way.copy(dir);
-  way.normalize();
-  const { quaternion } = ship.flight, nose = forwardOf(quaternion, _eased);
-  const off = Math.atan2(way.z * nose.x - way.x * nose.z, way.x * nose.x + way.z * nose.z); // round the upright: + to its right
-  const turn = clamp1(off * STEER_GAIN), spin = -turn * yawRate; // radians a second about the world's up…
-  _local.copy(UP).applyQuaternion(_inv.copy(quaternion).invert()); // …which is this way in its own frame
-  const climb = (Math.max(-CLIMB_MOST, Math.min(CLIMB_MOST, Math.asin(way.y))) - Math.asin(nose.y)) * CLIMB_GAIN;
-  const lean = clamp1((rightOf(quaternion, _right).y + Math.sin(turn * heel)) * 3);
-  return {
-    pitch: clamp1((spin * _local.x + climb) / pitchRate),
-    yaw: clamp1((-spin * _local.y) / yawRate),
-    roll: clamp1(lean - (spin * _local.z) / rollRate),
-  };
+  return uprightTo(ship.flight.quaternion, way.normalize(), params, heel);
 }
 
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
