@@ -1,6 +1,8 @@
 // How a Storm Fort's fittings stand (docs/superpowers/specs/2026-12-25-storm-fort-design.md), for warshipview.js: what its
-// coils, furnace and rim glow, and whether a dart lies in each spear gun, from the sim's (sim/stormfortfight.js).
-import { BOLT } from '../sim/stormfortfight.js';
+// coils, furnace and rim glow, whether a dart lies in each spear gun and a rod in each cradle, from the sim's (sim/stormfortfight.js).
+import { rodGone } from '../sim/stormwall.js';
+import { CRADLES } from '../gen/warships/stormfort.js';
+import { BOLT, SURGE } from '../sim/stormfortfight.js';
 
 const REST = 0.16; // its lamps glow so much at rest
 
@@ -17,5 +19,10 @@ export function poseStormfort(fittings, rows, host) {
     if (part.role === 'stormcoil') state.heat = part.alive ? REST + (1 - REST) * charge(host, part) : 0;
     else if (part.role === 'speargun') state.spent = part.ai.reload > 0 ? 1 : 0;
   }
-  fittings.furnace.heat = fittings.rim.heat = REST;
+  CRADLES.forEach(({ third }, i) => {
+    const wall = host.ai.walls.find((w) => w.cradles.includes(i));
+    fittings[`cradle-${i + 1}`].spent = wall ? Number(rodGone(wall, wall.cradles.indexOf(i))) : Number(host.ai.cradles[third] > 0);
+  });
+  const { surge } = host.ai, run = !surge ? 0 : surge.t < 0 ? 1 + surge.t / SURGE.spin : Math.max(0, 1 - surge.t);
+  fittings.furnace.heat = fittings.rim.heat = REST + (1 - REST) * run;
 }

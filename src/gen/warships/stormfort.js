@@ -341,7 +341,7 @@ function cradle(k) {
   for (const x of SIDES) k.rod([x * 0.6, 0.55, 2.7], [x * 0.72, 0.55, 2.7], 0.62, { seg: 9, paint: 'patch' });
 }
 /** Half a rod's mast, from its hinge at 0 up +y: an open lattice drawn to a point, horned at two heights and its tip for the wires. */
-function mast(k) {
+export function mast(k) {
   upright(k, () => {
     const leg = (i, z) => { const a = ((i % 3) * TAU) / 3, r = 0.16 + 0.4 * (1 - Math.abs(z) / 4.7) ** 1.2; return [Math.cos(a) * r, Math.sin(a) * r, z]; }, rungs = [0.1, 2.5, 4.7];
     for (let n = 0; n < rungs.length - 1; n++) for (let i = 0; i < 3; i++) { k.rod(leg(i, rungs[n]), leg(i, rungs[n + 1]), 0.085, { seg: 4, paint: 'patch' }); k.rod(leg(i, rungs[n]), leg(i + 1, rungs[n + 1]), 0.045, { seg: 3, paint: 'metal' }); }
@@ -352,7 +352,7 @@ function mast(k) {
   });
 }
 /** A rod's middle, that carries both masts: a block with a cable's eye behind it and three motors that push it toward -z. */
-function rodBlock(k) {
+export function rodBlock(k) {
   k.drum([0, 0], [[-0.62, 0.3, 0.42, 'dark'], [-0.4, 0.5, 0.62, 'body'], [0.55, 0.5, 0.62, 'dark'], [0.8, 0.3, 0.42, 'dark']], { ring: 'square', both: false });
   for (const [x, y] of [[0, 0.98], [0.86, -0.5], [-0.86, -0.5]]) {
     k.rod([x * 0.4, y * 0.4, 0.4], [x, y, 0.6], 0.1, { seg: 4, paint: 'patch' });

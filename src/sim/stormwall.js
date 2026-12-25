@@ -92,6 +92,9 @@ export function rodPose(w, n, t, out) {
   return out;
 }
 
+/** Whether rod `n` of wall `w` has left its cradle. */
+export const rodGone = (w, n) => w.t > (RODS - 1 - n) * STEP;
+
 /** How far the current of a wall has come at its `t`: 0 to 1 down the cable from the fort, then as much again for each span between two rods. */
 export const currentAt = (t) => Math.max(0, ((t - (LIVE - RUN)) / RUN) * RODS);
 
@@ -125,7 +128,7 @@ export function stepWall(ship, w, dt, io) {
 
 /** Its rod `n` a step on: aboard, it turns with the fort; away, it goes to its place; broken, or past a broken one, it is dead. */
 function stepRod(ship, w, n, dt, { addRod, dropRod, emit }) {
-  if (w.t <= (RODS - 1 - n) * STEP) berth(ship, w.cradles[n], w.berths[n]);
+  if (!rodGone(w, n)) berth(ship, w.cradles[n], w.berths[n]);
   if (w.dead[n] !== null) return;
   const rod = (w.rods[n] ??= addRod(ship, w.berths[n].p)), f = rod.flight;
   if (!rod.alive) {

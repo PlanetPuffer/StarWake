@@ -1,5 +1,5 @@
 // What a Storm Fort throws, drawn (docs/superpowers/specs/2026-12-25-storm-fort-design.md): its darts on their wires, the
-// gas it lays and the lightning that runs down it, its balls of lightning. All of the light is one draw of quads whose
+// gas it lays and the lightning that runs down it, its balls of lightning; its walls and its surge are stormwalls.js's. All of the light is one draw of quads whose
 // buffers are made once, laid anew each frame from the sim's own state (sim/stormfortfight.js) and turned to the eye by the
 // shader; a dart is a model of the ship kit's. Nothing it draws covers the screen, and a bolt flashes once.
 import * as THREE from 'three';
@@ -8,8 +8,9 @@ import { createKit } from '../gen/shipkit/kit.js';
 import { BALL, BOLT, SPEAR, headOf } from '../sim/stormfortfight.js';
 import { gunPoint } from '../sim/pivots.js';
 import { assembleKitShip } from './kitship.js';
+import { createStormWalls } from './stormwalls.js';
 
-const QUADS = 3400;
+const QUADS = 4000;
 const WAY = 48;        // a jet of gas is this many straight pieces…
 const FINE = 2, KINKS = WAY * 2 ** FINE; // …each kinked into 4 by the lightning down it…
 const FORKS = 7, TWIG = 16, TWIGS = 2, SPRIG = 8; // …which forks: so many off it, of so many pieces, each with twigs of its own
@@ -34,6 +35,10 @@ void main() {
   float dot1 = max(-p.z, 1.0) * uPixel, wide = size.x;
   vShape = shape;
   if (shape.z > 0.5) vShape.w *= mix(${THIN}, 1.0, smoothstep(20.0, 160.0, -p.z)); // you see out from inside it
+  if (shape.z > 1.5 && shape.z < 2.5) { // a puff you are in is not drawn: it would cover the screen
+    vShape.w *= smoothstep(0.6, 1.6, -p.z / wide);
+    if (-p.z < 0.6 * wide) wide = 0.0;
+  }
   if (shape.z > 0.5 && shape.z < 2.5) p.xy += shape.xy * wide;
   else {
     vec3 d = (modelViewMatrix * vec4(along, 0.0)).xyz, across = cross(d, p.xyz);
@@ -306,6 +311,8 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     for (let i = 0; i < 7; i++) crawl(_y, BALL_LOOK * 0.65, beat * 7 + i, 0.8);
   }
 
+  const walls = createStormWalls(scene, { glow, kink, ribbon, rnd, calm });
+
   return {
     /** Lay all of it for this frame, `lag` seconds before the sim's last step; `placeOf(ship)`: where a ship is drawn. */
     sync(sim, time, lag, placeOf) {
@@ -313,6 +320,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       for (const d of darts) if (d) d.object.visible = false;
       quads = 0;
       if (!storm) {
+        walls.sync(null);
         if (mesh) mesh.visible = false;
         return;
       }
@@ -320,6 +328,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       for (let i = 0; i < storm.ai.spears.length; i++) spear(storm, storm.ai.spears[i], i, time, lag, placeOf);
       for (const b of storm.ai.bolts) bolt(b, time);
       sim.ordnance.forEachActive((o) => { if (o.ball) ball(o, time, lag); });
+      walls.sync(storm, time, lag);
       mesh.visible = quads > 0;
       mesh.geometry.setDrawRange(0, quads * 6);
       for (const a of Object.values(at)) {
@@ -337,6 +346,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     dispose() {
       for (const d of darts) { d?.object.removeFromParent(); d?.hull.material.dispose(); }
       model?.geometry.dispose();
+      walls.dispose();
       if (!mesh) return;
       scene.remove(mesh);
       mesh.geometry.dispose();
