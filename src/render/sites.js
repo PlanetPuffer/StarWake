@@ -170,12 +170,12 @@ function worksMaterial(paints, rim) {
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
   const pavingMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-  // (a sector's ground is all built or all grown, so one material draws each site's)
-  const built = sim.structures.some((s) => Object.hasOwn(WORKS, s.kind)), paints = built ? worksPaints(sim.raiders) : null;
-  const material = built ? worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim) : radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // A site is built or a nest, so one material draws its structures.
+  const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
+  const grown = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
   const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial) : null;
-  const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paints), material));
+  const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paints), site.nest ? grown : built));
   if (paving) paving.name = 'sitePaving';
   for (const m of meshes) m.name = 'siteStructures';
   if (paving) root.add(paving, ...meshes);
@@ -207,7 +207,8 @@ export function createSites(sim, root) {
         mesh.geometry.dispose();
       }
       pavingMaterial.dispose();
-      material.dispose();
+      built.dispose();
+      grown.dispose();
       linkMaterial?.dispose();
     },
   };

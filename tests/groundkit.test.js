@@ -117,3 +117,26 @@ test('however it turns, lifts and opens, it is inside the sphere it is culled by
     }
   }
 });
+
+test("a planet site's buildings are drawn in its holder's paint and its nests in their own, the fuel rust red whoever holds it", async () => {
+  const THREE = await import('three');
+  const { createSites, sitesGeometry } = await import('../src/render/sites.js');
+  const { createSim } = await import('../src/sim/world.js');
+  const { DEFENCE_PAINTS } = await import('../src/gen/palettes.js');
+  // (a sector with a nest round its hive among its built sites)
+  const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
+  assert.ok(sim.sites.some((s) => s.nest) && sim.sites.some((s) => !s.nest), 'no nest among built sites');
+  const root = new THREE.Group(), sites = createSites(sim, root);
+  const meshes = root.children.filter((c) => c.name === 'siteStructures');
+  sim.sites.forEach((site, i) => {
+    assert.equal(Boolean(meshes[i].material.isMeshStandardMaterial), !site.nest, `${site.kind}: drawn in the wrong paint`);
+    assert.equal(Boolean(meshes[i].geometry.attributes.slot), !site.nest, `${site.kind}: drawn from the wrong shapes`);
+  });
+  const built = meshes[sim.sites.findIndex((s) => !s.nest)].material.userData.u;
+  assert.equal(built.uPaint.value[0].getHex(), new THREE.Color(DEFENCE_PAINTS[sim.raiders].body).getHex());
+  const tank = sitesGeometry({ kind: 'tank', x: 0, y: 0, z: 0, yaw: 0 }).attributes.color, red = new THREE.Color(0xa8482a);
+  let rust = 0;
+  for (let v = 0; v < tank.count; v++) if (Math.abs(tank.getX(v) - red.r) < 1e-4 && Math.abs(tank.getY(v) - red.g) < 1e-4) rust++;
+  assert.ok(rust > tank.count / 5, 'the drums are not rust red');
+  sites.dispose();
+});

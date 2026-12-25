@@ -46,16 +46,16 @@ function silo(k) {
 function mast(k) {
   stack(k, [[0, ngon(6, 1.9)], [0.7, ngon(6, 1.8)], [0.9, ngon(6, 1.6)]], { paint: 'flesh', ends: [null, 'flesh'] });
   const leg = (i, y) => { const a = (i / 3) * TAU + 0.5, r = 1.35 - (1.15 * y) / 41; return [Math.sin(a) * r, y, -Math.cos(a) * r]; };
-  for (let i = 0; i < 3; i++) pipe(k, leg(i, 0.6), leg(i, 41), 0.2, { r1: 0.12, n: 4, paint: 'metal', ends: [false, false] });
+  for (let i = 0; i < 3; i++) pipe(k, leg(i, 0.6), leg(i, 41), 0.3, { r1: 0.2, n: 4, paint: 'metal', ends: [false, false] });
   const ties = [];
-  for (let b = 0; b < 9; b++) for (let i = 0; i < 3; i++) { const p = leg(i, 1 + b * 4.4), q = leg((i + 1) % 3, 1 + (b + 1) * 4.4); ties.push([[p[0], p[1] - 0.12, p[2]], [q[0], q[1] - 0.12, q[2]], [q[0], q[1] + 0.12, q[2]], [p[0], p[1] + 0.12, p[2]]]); }
+  for (let b = 0; b < 9; b++) for (let i = 0; i < 3; i++) { const p = leg(i, 1 + b * 4.4), q = leg((i + 1) % 3, 1 + (b + 1) * 4.4); ties.push([[p[0], p[1] - 0.18, p[2]], [q[0], q[1] - 0.18, q[2]], [q[0], q[1] + 0.18, q[2]], [p[0], p[1] + 0.18, p[2]]]); }
   faces(k, ties, 'metal');
   for (const y of [14, 27]) stack(k, [[y, ngon(6, 1.55)], [y + 0.35, ngon(6, 1.55)]], { paint: 'dark', ends: ['dark', 'dark'] });
   // Yards and panels, and a small dish to each side.
   for (const [y, w, yaw] of [[37.5, 2.3, 0], [33, 1.8, 0.9]]) stand(k, [0, y, 0], [0, yaw, 0], () => { block(k, [w * 2, 0.3, 0.3], [0, 0, 0], { paint: 'dark' }); for (const x of [-w, w]) block(k, [0.36, 2.4, 0.5], [x, -1.0, 0], { paint: 'patch' }); });
   for (const [y, yaw] of [[29.5, 0.4], [24, 2.7]]) stand(k, [0, y, 0], [0.1, yaw, 0], () => { loft(k, [[-1.0, ngon(8, 0.4)], [-1.55, ngon(8, 1.5)], [-1.62, ngon(8, 1.5)]], { paint: (b) => (b ? 'accent' : 'patch'), ends: ['dark', 'patch'] }); pipe(k, [0, 0, -1.6], [0, 0, -2.3], 0.13, { n: 4, paint: 'dark' }); });
   pipe(k, [0, 40.5, 0], [0, 44.4, 0], 0.22, { r1: 0.1, n: 5, paint: 'patch', ends: [false, false] });
-  stack(k, [[44.2, ngon(6, 0.4)], [45.2, ngon(6, 0.4)]], { paint: 'lamp', ends: ['dark', 'dark'] });
+  stack(k, [[43.9, ngon(6, 0.8)], [45.3, ngon(6, 0.8)]], { paint: 'lamp', ends: ['dark', 'dark'] });
   block(k, [1.7, 2.0, 1.2], [0, 0.8, 1.2], { paint: 'body', top: [0.9, 0.9] });
 }
 /** A blast wall, thirty along: five leaning slabs of armour between buttresses, a capping of plate, one slab shorter and scarred. */
