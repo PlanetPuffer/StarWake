@@ -95,7 +95,7 @@ function secondary(id) {
 }
 
 const MODULES = { cloak: 'cloak', repair: 'repair', overdrive: 'overdrive', drone: 'droneLaunch', flares: 'flares' };
-const MODULE_WHEN = { overdrive: 'You switch it on, or use an overcharge cell', repair: 'You switch it on, or use a repair kit', drone: 'Your drone launches (also a boss flinging debris or a ship launching)' };
+const MODULE_WHEN = { overdrive: 'You switch it on, or use an overcharge cell', repair: 'You switch it on, or use a repair kit', drone: 'Your drone launches (also a Maelstrom flinging an orb or a ship launching)' };
 const modules = () => MODULE_IDS.map((id) => twice('Modules and shields', ITEMS[id].name, MODULE_WHEN[id] ?? 'You switch it on', named(MODULES, id, 'module')));
 
 const FOE_NAMES = {
@@ -278,6 +278,10 @@ export function catalogue() {
     ...[['single', 'one glob'], ['fan', 'five in a row'], ['string', 'six in a string'], ['ring', 'a ring of eight'], ['curtain', 'a curtain']].map(
       ([name, shape]) => twice('Enemy fire', `An ovarch spitting ${shape}`, 'An ovarch spits acid', 'acidGulp', name)),
     twice('Enemy fire', 'An ovarch’s jets', 'An ovarch hisses three jets of acid', 'acidJets'),
+    twice('Enemy fire', 'A Maelstrom’s arms swinging', 'Its arms swing open or shut', 'armsGear'),
+    twice('Warnings', 'A Maelstrom drawing its orbs in', 'Beams are coming', 'orbsDrawn', 1.5),
+    twice('Warnings', 'A Maelstrom’s beam lines', 'Its beams’ lines are laid, a crackle for each wild one', 'beamLines', 3),
+    twice('Enemy fire', 'A Maelstrom’s beams', 'Its beams fire', 'beamsHum'),
     twice('Blasts and kills', 'A spore cloud breaking open', 'A spore pod bursts', 'spores'),
     ...Object.keys(FOES).map((kind) => { const [name, when, n, gap] = named(FOE_NAMES, kind, 'enemy gun'); return run('Enemy fire', name, when, n, gap, 'foe', kind); }),
     ...warnings(),

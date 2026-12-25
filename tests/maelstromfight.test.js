@@ -1,71 +1,60 @@
-// The maelstrom's fight harness (the Maelstrom's design, The harness): a strafer, a drifter and an ace fight it in
-// each phase at sector 5's damage scale (where a run first meets it), in a stock Wayfarer, and each band says what
-// must get through to them.
+// The maelstrom's fight harness (the four bosses' design §2 and §10): a strafer and a far strafer, who never dodge, and
+// an ace, who flies for the beams' door, fight it in each phase in a stock Wayfarer, at sector 8's damage scale, where
+// the fight it replaced was measured (tests/tools/fightsectors.mjs, the pull, horizon and flung rocks, 25 December 2026).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGHT_SECTORS, averaged } from './fightkit.js';
+import { averaged } from './fightkit.js';
 
-const PHASES = [1, 2, 3];
+const SECTOR = 8, PHASES = [1, 2, 3];
+/** What the fight it replaced took off each pilot by phase: damage before the shield, and hull. No new fight may take less. */
+const BEFORE = Object.freeze({
+  strafer: { taken: [330, 404, 490], hull: [0, 8, 233] },
+  far: { taken: [310, 394, 490], hull: [0, 14, 240] },
+});
 const runs = {};
 /** The averaged fight of `pilot` in `phase`, worked out once. */
-const of = (pilot, phase) => (runs[`${pilot} ${phase}`] ??= averaged('maelstrom', phase, pilot));
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const of = (pilot, phase) => (runs[`${pilot} ${phase}`] ??= averaged('maelstrom', phase, pilot, undefined, SECTOR));
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 test('the table', () => {
   const rows = [];
-  for (const pilot of ['strafer', 'drifter', 'ace']) for (const phase of PHASES) {
+  for (const pilot of ['strafer', 'far', 'ace']) for (const phase of PHASES) {
     const r = of(pilot, phase);
-    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  horizon ${r.horizon.toFixed(0).padStart(4)} (${r.inside.toFixed(1)} s)  bolts ${r.bolts.toFixed(1).padStart(5)}  debris ${r.struck.toFixed(1).padStart(4)} of ${r.flung.toFixed(1).padStart(4)}  parts broken ${r.broken.toFixed(1)}`);
+    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  volleys that hit ${r.beamed.toFixed(1)} of ${r.volleys.toFixed(1)}  orbs ${r.struck.toFixed(1).padStart(4)} of ${r.flung.toFixed(1).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  parts broken ${r.broken.toFixed(1)}`);
   }
-  console.log(`maelstrom, sector ${FIGHT_SECTORS.maelstrom}, a minute a phase (pilot, phase: damage taken, hull lost, the horizon's damage and the seconds inside it, bolt hits, the debris that struck of that flung, its parts broken)\n${rows.join('\n')}`);
+  console.log(`maelstrom, sector ${SECTOR}, a minute a phase (pilot, phase: damage taken, hull lost, volleys of beams that hit of those laid, orbs that struck of those flung, bolt hits, its parts broken)\n${rows.join('\n')}`);
 });
 
-test('the pull drags the drifter inside the horizon, in every phase', () => {
-  for (const phase of PHASES) assert.ok(of('drifter', phase).inside > 0, `phase ${phase}`);
+test('no less dangerous than the fight it replaced: in every phase a pilot who never dodges takes and loses at least as much', () => {
+  for (const [pilot, before] of Object.entries(BEFORE)) for (const phase of PHASES) {
+    const r = of(pilot, phase);
+    assert.ok(r.taken >= before.taken[phase - 1], `${pilot}, phase ${phase}: takes ${r.taken.toFixed(0)}, before ${before.taken[phase - 1]}`);
+    assert.ok(r.hull >= before.hull[phase - 1], `${pilot}, phase ${phase}: loses ${r.hull.toFixed(0)}, before ${before.hull[phase - 1]}`);
+  }
 });
 
-test('boosting escapes it: the ace spends at most 2 s a minute inside the horizon, in every phase', () => {
+test('one who reads it takes at least 40 a minute over the three phases, and loses at most 10 hull in each', () => {
+  const taken = sum(PHASES.map((phase) => of('ace', phase).taken)) / PHASES.length;
+  assert.ok(taken >= 40, `${taken.toFixed(0)} a minute`);
+  for (const phase of PHASES) assert.ok(of('ace', phase).hull <= 10, `phase ${phase}: ${of('ace', phase).hull.toFixed(1)} hull a minute`);
+});
+
+test('hurt, it gets harder: each phase takes at least as much as the one before, off the strafer and off the ace from first to last', () => {
+  for (const key of ['taken', 'hull']) {
+    const [one, two, three] = PHASES.map((phase) => of('strafer', phase)[key]);
+    assert.ok(one > 0 && two >= one && three >= two, `${key}: ${one.toFixed(0)}, ${two.toFixed(0)}, ${three.toFixed(0)}`);
+  }
+  assert.ok(of('ace', 3).taken >= of('ace', 1).taken, `the ace: ${of('ace', 1).taken.toFixed(0)}, ${of('ace', 3).taken.toFixed(0)}`);
+});
+
+test('a volley hits the strafer at least half the time, and the ace, flying for the door, at most 15%', () => {
   for (const phase of PHASES) {
-    const r = of('ace', phase);
-    assert.ok(r.inside <= 2, `phase ${phase}: ${r.inside.toFixed(1)} s`);
+    const strafer = of('strafer', phase), ace = of('ace', phase);
+    assert.ok(strafer.volleys > 0 && strafer.beamed / strafer.volleys >= 0.5, `phase ${phase}: ${strafer.beamed.toFixed(1)} of ${strafer.volleys.toFixed(1)} on the strafer`);
+    assert.ok(ace.volleys > 0 && ace.beamed / ace.volleys <= 0.15, `phase ${phase}: ${ace.beamed.toFixed(1)} of ${ace.volleys.toFixed(1)} on the ace`);
   }
 });
 
 test('the ace fights it, not flees it: it breaks at least two of its parts a minute, in every phase', () => {
-  for (const phase of PHASES) {
-    const r = of('ace', phase);
-    assert.ok(r.broken >= 2, `phase ${phase}: ${r.broken.toFixed(1)} a minute`);
-  }
-});
-
-test('the ace loses at most 10 hull a minute, in every phase', () => {
-  for (const phase of PHASES) {
-    const r = of('ace', phase);
-    assert.ok(r.hull <= 10, `phase ${phase}: ${r.hull.toFixed(1)} a minute`);
-  }
-});
-
-test('hurt, it gets harder: the strafer takes, and loses, at least as much in phase 3 as in phase 2, and in 2 as in 1', () => {
-  const [one, two, three] = PHASES.map((phase) => of('strafer', phase));
-  assert.ok(one.taken > 0 && two.taken >= one.taken && three.taken >= two.taken, `taken: ${one.taken.toFixed(1)}, ${two.taken.toFixed(1)}, ${three.taken.toFixed(1)} a minute`);
-  assert.ok(two.hull >= one.hull && three.hull >= two.hull, `hull: ${one.hull.toFixed(1)}, ${two.hull.toFixed(1)}, ${three.hull.toFixed(1)} a minute`);
-});
-
-test('a circling pilot takes real hull damage: the strafer loses at least 40 hull a minute, over the three phases', () => {
-  const hull = mean(PHASES.map((phase) => of('strafer', phase).hull));
-  assert.ok(hull >= 40, `${hull.toFixed(1)} a minute`);
-});
-
-test('debris lands on a pilot who never dodges: at least half the pieces flung at the strafer strike it, in every phase', () => {
-  for (const phase of PHASES) {
-    const r = of('strafer', phase);
-    assert.ok(r.flung > 0 && r.struck >= 0.5 * r.flung, `phase ${phase}: ${r.struck.toFixed(1)} of ${r.flung.toFixed(1)}`);
-  }
-});
-
-test('a dodge works: at most 15% of the pieces flung at the ace strike it, in every phase', () => {
-  for (const phase of PHASES) {
-    const r = of('ace', phase);
-    assert.ok(r.flung > 0 && r.struck <= 0.15 * r.flung, `phase ${phase}: ${r.struck.toFixed(1)} of ${r.flung.toFixed(1)}`);
-  }
+  for (const phase of PHASES) assert.ok(of('ace', phase).broken >= 2, `phase ${phase}: ${of('ace', phase).broken.toFixed(1)} a minute`);
 });

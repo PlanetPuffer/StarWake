@@ -90,6 +90,8 @@ test("all a boss's guards together (its first stage's, in a fight in stages) tea
   for (const role of BOSSES.filter((r) => !['prism', 'arsenal', 'ghost', 'droneswarm'].includes(r))) { // an Arsenal's frames tear their own (arsenalwaves.test.js), a Ghost's parts guard nothing, and a Swarm's command drones are its hull
     const { sim, boss, wait, guards } = stage(role);
     assert.ok(guards.length > 0, role);
+    wait(DT);
+    for (const p of sim.debris.pieces) p.alive = false; // no orb in a shot's way
     for (const g of guards) {
       if (g.mount.under) g.mount.under.alive = false; // an ovarch's plate over its gland
       g.dmg.shield = 0;

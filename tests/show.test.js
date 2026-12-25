@@ -20,7 +20,6 @@ import { castOf, newWar } from '../src/sim/campaign.js';
 import { mateShip } from '../src/sim/squadron.js';
 import { DT, controls } from './simkit.js';
 import { arriving } from '../src/sim/hyperspace.js';
-import { zonesDps } from '../src/sim/zones.js';
 
 const SHIPS = ENCOUNTER_SECTIONS[0].ids;
 const BOSSES = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
@@ -440,15 +439,6 @@ test("a latched leech's drain never takes the stand-in under its floor", () => {
   assert.ok(latched, 'it latched');
   assert.ok(show.sim.player.alive);
   assert.ok(d.hull >= FLOOR * d.hullMax - 1e-9, `hull ${d.hull} under its floor`);
-});
-
-test('the stand-in keeps out of a danger zone: against a maelstrom it spends almost none of its show inside the horizon, in every phase', () => {
-  for (const phase of [1, 2, 3]) {
-    const show = stage('maelstrom', variantsOf('maelstrom')[0], phase);
-    let inside = 0;
-    play(show, 40, () => { if (zonesDps(show.sim.zones, show.sim.player.flight.position) > 0) inside += DT; });
-    assert.ok(inside <= 2, `phase ${phase}: ${inside.toFixed(1)} s inside`);
-  }
 });
 
 test("a named pilot's show flies their own player ship, paint and kit, as a sector brings them (the rival flights design, §7)", () => {
