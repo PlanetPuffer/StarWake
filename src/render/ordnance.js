@@ -440,6 +440,7 @@ export function createOrdnanceView(scene, effects, max) {
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;
       ordnance.forEachActive((o) => {
+        if (o.kind === 'smoke') return; // smoke.js's
         if (o.kind === 'blade') { // end over end along its way, straight; spent, it tumbles and shrinks away
           q.setFromUnitVectors(Z, d.copy(o.vel).normalize()).multiply(spin.setFromAxisAngle(X, time * BLADE_SPIN + o.index));
           if (!(o.damage > 0)) q.multiply(spin.setFromAxisAngle(Y, (BLADES.fade - o.life) * BLADE_TUMBLE + o.index));

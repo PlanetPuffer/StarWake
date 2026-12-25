@@ -12,6 +12,7 @@ import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
 import { drawGun, fitGun } from '../../src/gen/shipkit/guns.js';
 import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
+import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
@@ -75,6 +76,10 @@ const MEANT = {
     { kind: 'carried', part: 'moving part 2 (hinge 0, 0.35, 0)', why: 'its column goes down out of sight under its lids' },
     { kind: 'cuts', part: 'moving part 3 (hinge 0, 4.5, 0)', into: 'the hull', why: 'its barrel comes up through the floor of its pit' },
   ],
+  'defence smokegun': [
+    { kind: 'cuts', part: 'moving part 1 (hinge 0, 0.35, 0)', into: 'moving part 0 (hinge 0, 0.35, 0)', why: 'its bombs roll down into the cup they are taken in by' },
+    { kind: 'cuts', part: 'moving part 2 (hinge 0, 3.85, -0.2)', into: 'moving part 0 (hinge 0, 0.35, 0)', why: 'its breech sits down in its turntable, out of sight under the barrel, and runs back there as it fires' },
+  ],
   'launcher alone': [
     { kind: 'carried', part: 'moving part 0 (hinge 0, 0, 0)', why: 'its pin rides out on the arm, a part of its own as it never turns' },
     { kind: 'cuts', part: 'moving part 3 (hinge 0, 0, 0)', into: 'the hull', why: 'its ram runs out through the seat fast to the hull' },
@@ -91,7 +96,7 @@ const GUNS = [['pd', 'pdturret'], ['medium', 'turret'], ['heavy', 'terracegun']]
 }));
 
 /** By defence, how far its guns are ever laid, where that is less than the check would try. */
-const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] } };
+const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] } };
 
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),

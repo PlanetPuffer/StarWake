@@ -211,9 +211,9 @@ test('a stand-in takes the place of its kin and changes nothing else about a sit
     }
     for (const [role, s] of Object.entries(STAND_INS)) for (const site of at(s.from - 1)) assert.ok(!site.guards.some((g) => g.role === role), `a ${role} before sector ${s.from}`);
   }
-  const counts = { popup: 0, flakbattery: 0, rocketcarrier: 0, repairrig: 0 }, times = 3000;
+  const counts = { popup: 0, flakbattery: 0, rocketcarrier: 0, repairrig: 0, smokegun: 0 }, times = 3000;
   for (let seed = 1; seed <= times; seed++) {
-    const guards = [{ role: 'battery', x: 1, z: 2 }, { role: 'flak', x: 3, z: 4 }, { role: 'flak', x: 5, z: 6 }, { role: 'radar', x: 7, z: 8 }], were = structuredClone(guards);
+    const guards = [{ role: 'battery', x: 1, z: 2 }, { role: 'flak', x: 3, z: 4 }, { role: 'flak', x: 5, z: 6 }, { role: 'radar', x: 7, z: 8 }, { role: 'mortar', x: 9, z: 1 }], were = structuredClone(guards);
     standIn(guards, 9, 'ice', createRng(seed));
     assert.deepEqual(guards.map((g) => ({ ...g, role: plainRole(g.role) })), were);
     for (const g of guards) if (g.role in counts) counts[g.role]++;
@@ -256,7 +256,7 @@ test('sites stand guards only from their sectors, at most three a site, and ever
       }
     }
   }
-  assert.deepEqual([...seen].sort(), ['battery', 'beamtower', 'flak', 'flakbattery', 'mortar', 'pointdef', 'popup', 'radar', 'repairrig', 'rocketcarrier']);
+  assert.deepEqual([...seen].sort(), ['battery', 'beamtower', 'flak', 'flakbattery', 'mortar', 'pointdef', 'popup', 'radar', 'repairrig', 'rocketcarrier', 'smokegun']);
 });
 
 test('guards never displace targets, pieces or flak', () => {

@@ -161,6 +161,7 @@ import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
 import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
+import { SMOKE_BOMB, SMOKE_TELL, createSmoke, inSmoke, openCloud, stepSmoke } from './smoke.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
 import { blowAt, remembers } from './memory.js';
@@ -170,7 +171,7 @@ import { createDome, liveSources, powerLost, stepDome, strainDome } from './dome
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, bossPhase, isShut, shutInto, solidContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
+  createTrail, emitterOf, follow, mawOf, hullBounds, hullEntry, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
   toLocal,
 } from './boss.js';
 import {
@@ -182,7 +183,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
@@ -244,7 +245,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
-  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300,
+  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300, smokegun: 275,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
@@ -425,7 +426,7 @@ const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's 
  * A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg
  * bursts it, to an acid glob bursts it where it is (see splashAcid).
  */
-const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 5 });
+const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 5, smoke: 4 });
 const SNIPE_BEAM = 1.5;        // a lance's beam (a sniper's, an Aegis's) hits a ship within its radius plus this of the line
 const RAIL_SHOVE = 40;         // a rail shot shoves the player it hurts this fast along its line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
@@ -649,7 +650,7 @@ const _dock = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaterni
 const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
-const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
+const _hostile = []; // the enemy missiles, mines, eggs, globs and smoke bombs live this step, which the player's bolts can shoot
 const _flung = [];   // …and the flung debris
 const _flingAim = new Vector3();
 
@@ -1154,6 +1155,7 @@ export function createSim({
     lines: [], // the line shots in the air (see lineshot.js)
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
     spores: createCloud(MAX_SPORES), // your spore pods' clouds (see stepSpores)
+    smoke: terrain ? createSmoke() : null, // a surface's smoke guns' clouds (see smoke.js)
     wells: [], // the gravity wells pulling this step (see stepWells and wells.js)…
     wellOf: new Map(), // …and each well's carrier by its id and its parts' ids
     debris, // every host's orbiting and flung debris (see debris.js and stepDebrisField)
@@ -1874,6 +1876,7 @@ export function createSim({
   player.acid = 0; // seconds a boss's acid clings on for (see stepCloud)
   player.perkUses = { secondWind: false, spare: false, ...sector?.carry?.perkUses }; // the once-a-sector perks used (Second wind, Spare parts)
   player.stormed = false;       // the player was in a sandstorm at this step's start
+  player.smoked = false;        // …or in a smoke gun's cloud
   player.consumables = copyCarry(sector?.consumables ?? NONE); // what the player carries (see consumables.js)
   player.pick = cleanPick(player.consumables, sector?.pick); // the one F uses
   player.overcharge = 0;        // seconds left of a running overcharge cell
@@ -1905,8 +1908,8 @@ export function createSim({
       for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent, cap.flight.velocity);
     },
   });
-  // Cloaked, in a storm or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
-  Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed || player.landing !== null) });
+  // Cloaked, in a storm, in smoke or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
+  Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed || player.smoked || player.landing !== null) });
   /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */
   const sheltered = () => player.landing !== null || player.guard > 0;
   /** Nothing hurts the player: debug, or sheltered. */
@@ -2483,9 +2486,22 @@ export function createSim({
 
   /** A Nightjar with Vanish goes dark: every enemy missile homing on the player loses it and flies on straight. */
   function vanish() {
+    shakeMissiles(player);
+  }
+
+  /** Every enemy missile homing on `ship` loses it. */
+  function shakeMissiles(ship) {
     sim.ordnance.forEachActive((o) => {
-      if (o.kind === 'missile' && o.owner === 'enemy' && o.target === player) [o.target, o.targetId] = [null, -1];
+      if (o.kind === 'missile' && o.owner === 'enemy' && o.target === ship) [o.target, o.targetId] = [null, -1];
     });
+  }
+
+  /** The smoke `dt` on, and who is in it: the missiles after them lose them. */
+  function stepClouds(dt) {
+    stepSmoke(sim, dt);
+    player.smoked = player.alive && inSmoke(sim.smoke, player.flight.position);
+    if (player.smoked) shakeMissiles(player);
+    for (const w of sim.wing) if (w.alive && inSmoke(sim.smoke, w.flight.position)) shakeMissiles(w);
   }
 
   /** A module started or stopped; the cloak also says so on its own, for the cues that only care about it. */
@@ -3358,7 +3374,7 @@ export function createSim({
       if (!met.alive || passedBy(met) || a.struck.has(e.id) || shipGap(met, p.position, 1) > reach) continue;
       a.struck.add(e.id);
       closeCalls.touched(e);
-      const at = p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
+      const at = hullEntry(e, p.position) ?? p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
       if (holdRefusal(e, anchored(e)) === null) e.stun = Math.max(e.stun, a.stats.hold);
       emit({ type: 'ram', id: e.id, pos: at.clone() });
       attacked();
@@ -8103,6 +8119,8 @@ export function createSim({
     popShot: firePopup,
     wallWarn: (ship) => emit({ type: 'flakWall', id: ship.id, pos: ship.flight.position.clone(), radius: FLAK_WALL.blast, life: FLAK_WALL.light + FLAK_WALL.fly, ...forMate(ship, 'wall') }),
     wall: fireWall,
+    smokeMark: (ship) => emit({ type: 'smokeMark', id: ship.id, from: gunPoint(ship, 1, new Vector3()), pos: ship.ai.place.at.clone(), life: SMOKE_TELL + ship.ai.place.flies, ...forMate(ship, 'smoke') }),
+    smokeShot: lobSmoke,
     rocket: fireRocket,
     weld: (ship) => emit({ type: 'weld', id: ship.id, pos: _v.set(0, 0, -1).applyQuaternion(ship.flight.quaternion).multiplyScalar(ship.radius).addScaledVector(ship.up, ship.radius * 0.3).add(ship.flight.position).clone() }),
     tend: tendMine,
@@ -9564,7 +9582,7 @@ export function createSim({
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
         else if (shot.kind === 'glob') splashAcid(shot, shot.pos);
         else {
-          emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone() });
+          emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone(), ...fizzles(shot) });
           sim.ordnance.shootDown(shot);
         }
         return;
@@ -10563,6 +10581,21 @@ export function createSim({
     if (sendFlak(ship, gunPoint(ship, 0, new Vector3()), barrel(ship, 0, new Vector3()), st, (POPUP.reach * 1.2) / POPUP.speed, fireOf(ship))) ship.pivots[0].fired = sim.time;
   }
 
+  /** A smoke gun lobs its bomb at the place it has marked (see smoke.js): it flies over every ship, and bursts there. */
+  function lobSmoke(ship) {
+    const { place } = ship.ai, pos = gunPoint(ship, 0, new Vector3()), { lob, blast, damage } = SMOKE_BOMB, t = place.flies;
+    const vel = place.at.clone().sub(pos).divideScalar(t);
+    vel.y += (4 * lob) / t;
+    ship.pivots[0].fired = sim.time;
+    const bomb = sim.ordnance.spawn({ kind: 'smoke', pos, vel, fall: (8 * lob) / t ** 2, life: t, damage: damage * damageScale(ship), blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), for: place.by });
+    if (!bomb) { // (no room for it: its spark goes out)
+      ship.ai.place = null;
+      return;
+    }
+    place.bomb = { slot: bomb, serial: bomb.serial };
+    emit({ type: 'smokeFire', id: ship.id, pos, way: barrel(ship, 0, new Vector3()) });
+  }
+
   /** A rocket carrier fires the next of its rockets: straight down its tube, hunting nobody (see groundcrew.js). */
   function fireRocket(ship) {
     const pos = new Vector3(), way = rocketOf(ship, pos, new Vector3());
@@ -10767,8 +10800,16 @@ export function createSim({
     return true;
   }
 
+  /** What an `ordnanceHit` says of a smoke bomb stopped on its way: it makes a puff and harms nobody. */
+  const fizzles = (o) => o.kind === 'smoke' && { smoke: true };
+
   const expireOrdnance = (o) => {
     if (o.kind === 'egg') hatchEgg(o);
+    else if (o.kind === 'smoke') {
+      const at = o.pos.clone(), by = o.for;
+      burst(o, at, 'smoke');
+      openCloud(sim.smoke, at, by);
+    }
     else goesOff(o, o.pos); // a shell that met nothing bursts at the end of its range, and an acid glob where it was led
   };
 
@@ -10953,7 +10994,7 @@ export function createSim({
         sim.ordnance.kill(o);
         return;
       }
-      if (o.kind !== 'shell') { // a mortar's shell flies over every ship
+      if (o.kind !== 'shell' && o.kind !== 'smoke') { // a mortar's shell and a smoke bomb fly over every ship
         _shot = o;
         _shotStop = td;
         _shotDone = false;
@@ -10972,7 +11013,7 @@ export function createSim({
       }
       met?.struck?.(o); // a capital's plate or platform (see capitalguard.js)
       if (!met || goesOff(o, _v)) return;
-      emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
+      emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone(), ...fizzles(o) });
       sim.ordnance.kill(o);
       if (met.structure && o.owner === 'player') {
         const s = met.structure, at = _v.clone(); // before a tank going up reuses the scratch vectors
@@ -11081,6 +11122,7 @@ export function createSim({
     if (sim.boss) countFighters(sim.boss);
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
+    if (sim.smoke) stepClouds(dt);
     const ridden = hostsOf(sim.enemies, 'leech'); // a ship a leech rides (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned (a rider's host is limp, then the Bloom's)
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);

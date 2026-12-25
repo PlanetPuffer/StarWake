@@ -135,7 +135,7 @@ test('the lines are one mesh; the generator wears the dome colour, its line flic
   domes.update(0.1, 0.2);
   assert.ok(flow[0].x - clock > 0.15, 'a broken dome\'s line did not run fast');
   domes.update(SHATTER, 1);
-  const shell = root.children.find((c) => c.isMesh && c.position.distanceTo(dome.center) < 1e-6);
+  const shell = root.getObjectByName('domes').children.find((c) => c.position.distanceTo(dome.center) < 1e-6);
   assert.equal(shell.visible, false, 'a broken dome still shows');
   domes.dispose();
 });
@@ -162,7 +162,7 @@ test("a rooftop relay's line runs over its roof to the edge, down its side, then
 
 test('a dome dims a step for each source lost, and stands while any does', () => {
   const sim = inRun('city', 11, 2), root = new Group(), domes = createDomes(sim, root);
-  const dome = sim.domes.find((d) => d.sources.length > 1), shell = root.children.find((c) => c.isMesh && c.position.distanceTo(dome.center) < 1e-6);
+  const dome = sim.domes.find((d) => d.sources.length > 1), shell = root.getObjectByName('domes').children.find((c) => c.position.distanceTo(dome.center) < 1e-6);
   domes.update(0.1, 0);
   const full = shell.material.uniforms.uGlow.value;
   powerLost(dome, dome.sources[0].id);

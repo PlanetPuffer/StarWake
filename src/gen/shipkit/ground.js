@@ -7,6 +7,7 @@ import { CREATURES } from './bloomground.js';
 import { VEHICLES } from './convoy.js';
 import { REPAIR_RIG, ROCKET_CARRIER } from './groundcrew.js';
 import { FLAK_BATTERY, POPUP_GUN } from './groundguns.js';
+import { SMOKE_GUN } from './smokegun.js';
 import { ONE, TAU, block, cable, door, eased, faces, footing, hatch, into, lamp, lifting, loft, ngon, part, pipe, plate, rect, round, run, rungs, solid, stack, stand, yawing } from './groundparts.js';
 
 const DEG = Math.PI / 180;
@@ -425,6 +426,7 @@ export const GROUND = Object.freeze({
   flakbattery: FLAK_BATTERY,
   rocketcarrier: ROCKET_CARRIER,
   repairrig: REPAIR_RIG,
+  smokegun: SMOKE_GUN,
   pointdef: { foot: 0.8, reach: 2.492, rest: 24 * DEG, hinge: [0, PD_Y, 0], guns: [[0, PD_Y + 0.08, -2.72]], draw: (k) => turret(k, pointBase, pointHead, pointGun, [0, PD_Y, 0], lifting(0.3)) },
   radar: { foot: 1.0, reach: 5.905, rest: 0, guns: [], draw: (k) => { radarBase(k); part(k, (s) => ({ turn: [0, s.turn ?? 0, 0] }), () => radarDish(k)); } },
   generator: { foot: 2.2, reach: 4.779, rest: 0, guns: [], spins: true,

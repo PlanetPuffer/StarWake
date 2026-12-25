@@ -1,5 +1,5 @@
 // Preallocated pool for the heavier things secondaries fire: homing missiles, flak
-// shells, spore pods, mines, an ovarch's eggs, a leviathan's acid globs (flying straight) and returning blades. Slots are reused; nothing is
+// shells, smoke bombs, spore pods, mines, an ovarch's eggs, a leviathan's acid globs (flying straight) and returning blades. Slots are reused; nothing is
 // allocated per shot or per step. The pool only moves them (homing, a mine's chase, drag, arming, burning out); the
 // world does fusing and damage.
 import { Vector3 } from 'three';
@@ -49,6 +49,7 @@ export function createOrdnance(max = 160) {
     wall: false,  // one of a flak battery's ten, its burst drawn fainter
     quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
     puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
+    fall: 0, for: null, // a smoke bomb's: how hard it falls (units a second, each second), and whose it is (see smoke.js send)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -118,6 +119,8 @@ export function createOrdnance(max = 160) {
       s.through = spec.through ?? null;
       s.out = spec.out ?? 0;
       s.linger = spec.linger ?? 0;
+      s.fall = spec.fall ?? 0;
+      s.for = spec.for ?? null;
       s.wall = spec.wall ?? false;
       s.quiet = spec.quiet ?? false;
       s.puff = spec.puff ?? 0;
@@ -169,6 +172,10 @@ export function createOrdnance(max = 160) {
         s.justArmed = arming && s.arm === 0; // true for the one step it arms on
         s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
+        if (s.fall > 0) {
+          s.pos.y -= (s.fall * dt * dt) / 2;
+          s.vel.y -= s.fall * dt;
+        }
       }
     },
     forEachActive(fn) {

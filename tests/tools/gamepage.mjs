@@ -53,6 +53,18 @@ const FACE = (at, to) => `{
     sw.advance(1 / 60);
   }
 }`;
+/** Page code: a smoke gun's cloud at its thickest (sent for you by one near by), your ship `off` from its middle, looking through it; or, `there` false, the same view without it. */
+const SMOKED = (off, there = true) => SURFACE('ice', 0, `{
+  const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+  for (const e of s.enemies) e.alive = false;
+  if (${there}) s.spawnGround('smokegun', 0, -200, 7, { objective: false });
+  const y = s.terrain.surfaceAt(0, 0) + 90, at = new V(0, y, -60);
+  for (let k = 0; ${there} && k < 1200 && !s.smoke.clouds.length; k++) { f.position.set(0, y, 60); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+  if (${there} && !s.smoke.clouds.length) throw new Error('no smoke');
+  ${there ? 'Object.assign(s.smoke.clouds[0], { left: 60 }).pos.copy(at);' : ''}
+  ${FACE(`{ x: 0, y, z: at.z + ${off} }`, '{ x: 0, y, z: -600 }')} sw.advance(1);
+  ${FACE(`{ x: 0, y, z: at.z + ${off} }`, '{ x: 0, y, z: -600 }')}
+}`);
 /** Page code: a dead ship adrift, your ship held at `eye` facing `to`, each an expression for a point in the wreck's own frame, of its `plan`, `V` a vector. */
 const WRECK = (eye, to) => `
   if (!sw.jumpToSector(${SECTOR}, { deadShip: true, planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
@@ -476,6 +488,9 @@ export const SCENES = {
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }`),
+  cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
+  cloudin: SMOKED(0), // …from its middle…
+  cloudless: SMOKED(24, false), // …and the first view without it
   site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
     const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
     const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
