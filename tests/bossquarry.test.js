@@ -530,9 +530,9 @@ test("an Ironmaw's blades go for you, and sometimes for a squadmate, whom the co
     boss: 'ironmaw', hands: 'average', seconds: 150, seed: 2, number: 8, wing: 3, mates: 3,
     watch: (sim, events) => { for (const e of events) if (e.type === 'bladeSpin') spins.push([e, messageFor(e, sim)]); },
   });
-  const [first, ...rest] = spins, mates = rest.filter(([e]) => e.mate);
-  assert.equal(first[1].news.text, 'BLADE LAUNCHERS ON BOTH SIDES · THEY HAVE TO RELOAD');
-  assert.ok(rest.every(([e]) => !e.first));
-  assert.ok(mates.length > 0 && mates.length < rest.length, `${mates.length} of ${rest.length}`);
+  const yours = spins.find(([e]) => !e.mate), mates = spins.filter(([e]) => e.mate);
+  assert.equal(yours[1].news.text, 'BLADE LAUNCHERS ON BOTH SIDES · THEY HAVE TO RELOAD');
+  assert.ok(spins.every(([e]) => e.first === (e === yours[0] ? true : undefined)), 'said once, at the first burst meant for you');
+  assert.ok(mates.length > 0 && mates.length < spins.length, `${mates.length} of ${spins.length}`);
   for (const [, said] of mates) assert.match(said.news.text, /^BLADES ON /);
 });
