@@ -137,15 +137,20 @@ export function createOrdnance(max = 160) {
       free.push(s);
       api.activeCount--;
     },
+    /** Told of each missile a shoot-down sets off (the world's). */
+    onChain: null,
     /**
-     * `s` is shot down, `gone(slot)` told of it. One with a `blast` sets off each other missile of its ship's within it
-     * of where it goes, and they theirs (a missile has no other use for a blast).
+     * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
+     * it goes, and they theirs (a missile has no other use for a blast).
      */
-    shootDown(s, gone) {
-      gone(s);
+    shootDown(s) {
       api.kill(s);
       if (s.kind !== 'missile' || !(s.blast > 0)) return;
-      for (const o of slots) if (o.active && o.kind === 'missile' && o.source === s.source && o.pos.distanceTo(s.pos) <= s.blast) api.shootDown(o, gone);
+      for (const o of slots) {
+        if (!o.active || o.kind !== 'missile' || o.source !== s.source || o.pos.distanceTo(s.pos) > s.blast) continue;
+        api.onChain?.(o);
+        api.shootDown(o);
+      }
     },
     /** Move everything one step. `onExpire(slot)` runs for each one whose life runs out, before its slot is freed. */
     step(dt, onExpire) {

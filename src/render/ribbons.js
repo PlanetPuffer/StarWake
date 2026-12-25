@@ -84,6 +84,7 @@ export function createRibbons(scene, effects) {
   const blasts = []; // { at, pos, size }
   let frame = 0, clock = 0;
 
+  const live = (t) => t.going > 0;
   const free = () => trails.find((t) => t.going <= 0);
 
   function begin(t, key, from) {
@@ -108,6 +109,7 @@ export function createRibbons(scene, effects) {
     t.going = 1;
   }
 
+  const written = [position, along, age, left];
   const way = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 
   function write() {
@@ -130,7 +132,7 @@ export function createRibbons(scene, effects) {
     }
     mesh.visible = drawn > 0;
     geometry.setDrawRange(0, drawn * (POINTS - 1) * 6);
-    for (const at of [position, along, age, left]) {
+    for (const at of written) {
       at.clearUpdateRanges();
       at.addUpdateRange(0, drawn * POINTS * 2 * at.itemSize);
       at.needsUpdate = true;
@@ -172,6 +174,11 @@ export function createRibbons(scene, effects) {
     /** After this frame's missiles have been followed: `dt` on. */
     update(dt) {
       clock += dt;
+      // Nothing of an Arsenal's about, as in most sectors: nothing to do.
+      if (!mesh.visible && !blasts.length && !loose.length && !trails.some(live)) {
+        frame++;
+        return;
+      }
       for (let i = blasts.length - 1; i >= 0; i--) {
         if (blasts[i].at > clock) continue;
         effects.explosion(blasts[i].pos, blasts[i].size);

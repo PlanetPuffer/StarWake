@@ -91,7 +91,7 @@ export function createWarshipViews(group) {
     if (part.pivots.length) {
       aimed(fitting, part.pivots[0], state);
       state.kick = recoil(time - part.pivots[0].fired);
-      if (host.ai.doors) state.heat = part.ai.bears ? gunsGlow(host.ai.doors) : 0; // its muzzles before they fire together
+      if (host.ai.doors) state.heat = part.ai.bears && !(part.stun > 0) ? gunsGlow(host.ai.doors) : 0; // its muzzles before they fire together
     }
     if (fitting.kind === 'gun') state.heat = gunWarning(part, time);
     else if (fitting.kind === 'rack') {

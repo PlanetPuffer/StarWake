@@ -26,6 +26,7 @@ const cheek = (s) => {
 };
 const FRAME = { L: 4.4, H: 3.6, D: 1.22 }, HATCH = { L: 4.0, H: 2.1, D: 0.42 }, RELOAD = { L: 3.5, H: 1.5, D: 0.95 };
 const SIDES = [1, -1], STERNWARD = [0, 0.64, 0.768];
+const ROUND = 11; // a missile's sides: there are 56 of them, and most of its triangles are theirs
 const DIP = -0.25; // its guns bear under their own decks (about 14°), so one level with it is never out of their reach
 
 const FRAMES = SIDES.flatMap((s) => [-6.08, -1.15, 3.8].map((z) => flank(s, z))); // the right flank's from the bow, then the left's
@@ -34,7 +35,7 @@ const CHEEKS = SIDES.map(cheek);
 const RELOADS = face([0, 1.87, 13.73], [1, 0, 0], [0, STERNWARD[2], -STERNWARD[1]]); // in its stern, over the engines
 /** Its twin guns: where each stands, its size, whether it hangs (-1), and the way it looks at rest. */
 const GUNS = [
-  { at: [0, 2.625, -10.3], r: 0.78, up: 1, yaw: 0 }, { at: [0, -2.5, -9.9], r: 0.66, up: -1, yaw: 0 },
+  { at: [0, 2.72, -10.3], r: 0.78, up: 1, yaw: 0 }, { at: [0, -2.5, -9.9], r: 0.66, up: -1, yaw: 0 },
   ...SIDES.map((s) => ({ at: [s * 2.55, -2.1, 8.4], r: 0.56, up: -1, yaw: -0.5 * s })),
   { at: [0, 4.6, 12.2], r: 0.66, up: 1, yaw: Math.PI, dip: -0.45 }, // behind the bridge, over the engines: it covers you astern
 ];
@@ -128,7 +129,7 @@ function* draw(k, rig) {
   }
   yield;
   for (const [i, f] of FRAMES.entries()) {
-    bank(k, rig, `frame-${i + 1}`, f, { ...FRAME, salt: i * 10 + 1 });
+    bank(k, rig, `frame-${i + 1}`, f, { ...FRAME, salt: i * 10 + 1, sides: ROUND });
     yield;
   }
   // The deck: two great hatches, a rail each side of them, and the crane that feeds them.
@@ -166,7 +167,7 @@ function* draw(k, rig) {
   k.bell([1.95, -0.3, 15.2], 0.74, 0.9, { ring: 'square', still: true });
   k.hull([[11.4, 0.2, 0.7, 0.9, 3.2, -0.35], [12.6, 0.36, 1.1, 1.2, 3.18, -0.35], [14.6, 0.32, 0.95, 1.05, 3.04, -0.35], [15.3, 0.14, 0.5, 0.6, 2.98, -0.35]], { both: true });
   k.hull([[12.3, 1.5, 0.25, 0.9, 0, 2.1], [13.0, 1.8, 0.65, 0.9, 0, 2.1], [14.4, 1.8, 0.06, 0.4, 0, 1.0]], { section: [[0, 1], [1, 1], [1, -1], [0, -1]], paint: 'patch' });
-  bank(k, rig, 'reload', RELOADS, { ...RELOAD, rows: 1, lost: false });
+  bank(k, rig, 'reload', RELOADS, { ...RELOAD, rows: 1, lost: false, sides: ROUND });
   GUNS.forEach(({ at, r, up }, i) => twinGun(k, rig, `turret-${i + 1}`, at, r, up));
   CUTS.forEach((z, i) => rig.act(`break-${i + 1}`, { when: 'gone' }, () => bulkheads(k, z / UNIT, i)));
 }

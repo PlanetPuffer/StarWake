@@ -7,6 +7,7 @@ import { targetable } from '../src/sim/ai.js';
 import { isShut, shipHit } from '../src/sim/boss.js';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { ON_AIM, barrel, gunPoint, pivotPoint, turnPivot } from '../src/sim/pivots.js';
+import { GRAZE } from '../src/sim/ai.js';
 import { BOSS_DRAW, bossPool, drawBoss } from '../src/sim/run.js';
 import { bossStats, isGuarded } from '../src/sim/stages.js';
 import { closedWord } from '../src/ui/hud.js';
@@ -101,7 +102,7 @@ test('no direction is out of every gun\'s reach, and none of them fires through 
     want.copy(at).sub(pivotPoint(g, 0, new Vector3())).normalize();
     turnPivot(g, 0, want, 100);
     if (barrel(g, 0, way).angleTo(want) > ON_AIM) return false;
-    return g.plan.guns.some((_, k) => { const from = gunPoint(g, k, new Vector3()); return shipHit(boss, from, barrel(g, 0, new Vector3()).multiplyScalar(2 * boss.radius).add(from), 0, 1) === null; });
+    return g.plan.guns.some((_, k) => { const from = gunPoint(g, k, new Vector3()); return shipHit(boss, from, barrel(g, 0, new Vector3()).multiplyScalar(2 * boss.radius).add(from), GRAZE, 1) === null; });
   };
   const out = [];
   for (const off of [200, 250, 380, 450]) for (let up = -90; up <= 90; up += 7.5) for (let round = 0; round < 360; round += Math.abs(up) === 90 ? 360 : 7.5) {

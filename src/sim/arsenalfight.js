@@ -83,7 +83,7 @@ export function deckGun(gun, aimed) {
   if (!aimed.fire) return aimed;
   let place = 0, bearing = 0;
   for (const p of host.parts) {
-    if (p.role !== 'turret' || !p.alive || !p.ai.bears) continue;
+    if (p.role !== 'turret' || !p.alive || p.stun > 0 || !p.ai.bears) continue; // a stunned one has no turn
     if (p === gun) place = bearing;
     bearing++;
   }

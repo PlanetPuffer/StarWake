@@ -89,14 +89,22 @@ test('never more than 24 of its missiles fly, in any phase, over six seeds', () 
   }
 });
 
-test('a missile shot down sets off those of its wave within 9, and theirs', () => {
-  const { sim, boss } = met({ asleep: true });
-  loose(sim, boss, 4);
-  const [a, b, c, d] = flying(sim, boss);
-  [a, b, c, d].forEach((o, i) => { o.pos.set([0, 8, 16, 40][i], 0, -100); o.vel.set(0, 0, 0); o.speed = 0; o.target = null; o.prev.copy(o.pos); });
-  sim.projectiles.spawn({ pos: new Vector3(0, 0, -60), vel: new Vector3(0, 0, -600), damage: 5, owner: 'player', life: 1, radius: 0.6 });
-  run(sim, 0.2, () => controls(sim));
-  assert.deepEqual(flying(sim, boss), [d], 'the fourth is too far off');
+test('a missile shot down sets off those of its wave within 9, and theirs: by your bolts or your flares', () => {
+  const line = () => {
+    const { sim, boss } = met({ asleep: true });
+    loose(sim, boss, 4);
+    const all = flying(sim, boss);
+    all.forEach((o, i) => { o.pos.set([0, 8, 16, 40][i], 0, -100); o.vel.set(0, 0, 0); o.speed = 0; o.target = null; o.prev.copy(o.pos); });
+    return { sim, boss, far: all[3] };
+  };
+  const bolt = line();
+  bolt.sim.projectiles.spawn({ pos: new Vector3(0, 0, -60), vel: new Vector3(0, 0, -600), damage: 5, owner: 'player', life: 1, radius: 0.6 });
+  run(bolt.sim, 0.2, () => controls(bolt.sim));
+  assert.deepEqual(flying(bolt.sim, bolt.boss), [bolt.far], 'the fourth is too far off');
+  const flare = line();
+  flare.sim.ordnance.shootDown(flying(flare.sim, flare.boss)[0]);
+  assert.deepEqual(flying(flare.sim, flare.boss), [flare.far]);
+  assert.equal(ofType(flare.sim.drainEvents(), 'ordnanceHit').length, 2, 'each one set off is seen to go');
 });
 
 test('a frame blown with its missiles in it tears 7.5% off the hull, an empty one half that, and neither fires again', () => {

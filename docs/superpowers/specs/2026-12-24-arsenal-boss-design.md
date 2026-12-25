@@ -383,8 +383,8 @@ no direction from 200 to 450 off is out of every gun's reach, which a test holds
 new gun's muzzle stands clear of it. A missile's sides went from 12 to 11 to stay under 38,000 triangles.
 
 Rulings:
-- A missile shot down sets off the rest of its salvo within 9 (the spec's chain), for your bolts as for anything else
-  that shoots it.
+- A missile shot down sets off the rest of its salvo within 9 (the spec's chain), by your bolts, a flare, a screen,
+  point defence or a cruiser's lamp alike. The EMP and discharges take what their rings reach.
 - Your own homing missile on a frame that shuts flies on and strikes the lid: a hit on the armoured hull.
 - A frame shut under your bracket drops it to the hull, where it stays while you still point at that frame.
 - The klaxon, the launches and the jam have no sounds or comms yet (PR 6).

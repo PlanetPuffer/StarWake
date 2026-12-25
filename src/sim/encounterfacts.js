@@ -244,7 +244,7 @@ const ENTRIES = {
     tip: 'BROADSIDE shows as its guns swing after you: turn hard the moment they stop, and every shell misses; a slight turn is caught by the last, a flak shell, which bursts beside you. Above and below it the great guns cannot reach. Come in close and break its slabs, then the racks along its top: its hull is armoured while any of them stands. Flare its missiles. When the beam charges, turn square across its line and boost; the open core in its bow takes half as much again.',
   },
   arsenal: {
-    name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on and slowly. Four twin turrets fire at you as it goes.',
+    name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on and slowly. Five twin turrets fire at you as it goes.',
     tip: 'Its hull is armoured while a frame of launch doors stands, and a frame can be hurt only while it is open. Its turrets can be broken at any time.',
   },
   leviathan: {

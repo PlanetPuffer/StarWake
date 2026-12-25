@@ -2797,7 +2797,7 @@ export function createSim({
       if (o.kind === 'mine') burst(o, fl.flight.position, 'mine');
       else {
         emit({ type: 'ordnanceHit', targetId: null, pos: fl.flight.position.clone() });
-        sim.ordnance.kill(o);
+        sim.ordnance.shootDown(o);
       }
       flareOut(fl, true);
     });
@@ -3402,7 +3402,7 @@ export function createSim({
       });
       if (!best) continue;
       emit({ type: 'screenShot', id: w.id, from: w.flight.position.clone(), to: best.pos.clone() });
-      sim.ordnance.kill(best);
+      sim.ordnance.shootDown(best);
       w.screenT = gap;
     }
   }
@@ -8038,7 +8038,7 @@ export function createSim({
     if (ai.timer > 0 || sim.time - ai.since < PD_TURN - 1e-9) return;
     emit({ type: 'intercept', id: ship.id, from: muzzle(ship, 0, _from).clone(), to: best.pos.clone() });
     ship.pivots[0].fired = sim.time;
-    sim.ordnance.kill(best);
+    sim.ordnance.shootDown(best);
     ai.target = null;
     ai.timer = PD_GAP;
   }
@@ -9547,7 +9547,7 @@ export function createSim({
       if (shot) {
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
         else if (shot.kind === 'glob') splashAcid(shot, shot.pos);
-        else sim.ordnance.shootDown(shot, (o) => emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() }));
+        else sim.ordnance.shootDown(shot);
         return;
       }
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
@@ -11241,5 +11241,6 @@ export function createSim({
   }
 
   if (trapped) standSnare(); // last: its fighters come as any wave does, with the whole sim standing
+  sim.ordnance.onChain = (o) => emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
   return sim;
 }

@@ -146,7 +146,6 @@ const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
   if (pose.length < 8) throw new Error('only ' + pose.length + ' raiders');
   for (let step = 0; step < 30; step++) { for (const [e, at] of pose) { e.arrival = 0; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
-/** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 /** An Arsenal ahead of you with `n` of its missiles out on their way, their ribbons behind them: its cap is 24. */
 const ARSENAL = (n) => SPACE('belt', 12, `{
     const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -163,6 +162,7 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
     }
   }`);
 
+/** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),

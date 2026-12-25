@@ -1925,7 +1925,7 @@ function turret(ship, sim, dt) {
   return cone >= 0 || clearOf(ship, host) ? FIRE : HOLD;
 }
 
-const GRAZE = 0.5; // a line of fire passes its own hull this much clear: the ship moves a little between the look and the shot
+export const GRAZE = 0.5; // a line of fire passes its own hull this much clear: the ship moves a little between the look and the shot
 
 /** Whether a gun of `ship`'s, as its barrels lie, fires clear of `host`'s hull: the turn goes to the next one that does. */
 function clearOf(ship, host) {
