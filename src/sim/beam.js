@@ -18,6 +18,7 @@ export function createBeam(timer) {
     mode: 'idle', timer, charge: 0, sweep: 0, pass: 0, arc: 0, split: 1,
     center: new Vector3(0, 0, -1), arcAxis: new Vector3(0, 1, 0),
     aims: [], reach: [], burned: [], // one each per beam of the fan
+    mates: new Set(), // the wingmen burned this pass: each once, whichever beam of the fan
   };
 }
 
@@ -38,7 +39,7 @@ export function chargeBeam(beam, spec, pattern, dir, random) {
   while (beam.aims.length < beam.split) beam.aims.push(new Vector3());
   beam.aims.length = beam.reach.length = beam.burned.length = beam.split;
   beam.reach.fill(spec.range);
-  beam.burned.fill(false);
+  freshPass(beam);
   aimFan(beam, spec, -0.5);
 }
 
@@ -54,7 +55,7 @@ export function stepBeam(beam, spec, pattern, toward, d, dt, random) {
     beam.charge = Math.min(1, beam.charge + dt / spec.charge);
     if (beam.charge >= 1) {
       beam.mode = 'sweep';
-      beam.burned.fill(false);
+      freshPass(beam);
     }
     return;
   }
@@ -65,10 +66,16 @@ export function stepBeam(beam, spec, pattern, toward, d, dt, random) {
     }
     beam.pass++;
     beam.sweep = 0;
-    beam.burned.fill(false);
+    freshPass(beam);
   }
   beam.sweep = Math.min(1, beam.sweep + dt / spec.sweep);
   aimFan(beam, spec, beam.pass % 2 === 1 ? beam.sweep - 0.5 : 0.5 - beam.sweep);
+}
+
+/** Its burns are fresh: it may burn each ship again. */
+function freshPass(beam) {
+  beam.burned.fill(false);
+  beam.mates.clear();
 }
 
 /** The beam's emitter has gone from `was` to `from`, on a ship long enough that its bow swings far as it turns: the arc's centre stays on the spot it lay on, by `mark`, so only the target's own way takes them off it. */
