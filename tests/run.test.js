@@ -50,15 +50,15 @@ test('a run opens in a belt, a ringed field or the wrecks, against the carrier o
   assert.deepEqual([...seen].sort(), [...OPENING].sort());
 });
 
-test('bosses: the carrier and the dreadnought in sectors 1 and 2, the leviathan and the arsenal from sector 3, the ringfort from 4, the maelstrom from 5, the ovarch from 6, the prism from 7, the Ironmaw from 8', () => {
+test('bosses: the carrier and the dreadnought in sectors 1 and 2, the leviathan and the arsenal from sector 3, the Storm Fort from 4, the maelstrom from 5, the ovarch from 6, the prism from 7, the Ironmaw from 8', () => {
   assert.deepEqual(bossPool(1), ['carrier', 'dreadnought']);
   assert.deepEqual(bossPool(2), ['carrier', 'dreadnought']);
   assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'leviathan', 'arsenal']);
-  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'stormfort']);
-  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'stormfort', 'maelstrom']);
-  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'stormfort', 'maelstrom', 'ovarch']);
-  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'stormfort', 'maelstrom', 'ovarch', 'prism']);
-  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'stormfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
+  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort']);
+  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom']);
+  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ovarch']);
+  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ovarch', 'prism']);
+  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
 });
 
 test("the cards: 2, or 3 from sector 3, each its own environment, never the sector just flown's, nor its boss", () => {

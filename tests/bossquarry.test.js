@@ -17,7 +17,7 @@ import { pilot } from './bosskit.js';
 import { bossSim, flyBoss } from './bossquarrykit.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal', 'stormfort'];
+const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal', 'stormfort'];
 
 const ship = (id, x, more = {}) => ({ id, alive: true, arrival: 0, side: 'compact', flight: { position: new Vector3(x, 0, 0), velocity: new Vector3() }, ...more });
 /** A bare sector: `boss` at the middle, you `you` off it, wingmen at `mates`. */

@@ -1,4 +1,4 @@
-// The Ringfort and the Ironmaw as the game draws them, a part at a time on the ships' kit (src/gen/shipkit/bosses.js,
+// The Ironmaw as the game draws it, a part at a time on the ships' kit (src/gen/shipkit/bosses.js,
 // docs/superpowers/specs/2026-12-23-enemy-looks-design.md): each part where the sim hits it, its guns pointing as they
 // are aimed, its tells the sim's, the whole of it built before it comes.
 import { afterEach, test } from 'node:test';
@@ -11,9 +11,8 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
 import { BOSS_PARTS } from '../src/gen/shipkit/bosses.js';
-import { SLOTS } from '../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
-import { CORE_FLAK, FORT_TELL, ROLE_STATS } from '../src/sim/ai.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { barrel, createPivots } from '../src/sim/pivots.js';
@@ -25,7 +24,7 @@ import { raiderTell } from '../src/render/raidertells.js';
 import { HARD_GLOW } from '../src/render/tells.js';
 
 stubCanvas();
-const BOSSES = ['ringfort', 'ironmaw'], LOOKS = [1, 2, 3, 4, 5, 6];
+const BOSSES = ['ironmaw'], LOOKS = [1, 2, 3, 4, 5, 6];
 const drawn = [];
 const shipOf = (...args) => { drawn.push(buildShipMesh(...args)); return drawn.at(-1); };
 afterEach(() => { for (const mesh of drawn.splice(0)) mesh.userData.dispose(); });
@@ -43,7 +42,7 @@ function corners(built, scale, state, see) {
   for (let i = 0; i < position.count; i++) see(carried(moves.uniforms, v.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(scale), part.getX(i));
 }
 
-test('every part of either boss is a kit ship, and what other bosses carry too is drawn so for these alone', () => {
+test('every part of it is a kit ship, and what other bosses carry too is drawn so for these alone', () => {
   for (const role of BOSSES) for (const seed of LOOKS) for (const p of partsOf(role, seed)) {
     assert.ok(isKitPlan(p.plan, p.host), `${role}: ${p.role}`);
     assert.ok(BOSS_PARTS[role].includes(p.drawn), `${role}: ${p.drawn} is not built ahead`);
@@ -52,7 +51,7 @@ test('every part of either boss is a kit ship, and what other bosses carry too i
 });
 
 test('each part is one draw, or two with engines; the whole of it inside its triangles, near and far', () => {
-  for (const [role, most] of Object.entries({ ringfort: [15192, 8972], ironmaw: [14524, 10152] })) { // the design's "Cost" table, and a twentieth more
+  for (const [role, most] of Object.entries({ ironmaw: [14524, 10152] })) { // the design's "Cost" table, and a twentieth more
     const parts = partsOf(role, 1);
     for (const [i, fine] of [true, false].entries()) {
       const n = parts.reduce((sum, p) => sum + triangles(get(specOf(p.plan, null, p.host), fine)), 0);
@@ -67,8 +66,8 @@ test('each part is one draw, or two with engines; the whole of it inside its tri
 });
 
 test('what is drawn of each part stands where the sim hits it, at every look, and all of it inside the sphere it is left undrawn by', () => {
-  // How far a corner may stand out of what is hit: a share of the part's radius, a saw's its hooks, a pylon's the foot it stands on.
-  const OUT = { ring: 0.04, pylon: 0.26, turret: 0.1, saw: 0.27, capacitor: 0.2, pulser: 0.1, gear: 0.24, vent: 0.06 };
+  // How far a corner may stand out of what is hit: a share of the part's radius, a saw's its hooks.
+  const OUT = { saw: 0.27, capacitor: 0.2, pulser: 0.1, gear: 0.24, vent: 0.06 };
   for (const role of BOSSES) for (const seed of LOOKS) for (const p of partsOf(role, seed)) {
     const built = get(specOf(p.plan, null, p.host), true), scale = kitScale(p.plan, p.host), r = p.plan.radius, out = { least: Infinity, most: 0, inside: 0, all: 0 };
     const ship = { plan: p.plan, hull: hullOf(p.plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }, box = new THREE.Box3();
@@ -95,24 +94,11 @@ test('what is drawn of each part stands where the sim hits it, at every look, an
   }
 });
 
-test('a ring’s gap is where the sim has it: bare rails there, plates round the rest', () => {
-  const { plan } = partsOf('ringfort', 1).find((p) => p.role === 'ring'), built = get(specOf(plan, null, 'ringfort'), true), { position, slot } = built.geometry.attributes;
-  let plates = 0;
-  for (let i = 0; i < position.count; i++) {
-    const a = Math.abs(Math.atan2(position.getX(i), -position.getZ(i)));
-    if (slot.getX(i) !== 0) continue; // 0: the hull's own paint, a plate's
-    plates++;
-    assert.ok(a > Math.PI / 4 - 0.16, 'a plate in the gap');
-  }
-  assert.ok(plates > 0);
-});
-
-test('its guns point as the sim aims them, on either side of it, and its shots leave by them', () => {
+test('its guns point as the sim aims them, and its shots leave by them', () => {
   const rng = createRng(4);
-  let turned = 0;
   for (const role of BOSSES) for (const seed of LOOKS) for (const p of partsOf(role, seed)) {
     if (!p.plan.pivots?.length) continue;
-    const built = get(specOf(p.plan, null, p.host), true), mirrored = p.mount?.pos?.[0] < 0, mesh = shipOf(p.plan, paintOf(role), { host: p.host, mirrored }), model = mesh.children[0], moves = createMoves(built.parts);
+    const built = get(specOf(p.plan, null, p.host), true), mesh = shipOf(p.plan, paintOf(role), { host: p.host }), model = mesh.children[0], moves = createMoves(built.parts);
     const ship = { plan: p.plan, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, pivots: createPivots(p.plan) }, scale = kitScale(p.plan, p.host);
     assert.equal(built.mounts.length, p.plan.pivots.length, p.role);
     p.plan.pivots.forEach((spec, k) => {
@@ -122,17 +108,23 @@ test('its guns point as the sim aims them, on either side of it, and its shots l
       const mount = new THREE.Vector3(...built.mounts[k]), at = built.parts.findIndex((q, i) => q.on >= 0 && built.parts[q.on].on < 0 && new THREE.Vector3(...q.at).distanceTo(mount) < 1e-6 && built.parts[q.on].at.every((v, j) => Math.abs(v - q.at[j]) < 1e-6) && i > 0);
       assert.ok(at >= 0, `${p.role}: no barrels at mount ${k}`);
       const [from, to] = [0, -1].map((z) => carried(moves.uniforms, mount.clone().add(new THREE.Vector3(0, 0, z)), at).multiply(new THREE.Vector3().copy(model.scale).divideScalar(scale)));
-      assert.ok(to.sub(from).angleTo(aim) < 1e-3, `${role} ${seed}: its ${p.role}'s gun ${k}${mirrored ? ', on its left,' : ''} drawn ${to.toArray().map((n) => n.toFixed(2))}, fires ${aim.toArray().map((n) => n.toFixed(2))}`);
+      assert.ok(to.sub(from).angleTo(aim) < 1e-3, `${role} ${seed}: its ${p.role}'s gun ${k} drawn ${to.toArray().map((n) => n.toFixed(2))}, fires ${aim.toArray().map((n) => n.toFixed(2))}`);
       if (role === p.role) assert.ok(mount.multiplyScalar(scale).distanceTo(new THREE.Vector3(...spec.at)) < 1e-6, `${role}: gun ${k} is not where it turns`);
       const seen = mesh.userData.muzzle(new THREE.Vector3(...spec.at).addScaledVector(aim, 4), new THREE.Vector3());
       assert.ok(seen.distanceTo(new THREE.Vector3(...built.mounts[k]).multiplyScalar(scale).addScaledVector(aim, 4)) < 1e-6);
-      if (mirrored) turned++;
     });
   }
-  assert.ok(turned > 0, 'no gun on a boss’s left was checked');
 });
 
-test('its paint is its own, every look of it: grey, or rust, lifted off the black of space, its furnace an ember', () => {
+test('a gun on a boss’s left is drawn as on its right, never its mirror image: that would turn the wrong way', () => {
+  const guns = partsOf('carrier', 1).filter((p) => p.plan.pivots?.length && isKitPlan(p.plan, p.host));
+  assert.ok(guns.some((p) => p.mount.pos[0] < 0), 'none on its left');
+  for (const p of guns) assert.ok(shipOf(p.plan, paintOf('carrier'), { host: p.host, mirrored: p.mount.pos[0] < 0 }).children[0].scale.x > 0);
+  const saw = partsOf('ironmaw', 1).find((p) => p.role === 'saw');
+  assert.ok(shipOf(saw.plan, paintOf('ironmaw'), { host: saw.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
+});
+
+test('its paint is its own, every look of it: rust, lifted off the black of space, its furnace an ember', () => {
   const mean = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   for (const role of BOSSES) {
     const looks = LOOKS.map((seed) => paintOf(role, seed));
@@ -152,13 +144,7 @@ function told(role, ai, more = {}, steps = 1) {
   return seen;
 }
 
-test('its moving parts tell what the sim is about to do: the shutters a pulse and, once it sows, a shell; the jaws their slam', () => {
-  const fort = (ai, phase = 1) => told('ringfort', { pulse: 9, timer: 9, ...ai }, { phase })[0].act;
-  assert.equal(fort({}), 0);
-  assert.ok(Math.abs(fort({ pulse: FORT_TELL / 4 }) - 0.75) < 1e-9);
-  assert.equal(fort({ pulse: 0 }), 1);
-  const sows = [1, 2, 3].map((phase) => fort({ timer: 0 }, phase));
-  assert.ok(sows.includes(0) && sows.includes(1), `its shells told in the phases that sow alone: ${sows}`);
+test('its moving parts tell what the sim is about to do: the jaws their slam', () => {
   const { tell } = ROLE_STATS.ironmaw.jaws, still = told('ironmaw', { jaws: 0 }, {}, 60), opens = told('ironmaw', { jaws: tell / 50 }, {}, 60);
   assert.equal(still.at(-1).act, 0);
   assert.equal(opens.at(-1).act, 1);
@@ -174,42 +160,6 @@ function met(role) {
   for (let i = 0; i < 4000 && (i < 2 || pending() > 0); i++) frame(0);
   return { sim, boss, actors, frame, dials: (ship) => actors.meshOf(ship).children[0].children.find((o) => o.visible).children[0].material.userData.u, mesh: (ship) => actors.meshOf(ship) };
 }
-
-test('in the game its shutters part and its lamps light before a pulse, and the cap about to fire runs its shell up', () => {
-  const { boss, actors, frame, dials, mesh } = met('ringfort');
-  Object.assign(boss.ai, { pulse: 9, timer: 9, cap: 1, cannon: 9 });
-  for (let i = 0; i < 90; i++) frame(i * DT);
-  const lamps = dials(boss).uLamp.value;
-  assert.ok(mesh(boss).userData.state.act < 0.01);
-  assert.deepEqual(mesh(boss).userData.state.turrets.slice(0, 2).map((t) => t.load), [0, 0]);
-  Object.assign(boss.ai, { pulse: 0.05, cannon: CORE_FLAK.tell / 100 });
-  boss.ai.sees = true;
-  for (let i = 0; i < 90; i++) frame(i * DT);
-  assert.ok(mesh(boss).userData.state.act > 0.9, 'its shutters');
-  assert.ok(dials(boss).uLamp.value > 2 * lamps, 'its furnace’s light');
-  actors.dispose();
-});
-
-test('a siege gun’s light is out of sight in its house until it is about to fire, then runs up outside its barrel to the mouth', () => {
-  const { plan } = partsOf('ringfort', 1)[0], built = get(specOf(plan), true), { slot } = built.geometry.attributes, moves = createMoves(built.parts), v = new THREE.Vector3();
-  const { position, part } = built.geometry.attributes, scale = kitScale(plan);
-  /** How far ahead of its pivot cap 0's light reaches with its shell `load` of the way, and how far off its barrel's line. */
-  const light = (load) => {
-    const out = { ahead: -Infinity, off: 0 }, y = plan.pivots[0].at[1] ?? plan.pivots[0].at.y;
-    moves.set({ ...restState(), turrets: [0, 1, 2, 3].map(() => ({ yaw: 0, pitch: 0, kick: 0, load })) });
-    for (let i = 0; i < slot.count; i++) {
-      if (SLOTS[slot.getX(i)] !== 'lamp' || part.getX(i) < 0) continue;
-      carried(moves.uniforms, v.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(scale);
-      if (Math.sign(v.y) !== Math.sign(y) || Math.abs(v.y - y) > 4 || Math.abs(v.x) > 4) continue;
-      out.ahead = Math.max(out.ahead, -v.z);
-      out.off = Math.max(out.off, Math.hypot(v.x, v.y - y));
-    }
-    return out;
-  };
-  assert.ok(light(0).ahead < 5 * scale, `${light(0).ahead} ahead at rest`);
-  assert.ok(light(1).ahead > 12 * scale, `${light(1).ahead} ahead as it fires`);
-  assert.ok(light(1).off > 1.75 * scale, 'inside its barrel');
-});
 
 test('in the game a saw’s lamps go out while it is jammed, a bank lights in its turn, and the Ironmaw’s furnace burns hotter as it is hurt', () => {
   const { boss, actors, frame, dials } = met('ironmaw'), saw = boss.parts.find((p) => p.role === 'saw'), bank = boss.parts.find((p) => p.role === 'capacitor');

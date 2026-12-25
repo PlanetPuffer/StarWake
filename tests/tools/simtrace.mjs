@@ -124,7 +124,7 @@ add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
 }
-for (const boss of ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']) {
+for (const boss of ['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']) {
   add(`boss ${boss}`, (k, seed) => k.bench.bossFight(boss, { seed }));
 }
 add('boss with a capital', (k, seed) => k.bench.bossFight('carrier', { seed, capital: true }));

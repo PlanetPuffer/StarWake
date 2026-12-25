@@ -44,7 +44,7 @@ function sectorKills(s) {
   return { points: points / n, plain: plain / n, elites: elites / n };
 }
 
-/** The kills a boss of `role` is worth in parts that can die (a leviathan's coils and a ringfort's rings never do), and itself. */
+/** The kills a boss of `role` is worth in parts that can die (a leviathan's coils never do), and itself. */
 const bossKills = (role) => 1 + bossParts(planShip(createRng(1), role), 1).filter((p) => ROLE_STATS[p.role].relay === undefined).length;
 
 /**

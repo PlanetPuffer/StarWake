@@ -13,9 +13,13 @@ for (const way of Object.keys(WAYS).filter((w) => w !== 'sniper')) test(`${way}:
   assert.ok(flown[way].some((f) => f.time < Infinity), say(flown[way]));
 });
 
-test('shooting at it from as far off as a stock gun reaches wears it down, but not to its fall in eight minutes', (t) => {
-  t.diagnostic(say(flown.sniper));
-  assert.ok(flown.sniper.every((f) => f.time === Infinity && f.left < 0.5), say(flown.sniper));
+const mean = (fights) => fights.reduce((n, f) => n + f.time, 0) / fights.length;
+
+test('its bubble slows a stock ship outside, and never stops it: under five minutes, and under seven from as far off as its gun reaches', (t) => {
+  const outside = [1, 2, 3].map((seed) => flyStorm('outside', { sector: 4, seed, misses: LATE, limit: LONGEST, whole: true })); // timed to its end, whatever the pilot lost
+  t.diagnostic(`${say(outside)} against ${say(flown.sniper)}`);
+  assert.ok(mean(outside) <= 300, say(outside));
+  assert.ok(mean(flown.sniper) <= 400, say(flown.sniper));
 });
 
 test('no way is the only one: the quickest is not three times as quick as the slowest that stays in the fight, and farthest off is slowest of all', () => {
@@ -28,6 +32,5 @@ test('no way is the only one: the quickest is not three times as quick as the sl
 test('nor is it the quickest of the ways outside with every gun fully upgraded, whose shots reach that far', (t) => {
   const strong = (way) => [1, 2, 3].map((seed) => flyStorm(way, { name: 'rail', sector: 12, seed, misses: LATE, limit: LONGEST })), far = strong('sniper'), near = strong('outside');
   t.diagnostic(`${say(far)} against ${say(near)}`);
-  const mean = (fights) => fights.reduce((n, f) => n + f.time, 0) / fights.length;
   assert.ok(mean(far) > mean(near), `${say(far)} against ${say(near)}`);
 });

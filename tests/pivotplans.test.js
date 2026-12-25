@@ -1,4 +1,4 @@
-// The gun mounts the plans declare (see src/sim/pivots.js): the bosses' turrets, the ringfort's cannons, the
+// The gun mounts the plans declare (see src/sim/pivots.js): the bosses' turrets, the
 // ground guns, the gunboat's domes, and the fixed launchers of the frigate and the dreadnought.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -120,7 +120,7 @@ test("a gunboat's belly dome clears its belly at every turn, and fires through n
   }
 });
 
-test("turrets, batteries, the ringfort's cannons and the ground guns each carry pivots whose guns are their barrels' muzzles", () => {
+test("turrets, batteries and the ground guns each carry pivots whose guns are their barrels' muzzles", () => {
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) for (const p of plansOf(role, seed)) {
     const at = `${role} seed ${seed} (${p.design})`;
     assert.ok(p.pivots?.length > 0, at);
@@ -141,8 +141,6 @@ test("turrets, batteries, the ringfort's cannons and the ground guns each carry 
     });
     for (const x of p.parts) if (x.kind === 'base' || x.kind === 'collar') assert.equal(x.pivot, undefined, `${at}: its ${x.kind} stays on the hull`);
   }
-  const fort = planShip(createRng(3), 'ringfort');
-  assert.deepEqual(fort.pivots.map((v) => v.up), [[0, 1, 0], [0, -1, 0]], 'the upper cannon yaws about +Y, the lower about -Y');
   for (let seed = 0; seed < 10; seed++) for (const boat of plansOf('gunboat', seed)) {
     const at = `gunboat seed ${seed} (${boat.design})`;
     assert.equal(boat.pivots.length, 3, `${at}: a mount per dome, two on its deck and one under its belly`);
@@ -172,7 +170,6 @@ test('planning pivots draws nothing: each seed keeps its design, its radius and 
     beamtower: [['tower', 8.334908041, 0.146202147938], ['tower', 8.79117056, 0.981050967472], ['tower', 8.427944083, 0.537955157459], ['tower', 8.684288289, 0.07492800965], ['tower', 8.332501851, 0.081841019914], ['tower', 8.329644515, 0.623178822221], ['tower', 8.994757132, 0.202162700938], ['tower', 9.465361449, 0.699028705712], ['tower', 8.450996873, 0.695954287192], ['tower', 8.21264916, 0.821671717335]],
     pointdef: [['pointdef', 5.723272027, 0.146202147938], ['pointdef', 6.02744704, 0.981050967472], ['pointdef', 5.785296055, 0.537955157459], ['pointdef', 5.956192193, 0.07492800965], ['pointdef', 5.721667901, 0.081841019914], ['pointdef', 5.71976301, 0.623178822221], ['pointdef', 6.163171422, 0.202162700938], ['pointdef', 6.476907633, 0.699028705712], ['pointdef', 5.800664582, 0.695954287192], ['pointdef', 5.641766107, 0.821671717335]],
     mortar: [['mortar', 6.834908041, 0.146202147938], ['mortar', 7.29117056, 0.981050967472], ['mortar', 6.927944083, 0.537955157459], ['mortar', 7.184288289, 0.07492800965], ['mortar', 6.832501851, 0.081841019914], ['mortar', 6.829644515, 0.623178822221], ['mortar', 7.494757132, 0.202162700938], ['mortar', 7.965361449, 0.699028705712], ['mortar', 6.950996873, 0.695954287192], ['mortar', 6.71264916, 0.821671717335]],
-    ringfort: [['crossed', 56.462021479, 0.467327822931], ['crossed', 64.810509675, 0.968377898214], ['crossed', 60.379551575, 0.875287947012], ['crossed', 55.749280096, 0.763005389832], ['crossed', 55.818410199, 0.233997242758], ['flat', 61.231788222, 0.08513720124], ['crossed', 57.021627009, 0.542119591031], ['crossed', 61.990287057, 0.521445268532], ['flat', 61.959542872, 0.58500910108], ['flat', 63.216717173, 0.723804400535]],
   };
   for (const role of Object.keys(before)) for (let seed = 0; seed < 10; seed++) {
     const r = createRng(seed), p = planShip(r, role), [design, radius, next] = before[role][seed];

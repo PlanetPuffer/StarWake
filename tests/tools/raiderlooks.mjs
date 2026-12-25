@@ -1,4 +1,4 @@
-// The enemies as the game draws them (the fighters, common and odd, the wild animals, the leviathan, the Ringfort and
+// The enemies as the game draws them (the fighters, common and odd, the wild animals, the leviathan and
 // the Ironmaw, each boss with its parts), this checkout's beside another's, headless on the GPU in the game's own
 // light: for a change to gen/shipkit/, render/creature.js, their paint (gen/sidepaints.js, gen/palettes.js) or how they
 // are lit (render/raiderlook.js).
@@ -21,7 +21,7 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { checkout } from './checkout.mjs';
 
-const BEASTS = ['leech', 'jelly', 'barbshell', 'rider', 'leviathan'], BOSSES = ['ringfort', 'ironmaw'];
+const BEASTS = ['leech', 'jelly', 'barbshell', 'rider', 'leviathan'], BOSSES = ['ironmaw'];
 const BUILDERS = { aegis: ['compact'], tether: ['hegemony'], reaver: ['rogue'], tender: ['rogue'], ...Object.fromEntries([...BEASTS, ...BOSSES].map((role) => [role, ['alone']])) }; // any other: all three
 const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat', 'dropship', 'shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', ...Object.keys(BUILDERS)];
 const NAMES = { compact: 'Compact', hegemony: 'Hegemony', rogue: 'Rogue' };
@@ -73,8 +73,6 @@ const TELLS = {
   barbshell(ud, act) { ud.setLid(0.7 * act); ud.setGlow(act); },
   leech(ud, act) { ud.setGlow(0.05 + 0.95 * act); },
   rider(ud, act) { ud.setGlow(0.05 + 0.95 * act); },
-  ringfort(ud, act) { ud.setPivotGlow(0, act); },
-  pylon(ud) { ud.setGlow(0.1); },
   ironmaw(ud, act) { ud.setHeat(act); ud.setGlow(act); },
   capacitor(ud, act) { ud.setGlow(act > 0.5 ? 0.9 : 0.06); },
   pulser(ud, act) { ud.setGlow(0.2 + 0.8 * act); },

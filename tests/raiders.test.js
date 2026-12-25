@@ -155,7 +155,7 @@ function sniperReady(sim, d = 300) {
 test('every role scores', () => {
   const finisher = ['coupling', 'forge', 'root']; // a raid's finisher pays for the whole of it, not a part (see finisher.js); a root's sacs paid for it
   const thrown = ['stormrod']; // a Storm Fort's wall throws four more of them each time (stormwall.js)
-  for (const role of Object.keys(ROLE_STATS)) if (!finisher.includes(role) && !thrown.includes(role) && ROLE_STATS[role].relay === undefined && ROLE_STATS[role].jam === undefined && !ROLE_STATS[role].growth) assert.ok(POINTS[role] > 0, role); // the Bloom's growth on a wreck (a husk) pays nothing (see wake.js); a leviathan's segment, a ringfort's ring, a saw and a gear never die
+  for (const role of Object.keys(ROLE_STATS)) if (!finisher.includes(role) && !thrown.includes(role) && ROLE_STATS[role].relay === undefined && ROLE_STATS[role].jam === undefined && !ROLE_STATS[role].growth) assert.ok(POINTS[role] > 0, role); // the Bloom's growth on a wreck (a husk) pays nothing (see wake.js); a leviathan's segment, a saw and a gear never die
 });
 
 test('a sniper warns, aims for its charge time, then its beam hurts a player who stayed on the line', () => {

@@ -89,7 +89,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
 
   /**
    * What would stop a bolt from `from` toward the point `to` before it met `e`, or null: 'own' (the capital `e` rides),
-   * 'hull' (another capital, a boss or its ring) or 'cover' (ground, a body, what never breaks).
+   * 'hull' (another capital, a boss or its body) or 'cover' (ground, a body, what never breaks).
    */
   function stopper(from, to, e) {
     const length = from.distanceTo(to) + e.radius;
@@ -99,11 +99,10 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
     const hull = capitalEntry(from, _end, boltRadius);
     if (hull !== null && hull.t < mine) return hull.cap === e.mount?.host ? 'own' : 'hull';
     const host = e.mount?.host ?? sim.boss;
-    if (host && !host.capital && host.alive && !host.split) {
-      if (host !== e && before(host, hitScale, from, mine)) return 'hull';
-      for (const p of host.parts ?? []) { // its rings stop a shot, and its body takes what is behind it
-        const relay = ROLE_STATS[p.role].relay;
-        if (p !== e && p.alive && relay !== undefined && (relay === 0 || host !== e) && before(p, hitScale, from, mine)) return 'hull';
+    if (host && host !== e && !host.capital && host.alive && !host.split) {
+      if (before(host, hitScale, from, mine)) return 'hull';
+      for (const p of host.parts ?? []) { // its body takes what is behind it
+        if (p !== e && p.alive && ROLE_STATS[p.role].relay !== undefined && before(p, hitScale, from, mine)) return 'hull';
       }
     }
     for (const b of sim.bodies) {

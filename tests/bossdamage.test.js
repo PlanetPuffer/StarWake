@@ -53,13 +53,16 @@ function fight(role, phase, curve, ring, seconds = 40) {
   return { sim, boss, losses, shots: [...shots.values()] };
 }
 
+/** How far out it is circled, where not 220 and 320: farther round a wider hull. */
+const RINGS = { dreadnought: [300, 340], stormfort: [300, 420] };
+
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 for (const role of BOSSES) {
   test(`a ${role}'s own attacks ${ROLE_STATS[role].grows === false ? 'do not grow' : 'grow'} past sector 6, in every phase, close and far`, () => {
     let lost = 0;
     for (const phase of [1, 2, 3]) {
-      for (const ring of role === 'dreadnought' ? [300, 340] : [220, 320]) { // clear of its hull, whose touch is no attack of its own
+      for (const ring of RINGS[role] ?? [220, 320]) { // clear of its hull, whose touch is no attack of its own
         const a = fight(role, phase, 6, ring), b = fight(role, phase, 19, ring);
         assert.equal(b.losses.length, a.losses.length, `phase ${phase} at ${ring}: the same hits`);
         a.losses.forEach((x, k) => {

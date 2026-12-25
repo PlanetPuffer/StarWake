@@ -25,7 +25,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 /** The sector its boss is fought in: late enough for every boss and a full mix of adds. */
 export const BENCH_SECTOR = 12;
 /** The bosses today's sectors can end in. */
-export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'leviathan', 'ringfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
+export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
 /**
  * Today's busiest boss sector by its step time (bench/step.mjs, measured as the capital ships' PR 1 was built: the
  * prism's, about 0.17 ms a step, ahead of the Ironmaw's 0.11 to 0.15). The budget is held against it.
