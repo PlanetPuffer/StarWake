@@ -1,0 +1,73 @@
+// How many more fleet battles in 100 a fully improved capital wins than the same ship as built, for each side, held to
+// the owner's limit (IMPROVED_MOST). It takes thousands of battles to know this within about 2 in 100, so it is measured on GitHub
+// (fleetwar.mjs, 96 battles a job), not in the suite.
+//
+//   node tests/tools/improvedwins.mjs [--branch my-branch] [--seeds 1152] [--from 1] [--hands average] [--out file]
+//   node tests/tools/improvedwins.mjs --read file[,file]     // says it again from the logs of earlier runs, added up
+//
+// The average pilot, sector 8, no orders, all twelve improvements against none, on the same battles. Each figure is the
+// points more it wins, and how far chance alone may move that (one standard error). Exit 1 if a side is over the limit.
+// Run it after a change to a capital's improvements (capitalstate.js, capitalguard.js, capitalcrew.js) or the fleet battle.
+import { spawn } from 'node:child_process';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { LEVELS_MOST } from '../../src/sim/capitalstate.js';
+
+/** The most battles more in 100 a fully improved ship may win. The owner, 2026-12-25, told that all twelve give about 7 more for the Compact and 11 for the Hegemony, where 5 had been agreed: "Help more than first agreed." */
+export const IMPROVED_MOST = 12;
+const LOT = 96; // battles a job
+
+/** The battles in fleetwar.mjs's printed `text`, by side and pilot: `{ side, hands, built: { won, of }, improved: { won, of } }`. */
+export function tally(text) {
+  const rows = new Map();
+  let which = null;
+  for (const line of text.split('\n')) {
+    const set = /^=== fleetwar .*--levels (\{.*?\})/.exec(line);
+    if (set) which = set[1] === '{}' ? 'built' : 'improved';
+    const said = /^(\w+)\s+for the (\w+).*? won (\d+) of (\d+)/.exec(line);
+    if (!said || !which) continue;
+    const [, hands, side, won, of] = said, key = `${side} ${hands}`;
+    if (!rows.has(key)) rows.set(key, { side, hands, built: { won: 0, of: 0 }, improved: { won: 0, of: 0 } });
+    const cell = rows.get(key)[which];
+    cell.won += Number(won);
+    cell.of += Number(of);
+  }
+  return [...rows.values()];
+}
+
+/** Of a tally's `row`: the points `more` in 100 the improved ship wins, `give`, one standard error of that, and whether it is `over` the limit. */
+export function gain({ built, improved }) {
+  const share = ({ won, of }) => won / of, noise = (c) => (share(c) * (1 - share(c))) / c.of;
+  const more = 100 * (share(improved) - share(built));
+  return { more, give: 100 * Math.sqrt(noise(built) + noise(improved)), over: more > IMPROVED_MOST };
+}
+
+function judge(text) {
+  const rows = tally(text), whole = rows.filter((r) => r.built.of > 0 && r.improved.of > 0);
+  for (const r of whole) {
+    const { more, give, over } = gain(r), said = (c) => `${((100 * c.won) / c.of).toFixed(1)}% of ${c.of}`;
+    console.log(`${r.side.padEnd(8)} ${r.hands}: as built ${said(r.built)}, improved ${said(r.improved)}: ${more.toFixed(1)} more in 100, give or take ${give.toFixed(1)}${r.hands !== 'average' ? '' : over ? `, OVER the limit of ${IMPROVED_MOST}` : `, within ${IMPROVED_MOST}`}`);
+  }
+  const held = whole.filter((r) => r.hands === 'average');
+  if (held.length < 2) console.log('not both sides measured');
+  return held.length === 2 && !held.some((r) => gain(r).over);
+}
+
+async function main() {
+  const args = process.argv.slice(2), opts = {};
+  for (let i = 0; i < args.length; i += 2) opts[args[i].slice(2)] = args[i + 1];
+  if (opts.read) return judge(opts.read.split(',').map((f) => readFileSync(f, 'utf8')).join('\n'));
+  const root = resolve(import.meta.dirname, '../..'), from = Number(opts.from ?? 1), seeds = Number(opts.seeds ?? 1152), sets = [];
+  for (const side of ['compact', 'hegemony']) for (const levels of [{}, LEVELS_MOST]) for (let at = from; at < from + seeds; at += LOT) {
+    sets.push('--', '--hands', opts.hands ?? 'average', '--short', '--side', side, '--seeds', String(Math.min(LOT, from + seeds - at)), '--from', String(at), '--levels', JSON.stringify(levels));
+  }
+  const child = spawn(process.execPath, [join(root, 'scripts/remote.mjs'), 'fleetwar', ...(opts.branch ? ['--branch', opts.branch] : []), ...sets], { stdio: ['ignore', 'pipe', 'inherit'] });
+  let text = '';
+  if (opts.out) writeFileSync(opts.out, '');
+  child.stdout.on('data', (d) => { text += d; if (opts.out) appendFileSync(opts.out, d); });
+  const code = await new Promise((done) => child.on('close', done));
+  if (code !== 0) console.log('some battles are missing');
+  return judge(text) && code === 0;
+}
+
+if (process.argv[1] === import.meta.filename) process.exitCode = (await main()) ? 0 : 1;

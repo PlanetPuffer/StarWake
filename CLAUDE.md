@@ -194,6 +194,9 @@ when the way of working changes (edit it in a PR like any other file).
   and for how long there are words in the middle of the screen, by message, over seeded runs, for a change to what is
   said there (see that file).
 - `node tests/tools/wreckcount.mjs [--kinds squadron,battle] [--skies ...] [--sectors ...] [--sides ...] [--seeds n]`: the wrecks near a capital, by sky, and what its salvage tug brings home and earns of them
+- `node tests/tools/improvedwins.mjs [--branch b] [--seeds 1152] [--out file]`: how many more fleet battles a fully improved capital wins
+  than one as built, each side, against the owner's limit of 12 in 100, flown on GitHub, for a change to its improvements or to the fleet
+  battle (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
   [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
   [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt] [--levels '{"bays":2}']`: whole fleet battles flown by nobody or by the fleet war's three
