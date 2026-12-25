@@ -26,7 +26,7 @@ function met({ at = [420, 0, 0], phase = 1, seed = 3 } = {}) {
     boss.dmg.hull = boss.dmg.hullMax * [1, 0.59, 0.29][phase - 1];
     inPhase(boss, phase);
   }
-  /** `seconds` on, it and the player held where they are , `each(events, t)` after every step. */
+  /** `seconds` on, it and the player held where they are, `each(events, t)` after every step. */
   const go = (seconds, each = () => {}, bowOn = false) => {
     for (let t = 0; t < seconds; t += DT) {
       boss.flight.position.copy(still);
@@ -48,7 +48,8 @@ test('it never rolls over: under way through every phase it stays upright, heeli
   let heel = 0, drift = 0, turn = 0;
   const nose = new Vector3(), was = forwardOf(boss.flight.quaternion, new Vector3());
   for (let t = 0; t < 150; t += DT) {
-    if (t > 50) boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * 0.59);
+    if (t > 50 && boss.phase < 2) inPhase(boss, 2);
+    if (t > 100 && boss.phase < 3) inPhase(boss, 3);
     sim.player.flight.velocity.set(0, 0, 0);
     sim.step(DT, controls(sim, { throttle: -1 }));
     sim.drainEvents();
@@ -61,6 +62,37 @@ test('it never rolls over: under way through every phase it stays upright, heeli
   assert.ok(heel > 0.03 && heel < 0.17, `it heels into its turns, a little: ${heel}`);
   assert.ok(drift < 0.15, `it does not slide sideways: ${drift}`);
   assert.ok(turn < 0.2, `it does not snap its nose: ${turn}`);
+});
+
+/** The side each leg flown on from one flown out shows a still player, over `seconds`, with the frames `gone` lost. */
+function sidesShown(gone, seconds = 150) {
+  const sim = openSpace(arena({}, {}, 3));
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'arsenal'));
+  sim.invincible = true;
+  for (const i of gone) {
+    boss.ai.doors.frames[i].gone = true;
+    partsOf(boss, 'frame')[i].alive = false;
+  }
+  const shown = [];
+  for (let t = 0, legs = 0; t < seconds; t += DT) {
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    sim.drainEvents();
+    if (boss.ai.course.legs !== legs) shown.push(boss.ai.course.shown);
+    legs = boss.ai.course.legs;
+  }
+  return shown;
+}
+
+test('a leg flown out, it comes about to show the other side; with no frame left there, it keeps the one that has', () => {
+  const whole = sidesShown([]);
+  assert.ok(whole.length >= 4, String(whole));
+  // the first four legs are each flown out here; a later one may be left for a missed point, which is not coming about
+  whole.slice(1, 4).forEach((side, i) => assert.equal(side, -whole[i], String(whole)));
+  for (const [side, gone] of [[1, [3, 4, 5]], [-1, [0, 1, 2]]]) {
+    const shown = sidesShown(gone).slice(1);
+    assert.ok(shown.length >= 3 && shown.every((s) => s === side), `${side}: ${shown}`);
+  }
 });
 
 test('with every frame on the side to you gone, the far side still fires, up over its hull', () => {

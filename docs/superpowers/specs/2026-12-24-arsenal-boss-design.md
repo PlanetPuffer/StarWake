@@ -81,7 +81,7 @@ while they're loaded."
 **Blowing a frame up is the point of the fight.**
 
 - **Full** (at least four of its eight still inside): its missiles cook off one after another, a great flash, the frame's plating torn
-  away, loose missiles corkscrewing off harmless, the whole ship knocked. It tears **7.5% off the hull** (`arsenal-blow.jpg`).
+  away, loose missiles corkscrewing off harmless, the whole ship shuddering. It tears **7.5% off the hull** (`arsenal-blow.jpg`).
 - **Empty**: a smaller blast, and half that.
 - The hole stays, burning, for the rest of the fight. That frame never fires again.
 - **Either side fires**: the missiles home, so a rack need not face you. A far side's leave outward, climb over the hull (or under, if you
@@ -109,8 +109,8 @@ the part's role, that rule unchanged for the bosses that have it. A tear still s
 
 | Attack | How often | Damage | You see it coming by | The answer, with any ship |
 |---|---|---|---|---|
-| Missile wave, 8 (16 in phase 2) | every 7.5 s (8.5) | 9 a missile | the frame opening for 1.6 s, the klaxon, then bright trails | Boost across it: they turn too slowly to follow. Or shoot them, or a flare. Or blow the frame first |
-| Jammed doors, phase 3 | one every 0.55 s | 9 | the same trails; they turn at 0.7 | Short boosts across it, or shoot them |
+| Missile wave, 8 (16 in phase 2) | every 7.5 s (8.5) | 9 a missile | the frame opening for 1.6 s, the klaxon, then bright trails | Boost across it for 0.8 s or more. Or shoot them, or a flare. Or blow the frame first |
+| Jammed doors, phase 3 | one every 0.55 s | 9 | the same trails; they turn at 1.12 | Short boosts across it, or shoot them |
 | Reload hatch, once all frames are gone | four every 6 s | 9 a missile | the klaxon, a lid lifting at the stern for 1.6 s | as a wave of four |
 | Torpedo, from phase 2 | one every 14 s | 30 | a hatch lifting, a fat orange-lit missile at 60 a second | Shoot it (one hit), a flare, or boost across. Near the ship, its blast tears 3% off the hull |
 | Rocket lane | every 12 s, only if you sit off its bow | 8 a rocket, 12 in 1.5 s | a pale lane ahead of its bow for 1.2 s, in the warning colour of the Carrier's flak rings | Leave the lane: they fly straight, and flares do nothing to them |
@@ -118,7 +118,7 @@ the part's role, that rule unchanged for the bosses that have it. A tear still s
 
 Orange is what flares answer, as everywhere, so the rocket lane is not orange. No beam, so no violet.
 
-**A wave must be beatable without flares.** Measured, missiles launched from 420 off, 12 tries each; the count is how many hit:
+**A wave must be beatable without flares.** Measured on the first design's missiles (turn 1.0; what they do now is under Built), missiles launched from 420 off, 12 tries each; the count is how many hit:
 
 | Wave | Sitting still | One boost across | Only shooting them |
 |---|---|---|---|
@@ -445,11 +445,11 @@ Rulings:
   side that would show has no racks left. Turned about the world's up, so it never tilts past a small heel.
 - **Missiles** (`launchdoors.js`): turn 1.6 (was 1.0), life 8 s (was 7). A far side's fly 75 over the hull first (`ordnance.js`, `via`).
 - **Numbers changed**: hull **1,680** (was 1,600): with the new course the rail took it in 29 s at sector 4. Now the ten take 30 to
-  42 s at sector 4 and 33 to 49 at 12; a stock ship 96 at 4. The rail and the driver are at the floor.
+  44 s at sector 4 and 33 to 49 at 12; a stock ship 96 at 4. The rail and the driver are at the floor.
 - **Fight bands**: one who never dodges loses 550 or more a minute; the ace loses at most 3. **The ace flies differently**: the old one
   lost 26 to 250 against missiles that hunt, so it now shoots whatever is closing on it and boosts late. The band is not moved, and the
   figure is sensitive to how that pilot flies: it shows the waves can be beaten, not how hard they are for a person.
-- **A quiet middle** (`hud.js`, `named`): `MISSILE` under the sight names its missiles and torpedoes only within 2 s of hitting. The tone, marks and
+- **A quiet middle** (`hud.js`, `imminent`): `MISSILE` under the sight names its missiles and torpedoes only within 2 s of hitting. The tone, marks and
   comms are as before. Measured over a minute a phase, the tag was up 92 to 97% of the time; so limited, 38 to 49% in phase 1 and 74 to 94%
   later, where waves overlap. Other fights are unchanged.
 - **Ways out**, hull a minute by phase, a pilot who does nothing else: never dodging 600, 1,328, 991; with flares 372, 1,064, 845; with the

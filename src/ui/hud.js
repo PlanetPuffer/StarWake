@@ -576,7 +576,7 @@ export const alarming = (incoming) => (incoming.some((i) => i.missile.ball) ? in
 /** An Arsenal's missile or torpedo is named under LOCK only when this near to hitting, s: they hunt, so one is in the air most of the fight. */
 export const HUNTER_NAMED = 2;
 /** Those of `alarming` the words name (the tone warns of them all): of an Arsenal's, only the ones about to hit; its marks and the comms tell of the rest. */
-export const named = (incoming) => (incoming.some((i) => i.missile.ribbon || i.missile.torpedo) ? incoming.filter((i) => !(i.missile.ribbon || i.missile.torpedo) || i.eta <= HUNTER_NAMED) : incoming);
+export const imminent = (incoming) => (incoming.some((i) => i.missile.ribbon || i.missile.torpedo) ? incoming.filter((i) => !(i.missile.ribbon || i.missile.torpedo) || i.eta <= HUNTER_NAMED) : incoming);
 
 /** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, or MINE where the soonest is a mine hunting you, ×n with several of either, the soonest one's time to impact; '' with none. */
 export function missileWarning(incoming) {
@@ -1855,7 +1855,7 @@ export function createHud(root) {
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       setHidden(lowEl, sim.low?.on !== true);
       setText(lockWarnEl, lockWarning(sim));
-      const alarms = named(alarming(incoming));
+      const alarms = imminent(alarming(incoming));
       setText(missileWarnEl, missileWarning(alarms));
       missileWarnEl.classList.toggle('urgent', alarms[0]?.urgent === true);
       setText(tractorWarnEl, tractorWarning(sim));

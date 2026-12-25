@@ -51,7 +51,7 @@ export function createDoors() {
 
 /** The side frame `i` is on: 1 its right, -1 its left. */
 export const sideOf = (i) => (i < A_SIDE ? 1 : -1);
-/** How many frames stand, on `side` or (0) in all. */
+/** How many frames stand. */
 const standing = (doors) => doors.frames.filter((f) => !f.gone).length;
 /** Whether its hull is armoured: while a frame stands. */
 export const doorsStand = (doors) => doors.frames.some((f) => !f.gone);

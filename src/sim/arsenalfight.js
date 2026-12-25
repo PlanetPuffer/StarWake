@@ -6,7 +6,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { stageOf } from './boss.js';
 import { SHARE, beatAfter, holdMark, markFor, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
-import { forwardOf, rightOf } from './flight.js';
+import { forwardOf } from './flight.js';
 import { CAP, DOORS, EVERY, FRAMES, JAM_EVERY, MISSILE, RELOAD, SHUT, createDoors, gunSpeaks, gunsTogether, jammed, loseFrame, sideOf, stepDoors, waving } from './launchdoors.js';
 import { barrel, gunPoint, pivotOf } from './pivots.js';
 
