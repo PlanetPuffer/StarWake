@@ -99,9 +99,8 @@ function stageGroup(sim, id, variant) {
 /** Boss `id` at its variant's look, in `phase`: its hull at the top of that phase's band, floored just above the next. */
 function stageBoss(sim, id, variant, phase) {
   const boss = sim.spawnBoss(undefined, id, variant.look);
-  const bands = BOSS_PHASES[id], d = boss.dmg;
-  d.hull = bands[phase - 1].at * d.hullMax;
-  sim.updateBossPhase(); // through the sim's own phase change, so what the phase sheds is shed
+  const bands = BOSS_PHASES[id];
+  sim.stageBoss(phase); // through the sim's own phase change, so what the phase sheds is shed
   return phase < bands.length ? bands[phase].at + BAND_FLOOR : LAST_FLOOR;
 }
 

@@ -159,6 +159,7 @@ import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { mateOf, noteHarm, spend } from './bossquarry.js';
+import { createDroneSwarm } from './droneswarm.js';
 import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
 import { SMOKE_BOMB, SMOKE_TELL, createSmoke, inSmoke, openCloud, stepSmoke } from './smoke.js';
@@ -170,7 +171,7 @@ import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, bossPhase, isShut, shutInto, solidContact, createMount,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, isShut, phaseReached, shutInto, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullEntry, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
   toLocal,
 } from './boss.js';
@@ -189,7 +190,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -240,7 +241,7 @@ export const GATE_CLEAR = 60;
  */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
-  carrier: 2000, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
+  carrier: 2000, droneswarm: 100, commanddrone: 800, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
@@ -811,6 +812,16 @@ export function createSim({
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
   const ovarchRng = createRng(seed).fork('ovarch'); // where an ovarch's eggs go, the same way
+  const swarmRng = createRng(seed).fork('droneswarm'); // the Swarm's drones, the same way
+  /** What the Swarm's formation needs of the world (see droneswarm.js). */
+  const swarmIo = {
+    rocks: asteroids,
+    damageScale: (boss) => damageScale(boss),
+    harm: (id, amount) => { if (sim.wing.length > 0 && sim.boss === sim.swarm.boss) noteHarm(sim.boss, id, amount, sim.time); },
+    bump: (amount, dir) => hurt(player, amount, null, dir, null),
+    goesOff: (o, at) => (o.kind === 'mine' ? (burst(o, at, 'mine'), true) : goesOff(o, at)),
+    emit: (event) => emit(event),
+  };
   const wreckRng = createRng(seed).fork('wrecks'); // how a destroyed ship breaks, so a wreck shifts no other draw
   const capitalBreakRng = createRng(seed).fork('capital break-ups'); // how a capital breaks up (see capitalbreak.js)
   const capitalLookRng = createRng(seed).fork('capital looks'); // a capital's parts' designs, so they shift no other draw
@@ -1200,6 +1211,7 @@ export function createSim({
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
+    swarm: null,        // a Swarm's drones, its command drones its boss's bodies (see droneswarm.js); they outlive it a moment
     // Your side's capital as your wing's berth, in a squadron sector (see standYourCapital) and in a fleet battle (see
     // berthAt): `{ cap, fleet (a battle's, else null), cover (its turrets, each `{ pos, up, wait }` in its frame), stowed
     // (your wing aboard: `{ spec, ship, bay, repair }`), reserve (a General's extra squad still aboard), count (the allies
@@ -1337,6 +1349,7 @@ export function createSim({
       const shatter = ROLE_STATS[role].shatter, shards = shatter ? shatter.count * POINTS[shatter.into] : 0;
       host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
       sim.boss = host;
+      if (ROLE_STATS[role].swarm) sim.swarm = createDroneSwarm(sim, host, { sector: sim.curve || sim.sector || 1, rng: swarmRng, io: swarmIo });
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       callout('boss', voices(), { enemy: host });
@@ -1621,6 +1634,16 @@ export function createSim({
     /** The boss's phase follows its hull where a show or a test has set it: a new phase is announced and sheds what it sheds, with no seal. */
     updateBossPhase() {
       if (sim.boss) updatePhase(sim.boss, true);
+    },
+    /** A show opens its boss in `phase`: its hull at that phase's mark, or as many of its bodies down as that stage has lost. */
+    stageBoss(phase) {
+      const boss = sim.boss, { at, fallen } = BOSS_PHASES[boss.role][phase - 1];
+      if (fallen === undefined) boss.dmg.hull = at * boss.dmg.hullMax;
+      else {
+        for (const body of boss.split.bodies.slice(0, fallen)) destroy(body, null);
+        sim.swarm?.dismiss();
+      }
+      updatePhase(boss, true);
     },
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
@@ -5167,7 +5190,7 @@ export function createSim({
    * boss.js BOSS_FORMS) goes with it: it tears nothing off the hull, as it guards no more, and pays you as your kill.
    */
   function updatePhase(boss, staged = false) {
-    const phase = bossPhase(boss.role, boss.dmg.hull, boss.dmg.hullMax);
+    const phase = phaseReached(boss);
     if (phase <= boss.phase) return;
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });
@@ -8372,6 +8395,7 @@ export function createSim({
   function stepSpores(dt) {
     sim.spores.step(dt);
     if (sim.spores.activeCount === 0) return;
+    sim.swarm?.spores(sim.spores, dt, player.id);
     const hits = [];
     for (const e of foesOf('player')) {
       if (!e.alive) continue;
@@ -9588,6 +9612,8 @@ export function createSim({
       _hitN = 0;
       eachMet(foesFor(b.owner, b.side), b.prev, b.pos, b.burst || b.radius, HIT_SCALE, metBolt); // a shell bursts short of a ship
       const n = _hitN;
+      // the drones in front of all that (see droneswarm.js)
+      if (b.owner !== 'enemy' && sim.swarm?.takeBolt(b, Math.min(1, stopT, n > 0 ? _hitTs[0] : 1))) return void _hitShips.fill(null, 0, n);
       for (let i = 0; i < n; i++) {
         const ship = _hitShips[i];
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
@@ -10401,7 +10427,9 @@ export function createSim({
         if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
       const lockedBefore = s.phase === 'locked', paintedBefore = s.painted.length, fullBefore = fullyOvercharged(s);
-      const candidates = held && s.use === 'paint' ? targeting.paintable(swarmCandidates(player, controls.aimDir, s.stats.cone), s.painted) : NONE;
+      let candidates = held && s.use === 'paint' ? targeting.paintable(swarmCandidates(player, controls.aimDir, s.stats.cone), s.painted) : NONE;
+      // with no ship to paint, your swarm takes the drones nearest your nose (see droneswarm.js)
+      if (held && s.use === 'paint' && candidates.length === 0 && sim.swarm && !stormedNow) candidates = sim.swarm.paintable(player.flight.position, controls.aimDir, s.stats.cone, s.painted);
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (fullyOvercharged(s) && !fullBefore) emit({ type: 'overcharged' });
@@ -10451,13 +10479,14 @@ export function createSim({
    * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
    */
   function launchMissiles(shooter, st, targets, per, spread, kind, weapon) {
-    const n = targets.length * per;
+    const each = (t) => (t?.drone === undefined ? per : 1); // one dart to a drone
+    const n = targets.reduce((sum, t) => sum + each(t), 0);
     if (sim.ordnance.max - sim.ordnance.activeCount < n) return false;
     const f = shooter.flight, owner = ownerOf(shooter);
     forwardOf(f.quaternion, _fwd);
     _from.copy(_fwd).multiplyScalar(shooter.radius * LAUNCH_AHEAD).add(f.position);
     for (const t of targets) {
-      for (let k = 0; k < per; k++) {
+      for (let k = 0; k < each(t); k++) {
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
@@ -10513,6 +10542,7 @@ export function createSim({
     const stop = owner !== 'enemy' ? domeStop(_from, _to) : null; // your side's stops at a dome; an enemy's passes, as its bolts do
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
     else _to.lerp(_from, 1 - reach);
+    if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
     const hits = [];
     for (const e of foes) {
       if (!e.alive) continue;
@@ -10756,6 +10786,7 @@ export function createSim({
       if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
     });
     sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy' && fl.flight.position.distanceTo(c) <= st.radius) flareOut(fl, true); });
+    if (owner !== 'enemy') sim.swarm?.stun(c, st.radius); // every drone in it is loose: no shape, no fire
     emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner });
   }
 
@@ -10764,6 +10795,7 @@ export function createSim({
    * half at the edge. The player's blasts burst the acid globs in them too.
    */
   function blast(center, radius, damage, owner, kind = null, source = -1, side = null) {
+    if (owner !== 'enemy') sim.swarm?.blast(center, radius, damage, source);
     const foes = foesOf(owner, side);
     blastShips(foes, center, radius, damage, credit(owner), kind, source);
     if (owner !== 'player' && foes.includes(player)) pack.blast(center, radius);
@@ -11043,6 +11075,7 @@ export function createSim({
       if (o.kind === 'egg') return; // an ovarch's egg drifts until it hatches or is shot
       if (o.kind === 'blade') return flyBlade(o); // nothing stops a blade
       const stop = o.owner !== 'enemy' ? domeStop(o.prev, o.pos) : null; // your side's stops at a dome, yours and the wing's, as their bolts do
+      if (o.owner !== 'enemy' && (o.kind === 'missile' || o.kind === 'flak' || (o.kind === 'mine' && !(o.arm > 0))) && sim.swarm?.takeShot(o, o.kind === 'missile' ? MISSILE_FUSE : o.fuse)) return;
       if (o.kind === 'mine') {
         if (stop) { // it comes to rest on the dome
           o.pos.copy(o.prev).lerp(o.pos, stop.t).sub(stop.dome.center).setLength(stop.dome.radius + DOME_SKIN).add(stop.dome.center);
@@ -11346,6 +11379,10 @@ export function createSim({
     if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
     stepLines(sim.lines, dt, lineIo);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its shards (and its ship, leaving or back) would upset
+    if (sim.swarm) { // after it: the boss's place is its drones' middle. Its drones drift on after it falls, till the last breaks up
+      sim.swarm.step(dt);
+      if (sim.swarm.spent) sim.swarm = null;
+    }
     if (sim.boss) rebuildSockets(sim.boss);
     compactEnemies();
     stepBeacon(dt);
