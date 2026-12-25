@@ -133,17 +133,16 @@ test('a strong or weak hit reads as one on a soft hull and a hardened one alike,
   assert.equal(on(hit(bay, 1, 'explosive'), bay).at(-1), 'strong', 'on a part');
 });
 
-test("a prism's last seal is its shattering: it breaks at once, and its shards are soft", () => {
+test("a prism never seals: at 60% it comes apart at once, into three ships that harden as it does", () => {
   const { boss, hit, wait } = stage('prism');
-  boss.dmg.hull = 0.3 * boss.dmg.hullMax + 1;
-  boss.phase = 2;
+  boss.dmg.hull = 0.6 * boss.dmg.hullMax + 1;
   const ev = hit(boss, 1000);
-  assert.deepEqual(ofType(ev, 'bossPhase').map((e) => e.phase), [3]);
+  assert.deepEqual(ofType(ev, 'bossPhase').map((e) => e.phase), [2]);
   assert.equal(ofType(ev, 'bossSeal').length, 0);
   assert.equal(boss.dmg.staying.seal, 0);
   wait(DT);
   assert.ok(boss.split);
-  for (const s of boss.split.bodies) assert.equal(s.dmg.staying, null);
+  for (const s of boss.split.bodies) assert.deepEqual([s.dmg.staying.knee, s.dmg.staying.marks], [boss.dmg.staying.knee, []]);
 });
 
 test("a plain enemy of a boss's role, no boss, loses its guards' tears and changes phase unsealed", () => {

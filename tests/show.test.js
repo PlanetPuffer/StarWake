@@ -47,7 +47,7 @@ function play(show, seconds, each = () => {}) {
 
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
-  'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
+  'shot', 'snipe', 'beam', 'beamCharge', 'prismLance', 'crystals', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
   'chew', 'spew', 'storm', 'weld', 'smokeFire',
 ]);
@@ -200,7 +200,7 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
         if (boss.split) shattered = true;
       });
       assert.equal(left, null, `${id} ${variant.key} phase ${phase}: left it at ${left?.toFixed(1)} s`);
-      assert.equal(shattered, phase === 3 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
+      assert.equal(shattered, phase > 1 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
       if (!shattered) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off
     }
   }

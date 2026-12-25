@@ -80,7 +80,7 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { LUNGE, flyLunge } from './lunge.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
-import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
+import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, ofPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
 import { CLING, GLOB_PUFF, LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
@@ -11376,7 +11376,7 @@ export function createSim({
         if (!(e.stun > 0)) stepAcid(e, dt, acidIo);
         stepSac(e, dt);
       }
-      if (e.alive && (e.role === 'prism' || e.mount?.host.role === 'prism' && e.role !== 'reflector')) stepPrism(e, dt, prismIo);
+      if (e.alive && ofPrism(e)) stepPrism(e, dt, prismIo);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)

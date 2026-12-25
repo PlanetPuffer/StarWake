@@ -77,7 +77,7 @@ test("a dreadnought draws a thin charge line, then a wide beam round a core whil
   assert.ok(Math.abs(drawn[2].from.distanceTo(drawn[2].to) - 120) < 1e-6, 'each to its own reach');
 });
 
-test("a swept beam is drawn at shares of its own width: the dreadnought's 4.8 across round a 1.3 core inside its 6.4, the prism's each 6 round 1.625 inside its 8; a beam tower's keeps its own 1.8 and 0.48", () => {
+test("a swept beam is drawn at shares of its own width: the dreadnought's 4.8 across round a 1.3 core inside its 6.4, a beam tower's keeps its own 1.8 and 0.48", () => {
   const drawn = (role) => {
     const sim = createSim({ seed: 5 });
     const boss = sim.spawnBoss(new Vector3(0, 0, -400), role);
@@ -89,9 +89,6 @@ test("a swept beam is drawn at shares of its own width: the dreadnought's 4.8 ac
   };
   assert.equal(BEAMS.dreadnought.width, 6.4);
   assert.deepEqual(drawn('dreadnought'), [4.8, 1.3]);
-  assert.equal(BEAMS.prism.width, 8);
-  assert.deepEqual(drawn('prism'), [6, 1.625]);
-  assert.ok(drawn('prism')[0] < BEAMS.prism.width, 'its glow inside where it hurts');
   const ground = createSim({ seed: 3, surface: { biome: 'ice' } });
   let x = 0;
   while (ground.terrain.liquidAt(x, 0)) x += 25;

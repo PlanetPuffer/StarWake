@@ -24,8 +24,8 @@ const FEED = Object.freeze({ follow: 0.6, hold: 0, burn: 0, width: 3, damage: 0,
 const AHEAD = Math.cos(70 * DEG);
 /** The Splinter's volley: a crystal on where you will be and `ring` more over a `cone` (degrees, half) round it; its facets flash `tell` before. */
 export const CRYSTALS = Object.freeze({ ring: 15, cone: 5, damage: 5, speed: 300, reach: 600, tell: 0.35 });
-/** Joined, its first volley leaves this long after a lance is loosed, the second its phase's `second` after that: sooner if it must be to reach you before the next lance holds, but never this near the first. */
-const JOINED = Object.freeze({ first: 0.6, least: 0.55, mouth: Object.freeze([0, 24, -48]) }); // it leaves from ahead of the yoke, which its own muzzle lies inside of
+/** Joined, its first volley leaves this long after a lance is loosed, the second its phase's `second` after that: sooner if it must be to reach you before the next lance holds, but never this near the first, and `clear` of the hold. */
+const JOINED = Object.freeze({ first: 0.6, least: 0.55, clear: 0.15, mouth: Object.freeze([0, 24, -48]) }); // it leaves from ahead of the yoke, which its own muzzle lies inside of
 /** How far their muzzles keep off you. */
 export const STAND = Object.freeze({ splinter: 320, lancer: 480 });
 const FIRST = Object.freeze({ thick: 3, again: 0.8, splinter: 1.5, lancer: 2.5, boost: 5, ram: 1.5 }); // seconds to each one's first, from its arrival or from their parting (`again`: the thick lance's from their joining)
@@ -249,6 +249,9 @@ export function flyPrism(ship, sim, dt, helm) {
 
 // ---------- what they fire ----------
 
+/** Whether `ship` is a Prism, or one of the three it comes apart into. */
+export const ofPrism = (ship) => ship.role in STEPS && (ship.mount?.host ?? ship).role === 'prism';
+
 /**
  * What a ship of the Prism's fires, a step on; a stun breaks off whatever it had begun. `io`: `sim`, `target()` (you, as
  * it sees you), `seen(ship)`, `lead(from, p, turn, speed, out)` and `ahead(p, turn, t, out)` (ai.js leadCurve and
@@ -285,7 +288,7 @@ const STEPS = {
     const from = hullPoint(ship, _mouth.fromArray(JOINED.mouth), _mouth), who = markCrystals(ship, dt, io, from);
     const due = JOINED.first + ai.sent * phase.second - CRYSTALS.tell;
     // What is left until the next lance holds, once a volley begun now has reached them: none is under way with that.
-    const spare = who ? Math.max(ai.next, 0) + THICK.follow - CRYSTALS.tell - who.position.distanceTo(from) / CRYSTALS.speed : 0;
+    const spare = who ? Math.max(ai.next, 0) + THICK.follow - JOINED.clear - CRYSTALS.tell - who.position.distanceTo(from) / CRYSTALS.speed : 0;
     if (ai.since < due && !(ai.sent === 1 && ai.since >= JOINED.first + JOINED.least - CRYSTALS.tell && spare < 2 * dt && spare >= 0)) return;
     ai.sent++;
     if (who && spare >= 0) flash(ship, io, from);
@@ -458,6 +461,6 @@ function stepRam(ship, dt, io) {
     return;
   }
   io.ram(ship, ram.struck);
-  ram.left -= RAM.speed * dt;
+  ram.left -= Math.max(ship.flight.velocity.dot(ram.way), RAM.speed / 5) * dt; // as far as it has gone; held up, it gives over
   if (ram.left <= 0) ai.ram = null;
 }

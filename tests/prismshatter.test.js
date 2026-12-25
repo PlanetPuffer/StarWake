@@ -1,13 +1,13 @@
-// The Prism's shatter (docs/superpowers/specs/2026-11-27-prism-boss-design.md, The shatter; Shatter and fuse): at 30%
-// it breaks into three shards that fight on under its one record, each with a lance of its own, and fuses back from
-// them on a timer.
+// The Prism coming apart and back (docs/superpowers/specs/2026-12-24-four-bosses-design.md, §5): at 60% it comes apart
+// into its three ships, which fight on under its one record, and locks again on a timer while all three live. What each
+// does in between: prismships.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, MAX_ENEMIES, POINTS, createSim } from '../src/sim/world.js';
-import { BEAMS, BOSS_PHASES, SHARD_LANCE, bodily, emitterOf } from '../src/sim/boss.js';
+import { BOSS_PHASES, bodily } from '../src/sim/boss.js';
 import { SHIP_REACH } from '../src/gen/warships/prism.js';
 import { ROLE_STATS, targetable } from '../src/sim/ai.js';
 import { bossBar } from '../src/ui/hud.js';
@@ -16,17 +16,16 @@ import { bulk } from '../src/sim/wing.js';
 import { targetOf } from '../src/sim/showpilot.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
-const DEG = Math.PI / 180;
 const RULE = ROLE_STATS.prism.shatter;
 const ofType = (events, type) => events.filter((e) => e.type === type);
-const shardsOf = (boss) => boss.parts.filter((p) => p.alive && p.role === 'shard');
+const shipsOf = (boss) => boss.parts.filter((p) => p.alive && RULE.into.includes(p.role));
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
-/** A quiet arena with a prism 420 ahead, its lance resting; the player held where they start, mortal and deep-hulled. */
+/** A quiet arena with a prism 420 ahead, its guns resting; the player held where they start, mortal and deep-hulled. */
 function shatterArena(seed = 5) {
   const sim = arena({}, {}, seed);
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -420), 'prism'));
-  boss.ai.beam.timer = Infinity;
+  boss.ai.next = Infinity;
   sim.invincible = false;
   const d = sim.player.dmg;
   d.hull = d.hullMax = 1e6;
@@ -53,9 +52,9 @@ function fly(sim, hold, seconds, until = () => false) {
   return events;
 }
 
-/** The boss hurt into its third phase (to 29%), then one step: it shatters on it. Returns that step's events. */
+/** The boss hurt into its second phase (to 59%), then one step: it comes apart on it. Returns that step's events. */
 function shatter(sim, boss, hold) {
-  boss.dmg.hull = 0.29 * boss.dmg.hullMax;
+  boss.dmg.hull = 0.59 * boss.dmg.hullMax;
   sim.updateBossPhase();
   sim.drainEvents();
   return fly(sim, hold, DT);
@@ -69,60 +68,59 @@ function bolt(sim, ship, damage) {
 
 // ---------- its numbers ----------
 
-test('the rule: three shards, fusing after 24 s, whole for 12 s, 5% back, in its third phase; a shard and its lance', () => {
-  assert.deepEqual(RULE, { into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 6, line: 0.06, kick: 30 });
-  assert.deepEqual(BOSS_PHASES.prism.map((p) => p.shatters === true), [false, false, true]);
-  const s = ROLE_STATS.shard;
-  assert.deepEqual([s.class, s.shield, POINTS.shard, s.flight.maxSpeed, s.flight.boostSpeed], ['structure', 0, 300, 45, 110]);
-  assert.deepEqual(BEAMS.shard, { charge: 1.6, sweep: 2.5, track: 46, range: 900, damage: 32, width: 3, fan: 4 * DEG });
-  assert.deepEqual(SHARD_LANCE, { cooldown: 6, passes: 1, arc: 110 * DEG, split: 2 });
+test('the rule: three ships of its own, flying together after 20 s while all live, whole for 8 s, from its second phase on', () => {
+  assert.deepEqual(RULE, { into: ['lancer', 'guard', 'splinter'], fuse: 20, whole: 8, meet: 6, line: 0.06, kick: 30 });
+  assert.deepEqual(BOSS_PHASES.prism.map((p) => p.shatters === true), [false, true, true]);
+  for (const role of RULE.into) assert.deepEqual([ROLE_STATS[role].class, ROLE_STATS[role].shield, POINTS[role]], ['structure', 0, 300]);
 });
 
-test('its three shards are its three ships, each its own size, with a lance and a hit shape, nothing mounted', () => {
-  const plans = [1, 2, 3].map((n) => planShip(createRng(1), 'shard', null, null, 1, n));
-  assert.deepEqual(plans.map((p) => p.design), ['lancer', 'guard', 'splinter']);
-  for (const [k, p] of plans.entries()) {
-    assert.equal(p.radius, SHIP_REACH[k]);
+test('its three ships are each their own size, with a muzzle and a hit shape, nothing mounted', () => {
+  for (const role of RULE.into) {
+    const p = planShip(createRng(1), role);
+    assert.deepEqual([p.design, p.radius], [role, SHIP_REACH[role]]);
     assert.ok(p.boxes.length > 0, 'a hit shape');
     assert.equal(p.mounts?.length ?? 0, 0);
-    assert.ok(p.emitter[0] === 0 && p.emitter[2] < 0, 'its lance ahead of it');
+    assert.ok(p.emitter[0] === 0 && p.emitter[2] < 0, 'its muzzle ahead of it');
   }
 });
 
 // ---------- the shatter ----------
 
-test('entering its third phase it shatters at once into three shards whose hulls sum to its own; its ship leaves the fight', () => {
+test('at 60% it comes apart at once, unsealed, into three ships with an even share each of its hull; its ship leaves the fight', () => {
   const { sim, boss, hold } = shatterArena();
-  const hull = 0.29 * boss.dmg.hullMax, score = sim.score, at = boss.flight.position.clone();
+  const hull = 0.59 * boss.dmg.hullMax, score = sim.score, at = boss.flight.position.clone();
   const ev = shatter(sim, boss, hold);
-  const shards = shardsOf(boss);
-  assert.equal(shards.length, 3);
-  assert.ok(near(shards.reduce((s, x) => s + x.dmg.hull, 0), hull), 'their hulls sum to its own');
-  for (const [k, s] of shards.entries()) {
+  const ships = shipsOf(boss);
+  assert.equal(ships.length, 3);
+  for (const s of ships) {
+    assert.ok(near(s.dmg.hull, hull / 3) && near(s.dmg.hullMax, boss.dmg.hullMax / 3), 'a third');
+    assert.ok(s.dmg.staying.knee > 0, 'hardening as it does');
     assert.equal(s.mount.host, boss, 'each of it');
     assert.equal(s.mount.free, true, 'flying free');
     assert.ok(sim.enemies.includes(s));
-    const place = new Vector3(...boss.plan.apart[k].at).applyQuaternion(boss.flight.quaternion).add(at);
+    const place = new Vector3(...boss.plan.apart[s.role].at).applyQuaternion(boss.flight.quaternion).add(at);
     assert.ok(s.flight.position.distanceTo(place) < RULE.kick * 2 * DT + 1, 'from where it lay in the whole');
     assert.ok(s.flight.quaternion.angleTo(boss.flight.quaternion) < 0.02, 'in line with it');
   }
   assert.ok(!sim.enemies.includes(boss), 'its ship left the fight');
   assert.ok(boss.alive && sim.boss === boss, 'one record, still the boss');
-  assert.ok(boss.parts.filter((p) => p.role === 'reflector').every((p) => !p.alive), 'its plates broke off');
+  assert.equal(ofType(ev, 'bossSeal').length, 0, 'no mark sealed it');
+  const guard = ships.find((s) => s.role === 'guard');
+  assert.ok(boss.parts.filter((p) => p.role === 'reflector').every((p) => p.alive && p.mount.on === guard), 'its mirrors on the Guard');
   assert.equal(sim.score, score, 'unscored');
   assert.equal(ofType(ev, 'bossShatter').length, 1);
   assert.ok(ofType(ev, 'despawn').some((e) => e.id === boss.id));
   assert.equal(bodily(boss), false);
 });
 
-test('a hit on a shard lowers the bar by as much; the bar shows the pooled hull', () => {
+test('a hit on a ship lowers the bar by as much; the bar shows the pooled hull', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
-  const [s] = shardsOf(boss), bar = bossBar(sim).hull, shardHull = s.dmg.hull;
+  const [s] = shipsOf(boss), bar = bossBar(sim).hull, shipHull = s.dmg.hull;
   bolt(sim, s, 40);
   fly(sim, hold, 0.3);
-  assert.ok(s.dmg.hull < shardHull, 'the shard took it');
-  assert.ok(near((bar - bossBar(sim).hull) * boss.dmg.hullMax, shardHull - s.dmg.hull, 1e-6));
+  assert.ok(s.dmg.hull < shipHull, 'the ship took it');
+  assert.ok(near((bar - bossBar(sim).hull) * boss.dmg.hullMax, shipHull - s.dmg.hull, 1e-6));
   assert.equal(bossBar(sim).name, 'PRISM', 'one bar throughout');
 });
 
@@ -135,10 +133,11 @@ test('its fuse strip empties as its fuse runs down; whole, it has none', () => {
   assert.ok(Math.abs(bossBar(sim).fuse - 0.5) < 0.01, `${bossBar(sim).fuse}`);
 });
 
-test('after its fuse its shards fly together and fuse: back in the fight where they met, pooled hull plus 5%, the shards gone unscored', () => {
+test('after its fuse its ships fly together and lock: back in the fight where they met, with just their hull, the ships gone unscored, its mirrors on it again', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
-  for (const s of shardsOf(boss)) s.dmg.hull = 100;
+  const pools = { lancer: 200, guard: 100, splinter: 50 };
+  for (const s of shipsOf(boss)) s.dmg.hull = pools[s.role];
   const score = sim.score;
   const early = fly(sim, hold, RULE.fuse - 0.5);
   assert.equal(ofType(early, 'shardsFusing').length, 0);
@@ -148,19 +147,20 @@ test('after its fuse its shards fly together and fuse: back in the fight where t
   assert.equal(boss.split, null);
   assert.ok(sim.enemies.includes(boss), 'back in the fight');
   assert.ok(ofType(ev, 'spawn').some((e) => e.ship === boss));
-  assert.ok(near(boss.dmg.hull, 300 + RULE.regain * boss.dmg.hullMax));
-  assert.equal(shardsOf(boss).length, 0, 'its shards are gone');
-  assert.ok(!boss.parts.some((p) => p.role === 'shard'), 'and dropped from its parts');
+  assert.ok(near(boss.dmg.hull, 350), 'nothing healed');
+  assert.ok(boss.parts.every((p) => p.role === 'reflector' && !p.mount.on), 'only its mirrors are its parts, on its own hull');
   assert.equal(ofType(ev, 'explode').length, 0, 'none exploded');
   assert.equal(sim.score, score, 'unscored');
-  assert.equal(boss.phase, 3);
   assert.equal(bodily(boss), true);
+  boss.dmg.hull -= 175; // hurt as one, each has lost in proportion to what it had
+  fly(sim, hold, RULE.whole + 0.2);
+  for (const s of shipsOf(boss)) assert.ok(near(s.dmg.hull, pools[s.role] / 2), `${s.role} ${s.dmg.hull}`);
 });
 
 test('once one of them is down the others never fuse again: they fight on, and the last takes the Prism with it, each place paid once', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
-  const [first, ...rest] = shardsOf(boss), start = sim.score;
+  const [first, ...rest] = shipsOf(boss), start = sim.score;
   bolt(sim, first, 1e6);
   fly(sim, hold, 0.3, () => !first.alive);
   assert.equal(first.alive, false);
@@ -169,35 +169,35 @@ test('once one of them is down the others never fuse again: they fight on, and t
   const ev = fly(sim, hold, RULE.fuse + 20);
   assert.equal(ofType(ev, 'shardsFusing').length + ofType(ev, 'bossFuse').length, 0);
   assert.ok(boss.split && rest.every((s) => s.alive), 'the two fight on');
-  assert.ok(ofType(ev, 'beamCharge').length > 4, 'their lances with them');
+  assert.ok(ofType(ev, 'crystals').length > 4, 'the Splinter with them');
   for (const s of rest) bolt(sim, s, 1e6);
   const last = fly(sim, hold, 0.3, () => boss.alive === false);
-  assert.deepEqual(ofType(last, 'kill').map((k) => k.role).sort(), ['prism', 'shard', 'shard']);
+  assert.deepEqual(ofType(last, 'kill').map((k) => k.role).sort(), ['guard', 'prism', 'splinter']);
   assert.equal(sim.score - start, 891 + 3 * 67);
 });
 
-test('one lost as they come together: the others break off and lance again', () => {
+test('one lost as they come together: the others break off and fight on', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
-  fly(sim, hold, RULE.fuse + 0.5);
+  fly(sim, hold, RULE.fuse + 5, () => boss.split.fusing);
   assert.ok(boss.split.fusing);
-  const [first] = shardsOf(boss);
+  const [first] = shipsOf(boss);
   bolt(sim, first, 1e6);
   fly(sim, hold, 0.3, () => !first.alive);
   const ev = fly(sim, hold, 5);
   assert.equal(boss.split.fusing, false);
-  assert.equal(ofType(ev, 'beamCharge').length, 2, 'each of the two');
+  assert.ok(ofType(ev, 'crystals').length > 2);
 });
 
-test('fusing, its shards fire nothing and fly to their places at their boost', () => {
+test('coming together, its ships fire nothing and fly to their places', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
-  fly(sim, hold, RULE.fuse + DT);
-  assert.ok(boss.split.fusing);
-  const ev = fly(sim, hold, 1);
-  assert.equal(ofType(ev, 'beamCharge').length, 0);
-  assert.ok(shardsOf(boss).every((s) => s.ai.beam.mode === 'idle'), 'their lances broken off');
-  assert.ok(shardsOf(boss).some((s) => s.flight.velocity.length() > ROLE_STATS.shard.flight.maxSpeed + 1), 'boosting');
+  fly(sim, hold, RULE.fuse + 5, () => boss.split.fusing);
+  fly(sim, hold, DT);
+  assert.equal(sim.lines.filter((l) => l.phase !== 'burn').length, 0, 'their lances broken off');
+  const ev = fly(sim, hold, 2);
+  assert.equal(ofType(ev, 'prismLance').length + ofType(ev, 'crystals').length + ofType(ev, 'boost').length, 0);
+  assert.ok(shipsOf(boss).some((s) => s.flight.velocity.length() > 30), 'on their way');
 });
 
 test('they lock wherever you are as they come together: ahead of them, or straight over or under them', () => {
@@ -206,68 +206,34 @@ test('they lock wherever you are as they come together: ahead of them, or straig
     shatter(sim, boss, hold);
     fly(sim, hold, RULE.fuse - 1);
     const at = boss.flight.position.clone().add(off), there = () => { p.position.copy(at); p.velocity.set(0, 0, 0); };
-    fly(sim, there, 12, () => !boss.split);
+    fly(sim, there, 18, () => !boss.split); // (a boosted shot they are at is finished first)
     assert.equal(boss.split, null, `not locked, you ${off.toArray()} from them`);
     assert.ok(boss.flight.velocity.length() < 10, 'all but still as they lock');
   }
 });
 
-test('it fuses no higher than the top of its phase, and stays in it', () => {
-  const { sim, boss, hold } = shatterArena();
-  shatter(sim, boss, hold);
-  for (const s of shardsOf(boss)) s.dmg.hull = 0.2 * boss.dmg.hullMax;
-  fly(sim, hold, 80, () => !boss.split);
-  assert.equal(boss.split, null);
-  assert.ok(near(boss.dmg.hull, 0.3 * boss.dmg.hullMax));
-  assert.equal(boss.phase, 3);
-});
-
-test('whole again, it fires its lance for 12 s, then shatters again', () => {
+test('whole again, it fires its lance for 8 s, then comes apart again', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
   fly(sim, hold, 80, () => !boss.split);
   assert.equal(boss.split, null);
-  fly(sim, hold, RULE.whole - 0.2);
+  assert.ok(ofType(fly(sim, hold, RULE.whole - 0.2), 'prismLance').some((e) => e.thick && e.fires));
   assert.equal(boss.split, null);
   const ev = fly(sim, hold, 0.4);
   assert.ok(boss.split);
   assert.equal(ofType(ev, 'bossShatter').length, 1);
-  assert.equal(shardsOf(boss).length, 3);
-});
-
-// ---------- the shards ----------
-
-test('its shards circle the player, their bows to them, their lances about 300 off, and fire their own lances, staggered 2 s apart from the break', () => {
-  const { sim, boss, hold } = shatterArena();
-  shatter(sim, boss, hold);
-  const times = [];
-  let t = 0;
-  for (let i = 0; i < Math.round(7 / DT); i++) {
-    hold();
-    sim.step(DT, controls(sim));
-    t += DT;
-    for (const e of ofType(sim.drainEvents(), 'beamCharge')) times.push([e.role, t]);
-  }
-  assert.deepEqual(times.map(([role]) => role), ['shard', 'shard', 'shard']);
-  times.forEach(([, at], k) => assert.ok(Math.abs(at - 2 * (k + 1)) < 0.05, `charge ${k} at ${at.toFixed(2)}`));
-  fly(sim, hold, 13);
-  const p = sim.player.flight.position;
-  for (const s of shardsOf(boss)) {
-    const from = emitterOf(s, new Vector3()), d = from.distanceTo(p);
-    assert.ok(d > 200 && d < 450, `a lance at ${d.toFixed(0)}`);
-    assert.ok(new Vector3(0, 0, -1).applyQuaternion(s.flight.quaternion).angleTo(p.clone().sub(s.flight.position)) < 0.25, 'its bow to them');
-  }
+  assert.equal(shipsOf(boss).length, 3);
 });
 
 // ---------- its end ----------
 
-test('its last shard destroyed destroys it, by whoever destroyed it: its score and its defeat; no wreck where it has no body', () => {
+test('its last ship destroyed destroys it, by whoever destroyed it: its score and its defeat; no wreck where it has no body', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
-  const [a, b, c] = shardsOf(boss);
+  const [a, b, c] = shipsOf(boss);
   bolt(sim, a, 1e6);
   fly(sim, hold, 0.3);
-  assert.ok(!a.alive && boss.alive, 'one shard down, the boss stands');
+  assert.ok(!a.alive && boss.alive, 'one ship down, the boss stands');
   assert.ok(near(boss.dmg.hull, b.dmg.hull + c.dmg.hull));
   const score = sim.score;
   bolt(sim, b, 1e6);
@@ -277,31 +243,31 @@ test('its last shard destroyed destroys it, by whoever destroyed it: its score a
   assert.equal(sim.boss, null);
   assert.equal(sim.defeated.prism, 1);
   // outside a run a boss pays as in sector 1: the prism 236, half in its kills, 1,180 points split by 4000 : 2 × 200
-  // (its mirrors) : 3 × 300 (its shards), so 891 its own and 67 a shard
-  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]).sort(), [['prism', 891], ['shard', 67], ['shard', 67]]);
+  // (its mirrors) : 3 × 300 (its ships), so 891 its own and 67 a ship
+  assert.deepEqual(ofType(ev, 'kill').map((k) => [k.role, k.points]).sort(), [['guard', 67], ['prism', 891], ['splinter', 67]]);
   assert.equal(sim.score - score, 891 + 2 * 67);
   const down = ofType(ev, 'explode').filter((e) => e.id === boss.id);
   assert.equal(down.length, 1);
   assert.equal(down[0].wreck, null);
 });
 
-test('debug: destroying the boss while it is split takes its shards with it, unscored', () => {
+test('debug: destroying the boss while it is split takes its ships with it, unscored', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
   const score = sim.score;
   sim.killAllEnemies();
   assert.equal(boss.alive, false);
   assert.equal(sim.boss, null);
-  assert.equal(shardsOf(boss).length, 0);
+  assert.equal(shipsOf(boss).length, 0);
   assert.equal(sim.score, score);
 });
 
-test('a split boss is never bumped into, targeted or chased; its shards are', () => {
+test('a split boss is never bumped into, targeted or chased; its ships are', () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
   fly(sim, hold, 8); // its ships clear of where it stood
   assert.equal(targetable(boss), false);
-  assert.ok(shardsOf(boss).every(targetable));
+  assert.ok(shipsOf(boss).every(targetable));
   const m = sim.ordnance.spawn({ kind: 'missile', pos: sim.player.flight.position.clone(), vel: new Vector3(0, 0, -200), damage: 50, life: 5, turnRate: 3, target: boss, targetId: boss.id });
   fly(sim, hold, DT);
   assert.equal(m.target, null, 'a missile locked on it loses it');
@@ -321,46 +287,46 @@ test("split, it still takes one flier's room under MAX_ENEMIES: a pack called me
   assert.equal(spawned, MAX_ENEMIES - 1, 'the split prism is one of the eight');
 });
 
-test("a split boss's readers see its shards, not the body it no longer has: the radar, a wingman's bulk, the show's pilot", () => {
+test("a split boss's readers see its ships, not the body it no longer has: the radar, a wingman's bulk, the show's pilot", () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
-  const shards = shardsOf(boss);
+  const ships = shipsOf(boss);
   const out = createBlips(), me = { position: sim.player.flight.position, quaternion: sim.player.flight.quaternion };
   const marks = out.slice(0, radarBlips(sim, me, [], out)).map((b) => b.shape);
   assert.ok(!marks.includes('diamond'), 'no boss mark');
-  assert.equal(marks.filter((s) => s === 'dot').length, 3, 'a dot for each shard');
+  assert.equal(marks.filter((s) => s === 'dot').length, 3, 'a dot for each ship');
   const round = bulk(sim).map((b) => b.pos);
   assert.ok(!round.includes(boss.flight.position), 'no bulk where its body was');
-  for (const s of shards) assert.ok(round.includes(s.flight.position), 'each shard flown round');
+  for (const s of ships) assert.ok(round.includes(s.flight.position), 'each ship flown round');
   const staged = { ships: [boss], structures: [], rocks: [] };
-  assert.ok(shards.includes(targetOf({ sim, staged })), 'the stand-in goes for a shard');
+  assert.ok(ships.includes(targetOf({ sim, staged })), 'the stand-in goes for a ship');
 });
 
-test('its shards are built from its look: the same shards each time it shatters', () => {
+test('its ships are built from its look: the same ships each time it shatters', () => {
   const designs = (seed) => {
     const { sim, boss, hold } = shatterArena(seed);
     shatter(sim, boss, hold);
-    const first = shardsOf(boss).map((s) => s.plan.design + s.plan.radius);
+    const first = shipsOf(boss).map((s) => s.plan.design + s.plan.radius);
     fly(sim, hold, 80, () => !boss.split);
     fly(sim, hold, RULE.whole + 0.2);
-    return [first, shardsOf(boss).map((s) => s.plan.design + s.plan.radius)];
+    return [first, shipsOf(boss).map((s) => s.plan.design + s.plan.radius)];
   };
   const [a, again] = designs(5);
-  assert.deepEqual(again, a, 'the same shards again');
+  assert.deepEqual(again, a, 'the same ships again');
 });
 
-test("a part of its boss's that is not one of its shards stays out of them: not pooled, not in their mean, not fused away", () => {
+test("a part of its boss's that is not one of its ships stays out of them: not pooled, not in their mean, not fused away", () => {
   const { sim, boss, hold } = shatterArena();
   shatter(sim, boss, hold);
   const other = sim.spawnEnemy('strafer', boss.flight.position.clone().add(new Vector3(2000, 0, 0)));
-  other.mount = { host: boss, free: true }; // as a launched part flies, alongside the shards
+  other.mount = { host: boss, free: true }; // as a launched part flies, alongside the ships
   boss.parts.push(other);
-  for (const s of shardsOf(boss)) s.dmg.hull = 100;
-  bolt(sim, shardsOf(boss)[0], 10);
+  for (const s of shipsOf(boss)) s.dmg.hull = 100;
+  bolt(sim, shipsOf(boss)[0], 10);
   fly(sim, hold, 0.3);
-  const shards = shardsOf(boss);
-  assert.ok(near(boss.dmg.hull, shards.reduce((sum, s) => sum + s.dmg.hull, 0)), 'the bar pools its shards alone');
-  assert.ok(boss.flight.position.distanceTo(other.flight.position) > 1000, 'it is at its shards, not drawn toward the other');
+  const ships = shipsOf(boss);
+  assert.ok(near(boss.dmg.hull, ships.reduce((sum, s) => sum + s.dmg.hull, 0)), 'the bar pools its ships alone');
+  assert.ok(boss.flight.position.distanceTo(other.flight.position) > 1000, 'it is at its ships, not drawn toward the other');
   other.flight.position.copy(boss.flight.position).add(new Vector3(2000, 0, 0));
   fly(sim, hold, 120, () => !boss.split);
   assert.equal(boss.split, null, 'it fused without waiting on the other');
@@ -383,24 +349,24 @@ function stageSim(seed = 3) {
   return sim;
 }
 
-test('in a sector planned with it, its last shard destroyed clears the sector and scores it', () => {
+test('in a sector planned with it, its last ship destroyed clears the sector and scores it', () => {
   const sim = stageSim();
   const boss = sim.boss;
   assert.equal(boss?.role, 'prism');
   for (let i = 0; i < 600 && boss.arrival > 0; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
-  boss.dmg.hull = 0.29 * boss.dmg.hullMax;
+  boss.dmg.hull = 0.59 * boss.dmg.hullMax;
   sim.updateBossPhase();
   for (let i = 0; i < 10 && !boss.split; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   assert.ok(boss.split, 'it shattered');
   const score = sim.score, ev = [];
-  for (const s of shardsOf(boss)) bolt(sim, s, 1e6);
+  for (const s of shipsOf(boss)) bolt(sim, s, 1e6);
   for (let i = 0; i < 20; i++) { sim.step(DT, controls(sim)); ev.push(...sim.drainEvents()); }
   assert.equal(boss.alive, false);
   assert.equal(sim.boss, null);
   assert.deepEqual(ofType(ev, 'sectorClear').map((e) => e.role), ['prism']);
   assert.equal(sim.defeated.prism, 1);
   const kills = ofType(ev, 'kill'), [clear] = ofType(ev, 'sectorClear');
-  assert.deepEqual(kills.map((k) => k.role).sort(), ['prism', 'shard', 'shard', 'shard'], 'it and its shards scored');
+  assert.deepEqual(kills.map((k) => k.role).sort(), ['guard', 'lancer', 'prism', 'splinter'], 'it and its ships scored');
   assert.ok(kills.every((k) => k.points > 0));
   assert.equal(sim.score - score, kills.reduce((n, k) => n + k.points, 0) + clear.bonus + clear.boss, 'and the clear');
 });

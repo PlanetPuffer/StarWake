@@ -2861,11 +2861,11 @@ const IRONMAW_SHOTS = (seed) => (ctx) => [
 
 const PRISM_SHOTS = (seed) => (ctx) => [
   ...UNDER(ctx, 'prism', seed),
-  { call: FACING({ first: 'ai.beam.timer = 99; ai.glide = 0', more: 2 }) }, { shot: 'whole' },
-  { call: FACING({ first: 'ai.beam.timer = 0', until: `ai.beam.mode === 'charge'`, more: 1.5 }) }, { shot: 'lance-warning' },
-  { call: FACING({ off: 0, until: `ai.beam.mode === 'sweep'`, more: 1.9 }) }, { shot: 'lance' },
-  { call: FACING({ off: 0, until: `ai.glide > 0 && boss.flight.velocity.length() > 30`, more: 1.2 }) }, { shot: 'glide' },
-  { call: FACING({ first: 'ai.beam.timer = 99; ai.glide = 0', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
+  { call: FACING({ first: 'ai.next = 99', more: 2 }) }, { shot: 'whole' },
+  { call: FACING({ first: 'ai.next = 0', until: 'ai.aims > 0', more: 1.4 }) }, { shot: 'lance-warning' },
+  { call: FACING({ off: 0, until: 'ai.aims < 0.4', more: 0.1 }) }, { shot: 'lance' },
+  { call: FACING({ off: 0, until: 'ai.facets > 0', more: 0.6 }) }, { shot: 'crystals' },
+  { call: FACING({ first: 'ai.next = 99', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
 ];
 
 /** A capital raid on the Hive-ark as sector 8, in a `environment` sector, arrived and alone (see sim/hiveark.js). */

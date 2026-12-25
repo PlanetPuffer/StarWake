@@ -127,23 +127,23 @@ for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
 for (const boss of ['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']) {
   add(`boss ${boss}`, (k, seed) => k.bench.bossFight(boss, { seed }));
 }
-// The prism taken to where it shatters, which no 40 s fight comes to: shards that fuse and break again (give it
-// --seconds 80), and shards shot down one after another till it falls.
+// The prism taken to where it parts, which no 40 s fight comes to: three ships that lock again and part again (give it
+// --seconds 80), and shot down one after another till it falls.
 const shattering = (k, seed) => {
   const sim = k.bench.bossFight('prism', { seed }), b = sim.boss;
-  b.dmg.hull = 0.3 * b.dmg.hullMax;
+  b.dmg.hull = 0.59 * b.dmg.hullMax;
   sim.updateBossPhase();
   return sim;
 };
-add('boss prism shattered', shattering);
-add('boss prism losing shards', (k, seed) => {
+add('boss prism apart', shattering);
+add('boss prism losing ships', (k, seed) => {
   const sim = shattering(k, seed);
   let next = sim.time + 8;
   sim.benchPilot = (s) => {
     if (s.time >= next) {
       next += 8;
-      const shard = s.enemies.find((e) => e.role === 'shard' && e.alive);
-      if (shard) s.wakeWreck(shard);
+      const ship = s.boss?.split?.bodies.find((e) => e.alive);
+      if (ship) s.wakeWreck(ship);
     }
     return k.bosskit.pilot(s);
   };
