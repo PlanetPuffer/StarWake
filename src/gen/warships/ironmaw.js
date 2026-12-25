@@ -264,7 +264,8 @@ const BODY = [
   // each launcher's bay: its brow, sill and ends (the launcher itself, between them, is its own target)
   ...SIDES.flatMap((x) => [
     [x * 5.5, 1.83, 1.0, 0.85, 0.39, 4.6], [x * 5.5, -1.83, 1.0, 0.85, 0.39, 4.6], [x * 5.5, 0, -3.2, 0.85, 1.45, 0.4], [x * 5.55, 0, 4.9, 0.6, 1.45, 0.5],
-    [x * 5.4, 1.29, 9.6, 0.42, 0.21, 3.9], [x * 5.4, -1.29, 9.6, 0.42, 0.21, 3.9], // the aft belt's two strips
+    [x * 5.4, 1.29, 9.1, 0.42, 0.21, 3.4], [x * 5.4, -1.29, 9.1, 0.42, 0.21, 3.4], // the aft belt's two strips
+    [x * 5.2, 1.29, 13.0, 0.4, 0.21, 0.5], [x * 5.2, -1.29, 13.0, 0.4, 0.21, 0.5], // and their ends, drawn in
     ...[5.84, 8.15, 10.45, 12.5].flatMap((z) => [1, -1].map((up) => [x * 5.4, up * 0.75, z, 0.42, 0.75, 0.17])), // and its posts
   ]),
   ...SIDES.flatMap((x) => [[x * 2.3, 0, -5.6, 2.3, 1.7, 2.0], [x * 1.65, 0, -9.2, 1.65, 1.4, 1.6], [x * 0.7, 0, -11.9, 0.7, 0.9, 1.1]]), // the bow, a half a side
