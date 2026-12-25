@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SMOKE, SMOKE_DEPTH, leftOf, openOf, smokeDepth } from '../sim/smoke.js';
+import { DOME_ORDER } from './domes.js';
 import { emitAlong } from './effects.js';
 import { bakeStormNoise, stormNoise } from './storm.js';
 import { sunDirection } from './surface.js';
@@ -126,7 +127,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
  * generator, in steps), which a surface with a smoke gun calls as it is built; else its first spark does.
  */
 export function createSmokeView(sim, root, scene, effects) {
-  const actors = root.getObjectByName('actors');
+  const actors = root.getObjectByName('actors'), domes = actors.getObjectByName('domes');
   const clouds = [], glows = [];
   let box = null, bombs = null;
   /** The places marked: `place` the gun's own (see sim/groundguns.js), from the tube at `from`, `age` seconds ago. */
@@ -228,6 +229,7 @@ export function createSmokeView(sim, root, scene, effects) {
 
   function drawClouds(camera, quality) {
     let any = false;
+    if (domes) for (const d of domes.children) d.renderOrder = DOME_ORDER;
     clouds.forEach((mesh, i) => {
       const c = sim.smoke.clouds[i], u = mesh.material.uniforms;
       mesh.visible = c !== undefined;
@@ -253,6 +255,8 @@ export function createSmokeView(sim, root, scene, effects) {
       _p.copy(c.pos).sub(eye);
       const off = _p.length();
       mesh.position.copy(eye).addScaledVector(_p, Math.max(CLEAR, off - SMOKE.radius) / Math.max(off, 1));
+      // A shield's dome is drawn over all that is see-through, but for smoke nearer than its shell: over puffs and clouds still.
+      if (domes) for (const d of domes.children) if (Math.abs(d.position.distanceTo(eye) - d.scale.x) > off - SMOKE.radius) d.renderOrder = -0.5;
     });
     // The pooled lights (shots, sparks, trails) lie at the sector's middle for all three knows: while there is smoke they go over it.
     actors.renderOrder = any ? 1 : 0;

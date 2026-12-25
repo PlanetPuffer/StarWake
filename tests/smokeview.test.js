@@ -89,6 +89,26 @@ test('the cloud stands in its place, sorts at its near side, and lets the shots 
   assert.ok(u.uSteps.value < steps && u.uFine.value === 0);
 });
 
+test("a shield's dome behind the smoke goes under it, and one in front of it over it", () => {
+  const s = drawn();
+  assert.ok(s.frame(9, () => s.sim.smoke.clouds.length === 1 && s.sim.smoke.clouds[0].age > 0.5), 'no cloud');
+  const [c] = s.sim.smoke.clouds, shells = new THREE.Group();
+  shells.name = 'domes';
+  for (const z of [-400, 400]) { const d = new THREE.Mesh(); d.position.copy(c.pos).z += z; d.scale.setScalar(60); shells.add(d); }
+  s.actors.add(shells);
+  const view = createSmokeView(s.sim, s.root, new THREE.Scene(), EFFECTS), [far, near] = shells.children;
+  for (const step of view.ready()) void step;
+  s.camera.position.copy(c.pos).z += 600;
+  view.update(0, 1, s.camera, 'high');
+  assert.ok(far.renderOrder < 0 && near.renderOrder > 0);
+  s.camera.position.copy(c.pos);
+  view.update(0, 1, s.camera, 'high');
+  assert.ok(far.renderOrder < 0 && near.renderOrder < 0, 'from inside it');
+  s.sim.smoke.clouds.length = 0;
+  view.update(0, 1, s.camera, 'high');
+  assert.ok(far.renderOrder > 0 && near.renderOrder > 0);
+});
+
 test('its spark goes out if it gives up its shot, and if it is destroyed before its bomb leaves', () => {
   for (const how of ['cloak', 'kill']) {
     const s = drawn();

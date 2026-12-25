@@ -256,7 +256,8 @@ sites (543 of 960 against 542). It was left there: a bomb that lands on whoever 
   such place it looks to you instead.
 - Flying on at your speed or turning you miss the burst; speeding up straight ahead can carry you into it, for its 12.
 - From the inside a veil over the far view does most of the hiding: billows alone let bright ground show through in places.
-- What shines (shots, sparks, a shield's dome) shows through the smoke. It keeps your own shots in sight inside it.
+- What shines (shots, sparks, trails) shows through the smoke. It keeps your own shots in sight inside it. A shield's dome
+  does not.
 
 **Frame cost** (`gpuframe.mjs`, High / Low, ms): inside the cloud 10.3 / 2.3 and just within its edge 10.7 / 2.3, where the
 same view without it takes 6.7 / 1.6 (budget 12; a wall of dust filling the view takes 10.4 / 2.1). A site, a city, rocky

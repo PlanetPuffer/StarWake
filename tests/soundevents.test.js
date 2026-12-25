@@ -67,6 +67,7 @@ test('a tell is as long as what it warns of', () => {
   assert.equal(tellSeconds({ type: 'railCharge' }), 6);
   assert.equal(tellSeconds({ type: 'railLock' }), 0.8);
   assert.equal(tellSeconds({ type: 'snipe' }, { role: 'beamtower' }), TOWER_AIM);
+  assert.equal(tellSeconds({ type: 'smokeMark', life: 4.1 }), 4.1);
   assert.equal(tellSeconds({ type: 'sawRev' }), BUZZ_TELL);
   assert.equal(tellSeconds({ type: 'jawsOpen' }), ROLE_STATS.ironmaw.jaws.tell);
   assert.equal(tellSeconds({ type: 'tractorCue' }), ROLE_STATS.tether.tractor.aim);
