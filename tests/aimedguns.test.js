@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { aiControls } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
@@ -20,7 +19,6 @@ function bossArena(role, keep, { seed = 5, at = new Vector3(0, 0, -400) } = {}) 
   const live = keep(boss.parts);
   for (const p of boss.parts) p.stun = live.includes(p) ? 0 : 1e9;
   const hold = (where) => {
-    if (role === 'ringfort') boss.ai.cannon = 1e9;
     boss.flight.position.copy(at);
     boss.flight.velocity.set(0, 0, 0);
     boss.flight.quaternion.copy(pose);
@@ -105,41 +103,6 @@ test('a turret with the player straight overhead holds its yaw, and fires up at 
   });
   assert.ok(travel < 0.5, `its yaw travelled ${travel.toFixed(2)} rad`);
   assert.ok(shots >= 3, `${shots} shots`);
-});
-
-test('a ringfort turret riding its turning ring keeps its shots on aim', () => {
-  const { sim, hold, live } = bossArena('ringfort', (parts) => parts.filter((p) => p.role === 'turret'));
-  const where = () => new Vector3(250, 120, -400);
-  let shots = 0;
-  steps(sim, hold, where, 8, (events) => {
-    for (const ev of events) {
-      if (ev.type !== 'shot' || !live.some((t) => t.id === ev.id)) continue;
-      shots++;
-      const at = where().sub(ev.pos).normalize();
-      assert.ok(ev.dir.angleTo(at) < ON_AIM + 0.5 * DEG, `${(ev.dir.angleTo(at) / DEG).toFixed(2)}° off the player`);
-    }
-  });
-  assert.ok(shots >= 5, `${shots} shots`);
-});
-
-test("the ringfort's lower cannon turns at its rate and dips no further than its droop", () => {
-  const { sim, boss } = bossArena('ringfort', () => []);
-  const q = boss.flight.quaternion, side = new Vector3(1, 0, 0).applyQuaternion(q), up = new Vector3(0, 1, 0).applyQuaternion(q);
-  sim.player.flight.position.copy(boss.flight.position).addScaledVector(side, boss.radius + 15).addScaledVector(up, -1); // just under its middle plane
-  sim.player.flight.velocity.set(0, 0, 0);
-  const { rate, pitch } = boss.plan.pivots[1];
-  let was = { ...boss.pivots[1] };
-  for (let i = 0; i < 6 / DT; i++) {
-    boss.ai.cannon = 1;
-    aiControls(boss, sim, DT);
-    const p = boss.pivots[1];
-    assert.ok(Math.abs(p.yaw - was.yaw) <= rate[0] * DT + 1e-12 && Math.abs(p.pitch - was.pitch) <= rate[1] * DT + 1e-12);
-    was = { ...p };
-  }
-  assert.equal(boss.ai.cap, 1);
-  const local = barrel(boss, 1, new Vector3()).applyQuaternion(q.clone().invert());
-  assert.ok(Math.abs(local.y - Math.sin(-pitch[0])) < 1e-9, `dipped to ${(Math.asin(local.y) / DEG).toFixed(2)}° toward the middle plane`);
-  assert.ok(local.x > 0.9 * Math.cos(-pitch[0]), "on the player's heading");
 });
 
 test('two runs of a seed agree, the mounts turning and firing alike', () => {

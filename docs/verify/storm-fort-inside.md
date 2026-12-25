@@ -1,6 +1,6 @@
 ## The Storm Fort's bubble and its inside (storm-fort-inside)
 
-Tab+T in flight brings it in, from any sector. Its sounds and the comms' lines are still to come.
+Tab+T in flight brings it in, from any sector.
 
 - [ ] The bubble reads as a shield you can fly through, not a wall. It ripples where your shots come through.
 - [ ] Break its great coils: it thins and gutters, and with the sixth it tears away.

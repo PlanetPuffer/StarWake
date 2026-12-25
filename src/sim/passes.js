@@ -10,12 +10,12 @@ import { yoursToAnswer } from './parley.js';
  * cloaked or with no hit landing). Yours leave a rival who is yours to answer (asking for quarter, calling you out or
  * holding fire), and in a one on one everyone but that rival; your wing's leave a rival you have terms with, an ace they
  * leave to you, and a fleet battle's capital part, which only you and the bombers break. Neither crosses your side's
- * dome. The world hands in `domeStop`, which body a ship is a part of (`oneBody`), what passes nothing on (`wall`) and
+ * dome. The world hands in `domeStop`, which body a ship is a part of (`oneBody`) and
  * whether no hit lands on you (`unhit`).
  */
-export function createPasses(sim, { domeStop, oneBody, wall, unhit }) {
+export function createPasses(sim, { domeStop, oneBody, unhit }) {
   return function passes(shot, from, e) {
-    if (shot.hits?.includes(oneBody(e).id) || !targetable(e) || e.unseen || e.jam > 0 || wall(e)) return true;
+    if (shot.hits?.includes(oneBody(e).id) || !targetable(e) || e.unseen || e.jam > 0) return true;
     if (e.dmg.shield <= 0 && e.dmg.staying?.seal > 0) return true;
     if (shot.owner === 'enemy') return e === sim.player && unhit();
     if (shot.owner === 'player') {

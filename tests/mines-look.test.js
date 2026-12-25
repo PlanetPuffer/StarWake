@@ -159,7 +159,7 @@ test("an enemy's mine is drawn in a mesh of its own at its size, with no halo; y
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), c = new THREE.Color();
   theirs.getMatrixAt(0, m);
   m.decompose(p, q, s);
-  assert.ok(Math.abs(s.x - 1.5) < 1e-5, "a ringfort's half as large again");
+  assert.ok(Math.abs(s.x - 1.5) < 1e-5, "at its own size");
   theirs.getColorAt(0, c);
   assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(0.4 * lampBlink(0, 0, false))));
   view.dispose();

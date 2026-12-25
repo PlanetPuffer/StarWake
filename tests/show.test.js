@@ -49,7 +49,7 @@ function play(show, seconds, each = () => {}) {
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
-  'chew', 'spew',
+  'chew', 'spew', 'storm',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
@@ -61,6 +61,7 @@ const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === id || 
 function isAct(ev, own) {
   if (ev.type === 'spawn') return own.some((e) => e.id === ev.ship.parent);
   if (!ACTS.has(ev.type) || ev.owner === 'player') return false;
+  if (ev.type === 'storm' && (ev.what === 'inside' || ev.what === 'coil')) return false; // done to it, not by it
   if (own.some((e) => e.id === ev.id)) return true;
   const at = ev.from ?? ev.pos;
   return ev.owner === 'enemy' && Boolean(at) && own.some((e) => e.flight.position.distanceTo(at) < e.radius + SOURCE_NEAR);
@@ -230,7 +231,7 @@ const ALONE = (() => {
 })();
 
 test('the same staging gives the same states, step for step', () => {
-  for (const [id, phase] of [['dart', 1], ['mimic', 1], ['flak', 1], ['carrier', 2], ['ringfort', 3]]) {
+  for (const [id, phase] of [['dart', 1], ['mimic', 1], ['flak', 1], ['carrier', 2], ['stormfort', 3]]) {
     const a = stage(id, variantsOf(id)[0], phase), b = stage(id, variantsOf(id)[0], phase);
     for (let i = 0; i < 300; i++) {
       a.step(DT);
@@ -361,15 +362,15 @@ test('a show takes its ship, loadout and tuning by value, and its sim floors the
   const show = stage('gunboat');
   assert.equal(show.sim.player.dmg.floor, FLOOR);
   assert.ok(show.staged.ships.every((e) => e.dmg.floor === FLOOR));
-  const boss = stage('ringfort', variantsOf('ringfort')[0], 2);
-  assert.ok(Math.abs(boss.sim.boss.dmg.floor - (BOSS_PHASES.ringfort[2].at + 0.02)) < 1e-9);
+  const boss = stage('stormfort', variantsOf('stormfort')[0], 2);
+  assert.ok(Math.abs(boss.sim.boss.dmg.floor - (BOSS_PHASES.stormfort[2].at + 0.02)) < 1e-9);
   assert.ok(boss.staged.ships.filter((e) => e.mount).every((p) => p.dmg.floor === FLOOR));
   assert.equal(stage('carrier', variantsOf('carrier')[0], 3).sim.boss.dmg.floor, 0.05);
   assert.equal(stage('silo').staged.structures[0].floor, FLOOR);
   assert.equal(stage('tank').staged.structures[0].floor, 0, 'a row is free to go up');
 });
 
-/** Player bolts of `damage` at `ship` from six sides, from just outside its own hull (inside a ringfort's rings). */
+/** Player bolts of `damage` at `ship` from six sides, from just outside its own hull. */
 function pound(sim, ship, damage) {
   const c = ship.flight.position, reach = (ship.hull?.reach ?? ship.radius) + 4;
   for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {

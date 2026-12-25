@@ -33,7 +33,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Aimed guns, part 3 (the gunboat, the launch tubes, the drone)
 
-- The bosses' turrets and batteries, the ringfort's cannons and the ground guns still turn in the AI's pass, before
+- The bosses' turrets and batteries and the ground guns still turn in the AI's pass, before
   their ship moves, so a boss turning under them carries their barrels a little off their aim by the time they fire.
   It is well under a player's width at a boss's turn rates. Move them to `aiGuns` (ai.js), as the gunboat's domes are,
   and re-pin the traces that moves.
@@ -109,11 +109,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Balance, for the owner: a shoal killed inside the combo window pays 30 × (1+…+6) = 630 rather than 180, and lifts the combo for the next kill; six fins make six drop rolls (about 1.3 expected drops against a ship's 0.22).
 - For the owner: a run misses a moving player (still untested: no test pins a run against one). Probed (seeds 1–4, rocks cleared, the player flying straight across at a held pace, three runs each): still, every fin reaches (0–1 off) and a run nips 28; at 20 to 40 u/s the fins pass 3 to 22 off and about one run in three nips; at 60 (the player's top cruise speed) the shoal falls further behind each cycle (its ring moves at the player's pace plus its turn, past a fin's 90) and its runs end 140 to 320 off. A run steers onto where you are, with no lead. Whether a fin should lead its run, or keep up at cruise, is a tuning call; the fin model and the glint are not yet checked in play either.
 
-## Space 4 (ringfort) review
-- Balance, for the owner: the core's pulse (12 every 3 s, and a shove) is what keeps the inside of the rings from being a safe place to fight from; whether it throws a player out hard enough, or punishes one flying the lane in too close, is not yet judged in play.
-- A blast's splash is not stopped by a ring (no ship stops splash), so flak or a mine on a band can still reach the core or a pylon near it; the rings stop bolts, slugs and the lance only. Say so in play notes if it reads wrong.
-- The ringfort's models (core, rings, pylons, the pylon beams), the rings' turning, the tells and the frame rate with 14 ships and 12 mines are not yet checked in play or on the perf overlay.
-
 ## Satellites doubled review
 - `isClearSpawn`'s 20 of room past a rock's collision radius covers its drawn bulge (`ROCK_EXTENT`, at most 0.15 × 45 = 6.75) only by margin; count the drawn reach directly if rocks ever grow past about 130 (the hull-clearance test in hostiles.test.js would catch it).
 - Derelicts and the hostile satellites at double size are not yet seen in play: how they read, and how long a radius-20 derelict (hull about 143) takes to open.
@@ -148,7 +143,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Encounters, part 3
 
 - The frame costs were read with the browser pane hidden, at a pumped 60 frames a second: CPU time only. The dock's
-  real frame rate on a visible pane, and the GPU's time for the ringfort's 64 draw calls, are not yet measured.
+  real frame rate on a visible pane is not yet measured.
 - The needlefins' pose-only entry is still a branch in `actors.js`'s `addShip` (the rammer's glow is a `LOOKS` entry
   now). `LOOKS` holds how a role moves and glows each frame; a needlefin's is how it is built (no mesh of its own, the
   fins drawn as one by `createFins`), so folding it in means giving `LOOKS` entries a build as well as a frame. The
@@ -373,7 +368,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## The Maelstrom, PR 1
 
 - The encounters show's stand-in, kept outside the horizon, lands about 90 hits on a maelstrom in 40 s but breaks no
-  clamp (the ringfort's stand-in breaks every pylon). Its steering aims straight at the clamp; aim it by `bentLead`
+  clamp. Its steering aims straight at the clamp; aim it by `bentLead`
   as the ace does, or keep it nearer.
 - Only the player's primary leads the bend (`bentLead` in `aimAtTarget`/`aimPlayerBolt`). Wingmen, the player's drone
   and free enemies still aim with the straight `leadTarget`, so near a well they miss more than the player does.
@@ -1729,7 +1724,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Bosses that last (boss-staying, PR #269)
 
-- **The suite does not hold a half-upgraded ship's times** (108 s on a sector 12 ringfort, 39 to 67 s elsewhere) nor a stock
+- **The suite does not hold a half-upgraded ship's times** (39 to 67 s at sector 12) nor a stock
   ship's at sector 12 (287 s on a leviathan). The tool prints both.
 - **The hits of one step that come after the one that takes a prism to 30% still land**: it shatters as the step ends.
   The worst seen in 16 fights was 29.55%.
@@ -1917,7 +1912,7 @@ it), and add new deferred findings here in the PR that defers them.
 - **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
   keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
 - **The pack's share still rises against small, quick ships** (squadron duels), where your own aim lands least.
-- **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
+- **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the Storm Fort's lane.
 - **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
   `node tests/tools/sideships.mjs sim` and no test holds it.
 
@@ -1929,13 +1924,12 @@ it), and add new deferred findings here in the PR that defers them.
   sectors. Picket on its own, before rank 2, stays a fifth over the model there too.
 - **Pack tactics' breaking off saves few drones**: as many are out without it.
 
-## Boss offence PR 5 (the ringfort, damage past sector 6)
+## Boss offence PR 5 (damage past sector 6)
 
 - No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
 - `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
 - The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
   the growth.
-- The ringfort's far mines are drawn up to 1.7 times their size; their reach is not.
 
 ## The prism and the Ironmaw move (`prism-ironmaw`)
 
@@ -2089,9 +2083,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Mines that hunt (`hunting-mines`)
 
-- **No band holds a ringfort's last phase flown close in.** The fight harness's pilots keep 400 and 500 off, where no mine
-  of its reaches them. `fightsectors.mjs ringfort --pilots ring:150,ring:150:heed`, hull a minute at sector 4: 509 for a
-  pilot who circles 150 out heedless (381 with the old creeping mines), 283 for one who boosts from a mine after them.
 - `mines.mjs theirs` flies hands who never boost away and hands who always do; a person is between. The model takes the first.
 - A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is). Circled
   120 to 300 out for a minute at sector 5, a tender's took 3 hull at most (none before); a mortar's were not measured.

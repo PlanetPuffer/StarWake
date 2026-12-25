@@ -18,7 +18,7 @@ function bubbles(k, t, dur, n, peak, out, low = 380, high = 1500) {
   }
 }
 /** A crackle: `n` splinters of noise within `dur`, thinning out. */
-function crackle(k, t, dur, n, peak, out, f = 2600) {
+export function crackle(k, t, dur, n, peak, out, f = 2600) {
   for (let i = 0; i < n; i++) k.burst(t + dur * (i / n) ** 1.4 + 0.004 * k.rnd(), 0.009 + 0.008 * k.rnd(), peak * (1 - 0.7 * i / n), 'bandpass', f * (0.7 + 0.9 * k.rnd()), f * 0.6, out, { q: 1.5 });
 }
 

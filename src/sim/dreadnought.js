@@ -27,8 +27,8 @@ export const GAP = 0.3;   // …each gun this long after the one before it, bow 
 export const SHELLS = 3;  // …this many shells each
 export const SHELL_GAP = 0.12; // …this long apart
 // The broadside's last shell is a flak shell. The longer after the barrels stop it leaves, the longer you have had to get
-// clear, and the wider it bursts: from `near`'s blast and fuse, as the bow gun's alone would leave, to `far`'s (the
-// ringfort's core's), `over` seconds later. Its harm is that core's too.
+// clear, and the wider it bursts: from `near`'s blast and fuse, as the bow gun's alone would leave, to `far`'s,
+// `over` seconds later.
 export const BROADSIDE_FLAK = Object.freeze({ damage: 11, near: Object.freeze({ blast: 16, fuse: 6 }), far: Object.freeze({ blast: 28, fuse: 10 }), over: 1.2 });
 const FIRST = 2;       // a side's first rest: with you within NEAR_REACH, its first warning comes this long after it arrives
 const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this rest after they are back

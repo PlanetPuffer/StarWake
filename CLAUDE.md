@@ -134,7 +134,7 @@ when the way of working changes (edit it in a PR like any other file).
   fly, hurt step by step, from behind as flown, with their smoke and fire, in the real game on the GPU, for a change to a kit ship's
   wounds or to what burns from them (see that file).
 - `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`, or `--seen`:
-  the raiders, common and odd, by every side that builds them, the wild animals and the two bosses drawn a part at a time (`ringfort`, `ironmaw`), close by and at fighting distance, against dark space and a bright sky,
+  the raiders, common and odd, by every side that builds them, the wild animals and the boss drawn a part at a time (`ironmaw`), close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
   stands out at 300 and 600 off and how light its hull is (see that file).
 - `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
@@ -361,6 +361,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - = [ ] \ ; M (the Arsenal) and T (the Storm Fort). Tab works
+Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal) and T (the Storm Fort). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

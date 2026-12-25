@@ -138,7 +138,7 @@ export const TYPE_COLORS = Object.freeze({
 // Each coloured type's group. A boss's parts wear the boss's palette; ground targets keep their own markers.
 const TYPE_GROUP = {
   dart: 'red', strafer: 'red', gunboat: 'red', dropship: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
-  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', arsenal: 'gold', leviathan: 'gold', ringfort: 'gold', stormfort: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
+  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', arsenal: 'gold', leviathan: 'gold', stormfort: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
   leech: 'lime', rider: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
   pulsedrone: 'pink', // a pulse drone pulses a shockwave, as a jelly does
   scavenger: 'red', // a scavenger's spit is bolts
@@ -181,9 +181,8 @@ export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'crea
 /** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */
 export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);
 
-/** A role whose paint is its own, whatever its look draws: the Ringfort's grey and silver, the Ironmaw's gunmetal and rust. */
+/** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
 const ROLE_PAINTS = Object.freeze({
-  ringfort: Object.freeze({ body: 0x2c3138, accent: 0x9aa3ad, dark: 0x15181c }),
   ironmaw: Object.freeze({ body: 0x3c4046, accent: 0x8a4526, dark: 0x16171a }),
   // The ovarch's, lighter than a creature's so its body reads against dark space: plum flesh, wine limbs, horn
   // carapace, and a rose skin on its sac.

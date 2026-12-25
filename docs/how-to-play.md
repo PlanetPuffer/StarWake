@@ -47,8 +47,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   bursts beside what it passes; armour slabs guard it first, then the missile racks on its
   spine; last, its bow falls away and it sweeps a beam across you, so get behind
   a rock or out of the beam's plane), from sector 3 the **leviathan** too, from sector 4 the
-  **ringfort** (kill its three shield pylons to strip its armour, then fly
-  down the lane when its two turning rings' dark gaps line up), and from sector 6
+  **Storm Fort** (a ring that throws lightning: move off its gas once it holds
+  still, pull its wires till they snap, go round its walls, and over or under
+  its surge; its bubble weakens your fire from outside till its six great coils are
+  gone, or fly in under it, where all of it lands), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a
@@ -208,7 +210,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
   itself in belts and wreck fields.
 - **Mines**, theirs and yours, lie asleep once armed until an enemy of whoever
-  laid them comes near (about 100 for theirs, 70 for a ringfort's). Then one wakes with a flash and
+  laid them comes near (about 100 for theirs). Then one wakes with a flash and
   a double pip and flies after that ship for a few seconds, blinking fast and
   trailing a flame, and blows beside it. One after you is warned of where a
   missile is: `MINE` with its time to impact, a diamond or an edge arrow, and a red
@@ -417,8 +419,8 @@ required targets.
 
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+=` / `Tab+[` a
-carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
+missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` a
+carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
