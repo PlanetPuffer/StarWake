@@ -351,8 +351,8 @@ to break it was not taken again: by its hull, about 25 to 29 seconds.
 The rows of one and two orders were flown before the Bombard was made tougher, when three gave 79%.
 
 - **Orders still win battles**, a little less than they did: about seven in a hundred for each one bought. The smallest change that moves it is
-  **two orders a battle in place of three** (`ORDERS_MOST` in `bayorders.js`; a squadron sector sells two already;
-  bays improved twice then sell a third): 73%. One would be 66 to 68%. No number of orders is inside 62%.
+  **two orders a battle in place of three** (a squadron sector sells two already;
+  bays improved twice then sell a third): 73%. Built since: "Two orders a battle", below. One would be 66 to 68%. No number of orders is inside 62%.
 - Two gentler answers were tried on 48 battles each and hardly helped: the ships you buy taking places of your own fleet's (77%), and the rival
   putting out one ship more for each of them (75%).
 

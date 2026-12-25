@@ -297,6 +297,8 @@ side, `src/render/capitallook.js` what shows.
 - **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
   pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just
   under half at 11 and 0.41 at 16. All four stay above half. Built as §4 has it; the check still holds a ship as built.
+  *(Since 2026-12-24 a battle takes two orders, three with the bays improved twice, so these sums are of orders no battle takes: see the
+  cruisers design, "Two orders a battle".)*
 - **"Every squadron sector"** is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
   in a battle it comes to none of that run's.
 - **The ward** has a squadron mate however their ship went (burned, broken up, or aboard a bay that was destroyed) as long as

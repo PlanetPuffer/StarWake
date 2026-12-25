@@ -2172,17 +2172,17 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The capital's improvements (`capital-tab-two`)
 
-- **Bought orders take a flying pilot far over the battle's limits**, on any ship: an average one wins 84 to 89% with three
-  (64% with none, the limit 62%), a weak one 52 to 61%. `tests/battlemodel.test.js` holds battles without orders only.
-- Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
-  (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
+- **Bought orders take a flying pilot over the battle's limits** (the figures: the cruisers design, "Two orders a battle").
+  `tests/battlemodel.test.js` holds battles without orders only.
+- **The orders' price floor no longer holds for what a battle takes.** The hangar command design's §4.3 asks at least half of
+  what the battle pays for the orders bought. Two as built, the cheapest with the bombers, come to 0.52 at sector 8 and 0.35
+  at 16, at the highest rank's discount. `tests/battleorders.test.js` still sums the prices of three and four.
 - An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.
 
 ## The cruisers in the fleet battle (`cruisers-two`)
 
 - **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (64% against 51%; before them, 58% and 69%).
   The limit is on both together, and is held.
-- **Three bought orders** still take an average pilot to 78%, from 84 to 89%. Two in a battle would be about 73% (the design's "Build 2").
 - The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
 
 ## The common enemy fighters (`enemy-looks-one`)
