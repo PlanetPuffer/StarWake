@@ -581,6 +581,7 @@ PR 3. What is drawn, hit, aimed and fired comes from the same places.
 - **It breaks in three** as it dies, at the two cuts.
 - **Numbers** (`BOSS_FORMS.carrier`): hull, `knee`, free share and part hulls by form, tuned to section 10's limits, which
   `tests/bosstime.test.js` now holds for it too.
-- **Cost:** up to 86,200 triangles (worn metal adds none) (the limit, 57,000 over the old ship's 30,600); a frame 0.5 ms more than today's on High
-  in the broadside view (6.1 against 5.6 ms), under section 11's 3.
+- **Cost:** up to 86,200 triangles, within 57,000 over the old ship's 30,600 (worn metal adds none); on High a frame in
+  the broadside view 7.1 to 7.4 ms, against 6.6 with today's ship in it, under section 11's 3 ms more.
+- **Wingmen** break off a great ship at its hull, not its middle: at this length their old rule flew them into it.
 - *(My call)* The harness's pilots ring it 500 off (was nearer): at its length the old ring ran along its own hull.
