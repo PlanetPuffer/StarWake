@@ -5,7 +5,6 @@
 // sim flies is planned from the same places (`arsenalPlan`).
 import { part } from '../parts.js';
 import { armour, bank, bankCells, clutter, face, hash, hatch, rocketBox, twinGun, windows } from './fittings.js';
-import { TWIN } from './parts.js';
 
 export const UNIT = 8; // the world's units to one of the kit's
 const GABLE = [[0, 1], [0.34, 1], [1, -0.2], [1, -0.46], [0.5, -1], [0, -1]]; // a narrow deck, one long slope each side, a cut belt, a keel
@@ -90,8 +89,7 @@ export function arsenalPlan() {
   const banks = [...FRAMES.map((f, i) => mouths(f, FRAME, 8 * i)), mouths(RELOADS, { ...RELOAD, rows: 1 }, 8 * FRAMES.length)];
   const mounts = FITTINGS.filter((f) => PARTS.includes(f.kind)).map((f) => ({
     kind: f.kind, variant: f.kind === 'turret' ? 'deepturret' : 'warship', pos: [...f.at], normal: [...f.normal], ...(f.door !== undefined && { door: f.door }),
-    size: (RADIUS[f.kind] ?? (TWIN.radius * f.size[0]) / (2 * TWIN.unit)) / REACHES, // a turret as big as it is drawn
-    ...(f.kind === 'turret' && { cone: f.dip }),
+    ...(f.kind === 'turret' ? { cone: f.dip } : { size: RADIUS[f.kind] / REACHES }), // a turret is planned at any small turret's size (shipplan.js ROLE_RADIUS), under what it is drawn at
   }));
   return {
     design: 'arsenal', reach: REACHES, warship: 1, mounts, boxes: BODY, breaks: BREAKS,

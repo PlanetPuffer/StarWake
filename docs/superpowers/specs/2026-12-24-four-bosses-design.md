@@ -300,8 +300,21 @@ orbs or the closed time, never by cutting the clear second. Keep the door as wid
 Three ships round one lance. **Stays:** its hull bar, mirrors, the glide after a lance, coming apart and back. **Goes:** every
 sweep, three identical shards, fusing that heals. **New:** three different ships, the Guard's cover, the boosted shot.
 
-*(Ruling)* **Hull 1,700 becomes 2,000, and the three ships apart harden under heavy fire** as the whole does (knee 0.044 of their
-own hull; today shards never harden). Without it, coming apart at 60% drops the fight to 19 to 25 s.
+*(Ruling)* **The three ships apart harden under heavy fire** as the whole does (knee 0.044 of their own hull; today shards never
+harden). Without it, coming apart at 60% drops the fight to 19 to 25 s. **Its hull and its mirrors are tuned again in PR 9**, to the
+time band in all six kill orders, with every stock ship able to win: the 2,000 and the cheeks' 75 below were measured with a
+stand-in, and the hulls' PR flies today's fight on 2,700 and 675.
+
+**Rulings on the built hulls (2026-12-25)**, where the ships' real sizes (the Lancer reaches 170 ahead of its middle, the Splinter
+80, the Guard about 70 each way) no longer fit what was written. They are worked into the text below:
+- **Every distance is from a ship's muzzle**, and the Splinter and the Lancer stand further out, so a covering Guard is always
+  between you and the ship it covers, never past you.
+- **The Guard leaves its cover to boost, on a clock,** when you are more than about 350 from the Lancer. While it is out, the ship
+  it covered is open: that is the player's window.
+- **The slower swing** (0.45 to 0.5 rad/s). Flanking may be easier; what it costs you is the Splinter's fire.
+- **Locking together takes about 6 s**, all of it an open window.
+- **Its cover is partial:** the Guard is 138 across and the Splinter 182, so its wing tips show past it. Cover slows, never stops.
+- **The mirrors stay on the Guard** as the three part, and mend there. They no longer fly off.
 
 | Hull left | Together: thick lance every | Apart: Splinter / Lancer / boosted shot every |
 |---|---|---|
@@ -309,7 +322,7 @@ own hull; today shards never harden). Without it, coming apart at 60% drops the 
 | 60 to 30% | 4 s | 1.0 / 3 / 7 s |
 | 30% to the end | 3.5 s | 0.85 / 2.5 / 6 s |
 
-**When.** At 60% it breaks apart. While all three live, after **20 s** apart they fly together (about 3 s, open to fire, a rising
+**When.** At 60% it breaks apart. While all three live, after **20 s** apart they fly together (about 6 s, open to fire, a rising
 tone), stay as one for **8 s**, and part again. **Once any one dies, the others never lock again** *(Ruling)*: the thick lance needs
 all three, so a kill is permanent. No healing on joining.
 
@@ -329,7 +342,8 @@ three beams of width 8, fanned and swept), 55 damage. The clock runs shot to sho
 aims. Answer: **boost as it stops following**: cruising or braking will not clear it. Its mirrors are the Guard's cheeks.
 
 **Together: the Splinter fires too** *(Owner)*: the same spread as apart, **two volleys in each gap** between lances, 0.6 s after a
-lance is loosed and again at 1.4, 1.3 or 1.2 s by phase (apart: every 1.0 or 0.85 s). A volley that would reach you after the next
+lance is loosed and again at 1.4, 1.3 or 1.2 s by phase (apart: every 1.0 or 0.85 s). They leave from just ahead of the Guard's
+yoke, over its own barrel's line, as its muzzle lies inside the yoke while locked. A volley that would reach you after the next
 line has stopped following is not fired, so a spread and a lance are never dodged at once. With the Splinter dead there is no
 joining, so this ends with it.
 
@@ -339,8 +353,8 @@ They fly as today's shards do.
 
 | Ship | Keeps | Its attack | Warning | Answer |
 |---|---|---|---|---|
-| **Splinter** | 250 off you, strafing | 16 crystals: one dead on where you will be, 15 round it in a 5° cone (your scatter gun's), 5 each, speed 300, reach **600** (your scatter gun: 300) *(Owner)* | its facets flash 0.35 s | get across it; distance thins it |
-| **Lancer** | 450 off | thin line shot: follows 0.8 s, holds 0.6 s, half-width 3, 28 damage | the violet line | change course once it holds |
+| **Splinter** | its muzzle about 320 off you, strafing | 16 crystals: one dead on where you will be, 15 round it in a 5° cone (your scatter gun's), 5 each, speed 300, reach **600** (your scatter gun: 300) *(Owner)* | its facets flash 0.35 s | get across it; distance thins it |
+| **Lancer** | its muzzle about 480 off | thin line shot: follows 0.8 s, holds 0.6 s, half-width 3, 28 damage | the violet line | change course once it holds |
 | **Guard** | by whoever it covers | none of its own | | |
 
 **The Guard** is the two cheeks and their bridge. Its mirrors are the cheeks' faces, left and right, looking forward and out; its
@@ -350,10 +364,11 @@ back is bare (tanks, pipes and core to be seen), as are its deck and belly. It c
   bracket on nothing or on the Guard, it goes to the ship your squadmates are hurting most, and with none it stays with the ship it
   last covered. Your bracket always comes first. (Which ship the squadron is
   hurting is a record of its own: `bossquarry.js` keeps who hurt the boss, `harmShare`, not which of its ships was hurt.)
-- Moving takes time (at most 120 a second; about 1.5 s between ships) and it covers nobody on the way.
+- Moving takes time (at most 120 a second, up to 160 if its swing needs it; two or three seconds between ships) and it covers
+  nobody on the way.
 - **Getting round it.** A level shot meets a cheek's face from dead ahead to about 140° off its bow: only its last 40° astern, and
-  steeply above or below, is bare. It swings round the ship it covers at most 0.7 rad/s, so from far off you will not outfly it:
-  close in and boost past, or come over the top, or wait for the vent.
+  steeply above or below, is bare. It swings round the ship it covers at most 0.45 to 0.5 rad/s: close in
+  and boost past, or come over the top, or wait for the vent or the boost. Past it, you are in the Splinter's fire.
 - **It must vent:** after 6 s covering, it swings out of the line and turns its back to you for 3 s, covering nobody. A player who
   never switches and never flanks still hurts the covered ship a third of the time, and sees the Guard's bare back.
 - **The mirrors wear.** Bolts bounce off a cheek (it takes 25%, 60% of the shot's damage goes back, as today's), and every one takes
@@ -363,7 +378,8 @@ back is bare (tanks, pipes and core to be seen), as are its deck and belly. It c
   without this the Guard would often come out bare. After that, broken stays broken.
 - **It can be killed first**, by a stock ship's gun, from any side.
 
-**The boosted shot** *(Owner)*. When you are **more than 350 from the Guard** and the Lancer lives:
+**The boosted shot** *(Owner)*. On its clock (7 or 6 s, the table above), when you are **more than about 350 from the Lancer** and
+the Lancer lives, the Guard leaves whoever it covers:
 
 | Time | What happens |
 |---|---|
@@ -373,14 +389,14 @@ back is bare (tanks, pipes and core to be seen), as are its deck and belly. It c
 | shot | **75 damage** (2.7 times a thin lance), half-width 7, instant |
 
 Answer: boost as the line holds; or **hit the Guard with 120 damage while it glows and the shot is lost** (counted as fired, before
-a mirror's share, mirrors or hull); or stay inside 350, where it guards instead. This is also the best time to hit any of the three.
+a mirror's share, mirrors or hull); or stay within 350 of the Lancer, where it guards instead. This is also the best time to hit any of the three.
 
 **How it catches and sends it.** It turns so that the face of the cheek on the Lancer's side halves the angle between the Lancer and
 you, as a mirror must: the shot comes in off the Lancer, leaves off the same face toward you. Of the two ways to do that it takes
 the one that turns its bow away from you, so its side and back open as it glows. If the angle at it between the Lancer and you is
 over 120°, it first steps aside (within the 0.8 s). With that cheek broken it uses the other.
 
-Range is tested only as it starts. The Lancer's thin clock holds meanwhile; a rejoin waits for it; the Lancer or Guard dying or
+The range is tested only as it starts. The Lancer's thin clock holds meanwhile; a rejoin waits for it; the Lancer or Guard dying or
 being stunned cancels it.
 
 **As each dies.**
@@ -517,7 +533,7 @@ ring). Each at most once a ship where it hurts you once. **The burst ring's swel
 reach** (`warned`), or the wing, which jinks only at what is lit for it, would stand in every ring.
 
 Honest targeting as is, with the additions in §3 and §5. No boss is added or removed: weights, first sectors, pay and the Tab keys
-are as they are. The Prism's `shard` role becomes `splinter`, `lancer`, `guard`; their `POINTS` split what the shards' did. The
+are as they are. The Prism's `shard` role becomes `splinter`, `lancer`, `guard`, listed in its `shatter`; their `POINTS` split what the shards' did. The
 guide's entries for the four and their parts are rewritten. The release that carries them is a **minor** version.
 
 # 10. Tests
@@ -693,3 +709,40 @@ fight; the old fight must work on it.
 - **Stock ships** at sector 8 win in 78 to 145 s by their quickest way (`tests/ironmawends.test.js`). The scripted pilot
   cannot fly the side ships that fire by themselves (Mattock, Shepherd, Ironclad), here or before this change.
 - **Cost:** with its launchers 28,250 triangles near and 18,976 far. The frame was not measured again.
+
+## PR 5: the Prism's hulls (`prism-hulls`)
+
+- `src/gen/warships/prism.js`, `src/render/prismview.js`: four hulls. The locked ship, 201 from its middle to its lance's
+  tip, and its three: the Lancer (171), the Guard (98) and the Splinter (101). One paint, worn metal. Each of the three is
+  the very part that is in the locked ship, and parts from where it lay in it. The crystal prism, its shards and its plates
+  are gone, as is the crystal paint.
+- The mirrors are polished, bolted steel: a new face of the warship shader (`warship.js` `STEEL_HEAD`), which shows a
+  band of the sky and the lance's light. One on each side of the bow; the lance's tip, the back, the keel, the flanks behind
+  the bow and the stern are bare.
+- The lamps brighten with the lance. As the three part, the Guard's yoke swings open off the Lancer, and the Lancer unfolds
+  its radiators, then its engine pods and its bridge; to lock, it folds first. Each of the four breaks into three.
+- **How three hulls fit a fight of three like shards.** The rules stay: the `shard` role, its health, its lance, the fuse.
+  Only each one's form, size and lance's place are its own. The three plans, the berths (`plan.apart`) and `berthOf`
+  stay for PR 9; the Guard's and the Splinter's thin lances are the part it throws away.
+- The Lancer's lance leaves its own muzzle, the Guard's the lamp under its chin, the Splinter's its long middle barrel.
+- *(Ruling)* Two mirrors of 675 hull, not three plates of 450: the bow has two sides. The total is as it was.
+- *(Ruling)* The mirrors break off as it comes apart, as the plates did, so the Guard flies with a bare bow until PR 9
+  gives it its cover.
+- *(Ruling)* Once one of the three is down the others never lock again (§5 as approved; before, they fused without it).
+- They come together at rest, each turned just as it lies in the whole, so they lock in about 6 s wherever you are.
+- *(Ruling)* It stands off by its lance's mouth, not its middle, so the lance starts as far from you as it did. The lance's
+  arc now rides with its mouth, for the Dreadnought too: the long hull's mouth moves as it turns.
+- *(Ruling)* Its hull is 2,700 (was 1,700), its lance turns 58° a second (was 55) and a ship's 46° (was 60). It is far
+  bigger and no longer hides behind its plates, so it lost its health sooner; with these it lasts as long as it did.
+- Scripted pilots' seconds to kill it, sector 8, before and now (band 30 to 60, stock under 150, spread at least 1.2):
+  Pulse 38, 38; Rail 36, 39; Needle 40, 42; Arc 39, 39; Ricochet 36, 39; Scatter 37, 37; Beam 35, 39; Acid 36, 35; rail and lance
+  32, 33; driver and lance 32, 32; half bought 46, 48; stock 88, 82; spread 1.25, 1.32.
+- The harness's average pilot loses 418, 627 and 777 health over three seeds (before: 418, 627, 741); the ace 0, 0, 86 (0, 0, 129).
+- Those kill-time pilots, who fly at its face, lose less than before (stock 784, was 1,656): much of the old figure was their own shots
+  coming back off plates that covered the whole face. That is what "never a mirror over every way in" costs; PR 9's boosted
+  shot is what makes the mirrors bite.
+- In the built game at 1728x1000 and ratio 2, High and Low: locked 6.3 and 1.5 ms a frame (before 6.2 and 1.1), close by 6.3 and
+  1.5 (6.1 and 1.1), apart 6.2 and 1.4. The budget is 12 ms. Draw calls, High: 49 (56).
+- Found on the way: since the odd enemies' new looks (#422) drawing a shard threw an error, so the old Prism's three never
+  appeared. They are drawn as warships now, which cures it, and a test draws them.
+- Pictures: `docs/mockups/prism-look/built.jpg`, `docs/mockups/prism-look/beside-today.jpg`.
