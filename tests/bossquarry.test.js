@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { FORGETS, REPICK, SHARE, SOONER, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, spend, warned } from '../src/sim/bossquarry.js';
+import { FORGETS, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, spend, warned } from '../src/sim/bossquarry.js';
 import { WARN, broadsideWarns } from '../src/sim/dreadnought.js';
 import { createRng } from '../src/core/rng.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -38,7 +38,7 @@ test('with no wing there is nothing to choose: you or nobody, and nothing is dra
   assert.equal(markFor(boss, sim, 'lance', { seen: false, may: within(500) }), null);
   assert.equal(markFor(boss, sim, 'lance', { seen: true, may: within(200) }), null);
   assert.equal(boss.ai.marks, undefined);
-  assert.equal(spend(boss, 'lance'), 1);
+  assert.equal(restAfter(boss, 'lance', 6, 1), 6);
   assert.equal(sim.bossDraws.next(), scene().bossDraws.next(), 'nothing was drawn');
 });
 
@@ -72,7 +72,9 @@ test('its mark is kept from its warning to its end, and what follows one on a wi
   assert.equal(markFor(boss, sim, 'lance', { seen: true, may: within(500), held: true }), wing[0], 'farther off, still theirs');
   wing[0].alive = false;
   assert.equal(mateOf(boss, 'lance'), wing[0], 'and never handed to you, or to another, half way');
-  assert.equal(spend(boss, 'lance'), SOONER);
+  assert.equal(restAfter(boss, 'lance', 6, 1), 1, 'its warning\'s length, not its whole rest');
+  spend(boss, 'lance');
+  assert.equal(restAfter(boss, 'lance', 6, 1), 6);
   assert.equal(mateOf(boss, 'lance'), null);
   assert.ok(!warned(boss, wing[0]));
 });
@@ -89,7 +91,7 @@ test('an attack given up because a wingman got away is yours next', () => {
 test('one that goes for a wingman with you out of its reach spares you nothing, so nothing comes sooner', () => {
   const sim = scene({ you: 900 });
   assert.equal(markFor(sim.boss, sim, 'lance', { seen: true, may: within(500) }), sim.wing[0]);
-  assert.equal(spend(sim.boss, 'lance'), 1);
+  assert.equal(restAfter(sim.boss, 'lance', 6, 1), 6);
 });
 
 test('those it leaves alone: your capital\'s allies, a mimic lying shut, one still arriving, one on another side, one hidden', () => {

@@ -98,11 +98,12 @@ function stepBroadside(side, ship, sim, dt, standing, { attackAim, readTurn, vis
   b.rest = Math.max(0, b.rest - dt);
   if (time > b.from + LAST) {
     Object.assign(b, { from: Infinity, locked: false });
-    b.rest *= spend(ship, side);
+    b.rest = restAfter(ship, side, b.rest);
+    spend(ship, side);
   }
   if (b.locked) return false;
   if (!mark) {
-    if (b.from < Infinity) b.rest *= restAfter(ship, side); // given up on a wingman: not at your expense
+    if (b.from < Infinity) b.rest = restAfter(ship, side, b.rest); // given up on a wingman: not at your expense
     b.from = Infinity;
     b.rest = Math.max(b.rest, AFRESH);
     return false;
@@ -159,7 +160,7 @@ function racksDue(ship, sim, dt, every, { visible }) {
   }
   ai.salvo -= dt;
   if (ai.salvo > 0) return false;
-  ai.salvo = every * restAfter(ship, 'racks'); // the world sends them at their mark, and spends it
+  ai.salvo = restAfter(ship, 'racks', every, RACK_TELL); // the world sends them at their mark, and spends it
   return true;
 }
 

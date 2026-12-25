@@ -23,7 +23,8 @@ its sights it shoots at them.
 - **You three times in four, a wingman one in four** *(Ruling)*, the wingman picked as a gun picks. The share never changes with
   how you fly, so no one way of fighting is rewarded or punished.
 - **A wingman whenever you are out of its reach or unseen**, where it used to wait for you.
-- **You are not spared by it**: after an attack that went for a wingman in your place, the next is due in 0.4 of its rest.
+- **It comes on top of yours, not instead** *(Ruling)*: after an attack that went for a wingman in your place the boss does not rest,
+  and the next follows as soon as its own warning lets it. A quarter of its attacks going elsewhere would else be a quarter fewer at you.
 - **A warning never changes hands.** If the wingman goes down, it goes off where they were. If they get out of reach first, the attack
   is given up as it is for you, and the next is yours.
 

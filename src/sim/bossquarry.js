@@ -10,11 +10,9 @@ import { inStorm } from './hazards.js';
 
 /** The share of a boss's aimed attacks that go for your wing, while you are in reach of them. */
 export const SHARE = 0.25;
-/** After one that went for the wing in your place, its next is due in this share of the time, so you are spared little by it. */
-export const SOONER = 0.4;
 /** A gun counts your distance as this much of it, so it prefers you… */
 export const YOU = 0.6;
-/** …and that of whoever did all the recent harm to the boss as this much of it, of whoever did half of it as half as near to it. */
+/** …and a ship's that did all the recent harm to the boss as this much of it (one that did a share of it, a share of the way there). */
 export const HARM = 0.5;
 /** Harm done to a boss is half forgotten after this long. */
 export const FORGETS = 5;
@@ -110,16 +108,16 @@ export function holdMark(ship, attack) {
   if (m) m.held = true;
 }
 
-/** What the rest after `attack` of `ship`'s as it is marked now is to be multiplied by (see SOONER). */
-export const restAfter = (ship, attack) => (ship.ai.marks?.[attack]?.spared ? SOONER : 1);
+/**
+ * The seconds `ship` rests after `attack` as it is marked now, `rest` as a rule: but one that went for a wingman in your
+ * place is over and above yours, so the next follows as soon as its own warning, `tell` long, lets it.
+ */
+export const restAfter = (ship, attack, rest, tell = 0) => (ship.ai.marks?.[attack]?.spared ? Math.min(rest, tell) : rest);
 
-/** `attack` of `ship`'s is over: the next takes a mark afresh. Returns restAfter. */
+/** `attack` of `ship`'s is over: the next takes a mark afresh. */
 export function spend(ship, attack) {
   const m = ship.ai.marks?.[attack];
-  if (!m) return 1;
-  const rest = restAfter(ship, attack);
-  Object.assign(m, { on: null, wing: null, spared: false, held: false });
-  return rest;
+  if (m) Object.assign(m, { on: null, wing: null, spared: false, held: false });
 }
 
 /** Whether an attack of `e`'s under way is for wingman `w`: it is lit, and they can see it is for them. */

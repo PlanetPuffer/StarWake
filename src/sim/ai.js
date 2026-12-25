@@ -1731,7 +1731,8 @@ function hullFlak(ship, sim, every, dt) {
     if (turnPivot(ship, k, _aim.copy(at).sub(pivotPoint(ship, k, _c)).normalize(), dt) < ON_AIM && on < 0) on = k;
   }
   if (ai.flak > 0 || on < 0) return false;
-  ai.flak = every * spend(ship, 'flak');
+  ai.flak = restAfter(ship, 'flak', every);
+  spend(ship, 'flak');
   ai.gun = on;
   ai.mark.copy(at);
   return true;
@@ -1758,11 +1759,13 @@ function leviathan(ship, sim, dt) {
   if (lunging(ai)) {
     const act = stepLunge(ship, sim, dt, near);
     if (lunging(ai)) return act ? { ...HOLD, act } : HOLD;
-    ai.timer = phase.cooldown * haste * spend(ship, 'strike');
+    ai.timer = restAfter(ship, 'strike', phase.cooldown * haste);
+    spend(ship, 'strike');
   } else if (ai.mode === 'charge') {
     ai.timer -= dt;
     if (ai.timer > 0 && near < Infinity) return near <= LUNGE.from && poise(ship, sim) ? { ...HOLD, act: 'poise' } : strike(ship, sim);
-    ai.timer = phase.cooldown * haste * spend(ship, 'strike');
+    ai.timer = restAfter(ship, 'strike', phase.cooldown * haste);
+    spend(ship, 'strike');
   }
   ai.mode = phase.coil ? 'coil' : 'weave';
   const c = phase.coil ? coil(ship, sim) : circle(ship, sim, WEAVE_WIDTH * Math.sin((ai.clock * 2 * Math.PI) / WEAVE_PERIOD));
@@ -1775,7 +1778,7 @@ function leviathan(ship, sim, dt) {
     return { ...c, act: 'strike' };
   }
   if (!markFor(ship, sim, 'spit', { seen, may: (f) => at.distanceTo(f.position) <= SPIT_REACH }) || ai.spit > 0) return c;
-  ai.spit = phase.spit * haste * restAfter(ship, 'spit'); // the world spits at its mark, and spends it
+  ai.spit = restAfter(ship, 'spit', phase.spit * haste); // the world spits at its mark, and spends it
   return { ...c, act: 'spit' };
 }
 
@@ -1916,7 +1919,10 @@ function lance(ship, sim, dt, pattern) {
   _rel.copy(attackAim(ship, sim, 'lance').position).sub(from);
   const d = _rel.length();
   stepBeam(beam, spec, pattern, d < 1e-6 ? null : _rel.divideScalar(d), d, dt, (out) => randomUnit(sim.rng, out));
-  if (beam.mode === 'idle') beam.timer *= spend(ship, 'lance');
+  if (beam.mode === 'idle') {
+    beam.timer = restAfter(ship, 'lance', beam.timer);
+    spend(ship, 'lance');
+  }
   return false;
 }
 
@@ -2012,7 +2018,8 @@ function ringfort(ship, sim, dt) {
   const shell = fortCannon(ship, sim, seen, dt);
   const sow = sowDue(ship, sim, phase, dt);
   if (shell) {
-    ai.cannon = CORE_FLAK.every * phase.fire * spend(ship, 'flak');
+    ai.cannon = restAfter(ship, 'flak', CORE_FLAK.every * phase.fire, CORE_FLAK.tell);
+    spend(ship, 'flak');
     return { ...c, act: 'flak' };
   }
   if (!sow) return c;
@@ -2183,7 +2190,8 @@ function flingClock(ship, sim, t, dt) {
   if (ai.fling > 0) return;
   const mark = markFor(ship, sim, 'fling', { seen: visible(sim, ship), may: (f) => f.position.distanceTo(ship.flight.position) <= hold.spec.reach });
   if (!mark || !pickFling(sim.debris, hold, mark.flight.position, mateOf(ship, 'fling'))) return;
-  ai.fling = (phaseOf(ship).fling ?? hold.spec.every) * spend(ship, 'fling'); // the piece carries its mark (see the world's launchPiece)
+  ai.fling = restAfter(ship, 'fling', phaseOf(ship).fling ?? hold.spec.every);
+  spend(ship, 'fling'); // the piece carries its mark (see the world's launchPiece)
 }
 
 /**
@@ -2237,7 +2245,7 @@ function ovarch(ship, sim, dt) {
     return { ...c, act: 'sacTell' };
   }
   if (sprays && ai.spray <= 0) {
-    ai.spray = phase.spray * restAfter(ship, 'spray'); // the world lays its line at its mark, and spends it
+    ai.spray = restAfter(ship, 'spray', phase.spray, ACID_TELL); // the world lays its line at its mark, and spends it
     ai.stream = ACID_STREAM.time;
     return { ...c, act: 'spray' };
   }
@@ -2250,7 +2258,7 @@ function ovarch(ship, sim, dt) {
     return { ...c, act: 'clutch' };
   }
   if (ai.lob > 0) return c;
-  ai.lob = phase.lob * restAfter(ship, 'lob');
+  ai.lob = restAfter(ship, 'lob', phase.lob, ACID_LOB.tell);
   return { ...c, act: 'hurl' };
 }
 
@@ -2315,7 +2323,7 @@ function ironmaw(ship, sim, dt) {
   if (roars) return { ...c, act: 'haul' }; // the roar is heard: its other acts wait a step
   const act = stepCharge(ai.charge, ai.charge.mode === 'idle' && !may ? 0 : standing, banks, RAIL, phase.rail, dt);
   const from = pivotPoint(ship, 0, _c);
-  if (act === 'fire') ai.charge.timer *= restAfter(ship, 'rail'); // the world fires it, and spends its mark
+  if (act === 'fire') ai.charge.timer = restAfter(ship, 'rail', ai.charge.timer); // the world fires it, and spends its mark
   if (act === 'lock') ai.aim.copy(curveAhead(r.position, r.velocity, bend, RAIL.lock, _aim)).sub(from).normalize();
   if (ai.charge.mode === 'lock') turnPivot(ship, 0, ai.aim, dt);
   else turnPivot(ship, 0, (ai.charge.mode === 'charge' ? curveAhead(r.position, r.velocity, bend, RAIL.lock, _aim) : _aim.copy(r.position)).sub(from).normalize(), dt);
@@ -2328,7 +2336,7 @@ function ironmaw(ship, sim, dt) {
   if (spews) ai.spew -= dt;
   if (spews && before >= stats.spew.tell && ai.spew < stats.spew.tell) return { ...c, act: 'spewGather' }; // its tell starts
   if (spews && ai.spew <= 0) {
-    ai.spew = phase.spew * restAfter(ship, 'spew');
+    ai.spew = restAfter(ship, 'spew', phase.spew, stats.spew.tell);
     return { ...c, act: 'spew' };
   }
   if (ai.launch > 0 || flying >= phase.machines || riding === 0) return c;
@@ -2385,7 +2393,7 @@ function saw(ship, sim, dt) {
   if (!Number.isFinite(every) || !markFor(ship, sim, 'blade', { seen: visible(sim, ship), may: (at) => ship.flight.position.distanceTo(at.position) <= blade.range })) return HOLD;
   ship.ai.blade -= dt;
   if (ship.ai.blade > 0) return HOLD;
-  ship.ai.blade = every * restAfter(ship, 'blade'); // the world throws it at its mark, and spends it
+  ship.ai.blade = restAfter(ship, 'blade', every); // the world throws it at its mark, and spends it
   return { ...HOLD, act: 'throw' };
 }
 
