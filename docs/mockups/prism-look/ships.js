@@ -106,12 +106,42 @@ export function guard(k) {
       const z = -5.4 + i * 0.95, x = 2.4 + (i % 3) * 0.55 + (z > -2.8 ? 0.5 : 0), y = z < -4 ? 1.75 : 2.0;
       k.box([0.5 + (i % 2) * 0.35, 0.22 + (i % 3) * 0.1, 0.6], [s * x, y, z], { paint: i % 3 ? 'dark' : 'body', both: false, cut: 0.05 });
     }
-    for (const [x, z] of [[4.6, -1.9], [5.0, 1.4]]) {
+    for (const [x, z] of s > 0 ? [[4.6, -1.9]] : [[4.6, -1.9], [5.0, 1.4]]) {
       k.drum([s * x, z], [[1.85, 0.55, 0.55, 'dark'], [2.25, 0.48, 0.48, 'body'], [2.3, 0.01, 0.01, 'body']], { seg: 10, both: false });
       for (const d of [-0.16, 0.16]) k.rod([s * x + d, 2.18, z], [s * x + d, 2.18, z - 1.3], 0.08, { seg: 6, paint: 'metal' });
     }
     k.rod([s * 2.5, 1.9, 2.4], [s * 2.5, 3.5, 2.7], 0.06, { seg: 5, paint: 'metal' });
-    for (let i = 0; i < 10; i++) lamp(k, [0.05, 0.08, 0.16], [s * 2.02, 1.3, -4 + i * 0.62]);
+    // The inner wall, which faces the Lancer's berth: ribs, two conduit runs, cooling grilles and marker lamps, all
+    // shallow enough to clear the Lancer locked in it.
+    const wall = (z) => { let i = 0; while (i < SECTIONS.length - 2 && z > SECTIONS[i + 1][0]) i++; const [a, b] = [SECTIONS[i], SECTIONS[i + 1]]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); };
+    for (let z = -5.6; z < 2.8; z += 1.2) k.box([0.1, 3.0, 0.22], [s * (wall(z) - 0.04), -0.05, z], { paint: 'body', both: false, cut: 0 });
+    for (const y of [1.05, -0.75]) k.rod([s * (wall(-5.5) - 0.02), y, -5.5], [s * (wall(2.8) - 0.04), y, 2.8], 0.07, { seg: 6, paint: 'metal' });
+    for (const z of [-3.8, -1.4, 1.0]) for (let i = 0; i < 5; i++) k.box([0.08, 0.09, 0.7], [s * (wall(z) - 0.03), -0.15 + i * 0.18, z], { paint: 'soot', both: false, cut: 0 });
+    for (let i = 0; i < 7; i++) lamp(k, [0.05, 0.08, 0.14], [s * (wall(-4.4 + i) - 0.06), 0.85, -4.4 + i]);
+    // Cooling grilles sunk in frames, and hatches with their rims.
+    for (const [x, z, w, l] of [[3.2, -4.2, 0.9, 1.1], [5.6, -0.4, 1.0, 1.4]]) {
+      const y = z < -4 ? 1.78 : 2.02;
+      k.box([w + 0.24, 0.16, l + 0.24], [s * x, y, z], { paint: 'body', both: false, cut: 0.04 });
+      k.box([w, 0.2, l], [s * x, y + 0.02, z], { paint: 'soot', both: false, cut: 0 });
+      for (let i = 0; i < 6; i++) k.box([w, 0.1, 0.07], [s * x, y + 0.14, z - l / 2 + 0.1 + i * (l - 0.2) / 5], { paint: 'metal', both: false, cut: 0 });
+    }
+    for (const [x, z] of [[2.7, -1.1], [3.0, 1.7], [5.9, -2.2]]) {
+      k.box([0.62, 0.14, 0.62], [s * x, 2.05, z], { paint: 'body', both: false, cut: 0.05 });
+      k.box([0.44, 0.18, 0.44], [s * x, 2.07, z], { paint: 'dark', both: false, cut: 0.05 });
+      k.box([0.22, 0.06, 0.08], [s * x, 2.19, z], { paint: 'metal', both: false, cut: 0 });
+    }
+    // The hydraulic arms by which the keel carries the cheek.
+    for (const z of [-4.2, -0.9, 2.0]) {
+      const foot = [s * 2.45, -3.05, z], head = [s * 4.5, -2.0, z], mid = foot.map((v, i) => v + (head[i] - v) * 0.58);
+      k.rod(foot, mid, 0.27, { seg: 8, paint: 'dark' });
+      k.rod(mid, head, 0.15, { seg: 8, paint: 'metal' });
+      for (const [p, r] of [[foot, 0.34], [head, 0.28]]) k.rod([p[0], p[1], p[2] - 0.32], [p[0], p[1], p[2] + 0.32], r, { seg: 8, paint: 'body' });
+    }
+    // The core, bare at the back: what a shot from behind is for.
+    k.rod([s * 4.45, -0.1, 2.9], [s * 4.45, -0.1, 4.45], 0.66, { seg: 12, paint: 'dark' });
+    for (const [z, r] of [[3.95, 0.72]]) k.rod([s * 4.45, -0.1, z], [s * 4.45, -0.1, z + 0.1], r, { seg: 12, paint: 'fire' });
+    k.rod([s * 4.45, -0.1, 4.45], [s * 4.45, -0.1, 4.52], 0.24, { seg: 12, paint: 'fire' });
+    for (let i = 0; i < 6; i++) k.box([0.14, 0.14, 0.2], [s * 4.45 + Math.cos(i * Math.PI / 3) * 0.55, -0.1 + Math.sin(i * Math.PI / 3) * 0.55, 4.52], { paint: 'metal', both: false, cut: 0 });
     k.rod([s * 3.6, 2.12, -3.8], [s * 3.6, 2.12, 2.6], 0.09, { seg: 6, paint: 'metal' });
     for (let z = -3.4; z < 2.6; z += 1.2) k.box([0.3, 0.2, 0.18], [s * 3.6, 2.05, z], { paint: 'dark', both: false, cut: 0 });
     // Its flank: two thick strakes over a dark trench. Its back: a raised armoured spine.
@@ -122,9 +152,15 @@ export function guard(k) {
     for (const y of [1.45, -1.65]) k.box([4.5, 0.26, 0.5], [s * 4.35, y, 3.45], { paint: 'dark', both: false, cut: 0.05 });
     for (const [x, y, r] of [[3.0, 0.55, 0.52], [3.0, -0.75, 0.52], [5.75, -0.2, 0.62]]) { k.rod([s * x, y, 2.9], [s * x, y, 4.3], r, { seg: 10, paint: 'patch' }); k.rod([s * x, y, 4.3], [s * x, y, 4.6], r * 0.55, { seg: 8, paint: 'metal' }); }
     for (const [a, b] of [[[3.0, 1.1, 3.9], [5.75, 0.45, 3.9]], [[3.0, -1.3, 3.9], [5.75, -0.85, 3.9]], [[3.6, 0.55, 3.8], [4.4, -0.1, 3.8]]]) k.rod([s * a[0], a[1], a[2]], [s * b[0], b[1], b[2]], 0.13, { seg: 6, paint: 'metal' });
-    lamp(k, [0.5, 0.5, 0.1], [s * 4.4, -0.2, 3.5]);
     for (const y of [0.8, -0.95]) engine(k, [s * 4.45, y, 3.6], 0.4);
   }
+  // A low bridge on the right cheek's back: two stepped decks, a band of lit ports, its masts.
+  k.box([2.2, 0.55, 3.0], [4.9, 2.2, 0.9], { paint: 'patch', both: false, cut: 0.18 });
+  k.box([1.7, 0.5, 2.1], [4.9, 2.68, 0.8], { paint: 'dark', both: false, cut: 0.14 });
+  k.box([1.95, 0.18, 2.35], [4.9, 3.0, 0.8], { paint: 'body', both: false, cut: 0.06 });
+  for (let i = 0; i < 5; i++) lamp(k, [0.2, 0.14, 0.06], [4.3 + i * 0.3, 2.7, -0.27]);
+  for (let i = 0; i < 4; i++) lamp(k, [0.06, 0.12, 0.22], [5.77, 2.7, 0.1 + i * 0.45]);
+  for (const [x, h] of [[4.4, 1.1], [5.4, 0.7]]) k.rod([x, 3.05, 1.5], [x, 3.05 + h, 1.7], 0.05, { seg: 5, paint: 'metal' });
   // The keel: one deep hull under the Lancer's berth, running from a chin ahead to the stern, that both cheeks grow from.
   const K = slung(k, -2.45, [[-8.6, 0.5, 0.25, 0.3], [-6, 2.1, 0.8, 0.85], [-2, 2.6, 0.8, 1.25], [3, 2.6, 0.8, 1.2], [5, 1.6, 0.6, 0.7]], { paint: () => 'patch', ends: ['dark', 'soot'] });
   skin(k, K, [[-6, -2.1], [-1.9, 3]], { salt: 41, across: [1, 1, 1, 1, 1], long: 2 });
@@ -132,13 +168,19 @@ export function guard(k) {
   k.fin([[0, -3.2], [-1.3, -0.6], [-1.3, 0.8], [0, 2.2]], 0.4, [0, -3.6, 0], 0, { paint: 'dark', both: false });
   for (const z of [-4.5, -1.5, 1.5]) for (const s of [1, -1]) k.box([0.5, 1.3, 0.9], [s * 2.15, -1.7, z], { paint: 'dark', both: false, cut: 0.12 }); // the frames into the cheeks
   for (let i = 0; i < 8; i++) for (const s of [1, -1]) lamp(k, [0.05, 0.07, 0.16], [s * 2.62, -2.3, -3 + i * 0.6]);
+  for (const s of [1, -1]) for (const z of [-2.6, 0.4]) { // grilles in the keel's flanks
+    k.box([0.14, 0.85, 1.7], [s * 2.58, -2.9, z], { paint: 'soot', both: false, cut: 0 });
+    for (let i = 0; i < 6; i++) k.box([0.2, 0.85, 0.09], [s * 2.6, -2.9, z - 0.7 + i * 0.28], { paint: 'metal', both: false, cut: 0 });
+  }
   for (const s of [1, -1]) engine(k, [s * 0.9, -2.5, 4.9], 0.5);
 }
 
 /** The Guard's mirrors: plates of polished steel fitted to the facets of each cheek's forward face, edge to edge with
- *  them, each very slightly crowned. Returns the plates and their thin edges. */
+ *  them, each very slightly crowned. A plate's `uv` is how far along the ship it lies and how high up its cheek's face (0
+ *  its foot, 1 its head), so one reflection runs down the whole face. Returns the plates, their edges, and where their
+ *  bolts go. */
 export function mirrors() {
-  const plates = [], edges = [];
+  const plates = [], edges = [], bolts = [];
   for (const s of [1, -1]) {
     for (let n = 0; n < 2; n++) {
       const a = section(s, SECTIONS[n]), b = section(s, SECTIONS[n + 1]), z0 = SECTIONS[n][0], z1 = SECTIONS[n + 1][0];
@@ -153,14 +195,19 @@ export function mirrors() {
             const at = u0 + (u1 - u0) * u;
             return corner(j, at).lerp(corner(j + 1, at), 0.03 + 0.94 * v).addScaledVector(out, 0.11 + 0.08 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v));
           };
-          const pos = [], index = [];
-          for (let y = 0; y <= NV; y++) for (let x = 0; x <= NU; x++) pos.push(...point(x / NU, y / NV).toArray());
+          const pos = [], index = [], uv = [];
+          for (let y = 0; y <= NV; y++) for (let x = 0; x <= NU; x++) {
+            const p = point(x / NU, y / NV), at = u0 + (u1 - u0) * (x / NU), head = corner(1, at).y, foot = corner(4, at).y;
+            pos.push(...p.toArray());
+            uv.push(p.z, (p.y - foot) / (head - foot));
+          }
           for (let y = 0; y < NV; y++) for (let x = 0; x < NU; x++) {
             const i = y * (NU + 1) + x, q = [i, i + 1, i + NU + 2, i, i + NU + 2, i + NU + 1];
             index.push(...q);
           }
           const g = new THREE.BufferGeometry();
           g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
           g.setIndex(index);
           g.computeVertexNormals();
           const mid = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, Math.floor(pos.length / 6));
@@ -172,11 +219,12 @@ export function mirrors() {
           plates.push(g);
           const corners = [point(0, 0), point(1, 0), point(1, 1), point(0, 1)];
           corners.forEach((c, i) => edges.push([c, corners[(i + 1) % 4]]));
+          for (const v of [0.13, 0.87]) for (let u = 0.07, long = corners[0].distanceTo(corners[1]); u < 0.95; u += 0.55 / long) bolts.push(point(u, v).addScaledVector(out, 0.03));
         }
       }
     }
   }
-  return { plates, edges };
+  return { plates, edges, bolts };
 }
 
 /** One of the Splinter's short barrels from `p`, turned `yaw` outward: thick, stubby, a collar and a dark mouth. */

@@ -8,13 +8,14 @@ import { PAINTS, S, UNIT, at, faced, scene, still } from '../ironmaw-look/stage.
 import { HINGE, POD, RADIATOR, pod, radiator, strut, tower, clamp, guard, lancer, mirrors, splinter } from './ships.js';
 import { createFight } from './film.js';
 
-/** Polished steel: it carries a dim, sharp picture of the sky round it (the dark, the nebula, the stars, the star's own
- *  light and the lance's), which slides over it as it turns. It gives no light of its own. */
+/** Polished steel, bright from wherever it is seen: a clear horizon across each cheek's face (a pale sky over it, a dark
+ *  line, a lighter ground below) that rides up and down as you move, the stars and the star's light on it, fine seams,
+ *  and the lance's own light as it takes it in. */
 function steel(sun) {
   return new THREE.ShaderMaterial({
     uniforms: { uSun: { value: sun }, uLance: { value: 0 }, uFrom: { value: new THREE.Vector3() } },
-    vertexShader: 'varying vec3 vN; varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uSun; uniform float uLance; uniform vec3 uFrom; varying vec3 vN; varying vec3 vP;
+    vertexShader: 'varying vec3 vN; varying vec3 vP; varying vec2 vU; void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec3 uSun; uniform float uLance; uniform vec3 uFrom; varying vec3 vN; varying vec3 vP; varying vec2 vU;
       float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float noise(vec3 p) {
         vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -23,16 +24,20 @@ function steel(sun) {
       }
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP), r = reflect(-v, n);
-        float cloud = noise(r * 2.2) * 0.7 + noise(r * 6.0) * 0.3;
-        float h = r.y + 0.16 * (noise(r * 2.3 + 5.0) - 0.5);
-        vec3 c = mix(vec3(0.030, 0.036, 0.055), vec3(0.44, 0.48, 0.55), smoothstep(-0.05, 0.02, h));
-        c = mix(c, vec3(0.10, 0.115, 0.14), smoothstep(0.08, 0.6, h));
-        c += vec3(0.22, 0.24, 0.28) * exp(-pow((h - 0.015) * 26.0, 2.0));
-        c += vec3(0.035, 0.032, 0.045) * smoothstep(0.45, 0.80, cloud);
-        c += vec3(0.45) * smoothstep(0.93, 0.97, noise(r * 140.0));
-        c += vec3(1.0, 0.93, 0.82) * pow(max(dot(r, uSun), 0.0), 22.0) * 0.28 + vec3(0.07, 0.08, 0.095) * max(dot(n, uSun), 0.0);
+        float h = vU.y - 0.46 + 0.22 * clamp(r.y, -0.6, 0.6) + 0.07 * (noise(vec3(vU.x * 0.45, r.x * 2.0, r.z * 2.0)) - 0.5);
+        float sky = mix(0.35, 0.19, smoothstep(0.0, 0.5, h));
+        float ground = mix(0.045, 0.22, smoothstep(0.02, 0.42, -h));
+        float c0 = mix(ground, sky, smoothstep(-0.02, 0.02, h));
+        c0 += 0.07 * exp(-pow((h - 0.03) * 24.0, 2.0));
+        c0 += 0.07 * (noise(r * 3.0 + vec3(vU.x * 0.2, 0.0, 0.0)) - 0.5);
+        // Seams between the sheets of plate.
+        c0 *= 1.0 - 0.45 * (1.0 - smoothstep(0.012, 0.03, abs(fract(vU.x / 1.7) - 0.5) * 1.7));
+        c0 *= 1.0 - 0.35 * (1.0 - smoothstep(0.004, 0.008, abs(vU.y - 0.73)));
+        vec3 c = c0 * vec3(0.95, 1.0, 1.06);
+        c += vec3(0.3) * smoothstep(0.93, 0.97, noise(r * 140.0));
+        c += vec3(1.0, 0.93, 0.82) * pow(max(dot(r, uSun), 0.0), 30.0) * 0.14 + vec3(0.05) * max(dot(n, uSun), 0.0);
         float toLance = max(dot(r, normalize(uFrom - vP)), 0.0);
-        c += uLance * vec3(0.55, 0.8, 1.15) * (pow(toLance, 9.0) * 0.8 + 0.05);
+        c = min(c + uLance * vec3(0.3, 0.45, 0.65) * (pow(toLance, 9.0) * 0.6 + 0.12), vec3(0.62));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -107,14 +112,16 @@ function build(name, material, mirror) {
     group.userData.unfold(0);
   }
   if (name === 'guard') {
-    const { plates, edges } = mirrors(), edge = new THREE.MeshBasicMaterial({ color: 0x485261 });
-    for (const g of plates) { const m = new THREE.Mesh(g.clone().scale(UNIT, UNIT, UNIT), mirror); m.frustumCulled = false; group.add(m); }
+    // Each plate in a solid metal rim, bolted down.
+    const { plates, edges, bolts } = mirrors(), rim = new THREE.MeshStandardMaterial({ color: 0x9aa3ae, metalness: 0.25, roughness: 0.45 }), head = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+    const add = (geo, m) => { const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; group.add(mesh); return mesh; };
+    for (const g of plates) add(g.clone().scale(UNIT, UNIT, UNIT), mirror);
     for (const [a, b] of edges) {
-      const d = b.clone().sub(a).multiplyScalar(UNIT), bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, d.length(), 0.5), edge);
+      const d = b.clone().sub(a).multiplyScalar(UNIT), bar = add(new THREE.BoxGeometry(1.3, d.length() + 1.3, 1.3), rim);
       bar.position.copy(a).multiplyScalar(UNIT).addScaledVector(d, 0.5);
       bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-      group.add(bar);
     }
+    for (const p of bolts) add(head, rim).position.copy(p).multiplyScalar(UNIT);
     // Its yoke's two halves, each on its hinge: `open(u)` swings them up off the Lancer.
     const hinges = [1, -1].map((s) => {
       const hinge = new THREE.Group(), mesh = new THREE.Mesh(baked(`clamp${s}`, (k) => clamp(k, s)).geo, material);
