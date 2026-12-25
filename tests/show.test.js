@@ -49,7 +49,7 @@ function play(show, seconds, each = () => {}) {
 const ACTS = new Set([
   'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
-  'chew', 'spew', 'storm', 'weld',
+  'chew', 'spew', 'storm', 'weld', 'smokeFire',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */

@@ -10,4 +10,6 @@ The spec is `docs/superpowers/specs/2026-12-25-new-ground-defences-design.md`; t
    `tests/sites.test.js`.
 2. **Rocket carrier and repair rig**, the same way (`shipkit/groundcrew.js`, `sim/groundcrew.js`): driving between stands,
    unguided rockets, mending; a rig's patients in its encounter show. Tests: `tests/groundcrew.test.js`.
-3. **Smoke gun and its cloud**: the bomb, the cloud in the sim (who it hides) and on screen, and its share of a fight.
+3. **Smoke gun and its cloud**, the same way (`shipkit/smokegun.js`, `sim/groundguns.js`): the clouds in the sim, where a
+   bomb may open one, the wind and whom they hide (`sim/smoke.js`), and the spark, the bomb and the cloud on screen
+   (`render/smoke.js`). Tests: `tests/smokegun.test.js`, `tests/smokeview.test.js`.

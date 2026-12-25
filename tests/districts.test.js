@@ -72,7 +72,7 @@ test('a stand-in takes a guard\'s place in some districts, one of a kind at most
     }
     return n;
   };
-  assert.deepEqual(seen(4), { flakbattery: 0, popup: 0, rocketcarrier: 0, repairrig: 0 });
+  assert.deepEqual(seen(4), { flakbattery: 0, popup: 0, rocketcarrier: 0, repairrig: 0, smokegun: 0 });
   const late = seen(9);
   for (const role in late) assert.ok(late[role] > 0, `no ${role} in any city`);
 });
