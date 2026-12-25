@@ -63,36 +63,3 @@ export const WEAR_GLSL = `float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); 
 float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
     mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
-
-/**
- * A hard-used hull, on top of its paint: how worn it is (`worn`, 0 to 1) is the one number a ship gives. Plates a little
- * apart in tone, their edges rubbed pale, scratches and grime run aft, and soot where `soot` says: xyz a place and w its
- * size, over 0 an engine's or a gun's mouth, under 0 a vent with its streak aft (0 none). `at` the point, `edge` how far
- * the nearest sharp edge is, `panel` the panel map's tone there. `aftMarks` is kitship.js wearMap stretched aft (r grime,
- * g scratches, b patches), `fine` the same laid small (b): its mip levels are what fades each mark into plain paint
- * before it is finer than a pixel, so none shimmers and none costs a noise.
- */
-export const HARD_GLSL = `
-vec3 hardUse(vec3 paint, vec3 base, vec3 at, float edge, float panel, vec4 soot, vec4 aftMarks, float fine, float worn) {
-  float side = 1.0 - smoothstep(0.55, 0.85, abs(normalize(cross(dFdx(at), dFdy(at))).z)); // faces fore and aft take no streaks
-  paint *= max(0.3, 1.0 + worn * ((panel - 0.86) * 1.7 + (aftMarks.b - 0.5) * 0.22)); // plate by plate, and in broad patches
-  paint *= 1.0 - 0.4 * worn * aftMarks.r * side;
-  paint = mix(paint, base * 1.8 + 0.05, 0.38 * worn * aftMarks.g * side);
-  float wide = 0.02 + 0.3 * smoothstep(0.5, 0.8, fine), px = fwidth(edge) + 1e-4;
-  float chip = (1.0 - smoothstep(wide - px, wide + px, edge)) * min(1.0, wide / px);
-  paint = mix(paint, base * 1.45 + 0.03, 0.5 * worn * chip);
-  if (soot.w != 0.0) {
-    float r = abs(soot.w);
-    vec3 from = at - soot.xyz;
-    if (soot.w > 0.0) {
-      float d = length(from * vec3(1.0, 1.0, 0.55)) / r + (fine - 0.5) * 0.7;
-      paint = mix(paint, vec3(0.085, 0.05, 0.034), 0.55 * worn * (1.0 - smoothstep(0.8, 1.8, d))); // browned by the heat
-      paint = mix(paint, vec3(0.012, 0.011, 0.01), 0.9 * worn * (1.0 - smoothstep(0.45, 1.25, d)));
-    } else {
-      float aft = from.z / (r * 7.0), across = length(from.xy) / (r * (0.7 + max(aft, 0.0)));
-      float streak = step(0.0, aft) * (1.0 - smoothstep(0.1, 1.0, aft)) * (1.0 - smoothstep(0.4, 1.0, across));
-      paint = mix(paint, vec3(0.014, 0.012, 0.01), worn * streak * min(0.85, 0.4 + 1.1 * aftMarks.r + 0.3 * fine));
-    }
-  }
-  return paint;
-}`;

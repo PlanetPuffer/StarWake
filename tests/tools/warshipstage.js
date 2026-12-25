@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { createWarship } from '../../src/render/warship.js';
+import { createCruiser } from '../../src/render/cruiser.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
 const DESIGNS = { arsenal: ARSENAL, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
@@ -34,6 +35,14 @@ function put(name, roll = 0) {
   scene().add(S.ship.object);
   S.fire ??= createWreckFire(scene(), 200, new THREE.Vector3(...starwake.sim.plan.star.pos));
   return S.ship;
+}
+
+/** Cruiser `name` on the stage at its middle, `worn` (render/worn.js). */
+function cruiser(name, worn = 0) {
+  S.ship?.dispose();
+  S.ship = createCruiser(name, { worn });
+  S.ship.object.quaternion.copy(S.turn);
+  scene().add(S.ship.object);
 }
 
 /** Boss `name` as a run meets it, on the stage, at rest where a warship would stand. */
@@ -83,4 +92,4 @@ function snap(from) {
   return starwake.gfx.renderer.domElement.toDataURL('image/jpeg', 0.94);
 }
 
-window.warships = { THREE, S, stand, put, boss, set, hold, view, snap };
+window.warships = { THREE, S, stand, put, cruiser, boss, set, hold, view, snap };
