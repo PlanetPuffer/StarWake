@@ -220,6 +220,8 @@ function* draw(k, rig) {
   for (const s of SIDES) { yield; sideHull(k, rig, s); }
 }
 
+/** The mouths of its nose guns in the order they fire, in the world's units: the long one, the right of the pair, the left. */
+export const NOSE_MOUTHS = Object.freeze([NOSE_GUN, CHEEK_GUN, [-CHEEK_GUN[0], CHEEK_GUN[1], CHEEK_GUN[2]]].map((at) => Object.freeze(world(at))));
 /** Where its engines' lines come from: each mouth, left, middle and right, in the world's units, and the moving part it is on. */
 export const LINES = Object.freeze(ENGINES.map(({ at, rides }) => Object.freeze({ at: Object.freeze(world(at)), rides })));
 

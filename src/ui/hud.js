@@ -61,6 +61,7 @@ import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
 import { isGuarded } from '../sim/stages.js';
+import { onYourTail } from '../sim/ghostfight.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { lunging } from '../sim/lunge.js';
@@ -1959,6 +1960,7 @@ export function createHud(root) {
           arrow.classList.toggle('arrow-danger', dangerous(e));
           arrow.classList.toggle('arrow-warned', e === warned);
           arrow.classList.toggle('arrow-boss', e === sim.boss);
+          arrow.classList.toggle('arrow-tail', onYourTail(e));
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';

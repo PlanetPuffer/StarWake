@@ -52,6 +52,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* The one a squadmate has just warned you of, on your tail: pulsing amber here and on the radar. */
 .hud-svg .arrow-warned { fill: var(--hull); stroke: var(--ink); stroke-width: 1.5; opacity: 1; filter: drop-shadow(0 0 5px var(--hull)); animation: lock-blink 0.4s steps(2, jump-none) infinite; }
 .hud-svg .arrow-boss { fill: var(--danger); stroke: var(--ink); stroke-width: 1.5; opacity: 1; }
+.hud-svg .arrow-tail { animation: lock-blink 0.5s steps(2, jump-none) infinite; } /* a Ghost's, on your tail */
 /* The open warp gate: a cyan diamond with its distance in view, a cyan edge arrow out of it. */
 .hud-svg .arrow-gate { fill: var(--gate); opacity: 1; }
 .hud-svg .gate-mark polygon { fill: none; stroke: var(--gate); stroke-width: 1.5; }
