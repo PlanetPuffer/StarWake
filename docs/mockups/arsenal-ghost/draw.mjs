@@ -12,15 +12,15 @@ import { chromeArgs, findChrome, seededRandomSource } from '../../../scripts/sho
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..', '..', '..');
 export const ADDRESS = 'http://warships.test/';
 
-/** The game's page with the stage in it. */
-export async function page() {
-  const made = await build({ entryPoints: [join(here, 'stage.js')], bundle: true, format: 'esm', write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'error' });
+/** The game's page with the stage at `entry` in it (another mockup's may be given). */
+export async function page(entry = join(here, 'stage.js')) {
+  const made = await build({ entryPoints: [entry], bundle: true, format: 'esm', write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'error' });
   return readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => made.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'));
 }
 
 /** A browser with the game launched for `side` and held: `{ p (the page), close }`. */
-export async function open({ side = 'compact', width = 1280, height = 720, seed = 7, sector = 8, ratio = 1 } = {}) {
-  const html = await page(), browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
+export async function open({ side = 'compact', width = 1280, height = 720, seed = 7, sector = 8, ratio = 1, entry } = {}) {
+  const html = await page(entry), browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: ratio, serviceWorkers: 'block' });
   await context.route('**/*', (route) => {
     const url = route.request().url();

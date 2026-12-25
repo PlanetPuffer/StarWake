@@ -236,6 +236,7 @@ A second run on a busy machine read 7.4 to 9.8 ms for the same scenes: the ship 
 | Sector 4 then | 75% | 17% | 8% |
 | Sector 8 then | 60% | 20% | 20% |
 
+- The Ghost is a big fighter since 2026-12-25 and is counted with the warships: same weight, same odds.
 - Ringfort and Ironmaw sit between: machines, but not ships.
 - The Swarm, when it comes, takes a warship's 3 *(Ruling)*. None is removed.
 - **How it is drawn** *(Ruling)*: one weighted draw where there is one plain draw now, so nothing else a sector draws shifts. Which boss a
