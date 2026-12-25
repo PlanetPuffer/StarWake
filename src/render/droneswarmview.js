@@ -254,7 +254,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
       if (l) {
         nose.copy(NOSE).applyQuaternion(l.flight.quaternion);
         launch ??= launchView(s.boss.side, group);
-        const back = slideOffset(left, l.radius), ahead = slideOffset(LAUNCH.gone - LAUNCH.leaves > 0 ? HYPERSPACE_TIME * smooth((t - LAUNCH.leaves) / (LAUNCH.gone - LAUNCH.leaves)) : 0, l.radius);
+        const back = slideOffset(left, l.radius), ahead = slideOffset(HYPERSPACE_TIME * smooth((t - LAUNCH.leaves) / (LAUNCH.gone - LAUNCH.leaves)), l.radius);
         slide.copy(nose).multiplyScalar(-back);
         const { object } = launch.ship;
         object.quaternion.copy(l.flight.quaternion);
