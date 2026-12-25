@@ -31,6 +31,7 @@ export function createOrdnance(max = 160) {
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
     torpedo: false, // an Arsenal's: shot down beside it, it hurts it
+    ball: false, // a Storm Fort's ball of lightning: a missile in all but its look (render/stormlight.js)
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
@@ -102,6 +103,7 @@ export function createOrdnance(max = 160) {
       s.vel.copy(spec.vel);
       s.ribbon = spec.ribbon ?? false;
       s.torpedo = spec.torpedo ?? false;
+      s.ball = spec.ball ?? false;
       s.damage = spec.damage ?? 0;
       s.blast = spec.blast ?? 0;
       s.fuse = spec.fuse ?? 0;

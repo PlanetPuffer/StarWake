@@ -512,6 +512,13 @@ export const STAGED = {
   arsenalnear: `${BROADSIDE("{ const s = warships.put('arsenal'); for (const n of ['frame-1', 'frame-2', 'hatch-2', 'belt', 'stern', 'turret-3']) s.hurt(n); s.update(9); }")} ${NEAR}`, // it fills the screen, burning
   stormfort: FORT(''), // the Storm Fort, twice as wide, from far enough to see it whole…
   stormforthurt: FORT("for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound && f.kind !== 'break') s.hurt(f.name); s.update(9);"),
+  stormfortfight: `${STAGE(SKIES.blue, 1.0)} { // …and as a run would meet it, with two bolts striking, two on their way, two darts in you and its balls in the air
+    warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, me = [150, 40, -420], look = [0, 0, 0], V = warships.THREE.Vector3; sim.invincible = true; b.ai.wait = Infinity; warships.hold(me, look, 20);
+    const at = sim.player.flight.position, coils = b.parts.filter((p) => p.role === 'stormcoil'), guns = b.parts.filter((p) => p.role === 'speargun');
+    coils.slice(0, 4).forEach((part, i) => b.ai.bolts.push({ part, who: sim.player, t: i < 2 ? -0.02 : -0.2, from: new V(), mark: at.clone().add(new V(30 * i, 10, 60)), to: null, serial: i + 1 }));
+    guns.slice(0, 2).forEach((part) => b.ai.spears.push({ part, who: sim.player, mode: 'in', t: 0, on: 1, beat: 0.5, pos: at.clone(), vel: new V() }));
+    for (let i = 0; i < 4; i++) sim.ordnance.spawn({ kind: 'missile', ball: true, size: 3, pos: at.clone().lerp(b.flight.position, 0.2 + 0.1 * i), vel: new V(0, 0, 78), speed: 78, life: 9, owner: 'enemy', source: b.id });
+    warships.hold(me, look, 5); warships.view({ eye: [161, 48, -446], look, fov: 62 }); }`,
   stormfortnear: `${FORT('')} warships.view({ eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });`, // …and from the lane inside it
 };
 
