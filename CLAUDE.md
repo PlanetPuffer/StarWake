@@ -111,6 +111,11 @@ when the way of working changes (edit it in a PR like any other file).
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+- `node tests/tools/modelcheck.mjs [name ...] [--from <module.js>] [--no-tones] [--pictures <dir>]`: drawing mistakes in a
+  kit model, at rest and through every moving part's travel (lumps joined to nothing, parts that come away or cut into
+  each other, faces inside out, shapes with no area), and how light it reads, for every model in the game or a mockup's
+  (`--from`: a module exporting `MODELS`, see `scripts/studio/check.js`). **Run it on any new or changed model.** A part
+  meant to float or to pass into another is declared by name with why (`allow`).
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
   `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.

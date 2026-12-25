@@ -88,7 +88,7 @@ function blockPlatform(k) {
     k.box([1.5, 0.95, 5.2], [s * 2.75, -0.05, 0], { paint: 'body', both: false, nose: [0.55, 0.6], tail: [0.8, 0.8], cut: 0.2 });
     k.box([0.5, 0.3, 3.6], [s * 3.0, 0.5, -0.1], { paint: 'patch', both: false, cut: 0.08 });
     k.box([1.56, 1.0, 0.34], [s * 2.75, -0.05, -1.3], { paint: 'accent', both: false, cut: 0.05 });
-    k.box([0.1, 0.16, 0.7], [s * 3.52, 0.0, 0.5], { paint: 'lamp', both: false, cut: 0 });
+    k.box([0.1, 0.16, 0.7], [s * 3.35, 0.0, 0.5], { paint: 'lamp', both: false, cut: 0 });
     k.bell([s * 2.75, -0.05, 3.1], 0.42, 0.42, { ring: 'square', both: false });
   }
   PLATFORM_GUNS.forEach((m, i) => twinGun(k, m, i, { square: true }));

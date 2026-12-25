@@ -1,0 +1,69 @@
+// Every model the game draws with the ship kit, as the check reads one (check.js): what draws it, and how the studio
+// stands it to measure how light it reads (`show`, stage.js).
+import { createRng } from '../../src/core/rng.js';
+import { planShip } from '../../src/gen/shipplan.js';
+import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
+import { DRAW } from '../../src/gen/shipkit/ships.js';
+import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
+import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
+import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
+import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
+import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
+import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
+import { hardware, specOf } from '../../src/render/kitbuild.js';
+
+const loadout = (primary, secondaries = []) => ({ primary: { id: primary, level: 5 }, secondaries: secondaries.map((id) => ({ id, level: 5 })) });
+
+/** Your ship `id` as the game builds it with what a plan of it says it carries (kitbuild.js). */
+function yours(id, fitted = null) {
+  const spec = specOf(planShip(createRng(3), id, null, fitted));
+  return {
+    name: id,
+    draw(k) {
+      const made = DRAW[id](k, { turrets: spec.turrets, mounts: spec.mounts });
+      arm(k, made, spec);
+      hardware(k, made, spec, (slot, draw) => draw());
+    },
+    show: { kind: 'ship', role: id, fitted },
+  };
+}
+
+/** A weapon on the Wayfarer, as the game hangs it: the hull itself is clean, so what is found is the weapon's. */
+const weapon = (name, primary, secondaries) => ({ ...yours('wayfarer', loadout(primary, secondaries)), name });
+
+/** How the game builds a raider, or nothing for what is only ever built as a piece of a boss (it is stood as drawn). */
+function raiderShow(role, side, alt) {
+  try { planShip(createRng(2), role); } catch { return undefined; }
+  return { kind: 'raider', role, side, alt };
+}
+
+const DESIGNS = Object.keys(DRAW);
+const FITTED = { ...loadout('rail', ['seeker', 'mines']), shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, { id: 'coolant' }] };
+
+/** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
+const MEANT = {
+  arsenal: ['hatch-1', 'hatch-2', 'reload'].map((part) => ({ kind: 'loose', part, why: 'a missile rising out of its cell as it is launched' })),
+  'buzzsaw hegemony other layout': [{ kind: 'cuts', part: 'moving part 0 (hinge 0, -1, 0)', why: 'its mount draws back into the hull off the saw' }],
+};
+
+const ALL = [
+  ...DESIGNS.map((id) => yours(id)),
+  { ...yours('wayfarer', FITTED), name: 'wayfarer with a shield and modules' },
+  ...Object.keys(PRIMARIES).map((id) => weapon(`gun ${id}`, id, [])),
+  ...Object.keys(SECONDARIES).map((id) => weapon(`secondary ${id}`, 'pulse', [id])),
+  ...Object.entries(STOLEN_MODELS).map(([id, draw]) => ({ name: `stolen ${id}`, draw })),
+  ...[...RAIDER_ROLES, ...Object.keys(BOSS_DRAW)].flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
+    name: `${role} ${side}${alt ? ' other layout' : ''}`,
+    draw: (k) => { drawRaider(k, { role, side, alt }); },
+    show: raiderShow(role, side, alt),
+  })))),
+  ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
+  ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
+  ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
+  { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
+  ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
+];
+
+export const MODELS = ALL.map((model) => (MEANT[model.name] ? { ...model, allow: MEANT[model.name] } : model));
