@@ -2,6 +2,7 @@
 // and guards round them, and (in the sim) the structures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRng } from '../src/core/rng.js';
 import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { Vector3 } from 'three';
 import {
@@ -201,28 +202,23 @@ test('each layout has its shape: a ridge stands high, a canyon low, a spread out
 const plainRole = (role) => STAND_INS[role]?.for ?? role;
 
 test('a stand-in takes the place of its kin and changes nothing else about a site', () => {
-  const counts = { popup: 0, flakbattery: 0 };
-  let sites = 0;
   for (const biome of ['ice', 'rocky', 'desert', 'ocean']) for (let seed = 1; seed <= 12; seed++) {
-    const t = raw(biome, seed), r = createRng(seed), at = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
+    const t = raw(biome, seed), at = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
     assert.deepEqual(at(9), at(9));
-    for (const s of at(8)) {
-      const roles = s.guards.map((g) => g.role);
-      sites++;
-      for (const role of Object.keys(counts)) {
-        const n = roles.filter((x) => x === role).length;
-        assert.ok(n <= 1, `${biome} seed ${seed}: ${n} of ${role} at a site`);
-        counts[role] += n;
-      }
+    for (const s of at(9)) {
+      for (const role of Object.keys(STAND_INS)) assert.ok(s.guards.filter((g) => g.role === role).length <= 1, `${biome} seed ${seed}: two of ${role} at a site`);
       assert.ok(s.targets.every((x) => !STAND_INS[x.role]), 'a stand-in is a required target');
     }
-    const guards = [{ role: 'battery', x: 1, z: 2 }, { role: 'flak', x: 3, z: 4 }, { role: 'flak', x: 5, z: 6 }], were = structuredClone(guards);
-    standIn(guards, 9, biome, r);
-    assert.deepEqual(guards.map((g) => ({ ...g, role: plainRole(g.role) })), were);
     for (const [role, s] of Object.entries(STAND_INS)) for (const site of at(s.from - 1)) assert.ok(!site.guards.some((g) => g.role === role), `a ${role} before sector ${s.from}`);
   }
-  assert.ok(counts.flakbattery / sites > 0.22 && counts.flakbattery / sites < 0.45, `${counts.flakbattery} flak batteries at ${sites} sites`);
-  assert.ok(counts.popup / sites > 0.12 && counts.popup / sites < 0.35, `${counts.popup} pop-up guns at ${sites} sites`); // (a battery may have taken its place)
+  const counts = { popup: 0, flakbattery: 0 }, times = 3000;
+  for (let seed = 1; seed <= times; seed++) {
+    const guards = [{ role: 'battery', x: 1, z: 2 }, { role: 'flak', x: 3, z: 4 }, { role: 'flak', x: 5, z: 6 }], were = structuredClone(guards);
+    standIn(guards, 9, 'ice', createRng(seed));
+    assert.deepEqual(guards.map((g) => ({ ...g, role: plainRole(g.role) })), were);
+    for (const g of guards) if (g.role in counts) counts[g.role]++;
+  }
+  for (const [role, n] of Object.entries(counts)) assert.ok(Math.abs(n / times - STAND_INS[role].odds) < 0.03, `${n} of ${role} in ${times} sites`);
 });
 
 test('no stand-in on living ground', () => {

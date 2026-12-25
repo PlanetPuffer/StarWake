@@ -18,11 +18,11 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStruc
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 57, in seven sections, each once', () => {
+test('the encounters are 60, in seven sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 58);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 58);
+  assert.equal(ENCOUNTER_IDS.length, 60);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 60);
   assert.deepEqual(ids('Creatures'), ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'], "the Bloom's own first: its fighter, then its rider");
   assert.deepEqual(ids('Capital ships'), ['meridian', 'bastion', 'hiveark']);
   assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether']);

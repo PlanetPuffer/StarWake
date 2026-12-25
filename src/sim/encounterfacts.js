@@ -180,10 +180,12 @@ const ENTRIES = {
     tip: 'Put the ground, a rock or a building between you, or cross its line as the beam fires.',
   },
   popup: {
-    name: 'Pop-up gun', description: 'Sunk under armoured lids that turn most of your fire. It rises to shoot one heavy shell, stands a moment, then sinks: hit it while it is up.',
+    name: 'Pop-up gun', description: 'Sunk under armoured lids that turn most of your fire. It rises to shoot one heavy shell, stands a moment, then sinks.',
+    tip: 'Hit it while it is up. Turn when its barrel stops following you.',
   },
   flakbattery: {
     name: 'Flak battery', description: 'Ten barrels that throw a wall of bursts across your path. Rings show where, with a gap to one side of dead ahead.',
+    tip: 'Turn a little into the gap, or go over or under the rings. They do not move once they show.',
   },
   mortar: {
     name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site, and fly after you once you come near.',

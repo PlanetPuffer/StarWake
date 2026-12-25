@@ -62,8 +62,7 @@ test('with nobody in reach, or a cloaked player, it stays down; one who goes as 
   assert.equal(far.watch(12, up(far.from, 300, 700)).filter((e) => e.type === 'flakFire').length, 0);
   assert.equal(far.gun.ai.mode, 'shut');
   const dark = range('popup');
-  dark.sim.player.cloaked = true;
-  assert.equal(dark.watch(12, up(dark.from)).filter((e) => e.type === 'flakFire').length, 0);
+  assert.equal(dark.watch(12, up(dark.from), undefined, () => { dark.sim.player.cloaked = true; }).filter((e) => e.type === 'flakFire').length, 0);
   const gone = range('popup');
   gone.gun.ai.timer = 0;
   gone.watch(0.7, up(gone.from));
