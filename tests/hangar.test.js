@@ -159,6 +159,9 @@ test('a ship behind its milestone shows its price, disabled, and the boss to dow
   const tender = ships(rich).find((c) => c.name === 'Tender');
   assert.deepEqual([tender.blurb, tender.price, tender.label, tender.action, tender.purchase, tender.affordable], ['Down the carrier first.', 1800, 'Buy 1800', null, null, false]);
   assert.equal(ships(rich).find((c) => c.name === 'Mattock').blurb, 'Down the leviathan first.');
+  const nightjar = (defeated) => ships({ ...rich, defeated }).find((c) => c.name === 'Nightjar');
+  assert.equal(nightjar({ dreadnought: 1 }).blurb, 'Down the ghost first.');
+  assert.deepEqual([nightjar({ ghost: 1 }).price, nightjar({ ghost: 1 }).action], [2200, 'buy']);
   const downed = ships({ ...rich, defeated: { carrier: 1 } }).find((c) => c.name === 'Tender');
   assert.deepEqual([downed.blurb, downed.action, downed.affordable], [SHIPS.tendership.blurb, 'buy', true]);
 });

@@ -512,3 +512,22 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 - In a squadron sector its wing alone does not beat it: left to them for four minutes it keeps 85% of its hull, and 74% with you just behind them.
 - **Its end** runs 2.5 s: the veil tries twice to run down it, the engines cough three times, one side hull tears loose at 1.5 s, then a flash and the rest comes apart. A piece of a warship may go before the others now (`from`, in its `breaks`).
   Its blasts are a third to a half of the first draft's, which hid all of that behind a white screen.
+
+**PR 5, the switch** (25 December). Runs draw it from sector 5, at a weight of 3.
+
+- **Sounds**: ten, in `src/audio/ghost.js`; when each is heard is `src/audio/ghostear.js`'s. In the dark there are three and no more: its fade, a low hum from where it is, and a soft cough at each kick. They are never quieter than a set level however far it has
+  gone, so they say which way to turn, not how far it is. The music drops to under half while it hums.
+- **The difficulty model** has its new terms: soft for half of its fight, dark for a fifth of it, when next to nothing lands. Its timing pilots, stock to full at sectors 5 and 12, were soft on it for 47 to 55% and in the dark for 14 to 25%, and did 0 to 4% of
+  their damage there. By that model it lasts 84 to 93 s against a stock ship and 68 to 72 against a full one, in the middle of the bosses.
+- **The Nightjar** waits for it. Whoever has one keeps it.
+- **How soon a player can get the Nightjar**: played out from the game's own draw, cards picked at random, 400 players of 20 runs each, counting a Ghost as beaten when the run got past its sector.
+
+| A player whose runs end in sector | Has met and beaten a Ghost: half of them by | Three in four by | Within five runs |
+|---|---|---|---|
+| 4 to 6 | run 15 | not in 20 | 20% |
+| 5 to 8 | run 4 | run 7 | 63% |
+| 6 to 10 | run 2 | run 4 | 83% |
+| 8 to 14 | run 1 | run 2 | 99% |
+
+  The Dreadnought was beaten by run 2 at the latest by nine in ten of all of them. The Mattock's Leviathan, met from sector 3, takes 5, 4, 3 and 2 runs for the first half. So for whoever often ends about sector 5 the Nightjar is now a long wait: the Ghost's first sector is what to
+  change if that is too long, and that is the owner's call.

@@ -58,7 +58,7 @@ const SLIP = { push: 78, cost: 40, pace: 3.4 }; // a slip out of a line of fire:
 /** Who flies it, for its dodges: what wing.js createFlying makes `ship.flying` of (world.js, as it comes). */
 export const GHOST_PILOT = Object.freeze([{ traits: { nerve: 0.5 }, habit: null }, () => ({ react: 0.7, press: 1, spread: 1, lead: 1 }), SLIP.pace]);
 const HIT_HARD = { share: 0.035, time: 3 }; // one hit of this much of its hull, and it does not slip for so long
-const SOFT = { times: 1.8, pass: 2, over: 2.5, strike: 3.2 }; // soft, heavy fire wears it down so many times as fast: for so long after a pass, after an overshoot, and as it comes out of the dark
+export const SOFT = Object.freeze({ times: 1.8, pass: 2, over: 2.5, strike: 3.2 }); // soft, heavy fire wears it down so many times as fast: for so long after a pass, after an overshoot, and as it comes out of the dark
 /**
  * On their tail: `at` behind them and `up`, held there by `push`, no faster than `speed` and no slower than `floor`. It is
  * over after `most`; or with them slower than `slow` for `slowFor`; when its boost runs out, `work` a second as they turn

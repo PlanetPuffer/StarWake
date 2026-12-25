@@ -29,9 +29,9 @@ function met({ off = 200, seed = 3 } = {}) {
 }
 const still = (sim) => () => controls(sim, { throttle: -1 });
 
-test('no run draws it yet, though the Encounters page has it', () => {
-  assert.equal(BOSS_DRAW.ghost, 0);
-  assert.ok(!bossPool(4).includes('ghost') && bossPool(5).includes('ghost'), 'known from the sector it will join from');
+test('runs draw it from sector 5, as often as a warship, and the Encounters page has it', () => {
+  assert.equal(BOSS_DRAW.ghost, BOSS_DRAW.carrier);
+  assert.ok(!bossPool(4).includes('ghost') && bossPool(5).includes('ghost'));
   assert.ok(ENCOUNTER_IDS.includes('ghost'));
 });
 

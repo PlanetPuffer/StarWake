@@ -29,6 +29,7 @@ import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, followOn, primaryShot, taperAt } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
 import { ITEMS, atLevel, statsFor } from '../src/sim/arsenal.js';
+import { SOFT } from '../src/sim/ghostfight.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
 import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide, SIDE_IDS } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
@@ -1543,11 +1544,14 @@ export function raidCost(s, player, holder, { side = null, fireEvery = CAPITAL_P
   return { ...c, attrition: c.attrition + c.bossTime * felt, turretFire: fire };
 }
 
+/** Of a Ghost's fight, the share it is soft in, and the share it is dark in, when next to nothing lands (its timing pilots, stock to full, at sectors 5 and 12). */
+const GHOST = { soft: 0.5, dark: 0.2 };
+
 /**
  * The boss's soak in sector `s` at hull multiplier 1, averaged over its pool by each boss's weight (BOSS_DRAW) and
  * `looks` looks each: `work`, host and parts, and `pool`, for how long each lasts (see bossSeconds): its `soft` work (its shield and its parts, which never
  * harden, and what a prism's shards have), its `hull` that hardens with the kind's multiplier on it, `mul`, its knee and
- * free share, and the `seals` its hull stops at. A boss with forms (see boss.js BOSS_FORMS) is read in the one it flies at `s`.
+ * free share, the `seals` its hull stops at, and the share of the fight it is `dark` in. A boss with forms (see boss.js BOSS_FORMS) is read in the one it flies at `s`.
  */
 export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
   const pool = bossPool(s).map((role) => {
@@ -1558,7 +1562,8 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
     // An Arsenal's frames each tear a share of its hull off as they blow, some loaded and some not.
     const left = hull * (role === 'arsenal' ? 1 - (FRAMES * (TEAR.full + TEAR.empty)) / 2 : 1);
     const whole = shield / layerMul(kind, 'shield') + left / mul, hard = ((1 - broken) * left) / mul;
-    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
+    const eased = role === 'ghost' ? 1 + (SOFT.times - 1) * GHOST.soft : 1, dark = role === 'ghost' ? GHOST.dark : 0;
+    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - broken, mul, knee: knee * eased, free: free * eased, dark, seals: phases.filter((p) => !p.shatters).length };
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };
 }
@@ -1566,13 +1571,13 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
 /**
  * Seconds boss `b` (one of bossSoak's `pool`) lasts at hull multiplier `tough` under `dps`: its soft work at the whole
  * of it, its hull at what steady fire takes off a hardened one (see staying.js: the free share, and past it `knee` over
- * `knee` and the excess), and its seals. Like the rest of the model it leaves out the armour its guards give and the
+ * `knee` and the excess), and its seals, all of it in what is left of the fight beside its dark. Like the rest of the model it leaves out the armour its guards give and the
  * tears they leave (but an Arsenal's: see bossSoak), and every weapon but the gun.
  */
 export function bossSeconds(b, tough, dps) {
   const fire = dps / (b.hull * tough), past = Math.max(0, fire - b.free); // shares of its full hull a second
   const taken = (Math.min(fire, b.free) + (past * b.knee) / (b.knee + past)) * b.mul;
-  return (b.soft * tough) / dps + b.share / taken + b.seals * SEAL_TIME;
+  return ((b.soft * tough) / dps + b.share / taken + b.seals * SEAL_TIME) / (1 - b.dark);
 }
 
 /**
