@@ -37,18 +37,27 @@ today: the rings are the weapon, and you can see where is safe.
 The owner took the star fort's look, not its fight, and neither of the others. Slinging iron from the ring was refused too.
 The Storm Fort below is that look with a new fight.
 
-## 4. Storm Fort: charge climbs, then lightning finds you
+## 4. Storm Fort: it lays the way, then lightning runs down it
 
-Pictures: `storm-fort.jpg`; the fight in 21 seconds: `storm-fort.mp4`.
+Pictures: `storm-fort-2.jpg`; the fight in 50 seconds: `storm-fort-2.mp4`. The first round, with the inside and the walls
+close to: `storm-fort.jpg`, `storm-fort.mp4`.
 
-The ring is a dynamo: as it turns, charge climbs between the coils.
-**Bolt**: a thin thread from a coil finds where you will be, then holds still half a second; lightning strikes along it and
-jumps to any ship close by. Usually you, about one in four a squadmate. **Walls**: rods go up in the way of whoever hurts it
-most, lightning between them. Fly round, through a gap, or shoot a rod.
-**Bubble**: shots from outside do about half. Fly in through it and they do full; inside, arcs cross the lanes at whoever is
-there, a thread first, and now and then a pulse throws everyone out. Either way wins. Spark horns nip at whoever is near.
-Half hurt, two threads at once, one for a squadmate. A coil shot off fires no more.
-**End**: the bubble bursts, every coil lets go, the ring breaks in three.
+**Lightning in space** needs something to run along, so the fort always lays that first: a wire, or charged gas it sprays
+out, the haze round it. See the way laid and you know where it will strike.
+
+Something reaches you outside every three to four seconds: spears, bolts and balls from the start, walls soon after, the surge
+once it is badly hurt. One in four goes for a squadmate.
+
+- **Spear guns**, at whoever is near or hurting it: a glint, a dart on a wire, a jolt, three seconds of shocks. You keep
+  control. Sidestep, pull until the wire snaps, or shoot the gun.
+- **Bolt**, mostly you: a jet of gas follows you, holds still half a second, and lightning strikes down it. Move off it.
+- **Ball lightning** drifts after anyone. Shoot it, or it bursts in short arcs.
+- **Walls** of rods, before whoever hurts it most: go round, or shoot a rod.
+- **Surge ring**, everyone: the ring spins up and flings glowing gas off its rim, lightning in its front. Go over or under;
+  behind the front it is harmless.
+
+**Coils break** from outside; each dims the bubble. **Inside**, shots do full, not half; arcs cross the lane, a pulse throws
+everyone out. Either way wins. **End**: the bubble bursts, the ring breaks in three.
 
 ### Size and colour
 
@@ -60,12 +69,15 @@ shields' own blue.
 
 ### Doubts
 
-- **Is an instant bolt fair?** Only if the thread stops following you before it strikes. In half a second at cruise, a hard
+- **Two wires at once** would feel like a trap. One dart in a ship at a time, and never a wall while you are speared.
+- **Spears could make far away the best place**, past the wire's 330. The bolt reaches farther, and must stay the answer to that.
+- **The surge must not come with a wall**: up and down have to be open. It needs a sound as the ring spins up.
+- **Is an instant bolt fair?** Only if the gas stops following you before it strikes. In half a second at cruise, a hard
   turn puts you about 11 from where you would have been, two ship widths: enough, just. In a third of a second it is 5: not
-  enough. From behind or with the screen full, the thread is easy to miss; it needs a sound and a mark at the screen's edge.
+  enough. From behind or with the screen full, the jet is easy to miss; it needs a sound and a mark at the screen's edge.
 - **Would a dodging player be pressed?** Not by the bolt alone. Someone who never flies straight is missed by every one,
-  which is today's Ringfort again. The walls have to do the work, by taking away the room to weave, with the second thread at
-  half health. If a played test shows the walls are easily ignored, this fight is too easy.
+  which is today's Ringfort again. The walls have to do the work, by taking away the room to weave, with the balls and the
+  spears. If a played test shows the walls are easily ignored, this fight is too easy.
 - **The bubble may make staying out right.** Half damage from safety beats full damage in danger for a patient player, so the
   bolt and the walls must reach outside as hard as the arcs do inside.
 - **Flicker.** Lightning on the whole screen many times a second is tiring and a risk to some people. The walls must glow

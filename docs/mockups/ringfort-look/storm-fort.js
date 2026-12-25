@@ -12,7 +12,7 @@ const DECK = 3.0;
 
 /** A bastion's coils in its own frame: `at` [up, out, along], `lean` outward, `s` its size. The first is the great one, on the point. */
 const SEATS = [{ at: [DECK, 2.35, 0], lean: 0.3, s: 1.3 }, { at: [DECK, -0.35, 4.1], lean: 0.12, s: 0.92 }, { at: [DECK, -0.35, -4.1], lean: 0.12, s: 0.92 }];
-const HEAD = 4.75; // how far up a coil its head is
+export const HEAD = 4.9; // how far up a coil its head is
 const seat = (R, turn, up, [x, y, z], lean, s) => {
   const a = turn + z / R, out = [-Math.sin(a), 0, -Math.cos(a)], c = Math.cos(lean), l = Math.sin(lean), n = [out[0] * l, up * c, out[2] * l], p = [out[0] * (R + y), x * up, out[2] * (R + y)];
   return { p, n, ahead: [-Math.cos(a), 0, Math.sin(a)], s, head: p.map((v, i) => v + n[i] * HEAD * s) };
@@ -22,21 +22,73 @@ export const COILS = [0, 1, 2].flatMap((third) => [1, -1].flatMap((up) => SEATS.
 export const CROWN = [1, -1].flatMap((up) => [0, 1, 2, 3, 4, 5].map((i) => ({ up, ...seat(0.001, ((i + 0.5) * TAU) / 6, up, [3.0, 2.72, 0], 0.62, 0.5) })));
 export const SPIRE = { p: [0, 7.3, 0.55], n: [0, 1, 0], ahead: [0, 0, -1], s: 0.95, head: [0, 7.3 + HEAD * 0.95, 0.55] };
 
-/** A storm coil on +y: an armoured foot, its copper winding, a stack of pale insulators, and the head the charge sits on. */
-export function coil(k) {
+/** The ring's spear guns, two to a bastion, one on each face of its point: where each swings (`p`), the way off the hull (`n`). */
+const GUN_AT = 3.0;
+export const GUNS = [0, 1, 2].flatMap((third) => [1, -1].map((s) => {
+  const a = (s * GUN_AT) / OUT, out = [-Math.sin(a), 0, -Math.cos(a)], along = [-Math.cos(a), 0, Math.sin(a)], r = OUT + 3.72, mix = (u, v) => out.map((o, i) => o * u + along[i] * v);
+  return { third, p: mix(r, 0).map((v, i) => v + 0.5 * mix(0.86, s * 0.5)[i]), n: mix(0.86, s * 0.5), ahead: mix(0.5, -s * 0.86) };
+}));
+/** A spear gun's place in its stand: the pivot's height, the muzzle's reach, a dart's length. */
+export const SPEAR = { up: 1.25, long: 3.5, dart: 1.0 };
+/** What turns: a turntable and two arms up to the pivot. */
+export function speargunStand(k) {
+  k.rod([0, -0.02, 0], [0, 0.22, 0], 1.05, { seg: 16, paint: 'metal' });
+  for (const s of [1, -1]) { loft(k, [[-0.75, [[s * 0.9 - 0.14, 0.1], [s * 0.9 + 0.14, 0.1], [s * 0.9 + 0.14, 0.7], [s * 0.9 - 0.14, 0.7]]], [-0.35, [[s * 0.9 - 0.14, 0.1], [s * 0.9 + 0.14, 0.1], [s * 0.9 + 0.14, 1.6], [s * 0.9 - 0.14, 1.6]]], [0.35, [[s * 0.9 - 0.14, 0.1], [s * 0.9 + 0.14, 0.1], [s * 0.9 + 0.14, 1.6], [s * 0.9 - 0.14, 1.6]]], [0.8, [[s * 0.9 - 0.14, 0.1], [s * 0.9 + 0.14, 0.1], [s * 0.9 + 0.14, 0.6], [s * 0.9 - 0.14, 0.6]]]], { paint: () => 'body' }); k.rod([s * 0.95, SPEAR.up, 0], [s * 1.2, SPEAR.up, 0], 0.3, { seg: 10, paint: 'dark' }); }
+}
+/** The drum, on its own pivot, so it can be seen to turn: a copper core between two flanges, their rims notched. */
+export function spearDrum(k) {
+  k.rod([-0.62, 0, 0], [0.62, 0, 0], 0.4, { seg: 14, paint: 'accent' });
+  for (const s of [1, -1]) {
+    k.rod([s * 0.64, 0, 0], [s * 0.74, 0, 0], 0.82, { seg: 14, paint: 'patch' });
+    for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6; k.rod([s * 0.75, Math.sin(a) * 0.58, Math.cos(a) * 0.58], [s * 0.8, Math.sin(a) * 0.58, Math.cos(a) * 0.58], 0.12, { seg: 6, paint: i % 3 ? 'dark' : 'accent' }); k.rod([s * 0.65, Math.sin(a) * 0.86, Math.cos(a) * 0.86], [s * 0.73, Math.sin(a) * 0.86, Math.cos(a) * 0.86], 0.12, { seg: 6, paint: 'body' }); }
+  }
+}
+/** The wire wound on it, less of it as it pays out. */
+export function spearWire(k) { for (let i = 0; i < 9; i++) k.rod([-0.58 + i * 0.13, 0, 0], [-0.5 + i * 0.13, 0, 0], 0.72, { seg: 18, paint: 'metal' }); }
+/** What lifts, its pivot at the middle and its muzzle toward -z: two long open rails, the drum between them at the breech, with a ring at the end that holds the dart. */
+export function speargun(k) {
+  for (const s of [1, -1]) { // the rails, deep at the breech and drawn down to the muzzle
+    const R = (h, x) => [[x * s - 0.09, -h], [x * s + 0.09, -h], [x * s + 0.09, h], [x * s - 0.09, h]];
+    loft(k, [[-3.5, R(0.12, 0.34)], [-2.9, R(0.2, 0.34)], [-1.3, R(0.36, 0.42)], [-0.6, R(0.36, 0.44)]], { paint: () => 'body' });
+    for (const z of [-2.5, -1.9, -1.3]) k.box([0.06, 0.3, 0.34], [s * (0.44 + (z + 1.3) * 0.06), 0, z], { paint: 'dark', both: false, cut: 0.02 });
+    k.rod([s * 0.26, -0.58, -0.5], [s * 0.26, -0.42, -2.5], 0.13, { seg: 8, paint: 'metal' }); // its two springs
+    k.rod([s * 0.26, -0.6, -0.4], [s * 0.26, -0.52, -1.5], 0.19, { seg: 8, paint: 'dark' });
+  }
+  for (const z of [-1.0, -2.2]) { k.box([0.95 + z * 0.06, 0.14, 0.2], [0, -0.36 - z * 0.06, z], { paint: 'patch', both: false, cut: 0.03 }); }
+  k.drum([0, 0], [[-3.62, 0.27, 0.27, 'patch'], [-3.62, 0.39, 0.39, 'patch'], [-3.24, 0.45, 0.45, 'patch'], [-3.24, 0.27, 0.27, 'soot'], [-3.62, 0.27, 0.27, 'soot']], { seg: 12, both: false });
+}
+/** A dart, its point toward -z, its middle at 0: a shaft, a head with four barbs swept back, a glazed collar where the wire is made fast. */
+export function dart(k) {
+  k.rod([0, 0, 0.45], [0, 0, -0.42], 0.06, { seg: 8, paint: 'metal' });
+  k.rod([0, 0, -0.4], [0, 0, -0.86], 0.14, { r1: 0.008, seg: 6, paint: 'patch' });
+  for (let i = 0; i < 4; i++) { const a = (i * TAU) / 4 + 0.785, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.07, y * 0.07, -0.56], [x * 0.2, y * 0.2, -0.14], 0.045, { r1: 0.012, seg: 5, paint: 'metal' }); }
+  for (const z of [0.2, 0.28, 0.36]) k.rod([0, 0, z], [0, 0, z + 0.04], 0.1, { seg: 10, paint: 'flesh' });
+  k.rod([0, 0, 0.45], [0, 0, 0.52], 0.07, { seg: 8, paint: 'vein' });
+}
+
+/** A storm coil on +y, in two pieces. The foot, which stays: a bolted plinth, buttressed, its copper winding, and the stump of the insulators. */
+export function coilFoot(k) {
   upright(k, () => {
-    k.drum([0, 0], [[-0.6, 1.25, 1.25, 'patch'], [0.35, 1.25, 1.25, 'body'], [0.6, 1.02, 1.02, 'dark'], [0.6, 0.5, 0.5, 'dark']], { ring: 'square', both: false });
-    for (let i = 0; i < 4; i++) { const a = (i + 0.5) * (TAU / 4), x = Math.cos(a), y = Math.sin(a); k.rod([x * 1.02, y * 1.02, 0.3], [x * 0.72, y * 0.72, 1.98], 0.13, { seg: 6, paint: 'patch' }); }
+    k.drum([0, 0], [[-0.6, 1.62, 1.62, 'patch'], [0.12, 1.62, 1.62, 'body'], [0.34, 1.4, 1.4, 'dark'], [0.34, 1.12, 1.12, 'patch'], [0.95, 1.0, 1.0, 'dark'], [0.95, 0.5, 0.5, 'dark']], { ring: 'square', both: false });
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) * (TAU / 8), x = Math.cos(a), y = Math.sin(a); k.rod([x * 1.42, y * 1.42, 0.1], [x * 1.42, y * 1.42, 0.5], 0.11, { seg: 6, paint: 'metal' }); }
+    for (let i = 0; i < 4; i++) { const a = i * (TAU / 4), c = Math.cos(a), t = Math.sin(a), at = (r, w, z) => [z, [[c * r - t * w, t * r + c * w], [c * 0.6 - t * w, t * 0.6 + c * w], [c * 0.6 + t * w, t * 0.6 - c * w], [c * r + t * w, t * r - c * w]]]; loft(k, [at(1.5, 0.17, 0.2), at(1.36, 0.17, 0.95), at(1.04, 0.15, 2.3)], { paint: () => 'body' }); }
     const turns = [];
-    for (let i = 0; i < 6; i++) { const z = 0.6 + i * 0.2; turns.push([z, 0.62, 0.62, 'accent'], [z + 0.05, 0.75, 0.75, 'accent'], [z + 0.14, 0.75, 0.75, 'accent'], [z + 0.19, 0.62, 0.62, 'accent']); }
+    for (let i = 0; i < 6; i++) { const z = 0.95 + i * 0.19; turns.push([z, 0.7, 0.7, 'accent'], [z + 0.05, 0.84, 0.84, 'accent'], [z + 0.13, 0.84, 0.84, 'accent'], [z + 0.18, 0.7, 0.7, 'accent']); }
     k.drum([0, 0], turns, { seg: 18, both: false });
-    k.drum([0, 0], [[1.8, 0.5, 0.5, 'dark'], [1.8, 0.88, 0.88, 'dark'], [2.02, 0.88, 0.88, 'dark'], [2.06, 0.4, 0.4, 'dark']], { seg: 18, both: false });
+    k.drum([0, 0], [[2.08, 0.5, 0.5, 'dark'], [2.08, 1.1, 1.1, 'patch'], [2.34, 1.1, 1.1, 'dark'], [2.4, 0.3, 0.3, 'soot']], { seg: 8, both: false });
+    for (let i = 0; i < 5; i++) { const a = i * 1.3, r = 0.2 + 0.13 * (i % 2); k.rod([Math.cos(a) * r, Math.sin(a) * r, 2.3], [Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5, 2.55 + 0.3 * hash(i, 3)], 0.12, { r1: 0.03, seg: 5, paint: i % 2 ? 'metal' : 'soot' }); }
+  });
+}
+/** The stack, which breaks off: glazed insulators, drawn in as they rise, and the caged head the charge sits in. */
+export function coilStack(k) {
+  upright(k, () => {
+    k.rod([0, 0, 2.2], [0, 0, 2.5], 0.34, { seg: 10, paint: 'soot' });
     const sheds = [];
-    for (let i = 0; i < 12; i++) { const z = 2.04 + i * 0.185, r = (i % 2 ? 0.44 : 0.56) * (1 - i * 0.022); sheds.push([z, 0.25, 0.25, 'flesh'], [z + 0.06, r, r, 'flesh'], [z + 0.09, r, r, 'flesh'], [z + 0.15, 0.27, 0.27, 'flesh']); }
+    for (let i = 0; i < 7; i++) { const z = 2.42 + i * 0.27, r = 0.72 - i * 0.05; sheds.push([z, 0.34 - i * 0.02, 0.34 - i * 0.02, 'flesh'], [z + 0.05, r, r, 'flesh'], [z + 0.1, r, r, 'flesh'], [z + 0.2, 0.36 - i * 0.02, 0.36 - i * 0.02, 'flesh']); }
     k.drum([0, 0], sheds, { seg: 18, both: false });
-    const ring = Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + (i / 8) * TAU, r = 0.52 + 0.15 * Math.cos(a); return [HEAD - 0.12 + 0.15 * Math.sin(a), r, r, 'metal']; });
-    k.drum([0, 0], ring, { seg: 22, both: false });
-    k.drum([0, 0], [[HEAD - 0.5, 0.3, 0.3, 'metal'], [HEAD - 0.3, 0.36, 0.36, 'vein'], [HEAD, 0.38, 0.38, 'vein'], [HEAD + 0.17, 0.26, 0.26, 'vein'], [HEAD + 0.24, 0.02, 0.02, 'vein']], { seg: 16, both: false });
+    k.drum([0, 0], [[4.2, 0.3, 0.3, 'dark'], [4.2, 0.78, 0.78, 'patch'], [4.42, 0.92, 0.92, 'body'], [4.62, 0.92, 0.92, 'dark'], [4.7, 0.74, 0.74, 'soot'], [4.6, 0.3, 0.3, 'soot']], { seg: 8, both: false });
+    for (let i = 0; i < 4; i++) { const a = (i + 0.5) * (TAU / 4), x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.8, y * 0.8, 4.5], [x * 0.84, y * 0.84, 5.05], 0.13, { r1: 0.1, seg: 6, paint: 'metal' }); k.rod([x * 0.84, y * 0.84, 5.05], [x * 0.34, y * 0.34, 5.5], 0.1, { r1: 0.05, seg: 6, paint: 'metal' }); }
+    k.drum([0, 0], [[4.55, 0.02, 0.02, 'vein'], [4.62, 0.34, 0.34, 'vein'], [4.88, 0.46, 0.46, 'vein'], [5.12, 0.34, 0.34, 'vein'], [5.22, 0.02, 0.02, 'vein']], { seg: 14, both: false });
   });
 }
 
@@ -65,18 +117,15 @@ export function third(k) {
     }
     for (const j of [1, 5]) { plating(k, B, j, [-6.4, 6.4], { across: 3, long: 1.6, salt: j * 3, rise: 0.06, paint: 'patch', other: 'dark' }); clutter(k, B, j, [-6.2, 6.2], [0.04, 0.96], 26, j, 0.9); }
     for (const j of [2, 4]) plating(k, B, j, [-6.4, 6.4], { across: 1, long: 1.4, salt: j, rise: 0.06, paint: 'patch' });
-    for (const s of [1, -1]) { // its rim: a deep slot the charge shows in, armour over and under it, three short spark horns
+    for (const s of [1, -1]) { // its rim: a deep slot the charge shows in, armour over and under it, and the plinth of a spear gun
       const z = (a, c) => (s > 0 ? [a, c] : [-c, -a]);
       panel(k, B, 7, z(0.7, 6.3), [0.06, 0.36], { rise: 0.24, paint: 'body' });
       panel(k, B, 7, z(0.7, 6.3), [0.64, 0.94], { rise: 0.24, paint: 'body' });
       panel(k, B, 7, z(0.8, 6.2), [0.43, 0.57], { rise: 0.06, paint: 'vein' });
       for (let a = 0.8; a < 6.2; a += 0.62) panel(k, B, 7, z(a, a + 0.24), [0.37, 0.63], { rise: 0.2, paint: 'dark' });
-      for (const a of [1.9, 3.5, 5.1]) {
-        const p = B.at(7, 0.5, s * a, 0), n = [0, 0.86, s * 0.5], on = (d) => [0, p[1] + d * n[1], s * a + d * n[2]];
-        k.rod(on(0), on(0.55), 0.42, { r1: 0.34, seg: 10, paint: 'patch' });
-        for (const d of [0.6, 0.78, 0.96]) k.rod(on(d), on(d + 0.1), 0.3, { r1: 0.26, seg: 10, paint: 'flesh' });
-        k.rod(on(0.5), on(1.3), 0.15, { r1: 0.1, seg: 8, paint: 'metal' });
-      }
+      const p = B.at(7, 0.5, s * GUN_AT, 0), n = [0, 0.86, s * 0.5], on = (d) => [0, p[1] + d * n[1], s * GUN_AT + d * n[2]];
+      k.rod(on(-0.4), on(0.4), 1.5, { r1: 1.3, seg: 12, paint: 'patch' });
+      k.rod(on(0.4), on(0.55), 1.12, { seg: 16, paint: 'dark' });
     }
     for (const up of [1, -1]) for (const s of [1, -1]) { // its deck: a bank of cans either side, cabled to the coils
       const z = s > 0 ? 1.55 : -1.55 - 0.52 * 3;
@@ -124,16 +173,28 @@ export function third(k) {
   k.box([2.0, 1.9, 0.7], [0, 0, b - 0.2], { paint: 'patch', both: false, cut: 0.15 });
 }
 
-/** A rod it plants in space: a tall mast, an insulated head at each end, a weighted middle with the motor that brought it. */
+/** A rod it plants in space: an open lattice drawn to a point at each end, horned at six heights for the lightning to leap from, its motors and their fins about the middle. */
 export function rod(k) {
   upright(k, () => {
-    k.drum([0, 0], [[-1.5, 0.18, 0.18, 'dark'], [-0.95, 0.62, 0.62, 'body'], [0.95, 0.62, 0.62, 'dark'], [1.5, 0.18, 0.18, 'dark']], { ring: 'square', both: false });
+    const leg = (i, z) => { const a = ((i % 3) * TAU) / 3, r = 0.16 + 0.42 * (1 - Math.abs(z) / 4.7) ** 1.2; return [Math.cos(a) * r, Math.sin(a) * r, z]; };
     for (const s of [1, -1]) {
-      k.rod([0, 0, s * 0.4], [0, 0, s * 4.6], 0.2, { r1: 0.12, seg: 8, paint: 'metal' });
-      for (const z of [1.7, 3.1, 4.5]) for (const d of [0, 0.16, 0.32]) k.rod([0, 0, s * (z + d)], [0, 0, s * (z + d + 0.09)], 0.42 - d * 0.3, { seg: 12, paint: 'flesh' });
-      k.rod([0, 0, s * 4.95], [0, 0, s * 5.2], 0.24, { seg: 10, paint: 'vein' });
+      const rungs = [0.5, 1.2, 1.9, 2.6, 3.3, 4.0, 4.7];
+      for (let n = 0; n < rungs.length - 1; n++) for (let i = 0; i < 3; i++) {
+        k.rod(leg(i, s * rungs[n]), leg(i, s * rungs[n + 1]), 0.075, { seg: 5, paint: 'patch' });
+        k.rod(leg(i, s * rungs[n]), leg(i + 1, s * rungs[n + 1]), 0.04, { seg: 4, paint: 'metal' });
+      }
+      for (const z of [1.7, 3.1]) { k.rod([0, 0, s * (z - 0.09)], [0, 0, s * (z + 0.09)], 0.5 - z * 0.06, { seg: 8, paint: 'flesh' }); for (const x of [1, -1]) { k.rod([x * 0.2, 0, s * z], [x * 0.85, 0, s * (z + 0.1)], 0.09, { r1: 0.05, seg: 6, paint: 'accent' }); k.rod([x * 0.82, 0, s * (z + 0.1)], [x * 0.96, 0, s * (z + 0.12)], 0.09, { seg: 6, paint: 'vein' }); } }
+      k.rod([0, 0, s * 4.5], [0, 0, s * 4.72], 0.32, { seg: 8, paint: 'body' });
+      for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3 + 0.5, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.24, y * 0.24, s * 4.66], [x * 0.36, y * 0.36, s * 5.05], 0.06, { seg: 5, paint: 'metal' }); k.rod([x * 0.36, y * 0.36, s * 5.05], [x * 0.12, y * 0.12, s * 5.4], 0.05, { r1: 0.02, seg: 5, paint: 'metal' }); }
+      k.rod([0, 0, s * 4.72], [0, 0, s * 5.12], 0.13, { r1: 0.07, seg: 8, paint: 'vein' });
     }
-    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; k.rod([Math.cos(a) * 0.5, Math.sin(a) * 0.5, -1.25], [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 1.25], 0.24, { seg: 8, paint: i ? 'patch' : 'accent' }); }
+    k.drum([0, 0], [[-0.85, 0.3, 0.3, 'dark'], [-0.6, 0.52, 0.52, 'body'], [0.6, 0.52, 0.52, 'dark'], [0.85, 0.3, 0.3, 'dark']], { seg: 6, both: false });
+    for (let i = 0; i < 3; i++) { // a motor on a swept fin, three ways
+      const a = (i * TAU) / 3 + 0.52, c = Math.cos(a), t = Math.sin(a), at = (r, w) => [[c * r - t * w, t * r + c * w], [c * 0.4 - t * w, t * 0.4 + c * w], [c * 0.4 + t * w, t * 0.4 - c * w], [c * r + t * w, t * r - c * w]];
+      loft(k, [[-0.75, at(0.95, 0.06)], [-0.1, at(1.0, 0.07)], [0.65, at(0.5, 0.07)]], { paint: () => 'patch' });
+      k.rod([c * 1.0, t * 1.0, -0.95], [c * 1.0, t * 1.0, 0.05], 0.17, { r1: 0.12, seg: 8, paint: 'body' });
+      k.rod([c * 1.0, t * 1.0, -1.08], [c * 1.0, t * 1.0, -0.94], 0.2, { seg: 8, paint: 'soot' });
+    }
   });
 }
 
