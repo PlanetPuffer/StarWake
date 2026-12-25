@@ -51,8 +51,8 @@ shot's line its edge is; your ship's own radius (about 3) comes on top.
 
 | Piece | What it is | Who uses it |
 |---|---|---|
-| **Line shot** (`src/sim/lineshot.js`, new) | A thin violet line from a muzzle that **follows** you (`follow` s), **holds** still (`hold` s), then a straight shot down it: half-width `w`, instant or burning `burn` s, at most one hit. Rocks, hulks, props, bodies and ground stop it; orbs, parts and the Guard do not. Frozen in the world from the hold on; no shove. Reach 1,200 (Maelstrom 1,500, jets 450). The hit is `fireRail`'s; the aim is where you will be at the shot, along your turn (`curveAhead`) | Maelstrom beams (`follow` 0), Prism lances and boosted shot, Ovarch jets; the Ghost's spine gun fits it, whichever is built first |
-| **Arrangements** (`src/sim/volleys.js`, new) | Data: a list of shots `[across, up, delay]` in units of a `gap`, round an aim point; `across` is along your path. Optionally turned a random way, never the last way. Pure | Ovarch globs, the Maelstrom's aimed beams (its wild ones are drawn at random); the Ghost's shell wall with one gap |
+| **Line shot** (`src/sim/lineshot.js`, new) | A thin violet line from a muzzle that **follows** you (`follow` s), **holds** still (`hold` s), then a straight shot down it: half-width `w`, instant or burning `burn` s, at most one hit. Rocks, hulks, props, bodies and ground stop it; orbs, parts and the Guard do not. Frozen in the world from the hold on; no shove. Reach 1,200 (Maelstrom 1,500, jets 450). The hit is `fireRail`'s; the aim is where you will be at the shot, along your turn (`curveAhead`) | Maelstrom beams (`follow` 0), Prism lances and boosted shot, Ovarch jets |
+| **Arrangements** (`src/sim/volleys.js`, new) | Data: a list of shots `[across, up, delay]` in units of a `gap`, round an aim point; `across` is along your path. Optionally turned a random way, never the last way. Pure | Ovarch globs, the Maelstrom's aimed beams (its wild ones are drawn at random); the Ghost's twelve shells with one gap |
 | **Held things** (`debris.js`, kept) | Held round a host, shootable, flung after a tell, refilled | Maelstrom orbs |
 | **Ships that split** (`shatter.js`, kept) | Break apart, pooled hull on one bar, fly back together | Prism |
 
@@ -497,7 +497,7 @@ After the Arsenal and the Carrier. Keep `world.js` edits small; rules live in th
 
 | PR | What | Edits `world.js` |
 |---|---|---|
-| 1 | Line shot and arrangements (skip what the Ghost built) | **yes**, a few lines |
+| 1 | Line shot and arrangements | **yes**, a few lines |
 | 2 | Ovarch arrangements, rings, jets; sweep removed | **yes** |
 | 3 | Ovarch's new hull | no |
 | 4 | Ironmaw's new hull, bow still (the saws drawn until PR 5) | no |
