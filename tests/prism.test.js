@@ -1,13 +1,15 @@
-// The Prism (docs/superpowers/specs/2026-11-27-prism-boss-design.md): a faceted crystal boss with mirror plates on its
-// front facets, hanging off you, its face turned to you, and a lance it splits into a fan of beams.
+// The Prism (docs/superpowers/specs/2026-11-27-prism-boss-design.md; its hulls 2026-12-24-four-bosses-design.md, §5): three
+// warships locked round one great lance, hanging off you, its bow turned to you, a mirror either side of it, and a lance
+// it splits into a fan of beams. What of its hulls is drawn where: prismhull.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
+import { MIRROR_R, PRISM_REACH } from '../src/gen/warships/prism.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { POINTS } from '../src/sim/world.js';
-import { BEAMS, BOSS_PHASES, emitterOf, hullGap, hullOf, hullPoint } from '../src/sim/boss.js';
+import { BEAMS, BOSS_PHASES, emitterOf, hullGap, hullPoint } from '../src/sim/boss.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { HYPERSPACE_TIME } from '../src/sim/hyperspace.js';
 import { bossPool } from '../src/sim/run.js';
@@ -21,60 +23,31 @@ const DEG = Math.PI / 180;
 const Y = new Vector3(0, 1, 0);
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const nose = (ship) => new Vector3(0, 0, -1).applyQuaternion(ship.flight.quaternion);
-/** The facet normals of its front: -Z, and 60° to either side of it about its upright axis. */
-const FRONT = [0, 60, -60].map((a) => new Vector3(0, 0, -1).applyAxisAngle(Y, a * DEG));
-
 // ---------- the plan ----------
 
-test('a prism plan: radius 74–82, two designs, an emitter on its front facet, three mirror mounts on its front facets', () => {
-  const designs = new Set();
-  for (let seed = 0; seed < 30; seed++) {
+test('a prism plan: one ship of one size, its lance out ahead of it, a mirror on each side of its bow and nothing else mounted', () => {
+  for (let seed = 0; seed < 5; seed++) {
     const p = planShip(createRng(seed), 'prism');
-    designs.add(p.design);
-    assert.ok(p.radius >= 74 && p.radius <= 82, `radius ${p.radius}`);
-    const mirrors = p.mounts.filter((m) => m.kind === 'reflector');
-    assert.equal(mirrors.length, 3);
-    assert.equal(p.mounts.length, 3, 'nothing else mounted');
-    for (const n of FRONT) assert.ok(mirrors.some((m) => new Vector3(...m.normal).distanceTo(n) < 1e-9), `a mirror facing ${n.toArray().map((v) => v.toFixed(2))}`);
+    assert.deepEqual([p.design, p.radius], ['prism', PRISM_REACH]);
+    assert.deepEqual(p.mounts.map((m) => m.kind), ['reflector', 'reflector']);
+    const [right, left] = p.mounts.map((m) => m.normal);
+    assert.ok(right[0] > 0.3 && right[2] < -0.3 && Math.abs(right[1]) < 1e-9, `facing ahead and out: ${right}`);
+    assert.deepEqual(left, [-right[0], right[1], right[2]], 'and the other as it');
     const [x, y, z] = p.emitter;
-    assert.ok(Math.abs(x) < 1e-9 && Math.abs(y) < 1e-9 && z < 0, 'on its front, on its upright axis');
+    assert.ok(x === 0 && y === 0 && z < -0.99 * p.radius, 'its lance at its very bow');
   }
-  assert.deepEqual([...designs].sort(), ['crowned', 'spurred']);
 });
 
-test('its column is boxed as three boxes turned 0° and 60° either way, whose union is its hexagon', () => {
-  const p = planShip(createRng(3), 'prism');
-  const column = p.boxes.filter((b) => b[1] === 0);
-  assert.deepEqual(column.map((b) => Math.round((b[6] ?? 0) / DEG)).sort((a, b) => a - b), [-60, 0, 60]);
-  const ship = { flight: { position: new Vector3(), quaternion: new Quaternion() }, hull: hullOf(p) };
-  const apothem = Math.max(...p.mounts.map((m) => Math.hypot(...m.pos))), half = column[0][4];
-  const rng = createRng(9);
-  for (let i = 0; i < 400; i++) { // points inside the hexagonal column
-    const a = rng.range(0, 2 * Math.PI), dir = new Vector3(Math.sin(a), 0, Math.cos(a));
-    const edge = apothem / Math.max(...[0, 60, 120].map((k) => Math.abs(dir.dot(new Vector3(Math.sin(k * DEG), 0, Math.cos(k * DEG))))));
-    const pt = dir.multiplyScalar(rng.range(0, 0.98) * edge).setY(rng.range(-0.98, 0.98) * half);
-    assert.ok(hullGap(ship, pt) <= 1e-6, `inside at ${pt.toArray().map(Math.round)}`);
-  }
-  for (const n of FRONT) assert.ok(hullGap(ship, n.clone().multiplyScalar(apothem * 1.05)) > 0, 'just off a facet is outside');
-});
-
-test("its parts: three mirror plates, one design, each face out along its facet and standing up the column, covering most of it", () => {
-  const host = planShip(createRng(4), 'prism');
-  const parts = bossParts(host, 4);
-  assert.deepEqual(parts.map((x) => x.role), ['reflector', 'reflector', 'reflector']);
-  assert.equal(new Set(parts.map((x) => x.plan.design)).size, 1);
-  const column = host.boxes.find((b) => b[1] === 0 && !b[6]);
-  const side = 2 * column[3], height = 2 * column[4]; // a facet's width and the column's height
-  for (const x of parts) {
-    const w = (2 * x.plan.radius) / Math.hypot(1, 2), h = 2 * w; // a plate is a pane twice as tall as wide, its radius its half-diagonal
-    assert.ok(Math.abs(w / side - 0.85) < 0.02, `covers ${(w / side).toFixed(2)} of its facet's width`);
-    assert.ok(Math.abs(h / height - 0.7) < 0.02, `and ${(h / height).toFixed(2)} of its height`);
+test('its parts: two mirrors, the same in either look', () => {
+  for (const look of [4, 5]) {
+    const parts = bossParts(planShip(createRng(look), 'prism'), look);
+    assert.deepEqual(parts.map((x) => [x.role, x.plan.radius]), [['reflector', MIRROR_R], ['reflector', MIRROR_R]]);
   }
 });
 
 // ---------- the fight ----------
 
-/** A quiet arena with a prism `at` ahead of the player, its face to them, its lance resting; the player mortal and deep-hulled. */
+/** A quiet arena with a prism `at` ahead of the player, its bow to them, its lance resting; the player mortal and deep-hulled. */
 function prismArena({ seed = 5, at = new Vector3(0, 0, -420) } = {}) {
   const sim = arena({}, {}, seed);
   const face = new Quaternion().setFromAxisAngle(Y, Math.PI);
@@ -121,48 +94,49 @@ function shot(sim, boss, hold, from, to) {
 
 const backs = (sim) => { let n = 0; sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') n++; }); return n; };
 
-test('a prism arrives by hyperspace, its plates on its clock; it reads PRISM, unarmoured, with no shield', () => {
+test('a prism arrives by hyperspace, its mirrors on its clock; it reads PRISM, unarmoured, with no shield', () => {
   const sim = arena();
   const boss = sim.spawnBoss(new Vector3(0, 0, -600), 'prism');
   assert.equal(boss.arrival, HYPERSPACE_TIME);
-  assert.ok(boss.parts.length === 3 && boss.parts.every((p) => p.arrival === HYPERSPACE_TIME));
+  assert.ok(boss.parts.length === 2 && boss.parts.every((p) => p.arrival === HYPERSPACE_TIME));
   assert.equal(bossBar(sim).name, 'PRISM');
   assert.equal(bossBar(sim).armored, false);
   assert.deepEqual(bossBar(sim).marks, [0.6, 0.3]);
   assert.equal(bossBar(sim).shield, 0);
-  assert.deepEqual([ROLE_STATS.prism.class, ROLE_STATS.prism.hull, ROLE_STATS.prism.shield, POINTS.prism], ['structure', 1700, 0, 4000]);
+  assert.deepEqual([ROLE_STATS.prism.class, ROLE_STATS.prism.hull, ROLE_STATS.prism.shield, POINTS.prism], ['structure', 2700, 0, 4000]);
 });
 
-test('its plates stand out of its body on its front facets, facing out, standing up the column', () => {
+test('its mirrors stand out of its body, facing out ahead of it', () => {
   const { boss, plates } = prismArena();
-  const up = Y.clone().applyQuaternion(boss.flight.quaternion);
+  const ahead = nose(boss);
   for (const p of plates) {
-    assert.ok(hullGap(boss, p.flight.position.clone().addScaledVector(p.mount.up, 1)) > 0, 'its face is out of the body');
-    assert.ok(new Vector3(0, 0, 1).applyQuaternion(p.flight.quaternion).distanceTo(up) < 1e-6, 'its height runs up the column');
-    assert.ok(Math.abs(p.mount.up.dot(up)) < 1e-9, 'its face is level');
+    assert.ok(hullGap(boss, p.flight.position.clone().addScaledVector(p.mount.up, 5)) > 0, 'its face is out of the body');
+    assert.ok(p.mount.up.dot(ahead) > 0.3, 'facing ahead');
   }
 });
 
-test('a bolt at its face comes back off the mirror; the body is not hurt', () => {
-  const { sim, boss, hold, plates } = prismArena();
-  const hull = boss.dmg.hull, mirror = plates.map((p) => p.dmg.hull);
-  const ev = shot(sim, boss, hold, new Vector3(0, 0, -300), new Vector3(0, 0, 0));
-  assert.equal(boss.dmg.hull, hull);
-  assert.ok(plates.some((p, i) => p.dmg.hull < mirror[i]), 'a plate took its share');
-  assert.equal(backs(sim) + ofType(ev, 'playerHit').length, 1, 'the bolt came back');
+test('a bolt at a mirror comes back off it; the body is not hurt', () => {
+  for (const s of [1, -1]) {
+    const { sim, boss, hold, plates } = prismArena();
+    const hull = boss.dmg.hull, mirror = plates.map((p) => p.dmg.hull);
+    const ev = shot(sim, boss, hold, new Vector3(s * 260, 0, -260), new Vector3(s * 20, 0, -20));
+    assert.equal(boss.dmg.hull, hull);
+    assert.deepEqual(plates.map((p, i) => p.dmg.hull < mirror[i]), [s > 0, s < 0], 'that mirror took its share');
+    assert.equal(backs(sim) + ofType(ev, 'playerHit').length, 1, 'the bolt came back');
+  }
 });
 
-test('bolts at the edge between two plates, at its points, and at its back land on the body', () => {
+test('from any side there is a way in: bolts at its lance, its back, its keel, its flank and its stern land on the body', () => {
   for (const [what, from, to] of [
-    ['an edge', new Vector3(Math.sin(30 * DEG), 0, -Math.cos(30 * DEG)).multiplyScalar(300), new Vector3()],
-    ['its top point', null, null],
-    ['its back', new Vector3(0, 0, 300), new Vector3()],
+    ['its lance from dead ahead', new Vector3(0, 0, -500), new Vector3()],
+    ['its back', new Vector3(0, 300, -20), new Vector3(0, 0, -20)],
+    ['its keel', new Vector3(0, -300, -20), new Vector3(0, 0, -20)],
+    ['its flank', new Vector3(300, 0, 20), new Vector3(0, 0, 20)],
+    ['its stern', new Vector3(0, 10, 400), new Vector3(0, 10, 0)],
   ]) {
     const { sim, boss, hold, plates } = prismArena();
-    const tip = 0.8 * boss.radius;
-    const a = from ?? new Vector3(0, tip, -300), b = to ?? new Vector3(0, tip, 0);
     const hull = boss.dmg.hull, mirror = plates.map((p) => p.dmg.hull);
-    shot(sim, boss, hold, a, b);
+    shot(sim, boss, hold, from, to);
     const took = hull - boss.dmg.hull;
     assert.ok(took > 9.5 && took <= 10, `${what}: the body took the bolt (${took.toFixed(2)}: it hardens from the first)`);
     assert.deepEqual(plates.map((p) => p.dmg.hull), mirror, `${what}: no mirror touched`);
@@ -171,9 +145,9 @@ test('bolts at the edge between two plates, at its points, and at its back land 
 });
 
 test('the lance: its numbers, and its phases fanning 3, 3 and 5 beams over 200°, 240° and 300°', () => {
-  assert.deepEqual(BEAMS.prism, { charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: 4 * DEG });
+  assert.deepEqual(BEAMS.prism, { charge: 2, sweep: 4, track: 58, range: 1200, damage: 26, width: 8, fan: 4 * DEG });
   assert.deepEqual(BOSS_PHASES.prism.map(({ at, split, arc, passes, cooldown, range }) => [at, split, Math.round(arc / DEG), passes, cooldown, range]),
-    [[1, 3, 200, 1, 6, 420], [0.6, 3, 240, 2, 5, 400], [0.3, 5, 300, 2, 5, 380]]);
+    [[1, 3, 200, 1, 6, 594], [0.6, 3, 240, 2, 5, 574], [0.3, 5, 300, 2, 5, 554]]);
   for (const [phase, split, arc] of [[1, 3, 200], [3, 5, 300]]) {
     const { sim, boss, hold } = prismArena();
     boss.phase = phase;
@@ -238,17 +212,13 @@ test('the prism joins the boss pool from sector 7', () => {
   assert.ok(bossPool(7).includes('prism'));
 });
 
-test('the Encounters tab lists it after the ovarch, with its mirror plates and the shards it breaks into as its parts, in four variants', () => {
+test('the Encounters tab lists it after the ovarch, with its mirrors and the ships it comes apart into as its parts, in one variant', () => {
   const ids = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
   assert.equal(ids.indexOf('prism'), ids.indexOf('ovarch') + 1);
   const facts = encounterFacts('prism');
   assert.equal(facts.name, 'Prism');
-  assert.deepEqual(facts.parts.map((x) => x.role), ['reflector', 'shard']);
-  assert.deepEqual(facts.parts.map((x) => x.name), ['Mirror plate', 'Prism shard']);
-  assert.match(facts.tip, /behind/);
-  assert.match(facts.description, /shatters into three shards/);
-  assert.match(facts.tip, /before they fuse/);
-  const variants = encounterVariants('prism', {});
-  assert.equal(variants.length, 4);
-  for (const v of variants) assert.match(v.label, /^(Spurred|Crowned) crystal · (pane|framed) mirrors$/);
+  assert.deepEqual(facts.parts.map((x) => [x.role, x.name]), [['reflector', 'Mirror'], ['shard', "Prism's ship"]]);
+  assert.match(facts.description, /comes apart into its three ships/);
+  assert.match(facts.tip, /kill any one of the three/);
+  assert.equal(encounterVariants('prism', {}).length, 1);
 });

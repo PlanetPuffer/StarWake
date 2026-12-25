@@ -1333,7 +1333,6 @@ export function createSim({
       // its kill, its parts' (mounted as it spawned, see mountParts) and (as a fight goes through them) one
       // shattering's shards' share its pay less the clear's, by their POINTS (a part that never dies has none)
       const shatter = ROLE_STATS[role].shatter, shards = shatter ? shatter.count * POINTS[shatter.into] : 0;
-      host.shardPlaces = Array.from({ length: shatter ? shatter.count : 0 }, () => ({ paid: false })); // see shatterBoss
       host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
       sim.boss = host;
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
@@ -5445,7 +5444,7 @@ export function createSim({
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
    * its POINTS, rounded. A ship of a boss-less sector's final wave pays FINALE_PAY of that, rounded, and the lead the
    * final wave was given as a plain ship (the boss odds design, Built). A part pays once a place:
-   * one in a place already paid (a socket's rebuild, a shard where one fell in an earlier shattering) pays nothing.
+   * one in a place already paid (a socket's rebuild) pays nothing.
    */
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
@@ -7431,7 +7430,6 @@ export function createSim({
       dmg.hull = d.hull / rule.count;
       const shard = makeShip(rule.into, planShip(looks, rule.into, null, null, 1, k + 1), boss.palette, stats.flight, dmg, at, f.quaternion.clone(), { side: boss.side, class: stats.class, fenced: boss.fenced });
       shard.wave = null;
-      shard.place = boss.shardPlaces[k]; // the same place each shattering (see pointsOf)
       shard.mount = { host: boss, free: true };
       shard.flight.velocity.copy(f.velocity).addScaledVector(out, rule.kick);
       if (shard.ai.beam) shard.ai.beam.timer = LANCE_STAGGER * (k + 1);

@@ -318,7 +318,7 @@ test("a boss-less sector's final wave says itself as it starts and on the phase 
   assert.equal(phaseLabel({ phase: 'wave', waveIndex: 2, waveTotal: 3 }), 'WAVE 3/3', 'a boss sector has no final wave');
   // What the middle of the screen once said, for as long as it holds.
   assert.equal(phaseLabel({ phase: 'wave', player: { outside: true, alive: true } }), 'TURN BACK');
-  assert.equal(phaseLabel({ phase: 'boss', boss: { split: { timer: 1 } } }), 'DESTROY THE SHARDS');
+  assert.equal(phaseLabel({ phase: 'boss', boss: { split: { timer: 1 } } }), 'DESTROY ITS SHIPS');
   assert.equal(phaseLabel({ phase: 'duel', duel: { over: 'lost' }, gate: {} }), 'WE BREAK OFF · LEAVE BY THE HOLE');
   const clear = (ev) => {
     const event = { type: 'sectorClear', battle: null, role: null, bonus: 1200, boss: 0, ...ev };

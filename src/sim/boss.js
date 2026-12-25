@@ -25,7 +25,7 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
  */
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
-  prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
+  prism: Object.freeze({ charge: 2, sweep: 4, track: 58, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
   shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 46, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });
 

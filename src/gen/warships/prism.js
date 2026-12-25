@@ -17,9 +17,9 @@ import { lerp, loft, panel, plating, quads } from './ringwork.js';
 const UNIT = 10;
 const world = (p) => p.map((v) => v * UNIT);
 /** How far the locked ship, then the Lancer, the Guard and the Splinter, reach from their middles, in the world's units. */
-export const PRISM_REACH = 201, SHIP_REACH = Object.freeze([171, 100, 102]);
-/** Each ship's middle, where it lies in the locked ship. */
-const MIDDLE = { lancer: [0, 0, -3], guard: [0, -0.6, -2.6], splinter: [0, 1.6, 6] };
+export const PRISM_REACH = 201, SHIP_REACH = Object.freeze([171, 98, 101]);
+/** Each ship's middle, where it lies in the locked ship: in its own hull (the Guard's in its keel), so what is aimed at it meets it. */
+const MIDDLE = { lancer: [0, 0, -3], guard: [0, -2.5, -2.2], splinter: [0, 1.6, 6] };
 const SHIPS = Object.keys(MIDDLE);
 const SIDES = [1, -1];
 
