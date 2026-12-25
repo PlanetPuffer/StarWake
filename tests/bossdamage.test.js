@@ -4,14 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES, bossPhase } from '../src/sim/boss.js';
-import { bossGrowth, difficulty } from '../src/sim/run.js';
+import { BOSS_DRAW, bossGrowth, difficulty } from '../src/sim/run.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
-const BOSSES = Object.keys(BOSS_PHASES);
+const BOSSES = Object.keys(BOSS_PHASES).filter((role) => BOSS_DRAW[role] > 0); // those a run meets
 const GROWN = 1.8 / 1.3; // the cap over sector 6's scale
 test('the growth is 0.04 a sector on the 1.3 of sector 6, to 1.8 at sector 19, and nothing up to sector 6', () => {
   const at = (s) => difficulty(s).damage * bossGrowth(s);
