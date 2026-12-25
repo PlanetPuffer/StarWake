@@ -2798,7 +2798,7 @@ const MINE_AT = ({ ahead, seconds = 0.4, yours = false }) => `(() => {
 
 /**
  * A great ship that keeps its face to you, watched from `off` in front of it (and `aside` of that line), your nose kept
- * on it, unhurt, until page expression `until` (over `sim`, `boss` and its `ai`) holds, then for `more` seconds. `first`
+ * on it, unhurt (but with `hurts`), until page expression `until` (over `sim`, `boss` and its `ai`) holds, then for `more` seconds. `first`
  * runs before, once; with `fire`, your guns play on it all the while; with `off` 0, you stay where you were.
  */
 const FACING = ({ until = 'true', more = 0, off = 330, aside = 0.25, first = '', fire = false, hurts = false }) => `(() => {

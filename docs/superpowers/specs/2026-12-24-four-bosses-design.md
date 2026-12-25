@@ -840,15 +840,17 @@ taken, Ironmaw 222 / 357 / 373.
 | fight, average | 8, 7 | 0%, 4% | 0, 0 | 161, 175 | 1,592, 2,023 |
 | fight well | 8 in 112 s, 8 in 78 s | | 0, 0.1 | 152, 218 | 2,010, 2,290 |
 
-- *(Ruling)* **Crystals are 4 each, not 5.** At 5, a whole volley from within about 110 was 80 damage, 117 at sector 12: a level 3
-  Wayfarer's whole hull at once, and all four of the average pilot's fights there were lost to it. At 4 it is 94: it hurts a lot,
-  and leaves you a moment to answer. That pilot now wins three of the four; the one lost was a whole volley and another hit in the same
-  instant, with no shield.
+- *(Ruling)* **Crystals are 4 each, not 5.** At 5, a whole volley from within about 110 was 123 at sector 12: more than a level 3
+  Wayfarer's whole hull (117) at once, and all four of the average pilot's fights there were lost to it. At 4 it is 86 at sector 7,
+  99 at 12 and 115 from 20 on. That pilot now wins three of the four; the one lost was a whole volley and another hit in the same
+  instant, with no shield. No volley takes a ship with its shield up. With the shield down it still takes the lightest hulls
+  whole: a stock Interceptor's 75 from the first meeting, one of 90 to 100 from sector 12 to 16 on.
 - *(Ruling)* Apart, a volley comes every 0.8 or 0.7 s (1.0 and 0.85 at 5 each): the same crystal damage a second, in smaller
   bites. At the old pace the pilot who dodges took 42 a minute, under the 44 the old Prism took off them.
 - **A beam that hits you no longer whites out the screen.** Its core ran past your eye at full strength, and the bloom did the rest. Every wide
   beam `lines.js` draws (line shots, the Dreadnought's sweep, a beam tower's) now thins away within six of its half-widths of
-  your eye. The beam from its muzzle to you is as bright as it was.
+  your eye. It stays bright where it leaves its muzzle, and lights the view
+  violet round you.
 - **Any stock ship:** seven of the ten beat it in 105 to 132 s with a scripted hand. That hand cannot bring the Mattock, the
   Shepherd or the Ironclad to bear on this or most bosses, before this PR too, so those three want a real one.
 - **The step budgets** were set against the old Prism's fight, whose lance cost over half of its step. The new one steps in 0.08 ms
