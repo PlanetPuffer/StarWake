@@ -58,7 +58,7 @@ const BALL_OF = new THREE.SphereGeometry(1, 20, 14);
  * A beam from `from` the way `dir` (a unit vector), `long`, hitting `half` wide either side, all in the units
  * of the group it is added to (`unit` of the world's to one of them). `swell` 0 to 1: how far it has come in, or is left.
  */
-export function beam(from, dir, { long, unit, half = 7, swell = 1, time = 0 }) {
+export function beam(from, dir, { long, unit, half = 3.5, swell = 1, time = 0 }) {
   const group = new THREE.Group(), d = new THREE.Vector3(...dir), mat = material(), over = 1.45 * (half / unit);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(over, over, long, 12, 1, false), mat);
   body.position.set(...from).addScaledVector(d, long / 2);
