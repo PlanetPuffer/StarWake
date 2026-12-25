@@ -111,6 +111,11 @@ when the way of working changes (edit it in a PR like any other file).
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+- `node tests/tools/modelcheck.mjs [name ...] [--from <module.js>] [--no-tones] [--pictures <dir>]`: drawing mistakes in a
+  kit model, at rest and through every moving part's travel (lumps joined to nothing, parts that come away or cut into
+  each other, faces inside out, shapes with no area), and how light it reads, for every model in the game or a mockup's
+  (`--from`: a module exporting `MODELS`, see `scripts/studio/check.js`). **Run it on any new or changed model.** A part
+  meant to float or to pass into another is declared by name with why (`allow`).
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
   `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
@@ -123,7 +128,7 @@ when the way of working changes (edit it in a PR like any other file).
   the raiders, common and odd, by every side that builds them, the wild animals and the two bosses drawn a part at a time (`ringfort`, `ironmaw`), close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
   stands out at 300 and 600 off and how light its hull is (see that file).
-- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
+- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
@@ -175,7 +180,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '<json>']`: what your capital's turrets land in a squadron
   sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
-  how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
+  how long `NEXT` stays on a part and why it leaves, news lines a minute and the comms' turning points (see that file).
+- `node tests/tools/middlewords.mjs [--seeds n] [--scenes ordinary,boss,fleet,raid,planet] [--root <checkout>]`: how often
+  and for how long there are words in the middle of the screen, by message, over seeded runs, for a change to what is
+  said there (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
   [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
   [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt] [--levels '{"bays":2}']`: whole fleet battles flown by nobody or by the fleet war's three
@@ -339,6 +347,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - = [ ] \ ; and M (the Arsenal). Tab works
+Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon). The boss keys are Tab+9 0 - = [ ] \ ; M (the Arsenal) and T (the Storm Fort). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

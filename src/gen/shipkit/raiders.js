@@ -427,7 +427,7 @@ function gunboat(k, side, { alt: abreast }) {
 function dropship(k, side) {
   const lift = (x, y, z, w, draw) => k.move([x - w * 0.6, y, z], (s) => ({ turn: [(Math.PI / 2) * s.act - 0.1 * s.pitch, 0, 0] }), draw, { far: true, name: z < 0 ? 'fore' : 'aft' });
   const mounts = MOUNTS.dropship[side], turrets = (chin = 'body') => mounts.forEach((at, n) => turret(k, side, at, n, { u: 1.9, out: at[1] > 0 ? 1 : -1, paint: n ? chin : 'body' }));
-  const foot = -4.95, leg = (x, z, both = true) => k.move([x, -2.6, z], (s) => ({ slide: [0, 1.7 * (1 - s.act), 0] }), () => { k.rod([x, -2.0, z], [x, foot + 0.3, z], 0.26, { paint: 'metal', both, seg: 6 }); k.box([1.1, 0.34, 2.0], [x, foot + 0.17, z], { paint: 'dark', both }); });
+  const foot = -4.95, leg = (x, z, both = true) => k.move([x, -2.6, z], (s) => ({ slide: [0, 1.7 * (1 - s.act), 0] }), () => { k.rod([x, -1.6, z], [x, foot + 0.3, z], 0.26, { paint: 'metal', both, seg: 6 }); k.box([1.1, 0.34, 2.0], [x, foot + 0.17, z], { paint: 'dark', both }); });
   const ramp = (y, z0, z1, w, paint) => k.move([0, y, z0], (s) => ({ turn: [0.5 * s.act, 0, 0] }), () => k.box([w, 0.36, z1 - z0], [0, y, (z0 + z1) / 2], { both: false, paint }), { far: true });
   if (side === 'compact') {
     const h = k.hull([[-16.6, 0.5, 0.2, 0.4, 0, -0.5], [-14.6, 2.4, 1.2, 1.7, 0, -0.3], [-9, 4.2, 2.0, 3.0, 0, 0], [9, 4.5, 2.2, 3.2, 0, 0], [18.3, 3.0, 1.6, 1.4, 0, 0.3]], { section: 'fold', smooth: true, steps: 3, paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['accent', 'dark'] });

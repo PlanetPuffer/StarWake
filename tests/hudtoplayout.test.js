@@ -50,7 +50,7 @@ function stage() {
   camera.updateMatrixWorld(true);
   const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
   hud.show({
-    centre: { head: 'LEVIATHAN CHARGING', over: 'SECTOR 12 · ASTEROID BELT', under: '“Two ships I have lost to you, and I have never once heard your voice.”', style: 'danger', seconds: 99, weight: 1 },
+    centre: { head: 'LEVIATHAN CHARGING', over: 'SECTOR 12 · ASTEROID BELT', under: '“Two ships I have lost to you, and I have never once heard your voice.”', seconds: 99 },
     news: [{ key: 'n1', text: 'HAWSER ARRIVES · VETERAN · SQUADRON OF 4', tone: 'bad' }, { key: 'n2', text: 'BREAKERS INBOUND', tone: 'bad' }],
   });
   hud.show({ voice: { name: 'HAWSER', text: 'Keep your heading, Wayfarer, and count your missiles: the next pass takes your shield off.', foe: true, css: '#d99', shape: 'nabla', talk: null, weight: 1 } });

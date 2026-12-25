@@ -464,6 +464,12 @@ export const SCENES = {
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
+  site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
+    const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
+    const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
+    const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
+    ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
+  }`),
   homeground: `sw.progress.side = 'bloom'; sw.run.side = 'bloom';
     if (!sw.jumpToSector(9, { planet: true, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('jumpToSector refused');
     for (let i = 0; i < 2 && !sw.sim.landing; i++) key('KeyL');
@@ -491,6 +497,8 @@ const BROADSIDE = (put) => `${STAGE(SKIES.blue, 1.0)} ${put} warships.hold([230,
 const NEAR = `warships.view({ eye: [90, 34, -40], look: [10, 6, -10], fov: 60 });`;
 /** Page code: a Dreadnought at its worst, its armour and its bow gone and every wound burning. */
 const BARED = "{ const s = warships.put('dreadnought'); for (const f of [...s.design.fittings, ...s.design.scars]) { if (f.kind === 'slab' || f.kind === 'prow') warships.set(f.name, { gone: 1 }); if (f.wound && f.kind !== 'break') s.hurt(f.name); } s.update(9); }";
+/** Page code: the Storm Fort on the stage, filling much of the view, `then` done to it (`s`). */
+const FORT = (then) => `${STAGE(SKIES.blue, 1.0)} { const s = warships.put('stormfort'); ${then} } warships.hold([330, 150, -430], [0, 0, 0], 20); warships.view({ eye: [280, 120, -370], look: [0, 0, 0], fov: 50 });`;
 /** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the Dreadnought a run does, whole and at its worst, and the same view of nothing. */
 export const STAGED = {
   nothing: BROADSIDE(''),
@@ -502,6 +510,9 @@ export const STAGED = {
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
   arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),
   arsenalnear: `${BROADSIDE("{ const s = warships.put('arsenal'); for (const n of ['frame-1', 'frame-2', 'hatch-2', 'belt', 'stern', 'turret-3']) s.hurt(n); s.update(9); }")} ${NEAR}`, // it fills the screen, burning
+  stormfort: FORT(''), // the Storm Fort, twice as wide, from far enough to see it whole…
+  stormforthurt: FORT("for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound && f.kind !== 'break') s.hurt(f.name); s.update(9);"),
+  stormfortnear: `${FORT('')} warships.view({ eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });`, // …and from the lane inside it
 };
 
 /** This checkout's dist/warships.html: the game with the stage of warshipstage.js in it, built afresh. */

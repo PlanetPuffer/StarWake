@@ -7,7 +7,8 @@ import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
 import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, layoutsOf } from '../gen/shipkit/raiders.js';
 import { BOSS_DRAW, BOSS_PARTS, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
-import { createKit } from '../gen/shipkit/kit.js';
+import { SLOTS, createKit } from '../gen/shipkit/kit.js';
+import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
 import { arm } from '../gen/shipkit/arsenal.js';
 import { placesOn, spotsOn } from '../gen/shipkit/spots.js';
 import { KIT_DESIGNS } from '../gen/shipkit/fit.js';
@@ -32,11 +33,13 @@ export function raiderOf({ role: named, design }, builder = null, host = null) {
 }
 
 /** Whether `plan`'s ship is drawn from the kit. */
-export const isKitPlan = (plan, host) => (KIT_DESIGNS.includes(plan.design) && Boolean(plan.fitted)) || raiderOf(plan, null, host) !== null;
+export const isKitPlan = (plan, host) => (KIT_DESIGNS.includes(plan.design) && Boolean(plan.fitted)) || raiderOf(plan, null, host) !== null || groundOf(plan) !== null;
 
 const middleOf = (role) => DRAWN[role] ?? (ROLE_RADIUS[role][0] + ROLE_RADIUS[role][1]) / 2;
 /** How many units of the world one unit of `plan`'s kit ship is: each is drawn at the middle of its role's radius, a boss as its plan says (bosses.js unitOf). */
 export function kitScale(plan, host) {
+  const defence = groundOf(plan);
+  if (defence) return plan.foot / GROUND[defence].foot; // it stands on the ground its plan stands it on
   const role = raiderOf(plan, null, host)?.role ?? plan.design;
   return BOSS_DRAW[role] ? unitOf(role, plan) : plan.radius / middleOf(role);
 }
@@ -50,6 +53,8 @@ export const raiderSpec = (role, side, { alt = false, growth = false } = {}) => 
 export function specOf(plan, builder = null, host = null) {
   const raider = raiderOf(plan, builder, host);
   if (raider) return raiderSpec(raider.role, raider.side, { alt: altOf(raider.role, plan), growth: grown(plan) });
+  const ground = groundOf(plan);
+  if (ground) return { ground };
   const { primary, secondaries, shield, modules, turrets, extra = 0 } = plan.fitted;
   return {
     id: plan.design, primary, shield, modules, turrets: plan.design === 'ironclad' ? turrets : 0,
@@ -79,7 +84,7 @@ const PAINT_OF = { glow: 'lamp', droneHull: 'body', droneGlow: 'lamp' };
 const DRONE = new Set(['droneHull', 'droneGlow']);
 
 /** `spec`'s shield and modules drawn on the hardpoints of `made`, each slot's triangles told to `run`. A docked drone can leave its cradle. */
-function hardware(k, made, spec, run) {
+export function hardware(k, made, spec, run) {
   if (!spec.shield && spec.modules.length === 0) return;
   const { parts } = hardwareParts({ ...made.hardpoints, guns: [], secondary: [] }, { shield: spec.shield && { id: spec.shield }, modules: spec.modules.map((id) => id && { id }), moduleSlots: spec.modules.length });
   const draw = (p) => { for (const g of partGeometries(p)) { k.other(g, PAINT_OF[p.material] ?? p.material); g.dispose(); } };
@@ -96,14 +101,14 @@ const mouthsOf = (points) => points.flatMap(([x, y, z]) => (x ? [[x, y, z], [-x,
 const places = new Map(); // by hull, where it may be wounded (spots.js placesOn): told from the bare fine hull once, so near or far, and whatever it carries, a ship is wounded in the same places
 /** Where `spec`'s hull may be wounded, a slice at a time; `bare`: it in a kit, fine and just drawn, its seats to be kept `clear`, asked for the first time. */
 function* placesOf(spec, bare) {
-  const key = JSON.stringify(spec.raider ? [spec.raider, spec.side, spec.alt] : [spec.id, spec.turrets, spec.mounts]);
+  const key = JSON.stringify(spec.ground ? [spec.ground] : spec.raider ? [spec.raider, spec.side, spec.alt] : [spec.id, spec.turrets, spec.mounts]);
   if (!places.has(key)) {
     yield;
     const { k, clear } = bare();
     yield;
     const sketch = k.sketch();
     yield;
-    places.set(key, placesOn(sketch, createRng(5).fork(`wounds ${spec.raider ?? spec.id}`), { parts: k.parts, clear, unit: woundUnit(spec), eye: spec.raider ? null : BEHIND }));
+    places.set(key, placesOn(sketch, createRng(5).fork(`wounds ${spec.raider ?? spec.ground ?? spec.id}`), { parts: k.parts, clear, unit: spec.ground ? 1 : woundUnit(spec), eye: spec.raider || spec.ground ? null : BEHIND }));
     sketch.dispose();
   }
   return places.get(key);
@@ -124,8 +129,33 @@ const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x,
  */
 function build(spec, fine) {
   if (spec.warship) return shapeSteps(spec.warship); // a boss drawn whole (warship.js), by its design (gen/warships): it has no far one
+  if (spec.ground) return buildGround(spec, fine);
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
 }
+
+const SWEEP = 1.45; // its guns and lids reach past where they are drawn as they turn and lift: its sphere allows that much
+
+/** `spec`'s defence (ground.js), as `build` gives it: no engines, its shots leaving where its plan says. */
+function* buildGround({ ground }, fine) {
+  const k = createKit({ fine });
+  drawGround(k, ground);
+  const wounds = yield* placesOf({ ground }, () => {
+    if (fine) return { k };
+    const near = createKit();
+    drawGround(near, ground);
+    return { k: near };
+  });
+  yield;
+  const geometry = yield* k.finishSteps();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  geometry.boundingSphere.radius *= SWEEP;
+  // What burns, burns as bright in a mouth as on a roof: it is not shaded as paint is.
+  const { slot, lit } = geometry.attributes;
+  for (let v = 0; v < slot.count; v++) if (slot.getX(v) === FIRE) lit.setX(v, WARNING_LIT);
+  return { users: 0, geometry, flames: null, flame: 0, halo: 1, parts: k.parts, muzzles: () => [], mounts: null, wounds, woundUnit: 1, top: geometry.boundingBox.max.y };
+}
+const FIRE = SLOTS.indexOf('fire'), WARNING_LIT = 0.82;
 
 function* buildFitted(spec, fine) {
   const k = createKit({ fine }), made = DRAW[spec.id](k, { turrets: spec.turrets, mounts: spec.mounts }), ranges = {};

@@ -15,9 +15,9 @@ try { chrome = findChrome(); } catch { /* none here: the test says so */ }
 const GOAL = 'FORE WORKS · SILENCE THE BATTERIES · 0 OF 2';
 const STEPS = ['✓ BATTERIES', '✓ FIRE CONTROL', 'HANGARS'];
 const CARDS = [
-  { over: 'SECTOR 12 · ASTEROID BELT', head: 'CAPITAL RAID', under: 'MERIDIAN CARRIER', style: 'chapter' },
-  { head: 'SCRAMBLE', under: 'seven fighters from its bays', style: 'danger' },
-  { head: 'SHIELD DOWN', under: 'its guns answer to one node, under the ring', style: 'chapter' },
+  { over: 'DREADNOUGHT', head: 'BEAM CHARGING' },
+  { head: 'LEVIATHAN CHARGING' },
+  { head: 'SHIP DESTROYED', under: 'by a dreadnought' },
 ];
 
 const meets = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -39,7 +39,7 @@ test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 
           root.id = 'layout';
           root.innerHTML = `<div class="top"><div class="status"><div class="status-sector">SECTOR 12 · ASTEROID BELT</div><div class="status-phase">${goal}</div>
             <div class="status-steps">${steps.map((s) => `<span class="status-step" data-state="now">${s}</span>`).join('')}</div></div>
-            <div class="flight-card" data-style="${c.style}"><div class="flight-card-over">${c.over ?? ''}</div><div class="flight-card-head">${c.head}</div><div class="flight-card-under">${c.under}</div></div></div>`;
+            <div class="flight-card"><div class="flight-card-over">${c.over ?? ''}</div><div class="flight-card-head">${c.head}</div><div class="flight-card-under">${c.under ?? ''}</div></div></div>`;
           host.append(root);
           const rect = (q) => { const { x, y, width: w, height: h } = root.querySelector(q).getBoundingClientRect(); return { x, y, width: w, height: h }; };
           return { card: rect('.flight-card'), sector: rect('.status-sector'), goal: rect('.status-phase'), steps: rect('.status-steps') };
@@ -58,7 +58,7 @@ test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 
 
 /** The longest a fleet battle says up top: its bars with their guns, and its goal line and steps under them. */
 const BATTLE_GOAL = 'FORE WORKS · SILENCE THE BATTERIES · 0 OF 2';
-const BATTLE_CARD = { over: 'SECTOR 12 · ASTEROID BELT', head: 'THE FLEETS CLOSE', under: 'Hegemony against Compact', style: 'chapter' };
+const BATTLE_CARD = { over: 'LANCE CARRIER', head: 'LANCE CHARGING' };
 
 test('a fleet battle\'s hull bars, goal line, steps and card are clear of one another', { skip: !chrome && 'no Chrome here' }, async () => {
   const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
@@ -76,7 +76,7 @@ test('a fleet battle\'s hull bars, goal line, steps and card are clear of one an
         root.innerHTML = `<div class="top"><div class="battle">${side('ours', 'COMPACT MERIDIAN CARRIER')}${side('theirs', 'HEGEMONY BASTION')}</div>
           <div class="status"><div class="status-sector">SECTOR 12 · ASTEROID BELT</div><div class="status-phase">${goal}</div>
           <div class="status-steps">${steps.map((s) => `<span class="status-step" data-state="now">${s}</span>`).join('')}</div></div>
-          <div class="flight-card" data-style="${c.style}"><div class="flight-card-over">${c.over}</div><div class="flight-card-head">${c.head}</div><div class="flight-card-under">${c.under}</div></div></div>`;
+          <div class="flight-card"><div class="flight-card-over">${c.over}</div><div class="flight-card-head">${c.head}</div><div class="flight-card-under">${c.under ?? ''}</div></div></div>`;
         document.getElementById('hud').append(root);
         const rect = (q) => { const { x, y, width: w, height: h } = root.querySelector(q).getBoundingClientRect(); return { x, y, width: w, height: h }; };
         for (const b of root.querySelectorAll('.battle-broadside')) {

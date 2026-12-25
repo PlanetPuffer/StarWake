@@ -216,6 +216,13 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
   into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
   ship. Yours (the mine dropper) do the same to whoever is on your tail.
+- **The middle of the screen** is only for what is about to hit you or holds you
+  (under the sight: `LOCK`, `MISSILE`, `MINE`, `BROADSIDE`, a tractor or a leech
+  and how to shake it), a boss's great shot winding up, and your own death.
+  Everything else is said in the **comms**, over the radar at the bottom left: a
+  turning point (the sector, a clear, a boss inbound, a fleet's turns) as a larger
+  line, then the news, then your pilots' voices. What to do is always on the line
+  at the top left.
 - The **radar** at the bottom left shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),
@@ -399,11 +406,11 @@ wherever a flak gun would stand, and a hatching sac sends spores wherever a hive
 would.
 
 The ground fights back. Besides flak guns, sites stand **ground defenses** that
-unlock by sector: missile batteries (from 3; their rails glow before a salvo,
+unlock by sector: missile batteries (from 3; their tube lids open and glow before a salvo,
 and flares meet the missiles), radar dishes (from 4; while one stands, enemy
 groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
-ACTIVE`), mine mortars (from 5), beam towers (from 6; put the ground or a rock
-between you, or cross the line once it locks) and point defense (from 7; it
+ACTIVE`), mine mortars (from 5), beam towers (from 6; lights climb the mast as it charges;
+put the ground or a rock between you, or cross the line once it locks) and point defense (from 7; it
 shoots down your missiles and mines). Batteries and beam towers can also be
 required targets.
 

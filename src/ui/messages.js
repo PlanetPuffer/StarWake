@@ -1,15 +1,16 @@
-// Messages in flight (docs/superpowers/specs/2026-12-21-run-over-and-messages-design.md, Part 2). What the game says
-// has five homes: a card in the centre for a chapter or a danger, warnings under the reticle for what is on you now,
-// kit notes on the line over the flight deck for your own gear, the status line for what to do here, and a log at the bottom left
-// for what happened: the pilots' voices, with the news above them. `messageFor` says where an event's words go, and the
-// board holds what is showing, stepped by dt; hud.js draws it. Pure.
+// Messages in flight (docs/superpowers/specs/2026-12-21-run-over-and-messages-design.md, Part 2). The middle of the screen
+// is only for what is about to hit you, or is holding you, and for your own death. So: a card in the centre for your
+// death and a boss's great shot winding up; the warnings under the reticle for what is on you now (hud.js reads them off
+// the sim, no message); kit notes on the line over the flight deck for your own gear; the status line for what to do
+// here; a tag on the boss bar; and everything else in the comms at the bottom left: a turning point of the fight as a
+// stronger line, the news, and the pilots' voices. `messageFor` says where an event's words go, and the board holds what
+// is showing, stepped by dt; hud.js draws it. Pure.
 //
-// The one way in is `hud.show(message)`: a message is `{ centre?, news?, kit?, reticle?, boss?, voice?, say? }` (`say`:
-// read out and not shown). A pilot's
-// line on the radio is a `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally
-// `side`, `foe`, `rival`, `talk: { id, last }`, `hail` (the centre first, then the voices) and `echo` (the Bloom's, under
-// the lost pilot's name). A recording out of a satellite (the story's, sim/voyage.js) is in the voices too, with a mark of
-// its own.
+// The one way in is `hud.show(message)`: a message is `{ centre?, turn?, news?, kit?, voice?, boss?, say?, flash? }`
+// (`say`: read out and not shown; `flash`: the flight deck's shield flashes). A pilot's line on the radio is a
+// `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally `side`, `foe`,
+// `rival`, `talk: { id, last }` and `echo` (the Bloom's, under the lost pilot's name). A recording out of a satellite
+// (the story's, sim/voyage.js) is in the voices too, with a mark of its own.
 import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
@@ -21,15 +22,15 @@ import { isSquadron } from '../sim/sectormix.js';
 import { homeGround } from '../sim/territory.js';
 import { NEMESIS, TRUST } from '../sim/story.js';
 import { CALLS, URGENT, nameOf } from '../sim/radio.js';
-import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
+import { RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
 import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { SIDE_MARKS, markKey } from './sidemarks.js';
+import { SIDE_MARKS } from './sidemarks.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', stormfort: 'STORM FORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
@@ -72,25 +73,26 @@ export function placeLabel(sim) {
 /** A side's short name. */
 const shortName = (side) => SIDES[side]?.short ?? side;
 
-/** The longest a centre card's head, a danger's and its line under may be. */
-export const HEAD_MAX = 18, DANGER_MAX = 20, UNDER_MAX = 44;
+/** The longest a card's or a turning point's head may be, and its line under. */
+export const HEAD_MAX = 20, UNDER_MAX = 44;
 
-/** A card's weight: a heavier one replaces what is up at once. A hail yields to every turning point of the fight. */
-const CHAPTER = 1, HAIL = 1.5, TURNING = 2, DANGER = 3, DEATH = 4;
-/** Seconds a card stays up: a chapter or a turning point, a hail, a danger (your death stays). */
-const CARD_TIME = 2.5, DANGER_TIME = 1.8;
-/** A hail's words stay this long at least, however late they reach its card. */
-const WORDS_TIME = 2.5;
+/** Seconds a great shot's card stays up (your death's stays). */
+const DANGER_TIME = 1.8;
+/** How a turning point ranks against another: the lesser gives way. NOW: what to do at once. */
+const SMALL = 1, BIG = 2, NOW = 3;
 
-const chapter = (head, more) => ({ head, style: 'chapter', weight: CHAPTER, seconds: CARD_TIME, ...more });
-const turning = (head, more) => chapter(head, { weight: TURNING, ...more });
-const danger = (head, more) => ({ head, style: 'danger', weight: DANGER, seconds: DANGER_TIME, ...more });
-/** A danger's card for what ship `id` is winding up: it goes when that ship dies. */
+/** The centre's card. */
+const danger = (head, more) => ({ head, seconds: DANGER_TIME, ...more });
+/** A card for what ship `id` is winding up at you: it goes when that ship dies. */
 const windUp = (sim, id, head, more) => danger(head, { still: () => sim.enemies.some((e) => e.id === id && e.alive), ...more });
+
+/** A turning point of the fight, a stronger line in the comms: its head over its line under, `tone` as news has it. */
+const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, under, ...more });
 
 /**
  * A line of news: `tone` colours its edge ('good', 'bad', 'money' or 'plain'); the same `key` again within its time
  * joins it, `join(values)` wording the lot (the newest text without one). `ends` a goal, or is one come up mid-fight: read out.
+ * `quiet`: never read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
@@ -230,7 +232,7 @@ export function slotHint(slot, loadout, ship) {
 export const slotMessage = (slot, loadout, ship) => ({ kit: kit(slotHint(slot, loadout, ship), { key: 'slot' }) });
 
 /** Ship `id` swapped aboard: ready. */
-export const swapMessage = (id) => ({ centre: chapter(SHIPS[id].name.toUpperCase(), { under: 'Ready' }) });
+export const swapMessage = (id) => ({ news: news('plain', `${SHIPS[id].name.toUpperCase()} READY`, { ends: true }) });
 
 /**
  * What a twist does, said once as the sector arrives; an ambush says itself as its wave starts instead ('' then, or with
@@ -251,24 +253,24 @@ const TWIST_TONES = { ion: 'bad', elite: 'money', bounty: 'bad', salvage: 'good'
 const whereText = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
 
 /**
- * A sector (or a leg of one) arriving: its card names the sector and its kind (a squadron's, an objective's, a planet
- * sector's) or, an ordinary one, its place; who attacks and the twist are news. What to do is the status line's
- * (arrivalGoal).
+ * A sector (or a leg of one) arriving: a turning point naming its kind (a squadron's, an objective's, a planet sector's)
+ * over where it is or, an ordinary one, the sector over its place; who attacks and the twist are news. What to do is the
+ * status line's (arrivalGoal).
  */
 export function arrivalMessage(sim, opens = false) {
-  if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') }; // the comms, not the middle of the screen
+  if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') };
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
   const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
-  // `opens`: a fleet battle or a capital raid, whose own opening card says where it is (one card, not two).
-  const centre = opens ? undefined : sim.duel ? chapter('SQUADRON DUEL', { over: where, under: 'Break them before they break you' }) : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
+  // `opens`: a fleet battle or a capital raid, whose own opening line says where it is (one line, not two).
+  const head = opens ? undefined : sim.duel ? turn(SMALL, 'plain', 'SQUADRON DUEL', 'Break them before they break you') : kind ? turn(SMALL, 'plain', kind, where) : turn(SMALL, 'plain', `SECTOR ${sim.sector}`, placeLabel(sim));
   const lines = [];
   if (role) {
     const holder = shortName(sim.territory.sides[0]).toUpperCase();
     lines.push(news('plain', role === 'DEFENCE' ? `THE ${holder} ATTACKS` : `ATTACK INTO ${holder} SPACE`));
   }
   if (twistNote(sim.twist)) lines.push(news(TWIST_TONES[sim.twist], twistNote(sim.twist)));
-  return lines.length > 0 ? { centre, news: lines } : { centre };
+  return lines.length > 0 ? { turn: head, news: lines } : { turn: head };
 }
 
 /** What a Bloom pilot's own ground asks (see landingforce.js). */
@@ -325,9 +327,6 @@ function clearedBy(ev) {
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
 }
 
-/** A card that carries a total: cut short or never shown, what it said goes to the news (see createBoard's spill). */
-const totalled = (card) => ({ ...card, total: news('good', `${card.head} · ${card.under}`, { ends: true }) });
-
 /**
  * A sector cleared: SECTOR CLEAR over what it paid (the clear bonus, the boss's and a surface's targets'), what did it
  * and anything taken off as news. A lost battle's half clear (your capital fallen, the rival's crippled after) is no
@@ -336,17 +335,17 @@ const totalled = (card) => ({ ...card, total: news('good', `${card.head} · ${ca
 function clearMessage(ev) {
   if (ev.battle === 'lost') {
     return {
-      centre: totalled(turning('CAPITAL CRIPPLED', { under: `Half clear bonus · +${scoreText(ev.bonus + ev.boss)}` })),
+      turn: turn(BIG, 'good', 'CAPITAL CRIPPLED', `Half clear bonus · +${scoreText(ev.bonus + ev.boss)}`),
       news: news('good', clearedBy(ev), { ends: true }),
     };
   }
   const o = ev.objective, failed = o && !o.won;
   const pay = failed ? ev.bonus : ev.bonus + ev.boss + (ev.surface ?? 0);
   const cost = (o?.deduction ?? 0) + (ev.surfaceCost ?? 0); // an objective's deduction, or what a convoy's escapes took
-  const cleared = totalled(turning('SECTOR CLEAR', { under: `+${scoreText(pay)}${ev.flawless && !failed ? ' · FLAWLESS' : ''}` }));
-  const by = news(failed ? 'bad' : 'good', `${clearedBy(ev)}${cost > 0 ? ` · −${scoreText(cost)}` : ''}`, { ends: true });
-  // A raid's finisher has the card: what was paid is news.
-  return ev.finisher ? { news: [cleared.total, by] } : { centre: cleared, news: by };
+  return {
+    turn: turn(BIG, 'good', 'SECTOR CLEAR', `+${scoreText(pay)}${ev.flawless && !failed ? ' · FLAWLESS' : ''}`),
+    news: news(failed ? 'bad' : 'good', `${clearedBy(ev)}${cost > 0 ? ` · −${scoreText(cost)}` : ''}`, { ends: true }),
+  };
 }
 
 /** The first hit on a shield dome: what holds it up (a generator, relays or both, see world.js domeHit's sources). */
@@ -356,40 +355,28 @@ export function shieldedText({ generator, relays }) {
   return `SHIELDED · FIND ITS ${generator ? `GENERATOR AND ${them}` : them}`;
 }
 
-/** What a rival is to you, over their hail: a nemesis by their title, one sworn (story.js) by whom they want in place of their `tier`. */
+/** What a rival is to you: a nemesis by their title, one sworn (story.js) by whom they want in place of their `tier`. */
 const standingOf = ({ title, sworn }, tier = null) => [title?.toUpperCase() ?? 'RIVAL', sworn ? `SWORN · ${sworn}` : tier].filter(Boolean).join(' · ');
 
-/**
- * A named pilot arriving: a rival of yours hails from the centre (news if it never gets it), anyone else is news. A
- * flight of two or more says it once, by its leader, with its count.
- */
+/** A named pilot arriving, a rival of yours with a star and what they are to you. A flight of two or more says it once, by its leader, with its count. */
 function pilotArrival(ev, sim) {
   if (ev.lead === false) return null; // a flight's leader names it
   const count = ev.flight > 1 ? `${sim.duel || sim.battleStatus?.() ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
-  const arrives = news('bad', [`${ev.callsign} ARRIVES`, ev.title?.toUpperCase(), ev.tier.toUpperCase(), count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` });
-  if (!ev.rival) return { news: arrives };
-  return {
-    centre: {
-      head: `${ev.callsign} ★`, over: standingOf(ev, ev.tier.toUpperCase()), under: count ?? SHIPS[ev.ship].name.toUpperCase(), style: 'hail',
-      weight: HAIL, seconds: HAIL_TIME, mark: SIDE_MARKS[markKey(ev.side, sim.player.side)], who: ev.callsign, lost: arrives,
-    },
-  };
+  const tier = ev.tier.toUpperCase();
+  const who = ev.rival ? [`${ev.callsign} ★ ARRIVES`, standingOf(ev, tier)] : [`${ev.callsign} ARRIVES`, ev.title?.toUpperCase(), tier];
+  const text = [...who, count].filter(Boolean).join(' · ');
+  const line = news('bad', text, { key: `arrives ${ev.callsign}` });
+  return ev.rival ? { news: { ...line, quiet: true }, say: text } : { news: line }; // a rival's is read out whatever else is
 }
 
-/** A pilot's line on the radio: in the voices, a `hail` from the centre first. */
+/** A pilot's line on the radio, in the voices. */
 function callout(ev) {
   const foe = ev.foe === true;
   const mark = SIDE_MARKS[ev.echo ? 'bloom' : foe ? ev.side ?? 'rogue' : 'ally'];
-  const callsign = ev.name.toUpperCase();
-  const voice = {
-    name: callsign, text: ev.text, foe, rival: ev.rival === true, css: mark.css, shape: mark.shape,
-    talk: ev.talk?.id ?? null, weight: ev.what === 'space' ? URGENT : (CALLS[ev.what] ?? RIVAL_CALLS[ev.what])?.priority ?? 1, ...(ev.echo ? { echo: true } : {}),
-  };
-  if (!ev.hail) return { voice };
   return {
-    centre: {
-      head: `${callsign}${voice.rival ? ' ★' : ''}`, over: voice.rival || ev.title || ev.sworn ? standingOf(ev) : undefined, under: `“${ev.text}”`, style: 'hail',
-      weight: HAIL, seconds: HAIL_TIME, mark, who: callsign, voice,
+    voice: {
+      name: ev.name.toUpperCase(), text: ev.text, foe, rival: ev.rival === true, css: mark.css, shape: mark.shape,
+      talk: ev.talk?.id ?? null, weight: ev.what === 'space' ? URGENT : (CALLS[ev.what] ?? RIVAL_CALLS[ev.what])?.priority ?? 1, ...(ev.echo ? { echo: true } : {}),
     },
   };
 }
@@ -404,10 +391,10 @@ function downText(ev) {
   return `${ev.callsign} DOWN · ${(ev.title ?? ev.name).toUpperCase()} · ${how}${ev.unanswered ? ' · NOBODY CAME' : ''}`;
 }
 
-/** A duel's end: the side that breaks says it in the centre, a draw in the news. */
+/** A duel's end: the side that breaks is a turning point, a draw is news. */
 function duelOver(result) {
-  if (result === 'won') return { centre: turning('THEY BREAK OFF') };
-  if (result === 'lost') return { centre: turning('WE BREAK OFF', { style: 'danger', under: 'The way out is open' }) };
+  if (result === 'won') return { turn: turn(BIG, 'good', 'THEY BREAK OFF') };
+  if (result === 'lost') return { turn: turn(BIG, 'bad', 'WE BREAK OFF', 'The way out is open') };
   return { news: news('plain', 'DRAWN · BOTH SQUADRONS BREAK OFF', { ends: true }) };
 }
 
@@ -481,19 +468,18 @@ function fightNews(ev, sim) {
 /** What of a price comes back, after the news it ends. */
 const creditsBack = (amount) => (amount > 0 ? ` · ${amount} CREDITS BACK` : '');
 
-/** Your capital's core exposed: the centre's. The rival's says what to do about it instead (see 'finisherOpen'), and this as news. */
-function coreCard(ev, sim) {
+/** Your capital's core exposed: a turning point. The rival's says what to do about it instead (see 'finisherOpen'), and this as news. */
+function coreLine(ev, sim) {
   if (!ours(sim.capitals.find((c) => c.id === ev.id), sim)) return { news: news('good', 'THEIR CORE IS EXPOSED', { ends: true }) };
-  return { centre: turning('CORE EXPOSED', { style: 'danger', under: 'Ours · your capital is going down', lost: news('bad', 'OUR CORE IS EXPOSED', { ends: true }) }) };
+  return { turn: turn(BIG, 'bad', 'CORE EXPOSED', 'Ours · your capital is going down') };
 }
 
-/** A fleet's last twelve let go (see commander.js): the centre's once a battle, saying whose, the other fleet's after it as news. */
-function reserveCard(ev, sim) {
+/** A fleet's last twelve let go (see commander.js): a turning point once a battle, saying whose, the other fleet's after it as news. */
+function reserveLine(ev, sim) {
   const mine = ours(sim.capitals.find((c) => c.id === ev.id), sim);
   return {
-    centre: turning('RESERVES OUT', {
-      once: 'reserves', under: mine ? 'Ours · our reserve is launching' : 'Theirs · their reserve is launching',
-      lost: news(mine ? 'good' : 'bad', mine ? 'OUR RESERVE IS OUT' : 'THEIR RESERVE IS OUT', { ends: true }),
+    turn: turn(BIG, 'plain', 'RESERVES OUT', mine ? 'Ours · our reserve is launching' : 'Theirs · their reserve is launching', {
+      once: 'reserves', again: news(mine ? 'good' : 'bad', mine ? 'OUR RESERVE IS OUT' : 'THEIR RESERVE IS OUT', { ends: true }),
     }),
   };
 }
@@ -506,7 +492,7 @@ function launchNews(ev, sim) {
 }
 
 /**
- * Where event `ev` says its words in `sim`: `{ centre?, news?, kit?, reticle?, boss?, voice? }`, or null when it has none
+ * Where event `ev` says its words in `sim`: `{ centre?, turn?, news?, kit?, voice?, boss?, flash? }`, or null when it has none
  * (the screen says it some other way).
  */
 export function messageFor(ev, sim) {
@@ -518,9 +504,10 @@ export function messageFor(ev, sim) {
       if (ev.role === 'relay') return { news: news('good', 'RELAY DOWN · REINFORCEMENTS CUT') };
       return ev.role === 'tender' ? { news: news('good', 'MINE TENDER DOWN') } : null;
     }
-    case 'shieldDown': return { reticle: { key: 'shields', text: 'SHIELDS DOWN', seconds: 1.5, flash: true } };
-    case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { weight: DEATH, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
-    case 'boundary': return ev.inside ? null : { centre: danger('TURN BACK', { under: 'Leaving the sector' }) };
+    case 'shieldDown': return { news: news('bad', 'SHIELDS DOWN', { quiet: true }), flash: true };
+    case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { death: true, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
+    case 'boundary': // read out every time you cross
+      return ev.inside ? null : { news: news('bad', 'TURN BACK · LEAVING THE SECTOR', { quiet: true }), say: 'TURN BACK. Leaving the sector' };
     case 'waveStart': return sim.duel || sim.snare ? null : waveStarted(ev);
     case 'bounty':
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)
@@ -550,7 +537,7 @@ export function messageFor(ev, sim) {
       const back = (ev.mine ? sim.wing : sim.enemies)?.find((s) => s.id === ev.id)?.rally;
       return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} ${back ? 'FALLS BACK' : 'PULLS OUT'}`, { key: `pulls ${ev.callsign}` }) };
     }
-    case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
+    case 'flightBreaks': return sim.duel ? null : { turn: turn(BIG, 'good', 'THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };
     case 'duelOver': return duelOver(ev.result);
     case 'quarterAsked': return { news: news('plain', `${ev.callsign} ASKS FOR QUARTER · HOLD FIRE`) };
@@ -566,42 +553,41 @@ export function messageFor(ev, sim) {
     case 'bayClear': return { news: news('plain', `THE ${sim.home?.cap.plan.maw ? 'MAW' : 'BAY'} CLEARED YOU OUT · LAUNCHED`) };
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;
     case 'sectorClear': return clearMessage(ev);
-    case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { over: whereText(sim), under: CAPITAL_NAMES[ev.design] }) };
-    case 'alarm': return { centre: turning('SCRAMBLE', { style: 'danger', under: `${COUNT_WORDS[ev.count]} fighters from its ${sim.raidStatus?.()?.design === 'hiveark' ? 'sacs' : 'bays'}` }) };
+    case 'capitalRaid': return { turn: turn(SMALL, 'plain', 'CAPITAL RAID', CAPITAL_NAMES[ev.design]) };
+    case 'alarm': return { turn: turn(BIG, 'bad', 'SCRAMBLE', `${COUNT_WORDS[ev.count]} fighters from its ${sim.raidStatus?.()?.design === 'hiveark' ? 'sacs' : 'bays'}`) };
     case 'sectionShield':
-      return { centre: turning('SHIELD DOWN', { under: sim.raidStatus?.()?.design === 'hiveark' ? 'its spitters answer to one nerve knot' : 'its guns answer to one node, under the ring' }) };
+      return { turn: turn(BIG, 'plain', 'SHIELD DOWN', sim.raidStatus?.()?.design === 'hiveark' ? 'its spitters answer to one nerve knot' : 'its guns answer to one node, under the ring') };
     case 'rootExposed': return { news: news('good', 'SAC BURST · BURN ITS ROOT') };
     case 'rootBurned': return { news: news('good', 'ROOT BURNED · GONE FOR GOOD') };
     case 'sacRegrown': return { news: news('bad', 'THE SACS GREW BACK', { key: 'sacRegrown' }) };
-    case 'finisherOpen':
-      // Heavier than a turning point: it is what to do now, and the ship is counting down to its jump.
-      if (ev.kind === 'rings') return { centre: turning('RINGS OVERLOAD', { under: 'break the coupling in each ring as you pass', weight: DANGER }) };
-      return { centre: ev.kind === 'maw' ? turning('THE MAW GAPES', { style: 'danger', under: 'hit its heart between its breaths', weight: DANGER })
-        : turning('FORGE OPEN', { style: 'danger', under: 'fly between the fires', weight: DANGER }) };
+    case 'finisherOpen': // what to do now, as the ship counts down to its jump
+      return { turn: ev.kind === 'rings' ? turn(NOW, 'plain', 'RINGS OVERLOAD', 'break the coupling in each ring as you pass')
+        : ev.kind === 'maw' ? turn(NOW, 'bad', 'THE MAW GAPES', 'hit its heart between its breaths')
+          : turn(NOW, 'bad', 'FORGE OPEN', 'fly between the fires') };
     case 'relight': return { news: news('bad', 'THE COUPLINGS RELIGHT · GO AGAIN', { key: 'relight' }) };
     case 'capitalFinished': return { news: news('money', `${CAPITAL_NAMES[ev.design]} DESTROYED · +${scoreText(ev.pay)}`, { ends: true }) };
     case 'capitalJumpOut': return { news: news('plain', `${CAPITAL_NAMES[ev.design]} ${ev.design === 'hiveark' ? 'SLIPPED' : 'JUMPED'} AWAY`, { ends: true }) };
     case 'sectionDark':
-      return { centre: turning(`${sectionWord(ev.name)} DARK`, { under: `${ev.count === 1 ? 'one section' : `${COUNT_WORDS[ev.count]} sections`} of three` }) };
+      return { turn: turn(BIG, 'good', `${sectionWord(ev.name)} DARK`, `${ev.count === 1 ? 'one section' : `${COUNT_WORDS[ev.count]} sections`} of three`) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;
     case 'fightersLost': {
       const cap = sim.capitals?.find((c) => c.id === ev.capital);
       if (cap?.battle) return { news: bayNews(ours(cap, sim), ev.count) };
       return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
     }
-    case 'coreExposed': return coreCard(ev, sim);
-    case 'reservesOut': return reserveCard(ev, sim);
+    case 'coreExposed': return coreLine(ev, sim);
+    case 'reservesOut': return reserveLine(ev, sim);
     case 'groupAway': return launchNews(ev, sim);
-    case 'battleOpen': return { centre: chapter('THE FLEETS CLOSE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
+    case 'battleOpen': return { turn: turn(SMALL, 'plain', 'THE FLEETS CLOSE', `${shortName(sim.ship.side)} against ${shortName(ev.rival)}`) };
     case 'battleOver':
-      return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
+      return ev.won ? null : { turn: turn(BIG, 'bad', 'BATTLE LOST', 'Your capital is down'), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'rocketLane': return ev.mate ? onMate(ev, sim, 'ROCKETS') : null;
     case 'missile': return ev.mate ? onMate(ev, sim, 'TORPEDO') : null; // an Arsenal's; its missiles are told of by the klaxon
     case 'klaxon': return ev.mate && !ev.first ? onMate(ev, sim, 'MISSILES') : ev.first ? { news: news('plain', "DOORS OPENING · HIT THEM WHILE THEY'RE LOADED") } : null;
-    case 'bossWarning': return { centre: turning(BOSS_NAMES[ev.role], { style: 'danger', under: 'Inbound' }) };
+    case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);
-    case 'lastStand': return { centre: turning('LAST STAND', { style: 'danger', over: BOSS_NAMES[ev.role], under: 'Reserve scrambling' }) };
+    case 'lastStand': return { turn: turn(BIG, 'bad', 'LAST STAND', `${BOSS_NAMES[ev.role]} · reserve scrambling`) };
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': if (ev.mate) return onMate(ev, sim, ev.role === 'dreadnought' ? 'BEAM' : 'LANCE');
       return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
@@ -609,8 +595,8 @@ export function messageFor(ev, sim) {
       return { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
     case 'leviathanCharge': if (ev.mate) return onMate(ev, sim, 'LEVIATHAN');
       return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
-    case 'bossShatter': return { centre: danger('DESTROY THE SHARDS', { over: `${BOSS_NAMES[ev.role]} SHATTERED` }) };
-    case 'shardsFusing': return { centre: danger('SHARDS FUSING') };
+    case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY THE SHARDS', `${BOSS_NAMES[ev.role]} SHATTERED`) };
+    case 'shardsFusing': return { turn: turn(NOW, 'bad', 'SHARDS FUSING') };
     case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} FUSED`) };
     case 'riderLatch': case 'riderFree': case 'riderFuse': { // on you the reticle warns while it holds on
       const text = riderText(ev);
@@ -626,25 +612,25 @@ export function messageFor(ev, sim) {
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
     case 'nestBurning': return { news: news('bad', 'A NEST IS BURNING', { key: 'nest' }) };
     case 'nestLost': return { news: news('bad', `NEST LOST · ${ev.left} LEFT`, { key: 'nest' }) };
-    case 'groundLost': return { centre: turning('NESTS LOST', { under: sim.endsOnSurface ? 'Objective lost' : 'Objective lost · climb to orbit' }) };
+    case 'groundLost': return { turn: turn(BIG, 'bad', 'NESTS LOST', sim.endsOnSurface ? 'Objective lost' : 'Objective lost · climb to orbit') };
     case 'vehicleEscaped': // the last one's cost is said in the objective's line
       return ev.left > 0 ? { news: news('bad', `${!ev.first ? 'ANOTHER' : ev.kind === 'brood' ? 'BROOD' : 'CONVOY'} ESCAPED · −${scoreText(ev.cost)} BONUS`, { key: 'escaped' }) } : null;
     case 'domeHit': // main.js says this once a run, with its own count of relays and generator
       return {
-        reticle: { key: 'shielded', text: shieldedText(ev), seconds: 4 },
+        kit: kit(shieldedText(ev), { key: 'shielded', seconds: 4 }),
         news: news('plain', 'HEAVY FIRE BREAKS THE DOME TOO'),
       };
     case 'domeBreak': return { news: news('money', 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS') };
     case 'domeBack': return ev.guarding ? { news: news('bad', 'SHIELD DOME BACK UP') } : null; // over a target already destroyed, nothing worth saying
     case 'domeDown': return ev.guarding ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
-      return { centre: totalled(chapter(sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
-    case 'descent': return { centre: chapter('DESCEND', { under: homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : 'Destroy the ground targets' }) };
-    case 'gateOpen': // a warp hole opens on a lost battle, whose card is up; a duel's way out says which it is
+      return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
+    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : 'Destroy the ground targets') };
+    case 'gateOpen': // a warp hole opens on a lost battle, which has said so; a duel's way out says which it is
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
-      if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: its card has said the way out is open
-      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { centre: chapter('WARP GATE OPEN') };
+      if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: the comms have said the way out is open
+      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN') };
     case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
     case 'distress': return { news: news('bad', distressText(ev), { ends: true }) };
@@ -656,11 +642,11 @@ export function messageFor(ev, sim) {
     case 'stationWarn': return { news: news('bad', defendText(ev), { key: 'station' }) };
     case 'stationHeld': return { news: news('good', defendText(ev), { ends: true }) };
     case 'stationLost': return { news: news('bad', defendText(ev), { ends: true }) };
-    case 'courierCharge': return { centre: danger('COURIER CHARGING', { under: 'Its jump' }) };
+    case 'courierCharge': return { turn: turn(NOW, 'bad', 'COURIER CHARGING', 'Its jump') };
     case 'courierDown': return { news: news('good', interceptText(ev), { ends: true }) };
     case 'courierJump': return { news: news('bad', interceptText(ev), { ends: true }) };
     case 'consumable': case 'consumableRefused': return { kit: kit(consumableText(ev, sim.ship?.side)) };
-    case 'abilityRefused': return { reticle: { key: 'refused', text: abilityText(ev), seconds: 1.2, calm: true } };
+    case 'abilityRefused': return { kit: kit(abilityText(ev), { key: 'refused' }) };
     case 'wingLeaving': return { news: news('plain', ev.spore ? 'SPORES SCATTERING' : 'WING BREAKING OFF') };
     case 'wingDown': // a squadron mate by name and how, the anonymous counted
       return { news: ev.name ? news('bad', downText(ev))
@@ -683,29 +669,29 @@ export function latchWarning(sim) {
   return rider ? 'RIDER · BOOST TO THROW IT OFF' : '';
 }
 
-/** The warning while a fleet battle's opening waits in your bay (see world.js stepOpening), or ''. */
+/** What the status line says while a fleet battle's opening waits in your bay (see world.js stepOpening), or ''. */
 export const launchWarning = (sim) => (sim.opening?.phase === 'bay' ? 'FIRE TO LAUNCH' : '');
 
 /** News and kit notes on screen at most, and how long each stays. */
 export const NEWS_MAX = 2, NEWS_TIME = 4, KIT_MAX = 2, KIT_TIME = 1.6;
 /** Voice lines on screen at most, a recording aside; a block's seconds after its last line (a recording has its own); and how long after an exchange's the next waits. */
 export const VOICE_MAX = 3, VOICE_TIME = 5, VOICE_HOLD = 2.5;
-/** A card waiting this long for the centre is dropped. */
-const WAIT_MAX = 4;
+/** Turning points on screen at most, and how long each stays. */
+export const TURN_MAX = 2, TURN_TIME = 5.5;
 /** Spoken lines are this far apart. */
 const SPEAK_GAP = 2;
 
 /**
  * What is on screen, stepped by `dt`: `show(message)` takes a message (messageFor's), `step(dt)` ages it, `clear()`
- * empties it (a new sector or leg; `sector` names the sector, for the once-a-sector hail), `step(dt, { holdKit })` stops the
- * kit notes' clocks while they are not shown. `centre` the card up (or null), `news` and `kit` their lines oldest first, `voices` blocks
- * of `{ talk, lines }`, `reticle` the timed warnings, `boss` the tag on the boss bar, `spoken` the last line to read out
- * (`seq` counts them). `version` moves whenever something to draw changes.
+ * empties it (a new sector or leg), `step(dt, { holdKit })` stops the kit notes' clocks while they are not shown.
+ * `centre` the card up (or null), `turns`, `news` and `kit` their lines oldest first, `voices` blocks of
+ * `{ talk, lines }`, `boss` the tag on the boss bar, `spoken` the last line to read out (`seq` counts them). `version`
+ * moves whenever something to draw changes.
  */
 export function createBoard() {
-  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, waiting = null, held = null, hailed = null, hailedIn, owed = null;
-  const told = new Set(); // the cards said once a sector (their `once`)
-  const board = { centre: null, news: [], kit: [], voices: [], reticle: [], boss: null, spoken: { text: '', seq: 0 }, version: 0 };
+  let ids = 0, clockNow = 0, spokeAt = -Infinity, pending = null, held = null, owed = null;
+  const told = new Set(); // the turning points said once a sector (their `once`)
+  const board = { centre: null, turns: [], news: [], kit: [], voices: [], boss: null, spoken: { text: '', seq: 0 }, version: 0 };
   const changed = () => { board.version++; };
 
   /** A line for the live region: one waiting, the heavier kept. */
@@ -718,11 +704,12 @@ export function createBoard() {
     const line = at < 0 ? { id: ids++, key: item.key, tone: item.tone, values: [], left: 0, text: '' } : list.splice(at, 1)[0];
     line.values.push(item.value);
     line.tone = item.tone;
-    line.left = time;
+    line.left = item.seconds ?? time;
     line.text = !item.join ? item.text : item.join(list === board.kit ? line.values.reduce((a, b) => a + b, 0) : line.values);
     list.push(line);
-    if (list.length > max) list.shift();
-    if (read && at < 0 && (item.tone === 'bad' || item.ends)) speak(item.text, item.ends ? 2 : 1);
+    // With no room the one with least time left goes: a longer note outlives the pickups that follow it.
+    if (list.length > max) list.splice(list.reduce((least, l, i) => (l.left < list[least].left ? i : least), 0), 1);
+    if (read && at < 0 && !item.quiet && (item.tone === 'bad' || item.ends)) speak(item.text, item.ends ? 2 : 1);
     changed();
   }
   const addNews = (item) => addLine(board.news, item, NEWS_MAX, NEWS_TIME, true);
@@ -767,66 +754,36 @@ export function createBoard() {
     else if (!held || line.weight >= held.weight) held = next;
   }
 
-  function up(card) {
-    board.centre = card;
-    card.left = card.seconds;
-    speak([card.head, card.under].filter(Boolean).join('. '), card.weight + 1);
+  /** The centre's card: your death is over everything, a newer great shot over the last. */
+  function offer(card) {
+    if (board.centre?.death) return;
+    if (card.death) board.kit = [];
+    board.centre = { ...card, left: card.seconds };
+    speak([card.head, card.under].filter(Boolean).join('. '), card.death ? 5 : 4);
     changed();
   }
-  /** A card that was up leaves: a hail's line goes to the voices. */
-  function leave(card) {
-    if (card.voice) addVoice(card.voice);
-    card.voice = null;
-  }
-  /** A card's total as news, once. */
-  function spill(card) {
-    if (card.total) addNews(card.total);
-    card.total = null;
-  }
-  /** A card that never got the centre: what it has to say goes elsewhere. */
-  function drop(card) {
-    spill(card);
-    if (card.lost) addNews(card.lost);
-    leave(card);
-  }
 
-  function offer(card) {
-    if (card.once) {
-      if (told.has(card.once)) return drop(card);
-      told.add(card.once);
+  /** A turning point that has no place, said small: nothing is lost. It has been read out already. */
+  const demote = ({ tone, head, under }) => addNews(news(tone, [head, under].filter(Boolean).join(' · '), { quiet: true }));
+  /** A turning point: its own lines, which small news never pushes out. With no room the least gives way, the oldest of equals. */
+  function addTurn(item) {
+    if (item.once) {
+      if (told.has(item.once)) return addNews(item.again);
+      told.add(item.once);
     }
-    const cur = board.centre;
-    if (card.style === 'hail') {
-      const same = [cur, waiting].find((c) => c?.style === 'hail' && c.who === card.who);
-      if (same) { // the pilot's words take their card's line under
-        Object.assign(same, { under: card.under, voice: card.voice ?? same.voice, lost: same.lost });
-        if (same === cur && card.voice) same.left = Math.max(same.left, WORDS_TIME);
-        changed();
-        return;
-      }
-      if (hailed !== null && hailed !== card.who) return drop(card); // once a sector
-      if (hailed === card.who && card.voice) return leave(card); // their card has gone: the words are for the log
-      hailed = card.who;
+    speak([item.head, item.under].filter(Boolean).join('. '), item.rank + 1);
+    const at = board.turns.findIndex((t) => t.key === item.key);
+    if (at >= 0) board.turns.splice(at, 1);
+    else if (board.turns.length === TURN_MAX) {
+      const least = leastTurn();
+      if (item.rank < board.turns[least].rank) return demote(item);
+      demote(board.turns.splice(least, 1)[0]);
     }
-    if (!cur) up(card);
-    else if (card.weight > cur.weight) {
-      spill(cur); // cut before its time
-      leave(cur);
-      if (card.weight === DEATH) { // clears all
-        if (waiting) spill(waiting);
-        waiting = null;
-        board.reticle = [];
-        board.kit = [];
-      }
-      up(card);
-    } else if (card.weight === cur.weight && card.head === cur.head) cur.left = card.seconds;
-    else if (!waiting || card.weight >= waiting.weight) {
-      const was = waiting;
-      waiting = { ...card, age: 0 };
-      if (was) drop(was);
-    } else drop(card);
+    board.turns.push({ ...item, id: ids++, left: TURN_TIME });
+    changed();
     return undefined;
   }
+  const leastTurn = () => board.turns.reduce((least, t, i) => (t.rank < board.turns[least].rank ? i : least), 0);
 
   const age = (list, dt) => {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -840,23 +797,12 @@ export function createBoard() {
   return Object.assign(board, {
     show(message) {
       if (!message) return;
-      if (message.centre) offer({ ...message.centre });
+      if (message.centre) offer(message.centre);
+      if (message.turn) addTurn(message.turn);
       for (const item of [message.news ?? []].flat()) addNews(item);
-      if (message.say) owed = message.say; // words on no card or line of their own
+      if (message.say) owed = [owed, message.say].filter(Boolean).join('. '); // words on no card or line of their own
       if (message.kit) addLine(board.kit, message.kit, KIT_MAX, KIT_TIME, false);
-      if (message.voice) {
-        // An answer while the hail's card is still up (it waited its turn): the hail goes to the log first, as said.
-        for (const card of [board.centre, waiting]) if (card?.voice && message.voice.talk !== undefined && message.voice.talk !== null && card.voice.talk === message.voice.talk) leave(card);
-        addVoice(message.voice);
-      }
-      if (message.reticle) {
-        const { key, text, seconds, calm = false } = message.reticle;
-        const at = board.reticle.findIndex((r) => r.key === key);
-        const entry = { key, text, calm, left: seconds };
-        if (at < 0) board.reticle.push(entry);
-        else board.reticle[at] = entry;
-        changed();
-      }
+      if (message.voice) addVoice(message.voice);
       if (message.boss) {
         board.boss = { text: message.boss.text, left: message.boss.seconds };
         speak(message.boss.text, 1);
@@ -870,25 +816,12 @@ export function createBoard() {
         cur.left -= dt;
         if (cur.left <= 0 || (cur.still && !cur.still())) {
           board.centre = null;
-          leave(cur);
           changed();
         }
       }
-      if (waiting) {
-        waiting.age += dt;
-        if (waiting.age > WAIT_MAX || (waiting.still && !waiting.still())) {
-          drop(waiting);
-          waiting = null;
-        }
-      }
-      if (!board.centre && waiting) {
-        const next = waiting;
-        waiting = null;
-        up(next);
-      }
+      age(board.turns, dt);
       age(board.news, dt);
       if (!holdKit) age(board.kit, dt); // they wait while the line over the deck says something else
-      age(board.reticle, dt);
       for (let i = board.voices.length - 1; i >= 0; i--) {
         const block = board.voices[i];
         block.age += dt;
@@ -918,25 +851,29 @@ export function createBoard() {
         pending = owed = null;
       }
     },
-    /** The log gives up a line: the oldest news, else the oldest pilot's line, a recording only for the newest of those (the dock's Log has it), never the last. Whether one went. */
+    /**
+     * The log gives up a line: the oldest news, else the lesser of two turning points, else the oldest pilot's line, a
+     * recording only for the newest of those (the dock's Log has it), else the turning point; never the last. Whether one went.
+     */
     trim() {
-      if (board.news.length + board.voices.reduce((n, b) => n + b.lines.length, 0) <= 1) return false;
+      const lines = board.voices.reduce((n, b) => n + b.lines.length, 0);
+      if (board.news.length + board.turns.length + lines <= 1) return false;
       if (board.news.length > 0) board.news.shift();
+      else if (board.turns.length > 1) board.turns.splice(leastTurn(), 1);
       else if (lineCount() > 1) dropOldest();
+      else if (board.turns.length > 0 && lines > 0) board.turns.shift(); // never push the voices off
       else board.voices.shift();
       changed();
       return true;
     },
-    clear(sector) {
-      if (sector === undefined || sector !== hailedIn) hailed = null; // a planet sector's next leg is the same sector
-      hailedIn = sector;
+    clear() {
       told.clear();
       board.centre = board.boss = null;
+      board.turns = [];
       board.news = [];
       board.kit = [];
       board.voices = [];
-      board.reticle = [];
-      waiting = held = pending = owed = null;
+      held = pending = owed = null;
       changed();
     },
   });
