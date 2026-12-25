@@ -12,11 +12,12 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { buildShipMesh } = await import('../src/render/ships.js');
 const { MAX_CHUNKS, createWreckage, cutMesh } = await import('../src/render/wreckage.js');
 const { createEffects } = await import('../src/render/effects.js');
+const { createDamageLook } = await import('../src/render/damagelook.js');
 const { createActors } = await import('../src/render/actors.js');
 const { cutPlan } = await import('../src/sim/wreck.js');
 const { createRng } = await import('../src/core/rng.js');
 const { planBuilt } = await import('./shipkit.js');
-const { pickPalette } = await import('../src/gen/palettes.js');
+const { broodPaint, pickPalette } = await import('../src/gen/palettes.js');
 const { arena, DT, controls } = await import('./simkit.js');
 
 const SUN = new THREE.Vector3(0, 0, 9000);
@@ -154,6 +155,23 @@ function countingEffects() {
     sparks() { asked.sparks++; },
   };
 }
+
+test("a brood's crawler bleeds ichor as it is hurt and comes apart as flesh: no panels, smoke of fire or embers", () => {
+  const plan = planBuilt(createRng(4), 'crawler'), palette = broodPaint('rogue'), mesh = buildShipMesh(plan, palette, { ground: true });
+  const fx = countingEffects(), shed = [];
+  Object.assign(fx, { panel: () => shed.push('panel'), damageFlame: () => shed.push('flame'), pop: () => shed.push('pop') });
+  const ship = { id: 1, plan, palette, radius: plan.radius, alive: true, dmg: { hull: 5, hullMax: 100 } };
+  const entry = { ship, mesh }, look = createDamageLook(fx);
+  for (let t = 0; t < 2; t += DT) look.update(entry, DT);
+  assert.ok(fx.asked.ichor > 0 && fx.asked.smoke === 0 && fx.asked.sparks === 0 && !shed.length, `${JSON.stringify(fx.asked)} ${shed}`);
+  const group = new THREE.Group(), wrecks = createWreckage(group, fx, SUN);
+  fx.asked.ichor = 0;
+  wrecks.break(entry, wreckOf(plan, new THREE.Vector3()));
+  for (let t = 0; t < 1; t += DT) wrecks.update(DT, null);
+  assert.ok(fx.asked.ichor > 0 && fx.asked.smoke === 0 && fx.asked.sparks === 0, JSON.stringify(fx.asked));
+  wrecks.dispose();
+  mesh.userData.dispose();
+});
 
 /** The brightest channel of the hull's own colours (clamped as a chunk's are), and of its wreck's chunks. */
 function brightest(mesh, group) {
