@@ -406,25 +406,28 @@ often the ship comes is as built for everyone. **A save that bought engine level
 **Rulings while building**
 - **Shield plates** stand 285 out from the keel toward the enemy's capital, one over the other, just ahead of the bays' ways: it always
   lies ahead, so that is where its shells cross. They turn about the ship and slide on ahead as it moves. While they last they
-  stop about half its shells. Each takes 75 before it breaks: a broadside is 100, over all its shells.
+  stop half its shells or more. Each takes 50 before it breaks: a broadside is 100, over all its shells. The enemy cruiser's great shot goes
+  by over them.
 - **They stood at the bow and the stern at first**, and stopped 3% of its shells there: the review found it by counting.
 - **Its own guns shoot by them.** Where the enemy's shells cross, its own do too, so about one in three of its own shells is seen to pass
   through a plate while it stands.
 - **Gun platforms** stand off each flank, over the bays' ways. Each has two guns, the ship's own cover guns' code, reaching 350. The
-  enemy does not hunt them: they are hurt by what meets them on its way to something else.
+  enemy does not hunt them: they are hurt by what meets them on its way to something else, and most last as long as the ship does.
 - **Solid, as the ship's own hull is.** Your shots stop on them too and do them no harm; ships steer round them and are pushed out.
-- **Decoys**: three at a time, three times a battle, at least 45 s apart, as a bomber comes within 450 of the part it is after. Each
+- **Decoys**: three at a time, three times a battle, at least 45 s apart, as a bomber comes within 450 of the part it is after; not for ships after its
+  cruiser. Each
   burns 9 s. Bombers within 700 go for it, and shoot at it. A missile is not drawn off its mark, but goes off on a decoy in its way:
   decoys are for bombers, and the flares designed next are for missiles. This changes 7's "or torpedoes".
 - **A tenth more hit points** is on every working part, shields' emitters included, and **not on the hull bar**. A battle is a race
   between two hull bars: a tenth on one alone won the average pilot 23 to 25 more battles in a hundred, and a weak one 11 to 15,
   against the 5 allowed. The words say its guns, shields, bays and engines.
-- **The platforms' bolts** do 2, where the ship's own cover guns' do 6.
+- **The platforms' bolts** do 1, one every 1.8 s from each gun; the ship's own cover guns' do 6, twice as often. They were what won the most battles
+  (doing 2, twice as often), so they were cut the most.
 - **All of it is gone for the battle once broken**, back whole at the next, and falls with the ship. The comms say the first plate lost, the
   first platform lost and the first decoys, once each.
 - **In a squadron sector** with your capital the plates and platforms are out as well, a plate off each flank by the bow and the stern, as there is no enemy
   capital to face, where they leave its cover guns their view. No bomber comes for it there, so no decoys. The
-  platforms land a third more bolts than its turrets alone beside the Compact's ship and a fifth more beside the Hegemony's, 12% and 7% more
+  platforms land an eighth more bolts than its turrets alone beside the Compact's ship and a fifth more beside the Hegemony's, 2% and 4% more
   damage, and `tests/squadbands.js` holds with them, unchanged.
 - **In the tab** the ship is shown with what it puts out, on the side seen. A part broken puts out nothing.
 
