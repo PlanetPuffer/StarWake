@@ -35,7 +35,7 @@ try {
 
   if (wanted('organ3')) {
     // As it fires: the aft-canted banks burst to hold it, the keel's puff to correct.
-    const holding = `const f = o.fort(); f.pose({ jets: [1, 1, 1, 1, 0.8, 0.8, 1, 1, 0.9, 0.9, 0, 0, 0, 0], glow: [1, 0.35], t: 0.3 }); w.frame([f.root], [0.12, 0.95, -0.3], 1.02, aspect);`;
+    const holding = `const f = o.fort(); f.pose({ jets: [1, 1, 1, 0.8, 0.8, 1, 1, 0.9, 0.9], glow: [1, 0.35], t: 0.3 }); w.frame([f.root], [0.12, 0.95, -0.3], 1.02, aspect);`;
     await sheet('organ3', 'The Organ', ['A ram, a command tower, a long engine house; banks of jets to hold it.'], [
       [['From the side', 1.6, fort('{ yaw: -Math.PI / 2 }', '{}', '[0, 0.06, -1]', 1.02)]],
       [['Jets firing as a blast leaves: they hold it still', 1.6, holding]],

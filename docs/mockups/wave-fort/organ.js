@@ -2,7 +2,7 @@
 // armour: a long blade raked up and back on one side, a short cheek on the other, a deep keel with the guard bay in it
 // and a fang before it, and a drawn-out stern. Drawn here as parts; organ-rig.js moves them.
 import { skinned, slabOn, crystal, tank, antenna, lerp, v3 } from './common.js';
-import { armour, wing, PIVOT } from './parts.js';
+import { armour, PIVOT } from './parts.js';
 import { BAY, MOUNTS, BERTHS, HORNS, SHAPES, JETS, NOZZLE, bankAt, berthAt, rack, stood } from './organ-layout.js';
 
 const { add, sub, mul } = v3;
@@ -124,7 +124,7 @@ function keel(k) {
   for (const s of [-1, 1]) for (let n = 0; n < 6; n++) k.box([0.2, 0.9, 0.9], [s * (X - 0.05), sill + 1.4, fore + 1.4 + n * 2.5], { paint: n % 2 ? 'vein' : 'soot', both: false, cut: 0 });
 }
 
-/** The stern: a drawn-out engine house with three great bells, and on the cheek's side tanks and a solar wing. */
+/** The stern: a drawn-out engine house with three great bells, and tanks on the cheek's side. */
 function stern(k) {
   const house = (z, w, y0, y1) => [[1.5 - w * 0.55, y0, z], [1.5 + w * 0.55, y0, z], [1.5 + w, (y0 + y1) / 2, z], [1.5 + w * 0.6, y1, z], [1.5 - w * 0.6, y1, z], [1.5 - w, (y0 + y1) / 2, z]];
   faceted(k, [house(20, 9, -4, 11), house(30, 11.5, -4.5, 11), house(40, 9.5, -2.5, 9)], { salt: 120, stripe: (j, i) => i === 1 && (j === 2 || j === 5) });
@@ -136,7 +136,6 @@ function stern(k) {
     tank(k, [x, y, 9], [x * 0.66, y * 0.7 + 1, 23], 1.8, 'body');
     for (const t of [0.2, 0.75]) k.rod([x * lerp(1, 0.66, t), lerp(y, y * 0.7 + 1, t), lerp(9, 23, t)], [x * 0.3, y * 0.3, lerp(9, 23, t)], 0.4, { seg: 4, paint: 'metal' });
   }
-  wing(k, [-9, 7, 30], [-19, 10, 36], [-1, 0, 0], 10, 7, 5);
 }
 
 /** The ram: a long faceted beak run out forward under the horns, so it has a prow from the side. */

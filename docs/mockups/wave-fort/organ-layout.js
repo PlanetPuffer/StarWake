@@ -84,18 +84,13 @@ export const NOZZLE = { out: 3.1, half: 0.95, apart: 2.3 };
 export const JETS = [
   { at: 'blade', p: [33, 3.6, 13.2], n: [0.5, 0, 0.87], count: 3 },
   { at: 'blade', p: [45, 10, 13.2], n: [0.5, 0, 0.87], count: 3 },
-  { at: 'cheek', p: [-29, -1.8, 12.2], n: [-0.5, 0, 0.87], count: 3 },
-  { at: 'cheek', p: [-38, -2.8, 11.2], n: [-0.5, 0, 0.87], count: 3 },
+  { at: 'cheek', p: [-33, -2.3, 11.8], n: [-0.5, 0, 0.87], count: 4 },
   { at: 'shoulder', p: [14.5, 10.6, 14], n: [0.5, 0.6, 0.62], count: 2 },
   { at: 'shoulder', p: [-12, 11, 14], n: [-0.5, 0.6, 0.62], count: 2 },
   { at: 'quarter', p: [9.6, -3.4, 21], n: [0.68, -0.38, 0.63], count: 2 },
   { at: 'quarter', p: [-8.4, -3, 21], n: [-0.68, -0.38, 0.63], count: 2 },
   { at: 'keel', p: [10, -17, 6], n: [0.9, -0.1, 0.42], count: 3 },
   { at: 'keel', p: [-10, -17, 6], n: [-0.9, -0.1, 0.42], count: 3 },
-  { at: 'keel', p: [9.6, -17.5, 14], n: [1, -0.1, 0], count: 2 },
-  { at: 'keel', p: [-9.6, -17.5, 14], n: [-1, -0.1, 0], count: 2 },
-  { at: 'tip', p: [51, 13.4, 11.4], n: [0.75, 0.66, 0], count: 2 },
-  { at: 'tip', p: [-43, -6.6, 8], n: [-1, 0, 0], count: 2 },
 ].map((j) => ({ ...j, n: new THREE.Vector3(...j.n).normalize().toArray() }));
 /** A bank's frame: +z the way its jets leave, x along its row (level). */
 export const bankAt = (j) => {

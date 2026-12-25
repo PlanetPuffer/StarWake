@@ -56,7 +56,7 @@ function frame(names, from, fill = 1, aspect = 0, fov = 30) {
 
 /**
  * The picture now (its middle part, `aspect` wide to high, if given), marked: each of `marks` ([words, stage point, rise,
- * circle]) written over its point, and each of `hud` ([words, share across, share down, colour]) written on the glass.
+ * circle]) written over its point, and each of `hud` ([words, share across, share down, colour, size, align]) written on the glass.
  */
 function take(marks = [], aspect = 0, hud = []) {
   const canvas = starwake.gfx.renderer.domElement, over = aspect > canvas.width / canvas.height;
@@ -76,7 +76,7 @@ function take(marks = [], aspect = 0, hud = []) {
     if (rise < 0) { g.moveTo(x, y - rise - g.measureText('M').width - 8); g.lineTo(x, y + 34); } else { g.moveTo(x, y - rise + 14); g.lineTo(x, y - (circle || 30)); }
     g.stroke();
   }
-  for (const [words, x, y, colour = '#fff'] of hud) { g.fillStyle = colour; g.fillText(words, x * c.width, y * c.height); }
+  for (const [words, x, y, colour = '#fff', size = c.width / 30, align = 'center'] of hud) { g.fillStyle = colour; g.textAlign = align; g.font = `bold ${Math.round(size)}px system-ui`; g.fillText(words, x * c.width, y * c.height); }
   return c.toDataURL('image/png');
 }
 
