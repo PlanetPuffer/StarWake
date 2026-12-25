@@ -1,4 +1,4 @@
-// The Ironmaw's fight harness (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, The harness): a strafer and an
+// The Ironmaw's fight harness (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, The harness; its launchers: 2026-12-24-four-bosses-design.md §2): a strafer and an
 // ace fight it in each phase at sector 8's damage scale (where a run first meets it), in a stock Wayfarer, circling at
 // 450, with a close strafer at 250 (its front's band), and each band says what must get through to them.
 import { test } from 'node:test';
@@ -25,7 +25,7 @@ test('the table', () => {
   const rows = [];
   for (const pilot of ['strafer', 'close', 'ace']) for (const phase of PHASES) {
     const r = of(pilot, phase);
-    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  spits ${r.spits.toFixed(1).padStart(4)}  blades ${r.bladed.toFixed(1)}/${r.blades.toFixed(1)}  saws ${r.sawed.toFixed(1)}  slams ${r.slammed.toFixed(1)}/${r.slams.toFixed(1)}`);
+    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  spits ${r.spits.toFixed(1).padStart(4)}  blades ${r.bladed.toFixed(1)}/${r.blades.toFixed(1)}  slams ${r.slammed.toFixed(1)}/${r.slams.toFixed(1)}`);
   }
   for (const banks of ['half', 'all']) for (const phase of PHASES) {
     const r = of('strafer', phase, banks);
@@ -51,8 +51,8 @@ test('at most 15% of the rail shots fired at the ace hurt it', () => {
   assert.ok(rails > 0 && railed / rails <= 0.15, `${railed.toFixed(1)} of ${rails.toFixed(1)}`);
 });
 
-test('getting close is deadly: the strafer circling at 250 loses at least twice the hull of the one at 450, in every phase', () => {
-  for (const phase of PHASES) {
+test('getting close is deadly: the strafer circling at 250 loses at least twice the hull of the one at 450, in phases 1 and 3', () => {
+  for (const phase of [1, 3]) { // phase 2's figure is its own, in ironmawclose.test.js
     const close = of('close', phase).hull, far = of('strafer', phase).hull;
     assert.ok(close >= 2 * far, `phase ${phase}: ${close.toFixed(0)} against ${far.toFixed(0)}`);
   }

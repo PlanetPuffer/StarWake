@@ -19,7 +19,6 @@ import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, ste
 import { inStorm } from './hazards.js';
 import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
-import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { createOvarch, ovarch } from './ovarchfight.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
@@ -39,6 +38,7 @@ import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { berthOf } from './shatter.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
+import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, spoilWall } from './groundguns.js';
 
 /**
@@ -52,7 +52,7 @@ const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 4, shove: 45, 
 /** A pulse drone's shell: an escort's screen, smaller and softer than a shock machine's, and it discharges missiles. */
 const PULSE_DRONE_WAVE = Object.freeze({ max: 130, speed: 180, damage: 6, shove: 40, band: 3, discharge: true });
 /**
- * A saw ring, the part every saw shares (the Ironmaw spec's Reusable parts): it turns at its own `spin` (radians a
+ * A saw ring (a buzzsaw's): it turns at its own `spin` (radians a
  * second) on its mount, never breaks (a hit passes `relay` of it to its host), is never a target, and hurts a player
  * who touches it by its role's `contact`; stunned (jammed), it stops.
  */
@@ -185,8 +185,8 @@ export const ROLE_STATS = {
   frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   rockets: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
-  // front: an intake (a gravity well, see wells.js) pulling into its maw within a cone off its nose, dragging rocks
+  // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design, and
+  // ironmawfight.js). At its bow, which opens for it, an intake (a gravity well, see wells.js) pulls into its maw within a cone off its nose, dragging rocks
   // and hulks in and chewing up what reaches its bite; a shrapnel `spew` from its maw (see the world's spew; its
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
@@ -226,13 +226,9 @@ export const ROLE_STATS = {
     spew: Object.freeze({ reach: 260, cone: (45 * Math.PI) / 180, count: 4, chew: 2, most: 8, fan: (6 * Math.PI) / 180, speed: 300, damage: 6, life: 1.2, tell: 0.8 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 0, accel: 40, pitchRate: 1.5, yawRate: 1.4, rollRate: 2, alignRate: 2 }, // a cruising ship outflies it to a drop
   },
-  // A saw ring (SAW_RING): the Ironmaw's, hurting 25 a touch at most once a second; in a host's phase with a `blade`
-  // clock it throws a returning `blade` (see the world's throwBlade) at a player within the blade's `range`.
-  saw: {
-    ...SAW_RING, spin: 2.5,
-    contact: Object.freeze({ damage: 25, shove: 60, rest: 1 }),
-    blade: Object.freeze({ speed: 150, reach: 450, bend: (35 * Math.PI) / 180, turn: 2.5, damage: 9, radius: 3, range: 500 }),
-  },
+  // One of the Ironmaw's two blade launchers, a flank each (see ironmawfight.js): armoured, broken like any part, half of
+  // what hits it passing to the hull as well (`passes`); the gear beside it jams it.
+  launcher: { class: 'armoured', big: true, hull: 220, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
   // A buzzsaw's saw ring (SAW_RING) at a small machine's size: it whirls, and its short rest grinds a player who stays
   // on it about 20 a second (BUZZ_CONTACT).
   buzzblade: { ...SAW_RING, spin: 12, contact: BUZZ_CONTACT },
@@ -567,7 +563,6 @@ export const FLING_FIRST = 3; // a host of debris first flings this long after i
  */
 export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, width: 5, damage: 100 });
 export const LAUNCH_FIRST = 6; // it launches its first shock machine this long after it arrives
-export const BLADE_FIRST = 4;  // a saw throws its first blade this long after it arrives
 const PULSER_STAND = 90;       // a free shock machine stands this far off the player
 export const PULSE_SENSE = 300; // a pulse drone wakes to a missile of the player's side this close (its tell meets it in its reach)…
 const ESCORT_RANGE = 600;      // …escorts a ward this close…
@@ -2065,9 +2060,6 @@ export function jawsClock(ai, spec, every, able, near, dt) {
 }
 
 const LANCE_AHEAD = Math.cos((70 * Math.PI) / 180); // a prism's lance goes for a wingman this near dead ahead of them
-const JAWS_OPEN = 0.3; // crusher jaws open wide over this much of their tell
-/** How open a role's crusher jaws are (0 shut, 1 wide): wide over the first JAWS_OPEN of a tell, held through it. */
-export const jawsOpen = (ai, spec) => (ai.jaws > 0 ? Math.min(1, (spec.tell - ai.jaws) / JAWS_OPEN) : 0);
 
 /** How lit an emitter is before its pulse: from 0 at its `tell` off to 1 as it pulses. */
 export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / pulse.tell));
@@ -2113,85 +2105,6 @@ function flingClock(ship, sim, t, dt) {
 }
 
 /**
- * The Ironmaw closes to its phase's range, its front (its nose) on the player, and inside it slows and turns its
- * front onto them. Its acts, one a step:
- * - its railgun (see charge.js, by RAIL and its phase's `rail` rest), fed by its capacitor banks: while it sees the
- *   player within RAIL.reach its rest runs; then it charges (`act: 'railCharge'`), its standing banks lighting in
- *   their order, its mount turning after where the player will be RAIL.lock on; with the last lit it locks
- *   (`act: 'railLock'`), its aim (`ai.aim`) fixed on that point along the turn it reads them flying (curveAhead,
- *   readTurn); then it fires along its barrel (`act: 'rail'`). With no bank standing it never charges.
- * - its jaws (`jaws`, then `slam`): in a phase with a `slam` clock, while its jaws' gear isn't jammed (jammed), a tell
- *   (see jawsClock) at a player within its jaws' reach and cone off its maw (inFront), then the slam. A step the rail
- *   acts its jaws' clock waits, so nothing it tells is lost.
- * - `spew`: a shrapnel spit every its phase's `spew` seconds of seeing the player within its spit's reach and cone.
- * - `detach`: every its phase's `launch` seconds, the first LAUNCH_FIRST after it arrives, while fewer than its
- *   `machines` of its own fly free and one rides a socket, it launches the oldest that rides (see the world's
- *   launchPart); a launch due without room waits for it.
- *
- * It never stands: it trudges on a level arc round you, easing out to its range or in to it, and every `haul.every`
- * seconds (and as a phase seals it) it hauls in at you (`act: 'haul'` as its engines roar), stopping `haul.short`
- * inside its range. Its nose stays on you all the while.
- */
-function ironmaw(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ironmaw.flight, phase = phaseOf(ship), t = target(sim);
-  readTurn(ai, t, dt);
-  _a.copy(t.position).sub(f.position);
-  const d = _a.length();
-  _a.normalize();
-  const { haul, trudge } = ROLE_STATS.ironmaw, sealed = ship.dmg.staying?.seal > 0, stop = phase.range - haul.short;
-  ai.haul -= dt;
-  let roars = false;
-  if (ai.hauling <= 0 && d > stop && (ai.haul <= 0 || (sealed && !ai.sealed))) {
-    ai.hauling = haul.time;
-    ai.haul = haul.every;
-    roars = true;
-  }
-  ai.sealed = sealed;
-  if (ai.hauling > 0) {
-    ai.hauling -= dt;
-    _way.copy(_a).multiplyScalar(Math.min(haul.speed, Math.sqrt(2 * params.accel * Math.max(0, d - stop))));
-  } else {
-    sideways(_way, _a).multiplyScalar(trudge).addScaledVector(_a, Math.max(-trudge / 2, Math.min(trudge, (d - phase.range) * 0.1)));
-    _way.setLength(trudge);
-  }
-  const c = { ...steer(ship, sim, _a, 0), ...slide(ship, sim, _way, params) };
-  let banks = 0, standing = 0, flying = 0, riding = 0;
-  for (const p of ship.parts) {
-    if (p.role === 'capacitor') {
-      banks++;
-      if (p.alive) standing++;
-    } else if (p.alive && p.mount.detach) {
-      if (p.mount.free) flying++;
-      else riding++;
-    }
-  }
-  const seen = visible(sim, ship);
-  const may = markFor(ship, sim, 'rail', { seen, may: (at) => at.position.distanceTo(f.position) <= RAIL.reach, held: ai.charge.mode !== 'idle' }) !== null;
-  const r = attackAim(ship, sim, 'rail'), bend = attackTurn(ship, sim, 'rail');
-  const spews = markFor(ship, sim, 'spew', { seen, may: (at) => inFront(ship, at.position, ROLE_STATS.ironmaw.spew), held: ai.spew < ROLE_STATS.ironmaw.spew.tell }) !== null;
-  if (!spews) ai.spew = Math.max(ai.spew, ROLE_STATS.ironmaw.spew.tell); // its spit's clock holds, no lower than its tell (see spitTell)
-  if (roars) return { ...c, act: 'haul' }; // the roar is heard: its other acts wait a step
-  const act = stepCharge(ai.charge, ai.charge.mode === 'idle' && !may ? 0 : standing, banks, RAIL, phase.rail, dt);
-  const from = pivotPoint(ship, 0, _c);
-  if (act === 'fire') ai.charge.timer = restAfter(ship, 'rail', ai.charge.timer, sim.time); // the world fires it, and spends its mark
-  if (act === 'lock') ai.aim.copy(curveAhead(r.position, r.velocity, bend, RAIL.lock, _aim)).sub(from).normalize();
-  if (ai.charge.mode === 'lock') turnPivot(ship, 0, ai.aim, dt);
-  else turnPivot(ship, 0, (ai.charge.mode === 'charge' ? curveAhead(r.position, r.velocity, bend, RAIL.lock, _aim) : _aim.copy(r.position)).sub(from).normalize(), dt);
-  ai.launch = Math.max(0, ai.launch - dt);
-  if (act) return { ...c, act: act === 'charge' ? 'railCharge' : act === 'lock' ? 'railLock' : 'rail' };
-  const stats = ROLE_STATS.ironmaw;
-  const jaws = jawsClock(ai, stats.jaws, phase.slam, !jammed(ship, 'slam'), seen && inFront(ship, t.position, stats.jaws), dt);
-  if (jaws) return { ...c, act: jaws };
-  const before = ai.spew;
-  if (spews) ai.spew -= dt;
-  if (spews && before >= stats.spew.tell && ai.spew < stats.spew.tell) return { ...c, act: 'spewGather' }; // its tell starts
-  if (spews && ai.spew <= 0) {
-    ai.spew = restAfter(ship, 'spew', phase.spew, sim.time, stats.spew.tell);
-    return { ...c, act: 'spew' };
-  }
-  if (ai.launch > 0 || flying >= phase.machines || riding === 0) return c;
-  ai.launch = phase.launch;
-  return { ...c, act: 'detach' };
 }
 
 /** The level way round the player, who lies `to` of a ship (into `out`, of length 1). */
@@ -2232,19 +2145,6 @@ function inFront(ship, pos, spec) {
   _off.copy(pos).sub(mawOf(ship, _maw));
   const d = _off.length();
   return d <= spec.reach && _off.dot(forwardOf(ship.flight.quaternion, _nose)) >= d * Math.cos(spec.cone);
-}
-
-/**
- * A saw ring, riding its host: in its host's phase with a `blade` clock, it throws its role's blade (`act: 'throw'`)
- * every that many seconds of seeing the player within the blade's range (the first BLADE_FIRST in). Otherwise it holds.
- */
-function saw(ship, sim, dt) {
-  const host = ship.mount?.host, every = host ? phaseOf(host).blade : undefined, blade = ROLE_STATS.saw.blade;
-  if (!Number.isFinite(every) || !markFor(ship, sim, 'blade', { seen: visible(sim, ship), may: (at) => ship.flight.position.distanceTo(at.position) <= blade.range })) return HOLD;
-  ship.ai.blade -= dt;
-  if (ship.ai.blade > 0) return HOLD;
-  ship.ai.blade = restAfter(ship, 'blade', every, sim.time); // the world throws it at its mark, and spends it
-  return { ...HOLD, act: 'throw' };
 }
 
 /**
@@ -2984,14 +2884,8 @@ function roleState(role, rng) {
       line: new Vector3(0, 0, -1), run: 0, lunges: 0, gather: 0, frenzied: false, // its lunge (see poise and lunge.js)
     };
   }
-  if (role === 'ironmaw') {
-    return {
-      charge: createCharge(RAIL.first), aim: new Vector3(0, 0, -1), launch: LAUNCH_FIRST, seen: null, turn: new Vector3(),
-      spew: BOSS_PHASES.ironmaw[0].spew, slam: 0, jaws: 0, chewed: 0, // its spit's and its jaws' clocks, what it has chewed
-      drift: new Vector3(), haul: ROLE_STATS.ironmaw.haul.every, hauling: 0, sealed: false, // see ironmaw
-    };
-  }
-  if (role === 'saw') return { blade: BLADE_FIRST };
+  if (role === 'ironmaw') return createIronmaw(RAIL.first, LAUNCH_FIRST, BOSS_PHASES.ironmaw[0].spew, ROLE_STATS.ironmaw.haul.every);
+  if (role === 'launcher') return createLauncher();
   if (role === 'pulser') return { pulse: ROLE_STATS.pulser.pulse.every };
   if (role === 'pulsedrone') return { pulse: ROLE_STATS.pulsedrone.pulse.every, ward: null };
   if (role === 'scavenger') return { spew: SCAVENGER_SPEW, chewed: 0 }; // its spit's clock and what it has chewed (its hoard: see createAiState)
@@ -3026,7 +2920,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, attackAim, boltSpeed, curveAhead, flyCourse, lance, hangOff, leadTarget, readTurn, slide, steer, target, throttleFor, track, visible });
+const HELM = Object.freeze({ FIRE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadTarget, readTurn, sideways, slide, steer, target, throttleFor, track, visible });
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
@@ -3035,7 +2929,7 @@ const BEHAVIOURS = {
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
-  ironmaw, capacitor: () => HOLD, pulser, saw, gear: () => HOLD,
+  ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom, clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
@@ -3073,6 +2967,7 @@ const INTERRUPTS = {
   flakbattery: spoilWall,
   rocketcarrier: packUp,
   repairrig: giveUpRepair,
+  launcher: breakOff,
 };
 
 /** What a stun interrupts in `ship` (see INTERRUPTS), as a fighter breaking off for its bay does (see world.js). */

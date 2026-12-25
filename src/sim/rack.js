@@ -40,6 +40,7 @@ export const WORN_MOST = 4;
 const THINK = 0.25;  // how often a gun picks again (seconds)
 const MUZZLE = 0.3;  // a shot leaves this far out along the barrel, times the ship's radius
 
+const NO_GUN = new Set([BATTERY, 'launcher']); // a mouth in their plans that is no gun to take: a bay of missiles, a rail of blades
 /**
  * The kind of gun `ship` has for the tendril, or null: none on a ship already torn, nor on what flies for your side. A big
  * ship's part, a boss's or a capital's, has a cannon if its plan has a gun; a Bastion's terrace battery is a raid's step to
@@ -47,7 +48,7 @@ const MUZZLE = 0.3;  // a shot leaves this far out along the barrel, times the s
  */
 export function gunOn(ship) {
   if (ship.disarmed || ship.friendly) return null;
-  if (riding(ship)) return ship.plan.guns.length > 0 && ship.role !== BATTERY ? 'cannon' : null;
+  if (riding(ship)) return ship.plan.guns.length > 0 && !NO_GUN.has(ship.role) ? 'cannon' : null;
   if (ship.ace) return 'cannon';
   return CARRIED.get(ship.role) ?? null;
 }

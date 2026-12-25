@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
 import { anyState, carried } from './kitpose.js';
-import { DT, arena } from './simkit.js';
+import { DT, arena, controls } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
@@ -51,7 +51,10 @@ test('every part of it is a kit ship, and what other bosses carry too is drawn s
 });
 
 test('each part is one draw, or two with engines; the whole of it inside its triangles, near and far', () => {
-  for (const [role, most] of Object.entries({ ironmaw: [14524, 10152] })) { // the design's "Cost" table, and a twentieth more
+  // Near and far, its parts with it, and a twentieth more. The Ironmaw: what its hull and all it carries, its launchers among
+  // them, were measured at (the four
+  // bosses design, "Built": the frame there cost no more for it, 5.7 ms on High before and after).
+  for (const [role, most] of Object.entries({ ironmaw: [28250, 18976] })) {
     const parts = partsOf(role, 1);
     for (const [i, fine] of [true, false].entries()) {
       const n = parts.reduce((sum, p) => sum + triangles(get(specOf(p.plan, null, p.host), fine)), 0);
@@ -66,8 +69,8 @@ test('each part is one draw, or two with engines; the whole of it inside its tri
 });
 
 test('what is drawn of each part stands where the sim hits it, at every look, and all of it inside the sphere it is left undrawn by', () => {
-  // How far a corner may stand out of what is hit: a share of the part's radius, a saw's its hooks.
-  const OUT = { saw: 0.27, capacitor: 0.2, pulser: 0.1, gear: 0.24, vent: 0.06 };
+  // How far a corner may stand out of what is hit: a share of the part's radius, its own.
+  const OUT = { launcher: 0.02, capacitor: 0.2, pulser: 0.1, gear: 0.24, vent: 0.06 };
   for (const role of BOSSES) for (const seed of LOOKS) for (const p of partsOf(role, seed)) {
     const built = get(specOf(p.plan, null, p.host), true), scale = kitScale(p.plan, p.host), r = p.plan.radius, out = { least: Infinity, most: 0, inside: 0, all: 0 };
     const ship = { plan: p.plan, hull: hullOf(p.plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }, box = new THREE.Box3();
@@ -120,8 +123,8 @@ test('a gun on a boss’s left is drawn as on its right, never its mirror image:
   const guns = partsOf('carrier', 1).filter((p) => p.plan.pivots?.length && isKitPlan(p.plan, p.host));
   assert.ok(guns.some((p) => p.mount.pos[0] < 0), 'none on its left');
   for (const p of guns) assert.ok(shipOf(p.plan, paintOf('carrier'), { host: p.host, mirrored: p.mount.pos[0] < 0 }).children[0].scale.x > 0);
-  const saw = partsOf('ironmaw', 1).find((p) => p.role === 'saw');
-  assert.ok(shipOf(saw.plan, paintOf('ironmaw'), { host: saw.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
+  const gear = partsOf('ironmaw', 1).find((p) => p.role === 'gear');
+  assert.ok(shipOf(gear.plan, paintOf('ironmaw'), { host: gear.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
 });
 
 test('its paint is its own, every look of it: rust, lifted off the black of space, its furnace an ember', () => {
@@ -133,9 +136,16 @@ test('its paint is its own, every look of it: rust, lifted off the black of spac
     assert.ok(mean(paints.body) > 0.12 && mean(paints.dark) > 0.05, `${role}: ${mean(paints.body).toFixed(3)}, ${mean(paints.dark).toFixed(3)}`);
     assert.ok(mean(paints.body) > 1.5 * mean(paints.dark) && mean(paints.dark) > 1.5 * mean(paints.soot), 'its plates and recesses in steps apart');
     assert.ok(paints.vein.r > 1 && paints.vein.r > 4 * paints.vein.g, 'its furnace');
-    for (const p of partsOf(role, 1)) assert.equal(shipOf(p.plan, looks[0], { host: p.host }).children[0].children[0].children[0].material.userData.u.uFill.value, 0.2, `${p.role}: the share of its paint it gives off`);
+    // Its parts give off more of their paint than a ship does; its own hull, worn (render/worn.js) in its own gunmetal unlifted, the most, so it still reads.
+    for (const p of partsOf(role, 1)) {
+      const material = shipOf(p.plan, looks[0], { host: p.host }).children[0].children[0].children[0].material;
+      assert.equal(material.userData.u.uFill.value, p.role === role ? 0.4 : 0.2, `${p.role}: the share of its paint it gives off`);
+      assert.equal('WORN' in (material.defines ?? {}), p.role === role, `${p.role}: worn`);
+    }
   }
 });
+
+const { BOW } = await import('../src/sim/ironmawfight.js');
 
 /** What `ship`'s tell shows (raidertells.js), step by step. */
 function told(role, ai, more = {}, steps = 1) {
@@ -144,11 +154,8 @@ function told(role, ai, more = {}, steps = 1) {
   return seen;
 }
 
-test('its moving parts tell what the sim is about to do: the jaws their slam', () => {
-  const { tell } = ROLE_STATS.ironmaw.jaws, still = told('ironmaw', { jaws: 0 }, {}, 60), opens = told('ironmaw', { jaws: tell / 50 }, {}, 60);
-  assert.equal(still.at(-1).act, 0);
-  assert.equal(opens.at(-1).act, 1);
-  assert.ok(still.at(-1).spin > still[0].spin && opens.at(-1).spin > 2 * still.at(-1).spin, 'the roller turns, and faster as they open');
+test('its moving parts tell what the sim is about to do: the bow stands as far parted as its hit boxes', () => {
+  for (const open of [0, 0.5, 1, BOW.wide]) assert.equal(told('ironmaw', { open }).at(-1).act, open);
 });
 
 /** Boss `role` in the game: its `actors` drawn up to and with it. */
@@ -161,17 +168,17 @@ function met(role) {
   return { sim, boss, actors, frame, dials: (ship) => actors.meshOf(ship).children[0].children.find((o) => o.visible).children[0].material.userData.u, mesh: (ship) => actors.meshOf(ship) };
 }
 
-test('in the game a saw’s lamps go out while it is jammed, a bank lights in its turn, and the Ironmaw’s furnace burns hotter as it is hurt', () => {
-  const { boss, actors, frame, dials } = met('ironmaw'), saw = boss.parts.find((p) => p.role === 'saw'), bank = boss.parts.find((p) => p.role === 'capacitor');
+test('in the game a launcher’s lamps go out while it is jammed, a bank lights in its turn, and the Ironmaw’s furnace burns hotter as it is hurt', () => {
+  const { boss, actors, frame, dials } = met('ironmaw'), launcher = boss.parts.find((p) => p.role === 'launcher'), bank = boss.parts.find((p) => p.role === 'capacitor');
   frame(1);
-  const calm = dials(saw).uLamp.value, cold = dials(boss).uVein.value, dark = dials(bank).uLamp.value;
-  saw.stun = 1;
+  const calm = dials(launcher).uLamp.value, cold = dials(boss).uVein.value, dark = dials(bank).uLamp.value;
+  launcher.stun = 1;
   boss.dmg.hull = boss.dmg.hullMax * 0.1;
   Object.assign(boss.ai.charge, { mode: 'lock', charge: 1 });
   frame(1);
   frame(1);
   assert.ok(calm > 0.5);
-  assert.equal(dials(saw).uLamp.value, 0, 'its lamps still lit');
+  assert.equal(dials(launcher).uLamp.value, 0, 'its lamps still lit');
   assert.ok(dials(boss).uVein.value > cold + 0.4, 'its furnace no hotter');
   assert.ok(dials(bank).uLamp.value > 2 * dark, 'its bank dark');
   actors.dispose();
@@ -210,4 +217,25 @@ test('each part is wounded on its own hull, one of bare metal too', () => {
       assert.ok(near < 1.2 * woundUnit, `${role}: ${p.drawn} is wounded ${near.toFixed(1)} off it`);
     }
   }
+});
+
+test('your own shot kills it, and the frames after are drawn: its worn hull and all it carried go out of the sky', () => {
+  const { sim, boss, actors, frame } = met('ironmaw'), at = sim.player.flight;
+  boss.dmg.shield = boss.dmg.shieldMax = 0;
+  boss.dmg.hull = 1;
+  at.position.copy(boss.flight.position).add(new THREE.Vector3(0, 0, 300));
+  at.quaternion.identity(); // down -Z, at it
+  const aim = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0);
+  let t = 0;
+  for (let i = 0; i < 600 && boss.alive; i++) {
+    actors.beforeStep();
+    sim.step(DT, { aimDir: aim, aimUp: up, throttle: 0, boost: false, fire: true, secondary: false, select: null });
+    actors.sync(DT, 1, (t += DT)); // the hit that kills it is drawn here, the sim having let go of it
+    actors.draw(DT, new THREE.PerspectiveCamera(), 900);
+  }
+  assert.equal(boss.alive, false, 'your gun never killed it');
+  assert.equal(sim.boss, null);
+  for (let i = 0; i < 180; i++) { sim.step(DT, controls(sim)); frame((t += DT)); }
+  assert.ok(!actors.meshOf(boss), 'still drawn');
+  actors.dispose();
 });
