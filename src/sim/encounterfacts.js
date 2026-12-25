@@ -355,6 +355,7 @@ const ENTRIES = {
   frame: { name: 'Launch doors', description: "One of an Arsenal's six frames of eight launch doors, three down each side. It can be hurt only while it is open: shut, it is armoured hull." },
   hatch: { name: 'Torpedo hatch', description: "One of two on an Arsenal's deck." },
   rockets: { name: 'Rocket box', description: "One of two in an Arsenal's bow, a cheek each." },
+  bridge: { name: 'Bridge', description: 'The glass of its bridge, bare once the last shutters drop. It never breaks: what you land on it hurts the hull half as much again.' },
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },

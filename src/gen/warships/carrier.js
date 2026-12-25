@@ -7,7 +7,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { armour, clutter, face, hash, torn, windows } from './fittings.js';
-import { DECK_GUN, BAY } from './parts.js';
+import { DECK_GUN, BAY, BRIDGE_ROUND } from './parts.js';
 
 export const UNIT = 10; // the world's units to one of the kit's
 const DECK = 2.1;       // the flight deck's top (kit units)
@@ -61,15 +61,15 @@ const side = (x) => (x > 0 ? 'r' : 'l');
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
 const kit = (p) => p.map((v) => v / UNIT);
 
-/** Its fittings in form `fit`: first what the sim mounts parts on, in the order of its mounts (kinds turret and bay), then what else of it works, and the places it breaks at. */
+/** Its fittings in form `fit`: first what the sim mounts parts on, in the order of its mounts (kinds turret, bay and bridge), then what else of it works, and the places it breaks at. */
 function fittingsOf(fit) {
   const { guns, bays } = FITS[fit];
   return [
     ...GUNS.slice(0, guns).map((at, i) => ({ name: `gun-${i + 1}`, kind: 'turret', at, normal: UP, size: [28, 28], wound: burns(at, UP, 9, 13, i % 3 ? 0 : 130) })),
     ...BAYS.slice(0, bays).map((at, i) => ({ name: `bay-${i + 1}`, kind: 'bay', at, normal: [Math.sign(at[0]), 0, 0], size: [46, 22], wound: burns([at[0] + Math.sign(at[0]) * 4, at[1], at[2] + 8], [Math.sign(at[0]), 0, 0], 17, 20, 260) })),
+    { name: 'bridge', kind: 'bridge', at: [...BRIDGE], normal: NOSE, size: [26, 8], wound: null },
     ...FLAK.map(([x, y, z, ox, oy], i) => ({ name: `flak-${i + 1}`, kind: 'flak', at: [x, y, z], normal: [ox, oy, 0], size: [16, 16], wound: null })),
     { name: 'foredeck', kind: 'prow', at: [0, 16, -152], normal: UP, size: [80, 120], wound: burns([0, 16, -96], [0, 0.5, -0.87], 24, 26, 240) },
-    { name: 'bridge', kind: 'bridge', at: [...BRIDGE], normal: NOSE, size: [26, 8], wound: null },
     { name: 'strike', kind: 'strike', at: [0, 21, -140], normal: UP, size: [50, 140], wound: null },
     { name: 'reserve', kind: 'reserve', at: [0, -39, 15], normal: [0, -1, 0], size: [44, 90], wound: null },
     ...CUTS.map((z, i) => ({ name: `break-${i + 1}`, kind: 'break', at: [0, -6, z], normal: UP, size: [90, 60], wound: burns([0, -4, z], UP, 34, 52, 300) })),
@@ -567,6 +567,7 @@ export function carrierPlan(fit) {
   const mounts = [
     ...GUNS.slice(0, guns).map((pos) => ({ kind: 'deckgun', variant: 'warship', pos: [...pos], normal: [0, 1, 0], size: DECK_GUN.radius / REACHES })),
     ...BAYS.slice(0, bays).map((pos) => ({ kind: 'hangar', variant: 'warship', pos: [...pos], normal: [Math.sign(pos[0]), 0, 0], size: BAY.radius / REACHES })),
+    { kind: 'bridge', variant: 'warship', pos: [BRIDGE[0], BRIDGE[1] + 1, BRIDGE[2] - 6], normal: [0, 0, -1], size: BRIDGE_ROUND / REACHES },
   ];
   const ways = FLAK.map(([, , , ox, oy]) => new Vector3(ox, oy, 0).normalize().toArray());
   return {

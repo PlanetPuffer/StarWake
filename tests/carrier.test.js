@@ -12,10 +12,10 @@ import { halfAt, pilot, structure, samples } from './bosskit.js';
 
 // ---------- the plans ----------
 
-test('a carrier plan mounts its deck guns and bays by its form: 4, 6 and 8 guns, 2, 4 and 4 bays, and four flak guns of its own', () => {
+test('a carrier plan mounts its deck guns and bays by its form, and its bridge: 4, 6 and 8 guns, 2, 4 and 4 bays, and four flak guns of its own', () => {
   for (const [form, guns, bays] of [[1, 4, 2], [2, 6, 4], [3, 8, 4]]) {
     const p = planShip(createRng(1), 'carrier', null, null, 1, form), mounts = p.mounts.map((m) => m.kind);
-    assert.deepEqual([mounts.filter((k) => k === 'deckgun').length, mounts.filter((k) => k === 'hangar').length, mounts.length], [guns, bays, guns + bays]);
+    assert.deepEqual([mounts.filter((k) => k === 'deckgun').length, mounts.filter((k) => k === 'hangar').length, mounts.filter((k) => k === 'bridge').length, mounts.length], [guns, bays, 1, guns + bays + 1]);
     for (const m of p.mounts.filter((x) => x.kind === 'deckgun')) assert.deepEqual(m.normal, [0, 1, 0], 'a deck gun stands on the flight deck');
     for (const m of p.mounts.filter((x) => x.kind === 'hangar')) assert.ok(Math.abs(m.normal[0]) === 1 && Math.sign(m.pos[0]) === m.normal[0], 'a bay sits on the flank it faces');
     for (const m of p.mounts) assert.ok(Math.hypot(...m.pos) <= p.radius, 'mounts sit on the ship');
@@ -101,7 +101,7 @@ const highest = (boss) => boss.hull.solids.reduce((best, x, i) => (x.center.y + 
 test('spawnBoss brings a carrier with four deck guns and two bays pinned on in its livery; a second one is refused', () => {
   const { sim, boss, parts } = bossArena();
   assert.equal(sim.boss, boss);
-  assert.deepEqual(parts.map((p) => p.role).sort(), ['deckgun', 'deckgun', 'deckgun', 'deckgun', 'hangar', 'hangar']);
+  assert.deepEqual(parts.map((p) => p.role).sort(), ['bridge', 'deckgun', 'deckgun', 'deckgun', 'deckgun', 'hangar', 'hangar']);
   for (const p of parts) {
     assert.equal(p.mount.host, boss);
     assert.equal(p.palette, boss.palette);
@@ -122,7 +122,7 @@ test('the parts ride on their mounts as the carrier flies and turns', () => {
     const up = p.mount.normal.clone().applyQuaternion(f.quaternion);
     const off = p.flight.position.clone().sub(seat);
     assert.ok(off.clone().cross(up).length() < 1e-6, `${p.role} sits on its mount's normal`);
-    assert.ok(off.dot(up) > 0, `${p.role} sits outside the hull`);
+    assert.ok(p.role === 'bridge' ? off.length() < 1e-6 : off.dot(up) > 0, `${p.role} sits outside the hull`); // the bridge's is its glass itself
     assert.ok(off.length() < p.radius, `${p.role} sits close to its mount`);
   }
 });
@@ -243,14 +243,14 @@ test('at 65% and 30% of its hull the carrier enters a new phase: its deck guns g
   const keep = over(sim, boss, 150), standing = () => [...new Set(parts.filter((p) => p.alive).map((p) => p.role))];
   const nudge = () => { boss.dmg.shield = 0; intoBow(sim, boss, 10); return run(sim, 0.3, keep); };
   boss.dmg.hull = boss.dmg.hullMax * 0.65 + 1;
-  assert.deepEqual(standing(), ['deckgun', 'hangar']);
+  assert.deepEqual(standing(), ['deckgun', 'hangar', 'bridge']);
   assert.deepEqual(ofType(nudge(), 'bossPhase').map((e) => e.phase), [2]);
-  assert.deepEqual(standing(), ['hangar']);
+  assert.deepEqual(standing(), ['hangar', 'bridge']);
   run(sim, SEAL_TIME, keep); // sealed at its mark
   boss.dmg.hull = boss.dmg.hullMax * 0.3 + 1;
   assert.deepEqual(ofType(nudge(), 'bossPhase').map((e) => e.phase), [3]);
   assert.equal(boss.phase, 3);
-  assert.deepEqual(standing(), []);
+  assert.deepEqual(standing(), ['bridge'], 'bare, and never broken');
   assert.deepEqual([bossPhase('carrier', 0.66), bossPhase('carrier', 0.65), bossPhase('carrier', 0.31), bossPhase('carrier', 0.3)], [1, 2, 2, 3]);
 });
 

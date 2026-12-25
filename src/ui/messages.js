@@ -38,7 +38,7 @@ export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION',
 export const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' });
 /** What a boss's next phase changes, said on its bar; its first, if it has a word for that, as it arrives. */
 export const BOSS_PHASE_NOTES = {
-  carrier: { 2: 'ITS BAYS ARE OPEN', 3: 'ITS HULL IS BARE' },
+  carrier: { 1: 'TAKE ITS GUNS', 2: 'ITS BAYS ARE OPEN', 3: 'ITS BRIDGE IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
@@ -637,7 +637,6 @@ export function messageFor(ev, sim) {
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);
-    case 'lastStand': return { turn: turn(BIG, 'bad', 'LAST STAND', `${BOSS_NAMES[ev.role]} · reserve scrambling`) };
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': if (ev.mate) return onMate(ev, sim, ev.role === 'dreadnought' ? 'BEAM' : 'LANCE');
       return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };

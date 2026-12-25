@@ -58,9 +58,9 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
-    Object.freeze({ at: 1, fire: 1, flak: 2.5, flares: 8 }),
-    Object.freeze({ at: 0.65, launch: 6, fire: 1, flak: 2, flares: 8 }),
-    Object.freeze({ at: 0.3, fire: 1, flak: 1.5, flares: 5 }),
+    Object.freeze({ at: 1, fire: 1, flak: 1 }),
+    Object.freeze({ at: 0.65, launch: 6, fire: 1, flak: 0.8, flares: 8 }),
+    Object.freeze({ at: 0.3, fire: 1, flak: 0.6 }),
   ]),
   arsenal: Object.freeze([
     Object.freeze({ at: 1, fire: 1 }),
@@ -101,7 +101,9 @@ export const BOSS_PHASES = Object.freeze({
   ]),
 });
 /** One of the Carrier's forms, `fit` of it fitted (gen/warships/carrier.js): `gun` and `bay` the hull of each deck gun and bay. */
-const carrierForm = ({ from, fit, hull, knee, free, gun, bay }) => ({ from, fit, hull, knee, free, parts: { deckgun: { stage: 1, hull: gun }, hangar: { stage: 2, hull: bay } } });
+const carrierForm = ({ from, fit, hull, knee, free, gun, bay, every, flak, mines = false, escort = null }) => ({ from, fit, hull, knee, free, flak, mines, escort, parts: {
+  deckgun: { stage: 1, hull: gun, fire: every }, hangar: { stage: 2, hull: bay }, bridge: { stage: 3 },
+} });
 /** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`. */
 const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) => ({ from, fit, hull: 1400, knee, free, parts: {
   slab: { stage: 1, hull: guard }, rack: { stage: 2, hull: guard }, core: { stage: 3 }, broadside: { damage: shell, every }, turret: { fire: small },
@@ -118,9 +120,9 @@ const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) 
  */
 export const BOSS_FORMS = {
   carrier: [
-    carrierForm({ from: 1, fit: 1, hull: 1200, knee: 0.015, free: 0.0127, gun: 55, bay: 112 }),
-    carrierForm({ from: 4, fit: 2, hull: 1380, knee: 0.008, free: 0.0075, gun: 70, bay: 160 }),
-    carrierForm({ from: 8, fit: 3, hull: 1380, knee: 0.0044, free: 0.0066, gun: 45, bay: 120 }),
+    carrierForm({ from: 1, fit: 1, hull: 1200, knee: 0.015, free: 0.0127, gun: 55, bay: 112, every: 0.7, flak: 1.8 }),
+    carrierForm({ from: 4, fit: 2, hull: 1380, knee: 0.008, free: 0.0075, gun: 70, bay: 160, every: 0.8, flak: 2, mines: true, escort: 'strafer' }),
+    carrierForm({ from: 8, fit: 3, hull: 1380, knee: 0.0044, free: 0.0066, gun: 45, bay: 120, every: 1.11, flak: 2.15, mines: true, escort: 'gunboat' }),
   ],
   dreadnought: [
     dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7 }),
@@ -128,7 +130,7 @@ export const BOSS_FORMS = {
     dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
   ],
 };
-export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, frame: 0, stormcoil: 0, speargun: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 

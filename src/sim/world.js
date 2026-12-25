@@ -74,7 +74,7 @@ import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint,
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
-import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
+import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, KEEL_MINES, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -423,6 +423,8 @@ const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12
 const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
+const KEEL_DROP = 30;          // a carrier's keel mine falls from its hatch at this, then drags to a stop
+const OVER_DECK = Object.freeze({ high: 25, wide: 60 }); // over a carrier's flight deck: this far above its middle, this near its spine
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
 /**
  * A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg
@@ -2611,6 +2613,12 @@ export function createSim({
     });
   }
 
+  /** Whether `at` is over a carrier's flight deck. */
+  function overDeck(ship, at) {
+    const local = _v.copy(at).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
+    return local.y > OVER_DECK.high && Math.abs(local.x) < OVER_DECK.wide;
+  }
+
   /**
    * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile or a mine of the other
    * side's homing on it or a part of it, or an enemy of its, within SIDE_FLARES.leash of its hull.
@@ -2619,6 +2627,7 @@ export function createSim({
     const owner = ownerOf(ship);
     let near = SIDE_FLARES.leash, side = 0;
     const weigh = (at) => {
+      if (ship.plan.strip && overDeck(ship, at)) return; // never over its deck
       const gap = shipGap(ship, at, 1);
       if (gap >= near) return;
       near = gap;
@@ -2639,7 +2648,8 @@ export function createSim({
     if (sim.flares.max - sim.flares.activeCount - queuedFlares() - SIDE_FLARES.count < FLARE_RESERVE) return;
     const side = threatSide(ship);
     if (side === 0) return;
-    ship.ai.flares = (lastStand(ship) ? BOSS_PHASES.carrier.at(-1) : phaseOf(ship)).flares;
+    if (!ship.parts.some((p) => p.alive && p.role === 'hangar' && p.mount.offset.x * side > 0)) return; // only off a side with a bay standing
+    ship.ai.flares = phaseOf(ship).flares;
     const f = ship.flight, owner = ownerOf(ship);
     _w.copy(rightOf(f.quaternion, _right)).multiplyScalar(side * FLARE_THROW).add(f.velocity);
     for (const p of ship.plan.launchers) {
@@ -7389,6 +7399,34 @@ export function createSim({
     return dart;
   }
 
+  /** A carrier's keel mines: out of its belly's hatches, falling clear of it (see KEEL_MINES). */
+  function dropKeelMines(ship) {
+    const down = upOf(ship.flight.quaternion, new Vector3()).negate(), m = ENEMY_MINE, { hatches } = ship.plan;
+    for (let i = 0; i < KEEL_MINES.count; i++) {
+      const pos = hullPoint(ship, _from.fromArray(hatches[i % hatches.length]), new Vector3()).addScaledVector(down, LAUNCH_OUT);
+      _w.copy(down).multiplyScalar(KEEL_DROP).add(ship.flight.velocity);
+      if (sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos, vel: _w, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) })) {
+        emit({ type: 'mineDrop', pos: pos.clone(), owner: 'enemy' });
+      }
+    }
+  }
+
+  /** A carrier's two escorts come out by its bays as they open: its form's kind, its own, to the count of CARRIER_FIGHTERS. */
+  function launchEscorts(host) {
+    const bays = host.parts.filter((p) => p.alive && p.role === 'hangar');
+    for (let i = 0; i < 2 && bays.length > 0; i++) {
+      const bay = bays[i % bays.length], f = bay.flight, out = forwardOf(f.quaternion, _fwd);
+      const pos = f.position.clone().addScaledVector(out, bay.radius + LAUNCH_OUT * (2 + i));
+      const ship = sim.spawnEnemy(host.form.escort, pos, f.quaternion.clone(), undefined, { fenced: host.fenced });
+      if (!ship) return;
+      ship.carrier = host.id;
+      ship.escort = host;
+      ship.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
+      host.fighters++;
+      emit({ type: 'scramble', id: bay.id, pos: pos.clone() });
+    }
+  }
+
   const deckIo = {
     spawn: () => deckCraft(sim.boss),
     launched(dart) {
@@ -8205,6 +8243,8 @@ export function createSim({
     tend: tendMine,
     hullFlak: fireHullFlak,
     sideFlares: throwSideFlares,
+    keelMines: dropKeelMines,
+    escorts: launchEscorts,
     reserve: launchReserve,
     birth,
     clutch: layClutch,
@@ -11332,7 +11372,10 @@ export function createSim({
         if (kit?.primary?.id === 'rail') {
           kit.glint = RAIL_GLINT;
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
-        } else fireEnemy(e, gun);
+        } else {
+          fireEnemy(e, gun);
+          if (ROLE_STATS[e.role].twin) fireEnemy(e, gun); // and its other barrel with it
+        }
       }
       if (c.act && e.alive && !(e.disarmed && GUN_ACTS.has(c.act))) ACTS[c.act](e, dt);
       if (ROLE_STATS[e.role].lance && e.ai.mode === 'aim') traceAim(e);

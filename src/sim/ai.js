@@ -20,7 +20,7 @@ import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { createOvarch, ovarch } from './ovarchfight.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
 import { holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { pickFling } from './debris.js';
@@ -30,8 +30,8 @@ import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
-import { createCourse, stepCourse } from './course.js';
-import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
+import { createCourse, roomAlong, stepCourse } from './course.js';
+import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
@@ -259,7 +259,7 @@ export const ROLE_STATS = {
   // (see the world's jamGear and boss.js jammed), and it takes no damage until the jam ends.
   gear: { class: 'armoured', big: true, hull: 80, shield: 0, fireInterval: Infinity, jam: 5, flight: FLIGHT_DEFAULTS },
   turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS },
-  deckgun: { class: 'armoured', big: true, hull: 55, shield: 0, fireInterval: 0.9, flight: FLIGHT_DEFAULTS }, // a carrier's, on its flight deck
+  deckgun: { class: 'armoured', big: true, hull: 55, shield: 0, fireInterval: 0.9, twin: true, flight: FLIGHT_DEFAULTS }, // a carrier's, on its flight deck
   // A capital ship's parts (see capitalraid.js): a point-defence turret, the aimed gun on each of its small mounts; a
   // hangar bay, which launches and takes back its fighters; an engine, its drive; a shield emitter on a ring, which
   // keeps the turrets, bays and node of its ring's section from harm while it stands; a section's fire-control node,
@@ -293,6 +293,8 @@ export const ROLE_STATS = {
   slab: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   rack: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   core: { class: 'armoured', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
+  // A Carrier's bridge, bare once its third stage drops the shutters: it never breaks, and passes what lands on it on.
+  bridge: { class: 'armoured', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
@@ -560,6 +562,10 @@ const FLAK_SHARE = 0.1;
 export const SIDE_FLARES = Object.freeze({ count: 4, look: 0.2, life: 3, leash: 250, speed: 120, damage: 15 });
 /** A carrier's last stand: its reserve topped up every `every` seconds, and the course it flies, farther off its foe. */
 export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ ...CARRIER_COURSE, reach: 645, round: (25 * Math.PI) / 180, moved: 1100, run: 40, turn: 16 }) });
+/** A carrier's keel mines, its later forms': three out of its belly every `every`, while you are under it, this `wide` and `long` of its middle. */
+export const KEEL_MINES = Object.freeze({ every: 14, count: 3, wide: 70, long: 230 });
+const LIES_OFF = 200;  // nearer than this a carrier in its second stage holds its leg, not side-on
+const BAY_REACH = 150; // a carrier's escorts keep this near a standing bay of its
 export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
 export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
 /**
@@ -1686,27 +1692,35 @@ function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   return { ...helm, throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }
 
-/** Whether a carrier makes its last stand: both its hangar bays are down. */
-export function lastStand(ship) {
-  let bays = 0;
-  for (const p of ship.parts) {
-    if (p.role !== 'hangar') continue;
-    if (p.alive) return false;
-    bays++;
-  }
-  return bays > 0; // one that came without its parts (see addEnemy) has no stand to make
+/** Whether a carrier makes its last stand: its bridge is bare, its third stage come. */
+export const lastStand = (ship) => stageOf(ship) >= 3;
+
+const _keel = new Quaternion();
+/** The player is under `ship`, where its keel mines fall on them (see KEEL_MINES). */
+function under(ship, sim) {
+  if (!sim.player.alive) return false;
+  const at = _b.copy(sim.player.flight.position).sub(ship.flight.position).applyQuaternion(_keel.copy(ship.flight.quaternion).invert());
+  return at.y < -30 && Math.abs(at.x) < KEEL_MINES.wide && Math.abs(at.z) < KEEL_MINES.long;
 }
 
 /**
- * The carrier parades its broadside past the player (see flyCourse) while its parts fight, and its hull fights too: its
- * flak (hullFlak) and its side flares (due every its phase's `flares`; the world throws them once something is near,
- * see throwSideFlares). In its last stand it stands farther off (LAST_STAND.course), both at its last phase's pace, and
- * its reserve scrambles: at once, then every LAST_STAND.every, on the straight, while fewer than CARRIER_FIGHTERS fly.
+ * The carrier parades past the player (see flyCourse), and in its second stage lies side-on to them, a standing bay
+ * toward them, where it has room (see sideOn). Its hull fights too: its flak (hullFlak, its form's `flak` apart and
+ * quicker by stage), in its second stage its side flares (due every its phase's `flares`; the world throws them once
+ * something is near, see throwSideFlares), and in the later forms keel mines on whoever is under it and, as its bays
+ * open, two escorts. In its last stand it stands farther off (LAST_STAND.course) and its reserve scrambles: at once,
+ * then every LAST_STAND.every, on the straight, while fewer than CARRIER_FIGHTERS fly.
  */
 function carrier(ship, sim, dt) {
-  const ai = ship.ai, stands = lastStand(ship), pace = stands ? BOSS_PHASES.carrier.at(-1) : phaseOf(ship);
-  const c = flyCourse(ship, sim, dt, stands ? LAST_STAND.course : undefined);
-  ai.flares = Math.max(0, ai.flares - dt);
+  const ai = ship.ai, stage = stageOf(ship), pace = phaseOf(ship), stands = stage >= 3, form = ship.form;
+  let c = flyCourse(ship, sim, dt, stands ? LAST_STAND.course : undefined);
+  const { course, flight } = ROLE_STATS.carrier, t = target(sim), far = ship.flight.position.distanceTo(t.position);
+  const way = stage === 2 && sim.player.alive && far > LIES_OFF && far < course.reach ? sideOn(ship, t.position) : null;
+  const lies = way !== null && roomAlong(ship, way, course.reach, course, flight, sim);
+  if (ai.veered && !lies) ai.course.spec = null; // its old leg was laid from where it no longer is
+  ai.veered = lies;
+  if (lies) c = { ...c, ...uprightHelm(ship, sim, way, flight, course.heel) };
+  if (pace.flares) ai.flares = Math.max(0, ai.flares - dt);
   if (stands) {
     ai.reserve = Math.max(0, ai.reserve - dt);
     if (ai.reserve === 0 && sim.player.alive && (!ai.stood || (ai.course.run && ship.fighters < CARRIER_FIGHTERS))) {
@@ -1715,8 +1729,19 @@ function carrier(ship, sim, dt) {
       return { ...c, act: 'reserve' };
     }
   }
-  if (hullFlak(ship, sim, pace.flak, dt)) return { ...c, act: 'hullFlak' };
-  return ai.flares === 0 ? { ...c, act: 'sideFlares' } : c;
+  if (stage === 2 && form?.escort && !ai.escorted && ship.fighters <= CARRIER_FIGHTERS - 2) {
+    ai.escorted = true;
+    return { ...c, act: 'escorts' };
+  }
+  if (stage >= 2 && form?.mines) {
+    ai.mines = Math.max(0, ai.mines - dt);
+    if (ai.mines === 0 && under(ship, sim)) {
+      ai.mines = KEEL_MINES.every;
+      return { ...c, act: 'keelMines' };
+    }
+  }
+  if (hullFlak(ship, sim, (form?.flak ?? 2) * pace.flak, dt)) return { ...c, act: 'hullFlak' };
+  return pace.flares && ai.flares === 0 ? { ...c, act: 'sideFlares' } : c;
 }
 
 /**
@@ -2872,7 +2897,7 @@ function roleState(role, rng) {
   if (role === 'courier') return { gap: 0 }; // until its next mine may drop
   if (role === 'gunboat') return { side: rng.next() < 0.5 ? -1 : 1, axis: randomUnit(rng, new Vector3()) };
   if (role === 'shielder') return { warding: false };
-  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), flak: FLAK_FIRST, gun: 0, mark: new Vector3(), flares: 0, reserve: 0, stood: false };
+  if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), flak: FLAK_FIRST, gun: 0, mark: new Vector3(), flares: 0, reserve: 0, stood: false, veered: false, escorted: false, mines: 0 };
   if (role === 'dreadnought') {
     return {
       axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST, broadsides: createBroadsides(),
@@ -2929,7 +2954,7 @@ function roleState(role, rng) {
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
 const HELM = Object.freeze({ FIRE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadTarget, readTurn, sideways, slide, steer, target, throttleFor, track, visible });
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
@@ -3017,6 +3042,11 @@ export function aiControls(ship, sim, dt, dodge = null) {
   if (isShut(ship)) return HOLD;
   if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
+  if (ship.escort) { // a carrier's: back to a standing bay of its when it strays
+    const bay = ship.escort.parts.find((p) => p.alive && p.role === 'hangar');
+    if (!bay) ship.escort = null;
+    else if (ship.flight.position.distanceTo(bay.flight.position) > BAY_REACH) return closeOn(ship, sim, bay.flight.position, ship.escort.flight.velocity, flightOf(ship), 1.5);
+  }
   // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js).
   if (ship.keeps) {
     const { position, velocity, about, reach } = ship.keeps, q = sideQuarry(ship, sim);
