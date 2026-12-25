@@ -33,9 +33,8 @@ export const GROUND_SINK = 0.4; // a ground target's base sits this far into the
  * site's or a district's) stand this many times theirs, a little under the targets, so the targets stay the biggest
  * things on the ground: the biggest guard (a radar, a beam tower or a flak battery, 9.5) stays under the smallest
  * required target (a flak gun, a battery, a spitter or a convoy's truck or crawler, 7, grown by TARGET_GROW). They are
- * placed as before (GUARD_RADIUS, and a
- * district's spacing): grown, they still stand clear of each other, the targets and the pieces. A convoy's gun rides
- * its vehicle as it is.
+ * placed as before (GUARD_RADIUS, and a district's spacing): grown, they still stand clear of each other, the targets
+ * and the pieces. A convoy's gun rides its vehicle as it is.
  */
 export const GUARD_GROW = Object.freeze({ ground: 1.15, city: 1.45 });
 const PER_SITE = 3;            // a site holds at most this many targets…

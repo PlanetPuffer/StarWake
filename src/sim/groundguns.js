@@ -20,6 +20,7 @@ export const FLAK_WALL = Object.freeze({ reach: 700, rest: Object.freeze([5, 8])
 export const WALL_SHELLS = FLAK_WALL.rows.length * FLAK_WALL.files.length;
 const BEARS = (10 * Math.PI) / 180; // a flak battery lights once its barrels are this near its mark
 const LOW = 7;        // no ring's middle is nearer the ground than this
+const WALLS_APART = 400; // one battery lays no wall while another's hangs this near its mark
 const HOLDS_WAY = 5;  // slower than this a mark has no way of its own, and the wall is laid across the line to it
 
 const UP = new Vector3(0, 1, 0);
@@ -86,7 +87,7 @@ export function giveUp(ai) {
   if (ai.mode === 'rise' || ai.mode === 'aim') Object.assign(ai, { mode: 'stay', timer: POPUP.stay, charge: 0, locked: false });
 }
 
-/** A flak battery's state: `cool` how hot it still is (1 just fired to 0), `laid` the wall it lights for: where its shells burst (`marks`), its middle (`at`), and whether they have left. */
+/** A flak battery's state: `cool` how hot it still is (1 just fired to 0), `laid` the wall it lights for: where its shells burst (`marks`), its middle (`at`), when (`till`), and whether they have left. */
 export const flakBatteryState = (rng) => ({ mode: 'rest', timer: rng.range(2, 4), charge: 0, cool: 0, laid: null });
 
 export function flakbattery(ship, sim, dt, helm) {
@@ -112,11 +113,20 @@ export function flakbattery(ship, sim, dt, helm) {
   const t = mark.flight, from = pivotPoint(ship, 0, _from);
   _way.copy(t.velocity).multiplyScalar(FLAK_WALL.light + FLAK_WALL.fly).add(t.position).sub(from).normalize();
   turnPivot(ship, 0, _way, dt);
-  if (ai.timer > 0 || reachLeft(ship, 0, _way) > BEARS || sim.ordnance.max - sim.ordnance.activeCount < WALL_SHELLS) return helm.HOLD;
+  if (ai.timer > 0 || reachLeft(ship, 0, _way) > BEARS || sim.ordnance.max - sim.ordnance.activeCount < WALL_SHELLS || walled(ship, sim, t.position)) return helm.HOLD;
   ai.laid = layWall(t, from, sim.rng.chance(0.5) ? 1 : -1, sim.terrain);
+  ai.laid.till = sim.time + FLAK_WALL.light + FLAK_WALL.fly;
   ai.mode = 'light';
   holdMark(ship, 'wall', sim.time);
   return { ...helm.HOLD, act: 'wallWarn' };
+}
+
+/** Whether another battery's wall still hangs near `at`: two laid across each other would close each other's gaps. */
+function walled(ship, sim, at) {
+  for (const e of sim.enemies) {
+    if (e !== ship && e.alive && e.role === 'flakbattery' && e.ai.laid?.till > sim.time && e.ai.laid.at.distanceTo(at) < WALLS_APART) return true;
+  }
+  return false;
 }
 
 /**

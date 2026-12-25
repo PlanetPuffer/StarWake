@@ -24,7 +24,8 @@ What the owner decided:
   with scripted pilots (`tests/tools/sitefight.mjs`), and numbers are set to what an old one does.
 - **The whole squadron.** They go for you, but a quarter of the time for a squadmate in their reach, by the bosses' own
   rule (`src/sim/bossquarry.js`), and for a squadmate when you are out of their reach. A shot on a squadmate is extra: it
-  never uses up one of yours. A warning says whom it is for: only yours sounds and shows an arrow for you.
+  never uses up one of yours. A warning says whom it is for: only yours sounds, and a squadmate's comes with no
+  tone. (A ground gun never has an arrow at the screen's edge; these are no different.)
 - **Nothing in the middle of the screen, no new keys, no new words** but each one's name on its bracket and its page.
 - **Alive ground keeps its creatures:** none of the five stands on an alien world.
 - **Any order, any weapon, any ship.** None is a site's required target, none hides, none cannot be hurt.
@@ -51,7 +52,8 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 | Shot | one heavy shell, 24 damage, 230 a second, where you will be | between a missile (18) and a beam tower (34), for one shot in 7 s |
 | Warning | lids swing open, it rises with its coils lit, its barrel levels on you and its coils burn; the last 0.3 s its aim is locked | the beam tower's: 2 s from the first sign, and the moment to turn |
 
-- **Never blocked.** Shut, its lids can be shot through at a quarter; the target bracket says `SHUT`. It comes up whenever
+- **Never blocked.** Shut, its lids can be shot through at a quarter, and hits on them spark weakly, as on any
+  armor. It comes up whenever
   anyone is in reach, whoever they are, and never stays down to spite you. With nobody in reach it waits sunk.
 - **Counter:** hit it while it is up; turn when its barrel stops following you.
 
@@ -67,7 +69,8 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 | Each shell | 20 damage within 14 | a missile's; the files leave no hole to be hit twice in |
 | The gap | 40 clear between the rings on either side, one file left or right of straight ahead | the biggest ship is 9 across (Ironclad, Switchblade): four of them would pass |
 
-- **What to do:** a small turn into the gap, or over, under or round the wall. Flying straight on meets one shell.
+- **What to do:** a small turn into the gap, or over, under or round the wall. Flying straight on meets the two shells
+  either side of your way.
 - The wall is laid across the way you are going as the barrels start to light, where you will be as it bursts, and does
   not move after. Its smoke hangs a moment and does no harm.
 - **Counter:** it cannot turn a wall once it is laid, and its breeches stand open while it cools.

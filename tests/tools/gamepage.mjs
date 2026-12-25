@@ -464,6 +464,15 @@ export const SCENES = {
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
+  wall: SURFACE('ice', 0, `{ // four flak batteries and four pop-up guns at their dearest, two walls' rings before you (flak guns where a build has neither)
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor, put = (role, x, z) => { try { return s.spawnGround(role, x, z, 7, { objective: false }); } catch { return s.spawnGround('flak', x, z, 7, { objective: false }); } };
+    for (const e of s.enemies) e.alive = false;
+    for (let i = 0; i < 4; i++) { put('flakbattery', i * 50 - 75, -200); put('popup', i * 50 - 75, -140); }
+    for (let k = 0; k < 600 && !(s.enemies.filter((e) => e.alive && e.ai.charge > 0.5 && e.ai.laid).length > 1); k++) { f.position.set(0, s.terrain.surfaceAt(0, 0) + 70, 0); f.velocity.set(0, 0, -40); sw.advance(1 / 60); }
+    f.quaternion.identity();
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }`),
   site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
     const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
     const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);

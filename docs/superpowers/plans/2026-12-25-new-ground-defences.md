@@ -1,0 +1,12 @@
+# New ground defences: plan
+
+The spec is `docs/superpowers/specs/2026-12-25-new-ground-defences-design.md`; the drawings are `docs/mockups/ground-more`
+(branch `ground-look`). Three PRs, one after another.
+
+1. **Pop-up gun and flak battery.** The drawings into the ship kit (`shipkit/groundguns.js`), planned with their muzzles
+   and hinge (`shipplan.js`); what they do in `sim/groundguns.js`, whom they go for by `bossquarry.js`; the swap at sites
+   and in districts (`gen/sites.js` `standIn`) off a stream of its own; lights, rings, sounds, pages. The tools
+   `sitefight.mjs` (before and after) and `groundfilm.mjs` (the film). Tests: `tests/newguns.test.js`, the swap in
+   `tests/sites.test.js`.
+2. **Rocket carrier and repair rig**, the same way: driving between stands, unguided rockets, mending.
+3. **Smoke gun and its cloud**: the bomb, the cloud in the sim (who it hides) and on screen, and its share of a fight.

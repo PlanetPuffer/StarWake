@@ -119,6 +119,15 @@ test('a flak battery rests five to eight seconds between bursts', () => {
   }
 });
 
+test("two batteries side by side never lay a wall across the other's, which would close its gap", () => {
+  const { sim, gun, from, watch } = range('flakbattery'), guns = [gun, sim.spawnGround('flakbattery', from.x + 90, from.z)];
+  let both = 0;
+  for (const g of guns) g.ai.timer = 0; // both ready at once
+  const walls = watch(40, up(from), undefined, () => { if (guns.every((g) => g.ai.laid?.till > sim.time)) both++; }).filter((e) => e.type === 'flakWall');
+  for (const g of guns) assert.ok(walls.some((e) => e.id === g.id), 'one of them never fired');
+  assert.equal(both, 0, `two walls hung at once for ${both} steps`);
+});
+
 test('every ship you can fly passes its gap at any angle of the wall, and dead ahead is hit', () => {
   const widest = Math.max(...Object.keys(SHIPS).map((id) => ROLE_RADIUS[id][1]));
   const rng = createRng(5);
