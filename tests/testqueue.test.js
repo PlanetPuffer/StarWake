@@ -60,6 +60,7 @@ test('a finished ticket\'s number is not handed out again', (t) => {
 
 test('the events give the counts and only the tests that failed themselves', () => {
   const lines = [
+    { t: 'took', ms: 1500 },
     { t: 'fail', name: 'inner', file: '/r/tests/a.test.js', line: 4, type: 'testCodeFailure' },
     { t: 'fail', name: 'group', file: '/r/tests/a.test.js', line: 3, type: 'subtestsFailed' },
     ...['tests 3', 'pass 2', 'fail 1', 'cancelled 0', 'skipped 0', 'duration_ms 12'].map((message) => ({ t: 'diagnostic', message })),
@@ -67,6 +68,7 @@ test('the events give the counts and only the tests that failed themselves', () 
   const got = parseEvents(lines);
   assert.deepEqual(got.counts, { tests: 3, pass: 2, fail: 1, cancelled: 0, skipped: 0 });
   assert.deepEqual(got.failures.map((f) => f.name), ['inner']);
+  assert.deepEqual(got.took, [1.5]);
   const dead = parseEvents(JSON.stringify({ t: 'fail', name: 'a', file: 'a', type: 'testCodeFailure', signal: 'SIGABRT' }));
   assert.match(dead.failures[0].name, /out of memory/);
 });

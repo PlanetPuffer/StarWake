@@ -94,10 +94,10 @@ function death(signal) {
   return `ended by ${signal}`;
 }
 
-/** The reporter's JSON lines as `{ counts, failures }`; a parent that failed only through its subtests is left out. */
+/** The reporter's JSON lines as `{ counts, failures, took }` (`took`: the seconds of each test not within another, in order); a parent that failed only through its subtests is left out. */
 export function parseEvents(text) {
   const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
-  const failures = [];
+  const failures = [], took = [];
   for (const line of text.split('\n')) {
     let e;
     try {
@@ -105,14 +105,15 @@ export function parseEvents(text) {
     } catch {
       continue; // empty, or cut off by a kill
     }
-    if (e.t === 'diagnostic') {
+    if (e.t === 'took') took.push(e.ms / 1000);
+    else if (e.t === 'diagnostic') {
       const m = /^(\w+) (\d+)$/.exec(e.message);
       if (m && m[1] in counts) counts[m[1]] = Number(m[2]);
     } else if (e.t === 'fail' && e.type !== 'subtestsFailed') {
       failures.push(e.signal ? { name: `${basename(e.file)} ${death(e.signal)}`, file: e.file } : { name: e.name, file: e.file, line: e.line });
     }
   }
-  return { counts, failures };
+  return { counts, failures, took };
 }
 
 const clip = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
