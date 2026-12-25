@@ -13,7 +13,7 @@ import {
 } from './ai.js';
 import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf, throttleFor } from './flight.js';
-import { bodily, hullPoint } from './boss.js';
+import { bodily, hullGap, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
@@ -676,10 +676,12 @@ export function wingControls(w, sim, dt) {
     if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
     const dir = _aim.sub(f.position).normalize();
     const press = fly?.press ?? 1; // a cautious mate passes wider and longer
-    if (m.pass > 0) m.pass = dist > PASS_FAR ? 0 : m.pass - dt;
-    else if (dist < PASS_NEAR * press) m.pass = PASS_TIME * press;
+    const off = e.hull ? hullGap(e, f.position) : dist; // a great ship is near at its hull, far out from its middle
+    if (m.pass > 0) m.pass = off > PASS_FAR ? 0 : m.pass - dt;
+    else if (off < (e.hull ? RUN_BREAK : PASS_NEAR) * press) m.pass = PASS_TIME * press;
     const passing = m.pass > 0;
-    const steer = steerFor(w, sim, passing ? _fwd : dir);
+    // Flying on past a small ship is clear; off a great one it breaks away from its middle, before the hull is close.
+    const steer = steerFor(w, sim, !passing ? dir : e.hull ? _seek.copy(f.position).sub(e.flight.position).normalize().addScaledVector(_fwd, 0.4).normalize() : _fwd);
     const angle = _fwd.angleTo(dir);
     const throttle = dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN);
     const fire = !passing && dist < reach && angle < WING_GUN.cone;

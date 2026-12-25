@@ -6,3 +6,4 @@
   has two bays early and four later. At 65% its fore deck and catapults are torn off; dying, it breaks in three.
 - The Carrier's flak ring shows a little sooner (0.9 s ahead).
 - A Carrier fight lasts longer from sector 4, as the warship designs set out.
+- Wingmen now break off a great ship at its hull, not at its middle, so they no longer fly into it.
