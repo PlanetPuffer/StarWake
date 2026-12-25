@@ -1,0 +1,24 @@
+// The two capitals as designs the game's own warship renderer draws (src/render/warship.js), so that they are finished as
+// the bosses are: worn metal, soot at their mouths. Each main battery is a fitting that turns and lifts.
+import { UNIT } from '../shapes.js';
+import { axe, batteries, partsOf } from './axe.js';
+import { BOWS } from './bows.js';
+
+const worlds = (p) => p.map((v) => v * UNIT);
+const fittingsOf = (guns) => guns.map(({ name, at, up, u, rest }) => ({ name, kind: 'gun', at: worlds(at), normal: up, size: u * UNIT, yaw: 0, rest }));
+
+const HEGEMONY = {
+  paints: { body: 0x767371, accent: 0xb85c1c, patch: 0x565554, dark: 0x292a2d, metal: 0x86837d, glass: 0x0b0d10, soot: 0x08080a, vein: 0xffc070, lamp: 0xffa21e, heat: 0xff5a10, fire: 0xff7a1c },
+  fill: 0.24, window: 0.9, lamp: 1.5, worn: 1, flame: { color: 0xffc860, long: 240, radius: 60, burn: 0.55 },
+};
+
+export const DESIGNS = {
+  ...Object.fromEntries(Object.keys(BOWS).map((bow) => [`axe-${bow}`, {
+    id: `axe-${bow}`, name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(batteries(bow)), scars: [], parts: partsOf(bow), side: 'hegemony',
+    soot: [{ at: [49, 184, 143], r: 26, dark: 0.7 }, { at: [49, 178, 150], r: 20, along: [0, -0.5, 1], long: 160, dark: 0.75 }, { at: [150, -24, -196], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }, { at: [150, -24, 200], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }],
+    * draw(k) { yield* axe(k, bow); }, look: HEGEMONY,
+  }])),
+};
+/** What shines on a design's own plate: its bays, warm; the Axe's furnace. [x, y, z] kit units, `reach` in them. */
+export const lampsOf = ({ side, parts }) => parts.flatMap(({ kind, pos: [x, y, z], normal }) => (kind === 'bay' ? [{ at: [x + normal[0] * 1.7, y + 1.1, z], color: side === 'compact' ? 0xffe2b8 : 0xffb070, reach: 7, k: side === 'compact' ? 0.8 : 1.6 }]
+  : kind === 'forge' ? [{ at: [x, y + 1.6, z], color: 0xff6a18, reach: 15, k: 3 }, { at: [x, y - 2.4, z], color: 0xff5a10, reach: 12, k: 2 }] : []));
