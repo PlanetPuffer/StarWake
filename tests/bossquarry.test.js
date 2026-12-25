@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { FORGETS, GAP, MAKES_UP, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, spend, warned } from '../src/sim/bossquarry.js';
+import { FORGETS, GAP, MAKES_UP, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, showsTill, spend, warned } from '../src/sim/bossquarry.js';
 import { ACID_STREAM } from '../src/sim/ai.js';
 import { NEAR_REACH, WARN, broadsideWarns, shellLife } from '../src/sim/dreadnought.js';
 import { gunPoint } from '../src/sim/pivots.js';
@@ -71,7 +71,7 @@ test('its mark is kept from its warning to its end, and what follows one on a wi
   const sim = onMate({ mates: [300, 400] }), { boss, wing } = sim;
   holdMark(boss, 'lance', 0);
   assert.equal(mateOf(boss, 'lance'), wing[0]);
-  assert.ok(warned(boss, wing[0]) && !warned(boss, wing[1]));
+  assert.ok(warned(boss, wing[0], 0) && !warned(boss, wing[1], 0));
   wing[0].flight.position.set(450, 0, 0);
   assert.equal(markFor(boss, sim, 'lance', { seen: true, may: within(500), held: true }), wing[0], 'farther off, still theirs');
   wing[0].alive = false;
@@ -79,7 +79,14 @@ test('its mark is kept from its warning to its end, and what follows one on a wi
   assert.equal(restAfter(boss, 'lance', 6, 5, 2), 2, 'its warning\'s length, not its whole rest');
   spend(boss, 'lance');
   assert.equal(mateOf(boss, 'lance'), null);
-  assert.ok(!warned(boss, wing[0]));
+  assert.ok(!warned(boss, wing[0], 0));
+});
+
+test('a ring drawn for a wingman tells them till it bursts, whoever the next shell is for', () => {
+  const sim = onMate(), { boss, wing } = sim;
+  showsTill(boss, 'lance', 0.8);
+  spend(boss, 'lance');
+  assert.ok(warned(boss, wing[0], 0.7) && !warned(boss, wing[0], 0.9));
 });
 
 test('the time an attack on a wingman took in your place is made up from the rests after yours', () => {
@@ -191,14 +198,17 @@ test('with a squadron every boss goes for it as well as for you, and a warning s
         for (const e of sim.enemies) {
           if (sim.boss && e.mount?.host === sim.boss && e.role === 'turret' && e.alive) e.ai.quarry ? theirs++ : yours++;
           for (const m of Object.values(e.ai?.marks ?? {})) m.on ? theirs++ : yours++;
-          for (const w of sim.wing) if (warned(e, w) && w.flying?.dodge?.by === e.id && w.flying.dodge.left > 0) dodged++;
+          for (const w of sim.wing) if (warned(e, w, sim.time) && w.flying?.dodge?.by === e.id && w.flying.dodge.left > 0) dodged++;
         }
         for (const ev of events) {
           if (!WARNINGS.has(ev.type)) continue;
           said[ev.mate ? 'theirs' : 'yours']++;
           if (ev.mate) assert.ok(sim.wing.some((w) => w.id === ev.mate), `${ev.type} names a wingman`);
-          const { centre } = messageFor(ev, sim) ?? {};
-          if (ev.mate) assert.ok(!centre, `${ev.type} for a wingman puts nothing in your way`);
+          const { centre, news } = messageFor(ev, sim) ?? {}, told = ['gunsLaid', 'beamCharge', 'railCharge', 'leviathanCharge'].includes(ev.type);
+          if (ev.mate) {
+            assert.ok(!centre, `${ev.type} for a wingman puts nothing in your way`);
+            if (told) assert.ok(news.text.endsWith(` ON ${sim.wing.find((w) => w.id === ev.mate).callsign}`), 'the comms say whose it is');
+          }
           else if (['beamCharge', 'railCharge', 'leviathanCharge'].includes(ev.type)) assert.ok(centre, `${ev.type} for you is told`);
         }
       } });
@@ -228,7 +238,7 @@ test('a broadside for a wingman rests, reaches and flies by how far off they are
   const { sim, w, b } = oneMate('dreadnought'), gun = b.parts.find((p) => p.role === 'broadside' && p.mount.offset.x > 0), right = b.ai.broadsides.right;
   sim.player.flight.position.copy(b.flight.position).addScaledVector(gun.mount.up, 200);
   w.flight.position.copy(b.flight.position).addScaledVector(gun.mount.up, 3 * NEAR_REACH);
-  b.ai.marks = { right: { on: w, wing: true, spared: false, held: true, from: 0, owed: 0 } };
+  b.ai.marks = { right: { on: w, wing: true, spared: false, held: true, from: 0, owed: 0, flies: null, until: 0 } };
   Object.assign(right, { rest: 5, from: sim.time + 1, locked: false });
   sim.step(DT, controls(sim));
   assert.ok(Math.abs(5 - right.rest - DT / 3) < DT / 30, `${(5 - right.rest) / DT} of a step`);

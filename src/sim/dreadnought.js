@@ -41,8 +41,8 @@ const NEAR = 330;      // farther off than this, and in reach, it turns its side
 
 const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
 
-/** One side's guns: how long they rest before they warn again (`rest`: seconds with you within NEAR_REACH, more beyond), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
-const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
+/** One side's guns: how long they rest before they warn again (`rest`: seconds with you within NEAR_REACH, more beyond), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn; `on`: the wingman it was laid on (null: the player). */
+const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null, on: null });
 
 /** Whether great gun `part` has a shell of its side's broadside left to fire: SHELLS of them, none once the flak is away. */
 function loaded(part) {

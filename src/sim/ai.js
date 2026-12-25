@@ -24,7 +24,7 @@ import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } f
 import { BURST } from './ovarch.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
-import { holdMark, markFor, mateOf, pickGunMark, restAfter, spend } from './bossquarry.js';
+import { holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
 import { open, silenced, works } from './capitalraid.js';
@@ -534,6 +534,8 @@ const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it a
  * the ring is clear of it, and one who flies on, or sits still, is not. It reaches past where its last stand holds.
  */
 export const HULL_FLAK = Object.freeze({ tell: 0.8, reach: 650, blast: 22, damage: 10 });
+/** This share of its shells go for a wingman, fewer than of any other attack (bossquarry.js SHARE): its fighters are on them already. */
+const FLAK_SHARE = 0.1;
 /**
  * A carrier's side flares: `count` from the flank a threat is on (every its phase's `flares`; ready, it
  * looks for one every `look` seconds), each burning `life`
@@ -1722,7 +1724,7 @@ function carrier(ship, sim, dt) {
 function hullFlak(ship, sim, every, dt) {
   const ai = ship.ai, n = ship.pivots.length;
   ai.flak = Math.max(0, ai.flak - dt);
-  if (!markFor(ship, sim, 'flak', { seen: visible(sim, ship), may: (f) => shipGap(ship, f.position, 1) <= HULL_FLAK.reach })) return false;
+  if (!markFor(ship, sim, 'flak', { seen: visible(sim, ship), may: (f) => shipGap(ship, f.position, 1) <= HULL_FLAK.reach, share: FLAK_SHARE })) return false;
   const t = attackAim(ship, sim, 'flak');
   const at = _b.copy(t.position).addScaledVector(t.velocity, HULL_FLAK.tell);
   let on = -1;
@@ -1731,6 +1733,7 @@ function hullFlak(ship, sim, every, dt) {
     if (turnPivot(ship, k, _aim.copy(at).sub(pivotPoint(ship, k, _c)).normalize(), dt) < ON_AIM && on < 0) on = k;
   }
   if (ai.flak > 0 || on < 0) return false;
+  showsTill(ship, 'flak', sim.time + HULL_FLAK.tell); // its ring
   ai.flak = restAfter(ship, 'flak', every, sim.time, HULL_FLAK.tell);
   spend(ship, 'flak');
   ai.gun = on;
@@ -2190,6 +2193,7 @@ function flingClock(ship, sim, t, dt) {
   if (ai.fling > 0) return;
   const mark = markFor(ship, sim, 'fling', { seen: visible(sim, ship), may: (f) => f.position.distanceTo(ship.flight.position) <= hold.spec.reach });
   if (!mark || !pickFling(sim.debris, hold, mark.flight.position, mateOf(ship, 'fling'))) return;
+  showsTill(ship, 'fling', sim.time + hold.spec.tell);
   ai.fling = restAfter(ship, 'fling', phaseOf(ship).fling ?? hold.spec.every, sim.time);
   spend(ship, 'fling'); // the piece carries its mark (see the world's launchPiece)
 }

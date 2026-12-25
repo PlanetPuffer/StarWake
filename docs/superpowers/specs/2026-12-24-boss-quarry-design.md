@@ -21,7 +21,8 @@ its sights it shoots at them.
 **An aimed attack** (a broadside, a beam, a lunge, a spit) takes one mark as it starts and keeps it to its end:
 
 - **You three times in four, a wingman one in four** *(Ruling)*, the wingman picked as a gun picks. The share never changes with
-  how you fly, so no one way of fighting is rewarded or punished.
+  how you fly, so no one way of fighting is rewarded or punished. The Carrier's flak alone goes for them one time in ten: its
+  fighters are on them already, and with more it shot down more than one a fight.
 - **A wingman whenever you are out of its reach or unseen**, where it used to wait for you.
 - **It comes on top of yours, not instead** *(Ruling)*: after an attack that went for a wingman in your place the boss rests one second,
   or as long as its next warning needs, and the time that attack took is made up from its rests after yours, at most half of each.
@@ -58,14 +59,16 @@ to you: a wingman never stops what was coming at you. A piece of debris breaks o
 
 - **For you: nothing changed**, sight, sound or word.
 - **For a wingman**: the lamps, the charge glow, the line and the ring are where they always are, pointing at them. The centre card
-  (`BEAM CHARGING`, `RAIL CHARGING`, `LEVIATHAN CHARGING`), the warning sound and the reticle's `BROADSIDE` stay away. The event
-  carries `mate`, their id, and yours carries nothing.
+  (`BEAM CHARGING`, `RAIL CHARGING`, `LEVIATHAN CHARGING`), the warning sound and the reticle's `BROADSIDE` stay away: a line in the
+  comms says it instead, short, with their callsign (`BEAM ON TALLOW`). *(Owner, 25 December)* "can we ensure that we aren't throwing
+  texts in the middle of the screen that often? It should fall in the comms if it's not super deadly". The event carries `mate`, their
+  id, and yours carries nothing.
 - With one broadside laid on you and the other on a wingman, you are warned. The arrow at the screen's edge does not flash danger for theirs.
 
 # 4. What the squadron does about it
 
-- **They dodge**: a wingman an attack is lit for jinks as they do from a fighter lined up on them, with their own reflexes. Carrier flak,
-  the Leviathan's spit, a blade and debris have no warning lit before they leave: from those they jink once hit, as from any stray shot.
+- **They dodge**: a wingman an attack is lit for jinks as they do from a fighter lined up on them, with their own reflexes. The Leviathan's
+  spit and a blade have no warning lit: from those they jink once hit, as from any stray shot.
 - **Who counts as the squadron**: your named mates and hired wingmen, one a beacon called, and the brood that flies with you (a
   mimic lying shut is left alone).
 - **Who does not** *(Ruling)*: allies your capital launched, who never go for the boss and whose hits on it count for nothing, and

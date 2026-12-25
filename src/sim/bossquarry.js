@@ -83,19 +83,20 @@ export function pickGunMark(gun, boss, sim, dt, sights) {
  * it `may` go for. `seen`: you are to be seen; `may`: a test of a ship's flight, and `mayMate` a wingman's own where it
  * is stricter. Until the attack is under way (`held`, its warning begun) the mark follows who may be hit; from then on
  * it is kept, null while it may not be hit (an attack given up so is yours next). spend() ends it.
+ * `share`: how often it is a wingman's with you in reach.
  */
-export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = false }) {
+export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = false, share = SHARE }) {
   const p = sim.player, you = seen && may(p.flight);
   const boss = ship.mount?.host ?? ship, was = ship.ai.marks?.[attack];
   if (boss !== sim.boss || (sim.wing.length === 0 && !was?.on)) return you ? p : null;
-  const m = was ?? ((ship.ai.marks ??= {})[attack] = { on: null, wing: null, spared: false, held: false, from: 0, owed: 0 });
+  const m = was ?? ((ship.ai.marks ??= {})[attack] = { on: null, wing: null, spared: false, held: false, from: 0, owed: 0, flies: null, until: 0 });
   if (held && m.held) {
     if (m.on === null) return you ? p : null;
     if (fairGame(m.on, sim) && mayMate(m.on.flight)) return m.on;
     m.wing = false; // a wingman got away from it: the next is yours, not theirs again
     return null;
   }
-  m.wing ??= sim.bossDraws.next() < SHARE;
+  m.wing ??= sim.bossDraws.next() < share;
   const kept = m.on && fairGame(m.on, sim) && mayMate(m.on.flight) ? m.on : null;
   m.on = you && !m.wing ? null : kept ?? mateFor(boss, ship.flight.position, sim, mayMate);
   m.spared = you && m.on !== null;
@@ -138,9 +139,15 @@ export function spend(ship, attack) {
   if (m) Object.assign(m, { on: null, wing: m.on && m.wing === false ? false : null, spared: false, held: false });
 }
 
-/** Whether an attack of `e`'s under way is for wingman `w`: it is lit, and they can see it is for them. */
-export function warned(e, w) {
+/** What `attack` of `ship`'s looses now goes on telling its mark till `until`, whatever the next is for: a ring drawn, a piece glowing. */
+export function showsTill(ship, attack, until) {
+  const m = ship.ai.marks?.[attack];
+  if (m) Object.assign(m, { flies: m.on, until });
+}
+
+/** Whether an attack of `e`'s under way at `time` is for wingman `w`: it is lit, and they can see it is for them. */
+export function warned(e, w, time) {
   const marks = e.ai?.marks;
-  if (marks) for (const k in marks) if (marks[k].held && marks[k].on === w) return true;
+  if (marks) for (const k in marks) if ((marks[k].held && marks[k].on === w) || (marks[k].flies === w && time < marks[k].until)) return true;
   return false;
 }

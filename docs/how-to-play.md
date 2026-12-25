@@ -73,7 +73,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   theirs. Their kills pay their full points, and a cleared squadron sector
   earns a point of standing more. A boss fights all of you: its guns take
   whoever is near or hurting it, you first, and about one big attack in four is
-  for a wingman; a warning on your screen is always yours. Sectors 1 and 2 are solo; after that about
+  for a wingman; a warning on your screen is always yours. Sectors 1 and 2 are
+  solo; after that about
   three sectors in ten are squadron sectors, more as the war nears either end,
   mostly attacks when your side is pushing forward and defences when it is
   pushed back. A solo sector is never in your space. **A rival's space** solo

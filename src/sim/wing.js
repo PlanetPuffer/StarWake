@@ -786,7 +786,7 @@ function linedUpBy(w, sim) {
   if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= DODGE.cone ? p : null;
   for (const e of sim.enemies) {
     if (!fair(e)) continue;
-    if (warned(e, w)) return e;
+    if (warned(e, w, sim.time)) return e;
     if (sideQuarry(e, sim) !== w) continue;
     const d = _b.copy(w.flight.position).sub(e.flight.position).length();
     if (d < JINK_RANGE && forwardOf(e.flight.quaternion, _fwd).angleTo(_b) <= DODGE.cone) return e;
