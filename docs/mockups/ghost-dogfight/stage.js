@@ -6,7 +6,7 @@ import { createKit } from '../../../src/gen/shipkit/kit.js';
 import { createMoves } from '../../../src/gen/shipkit/motion.js';
 import { flameMesh, flamesOf } from '../../../src/render/kitflames.js';
 import { createTags } from '../arsenal-ghost/fittings.js';
-import { BARE, WOUNDS, bake, depthOnly, warshipMaterial } from '../arsenal-ghost/paint.js';
+import { BARE, bake, depthOnly, warshipMaterial } from '../arsenal-ghost/paint.js';
 import { createTrail } from '../arsenal-ghost/trail.js';
 import { BANK, UNIT, lookA, lookB } from './ghost.js';
 
@@ -76,7 +76,6 @@ function put(name, pos = [0, 0, 0], rot = [0, 0, 0], state = REST, key = name) {
 }
 const ship = (key) => S.ships[key].userData;
 const setBank = (key, i, v) => ship(key).u.uBank.value[i].set(...v);
-const hurt = (key, wounds) => { for (let i = 0; i < WOUNDS; i++) ship(key).u.uWound.value[i].set(...(wounds[i] ?? [0, 0, 0, 0])); };
 /** Its veil: how far aft it has come (z), 0 or 1, how near you are. */
 function setVeil(key, [z, on, near]) {
   const { u, veils, pieces, material } = ship(key);
@@ -128,7 +127,6 @@ function glow(p, r, color, k = 1.5) {
   m.position.copy(at(p)); m.scale.setScalar(r); scene().add(m); S.extras.push(m);
 }
 function unline() { for (const e of S.extras) { e.removeFromParent(); if (!e.isSprite) e.geometry.dispose(); e.material.dispose(); } S.extras.length = 0; }
-const boom = (p, size) => starwake.view.effects.explosion(at(p), size);
 const spark = (p) => starwake.view.effects.hullHit(at(p));
 /** A point of ship `key`'s piece (kit units) in the stage. */
 const onShip = (key, piece, p) => ship(key).pieces[piece].body.localToWorld(new THREE.Vector3(...p).multiplyScalar(UNIT)).sub(S.origin).applyQuaternion(S.turn.clone().invert()).toArray();
@@ -150,4 +148,4 @@ function snap({ eye, look, fov = 45, quality = 0.92, up = [0, 1, 0], words = nul
   camera.fov = was; camera.updateProjectionMatrix();
   return url;
 }
-window.ghost = { S, THREE, BANK, UNIT, at, stand, rocks, put, ship, setBank, hurt, setVeil, layTrail, clear, you, line, glow, unline, boom, spark, onShip, snap };
+window.ghost = { S, THREE, BANK, UNIT, at, stand, rocks, put, ship, setBank, setVeil, layTrail, clear, you, line, glow, unline, spark, onShip, snap };

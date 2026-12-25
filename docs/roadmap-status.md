@@ -334,6 +334,8 @@ pilot who dodges half its fire (the owner, 2026-12-23: "ok to be hard").
 
 The coordinating session's pick first where there is one.
 
+- *The Ghost's look*: A, closer to the first shape, or B, bolder (`docs/mockups/ghost-dogfight/two-looks.jpg`)? Pick: B. Then fly its PR 2: is being
+  chased by it fun?
 - *Incursions (#346, merged)*: accepted with the coordinating session: the step out of one is not
   held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
   Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is
