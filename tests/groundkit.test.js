@@ -166,3 +166,24 @@ test("what a creature is drawn as is what a shot can hit: its taller body is ins
     }
   }
 });
+
+test('a creature steps, winds and swells as it is told, a rooted one footed still', () => {
+  for (const [role, design, tell] of [
+    ['crawler', 'long', (mesh) => mesh.userData.setWalk(8)],
+    ['crawler', 'humped', (mesh) => mesh.userData.setWalk(8)],
+    ['spitter', 'stalk', (mesh) => mesh.userData.setGlow(1)],
+    ['eggsac', 'clutch', (mesh) => mesh.userData.setGlow(1)],
+    ['hive', 'mound', (mesh) => mesh.userData.setGlow(1)],
+    ['hive', 'spire', (mesh) => mesh.userData.setGlow(1)],
+  ]) {
+    let plan = null;
+    for (let seed = 1; plan?.design !== design; seed++) plan = planShip(createRng(seed), role);
+    const mesh = buildShipMesh(plan, { ...DEFENCE_PAINTS.compact }, { ground: true });
+    mesh.userData.fly(0, {});
+    const at = stood(mesh);
+    tell(mesh);
+    mesh.userData.fly(0, {});
+    const gone = moved(at, stood(mesh));
+    assert.ok(gone > 0 && (role === 'crawler' || gone < at.length), `${role}/${design}: ${gone} of ${at.length} points moved`); // a crawler's whole body bobs as it walks
+  }
+});

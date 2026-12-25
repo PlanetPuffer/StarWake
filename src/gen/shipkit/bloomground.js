@@ -252,7 +252,7 @@ function eggsac(k) {
     piece(k, at(a, 1.15, 0.42), (s) => ({ turn: turnOf([-open(s), 0, 0], stood) }), () => sepal(k), stood);
   }
 }
-const CLUTCH_REST = 0.2; // its leaves stand this far open at rest, so its light shows from far off
+const CLUTCH_REST = 0.3; // its leaves stand this far open at rest, so its light shows from far off
 
 const STRIDE = 1.5; // a crawler's step
 /** Three feet stand still on the ground while the other three step. */
@@ -276,7 +276,7 @@ const crawler = (humped) => (k) => {
 /** How brightly a creature's brood light (`vein`), its acid (`lamp`) and its throat (`fire`) burn at `charge`, `time` on. */
 const hiveLights = (charge, time) => ({ vein: 0.66 + 0.16 * breathOf({ time }, 1.4) + 1.9 * ease(charge), lamp: 0.7, fire: 0.3 });
 const crawlerLights = (charge, time) => ({ vein: 0.75 + 0.3 * Math.sin(time * 1.7), lamp: 0.9, fire: 0.3 });
-const SAC_GLOW = 2.2; // an egg sac's light burns this much over a hive's, to be noticed from afar
+const SAC_GLOW = 3.2; // an egg sac's light burns this much over a hive's, to be noticed from afar
 const creature = (foot, reach, draw, lights, more = {}) => ({ foot, reach, rest: 0, guns: [], draw, lights, bloom: true, ...more });
 
 /**
