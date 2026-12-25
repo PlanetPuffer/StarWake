@@ -5,7 +5,9 @@
 // did they fly on as they are; at LOCK before the first shot the barrels stop; then each gun fires GAP after the one
 // before. So a turn made as the barrels stop is a turn out of every shell's way. The last shell of the whole broadside
 // (the last gun's that can still fire it) is a flak shell, which bursts beside what it passes: a real turn clears it too,
-// a slight or a late one does not. Its racks throw missiles in its second
+// a slight or a late one does not. Its guns reach as far as any shot of yours can
+// come from: past NEAR_REACH they rest the longer between broadsides the farther off you are, and their shells are
+// longer on the way. Its racks throw missiles in its second
 // stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 // What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Quaternion, Vector3 } from 'three';
@@ -16,7 +18,9 @@ import { forwardOf } from './flight.js';
 import { markFor, mateOf, restAfter, spend } from './bossquarry.js';
 import { ON_AIM, gunPoint, reaches, turnPivot } from './pivots.js';
 
-const REACH = 650;     // a side's guns fire at a player this close to the ship, in at least one of their arcs…
+export const NEAR_REACH = 650; // with you this close a side's broadsides rest their own time, and past it longer (twice as far, twice as long)…
+export const REACH = 3300;     // …and are fired at you this close, in at least one of its guns' arcs: no shot of yours hits the ship from farther (tests/broadside.test.js)
+const SHELL_PAST = 0.5; // laid on you past NEAR_REACH, a great gun's shell flies this long past where it was laid, if any enemy's bolt lives less
 export const WARN = 1.2;  // …this long after their lamps light…
 export const LOCK = 0.5;  // …their barrels still for the last this long of it…
 export const GAP = 0.3;   // …each gun this long after the one before it, bow to stern…
@@ -26,8 +30,8 @@ export const SHELL_GAP = 0.12; // …this long apart
 // clear, and the wider it bursts: from `near`'s blast and fuse, as the bow gun's alone would leave, to `far`'s (the
 // ringfort's core's), `over` seconds later. Its harm is that core's too.
 export const BROADSIDE_FLAK = Object.freeze({ damage: 11, near: Object.freeze({ blast: 16, fuse: 6 }), far: Object.freeze({ blast: 28, fuse: 10 }), over: 1.2 });
-const FIRST = 2;       // the first warning comes this long after it arrives
-const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this after they are back
+const FIRST = 2;       // a side's first rest: with you within NEAR_REACH, its first warning comes this long after it arrives
+const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this rest after they are back
 const LAST = 2.5;      // a broadside is over this long after its first shot, whatever held a gun up
 export const SALVO_FIRST = 3;  // its racks fire this long into the stage that brings them…
 export const RACK_TELL = 1;    // …their lids aglow over the last this long before…
@@ -37,7 +41,7 @@ const NEAR = 330;      // farther off than this, and in reach, it turns its side
 
 const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
 
-/** One side's guns: seconds until they warn again (`rest`), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
+/** One side's guns: how long they rest before they warn again (`rest`: seconds with you within NEAR_REACH, more beyond), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn. */
 const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
 
 /** Whether great gun `part` has a shell of its side's broadside left to fire: SHELLS of them, none once the flak is away. */
@@ -65,6 +69,9 @@ export function takeShell(part, time) {
   const { near, far, over } = BROADSIDE_FLAK, late = Math.min(1, Math.max(0, (time - b.from + LOCK - (LOCK + (SHELLS - 1) * SHELL_GAP)) / over));
   return { life: ai.flies, blast: near.blast + (far.blast - near.blast) * late, fuse: near.fuse + (far.fuse - near.fuse) * late };
 }
+
+/** How long great gun `part`'s shell lives, any enemy bolt living `bolt`: longer only where it was laid on a player past NEAR_REACH. */
+export const shellLife = (part, bolt) => (broadsideOf(part).pos.distanceTo(part.mount.host.flight.position) > NEAR_REACH ? Math.max(bolt, part.ai.flies + SHELL_PAST) : bolt);
 
 /** Its state for its broadsides, its right side's (+X) and its left's. */
 export const createBroadsides = () => ({ right: createBroadside(), left: createBroadside() });
@@ -94,16 +101,18 @@ function stepBroadside(side, ship, sim, dt, standing, { attackAim, readTurn, vis
   const t = attackAim(ship, sim, side), on = mateOf(ship, side);
   if (b.on !== on) Object.assign(b, { on, seen: null }); // another ship's turn is not read off the last one's
   readTurn(b, t, dt);
-  b.rest = Math.max(0, b.rest - dt);
+  const pace = Math.min(1, NEAR_REACH / t.position.distanceTo(ship.flight.position));
+  b.rest = Math.max(0, b.rest - dt * pace); // its rest runs the slower the farther off its mark is, and at once as fast as they come in
+  const over = () => { b.rest = restAfter(ship, side, b.rest, time, 0, pace); };
   if (time > b.from + LAST) {
     Object.assign(b, { from: Infinity, locked: false });
-    b.rest = restAfter(ship, side, b.rest, time);
+    over();
     spend(ship, side);
     if (on) return false; // the next takes a mark of its own first
   }
   if (b.locked) return false;
   if (!mark) {
-    if (b.from < Infinity && on) b.rest = restAfter(ship, side, b.rest, time); // given up on a wingman: not at your expense
+    if (b.from < Infinity && on) over(); // given up on a wingman: not at your expense
     b.from = Infinity;
     b.rest = Math.max(b.rest, AFRESH);
     return false;
@@ -121,7 +130,7 @@ function stepBroadside(side, ship, sim, dt, standing, { attackAim, readTurn, vis
   return warns;
 }
 
-/** Seconds from one of a side's broadsides to the next, in the stage its fight is in. */
+/** Seconds from one of a side's broadsides to the next with you within NEAR_REACH, in the stage its fight is in. */
 const everyOf = (ship) => ship.form.parts.broadside.every + phaseOf(ship).reload;
 
 /** Whether `at` is in gun `part`'s arc. */

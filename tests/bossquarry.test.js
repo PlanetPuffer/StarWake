@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { FORGETS, GAP, MAKES_UP, REPICK, SHARE, harmShare, holdMark, markFor, mateOf, noteHarm, pickGunMark, restAfter, spend, warned } from '../src/sim/bossquarry.js';
 import { ACID_STREAM } from '../src/sim/ai.js';
-import { WARN, broadsideWarns } from '../src/sim/dreadnought.js';
+import { NEAR_REACH, WARN, broadsideWarns, shellLife } from '../src/sim/dreadnought.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { createRng } from '../src/core/rng.js';
 import { dangerous } from '../src/ui/hud.js';
@@ -222,6 +222,19 @@ test('a Dreadnought\'s broadside is for one ship from its warning on, and each h
       }
     } });
   }
+});
+
+test('a broadside for a wingman rests, reaches and flies by how far off they are, not you', () => {
+  const { sim, w, b } = oneMate('dreadnought'), gun = b.parts.find((p) => p.role === 'broadside' && p.mount.offset.x > 0), right = b.ai.broadsides.right;
+  sim.player.flight.position.copy(b.flight.position).addScaledVector(gun.mount.up, 200);
+  w.flight.position.copy(b.flight.position).addScaledVector(gun.mount.up, 3 * NEAR_REACH);
+  b.ai.marks = { right: { on: w, wing: true, spared: false, held: true, from: 0, owed: 0 } };
+  Object.assign(right, { rest: 5, from: sim.time + 1, locked: false });
+  sim.step(DT, controls(sim));
+  assert.ok(Math.abs(5 - right.rest - DT / 3) < DT / 30, `${(5 - right.rest) / DT} of a step`);
+  assert.ok(right.pos.distanceTo(w.flight.position) < 10, 'laid on them');
+  for (let i = 0; i < 5; i++) sim.step(DT, controls(sim));
+  assert.ok(shellLife(gun, 2) > 2.5, 'and its shells live to get there');
 });
 
 test('a beam or a charge at a wingman is no danger of yours at the screen\'s edge', () => {

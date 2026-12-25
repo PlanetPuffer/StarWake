@@ -23,10 +23,11 @@ its sights it shoots at them.
 - **You three times in four, a wingman one in four** *(Ruling)*, the wingman picked as a gun picks. The share never changes with
   how you fly, so no one way of fighting is rewarded or punished.
 - **A wingman whenever you are out of its reach or unseen**, where it used to wait for you.
-- **It comes on top of yours, not instead** *(Ruling)*: after an attack that went for a wingman in your place the boss does not rest,
-  and the next follows as soon as its own warning lets it. A quarter of its attacks going elsewhere would else be a quarter fewer at you.
-- **A warning never changes hands.** If the wingman goes down, it goes off where they were. If they get out of reach first, the attack
-  is given up as it is for you, and the next is yours.
+- **It comes on top of yours, not instead** *(Ruling)*: after an attack that went for a wingman in your place the boss rests one second,
+  or as long as its next warning needs, and the time that attack took is made up from its rests after yours, at most half of each.
+- **A warning never changes hands.** If the wingman goes down, a shot already lined up goes off where they were; a charge, a lunge or a
+  piece of debris is given up, as it is when it loses you. If they get out of reach first it is given up too. The next is then yours.
+- **How far off its mark is counts for that mark**: a Dreadnought's broadside for a wingman rests, reaches and flies by their distance.
 
 **With no wing nothing is chosen, drawn or kept**: a solo fight is the same, bit for bit. The draws have a stream of their own.
 
@@ -50,7 +51,8 @@ The Ringfort's fight is to be redrawn: it asks the rule in one place, as the oth
 take a wingman only within 70° of dead ahead, so they never fire out of the back of a ship that faces you.
 
 **What crosses a wingman now hurts them.** The beams, the rail shot, the blade, the stream, flung debris and the lunge passed through
-everyone but you. They now strike any wingman they touch, as they do you, whoever they were meant for.
+everyone but you. They now strike any wingman they touch, as they do you, whoever they were meant for, and go on
+to you: a wingman never stops what was coming at you. A piece of debris breaks only on you or on the one it was flung at.
 
 # 3. Telling whose it is
 
@@ -58,11 +60,12 @@ everyone but you. They now strike any wingman they touch, as they do you, whoeve
 - **For a wingman**: the lamps, the charge glow, the line and the ring are where they always are, pointing at them. The centre card
   (`BEAM CHARGING`, `RAIL CHARGING`, `LEVIATHAN CHARGING`), the warning sound and the reticle's `BROADSIDE` stay away. The event
   carries `mate`, their id, and yours carries nothing.
-- With one broadside laid on you and the other on a wingman, you are warned.
+- With one broadside laid on you and the other on a wingman, you are warned. The arrow at the screen's edge does not flash danger for theirs.
 
 # 4. What the squadron does about it
 
-- **They dodge**: a wingman an attack is lit for jinks as they do from a fighter lined up on them, with their own reflexes.
+- **They dodge**: a wingman an attack is lit for jinks as they do from a fighter lined up on them, with their own reflexes. Carrier flak,
+  the Leviathan's spit, a blade and debris have no warning lit before they leave: from those they jink once hit, as from any stray shot.
 - **Who counts as the squadron**: your named mates and hired wingmen, one a beacon called, and the brood that flies with you (a
   mimic lying shut is left alone).
 - **Who does not** *(Ruling)*: allies your capital launched, who never go for the boss and whose hits on it count for nothing, and
@@ -110,9 +113,11 @@ hurt), so it is kept beside it. The Guard answers your aim, not theirs: a squadr
 
 # 8. Tests
 
-`tests/bossquarry.test.js`: the rule on its own; every boss alone draws, marks and says nothing new; with a squadron each boss fires at it
-and at you, and a warning for a wingman names one and puts no card up; a rail shot and a blade hurt a wingman in the way; a pilot who sits
-far off does not win. `node tests/tools/bossquarry.mjs` gives §6. Every boss time and difficulty test passes untouched.
+`tests/bossquarry.test.js`: the rule on its own; every boss alone draws, marks and says nothing new; with a squadron each boss goes for it
+and for you, a warning for a wingman names one and puts no card up, and they jink from it; a broadside's warning never changes hands and
+goes by its mark's distance; each kind of shot strikes a wingman in its way, once, and goes on to you; a pilot who sits far off does not
+win. The solo fights were compared with main step for step (`simtrace.mjs`, every boss): the same to the last bit.
+`node tests/tools/bossquarry.mjs` gives §6. Every boss time and difficulty test passes untouched.
 
 # Built
 

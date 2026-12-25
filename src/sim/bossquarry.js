@@ -116,18 +116,19 @@ export function holdMark(ship, attack, time) {
 /**
  * The seconds `ship` rests after `attack` as it is marked now, over at `time`: `rest` as a rule. One that went for a
  * wingman in your place is over and above yours: its rest is but GAP, or its next one's warning, `tell`, and what it took
- * is made up from the rests after yours (see MAKES_UP), so as many come at you as with no wing.
+ * is made up from the rests after yours (see MAKES_UP), so as many come at you as with no wing. `pace`: how
+ * much of `rest` goes by in a second (a Dreadnought's broadside's rests run the slower the farther off its mark is).
  */
-export function restAfter(ship, attack, rest, time, tell = 0) {
-  const m = ship.ai.marks?.[attack], least = Math.min(rest, Math.max(GAP, tell));
+export function restAfter(ship, attack, rest, time, tell = 0, pace = 1) {
+  const m = ship.ai.marks?.[attack], least = Math.min(rest, Math.max(GAP, tell) * pace);
   if (!m) return rest;
   if (m.spared) {
-    m.owed += least + (m.held ? time - m.from : 0);
+    m.owed += least / pace + (m.held ? time - m.from : 0);
     return least;
   }
   if (m.on || m.owed === 0) return rest;
-  const back = Math.min(m.owed, rest * MAKES_UP, rest - least);
-  m.owed -= back;
+  const back = Math.min(m.owed * pace, rest * MAKES_UP, rest - least);
+  m.owed -= back / pace;
   return rest - back;
 }
 
