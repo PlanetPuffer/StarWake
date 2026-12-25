@@ -18,7 +18,7 @@ def labelled(name, size, text):
 
 
 rows = [[labelled(f'{ship}-{paint}-{view}-{when}', (W, H), f'{title}, {paint} paint, {view}: {when}') for when in ('before', 'after')]
-        for ship, title, paints in SHIPS for paint in paints for view in ('whole', 'close')]
+        for ship, title, paints in SHIPS for paint in paints for view in ('whole', 'close', 'sun')]
 phones = [labelled(f'low-{ship}-{when}', (400, 866), f'{title}, Low: {when}') for ship, title, _ in SHIPS for when in ('before', 'after')]
 sheet = Image.new('RGB', (2 * W + 6, len(rows) * (H + 6) + 2 * 872), (236, 238, 242))
 for i, row in enumerate(rows):

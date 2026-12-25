@@ -20,7 +20,12 @@ const HEARD = 4;           // the most that reach one triangle
 const SPREADS = 1.6;       // a fan is this much wider again at its far end
 const SLICE = 500;         // the triangles a slice of the baking gets through
 const SOOT_DEPTH = 0.5;    // how far to black soot takes the paint at its thickest
-const LIFT = 1.17;         // the plate's paint is this much lighter, to give back what the dirt and soot take: a worn hull is no darker than a sound one
+// No worn plate is lighter than its paint where the paint is at its brightest (`own`), so a light hull in full sun never
+// ends past the bloom's threshold where a sound one did not. What the dirt and soot take is given back under that ceiling:
+// the panel map's shading is mostly filled in, and plate then stands apart from plate by darkening alone.
+const GIVE = [1, 0];       // how far the panel map's shading is filled back in: a dark paint, and a light one, which is never lighter worn than sound
+const PLATES = 1.5;      // how far apart in tone plates stand: those the panel map draws darkest, darker still
+const STEEL = 0.2;       // bare metal's lightness: it shows lighter than a dark paint and darker than ivory
 const NICKS = 1500;
 
 let marks = null;
@@ -172,11 +177,13 @@ vec3 hardUse(vec3 paint, vec3 own, vec3 at, vec3 edges, float panel, vec3 wear, 
   float grain = wear.b, burnt = 0.0, scuff = 0.0;
   ${EACH}
   float high = max(own.r, max(own.g, own.b)), grey = 1.0 - smoothstep(0.35, 0.6, (high - min(own.r, min(own.g, own.b))) / (high + 1e-4));
-  vec3 pale = vec3(0.9, 1.0, 1.14) * (dot(own, vec3(0.3, 0.6, 0.1)) * 1.4 + 0.025); // bare metal: lighter and cooler than any paint
+  float lum = dot(own, vec3(0.3, 0.6, 0.1));
+  vec3 pale = vec3(0.93, 0.98, 1.05) * mix(lum, ${STEEL}, 0.6); // bare metal: most of the way from the paint to steel, and cool
   float rubbed = max(1.0 - smoothstep(0.1, 0.9, edge), 1.0 - smoothstep(0.4, 1.7, corner));
-  paint *= mix(vec3(1.0), vec3(0.94, 0.99, 1.08), worn * grey);                             // a cold grey even under a warm sun; a colour keeps its own
-  paint *= mix(1.0, ${LIFT}, worn) * max(0.3, 1.0 + worn * (panel - 0.86) * 1.7);        // plate from plate
-  paint *= 1.0 - worn * (0.05 + 0.2 * rubbed) * smoothstep(0.12, 0.55, wear.r);            // dirt, most in the seams
+  paint = mix(paint, own, worn * mix(${GIVE[0].toFixed(2)}, ${GIVE[1].toFixed(2)}, smoothstep(0.3, 0.6, lum)));
+  paint *= mix(vec3(1.0), vec3(0.93, 0.97, 1.0), worn * grey);                              // a cold grey even under a warm sun; a colour keeps its own
+  paint *= 1.0 - worn * ${PLATES} * max(0.0, 0.89 - panel);                                // plate from plate
+  paint *= 1.0 - worn * (0.02 + 0.14 * rubbed) * smoothstep(0.12, 0.55, wear.r);            // dirt, most in the seams
   paint = mix(paint, pale, worn * smoothstep(0.3, 0.7, wear.g) * min(0.7, 0.45 * rubbed + 0.6 * scuff)); // nicks, only at edges, corners and where hands go
   float wide = (0.02 + 0.2 * smoothstep(0.55, 0.75, grain)) * (2.6 - 1.6 * smoothstep(0.3, 1.6, corner)), px = fwidth(edge) + 1e-4;
   float chip = (1.0 - smoothstep(wide - px, wide + px, edge)) * min(1.0, wide / px);

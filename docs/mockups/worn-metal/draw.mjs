@@ -1,7 +1,8 @@
 // The worn hulls' pictures, on the warship stage: each ship that wears it, whole and close by, in two paints, as main
 // draws it and as this does, each beside the empty stage (for measuring how light the hull is); the Dreadnought and the
 // Arsenal at 390 wide on Low; and ten seconds along the Dreadnought.  node docs/mockups/worn-metal/draw.mjs <before.html>
-// <after.html> <out dir> (each built with gamepage.mjs's stagePage()), then sheet.py <out dir>.
+// <after.html> <out dir> (each built with gamepage.mjs's stagePage()), then sheet.py <out dir> and measure.py <out dir>.
+// Each ship is also seen from the sun's side (`sun`), where its paint is at its brightest.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -36,10 +37,15 @@ for (const [when, file] of [['before', before], ['after', after]]) {
       await setScene(tab, STAGE(SKIES.blue, 1.0));
       await tab.evaluate((q) => { starwake.gfx.setQuality(q); warships.put('arsenal'); warships.hold([900, 900, 900], [0, 900, 1900], 30); }, quality);
       const snap = async (to, from) => save(to, await tab.evaluate((v) => warships.snap(v), from));
+      // Toward the sun, as the stage's sky has it: the brightest light of the scene.
+      const sun = await tab.evaluate(() => { let best; starwake.gfx.scene.traverse((o) => { if (o.isDirectionalLight && (!best || o.intensity > best.intensity)) best = o; }); const d = best.position.clone().sub(best.target.position).normalize(); return [d.x, d.y, d.z]; });
+      const sunward = (at, far) => ({ eye: at.map((v, i) => v + sun[i] * far), look: at, fov: 46 });
       for (const ship of SHIPS) {
+        // The Dreadnought's is at its number, on the flank the sun is on.
+        const views = { ...ship.views, sun: sunward(ship.name === 'dreadnought' ? [Math.sign(sun[0]) * 45, -3, -78] : [0, 0, ship.cruiser ? -40 : 0], ship.cruiser ? 150 : 120) };
         for (const [paint, paints] of Object.entries(ship.paints)) {
           await tab.evaluate(([s, p]) => (s.cruiser ? warships.cruiser(s.name, p) : warships.put(s.name, 0, p)), [ship, paints]);
-          for (const [view, from] of Object.entries(ship.views)) {
+          for (const [view, from] of Object.entries(views)) {
             if (quality === 'low') {
               if (view === 'whole' && paint === Object.keys(ship.paints)[0]) await snap(`low-${ship.name}-${when}`, { ...from, fov: 70 });
               continue;
