@@ -23,8 +23,6 @@ function silver(sun) {
         c = mix(c, vec3(0.13, 0.16, 0.23), smoothstep(0.22, 0.75, h));
         c += vec3(0.50, 0.53, 0.58) * exp(-pow((h - 0.02) * 9.0, 2.0));
         c += vec3(0.16, 0.18, 0.22) * pow(across, 3.0) + vec3(0.9, 0.85, 0.75) * pow(max(dot(r, uSun), 0.0), 60.0) * 0.22;
-        vec3 cell = floor(r * 34.0);
-        c += vec3(0.9) * step(0.985, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
         c += vec3(0.09, 0.035, 0.07) * smoothstep(0.1, 0.9, sin(r.x * 4.0 + r.y * 3.0) * sin(r.z * 3.0 - r.y * 2.0));
         float gleam = fract((vL.x + vL.z + vL.y * 0.9) / 75.0);
         c += vec3(0.34, 0.37, 0.42) * (smoothstep(0.0, 0.015, gleam) - smoothstep(0.11, 0.125, gleam) + smoothstep(0.17, 0.18, gleam) - smoothstep(0.205, 0.215, gleam));
