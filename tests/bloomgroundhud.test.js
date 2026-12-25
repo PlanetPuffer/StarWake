@@ -79,8 +79,8 @@ test('the board says what lands, what burns and how it ended', () => {
   assert.equal(say({ type: 'beachhead' }).news.text, 'BEACHHEAD SET DOWN · KILL ITS BURNER');
   assert.equal(say({ type: 'nestLost', left: 2 }).news.text, 'NEST LOST · 2 LEFT');
   assert.equal(say({ type: 'targetDown', role: 'dropship', left: 3 }).news.text, 'DROPSHIP DOWN · 3 LEFT');
-  assert.equal(say({ type: 'objectiveDone', bonus: 1600, deduction: 0 }).centre.head, 'GROUND HELD');
-  assert.equal(say({ type: 'groundLost' }).centre.head, 'NESTS LOST');
+  assert.equal(say({ type: 'objectiveDone', bonus: 1600, deduction: 0 }).turn.head, 'GROUND HELD');
+  assert.equal(say({ type: 'groundLost' }).turn.head, 'NESTS LOST');
 });
 
 test('the route card names your ground', () => {

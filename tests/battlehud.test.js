@@ -12,7 +12,7 @@ import { breakPart } from './capitalkit.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { nextPart } from '../src/sim/battlenext.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
-import { cardSaid, newsSaid } from './messagekit.js';
+import { turnSaid, newsSaid } from './messagekit.js';
 import { createBoard, launchWarning, messageFor } from '../src/ui/messages.js';
 
 test('both hull bars through the battle, yours and the rival\'s, each with its name and state; none without a battle', () => {
@@ -38,7 +38,7 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
 });
 
 test('the battle opening says who fights whom, how it is won, and, as it opens in your bay, how to launch at once', () => {
-  const opens = (rival, side) => cardSaid({ type: 'battleOpen', rival }, { sector: 9, plan: { environment: 'belt' }, ship: { side } });
+  const opens = (rival, side) => turnSaid({ type: 'battleOpen', rival }, { sector: 9, plan: { environment: 'belt' }, ship: { side } });
   assert.equal(opens('hegemony', 'compact'), 'THE FLEETS CLOSE / Compact against Hegemony');
   assert.equal(opens('compact', 'hegemony'), 'THE FLEETS CLOSE / Hegemony against Compact');
   assert.equal(launchWarning({ opening: { phase: 'bay' } }), 'FIRE TO LAUNCH'); // how it is won is the status line's
@@ -47,6 +47,8 @@ test('the battle opening says who fights whom, how it is won, and, as it opens i
 test('the phase line says the battle and how it is won', () => {
   const sim = battleSector();
   fly(sim, CAPITAL_ARRIVAL + 0.5);
+  assert.equal(phaseLabel(sim), 'FIRE TO LAUNCH', 'while you wait in your bay');
+  launched(sim);
   assert.equal(phaseLabel(sim), 'BREAK ITS DEFENCES');
 });
 
@@ -75,11 +77,11 @@ test(`a battle's ships are marked by their jobs, both sides', nearest first, at 
 });
 
 test('the end is said plainly: won as the sector clears, with the pay and whether you finished it; lost as your capital goes, with no clear', () => {
-  const clear = (ev) => [cardSaid({ type: 'sectorClear', ...ev }), newsSaid({ type: 'sectorClear', ...ev })];
+  const clear = (ev) => [turnSaid({ type: 'sectorClear', ...ev }), newsSaid({ type: 'sectorClear', ...ev })];
   assert.deepEqual(clear({ battle: 'won', finished: false, role: null, bonus: 1200, boss: 6750, flawless: false }), ['SECTOR CLEAR / +7,950', 'BATTLE WON']);
   assert.deepEqual(clear({ battle: 'won', finished: true, role: null, bonus: 1200, boss: 10125, flawless: true }), ['SECTOR CLEAR / +11,325 · FLAWLESS', 'BATTLE WON · YOU FINISHED IT']);
   assert.deepEqual(clear({ battle: null, role: 'meridian', bonus: 1200, boss: 300, flawless: true }), ['SECTOR CLEAR / +1,500 · FLAWLESS', 'MERIDIAN CARRIER CRIPPLED']);
-  assert.equal(cardSaid({ type: 'battleOver', won: false }), 'BATTLE LOST / Your capital is down');
+  assert.equal(turnSaid({ type: 'battleOver', won: false }), 'BATTLE LOST / Your capital is down');
   assert.equal(newsSaid({ type: 'battleOver', won: false }), 'NO CLEAR BONUS');
   assert.equal(messageFor({ type: 'battleOver', won: true }, {}), null, 'won, the clear says it');
 });
@@ -93,9 +95,9 @@ test('your capital fallen: the phase line points to the warp hole; its marker sa
   assert.equal(gateText(399.6, true), 'WARP HOLE 400');
   assert.equal(gateText(399.6, false), 'GATE 400');
   const half = { type: 'sectorClear', battle: 'lost', crippled: true, role: 'bastion', bonus: 2000, boss: 2250, flawless: false };
-  assert.deepEqual([cardSaid(half), newsSaid(half)], ['CAPITAL CRIPPLED / Half clear bonus · +4,250', 'BASTION CRIPPLED']);
+  assert.deepEqual([turnSaid(half), newsSaid(half)], ['CAPITAL CRIPPLED / Half clear bonus · +4,250', 'BASTION CRIPPLED']);
   assert.equal(newsSaid({ type: 'gateOpen', hole: true }), 'WARP HOLE OPEN · OR STAY AND FIGHT', 'the lost card is up: news');
-  assert.equal(cardSaid({ type: 'gateOpen', hole: false }), 'WARP GATE OPEN');
+  assert.equal(turnSaid({ type: 'gateOpen', hole: false }), 'WARP GATE OPEN');
   // Launched as your capital falls, in the same frame as the loss (the card says that), its news that you are out.
   assert.equal(newsSaid({ type: 'launch', forced: true }), 'YOUR CAPITAL IS DOWN · LAUNCHED');
 });
@@ -109,11 +111,11 @@ const snapshot = (sim) => JSON.stringify([
 
 /**
  * A whole battle read as the HUD reads it, every step: its NEXT, goal, bars and every message through a board. Says the
- * centre's cards and the news lines in order, how long each NEXT stayed, and the sim's state every ten seconds.
+ * turning points and the news lines in order, how long each NEXT stayed, and the sim's state every ten seconds.
  */
 function readWhole(sim, { read = true, breaks = 0 } = {}) {
   const board = createBoard(), cards = [], lines = [], states = [];
-  let next = null, card = null, t = 0;
+  let next = null, t = 0;
   const seen = new Set(), home = sim.player.flight.position.clone();
   let parked = false, ours = null, theirs = null;
   fly(sim, 10 * 60, (ev) => {
@@ -121,7 +123,7 @@ function readWhole(sim, { read = true, breaks = 0 } = {}) {
     return ev.type === 'battleOver';
   }, () => {
     if (!ours && sim.capitals.length === 2) ({ ours, theirs } = capitalsOf(sim));
-    // Launched and then held by your capital, so no card of your own flying (TURN BACK) is among the battle's.
+    // Launched and then held by your capital, so no line of your own flying (TURN BACK) is among the battle's.
     if (!sim.opening && !sim.player.landing) {
       if (!parked) home.copy(sim.player.flight.position);
       parked = true;
@@ -136,14 +138,14 @@ function readWhole(sim, { read = true, breaks = 0 } = {}) {
       phaseLabel(sim, status, null, next);
       if (next) nextJob(next);
       board.step(DT);
-      if (board.centre && board.centre !== card) cards.push((card = board.centre).head);
+      for (const c of board.turns) if (!seen.has(c.id)) { seen.add(c.id); cards.push(c.head); }
       for (const l of board.news) if (!seen.has(l.id)) { seen.add(l.id); lines.push(l); }
     }
     return controls(sim);
   });
   if (read) { // the step that ended it
     board.step(DT);
-    if (board.centre && board.centre !== card) cards.push(board.centre.head);
+    for (const c of board.turns) if (!seen.has(c.id)) { seen.add(c.id); cards.push(c.head); }
   }
   return { cards, lines, states, ours, theirs };
 }
@@ -219,13 +221,13 @@ test('a part falling is news, joined: a section opened, its guns silenced, dark,
   assert.equal(board.news.at(-1).text, 'WE LOST 2 ENGINES');
 });
 
-test('the centre says three things in a whole battle, each once, the last what to do about the core that is exposed, and then only how it ended; the news keeps to about six a minute', (t) => {
+test('the comms turn three times in a whole battle, each once, the last what to do about the core that is exposed, and then only how it ended; the news keeps to about six a minute', (t) => {
   for (const [side, rival, breaks] of [['compact', 'hegemony', 0], ['hegemony', 'compact', 0], ['compact', 'hegemony', 6], ['hegemony', 'compact', 6]]) {
     const sim = battleSector({ side, rival });
     const { cards, lines, ours, theirs } = readWhole(sim, { breaks });
     const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', ours.hullBar.hp <= 0 ? 'CORE EXPOSED' : theirs.design === 'bastion' ? 'FORGE OPEN' : 'RINGS OVERLOAD'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
-    assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), told);
+    assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST', 'WARP GATE OPEN'].includes(c)), told);
     t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);
     assert.ok(lines.length / minutes <= 6, `${(lines.length / minutes).toFixed(1)} a minute`);
   }
@@ -238,7 +240,7 @@ test('reading the fight changes nothing: the same seed, the same battle, step fo
   assert.deepEqual(looked, plain);
 });
 
-test('each side\'s last twelve are said once, as the first of them leave and not before: the first side\'s in the centre, the other\'s as news, both saying whose; neither is lost to a pilot the centre is busy with', () => {
+test('each side\'s last twelve are said once, as the first of them leave and not before: the first side\'s a turning point, the other\'s news, both saying whose; neither is lost to a pilot who has just died', () => {
   const sim = launched(battleSector()), { ours, theirs } = capitalsOf(sim), said = () => sim.drainEvents().filter((ev) => ev.type === 'reservesOut');
   assert.equal(said().length, 0);
   theirs.hullBar.hp = theirs.hullBar.max * 0.5; // past the turning point, and the Compact behind: both spend theirs
@@ -250,18 +252,17 @@ test('each side\'s last twelve are said once, as the first of them leave and not
   }
   assert.deepEqual(told.map((ev) => ev.id).sort(), [theirs.id, ours.id].sort());
   const [first, second] = [theirs, ours].map((cap) => messageFor(told.find((ev) => ev.id === cap.id), sim)), board = createBoard();
-  assert.equal(`${first.centre.head} / ${first.centre.under}`, 'RESERVES OUT / Theirs · their reserve is launching');
+  assert.equal(`${first.turn.head} / ${first.turn.under}`, 'RESERVES OUT / Theirs · their reserve is launching');
   board.show(first);
   board.step(0.1);
   board.show(second);
   board.step(0.1);
-  assert.equal(board.centre.under, first.centre.under, 'one card a battle');
+  assert.deepEqual(board.turns.map((t) => t.under), [first.turn.under], 'one turning point a battle');
   assert.deepEqual(board.news.map((l) => l.text), ['OUR RESERVE IS OUT']);
   const busy = createBoard();
-  busy.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
+  busy.show(messageFor({ type: 'playerDestroyed', by: null }, sim));
   busy.show(first);
-  for (let t = 0; t < 4.5; t += 0.1) busy.step(0.1); // past the longest a card waits, a frame at a time
-  assert.ok(busy.news.some((l) => l.text === 'THEIR RESERVE IS OUT'), 'not lost');
+  assert.deepEqual(busy.turns.map((t) => t.head), ['RESERVES OUT'], 'not lost');
 });
 
 test('what the rival sends at your capital, or at you, is news as it leaves; its other groups, and all of yours, are not', () => {

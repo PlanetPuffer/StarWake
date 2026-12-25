@@ -22,7 +22,7 @@ import { pilot } from './curvekit.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { MARK_BIT, SIDE_MARKS, sidesPresent } from '../src/ui/sidemarks.js';
-import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
+import { arrivalSaid, turnSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const WING = OBJECTIVES.defend.wing;
@@ -429,7 +429,7 @@ test('the HUD line: the time left and the station\'s health, then once decided, 
 test('the messages: a defend arrives saying so, an attack says it is on the station, the station held or lost', () => {
   for (const sim of [defendSim({ wing: 0 }), defendSim()]) { // who guards it is the roster's
     const said = arrivalSaid(sim);
-    assert.match(said.card, /^SECTOR \d+ · .+ \/ DEFEND$/);
+    assert.match(said.turn, /^DEFEND \/ SECTOR \d+ · /);
     assert.deepEqual([said.goal, said.news], ['HOLD THE STATION 2:30', []]);
   }
   assert.equal(newsSaid({ type: 'waveStart', index: 1, total: 4, from: 'station' }), 'ATTACK 2/4 · ON THE STATION');
@@ -455,7 +455,7 @@ test('the clear says how the defend went: won, with what of the station stands; 
   const objective = (saved, deduction) => ({ kind: 'defend', saved, total: 3, won: saved > 0, deduction });
   const clear = (boss, o) => {
     const ev = { type: 'sectorClear', role: 'defend', bonus: 100, boss, flawless: false, objective: o };
-    return [cardSaid(ev), newsSaid(ev)];
+    return [turnSaid(ev), newsSaid(ev)];
   };
   assert.deepEqual(clear(400, objective(3, 0)), ['SECTOR CLEAR / +500', 'STATION HELD']);
   assert.deepEqual(clear(400, objective(2, 120)), ['SECTOR CLEAR / +500', 'STATION HELD · 2/3 STANDING · −120']);
