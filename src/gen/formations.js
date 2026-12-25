@@ -18,7 +18,7 @@ export const FORMATION_REACH = 120; // every piece's base is within this of its 
 export const FORMATION_GAP = 480;   // …and anchors at least this far apart (see props.js)
 
 /** The shapes that are a city's buildings (see gen/city.js), drawn by render/buildings.js, not as scenery. */
-export const BUILDING_SHAPES = new Set(['tower', 'spire', 'bridge', 'stepped', 'block', 'vault', 'dome', 'hull']);
+export const BUILDING_SHAPES = new Set(['tower', 'spire', 'bridge', 'stepped', 'block', 'wedge', 'beam', 'vault', 'dome', 'hull']);
 
 const SPACING = 1.2;      // spheres in a chain are at most this many times their radius apart
 /** The narrowest a chain of spheres is between two of them, as a share of their radius: what a wall may fill. */
@@ -117,10 +117,16 @@ function span(a, b, radius) {
 export function feetOf(p) {
   if (p.shape === 'bridge' || p.shape === 'hull') return [];
   if (p.shape === 'stepped') return feetOf({ ...p, shape: 'block' }); // its bottom step, whose size and depth it carries
-  if (p.shape === 'slab' || p.shape === 'block' || p.shape === 'vault') return slabRows(p).map((o) => [p.x + Math.cos(p.yaw) * o, p.z + Math.sin(p.yaw) * o, p.depth / 2]);
+  if (['slab', 'block', 'wedge', 'beam', 'vault'].includes(p.shape)) return slabRows(p).map((o) => [p.x + Math.cos(p.yaw) * o, p.z + Math.sin(p.yaw) * o, p.depth / 2]);
   if (p.shape !== 'arch') return [[p.x, p.z, p.size]];
   const dx = Math.cos(p.yaw) * p.size, dz = Math.sin(p.yaw) * p.size, r = 2 * p.size * ARCH_LEG;
   return [[p.x - dx, p.z - dz, r], [p.x + dx, p.z + dz, r]];
+}
+
+/** A wedge's roof `u` along its width: from `low` up to its height, level over its rounded ends. */
+export function roofAt(p, u) {
+  const half = p.size - p.depth / 2, t = half > 0 ? Math.min(1, Math.max(0, (u + half) / (2 * half))) : 1;
+  return p.low + (p.height - p.low) * t;
 }
 
 /** The offsets along a slab's width of its rows of spheres, each as thick as the slab, overlapping. */
@@ -144,6 +150,14 @@ export function spheresOf(p) {
     case 'slab': { // a row of chains across its width, as thick as the slab
       const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw);
       return slabRows(p).flatMap((o) => chain(x + dx * o, y, z + dz * o, p.depth / 2, p.height - p.depth / 2, 1, p.tilt));
+    }
+    case 'wedge': { // a slab block under a raked roof: each row as tall as the roof over it (see roofAt)
+      const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), r = p.depth / 2;
+      return slabRows(p).flatMap((o) => chain(x + dx * o, y, z + dz * o, r, roofAt(p, o) - r));
+    }
+    case 'beam': { // a slab block's row on its side, held up off the ground: one sphere a row, halfway up it
+      const dx = Math.cos(p.yaw), dz = Math.sin(p.yaw), r = p.depth / 2;
+      return slabRows(p).map((o) => ({ pos: [x + dx * o, y + r, z + dz * o], radius: r }));
     }
     case 'tower': // a city's tower steps back in tiers as a hoodoo does
     case 'stack': { // each tier a chain of its own radius, its top sphere meeting the tier's top (a thin cap's one sphere hangs under it)

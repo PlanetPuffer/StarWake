@@ -209,6 +209,32 @@ float growthMask(vec2 p) {
   return 1.0 - smoothstep(${GROWTH.core.toFixed(3)}, 1.0, length(d) / (uGrowth.z * edge));
 }
 
+// The ground inside a city's block, col at p, q from the block's middle: a kerbed walk round it, and inside that one of
+// four pavings, by the block's place: a plaza's squares, parcels with lanes between, a yard with painted bays, or great
+// plates. All in shades of the ground's own colour, so what stands on it shows as it did.
+vec3 cityLot(vec3 col, vec2 id, vec2 q) {
+  float half_ = 0.5 * (uStreet.x - uStreet.y), edge = max(footprint, 0.4);
+  float far_ = max(abs(q.x), abs(q.y));
+  float kerb = smoothstep(half_ - 9.0 - edge, half_ - 9.0 + edge, far_) * (1.0 - smoothstep(half_ - edge, half_ + edge, far_));
+  float kind = floor(dhash(vec3(id, 3.0)) * 4.0);
+  float shade = 1.0;
+  if (kind < 0.5) {
+    shade = 1.0 + (step(0.5, fract(far_ / 17.0)) - 0.5) * 0.14 * fade(17.0);
+  } else if (kind < 1.5) {
+    vec2 s = step(vec2(0.0), q);
+    shade = 0.82 + 0.32 * dhash(vec3(id * 2.0 + s, 5.0));
+    shade = mix(shade, 1.16, 1.0 - smoothstep(3.0 - edge, 3.0 + edge, min(abs(q.x), abs(q.y))));
+  } else if (kind < 2.5) {
+    float bay = step(abs(fract(q.x / 9.0) - 0.5), 0.06) * step(14.0, abs(q.y)) * step(abs(q.y), 38.0);
+    shade = 0.78 + 0.45 * bay * fade(9.0);
+  } else {
+    vec2 j = abs(fract(q / 24.0) - 0.5);
+    shade = 1.04 - 0.22 * step(0.47, max(j.x, j.y)) * fade(12.0);
+  }
+  float inside = 1.0 - smoothstep(half_ - 9.0 - edge, half_ - 9.0 + edge, far_);
+  return col * mix(1.0, shade, inside) * (1.0 + 0.12 * kerb);
+}
+
 // The ground's colour base at world point p with normal n, with its detail.
 vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   footprint = length(fwidth(p)); // taken before any branch: derivatives inside one are undefined
@@ -261,9 +287,15 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     for (int k = 0; k < ${PLOTS}; k++) open = max(open, 1.0 - smoothstep(uPlots[k].z - 2.0 - edge, uPlots[k].z, length(p.xz - uPlots[k].xy)));
     road *= 1.0 - open;
     float asphalt = max(road.x, road.y);
+    vec2 id = floor(p.xz / uStreet.x);
+    col = mix(cityLot(col, id, p.xz - (id + 0.5) * uStreet.x), col, max(open, asphalt));
     col = mix(col, vec3(0.2, 0.2, 0.22) * (0.9 + 0.2 * dnoise(p * 0.3)), asphalt);
     vec2 dash = step(0.5, fract(p.zx / 12.0)) * (1.0 - smoothstep(0.35, 0.35 + edge, off)) * (1.0 - vec2(road.y, road.x)) * (1.0 - open);
     col = mix(col, vec3(0.85, 0.8, 0.55), max(dash.x, dash.y) * fade(6.0));
+    // Crossings: stripes over each avenue just short of where it meets another.
+    vec2 near = step(vec2(uStreet.y * 0.5 + 2.0), off) * step(off, vec2(uStreet.y * 0.5 + 9.0));
+    float zebra = max(near.y * road.x * step(0.5, fract(p.x / 5.0)), near.x * road.y * step(0.5, fract(p.z / 5.0)));
+    col = mix(col, vec3(0.55, 0.55, 0.56), zebra * (1.0 - open) * fade(5.0));
     if (uDusk > 0.0) {
       // A warm pool under each lamp: both edges of every avenue, along it where the city's lights stand them.
       vec2 edgeOff = off - (uStreet.y * 0.5 - 2.0), alongOff = mod(p.zx - 20.0 + 0.5 * uLampEvery, uLampEvery) - 0.5 * uLampEvery;
