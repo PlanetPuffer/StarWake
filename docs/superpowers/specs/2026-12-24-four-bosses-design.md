@@ -590,3 +590,12 @@ the wear later. The Carrier's (`carrier-boss`): **no code**; it edits the same s
 
 Each PR carries its boss's words, sounds, guide entry and tests, and a `changes/<branch>.md` fragment. A hull PR may ship before its
 fight; the old fight must work on it.
+
+# Built
+
+## PR 1: line shots and arrangements (`ovarch-lines`)
+
+- `src/sim/lineshot.js` (`sim.lines`, at most 32 at once) and `src/sim/volleys.js`. Nothing fires either yet.
+- *(Ruling)* Drawn by `render/lines.js`, which already draws the other aim lines and held beams, not by `render/ordnance.js`.
+- *(Ruling)* A shot that does not burn hurts as it fires and is drawn 0.2 s more. A shot goes with the ship that fires it.
+- *(Ruling)* `volleys.js` holds the five glob shapes; the jets are line shots and come with the fight, as do the sounds.

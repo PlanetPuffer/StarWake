@@ -47,7 +47,8 @@ import { createZoneView, zoneGlow } from './zones.js';
 import { createDebrisView } from './debris.js';
 import { ROCK_LOOKS } from './asteroids.js';
 import { surgeShare } from '../sim/wells.js';
-import { abilityLines, createLines, raiderLines } from './lines.js';
+import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
+import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
 import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
@@ -853,7 +854,7 @@ export function createActors(sim, root) {
     }
   }
 
-  const lines = createLines(group, MAX_LINES);
+  const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -970,6 +971,7 @@ export function createActors(sim, root) {
       lines.begin();
       raiderLines(lines, sim, poseOf, time);
       abilityLines(lines, sim, poseOf);
+      lineShotLines(lines, sim.lines, time);
       lines.end();
       effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();

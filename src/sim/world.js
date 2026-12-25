@@ -124,6 +124,7 @@ import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
+import { stepLines } from './lineshot.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -1147,6 +1148,7 @@ export function createSim({
     killScore: 0, // the score this sector's kills have earned, yours and the wing's (what a lost objective cuts)
     projectiles: createProjectiles(MAX_PROJECTILES),
     ordnance: createOrdnance(MAX_ORDNANCE),
+    lines: [], // the line shots in the air (see lineshot.js)
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
     spores: createCloud(MAX_SPORES), // your spore pods' clouds (see stepSpores)
     wells: [], // the gravity wells pulling this step (see stepWells and wells.js)…
@@ -5657,6 +5659,14 @@ export function createSim({
    * CURVE_TOP (see run.js bossGrowth). Every attack a boss or a part makes reads it; its fighters and every other ship
    * read the sector's alone. (A declaration, as kitDamage is.)
    */
+  const heldDebris = (a) => a.hold !== undefined; // a host's orbiting piece: its own line shots pass it
+  /** What a line shot meets and whom it hurts (see lineshot.js): you, and a wingman as any boss's line of fire does. */
+  const lineIo = {
+    player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
+    stop: (from, to, out) => hitsTerrain(from, to, out, heldDebris),
+    hurt: (w, damage, at, way, ship) => hurt(w, damage * damageScale(ship), at, way, null, null, ship.id),
+  };
+
   function damageScale(ship) {
     const role = (ship?.mount?.host ?? ship)?.role ?? '';
     return Object.hasOwn(BOSS_PHASES, role) ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
@@ -10891,13 +10901,13 @@ export function createSim({
    * capital ship's hull (or a broken one's section) or the ground, written to `out`: what it met in the obstacle grid,
    * the capital or section, or BODY_OR_GROUND; null if none.
    */
-  function hitsTerrain(p0, p1, out) {
+  function hitsTerrain(p0, p1, out, passes = null) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
     let first = Infinity, met = null;
     for (const a of _near) {
-      if (!a.alive) continue;
+      if (!a.alive || passes?.(a)) continue;
       const t = segmentSphereHit(p0, p1, a.pos, a.radius);
       if (t !== null && t < first) { first = t; met = a; }
     }
@@ -11289,6 +11299,7 @@ export function createSim({
     sim.landing?.step(dt); // after the enemies' loops, which what it brings would upset
     if (sim.boss) stepStay(sim.boss, dt);
     if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
+    stepLines(sim.lines, dt, lineIo);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its shards (and its ship, leaving or back) would upset
     if (sim.boss) rebuildSockets(sim.boss);
     compactEnemies();
