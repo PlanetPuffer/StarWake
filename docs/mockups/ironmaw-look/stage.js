@@ -6,7 +6,7 @@ import { createMoves } from '../../../src/gen/shipkit/motion.js';
 import { flameMesh, flamesOf } from '../../../src/render/kitflames.js';
 import { bake, hullMaterial } from '../warship-bosses/paint.js';
 import { drawn } from './build.js';
-import { createAttack } from './throwfilm.js';
+import { createAttack } from './launchfilm.js';
 
 const c = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 /** Plain pale steel, one rust for its patches of colour, a warm amber in its engines and orange in its furnace. */
@@ -107,11 +107,10 @@ function snap({ eye, look, fov = 45, w = 1200, h = 800 }) {
 /** The chosen ship at the stage's middle, ready to act: `attack(t)` stands it at second `t` of the film. */
 function ready() {
   clear();
-  const group = new THREE.Group(), material = hullMaterial({ fill: 0.46, rim: 0x39475a, window: 0 }), hulls = new Map();
+  const group = new THREE.Group(), material = hullMaterial({ fill: 0.46, rim: 0x39475a, window: 0 });
   material.userData.u.uLamp.value = 0.6;
-  const ship = (open) => { if (!hulls.has(open)) hulls.set(open, bake(drawn('v2', open, { saws: false, arms: false }).geo, PAINTS, UNIT)); return hulls.get(open); };
-  const made = createAttack({ group, ship, paint: (g) => bake(g, PAINTS, UNIT), material });
-  const flame = flameMesh(flamesOf(drawn('v2', 0, { saws: false, arms: false }).engines), 0xffb060, 150 / UNIT, 30 / UNIT, still);
+  const made = createAttack({ group, ship: bake(drawn('v2', 0, { loaded: false }).geo, PAINTS, UNIT), paint: (g) => bake(g, PAINTS, UNIT), material });
+  const flame = flameMesh(flamesOf(drawn('v2', 0).engines), 0xffb060, 150 / UNIT, 30 / UNIT, still);
   flame.scale.setScalar(UNIT);
   flame.userData.set(0.45);
   group.add(flame);

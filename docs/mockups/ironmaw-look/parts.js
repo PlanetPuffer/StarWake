@@ -194,21 +194,21 @@ export function disc(k, c, axis, R, { teeth = 76, thick = 0.2, faces = [1, -1] }
  * The railgun on its turning ring at `p` (the ring's foot, on the deck): a low armoured house, two long rails braced
  * along their length with the shot's light between, turned by the sim (`turrets[0]`).
  */
-export function railgun(k, [x, y, z], { long = 8.2 } = {}) {
-  k.drum([x, 0], [[y - 0.6, 1.62, 1.62, 'dark'], [y + 0.18, 1.62, 1.62, 'body'], [y + 0.3, 1.45, 1.45, 'soot'], [y + 0.3, 0.01, 0.01, 'soot']], { stand: [0, z], seg: 24, both: false });
+export function railgun(k, [x, y, z], { long = 8.2, light = 'body', mid = 'patch' } = {}) {
+  k.drum([x, 0], [[y - 0.6, 1.62, 1.62, 'dark'], [y + 0.18, 1.62, 1.62, light], [y + 0.3, 1.45, 1.45, 'soot'], [y + 0.3, 0.01, 0.01, 'soot']], { stand: [0, z], seg: 24, both: false });
   k.move([x, y, z], (s) => ({ turn: [0, s.turrets[0].yaw, 0] }), () => {
-    const H = loft(k, [[z - 1.3, house(x, y, 0.75, 0.55)], [z - 0.4, house(x, y, 1.25, 1.2)], [z + 1.2, house(x, y, 1.2, 1.15)], [z + 2.0, house(x, y, 0.8, 0.7)]], { paint: (j) => (j === 2 ? 'body' : 'patch') });
+    const H = loft(k, [[z - 1.3, house(x, y, 0.75, 0.55)], [z - 0.4, house(x, y, 1.25, 1.2)], [z + 1.2, house(x, y, 1.2, 1.15)], [z + 2.0, house(x, y, 0.8, 0.7)]], { paint: (j) => (j === 2 ? light : mid) });
     panel(k, H, 2, [z - 0.3, z + 1.1], [0.12, 0.88], { rise: 0.08 });
     for (const s of [1, -1]) k.box([0.3, 0.45, 0.8], [x + s * 1.2, y + 0.75, z + 0.3], { paint: 'dark', both: false, cut: 0.08 });
     lamp(k, [0.5, 0.08, 0.06], [x, y + 0.98, z - 0.78]);
     const Y = y + 0.95, tip = z - long;
     for (const s of [1, -1]) {
-      k.box([0.24, 0.5, long - 1], [x + s * 0.36, Y, tip + (long - 1) / 2], { paint: 'patch', both: false, cut: 0.07 });
+      k.box([0.24, 0.5, long - 1], [x + s * 0.36, Y, tip + (long - 1) / 2], { paint: mid, both: false, cut: 0.07 });
       k.box([0.14, 0.14, long - 2], [x + s * 0.56, Y - 0.2, tip + long / 2], { paint: 'dark', both: false, cut: 0 });
     }
     k.box([0.14, 0.1, long - 1.6], [x, Y, tip + long / 2 - 0.6], { paint: 'soot', both: false, cut: 0 });
     for (let d = 0.35; d < long - 1.5; d += 1.15) k.box([1.36, 0.88, 0.36], [x, Y - 0.05, tip + d], { paint: 'dark', both: false, cut: 0.1 });
-    k.box([1.5, 1.05, long * 0.42], [x, Y - 0.02, z - 0.9 - long * 0.21], { paint: 'body', both: false, cut: 0.28 });
+    k.box([1.5, 1.05, long * 0.42], [x, Y - 0.02, z - 0.9 - long * 0.21], { paint: light, both: false, cut: 0.28 });
     for (const s of [1, -1]) k.box([0.1, 0.22, long * 0.3], [x + s * 0.77, Y, z - 0.9 - long * 0.21], { paint: 'soot', both: false, cut: 0 });
   }, { far: true });
 }

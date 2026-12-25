@@ -78,8 +78,8 @@ const film = async (p, save, out) => {
   if (made.status) throw new Error(made.stderr.toString());
 };
 
-/** Your ship in the foreground, the Ironmaw before you: a blade thrown and caught, then the molten spit. */
-const SEAT_FILM = { eye: [322, 100, -300], look: [42, -10, -82], fov: 35, w: 1280, h: 800 };
+/** Your ship in the foreground, the Ironmaw before you: a launcher loads, throws its burst and loads again. */
+const SEAT_FILM = { eye: [224, 34, -274], look: [74, -10, -92], fov: 36, w: 1280, h: 800 };
 const fight = async (p, save, out) => {
   await empty(p, 1.0);
   await p.evaluate((v) => {
@@ -88,8 +88,8 @@ const fight = async (p, save, out) => {
     ironmaws.you(me, v.look, 4);
     ironmaws.ready();
   }, SEAT_FILM);
-  const dir = mkdtempSync(join(tmpdir(), 'ironmaw-')), FPS = 24, stills = [2.2, 3.5, 5.2, 7.9, 10.2, 11.9, 13.0, 13.6];
-  for (let f = 0; f < 16 * FPS; f++) {
+  const dir = mkdtempSync(join(tmpdir(), 'ironmaw-')), FPS = 24, stills = [1.3, 3.4, 4.6, 5.0, 5.3, 5.6, 6.1, 7.6];
+  for (let f = 0; f < 10 * FPS; f++) {
     const url = await p.evaluate(({ t, v }) => { ironmaws.attack(t); return ironmaws.snap(v); }, { t: f / FPS, v: SEAT_FILM });
     const jpeg = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
     writeFileSync(join(dir, `${String(f).padStart(4, '0')}.jpg`), jpeg);
@@ -101,14 +101,14 @@ const fight = async (p, save, out) => {
   if (made.status) throw new Error(made.stderr.toString());
 };
 
-/** The throw, step by step, close: in its dock, the arm swung out and spinning, the arm empty, the blade home. */
-const ARM = { eye: [300, 120, -200], look: [62, -2, 20], fov: 22, w: 900, h: 640 };
-const arm = async (p, save, out) => {
+/** The launcher close up: loading, spinning up, firing, loading again. */
+const LAUNCHER = { eye: [262, 66, -150], look: [56, -2, 4], fov: 22, w: 900, h: 600 };
+const launcher = async (p, save, out) => {
   await empty(p, 1.0);
   await p.evaluate(() => { ironmaws.you([95, -900, -60], [95, -900, -400], 4); ironmaws.ready(); });
-  for (const [i, t] of [1.0, 3.14, 4.6, 8.1].entries()) {
-    const url = await p.evaluate(({ t, v }) => { ironmaws.attack(t); return ironmaws.snap(v); }, { t, v: ARM });
-    writeFileSync(join(out, `arm-${i}.jpg`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+  for (const [i, t] of [1.35, 3.7, 4.5, 7.55].entries()) {
+    const url = await p.evaluate(({ t, v }) => { ironmaws.attack(t); return ironmaws.snap(v); }, { t, v: LAUNCHER });
+    writeFileSync(join(out, `launch-${i}.jpg`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
   }
 };
 
@@ -118,4 +118,4 @@ for (const name of ['v1', 'v2', 'v3', 'today']) SCENES[`head-${name}`] = head(na
 SCENES.sizes = sizes;
 SCENES.film = film;
 SCENES.fight = fight;
-SCENES.arm = arm;
+SCENES.launcher = launcher;

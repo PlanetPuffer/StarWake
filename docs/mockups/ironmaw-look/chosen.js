@@ -1,85 +1,73 @@
 // The Ironmaw the owner chose: a broad, low breaker's dock whose bow splits left and right (`s.act`, 0 shut to 1 open),
-// and whose two cutters are the blades it throws: a heavy ring with seven raked chisels on a weighted hub. Each rides the end of a swing arm (`s.arm`, [right, left], 0 in its dock
-// to 1 swung out to throw): the arm carries it clear of its armoured slot, its three jaws let go of the hub, and the arm is left
-// plainly empty until the disc comes home. A unit is 10 of the world's, forward -z.
+// with a blade launcher sunk into each flank: a rail that turns to lay its shot, a rack of small cutting blades in a bay
+// behind it, and a shuttle that drops them into the rail. A unit is 10 of the world's, forward -z.
 import * as THREE from 'three';
-import { BOTH, bridge, cell, drive, engine, frame, gear, hullOf, innards, lamp, loft, louvres, panel, plating, railgun, shear, skin, socket, TAU, throat, vent } from './parts.js';
+import { BOTH, bridge, cell, engine, frame, gear, hullOf, innards, lamp, loft, panel, plating, railgun, shear, skin, socket, TAU, throat, vent } from './parts.js';
 
-export const SAW = { radius: 2.15, swing: 0.55, toe: 0.38 };
-/** A cutter's hub in its dock, and the pin its arm swings about (`s` 1 the right's, -1 the left's). */
-export const hub = (s) => [s * 6.2, -1.2, 0.6];
-/** Docked, a saw toes its face forward, so it shows from ahead as well as from the side. */
-const toed = (s) => {
-  const c = Math.cos(SAW.toe), n = s * Math.sin(SAW.toe), [hx, , hz] = hub(s);
-  return ([x, y, z]) => [hx + (x - hx) * c + (z - hz) * n, y, hz - (x - hx) * n + (z - hz) * c];
-};
-export const pivot = (s) => [s * 5.75, -0.1, 5.0];
+/** A blade's radius: across, it is a little less than the player's ship (4.6 of the world's wide). */
+export const BLADE = 0.22;
+/** A launcher (`s` 1 the right's, -1 the left's): the post its rail turns on, how far ahead of it the muzzle is, how far
+ *  the rail toes out at rest, where its queue of blades lies along the rail, and the rack's blades, in the order taken. */
+export const RAIL = { pivot: (s) => [s * 5.5, 0, 0.7], muzzle: -4.3, rest: 0.1, queue: [-2.3, -1.65, -1.0] };
+export const RACK = [2.0, 2.58, 3.16, 3.74].flatMap((z) => [0.56, 0, -0.56].map((y) => [y, z]));
+export const rackAt = (s, i) => [s * 5.3, ...RACK[i]];
 
-/** A plate of the cutter, its outline in the ring's plane as [radius, angle], `thick` through. */
+/** A plate, its outline in the y-z plane as [radius in blade radii, angle] about `c`, `thick` through. */
 function slab(k, c, outline, thick, paint) {
-  const shape = new THREE.Shape(outline.map(([r, a]) => new THREE.Vector2(Math.cos(a) * r * SAW.radius, Math.sin(a) * r * SAW.radius)));
+  const shape = new THREE.Shape(outline.map(([r, a]) => new THREE.Vector2(Math.cos(a) * r * BLADE, Math.sin(a) * r * BLADE)));
   k.other(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2).rotateY(Math.PI / 2).translate(...c), paint);
 }
-const CUTTERS = 7, STEP = TAU / CUTTERS;
-const bend = (a0, a1, r) => Array.from({ length: 7 }, (_, i) => [r, a0 + ((a1 - a0) * i) / 6]);
-/** The cutting edges, one on each chisel's tip: apart, so a film can run them hot. */
-export function sawEdges(k, c, paint = 'metal') {
-  for (let i = 0; i < CUTTERS; i++) {
-    const a = i * STEP;
-    slab(k, c, [[0.93, a + STEP * 0.46], [1.06, a + STEP * 0.66], [0.93, a + STEP * 0.68], [0.88, a + STEP * 0.52]], 0.56, paint);
-  }
+const THIRD = TAU / 3;
+/** The three cutting edges, apart, so a film can run them hot. */
+export function bladeEdges(k, c, paint = 'patch') {
+  for (let i = 0; i < 3; i++) slab(k, c, [[0.62, i * THIRD + 0.12], [1.06, i * THIRD + 1.25], [0.86, i * THIRD + 1.22], [0.55, i * THIRD + 0.35]], 0.12, paint);
 }
-/** The blade: a heavy ring in seven armoured segments, a raked chisel on each, on three spokes to a thick hub. */
-export function sawBlade(k, c, { edges = true } = {}) {
-  const [cx, cy, cz] = c, R = SAW.radius;
-  slab(k, c, [...bend(0, Math.PI, 0.73), ...bend(Math.PI, 0, 0.53)], 0.34, 'soot');
-  slab(k, c, [...bend(Math.PI, TAU, 0.73), ...bend(TAU, Math.PI, 0.53)], 0.34, 'soot');
-  for (let i = 0; i < CUTTERS; i++) {
-    const a = i * STEP;
-    slab(k, c, [...bend(a + 0.05, a + STEP, 0.76), ...bend(a + STEP, a + 0.05, 0.5)], 0.52, 'dark');
-    slab(k, c, [...bend(a + 0.16, a + STEP - 0.12, 0.7), ...bend(a + STEP - 0.12, a + 0.16, 0.57)], 0.66, 'dark');
-    slab(k, c, [[0.7, a], [0.82, a + STEP * 0.08], [0.97, a + STEP * 0.55], [0.86, a + STEP * 0.6], [0.7, a + STEP * 0.5]], 0.46, 'patch');
-  }
-  if (edges) sawEdges(k, c);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * TAU + 0.3, to = (r) => [cx, cy + Math.sin(a) * r * R, cz - Math.cos(a) * r * R];
-    k.rod(to(0.15), to(0.56), 0.2, { r1: 0.14, seg: 6, paint: 'dark' });
-  }
-  k.rod([cx - 0.45, cy, cz], [cx + 0.45, cy, cz], 0.28 * R, { seg: 14, paint: 'dark' });
-  for (const s of [1, -1]) {
-    k.rod([cx + s * 0.45, cy, cz], [cx + s * 0.62, cy, cz], 0.2 * R, { r1: 0.17 * R, seg: 7, paint: 'patch' });
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; k.rod([cx + s * 0.45, cy + Math.sin(a) * 0.24 * R, cz + Math.cos(a) * 0.24 * R], [cx + s * 0.56, cy + Math.sin(a) * 0.24 * R, cz + Math.cos(a) * 0.24 * R], 0.07, { seg: 6, paint: 'metal' }); }
-  }
+/** A blade: three heavy hooked cutters on a thick hub, deep gaps between them, dark steel. */
+export function blade(k, c, { edges = true } = {}) {
+  for (let i = 0; i < 3; i++) slab(k, c, [[0.34, i * THIRD - 0.1], [0.66, i * THIRD + 0.15], [1.02, i * THIRD + 1.22], [0.6, i * THIRD + 0.95], [0.34, i * THIRD + 1.45]], 0.09, 'dark');
+  if (edges) bladeEdges(k, c);
+  k.rod([c[0] - 0.08, c[1], c[2]], [c[0] + 0.08, c[1], c[2]], 0.42 * BLADE, { seg: 6, paint: 'soot' });
 }
 
-/** One saw's arm, in its dock: a beam from its pin to a spindle head, three jaws `grip`ping the hub (1) or open (0). */
-export function sawArm(k, s, grip = 1) {
-  const [px, py, pz] = pivot(s), [hx, hy, hz] = hub(s), head = hx - s * 0.62, turn = toed(s), [tx, , tz] = turn([head, hy, hz]);
-  k.rod([px, py - 1.35, pz], [px, py + 1.35, pz], 0.34, { seg: 10, paint: 'metal' });
-  k.rod([px, py - 0.75, pz], [px, py + 0.75, pz], 0.62, { seg: 12, paint: 'dark' });
-  const A = loft(k, [[tz, box(tx, hy, 0.44, 0.62)], [hz + 1.4, box((tx + px - s * 0.12) / 2, (hy + py) / 2, 0.4, 0.55)], [pz, box(px - s * 0.12, py, 0.42, 0.66)]], { paint: () => 'body' });
-  for (const j of [2, 6]) panel(k, A, j, [hz + 1.4, pz - 0.7], [0.18, 0.82], { rise: 0.08, paint: 'accent' });
-  k.turned(turn, () => {
-  k.rod([head - s * 0.3, hy, hz], [head + s * 0.3, hy, hz], 0.82, { seg: 16, paint: 'dark' });
-  k.rod([head + s * 0.28, hy, hz], [head + s * 0.36, hy, hz], 0.68, { seg: 16, paint: 'patch' });
-  // The spindle the disc's bore sits on, and the three jaws round it.
-  k.rod([head + s * 0.3, hy, hz], [hx, hy, hz], 0.3, { r1: 0.16, seg: 10, paint: 'metal' });
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * TAU + Math.PI / 2, out = 0.66 + (1 - grip) * 0.8, at = (r, x) => [x, hy + Math.sin(a) * r, hz + Math.cos(a) * r];
-    k.rod(at(0.45, head + s * 0.3), at(out, head + s * 0.66), 0.17, { seg: 6, paint: 'metal' });
-    k.rod(at(out, head + s * 0.66), at(out - 0.4, head + s * 1.0), 0.17, { r1: 0.1, seg: 6, paint: 'accent' });
+/** The rail, pointing ahead of its post: two armoured guides the blade runs between, open outward, a yoke at the muzzle. */
+export function rail(k, s) {
+  const [x, y, z] = RAIL.pivot(s), ahead = z + RAIL.muzzle;
+  for (const up of [1, -1]) k.rod([x, y + up * 0.3, z], [x, y + up * 0.9, z], 0.3, { seg: 10, paint: 'dark' }); // its post, clear of the blades
+  for (const up of [1, -1]) {
+    k.box([0.55, 0.3, 4.6], [x, y + up * 0.42, z - 2.0], { paint: 'dark', both: false, cut: 0.08 });
+    k.box([0.3, 0.12, 4.3], [x + s * 0.08, y + up * 0.24, z - 2.1], { paint: 'soot', both: false, cut: 0 });
+    k.box([0.7, 0.36, 0.5], [x, y + up * 0.45, ahead + 0.25], { paint: 'dark', both: false, cut: 0.1 });
+    for (const d of [1.2, 2.3, 3.4]) k.box([0.68, 0.38, 0.22], [x, y + up * 0.42, ahead + d], { paint: 'soot', both: false, cut: 0.05 });
   }
-  for (const y of [-0.45, 0.45]) lamp(k, [0.06, 0.14, 0.14], [head + s * 0.38, hy + y, hz]);
-  });
+  k.box([0.16, 0.7, 4.0], [x - s * 0.3, y, z - 1.8], { paint: 'dark', both: false, cut: 0.03 });
+  lamp(k, [0.12, 0.08, 0.3], [x + s * 0.3, y + 0.55, z - 0.3]);
 }
-const box = (x, y, w, h) => [[x - w / 2, y - h], [x + w / 2, y - h], [x + w / 2, y - h * 0.4], [x + w / 2, y + h * 0.4], [x + w / 2, y + h], [x - w / 2, y + h], [x - w / 2, y + h * 0.4], [x - w / 2, y - h * 0.4]];
+/** The shuttle: a small clawed carriage, about the blade it holds. */
+export function shuttle(k, s) {
+  k.box([0.14, 0.3, 0.36], [-s * 0.2, 0, 0], { paint: 'accent', both: false, cut: 0.05 });
+  for (const up of [1, -1]) k.box([0.3, 0.08, 0.26], [-s * 0.07, up * 0.25, 0], { paint: 'metal', both: false, cut: 0.02 });
+}
 
-/** `saws`, `arms`: false leaves them off, for a film that flies and swings them itself. */
-export function version2(k, { saws = true, arms = true } = {}) {
+/** The launcher's bay, sunk in the flank: an armoured brow and sill, stout ends, the rack's cradle. */
+function bay(k, s) {
+  const lip = (z, out, y0, y1) => [z, [[4.9, y0], [out - 0.15, y0], [out, y0 + 0.15], [out, y1 - 0.15], [out - 0.15, y1], [4.9, y1]].map(([x, y]) => [s * x, y])];
+  const brow = loft(k, [lip(-3.6, 5.25, 1.0, 1.45), lip(-1.6, 5.95, 1.0, 1.7), lip(4.6, 5.95, 1.0, 1.7), lip(5.3, 5.8, 1.0, 1.55)], { paint: () => 'patch' });
+  loft(k, [lip(-3.6, 5.25, -1.5, -1.0), lip(-1.6, 5.95, -1.75, -1.0), lip(4.6, 5.95, -1.75, -1.0), lip(5.3, 5.8, -1.55, -1.0)], { paint: () => 'patch' });
+  for (const [a, b] of [[-1.4, 1.4], [1.6, 4.4]]) panel(k, brow, 2, [a, b], [0.1, 0.9], { rise: 0.1, paint: 'body' });
+  for (const up of [1, -1]) k.box([0.8, 0.72, 0.3], [s * 5.4, up * 0.64, 1.45], { paint: 'dark', both: false, cut: 0.08 }); // the feed's port between
+  k.box([0.8, 2.0, 0.3], [s * 5.4, 0, 4.55], { paint: 'dark', both: false, cut: 0.08 });
+  k.box([0.08, 1.9, 2.8], [s * 5.04, 0, 2.95], { paint: 'soot', both: false, cut: 0 }); // the magazine's dark, the stock's edges pale against it
+  for (const z of [2.29, 2.87, 3.45, 4.03]) k.box([0.34, 1.9, 0.07], [s * 5.17, 0, z], { paint: 'dark', both: false, cut: 0.02 }); // the magazine's dividers
+  k.box([0.2, 0.14, 4.6], [s * 5.1, 0.9, 0.4], { paint: 'dark', both: false, cut: 0.02 }); // the shuttle's track
+  for (let i = 0; i < 4; i++) lamp(k, [0.1, 0.07, 0.16], [s * 5.9, 1.02, 2.0 + i * 0.6]);
+}
+
+/** `loaded` false leaves off the rails and the racks' blades, for a film that works them itself. */
+export function version2(k, { loaded = true } = {}) {
   const SHARE = [0.64, 0.66, 0.66, 0.72], G = 0.07;
   const H = hullOf(k, [[-3.6, 5.0, 1.7, 1.8], [1, 5.0, 1.8, 1.9], [9, 5.0, 1.8, 1.9], [12.8, 4.7, 1.5, 1.6]], SHARE, { paint: () => 'patch', ends: ['soot', 'dark'] });
   skin(k, H, [[-3.5, 2.6], [2.75, 7.8], [7.95, 12.7]], { salt: 5, faces: [0, 1, 3, 4], across: [3, 1, 1, 1, 3], long: 2.3 });
-  for (const j of BOTH[2]) panel(k, H, j, [-3.5, 4.4], [0.04, 0.96], { rise: 0.03, paint: 'dark' }); // the saw's niche
+  for (const j of BOTH[2]) panel(k, H, j, [-3.5, 4.4], [0.04, 0.96], { rise: 0.03, paint: 'soot' }); // the launcher's bay
   for (const j of BOTH[1]) panel(k, H, j, [6.2, 11.4], [0.62, 0.84], { rise: 0.12, paint: 'accent' });
   throat(k, [0, 0, -3.6], 3.2, 1.15, { ring: 'slot' });
 
@@ -99,32 +87,26 @@ export function version2(k, { saws = true, arms = true } = {}) {
     }, { far: true });
   }
 
-  for (const [side, s] of [1, -1].entries()) {
-    // The armoured slot the docked cutter sits up in: its upper half inside, the lower half and the hub outside.
-    const out = (z) => hub(1)[0] + (z - hub(1)[2]) * Math.tan(SAW.toe) + 0.46;
-    const hood = (z, top, low) => [z, [[4.1, low], [out(z) - 0.2, low], [out(z), low + 0.3], [out(z), top - 0.7], [out(z) - 0.7, top], [4.1, top]].map(([x, y]) => [s * x, y])];
-    const h = loft(k, [hood(-2.3, 1.45, -0.35), hood(-1.2, 2.15, -1.0), hood(2.4, 2.15, -1.0), hood(3.5, 1.6, -0.45)], { paint: (j) => (j === 0 ? 'soot' : 'patch') });
-    for (const [a, b] of [[-1.1, 0.5], [0.7, 2.3]]) for (const [j, paint] of [[3, 'patch'], [4, 'patch']]) panel(k, h, j, [a, b], [0.08, 0.92], { rise: 0.12, paint });
-    // Its face: deep louvres between two thick ribs, over a rust lip at the slot's mouth.
-    for (let i = 0; i < 6; i++) panel(k, h, 2, [-0.95 + i * 0.52, -0.67 + i * 0.52], [0.24, 0.9], { rise: 0.14, paint: 'dark' });
-    for (const [a, b] of [[-1.2, -1.05], [2.25, 2.4]]) panel(k, h, 2, [a, b], [0.05, 0.97], { rise: 0.24, paint: 'body' });
-    panel(k, h, 2, [-0.95, 2.15], [0.03, 0.16], { rise: 0.2, paint: 'accent' });
-    loft(k, [[3.3, box(s * 5.6, -1.6, 1.4, 0.4)], [4.7, box(s * 5.4, -1.4, 1.0, 0.3)]], { paint: () => 'body' });
+  for (const s of [1, -1]) {
+    bay(k, s);
+    if (loaded) {
+      const [px, , pz] = RAIL.pivot(s), c = Math.cos(RAIL.rest), n = Math.sin(RAIL.rest) * s;
+      k.turned(([x, y, z]) => [px + (x - px) * c + (z - pz) * -n, y, pz + (x - px) * n + (z - pz) * c], () => { rail(k, s); blade(k, [px, 0, pz + RAIL.queue[0]]); });
+      RACK.forEach((_, i) => blade(k, rackAt(s, i)));
+    }
 
-    // The flank aft of the saw: a belt of thick armour with deep bays in it, and in the bays the gears and sockets.
+    // The flank aft of the launcher: a belt of thick armour; in its bays the gears and sockets, shuttered to a slot.
     const belt = (z0, z1, y0, y1, paint, out = 5.78, end = out) => loft(k, [[z0, rect(s, out, y0, y1)], [z1, rect(s, end, y0, y1)]], { paint: () => paint, ends: [paint, paint] });
     for (const [y0, y1] of [[1.08, 1.5], [-1.5, -1.08]]) { belt(5.7, 12.5, y0, y1, 'body'); belt(12.5, 13.5, y0, y1, 'patch', 5.78, 5.05); }
     for (const [z0, z1] of [[5.9, 8.6], [9.4, 10.9]]) k.box([0.08, 0.2, z1 - z0], [s * 5.8, 1.29, (z0 + z1) / 2], { paint: 'accent', both: false, cut: 0 });
     for (const [z0, z1] of [[5.7, 5.98], [8.02, 8.28], [10.32, 10.58], [12.4, 12.6]]) belt(z0, z1, -1.08, 1.08, 'body');
-    for (const z of [7.0, 9.3, 11.5]) k.box([0.06, 2.16, 2.04], [s * 5.02, 0, z], { paint: 'soot', both: false, cut: 0 });
-    gear(k, [s * 4.98, 0, 7.0], [s, 0, 0], 0.62);
-    if (s > 0) { gear(k, [4.98, 0, 9.3], [1, 0, 0], 0.62); socket(k, [4.98, 0, 11.45], [1, 0, 0], 0.66); }
-    else { socket(k, [-4.98, 0, 9.3], [-1, 0, 0], 0.66); for (let i = 0; i < 5; i++) k.box([0.5, 0.18, 1.7], [-5.2, -0.72 + i * 0.36, 11.45], { paint: i % 2 ? 'metal' : 'dark', both: false, cut: 0.03 }); }
-    drive(k, [s * 5.5, 0, 6.5], [s * 5.55, 0, 5.3], 0.22); // the gear turns the arm's pin and the shaft in it
-    for (const y of [1.22, -1.22]) { k.box([1.3, 0.4, 1.1], [s * 5.55, y, 5.0], { paint: 'dark', both: false, cut: 0.1 }); k.rod([s * 5.8, y - 0.26, 5.0], [s * 5.8, y + 0.26, 5.0], 0.26, { seg: 8, paint: 'metal' }); }
-
-    if (arms) k.move(pivot(s), (st) => ({ turn: [0, -s * SAW.swing * (st.arm?.[side] ?? 0), 0] }), () => sawArm(k, s, 1), { far: true });
-    if (saws) k.turned(toed(s), () => sawBlade(k, hub(s)));
+    for (const z of [7.0, 9.3, 11.5]) {
+      k.box([0.06, 2.16, 2.04], [s * 5.02, 0, z], { paint: 'soot', both: false, cut: 0 });
+      for (const [y0, y1] of [[0.11, 1.08], [-1.08, -0.11]]) belt(z - 1.02, z + 1.02, y0, y1, 'patch', 5.68);
+    }
+    gear(k, [s * 4.8, 0, 7.0], [s, 0, 0], 0.55);
+    if (s > 0) { gear(k, [4.8, 0, 9.3], [1, 0, 0], 0.55); socket(k, [4.8, 0, 11.45], [1, 0, 0], 0.55); }
+    else { socket(k, [-4.8, 0, 9.3], [-1, 0, 0], 0.55); for (let i = 0; i < 5; i++) k.box([0.5, 0.18, 1.7], [-5.2, -0.72 + i * 0.36, 11.45], { paint: i % 2 ? 'metal' : 'dark', both: false, cut: 0.03 }); }
   }
 
   // The deck: the shock machine aft in its own well, the gun on its barbette, the cells in coamed rows, the island.
@@ -132,7 +114,12 @@ export function version2(k, { saws = true, arms = true } = {}) {
   for (const [a, b, w, l] of [[1.35, 0, 0.4, 3.1], [-1.35, 0, 0.4, 3.1], [0, 1.35, 2.3, 0.4], [0, -1.35, 2.3, 0.4]]) k.box([w, 0.75, l], well.to(a, 0, 0.3).map((v, i) => (i === 2 ? v + b : v)), { paint: 'body', both: false, cut: 0.14 });
   socket(k, [0, 1.78, 10.4], [0, 1, 0], 0.75);
   k.hull([[-3.2, 0.9, 0.35, 0.2, 0, 1.75], [-2.2, 1.7, 0.75, 0.2, 0, 1.75], [0.6, 1.7, 0.75, 0.2, 0, 1.75], [1.4, 1.0, 0.35, 0.2, 0, 1.75]], { section: 'belt', paint: 'body' });
-  railgun(k, [0, 2.45, -0.8], { long: 9 });
+  // The gun, let down into an armoured barbette in the deck's own colour.
+  railgun(k, [0, 1.55, -0.8], { long: 7, light: 'dark', mid: 'dark' });
+  for (const s of [1, -1]) {
+    const wall = loft(k, [[-3.2, rect(s, 2.0, 1.7, 1.95, 1.55)], [-2.2, rect(s, 2.35, 1.7, 2.75, 1.7)], [0.8, rect(s, 2.35, 1.7, 2.75, 1.7)], [1.8, rect(s, 2.1, 1.7, 2.0, 1.6)]], { paint: () => 'patch' });
+    panel(k, wall, 0, [-2.0, 0.6], [0.1, 0.9], { rise: 0.08, paint: 'dark' });
+  }
   for (const z of [2.7, 4.6, 6.5]) for (const x of [1.3, -1.3]) cell(k, [x, 1.82, z]);
   k.fin([[0, -1.9], [1.9, -0.6], [1.9, 1.5], [0, 2.1]], 0.9, [3.0, 1.5, 8.2], 0, { paint: 'patch', both: false });
   bridge(k, [3.0, 3.3, 8.3], { s: 1.0 });
@@ -140,4 +127,4 @@ export function version2(k, { saws = true, arms = true } = {}) {
   for (const s of [1, -1]) for (const x of [1.0, 2.85]) engine(k, [s * x, -0.1, 13.2], 0.8);
   for (const z of [0.5, 4.5]) vent(k, [z < 2 ? 1.6 : -1.6, -1.98, z], { w: 1.8, l: 2.2 });
 }
-const rect = (s, out, y0, y1) => [[4.9, y0], [out - 0.14, y0], [out, y0 + 0.14], [out, y1 - 0.14], [out - 0.14, y1], [4.9, y1]].map(([x, y]) => [s * x, y]);
+const rect = (s, out, y0, y1, inn = 4.9) => [[inn, y0], [out - 0.14, y0], [out, y0 + 0.14], [out, y1 - 0.14], [out - 0.14, y1], [inn, y1]].map(([x, y]) => [s * x, y]);
