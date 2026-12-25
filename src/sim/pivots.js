@@ -46,10 +46,14 @@ const turnOf = (ship, k, out) => out.setFromAxisAngle(Y, ship.pivots[k].yaw).mul
 /** Pivot `k`'s frame in the world (into `out`). */
 const frameOf = (ship, k, out) => out.copy(ship.flight.quaternion).multiply(restOf(ship.plan.pivots[k])).multiply(turnOf(ship, k, _t));
 
-/** Gun `g`'s muzzle in its ship's frame (into `out`): its planned point, turned with its pivot about its centre if it has one. */
+/**
+ * Gun `g`'s muzzle in its ship's frame (into `out`): its planned point (on a wing that swings, as far from there to its
+ * `swept` point as the wing is folded: see swing.js), turned with its pivot about its centre if it has one.
+ */
 export function gunLocal(ship, g, out) {
   const plan = ship.plan;
   out.fromArray(plan.guns[g]);
+  if (ship.wings) out.lerp(_w.fromArray(plan.swept[g]), 1 - ship.wings.t);
   const k = pivotOf(plan, g);
   if (k >= 0) {
     const spec = plan.pivots[k], rest = restOf(spec);

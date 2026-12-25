@@ -2,9 +2,12 @@
 // into a kit (kit.js), at its size in the game (the middle of its ROLE_RADIUS), returning what it carries: `guns` and
 // `secondary` (arsenal.js `arm`), `hardpoints` for its shield and modules (as gen/hardware.js reads them), `flame` its
 // engines' drawn size, `band` where a marking's bands go round its hull ({ z, len }: their middle and the stretch they
-// keep to) and `bar(n)` which draws its n-th kill bar. Turrets stand where the sim has them. `night`: painted dark.
+// keep to) and `bar(n)` which draws its n-th kill bar. Turrets stand where the sim has them. `night`: painted dark. `act`:
+// where its own motion stands with nothing flying it (0 if not given); `mouthAt(act)`: where its right gun's mouth is, if
+// that motion moves it; `clear`: further places no flesh is to grow ({ at, u } each, as a seat).
 
 import { grafter } from './grafter.js';
+import { switchblade } from './switchblade.js';
 
 /** A kill bar's width, height and depth, and the most there are (as gen/playerlook.js puts in the plan). */
 const BAR = [0.34, 0.03, 0.08];
@@ -41,13 +44,13 @@ function flap(k, keys, answer, { paint = 'body', both = true } = {}) {
   k.move([(x + m[0]) / 2, (y + m[1]) / 2, (z + m[2]) / 2 + 0.02], (s) => ({ turn: [answer(s), 0, 0] }), () => k.wing(keys, { paint, both }));
 }
 
-/** The Bloom's flesh grown over a side's ship (as gen/fusion.js overgrow does today): low lumps at `spots`, a lit vein over each, their size drawn from `rng`. */
+/** The Bloom's flesh grown over a side's ship (as gen/fusion.js overgrow does today): low lumps at `spots`, a lit vein over each, their size drawn from `rng`; one on a moving part (`on`) rides it. */
 export function overgrow(k, spots, rng) {
-  for (const { x, y, z } of spots) {
+  for (const { at: { x, y, z }, on } of spots) k.ride(on, false, () => {
     const r = rng.range(0.24, 0.4), lean = rng.range(-0.12, 0.12);
     k.hull([[-1.3, 0.05, 0.03], [-0.8, 0.7, 0.34], [0, 1, 0.5], [0.7, 0.8, 0.36], [1.2, 0.06, 0.03]].map(([t, w, h]) => [z + t * r, w * r, h * r, h * r, x, y]), { section: 'round', smooth: true, steps: 2, paint: 'flesh', both: false });
     k.detail(() => k.hull([-1.1, -0.4, 0.3, 1].map((t, i) => [z + t * r, 0.06 * r, 0.1 * r, 0.1 * r, x + lean * r * (i % 2 ? 2 : -1), y + r * (0.5 - 0.3 * t * t)]), { section: 'round', smooth: true, steps: 2, paint: 'vein', both: false }));
-  }
+  });
 }
 
 /**
@@ -470,4 +473,4 @@ function shepherd(k) {
   };
 }
 
-export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd, grafter };
+export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd, grafter, switchblade };
