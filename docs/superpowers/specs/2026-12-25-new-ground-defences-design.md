@@ -106,7 +106,7 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 | Hull | 130 | above the radar's 100: it moves and it is worth finding |
 | Repairs | 5 in all, a cell on its back going dark for each | the owner's |
 | A repair | 20 % of a structure's hull a second, 5 s for a full one; never its shield | the owner's |
-| Whom | the most hurt target or guard within 200, under 90 % of its hull. It goes at once, and starts once nothing has hit it for 3 s | what you are shooting stays hurt; what you left is mended. At 150 nearly 1 rig in 3 had nothing it could reach, at 200 1 in 6 |
+| Whom | the most hurt target or guard within 200, under 90 % of its hull. It goes at once, and starts once nothing has hit it for 3 s | what you are shooting stays hurt; what you left is mended. At 150 nearly 1 rig in 3 had nothing it could reach, at 200 1 in 6 (1 in 4 since it keeps off cracks and steep banks) |
 | Pace | drives at 22 a second, one job at a time | a target 60 off is reached in 3 s, so you see it go |
 
 - **Never the only way:** keep shooting anything and it dies as it did; one hit on its patient ends a repair, and the
