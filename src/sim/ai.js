@@ -2846,12 +2846,14 @@ function battery(ship, sim, dt) {
 /**
  * A mine mortar lobs a mine (`act: 'lob'`) every MORTAR_GAP at a player within MORTAR_REACH, while fewer than
  * MORTAR_MINES of its own are live; with that many its next lob waits ready. Its `flash` (set by the world as a mine
- * leaves it) dies away over MORTAR_FLASH.
+ * leaves it) dies away over MORTAR_FLASH. Its tube lays itself round after the player in reach; when it lobs and where
+ * the mine comes to rest do not wait on that.
  */
 function mortar(ship, sim, dt) {
   const ai = ship.ai;
   ai.flash = Math.max(0, ai.flash - dt);
   if (!visible(sim, ship) || target(sim).position.distanceTo(ship.flight.position) > MORTAR_REACH) return HOLD;
+  turnPivot(ship, 0, _aim.copy(target(sim).position).sub(pivotPoint(ship, 0, _c)).normalize(), dt);
   ai.timer = Math.max(0, ai.timer - dt);
   if (ai.timer > 0) return HOLD;
   let mine = 0;
