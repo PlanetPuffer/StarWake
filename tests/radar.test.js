@@ -100,7 +100,7 @@ test('a boss’s part flying free, or a split boss’s shard, is a dot in the bo
   const boss = ship(0, 0, -300, { palette: { glow: 0xffe6a0 } });
   const free = ship(50, 0, -300, { palette: { glow: 0xffe6a0 }, mount: { host: boss, free: true } });
   assert.deepEqual(blips(field({ boss, enemies: [boss, free] })).map((b) => [b.shape, b.color]), [['diamond', 0xffe6a0], ['dot', 0xffe6a0]]);
-  boss.split = { shards: [free] }; // split: its body is out of the fight, its shards are its marks
+  boss.split = { bodies: [free] }; // split: its body is out of the fight, its shards are its marks
   assert.deepEqual(blips(field({ boss, enemies: [free] })).map((b) => [b.shape, b.color]), [['dot', 0xffe6a0]]);
 });
 

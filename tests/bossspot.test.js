@@ -15,7 +15,7 @@ function arrival(seed) {
   const q = new Quaternion(Math.sin(seed * 1.7), Math.cos(seed * 2.3), Math.sin(seed * 0.9), 1 + (seed % 3)).normalize();
   f.quaternion.copy(q);
   const events = [];
-  const boss = sim.spawnBoss(undefined, 'prism'); // one that asks no room of its own
+  const boss = sim.spawnBoss(undefined, 'ironmaw'); // one that asks no room of its own
   events.push(...sim.drainEvents());
   const off = boss.flight.position.clone().sub(f.position);
   const nose = forwardOf(f.quaternion, new Vector3());
@@ -66,7 +66,7 @@ test('with no room in the cone, the old fallbacks still find a spot', () => {
   f.position.set(sim.plan.arena - 50, 0, 0);
   f.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2); // nose along +x, out through the boundary
   assert.ok(forwardOf(f.quaternion, new Vector3()).x > 0.99);
-  const boss = sim.spawnBoss(undefined, 'prism');
+  const boss = sim.spawnBoss(undefined, 'ironmaw');
   assert.ok(boss, 'a boss still arrives');
   const off = boss.flight.position.clone().sub(f.position);
   assert.ok(boss.flight.position.length() < sim.plan.arena - 300, 'inside the boundary');
