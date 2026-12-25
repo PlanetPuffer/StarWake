@@ -777,7 +777,7 @@ export function createActors(sim, root) {
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
-      case 'ordnanceHit': effects.explosion(ev.pos, ev.salvo ? 0.25 : 0.8); break;
+      case 'ordnanceHit': if (ev.salvo) effects.sparks(ev.pos, false); else effects.explosion(ev.pos, 0.8); break; // eight explosions on your own hull washed the screen white
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
         else effects.breachHit(ev.pos);

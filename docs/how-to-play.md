@@ -157,9 +157,13 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   homing missiles from it, about every five seconds, two frames at once when it
   is hurt. Boost across them. Shoot a frame while it is open: blown up with
   missiles still in it, it tears a long piece off the ship's hull. A shut frame
-  cannot be locked. Its turrets fire between the waves. Hurt, it rolls over to
-  show a fresh side and looses slow torpedoes: shoot one while it is still by
-  the ship. Ahead of its bow a red lane warns of rockets: leave it.
+  cannot be locked. Its turrets fire between the waves. It makes long runs past
+  you and comes about to show its other side. Its missiles hunt you from either
+  side, over its hull if need be, and one you slip past comes round again.
+  Hurt, it looses slow torpedoes: shoot one while it is still by the ship.
+  Ahead of its bow a red lane warns of rockets: leave it. Its missiles are
+  marked, but named and sounded only when about to hit. Besides boosting,
+  shoot them, throw flares, cloak, or put a rock between you.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8; a boss and its parts pay about one hangar upgrade,
   with no combo, half of it as the sector clears. Clearing a sector pays a

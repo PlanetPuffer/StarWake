@@ -1,4 +1,4 @@
-// The Arsenal's fight (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md): its course and its half roll, its
+// The Arsenal's fight (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md): its course, its
 // doors stepped (their rules: launchdoors.js) and the missiles they send put into flight, its torpedoes, its rocket
 // lane, what a frame blown up or a torpedo shot down beside it tears off it, and how its deck guns take their turns
 // between the waves. What any ship flies and aims by is ai.js's, which hands it in (its HELM):
@@ -6,18 +6,14 @@
 import { Quaternion, Vector3 } from 'three';
 import { stageOf } from './boss.js';
 import { SHARE, beatAfter, holdMark, markFor, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
-import { forwardOf, rightOf } from './flight.js';
-import { CAP, DOORS, EVERY, FRAMES, JAM_EVERY, MISSILE, RELOAD, SHUT, createDoors, gunSpeaks, gunsTogether, jammed, loseFrame, sideOf, sideToShow, stepDoors, waving } from './launchdoors.js';
+import { forwardOf } from './flight.js';
+import { CAP, DOORS, EVERY, FRAMES, JAM_EVERY, MISSILE, RELOAD, SHUT, createDoors, gunSpeaks, gunsTogether, jammed, loseFrame, sideOf, stepDoors, waving } from './launchdoors.js';
 import { barrel, gunPoint, pivotOf } from './pivots.js';
 
-/** A frame's blast knocks the ship this fast (u/s) away from the side it was on, harder with its missiles in it. */
-const KNOCK = Object.freeze({ full: 7, empty: 3 });
 /** A deck gun fires this many times as often while they fire together. */
 export const HEAVY = 3;
-const OVER = 2.4; // a wave that goes over the top leaves tipped this much toward the sky, for each 1 straight out
+const OVER = 75;  // a far side's missile climbs over the hull, or dives under it, by this far from its middle
 
-/** Its half roll, to put a fresh side to you: so long to turn over, and no other for `rest` after it. */
-export const ROLL = Object.freeze({ time: 5, rest: 12 });
 /**
  * Its torpedoes, from phase 2, its hatches in turn: one due `every` this long (a lost hatch's turn goes by), the first
  * `first` after the phase comes, its hatch lifting for `tell` before. Shot down within `near` of its hull it tears
@@ -32,20 +28,17 @@ export const ROCKETS = Object.freeze({ every: 12, tell: 1.2, count: 12, over: 1.
 const BOW = 125; // where its lane begins, ahead of its middle
 const HULL_BOX = Object.freeze([30, 40, 130]); // half its beam, height and length, for how near it a torpedo is
 
-/** Its mind as it arrives: its doors, and its roll, torpedoes and rocket lane. */
+/** Its mind as it arrives: its doors, torpedoes and rocket lane. */
 export const createArsenal = () => ({
   called: false, // whether its first klaxon has sounded (the comms say what it is for, once)
   doors: createDoors(),
-  roll: { up: 1, left: 0, rest: 0, phase: 1, owed: false }, // `up`: -1 once it is belly up; `left`: radians of the roll still to turn
   torpedo: { clock: TORPEDO.first, hatch: 0, since: Infinity }, // `hatch`: whose turn is next; `since`: seconds since the last left
   lane: { clock: ROCKETS.every / 2, tell: 0, sent: 0, wait: 0, firing: false, from: new Vector3(), dir: new Vector3(), far: 0 },
   did: [], // what it did this step besides its doors
 });
 
-const _v = new Vector3(), _way = new Vector3(), _up = new Vector3(0, 1, 0), _inv = new Quaternion(), _q = new Quaternion();
-const _right = new Vector3(), _fwd = new Vector3(), _across = new Vector3();
-const ROLL_AXIS = new Vector3(0, 0, 1);
-const clamp1 = (x) => Math.max(-1, Math.min(1, x));
+const _v = new Vector3(), _way = new Vector3(), _up = new Vector3(0, 1, 0), _inv = new Quaternion();
+const _fwd = new Vector3(), _across = new Vector3();
 
 /** The side of `ship` that `at` is on: 1 its right, -1 its left. */
 export const sideTo = (ship, at) => (_v.copy(at).sub(ship.flight.position).applyQuaternion(_inv.copy(ship.flight.quaternion).invert()).x >= 0 ? 1 : -1);
@@ -55,33 +48,6 @@ export function flyingOf(ship, sim) {
   let n = 0;
   sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.source === ship.id) n++; });
   return n;
-}
-
-/**
- * Its roll a step on, turned over at its own pace, no two within ROLL.rest: owed as its second phase comes (made unless
- * the side to you is then the fresher), and else whenever the side to you should change (see sideToShow). Whether it is turning.
- */
-function stepRoll(ship, sim, dt, facing) {
-  const { roll, doors } = ship.ai, phase = stageOf(ship);
-  roll.rest = Math.max(0, roll.rest - dt);
-  if (phase === 2 && roll.phase === 1) roll.owed = true;
-  roll.phase = phase;
-  if (roll.left === 0) {
-    if (roll.rest > 0) return false;
-    const stand = (side) => doors.frames.filter((f, i) => !f.gone && sideOf(i) === side).length;
-    const fresh = roll.owed && stand(-facing) > 0 && stand(-facing) >= stand(facing);
-    roll.owed = false;
-    if (!fresh && sideToShow(doors, facing) === facing) return false;
-    roll.left = Math.PI;
-  }
-  const turn = Math.min(roll.left, (Math.PI / ROLL.time) * dt);
-  ship.flight.quaternion.multiply(_q.setFromAxisAngle(ROLL_AXIS, turn)).normalize();
-  roll.left -= turn;
-  if (roll.left === 0) {
-    roll.up = -roll.up;
-    roll.rest = ROLL.rest;
-  }
-  return true;
 }
 
 /** This share of its waves go for a wingman, fewer than of any other attack (bossquarry.js SHARE): with one open at a time, theirs cannot all come on top of yours. */
@@ -139,7 +105,7 @@ const boxes = (ship) => ship.parts.filter((p) => p.role === 'rockets' && p.alive
 
 /** Its rocket lane a step on: laid at you or a wingman off its bow (see bossquarry.js), shown, then its rockets down it one after another. */
 function stepLane(ship, sim, dt, seen, attackAim) {
-  const { lane, did, roll } = ship.ai;
+  const { lane, did } = ship.ai;
   lane.clock -= dt;
   if (!lane.firing && lane.tell <= 0 && lane.clock > 0) return;
   const left = boxes(ship);
@@ -163,7 +129,6 @@ function stepLane(ship, sim, dt, seen, attackAim) {
     if (lane.tell <= 0) Object.assign(lane, { firing: true, sent: 0, wait: 0 });
     return;
   }
-  if (roll.left > 0) return;
   forwardOf(ship.flight.quaternion, _fwd);
   const mark = markFor(ship, sim, 'lane', { seen, may: (f) => _v.copy(f.position).sub(ship.flight.position).length() <= ROCKETS.reach && _fwd.angleTo(_v) <= ROCKETS.cone });
   if (!mark) return;
@@ -177,18 +142,24 @@ function stepLane(ship, sim, dt, seen, attackAim) {
   did.push({ type: 'lane' });
 }
 
-/** Its controls this step: its course, held on its back once it has rolled over, with `act: 'doors'` when its doors, hatches or rocket boxes do something (see the world's ACTS). */
+/** Its controls this step: its course, with `act: 'doors'` when its doors, hatches or rocket boxes do something (see the world's ACTS). */
 export function arsenal(ship, sim, dt, { attackAim, flyCourse, target, visible }) {
-  const { doors, roll, did } = ship.ai, facing = sideTo(ship, target(sim).position), seen = visible(sim, ship);
+  const { doors, course, did } = ship.ai, facing = sideTo(ship, target(sim).position), seen = visible(sim, ship);
   did.length = 0;
   stepWaves(ship, sim, dt, facing, seen);
-  const rolling = stepRoll(ship, sim, dt, facing);
   stepTorpedoes(ship, sim, dt, seen);
   stepLane(ship, sim, dt, seen, attackAim);
+  // As it comes about it shows the other side, if that has a frame left.
+  for (const side of [1, -1]) course.armed[side] = doors.frames.some((f, i) => !f.gone && sideOf(i) === side);
   const c = flyCourse(ship, sim, dt);
-  // The helm rights a ship it steers: rolling it is left alone, and belly up it is held so.
-  const held = rolling ? { ...c, roll: 0 } : roll.up < 0 ? { ...c, roll: clamp1(-rightOf(ship.flight.quaternion, _right).y * 3) } : c;
-  return doors.did.length > 0 || did.length > 0 ? { ...held, act: 'doors' } : held;
+  return doors.did.length > 0 || did.length > 0 ? { ...c, act: 'doors' } : c;
+}
+
+/** The point a far side's missile makes for first: over its middle if `prey` is above its deck or level with it, else under. */
+function overHull(ship, prey) {
+  const up = _up.clone().applyQuaternion(ship.flight.quaternion);
+  const below = prey && _v.copy(prey.flight.position).sub(ship.flight.position).dot(up) < -OVER / 3;
+  return up.multiplyScalar(below ? -OVER : OVER).add(ship.flight.position);
 }
 
 /** The gun of its doors that door `cell` of frame `frame` is (null: the reload hatch's; see gen/warships/arsenal.js arsenalPlan). */
@@ -249,10 +220,10 @@ export function fireArsenal(ship, sim, to) {
     }
     const g = doorGun(ev.frame, ev.cell), mouth = gunPoint(ship, g, new Vector3());
     barrel(ship, pivotOf(ship.plan, g), _way);
-    if (ev.over) _way.addScaledVector(_up, OVER).normalize();
     const spawned = sim.ordnance.spawn({
       kind: 'missile', ribbon: true, pos: mouth, vel: _way.multiplyScalar(MISSILE.speed), damage: MISSILE.damage * scale, blast: MISSILE.blast, life: MISSILE.life,
       turnRate: ev.turn, speed: MISSILE.speed, target: prey, targetId: prey?.id ?? -1, owner: 'enemy', source: ship.id, damageKind: kind, side,
+      ...(prey && ev.frame !== null && sideTo(ship, prey.flight.position) !== sideOf(ev.frame) && { via: overHull(ship, prey) }), // out of the side turned from its mark
     });
     if (spawned) mouths.push(mouth);
   }
@@ -262,12 +233,11 @@ export function fireArsenal(ship, sim, to) {
 
 /**
  * Frame `part` of `ship` is blown up: the share of its whole hull that tears off. With its missiles in it, the ship is
- * knocked and they are seen going off harmless.
+ * seen to shudder and those missiles to go off harmless.
  */
 export function blowFrame(ship, part, emit) {
   const rounds = ship.ai.doors.frames[part.mount.door].rounds;
   const { full, tears } = loseFrame(ship.ai.doors, part.mount.door);
-  ship.flight.velocity.addScaledVector(part.mount.up, -(full ? KNOCK.full : KNOCK.empty));
   emit({ type: 'frameBlow', id: ship.id, full, rounds, pos: part.flight.position.clone(), out: part.mount.up.clone() });
   return tears;
 }

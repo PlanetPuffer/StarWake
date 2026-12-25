@@ -25,6 +25,10 @@ they're open to blow up what's inside": **"I like the Arsenal and the Ghost."**
     blowing its frame. It is flown for a stock ship with no flares, in the bands of §9; if it cannot hold, a wave carries six missiles rather than eight,
     and they stay frequent.
 
+- *(Owner, after the first film of the whole fight)* **"Let's retweak the arsenal fight. A warship that just rotates like that is very weird man. We
+  need to consider that those are missiles not rockets, and they target us. So it takes time to get of them. It needs to move like a proper
+  warship."** So: it never rolls, it comes about under way to show its other side, racks on either side fire, and its missiles hunt (§2, §4, §5).
+
 # For the owner
 
 1. **Which shape, A or B?** *My pick: A.* One armoured hull with its doors in its sides, so it reads as a warship. B carries its
@@ -60,7 +64,7 @@ Pictures: `arsenal-a-front.jpg`, `-side`, `-behind`, the same for `arsenal-b`, a
 | Hull left | What it does | What you do |
 |---|---|---|
 | **1. Broadside**, 100 to 60% | One frame of doors opens at a time, fires eight missiles in a ripple and shuts | Hit the open frame. Blow it up before it fires and all eight go off inside |
-| **2. Torpedoes**, 60 to 30% | It rolls to bring a fresh side round. Two frames fire together: one wave over the top, one straight at you. The deck hatches start loosing slow, heavy torpedoes | Fly through the gap between the two waves; shoot a torpedo while it is still by the ship |
+| **2. Torpedoes**, 60 to 30% | Two frames fire together, one on each side: one wave straight at you, one up over the hull. The deck hatches start loosing slow, heavy torpedoes | Fly through the gap between the two waves; shoot a torpedo while it is still by the ship |
 | **3. Doors jammed**, 30% to the end | Every door left jams open and keeps firing, one missile about every half second. Fired through bent doors, they turn a third slower | Nothing can shut any more, and every frame counts as full: go in and take them apart |
 
 The bar names the change, as today: `TORPEDOES LOADED`, `DOORS JAMMED OPEN`. The comms say what to do once a fight: "Doors opening. Hit them
@@ -77,10 +81,12 @@ while they're loaded."
 **Blowing a frame up is the point of the fight.**
 
 - **Full** (at least four of its eight still inside): its missiles cook off one after another, a great flash, the frame's plating torn
-  away, loose missiles corkscrewing off harmless, the whole ship knocked. It tears **7.5% off the hull** (`arsenal-blow.jpg`).
+  away, loose missiles corkscrewing off harmless, the whole ship shuddering. It tears **7.5% off the hull** (`arsenal-blow.jpg`).
 - **Empty**: a smaller blast, and half that.
 - The hole stays, burning, for the rest of the fight. That frame never fires again.
-- **It always shows you a side with frames left** *(Ruling)*: break all three on one side early and it rolls early.
+- **Either side fires**: the missiles home, so a rack need not face you. A far side's leave outward, climb over the hull (or under, if you
+  are below it) and come round after you. In phase 1 the side toward you fires, and every third wave the far side. A side with no racks
+  left leaves it to the other, and on its next turn the ship comes about to show you the side that has some; you can also fly round it.
 
 All six full are 45% of its hull. Today every boss's guards tear 12% between them, so this needs its own number *(Ruling)*: a `tear` on
 the part's role, that rule unchanged for the bosses that have it. A tear still stops at the next phase mark.
@@ -103,8 +109,8 @@ the part's role, that rule unchanged for the bosses that have it. A tear still s
 
 | Attack | How often | Damage | You see it coming by | The answer, with any ship |
 |---|---|---|---|---|
-| Missile wave, 8 (16 in phase 2) | every 7.5 s (8.5) | 9 a missile | the frame opening for 1.6 s, the klaxon, then bright trails | Boost across it: they turn too slowly to follow. Or shoot them, or a flare. Or blow the frame first |
-| Jammed doors, phase 3 | one every 0.55 s | 9 | the same trails; they turn at 0.7 | Short boosts across it, or shoot them |
+| Missile wave, 8 (16 in phase 2) | every 7.5 s (8.5) | 9 a missile | the frame opening for 1.6 s, the klaxon, then bright trails | Boost across it for 0.8 s or more. Or shoot them, or a flare. Or blow the frame first |
+| Jammed doors, phase 3 | one every 0.55 s | 9 | the same trails; they turn at 1.12 | Short boosts across it, or shoot them |
 | Reload hatch, once all frames are gone | four every 6 s | 9 a missile | the klaxon, a lid lifting at the stern for 1.6 s | as a wave of four |
 | Torpedo, from phase 2 | one every 14 s | 30 | a hatch lifting, a fat orange-lit missile at 60 a second | Shoot it (one hit), a flare, or boost across. Near the ship, its blast tears 3% off the hull |
 | Rocket lane | every 12 s, only if you sit off its bow | 8 a rocket, 12 in 1.5 s | a pale lane ahead of its bow for 1.2 s, in the warning colour of the Carrier's flak rings | Leave the lane: they fly straight, and flares do nothing to them |
@@ -112,7 +118,7 @@ the part's role, that rule unchanged for the bosses that have it. A tear still s
 
 Orange is what flares answer, as everywhere, so the rocket lane is not orange. No beam, so no violet.
 
-**A wave must be beatable without flares.** Measured, missiles launched from 420 off, 12 tries each; the count is how many hit:
+**A wave must be beatable without flares.** Measured on the first design's missiles (turn 1.0; what they do now is under Built), missiles launched from 420 off, 12 tries each; the count is how many hit:
 
 | Wave | Sitting still | One boost across | Only shooting them |
 |---|---|---|---|
@@ -130,15 +136,18 @@ A missile shot down also sets off any other within 9 units *(Ruling)*, so a well
 into a tight wave clears a gap.
 
 - **At most 24 homing missiles fly at once** *(Ruling)*: at the cap a door holds its missile back.
-- Each flies at 95, turns at 1.0 a second (0.7 in phase 3; today's enemy missile: 95 and 1.2) and burns out after 7 s.
+- Each flies at 95, turns at 1.6 a second (1.12 fired through jammed doors; today's enemy missile: 95 and 1.2) and burns out after 8 s:
+  one you slip past curves round and tries again. A boost across of 0.8 s or more shakes a wave; 0.4 s does not.
 - **No spot is safe for long**: doors on both flanks, rockets off the bow, a turret under the belly, missiles that come round to
   wherever you are. None of it asks you to hide behind anything.
 
 # 5. How it moves and how it dies
 
-- **Stately** *(Owner)*. It passes you side-on at about 480 off, at 34 a second, slowing to 18 to turn: the same kind of course as the
-  Carrier and Dreadnought. As a frame opens it swings to bring it to bear on you.
-- In phase 2 it rolls half over, slowly (about 5 s), to put its fresh side to you. That is a change of side you can watch happen.
+- **Stately** *(Owner)*. It passes you side-on, about 320 off, at 35 a second on long legs, slowing to 18 to turn: the same kind of course
+  as the Carrier and Dreadnought. It goes where its nose points; it never spins in place or slides sideways.
+- **It comes about**: at the end of a leg flown out it takes the other way, wide and slow (about 20 s), engines brighter, heeling a few
+  degrees into the turn, and so shows you its other side. It stays upright. A rack blown shakes it where it is, without swinging it.
+- Get in its way and it bends its course round you, as the other warships do.
 - **It never rams** and holds off if you come close.
 - **Its end** (`arsenal-dying.jpg`): magazines go up one after another from bow to stern, about 2 s; it breaks in two; the halves
   drift apart, burning. Any missile still flying loses you and flies on. The sector clears at once, as today: the rest is only to see.
@@ -175,7 +184,8 @@ By the ladder of `2026-11-25-boss-pay-design.md`, weight **5/14**: between the L
 
 # 9. How long it lasts, how hard it is, what it costs
 
-**Length**, measured with the ten fully upgraded loadouts of the boss time test, three tries each. The band is 30 to 60.
+**Length**, measured with the ten fully upgraded loadouts of the boss time test, three tries each. The band is 30 to 60. (The table is
+of the first design; what the game does now is under Built.)
 
 | Sector | Ten upgraded loadouts | A stock ship (limit 150) |
 |---|---|---|
@@ -397,8 +407,6 @@ Rulings:
 
 Still at weight 0: `Tab` + `M`. All in `src/sim/arsenalfight.js`.
 
-- **The half roll**: as phase 2 comes it rolls belly up in 5 s, a fresh side to you; and whenever every frame on your side
-  is gone, early. No two within 12 s. It flies on inverted.
 - **Torpedoes**: from phase 2, one every 14 s, its hatches in turn (the lid lifts for 1.2 s first; a lost hatch's turn goes
   by). 60 u/s, 30 damage, counted in the cap of 24. One bolt downs it, or a flare; within 70 of the hull that tears 3% off.
 - **The rocket lane**: for a player within 25° of dead ahead and 600, a red lane for 1.2 s, then 12 rockets down it in 1.5 s,
@@ -408,15 +416,13 @@ Still at weight 0: `Tab` + `M`. All in `src/sim/arsenalfight.js`.
 - **Never unarmed**: with every part gone the reload hatch fires within 6 s.
 
 Rulings:
-- It rolls on entering phase 2 even with nothing broken, so the change is seen.
 - It does not swing further toward you as a frame opens (§5): on its legs its side is already to you, and its missiles
   come round.
 - A torpedo the EMP, a discharge or your barrier takes tears nothing: those stop what reaches them, they do not shoot it.
-- A missile of a salvo that lands flashes small: eight at once washed the screen white.
+- A missile of a salvo that lands throws sparks, not a blast: eight blasts on your hull washed the screen white.
 - A frame's own part blast is small (its blow is `frameBlow`'s).
 - Its rockets start at the lane's own start, ahead of its bow, and fly straight down it within half its width, so the
   lane shown is the lane they take even as the ship flies on. The boxes light; each standing one sends six.
-- The roll owed for phase 2 is dropped if the side to you then has more frames than the other.
 
 
 ## PR 6: a run meets it
@@ -432,3 +438,28 @@ Rulings:
   an ace with no flares, who boosts across each wave as it closes and shoots it with the bar empty, loses 3 to 9. The
   cap of eight a wave stands.
 - The difficulty model (`tests/curvekit.js`) takes a tear off its hull.
+
+## Movement and missiles (the owner's round after the film)
+
+- **Gone**: the half roll, everywhere. **Course** (`course.js`, `about`): a leg flown out, it goes back the other way, unless the
+  side that would show has no racks left. Turned about the world's up, so it never tilts past a small heel.
+- **Missiles** (`launchdoors.js`): turn 1.6 (was 1.0), life 8 s (was 7). A far side's fly 75 over the hull first (`ordnance.js`, `via`).
+- **Numbers changed**: hull **1,680** (was 1,600): with the new course the rail took it in 29 s at sector 4. Now the ten take 30 to
+  44 s at sector 4 and 33 to 49 at 12; a stock ship 96 at 4. The rail and the driver are at the floor.
+- **Fight bands**: one who never dodges loses 550 or more a minute; the ace loses at most 4. **The ace flies differently**: the old one
+  lost 26 to 250 against missiles that hunt, so it now shoots whatever is closing on it and boosts late. The band is not moved, and the
+  figure is sensitive to how that pilot flies: it shows the waves can be beaten, not how hard they are for a person.
+- **A quiet warning** (`hud.js`, `alarming`): `MISSILE` under the sight and the warning tone are for its missiles and torpedoes only within
+  1.2 s of hitting; the red marks, the klaxon and the comms tell of the rest. The ace saw the word 20%, 31% and 49% of a minute by phase
+  (at 1.0 s: 15, 24, 35, but a pilot dodging on the tone alone then lost 144 hull a minute in phase 1, and next to none at 1.2). From a wave
+  behind, the tone leaves about 0.85 s: a boost started 0.55 s after it shook all eight. Other fights are unchanged.
+- **Ways out**, hull a minute by phase, a pilot who does nothing else: never dodging 600, 1,328, 991; with flares 372, 1,064, 845; with the
+  cloak 389, 858, 774; boosting across 28, 225, 14; shooting them 0; behind a large rock 0.
+- **A shallow climb**: its helm is never asked for more than 18 degrees (`flight.js`, `uprightTo`), whatever is above, below or in its way,
+  and it arrives heading your way on no steeper a slope (`world.js`). Before, rocks' push and arriving nose-on to you took it past 20 degrees
+  16% of the time in real sectors, to 58; now never.
+- **Its course forecasts the helm it flies** (`course.js`, `flyAhead`): the same law and flight, so a leg's room is asked along the path it
+  will take. In open space the largest miss over 48 legs went from 56 to 8. Among rocks it still misses by up to hundreds where the helm is
+  pushed off its way (`avoidance`), which no forecast counts. With no way that has room at its reach, it looks 1.3 times as far out, and goes
+  there only for one that has room. A pilot parked on the arena's edge, 64 fights: within 90 in one (80), where no way it has keeps 90.
+
