@@ -610,3 +610,22 @@ fight; the old fight must work on it.
 - *(Ruling)* Its hull is 1,420 (was 1,500). The bigger ship lasted about 5 s longer under the same guns, past the 60 s band
   for one loadout; with this a stock ship takes as long as before and every loadout is back in its band.
 - `ringwork.js` `panel` wound its two end faces inside out; fixed, which also shows them on the Storm Fort.
+
+## PR 4: the Maelstrom's hull (`maelstrom-hull`)
+
+- `src/gen/warships/maelstrom.js` and `maelstromgun.js` port the approved drawing (`docs/mockups/maelstrom-look/`, branch
+  `boss-looks-three`) as a warship; `src/render/maelstromview.js` draws the ball, its crackle and its end. 100 across its
+  radius as the sim flies it (the debris and the horizon are where they were); about 236 from arm tip to engines.
+- The fight is today's, unchanged: the pull, the horizon, the flung rocks and the turrets' gun. The black orbs, the beams
+  and the arms' opening are PR 8. The arms can be posed; they stay shut until then, and a broken clamp's arm does not hang
+  yet.
+- *(Ruling)* The clamps are saddles through their arms, as the drawing has them, seen and hit from outside; §7's "covered
+  when shut" (and its taking half) is PR 8's.
+- *(Ruling)* The flank turrets' rings stand 0.3 hull units further out and the shoulders' 0.25 higher than drawn, and the
+  belts' tail is shorter, so no barrel passes through the hull at any turn or raise (checked on the drawn shape).
+- With the arms swung out 46° nothing of them comes within a beam's half-width of the ball's way out to 70° off the bow,
+  nor hanging at 66° (checked on the drawn shape).
+- Removed: the old arcs' drawing (`maelstromDesign`, `clampDesign`, its disc in `actors.js`). One test went with it: a
+  bolt straight at the old core curved off it; the new hull is too broad for that to mean anything, and the clamp's test
+  still holds the pull.
+

@@ -3,6 +3,8 @@
 // is drawn whole (render/warship.js), and its fitting stands where the part does. So a gun's muzzles, and what they turn
 // about, are its drawing's own (dreadnought.js greatGun, fittings.js twinGun).
 import { part } from '../parts.js';
+import { CLAMP } from './maelstrom.js';
+import { GUN as MAEL_GUN, GUN_UNIT, HOUSE, PITCH } from './maelstromgun.js';
 import { GLAND_R, PLATE_R } from './ovarch.js';
 
 const DEG = Math.PI / 180;
@@ -55,6 +57,15 @@ export const deepTurret = () => {
   return { ...turret, pivots: turret.pivots.map((v) => ({ ...v, pitch: [-30 * DEG, 90 * DEG] })) };
 };
 
+/** A Maelstrom's gun house (maelstromgun.js): its ball of a hit about its middle, and its two barrels, which turn all the way round and lift from just under its deck to nearly straight up. */
+export const gunHouse = () => {
+  const hinge = MAEL_GUN.y * GUN_UNIT - HOUSE.high, ahead = -MAEL_GUN.long * GUN_UNIT;
+  return plan('gunhouse', HOUSE.radius, [part('turret', 'chamfer', [15, 9, 18], [0, -1.5, 0]), part('barrel', 'box', [8, 3, 18], [0, hinge, -13])], {
+    guns: [-1, 1].map((x) => [x * MAEL_GUN.x * GUN_UNIT, hinge, ahead]),
+    pivots: [{ at: [0, hinge, 0], guns: [0, 1], yaw: null, pitch: PITCH, rate: [1.5, 1], kick: 0.45 * GUN_UNIT }],
+  });
+};
+
 /** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js), and its walls' rods fly off it (sim/stormwall.js); the Ghost's lie where ghost.js has them, each about as big as the circle it is hit in; the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
   // An Ovarch's plate and the gland under it (ovarch.js), each hit in the ball of its radius.
@@ -62,6 +73,8 @@ export const WARSHIP_PARTS = Object.freeze({
   gland: () => plan('gland', GLAND_R, [part('case', 'box', [9, 6, 9], [0, 0, 0])]),
   broadside: greatGun,
   turret: twinTurret,
+  // A Maelstrom's clamp (maelstrom.js): a saddle through its arm, hit a little proud of it on every side.
+  clamp: () => plan('clamp', CLAMP.half[0], [part('case', 'box', CLAMP.half.map((v) => 2 * v), [0, 0, 0])], { boxes: [[0, 0, 0, ...CLAMP.half]] }),
   slab: () => plan('slab', 24, [part('plate', 'box', SLAB.map((v) => 2 * v), [0, 0, -1.5])], { boxes: [[0, 0, -1.5, ...SLAB]] }),
   rack: () => plan('rack', 13, [part('hatch', 'box', [15, 9, 26], [0, 0, 0])]),
   frame: cased('frame', 20, LAUNCHER),

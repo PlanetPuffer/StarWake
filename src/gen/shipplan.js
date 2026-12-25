@@ -19,6 +19,7 @@ import { WARSHIP_PARTS } from './warships/parts.js';
 import { ghostPlan } from './warships/ghost.js';
 import { stormfortPlan } from './warships/stormfort.js';
 import { GLAND_R, PLATE_R, REACH, ovarchPlan } from './warships/ovarch.js';
+import { CLAMP, RADIUS, maelstromPlan } from './warships/maelstrom.js';
 
 /**
  * How much further the Ovarch's attacks reach from its middle than they did at its first size (30 across its reach,
@@ -56,7 +57,7 @@ export const ROLE_RADIUS = {
   // the other plates.
   ovarch: [REACH, REACH], plate: [PLATE_R, PLATE_R], gland: [GLAND_R, GLAND_R], // as its hull is drawn (gen/warships/ovarch.js)
   ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // as wide as a maelstrom and more; a saw is planned at its share of its host's radius
-  maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
+  maelstrom: [RADIUS, RADIUS], clamp: [CLAMP.half[0], CLAMP.half[0]], // as its hull is drawn (gen/warships/maelstrom.js)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
@@ -1863,89 +1864,6 @@ function scrapDesign(r) {
   return { design: bent ? 'bent' : 'square', parts, engines: [], guns: [] };
 }
 
-// ---------- the maelstrom and its parts ----------
-
-const MAEL_ARCS = 3;                        // a maelstrom's hull: this many arcs round its core…
-const MAEL_ARC = (80 * Math.PI) / 180;      // …each this long, the gaps between them the rest…
-const MAEL_SECTIONS = 8;                    // …in this many straight sections…
-const MAEL_RING = 0.85;                     // …at this share of its radius
-const MAEL_GUN = (28 * Math.PI) / 180;      // its turrets stand this far either side of an arc's middle…
-export const MAEL_TURRET = 0.056;           // …this big, as a share of its radius (they are turrets of a ship this size)
-const MAEL_DISC = [0.17, 0.23, 0.29, 0.35, 0.42]; // its accretion disc's rings, out from the core
-
-/** A point at angle `a` round the upright axis from -Z (toward +X), `r` out, `y` up. */
-const roundAt = (a, r, y = 0) => [Math.sin(a) * r, y, -Math.cos(a) * r];
-
-/**
- * A maelstrom: a captive black hole (a black sphere in a thin glowing photon ring) at the heart of an accretion disc
- * of glowing and dark rings lying in its middle plane, turning (`turns`), knots of light riding it; round it three
- * hull arcs (MAEL_ARCS, each MAEL_ARC long) joined to the disc by dark spokes ending in glowing containment emitters.
- * A crown's arcs are each one broad band lined with lit windows; a rail's two narrower bands one over the other,
- * ribbed between. Its mounts: on each arc a turret on its top face and one on its bottom, MAEL_GUN either side of its
- * middle, each firing at a player on its side of the ring's plane, and a containment clamp (its guard) on its outer
- * face at its middle, facing out. Its hit shape is the arcs' sections, each turned along its arc, and a box round the
- * core; its spokes and disc are not hit. Sized by its ring (`reach`).
- */
-function maelstromDesign(r) {
-  const crown = r.chance(0.5);
-  const T = 0.07, H = crown ? 0.12 : 0.14, top = H / 2; // an arc's thickness and height
-  const parts = [
-    part('core', 'sphere', [0.2, 0.2, 0.2], [0, 0, 0], { material: 'dark' }),
-    part('halo', 'ring', [0.27, 0.27, 0.012], [0, 0, 0], { rot: UPRIGHT, material: 'glow' }),
-    part('halo', 'ring', [0.25, 0.25, 0.008], [0, 0, 0], { material: 'glow' }),
-  ];
-  MAEL_DISC.forEach((d, k) => parts.push(part('disc', 'ring', [d * 2, d * 2, 0.03 - k * 0.003], [0, 0, 0], { rot: UPRIGHT, material: k % 2 ? 'accent' : 'glow', turns: true })));
-  for (let k = 0; k < 7; k++) parts.push(part('knot', 'sphere', [0.03, 0.015, 0.05], roundAt((k / 7) * Math.PI * 2, 0.2 + (k % 3) * 0.08), { rot: [0, -(k / 7) * Math.PI * 2, 0], material: 'glow', turns: true }));
-  const boxes = [[0, 0, 0, 0.12, 0.12, 0.12]];
-  const mounts = [];
-  const step = MAEL_ARC / MAEL_SECTIONS, chord = 2 * Math.sin(step / 2) * MAEL_RING * 1.02;
-  for (let k = 0; k < MAEL_ARCS; k++) {
-    const mid = (k / MAEL_ARCS) * Math.PI * 2;
-    for (let j = 0; j < MAEL_SECTIONS; j++) {
-      const a = mid - MAEL_ARC / 2 + (j + 0.5) * step, rot = [0, -a, 0];
-      if (crown) {
-        parts.push(part('hull', 'chamfer', [chord, H, T], roundAt(a, MAEL_RING), { rot }));
-        parts.push(part('eye', 'box', [chord * 0.55, H * 0.14, 0.006], roundAt(a, MAEL_RING + T / 2), { rot, material: 'glow' }));
-      } else {
-        for (const y of [-0.045, 0.045]) parts.push(part('hull', 'chamfer', [chord, 0.05, T], roundAt(a, MAEL_RING, y), { rot }));
-        parts.push(part('rib', 'chamfer', [0.015, 0.06, T * 0.7], roundAt(a - step / 2, MAEL_RING), { rot, material: 'accent' }));
-        parts.push(part('eye', 'box', [chord * 0.7, 0.012, 0.006], roundAt(a, MAEL_RING + T * 0.3), { rot, material: 'glow' }));
-      }
-      boxes.push([...roundAt(a, MAEL_RING), chord / 2, top, T / 2, -a]);
-    }
-    for (const end of [-1, 1]) parts.push(part('cap', 'chamfer', [0.03, H * 1.15, T * 1.3], roundAt(mid + end * MAEL_ARC / 2, MAEL_RING), { rot: [0, -mid - end * MAEL_ARC / 2, 0], material: 'accent' }));
-    parts.push(strut('spoke', roundAt(mid, 0.44), roundAt(mid, MAEL_RING - T / 2), 0.025, { material: 'dark' }));
-    parts.push(spot(0.045, roundAt(mid, 0.45)));
-    mounts.push(
-      { kind: 'turret', pos: roundAt(mid - MAEL_GUN, MAEL_RING, top), normal: [0, 1, 0], size: MAEL_TURRET },
-      { kind: 'turret', pos: roundAt(mid + MAEL_GUN, MAEL_RING, -top), normal: [0, -1, 0], size: MAEL_TURRET },
-      { kind: 'clamp', pos: roundAt(mid, MAEL_RING + T / 2), normal: roundAt(mid, 1) },
-    );
-  }
-  return { design: crown ? 'crown' : 'rail', parts, engines: [], guns: [], boxes, mounts, reach: 1 };
-}
-
-/**
- * A maelstrom's containment clamp, its top (+Y) facing out from its arc: a heavy block clamping a glowing coil
- * between two jaws (a vice), or three prongs leaning in round a glowing lens on a collar (a lattice).
- */
-function clampDesign(r) {
-  const vice = r.chance(0.5);
-  const parts = [part('base', 'chamfer', [1.6, 0.35, 1.3], [0, -0.5, 0], { material: 'dark' })];
-  if (vice) {
-    parts.push(part('jaw', 'chamfer', [0.35, 1.0, 1.1], [0.55, 0, 0], { mirror: true, taper: [0.8, 0.8] }));
-    parts.push(part('coil', 'cylinder', [0.5, 0.5, 0.9], [0, 0, 0], { material: 'glow' }));
-    for (const z of [-0.3, 0, 0.3]) parts.push(part('band', 'ring', [0.6, 0.6, 0.08], [0, 0, z], { material: 'accent' }));
-  } else {
-    parts.push(part('collar', 'ring', [1.3, 1.3, 0.25], [0, -0.3, 0], { rot: UPRIGHT, material: 'accent' }), spot(0.6, [0, 0.05, 0]));
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      parts.push(part('prong', 'cone', [0.22, 0.22, 1.0], [Math.sin(a) * 0.5, 0.1, -Math.cos(a) * 0.5], { rot: [-Math.PI / 2 + 0.35 * Math.cos(a), 0, 0.35 * Math.sin(a)], material: 'body' }));
-    }
-  }
-  return { design: vice ? 'vice' : 'lattice', parts, engines: [], guns: [] };
-}
-
 /**
  * A reflector (a mirror plate), its face (+Y) out from what it is mounted on, its width along X and its height along Z:
  * a tall pane, twice as high as it is wide. A pale mirror on a dark backing, its top and bottom edges lit (a pane),
@@ -2373,7 +2291,7 @@ const DESIGNS = {
   ovarch: [() => ovarchPlan()], plate: [WARSHIP_PARTS.plate], gland: [WARSHIP_PARTS.gland], // the Ovarch's (gen/warships/ovarch.js)
   scrap: [scrapDesign], // a Reaver's plate (the Reaver itself only a side builds: see sidekits.js)
   ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign], saw: [sawDesign], gear: [gearDesign],
-  maelstrom: [maelstromDesign], clamp: [clampDesign],
+  maelstrom: [() => maelstromPlan()], clamp: [WARSHIP_PARTS.clamp], // the Maelstrom's (gen/warships/maelstrom.js)
   reflector: [reflectorDesign], prism: [prismDesign], shard: [shardDesign],
 };
 
@@ -2409,7 +2327,7 @@ export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind])
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, breaks, falls } = built;
+  const { design, engines, boxes, solids, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, breaks, falls } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2449,6 +2367,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     guns: guns.map((g) => scale3(g, s)),
     ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
     ...(boxes && { boxes: boxes.map(boxed) }),
+    ...(solids && { solids: solids.map((o) => ({ ...o, center: scale3(o.center, s), half: scale3(o.half, s) })) }),
     ...(bared && { bared: bared.map(boxed) }),
     ...(warship && { warship }),
     ...(breaks && { breaks: breaks.map(({ center, spheres, ...more }) => ({ ...more, center: scale3(center, s), spheres: spheres.map((b) => b.map((v) => v * s)) })) }),

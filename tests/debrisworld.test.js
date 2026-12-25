@@ -139,7 +139,8 @@ test('a told piece whose mark gets out of reach goes back to its orbit', () => {
 });
 
 test('a flung piece breaks on a rock in its way, the rock unhurt', () => {
-  const { sim } = field({ rocks: [{ pos: [0, 0, -110], radius: 60 }] });
+  const { sim, boss } = field({ rocks: [{ pos: [0, 0, -110], radius: 60 }] });
+  for (const part of boss.parts) part.alive = false; // its guns reach you level with it, and would hit the rock too
   const rock = sim.asteroids[0], hp = rock.hp, f = sim.player.flight;
   const events = steps(sim, 20, has('debrisBreak'), () => { f.position.set(0, 0, 0); f.velocity.set(0, 0, 0); return controls(sim); }); // held behind the rock
   assert.ok(events.some((ev) => ev.type === 'debrisFling'), 'it flung');
@@ -236,7 +237,7 @@ test('in its last phase its horizon drags the rocks within 1500 in, at up to 25 
   assert.ok(pulled > 25 * (1 - 300 / 1500) * 0.9 && pulled <= 25, `${pulled}`);
   assert.ok(b.pos.distanceTo(new Vector3(...far)) < 1e-6, 'beyond its reach');
   assert.ok(!events.some((ev) => ev.type === 'asteroidBreak'));
-  const later = collapse(3, 12, [{ pos: near, radius: 10 }]);
+  const later = collapse(3, 12, [{ pos: near, radius: 10 }], (s) => s.player.flight.position.set(0, 0, 1200)); // you far off: none is flung, to break on its broad hull
   assert.ok(!later.sim.asteroids[0].alive, 'crumbled at the horizon');
   assert.equal(later.events.filter((ev) => ev.type === 'asteroidBreak').length, 1);
   assert.ok(!later.events.some((ev) => ev.type === 'asteroidSpawn'), 'whole: no fragments');
