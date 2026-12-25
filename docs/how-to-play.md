@@ -332,13 +332,14 @@ does the lot. Bays, defences and engines left broken start your next fleet battl
 mend one part for free after a run that clears two sectors, but not one hit in that run. A battle lost breaks all four, and
 the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
-Each part can also be improved, twice and for good, from the same tab: 5,000 credits, then 10,000 once you have won a war
-for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
-and a battle takes a third. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
-then two gun platforms stand by it and fire on enemies that come near. Engines: its guns, shields, bays and engines have a twentieth more hit points in a
-battle; then it throws decoys that draw bombers off, twice a battle. Your own shots stop on the plates and
+Each part can also be improved, three times and for good, from the same tab: 5,000 credits, then 10,000 twice more once you
+have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then later orders cost no more than the first,
+and a battle takes three; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
+then two gun platforms stand by it and fire on enemies that come near; then it throws flares that blow up missiles on their way in, four times a battle. Engines: its guns, shields, bays and engines have a twentieth more hit points in a
+battle; then it throws decoys that draw bombers off, twice a battle; then three small drones crawl over it and mend one small gun or bay a battle, back
+to half its hull. They can be shot, and are back at the next battle. Your own shots stop on the plates and
 platforms, and do them no harm. Decks: pilots shot down where it flies always live, and miss one run at most; then
-repair and rearm aboard cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
+repair and rearm aboard cost half; then a small tug brings wrecks near the ship home for credits. An improvement sleeps while its part is broken. Each navy's ship has its own.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

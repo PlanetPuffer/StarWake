@@ -116,6 +116,7 @@ import {
 } from './capitalraid.js';
 import { WHOLE_PERKS, brokenBy, readyShip } from './capitalstate.js';
 import { createGuards } from './capitalguard.js';
+import { createCrew } from './capitalcrew.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
@@ -185,7 +186,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -1070,6 +1071,7 @@ export function createSim({
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
   let guards = null;  // what your capital puts out round itself, improved (see capitalguard.js)
+  let smallCraft = null; // …and its drones, flares and tug (see capitalcrew.js)
   let repairs = null; // what its crews mend of it in a fleet battle (see battlerepairs.js)
   let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
@@ -1222,7 +1224,7 @@ export function createSim({
     opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
     flawless: true,     // the hull has taken no damage in this sector
     seeds: [],          // the kinds of the seed pods collected in this sector
-    chips: 0,           // credits from chips collected in this sector
+    chips: 0,           // credits from chips collected in this sector, and from wrecks your capital's tug brought home (see salvagetug.js)
     bounty: 0,          // credits paid for bounties in this leg: an ace's (see twists.js) and every rogue's (see sides.js)
     acePaid: 0,         // of those, the ace's
     pilotLog: {},       // { [id]: { downed: null | { how, by, who?, sector?, kind? }, killedYou, felled?, kills, flight? } }: each named pilot met here (see addRival, seatMate), `kills` of your wing
@@ -4680,7 +4682,10 @@ export function createSim({
     if (sim.ship.rack) rack.died(ship);
     const wreck = bodily(ship) ? breakUp(ship) : null; // a boss split into shards has no body to break up
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck, ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
-    if (!noteClaim(ship, wreck)) noteFallen(ship, wreck);
+    if (!noteClaim(ship, wreck)) {
+      noteFallen(ship, wreck);
+      smallCraft?.fell(ship, wreck);
+    }
     if (ship.role === 'husk') {
       stopClaim(ship, by);
       return;
@@ -6399,8 +6404,9 @@ export function createSim({
     };
   }
 
-  /** What your capital `cap` puts out round itself, improved, against `foe`, the rival's (none in a squadron sector). */
+  /** What your capital `cap` puts out round itself, improved, its small craft with it, against `foe`, the rival's (none in a squadron sector). */
   function guardsOf(cap, foe) {
+    smallCraft = createCrew(cap, sim.yours.crew, { sim, emit, newId: () => nextId++ });
     return createGuards(cap, sim.yours.guards, foe, { sim, emit, newId: () => nextId++, cover: stepCover });
   }
 
@@ -9165,13 +9171,16 @@ export function createSim({
   /**
    * The player out of its bay: facing out of the mouth, flung out at FLING_SPEED against the capital at full throttle,
    * untouchable for LAUNCH_GUARD; from the deck when aboard, from where it is mid-glide. `forced` when its capital, no
-   * longer taking anyone in (see landing.js holdsAboard: fallen), throws it out.
+   * longer taking anyone in (see landing.js holdsAboard: fallen), throws it out. Its bays improved to launch rails
+   * (capitalstate.js), from the deck at the ship's boost speed.
    */
   function flingOut(forced) {
     const l = player.landing, f = player.flight;
     deckPose(l.cap, l.bay, player.radius, _flungFrom, f.quaternion);
     if (l.phase === 'aboard') f.position.copy(_flungFrom);
-    f.velocity.copy(forwardOf(f.quaternion, _w)).multiplyScalar(FLING_SPEED).add(l.cap.flight.velocity);
+    const rails = sim.yours.rails && !forced && l.phase === 'aboard'; // at full speed, the boost gauge full
+    if (rails) f.boost = playerParams.boostMax;
+    f.velocity.copy(forwardOf(f.quaternion, _w)).multiplyScalar(rails ? Math.max(FLING_SPEED, playerParams.boostSpeed) : FLING_SPEED).add(l.cap.flight.velocity);
     f.throttle = 1;
     f.knock = 0;
     f.spin.set(0, 0, 0);
@@ -9179,7 +9188,7 @@ export function createSim({
     if (sim.home) sim.home.hurried = sim.yours.quick;
     sim.opening = null; // out of the bay, a battle's opening is over however you left it
     player.guard = LAUNCH_GUARD;
-    emit({ type: 'launch', capital: l.cap.id, forced });
+    emit({ type: 'launch', capital: l.cap.id, forced, rails: rails ? docksOf(l.cap.plan).indexOf(l.bay) : null });
   }
 
   /** `controls` with the stick the game's while landing: the aim held along the nose, nothing pressed or held. */
@@ -11137,6 +11146,7 @@ export function createSim({
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
     stepCapitals(dt);
     guards?.step(dt);
+    smallCraft?.step(dt);
     stepFleets(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
