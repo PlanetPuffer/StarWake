@@ -104,7 +104,7 @@ function boundsOf(geometry, parts) {
   const { position, act, way, hinge, part } = geometry.attributes, p = new THREE.Vector3(), q = new THREE.Vector3();
   const center = new THREE.Box3().setFromBufferAttribute(position).getCenter(new THREE.Vector3()), hinges = parts.map((o) => new THREE.Vector3(...o.at));
   const slid = parts.map((o) => { // how far a part runs along itself, at most
-    const everything = new Proxy({}, { get: () => ({ yaw: 0, pitch: 0, kick: 1 }) });
+    const everything = new Proxy({}, { get: () => ({ yaw: 0, pitch: 0, kick: 1, open: 1 }) });
     return Math.hypot(...(o.pose({ ...restState(), fittings: everything }).slide ?? [0]));
   });
   /** How far from `to` corner `v` can be, however far open its fitting is. */

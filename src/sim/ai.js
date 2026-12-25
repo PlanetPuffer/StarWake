@@ -23,7 +23,7 @@ import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { BURST } from './ovarch.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
-import { chargeBeam, createBeam, stepBeam } from './beam.js';
+import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
 import { holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
@@ -37,6 +37,7 @@ import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from 
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
+import { berthOf } from './shatter.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, spoilWall } from './groundguns.js';
 
@@ -345,17 +346,18 @@ export const ROLE_STATS = {
   },
   clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
-  // The prism: a crystal that hangs off the player, its face to them, mirror plates on its front facets, firing a
-  // lance it splits into a fan of beams. After each lance it glides (see ai.js prism): `glide.round` radians round you,
+  // The prism: three warships locked round one great lance (gen/warships/prism.js), that hangs off the player, its bow to
+  // them, a mirrored face either side of it, and splits its lance into a fan of beams. After each lance it glides (see ai.js prism): `glide.round` radians round you,
   // at most `glide.speed`, for at most `glide.most` seconds, then rests `glide.settle` before it may charge.
   // A prism shatters, in a phase that `shatters`, into `count` shards of role `into` (see shatter.js for the rule).
   prism: {
-    class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.0275, free: 0,
-    shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 1.4, spread: 0.45, kick: 30 }),
+    class: 'structure', big: true, hull: 2700, shield: 0, fireInterval: Infinity, knee: 0.03, free: 0,
+    shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 6, line: 0.06, kick: 30 }),
+    arrives: Object.freeze({ near: 670, far: 920, room: 210 }), // the whole of it in view
     glide: Object.freeze({ round: Math.PI / 3, speed: 70, most: 12, settle: 1 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 0, accel: 35, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
   },
-  // A prism's shard: no hull of its own, as it takes its share of its boss's as it breaks off (see the world's shatterBoss).
+  // One of the three ships a prism comes apart into (a shard): no hull of its own, as it takes its share of its boss's as it breaks off (see the world's shatterBoss).
   shard: {
     class: 'structure', big: true, shield: 0, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },
@@ -608,7 +610,7 @@ export const BUZZ_GRIND = 1.5; // …when it grinds, its nose held on them, for 
 export const BUZZ_HOLD = 12;   // this far off it (boosting, at once; its shoves may throw a cruiser off); then it swings out again
 const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or slower than them…
 const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
-const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
+const SHARD_STAND = 300;       // a prism's shards circle the player with their lances' mouths this far off
 const GLIDE_BRAKE = 0.8;       // a gliding prism brakes for its spot on this share of its acceleration, so it does not pass it
 const _side = new Vector3();
 const UP = Object.freeze(new Vector3(0, 1, 0));
@@ -1657,22 +1659,25 @@ const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: fals
 const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
-/**
- * A boss keeps `range` (its phase's) from the player, aiming along a circle round them (about its `ai.axis`) so it
- * sweeps past broadside, and `sway` off the circle's plane.
- */
-function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
-  const ai = ship.ai, f = ship.flight, t = target(sim);
+/** The next point on `ship`'s circle round `t`, `range` off it and about its `ai.axis` (into `_way`), `sway` off the circle's plane. */
+function onCircle(ship, t, range, sway = 0) {
+  const { axis } = ship.ai, f = ship.flight;
   _b.copy(f.position).sub(t.position);
-  if (_b.lengthSq() < 1e-6) _b.copy(ai.axis);
+  if (_b.lengthSq() < 1e-6) _b.copy(axis);
   _b.normalize();
-  _a.crossVectors(_b, ai.axis);
+  _a.crossVectors(_b, axis);
   if (_a.lengthSq() < 1e-6) _a.crossVectors(_b, upOf(f.quaternion, _a));
   _a.normalize();
   _way.copy(t.position).addScaledVector(_b, range).addScaledVector(_a, BOSS_CIRCLE);
   if (sway !== 0) _way.addScaledVector(_c.crossVectors(_b, _a), sway);
-  return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
+  return _way;
 }
+
+/**
+ * A boss keeps `range` (its phase's) from the player, aiming along a circle round them (about its `ai.axis`) so it
+ * sweeps past broadside, and `sway` off the circle's plane.
+ */
+const circle = (ship, sim, sway) => flyTo(ship, sim, onCircle(ship, target(sim), phaseOf(ship).range, sway), ROLE_STATS[ship.role].flight, 0.5);
 
 /**
  * The helm of a great ship that comes about (see flight.js uprightTo), toward `dir`: what is in its way it goes round,
@@ -1912,7 +1917,8 @@ function strike(ship, sim) {
  * A ship's beam (`ai.beam`, see beam.js; its numbers BEAMS[role]), a step on, in `pattern` (a boss's phase): idle, it
  * rests; rested, it charges at its mark (you, seen, or a wingman: see bossquarry.js) inside its range of the emitter,
  * centred on them (a prism's face is to you, so only at a wingman before it); charging and
- * sweeping, its arc's centre tracks where the enemies see that mark. True as a charge starts.
+ * sweeping, its arc's centre tracks where the enemies see that mark, from where it lay as its mouth moves (`ai.emitter`,
+ * where that was: a long ship's swings far as it turns). True as a charge starts.
  */
 function lance(ship, sim, dt, pattern) {
   const beam = ship.ai.beam, spec = BEAMS[ship.role], from = emitterOf(ship, _aim);
@@ -1924,12 +1930,16 @@ function lance(ship, sim, dt, pattern) {
     const mark = markFor(ship, sim, 'lance', { seen: visible(sim, ship), may: inRange, mayMate: (at) => inRange(at) && ahead(at) });
     if (!mark) return false;
     holdMark(ship, 'lance', sim.time);
+    ship.ai.emitter.copy(from);
     _rel.copy(mark.flight.position).sub(from);
     const d = _rel.length();
     chargeBeam(beam, spec, pattern, _rel.divideScalar(d), (out) => randomUnit(sim.rng, out));
     return true;
   }
-  _rel.copy(attackAim(ship, sim, 'lance').position).sub(from);
+  const at = attackAim(ship, sim, 'lance').position;
+  carryBeam(beam, ship.ai.emitter, from, at);
+  ship.ai.emitter.copy(from);
+  _rel.copy(at).sub(from);
   const d = _rel.length();
   stepBeam(beam, spec, pattern, d < 1e-6 ? null : _rel.divideScalar(d), d, dt, (out) => randomUnit(sim.rng, out));
   if (beam.mode === 'idle') {
@@ -2558,17 +2568,21 @@ function prism(ship, sim, dt) {
 }
 
 /**
- * A prism's shard circles the player SHARD_CIRCLE off, round its own axis, and fires its own lance in SHARD_LANCE's
- * pattern (see lance). Its boss's shards fusing (see the world's stepSplit), it flies for their mean (where the world
- * holds its boss), boosting until it is near, and fires nothing.
+ * A prism's shard slides round the player, its bow to them, SHARD_STAND from them to its lance's mouth, round its own
+ * axis, and fires its own lance in SHARD_LANCE's pattern (see lance). Its boss's shards fusing (see the world's
+ * stepSplit), it slides for its own place in the whole (see shatter.js berthOf), in line with it, and fires nothing.
  */
 function shard(ship, sim, dt) {
-  const host = ship.mount.host;
+  const { host } = ship.mount, { flight } = ROLE_STATS.shard, f = ship.flight;
   if (host.split?.fusing) {
-    const far = ship.flight.position.distanceTo(host.flight.position) > 2 * ship.radius;
-    return { ...closeOn(ship, sim, host.flight.position, host.flight.velocity, ROLE_STATS.shard.flight, 0), boost: far };
+    const left = berthOf(host, ship, _way).sub(f.position).length();
+    _way.setLength(Math.min(flight.boostSpeed, Math.sqrt(2 * flight.accel * left * GLIDE_BRAKE)));
+    return { ...steer(ship, sim, forwardOf(host.flight.quaternion, _a), 0), ...slide(ship, sim, _way.add(host.flight.velocity), flight) };
   }
-  const c = circle(ship, sim, 0, SHARD_CIRCLE);
+  const t = target(sim);
+  onCircle(ship, t, SHARD_STAND - ship.plan.emitter[2]);
+  _way.sub(f.position).setLength(flight.maxSpeed);
+  const c = { ...steer(ship, sim, _a.copy(t.position).sub(f.position).normalize(), 0), ...slide(ship, sim, _way, flight) };
   return lance(ship, sim, dt, SHARD_LANCE) ? { ...c, act: 'charge' } : c;
 }
 
@@ -3072,8 +3086,8 @@ function roleState(role, rng) {
     };
   }
   // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
-  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
-  if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
+  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), emitter: new Vector3(), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
+  if (role === 'shard') return { beam: createBeam(Infinity), emitter: new Vector3(), axis: randomUnit(rng, new Vector3()), drift: new Vector3() }; // its lance's first rest is set as it breaks off
   if (role === 'turret' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter' || role === 'broadside') return {};
   if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };

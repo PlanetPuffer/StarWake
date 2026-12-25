@@ -68,7 +68,7 @@ import { createMineHunt, hunting } from './minehunt.js';
 import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { cancelBeam } from './beam.js';
-import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
+import { fuseReady, fusedHull, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
@@ -835,7 +835,7 @@ export function createSim({
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
   // and gone after a while.
   const wreckHulks = [];
-  let falling = null; // the warship falling apart, and its fall (see fallApart)
+  const falling = []; // the warships falling apart, each with its fall (see fallApart): a Prism's three may go down close together
   const fittings = []; // the dead ship's guns and crates (see wreckinside.js), met as derelict satellites are
   const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
@@ -4872,7 +4872,7 @@ export function createSim({
     }
     crowdWrecks();
     rebuildObstacleGrid();
-    falling = { ship, fall };
+    falling.push({ ship, fall });
     return { cells: [], stays: false, fall };
   }
 
@@ -4992,7 +4992,10 @@ export function createSim({
    * at none left; a warship's ride its pieces, its blasts going off as it falls (see breakup.js); the obstacle grid follows them while any last (see step).
    */
   function stepWrecks(dt) {
-    if (falling && !stepFall(falling.ship, falling.fall, sim.time, (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: falling.ship.role }))) falling = null;
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const { ship, fall } = falling[i];
+      if (!stepFall(ship, fall, sim.time, (pos, size) => emit({ type: 'explode', pos, size, id: -1, role: ship.role }))) falling.splice(i, 1);
+    }
     if (!wreckHulks.length) return;
     const drag = Math.exp(-HULK_DRAG * dt);
     for (let i = wreckHulks.length - 1; i >= 0; i--) {
@@ -7362,8 +7365,9 @@ export function createSim({
   /**
    * A boss that shatters (its role's `shatter`, see shatter.js), a step on. Whole in a phase that `shatters`, its
    * `whole` timer runs down, and at none it shatters. Split, it is where its live shards are, at their mean and their
-   * mean velocity; its fuse runs down, and at none they are `fusing` (their lances broken off: see ai.js shard), and
-   * once they have met it fuses.
+   * mean velocity; its fuse runs down, and at none they are `fusing` (their lances broken off: see ai.js shard): it faces
+   * you and stands where they would lie about it, and once each has come to its place there it fuses. Once one of them
+   * is down the others never fuse again: it cannot be whole.
    */
   function stepSplit(boss, dt) {
     const rule = ROLE_STATS[boss.role].shatter;
@@ -7385,24 +7389,32 @@ export function createSim({
     }
     f.position.divideScalar(shards.length);
     f.velocity.divideScalar(shards.length);
+    if (shards.length < split.shards.length) {
+      if (split.fusing) for (const [k, s] of shards.entries()) s.ai.beam.timer = LANCE_STAGGER * (k + 1);
+      split.fusing = false;
+      return;
+    }
     if (!split.fusing) {
       split.timer = Math.max(0, split.timer - dt);
       if (split.timer > 0) return;
       split.fusing = true;
+      lookRotation(f.position, player.flight.position, f.quaternion);
       for (const s of shards) {
         if (!s.ai.beam) continue;
         cancelBeam(s.ai.beam, Infinity);
         spend(s, 'lance');
       }
       emit({ type: 'shardsFusing', role: boss.role, pos: f.position.clone() });
-    } else if (fuseReady(split, shards, rule.meet)) fuseBoss(boss, rule, shards);
+    }
+    wholeAt(boss.plan, f.quaternion, shards, f.position);
+    if (fuseReady(boss, shards, rule)) fuseBoss(boss, rule, shards);
   }
 
   /**
    * `boss` shatters by its `rule`: its standing parts break off (unscored) and its lance is broken off, its ship
-   * leaves the fight, and `rule.count` shards of role `rule.into` break away from its shardSpots at `rule.kick`, each
-   * its share of its hull (at its floor, as a staged show floors it) and of its maximum, each a part of it flying free
-   * (`mount: { host, free }`) in its livery, built from its look (the same shards each time it shatters), their
+   * leaves the fight, and `rule.count` shards of role `rule.into` break away at `rule.kick`, each from where its plan
+   * says it lies in it (`apart`), in line with it, its share of its hull (at its floor, as a staged show floors it) and of its maximum, each a part of it flying free
+   * (`mount: { host, free }`) in its livery, each of its own design (planShip's `form`), their
    * lances' first charges LANCE_STAGGER apart from the break.
    */
   function shatterBoss(boss, rule) {
@@ -7412,12 +7424,11 @@ export function createSim({
       cancelBeam(boss.ai.beam, 0); // whole again, it lances at once
       spend(boss, 'lance');
     }
-    const shards = shardSpots(rule.count, rule.spread).map((spot, k) => {
-      const out = spot.applyQuaternion(f.quaternion).normalize();
-      const at = out.clone().multiplyScalar(rule.spread * boss.radius).add(f.position);
+    const shards = boss.plan.apart.map((spot, k) => {
+      const out = new Vector3(...spot.out).normalize().applyQuaternion(f.quaternion), at = hullPoint(boss, _v.fromArray(spot.at), new Vector3());
       const dmg = createDamageable({ hull: d.hullMax / rule.count, floor: d.floor });
       dmg.hull = d.hull / rule.count;
-      const shard = makeShip(rule.into, planShip(looks, rule.into), boss.palette, stats.flight, dmg, at, f.quaternion.clone(), { side: boss.side, class: stats.class, fenced: boss.fenced });
+      const shard = makeShip(rule.into, planShip(looks, rule.into, null, null, 1, k + 1), boss.palette, stats.flight, dmg, at, f.quaternion.clone(), { side: boss.side, class: stats.class, fenced: boss.fenced });
       shard.wave = null;
       shard.place = boss.shardPlaces[k]; // the same place each shattering (see pointsOf)
       shard.mount = { host: boss, free: true };

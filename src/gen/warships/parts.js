@@ -4,6 +4,7 @@
 // about, are its drawing's own (dreadnought.js greatGun, fittings.js twinGun).
 import { part } from '../parts.js';
 import { GLAND_R, PLATE_R } from './ovarch.js';
+import { MIRROR_R, mirrorSolids } from './prism.js';
 
 const DEG = Math.PI / 180;
 const SEATED = 0.35; // a gun's middle is this many of its radii out from its mount (sim/boss.js SEAT)
@@ -55,10 +56,14 @@ export const deepTurret = () => {
   return { ...turret, pivots: turret.pivots.map((v) => ({ ...v, pitch: [-30 * DEG, 90 * DEG] })) };
 };
 
+/** One of the Prism's mirrors: a whole face of its Guard's, on its right side (`s` 1) or its left (-1; their frames are each other's mirror images). */
+export const mirrorFace = (s) => () => plan('mirror', MIRROR_R, [part('mirror', 'box', [44, 3, 84], [0, 0, 0])], { solids: mirrorSolids(s) });
+
 /** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js), and its walls' rods fly off it (sim/stormwall.js); the Ghost's lie where ghost.js has them, each about as big as the circle it is hit in; the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
   // An Ovarch's plate and the gland under it (ovarch.js), each hit in the ball of its radius.
   plate: () => plan('plate', PLATE_R, [part('case', 'box', [16, 5, 16], [0, 0, 0])]),
+  reflector: mirrorFace(1),
   gland: () => plan('gland', GLAND_R, [part('case', 'box', [9, 6, 9], [0, 0, 0])]),
   broadside: greatGun,
   turret: twinTurret,

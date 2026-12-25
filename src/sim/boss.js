@@ -26,9 +26,11 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
 export const BEAMS = Object.freeze({
   dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
   prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
-  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 60, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
+  shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 46, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });
 
+/** How much farther ahead of its middle the Prism's lance leaves it (200) than it left the crystal it first was (26): its range is that much more, so its lance is as far from you as it was tuned at. */
+const LANCE_LONGER = 174;
 /** A prism's shard's lance pattern, its own and the same in every phase (see BEAMS.shard): as a boss's phase gives one. */
 export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
 /**
@@ -76,9 +78,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 11, spores: 3, spit: 6, coil: true, fire: 1, range: 75 }),
   ]),
   prism: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 }),
-    Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 }),
-    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
+    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (200 * Math.PI) / 180, split: 3, fire: 1, range: 420 + LANCE_LONGER }),
+    Object.freeze({ at: 0.6, cooldown: 5, passes: 2, arc: (240 * Math.PI) / 180, split: 3, fire: 1, range: 400 + LANCE_LONGER }),
+    Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380 + LANCE_LONGER, shatters: true }),
   ]),
   ironmaw: Object.freeze([
     Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 7, slam: Infinity, fire: 1, range: 380 }),
