@@ -11,7 +11,7 @@ import { createAttack } from './throwfilm.js';
 const c = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 /** Plain pale steel, one rust for its patches of colour, a warm amber in its engines and orange in its furnace. */
 const PAINTS = {
-  body: c(0xbac2c8), patch: c(0x8b949d), dark: c(0x474e57), metal: c(0xa9afb6), accent: c(0xa6522a), glass: c(0x0a1118), soot: c(0x0c0d10),
+  body: c(0xbac2c8), patch: c(0xa4adb7), dark: c(0x5b636d), metal: c(0xa9afb6), accent: c(0xa6522a), glass: c(0x0a1118), soot: c(0x0c0d10),
   fire: c(0xff8a2c), lamp: c(0xffe2a8), vein: c(0xff6a14, 1.05), flesh: c(0x888888), mark: c(0xa6522a), bar: c(0x888888), heat: c(0x3a4048),
 };
 const UNIT = 10, still = createMoves([]), made = new Map();
@@ -29,7 +29,7 @@ function geometry(name, open) {
 /** Version `name` at `pos`, turned `yaw`, its bow `open`. Returns its triangles. */
 function put(name, pos = [0, 0, 0], yaw = 0, open = 0, key = name) {
   S.ships[key]?.removeFromParent();
-  const { geo, engines, triangles } = geometry(name, open), group = new THREE.Group(), material = hullMaterial({ fill: 0.3, rim: 0x222c38, window: 1 });
+  const { geo, engines, triangles } = geometry(name, open), group = new THREE.Group(), material = hullMaterial({ fill: 0.46, rim: 0x39475a, window: 1 });
   material.userData.u.uFire.value = 1.15;
   material.userData.u.uLamp.value = 0.6;
   material.userData.u.uWindow.value = open > 0.02 ? Math.min(1, 0.25 + open) : 0; // the furnace shows only inside an open bow
@@ -107,7 +107,7 @@ function snap({ eye, look, fov = 45, w = 1200, h = 800 }) {
 /** The chosen ship at the stage's middle, ready to act: `attack(t)` stands it at second `t` of the film. */
 function ready() {
   clear();
-  const group = new THREE.Group(), material = hullMaterial({ fill: 0.3, rim: 0x222c38, window: 0 }), hulls = new Map();
+  const group = new THREE.Group(), material = hullMaterial({ fill: 0.46, rim: 0x39475a, window: 0 }), hulls = new Map();
   material.userData.u.uLamp.value = 0.6;
   const ship = (open) => { if (!hulls.has(open)) hulls.set(open, bake(drawn('v2', open, { saws: false, arms: false }).geo, PAINTS, UNIT)); return hulls.get(open); };
   const made = createAttack({ group, ship, paint: (g) => bake(g, PAINTS, UNIT), material });

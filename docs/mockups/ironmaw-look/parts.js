@@ -166,7 +166,7 @@ export function vent(k, [x, y, z], { w = 1.6, l = 2 } = {}) {
  * A cutting disc: a thin plate with `teeth` fine teeth, round `c`, its axle along `axis`. Slits against the heat, a
  * clamping flange with its bolts, a lit hub. It turns by `spin`.
  */
-export function disc(k, c, axis, R, { teeth = 76, thick = 0.2, faces = [1, -1], plate = 'patch', ring = 'dark' } = {}) {
+export function disc(k, c, axis, R, { teeth = 76, thick = 0.2, faces = [1, -1] } = {}) {
   const shape = new THREE.Shape();
   for (let i = 0; i < teeth; i++) {
     const a = (i / teeth) * TAU, b = TAU / teeth;
@@ -179,10 +179,10 @@ export function disc(k, c, axis, R, { teeth = 76, thick = 0.2, faces = [1, -1], 
   const g = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false, curveSegments: 36 }).translate(0, 0, -thick / 2).applyQuaternion(q).translate(...c);
   k.other(g, 'metal');
   const n = norm(axis), at = (h) => add(c, n, h);
-  k.rod(at(-thick * 0.4), at(thick * 0.4), R * 0.862, { seg: 40, paint: plate }); // the plate the toothed rim is set on
+  k.rod(at(-thick * 0.4), at(thick * 0.4), R * 0.862, { seg: 40, paint: 'patch' }); // the plate the toothed rim is set on
   for (const s of faces) {
     const f = frame(at((s * thick) / 2), n.map((v) => v * s));
-    collar(k, f, R * 0.79, R * 0.815, 0, 0.02, ring, 36);
+    collar(k, f, R * 0.79, R * 0.815, 0, 0.02, 'dark', 36);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; const d = (r, da) => f.to(Math.cos(a + da) * r, Math.sin(a + da) * r, 0.03); quads(k, [[d(R * 0.6, -0.02), d(R * 0.93, 0.085), d(R * 0.93, 0.105), d(R * 0.6, 0.012)]], 'soot'); }
     puck(k, f, R * 0.22, 0, 0.16, 'dark', { seg: 8 });
     puck(k, f, R * 0.12, 0.16, 0.3, 'body', { seg: 8, r1: R * 0.1 });

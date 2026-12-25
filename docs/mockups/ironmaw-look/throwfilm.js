@@ -2,10 +2,10 @@
 // furnace brightening, and what it swallowed thrown out molten. `attack.set(t)` stands everything at second `t`.
 import * as THREE from 'three';
 import { drawn } from './build.js';
-import { SAW, hub, pivot, sawArm, sawBlade } from './chosen.js';
+import { SAW, hub, pivot, sawArm, sawBlade, sawEdges } from './chosen.js';
 
 export const LONG = 16;
-const UNIT = 10, MAW = new THREE.Vector3(0, 0, -72), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+const UNIT = 10, MAW = new THREE.Vector3(0, 0, -72), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const span = (t, a, b) => clamp((t - a) / (b - a));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -38,7 +38,10 @@ export function createAttack({ group, ship, paint, material }) {
   const hull = new THREE.Mesh(ship(0), material);
   hull.frustumCulled = false;
   group.add(hull);
-  const blade = part((k) => sawBlade(k, [0, 0, 0]));
+  const blade = part((k) => sawBlade(k, [0, 0, 0], { edges: false }));
+  // The cutting edges: dull steel until the cutter spins up, then running hot.
+  const edge = part((k) => sawEdges(k, [0, 0, 0])).geometry;
+  const hot = [0, 1].map(() => new THREE.MeshStandardMaterial({ color: 0x6d737c, metalness: 0.4, roughness: 0.5, emissive: 0x000000 }));
   const sides = [1, -1].map((s) => {
     const at = world(pivot(s)), arm = new THREE.Group(), grips = [1, 0.5, 0].map((g) => part((k) => sawArm(k, s, g)));
     arm.position.copy(at);
@@ -46,6 +49,7 @@ export function createAttack({ group, ship, paint, material }) {
     group.add(arm);
     const disc = s > 0 ? blade : new THREE.Mesh(blade.geometry, material);
     disc.frustumCulled = false;
+    disc.add(new THREE.Mesh(edge, hot[s > 0 ? 0 : 1]));
     group.add(disc);
     return { s, at, arm, grips, disc };
   });
@@ -59,10 +63,9 @@ export function createAttack({ group, ship, paint, material }) {
   const sprite = soft();
   const glow = (color, size) => { const m = new THREE.Sprite(new THREE.SpriteMaterial(glowing({ map: sprite, color }))); m.scale.setScalar(size); m.visible = false; group.add(m); return m; };
   const sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(glowing()), 90);
-  const molten = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial(glowing()), 560);
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x6d655c, roughness: 1, flatShading: true }), 46);
-  for (const m of [sparks, molten, rocks]) { m.frustumCulled = false; group.add(m); }
-  const heart = glow(0xff7a1e, 60), jet = Array.from({ length: 44 }, () => glow(0xff5a08, 20)), wake = Array.from({ length: 20 }, () => glow(0x9fb4d8, 9));
+  for (const m of [sparks, rocks]) { m.frustumCulled = false; group.add(m); }
+  const heart = glow(0xff7a1e, 60), wake = Array.from({ length: 20 }, () => glow(0x9fb4d8, 9));
   const light = new THREE.PointLight(0xff6a18, 0, 220, 1);
   light.position.set(0, 0, -75);
   group.add(light);
@@ -73,31 +76,70 @@ export function createAttack({ group, ship, paint, material }) {
   const flat = new THREE.Quaternion().setFromUnitVectors(X, new THREE.Vector3(0.35, 0.86, -0.36).normalize());
   const along = (u) => path.getPointAt(clamp(u));
 
-  // The spit: it leaves the dock forward, then loops high and wide and falls back, as off a sun: each loop a braid of
-  // fine strands with clots running along it.
-  const ARCS = [[[0, 40, -120], [30, 135, -110], [70, -5, -190], 0], [[60, 20, -110], [185, 70, -100], [120, -25, -200], 0.15], [[-20, 30, -130], [-95, 85, -150], [10, -20, -215], 0.3], [[30, -30, -120], [115, -95, -110], [145, 0, -235], 0.45], [[0, 45, -140], [95, 90, -195], [125, -15, -285], 0.6]];
-  const SIDES = 5, LONGWAYS = 90;
-  const arcs = ARCS.flatMap(([a, b, c, wait], n) => Array.from({ length: 4 }, (_, strand) => {
-    const path3 = new THREE.CubicBezierCurve3(MAW.clone(), ...[a, b, c].map((p) => new THREE.Vector3(...p).add(MAW)));
-    const curve = new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => {
-      const u = i / 23, turn = u * 14 + strand * 1.7 + n, spread = 9 * Math.sin(Math.PI * u) * (strand ? 1 : 0.3);
-      return path3.getPointAt(u).add(new THREE.Vector3(Math.cos(turn), Math.sin(turn), Math.sin(turn * 0.7)).multiplyScalar(spread + 3 * (rnd(i, n * 7 + strand) - 0.5)));
-    }));
-    const thick = strand ? 0.6 : 1.4, g = new THREE.TubeGeometry(curve, LONGWAYS, thick, SIDES), p = g.attributes.position, color = new Float32Array(p.count * 3), v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { // ragged: it swells and thins along its length
-      const ring = Math.floor(i / (SIDES + 1)), mid = curve.getPointAt(ring / LONGWAYS);
-      v.fromBufferAttribute(p, i).sub(mid).multiplyScalar((0.3 + 1.6 * rnd(Math.floor(ring / 3), n + strand) ** 2) * (1.5 - ring / LONGWAYS)).add(mid);
-      p.setXYZ(i, v.x, v.y, v.z);
+  // The spit: one heavy burst. A white-hot core leaves the dock and breaks into ragged gobs that cool from white to
+  // orange to dark red; three broad arcs of the same leap high, fall back as off a sun; a little spray.
+  const lump = (seed) => {
+    const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+    const crust = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const bump = 0.55 + 0.5 * rnd(Math.round(v.x * 40) + 97 * Math.round(v.y * 40) + 991 * Math.round(v.z * 40), seed) + 0.25 * Math.sin(5 * v.x + seed) * Math.cos(4 * v.y);
+      p.setXYZ(i, v.x * bump, v.y * bump, v.z * bump);
+      crust.fill(Math.min(1.5, Math.max(0.35, 1.9 - 1.25 * bump)), i * 3, i * 3 + 3);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(color, 3));
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial(glowing({ vertexColors: true, side: THREE.DoubleSide })));
+    g.setAttribute('color', new THREE.BufferAttribute(crust, 3));
+    return g;
+  };
+  const LUMPS = 4, PER = 200;
+  const gobs = Array.from({ length: LUMPS }, (_, n) => {
+    const m = new THREE.InstancedMesh(lump(n + 1), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), PER);
     m.frustumCulled = false;
     group.add(m);
-    return { m, curve, wait: wait + strand * 0.03, color, strand };
-  }));
-  const clots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial(glowing()), 200);
-  clots.frustumCulled = false;
-  group.add(clots);
+    return m;
+  });
+  const flare = Array.from({ length: 90 }, () => glow(0xff5a0a, 40));
+  const ARCS = [[[0, 40, -110], [35, 125, -115], [75, 0, -185], 12.55], [[30, 25, -125], [95, 90, -140], [85, -30, -215], 12.75], [[15, -35, -125], [55, -90, -150], [90, -15, -245], 12.95]]
+    .map(([a, b, c, born]) => ({ born, curve: new THREE.CubicBezierCurve3(MAW.clone(), ...[a, b, c].map((p) => new THREE.Vector3(...p).add(MAW))) }));
+  /** White hot, orange, then a dull dark red that still shows against space. */
+  const molt = (out, k) => {
+    const at = [[0, 1.5, 1.2, 0.65], [0.16, 1.35, 0.6, 0.06], [0.4, 0.95, 0.19, 0.01], [0.7, 0.42, 0.035, 0.005], [1, 0.16, 0.01, 0.004]];
+    let i = 0;
+    while (i < at.length - 2 && k > at[i + 1][0]) i++;
+    const f = clamp((k - at[i][0]) / (at[i + 1][0] - at[i][0]));
+    return out.setRGB(...[1, 2, 3].map((c) => at[i][c] + (at[i + 1][c] - at[i][c]) * f));
+  };
+  /** Every gob there is at second `t`: where, how big, how far cooled, and which way it is going. */
+  function burst(t, each) {
+    for (let i = 0; i < 280; i++) { // the core, then the gobs it breaks into
+      const born = 12.25 + 1.35 * (i / 280), age = t - born, life = 1.25 + 0.8 * rnd(i, 22);
+      if (age < 0 || age > life) continue;
+      const big = rnd(i, 21) ** 3, wide = 0.05 + 0.34 * rnd(i, 26) ** 2, speed = 130 + 120 * rnd(i, 27);
+      const p = MAW.clone().addScaledVector(new THREE.Vector3((rnd(i, 23) - 0.5) * wide, (rnd(i, 24) - 0.5) * wide, -1).normalize(), speed * age);
+      p.x += 70 * age * age; // bent round toward you
+      p.x += (rnd(i, 28) - 0.5) * 16; p.y += (rnd(i, 29) - 0.5) * 16;
+      const near = clamp(1 - age / 0.3), way = p.clone().sub(MAW).add(new THREE.Vector3(70 * age * age, 0, 0)).normalize();
+      each(p, (3.2 + 10 * big) * (1 - 0.45 * age / life) * (1 + 0.35 * near), clamp((age / life) * 1.15 - 0.12 * (1 - big)), i, way);
+    }
+    ARCS.forEach((arc, n) => {
+      const k = (t - arc.born) / 2.0;
+      if (k <= 0 || k >= 1) return;
+      const head = clamp(k * 1.7), tail = clamp(k * 1.5 - 0.5);
+      for (let i = 0; i < 110; i++) {
+        const u = tail + (head - tail) * ((i + rnd(i, n + 41) * 0.8) / 110), j = 280 + n * 110 + i;
+        const p = arc.curve.getPointAt(clamp(u)), loose = 6 + 30 * (head - u) * k;
+        p.x += (rnd(j, 42) - 0.5) * loose; p.y += (rnd(j, 43) - 0.5) * loose - 26 * (head - u) * k * k; p.z += (rnd(j, 44) - 0.5) * loose;
+        const swell = 0.25 + 1.15 * rnd(Math.floor(u * 9), n) ** 1.5 + 0.7 * rnd(j, 45) ** 4;
+        each(p, 8.4 * swell * (1.2 - 0.6 * u) * (1 - 0.35 * k), clamp(k * 0.7 + (head - u) * 0.75), j, arc.curve.getTangentAt(clamp(u)));
+      }
+    });
+    for (let i = 0; i < 90; i++) { // a little spray
+      const born = 12.3 + 1.3 * rnd(i, 51), age = t - born, life = 0.7 + 0.6 * rnd(i, 52);
+      if (age < 0 || age > life) continue;
+      const p = MAW.clone().addScaledVector(new THREE.Vector3(rnd(i, 53) - 0.5, rnd(i, 54) - 0.5, -0.8).normalize(), 190 * age);
+      p.x += 60 * age * age;
+      each(p, 1 + 1.4 * rnd(i, 55), clamp(age / life), 610 + i, p.clone().sub(MAW).normalize());
+    }
+  }
 
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   const put = (mesh, i, pos, q, size, color) => { mesh.setMatrixAt(i, M.compose(pos, q, size)); if (color) mesh.setColorAt(i, color); };
@@ -124,6 +166,9 @@ export function createAttack({ group, ship, paint, material }) {
         side.disc.quaternion.copy(dock).slerp(flat, lay).multiply(axis);
       } else { side.disc.position.copy(pos); side.disc.quaternion.copy(dock).multiply(axis); }
     }
+    // The thrown one's edges run hot from spin-up until a while after it is home.
+    const heat = smooth(span(t, 1.4, 3.0)) * (1 - smooth(span(t, 8.1, 9.8)));
+    hot[0].emissive.setRGB(1.35 * heat, 0.27 * heat * heat, 0.01 * heat);
     // Its wake: a faint trail behind the flying blade, so its curve can be read.
     wake.forEach((w, i) => {
       const v = 0.55 * u + 0.45 * smooth(u) - 0.004 * (i + 2);
@@ -139,7 +184,7 @@ export function createAttack({ group, ship, paint, material }) {
       const rim = i < 50, born = rim ? 1.6 + rnd(i, 1) * 1.6 : i < 70 ? 3.2 : 8, age = t - born, life = rim ? 0.35 : 0.5;
       if (age < 0 || age > life) { put(sparks, i, none, Q.identity(), none.clone(), C.set(0)); continue; }
       const a = rnd(i, 2) * Math.PI * 2;
-      const from = rim ? at.clone().add(new THREE.Vector3(0, Math.sin(a) * 30, Math.cos(a) * 30)) : at.clone();
+      const from = rim ? at.clone().add(new THREE.Vector3(0, Math.sin(a) * 22, Math.cos(a) * 22)) : at.clone();
       const v = rim ? new THREE.Vector3((rnd(i, 3) - 0.3) * 30, Math.cos(a) * 80, -Math.sin(a) * 80) : new THREE.Vector3(rnd(i, 3) - 0.5, rnd(i, 4) - 0.5, rnd(i, 5) - 0.5).multiplyScalar(110);
       P.copy(from).addScaledVector(v, age);
       Q.setFromUnitVectors(Y, v.normalize());
@@ -152,53 +197,34 @@ export function createAttack({ group, ship, paint, material }) {
       const from = new THREE.Vector3((rnd(i, 12) - 0.5) * 240, (rnd(i, 13) - 0.5) * 130, -210 - rnd(i, 14) * 130);
       P.copy(from).lerp(MAW, k * k).addScaledVector(new THREE.Vector3((rnd(i, 15) - 0.5) * 20, 0, 0), Math.sin(Math.PI * k));
       Q.setFromEuler(new THREE.Euler(k * 7 * rnd(i, 16), k * 5, k * 3));
-      put(rocks, i, P, Q, S.setScalar((4 + 9 * rnd(i, 17)) * (1 - 0.6 * k)));
+      put(rocks, i, P, Q, S.setScalar((7 + 14 * rnd(i, 17)) * (1 - 0.6 * k)));
     }
     // The furnace brightens, then throws.
     const charge = smooth(span(t, 11, 12.3)) * (1 - smooth(span(t, 13.9, 14.6))), beat = 1 + 0.12 * Math.sin(t * 34) * charge;
     heart.visible = charge > 0.02;
     heart.position.copy(MAW);
     heart.scale.setScalar(18 + 30 * charge * beat);
-    heart.material.color.setRGB(1.1 * charge, 0.36 * charge, 0.05 * charge);
+    heart.material.color.setRGB(0.75 * charge, 0.22 * charge, 0.03 * charge);
     light.intensity = 55 * open + 80 * charge;
-    const flung = (arc) => clamp((t - 12.2 - arc.wait) / 2.1);
-    for (const arc of arcs) {
-      const k = flung(arc), head = clamp(k * 1.8), tail = clamp(k * 1.6 - 0.62), per = SIDES * 6;
-      arc.m.visible = k > 0 && k < 1;
-      if (!arc.m.visible) continue;
-      arc.m.geometry.setDrawRange(Math.floor(tail * LONGWAYS) * per, Math.max(0, Math.floor(head * LONGWAYS) - Math.floor(tail * LONGWAYS)) * per);
-      for (let i = 0; i < arc.color.length / 3; i++) { const u2 = Math.floor(i / (SIDES + 1)) / LONGWAYS; cooling(C, clamp(0.12 + k * 0.55 + (head - u2) * 0.6)).multiplyScalar(arc.strand ? 0.75 : 0.95).toArray(arc.color, i * 3); }
-      arc.m.geometry.attributes.color.needsUpdate = true;
-    }
-    for (let i = 0; i < 200; i++) {
-      const arc = arcs[(i % ARCS.length) * 4], k = flung(arc), u2 = clamp(k * 1.8) - rnd(i, 31) * 0.7;
-      if (k <= 0 || k >= 1 || u2 <= 0.02) { put(clots, i, none, Q.identity(), none.clone(), C.set(0)); continue; }
-      P.copy(arc.curve.getPointAt(u2)).add(new THREE.Vector3(rnd(i, 32) - 0.5, rnd(i, 33) - 0.5 - 1.4 * rnd(i, 35) * k, rnd(i, 34) - 0.5).multiplyScalar(34 * k + 6));
-      put(clots, i, P, Q.identity(), S.setScalar((0.6 + 2.6 * rnd(i, 36) ** 3) * (1 - k * 0.6)), cooling(C, clamp(k * 0.8 + 0.1)));
-    }
-    for (let i = 0; i < 560; i++) {
-      const born = 12.25 + rnd(i, 21) ** 1.3 * 1.5, age = t - born, life = 0.9 + rnd(i, 22) * 0.9;
-      if (age < 0 || age > life) { put(molten, i, none, Q.identity(), none.clone(), C.set(0)); continue; }
-      const wide = rnd(i, 26) < 0.75 ? 0.14 : 0.45;
-      const v = new THREE.Vector3((rnd(i, 23) - 0.5) * wide, (rnd(i, 24) - 0.5) * wide, -1).normalize().multiplyScalar(170 + 150 * rnd(i, 27));
-      // Out of the mouth straight, then bent round toward you.
-      P.copy(MAW).addScaledVector(v, age);
-      P.x += 115 * age * age + 6 * Math.sin(age * 5 + i);
-      P.y += 6 * Math.cos(age * 4 + i * 1.7);
-      v.x += 230 * age;
-      Q.setFromUnitVectors(Y, v.normalize());
-      const size = (0.45 + 2.2 * rnd(i, 28) ** 4) * (1 - 0.5 * age / life);
-      put(molten, i, P, Q, S.set(size, size * 3.6, size), cooling(C, age / life));
-    }
-    jet.forEach((j, i) => {
-      const born = 12.2 + (i / jet.length) * 1.5, age = t - born;
-      j.visible = age > 0 && age < 1;
-      if (!j.visible) return;
-      j.position.copy(MAW).add(new THREE.Vector3(115 * age * age + Math.sin(i * 2.1) * 26 * age, Math.cos(i * 1.3) * 22 * age, -240 * age));
-      j.scale.setScalar(12 + 40 * age);
-      cooling(j.material.color, age).multiplyScalar(0.09 * (1 - age));
+    const used = [0, 0, 0, 0];
+    let glows = 0;
+    burst(t, (p, size, k, i, way) => {
+      const n = i % LUMPS;
+      if (used[n] >= PER) return;
+      // Drawn out along its flight, rolling as it goes.
+      Q.setFromUnitVectors(Z, way).multiply(new THREE.Quaternion().setFromAxisAngle(Z, i * 2.3 + t * (1 + rnd(i, 61) * 3)));
+      put(gobs[n], used[n]++, p, Q, S.set(size * 0.85, size * (0.6 + 0.4 * rnd(i, 62)), size * 2.1), molt(C, k));
+      if (i % 7 === 0 && k < 0.55 && glows < flare.length) {
+        const g = flare[glows++];
+        g.visible = true;
+        g.position.copy(p);
+        g.scale.setScalar(size * 3.6);
+        molt(g.material.color, k).multiplyScalar(0.055 * (1 - k));
+      }
     });
-    for (const m of [sparks, molten, rocks, clots]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    gobs.forEach((m, n) => { m.count = used[n]; });
+    for (let i = glows; i < flare.length; i++) flare[i].visible = false;
+    for (const m of [sparks, rocks, ...gobs]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     material.userData.u.uWindow.value = open > 0.02 ? 0.6 + 0.9 * charge * beat : 0;
     material.userData.u.uFire.value = 1.15 + 0.9 * charge;
     return { open, charge };
