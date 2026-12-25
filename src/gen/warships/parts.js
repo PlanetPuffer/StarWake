@@ -12,6 +12,10 @@ const plan = (design, radius, parts, more = {}) => ({ design, reach: radius, par
 export const GUN = Object.freeze({ radius: 16, rise: 6, high: 6.6, trunnion: 13, long: 45.6, abreast: 6.2, cone: Math.cos(75 * DEG) });
 /** A small twin turret's: `unit` is what fittings.js twinGun draws it at. */
 export const TWIN = Object.freeze({ radius: 11, unit: 8.6 });
+/** The Carrier's deck guns (carrier.js): `unit` what they are drawn at, how far ahead of their yaw their barrels hinge, how far down they reach, and how fast they turn (radians a second). */
+export const DECK_GUN = Object.freeze({ radius: 12, unit: 10.5, trunnion: 11.5, low: 10 * DEG, turn: 40 * DEG });
+/** The mouth of one of the Carrier's bays: half as wide (along the ship), tall and deep. */
+export const BAY = Object.freeze({ radius: 20, half: Object.freeze([24, 12, 5]) });
 
 /** A great gun: three barrels in a house on a ring in the gun deck, looking straight out of the ship's side. */
 const greatGun = () => {
@@ -28,6 +32,15 @@ const twinTurret = () => {
   return plan('twin', TWIN.radius, [part('turret', 'chamfer', [2 * u, u, 2 * u], [0, y + 0.4 * u, 0]), part('barrel', 'box', [0.9 * u, 0.3 * u, 2 * u], [0, y, -1.9 * u])], {
     guns: [-1, 1].map((x) => [x * 0.36 * u, y, -2.87 * u]),
     pivots: [{ at: [0, y, 0], trunnion: 0.7 * u, guns: [0, 1], yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.35 * u }],
+  });
+};
+
+/** A deck gun: two barrels in a sloped house on a ring in the flight deck, which reach no lower than DECK_GUN.low over it. */
+const deckGun = () => {
+  const u = DECK_GUN.unit, back = DECK_GUN.radius * SEATED, y = 0.55 * u - back;
+  return plan('deckgun', DECK_GUN.radius, [part('turret', 'chamfer', [2 * u, u, 2.2 * u], [0, y, 0]), part('barrel', 'box', [u, 0.3 * u, 1.8 * u], [0, y, -1.9 * u])], {
+    guns: [-1, 1].map((x) => [x * 0.36 * u, y, -2.7 * u]),
+    pivots: [{ at: [0, y, 0], trunnion: DECK_GUN.trunnion, guns: [0, 1], yaw: null, pitch: [DECK_GUN.low, 85 * DEG], rate: [DECK_GUN.turn, DECK_GUN.turn], kick: 0.35 * u, stow: DECK_GUN.low }],
   });
 };
 
@@ -58,6 +71,8 @@ export const deepTurret = () => {
 export const WARSHIP_PARTS = Object.freeze({
   broadside: greatGun,
   turret: twinTurret,
+  deckgun: deckGun,
+  hangar: cased('hangar', BAY.radius, BAY.half),
   slab: () => plan('slab', 24, [part('plate', 'box', SLAB.map((v) => 2 * v), [0, 0, -1.5])], { boxes: [[0, 0, -1.5, ...SLAB]] }),
   rack: () => plan('rack', 13, [part('hatch', 'box', [15, 9, 26], [0, 0, 0])]),
   frame: cased('frame', 20, LAUNCHER),
