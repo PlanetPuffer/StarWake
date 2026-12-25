@@ -41,7 +41,7 @@ export function createOrdnance(max = 160) {
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     through: null, // a blade's: the wingmen it has been through
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
-    size: 1, // how big it is drawn (a Dreadnought's flak shell is bigger)
+    size: 1, // how big it is drawn, and how near a shot must pass to break it (a Dreadnought's flak shell is bigger)
     reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
     puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)

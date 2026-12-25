@@ -483,7 +483,7 @@ function route(ev, cleared, arrivals) {
     case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
-    case 'storm': hearStorm.told(ev); break; // a Storm Fort's: audio/stormear.js
+    case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
     case 'frameBlow': audio.frameBlows(ev.full, heard(ev.pos)); break;
     case 'doorsJammed': audio.doorsJam(heard(ev.pos)); break;

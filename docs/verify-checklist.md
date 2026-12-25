@@ -1334,7 +1334,7 @@ its states.
 
 ## Mines that hunt
 
-`npm run shot -- mines --sheet` and `-- minefield --sheet` show them staged. Seen as stills, not flown or heard.
+`npm run shot -- mines --sheet` shows them staged. Seen as stills, not flown or heard.
 
 - [ ] A minelayer crosses ahead of you: do you see and hear a mine wake in time to boost, shoot it or turn inside it?
 - [ ] One that wakes behind you: do the arrow, `MINE` with its time and the red blip tell you what it is and where?

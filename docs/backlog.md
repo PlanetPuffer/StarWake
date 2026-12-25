@@ -33,7 +33,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Aimed guns, part 3 (the gunboat, the launch tubes, the drone)
 
-- The bosses' turrets and batteries, the ground guns still turn in the AI's pass, before
+- The bosses' turrets and batteries and the ground guns still turn in the AI's pass, before
   their ship moves, so a boss turning under them carries their barrels a little off their aim by the time they fire.
   It is well under a player's width at a boss's turn rates. Move them to `aiGuns` (ai.js), as the gunboat's domes are,
   and re-pin the traces that moves.
@@ -143,7 +143,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Encounters, part 3
 
 - The frame costs were read with the browser pane hidden, at a pumped 60 frames a second: CPU time only. The dock's
-  real frame rate on a visible pane, is not yet measured.
+  real frame rate on a visible pane is not yet measured.
 - The needlefins' pose-only entry is still a branch in `actors.js`'s `addShip` (the rammer's glow is a `LOOKS` entry
   now). `LOOKS` holds how a role moves and glows each frame; a needlefin's is how it is built (no mesh of its own, the
   fins drawn as one by `createFins`), so folding it in means giving `LOOKS` entries a build as well as a frame. The

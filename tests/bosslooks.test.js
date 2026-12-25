@@ -11,7 +11,6 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { pickPalette } from '../src/gen/palettes.js';
 import { BOSS_PARTS } from '../src/gen/shipkit/bosses.js';
-import { SLOTS } from '../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
@@ -43,7 +42,7 @@ function corners(built, scale, state, see) {
   for (let i = 0; i < position.count; i++) see(carried(moves.uniforms, v.fromBufferAttribute(position, i), part.getX(i)).multiplyScalar(scale), part.getX(i));
 }
 
-test('every part of either boss is a kit ship, and what other bosses carry too is drawn so for these alone', () => {
+test('every part of it is a kit ship, and what other bosses carry too is drawn so for these alone', () => {
   for (const role of BOSSES) for (const seed of LOOKS) for (const p of partsOf(role, seed)) {
     assert.ok(isKitPlan(p.plan, p.host), `${role}: ${p.role}`);
     assert.ok(BOSS_PARTS[role].includes(p.drawn), `${role}: ${p.drawn} is not built ahead`);
@@ -125,7 +124,7 @@ test('a gun on a boss’s left is drawn as on its right, never its mirror image:
   assert.ok(shipOf(saw.plan, paintOf('ironmaw'), { host: saw.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
 });
 
-test('its paint is its own, every look of it: grey, or rust, lifted off the black of space, its furnace an ember', () => {
+test('its paint is its own, every look of it: rust, lifted off the black of space, its furnace an ember', () => {
   const mean = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   for (const role of BOSSES) {
     const looks = LOOKS.map((seed) => paintOf(role, seed));

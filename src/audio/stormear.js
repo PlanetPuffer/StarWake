@@ -8,16 +8,17 @@ const BUZZES = 1, WITHIN = 420;               // a live wall within this of you:
 const YOURS = Object.freeze({ least: 0.3 });  // how loud, at the least, a warning of something meant for you is
 
 /**
- * `heard` is createHearing's. `told(ev)`: a 'storm' event heard; `listen(sim)`, every frame: what is near you of a Storm
+ * `heard` is createHearing's. `told(ev, phase)`: a 'storm' event heard, the fort in that phase; `listen(sim)`, every frame: what is near you of a Storm
  * Fort's.
  */
 export function createStormEar(audio, heard) {
   let next = 0, buzz = 0; // when a ball, and a wall, may next be heard
   const shocks = new WeakMap(); // how many of each dart in you have been
   const warned = (ev) => heard(ev.pos, ev.mate ? undefined : YOURS);
+  const still = (kind, phase) => kind.grow + kind.hold[phase - 1]; // from its gas being laid to the strike
   const HEARD = {
-    gas: (ev) => audio.gasLaid(BOLT.grow + BOLT.hold.at(-1), warned(ev)),
-    arcs: (ev) => audio.gasLaid(ARC.grow + ARC.hold.at(-1), warned(ev)),
+    gas: (ev, phase) => audio.gasLaid(still(BOLT, phase), warned(ev)),
+    arcs: (ev, phase) => audio.gasLaid(still(ARC, phase), warned(ev)),
     bolt: (ev) => audio.boltStrikes(false, heard(ev.to)),
     arc: (ev) => audio.boltStrikes(true, heard(ev.to)),
     glint: (ev) => audio.gunGlints(warned(ev)),
@@ -37,7 +38,7 @@ export function createStormEar(audio, heard) {
     burst: (ev) => audio.bubbleBursts(warned(ev)),
   };
   return {
-    told: (ev) => { HEARD[ev.what]?.(ev); },
+    told: (ev, phase) => { HEARD[ev.what]?.(ev, phase); },
     listen(sim) {
       const fort = sim.boss?.role === 'stormfort' ? sim.boss : null, p = sim.player;
       if (!fort || !p.alive) return;

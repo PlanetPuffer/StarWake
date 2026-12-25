@@ -61,6 +61,7 @@ const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === id || 
 function isAct(ev, own) {
   if (ev.type === 'spawn') return own.some((e) => e.id === ev.ship.parent);
   if (!ACTS.has(ev.type) || ev.owner === 'player') return false;
+  if (ev.type === 'storm' && (ev.what === 'inside' || ev.what === 'coil')) return false; // done to it, not by it
   if (own.some((e) => e.id === ev.id)) return true;
   const at = ev.from ?? ev.pos;
   return ev.owner === 'enemy' && Boolean(at) && own.some((e) => e.flight.position.distanceTo(at) < e.radius + SOURCE_NEAR);

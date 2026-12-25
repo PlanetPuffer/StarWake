@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createStormEar } from '../src/audio/stormear.js';
 import { SOUNDS } from '../src/audio/sounds.js';
+import { ARC, BOLT } from '../src/sim/stormfortfight.js';
 import { LIVE } from '../src/sim/stormwall.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
@@ -80,11 +81,19 @@ test('each thing it does is heard', () => {
   const { sim, hold } = met({ phase: 3 }), { asked, ear } = eared(sim), whats = ['gas', 'arcs', 'bolt', 'arc', 'glint', 'dart', 'speared', 'snap', 'balls', 'wall', 'lit', 'zap', 'rod', 'spin', 'surge', 'swell', 'pulse', 'coil', 'burst'];
   for (const what of whats) {
     const had = asked.length;
-    ear.told({ type: 'storm', what, pos: new Vector3(), to: new Vector3() });
+    ear.told({ type: 'storm', what, pos: new Vector3(), to: new Vector3() }, 3);
     assert.equal(asked.length, had + 1, what);
   }
   const unheard = [...new Set(storms([...hold(30), ...hold(24, new Vector3(0, 0, 110))]).map((e) => e.what))].filter((w) => !whats.includes(w));
   assert.deepEqual(unheard.filter((w) => w !== 'inside'), [], 'something it does has no sound');
+});
+
+test('the hiss of gas being laid lasts till the lightning runs down it, in every phase', () => {
+  for (const phase of [1, 2, 3]) {
+    const { sim } = met({ phase }), { asked, ear } = eared(sim);
+    for (const what of ['gas', 'arcs']) ear.told({ type: 'storm', what, pos: new Vector3() }, phase);
+    assert.deepEqual(asked.map(([, [seconds]]) => seconds), [BOLT, ARC].map((kind) => kind.grow + kind.hold[phase - 1]));
+  }
 });
 
 test('a dart in you is heard at each of its shocks, a ball more often as it nears, a live wall for as long as it stands', () => {
