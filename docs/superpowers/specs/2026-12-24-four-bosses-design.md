@@ -693,3 +693,24 @@ fight; the old fight must work on it.
 - **Stock ships** at sector 8 win in 78 to 145 s by their quickest way (`tests/ironmawends.test.js`). The scripted pilot
   cannot fly the side ships that fire by themselves (Mattock, Shepherd, Ironclad), here or before this change.
 - **Cost:** with its launchers 28,250 triangles near and 18,976 far. The frame was not measured again.
+
+## PR 8: the Maelstrom's fight (`maelstrom-fight`)
+
+- `src/sim/maelstromfight.js`: its breath, its helm, the volleys (`layVolley`, pure and seeded), the arms' solids and clamps
+  moving with them, and a clamp's half. `debris.js` holds the orbs (drawn in, refilled as the arms shut),
+  `render/darkbeams.js` the beams, `render/debris.js` the orbs.
+- Removed with the pull: `zones.js`, `collapse.js`, their view and tests; the swirl, pulse, shot bending and `bentLead` of
+  `wells.js`; the `wellSurge` sound; the show pilot's zone dodge.
+- Who each attack goes for is as §9 has it.
+- *(Ruling)* The arms swing out as the breath opens and take 1 s, the clamps' share growing with them from half to whole.
+- *(Ruling)* A volley is laid at your lead as it stands; a lead too far off the bow is drawn in toward it, its distance
+  kept, so that no beam leaves more than 70° off the bow (where the arms stand).
+- *(Ruling)* The knee is 0.022 (from 0.028): with its bow on you and no pull, a fully upgraded Ricochet beat it in 27.7 s,
+  under the band's 30. No band moved. The hull is unchanged.
+- Measured at sector 8, a minute a phase, by phase 1, 2, 3. Never dodging: hull lost 635, 902, 1,071 (was 0, 8, 233),
+  taken 992, 1,239, 1,458 (was 330, 404, 490). Flying for the door: hull 0 each, taken 114, 130, 180 (was 0 hull, 18, 13,
+  39 taken). That is about three times today's on a pilot who never dodges, most of it the orbs: the spec sets floors
+  only. `tests/maelstromfight.test.js` holds the floors.
+- Times: the ten full loadouts 30 to 60 s at sectors 8 and 12, a stock ship under 150.
+- GPU: 6.2 ms a frame on High with a last-stage volley burning (`gpuframe` scene `maelstrombeams`).
+

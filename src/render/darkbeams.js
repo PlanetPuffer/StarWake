@@ -5,27 +5,29 @@ import * as THREE from 'three';
 
 const FADE = 0.15; // the last of a burn, over which it fades
 
-const VERTEX = `attribute vec2 aShot; varying vec3 vN, vV, vP; varying vec2 vShot;
+const VERTEX = `attribute vec2 aShot; varying vec3 vAt, vFrom, vAlong, vP; varying vec2 vShot; varying float vWidth;
 void main() {
-  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-  vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; vShot = aShot;
+  mat4 m = modelViewMatrix * instanceMatrix;
+  vec4 mv = m * vec4(position, 1.0);
+  vAt = mv.xyz; vFrom = m[3].xyz; vAlong = normalize(m[2].xyz); vWidth = length(m[0].xyz); vShot = aShot;
   vP = vec3(position.xy, position.z * aShot.y);
   gl_Position = projectionMatrix * mv;
 }`;
-const FRAGMENT = `uniform float uTime; varying vec3 vN, vV, vP; varying vec2 vShot;
+// How far off the beam's axis the line of sight passes, as a share of its width: the same however end-on it is seen.
+const FRAGMENT = `uniform float uTime; varying vec3 vAt, vFrom, vAlong, vP; varying vec2 vShot; varying float vWidth;
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 void main() {
-  float ndv = abs(dot(normalize(vN), normalize(vV)));
-  float edge = 1.0 - clamp(ndv, 0.0, 1.0);
-  float core = smoothstep(0.3, 0.75, ndv);
-  vec3 rim = vec3(0.62, 0.36, 1.25) + vec3(0.55, 0.5, 0.6) * pow(edge, 3.0);
+  vec3 across = cross(normalize(vAt), vAlong);
+  float off = clamp(abs(dot(vFrom, across)) / max(length(across) * vWidth, 1e-4), 0.0, 1.0);
+  float core = 1.0 - smoothstep(0.62, 0.86, off);
+  vec3 rim = vec3(0.62, 0.36, 1.25) + vec3(0.55, 0.5, 0.6) * smoothstep(0.86, 1.0, off);
   vec3 color = mix(rim, vec3(0.035, 0.012, 0.075), core);
   // Sparks running out along it, a few round it at any length.
   vec2 cell = vec2(floor(atan(vP.y, vP.x) * 2.2), floor(vP.z / 16.0 - uTime * 14.0));
   float along = fract(vP.z / 16.0 - uTime * 14.0);
   float spark = step(0.86, h(cell)) * smoothstep(0.0, 0.2, along) * smoothstep(0.8, 0.3, along);
   color += vec3(1.3, 1.05, 2.0) * spark * (1.0 - 0.6 * core);
-  float alpha = vShot.x * smoothstep(0.0, 0.18, ndv) * mix(0.9, 0.97, core);
+  float alpha = vShot.x * (1.0 - smoothstep(0.97, 1.0, off)) * mix(0.9, 0.97, core);
   gl_FragColor = vec4(color, alpha);
 }`;
 
