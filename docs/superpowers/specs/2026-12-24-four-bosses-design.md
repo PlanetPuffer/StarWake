@@ -614,10 +614,10 @@ fight; the old fight must work on it.
 ## PR 6: the Ovarch's fight (`ovarch-fight`)
 
 - `src/sim/ovarchfight.js`: its brood, its clutch, its burst ring and its acid. The sweeping stream and the lone lob are gone.
-- *(Ruling)* The numbers flown against its bands: a glob's hit 6 (spec §6 guessed 10), one arrangement every 3.4, 1.8 and
+- *(Ruling)* The numbers flown against its bands: a glob's hit 6 (spec §6 guessed 10), one arrangement every 5, 1.8 and
   1.4 s by phase (guessed 2.2, 1.9, 1.7). The jets are as guessed.
-- A pilot who never dodges loses about 1,000, 1,360 and 1,520 hull a minute by phase; one who reads it takes about 55, 56
-  and 81 damage and loses no hull. §2 asks for at least 30, 45 and 60.
+- At sector 8 a pilot who never dodges loses about 920, 1,450 and 1,620 hull a minute by phase; one who reads it takes
+  about 40, 59 and 85 damage and loses no hull. §2 asks for at least 30, 45 and 60.
 - Its puffs lie on your wing as on you (§9); a squadmate's glob shapes and jets are told in the comms.
 - *(Ruling)* The test pilot who reads it now reckons on every ring, stopped jet and cloud at once, and turns only as far as
   it must to stay out of them.
