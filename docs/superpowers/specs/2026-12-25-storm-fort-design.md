@@ -47,15 +47,17 @@ comes a second after (`bossquarry.js`).
 
 | Hull left | Round | Spears | Bolts | Balls | Wall starts | Surge |
 |---|---|---|---|---|---|---|
-| All to 2/3 | 14 s | 0, 4.6, 9.2 | 2.4, 7, 11.6 | two at 5.6 | none | none |
-| 2/3 to 1/3 | 18 s | 0, 9 | 2.4, 6.8, 11.2, 14, 16 | two at 12.6 | 4.6 | none |
-| Under 1/3 | 22 s | 0, 8.8 | 2.2, 6.6, 11, 13.6, 15.8, each with a second 0.9 s after it | two at 12.2 | 4.4 | 17.8 |
+| All to 2/3 | 14 s | 0, 7 | 2.4, 9.4, 11.6 | two at 4.8 | none | none |
+| 2/3 to 1/3 | 18 s | 0, 7, 12.6 | 2.4, 9.2, 11.2, 16 | two at 14 | 4.6 | none |
+| Under 1/3 | 22 s | 0, 6.8, 12.4 | 2.2, 9, 11, 15.8, each with a second 0.9 s after it | two at 13.8 | 4.4 | 17.8 |
 
-*(Ruling)* A dart takes four seconds to run its course and a ship has one in it at a time, so spears are no closer than that. Out of the
-wires' reach a spear's turn is a bolt: staying far off is no rest.
+*(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
+spears are over five apart. Where no wire can reach you, or with one still in you, a spear's turn is a bolt: staying far off is no rest.
 
 - One dart in a ship at a time. No wall for a ship with a dart in it, nor while a surge is on its way. Nothing else is thrown while
   the ring spins up. Broken guns and coils drop out, and the rest keep the beat.
+- *(Ruling)* Shooting pays at once. With the spear gun nearest you gone, its darts drop out of the round. A coil shot away before its bolt strikes
+  takes the bolt with it. With one coil left there are no second bolts; with none, bolts come from the spire on the keep.
 - *(Ruling)* Its attacks on a ship inside are the arcs and the pulse, in place of the bolts, walls and balls, which are for outside.
 
 # 3. Every way to win
@@ -129,7 +131,8 @@ Dreadnought's on High (6.3 ms against 6.6, whole; 6.5 against 6.9, every wound b
 world (`stormIo`), `src/render/stormlight.js` draws it: one draw, whose buffers are made once. A rock in the way stops a dart and a bolt.
 The balls are missiles, so flares, decoys and any gun work on them; they are marked at the screen's edge, but the MISSILE words and tone
 leave them out. There is no Reduce flashing setting in the game yet: the browser's "reduce motion" stands for it.
-Hull and shield together lost a minute by a ship that never dodges and by one that always does, phase by phase at sector 8: 432, 529, 967
-and 17, 25, 146 (the Maelstrom: 313, 408, 478 and 62, 21, 44; the Prism: 431, 646, 763 and 0, 0, 132). The last phase is too much
-for one that never dodges and is settled with the walls and the surge, which join it.
+Until the walls and the surge join it, their places in the round are empty and the last phase's is 18 s.
+Hull and shield together lost a minute by a ship that never dodges and by one that always does, phase by phase at sector 8: 607, 667, 951
+and 41, 282, 137 (the Maelstrom: 313, 408, 478 and 62, 21, 44; the Prism: 431, 646, 763 and 0, 0, 132). That is too much in the last phase
+for one that never dodges, and uneven for one that does; both are settled with the walls and the surge.
 A frame with two bolts striking, two on their way, two darts in you and four balls: 6.3 ms on High, the Dreadnought's 6.4.

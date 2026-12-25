@@ -158,6 +158,13 @@ export function showsTill(ship, attack, until) {
   if (m) Object.assign(m, { flies: m.on, until });
 }
 
+/** Piece `e` of a boss is seen till `until` to do `attack` at `who` (you, or a wingman), whoever the boss's next of the same is for: yours from the same piece does not end a wingman's warning. */
+export function pointsAt(sim, e, attack, who, until) {
+  const was = e.ai.marks?.[attack], yours = who === sim.player;
+  if (yours && ((!was && sim.wing.length === 0) || (was?.flies && sim.time < was.until))) return;
+  (e.ai.marks ??= {})[attack] = { on: null, held: false, flies: yours ? null : who, until };
+}
+
 /** Whether an attack of `e`'s under way at `time` is for wingman `w`: it is lit, and they can see it is for them. */
 export function warned(e, w, time) {
   const marks = e.ai?.marks;

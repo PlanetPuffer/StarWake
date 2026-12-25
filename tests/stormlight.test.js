@@ -6,6 +6,7 @@ import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { createStormLight } from '../src/render/stormlight.js';
 import { BALL, BOLT, SPEAR } from '../src/sim/stormfortfight.js';
 import { alarming, incomingMissiles } from '../src/ui/hud.js';
+globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 function scene({ calm = false, off = 420 } = {}) {
@@ -42,6 +43,17 @@ test('all it can have in the air at once is one draw, inside buffers made once',
   assert.ok(top > 1500 && top < 0.95 * most, `${top} of ${most}`);
   assert.ok(root.children.filter((c) => c.name === 'stormlight').length === 1 && mesh().geometry === geometry && geometry.attributes.position.array === array);
   assert.ok(array.slice(0, quads() * 12).every(Number.isFinite));
+});
+
+test('it leaves nothing on the graphics card', () => {
+  const { sim, boss, root, view, step } = scene({ off: 300 }), gone = new Set(), all = new Set();
+  boss.ai.spears.push({ part: boss.parts.find((p) => p.role === 'speargun'), who: sim.player, mode: 'in', t: 0, on: 1, beat: SPEAR.beat, pos: sim.player.flight.position.clone(), vel: new Vector3() });
+  step(2);
+  root.traverse((o) => { if (o.isMesh) { all.add(o.geometry); o.geometry.addEventListener('dispose', () => gone.add(o.geometry)); } });
+  assert.ok(all.size >= 2, 'its light, and the dart in you');
+  view.dispose();
+  assert.equal(gone.size, all.size);
+  assert.equal(root.children.length, 0);
 });
 
 test('a bolt flashes once, brightest as it strikes and then only fading; with less motion it comes up softly, and dimmer', () => {

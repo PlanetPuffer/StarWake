@@ -8109,12 +8109,12 @@ export function createSim({
       for (const w of sim.wing) if (mayStrike(w)) fn(w);
     },
     radius: (ship) => shotRadius(ship) * HIT_SCALE,
-    damage: (ship, amount, at, from) => hurt(ship, amount * damageScale(sim.boss), at, from, null, null, sim.boss.id),
+    damage: (ship, amount, at, from, by) => hurt(ship, amount * damageScale(by), at, from, null, null, by.id),
     stopped: (from, to, out) => Boolean(hitsTerrain(from, to, out)),
     emit: (what, pos, who = null, to = null) => emit({ type: 'storm', what, pos, to, ...(who !== player && meantFor(who)) }),
-    throwBall: (pos, way, who) => sim.ordnance.spawn({
-      kind: 'missile', ball: true, size: BALL.size, pos, vel: way.multiplyScalar(BALL.speed), damage: BALL.damage * damageScale(sim.boss), life: BALL.life,
-      turnRate: BALL.turn, speed: BALL.speed, target: who, targetId: who.id, owner: 'enemy', source: sim.boss.id, side: firesFor(sim.boss),
+    throwBall: (by, pos, way, who) => sim.ordnance.spawn({
+      kind: 'missile', ball: true, size: BALL.size, pos, vel: way.multiplyScalar(BALL.speed), damage: BALL.damage * damageScale(by), life: BALL.life,
+      turnRate: BALL.turn, speed: BALL.speed, target: who, targetId: who.id, owner: 'enemy', source: by.id, side: firesFor(by),
     }),
   };
 

@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
-import { BALL, BOLT, ROUNDS, SPEAR, TURN, headOf } from '../src/sim/stormfortfight.js';
+import { BALL, BOLT, ROUNDS, SPEAR, TURN, headOf, stepStorm } from '../src/sim/stormfortfight.js';
 import { bossStats, isGuarded } from '../src/sim/stages.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 import { ENCOUNTER_IDS } from '../src/sim/encounters.js';
 import { encounterName } from '../src/sim/encounterfacts.js';
 import { BOSS_NAMES } from '../src/ui/messages.js';
-import { GAP, markFor } from '../src/sim/bossquarry.js';
+import { GAP, markFor, warned } from '../src/sim/bossquarry.js';
 import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed, openSpace, run } from './simkit.js';
 
@@ -132,12 +132,15 @@ test('a dart in you lets go at once if you pull past its reach, or shoot its gun
 });
 
 test('a dart leads whoever flies on, and from far enough off misses whoever turns away as it leaves', () => {
-  for (const [name, fly, hits] of [['flies on', () => straight, true], ['boosts off', () => (sim) => controls(sim, { aimDir: new Vector3(0, 1, 0), throttle: 1, boost: true }), false]]) {
+  const full = (sim) => controls(sim, { throttle: 1 });
+  for (const [name, fly, hits] of [['flies on', () => straight, true], ['flies on at full throttle', () => full, true], ['boosts off', () => (sim) => controls(sim, { aimDir: new Vector3(0, 1, 0), throttle: 1, boost: true }), false]]) {
     const { sim, boss } = throwing('spear', { off: 520 });
     sim.player.flight.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
-    until(sim, 'glint', straight);
+    if (fly() === full) { boss.ai.wait = 1.5; run(sim, 1.4, () => full(sim)); } // up to speed
+    const before = fly() === full ? full : straight;
+    until(sim, 'glint', before);
     lull(boss);
-    run(sim, SPEAR.tell - 0.2, () => straight(sim));
+    run(sim, SPEAR.tell - 0.2, () => before(sim));
     const events = run(sim, 2, () => fly()(sim));
     assert.equal(did(events, 'speared').length, hits ? 1 : 0, name);
   }
@@ -176,6 +179,68 @@ test('a bolt leaves the nearest great coil that stands; in the last phase a seco
   until(sim, 'gas', fly);
   assert.equal(boss.ai.bolts[0].part, null);
   assert.ok(headOf(boss, null, new Vector3()).y - boss.flight.position.y > 130, 'from the top of its keep');
+});
+
+test('with one great coil left the last phase has no second bolt', () => {
+  const { sim, boss } = throwing('bolt', { phase: 3, off: 600 });
+  for (const p of kindOf(boss, 'stormcoil').slice(1)) p.alive = false;
+  until(sim, 'gas', still(sim.player.flight.position.clone()));
+  assert.deepEqual(boss.ai.bolts.map((b) => b.part), [kindOf(boss, 'stormcoil')[0]]);
+});
+
+test('its coil shot away before a bolt strikes, it does not', () => {
+  for (const after of [0.1, BOLT.grow + 0.2]) {
+    const { sim, boss } = throwing('bolt', { off: 600 }), here = sim.player.flight.position.clone(), had = layers(sim.player);
+    until(sim, 'gas', still(here));
+    lull(boss);
+    run(sim, after, () => still(here)(sim));
+    boss.ai.bolts[0].part.alive = false;
+    const events = run(sim, 2.5, () => still(here)(sim));
+    assert.deepEqual([did(events, 'bolt').length, layers(sim.player)], [0, had]);
+  }
+});
+
+test('the spear gun near you shot away, its darts are gone from the round, and no bolt takes their place', () => {
+  const { sim, boss } = throwing('spear'), here = sim.player.flight.position.clone();
+  for (const p of kindOf(boss, 'speargun')) p.alive = false;
+  const events = run(sim, 2, () => still(here)(sim));
+  assert.deepEqual(['glint', 'gas'].map((what) => did(events, what).length), [0, 0]);
+  assert.equal(boss.ai.next, 1);
+});
+
+test('the fort can fall to what one of its own hits sets off: the rest of what was in the air goes with it', () => {
+  const { sim, boss } = throwing('bolt', { off: 300 }), me = sim.player;
+  boss.ai.bolts = [0, 1].map((i) => ({ part: boss.parts.filter((p) => p.role === 'stormcoil')[i], who: me, t: -DT / 2, from: new Vector3(), mark: me.flight.position.clone(), to: null, serial: i + 1 }));
+  let hits = 0;
+  stepStorm(boss, DT, {
+    each: (fn) => fn(me), radius: () => 5, stopped: () => false, emit() {}, throwBall: assert.fail,
+    damage() { hits++; boss.alive = false; sim.boss = null; },
+  });
+  assert.equal(hits, 1);
+});
+
+test('what is for a wingman warns them from the glint or the gas till it lands, though yours comes meanwhile', () => {
+  for (const what of ['spear', 'bolt']) {
+    const sim = bossSim({ boss: 'stormfort', number: 8, wing: 1, mates: 1, seed: 2 }), { boss, player } = sim, [mate] = sim.wing;
+    sim.obstacleGrid.clear();
+    landed(boss);
+    const stand = () => { for (const [s, x] of [[player, -60], [mate, 60]]) { s.flight.position.copy(boss.flight.position).add(new Vector3(x, 20, 330)); s.flight.velocity.set(0, 0, 0); s.dmg.hull = s.dmg.hullMax; } };
+    stand();
+    markFor(boss, sim, what, { seen: true, may: () => true });
+    boss.ai.marks[what].wing = true;
+    Object.assign(boss.ai, { next: ROUNDS[0].at.findIndex((a) => a[1] === what), wait: 0 });
+    let on = false, done = false;
+    for (let i = 0; i < 4 / DT && !done; i++) {
+      stand();
+      sim.step(DT, controls(sim, { throttle: -1 }));
+      for (const e of sim.drainEvents()) if (e.type === 'storm') {
+        if (e.mate === mate.id && (e.what === 'glint' || e.what === 'gas')) on = true;
+        if ((e.what === 'speared' && e.mate === mate.id) || e.what === 'bolt') done = true;
+      }
+      if (on && !done) assert.ok(sim.enemies.some((x) => warned(x, mate, sim.time)), `${what} at ${(i * DT).toFixed(2)} s`);
+    }
+    assert.ok(on && done, what);
+  }
 });
 
 test('a rock in the way stops a bolt and a dart', () => {
@@ -238,7 +303,7 @@ test('with no wing its round keeps its beat: what is due, when it is due, in eve
   }
 });
 
-test('one meant for a wingman follows and strikes them, not you, and yours of the same comes right after', () => {
+test('one meant for a wingman follows and strikes them, not you, and yours of the same is due a second later', () => {
   for (const what of ['spear', 'bolt', 'balls']) {
     const sim = bossSim({ boss: 'stormfort', number: 8, wing: 1, mates: 1, seed: 2 }), { boss, player } = sim, [mate] = sim.wing;
     const by = (x) => boss.flight.position.clone().add(new Vector3(x, 20, 330)), yours = by(-60), theirs = by(60);

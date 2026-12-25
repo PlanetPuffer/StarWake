@@ -22,6 +22,7 @@ const BALL_LOOK = 7;   // half as wide as a ball of lightning is drawn
 const EASE = 0.14;     // with flashes reduced a bolt takes this long to come up
 const HAZE = [0.62, 0.76, 1], GAS = [0.55, 0.68, 0.9];
 const THIN = 0.12;     // gas and glows are this faint right before the eye
+const FLIES = 0.6, STUCK = 0.3; // a dart in the air, and in a ship, which is far smaller than it, as much of the size it has in its gun
 const RIBBON = 0, GLOW = 1, PUFF = 2, JET = 3;
 
 const vertexShader = /* glsl */`
@@ -146,7 +147,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
   let mesh = null, quads = 0; // made as the first Storm Fort comes
   const at = { pos: null, along: null, shape: null, size: null };
   const way = new Float32Array((WAY + 1) * 3), wire = new Float32Array((WIRE + 1) * 3);
-  const struck = Array.from({ length: BOLTS }, () => ({ serial: 0, points: new Float32Array(POINTS * 3) }));
+  const struck = Array.from({ length: BOLTS }, () => ({ bolt: null, points: new Float32Array(POINTS * 3) }));
   let nextStruck = 0;
   const darts = [];
   let model = null;
@@ -198,8 +199,8 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     quads++;
   }
 
-  /** Dart `n` at `p`, its point along `to`. */
-  function showDart(n, palette, p, to) {
+  /** Dart `n` at `p`, its point along `to`, `size` times as big as in its gun. */
+  function showDart(n, palette, p, to, size) {
     if (!model) {
       const k = createKit({ fine: true });
       dart(k);
@@ -208,11 +209,11 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     if (!darts[n]) {
       darts[n] = assembleKitShip(model, { palette, radius: 1, flame: 1 });
       darts[n].object.name = 'stormdart';
-      darts[n].object.scale.setScalar(UNIT);
       scene.add(darts[n].object);
     }
     const { object } = darts[n];
     object.visible = true;
+    object.scale.setScalar(UNIT * size);
     object.position.copy(p);
     object.quaternion.setFromRotationMatrix(_m.lookAt(_a.set(0, 0, 0), to, _up));
   }
@@ -231,7 +232,8 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     _d.copy(_p).sub(from);
     const long = _d.length();
     if (long < 1) return;
-    if (s.mode === 'fly') showDart(n, boss.palette, _p, _d);
+    if (s.mode === 'fly') showDart(n, boss.palette, _p, _d, FLIES);
+    else if (s.mode === 'in') showDart(n, boss.palette, _a.copy(_p).addScaledVector(_d, -3 / long), _d, STUCK); // its point in the hull
     across(_d, n + 1, 0, _x);
     for (let i = 0; i <= WIRE; i++) {
       const u = i / WIRE, off = (Math.sin(u * Math.PI) + 0.4 * Math.sin(u * 7 - time * 9)) * slack * long * Math.min(1, u * 5, (1 - u) * 5);
@@ -273,11 +275,11 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       }
       return;
     }
-    let shape = struck.find((s) => s.serial === b.serial);
+    let shape = struck.find((s) => s.bolt === b);
     if (!shape) {
       shape = struck[nextStruck];
       nextStruck = (nextStruck + 1) % BOLTS;
-      shape.serial = b.serial;
+      shape.bolt = b;
       streamWay(b.from, b.to, seed, -BOLT.hold, WAY, way);
       strikeShape(way, seed, shape.points);
     }
@@ -334,6 +336,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     },
     dispose() {
       for (const d of darts) { d?.object.removeFromParent(); d?.hull.material.dispose(); }
+      model?.geometry.dispose();
       if (!mesh) return;
       scene.remove(mesh);
       mesh.geometry.dispose();
