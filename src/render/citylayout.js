@@ -3,7 +3,7 @@
 // what the sim has built (its buildings' spheres, domes, targets, rail) and read only, on the stream
 // `createRng(seed).fork('city life')`, so the same city always looks the same. citylife.js draws it.
 import { createRng } from '../core/rng.js';
-import { CITY_BLOCK, hoodAt, planCity } from '../gen/city.js';
+import { CITY_BLOCK, HEART, OUTSKIRTS, hoodAt, planCity } from '../gen/city.js';
 import { shelterSpheres } from '../gen/convoys.js';
 import { NECK } from '../gen/formations.js';
 
@@ -148,7 +148,7 @@ function busyness(plan) {
   return (x, z) => {
     const i = Math.floor(x / CITY_BLOCK), j = Math.floor(z / CITY_BLOCK), key = i * 4096 + j;
     if (!hoods.has(key)) hoods.set(key, hoodAt(plan, i, j, { chance: () => false }));
-    const hood = hoods.get(key), built = hood === 'spaceport' ? 1 : 1 - smooth(1300, 2100, Math.max(Math.abs(x), Math.abs(z)));
+    const hood = hoods.get(key), built = hood === 'spaceport' ? 1 : 1 - smooth(HEART, OUTSKIRTS, Math.max(Math.abs(x), Math.abs(z)));
     return { hood, weight: WEIGHT[hood] * (0.03 + 0.97 * built) };
   };
 }
@@ -249,7 +249,10 @@ function planLights(sim, plan, keeps, r) {
     if (p.kind === 'smokestack') add('strobe', p.x, top + 1.5, p.z);
     else if (p.shape === 'spire') add('strobe', p.x, top + 1, p.z);
     else if (p.kind === 'control tower' || (p.height > TALL && p.kind !== 'pier' && (p.shape === 'tower' || p.shape === 'stepped'))) add('air', p.x, top + 1.6, p.z);
-    else if (p.kind === 'tank') add('work', p.x, top + 1, p.z);
+    else if (p.shape === 'wedge' && p.height > TALL) { // at the high end of its roof
+      const u = p.size - p.depth / 2;
+      add('air', p.x + Math.cos(p.yaw) * u, top + 1.6, p.z + Math.sin(p.yaw) * u);
+    } else if (p.kind === 'tank') add('work', p.x, top + 1, p.z);
     else if (p.kind === 'hangar') {
       for (const u of [-0.6, 0, 0.6]) add('work', p.x + Math.cos(p.yaw) * p.size * u, p.y + NECK * (p.depth / 2) + 1, p.z + Math.sin(p.yaw) * p.size * u);
     } else if (p.kind === 'landing pad') {

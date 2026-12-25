@@ -12,10 +12,12 @@ export const CITY_BLOCK = 160; // a block's side, avenue to avenue…
 export const AVENUE = 40;      // …and an avenue's width, centred on the block's edge
 const LOT = CITY_BLOCK / 2 - AVENUE / 2; // a lot reaches this far from its block's centre each way
 export const CHUNK_BLOCKS = 2; // a prop chunk (props.js PROP_CHUNK) is this many blocks a side
-const HEART = 1300;     // blocks this far out (on the larger axis) are built up in full…
-const OUTSKIRTS = 2100; // …thinning to none by here, industrial ones at half that rate, the spaceport's never
-const TALLEST = 1800;   // towers are tallest at downtown's centre, lowest this far from it
+export const HEART = 900;      // blocks this far out (on the larger axis) are built up in full…
+export const OUTSKIRTS = 2000; // …thinning to none by here, industrial ones at half that rate, the spaceport's never
+const TALLEST = 1300;   // towers are tallest at downtown's centre, lowest this far from it
 const LIFT = 1.25;      // downtown's towers stand this much taller than the plain lift…
+const CORE = [200, 750]; // …and more still in the middle of downtown, full inside the first and gone by the second,
+const CORE_LIFT = 0.5;   // where the blocks are all towers
 export const TALL_CAP = 340; // …and none over this
 const RELIEF = 25;      // a building is not raised where the ground under it varies more than this…
 const SINK = 1;         // …and its base sits this far under the lowest ground under it
@@ -36,8 +38,8 @@ const PIPES = 0.3;  // the share of tank farms with a pipe run (thin chains are 
 
 /** Each neighbourhood's uses of a block: [name, odds]. A spaceport's block nearest its centre holds the control tower. */
 export const USES = Object.freeze({
-  downtown: [['glass towers', 0.34], ['needle spire', 0.14], ['twin towers', 0.14], ['stepped tower', 0.14], ['civic', 0.12], ['plaza', 0.12]],
-  residential: [['mid-rise', 0.5], ['towers', 0.16], ['stepped tower', 0.08], ['civic', 0.12], ['plaza', 0.14]],
+  downtown: [['glass towers', 0.22], ['needle spire', 0.1], ['twin towers', 0.1], ['stepped tower', 0.1], ['blade', 0.1], ['gate', 0.08], ['stilts', 0.08], ['civic', 0.1], ['plaza', 0.12]],
+  residential: [['mid-rise', 0.42], ['towers', 0.14], ['stepped tower', 0.06], ['blade', 0.08], ['gate', 0.05], ['civic', 0.11], ['plaza', 0.14]],
   industrial: [['sheds', 0.32], ['tank farm', 0.26], ['stacks', 0.22], ['yard', 0.2]],
   spaceport: [['pad', 0.55], ['hangars', 0.3], ['fuel tanks', 0.15]],
 });
@@ -182,6 +184,40 @@ function twins(r, c, tall) {
   };
 }
 
+const RAKE = 0.6; // a blade's roof rises this much at most for each unit along it
+
+/** A slab under a raked roof, its width along x or z. */
+function blade(r, c, tall) {
+  const size = r.range(34, 52), depth = r.range(30, 38), yaw = (r.int(0, 3) * Math.PI) / 2;
+  // Raked gently enough that its spheres lie close under the roof.
+  const rise = Math.min(tall * r.range(0.18, 0.3), RAKE * (2 * size - depth));
+  return building('blade', 'wedge', c.x, c.z, size, tall, { depth, yaw, low: tall - rise });
+}
+
+/** Two legs and the deck they carry high over the lot: the way under it is flown through. */
+function gate(r, c, tall) {
+  const yaw = r.chance(0.5) ? 0 : Math.PI / 2, depth = r.range(24, 28), off = 38, size = 16, deck = r.range(26, 30);
+  const legs = [-1, 1].map((side) => slabBlock(c.x + side * off * Math.cos(yaw), c.z + side * off * Math.sin(yaw), size, depth, tall, yaw, 'gate leg'));
+  return {
+    stand: legs,
+    over: (placed) => [{ ...building('gate deck', 'beam', c.x, c.z, off + size + 2, deck, { depth: deck, yaw, carried: true }), y: Math.min(...placed.map((p) => p.y + p.height)) - deck / 3 }],
+  };
+}
+
+/** A tower standing on a deck, the deck on four legs over its block. */
+function stilts(r, c, tall) {
+  const yaw = r.chance(0.5) ? 0 : Math.PI / 2, up = r.range(36, 56), size = 46, depth = 40, r0 = r.range(15, 19);
+  const at = (u, v) => [c.x + u * Math.cos(yaw) - v * Math.sin(yaw), c.z + u * Math.sin(yaw) + v * Math.cos(yaw)];
+  const legs = [[-32, -11], [32, -11], [32, 11], [-32, 11]].map(([u, v]) => tower(...at(u, v), [[6, up + 4]], 'stilt'));
+  return {
+    stand: legs,
+    over: (placed) => {
+      const foot = Math.min(...placed.map((p) => p.y)) + up;
+      return [{ ...building('stilt deck', 'beam', c.x, c.z, size, depth, { depth, yaw, carried: true }), y: foot }, { ...tower(c.x, c.z, tiers(r, r0, tall), 'stilt tower'), y: foot + depth, carried: true }];
+    },
+  };
+}
+
 /** A tank farm's 2–5 tanks in the lot's quarters and middle, a pipe run between two of them. */
 function tankFarm(r, c, want) {
   const slots = [...QUADS, [0, 0]];
@@ -246,10 +282,11 @@ function controlTower(r, c) {
  */
 function propose(r, plan, bx, bz, hood) {
   const c = blockCentre(bx, bz);
-  const lift = 0.35 + 0.65 * (1 - smooth(0, TALLEST, flat(c, plan.downtown)));
+  const out = flat(c, plan.downtown), lift = 0.25 + 0.75 * (1 - smooth(0, TALLEST, out)), core = 1 - smooth(...CORE, out);
   const one = (p) => ({ stand: [p] }), each = (list) => list.map(one);
-  const use = plan.spaceport.control === `${bx} ${bz}` && hood === 'spaceport' ? 'control tower' : pick(r, USES[hood]);
-  const high = (lo, hi) => Math.min(TALL_CAP, r.range(lo, hi) * lift * LIFT);
+  let use = plan.spaceport.control === `${bx} ${bz}` && hood === 'spaceport' ? 'control tower' : pick(r, USES[hood]);
+  if (hood === 'downtown' && core > 0.5 && (use === 'plaza' || use === 'civic')) use = 'glass towers';
+  const high = (lo, hi) => Math.min(TALL_CAP, r.range(lo, hi) * lift * LIFT * (1 + CORE_LIFT * core));
   const spot = (radius) => { const slack = LOT - radius; return [c.x + r.range(-slack, slack), c.z + r.range(-slack, slack)]; };
   switch (use) {
     case 'glass towers': {
@@ -266,6 +303,9 @@ function propose(r, plan, bx, bz, hood) {
       return [one(building('needle spire', 'spire', x, z, r0, under + length, { tiers: base, needle: { length, radius: top * 0.6, tip: 2 } }))];
     }
     case 'twin towers': return [twins(r, c, high(100, 220))];
+    case 'blade': return [one(blade(r, c, hood === 'downtown' ? high(110, 200) : r.range(60, 120)))];
+    case 'gate': return [gate(r, c, hood === 'downtown' ? high(90, 180) : r.range(65, 100))];
+    case 'stilts': return [stilts(r, c, high(60, 130))];
     case 'stepped tower': {
       const size = r.range(36, 54), depth = r.range(54, 70);
       const tall = hood === 'downtown' ? high(120, 210) : r.range(70, 125);
@@ -326,6 +366,39 @@ function density(hood, bx, bz) {
   if (hood === 'spaceport') return 1;
   const c = blockCentre(bx, bz), far = hood === 'industrial' ? 2 * OUTSKIRTS - HEART : OUTSKIRTS;
   return 1 - smooth(HEART, far, Math.max(Math.abs(c.x), Math.abs(c.z)));
+}
+
+// ---- The low buildings between ----
+
+// Where one may stand, from the block's middle: its corners and the middles of its sides, `turn` along which it lies.
+const SPOTS = [[-34, -42, 0], [34, -42, 0], [42, 34, 1], [-34, 42, 0], [42, -6, 1], [-42, 6, 1], [0, 42, 0], [-42, -28, 1], [0, -42, 0], [0, 0, 0]];
+const LOW_MOST = { downtown: 4, residential: 5, industrial: 5, spaceport: 0 };
+const APART = 5; // the way left between a low building and what stands by it
+
+/** How far a building's footprint reaches to each side of it: [x, z]. */
+function extent(p) {
+  if (p.depth === undefined) return [reachOf(p), reachOf(p)];
+  const c = Math.abs(Math.cos(p.yaw)), s = Math.abs(Math.sin(p.yaw)), half = p.depth / 2;
+  return [c * p.size + s * half, s * p.size + c * half];
+}
+
+/** The low buildings round what `stand`s on block (bx, bz), where there is room: flat halls, in a works tanks too.
+ * A block with nothing on it stays open. Each is as tall as half its depth, so a sphere a row holds it. */
+function lowRound(r, bx, bz, hood, stand) {
+  if (!stand.length || !LOW_MOST[hood]) return [];
+  const c = blockCentre(bx, bz), taken = [...stand], out = [];
+  for (const [u, v, turn] of SPOTS) {
+    if (out.length >= LOW_MOST[hood] || !r.chance(0.85)) continue;
+    const depth = r.range(22, 33), size = r.range(18, 25), x = c.x + u, z = c.z + v;
+    const low = hood === 'industrial' && r.chance(0.5) ? tank(r, x, z, depth / 2, 1.1)
+      : slabBlock(x, z, size, depth, depth / 2, turn ? Math.PI / 2 : 0, 'low block');
+    const [ex, ez] = extent(low);
+    if (Math.abs(u) + ex > LOT || Math.abs(v) + ez > LOT) continue;
+    if (taken.some((o) => { const [ox, oz] = extent(o); return Math.abs(o.x - x) < ex + ox + APART && Math.abs(o.z - z) < ez + oz + APART; })) continue;
+    taken.push(low);
+    out.push(low);
+  }
+  return out;
 }
 
 /** The lowest and highest ground under a building's feet: their centres and two rings round each. */
@@ -571,16 +644,23 @@ export function createCity(terrain, seed, clearings, rails = planRails(terrain, 
   /** Block (bx, bz)'s buildings, each standing with its spheres. */
   function block(bx, bz) {
     const r = createRng(seed).fork(`block ${bx} ${bz}`), hood = hoodAt(plan, bx, bz, r), share = density(hood, bx, bz), out = [];
+    const build = (p) => {
+      const built = { ...p, big: true, hood };
+      built.spheres = spheresOf(built);
+      out.push(built);
+    };
+    const stood = []; // what stands of what was proposed here: a low building keeps clear of it
     for (const { stand, over } of propose(r, plan, bx, bz, hood)) {
       if (!r.chance(share)) continue;
       const placed = stand.map(place);
       if (placed.some((p) => !p)) continue;
-      for (const p of [...placed, ...(over?.(placed) ?? [])]) {
-        const built = { ...p, big: true, hood };
-        built.spheres = spheresOf(built);
-        out.push(built);
-      }
+      const carried = over?.(placed) ?? [];
+      if (carried.some(cleared)) continue; // a deck reaches further than its legs
+      stood.push(...stand);
+      for (const p of [...placed, ...carried]) build(p);
     }
+    // A gate's deck and a stilts' deck are over the ground between their legs: nothing is built under either.
+    if (!out.some((p) => p.shape === 'beam')) for (const p of lowRound(r, bx, bz, hood, stood)) { const placed = place(p); if (placed) build(placed); }
     return out;
   }
 
