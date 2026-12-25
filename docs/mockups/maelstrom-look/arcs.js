@@ -2,7 +2,7 @@
 // bearing without passing through the hull, a ring or an arm (in any of the arms' places), and what each can shoot at.
 import * as THREE from 'three';
 import { createKit } from '../../../src/gen/shipkit/kit.js';
-import { TURRETS, GUN, PITCH, basis, barbette } from './guns.js';
+import { TURRETS, TURRET_SIZE, GUN, PITCH, basis, barbette } from './guns.js';
 import * as M from './design.js';
 
 const DEG = Math.PI / 180;
@@ -25,7 +25,7 @@ function at(t, az, el, side, up, along) {
   const [R, U, F] = basis(t), c = Math.cos(az), s = Math.sin(az);
   const fwd = [s * Math.cos(el), Math.sin(el), -c * Math.cos(el)], right = [c, 0, s], over = [-s * Math.sin(el), Math.cos(el), c * Math.sin(el)];
   const local = [0, 1, 2].map((i) => [-s * GUN.z, GUN.y, c * GUN.z][i] + right[i] * side + over[i] * up + fwd[i] * along);
-  return new THREE.Vector3(...[0, 1, 2].map((i) => t.p[i] + R[i] * local[0] + U[i] * local[1] + F[i] * local[2]));
+  return new THREE.Vector3(...[0, 1, 2].map((i) => t.p[i] + (R[i] * local[0] + U[i] * local[1] + F[i] * local[2]) * TURRET_SIZE));
 }
 const hit = new THREE.Vector3();
 const blocked = (near, from, to) => {
@@ -36,7 +36,7 @@ const blocked = (near, from, to) => {
 export function arcs(open = M.OPEN, loose = M.LOOSE) {
   const solid = [...tris(M.hull, new THREE.Matrix4()), ...M.ARMS.flatMap((a) => [[0, 0], [open / 2, 0], [open, 0], [loose, 0.34]].flatMap(([o, z]) => tris(M.arm, armAt(a, o, z))))];
   return TURRETS.map((t) => {
-    const hub = at(t, 0, 0, 0, 0, 0), near = solid.filter((tri) => tri.some((v) => v.distanceTo(hub) < GUN.long + 1.6));
+    const hub = at(t, 0, 0, 0, 0, 0), near = solid.filter((tri) => tri.some((v) => v.distanceTo(hub) < (GUN.long + 1.6) * TURRET_SIZE));
     const floor = [];
     for (let deg = 0; deg < 360; deg += STEP) {
       let low = PITCH[1];

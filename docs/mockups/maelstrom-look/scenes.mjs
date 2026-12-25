@@ -54,6 +54,17 @@ export function seen(you, n, door, eye) {
   const by = (d) => { const t = Math.max(0, to.reduce((s, v, i) => s + v * d[i], 0)); return Math.hypot(...to.map((v, i) => v - d[i] * t)); };
   for (let seed = 3; ; seed++) { const ways = volley(you, n, door + (seed - 3) * 17, seed); if (ways.every((d) => by(d) > (n > 6 ? 62 : 90)) || seed > 4000) return ways; }
 }
+/** Fifteen beams from your seat, over a dark sky and over a bright one: the ship and the gaps must still read. */
+const fifteen = async (p, save) => {
+  await empty(p, 0.55);
+  await p.evaluate(() => { bosslooks.put('maelstrom', { time: 1 }); bosslooks.you([0, 900, 900], [0, 900, 1900], 3); });
+  for (const [name, bright] of [['m-fifteen', false], ['m-fifteen-bright', true]]) {
+    await p.evaluate(({ state, bright }) => { bosslooks.sky(bright); bosslooks.put('maelstrom', state); }, { state: { ...open, beams: seen(LEAD, 15, 40, SEAT) }, bright });
+    save(name, await p.evaluate((v) => bosslooks.snap(v), { eye: SEAT, look: [0, 0, -40], fov: 20, w: 900, h: 1000 }));
+  }
+  await p.evaluate(() => bosslooks.sky(false));
+};
+
 const belly = { doors: 0, swell: 1, time: 1.4 };
 
 const SHOTS = {
@@ -204,6 +215,7 @@ const guard = async (p, save, out) => {
     const ways = t >= F.lines && t < F.again ? first : t >= F.again && t < F.close ? second : [];
     const state = {
       open: [o, o, o], time: t, turrets: guns, beams: ways, thin: t < F.beams || (t >= F.again && t < F.more),
+      swell: ease((t - (t < F.again ? F.beams : F.more)) / 0.18) * ease(((t < F.again ? F.again : F.close) - t) / 0.28),
       balls: Array.from({ length: ORBS }, (_, i) => orbAt(i, t)),
       wakes: [1, 2, 3, 4, 5].map((n) => Array.from({ length: ORBS }, (_, i) => orbAt(i, t - n * 0.07))),
       shots: salvos.map((s) => shell(s.m, s.to, t - s.t)).filter(Boolean),
@@ -222,7 +234,7 @@ function mael(t) {
   const one = t >= 1.8 && t < 4.0, two = t >= 4.0 && t < 5.9;
   return {
     open: [o, broke ? o + ease((t - 6.6) / 0.9) * LOOSE : o, o], dead: [false, broke, false], time: t,
-    thin: (one && t < 3.2) || (two && t < 5.1), beams: one ? seen(PAST, 3, 40, [320, 140, -470]) : two ? seen(PAST, 6, 220, [320, 140, -470]) : [],
+    swell: ease((t - (one ? 3.2 : 5.1)) / 0.18), thin: (one && t < 3.2) || (two && t < 5.1), beams: one ? seen(PAST, 3, 40, [320, 140, -470]) : two ? seen(PAST, 6, 220, [320, 140, -470]) : [],
   };
 }
 /** The Ovarch's seven: the bays breathing; the doors part and a shoal goes; the belly swells green and bursts. */
@@ -257,4 +269,4 @@ function encode(dir, fps, file) {
   if (made.status) throw new Error(made.stderr.toString());
 }
 
-export const SCENES = { ...Object.fromEntries(Object.keys(SHOTS).map((n) => [n, view(n)])), sizes, kin, outlines, film, 't-level': closeup(0), 't-raised': closeup(45 * DEG), 't-up': closeup(88 * DEG), 't-broadside': broadside, guard };
+export const SCENES = { ...Object.fromEntries(Object.keys(SHOTS).map((n) => [n, view(n)])), sizes, kin, outlines, film, 't-level': closeup(0), 't-raised': closeup(45 * DEG), 't-up': closeup(88 * DEG), 't-broadside': broadside, guard, 'm-fifteen': fifteen };

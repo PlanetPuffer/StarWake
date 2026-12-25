@@ -37,6 +37,8 @@ stack(f'{out}/maelstrom-look/maelstrom.jpg', [
     labelled('Three beams, from your seat', picture('m-three')),
     labelled('Six, when it is hurt', picture('m-six')),
     labelled('Thirteen, near the end', picture('m-thirteen')),
+    labelled('Fifteen, over a dark sky', picture('m-fifteen')),
+    labelled('Fifteen, over a bright sky', picture('m-fifteen-bright')),
     labelled('Three beams, from off its bow', picture('m-open')),
     labelled('Arms close: all nine orbs come back out', picture('m-back')),
     labelled('From the side', picture('m-side', (0, 90, 1200, 710))),

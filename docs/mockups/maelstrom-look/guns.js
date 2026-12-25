@@ -5,7 +5,9 @@ import { loft, panel, TAU } from './parts.js';
 
 const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
 const pair = (name, [x, y, z], [nx, ny, nz]) => [1, -1].map((s) => ({ name: `${name} ${s > 0 ? 'starboard' : 'port'}`, p: [s * x, y, z], n: unit([s * nx, ny, nz]) }));
-export const TURRETS = [...pair('shoulder', [2.95, 2.1, 3.0], [0.69, 0.72, 0]), ...pair('flank', [3.8, 0, 9.2], [1, 0, 0]), ...pair('belly', [2.2, -2.8, 4.8], [0.4, -0.89, -0.22])];
+export const TURRETS = [...pair('shoulder', [2.95, 2.1, 3.0], [0.69, 0.72, 0]), ...pair('flank', [3.35, 0, 9.2], [1, 0, 0]), ...pair('belly', [2.16, -2.72, 4.8], [0.4, -0.89, -0.22])];
+/** How large they stand on the Maelstrom, against the pieces as drawn below (GUN and the pieces are in the pieces' own units). */
+export const TURRET_SIZE = 0.65;
 /** The barrels' hinge over the ring, how far the muzzles are ahead of it and each barrel's distance from the middle. */
 export const GUN = { y: 0.95, z: 0.05, long: 3.35, x: 0.43 };
 /** How low and high the barrels go, in radians. */

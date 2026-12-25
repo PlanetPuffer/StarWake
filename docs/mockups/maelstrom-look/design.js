@@ -2,7 +2,7 @@
 // piece; an arm is drawn once, lying at the top (its outside up, +y out from the ship's axis), and stood three times,
 // hinged at its root. Drawn with the ship kit; a unit is 10 of the world's, forward -z.
 import { engine, hash, loft, louvres, panel, plating, quads, TAU, windows } from './parts.js';
-import { barbette, basis, TURRETS } from './guns.js';
+import { barbette, basis, TURRETS, TURRET_SIZE } from './guns.js';
 
 export const BALL = { z: -6.6, r: 2.75 };
 export const HINGE = { out: 3.0, z: -0.9 };
@@ -54,7 +54,18 @@ export function hull(k) {
     panel(k, S, 2, [1.1, 3.9], [0.58, 0.88], { rise: 0.08, paint: 'patch' });
   });
   // Six turrets, all round: their barbettes are the hull's; what turns is drawn apart (guns.js).
-  for (const t of TURRETS) { const [R, U, F] = basis(t); k.turned(([x, y, z]) => [0, 1, 2].map((i) => t.p[i] + R[i] * x + U[i] * y + F[i] * z), () => barbette(k)); }
+  // Round each, on the deck its ring leaves: hatches, ready lockers, a vent and the pipes to it.
+  for (const t of TURRETS) {
+    const [R, U, F] = basis(t), on = (s, draw) => k.turned(([x, y, z]) => [0, 1, 2].map((i) => t.p[i] + (R[i] * x + U[i] * y + F[i] * z) * s), draw);
+    on(TURRET_SIZE, () => barbette(k));
+    on(1, () => {
+      for (let j = 0; j < 7; j++) {
+        const a = ((j + 0.3) / 7) * TAU, r = 1.3 + 0.16 * hash(j, t.p[0]), w = 0.24 + 0.22 * hash(j, t.p[2]);
+        k.box([w, 0.42, w * (0.7 + hash(j, t.p[1]))], [Math.sin(a) * r, -0.14, Math.cos(a) * r], { paint: ['dark', 'body', 'patch', 'metal'][j % 4], both: false, cut: 0.05 });
+        if (j % 3 === 0) k.rod([Math.sin(a) * 1.02, -0.02, Math.cos(a) * 1.02], [Math.sin(a) * r, -0.02, Math.cos(a) * r], 0.05, { seg: 6, paint: 'metal' });
+      }
+    });
+  }
   // Aft: the citadel, stepped and raked, its bridge; the keel's own answer under the stern.
   const step = (stationsOf, paint = 'patch') => loft(k, stationsOf.map(([z, w, y0, y1]) => [z, [[-w, y0], [w, y0], [w * 0.68, y1], [-w * 0.68, y1]]]), { paint: (j) => (j === 2 ? 'body' : paint) });
   const C = step([[5.4, 1.0, 2.3, 3.0], [6.8, 1.9, 2.2, 3.75], [10.2, 1.8, 1.9, 3.75], [11.2, 1.2, 1.8, 3.0]]);

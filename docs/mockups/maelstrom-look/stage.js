@@ -9,7 +9,8 @@ import { createMoves } from '../../../src/gen/shipkit/motion.js';
 import { flameMesh, flamesOf } from '../../../src/render/kitflames.js';
 import { bake, hullMaterial } from '../warship-bosses/paint.js';
 import * as M from './design.js';
-import { TURRETS, GUN, PITCH, basis, house, barrels } from './guns.js';
+import { beam } from './beamlook.js';
+import { TURRETS, TURRET_SIZE, GUN, PITCH, basis, house, barrels } from './guns.js';
 import { arcs as turretArcs, aim, floorAt } from './arcs.js';
 import * as O from '../ovarch-look/design.js';
 
@@ -69,15 +70,6 @@ const ballMat = () => shader(uni(), `
   gl_FragColor = vec4(col, 1.0);`);
 /** The little light round it: just past its edge, gone a quarter of its radius out. */
 const haloMat = () => shader(uni(), `float a = pow(clamp(ndv / 0.62, 0.0, 1.0), 3.0); gl_FragColor = vec4(vec3(0.36, 0.22, 0.75) * a * (0.2 + 0.3 * uHot), 1.0);`, glowing({ side: THREE.BackSide }));
-/** A beam: black through, a thin pale edge. The edge is by how far off its axis the eye's ray passes, so it stays thin
- * even for a beam seen almost end on. */
-const beamMat = () => new THREE.ShaderMaterial({
-  vertexShader: `varying vec3 vN, vV, vA;
-void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vA = normalize(mat3(modelViewMatrix) * vec3(0.0, 1.0, 0.0)); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `varying vec3 vN, vV, vA;
-void main() { vec3 across = normalize(vV - vA * dot(vV, vA)); float e = 1.0 - smoothstep(0.3, 0.5, abs(dot(normalize(vN), across))); gl_FragColor = vec4(mix(vec3(0.0), vec3(0.6, 0.55, 0.78), e), 1.0); }`,
-  side: THREE.DoubleSide,
-});
 /** An egg: warm at its heart, plum at its skin, veined, something dark curled in it. `uHot` turns it acid. */
 const eggMat = () => shader(uni(), `
   vec3 p = vP * 0.34 + vSeed;
@@ -143,6 +135,7 @@ function maelstrom() {
   const guns = TURRETS.map((t) => {
     const [R, U, F] = basis(t).map((v) => new THREE.Vector3(...v)), stand = new THREE.Group(), yaw = new THREE.Group(), lift = new THREE.Group();
     stand.position.set(...t.p).multiplyScalar(UNIT);
+    stand.scale.setScalar(TURRET_SIZE);
     stand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F));
     lift.position.set(0, GUN.y * UNIT, GUN.z * UNIT);
     lift.add(hullMesh('maelstrom', 'barrels', barrels, material));
@@ -174,7 +167,7 @@ function maelstrom() {
   group.add(you);
   const beams = new THREE.Group();
   group.add(beams);
-  const black = beamMat(), line = new THREE.MeshBasicMaterial({ color: 0x9a78ff });
+  const line = new THREE.MeshBasicMaterial({ color: 0x9a78ff });
   let tick = -1;
   const crackle = (live, t) => {
     const n = Math.floor(t * 9);
@@ -207,7 +200,7 @@ function maelstrom() {
     });
   };
   /** `open`: how far each arm is swung out; `dead`: whose clamp is broken; `beams`: the ways they go; `power` theirs (under 0.3: the dotted warning). */
-  const set = ({ open = [0, 0, 0], dead = [false, false, false], beams: ways = [], thin = false, time = 0, turrets = [], balls, wakes, shots = [], flyer }) => {
+  const set = ({ open = [0, 0, 0], dead = [false, false, false], beams: ways = [], thin = false, swell = 1, time = 0, turrets = [], balls, wakes, shots = [], flyer }) => {
     guns.forEach(({ yaw, lift }, k) => {
       const { az = 0, el = 0, kick = 0 } = turrets[k] ?? {};
       yaw.rotation.y = -az;
@@ -248,8 +241,8 @@ function maelstrom() {
     beams.clear();
     for (const way of ways) {
       const d = new THREE.Vector3(...way).normalize(), mid = new THREE.Vector3(0, 0, B);
-      const from = d.clone().multiplyScalar(R * 0.98).add(mid).toArray(), to = d.multiplyScalar(1500 / SIZE.maelstrom).add(mid).toArray();
-      beams.add(rod(from, to, thin ? 0.3 : 7 / SIZE.maelstrom, thin ? line : black));
+      const from = d.clone().multiplyScalar(R * 0.98).add(mid).toArray(), long = 1500 / SIZE.maelstrom;
+      beams.add(thin ? rod(from, d.clone().multiplyScalar(long).add(mid).toArray(), 0.3, line) : beam(from, d.toArray(), { long, unit: SIZE.maelstrom, swell, time }));
     }
   };
   const triangles = piece('maelstrom', 'hull', M.hull).triangles + 3 * piece('maelstrom', 'arm', M.arm).triangles + 6 * (piece('maelstrom', 'house', house).triangles + piece('maelstrom', 'barrels', barrels).triangles) + 2 * (ROUND.index.count / 3) + 2 * M.ORBS * (ORB.index.count / 3);
@@ -451,14 +444,27 @@ function shape(name, state, dir, span, w, h) {
 
 /** Where turret `k` must lay to bear on `target` (the ship's own units), and whether it can: bearing, elevation. */
 function lay(k, target) {
-  const t = TURRETS[k], [, U] = basis(t), from = t.p.map((v, i) => v + U[i] * GUN.y), d = target.map((v, i) => v - from[i]), l = Math.hypot(...d), w = aim(t, d.map((v) => v / l));
+  const t = TURRETS[k], [, U] = basis(t), from = t.p.map((v, i) => v + U[i] * GUN.y * TURRET_SIZE), d = target.map((v, i) => v - from[i]), l = Math.hypot(...d), w = aim(t, d.map((v) => v / l));
   const bears = w.el >= floorAt(S.ships.maelstrom.floors[k], w.az) - 1e-3 && w.el <= PITCH[1];
   const fwd = d.map((v) => v / l), muzzles = [-GUN.x, GUN.x].map((x) => {
     const [R, , F] = basis(t), right = [0, 1, 2].map((i) => R[i] * Math.cos(w.az) + F[i] * Math.sin(w.az));
-    return from.map((v, i) => v + right[i] * x + fwd[i] * GUN.long);
+    return from.map((v, i) => v + (right[i] * x + fwd[i] * GUN.long) * TURRET_SIZE);
   });
   return { ...w, bears, muzzles };
 }
 const sight = () => ({ turrets: TURRETS.map((t) => ({ name: t.name, p: t.p, frame: basis(t) })), floors: S.ships.maelstrom.floors });
 
-window.bosslooks = { put, clear, stand, today, hiveark, you, snap, shape, lay, sight };
+/** A bright sky behind everything, or none: for what has to show against one. */
+function sky(bright) {
+  S.sky?.removeFromParent();
+  S.sky = null;
+  if (!bright) return;
+  const g = new THREE.SphereGeometry(5000, 32, 16), c = [], p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) c.push(...new THREE.Color(0x46618f).lerp(new THREE.Color(0xf0e4d2), 0.5 + p.getY(i) / 10000).toArray());
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  S.sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
+  S.sky.frustumCulled = false;
+  scene().add(S.sky);
+}
+
+window.bosslooks = { sky, put, clear, stand, today, hiveark, you, snap, shape, lay, sight };
