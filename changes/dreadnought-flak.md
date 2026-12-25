@@ -1,7 +1,7 @@
 ### Added
 
 - **The Dreadnought's broadside ends in flak.** The last shell of each broadside is a flak shell: it bursts beside you,
-  inside the ring drawn for it. Turn hard as the barrels stop and it misses; a slight or late turn does not.
+  inside the ring drawn for it. Turn hard as the barrels stop and it misses; a slight turn does not.
 
 ### Changed
 

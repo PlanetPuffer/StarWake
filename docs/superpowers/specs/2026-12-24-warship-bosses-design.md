@@ -507,11 +507,15 @@ drawn once very small before it is met. At sector 1 and then 8, in two sessions,
 ## The broadside's flak shell, and the leviathan's wake
 
 - The broadside's last shell is the flak cannon's shell (the pool, look, burst, sound and ring mark the carrier's flak has), drawn
-  2.4 times the size. It is laid and flies as the other shells do (640 a second), bursts beside what it passes (fuse 6) or
-  where it was laid, and hurts within 16 for 11 (the ringfort's core's harm) times the damage scale, half that at the rim.
-- Its blast and fuse are smaller than other flak (28 and 10 on a ringfort, 22 on a carrier, 42 yours): from 150 off with
-  one gun left, a turn made as the barrels stop could not get clear of a wider one. A turn of 90 degrees or a boost made
-  as they stop is clear from 100 to 550; flying on, turning 10 degrees or turning 1.2 s late is hit at 250 to 350.
+  2.4 times the size. It is laid and flies as the other shells do (640 a second), bursts beside what it passes or where it
+  was laid, and does the ringfort's core's harm (11 times the damage scale, half that at the rim).
+- The later in the row it leaves, the wider it bursts: from 16 with a fuse of 6 (the bow gun alone) to the ringfort's 28 and
+  10 (1.2 s later or more). From 100 off with one gun left, a turn made as the barrels stop could not clear a wider one;
+  from a long row you have had longer to get clear.
+- Measured in the sim from 100 to 550 off: a turn of 90 degrees or a boost made as the barrels stop is clear. Flying on or
+  turning 10 degrees is hit at 250 to 350 on every row; turning 1.2 s late is hit on the shortest row, not the longer ones.
+- A gun fires three shells a broadside (it could fire a fourth when its first fell exactly on time), and nothing of its side
+  fires after the flak. A volley whose last guns lose you half way through, as the ship turns, has no flak shell.
 - A leviathan's cloud is drawn thinner (`src/render/cloud.js` `THIN`): 1.08 of its reach instead of 1.25, faint inside
   with its edge marked, and fainter still over its head and coils. Where it hurts is unchanged; the ovarch's acid and
   spore clouds look as before.

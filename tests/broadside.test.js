@@ -208,7 +208,7 @@ test('a gun that is lost fires no more, and the others keep their times', () => 
 
 test("a shell flies at its own speed, as big as its role's, and does its form's harm", () => {
   for (const fit of [1, 3]) {
-    const world = sideOn({ fit }), { sim, guns } = world, ids = new Set(guns.map((g) => g.id)), before = total(sim.player.dmg);
+    const world = sideOn({ fit }), { sim, guns } = world, ids = new Set(guns.map((g) => g.id));
     untilWarned(world);
     let shell = null;
     while (!shell) {
@@ -217,8 +217,14 @@ test("a shell flies at its own speed, as big as its role's, and does its form's 
     }
     assert.ok(Math.abs(shell.speed - boltSpeed) < 1, `${shell.speed}`);
     assert.equal(shell.radius, ROLE_STATS.broadside.boltRadius);
-    world.boss.ai.broadsides.right.flak = world.boss.ai.broadsides.right.from; // its shells alone
-    const { hits } = fly(world, 3), took = before - total(sim.player.dmg), each = BOSS_FORMS.dreadnought[fit - 1].parts.broadside.damage * (fit === 1 ? 1 : sim.difficulty.damage * bossGrowth(BOSS_FORMS.dreadnought[fit - 1].from));
+    let took = 0, hits = 0; // its plain shells' harm: a step its flak shell bursts in is left out
+    for (let i = 0; i < Math.round(3 / DT); i++) {
+      const was = total(sim.player.dmg), events = world.step(), struck = events.filter((e) => e.type === 'playerHit').length;
+      if (events.some((e) => e.type === 'burst' && e.kind === 'flak')) continue;
+      took += was - total(sim.player.dmg);
+      hits += struck;
+    }
+    const each = BOSS_FORMS.dreadnought[fit - 1].parts.broadside.damage * (fit === 1 ? 1 : sim.difficulty.damage * bossGrowth(BOSS_FORMS.dreadnought[fit - 1].from));
     assert.ok(hits >= SHELLS * 2 && Math.abs(took / hits - each) < 0.1, `form ${fit}: ${(took / hits).toFixed(2)} a shell, not ${each.toFixed(2)}`);
   }
 });
@@ -251,7 +257,7 @@ test('the last shell of a broadside, the last standing gun\'s third, is a flak s
     assert.equal(shots.length, SHELLS * standing.length, `${at}: no shell added`);
     assert.deepEqual(shots.map((s) => Boolean(s.flak)), shots.map((s, i) => i === shots.length - 1), at);
     assert.equal(shots.at(-1).id, standing.at(-1).id, at);
-    assert.ok(shots.at(-1).life > 0 && shots.at(-1).radius === BROADSIDE_FLAK.blast, at);
+    assert.ok(shots.at(-1).life > 0 && shots.at(-1).radius >= BROADSIDE_FLAK.near.blast && shots.at(-1).radius <= BROADSIDE_FLAK.far.blast, at);
   }
 });
 
@@ -264,19 +270,47 @@ test('the flak shell goes to the last gun that can still fire: a stunned gun pas
   assert.equal(shots.find((s) => s.flak).id, mid.id);
 });
 
-test('the flak shell hits a pilot who flies straight on, turns only a little, or turns late', () => {
-  for (const off of [250, 350]) for (const [what, how] of [['straight on', { deg: 0 }], ['a slight turn', { deg: 10 }], ['a turn 1.2 s late', { after: 1.2 }]]) {
+test('the flak shell bursts wider the later in the row it leaves', () => {
+  const radius = (lone) => {
+    const world = sideOn({ fit: 3 });
+    if (lone) for (const g of world.guns) g.alive = g.mount.order === 0;
+    untilWarned(world);
+    return fly(world, WARN + GAP * world.guns.length + 1).shots.at(-1).radius;
+  };
+  assert.ok(Math.abs(radius(true) - BROADSIDE_FLAK.near.blast) < 1, `${radius(true)}`);
+  assert.equal(radius(false), BROADSIDE_FLAK.far.blast);
+});
+
+test('the flak shell hits a pilot who flies straight on or turns only a little, and on a short row one who turns late', () => {
+  for (const fit of [1, 2, 3]) for (const off of [250, 350]) for (const [what, how] of [['straight on', { deg: 0 }], ['a slight turn', { deg: 10 }], ...(fit === 1 ? [['a turn 1.2 s late', { after: 1.2 }]] : [])]) {
     for (const side of SIDES_OF) {
-      const { flak, hits } = turnAfter(sideOn({ off }), side, how);
+      const { flak, hits } = turnAfter(sideOn({ off, fit }), side, how);
       assert.equal(flak.length, 1);
-      assert.equal(hits, 1, `${off} off, ${what} to ${side}`);
+      assert.equal(hits, 1, `form ${fit}, ${off} off, ${what} to ${side}`);
     }
   }
 });
 
+test('wherever you are off its side, the flak shell is the last of the broadside, and no gun fires a fourth', () => {
+  let fought = 0;
+  for (const fit of [1, 3]) for (const ahead of [-60, -40, 0, 40, 60]) for (const up of [-40, 0, 40]) for (const stun of [0, WARN + GAP]) {
+    const world = sideOn({ off: 500, fit }), { sim, guns, home } = world, at = `form ${fit}, ${ahead}° along, ${up}° up, stern stunned ${stun}`;
+    const [y, z] = [up, ahead].map((d) => (d * Math.PI) / 180), middle = home.x - 500;
+    home.set(middle + 500 * Math.cos(y) * Math.cos(z), 500 * Math.sin(y), -900 - 500 * Math.cos(y) * Math.sin(z));
+    sim.player.flight.position.copy(home);
+    guns.reduce((a, b) => (a.mount.order > b.mount.order ? a : b)).stun = stun;
+    const { shots } = fly(world, FIRST + WARN + GAP * guns.length + 1);
+    if (shots.length === 0) continue; // out of every arc
+    fought++;
+    assert.deepEqual(shots.map((s) => Boolean(s.flak)), shots.map((s, i) => i === shots.length - 1), at);
+    for (const g of guns) assert.ok(shots.filter((s) => s.id === g.id).length <= SHELLS, at);
+  }
+  assert.ok(fought > 30, `${fought} broadsides`);
+});
+
 test('a real turn or a boost made as the barrels stop gets clear of the flak shell, near and far, with one gun left or all', () => {
-  for (const fit of [1, 3]) for (const off of [150, 250, 400, 550]) for (const alone of [false, true]) for (const side of SIDES_OF) {
-    for (const how of [{ deg: 90 }, { deg: 90, boost: true }]) {
+  for (const fit of [1, 2, 3]) for (const off of [100, 150, 250, 400, 550]) for (const alone of [false, true]) for (const side of SIDES_OF) {
+    for (const how of [{ deg: 90 }, { deg: 90, boost: true }, { deg: 0, boost: true }]) {
       const world = sideOn({ off, fit });
       if (alone) for (const g of world.guns) g.alive = g.mount.order === 0;
       const { flak, hits } = turnAfter(world, side, how);

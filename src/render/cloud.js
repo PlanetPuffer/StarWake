@@ -13,7 +13,7 @@ const PUFF = ACID.clone().multiplyScalar(0.3); // a new puff's glow; it thins to
 // A leviathan's own cloud is thinner, so its body shows through its wake: drawn only `rim` past its reach, `glow` of a
 // puff's, faint in the middle with its edge (where it starts to hurt) marked by `edge` more, and over the body itself
 // only `body` as bright. Where it hurts is the sim's, and the same.
-const THIN = Object.freeze({ rim: 1.08, glow: 0.62, edge: 0.6, body: 0.3 });
+const THIN = Object.freeze({ rim: 1.08, glow: 0.62, edge: 0.6, body: 0.4 });
 /** Your spore pods' clouds: a mauve haze, the Bloom's own colour, so it never reads as a leviathan's acid on you. */
 export const SPORE_PUFF = new THREE.Color(0.75, 0.3, 0.85).multiplyScalar(0.4);
 
@@ -46,7 +46,7 @@ diffuseColor.a = min(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLigh
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const c = new THREE.Color();
-  let leviathan = null; // the last boss to share the sector with this cloud, if it was one
+  let leviathan = null; // the sector's boss, if it is one
 
   /** How bright puff `p` of a leviathan's cloud is beside another's: less over its head and coils. */
   function over(p, reach) {
@@ -58,10 +58,10 @@ diffuseColor.a = min(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLigh
   return {
     /**
      * Place every live puff, a little past its reach, its glow thinning with its age, each turning slowly. `boss` is
-     * the sector's, if any: a leviathan's cloud is drawn thinner (see THIN), its wake still so once it is dead.
+     * the sector's, if any: a leviathan's cloud is drawn thinner (see THIN). A boss takes its cloud with it (see bossDown).
      */
     sync(cloud, time, boss = null) {
-      if (boss) leviathan = boss.role === 'leviathan' ? boss : null;
+      leviathan = boss?.role === 'leviathan' ? boss : null;
       thin.value = leviathan ? 1 : 0;
       let n = 0;
       cloud.forEachActive((p) => {

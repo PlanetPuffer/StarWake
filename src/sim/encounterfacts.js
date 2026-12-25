@@ -241,7 +241,7 @@ const ENTRIES = {
   },
   dreadnought: {
     name: 'Dreadnought', description: 'A command ship built round one great beam, over four hundred units long, that keeps its side to you. A row of great guns on each side fires together, rolling from bow to stern, its last shell flak. Armour slabs guard it first. Hurt, it drops them, and three missile racks on its spine open. Nearly broken, its bow falls away and bares a beam: it turns on you, charges, and sweeps it across and back, following you as it goes.',
-    tip: 'BROADSIDE shows as its guns swing after you: turn hard the moment they stop, and every shell misses; a slight or late turn is caught by the last, a flak shell, which bursts beside you. Above and below it the great guns cannot reach. Come in close and break its slabs, then the racks along its top: its hull is armoured while any of them stands. Flare its missiles. When the beam charges, turn square across its line and boost; the open core in its bow takes half as much again.',
+    tip: 'BROADSIDE shows as its guns swing after you: turn hard the moment they stop, and every shell misses; a slight turn is caught by the last, a flak shell, which bursts beside you. Above and below it the great guns cannot reach. Come in close and break its slabs, then the racks along its top: its hull is armoured while any of them stands. Flare its missiles. When the beam charges, turn square across its line and boost; the open core in its bow takes half as much again.',
   },
   arsenal: {
     name: 'Arsenal', description: 'A stolen missile ship, with three frames of launch doors down each side, that passes you side-on and slowly. Four twin turrets fire at you as it goes.',

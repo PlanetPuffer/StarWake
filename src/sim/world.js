@@ -119,7 +119,7 @@ import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
-import { BROADSIDE_FLAK, takeFlak } from './dreadnought.js';
+import { BROADSIDE_FLAK, takeShell } from './dreadnought.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -7453,8 +7453,8 @@ export function createSim({
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
     spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, ship.draws ?? rng, _n); // a brought ship's on its own stream (see bring)
     let fired;
-    const flak = ship.role === 'broadside' ? takeFlak(ship, sim.time) : 0;
-    if (flak > 0) fired = fireBroadsideFlak(ship, _v, _n, flak);
+    const flak = ship.role === 'broadside' ? takeShell(ship, sim.time) : null;
+    if (flak) fired = fireBroadsideFlak(ship, _v, _n, flak);
     else if (shot) fired = fireKit(ship, _v, _n, shot);
     else {
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
@@ -10508,12 +10508,12 @@ export function createSim({
 
   /**
    * A Dreadnought's great gun `ship` fires its broadside's last shell, a flak shell (see dreadnought.js), from `from`
-   * along `dir` at its shells' own speed: it bursts beside what it passes, else where it was laid, `life` out, and the
-   * ring it would burst in there is drawn as it flies. Returns whether it left.
+   * along `dir` at its shells' own speed, its `blast` and `fuse` as given (see takeShell): it bursts beside what it
+   * passes, else where it was laid, `life` out, and the ring it would burst in there is drawn as it flies. Returns whether it left.
    */
-  function fireBroadsideFlak(ship, from, dir, life) {
+  function fireBroadsideFlak(ship, from, dir, { life, blast, fuse }) {
     const speed = ROLE_STATS[ship.role].boltSpeed;
-    const st = { ...BROADSIDE_FLAK, damage: BROADSIDE_FLAK.damage * damageScale(ship), speed, size: BROADSIDE_FLAK_SIZE };
+    const st = { blast, fuse, damage: BROADSIDE_FLAK.damage * damageScale(ship), speed, size: BROADSIDE_FLAK_SIZE };
     const mark = dir.clone().multiplyScalar(speed).add(ship.flight.velocity).multiplyScalar(life).add(from);
     if (!sendFlak(ship, from, dir, st, life, fireOf(ship))) return false;
     emit({ type: 'flakMark', id: ship.id, pos: mark, radius: st.blast, life });
