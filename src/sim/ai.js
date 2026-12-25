@@ -368,7 +368,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 160, minSpeed: 0, accel: 120, boostSpeed: 160, pitchRate: 1.4, yawRate: 1.4, rollRate: 1.4, alignRate: 1.6 },
   },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
-  reflector: { class: 'armoured', big: true, hull: 55, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
+  reflector: { class: 'armoured', big: true, hull: 48, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {

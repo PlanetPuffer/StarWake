@@ -66,7 +66,7 @@ Violet aims a line, orange is a missile or a mine, as everywhere. The Ironmaw's 
 |---|---|---|---|
 | Ironmaw | 31 to 41 today; hull and armour unchanged (not re-flown) | 123 | heedless ≥40 hull a minute; ≥50% of rails hit it, ≤15% a good pilot; close ≥2× far; good ≤10; banks matter |
 | Maelstrom | **35 to 46 measured** (36 to 47 at 12) | 104 | heedless ≥40; good ≤10 and breaks ≥2 parts a minute; phase 3 ≥ 2 ≥ 1; beams hit heedless ≥50%, good ≤15% (today's flung rocks'; orbs only reported) |
-| Prism | **31 to 49 measured, in every kill order** (sector 8) | 84 to 95 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
+| Prism | **30 to 60, in every kill order** (sectors 8 and 12) | 112 to 142 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
 | Ovarch | 35 to 54 today; unchanged by design | 112 | heedless ≥150 (≥60 each phase); far ≥25; good ≤10; each jet hits heedless ≥50%, good ≤15% (today the stream's); burst ring ≥80% and 0; harder past sector 6 |
 
 The owner's rule of 30 to 60 s is `tests/bosstime.test.js`, which none of the four is excused from.
@@ -369,10 +369,12 @@ back is bare (tanks, pipes and core to be seen), as are its deck and belly. It c
 - **Getting round it.** A level shot meets a cheek's face from dead ahead to about 140° off its bow: only its last 40° astern, and
   steeply above or below, is bare. It swings round the ship it covers at most 0.45 to 0.5 rad/s: close in
   and boost past, or come over the top, or wait for the vent or the boost. Past it, you are in the Splinter's fire.
+- **Cover is partial by design:** the Guard is a hull with gaps round it and time on the way. Some of your shots go by it, and
+  a covered ship is hurt more slowly, never not at all.
 - **It must vent:** after 6 s covering, it swings out of the line and turns its back to you for 3 s, covering nobody. A player who
   never switches and never flanks still hurts the covered ship a third of the time, and sees the Guard's bare back.
 - **The mirrors wear.** Bolts bounce off a cheek (it takes 25%, 60% of the shot's damage goes back, as today's), and every one takes
-  it nearer breaking: 75 hull each. Missiles and your lance break them faster. A broken cheek bounces nothing. With both gone it
+  it nearer breaking: 48 hull each (75 before the build measured it). Missiles and your lance break them faster. A broken cheek bounces nothing. With both gone it
   cannot boost, and its body still blocks: what it blocks, it takes, so no shot is wasted.
 - **Both cheeks are mended when the three first part** *(Ruling)*: facing forward, they take the joined fight's head-on fire, and
   without this the Guard would often come out bare. After that, broken stays broken.
@@ -394,7 +396,7 @@ a mirror's share, mirrors or hull); or stay within 350 of the Lancer, where it g
 **How it catches and sends it.** It turns so that the face of the cheek on the Lancer's side halves the angle between the Lancer and
 you, as a mirror must: the shot comes in off the Lancer, leaves off the same face toward you. Of the two ways to do that it takes
 the one that turns its bow away from you, so its side and back open as it glows. If the angle at it between the Lancer and you is
-over 120°, it first steps aside (within the 0.8 s). With that cheek broken it uses the other.
+over 125°, it first steps aside (taking up to 2.2 s, not 0.8). With that cheek broken it uses the other.
 
 The range is tested only as it starts. The Lancer's thin clock holds meanwhile; a rejoin waits for it; the Lancer or Guard dying or
 being stunned cancels it.
@@ -425,7 +427,7 @@ the bracket** from the ship behind it: the bracket moves to the Guard only when 
 rule, or cycle to it. A missile lock on a covered ship holds. One boss bar; while apart, the thin strip under it shows the time
 until they join. **Its end:** the last ship shatters in place.
 
-**Measured**, every order of killing the three (2,000 hull, the hardening above; two cheeks of 75, mended at the parting; the Guard
+**Measured in the build:** its times and what it does are in Built, PR 9. **Measured before it**, every order of killing the three (2,000 hull, the hardening above; two cheeks of 75, mended at the parting; the Guard
 as a stand-in: the pilot never flanks, a cheek takes a quarter of each hit, the covered ship is safe 6 s in 9, after that its hits
 go to the Guard): **31 to 49 s** with the upgraded loadouts, stock 84 to 95; Guard first 37 to 49, stock 94 and 95. A line shot of
 each kind, 0.3 s to react, 100 tries: one who never reacts is hit by every one, one who boosts across by 0 to 3.
@@ -594,7 +596,7 @@ its hull in `src/gen/warships/`, which keeps the shared files' edits to a few li
 | 6 | **Ovarch fight**: arrangements, rings, jets; sweep removed | 1, 2 | fight files below |
 | 7 | **Ironmaw fight**: launchers and blades, bow, molten look; saws and the return removed | 3, the Arsenal's course | fight files below |
 | 8 | **Maelstrom fight**: beams, orbs, breath, arms' moving solids; pull, horizon, collapse removed | 1, 4, the Arsenal's course | fight files below |
-| 9 | **Prism fight**: three ships, the Guard, the boosted shot (`src/sim/trio.js`, over `shatter.js`) | 1, 5 | fight files below |
+| 9 | **Prism fight**: three ships, the Guard, the boosted shot (`src/sim/prismfight.js`, over `shatter.js`) | 1, 5 | fight files below |
 
 **Side by side:** PR 1 and the four hulls, five at once (the hulls share only a line each in the plan and view lists). The fights
 all touch `ai.js`, `world.js`, `boss.js`, `ui/messages.js`, `tests/fightkit.js` and `tests/bossquarry.test.js`, in different places:
