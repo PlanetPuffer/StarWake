@@ -16,7 +16,7 @@ const SHIELD_LIFE = 0.35;
 // A small ship's shield bubble is the ship's own. A bigger ship's hit lights a bubble of that size round the point
 // struck instead, its light turned to the camera, so the spot is where the shot landed and the ship stays in sight.
 const SHIELD_BUBBLE = 9;  // the biggest frigate's radius
-const SHIELD_SPOTS = 4;   // the bubbles one big ship may hold at once: the rest of the pool is everyone else's
+const SHIELD_SPOTS = 5;   // the bubbles one big ship may hold at once: the rest of the pool is everyone else's
 const FLASH_LIFE = 0.07;
 const WAKE_SPACING = 1.6; // a rail slug's wake: one spark per this many units flown
 const BLAST_CAP = 5;      // explosions bigger than this grow in size, not in particle count
@@ -700,10 +700,11 @@ export function createEffects(scene) {
       const big = radius > SHIELD_BUBBLE, size = Math.min(radius, SHIELD_BUBBLE);
       const lit = shields.filter((x) => x.target === target && x.life > 0);
       // A small ship has one bubble. A big ship's spot stays put under fire that lands within it; a hit further off has
-      // its own, and past SHIELD_SPOTS the faintest of the ship's moves to it.
+      // its own. With SHIELD_SPOTS lit, the faintest moves to it once half faded; until then its sparks alone mark it.
       let b = big ? lit.find((x) => x.at.distanceTo(localHit) <= size * 1.2) : lit[0];
       if (!b) {
         b = lit.length >= SHIELD_SPOTS ? oldest(lit) : oldest(shields);
+        if (lit.length >= SHIELD_SPOTS && b.life > SHIELD_LIFE / 2) return;
         if (big) b.at.copy(localHit);
         else b.at.set(0, 0, 0);
       }

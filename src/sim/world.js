@@ -170,7 +170,7 @@ import { createDome, liveSources, powerLost, stepDome, strainDome } from './dome
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, bossPhase, isShut, shutInto, solidContact, createMount,
-  createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
+  createTrail, emitterOf, follow, mawOf, hullBounds, hullEntry, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
   toLocal,
 } from './boss.js';
 import {
@@ -3363,7 +3363,7 @@ export function createSim({
       if (!met.alive || passedBy(met) || a.struck.has(e.id) || shipGap(met, p.position, 1) > reach) continue;
       a.struck.add(e.id);
       closeCalls.touched(e);
-      const at = p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
+      const at = hullEntry(e, p.position) ?? p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
       if (holdRefusal(e, anchored(e)) === null) e.stun = Math.max(e.stun, a.stats.hold);
       emit({ type: 'ram', id: e.id, pos: at.clone() });
       attacked();
