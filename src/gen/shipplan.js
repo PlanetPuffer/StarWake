@@ -1,6 +1,6 @@
 // Parts-based ship designs as plain data, built from a kit of parts: bevelled hulls, outline plates (wings,
 // fins), tapered fuselages, gun barrels with shrouds and cooling rings, engine nacelles with glowing nozzles.
-// The player's six ships are worn and lopsided (a radiator on one side, an antenna on the other, patch
+// The player's ships are worn and lopsided (a radiator on one side, an antenna on the other, patch
 // panels, bolt-on boxes); the enemies are clean and mirrored, with glowing sensor eyes, and most enemy roles
 // have several designs. The raider roles have none here: each side builds them in its own look (sidekits.js),
 // finished by finishPlan. Proportions come from the rng, then the whole design is scaled so its bounding
@@ -10,6 +10,7 @@
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
+import { mouthAt } from './shipkit/switchblade.js';
 import { planThrusters } from './thrusters.js';
 
 /**
@@ -22,7 +23,7 @@ export const OVARCH_GROWN = 30 * (OVARCH_SIZE - 1);
 const dialled = (range, share = 1) => range.map((v) => v * OVARCH_SIZE * share);
 
 export const ROLE_RADIUS = {
-  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
@@ -740,6 +741,45 @@ function grafterDesign(r) {
 }
 
 /**
+ * The Switchblade (its kit drawing: shipkit/switchblade.js), wings open: a long knife of a hull with a blade each side.
+ * Its guns stand where the drawing's do, wings open; `sweep` is how far folding carries the right one (see pivots.js
+ * gunLocal). Its reach is the drawing's, so a plan of any radius is that drawing at its scale.
+ */
+function switchbladeDesign(r) {
+  const len = 5.9, w = r.range(1.05, 1.15), h = r.range(0.78, 0.86), [lo, hi] = ROLE_RADIUS.switchblade;
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, -0.6], { taper: [0.2, 0.5] });
+  const lead = [0.2, -0.7], tip = [3.85, -0.97], tipTrail = [3.85, -0.76], rootTrail = [0.2, -0.12];
+  const parts = [
+    hull,
+    part('cockpit', 'chamfer', [w * 0.4, 0.2, 1.4], [0, h * 0.42, -1.4], { material: 'glass', taper: [0.4, 0.7] }),
+    plate('wing', [lead, tip, tipTrail, rootTrail], 0.15, 0, { mirror: true }),
+    fin('fin', [[0, 0], [0.82, 0.82], [0.82, 1.08], [0, 0.92]], 0.06, [0.38, h * 0.45, 1.15], 0.32, { mirror: true, material: 'accent' }),
+  ];
+  const engine = nacelle(parts, [0.27, 0, 2.2], 0.25, 1.1, { material: 'dark' });
+  const s = r.chance(0.5) ? 1 : -1;
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.1, 0.5],
+    antennaAt: [w * 0.12, 0.2],
+    patches: [part('patch', 'chamfer', [r.range(0.35, 0.55), 0.04, r.range(0.2, 0.3)], [s * r.range(2.2, 2.8), 0.08, -0.8], { material: 'patch' })],
+  });
+  greebles(r, parts, r.int(6, 10), hull, (q) => [q.range(-w * 0.12, w * 0.12), q.range(-0.4, 0.3)]);
+  const [open, folded] = [mouthAt(1), mouthAt(0)];
+  return {
+    design: 'switchblade', parts, engines: pair(...engine), reach: (lo + hi) / 2,
+    sweep: folded.map((v, i) => v - open[i]),
+    hardpoints: {
+      guns: [{ at: [open[0], open[1], open[2] + 0.45], len: 0.9, r: 0.06, rings: 2 }], unit: 0.85,
+      secondary: [
+        { at: [1.86, -0.07 + SINK, -0.6], mirror: true, dir: -1 },
+        { at: [0, topAt(hull, 0, 0.8) - SINK, 0.8], dir: 1 },
+      ],
+      shield: { tip: [2.6, 0.07 - SINK, -0.8], edge: [[1.2, 0.07 - SINK, -0.7], [2.4, 0.07 - SINK, -0.85]], flank: flankAt(hull, 0.6, 0, h * 0.4, 0.8), collar: collarAt(hull, 1.9) },
+      module: [-1, 1].map((side) => ({ at: [side * 0.28, -h * 0.5 + SINK, 0.8], dir: -1 })),
+    },
+  };
+}
+
+/**
  * A carrier mothership: a long armoured hull with a prow, an armour collar round its nose, a belt of armour plates down
  * each flank under two rows of lit windows, a stepped command island (a tower with a visor of eyes and lit window
  * bands, a bridge with a lit visor, a mast with crossbars, a dish and beacons), heat sinks and an engine housing at
@@ -1020,7 +1060,7 @@ const DEG = Math.PI / 180;
 // Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 const BROADSIDE_MOUNT = Object.freeze({ yaw: [-60 * DEG, 60 * DEG], pitch: [-60 * DEG, 60 * DEG], rate: [1, 1], kick: 0.3 }); // its cone, BROADSIDE_CONE
-const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8], lit: true }); // its pitch from its droop, its kick from its drum
+const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8] }); // its pitch from its droop, its kick from its drum
 const HULL_FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5] }); // a carrier's, stood out of its hull's corners: a quarter of the sky and more each, all of it between them
 const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
@@ -2760,7 +2800,7 @@ export const designsOf = (role) => DESIGNS[role];
 
 // ---------- the Ironmaw: a mining engine with a railgun on its back ----------
 
-const RAIL_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [0.8, 0.6], kick: 0.4, lit: true }); // all the way round, up to overhead
+const RAIL_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [0.8, 0.6], kick: 0.4 }); // all the way round, up to overhead
 const BANKS_AT = [7, 4, 1];        // its capacitor banks: pairs across its spine at these z (it is 20 long), stern first…
 const BANK_OUT = 1.25;             // …this far out from its middle, on its back's top…
 const BANK_LEAN = 0.5;             // …leaning out by this much of their up (their normal's x to y)
@@ -2980,7 +3020,7 @@ function gearDesign(r) {
 
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
-  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign],
+  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
@@ -3031,7 +3071,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils, lifted } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, tendrils, lifted } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -3068,6 +3108,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
     thrusters: engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],
     guns: guns.map((g) => scale3(g, s)),
+    ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
     ...(boxes && { boxes: boxes.map((b) => b.map((v, i) => (i < 6 ? v * s : v))) }), // a box's yaw stays
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),

@@ -6,7 +6,7 @@
 // ship's hull and parts, a boss and its parts. It is passed once it draws away from its closest approach, and pays
 // CLOSE.clean seconds later if you never touched it, at CLOSE.gap or less and fast enough as you were nearest.
 import { Vector3 } from 'three';
-import { bodily, nearHull, riding, shipGap, solidContact } from './boss.js';
+import { bodily, nearHull, riding, shipGap, shotRadius, solidContact } from './boss.js';
 import { rightOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 
@@ -116,7 +116,7 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
     }
     for (const [o, r] of tracks) { // a missile that was after you is watched on, though it has lost you
       if (r.kind !== 'missile' || !o.active || o.serial !== r.serial) continue;
-      const gap = at.distanceTo(o.pos) - player.radius; // it meets your whole radius (see collideOrdnance)
+      const gap = at.distanceTo(o.pos) - shotRadius(player); // it meets all of what a shot meets of you (see collideOrdnance)
       if (gap <= REACH) note(o, 'missile', gap, o, null, r.serial);
     }
   }

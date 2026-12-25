@@ -1894,8 +1894,8 @@ const TAUGHT = (taught) => `(() => {
   return lessons.join(', ') || 'nothing';
 })()`;
 
-const PLAYER_SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
-/** A copy of each of your six ships as drawn at its `at` speed, kept (with its radius) for FLAME_ROW. */
+const PLAYER_SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'switchblade'];
+/** A copy of each of the ships every side can fly as drawn at its `at` speed, kept (with its radius) for FLAME_ROW. */
 const SHIP_COPIES = (at) => `(() => {
   const sw = starwake;
   window.__copies = ${JSON.stringify(PLAYER_SHIPS)}.map((id) => {
@@ -3695,6 +3695,7 @@ const MORE_HULLS = [
   { ship: 'tendership', name: 'tendership', primary: 'rail', secondaries: ['seeker', 'flak'], modules: ['repair', 'drone', 'flares'], act: 'p.modules[0].active = 9' },
   { ship: 'nightjar', name: 'nightjar', primary: 'pulse', secondaries: ['penetrator', 'emp'], modules: ['overdrive'], act: 'p.cloaked = true' },
   { ship: 'mattock', name: 'mattock', side: 'hegemony', primary: 'scatter', secondaries: ['swarm', 'seeker', 'siegemortar', 'mines'], modules: ['repair'], act: `p.secondaries[0].phase = 'locking'` },
+  { ship: 'switchblade', name: 'switchblade', primary: 'pulse', secondaries: ['seeker', 'flak'], modules: ['repair'], act: 'p.wings.open = false; p.wings.t = 0' },
   { ship: 'shepherd', name: 'shepherd', side: 'compact', primary: 'pulse', secondaries: ['seeker', 'lance'], modules: ['repair'], act: 'sim.pack.drones.forEach((d, i) => { d.alive = i < k / 6; d.pos.copy(f.position); })' },
 ];
 /** Your ship's own motion set off (`act`, on `p`, your ship, and `sim`) and seen from its right, above; with none, as it flies. */
@@ -3778,7 +3779,45 @@ const OPEN_RECORDING = `(() => {
   return sim.voyage.opened ? 'opened' : 'FAIL: not opened';
 })()`;
 
+/** Your Switchblade's wings held `t` of the way open for a moment. */
+const WINGS_AT = (t) => `(() => {
+  const w = starwake.sim.player.wings, f = starwake.sim.player.flight;
+  for (let i = 0; i < 30; i++) {
+    Object.assign(w, { t: ${t}, open: ${t >= 0.5} });
+    f.position.copy(window.__you.at);
+    f.quaternion.copy(window.__you.facing);
+    f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return 'wings at ' + w.t.toFixed(2);
+})()`;
+const WINGS = [['folded', 0], ['half', 0.5], ['open', 1]];
+
 export const SCENARIOS = {
+  switchblade: {
+    describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
+    steps: ({ side, sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, { call: FITTED('switchblade', 'pulse', ['seeker', 'flak'], ['repair']) }, { wait: 2500 },
+      { click: '#screen' }, { call: `(() => { document.querySelector('${SIDE_CHOICE(side).replaceAll('"', '\\"')}')?.click(); return 'side'; })()` }, { wait: 900 },
+      { click: '#dock-tab-loadout' }, { wait: 900 }, { shot: 'dock-loadout' }, { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 900 }, { shot: 'dock-shop' },
+      ...launchFromDock(sector), ...invincible,
+      ...[['dark', 'high', seedFor('belt', 4248)], ['bright', 'high', seedFor('nebula', 4285)], ['dark', 'low', seedFor('belt', 4248)]].flatMap(([sky, quality, seed]) => [
+        { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` }, { wait: 1500 },
+        { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), 'true') },
+        { call: STARLIT }, { call: DARTS_AHEAD(230) }, { call: HOLD_FOR(1) },
+        ...WINGS.flatMap(([name, t]) => [
+          { call: HUD_BACK }, { call: WINGS_AT(t) }, { shot: `${sky}-${quality}-${name}-chase` },
+          { call: FROM(-1.5, 1.1, 2.5) }, { shot: `${sky}-${quality}-${name}-front` },
+          { call: FROM(-1.4, 1.8, -2.3) }, { shot: `${sky}-${quality}-${name}-behind` },
+          { call: FROM(1.6, -2, -1) }, { shot: `${sky}-${quality}-${name}-below` },
+        ]),
+      ]),
+      { call: HUD_BACK }, { call: HOLD_FOR(1.2, { fire: true, secondary: true }) }, { shot: 'firing-open' },
+      { call: `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); for (let i = 0; i < 12; i++) starwake.advance(1 / 60); return 'folding ' + starwake.sim.player.wings.t.toFixed(2); })()` }, { shot: 'boost-folding' },
+      { call: `(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); return starwake.sim.player.wings.t === 0 ? 'folded' : 'FAIL: not folded'; })()` }, { shot: 'boost-folded' },
+      { call: `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ShiftLeft' })); for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ShiftLeft' })); return starwake.sim.player.wings.t === 1 ? 'open' : 'FAIL: not open'; })()` }, { shot: 'brake-open' },
+    ],
+  },
   recordings: {
     describe: "the Starwake's story: the amber light on a dead satellite from 1100, 500 and 130 off and dark between beats, its recording in the comms alone and over the pilots' lines, and the Log in the hangar with nothing, some and all of the first chapter (--size 390x844: on a phone)",
     steps: ({ side }) => {
@@ -3831,7 +3870,7 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => hullShots(HULLS, side, sector),
   },
   'hulls-more': {
-    describe: 'the other six ships you fly, as `hulls`, from the side, and at their own motion',
+    describe: 'the other ships you fly, as `hulls`, from the side, and at their own motion',
     steps: ({ side, sector }) => hullShots(MORE_HULLS, side, sector),
   },
   cruisers: {
@@ -3994,7 +4033,7 @@ export const SCENARIOS = {
     },
   },
   flames: {
-    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
+    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the ships every side can fly, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
     steps: ({ side, sector }) => flameShots(side, sector),
   },
   messages: {

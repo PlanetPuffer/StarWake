@@ -42,7 +42,7 @@ test('the Ironclad is the Hegemony\'s, rank 3, 3,000 credits, sold and flown onl
 });
 
 test('the Shepherd is a seventh ship, the Compact rank 3, 3,000 credits; the shared ships are the six', () => {
-  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter']);
+  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'switchblade', 'shepherd', 'ironclad', 'grafter']);
   assert.deepEqual(SHARED_SHIPS, SHIP_IDS.slice(0, 6));
   for (const id of SHARED_SHIPS) assert.equal(SHIPS[id].side, undefined, id);
   const s = SHIPS.shepherd;
@@ -148,8 +148,8 @@ const card = (p) => ships(p).find((c) => c.key === 'ship:shepherd');
 
 test('the dock lists the Shepherd only for the side that flies it, or once owned', () => {
   for (const side of [null, 'hegemony']) assert.equal(card(pilot(side)), undefined, String(side));
-  assert.equal(ships(pilot(null)).length, 6);
-  assert.equal(ships(pilot()).length, 7);
+  assert.equal(ships(pilot(null)).length, 7); // the six and the Switchblade
+  assert.equal(ships(pilot()).length, 8);
   const before = card(pilot('compact', 0));
   assert.deepEqual([before.effect, before.label, before.action], ['Lieutenant with the Compact', 'Buy 3000', null]);
   assert.deepEqual([card(pilot()).label, card(pilot()).action], ['Buy 3000', 'buy']);

@@ -8,6 +8,19 @@ fleet battles flown for this spec, 48 a figure unless said (24 a side, sector 8,
 *(Owner)* "At the end of each run, we have a tab for the capital ship, to fix it, improve it, etc? It will be an
 expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion (Hegemony), the Hive-ark (Bloom).
 
+# Added by the owner (2026-12-24)
+
+- A third step for each part, 10,000 each; a fully improved ship may win at most 5 battles in 100 more than the same ship
+  as built. Two paid orders in a fleet battle, not three (being built). (owner, 2026-12-24)
+- Approved and being built: repair drones, launch rails, flares against missiles and a small salvage tug. Not picked:
+  stores, long-range radar, own colours. (owner, 2026-12-24)
+- Each side gets upgrades of its own. Compact: **Shelter** (your shield recharges faster near the ship) and **Pull-back**
+  (once a battle, about to be shot down, you are pulled into its bay). (owner, 2026-12-24)
+- Hegemony: **Bolt-on armour** (visible plates on your ship as you leave the bay, which take the first hits) and
+  **Foundry** (one free item each landing). Bloom: **Veil** (near it enemy missiles cannot lock on you), and
+  **Old codes** (once a battle the dead ships' radios give a false order, and the enemy's next group comes late). Passed on:
+  a grapple, feelers, feeding, old guns. (owner, 2026-12-24)
+
 # The owner's three questions
 
 ## Between battles: does damage stay?
@@ -62,7 +75,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 
 | Part | On the Meridian and the Bastion | A battle breaks it when | Broken, until fixed |
 |---|---|---|---|
-| **Bays** | Its hangar bays | half or more are down at the end | One order fewer a sector: two in a battle, one elsewhere |
+| **Bays** | Its hangar bays | half or more are down at the end | One order fewer a sector: one in a battle (two until 2026-12-24), one elsewhere |
 | **Defences** | Shields, guns, coolant, fire control | the same | In battles only: they start at three quarters |
 | **Engines** | Its engines | the same | It joins you less: 60% of defences, 30% of attacks |
 | **Decks** | The bridge and the workshops | the hull bar ends under a quarter | Repair and rearm aboard cost half as much again |
@@ -84,7 +97,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 
 | Part | First, 5,000 | Second, 10,000 | Seen on the ship |
 |---|---|---|---|
-| **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a fourth | Lit landing decks under each bay; a crane wall at each |
+| **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a third (a fourth until 2026-12-24) | Lit landing decks under each bay; a crane wall at each |
 | **Defences** | **Shield plates**: two armoured plates stand out toward the enemy's capital and stop its fire until they break | **Gun platforms**: two small platforms stand by it and fire on enemies that come near | What it puts out, round it |
 | **Engines** | Its guns, shields, bays and engines have a tenth more hit points | **Decoys**: thrown as bombers close in, they draw them off, three times a battle | Armour over its bays and engines; four launchers on its back |
 | **Decks** | Pilots shot down where it flies always live, and miss one run at most | Repair and rearm aboard cost half | A lit ward along the hull; two gantries on its back |
@@ -310,11 +323,13 @@ side, `src/render/capitallook.js` what shows.
 - **Bought between runs only**, and a run keeps the ship it launched with, so an improvement is bought in the tab and flown next run.
 - **Quick crews** are `Hurry`, always on: ready in 4 seconds in a battle too, your wing's ships and your fleet's, and `Hurry` is
   not sold (the bay panel says "Fast crews: repairs take 4 s, not 9").
-- **A fourth order** is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
+- **The extra order** (a third; a fourth until 2026-12-24, see the cruisers design) is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
   fighters), now at the same price as one.
 - **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
   pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just
   under half at 11 and 0.41 at 16. All four stay above half. Built as §4 has it; the check still holds a ship as built.
+  *(Since 2026-12-24 a battle takes two orders, three with the bays improved twice, so these sums are of orders no battle takes: see the
+  cruisers design, "Two orders a battle".)*
 - **"Every squadron sector"** (gone since PR 3) is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
   in a battle it comes to none of that run's.
 - **The ward** has a squadron mate however their ship went (burned, broken up, or aboard a bay that was destroyed) as long as

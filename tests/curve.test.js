@@ -1225,7 +1225,7 @@ test('the dark takes its share off what lands on the Nightjar, and changes nothi
     assert.ok(Math.abs(dark.attrition / lit.attrition - (1 - share)) < 1e-9);
     assert.deepEqual([dark.killTime, dark.dps], [lit.killTime, lit.dps]);
   }
-  for (const id of SHIP_IDS.filter((x) => x !== 'nightjar')) assert.equal(flying(id, 5, 1, null).held, 0, id);
+  for (const id of SHIP_IDS.filter((x) => !['nightjar', 'switchblade'].includes(x))) assert.equal(flying(id, 5, 1, null).held, 0, id); // the Switchblade's is its wings (switchbladebands.test.js)
 });
 
 // The gunned floor (a ship maxed with its guns maxed keeps sector 12 at 0.9 of the reference) is not held, by the

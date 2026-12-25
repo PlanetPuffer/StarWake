@@ -14,6 +14,7 @@ import { createSim } from '../src/sim/world.js';
 import { broadside } from '../src/sim/capital.js';
 import { BROADSIDE_DAMAGE, CAPITAL_HULL } from '../src/sim/capitalfight.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
+import { capitalPerks } from '../src/sim/capitalstate.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { DT } from './simkit.js';
@@ -209,10 +210,10 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true, ne
  * FLEET_OUT_MOST): the turning point is brought on at FULL_FROM (both bars set to half), and it is flown until then. The
  * player is invincible and fights by the pilot.
  */
-export function fleetBattle({ seed = 7, ship = shipStats({ ...startingProgress(1), side: 'compact' }) } = {}) {
+export function fleetBattle({ seed = 7, ship = shipStats({ ...startingProgress(1), side: 'compact' }), levels = {} } = {}) {
   const sim = createSim({
     seed, environment: 'belt', loadout: mergeLoadout({}), ship,
-    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival: 'hegemony' }, territory: { kind: 'rival', sides: ['hegemony'], wing: 0 } },
+    sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival: 'hegemony' }, territory: { kind: 'rival', sides: ['hegemony'], wing: 0 }, yours: capitalPerks({ broken: [], levels }) },
   });
   sim.invincible = true;
   const full = () => sim.time > FULL_FROM && [0, 1].every((i) => outOf(sim, sim.capitals[i]) >= FLEET_OUT_MOST - 2);
