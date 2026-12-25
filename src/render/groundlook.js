@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { SLOTS } from '../gen/shipkit/kit.js';
+import { BLOOM_PAINT } from '../gen/palettes.js';
 import { paintsOf } from './kitship.js';
 
 // A ground target's light (see ships.js `lightGround`): its own paint given off as light on every face. Each floor is
@@ -37,6 +38,22 @@ export function groundPaints(palette, id) {
   };
 }
 
+/** The Bloom's paints (gen/palettes.js BLOOM_PAINT), by the kit's slots. */
+export function bloomPaints() {
+  const paints = Object.fromEntries(Object.entries(BLOOM_PAINT).map(([slot, hex]) => [slot, new THREE.Color(hex)]));
+  return { ...paintsOf({ ...BLOOM_PAINT, glow: BLOOM_PAINT.lamp }), ...paints };
+}
+const RIM_SHARE = 0.35; // as a hull's own rim is taken from its palette (kitship.js)
+// The kit's vein and lamp slots give off less of their paint than a creature's drawing counts them in (kitship.js).
+export const VEIN_UNIT = 0.42, LAMP_UNIT = 0.75;
+/** A creature's lights (bloomground.js) in the kit's units. */
+const creatureLights = ({ lights }) => ({
+  charge: (l) => l,
+  fire: (l, charge, time) => lights(charge, time).fire,
+  vein: (l, charge, time) => lights(charge, time).vein / VEIN_UNIT,
+  lamp: (l, charge, time) => lights(charge, time).lamp / LAMP_UNIT,
+});
+
 /** By defence, how bright what it warns with burns (`fire`), its core or eye (`vein`) and its lamps at `level` (0 idle to 1), and the warning's progress `charge` in that level. */
 const LIGHTS = {
   battery: { charge: (l) => share(l, 0.08, 1), fire: (l, charge) => 0.55 + 2.2 * charge },
@@ -50,14 +67,18 @@ const LIGHTS = {
 
 /** How defence `id` is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */
 export function groundLook(palette, id) {
-  const lights = LIGHTS[id] ?? {}, def = GROUND[id], paints = groundPaints(palette, id);
+  const def = GROUND[id], lights = def.bloom ? creatureLights(def) : LIGHTS[id] ?? {}, paints = def.bloom ? bloomPaints() : groundPaints(palette, id);
   return {
     paints,
     /** A version of it as built (kitship.js assembleKitShip): lit to be seen, its charge's plates dark. */
     dress(v) {
-      const { uFill, uShare } = v.hull.material.userData.u;
+      const { uFill, uShare, uMottle, uRim } = v.hull.material.userData.u;
       uFill.value = 0;
-      uShare.value = shares(paints, palette.light);
+      if (def.bloom) {
+        uMottle.value = 1; // what glows is a skin over something: never one flat colour
+        uRim.value.set(BLOOM_PAINT.rim).multiplyScalar(RIM_SHARE);
+      }
+      uShare.value = shares(paints, def.bloom ? undefined : palette.light);
       v.moves.stock(0, 0);
     },
     /** Its charge (0 to 1) as the view sets its glow to `level`. */

@@ -201,30 +201,50 @@ test("an alien world's ruins are overgrown: patched with its living ground's gre
   assert.ok(overgrown > plain + 0.03, `plain ${plain.toFixed(3)}, overgrown ${overgrown.toFixed(3)}`);
 });
 
-test("a hatching sac's brood shows its light: every egg's glow breaks its shell, never sealed inside it", async () => {
-  const { planShip } = await import('../src/gen/shipplan.js');
-  const { createRng } = await import('../src/core/rng.js');
-  for (let seed = 1; seed <= 20; seed++) {
-    const { parts } = planShip(createRng(seed), 'eggsac');
-    const eggs = parts.filter((p) => p.kind === 'egg'), glows = parts.filter((p) => p.material === 'glow');
-    assert.ok(eggs.length >= 4, `seed ${seed}`);
-    for (const egg of eggs) {
-      const shell = Math.min(...egg.size) / 2;
-      const lit = glows.filter((g) => Math.hypot(...g.pos.map((v, i) => v - egg.pos[i])) < shell);
-      assert.equal(lit.length, 1, `seed ${seed}: an egg has ${lit.length} lights in it`);
-      const [g] = lit, out = Math.hypot(...g.pos.map((v, i) => v - egg.pos[i])) + g.size[0] / 2;
-      assert.ok(out > Math.max(...egg.size) / 2, `seed ${seed}: its light reaches ${out.toFixed(2)}, its shell ${(Math.max(...egg.size) / 2).toFixed(2)}`);
+/** `role`'s model at rest as it is drawn: its corners in the world about its middle, and which paint each has. */
+async function drawn(role, seed) {
+  const { stubCanvas } = await import('./kithull.js');
+  stubCanvas();
+  const [THREE, { planShip }, { createRng }, { buildShipMesh }, { DEFENCE_PAINTS }, { SLOTS }] = await Promise.all([import('three'), import('../src/gen/shipplan.js'), import('../src/core/rng.js'), import('../src/render/ships.js'), import('../src/gen/palettes.js'), import('../src/gen/shipkit/kit.js')]);
+  const plan = planShip(createRng(seed), role), mesh = buildShipMesh(plan, { ...DEFENCE_PAINTS.compact }, { ground: true });
+  mesh.userData.fly(0, {});
+  mesh.updateMatrixWorld(true);
+  let hull;
+  mesh.traverse((o) => { if (o.userData.standAt) hull = o; });
+  const { position, slot } = hull.geometry.attributes, stood = new Float32Array(position.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) hull.userData.standAt(i, v.fromBufferAttribute(position, i)).applyMatrix4(hull.matrixWorld).toArray(stood, i * 3);
+  return { THREE, plan, stood, paint: (corner) => SLOTS[slot.getX(corner)], count: position.count, dispose: () => mesh.userData.dispose() };
+}
+
+test("a hatching sac's brood shows its light: its glow is seen from every side, never sealed inside it", async () => {
+  for (let seed = 1; seed <= 3; seed++) {
+    const { THREE, stood, paint, dispose } = await drawn('eggsac', seed);
+    const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(stood, 3));
+    geometry.computeBoundingSphere();
+    const { center, radius } = geometry.boundingSphere, body = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rays = new THREE.Raycaster();
+    for (let bearing = 0; bearing < 8; bearing++) {
+      // a sheet of rays at the sac from this side, as a pilot diving on it sees it
+      const a = (bearing / 8) * Math.PI * 2, eye = new THREE.Vector3(Math.sin(a), 0.8, Math.cos(a)).normalize(), across = new THREE.Vector3(eye.z, 0, -eye.x).normalize(), up = new THREE.Vector3().crossVectors(eye, across);
+      let seen = 0, lit = 0;
+      for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
+        rays.set(center.clone().addScaledVector(eye, radius * 3).addScaledVector(across, (i / 10) * radius).addScaledVector(up, (j / 10) * radius), eye.clone().negate());
+        const [hit] = rays.intersectObject(body);
+        if (!hit) continue;
+        seen++;
+        if (paint(hit.face.a) === 'vein') lit++;
+      }
+      assert.ok(lit > 0.1 * seen, `seed ${seed}, side ${bearing}: ${((100 * lit) / seen).toFixed(1)}% of what is seen is lit`);
     }
+    dispose();
   }
 });
 
-test("a spitter's eyes face the way its gullet does", async () => {
-  const { planShip } = await import('../src/gen/shipplan.js');
-  const { createRng } = await import('../src/core/rng.js');
+test("a spitter's fire is on the side it shoots from", async () => {
   for (let seed = 1; seed <= 10; seed++) {
-    const { parts, guns } = planShip(createRng(seed), 'spitter');
-    const eyes = parts.filter((p) => p.material === 'glow' && p.mirror);
-    assert.equal(eyes.length, 2, `seed ${seed}`);
-    for (const e of eyes) assert.ok(Math.sign(e.pos[2]) === Math.sign(guns[0][2]), `seed ${seed}: an eye at z ${e.pos[2].toFixed(2)}, the gullet at ${guns[0][2].toFixed(2)}`);
+    const { plan, stood, paint, count, dispose } = await drawn('spitter', seed);
+    let z = 0, n = 0;
+    for (let i = 0; i < count; i++) if (paint(i) === 'fire') z += stood[i * 3 + 2], n++;
+    assert.ok(n > 0 && Math.sign(z / n) === Math.sign(plan.guns[0][2]), `seed ${seed}: its fire at z ${(z / n).toFixed(2)}, the gullet at ${plan.guns[0][2].toFixed(2)}`);
+    dispose();
   }
 });

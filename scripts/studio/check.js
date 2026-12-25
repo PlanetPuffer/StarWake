@@ -30,7 +30,7 @@ export const LIMITS = Object.freeze({
   flat: 1e-4,    // a shape this thin has no thickness
 });
 const STEPS = 4;      // how many places each dial is stopped at, from one end to the other
-const ROUND = { spin: 16, time: 16 }; // and more for those that go round and round
+const ROUND = { spin: 16, time: 16, walk: 16 }; // and more for those that go round and round
 
 // ---------- reading a model ----------
 
@@ -53,6 +53,7 @@ function watched(o) {
 export const KIT_DIALS = {
   pitch: [-1, 1], yaw: [-1, 1], roll: [-1, 1], speed: [0, 1], boost: [0, 1], brake: [0, 1], act: [0, 1], hurt: [0, 1], kick: [0, 1],
   spin: [0, 2 * Math.PI], time: [0, 6], charge: [0, 1], recoil: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], turretKick: [0, 1],
+  walk: [0, 3], // a crawler's two steps (shipkit/bloomground.js)
 };
 export const KIT_BASE = { ...Object.fromEntries(Object.keys(KIT_DIALS).map((d) => [d, 0])), speed: 0.5 };
 export function kitState(v) {
@@ -121,7 +122,7 @@ function readKit(model) {
   const poses = sweep(travel, base).map(({ label, values }) => ({
     label,
     place(body, out) { moves.set(kitState(values)); return carried(moves, body.kit, body.p, out); },
-    key() { moves.set(kitState(values)); return JSON.stringify([moves.uniforms.uTurn.value, moves.uniforms.uSlide.value]); },
+    key() { moves.set(kitState(values)); return JSON.stringify([moves.uniforms.uTurn.value, moves.uniforms.uSlide.value, moves.uniforms.uSize.value]); },
   }));
   return { bodies, poses, empty };
 }
@@ -216,7 +217,7 @@ function readWarship(model) {
       }
       return out;
     },
-    key() { set(values); return JSON.stringify([values.open, values.gone, moves.uniforms.uTurn.value, moves.uniforms.uSlide.value]); },
+    key() { set(values); return JSON.stringify([values.open, values.gone, moves.uniforms.uTurn.value, moves.uniforms.uSlide.value, moves.uniforms.uSize.value]); },
   }));
   return { bodies, poses, empty };
 }

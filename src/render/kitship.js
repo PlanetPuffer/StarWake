@@ -78,7 +78,7 @@ void main() {
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
 varying float vShare;
-uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein; uniform vec3 uRim, uBrace, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}];
+uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein, uMottle; uniform vec3 uRim, uBrace, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}];
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
 ${WEAR_GLSL}
@@ -131,8 +131,13 @@ function patch(shader) {
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
       totalEmissiveRadiance += ember;
-      if (vFire > 2.5) totalEmissiveRadiance += vPaint * 0.42 * uVein * (0.35 + 0.65 * facing);
-      else if (vFire > 1.5) totalEmissiveRadiance += vPaint * 0.75 * uLamp;
+      float mottle = 1.0;
+      if (uMottle > 0.0 && vFire > 0.5) { // a skin over what glows, patched light and dark
+        float q = noise3(vAt * 2.6);
+        mottle = mix(1.0, 0.3 + 1.1 * q * q, uMottle);
+      }
+      if (vFire > 2.5) totalEmissiveRadiance += vPaint * 0.42 * uVein * mottle * (0.35 + 0.65 * facing);
+      else if (vFire > 1.5) totalEmissiveRadiance += vPaint * 0.75 * uLamp * mottle;
       else if (vFire > 0.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.65 * vLit * vLit) * (0.05 + 0.95 * vLit * vLit) * uFire;
       else if (vFire < -1.5) totalEmissiveRadiance += vec3(1.0, 0.23, 0.1) * 2.0 * uHeat + paint * uFill * vLit; // the overdrive's fins, red while it runs
       else if (vFire < -0.5) { // glass shows the sky it faces: a pale band over a dark one
@@ -156,7 +161,7 @@ export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ 
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uMottle: { value: 0 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';

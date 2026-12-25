@@ -278,11 +278,10 @@ function aceOnArsenal(sim, boss, mind) {
 }
 
 /**
- * The ace against a Storm Fort (see PILOTS): a wire in it, it boosts away from the gun; as a dart leaves for it, and as
- * a bolt's gas stops where it would be, it boosts square to its own motion; else it shoots a ball near it, then the
- * nearest great coil, turning back to the ring NEAR its middle.
+ * How the ace gets out of what a Storm Fort throws at it, or null with nothing to get out of: a wire in it, it boosts away
+ * from the gun; as a dart leaves for it, and as the gas of a bolt or an arc stops where it would be, it boosts square to its own motion. `mind.slow`, if there is one, says of each whether it was seen too late.
  */
-function aceOnStorm(sim, boss, mind) {
+export function dodgeStorm(sim, boss, mind) {
   const p = sim.player.flight, { spears, bolts } = boss.ai;
   const mine = spears.find((s) => s.who === sim.player && s.mode === 'in');
   if (mine) return controls(sim, { aimDir: p.position.clone().sub(mine.part.flight.position).normalize(), throttle: 1, boost: true });
@@ -290,6 +289,7 @@ function aceOnStorm(sim, boss, mind) {
   const jink = (what, line, time) => {
     if (seen.has(what)) return;
     seen.add(what);
+    if (mind.slow?.()) return;
     const square = p.velocity.clone().cross(line).normalize();
     const out = p.position.clone().sub(boss.flight.position);
     const side = out.length() < STORM_ROOM ? out : mind.jink; // off its hull when near it, else the same side as its last
@@ -299,7 +299,14 @@ function aceOnStorm(sim, boss, mind) {
   for (const s of spears) if (s.who === sim.player && s.mode === 'fly') jink(s, s.vel, 1);
   for (const b of bolts) if (b.who === sim.player && b.t >= -b.hold && b.t < 0) jink(b, b.mark.clone().sub(b.from), b.hold);
   if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
-  const forward = forwardOf(p.quaternion, new Vector3());
+  return null;
+}
+
+/** The ace against a Storm Fort (see PILOTS): out of its attacks' way first (dodgeStorm); else it shoots a ball near it, then the nearest great coil, turning back to the ring NEAR its middle. */
+function aceOnStorm(sim, boss, mind) {
+  const out = dodgeStorm(sim, boss, mind);
+  if (out) return out;
+  const p = sim.player.flight, forward = forwardOf(p.quaternion, new Vector3());
   const shoot = (pos, vel) => {
     const aim = leadTarget(p.position, pos, vel.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? pos.clone();
     const aimDir = aim.sub(p.position).normalize();

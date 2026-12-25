@@ -2,6 +2,7 @@
 // missile battery, the beam tower, the mine mortar, point defence, the radar and the shield generator (on pylons, or low
 // in its bowl). Each stands on a poured footing and turns, lifts, opens or charges as the game has it do
 // (docs/superpowers/specs/2026-12-25-ground-defences-design.md). A convoy's vehicles stand among them (convoy.js).
+import { CREATURES } from './bloomground.js';
 import { VEHICLES } from './convoy.js';
 import { TAU, block, cable, door, faces, footing, hatch, lamp, loft, ngon, pipe, plate, rect, round, run, rungs, solid, stack, stand } from './groundparts.js';
 
@@ -400,13 +401,14 @@ export const lidOpen = (charge, i) => eased((charge - 0.4 - i * 0.14) / 0.24);
 const MORTAR_REST = 58 * DEG, BEAM_SIZE = 1.62, BEAM_AT = 7.3 - 7.95 * BEAM_SIZE, BEAM_HINGE = BEAM_AT + TOWER_TOP * BEAM_SIZE;
 
 /**
- * Every defence and every convoy vehicle, in its drawing's units, y from the ground it stands on: `foot` how far under its plan's middle that
+ * Every defence, every convoy vehicle and every one of the Bloom's creatures (bloomground.js), in its drawing's units, y from the ground it stands on: `foot` how far under its plan's middle that
  * ground is, `reach` what its plan is sized by (its radius is this many units; see shipplan.js), `guns` where its shots
  * leave at rest, `hinge` the point its guns turn and lift about, `rest` the pitch they lie at with nothing to aim at, and
  * `draw`. Its moving parts stand as the ship's state says (motion.js): the gun's yaw, pitch and kick in `turrets[0]`,
  * `charge` (0 to 1) its warning, `turn` the radians its dish or core has gone round.
  */
 export const GROUND = Object.freeze({
+  ...CREATURES,
   flak: { foot: 0.9, reach: 2.32, rest: 38 * DEG, hinge: [0, FLAK_Y, 0], guns: [[-0.3, FLAK_Y, -2.55], [0.3, FLAK_Y, -2.55]], draw: (k) => turret(k, flakBase, flakHouse, flakTwin, [0, FLAK_Y, 0], lifting(0.3)) },
   quad: { foot: 0.9, reach: 2.32, rest: 38 * DEG, hinge: [0, FLAK_Y, 0], guns: [-0.71, 0.71].flatMap((x) => [-0.165, 0.165].map((y) => [x, FLAK_Y + y, -1.95])), draw: (k) => turret(k, quadBase, quadHouse, flakQuad, [0, FLAK_Y, 0], lifting(0.3)) },
   battery: { foot: 0.9, reach: 2.666, rest: 34 * DEG, hinge: [0, BAT_Y, 0.05], guns: TUBES.map((x) => [x, BAT_Y, -1.65]),
@@ -446,6 +448,8 @@ export function groundOf({ role, design }) {
   if (role === 'truck' || role === 'railcar') return design;
   if (role === 'flak' && design === 'quad') return 'quad';
   if (role === 'generator' && design === 'dish') return 'bowl';
+  if (role === 'hive') return design === 'spire' ? 'tallhive' : 'hive';
+  if (role === 'crawler' && design === 'humped') return 'laden';
   return Object.hasOwn(GROUND, role) ? role : null;
 }
 

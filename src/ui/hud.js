@@ -61,6 +61,7 @@ import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
 import { isGuarded } from '../sim/stages.js';
+import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
@@ -1035,7 +1036,7 @@ export function bossBar(sim) {
     name: BOSS_NAMES[b.role],
     hull: d.hull / d.hullMax,
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
-    armored: isGuarded(b),
+    armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
     hardened: d.staying.hard && !b.split, // its shards, which never do, are all there is to hit
     sealed: d.staying.seal,
     frenzied: b.role === 'leviathan' && b.ai.frenzied,

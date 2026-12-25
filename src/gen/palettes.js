@@ -172,6 +172,9 @@ export function convoyPaint(side, biome) {
   return { ...paint, light: CONVOY_LIGHT[biome] ?? CONVOY_LIGHT.open };
 }
 
+/** The Bloom's own on the ground (shipkit/bloomground.js): bone in two tones over plum, magenta sinew, brood light orange and acid green. */
+export const BLOOM_PAINT = Object.freeze({ body: 0xada28a, patch: 0xc4bba4, metal: 0x8c7f66, accent: 0x4e3048, dark: 0x241829, flesh: 0x7a3158, vein: 0xff7428, fire: 0x86e010, lamp: 0x86e010, rim: 0x3a2f45 });
+
 /** The faction whose palettes `role` wears: its own, else a creature's (`creature` true) or a raider's. */
 export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'creature' : 'raider');
 
