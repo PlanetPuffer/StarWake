@@ -60,6 +60,7 @@ const SHOWN = 'seen, and said on the HUD';
 const BOOKKEEPING = 'bookkeeping: nothing happens in the world to hear';
 const NONE = 'the sound design gives it none';
 const HEARD = 'what it does is heard: the shots, hits and blasts of it';
+const ARSENAL = "the Arsenal's sounds come before any run meets it";
 const CRUISERS = "the cruisers' sounds are build 3 of their design";
 
 /** Event type to why it makes no sound. */
@@ -71,6 +72,7 @@ export const QUIET = Object.freeze({
   playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
+  klaxon: ARSENAL, doorsJammed: ARSENAL, frameBlow: ARSENAL,
   lampBurn: CRUISERS, cruiserCharge: CRUISERS, shotSpoiled: CRUISERS, cruiserDown: CRUISERS, cruiserOut: CRUISERS,
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
   calledGone: 'what your ability brought scatters or lets go: it jumps nowhere', shoalRun: "a shoal turning in on its prey, seen; it jumps nowhere",

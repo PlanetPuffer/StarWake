@@ -3,7 +3,7 @@
 // allocated per shot or per step. The pool only moves them (homing, a mine's chase, drag, arming, burning out); the
 // world does fusing and damage.
 import { Vector3 } from 'three';
-import { leadTarget, targetable } from './ai.js';
+import { leadTarget, markable, targetable } from './ai.js';
 import { pursue } from './minehunt.js';
 import { turnToward } from './steer.js';
 
@@ -29,6 +29,7 @@ export function createOrdnance(max = 160) {
   const slots = Array.from({ length: max }, (_, index) => ({
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
+    ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
@@ -44,11 +45,14 @@ export function createOrdnance(max = 160) {
   }));
   const free = slots.slice().reverse();
 
+  /** What a missile can still follow: what may be targeted, and a frame of launch doors that has shut, to strike its lid. */
+  const followable = (t) => targetable(t) || (t.mount?.kind === 'frame' && markable(t));
+
   /** A missile whose target is still the same live ship, not hiding, turns toward its intercept point by at most turnRate·dt. */
   function home(s, dt) {
     const t = s.target;
     if (!t) return;
-    if (!targetable(t) || t.id !== s.targetId) {
+    if (!followable(t) || t.id !== s.targetId) {
       s.target = null; // lost for good: a recycled, dead or hidden ship is never chased
       return;
     }
@@ -94,6 +98,7 @@ export function createOrdnance(max = 160) {
       s.pos.copy(spec.pos);
       s.prev.copy(spec.pos);
       s.vel.copy(spec.vel);
+      s.ribbon = spec.ribbon ?? false;
       s.damage = spec.damage ?? 0;
       s.blast = spec.blast ?? 0;
       s.fuse = spec.fuse ?? 0;
@@ -131,6 +136,21 @@ export function createOrdnance(max = 160) {
       s.target = null;
       free.push(s);
       api.activeCount--;
+    },
+    /** Told of each missile a shoot-down sets off (the world's). */
+    onChain: null,
+    /**
+     * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
+     * it goes, and they theirs (a missile has no other use for a blast).
+     */
+    shootDown(s) {
+      api.kill(s);
+      if (s.kind !== 'missile' || !(s.blast > 0)) return;
+      for (const o of slots) {
+        if (!o.active || o.kind !== 'missile' || o.source !== s.source || o.pos.distanceTo(s.pos) > s.blast) continue;
+        api.onChain?.(o);
+        api.shootDown(o);
+      }
     },
     /** Move everything one step. `onExpire(slot)` runs for each one whose life runs out, before its slot is freed. */
     step(dt, onExpire) {
