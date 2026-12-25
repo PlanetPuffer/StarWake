@@ -67,7 +67,7 @@ export const SILENT_SOUNDS = Object.freeze({
     }
     if (full) groan(k, t + 0.6, 1.8, out); } },
   /** A torpedo out: a slow, low screw of a throb, swelling as it comes. */
-  torpedoRun: { bus: 'warn', takes: 0, dur: 3, gap: 1, play(k, t, out) {
+  torpedoRun: { bus: 'warn', takes: 0, dur: 2.84, gap: 1, play(k, t, out) {
     for (let i = 0; i < 9; i++) {
       const at = t + i * 0.32, peak = 0.08 + 0.022 * i;
       k.tone('thump', 74, 46, at, 0.26, peak, out, { a: 0.07 });
@@ -80,7 +80,7 @@ export const SILENT_SOUNDS = Object.freeze({
     k.tone('thump', 120, 50, t + 1.6, 0.3, 0.28, out);
     k.clang(190, t + 1.6, 0.35, 0.07, out); } },
   /** An Arsenal's end, under its magazines' blasts: the crack of its back as the last goes, then only the air getting out. */
-  arsenalEnds: { bus: 'blasts', takes: 0, dur: 4.6, duck: 'big', hold: 2, play(k, t, out) {
+  arsenalEnds: { bus: 'blasts', takes: 0, dur: 4.52, duck: 'big', hold: 2, play(k, t, out) {
     k.burst(t + 2.3, 0.08, 0.34, 'highpass', 2600, 900, out);
     k.tone('square', 190, 40, t + 2.3, 0.2, 0.16, out);
     k.burst(t + 2.5, 2, 0.07, 'highpass', 3200, 1800, out, { a: 0.4 }); } },
