@@ -47,6 +47,13 @@ export function createLaunchShip(N, position, quaternion, side) {
       const { side: s, at: [x, y, z] } = cells[i];
       return turned(out.set(x + s * (LAUNCH.rank + LAUNCH.apart * (Math.floor(i / 3) % 5)), y * 1.7, z * 1.12));
     },
+    /** Its racks, bow to stern: when each begins to empty and for how long it does (s). */
+    racks: CRADLES.map((_, k) => {
+      const from = at(cellOf((k * CELLS) / CRADLES.length).at[2]);
+      return { from, lasts: at(cellOf(((k + 1) * CELLS) / CRADLES.length - 1).at[2]) - from };
+    }),
+    /** The middle of rack `k` now, into `out`. */
+    rack: (k, out) => turned(out.set(0, 0, CRADLES[k][2])),
     /** Command drone `w`'s cradle, into `out`; when it lifts off, and where it rises to. */
     cradle: (w, out) => turned(out.fromArray(CRADLES[w])),
     lifts: (w) => at(CRADLES[w][2]),

@@ -379,6 +379,23 @@ test('a launch ship jumps in side-on, empties its racks from bow to stern, lifts
   assert.notEqual(swarm.shape, 'arrive');
 });
 
+test('it says what is to be heard, where and for how long: its launch ship in, each rack, its ship out, and the lights going out', () => {
+  const t = stage({ launching: true }), { sim, swarm, bodies, step } = t, heard = [];
+  const listen = () => { for (const ev of sim.drainEvents()) if (ev.type === 'swarm' && ev.what !== 'change') heard.push({ ...ev, at: swarm.launch?.t ?? null }); };
+  listen();
+  const bow = new Vector3(0, 0, -1).applyQuaternion(swarm.launch.flight.quaternion);
+  while (swarm.launch) { step(); listen(); }
+  assert.deepEqual(heard.map((e) => e.what), ['jumpIn', 'rack', 'rack', 'rack', 'jumpOut']);
+  const racks = heard.filter((e) => e.what === 'rack');
+  assert.deepEqual(racks.map((e) => e.rack), [0, 1, 2]);
+  assert.ok(racks[0].pos.clone().sub(racks[2].pos).dot(bow) > 150, 'from the bow to the stern');
+  assert.ok(Math.abs(racks[2].at + racks[2].lasts - LAUNCH.last) < 0.1);
+  heard.length = 0;
+  for (const b of bodies) shoot(t, b, listen);
+  assert.deepEqual(heard.map((e) => [e.what, e.last]), [['lightsOut', false], ['lightsOut', false], ['lightsOut', true]]);
+  assert.ok(heard[0].lasts > 0.1 && heard.every((e) => e.pos.distanceTo(sim.player.flight.position) < 1500));
+});
+
 test('the launch ship is no enemy: nothing marks or hurts it, and your shots stop on it', () => {
   const t = stage({ launching: true }), { sim, swarm, run } = t, { launch } = swarm;
   assert.ok(!sim.enemies.some((e) => e.id === launch.id || e.flight === launch.flight));
@@ -608,6 +625,17 @@ test('the diving stream lights before its first missile, and a cage gun lights i
   assert.ok(shot - lit >= SWARM.cage.tell - 3 * DT, `${shot - lit}`);
   while (c.swarm.t < SWARM.cage.hold - SWARM.cage.all + 0.2) c.step();
   assert.ok(alight(c.swarm) > 0.9, 'every gun, at the last');
+});
+
+test("a run's missiles land on you in sparks, not a blast each: a stream of them would wash the screen white", () => {
+  const t = stage(), hits = [];
+  t.swarm.begin('run');
+  for (let k = 0; k < 20 / DT && hits.length < 3; k++) {
+    t.sim.player.flight.position.set(0, 0, 0);
+    t.step();
+    for (const ev of t.sim.drainEvents()) if (ev.type === 'ordnanceHit' && ev.targetId === t.sim.player.id) hits.push(ev);
+  }
+  assert.ok(hits.length >= 3 && hits.every((ev) => ev.salvo), `${hits.length} landed`);
 });
 
 test('no missile leaves close on its mark, though you fly at the loops', () => {

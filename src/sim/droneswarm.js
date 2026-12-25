@@ -8,6 +8,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { leadTarget } from './ai.js';
 import { markFor, pickGunMark, spend } from './bossquarry.js';
+import { HYPERSPACE_TIME } from './hyperspace.js';
 import { LAUNCH, createLaunchShip } from './launchship.js';
 
 /** Every number of the fight. Damage is at sector 1's scale, times the boss's (world.js damageScale). */
@@ -138,6 +139,11 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     const a = rng.range(0, 6.283), z = rng.range(-1, 1), r = Math.sqrt(1 - z * z);
     jx[i] = r * Math.cos(a); jy[i] = r * Math.sin(a); jz[i] = z;
   }
+  // What it does that is to be heard (`what`), each where it is (`pos`) and for how long (`lasts`): its launch ship
+  // jumping in, a rack of it beginning to empty (`rack`, 0 the bow's) and its jumping out; its drones' lights going out in
+  // a wave from a command drone that fell (`last`: the end of it); and an order to `change` shape.
+  const tellOf = (what, pos, lasts, more) => io.emit({ type: 'swarm', what, pos: pos.clone(), lasts, ...more });
+  tellOf('jumpIn', s.launch.flight.position, HYPERSPACE_TIME);
   for (const c of s.commands) {
     c.ship.brought = s.launch; // drawn sliding in with it
     ride(c);
@@ -522,7 +528,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   function launch(i, dir, who) {
     const M = S.run.missile, pos = droneAt(i, new Vector3()), source = s.commands[wing[i]].ship.id;
     if (!sim.ordnance.spawn({
-      kind: 'missile', pos, vel: _v.copy(dir).multiplyScalar(M.speed), damage: M.damage * io.damageScale(boss), life: M.life,
+      kind: 'missile', salvo: true, pos, vel: _v.copy(dir).multiplyScalar(M.speed), damage: M.damage * io.damageScale(boss), life: M.life,
       turnRate: M.turnRate, speed: M.speed, target: who, targetId: who.id, owner: 'enemy', damageKind: 'explosive', source,
     })) return;
     tell[i] = 1;
@@ -894,6 +900,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     c.fell = true;
     countLiving();
     const [lo, hi] = living ? S.drift.near : S.drift.last; // the last of them go out slower, to be watched
+    let wave = 0;
     for (let i = 0; i < N; i++) {
       if (wing[i] !== c.w) continue;
       if (state[i] === 3) { state[i] = 0; s.alive--; } // never launched: it leaves as it came
@@ -903,9 +910,11 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       tell[i] = 0;
       const late = Math.sqrt(gap2(i, c.pos.x, c.pos.y, c.pos.z)) / S.drift.news; // the news reaches it
       news[i] = late;
+      wave = Math.max(wave, late);
       fuse[i] = late + rng.range(lo, hi);
       vx[i] += rng.range(-12, 12); vy[i] += rng.range(-12, 12); vz[i] += rng.range(-12, 12);
     }
+    tellOf('lightsOut', c.pos, wave, { last: !living });
     due = 0;
     spend(boss, 'shape');
     s.guarded = null;
@@ -1025,8 +1034,10 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
 
   /** The launch ship's clock: its drones leave their cells as their time comes, and it goes. */
   function stepLaunch(dt) {
-    const l = s.launch;
+    const l = s.launch, was = l.t;
     l.step(dt);
+    l.racks.forEach(({ from, lasts }, rack) => { if (was < from && l.t >= from) tellOf('rack', l.rack(rack, _p), lasts, { rack }); });
+    if (was < LAUNCH.leaves && l.t >= LAUNCH.leaves) tellOf('jumpOut', l.flight.position, LAUNCH.gone - LAUNCH.leaves);
     for (let i = 0; i < N; i++) {
       if (state[i] !== 3) continue;
       if (l.t < l.due(i)) {
