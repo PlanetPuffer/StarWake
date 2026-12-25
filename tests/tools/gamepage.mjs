@@ -146,6 +146,22 @@ const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
   if (pose.length < 8) throw new Error('only ' + pose.length + ' raiders');
   for (let step = 0; step < 30; step++) { for (const [e, at] of pose) { e.arrival = 0; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
+/** An Arsenal ahead of you with `n` of its missiles out on their way, their ribbons behind them: its cap is 24. */
+const ARSENAL = (n) => SPACE('belt', 12, `{
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    s.killAllEnemies();
+    const boss = s.spawnBoss(f.position.clone().add(new V(60, 10, -300).applyQuaternion(f.quaternion)), 'arsenal');
+    boss.arrival = 0;
+    for (const p of boss.parts) p.arrival = 0;
+    for (let k = 0; k < 60 + ${n}; k++) {
+      for (const e of [boss, ...boss.parts]) e.stun = 1;
+      f.velocity.set(0, 0, 0);
+      if (k < ${n}) { const { did } = boss.ai.doors; did.length = 0; did.push({ type: 'launch', frame: k % 3, cell: Math.floor(k / 3), over: false, turn: 1 }); s.act(boss, 'doors'); did.length = 0; }
+      sw.advance(1 / 60);
+    }
+  }`);
+
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -160,6 +176,8 @@ export const SCENES = {
     sw.sim.invincible = true; sw.advance(1);
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
+  arsenal: ARSENAL(24),
+  arsenalquiet: ARSENAL(0), // the same without its missiles
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
     const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
     sw.run.brood = brood();

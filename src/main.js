@@ -347,7 +347,8 @@ function route(ev, cleared, arrivals) {
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
-      audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
+      if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
+      else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
     case 'kill': if (ev.by === 'player') audio.killed(cleared); break; // its knocks, under its blast
     case 'targetDown': audio.killed(false); break;
@@ -481,8 +482,13 @@ function route(ev, cleared, arrivals) {
     case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
+    case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
+    case 'frameBlow': audio.frameBlows(ev.full, heard(ev.pos)); break;
+    case 'doorsJammed': audio.doorsJam(heard(ev.pos)); break;
+    case 'rocketLane': audio.tell(ev.tell, heard(ev.pos)); break; // ahead of the volley
     case 'missile': // one homing on you is warned of for its whole flight (hud.js)
-      if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
+      if (ev.torpedo) audio.torpedoRun(heard(ev.pos));
+      else if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
       else if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos));
       else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));

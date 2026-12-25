@@ -22,8 +22,8 @@ const corners = (name, when) => {
   return out;
 };
 
-test('the Arsenal is fitted as its spec says: six frames of eight doors, two hatches, two rocket boxes, four twin guns, one reload hatch', () => {
-  assert.deepEqual(['frame', 'hatch', 'rockets', 'turret', 'reload'].map(count), [6, 2, 2, 4, 1]);
+test('the Arsenal is fitted as its spec says: six frames of eight doors, two hatches, two rocket boxes, five twin guns, one reload hatch', () => {
+  assert.deepEqual(['frame', 'hatch', 'rockets', 'turret', 'reload'].map(count), [6, 2, 2, 5, 1]);
   const lids = (name) => acts.filter((a) => a && a.how === 1 && ARSENAL.fittings[a.dial].name === name).length;
   assert.deepEqual(ARSENAL.fittings.filter((f) => f.kind === 'frame').map((f) => lids(f.name)), [8, 8, 8, 8, 8, 8]);
   assert.equal(lids('reload'), 4);
