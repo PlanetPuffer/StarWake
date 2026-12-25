@@ -2780,7 +2780,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(bared && { bared: bared.map(boxed) }),
     ...(warship && { warship }),
     ...(breaks && { breaks: breaks.map(({ center, spheres, ...more }) => ({ ...more, center: scale3(center, s), spheres: spheres.map((b) => b.map((v) => v * s)) })) }),
-    ...(falls && { falls: { runs: falls.runs.map(([when, at, size]) => [when, scale3(at, s), size]), at: falls.at.map((p) => scale3(p, s)) } }),
+    ...(falls && { falls: { runs: falls.runs.map(([when, at, size]) => [when, scale3(at, s), size]), at: falls.at.map((p) => scale3(p, s)), large: falls.large } }),
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),

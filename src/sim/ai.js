@@ -309,12 +309,12 @@ export const ROLE_STATS = {
   // The Storm Fort: a ring round a keep that holds its ground, turning (see stormfortfight.js); its great coils (its
   // guards) and its spear guns stand on the ring.
   stormfort: {
-    class: 'structure', big: true, hull: 2000, shield: 0, fireInterval: Infinity, knee: 0.035,
+    class: 'structure', big: true, hull: 1800, shield: 0, fireInterval: Infinity, knee: 0.043, free: 0.004,
     holds: true, // its engines hold it against the bodies' pull
     arrives: Object.freeze({ near: 800, far: 950, room: 270 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 6, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.6 },
   },
-  stormcoil: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  stormcoil: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   speargun: { class: 'structure', big: true, hull: 80, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   stormrod: { class: 'structure', moored: true, hull: 45, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // one of its walls', which flies as the wall has it (stormwall.js)
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its

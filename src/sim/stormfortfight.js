@@ -44,7 +44,7 @@ export const SURGE = Object.freeze({ spin: 3, rim: 222, speed: 170, life: 3.2, d
  * more with every great coil lost; with the last it bursts. From inside all of it lands. The farther off, the more it turns
  * aside: past `near` from its middle that share falls, to `far` of it at `most`.
  */
-export const BUBBLE = Object.freeze({ radius: 262, takes: 0.45, near: 480, most: 640, far: 0.5 });
+export const BUBBLE = Object.freeze({ radius: 262, takes: 0.72, near: 480, most: 640, far: 0.65 });
 /** The lane between its keep and its ring, where its arcs are for whoever flies: this far out at most, and this far up or down. */
 const LANE = Object.freeze({ out: 200, up: 60, wall: 158, lip: 45 }); // …where the ring's inner wall is, and how far over or under its middle an arc may meet it
 /** An arc: a bolt from a coil round the keep, across the lane through where they will be, to the ring's wall. One every `every`, by phase. */

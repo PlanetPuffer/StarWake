@@ -37,7 +37,7 @@ test('the debug key brings it in, with its name, six great coils that guard it a
   assert.deepEqual(debugCommand({ code: 'KeyT', shiftKey: false }, 'playing', true), ['boss', 'stormfort']);
   assert.equal(BOSS_NAMES.stormfort, 'STORM FORT');
   const { boss } = met();
-  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [2000, 0]);
+  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [1800, 0]);
   assert.deepEqual(['stormcoil', 'speargun'].map((role) => kindOf(boss, role).length), [6, 6]);
   for (const [role, name] of [['stormfort', 'Storm Fort'], ['stormcoil', 'Storm coil'], ['speargun', 'Spear gun']]) assert.equal(encounterName(role), name);
   assert.equal(isGuarded(boss), true);
@@ -349,16 +349,21 @@ test('one meant for a wingman follows and strikes them, not you, and yours of th
 });
 
 test('downed, it holds together for FALLS seconds, its blasts walking round its ring, then its thirds part from its keep each its own way', () => {
-  const { sim, boss } = met({ off: 700 }), blasts = [];
+  const { sim, boss } = met({ off: 700 }), blasts = [], sizes = [];
   Object.assign(boss, { phase: 3 });
   for (const p of boss.parts) p.alive = false;
   boss.dmg.hull = 1;
   sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 150, 0)), vel: new Vector3(0, -500, 0), damage: 50, owner: 'player', life: 1, radius: 0.6 });
-  for (const e of run(sim, FALLS + 0.6, () => controls(sim, { throttle: -1 }))) if (e.type === 'explode' && e.id === -1) blasts.push(e.pos.clone().sub(boss.flight.position).applyQuaternion(boss.flight.quaternion.clone().invert()));
+  for (const e of run(sim, FALLS + 0.6, () => controls(sim, { throttle: -1 }))) if (e.type === 'explode' && e.id === -1) {
+    blasts.push(e.pos.clone().sub(boss.flight.position).applyQuaternion(boss.flight.quaternion.clone().invert()));
+    sizes.push(e.size);
+  }
   assert.equal(boss.alive, false);
   const pieces = sim.wreckHulks.filter((h) => h.piece), { fall } = pieces[0].piece;
   assert.deepEqual([0, 1, 2, 3].map((n) => pieces.filter((h) => h.piece.n === n).length), [3, 3, 3, 3]);
   assert.equal(blasts.length, 11, 'seven as it holds together, four as it parts');
+  assert.deepEqual(sizes.slice(-4), Array(4).fill(boss.plan.falls.large), 'four at once, so each is small: they must not light the whole screen');
+  assert.ok(boss.plan.falls.large < 15);
   assert.ok(new Set(blasts.filter((p) => Math.hypot(p.x, p.z) > 150).map((p) => Math.floor((Math.atan2(p.x, p.z) + Math.PI) / (Math.PI / 3)))).size >= 5, 'all round the ring');
   const at = (n, time) => { const p = new Vector3(); piecePose(fall, n, time, p, new Quaternion()); return p; };
   for (let n = 0; n < 3; n++) {
