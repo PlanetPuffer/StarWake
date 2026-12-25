@@ -136,7 +136,7 @@ test('in the world: a rock between stops it, and a boss\'s held orbs do not', ()
 
   const orbed = world(), p = orbed.player.flight.position;
   const host = { alive: true, radius: 10, flight: { position: p.clone().add(new Vector3(0, 0, -150)), quaternion: orbed.player.flight.quaternion.clone() } };
-  holdDebris(orbed.debris, host, { count: 1, size: [20, 20], hp: 500, orbit: [60, 60], tilt: 0, turn: 0, tell: 1, refill: 9 }, createRng(1));
+  holdDebris(orbed.debris, host, { count: 1, size: [20, 20], hp: 500, orbit: [60, 60], along: 0, at: [0, 0, 0], into: [0, 0, 0], tilt: 0, turn: 0, tell: 1 }, createRng(1));
   const orb = orbed.debris.pieces.find((q) => q.alive);
   const from = orb.pos.clone().multiplyScalar(2).sub(p); // the orb midway between the muzzle and you
   orbed.step(DT, level(orbed)); // the grid takes it

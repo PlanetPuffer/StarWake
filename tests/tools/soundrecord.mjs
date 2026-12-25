@@ -8,7 +8,7 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion` and `ovarch` (its fight, damage on, your hull
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch` and `maelstrom` (its fight, damage on, your hull
 // filled again when low) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
@@ -69,6 +69,12 @@ const FIGHTS = {
       [56, [120, 100, -120], [41, 50, 50], 'bridge'], [66, [95, 85, -90], [41, 57, 50], 'bridge'], [70, [260, 130, -220], [0, 0, 0]], [76, [320, 150, -260], [0, 0, 0]]],
     cues: [...Array.from({ length: 750 }, (_, i) => [0.1 * i + 0.1, 'const d = sw.sim.player.dmg; if (d.hull < 0.85 * d.hullMax) d.hull = d.hullMax;']), [27, BREAK(0.6)], [52, BREAK(0.3)], [68, BREAK(0)]].sort((a, b) => a[0] - b[0]),
   },
+  maelstrom: { // its fight from your seat, out of each volley's way, a clamp broken while its arm is open, through its phases to its end with its beams in the air
+    seconds: 86, orbit: 340, round: true,
+    set: `${SECTOR(8, "boss: 'maelstrom'")} sw.sim.invincible = false; for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no maelstrom'); sw.advance(2);`,
+    cues: [...Array.from({ length: 172 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.6 * d.hullMax) d.hull = d.hullMax;']), [26, 'sw.clampDue = true;'], [30, BREAK(0.6)], [54, BREAK(0.3)], [70, 'sw.killDue = true;']].sort((a, b) => a[0] - b[0]),
+  },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
     set: `${SECTOR(8, "capital: 'bastion', territory: { kind: 'rival', sides: ['hegemony'] }")} sw.advance(8);`,
@@ -113,7 +119,7 @@ const OFFLINE = (seconds) => `(() => {
 })()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, cues = [], orbit, path, film, gain }) {
+async function record({ seconds, opens, cues = [], orbit, round, path, film, gain }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
@@ -123,7 +129,7 @@ async function record({ seconds, opens, cues = [], orbit, path, film, gain }) {
   if (opens) words(opens);
   // The hand: it turns after the nearest enemy, leads it, holds the trigger on it, and breaks off when it is close.
   const f = () => sw.sim.player.flight, V = f().position.constructor, M = sw.gfx.camera.matrix.constructor;
-  let away = 0, flown = 0;
+  let away = 0, safe = null, flown = 0;
   const held = path && { at: new V(), turn: sw.sim.player.flight.quaternion.clone() }; // where its frame last was, to watch its end from
   const { step } = sw.sim;
   sw.sim.step = function (dt, controls) {
@@ -159,9 +165,32 @@ async function record({ seconds, opens, cues = [], orbit, path, film, gain }) {
       controls.throttle = 0;
       controls.fire = !!mark && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(look.clone().sub(at)) < 0.06 && t % 2 < 1.4;
     } else if (orbit && boss?.alive) { // round it, in and out and up and down, the nose on it
-      const t = sw.sim.time, turn = t * 0.14, out = orbit + 60 * Math.sin(t * 0.45);
-      const to = new V(Math.cos(turn) * out, 45 * Math.sin(t * 0.7), Math.sin(turn) * out).add(boss.flight.position);
-      me.velocity.copy(to).sub(at).clampLength(0, 45);
+      const t = sw.sim.time, out = orbit + 60 * Math.sin(t * 0.45);
+      const turn = round ? Math.atan2(at.z - boss.flight.position.z, at.x - boss.flight.position.x) + 0.3 : t * 0.14; // on from where you are, never through it
+      let to = new V(Math.cos(turn) * out, 45 * Math.sin(t * 0.7), Math.sin(turn) * out).add(boss.flight.position), speed = 45;
+      const lines = sw.sim.lines.filter((l) => l.ship === boss && l.spec.dark);
+      if (!lines.length) safe = null;
+      else { // out from between its beams: the clearest of a ring of spots near where you are
+        const clear = (p) => Math.min(...lines.map((l) => { const d = p.clone().sub(l.from); return d.addScaledVector(l.dir, -d.dot(l.dir)).length(); }));
+        if (!safe || clear(safe) < 9) {
+          const way = boss.flight.position.clone().sub(at).normalize(), u = way.clone().cross(new V(0, 1, 0)).normalize(), w = u.clone().cross(way);
+          safe = [20, 40, 60].flatMap((r) => Array.from({ length: 16 }, (_, k) => at.clone().addScaledVector(u, r * Math.cos(k * Math.PI / 8)).addScaledVector(w, r * Math.sin(k * Math.PI / 8)))).sort((a, b) => clear(b) - clear(a))[0];
+        }
+        [to, speed] = [safe, 80];
+      }
+      if (sw.clampDue && boss.ai.mode === 'clear') { // a clamp shot off its bare arm
+        const clamp = boss.parts.find((p) => p.alive && p.role === 'clamp');
+        if (clamp) strike(clamp, 1e6);
+        sw.clampDue = false;
+      }
+      if (sw.killDue && lines.some((l) => l.phase === 'burn')) { // and its end, its beams in the air
+        for (const p of boss.parts) p.alive = false;
+        Object.assign(boss.dmg, { shield: 0, hull: 1 });
+        boss.dmg.staying.seal = 0;
+        strike(boss, 1e6);
+        sw.killDue = false;
+      }
+      me.velocity.copy(to).sub(at).clampLength(0, speed);
       at.addScaledVector(me.velocity, dt);
       me.velocity.set(0, 0, 0);
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, boss.flight.position, new V(0, 1, 0))), 2.2 * dt);

@@ -20,10 +20,10 @@ import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { createOvarch, ovarch } from './ovarchfight.js';
+import { ORBS, createMaelstrom, maelstrom } from './maelstromfight.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
 import { harmer, holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
-import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
 import { open, silenced, works } from './capitalraid.js';
 import { ridersOn } from './latch.js';
@@ -199,7 +199,7 @@ export const ROLE_STATS = {
     // its engines roar and it hauls in at `haul.speed` for `haul.time`, stopping `haul.short` inside its phase's range.
     holds: true, // its engines hold it against the bodies' pull, which at its rim is nearly all its thrust
     trudge: 8, haul: Object.freeze({ every: 12, time: 4, speed: 25, short: 90 }),
-    well: Object.freeze({ strength: 16, core: 60, reach: 350, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
+    well: Object.freeze({ strength: 16, core: 60, reach: 350, at: 'maw', cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
     spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 4.5, life: 1.2, tell: 1 }),
     jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 40, shove: 80 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 25, minSpeed: 0, accel: 10, pitchRate: 0.13, yawRate: 0.13, rollRate: 0.2, alignRate: 0.5 },
@@ -226,7 +226,7 @@ export const ROLE_STATS = {
   // spitTell). Its death spills its hoard.
   scavenger: {
     class: 'armoured', hull: 90, shield: 0, fireInterval: Infinity,
-    well: Object.freeze({ strength: 6, core: 20, reach: 220, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (60 * Math.PI) / 180, drift: 60, bite: 8, most: 6, hold: 6 }),
+    well: Object.freeze({ strength: 6, core: 20, reach: 220, at: 'maw', cone: (60 * Math.PI) / 180, drift: 60, bite: 8, most: 6, hold: 6 }),
     spew: Object.freeze({ reach: 260, cone: (45 * Math.PI) / 180, count: 4, chew: 2, most: 8, fan: (6 * Math.PI) / 180, speed: 300, damage: 6, life: 1.2, tell: 0.8 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 75, minSpeed: 0, accel: 40, pitchRate: 1.5, yawRate: 1.4, rollRate: 2, alignRate: 2 }, // a cruising ship outflies it to a drop
   },
@@ -333,19 +333,13 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 20, minSpeed: 0, accel: 10, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.5, alignRate: 0.8 },
   },
   plate: { class: 'armoured', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  // The maelstrom: a colossal ship round a captive black hole that holds its ground, turrets riding its hull arcs
-  // and containment clamps (its guards) holding its singularity. Its core is a gravity well, swirling and surging
-  // (see wells.js; its phases set the surges' period), an event horizon round it burns (see zones.js), and it holds
-  // rocks and wreckage in orbit round it, flinging them at the player (see debris.js; its phases set how often).
+  // The maelstrom: an armoured warship whose bow is three arms round a black energy ball, its containment clamps (its
+  // guards) on them. It holds its ground with its bow on you and breathes out straight beams (maelstromfight.js), its
+  // black orbs circling its prongs (see debris.js).
   maelstrom: {
-    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.028,
-    debris: Object.freeze({
-      count: 10, size: Object.freeze([4, 9]), orbit: Object.freeze([1.7, 2.4]), share: true, tilt: (20 * Math.PI) / 180, turn: 0.25, hp: 40,
-      every: 6, tell: 0.8, speed: 140, reach: 700, damage: 22, life: 5, refill: 4,
-    }),
-    well: Object.freeze({ strength: 85, core: 150, reach: 900, swirl: 0.5, bend: 4, at: [0, 0, 0], pulse: Object.freeze({ period: 10, rest: 0.3, rise: 1.5, hold: 2.5, fall: 1 }) }),
-    zone: Object.freeze({ radius: 1.4, share: true, dps: 12, core: 4, at: [0, 0, 0] }),
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.2, alignRate: 0.5 },
+    class: 'armoured', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.022,
+    debris: ORBS,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 8, minSpeed: 0, accel: 4, pitchRate: 0.25, yawRate: 0.25, rollRate: 0.2, alignRate: 0.5, climbMost: (45 * Math.PI) / 180 },
   },
   clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
@@ -566,8 +560,6 @@ export const LAST_STAND = Object.freeze({ every: 6, course: Object.freeze({ ...C
 export const KEEL_MINES = Object.freeze({ every: 14, count: 3, wide: 70, long: 230 });
 const LIES_OFF = 200;  // nearer than this a carrier in its second stage holds its leg, not side-on
 const BAY_REACH = 150; // a carrier's escorts keep this near a standing bay of its
-export const MAELSTROM_TURN = (2 * Math.PI) / 180; // a maelstrom holding station turns this fast about its axis
-export const FLING_FIRST = 3; // a host of debris first flings this long after it lands
 /**
  * The Ironmaw's railgun (a capacitor-charged weapon: see charge.js), its first charge `first` after it arrives, a
  * charge of `time` with every bank standing and a `lock` before the shot; the shot reaches `reach`, hurting within
@@ -1983,6 +1975,7 @@ function turret(ship, sim, dt) {
   const t = goesFor(ship, sim);
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
   if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t) >= ON_AIM) return HOLD;
+  if (host.ai?.silent) return HOLD; // a maelstrom's fall silent while its arms are open
   return cone >= 0 || clearOf(ship, host) ? FIRE : HOLD;
 }
 
@@ -2100,38 +2093,6 @@ export const pulseGlow = (ai, pulse) => Math.min(1, Math.max(0, 1 - ai.pulse / p
 export function emitterTell(ship) {
   const pulse = ROLE_STATS[ship.role]?.pulse;
   return pulse && !(ship.stun > 0) ? pulseGlow(ship.ai, pulse) : 0;
-}
-
-/**
- * A maelstrom holds station: while the player is beyond its phase's range it drifts after them, its nose on them;
- * otherwise it slows to a stop, turning MAELSTROM_TURN a second about its axis, so its arcs come round. Its well and
- * its horizon are the world's (see wells.js, zones.js), its guns its turrets'. It flings its debris (see flingClock).
- */
-function maelstrom(ship, sim, dt) {
-  const f = ship.flight, params = ROLE_STATS.maelstrom.flight, t = target(sim);
-  flingClock(ship, sim, t, dt);
-  return t.position.distanceTo(f.position) > phaseOf(ship).range
-    ? flyTo(ship, sim, t.position, params, 0.5)
-    : { ...HOLD, yaw: MAELSTROM_TURN / params.yawRate, throttle: throttleFor(f, params, 0) };
-}
-
-/**
- * A host of debris (`ship.debris`, its hold: see debris.js) reads the player's turn (see readTurn) and counts down to
- * its next fling (`ai.fling`); come due, with a mark (you, or a wingman: see bossquarry.js) within its spec's `reach`, it
- * starts its piece nearest them telling (pickFling), and the next is due its phase's `fling` seconds on (else its spec's `every`). The world flings
- * the piece as its tell ends, at their lead along that turn.
- */
-function flingClock(ship, sim, t, dt) {
-  const ai = ship.ai, hold = ship.debris;
-  readTurn(ai, t, dt);
-  if (!hold) return;
-  ai.fling = Math.max(0, ai.fling - dt);
-  if (ai.fling > 0) return;
-  const mark = markFor(ship, sim, 'fling', { seen: visible(sim, ship), may: (f) => f.position.distanceTo(ship.flight.position) <= hold.spec.reach });
-  if (!mark || !pickFling(sim.debris, hold, mark.flight.position, mateOf(ship, 'fling'))) return;
-  showsTill(ship, 'fling', sim.time + hold.spec.tell);
-  ai.fling = restAfter(ship, 'fling', phaseOf(ship).fling ?? hold.spec.every, sim.time);
-  spend(ship, 'fling'); // the piece carries its mark (see the world's launchPiece)
 }
 
 /**
@@ -2921,7 +2882,7 @@ function roleState(role, rng) {
   if (role === 'pulsedrone') return { pulse: ROLE_STATS.pulsedrone.pulse.every, ward: null };
   if (role === 'scavenger') return { spew: SCAVENGER_SPEW, chewed: 0 }; // its spit's clock and what it has chewed (its hoard: see createAiState)
   if (role === 'buzzsaw') return { mode: 'circle', orbit: BUZZ_ORBIT, closing: false, timer: 0, since: -Infinity }; // `since`: its rev began
-  if (role === 'maelstrom') return { fling: FLING_FIRST, seen: null, turn: new Vector3() };
+  if (role === 'maelstrom') return createMaelstrom();
   if (role === 'ovarch') return createOvarch();
   // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), emitter: new Vector3(), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
@@ -2952,7 +2913,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadTarget, readTurn, sideways, slide, steer, target, throttleFor, track, visible });
+const HELM = Object.freeze({ FIRE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadTarget, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
@@ -2962,7 +2923,7 @@ const BEHAVIOURS = {
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
-  maelstrom, clamp: () => HOLD,
+  maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
   generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD,

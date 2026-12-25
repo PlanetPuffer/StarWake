@@ -190,6 +190,7 @@ export function lineShotLines(lines, shots, time) {
       lines.add(from, to, _color.copy(SHOT_AIM).multiplyScalar(phase === 'hold' ? 1 : SHOT_FOLLOW), phase === 'hold' ? CHARGE_WIDTH : AIM_WIDTH);
       continue;
     }
+    if (spec.dark) continue; // drawn as dark energy (darkbeams.js)
     lines.add(from, to, _color.copy(SHOT_GLOW).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width);
     lines.add(from, to, SHOT_CORE, SHOT_CORE_SHARE * spec.width);
   }

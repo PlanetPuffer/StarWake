@@ -349,6 +349,15 @@ export const SCENES = {
   leviathan: BOSS('leviathan', 130),
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
+  maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more
+    const s = sw.sim, boss = s.boss;
+    s.invincible = true;
+    Object.assign(boss, { stun: 0, phase: 3 });
+    boss.dmg.hull = 0.2 * boss.dmg.hullMax;
+    for (let i = 0; i < 1800 && !s.lines.some((l) => l.phase === 'burn'); i++) sw.advance(1 / 60);
+    if (!s.lines.some((l) => l.phase === 'burn')) throw new Error('no beams');
+    sw.advance(0.1);
+  }`,
   ovarchnear: BOSS('ovarch', 130), // close by: its hull at its largest on screen
   ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;

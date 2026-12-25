@@ -365,35 +365,12 @@ it), and add new deferred findings here in the PR that defers them.
   bosses": the leviathan (9–10) gets a raider's three wounds and the relay and tender (14–19) sometimes six. Go by
   kind as `wreckClass` does (`role in BOSS_PHASES`).
 
-## The Maelstrom, PR 1
+## The Maelstrom
 
-- The encounters show's stand-in, kept outside the horizon, lands about 90 hits on a maelstrom in 40 s but breaks no
-  clamp. Its steering aims straight at the clamp; aim it by `bentLead`
-  as the ace does, or keep it nearer.
-- Only the player's primary leads the bend (`bentLead` in `aimAtTarget`/`aimPlayerBolt`). Wingmen, the player's drone
-  and free enemies still aim with the straight `leadTarget`, so near a well they miss more than the player does.
-- `createZoneView` (`src/render/zones.js`) draws at most 4 zones; a fifth is silently undrawn. Size it from the sim, or
-  grow it as zones appear, once anything carries a zone beside a boss.
-- A stock boost lasts 2.5 s (boostMax 100 at drain 40) against a surge of 5 s (rise, hold, fall). Boosting gains on
-  the peak pull, but a pilot who starts boosting at the tell runs dry before the fall: watch it on the bench.
-
-## The Maelstrom, PR 2
-
-- The collapse drags and crushes only asteroids and drifting wreck hulks. Field hulks, props and site structures are
-  static merged meshes and stay put inside the zone; dragging them needs per-object transforms in their views.
-- A flung piece strikes only the player: it flies through wingmen and enemies. Enemy bolts (the maelstrom's own
-  turrets included) wear held pieces as they wear rocks, but enemy blasts don't (only the player's do).
-- Only a flung piece is replaced (as the spec says): orbiting pieces the player shoots down never come back, so a
-  player who strips the ring stops the flinging for the rest of the fight. Decide whether a broken piece is owed a
-  refill too.
-- Latent: a rock of radius above about 60 dragged in by the collapse touches the maelstrom's hull before its centre
-  crosses the horizon, so `grind` shatters it with a split, leaving fragments (a probe: radius 90 left 2). Generated
-  fields' rocks top out near 44, so it can't happen yet; if bigger rocks ever come, let the collapse crumble a rock
-  whose surface reaches the hull.
-- No test pins the obstacle grid's rebuild before the shots move: pieces move under a unit a step, so the bolt tests
+- Enemy bolts (the Maelstrom's own turrets included) wear its held orbs as they wear rocks, but enemy blasts don't
+  (only the player's do).
+- No test pins the obstacle grid's rebuild before the shots move: the orbs move under a unit a step, so the bolt tests
   pass with it after `collideBolts` too.
-- On the harness the strafer loses no hull in phase 1 (a fling every 6 s at damage 22 is soaked by the shield);
-  the debris only bites from phase 2. Watch whether phase 1 reads as a threat on the bench.
 
 ## The Prism, PR 2 (shatter and fuse)
 
