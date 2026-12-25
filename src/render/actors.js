@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { createSlugTrails } from './slugtrails.js';
 import { createCarbineBeam } from './carbinebeam.js';
 import { createFins } from './needlefins.js';
+import { commandDroneMesh, createDroneSwarmView } from './droneswarmview.js';
 import { beatOf } from './creature.js';
 import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
@@ -612,6 +613,7 @@ export function createActors(sim, root) {
   const trails = createSlugTrails(group);
   const carbine = createCarbineBeam(group);
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
+  const droneSwarm = createDroneSwarmView(sim, group, effects);
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
@@ -633,7 +635,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : meshFor(ship);
+    const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh() : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt and has no jets
@@ -911,6 +913,7 @@ export function createActors(sim, root) {
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
+        mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && !ship.hidden && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
@@ -925,6 +928,7 @@ export function createActors(sim, root) {
       }
       thrusters.end();
       fins.update(ships.values());
+      droneSwarm.update(alpha);
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position);
       stormlight.sync(sim, time, (1 - alpha) * stepDt, poseOf);
@@ -1039,6 +1043,7 @@ export function createActors(sim, root) {
       marks.dispose();
       bursts.dispose();
       chains.dispose();
+      droneSwarm.dispose();
       thrusters.dispose();
       wreckage.dispose();
       warships.dispose();
