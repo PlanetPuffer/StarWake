@@ -95,6 +95,24 @@ export const SOUNDS = Object.freeze({
     }
     k.tone('sawtooth', 70, 140, t, 0.5, 0.06, out);
   } },
+  /** The Maelstrom's arms swinging: heavy gears, tooth by tooth, under a groan of hinges. */
+  armsGear: { bus: 'ships', takes: 0, dur: 1, play(k, t, out) {
+    for (let i = 0; i < 9; i++) k.burst(t + i * 0.1, 0.05, 0.11, 'bandpass', 620 - i * 14, 260, out, { q: 2 });
+    k.tone('sawtooth', 58, 44, t, 1, 0.08, out, { a: 0.2 }); } },
+  /** Its orbs drawn into the ball: a rush run backwards, swelling for `seconds` and ending in silence. */
+  orbsDrawn: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
+    k.burst(t, seconds, 0.16, 'bandpass', 240, 3200, out, { a: seconds * 0.94 });
+    k.tone('sine', 70, 420, t, seconds, 0.1, out, { a: seconds * 0.94 }); } },
+  /** Its beams' lines laid, one low tone; and a ragged crackle for each of the `wild` ones. */
+  beamLines: { bus: 'warn', takes: 1, dur: 1.4, play(k, t, out, wild) {
+    k.tone('sawtooth', 98, 98, t, 1.4, 0.12, out, { a: 0.08 });
+    k.tone('sine', 147, 147, t, 1.4, 0.08, out, { a: 0.08 });
+    for (let i = 0; i < wild; i++) k.burst(t + 0.06 + ((i * 0.37) % 1.2), 0.07, 0.07, 'highpass', 3600, 1400, out); } },
+  /** The beams: a flat heavy hum, no rise and no fall. */
+  beamsHum: { bus: 'blasts', takes: 0, dur: 0.8, play(k, t, out) {
+    k.tone('sawtooth', 62, 62, t, 0.8, 0.2, out, { a: 0.02 });
+    k.tone('square', 93, 93, t, 0.8, 0.09, out, { a: 0.02 });
+    k.burst(t, 0.8, 0.09, 'lowpass', 1100, 1100, out, { a: 0.02 }); } },
   /** A spore pod's cloud breaking open: a soft, breathy puff under a low wobble. */
   spores: { bus: 'blasts', takes: 0, dur: 0.5, play(k, t, out) {
     k.burst(t, 0.5, 0.1, 'lowpass', 900, 250, out);

@@ -54,7 +54,7 @@ test("the scavenger's numbers: armoured, 90 hull and no shield, 220 points; the 
   assert.deepEqual([STATS.hull, STATS.shield], [90, 0]);
   assert.equal(POINTS.scavenger, 220);
   const { cone, ...well } = STATS.well;
-  assert.deepEqual(well, { strength: 6, core: 20, reach: 220, swirl: 0, bend: 0, at: 'maw', pulse: null, drift: 60, bite: 8, most: 6, hold: 6 });
+  assert.deepEqual(well, { strength: 6, core: 20, reach: 220, at: 'maw', drift: 60, bite: 8, most: 6, hold: 6 });
   assert.ok(near(cone, 60 * DEG));
   const { cone: spitCone, fan, ...spew } = STATS.spew;
   assert.deepEqual(spew, { reach: 260, count: 4, chew: 2, most: 8, speed: 300, damage: 6, life: 1.2, tell: 0.8 });

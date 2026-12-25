@@ -1,82 +1,62 @@
-// The orbiting debris (src/sim/debris.js): one InstancedMesh of rocks (the asteroids' shape, in the field's rock look)
-// drawn where the sim's pieces are, each tumbling, and over each telling or flung piece an additive shell glowing in
-// its host's type colour, a telling one brightening through its tell. Synced from the sim's pool each frame.
+// The Maelstrom's black orbs (the held pieces, src/sim/debris.js): one InstancedMesh of balls drawn where the sim's
+// pieces are, nothing inside them and a thin pale rim; one glowing before it goes, and one flung, has a bright violet rim.
+// Synced from the sim's pool each frame.
 import * as THREE from 'three';
-import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
-import { typeColor } from '../gen/palettes.js';
+import { inBall } from '../sim/debris.js';
 
-const SHAPE_SEED = 0xde5b; // the pieces' rock shape
-const TUMBLE = 0.7;   // a piece tumbles this fast about its own axis (radians a second)
-const SHELL = 1.2;    // a glowing piece's shell is this many times its radius…
-const GLOW = 0.5;     // …and this bright at full glow (the bloom does the rest)
-const PLAIN = new THREE.Color(0xffffff); // the glow of a host with no type colour
+const RIM = new THREE.Color(0.42, 0.38, 0.62); // the pale rim of one at rest…
+const LIT = new THREE.Color(1.5, 0.75, 2.6);   // …and of one glowing or flung
 
-/** How much a piece glows (0–1): a flung one fully, a telling one rising through its tell, an orbiting one not. */
+/** How much a piece glows (0–1): a flung one fully, a telling one rising through its tell, a circling one not. */
 export function debrisGlow(piece) {
   if (piece.mode === 'flung') return 1;
   if (piece.mode !== 'tell') return 0;
   return Math.min(1, Math.max(0, 1 - piece.tell / piece.hold.spec.tell));
 }
 
-/** The debris under `scene`, `max` pieces (the sim pool's size) in `look` (one of ROCK_LOOKS). */
-export function createDebrisView(scene, max, look = ROCK_LOOKS.rock) {
-  const geometry = rockGeometry(SHAPE_SEED);
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.roughness, metalness: look.metalness });
-  const rocks = new THREE.InstancedMesh(geometry, material, max);
-  const glowMaterial = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
-  const glows = new THREE.InstancedMesh(geometry, glowMaterial, max);
-  const tint = new THREE.Color(), hue = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), axis = new THREE.Vector3();
+const VERTEX = `attribute float aGlow; varying vec3 vN, vV; varying float vGlow;
+void main() { vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; vGlow = aGlow; gl_Position = projectionMatrix * mv; }`;
+const FRAGMENT = `uniform vec3 uRim, uLit; varying vec3 vN, vV; varying float vGlow;
+void main() {
+  float off = 1.0 - clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
+  vec3 rim = mix(uRim, uLit, vGlow);
+  gl_FragColor = vec4(vec3(0.012, 0.008, 0.022) + rim * pow(off, 4.0 - 2.2 * vGlow), 1.0);
+}`;
+
+/** The pieces under `scene`, `max` of them (the sim pool's size). */
+export function createDebrisView(scene, max) {
+  const geometry = new THREE.SphereGeometry(1, 20, 14);
+  const glow = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('aGlow', glow);
+  const material = new THREE.ShaderMaterial({ uniforms: { uRim: { value: RIM }, uLit: { value: LIT } }, vertexShader: VERTEX, fragmentShader: FRAGMENT });
+  const orbs = new THREE.InstancedMesh(geometry, material, max);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-  for (let i = 0; i < max; i++) {
-    rocks.setMatrixAt(i, hidden);
-    glows.setMatrixAt(i, hidden);
-    rocks.setColorAt(i, tint.setHex(look.tints[i % look.tints.length]));
-    glows.setColorAt(i, tint.setRGB(0, 0, 0));
-  }
-  for (const mesh of [rocks, glows]) {
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-  }
-  rocks.name = 'debris';
-  glows.name = 'debrisGlow';
+  for (let i = 0; i < max; i++) orbs.setMatrixAt(i, hidden);
+  orbs.frustumCulled = false;
+  orbs.name = 'debris';
+  scene.add(orbs);
 
   return {
-    rocks, glows,
-    /** The pool's live pieces drawn where they are at `time` (seconds, for their tumble); the rest hidden. */
-    sync(pool, time) {
+    orbs,
+    /** The pool's live pieces drawn where they are; the rest, and those drawn into their host, hidden. */
+    sync(pool) {
       pool.pieces.forEach((p, i) => {
-        if (!p.alive) {
-          rocks.setMatrixAt(i, hidden);
-          glows.setMatrixAt(i, hidden);
+        if (!p.alive || inBall(p)) {
+          orbs.setMatrixAt(i, hidden);
           return;
         }
-        axis.set(Math.sin(i * 1.7), Math.cos(i * 2.3), Math.sin(i * 0.9 + 1)).normalize();
-        q.setFromAxisAngle(axis, TUMBLE * time + i);
-        m.compose(p.pos, q, s.setScalar(p.radius));
-        rocks.setMatrixAt(i, m);
-        const glow = debrisGlow(p);
-        if (glow <= 0) {
-          glows.setMatrixAt(i, hidden);
-          return;
-        }
-        m.compose(p.pos, q, s.setScalar(p.radius * SHELL));
-        glows.setMatrixAt(i, m);
-        const color = typeColor(p.hold.host.role);
-        glows.setColorAt(i, hue.copy(color ? tint.setHex(color.hex) : PLAIN).multiplyScalar(glow * GLOW));
+        orbs.setMatrixAt(i, m.compose(p.pos, q, s.setScalar(p.radius)));
+        glow.array[i] = debrisGlow(p);
       });
-      for (const mesh of [rocks, glows]) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
-      }
+      orbs.instanceMatrix.needsUpdate = true;
+      glow.needsUpdate = true;
     },
     dispose() {
-      for (const mesh of [rocks, glows]) {
-        scene.remove(mesh);
-        mesh.dispose();
-      }
+      scene.remove(orbs);
+      orbs.dispose();
       geometry.dispose();
       material.dispose();
-      glowMaterial.dispose();
     },
   };
 }

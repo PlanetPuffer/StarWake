@@ -1,11 +1,10 @@
-// The debris's look (src/render/debris.js): a rock at each live piece, a glow over each telling or flung one.
+// The held pieces' look (src/render/debris.js): a black orb at each live piece, its rim lit when telling or flung.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Color, Group, Matrix4, Quaternion, Vector3 } from 'three';
+import { Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { createDebris, fling, holdDebris, pickFling } from '../src/sim/debris.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { TYPE_COLORS } from '../src/gen/palettes.js';
 import { createDebrisView, debrisGlow } from '../src/render/debris.js';
 
 const SPEC = ROLE_STATS.maelstrom.debris;
@@ -26,25 +25,23 @@ test('a piece glows not at all in orbit, rising through its tell, and fully flun
   assert.equal(debrisGlow(told), 1);
 });
 
-test('each live piece is drawn at its place and size, a glowing one with a shell in its host\'s colour; the rest hidden', () => {
+test('each live piece is drawn at its place and size, a glowing one lit; those drawn into their host, and dead slots, hidden', () => {
   const scene = new Group(), pool = createDebris(12), hold = holdDebris(pool, host(), SPEC, createRng(2));
   const view = createDebrisView(scene, 12);
-  assert.equal(scene.children.length, 2);
+  assert.equal(scene.children.length, 1);
   const flung = pickFling(pool, hold, new Vector3(500, 0, 0));
   fling(flung, new Vector3(1, 0, 0), SPEC.speed);
-  view.sync(pool, 1);
+  view.sync(pool);
+  const glow = view.orbs.geometry.getAttribute('aGlow');
   pool.pieces.forEach((p, i) => {
-    if (!p.alive) {
-      assert.equal(scaleAt(view.rocks, i), 0, `slot ${i} hidden`);
-      return;
-    }
-    assert.ok(posAt(view.rocks, i).distanceTo(p.pos) < 1e-3); // the instances' matrices are 32-bit
-    assert.ok(Math.abs(scaleAt(view.rocks, i) - p.radius) < 1e-4);
-    assert.equal(scaleAt(view.glows, i) > 0, p === flung, `slot ${i}'s glow`);
+    if (!p.alive) return assert.equal(scaleAt(view.orbs, i), 0, `slot ${i} hidden`);
+    assert.ok(posAt(view.orbs, i).distanceTo(p.pos) < 1e-3); // the instances' matrices are 32-bit
+    assert.ok(Math.abs(scaleAt(view.orbs, i) - p.radius) < 1e-4);
+    assert.equal(glow.array[i], p === flung ? 1 : 0, `slot ${i}'s glow`);
   });
-  const c = new Color(), gold = new Color(TYPE_COLORS.gold.hex);
-  view.glows.getColorAt(pool.pieces.indexOf(flung), c);
-  assert.ok(c.r > 0 && Math.abs(c.g / c.r - gold.g / gold.r) < 1e-4 && Math.abs(c.b / c.r - gold.b / gold.r) < 1e-4, 'pale gold');
+  hold.draw = 1;
+  view.sync(pool);
+  pool.pieces.forEach((p, i) => assert.equal(scaleAt(view.orbs, i) > 0, p === flung, `slot ${i}, drawn in`));
   view.dispose();
   assert.equal(scene.children.length, 0);
 });
