@@ -123,6 +123,8 @@ const _side = new THREE.Vector3();
 const SHIELD_SPARK = new THREE.Color(0.5, 0.8, 1.6);
 const SHIELD_GLOW = new THREE.Color(0.35, 0.75, 1.6);
 const SMOKE = new THREE.Color(0.2, 0.18, 0.17);
+const SOOT = new THREE.Color(0.035, 0.031, 0.027); // a smoke gun's
+const DULL_FLASH = new THREE.Color(0.5, 0.2, 0.07); // …and its bomb's burst
 const TRAIL_SMOKE = new THREE.Color(0.38, 0.38, 0.4);
 const DUST = new THREE.Color(0.36, 0.31, 0.26);
 const SHARD = new THREE.Color(0.06, 0.055, 0.05);
@@ -644,6 +646,29 @@ export function createEffects(scene) {
     /** One puff of trail smoke that spreads as it lingers. */
     smoke(p, sz) {
       smoke.spawn(p, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, TRAIL_SMOKE, sz * (0.7 + Math.random() * 0.6), 1.1, 1.2, 0, 1.6);
+    },
+    /** A puff of a smoke gun's soot, `sz` big, that spreads as it lingers `l` seconds: its bomb's thread. */
+    soot(p, sz, l) {
+      smoke.spawn(p, off(1.5), off(1.5), off(1.5), SOOT, sz * (0.8 + Math.random() * 0.4), l, 1.2, 0, 1.8);
+    },
+    /** A smoke gun's mouth at `p` as it fires along `way`: soot, not fire. */
+    cough(p, way) {
+      light.spawn(p, 0, 0, 0, HOT[0], 9, 0.12, 0);
+      for (let i = 0; i < 12; i++) {
+        const v = 6 + 3.4 * i;
+        smoke.spawn(p, way.x * v + off(4), way.y * v + 2 + off(4), way.z * v + off(4), SOOT, 5, 1.6, 2, 0, 1.9);
+      }
+    },
+    /** A smoke bomb bursting: a dull flash and splinters, inside the first of its smoke. */
+    smokeBurst(p) {
+      light.spawn(p, 0, 0, 0, DULL_FLASH, 18, 0.35, 0);
+      light.spawn(p, 0, 0, 0, EMBERS[0], 5, 0.25, 0);
+      burst(light, p, 16, 70, EMBERS, 1.4, 0.4, 0.5);
+    },
+    /** A smoke bomb stopped on its way: a small puff that harms nobody, gone in half a second. */
+    smokeFizzle(p) {
+      light.spawn(p, 0, 0, 0, EMBERS[0], 10, 0.2, 0);
+      for (let i = 0; i < 9; i++) smoke.spawn(p, off(16), off(16), off(16), SMOKE, 6, 0.5, 1.5, 0, 0.8);
     },
     /** One short hot puff of light (a trail's flame, a beam's flare). */
     flame(p, c, sz, l = 0.18) {

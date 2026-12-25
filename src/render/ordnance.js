@@ -416,6 +416,7 @@ export function createOrdnanceView(scene, effects, max) {
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;
       ordnance.forEachActive((o) => {
+        if (o.kind === 'smoke') return; // smoke.js's
         if (o.kind === 'blade') { // flat across its throw, spinning
           q.setFromUnitVectors(Y, o.axis).multiply(spin.setFromAxisAngle(Y, time * BLADE_SPIN + o.index));
           m.compose(o.pos, q, s.setScalar(1));

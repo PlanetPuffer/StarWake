@@ -409,7 +409,7 @@ function route(ev, cleared, arrivals) {
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
-    case 'leviathanCharge': case 'snipe': case 'flakWall':
+    case 'leviathanCharge': case 'snipe': case 'flakWall': case 'smokeMark':
       if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
@@ -500,7 +500,7 @@ function route(ev, cleared, arrivals) {
       else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));
       break;
-    case 'ordnanceHit': audio.explosion(0.8, heard(ev.pos)); break;
+    case 'ordnanceHit': audio.explosion(ev.smoke ? 0.3 : 0.8, heard(ev.pos)); break;
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
@@ -510,6 +510,7 @@ function route(ev, cleared, arrivals) {
     case 'overcharged': audio.overcharged(); break;
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.mortar(ev.owner === 'player' ? gunLevel('siegemortar') : 0, from(ev)); break;
     case 'flakFire': audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
+    case 'smokeFire': audio.mortar(0, heard(ev.pos)); break;
     case 'podFire': audio.pod(ev.owner === 'player' ? gunLevel('sporepod') : 0, from(ev)); break;
     case 'intercept': case 'screenShot': audio.flak(0, heard(ev.from)); break;
     case 'flakMark': audio.shellWarn(heard(ev.pos)); break; // its ring is drawn as it is heard
@@ -519,7 +520,7 @@ function route(ev, cleared, arrivals) {
     case 'refract': audio.refract(); break;
     case 'burst':
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
-      else if (!ev.quiet) audio.explosion(ev.radius / 15, heard(ev.pos));
+      else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos));
       break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
     case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE

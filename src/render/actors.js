@@ -764,7 +764,7 @@ export function createActors(sim, root) {
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
-      case 'ordnanceHit': if (ev.salvo) effects.sparks(ev.pos, false); else effects.explosion(ev.pos, 0.8); break; // eight explosions on your own hull washed the screen white
+      case 'ordnanceHit': if (ev.smoke) effects.smokeFizzle(ev.pos); else if (ev.salvo) effects.sparks(ev.pos, false); else effects.explosion(ev.pos, 0.8); break; // eight explosions on your own hull washed the screen white
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
         else effects.breachHit(ev.pos);
@@ -793,6 +793,7 @@ export function createActors(sim, root) {
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
+        else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
         else if (ev.wall) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
