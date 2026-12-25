@@ -59,7 +59,6 @@ const HOMES = [
   [{ type: 'boost', stage: 'glow' }, ['centre']], [{ type: 'boost', stage: 'feed' }, []], [{ type: 'boost', stage: 'broken' }, []],
   [{ type: 'railCharge' }, ['centre']],
   [{ type: 'leviathanCharge' }, ['centre']],
-  [{ type: 'lastStand', role: 'carrier' }, ['turn']],
   [{ type: 'bossShatter', role: 'prism' }, ['turn']],
   [{ type: 'lockingUp' }, ['turn']],
   [{ type: 'bossFuse', role: 'prism' }, ['news']],
@@ -480,11 +479,11 @@ test('what rides you and the bay you wait in are warned of while true', () => {
   assert.equal(launchWarning(simOf({ opening: { phase: 'warp' } })), '');
 });
 
-test('a carrier with no bays left says its last stand, and each of its marks what now guards it', () => {
-  const { head, under, tone } = messageFor({ type: 'lastStand', role: 'carrier' }, {}).turn;
-  assert.deepEqual([head, under, tone], ['LAST STAND', 'CARRIER · reserve scrambling', 'bad']);
+test("a carrier's boss bar says its stage as it arrives and at each mark, and its reserve coming puts up no card", () => {
+  assert.equal(messageFor({ type: 'lastStand', role: 'carrier' }, {}), null);
+  assert.equal(messageFor({ type: 'bossArrive', role: 'carrier' }, {}).boss.text, 'TAKE ITS GUNS');
   const note = (role, phase) => messageFor({ type: 'bossPhase', role, phase }, {}).boss.text;
-  assert.deepEqual([note('carrier', 2), note('carrier', 3)], ['ITS BAYS ARE OPEN', 'ITS HULL IS BARE']);
+  assert.deepEqual([note('carrier', 2), note('carrier', 3)], ['ITS BAYS ARE OPEN', 'ITS BRIDGE IS BARE']);
   assert.deepEqual([note('dreadnought', 2), note('dreadnought', 3)], ['RACKS ON ITS SPINE', 'ITS BEAM IS OUT']);
 });
 

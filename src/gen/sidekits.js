@@ -534,7 +534,7 @@ const KITS = { compact: () => compact, hegemony: () => hegemony, rogue: rogueKit
  * and scaled as planShip's are, its design `<side>-<role>`. A rogue carries `bounty` rings (see sim/sides.js
  * ROGUE_RINGS: none for a fenced one).
  */
-export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
+export function planSideShip(rng, role, side, { bounty = 1, radius = null } = {}) {
   const own = ownSide(role);
   if (own && own !== side) throw new Error(`the ${own} alone builds the ${role}`);
   if (!own && !SIDE_ROLES.has(role)) throw new Error(`no side builds a ${role}`);
@@ -542,7 +542,7 @@ export function planSideShip(rng, role, side, { bounty = 1 } = {}) {
   const kit = KITS[side](rng);
   const { hull, ...built } = (own ? OWN_FRAMES : FRAMES)[role](rng, kit);
   kit.finish?.(built.parts, hull, rng, bounty);
-  return finishPlan(rng, role, { ...built, design: `${side}-${role}` });
+  return finishPlan(rng, role, { ...built, design: `${side}-${role}` }, radius);
 }
 
 /** The sides that build `role` in their own look: a side-unique role's own side, a shared role's every raider side, else none. */

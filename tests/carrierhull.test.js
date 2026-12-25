@@ -63,8 +63,8 @@ function drawn(form, keep) {
   return new THREE.Mesh(solid, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
 }
 
-test('the sim has a part at each deck gun and bay, in their order, and none at the rest', () => {
-  const roles = { turret: 'deckgun', bay: 'hangar' };
+test('the sim has a part at each deck gun and bay and the bridge, in their order, and none at the rest', () => {
+  const roles = { turret: 'deckgun', bay: 'hangar', bridge: 'bridge' };
   for (const f of FORMS) {
     const { parts } = standing(f), fittings = CARRIERS[f].fittings;
     assert.deepEqual(parts.map((p) => p.role), fittings.slice(0, parts.length).map((x) => roles[x.kind]));

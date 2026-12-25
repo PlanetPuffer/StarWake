@@ -42,6 +42,7 @@ import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
 import { openTubes } from './dreadnought.js';
 import { createFall, fallHulks, rideHulk, stepFall } from './breakup.js';
+import { createDeck, parkCraft, stepDeck } from './carrierfight.js';
 import { createWings, stepWings, wingsMul } from './swing.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
@@ -71,7 +72,7 @@ import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint,
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { BLADES } from './ironmawfight.js';
-import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
+import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, rideable, KEEL_MINES, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -422,6 +423,8 @@ const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12
 const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
+const KEEL_DROP = 30;          // a carrier's keel mine falls from its hatch at this, then drags to a stop
+const OVER_DECK = Object.freeze({ high: 25, wide: 60 }); // over a carrier's flight deck: this far above its middle, this near its spine
 const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's velocity, then drags to a stop
 /**
  * A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg
@@ -952,7 +955,7 @@ export function createSim({
       // A host's:
       parts: undefined, phase: undefined, debris: undefined,
       // A fleet's and a bay's:
-      carrier: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
+      carrier: undefined, escort: undefined, onStrip: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
       // A capital's part's:
       burnt: undefined, growing: undefined, mending: undefined, of: undefined,
@@ -1293,12 +1296,12 @@ export function createSim({
      * of one, under the shoals' rule (see spawnShoal), else null. `fenced` fences it off from the other sides (see makeShip);
      * `side` and `rings` are addEnemy's.
      */
-    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff), { fenced = false, side, rings, host } = {}) {
+    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff), { fenced = false, side, rings, host, radius } = {}) {
       if (freeEnemies() >= fieldMax) return null;
       if (role === 'needlefin') return spawnShoal(position, quaternion, look, { size: 1, fenced })[0] ?? null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
-      return addEnemy(role, pos, quaternion, look, { fenced, side, rings, host });
+      return addEnemy(role, pos, quaternion, look, { fenced, side, rings, host, radius });
     },
     /**
      * Rival `pilot` (campaign.js castFor's) arrives at `position`, facing the player (or as `quaternion`), as a sector's
@@ -1354,6 +1357,10 @@ export function createSim({
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       callout('boss', voices(), { enemy: host });
       warpIn(host);
+      if (host.plan.strip && !host.split) { // (in several bodies it has no deck)
+        host.deck = createDeck(host.plan.strip);
+        parkCraft(host, () => deckCraft(host));
+      }
       return host;
     },
     /**
@@ -2625,6 +2632,12 @@ export function createSim({
     });
   }
 
+  /** Whether `at` is over a carrier's flight deck. */
+  function overDeck(ship, at) {
+    const local = _v.copy(at).sub(ship.flight.position).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
+    return local.y > OVER_DECK.high && Math.abs(local.x) < OVER_DECK.wide;
+  }
+
   /**
    * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile or a mine of the other
    * side's homing on it or a part of it, or an enemy of its, within SIDE_FLARES.leash of its hull.
@@ -2633,6 +2646,7 @@ export function createSim({
     const owner = ownerOf(ship);
     let near = SIDE_FLARES.leash, side = 0;
     const weigh = (at) => {
+      if (ship.plan.strip && overDeck(ship, at)) return; // never over its deck
       const gap = shipGap(ship, at, 1);
       if (gap >= near) return;
       near = gap;
@@ -2653,7 +2667,8 @@ export function createSim({
     if (sim.flares.max - sim.flares.activeCount - queuedFlares() - SIDE_FLARES.count < FLARE_RESERVE) return;
     const side = threatSide(ship);
     if (side === 0) return;
-    ship.ai.flares = (lastStand(ship) ? BOSS_PHASES.carrier.at(-1) : phaseOf(ship)).flares;
+    if (!ship.parts.some((p) => p.alive && p.role === 'hangar' && p.mount.offset.x * side > 0)) return; // only off a side with a bay standing
+    ship.ai.flares = phaseOf(ship).flares;
     const f = ship.flight, owner = ownerOf(ship);
     _w.copy(rightOf(f.quaternion, _right)).multiplyScalar(side * FLARE_THROW).add(f.velocity);
     for (const p of ship.plan.launchers) {
@@ -3917,7 +3932,7 @@ export function createSim({
       ship.arrival -= dt;
       if (ship.arrival > 1e-9) return;
       ship.arrival = 0; // on the step its time is up, not one later for the float's error
-      if (!ship.alive || ship.mount) return;
+      if (!ship.alive || ship.mount || ship.onStrip) return;
       emit({ type: 'arrived', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
       if (ship.role !== 'rival' || sim.wing.some((w) => w.pilot?.sworn?.to === ship.pilot.id)) return;
       if (ship.pilot.nemesis || ship.pilot.sworn?.to === 'you' || voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
@@ -4353,7 +4368,7 @@ export function createSim({
    * overgrown, flesh over its hull, flying erratically from its own stream. A woken wreck (see rise) gives its own hull
    * (`body`, overgrown again) and paint (`paint`; null: its host's build's, from its look).
    */
-  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1 } = {}) {
+  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1, radius = null } = {}) {
     const side = host ? 'bloom' : sideOfRole(role, given);
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
     const form = bossForm(role, sim.curve ?? 1), own = bossStats(role, sim.curve ?? 1);
@@ -4365,7 +4380,7 @@ export function createSim({
     // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
-    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role, null, null, grow, form?.fit));
+    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings, radius }) : planShip(looks, role, radius, null, grow, form?.fit));
     const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
     const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
     if (stats.disguised) palette.rock = plan.material;
@@ -4641,7 +4656,7 @@ export function createSim({
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's
+      if (e.mount || e.onStrip || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -5236,7 +5251,7 @@ export function createSim({
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }
     if (boss.role === 'ironmaw') ironmawEnds(boss);
-    for (const e of sim.enemies) if (e.role === 'stormrod') destroy(e, null);
+    for (const e of sim.enemies) if (e.role === 'stormrod' || e.onStrip?.host === boss) destroy(e, null); // what stands on its deck burns with it
     sim.boss = null;
     callout('bossDown', voices());
   }
@@ -7411,6 +7426,53 @@ export function createSim({
     };
   }
 
+  /** One of a boss's own fighters at `pos`: its design and livery, and the size its deck says (see the carrier's plan). */
+  const spawnCraft = (host, pos, quaternion) => sim.spawnEnemy('dart', pos, quaternion, host.fighterLook, { fenced: host.fenced, radius: host.plan.strip?.craft });
+
+  /** A fighter of `host`'s for its deck (see carrierfight.js), jumping in with it if it still is. Null with no room. */
+  function deckCraft(host) {
+    const dart = spawnCraft(host, host.flight.position.clone(), host.flight.quaternion.clone());
+    if (dart) dart.arrival = host.arrival;
+    return dart;
+  }
+
+  /** A carrier's keel mines: out of its belly's hatches, falling clear of it (see KEEL_MINES). */
+  function dropKeelMines(ship) {
+    const down = upOf(ship.flight.quaternion, new Vector3()).negate(), m = ENEMY_MINE, { hatches } = ship.plan;
+    for (let i = 0; i < KEEL_MINES.count; i++) {
+      const pos = hullPoint(ship, _from.fromArray(hatches[i % hatches.length]), new Vector3()).addScaledVector(down, LAUNCH_OUT);
+      _w.copy(down).multiplyScalar(KEEL_DROP).add(ship.flight.velocity);
+      if (sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos, vel: _w, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) })) {
+        emit({ type: 'mineDrop', pos: pos.clone(), owner: 'enemy' });
+      }
+    }
+  }
+
+  /** A carrier's two escorts come out by its bays as they open: its form's kind, its own, to the count of CARRIER_FIGHTERS. */
+  function launchEscorts(host) {
+    const bays = host.parts.filter((p) => p.alive && p.role === 'hangar');
+    for (let i = 0; i < 2 && bays.length > 0; i++) {
+      const bay = bays[i % bays.length], f = bay.flight, out = forwardOf(f.quaternion, _fwd);
+      const pos = f.position.clone().addScaledVector(out, bay.radius + LAUNCH_OUT * (2 + i));
+      const ship = sim.spawnEnemy(host.form.escort, pos, f.quaternion.clone(), undefined, { fenced: host.fenced });
+      if (!ship) return;
+      ship.carrier = host.id;
+      ship.escort = host;
+      ship.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
+      host.fighters++;
+      emit({ type: 'scramble', id: bay.id, pos: pos.clone() });
+    }
+  }
+
+  const deckIo = {
+    spawn: () => deckCraft(sim.boss),
+    launched(dart) {
+      dart.carrier = sim.boss.id; // a boss's fighters are its own
+      sim.boss.fighters++;
+      emit({ type: 'scramble', id: dart.id, pos: dart.flight.position.clone() });
+    },
+  };
+
   /** A hangar bay launches up to two fighters out of its mouth, while its carrier has fewer than CARRIER_FIGHTERS out. */
   function scramble(bay) {
     const host = bay.mount.host, f = bay.flight;
@@ -7418,7 +7480,7 @@ export function createSim({
     let launched = 0;
     for (let i = 0; i < 2 && host.fighters < CARRIER_FIGHTERS; i++) {
       const pos = f.position.clone().addScaledVector(out, bay.radius + LAUNCH_OUT).addScaledVector(up, i ? -4 : 4);
-      const dart = sim.spawnEnemy('dart', pos, f.quaternion.clone(), host.fighterLook, { fenced: host.fenced }); // a boss's fighters are its
+      const dart = spawnCraft(host, pos, f.quaternion.clone()); // a boss's fighters are its
       if (!dart) break;
       dart.carrier = host.id;
       dart.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
@@ -7441,7 +7503,7 @@ export function createSim({
     const f = host.flight, { hatches } = host.plan, down = upOf(f.quaternion, new Vector3()).negate();
     for (let i = 0; host.fighters < CARRIER_FIGHTERS; i++) {
       const pos = hullPoint(host, _from.fromArray(hatches[i % hatches.length]), new Vector3()).addScaledVector(down, LAUNCH_OUT * (1 + 2 * Math.floor(i / hatches.length)));
-      const dart = sim.spawnEnemy('dart', pos, f.quaternion.clone(), host.fighterLook, { fenced: host.fenced });
+      const dart = spawnCraft(host, pos, f.quaternion.clone());
       if (!dart) return;
       dart.carrier = host.id;
       dart.flight.velocity.copy(down).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
@@ -8269,6 +8331,8 @@ export function createSim({
     tend: tendMine,
     hullFlak: fireHullFlak,
     sideFlares: throwSideFlares,
+    keelMines: dropKeelMines,
+    escorts: launchEscorts,
     reserve: launchReserve,
     birth,
     clutch: layClutch,
@@ -8340,7 +8404,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * ship (a leech), a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => riding(e) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
+  const anchored = (e) => riding(e) || Boolean(e.onStrip) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
@@ -11284,7 +11348,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
-    const crew = sim.capitals.length > 0 ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
+    const crew = sim.capitals.length > 0 || sim.boss?.deck ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
     const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
@@ -11341,6 +11405,7 @@ export function createSim({
     stepSpores(dt);
     for (const e of sim.enemies) if (e.parts) turnParts(e, dt);
     for (const e of sim.enemies) if (riding(e)) pin(e);
+    if (sim.boss?.deck) stepDeck(sim.boss, sim, dt, deckIo);
     pinRiders();
 
     stepVeils(dt);
@@ -11361,7 +11426,10 @@ export function createSim({
         if (kit?.primary?.id === 'rail') {
           kit.glint = RAIL_GLINT;
           emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
-        } else fireEnemy(e, gun);
+        } else {
+          fireEnemy(e, gun);
+          if (ROLE_STATS[e.role].twin) fireEnemy(e, gun); // and its other barrel with it
+        }
       }
       if (c.act && e.alive && !(e.disarmed && GUN_ACTS.has(c.act))) ACTS[c.act](e, dt);
       if (ROLE_STATS[e.role].lance && e.ai.mode === 'aim') traceAim(e);

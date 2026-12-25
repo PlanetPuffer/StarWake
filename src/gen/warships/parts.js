@@ -18,6 +18,8 @@ export const GUN = Object.freeze({ radius: 16, rise: 6, high: 6.6, trunnion: 13,
 export const TWIN = Object.freeze({ radius: 11, unit: 8.6 });
 /** The Carrier's deck guns (carrier.js): `unit` what they are drawn at, how far ahead of their yaw their barrels hinge, how far down they reach, and how fast they turn (radians a second). */
 export const DECK_GUN = Object.freeze({ radius: 12, unit: 10.5, trunnion: 4.2, low: 10 * DEG, turn: 40 * DEG });
+/** What a shot hits of the Carrier's bridge, bare once its third stage drops the shutters: this far round a point at its glass. */
+export const BRIDGE_ROUND = 12;
 /** The mouth of one of the Carrier's bays: half as wide (along the ship), tall and deep. */
 export const BAY = Object.freeze({ radius: 20, half: Object.freeze([24, 12, 5]) });
 
@@ -105,4 +107,5 @@ export const WARSHIP_PARTS = Object.freeze({
   stormrod: cased('stormrod', 53, ROD),
   nose: cased('nose', 10, [9, 7, 9]), drive: cased('drive', 10, [8.5, 8.5, 6]), veilmast: cased('veilmast', 10, [2.6, 9, 9]), tailgun: cased('tailgun', 10, [8, 6, 9]),
   core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),
+  bridge: () => plan('bridge', BRIDGE_ROUND, [part('bridge', 'box', [20, 20, 20], [0, 0, 0])]),
 });

@@ -45,6 +45,7 @@ const WARSHIPS = {
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
+const DECK_TELL = 0.3;
 const BAY_OPENS = 1.2, BAY_TELL = 2; // a carrier's bay rolls open this long, its lamps lighting this long before it launches
 const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
 const FALLEN = 16, FADE = 2; // what falls off it drifts this long (s), shrinking away over its last this long…
@@ -140,7 +141,10 @@ export function createWarshipViews(group) {
       state.kick = recoil(time - part.pivots[0].fired);
       if (host.ai.doors) state.heat = part.ai.bears && !(part.stun > 0) ? gunsGlow(host.ai.doors) : 0; // its muzzles before they fire together
     }
-    if (fitting.kind === 'gun') state.heat = gunWarning(part, time);
+    if (fitting.kind === 'turret' && part.role === 'deckgun') { // a deck gun's muzzles glow before each shot
+      const firing = time - part.pivots[0].fired < 1.5;
+      state.heat = firing ? Math.min(1, Math.max(0, 1 - part.fireCooldown / DECK_TELL)) : 0;
+    } else if (fitting.kind === 'gun') state.heat = gunWarning(part, time);
     else if (fitting.kind === 'rack') {
       const left = Number.isFinite(phaseOf(host).salvo) ? host.ai.salvo : Infinity;
       state.heat = Math.min(1, Math.max(0, 1 - left / RACK_TELL));
@@ -149,6 +153,9 @@ export function createWarshipViews(group) {
       const open = isShut(part) ? 0 : 1;
       state.open = open > state.open ? Math.min(open, state.open + dt / BAY_OPENS) : open;
       state.heat = open ? Math.min(1, Math.max(0, 1 - part.ai.timer / BAY_TELL)) : 0;
+    } else if (fitting.kind === 'bridge') { // its shutters drop as its stage comes, and the glass is lit
+      state.open = isShut(part) ? 0 : Math.min(1, state.open + dt / BAY_OPENS);
+      state.heat = state.open;
     } else if (fitting.kind === 'core') {
       const { beam } = host.ai;
       state.heat = beam.mode === 'idle' ? Math.max(0, state.heat - dt / SHUTS) : beam.mode === 'charge' ? beam.charge : 1;

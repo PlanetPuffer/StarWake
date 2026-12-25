@@ -171,6 +171,16 @@ once, as stage 2 begins, are not replaced, pay as their kind does, and are the s
 **A run along the deck**, bow to stern, was flown in the trial: 6 to 12 hull at sector 1 flown straight, 2 to 6 weaving; 20 to 30 and 6 to 18 at
 sector 8. The first trial had flares over the deck and lost 50 a run, which is why they now stay off it.
 
+## The craft on its deck are its strikes (Owner, 25 December)
+
+The fighters standing on the flight deck are the first stage's strikes: seven on the deck and one by the lift, as many as the
+stage launches. For each strike two leave their places, roll to the catapults while the deck lights run, and launch; their
+places stay empty. A pair every 9 s, at most 6 flying. A stage that outlasts them brings more up the lifts, seen coming up;
+none appears out of thin air. They can be shot where they stand or roll, by anything: one shot is one fewer to take off (a
+reward for a run along the deck, not needed to win). Once the fore deck goes, what still stands aft stays and no longer
+launches; if the ship dies they burn with it. A bay's fighters are its own, on top of these. Parked and flying it is the same
+fighter: same model, size and paint.
+
 # 6. The Dreadnought
 
 ## Its stages
@@ -583,3 +593,35 @@ PR 3. What is drawn, hit, aimed and fired comes from the same places.
   the broadside view 7.1 to 7.4 ms, against 6.6 with today's ship in it, under section 11's 3 ms more.
 - **Wingmen** break off a great ship at its hull, not its middle: at this length their old rule flew them into it.
 - *(My call)* The harness's pilots ring it 500 off (was nearer): at its length the old ring ran along its own hull.
+
+## PR 3: the Carrier's fight
+
+Three stages, as section 5 sets them (`src/sim/ai.js` carrier, `src/sim/carrierfight.js` for the deck), with the owner's
+word of 25 December on the craft standing on its deck.
+
+- **Stage 1, its guns.** Eight fighters stand on the deck (seven and one on the lift). Every 9 s two roll to the
+  catapults while the lamps run over the last 2 s before the throw, and go off the bow; never more than 6 fly. They are the
+  sim's own darts, pinned to the deck: shot where they stand or roll, they pay as a dart and are one fewer. They do not
+  count in the field till they fly. The lifts bring up two more only when none is left. They burn with the ship.
+- **Stage 2, its bays.** It lies side-on where it has room, a standing bay toward you. Side flares come only now, only off a
+  side with a bay standing, never over its deck. Forms 2 and 3 send two escorts (strafers, gunboats) that keep within 150 of
+  a bay, counted in the 6.
+- **Stage 3, its bridge.** The shutters drop and the bridge is a weak point (role `bridge`, half as much again, no points, never
+  broken). The reserve comes now, no longer as the last bay falls.
+- **Deck guns** fire both barrels, 0.63, 0.72 and 1.11 s apart by form. **Flak** is 1.8, 2 and 2.15 s apart by form, a
+  fifth sooner in stage 2, two fifths in stage 3. **Keel mines**, forms 2 and 3, stages 2 and 3: three every 14 s while you are
+  under it.
+- **Its fighters' size:** every fighter of its own, on the deck, out of a bay or from its belly, is 4.5 in radius (a dart met
+  alone is 1.5 to 2.5), so the ones standing on a deck 420 long are seen. *(My call)*
+- **The places:** one on the forward lift, seven in two lines on the open deck ahead of it, where the island and the gun houses
+  do not hide them. Under each, a pale pad edged in the holder's paint (the Compact's a middle steel-blue, its fighters being
+  ivory), a small steady lamp at each corner; the pad stays when its fighter has gone. *(My call)*
+- **Lifts:** a pair at most every 9 s, and each lift's place pays and drops once, so lifts shot at are not worth farming.
+- **Words:** `TAKE ITS GUNS`, `ITS BAYS ARE OPEN`, `ITS BRIDGE IS BARE` on the boss bar; the `LAST STAND` card is gone.
+- **Where the figures differ from section 5:** the third form's deck guns 1.11 s (spec 1) and flak 2.15 s (spec 2.3): the
+  owner's test that a pilot who never dodges loses more past sector 6 did not hold at 2.3 (424 hull a minute at sector 10
+  against 426 at 6; now 451). The flak ring stays 0.95 s ahead.
+- **Retuned for section 10's times:** first form `knee` 0.011; second form deck gun hull 55, bay 120 (the rail took 96 s at
+  sector 4 by the hull's way round).
+- **Test pilot:** the one that turns off each flak ring now stops boosting 0.35 s before the burst: at 1.8 s between shells a
+  pilot who boosts the whole ring has no boost for the next. The limit (no shell lands on it) is as it was.

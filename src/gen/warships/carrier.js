@@ -7,7 +7,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { armour, clutter, face, hash, torn, windows } from './fittings.js';
-import { DECK_GUN, BAY } from './parts.js';
+import { DECK_GUN, BAY, BRIDGE_ROUND } from './parts.js';
 
 export const UNIT = 10; // the world's units to one of the kit's
 const DECK = 2.1;       // the flight deck's top (kit units)
@@ -25,6 +25,13 @@ const HATCHES = [[17, -38, -20], [-17, -38, -20], [17, -38, 50], [-17, -38, 50]]
 const FLARES = [-21, -7, 7, 21];
 /** The bridge: the middle of its band of glass. */
 export const BRIDGE = Object.freeze([41, 56, 56]);
+/** The size of its own fighters, on the deck and off it (a ship's radius, the world's units): twice a dart met alone, to be seen on a deck 420 long. */
+const CRAFT = 4.5;
+/** Where its fighters stand on the deck (x, y, z, and the way each is turned), the two lifts that bring up more, the catapults' starts, and how far forward a throw goes. */
+// The first on the forward lift; the rest in two lines on the open deck ahead of it, where nothing hides them, nose to the bow.
+export const DECK_SPOTS = Object.freeze([[12, 22.4, -33, 0], [29, 22.2, -29, 0], [3, 22.2, -52, 0], [29, 22.2, -52, 0], [3, 22.2, -74, 0], [29, 22.2, -74, 0], [3, 22.2, -96, 0], [29, 22.2, -96, 0]]);
+const LIFTS = [[12, 22.4, -33], [12, 22.4, 14]];
+const CATAPULTS = [[21, 22.2, -110], [-21, 22.2, -110]];
 /** Where it breaks in three as it dies: these far along it. */
 export const CUTS = Object.freeze([-92, 62]);
 /** What is fitted in each form: how many deck guns, and how many bays; the rest are lidded or plated over. */
@@ -57,15 +64,15 @@ const side = (x) => (x > 0 ? 'r' : 'l');
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
 const kit = (p) => p.map((v) => v / UNIT);
 
-/** Its fittings in form `fit`: first what the sim mounts parts on, in the order of its mounts (kinds turret and bay), then what else of it works, and the places it breaks at. */
+/** Its fittings in form `fit`: first what the sim mounts parts on, in the order of its mounts (kinds turret, bay and bridge), then what else of it works, and the places it breaks at. */
 function fittingsOf(fit) {
   const { guns, bays } = FITS[fit];
   return [
     ...GUNS.slice(0, guns).map((at, i) => ({ name: `gun-${i + 1}`, kind: 'turret', at, normal: UP, size: [28, 28], wound: burns(at, UP, 9, 13, i % 3 ? 0 : 130) })),
     ...BAYS.slice(0, bays).map((at, i) => ({ name: `bay-${i + 1}`, kind: 'bay', at, normal: [Math.sign(at[0]), 0, 0], size: [46, 22], wound: burns([at[0] + Math.sign(at[0]) * 4, at[1], at[2] + 8], [Math.sign(at[0]), 0, 0], 17, 20, 260) })),
+    { name: 'bridge', kind: 'bridge', at: [...BRIDGE], normal: NOSE, size: [26, 8], wound: null },
     ...FLAK.map(([x, y, z, ox, oy], i) => ({ name: `flak-${i + 1}`, kind: 'flak', at: [x, y, z], normal: [ox, oy, 0], size: [16, 16], wound: null })),
     { name: 'foredeck', kind: 'prow', at: [0, 16, -152], normal: UP, size: [80, 120], wound: burns([0, 16, -96], [0, 0.5, -0.87], 24, 26, 240) },
-    { name: 'bridge', kind: 'bridge', at: [...BRIDGE], normal: NOSE, size: [26, 8], wound: null },
     { name: 'strike', kind: 'strike', at: [0, 21, -140], normal: UP, size: [50, 140], wound: null },
     { name: 'reserve', kind: 'reserve', at: [0, -39, 15], normal: [0, -1, 0], size: [44, 90], wound: null },
     ...CUTS.map((z, i) => ({ name: `break-${i + 1}`, kind: 'break', at: [0, -6, z], normal: UP, size: [90, 60], wound: burns([0, -4, z], UP, 34, 52, 300) })),
@@ -211,16 +218,15 @@ function deck(k) {
     for (const x of [-3.5, -0.9]) one(k, [0.18, 0.12, 0.22], [x, DECK + 0.08, z], { paint: 'dark', cut: 0 });
   }
   deckEdge(k, [[FORE_Z, 2], [4, 12], [14, 18.4]], FORE_Z);
-  // Two lifts, one down with a craft on it; craft parked, tractors and stores.
+  // Two lifts, one down; tractors and stores (the fighters parked here are the game's, see sim/carrierfight.js).
   for (const [x, z, down] of [[1.2, -3.4, 0], [1.2, 1.4, 1]]) {
     one(k, [2.1, 0.05, 2.5], [x, DECK + 0.03, z], { paint: 'accent', cut: 0 });
-    one(k, [1.86, 0.06, 2.26], [x, DECK + 0.045, z], { paint: down ? 'soot' : 'dark', cut: 0 });
+    one(k, [1.86, 0.06, 2.26], [x, DECK + 0.045, z], { paint: down ? 'soot' : 'mark', cut: 0 });
     for (const [a, b] of [[-0.95, -1.15], [0.95, -1.15], [-0.95, 1.15], [0.95, 1.15]]) lamp(k, [0.12, 0.06, 0.12], [x + a, DECK + 0.07, z + b]);
   }
+  pads(k);
   k.detail(() => {
-    parked(k, [1.2, DECK + 0.06, -3.3], 1.3, 0);
-    for (const [x, z, t] of [[3.4, -2.6, 0.9], [3.5, -0.8, 0.9], [3.5, 1.0, 0.9], [3.5, 15.2, 2.4], [3.5, 17.2, 2.4], [0.8, 16.8, 3.14]]) parked(k, [x, DECK + 0.03, z], 1.2, t);
-    for (const [x, z] of [[2.7, 3], [2.5, 14.2], [0.1, -5.6]]) { // tractors
+    for (const [x, z] of [[2.7, 3], [2.5, 14.2], [0.1, -1.2]]) { // tractors
       one(k, [0.34, 0.18, 0.56], [x, DECK + 0.14, z], { paint: 'accent' });
       one(k, [0.26, 0.16, 0.22], [x, DECK + 0.3, z + 0.12], { paint: 'glass' });
       for (const s of SIDES) one(k, [0.1, 0.14, 0.14], [x + s * 0.2, DECK + 0.08, z + 0.18], { paint: 'soot' });
@@ -233,7 +239,17 @@ function deck(k) {
     for (let z = -7.6; z < 2; z += 0.5) for (const x of [-4.45]) one(k, [0.04, 0.3, 0.04], [x, DECK + 0.28, z], { paint: 'metal', cut: 0 }); // the port rail
     k.rod([-4.45, DECK + 0.43, -7.6], [-4.45, DECK + 0.43, 2], 0.02, { seg: 4, paint: 'metal' });
   });
-  clutter(k, [-4.2, 4], DECK + 0.05, [FORE_Z + 0.5, 18], 34, 4, 0.1, (x, z) => Math.abs(x) < wide(z) - 0.5 && !(x > -3.7 && x < -0.7) && !(x > -0.2 && x < 2.4 && z > -5 && z < 3) && !(x > 2.6 && z > 2) && !(x < -2.6));
+  clutter(k, [-4.2, 4], DECK + 0.05, [FORE_Z + 0.5, 18], 34, 4, 0.1, (x, z) => Math.abs(x) < wide(z) - 0.5 && !(x > -3.7 && x < -0.7) && !(x > -0.2 && x < 2.4 && z > -5 && z < 3) && !(x > 2.6 && z > 2) && !(x < -2.6) && !PADS.some(([px, pz]) => Math.abs(x - px) < 0.9 && Math.abs(z - pz) < 1));
+}
+
+const PADS = DECK_SPOTS.slice(1).map(([x, , z]) => [x / UNIT, z / UNIT]); // every place but the lift's, which its own plate is under
+/** A pale parking pad under each place, edged in its holder's paint, a small lamp at each corner: a dark fighter is seen against it, and an empty place reads as empty. */
+function pads(k) {
+  for (const [x, z] of PADS) {
+    one(k, [1.34, 0.05, 1.44], [x, DECK + 0.045, z], { paint: 'accent', cut: 0 });
+    one(k, [1.2, 0.06, 1.3], [x, DECK + 0.05, z], { paint: 'mark', cut: 0 });
+    for (const [a, b] of [[-0.6, -0.65], [0.6, -0.65], [-0.6, 0.65], [0.6, 0.65]]) lamp(k, [0.07, 0.04, 0.07], [x + a, DECK + 0.09, z + b]);
+  }
 }
 
 /** The deck's plating from `z0` to `z1`, a hair apart in tone. */
@@ -535,12 +551,12 @@ function* draw(k, rig, fit) {
 }
 
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
-const LOOK = { // one blue-grey steel; only its stripe and its engines are its holder's
-  paints: { body: 0x858f99, accent: 0x9c7a28, patch: 0x636b75, dark: 0x30353c, metal: 0x969ca2, glass: 0x0a1118, soot: 0x07080a, fire: 0xffc860, lamp: 0xffe2b0, flesh: 0x888888, vein: 0xffd9a0 },
+const LOOK = { // one blue-grey steel (`mark`, its pale one, under its parked fighters); only its stripe and its engines are its holder's
+  paints: { body: 0x858f99, accent: 0x9c7a28, patch: 0x636b75, dark: 0x30353c, metal: 0x969ca2, glass: 0x0a1118, mark: 0xbcc4cc, soot: 0x07080a, fire: 0xffc860, lamp: 0xffe2b0, flesh: 0x888888, vein: 0xffd9a0 },
   fill: 0.16, window: 0.85, lamp: 1.5, flame: { color: 0xffc860, long: 34, radius: 150, burn: 0.5 }, worn: 1,
 };
-/** Its holder's own over those, by the side that flies it: a rogue's are as built. */
-export const CARRIER_PAINTS = freeze({ compact: { accent: 0x2f6db5, fire: 0x9fd8ff }, hegemony: { accent: 0x94683a, fire: 0xffb050 } });
+/** Its holder's own over those, by the side that flies it: a rogue's are as built. The Compact's fighters are ivory, so its pads are a middle steel-blue. */
+export const CARRIER_PAINTS = freeze({ compact: { accent: 0x2f6db5, fire: 0x9fd8ff, mark: 0x66788f }, hegemony: { accent: 0x94683a, fire: 0xffb050 } });
 /** Its designs by form (1 to 3); `cuts`, where it breaks. */
 export const CARRIERS = freeze([null, 1, 2, 3].map((fit) => fit && {
   id: 'carrier', name: 'Carrier', unit: UNIT, length: 420, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, soot: sootOf(FITS[fit]), draw: (k, rig) => draw(k, rig, fit), look: LOOK,
@@ -565,6 +581,7 @@ export function carrierPlan(fit) {
   const mounts = [
     ...GUNS.slice(0, guns).map((pos) => ({ kind: 'deckgun', variant: 'warship', pos: [...pos], normal: [0, 1, 0], size: DECK_GUN.radius / REACHES })),
     ...BAYS.slice(0, bays).map((pos) => ({ kind: 'hangar', variant: 'warship', pos: [...pos], normal: [Math.sign(pos[0]), 0, 0], size: BAY.radius / REACHES })),
+    { kind: 'bridge', variant: 'warship', pos: [BRIDGE[0], BRIDGE[1] + 1, BRIDGE[2] - 6], normal: [0, 0, -1], size: BRIDGE_ROUND / REACHES },
   ];
   const ways = FLAK.map(([, , , ox, oy]) => new Vector3(ox, oy, 0).normalize().toArray());
   return {
@@ -575,6 +592,7 @@ export function carrierPlan(fit) {
     pivots: FLAK.map(([x, y, z], i) => ({ at: [x, y, z], up: ways[i], face: [0, 0, -1], guns: [i], yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5], kick: 3 })),
     launchers: SIDES.flatMap((s) => FLARES.map((z) => [s * 37, -0.5, z])),
     hatches: HATCHES.map(([x, y, z]) => [x, y - 3, z]),
+    strip: { spots: DECK_SPOTS, lifts: LIFTS, catapults: CATAPULTS, bow: -206, craft: CRAFT },
     engines: [[14.5, -5.5, 203, 10.5], [-14.5, -5.5, 203, 10.5], [0, -20.5, 197, 6], [25.5, -17.5, 194, 4.2], [-25.5, -17.5, 194, 4.2]],
   };
 }
