@@ -3,7 +3,7 @@
 // Runs the `ground-lit` shot scenario on the GPU (scripts/shot-scenarios.mjs; `--reuse` measures the shots already in `out`), then
 // for each ground and paint, from 250 off with lamps and beacon hidden: the share of the targets' pixels near black
 // (CIE L* under 15), their median L*, and the colour difference (CIE ΔE76) between their median and the ground's behind
-// them. Writes `sheet-near.png` and `sheet-far.png` (every paint on every ground, lamps and beacon on) beside the shots.
+// them (and the median of each pixel's own difference: over a ground of two tones the ground's median is neither). Writes `sheet-near.png` and `sheet-far.png` (every paint on every ground, lamps and beacon on) beside the shots.
 // The design asks: at most 15% near black, a median L* of at least 22 and ΔE at least 15, for every convoy paint on
 // rock, snow, sand, lava and city and the brood on alien ground; a fixed target and a guard are printed for the record.
 import { spawnSync } from 'node:child_process';
@@ -88,15 +88,14 @@ function measure(name) {
   }
   if (own.length < 30) return { pixels: own.length };
   const a = medianLab(own), b = medianLab(behind);
-  return { pixels: own.length, black: own.filter((p) => p[0] < 15).length / own.length, L: a[0], dE: Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) };
+  return { pixels: own.length, black: own.filter((p) => p[0] < 15).length / own.length, L: a[0], dE: Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), each: own.map((p, i) => Math.hypot(...p.map((v, k) => v - behind[i][k]))).sort((x, y) => x - y)[Math.floor(own.length / 2)] };
 }
 
 const GROUNDS = ['rocky', 'ice', 'desert', 'lava', 'city', 'alien'];
-const PAINTS = ['compact', 'hegemony', 'clay', 'olive', 'teal', 'mauve'];
+const PAINTS = ['hegemony', 'compact', 'rogue'];
 const BROOD = ['brood1', 'brood2', 'brood3'];
-const NEVER = new Set(['rocky-clay', 'desert-clay']); // the clay is never picked there (palettes.js convoyPaint)
 let failed = 0;
-console.log('ground   paint      pixels  near black  median L*  ΔE to ground');
+console.log('ground   paint      pixels  near black  median L*  ΔE to ground  ΔE pixel by pixel');
 for (const ground of GROUNDS) {
   for (const paint of [...(ground === 'alien' ? BROOD : PAINTS), 'target', 'guard']) {
     if (!existsSync(join(out, `ground-lit-${ground}-${paint}-mask.png`))) {
@@ -104,7 +103,7 @@ for (const ground of GROUNDS) {
       failed++;
       continue;
     }
-    const m = measure(`${ground}-${paint}`), ours = paint !== 'target' && paint !== 'guard' && !NEVER.has(`${ground}-${paint}`);
+    const m = measure(`${ground}-${paint}`), ours = paint !== 'target' && paint !== 'guard';
     if (m.black === undefined) {
       console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  too few pixels to measure`);
       if (ours) failed++;
@@ -112,7 +111,7 @@ for (const ground of GROUNDS) {
     }
     const bad = ours && (m.black > LIMITS.black || m.L < LIMITS.L || m.dE < LIMITS.dE);
     if (bad) failed++;
-    console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  ${`${Math.round(m.black * 100)}%`.padStart(10)}  ${m.L.toFixed(0).padStart(9)}  ${m.dE.toFixed(0).padStart(12)}${bad ? '  MISSES' : ''}${NEVER.has(`${ground}-${paint}`) ? '  (never picked)' : ''}`);
+    console.log(`${ground.padEnd(8)} ${paint.padEnd(10)} ${String(m.pixels).padStart(6)}  ${`${Math.round(m.black * 100)}%`.padStart(10)}  ${m.L.toFixed(0).padStart(9)}  ${m.dE.toFixed(0).padStart(12)}  ${m.each.toFixed(0).padStart(17)}${bad ? '  MISSES' : ''}`);
   }
 }
 console.log(failed ? `${failed} miss the design's targets` : 'every paint meets the design\'s targets');

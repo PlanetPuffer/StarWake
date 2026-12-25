@@ -461,6 +461,7 @@ export function createOrdnanceView(scene, effects, max) {
         const i = o.index;
         follow(o);
         if (o.kind === 'missile') {
+          if (o.ball) return; // lightning, not a missile (stormlight.js)
           missiles.setMatrixAt(nm, m);
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);

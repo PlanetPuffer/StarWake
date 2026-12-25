@@ -20,6 +20,7 @@ import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbui
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
 import { createWarshipViews, isWarship, onWarship, warshipPart } from './warshipview.js';
+import { createStormLight } from './stormlight.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -388,6 +389,7 @@ export function createActors(sim, root) {
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
+  const stormlight = createStormLight(group); // what a Storm Fort throws
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
@@ -914,6 +916,7 @@ export function createActors(sim, root) {
       fins.update(ships.values());
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil);
+      stormlight.sync(sim, time, (1 - alpha) * stepDt, poseOf);
 
       const player = sim.player;
       const p = ships.get(player.id);
@@ -977,8 +980,10 @@ export function createActors(sim, root) {
     draw(dt, camera, heightPx) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
+      stormlight.draw(camera, heightPx);
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
+      turrets.lod(camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
@@ -1023,6 +1028,7 @@ export function createActors(sim, root) {
       thrusters.dispose();
       wreckage.dispose();
       warships.dispose();
+      stormlight.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {

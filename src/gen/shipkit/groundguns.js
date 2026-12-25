@@ -17,7 +17,7 @@ const SWING = 1.95; // its lids stand this far open (radians)
 export const popStance = (up) => ({ lid: eased(up / 0.4), rise: eased((up - 0.25) / 0.45), lay: eased((up - 0.68) / 0.32) });
 
 function popRing(k) {
-  stack(k, [[-1.4, ngon(8, 4.5)], [0.34, ngon(8, 4.2)], [0.62, ngon(8, 3.75)], [0.62, ngon(8, LIP)], [0.06, ngon(8, LIP - 0.05)]], { paint: (b, j) => (b === 3 ? 'dark' : b === 1 && j % 2 ? 'accent' : 'flesh'), ends: [null, 'soot'] });
+  stack(k, [[-1.4, ngon(8, 4.5)], [0.34, ngon(8, 4.2)], [0.62, ngon(8, 3.75)], [0.62, ngon(8, LIP)], [0.06, ngon(8, LIP - 0.05)]], { paint: (b, j) => (b === 3 ? 'dark' : b === 1 && j % 2 ? 'accent' : 'flesh'), ends: [null, 'soot'], bore: [3] });
   for (let i = 0; i < 4; i++) stand(k, [0, 0, 0], [0, (-i / 4) * TAU, 0], () => { block(k, [0.7, 0.34, 0.5], [0, 0.5, -3.95], { paint: 'dark', top: [0.8, 0.7] }); lamp(k, [0.36, 0.12, 0.1], [0, 0.62, -4.18]); });
   stand(k, [0, 0, 0], [0, 135 * DEG, 0], () => { block(k, [1.5, 0.9, 1.2], [0, -0.1, -4.7], { paint: 'flesh', top: [0.86, 0.8], cut: 0.1 }); door(k, [0, -0.1, -5.28], 0.8); });
 }
@@ -29,7 +29,7 @@ function popLid(k) {
     const tooth = [[-L + 0.44, z - 0.6], [-L + 0.44, z + 0.6], [-L + 0.05, z + 0.4], [-L + 0.05, z - 0.4]];
     stack(k, [[-0.34, tooth], [0, tooth]], { paint: 'accent', ends: ['accent', 'accent'] });
   }
-  plate(k, [[-L + 0.6, 0, 2.4], [-L + 0.6, 0, -2.4], [-0.25, 0, -1.0], [-0.25, 0, 1.0]], [0.04, 0.96], [0.04, 0.96], { rise: 0.16, paint: 'patch' });
+  plate(k, [[-L + 0.6, 0, -2.4], [-L + 0.6, 0, 2.4], [-0.25, 0, 1.0], [-0.25, 0, -1.0]], [0.04, 0.96], [0.04, 0.96], { rise: 0.16, paint: 'patch' });
   block(k, [0.7, 0.12, 0.7], [-1.5, 0.14, 0], { paint: 'accent' });
   k.detail(() => { for (const z of [-1.5, 0, 1.5]) block(k, [L - 0.8, 0.2, 0.24], [-L / 2 - 0.05, -0.52, z], { paint: 'metal' }); });
   block(k, [0.12, 0.12, 4.6], [-L + 0.5, -0.46, 0], { paint: 'fire' });
@@ -40,7 +40,7 @@ function popRam(k) {
   stack(k, [[2.4, rect(2.6, 1.4)], [2.8, rect(2.6, 1.2)]], { paint: 'body', ends: ['dark', 'dark'] });
   for (const s of [1, -1]) {
     slab(k, [[-0.7, 2.5], [0.7, 2.5], [0.5, 4.2], [0.2, 4.6], [-0.2, 4.6], [-0.5, 4.2]], s * 1.05, s * 1.4);
-    pipe(k, [s * 0.9, HINGE, 0], [s * 1.6, HINGE, 0], 0.4, { n: 8, paint: 'metal', cap: 'accent' });
+    pipe(k, [s * 0.97, HINGE, 0], [s * 1.6, HINGE, 0], 0.4, { n: 8, paint: 'metal', cap: 'accent' });
     pipe(k, [s * 1.22, 2.8, 0.95], [s * 1.22, 4.1, 0.5], 0.12, { n: 6, paint: 'metal' });
   }
 }
@@ -50,7 +50,7 @@ function popBreech(k) {
   loft(k, [[1.25, square(0.56)], [2.15, square(0.5)]], { paint: 'dark', ends: ['dark', 'metal'] });
   for (const s of [1, -1]) {
     pipe(k, [s * 0.42, 0.8, 1.2], [s * 0.42, 0.72, -2.4], 0.2, { n: 7, paint: 'metal', ends: [true, true] });
-    slab(k, [[-1.6, -0.5], [-0.9, -0.95], [0.7, -0.95], [0.7, 0.3], [-0.9, 0.95], [-1.6, 0.6]], s * 0.84, s * 0.98, { paint: 'patch', ends: ['patch', 'patch'] });
+    slab(k, [[-1.6, -0.5], [-0.9, -0.95], [0.7, -0.95], [0.7, 0.3], [-0.9, 0.95], [-1.6, 0.6]], s * 0.74, s * 0.98, { paint: 'patch', ends: ['patch', 'patch'] });
   }
   block(k, [0.5, 0.36, 0.9], [0, 0.86, 0.2], { paint: 'accent', top: [0.8, 0.8] });
 }
@@ -61,8 +61,8 @@ function popBarrel(k) {
   for (const z of [-3.9, -3.4, -2.95]) loft(k, [[z - 0.1, oct(0, 0, 0.47, 9)], [z + 0.1, oct(0, 0, 0.47, 9)]], { paint: 'fire', ends: ['dark', 'dark'] });
   for (const z of [-5.5, -5.05, -4.6]) loft(k, [[z, oct(0, 0, 0.66, 8)], [z + 0.26, oct(0, 0, 0.66, 8)]], { paint: z === -5.05 ? 'dark' : 'body', ends: ['metal', 'dark'] });
   loft(k, [[-5.45, oct(0, 0, 0.42, 8)], [-4.4, oct(0, 0, 0.42, 8)]], { paint: 'soot', ends: [null, null] });
-  loft(k, [[-5.52, oct(0, 0, 0.44, 8)], [-5.515, oct(0, 0, 0.02, 8)]], { paint: 'soot', ends: [null, null] });
-  loft(k, [[-5.54, oct(0, 0, 0.21, 8)], [-5.535, oct(0, 0, 0.02, 8)]], { paint: 'fire', ends: [null, null] });
+  loft(k, [[-5.52, oct(0, 0, 0.44, 8)], [-5.515, oct(0, 0, 0.02, 8)]], { paint: 'soot', ends: [null, null], bore: [0] });
+  loft(k, [[-5.54, oct(0, 0, 0.21, 8)], [-5.535, oct(0, 0, 0.02, 8)]], { paint: 'fire', ends: [null, null], bore: [0] });
 }
 
 /** `act`: how far up it is. */
@@ -104,11 +104,11 @@ function flakTurntable(k) {
     pipe(k, [x - s * 0.5, AXLE[1], AXLE[2]], [x + s * 0.6, AXLE[1], AXLE[2]], 0.72, { n: 10, paint: 'metal', cap: 'accent' });
     block(k, [1.0, 1.2, 1.5], [s * 4.15, 1.0, 0.6], { paint: 'patch', top: [0.9, 0.85], cut: 0.12 }); // the motors that lift it
     // The masts its shells go up by, behind.
-    for (const q of [-0.42, 0.42]) block(k, [0.16, 6.4, 0.2], [s * 3.45 + q, 1.0, 4.35], { paint: 'metal' });
+    for (const q of [-0.42, 0.42]) block(k, [0.16, 6.12, 0.2], [s * 3.45 + q, 1.28, 4.35], { paint: 'metal' });
     for (const y of [2.6, 4.6, 7.2]) block(k, [1.1, 0.16, 0.3], [s * 3.45, y, 4.35], { paint: 'accent' });
   }
   block(k, [8.0, 0.3, 1.5], [0, 1.0, 3.9], { paint: 'dark' });
-  for (const s of [1, -1]) rungs(k, [s * 4.72, 1.4, 2.1], 7, 0.42, 0.5, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+  for (const s of [1, -1]) rungs(k, [s * 4.64, 1.25, 0.6], 3, 0.34, 0.5, s > 0 ? -Math.PI / 2 : Math.PI / 2);
 }
 /** What holds the ten barrels: two girders and the toothed arcs it is lifted by. */
 function flakCradle(k) {
@@ -121,8 +121,8 @@ function flakCradle(k) {
 function flakPair(k, i) {
   const n = k.fine ? 7 : 5;
   for (const y of ROWS) {
-    const o = (r) => oct(0, y, r, n), mouth = (z, paint) => loft(k, [[z, o(0.44)], [z + 0.4, o(0.24)]], { paint, ends: [null, paint] });
-    loft(k, [[-7.6, o(0.24)], [-0.9, o(0.36)]], { paint: 'dark', ends: [null, null] });
+    const o = (r) => oct(0, y, r, n), mouth = (z, paint) => loft(k, [[z, o(0.44)], [z + 0.4, o(0.24)]], { paint, ends: [null, paint], bore: [0] });
+    loft(k, [[-7.6, o(0.24)], [-0.4, o(0.36)]], { paint: 'dark', ends: [null, null] });
     loft(k, [[-3.5, o(0.42)], [-0.9, o(0.46)]], { paint: 'metal', ends: ['dark', null] });
     k.detail(() => { for (const a of [0.25, 0.5, 0.75, 1]) { const x = Math.sin(a * TAU + 0.4) * 0.44, q = y + Math.cos(a * TAU + 0.4) * 0.44; pipe(k, [x, q, -3.35], [x, q, -1.1], 0.08, { n: 3, paint: 'vein', ends: [false, false] }); } });
     loft(k, [[MOUTH, o(0.44)], [-8.2, o(0.46)], [-7.5, o(0.28)]], { paint: (b) => (b ? 'metal' : 'patch'), ends: [null, null] });

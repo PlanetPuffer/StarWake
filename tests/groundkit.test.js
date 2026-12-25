@@ -12,10 +12,10 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
 const { buildShipMesh } = await import('../src/render/ships.js');
 
-/** A plan of each defence model, by its id. */
+/** A plan of each defence's and each convoy vehicle's model, by its id. */
 const PLANS = (() => {
   const found = {};
-  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'popup', 'flakbattery']) {
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'popup', 'flakbattery']) {
     for (let seed = 1; seed < 40; seed++) {
       const plan = planShip(createRng(seed), role);
       found[groundOf(plan)] ??= plan;
@@ -38,7 +38,7 @@ function stood(mesh) {
 }
 const moved = (a, b) => a.filter((p, v) => p.distanceTo(b[v]) > 1e-4).length;
 
-test('every defence has a model, drawn once', () => {
+test('every defence and vehicle has a model, drawn once', () => {
   assert.deepEqual(Object.keys(PLANS).sort(), Object.keys(GROUND).sort());
   for (const id of Object.keys(GROUND)) {
     let meshes = 0;

@@ -37,8 +37,8 @@ const TUBES = [5, 4, 13.2];       // half of a box of rocket tubes
 /** A part whose top (+Y) is out along its mount's normal, a box about its mount: half as wide, tall and long as `half`. */
 const cased = (design, radius, half) => () => plan(design, radius, [part('case', 'box', half.map((v) => 2 * v), [0, 0, 0])], { boxes: [[0, 0, 0, ...half]] });
 
-/** A great storm coil of the Storm Fort's: how far its middle is up from its foot (kit units, at the size stormfort.js draws it), and half as wide, tall and deep as it is hit (world units). */
-export const COIL = Object.freeze({ radius: 38, middle: 2.8, half: Object.freeze([15, 33, 15]) });
+/** A great storm coil of the Storm Fort's: how far its middle and its head are up from its foot (kit units, at the size stormfort.js draws it), and half as wide, tall and deep as it is hit (world units). */
+export const COIL = Object.freeze({ radius: 38, middle: 2.8, head: 4.9, half: Object.freeze([15, 33, 15]) });
 /** Its spear gun: what a shot hits of it, how far its pivot is off its foot (kit units), and how far its dart's point is from there (world units). */
 export const SPEAR = Object.freeze({ radius: 16, up: 1.25, long: 40 });
 /** A spear gun: one dart between two rails, that swings and tips about the one point. */

@@ -27,6 +27,7 @@ const DRY = 3;                 // …with the pad at least this over any liquid
  * Its pieces and cover stand as they are.
  */
 export const TARGET_GROW = Object.freeze({ ground: 1.6, city: 2 });
+export const GROUND_SINK = 0.4; // a ground target's base sits this far into the ground, so a slope shows no gap under it
 /**
  * Its guards (flak guns, batteries, radars, mine mortars, beam towers, point defence: a site's or a district's) stand
  * this many times theirs, a little under the targets, so the targets stay the biggest things on the ground: the

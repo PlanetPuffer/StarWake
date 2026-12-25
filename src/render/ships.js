@@ -346,7 +346,6 @@ export const flameMaterial = (color) => new THREE.MeshBasicMaterial({
  * draws its rock parts like the field's rocks of that kind.
  */
 export function materialsFor(palette) {
-  const lamps = GLOW_BOOST * (palette.lamps ?? 1); // a convoy's lamps burn low, so they do not wash its paint out
   const painted = (color) => paintedMaterial(palette.finish, color, palette.rim);
   const rock = ROCK_LOOKS[palette.rock ?? 'rock'];
   return {
@@ -357,7 +356,7 @@ export function materialsFor(palette) {
     chitin: painted(palette.horn ?? palette.accent), // a creature's hard parts: an ovarch's carapace, jaws and eggs
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
-    glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(lamps)),
+    glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(GLOW_BOOST)),
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     membrane: membraneMaterial(palette.membrane ?? palette.body, palette.rim), // an ovarch's see-through skin
@@ -420,7 +419,6 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   }
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
-  const lamps = GLOW_BOOST * (palette.lamps ?? 1);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
   const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
@@ -455,7 +453,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   if (animal(plan, own)) { // one mesh in place of the plan's parts, built at radius 1
     beast = materials.creature = creatureMaterial({
       color: palette.body, kind: plan.role, self: own ? OWN_SELF : CREATURE_SELF,
-      eye: new THREE.Color(palette.glow).multiplyScalar(lamps * CREATURE_EYE / GLOW_BOOST),
+      eye: new THREE.Color(palette.glow).multiplyScalar(CREATURE_EYE),
       // A skimmer's and a mimic's veins are the Bloom's aqua; the others' markings their own light (a tell).
       vein: new THREE.Color(plan.role === 'skimmer' || plan.role === 'mimic' ? VEIN_COLOR : palette.glow).multiplyScalar(CREATURE_VEIN),
       rim: new THREE.Color(palette.rim ?? 0).multiplyScalar(RIM_STRENGTH * (own ? OWN_RIM : 1)),
@@ -531,7 +529,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     },
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
-      materials.glow.color.setHex(palette.glow).multiplyScalar(lamps * (base + level * 2.4));
+      materials.glow.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (base + level * 2.4));
     },
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {
@@ -552,12 +550,12 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
         skin.emissive.copy(skin.userData.rest).lerp(_acid.copy(ACID).multiplyScalar(0.3), burst);
       }
       sac.scale.setScalar(1 + SAC_SWELL * level + BURST_SWELL * burst);
-      materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (SAC_GLOW + level * 2.2)).lerp(_acid.copy(ACID).multiplyScalar(0.8), burst);
+      materials.sac?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (SAC_GLOW + level * 2.2)).lerp(_acid.copy(ACID).multiplyScalar(0.8), burst);
       materials.membrane.emissiveIntensity = SKIN_GLOW + level * 1.4;
     },
     /** Light the veins gland `k` of an ovarch feeds at `level` (0: the gland gone, dark). */
     setFeed(k, level, burst = 0) {
-      feeds[k]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.03 + level * FEED_GLOW)).lerp(_acid.copy(ACID).multiplyScalar(level > 0 ? 0.6 : 0), burst);
+      feeds[k]?.color.setHex(palette.glow).multiplyScalar(GLOW_BOOST * (0.03 + level * FEED_GLOW)).lerp(_acid.copy(ACID).multiplyScalar(level > 0 ? 0.6 : 0), burst);
     },
     /** Sway its tendrils as they stand at `time` (s). */
     setSway(time) {

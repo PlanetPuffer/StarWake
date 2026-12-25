@@ -570,6 +570,9 @@ export function incomingMissiles(sim) {
     .sort((a, b) => a.eta - b.eta);
 }
 
+/** Those of `incoming` (see incomingMissiles) the words and the tone warn of: not a Storm Fort's slow balls of lightning, which only their marks point to. */
+export const alarming = (incoming) => (incoming.some((i) => i.missile.ball) ? incoming.filter((i) => !i.missile.ball) : incoming);
+
 /** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, or MINE where the soonest is a mine hunting you, ×n with several of either, the soonest one's time to impact; '' with none. */
 export function missileWarning(incoming) {
   if (incoming.length === 0) return '';
@@ -1847,8 +1850,9 @@ export function createHud(root) {
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
       setHidden(lowEl, sim.low?.on !== true);
       setText(lockWarnEl, lockWarning(sim));
-      setText(missileWarnEl, missileWarning(incoming));
-      missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
+      const alarms = alarming(incoming);
+      setText(missileWarnEl, missileWarning(alarms));
+      missileWarnEl.classList.toggle('urgent', alarms[0]?.urgent === true);
       setText(tractorWarnEl, tractorWarning(sim));
       setText(broadsideWarnEl, broadsideWarning(sim));
       setText(latchWarnEl, p.alive ? latchWarning(sim) : '');

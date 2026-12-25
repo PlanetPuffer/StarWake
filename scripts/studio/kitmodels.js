@@ -3,11 +3,13 @@
 import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
+import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
+import { drawGun, fitGun } from '../../src/gen/shipkit/guns.js';
 import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
@@ -43,11 +45,34 @@ function raiderShow(role, side, alt) {
 const DESIGNS = Object.keys(DRAW);
 const FITTED = { ...loadout('rail', ['seeker', 'mines']), shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, { id: 'coolant' }] };
 
+/** A turret's barrels run back into its house as they fire and lift, and its house turns down in its ring: as the check names them, by the height of each hinge. */
+const turns = (house, barrels, { ring = true, dips = false } = {}) => {
+  const [h, b] = [house, barrels].map((y, i) => `moving part ${i} (hinge 0, ${y}, 0)`);
+  return [
+    ...(ring ? [{ kind: 'cuts', part: h, into: 'the hull', why: 'its house sits down in its ring and turns there' }] : []),
+    { kind: 'cuts', part: b, into: h, why: 'its barrels are hinged inside its house and run back into it as they fire' },
+    ...(dips ? [{ kind: 'cuts', part: b, into: 'the hull', why: 'laid right down its barrels dip to the collar of its ring' }] : []),
+  ];
+};
+
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
 const MEANT = {
+  'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
+  'turret medium compact': turns(0.32, 0.91, { ring: false, dips: true }), 'turret medium hegemony': turns(0.32, 0.91, { ring: false, dips: true }),
+  'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   arsenal: ['hatch-1', 'hatch-2', 'reload'].map((part) => ({ kind: 'loose', part, why: 'a missile rising out of its cell as it is launched' })),
+  'defence popup': [
+    { kind: 'carried', part: 'moving part 2 (hinge 0, 0, 0)', why: 'its column goes down out of sight under its lids' },
+    { kind: 'cuts', part: 'moving part 3 (hinge 0, 4.15, 0)', into: 'the hull', why: 'its barrel comes up through the floor of its pit' },
+  ],
   'buzzsaw hegemony other layout': [{ kind: 'cuts', part: 'moving part 0 (hinge 0, -1, 0)', into: 'the hull', why: 'its mount draws back into the hull off the saw' }],
 };
+
+/** The turret family's guns that stand alone (gen/shipkit/guns.js), each as fitted to the turret it stands for. */
+const GUNS = [['pd', 'pdturret'], ['medium', 'turret'], ['heavy', 'terracegun']].flatMap(([kind, role]) => ['compact', 'hegemony'].map((side) => {
+  const fit = fitGun(planShip(createRng(3), role), kind);
+  return { name: `turret ${kind} ${side}`, draw: (k) => { drawGun(k, side, fit); } };
+}));
 
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
@@ -60,10 +85,12 @@ const ALL = [
     draw: (k) => { drawRaider(k, { role, side, alt }); },
     show: raiderShow(role, side, alt),
   })))),
+  ...GUNS,
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
-  ...Object.entries(GROUND).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0 })),
+  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0 })),
+  ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];

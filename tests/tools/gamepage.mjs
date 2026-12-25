@@ -470,6 +470,16 @@ export const SCENES = {
     const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
     ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
   }`),
+  convoy: `
+    for (let n = 1; !(sw.sim.convoy && sw.sim.terrain.plan.biome === 'ice'); n++) { // the first of ice's convoys, from over the end of its column
+      if (n > 40 || !sw.jumpToSector(9, { twist: null, battle: null, capital: null, sectorSeed: n * 7919 })) throw new Error('no convoy');
+      for (let i = 0; i < 8 && !(sw.sim.convoy && sw.sim.terrain.plan.biome === 'ice'); i++) key('KeyL');
+    }
+    sw.sim.invincible = true; sw.advance(3);
+    {
+      const e = sw.sim.convoy.ships.at(-1), p = e.flight.position.clone(), v = e.flight.velocity.clone().setY(0).normalize();
+      ${FACE('{ x: p.x - v.x * 90, y: p.y + 60, z: p.z - v.z * 90 }', '{ x: p.x + v.x * 30, y: p.y, z: p.z + v.z * 30 }')}
+    }`,
   homeground: `sw.progress.side = 'bloom'; sw.run.side = 'bloom';
     if (!sw.jumpToSector(9, { planet: true, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('jumpToSector refused');
     for (let i = 0; i < 2 && !sw.sim.landing; i++) key('KeyL');
@@ -512,6 +522,13 @@ export const STAGED = {
   arsenalnear: `${BROADSIDE("{ const s = warships.put('arsenal'); for (const n of ['frame-1', 'frame-2', 'hatch-2', 'belt', 'stern', 'turret-3']) s.hurt(n); s.update(9); }")} ${NEAR}`, // it fills the screen, burning
   stormfort: FORT(''), // the Storm Fort, twice as wide, from far enough to see it whole…
   stormforthurt: FORT("for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound && f.kind !== 'break') s.hurt(f.name); s.update(9);"),
+  stormfortfight: `${STAGE(SKIES.blue, 1.0)} { // …and as a run would meet it, with two bolts striking, two on their way, two darts in you and its balls in the air
+    warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, me = [150, 40, -420], look = [0, 0, 0], V = warships.THREE.Vector3; sim.invincible = true; b.ai.wait = Infinity; warships.hold(me, look, 20);
+    const at = sim.player.flight.position, coils = b.parts.filter((p) => p.role === 'stormcoil'), guns = b.parts.filter((p) => p.role === 'speargun');
+    coils.slice(0, 4).forEach((part, i) => b.ai.bolts.push({ part, who: sim.player, t: i < 2 ? -0.02 : -0.2, from: new V(), mark: at.clone().add(new V(30 * i, 10, 60)), to: null, serial: i + 1 }));
+    guns.slice(0, 2).forEach((part) => b.ai.spears.push({ part, who: sim.player, mode: 'in', t: 0, on: 1, beat: 0.5, pos: at.clone(), vel: new V() }));
+    for (let i = 0; i < 4; i++) sim.ordnance.spawn({ kind: 'missile', ball: true, size: 3, pos: at.clone().lerp(b.flight.position, 0.2 + 0.1 * i), vel: new V(0, 0, 78), speed: 78, life: 9, owner: 'enemy', source: b.id });
+    warships.hold(me, look, 5); warships.view({ eye: [161, 48, -446], look, fov: 62 }); }`,
   stormfortnear: `${FORT('')} warships.view({ eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });`, // …and from the lane inside it
 };
 
