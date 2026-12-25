@@ -15,6 +15,7 @@ import { createActors } from './actors.js';
 import { createCapitals } from './capital.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
+import { createSmokeView } from './smoke.js';
 import { createChaseRig, updateChaseCamera } from './camera.js';
 import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
@@ -187,6 +188,8 @@ export function createShowView({ compile = () => {}, ...options }) {
     scene.add(root);
     const actors = createActors(show.sim, root);
     const capitals = createCapitals(show.sim, root, actors.effects, { atRest: true }); // a capital ship is drawn by its own view, not the actors'; shown at rest
+    const smoke = show.sim.enemies.some((e) => e.role === 'smokegun') ? createSmokeView(show.sim, root, scene, actors.effects) : null;
+    for (const step of smoke?.ready() ?? []) void step;
     let rocks = null;
     if (show.sim.asteroids.length) {
       rocks = [createAsteroids(show.sim), createSatellites(show.sim)];
@@ -208,7 +211,7 @@ export function createShowView({ compile = () => {}, ...options }) {
     const burners = options.id === 'burner' ? createBurnerFlames(show.sim, root, 1) : null;
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, rocks, burners, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, smoke, rocks, burners, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -216,8 +219,9 @@ export function createShowView({ compile = () => {}, ...options }) {
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, capitals, rocks, burners, root }) {
+  function dropStage({ actors, capitals, smoke, rocks, burners, root }) {
     actors.dispose();
+    smoke?.dispose();
     burners?.dispose();
     capitals.dispose();
     for (const r of rocks ?? []) r.dispose();
@@ -330,12 +334,16 @@ export function createShowView({ compile = () => {}, ...options }) {
       }
       if (stage.show.ended) restage();
       const { sim } = stage.show;
-      const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's arrival
+      const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's arrival and a smoke gun's shots
       stage.capitals.sync(acc / FIXED_DT, 'high', sim.time);
-      for (const ev of events) stage.capitals.handle(ev);
+      for (const ev of events) {
+        stage.capitals.handle(ev);
+        stage.smoke?.handle(ev);
+      }
       for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
       stage.burners?.update(sim.time);
       placeCamera(width / height, dt);
+      stage.smoke?.update(dt, sim.time, camera, 'high');
       stage.actors.draw(dt, camera, height);
     },
     dispose() {

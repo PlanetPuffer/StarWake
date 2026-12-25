@@ -16,7 +16,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf, STEER_GAIN, throttleFor, uprightTo } from './flight.js';
-import { inStorm } from './hazards.js';
 import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
@@ -39,7 +38,8 @@ import { createStormfort, stormfort } from './stormfortfight.js';
 import { berthOf } from './shatter.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
 import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
-import { flakBatteryState, flakbattery, giveUp, popup, popupState, spoilWall } from './groundguns.js';
+import { veiled } from './smoke.js';
+import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -426,6 +426,7 @@ export const ROLE_STATS = {
   flakbattery: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   rocketcarrier: { class: 'structure', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   repairrig: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  smokegun: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   pointdef: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, and the alien world's crawling sac.
@@ -885,7 +886,7 @@ function randomUnit(rng, out) {
 
 /**
  * What the enemies fly at: the player while they can see them; where they last saw them while the player is
- * unseen (cloaked, or in a sandstorm); otherwise (the player is dead) the start point, to loiter there.
+ * unseen (cloaked, or in a sandstorm or smoke); otherwise (the player is dead) the start point, to loiter there.
  */
 export function target(sim) {
   const p = sim.player;
@@ -1106,18 +1107,17 @@ export const comingForYou = (ship, sim) => !ship.dock && !ship.bound
 export const comesForYou = (ship, sim) => !ship.friendly && (!hunts(ship) || hostile(ship.side, sim.player.side));
 
 /**
- * `ship` can see what it flies at, and is not in a sandstorm itself (nothing sees into or out of one): its side
- * quarry (the decoy, a wingman, the freighter or a rival), arrived (not still jumping in) and out of any storm, cloaked player
+ * `ship` can see what it flies at, and is not in a sandstorm or a cloud of smoke itself (nothing sees into or out of one): its side
+ * quarry (the decoy, a wingman, the freighter or a rival), arrived (not still jumping in) and out of any such, cloaked player
  * or not; else the player, alive and not unseen. Only then does it fire, charge or boost at them (and a rail elite's glint runs on).
  */
 export const visible = (sim, ship) => {
   const p = ship.flight.position;
-  if (inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z)) return false;
+  if (veiled(sim, p)) return false;
   const w = sideQuarry(ship, sim);
   if (!w) return !waits(ship, sim) && comesForYou(ship, sim) && sim.player.alive && !sim.player.unseen;
   if (arriving(w)) return false;
-  const q = w.flight.position;
-  return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
+  return !veiled(sim, w.flight.position);
 };
 
 function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
@@ -2907,6 +2907,7 @@ function roleState(role, rng) {
   if (role === 'flakbattery') return flakBatteryState(rng);
   if (role === 'rocketcarrier') return carrierState(rng);
   if (role === 'repairrig') return rigState();
+  if (role === 'smokegun') return smokeGunState(rng);
   if (role === 'pointdef') return { timer: 0, track: null, target: null, since: Infinity }; // turning along `track` to `target`, on it since `since`
   if (role === 'hangar') return { timer: rng.range(2, 4), phase: 1 };
   if (role === 'leech') return { cooldown: 0, shake: 0 }; // latched or not: its `latch` (see latch.js)
@@ -2936,7 +2937,7 @@ const BEHAVIOURS = {
   generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
-  rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM),
+  rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => smokegun(ship, sim, dt, HELM),
   truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);
@@ -2967,6 +2968,7 @@ const INTERRUPTS = {
   flakbattery: spoilWall,
   rocketcarrier: packUp,
   repairrig: giveUpRepair,
+  smokegun: spoilSmoke,
   launcher: breakOff,
 };
 

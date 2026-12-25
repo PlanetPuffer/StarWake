@@ -195,6 +195,10 @@ const ENTRIES = {
     name: 'Repair rig', description: 'Drives to what you have hurt and left, and mends it. It has five repairs, one for each lit cell on its back, and no gun.',
     tip: 'Finish what you start: one hit on what it mends stops it. Its repairs run out, so it can be left alone.',
   },
+  smokegun: {
+    name: 'Smoke gun', description: 'Lobs a slow, blinking smoke bomb ahead of you and to one side. It bursts into a dark cloud that hides what is far off. Wind tears it apart.',
+    tip: 'Shoot the bomb: one hit breaks it. Or turn, or fly straight on out of the cloud. In it, guns and missiles lose you.',
+  },
   mortar: {
     name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site, and fly after you once you come near.',
     tip: 'Its mouth flashes as each mine leaves it. Climb over the mines, shoot them before you pass, or boost away from one that wakes.',

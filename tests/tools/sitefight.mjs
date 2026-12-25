@@ -9,7 +9,7 @@
 // that role's kin turned into it, `none:<role>` every one of them gone: the one gun's own worth, with less noise.
 // The pilot (scripted hands, handskit.js HANDS) dives at the nearest ground target it can hit from PAST away, breaks off
 // ABOUT away, climbs out and comes round again; `--heed`: it turns as a pop-up gun's barrel stops, for a flak
-// battery's gap and up out of a rocket carrier's lanes; `--wing`: a beacon's wing flies with it;
+// battery's gap, up out of a rocket carrier's lanes and away from where a smoke gun's bomb will burst; `--wing`: a beacon's wing flies with it;
 // `--flit`: it goes for another at every pass, finished or not; `--leave <role>`: it never goes for that one. The fliers are cleared away and its hull never runs out, so
 // what lands is counted whole. Prints, a line for each: seconds to clear the targets (CAP where it never did, and how many
 // did), what the guns land on it in all and a minute, the repairs a flight begun by its rigs, and by gun the
@@ -88,6 +88,11 @@ function fly(biome, sector, seed, hands, how) {
         if (!e.alive || (e.ai.marks && Object.values(e.ai.marks).some((m) => m.on))) continue;
         if (e.role === 'popup' && e.ai.locked && turnTill < sim.time) { turnTill = sim.time + 0.9; out.copy(forwardOf(f.quaternion, nose)).applyAxisAngle(UP, 0.7); }
         if (e.role === 'rocketcarrier' && e.ai.mode === 'fire' && e.ai.sent < 2 && turnTill < sim.time) { turnTill = sim.time + 1.2; out.copy(forwardOf(f.quaternion, nose)).applyAxisAngle(UP, 0.4).setY(Math.abs(nose.y) + 0.5).normalize(); }
+        if (e.role === 'smokegun' && e.ai.place?.by === 'you' && e.ai.mode === 'marked' && turnTill < sim.time) { // off the way it has marked, to the far side
+          turnTill = sim.time + 1;
+          out.copy(forwardOf(f.quaternion, nose));
+          out.applyAxisAngle(UP, side.dot(rel.copy(e.ai.place.at).sub(f.position)) > 0 ? 0.6 : -0.6);
+        }
         if (e.role === 'flakbattery' && e.ai.mode === 'light' && turnTill < sim.time) { // for the gap: the emptiest way to a side of the wall's middle
           turnTill = sim.time + 1.3;
           const across = side.clone(), room = (s) => Math.min(...e.ai.laid.marks.map((m) => m.distanceTo(rel.copy(e.ai.laid.at).addScaledVector(across, 34 * s))));

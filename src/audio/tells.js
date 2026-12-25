@@ -15,6 +15,7 @@ export function tellSeconds(ev, ship) {
     case 'beamCharge': return BEAMS[ev.role]?.charge ?? ROLE_STATS[ev.role]?.lance?.aim ?? BEAMS.dreadnought.charge;
     case 'gunsLaid': return WARN;
     case 'flakWall': return FLAK_WALL.light + FLAK_WALL.fly;
+    case 'smokeMark': return ev.life; // the farther off its gun, the longer its bomb flies
     case 'railCharge': return RAIL.time;
     case 'railLock': return RAIL.lock;
     case 'wellSurge': return ship?.well?.spec.pulse?.rise ?? ROLE_STATS.maelstrom.well.pulse.rise;

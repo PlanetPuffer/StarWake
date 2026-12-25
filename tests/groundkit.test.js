@@ -15,7 +15,7 @@ const { buildShipMesh } = await import('../src/render/ships.js');
 /** A plan of each defence's and each convoy vehicle's model, by its id. */
 const PLANS = (() => {
   const found = {};
-  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig']) {
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun']) {
     for (let seed = 1; seed < 40; seed++) {
       const plan = planShip(createRng(seed), role);
       found[groundOf(plan)] ??= plan;
@@ -61,7 +61,7 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
       for (const g of v.guns) {
         const muzzle = gunPoint(ship, g, new THREE.Vector3());
         const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
-        assert.ok(near < 0.7 * scale /* (a mouth is that wide: the mortar's) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
+        assert.ok(near < (id === 'smokegun' ? 1.35 : 0.7) * scale /* (a mouth is that wide: the mortar's, and a smoke gun's) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
       }
     }
   }
