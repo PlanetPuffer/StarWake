@@ -226,6 +226,12 @@ test('no stand-in on living ground', () => {
   for (let seed = 1; seed <= 10; seed++) for (const s of planSites(t, seed, { roles: ROLES[5], sector: 12, start: { x: 0, z: 0 } })) assert.ok(!s.guards.some((g) => STAND_INS[g.role]));
 });
 
+test('no repair rig on an ocean world, whose isles it could not drive off', () => {
+  const rigs = (biome) => { let n = 0; for (let seed = 1; seed <= 40; seed++) { const guards = [{ role: 'radar', x: 0, z: 0 }]; standIn(guards, 9, biome, createRng(seed)); n += guards[0].role === 'repairrig'; } return n; };
+  assert.equal(rigs('ocean'), 0);
+  assert.ok(rigs('rocky') > 10);
+});
+
 test('optional flak: none before sector 4, one a site from sector 4, two from sector 9', () => {
   for (const [biome, seed] of [['ice', 5], ['rocky', 2], ['desert', 3], ['alien', 4]]) {
     const t = raw(biome, seed);

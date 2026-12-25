@@ -238,3 +238,24 @@ test('both can be killed at every moment of what they do, and a stun stops eithe
     r.watch(1, eye);
   }
 });
+
+test('at real sites a rig finds its way to most of what stands on the ground near it', () => {
+  let near = 0, reached = 0;
+  for (const biome of ['rocky', 'ice', 'desert']) for (let seed = 1; seed <= 8; seed++) {
+    const sim = createSim({ seed, surface: { biome }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+    sim.invincible = true;
+    for (const rig of sim.enemies.filter((e) => e.alive && e.role === 'repairrig')) {
+      const by = sim.enemies.filter((e) => e.alive && e.grounded && e !== rig && e.class === 'structure' && !e.ai.drive && flat(e.flight.position, rig.flight.position) < REPAIR.reach), mended = new Set();
+      rig.ai.left = by.length + 1;
+      for (const e of by) e.dmg.hull = e.dmg.hullMax * 0.3;
+      run(sim, 60, () => {
+        sim.player.flight.position.set(4000, 900, 4000);
+        if (rig.ai.mode === 'mend' && rig.ai.patient) { mended.add(rig.ai.patient); rig.ai.patient.dmg.hull = rig.ai.patient.dmg.hullMax; }
+        return controls(sim);
+      });
+      near += by.length;
+      reached += mended.size;
+    }
+  }
+  assert.ok(near >= 6 && reached / near >= 0.6, `${reached} of ${near}`);
+});

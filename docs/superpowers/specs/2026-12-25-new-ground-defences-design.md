@@ -113,6 +113,7 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
   charge in it is gone. Spent, it does nothing more. It has no gun.
 - A charge goes in as the torches light, and is spent whatever comes of it: five at most, then its arms fall and its
   lights go out. It mends no other rig, no rocket carrier (which will not stand still) and nothing up on a roof.
+- None on an ocean world: its isles are too steep to drive off, and it would do nothing.
 - **Warning:** its torches light on what it mends, whose bracket shows its hull rising.
 - **Counter:** shoot it first, finish what you start, or make it waste its five.
 
@@ -189,3 +190,9 @@ It was worse at first (+7 % and +11 %, and 20 s longer): the pop-up gun's rest w
 ten shells. A battery waits while another's wall hangs near you.
 
 **Not checked:** flown by a person.
+
+### Build 2: the rocket carrier and the repair rig
+
+**Sites before and after.** The aim, written before measuring: against the same flights with missile batteries and radars
+in their places, damage a flight and time to clear both within 5 %, for the pilot who heeds no warning and for the one who
+heeds them all; the last measurement on surfaces not used to choose a number.

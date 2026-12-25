@@ -4,11 +4,12 @@
 //   node tests/tools/sitefight.mjs [--guards dealt,plain,all:popup,none:flak] [--sectors 5,7,9,12] [--hands average,good]
 //     [--biomes rocky,ice,desert] [--seeds n] [--from n] [--heed] [--wing]
 //
-// `--guards`: `dealt`, as a run has them; `plain`, each stand-in turned back into its kin; `all:<role>`, every guard of
+// `--guards`: `dealt`, as a run has them; `plain`, each stand-in turned back into its kin, or `plain:<role>+<role>` those
+// alone (what a build that adds them has before and after); `all:<role>`, every guard of
 // that role's kin turned into it, `none:<role>` every one of them gone: the one gun's own worth, with less noise.
 // The pilot (scripted hands, handskit.js HANDS) dives at the nearest ground target it can hit from PAST away, breaks off
-// ABOUT away, climbs out and comes round again; `--heed`: it turns as a pop-up gun's barrel stops and for a flak
-// battery's gap; `--wing`: a beacon's wing flies with it. The fliers are cleared away and its hull never runs out, so
+// ABOUT away, climbs out and comes round again; `--heed`: it turns as a pop-up gun's barrel stops, for a flak
+// battery's gap and up out of a rocket carrier's lanes; `--wing`: a beacon's wing flies with it. The fliers are cleared away and its hull never runs out, so
 // what lands is counted whole. Prints, a line for each: seconds to clear the targets (CAP where it never did, and how many
 // did), what the guns land on it in all and a minute, and by gun the
 // damage each lands a minute with you in 700 of it, and how long it lasts from your first hit. Every row but the first is
@@ -37,7 +38,7 @@ function deal(sim, how) {
   const [what, role] = how.split(':');
   for (const e of [...sim.enemies]) {
     if (!e.alive || !e.grounded || e.objective || !e.up) continue;
-    const as = what === 'plain' ? STAND_INS[e.role]?.for : what === 'dealt' ? null : (STAND_INS[e.role]?.for ?? e.role) === (STAND_INS[role]?.for ?? role) ? role : null;
+    const as = what === 'plain' ? (!role || role.split('+').includes(e.role)) && STAND_INS[e.role]?.for : what === 'dealt' ? null : (STAND_INS[e.role]?.for ?? e.role) === (STAND_INS[role]?.for ?? role) ? role : null;
     if (!as || (as === e.role && what !== 'none')) continue;
     e.alive = false;
     if (what !== 'none') sim.spawnGround(as, e.flight.position.x, e.flight.position.z, e.id * 7919, { objective: false, guard: true });
@@ -81,6 +82,7 @@ function fly(biome, sector, seed, hands, how) {
       for (const e of sim.enemies) {
         if (!e.alive || (e.ai.marks && Object.values(e.ai.marks).some((m) => m.on))) continue;
         if (e.role === 'popup' && e.ai.locked && turnTill < sim.time) { turnTill = sim.time + 0.9; out.copy(forwardOf(f.quaternion, nose)).applyAxisAngle(UP, 0.7); }
+        if (e.role === 'rocketcarrier' && e.ai.mode === 'fire' && e.ai.sent < 2 && turnTill < sim.time) { turnTill = sim.time + 1.2; out.copy(forwardOf(f.quaternion, nose)).applyAxisAngle(UP, 0.4).setY(Math.abs(nose.y) + 0.5).normalize(); }
         if (e.role === 'flakbattery' && e.ai.mode === 'light' && turnTill < sim.time) { // for the gap: the emptiest way to a side of the wall's middle
           turnTill = sim.time + 1.3;
           const across = side.clone(), room = (s) => Math.min(...e.ai.laid.marks.map((m) => m.distanceTo(rel.copy(e.ai.laid.at).addScaledVector(across, 34 * s))));

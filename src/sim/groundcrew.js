@@ -22,14 +22,14 @@ export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4])
  * nothing has hit it for `calm` seconds: it drives there, opens over `open`, and gives it `rate` of its hull a second for at most `most`, one of
  * its `charges` a time. A hit stops it, and the charge is spent.
  */
-export const REPAIR = Object.freeze({ reach: 150, under: 0.9, calm: 4, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.2 });
+export const REPAIR = Object.freeze({ reach: 150, under: 0.9, calm: 4, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.1 });
 
 const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
 const SPARKS = 4;       // sprays of sparks a second from a rig's torches
 const STRIDE = 12;      // a way is looked at this often along it
 const ROOM = 0.8;       // two that stand on the ground keep this share of their radii apart
 const OFF_GROUND = 4;   // one that stands this far over the ground is on a roof: nothing drives to it or from it
-const WAYS = [[0, 0], [0.9, 0], [-0.9, 0], [1.8, 0], [-1.8, 0], [0, 40], [0, -40], [2.6, 0], [-2.6, 0]]; // how a rig comes at its patient: from this far round it, by way of a point this far aside
+const WAYS = [0, 45, -45, 90, -90].flatMap((aside) => [0, 0.9, -0.9, 1.8, -1.8, 2.7].map((round) => [round, aside])); // how a rig comes at its patient: from this far round it, by way of a point this far aside
 
 const _at = new Vector3(), _near = [], _up = new Vector3(), _fwd = new Vector3(), _right = new Vector3(), _basis = new Matrix4();
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
