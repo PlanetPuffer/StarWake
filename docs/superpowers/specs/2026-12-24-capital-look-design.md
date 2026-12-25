@@ -13,13 +13,48 @@ outline (`outlines.jpg`); one that could be called "a cylinder with something" o
 
 # Decided *(Owner, 2026-12-24)*
 
-**The Meridian becomes the Talon and the Bastion the Axe**, the Axe with slimmer, sharper blades: from the side its prow as drawn
-reads a little like a fish's tail. "Ensure that with the new design the previous functionalities aren't lost." That is a rule of this
+**The Meridian becomes the Talon and the Bastion the Axe**, the Axe with slimmer, sharper blades (no longer: see the next section): from the
+side its prow as drawn reads a little like a fish's tail. "Ensure that with the new design the previous functionalities aren't lost." That is a rule of this
 build, and what it covers is listed under **What must not be lost**. The Lyre and the Anvil are not built.
 
 Three times a reviewer was shown unnamed pictures and told nothing (they were AI agents, not players). The last,
 before the final touches, put the Talon first of five, the Axe second, the Lyre third, the Anvil fourth and the Hive-ark last,
 and chose the Talon and the Axe of each pair.
+
+# The Hegemony ship's new front *(Owner, 2026-12-25)*
+
+*(Owner)* "For the bastion, while I like the Axe, can we tweak it so it's not two gigantic axes on the front? Very weird to have
+in space." So the twin blades go, and with them the slimmer blades asked for before. The rest of the ship stays: the sloped
+armour rising to a castle, the furnace cleft under its claws, the deep keel. Nothing on the bow may read as a hand weapon.
+
+Three fronts are drawn on the same hull, for the owner to choose one (`docs/mockups/capital-look/final/`,
+`fronts-side-by-side.jpg` first). *(Proposal)* **A.**
+
+| | What it is | For | Against |
+|---|---|---|---|
+| **A. Stepped** (`axe-glacis`) | The castle's slopes brought down to the bow in three broad steps, a battery on each, over a deep chin that runs back into the keel | The heaviest, and most plainly one ship with the castle behind it. Its guns stand in the open | Blunt: from far off it says fortress sooner than speed |
+| **B. Ram** (`axe-ram`) | Shells of plate, each lapping the next, closed by one bolted forging from the deck to the foot of the keel | The hardest edge seen from the side | Nearest to a weapon, and to the front the owner has just turned down |
+| **C. Split** (`axe-gate`) | Two short thick forks close together, a launch channel with rails between them | Keeps a gap forward for an upgrade | From the front a little like two hulls side by side; nearest to what was passed over |
+
+What the ship gained with them, whichever is chosen:
+
+- **It is drawn by the game's own warship renderer** (`src/render/warship.js`), so its worn metal is the bosses'. Orange is one
+  band forward, one aft, the stacks' rims, the engines and the guns' roofs.
+- **Size, at the same 900 long.** *(Owner)* "Should we also scale the capital ships bigger, now that we've increased a lot of the sizes
+  of the boss warships?" *(Ruling)* The length stays: battles hold the two capitals about 900 apart in an arena of 1,600. In place of
+  length it has bulk: 389 across (the sketch was 330) and 510 high to the masthead (426). Armoured shelves over the bays and quarters round the engines
+  make the beam. Handrails, tubs of tiny guns, ports and fine plating, one size all over, say how big it is.
+- **All nine main batteries lift to 75 degrees** (`axe-guns-raised.jpg`), each on a deep mount with slots in its roof for the barrels. The
+  drawing check swings each about 90 degrees either way and from 11 below level to 75 up: none touches the hull or another. A full turn is not checked.
+- **The furnace's five columns have the room they need:** 12.3 at the least, for 12 (`final/clear.mjs`; the sketch had 7).
+
+What moves: the two batteries that stood on the blades stand on the new front; the forward fire control is on its deck (on C at the back
+of the channel); the forward upper and the after upper pair of small guns move 1 to 3 kit units. Bays, engines, coolant, forge and keel stay.
+With A or B the gap between the blades is gone, which **What must be built and measured again** had set aside for one more upgrade: the
+broad lower step of A, or the forward deck of B, takes its place.
+
+Cost, as in **Cost** below, five rounds (`final/cost.mjs`): 6.5 to 6.6 ms at best against 6.6 for the sketch, 6.5 for the Dreadnought
+and 5.9 for today's Bastion, at 88k triangles of its own, where the sketch had 43k and the Dreadnought has 71k.
 
 # The main batteries aim up *(Owner, 2026-12-25)*
 
@@ -159,4 +194,4 @@ version, since both ships and one finisher change and no save does.
 
 - Whether the finishers are fair to fly, and whether raid times hold: nothing here was flown in the sim.
 - A battle's frame time, and any machine but one M2 Pro.
-- The slimmer blades of the Axe: not drawn yet. The build shows the owner a picture of them before it goes further.
+- The Axe's front: three are drawn and the owner has not chosen yet.

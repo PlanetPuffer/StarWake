@@ -1,0 +1,64 @@
+// The owner's pictures of the final capitals, for a phone: node docs/mockups/capital-look/final/sheets.mjs <out dir> [a sheet's name …]
+// Each sheet is a grid of pictures taken in the game's own renderer (final/stage.js), each with a plain label over it.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { open, save } from '../draw.mjs';
+import { empty } from '../scenes.mjs';
+
+const UP = (75 * Math.PI) / 180;
+/** The looks at a capital: `[eye, look, fov]`, your ship's place and what it faces, the star's bearing. */
+const VIEW = {
+  side: { eye: [1150, 90, -20], look: [0, 40, -4], fov: 38, me: [640, 40, -120], to: [640, 40, -500], bearing: 0.9 },
+  quarter: { eye: [600, 235, -770], look: [0, 10, -60], fov: 38, me: [400, 90, -560], to: [400, 80, -900], bearing: 0.95 },
+  below: { eye: [-560, -205, 790], look: [25, 40, 10], fov: 42, me: [-390, -120, 560], to: [-300, -60, 0], bearing: -2.2 },
+  bow: { eye: [330, 110, -770], look: [0, 0, -300], fov: 44, me: [240, 70, -640], to: [200, 40, -100], bearing: 0.95 },
+};
+const at = (view, ship, label, more = {}) => ({ ...VIEW[view], ships: [[ship]], label, ...more });
+const FRONTS = [['axe-glacis', 'STEPPED FRONT'], ['axe-ram', 'RAM FRONT'], ['axe-gate', 'SPLIT FRONT']];
+const three = (ship, name) => ({ cols: 1, cells: [at('side', ship, `${name}: FROM THE SIDE`), at('quarter', ship, `${name}: FROM THE FRONT`), at('below', ship, `${name}: FROM BELOW AND BEHIND`)] });
+export const SHEETS = {
+  'fronts-side-by-side': { cols: 2, cells: [at('quarter', 'axe', 'BEFORE: TWIN BLADES'), ...FRONTS.map(([n, label], i) => at('quarter', n, `${'ABC'[i]}. ${label}`))] },
+  'fronts-close': { cols: 1, cells: FRONTS.map(([n, label], i) => at('bow', n, `${'ABC'[i]}. ${label}, CLOSE`)) },
+  ...Object.fromEntries(FRONTS.map(([n, label], i) => [`${n}`, three(n, `${'ABC'[i]}. ${label}`)])),
+  'axe-guns-raised': { cols: 1, cells: [
+    at('quarter', 'axe-glacis', 'MAIN GUNS RAISED: FORWARD', { eye: [350, 190, -440], look: [10, 110, -190], fov: 50, me: [210, 120, -330], to: [0, 130, 100], lift: UP }),
+    at('below', 'axe-glacis', 'MAIN GUNS RAISED: AFT', { eye: [-330, 260, 640], look: [0, 125, 290], fov: 50, me: [-220, 190, 520], to: [0, 130, 100], lift: UP }),
+  ] },
+};
+const OLD = ['meridian', 'bastion', 'hiveark'], SKETCH = ['talon', 'axe', 'vigil', 'bombard'];
+
+/** Shot `c` taken: a JPEG. */
+export async function shoot(p, { ships: list, eye, look, fov, me, to, bearing, lift, sky }) {
+  await empty(p, { bearing, sky });
+  for (const [name, pos = [0, 0, 0], yaw = 0, scale = 1] of list) await p.evaluate(([name, pos, yaw, scale, kind]) => { if (kind === 'game') ships.capital(name, pos, yaw); else if (kind === 'sketch') ships.put(name, pos, [0, yaw, 0]); else ships.warship(name, pos, [0, yaw, 0], name + pos, scale); }, [name, pos, yaw, scale, OLD.includes(name) ? 'game' : SKETCH.includes(name) ? 'sketch' : 'warship']);
+  if (lift) await p.evaluate((pitch) => { for (const [key, g] of Object.entries(ships.S.ships)) if (g.userData.ship) ships.lay(key, { all: { pitch } }); }, lift);
+  await p.evaluate(([me, to]) => ships.you(me, to, 20), [me, to]);
+  return p.evaluate((v) => ships.snap(v), { eye, look, fov });
+}
+/** `cells` ({ label, url }) on one sheet, `cols` across, `wide` pixels. */
+export const compose = (p, cells, cols, wide = cols > 1 ? 1600 : 1200) => p.evaluate(async ({ cells, cols, wide }) => {
+  const pictures = await Promise.all(cells.map(async ({ url }) => createImageBitmap(await (await fetch(url)).blob()))), w = Math.floor(wide / cols), bar = Math.round(w * 0.052), canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+  const tall = pictures.map((b) => Math.round((w * b.height) / b.width)), rows = Math.ceil(cells.length / cols), high = Array.from({ length: rows }, (_, r) => bar + Math.max(...tall.slice(r * cols, r * cols + cols)));
+  Object.assign(canvas, { width: w * cols, height: high.reduce((a, b) => a + b, 0) });
+  g.fillStyle = '#16181c'; g.fillRect(0, 0, canvas.width, canvas.height); g.imageSmoothingQuality = 'high';
+  g.font = `600 ${Math.round(bar * 0.62)}px -apple-system, Helvetica, Arial, sans-serif`; g.fillStyle = '#fff';
+  pictures.forEach((b, i) => { const r = Math.floor(i / cols), x = (i % cols) * w, y = high.slice(0, r).reduce((a, h) => a + h, 0); g.fillText(cells[i].label, x + bar * 0.35, y + bar * 0.74); g.drawImage(b, x, y + bar, w - (cols > 1 ? 4 : 0), tall[i]); });
+  return canvas.toDataURL('image/jpeg', 0.86);
+}, { cells, cols, wide });
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [out, ...only] = process.argv.slice(2);
+  mkdirSync(out, { recursive: true });
+  const { p, close } = await open({ stage: 'final/stage.js', width: 1600, height: 900 });
+  const stop = setTimeout(close, 540000);
+  try {
+    for (const [name, { cols, cells, wide }] of Object.entries(SHEETS)) {
+      if (only.length && !only.includes(name)) continue;
+      const done = [];
+      for (const c of cells) done.push({ label: c.label, url: await shoot(p, c) });
+      save(join(out, `${name}.jpg`), await compose(p, done, cols, wide));
+      console.log(name);
+    }
+  } finally { clearTimeout(stop); await close(); }
+}

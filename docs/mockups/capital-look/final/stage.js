@@ -56,5 +56,5 @@ function warship(name, pos = [0, 0, 0], rot = [0, 0, 0], key = name, scale = 1) 
   return g.userData.triangles;
 }
 /** Its main batteries laid: `lay(gun)` in as text of a function of a fitting's name giving { yaw, pitch }. */
-function lay(key, guns) { const { ship } = ships.S.ships[key]; for (const [name, g] of Object.entries(ship.fittings)) Object.assign(g, guns[name] ?? guns.all ?? {}); ship.pose(); }
+function lay(key, guns) { const { ship } = ships.S.ships[key].userData; for (const [name, g] of Object.entries(ship.fittings)) Object.assign(g, guns[name] ?? guns.all ?? {}); ship.pose(); }
 Object.assign(window.ships, { warship, lay });

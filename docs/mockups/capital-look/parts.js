@@ -104,7 +104,7 @@ export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = n
   for (const e of [z0 + 0.06, z1 - 0.06]) at(deep * 0.5, y, e, [0.24, h - 0.1, 0.12], 'dark'); // a frame up each wall
   at(deep * 0.45, y1 - 0.25, z, [0.3, 0.22, l - 0.3], 'accent'); at(deep * 0.45, y1 - 0.62, z + l * 0.2, [0.12, 0.6, 0.12], 'metal'); // its gantry
   for (let i = 0; i < 5; i++) at(deep - 0.6 - 0.7 * hash(i, salt), y0 + 0.2, (hash(i, salt + 1) < 0.5 ? z0 + 0.5 : z1 - 0.5) + 0.3 * hash(i, 3), [0.35, 0.3 + 0.3 * hash(i, 5), 0.4], ['metal', 'patch', 'accent'][i % 3]);
-  if (craft) k.turned(([a, c, d]) => [X(1.55) - side * d, y0 + 0.62 + c, z + a], () => {
+  if (craft) k.turned(([a, c, d]) => [X(1.55) - side * d, y0 + 0.62 + c, z + side * a], () => {
     k.hull([[-1.05, 0.05, 0.04, 0.05], [-0.4, 0.2, 0.18, 0.12], [0.5, 0.24, 0.2, 0.14], [0.8, 0.18, 0.12, 0.1]], { section: 'facet', paint: 'body' });
     k.wing([[0.15, 0, -0.3, 0.6, 0.12], [1.15, -0.12, 0.25, 0.7, 0.04]], { paint: (i, c) => (c > 0.7 ? 'accent' : 'body'), tip: 'accent' });
     for (const s of SIDES) brick(k, [0.14, 0.1, 0.05], [s * 0.12, 0, 0.82], 'lamp');

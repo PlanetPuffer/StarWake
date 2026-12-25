@@ -8,8 +8,8 @@ const worlds = (p) => p.map((v) => v * UNIT);
 const fittingsOf = (guns) => guns.map(({ name, at, up, u, rest }) => ({ name, kind: 'gun', at: worlds(at), normal: up, size: u * UNIT, yaw: 0, rest }));
 
 const HEGEMONY = {
-  paints: { body: 0x767371, accent: 0xb85c1c, patch: 0x565554, dark: 0x292a2d, metal: 0x86837d, glass: 0x0b0d10, soot: 0x08080a, vein: 0xffc070, lamp: 0xffa21e, heat: 0xff5a10, fire: 0xff7a1c },
-  fill: 0.24, window: 0.9, lamp: 1.5, worn: 1, flame: { color: 0xffc860, long: 240, radius: 60, burn: 0.55 },
+  paints: { body: 0x848485, accent: 0xb85c1c, patch: 0x575b60, dark: 0x303338, metal: 0x8a8a88, mark: 0xcfd3d6, glass: 0x0b0d10, soot: 0x08080a, vein: 0xffc070, lamp: 0xffa21e, heat: 0xff5a10, fire: 0xff7a1c },
+  fill: 0.43, window: 0.9, lamp: 1.5, worn: 1, plates: 2.3, flame: { color: 0xffc860, long: 240, radius: 60, burn: 0.55 },
 };
 
 export const DESIGNS = {

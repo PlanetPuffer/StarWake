@@ -19,11 +19,13 @@ const quad = ([a, b, c, d]) => new THREE.BufferGeometry().setAttribute('position
 const XS = [-0.56, 0, 0.56], LONG = 3.5;
 /** The muzzles of a main battery in its own frame, laid level, and the height of the hinge they lift about. */
 export const MUZZLES = { xs: XS, long: LONG, axis: 0.4 };
+/** Kit `k` with its guns' orange kept to the strips on their roofs: their muzzles and sleeves in steel. */
+const sober = (k) => ({ ...k, box: (size, at, o = {}) => k.box(size, at, o.paint === 'accent' && at[2] < -0.9 ? { ...o, paint: at[2] < -1.6 ? 'dark' : 'patch' } : o) });
 /** Main battery `name` (the fitting that turns and lifts it) at `at`: the family's heavy gun, its roof slotted for its barrels to rise through, on a barbette `foot` deep, room for its breech to drop. */
 export function mainBattery(k, side, { name, at, up, u, rest = 0, foot = 1.6, deep = 1 }) {
   const f = standing(at, up, rest, u), compact = side === 'compact';
   let depth = 0;
-  const own = { ...k, move(hinge, pose, draw, o) {
+  const own = { ...sober(k), move(hinge, pose, draw, o) {
     const first = depth++ === 0;
     k.move(hinge, (s) => { const { turn, slide } = pose({ turrets: [s.fittings[name]] }); return { turn: turn && f.turn(turn), slide: slide && f.turn(slide) }; }, (on) => { draw(on); if (first) slots(); }, o);
     depth--;
@@ -50,12 +52,12 @@ const laid = (k, t) => {
   } };
 };
 /** A terrace battery: the family's heavy gun with four short barrels. */
-export const terrace = (k, side, at, up, u, yaw, pitch = 0.16) => k.turned(standing(at, up, 0, u).put, () => heavy(laid(k, { yaw, pitch }), side, { axis: 0.3, long: 2.3, xs: [-0.72, -0.24, 0.24, 0.72], masts: false }));
+export const terrace = (k, side, at, up, u, yaw, pitch = 0.16) => k.turned(standing(at, up, 0, u).put, () => heavy(sober(laid(k, { yaw, pitch })), side, { axis: 0.3, long: 2.3, xs: [-0.72, -0.24, 0.24, 0.72], masts: false }));
 /** A point-defence turret, the family's light one, in a collar of its own. */
 export function pointGun(k, side, at, up, u, yaw = 0, pitch = 0.35) {
   k.turned(standing(at, up, 0, u).put, () => {
     k.drum([0, 0], [[-0.9, 1.7, 1.7, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 12, both: false });
-    pointDefence(laid(k, { yaw, pitch }), side, { axis: 0.3, quad: false, x: 0.24, back: 0 });
+    pointDefence(sober(laid(k, { yaw, pitch })), side, { axis: 0.3, quad: false, x: 0.24, back: 0 });
   });
 }
 
@@ -63,20 +65,20 @@ export function pointGun(k, side, at, up, u, yaw = 0, pitch = 0.35) {
 export const spot = (h, side, z, s, off = 0, twin = false) => { if (!twin) return h.at(z, side * s, off); const q = h.at(z, s, off); return [side * q[0], q[1], q[2]]; };
 /**
  * Hung armour: `n` great slabs along `h` from z0 to z1 over stations s0 to s1 of both flanks, each a little off the dark
- * frame it hangs on and no two dressed alike: a second plate bolted over it, a vent, a hatch, lugs at its corners.
+ * frame it hangs on and no two dressed alike: a second plate bolted over it, a vent, a hatch, lugs along its upper edge.
  */
 export function slabs(k, h, [z0, z1], n, [s0, s1], { rise = 0.34, gap = 0.34, salt = 0, paint = 'body', slant = 0, lap = 0, twin = false, dress = true, lugs = true, skip = null } = {}) {
   const long = (z1 - z0) / n, w = s1 - s0;
   for (let i = 0; i < n; i++) {
     const a = z0 + i * long + gap / 2, b = z0 + (i + 1) * long - gap / 2, r = rise * (0.9 + 0.3 * hash(i, salt)), pick = Math.floor(hash(i, salt + 5) * 5);
     if (skip?.(a, b)) continue;
-    const own = typeof paint === 'function' ? paint(i) : paint, s = (t) => s0 + w * t, z = (t) => a + (b - a) * t, over = (t0, t1, u0, u1, up, name) => k.plate(h, [z(t0), z(t1)], [s(u0), s(u1)], { both: true, slant, rise: r + lap + up, paint: name });
+    const own = typeof paint === 'function' ? paint(i) : paint === 'body' && hash(i, salt + 9) < 0.2 ? 'patch' : paint, s = (t) => s0 + w * t, z = (t) => a + (b - a) * t, over = (t0, t1, u0, u1, up, name) => k.plate(h, [z(t0), z(t1)], [s(u0), s(u1)], { both: true, slant, rise: r + lap + up, paint: name });
     k.plate(h, [a, b], [s0, s1], { both: true, slant, rise: r, lift: r + lap, paint: own });
     if (dress && pick === 0) over(0.1, 0.62, 0.14, 0.86, 0.13, own);
     if (dress && pick === 1) { over(0.52, 0.9, 0.12, 0.52, 0.12, own === 'body' ? 'patch' : 'body'); over(0.12, 0.44, 0.62, 0.7, 0.05, 'dark'); }
     if (dress && pick === 2) for (let j = 0; j < 4; j++) over(0.2 + j * 0.13, 0.27 + j * 0.13, 0.3, 0.72, 0.07, 'dark');
     if (dress && pick === 3) over(0.3, 0.94, 0.5, 0.9, 0.15, own);
-    if (lugs) for (const side of SIDES) for (const [u, v] of [[0.07, 0.1], [0.93, 0.1], [0.07, 0.9], [0.93, 0.9]]) brick(k, [0.26, 0.26, 0.32], spot(h, side, z(u), s(v), r + lap * u + 0.04, twin), 'dark');
+    if (lugs) for (const side of SIDES) for (const [u, v] of [[0.05, 0.08], [0.95, 0.08]]) brick(k, [0.2, 0.2, 0.24], spot(h, side, z(u), s(v), r + lap * u + 0.04, twin), 'dark');
   }
 }
 /** Frames standing proud of `h` across stations s0 to s1 at each of `zs`: what the armour hangs from. */
@@ -109,3 +111,32 @@ export function dish(k, [x, y, z], r, { yaw = 0, pitch = 0.5 } = {}) {
 }
 /** Bolt heads on `h`: `n` along station line from [z0, s0] to [z1, s1], `off` proud. */
 export function bolts(k, h, [z0, s0], [z1, s1], n, off, { size = 0.34, paint = 'dark', twin = false } = {}) { for (const side of SIDES) for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; brick(k, [size, size, size], spot(h, side, mix(z0, z1, t), mix(s0, s1, t), off, twin), paint); } }
+
+/** A gun no longer than a ship's boat, in its tub at `at`, its up along `up`, looking `yaw` round from the bow: what tells how big the hull under it is. */
+export function tinyGun(k, at, up, yaw = 0, u = 0.42) {
+  k.turned(standing(at, up, yaw, u).put, () => {
+    k.drum([0, 0], [[-0.5, 1.3, 1.3, 'patch'], [0.42, 1.3, 1.3, 'body'], [0.42, 1.08, 1.08, 'dark'], [0.1, 1.08, 1.08, 'dark'], [0.1, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 8, both: false });
+    brick(k, [0.8, 0.7, 1.0], [0, 0.55, 0.1], 'patch');
+    for (const x of [-0.2, 0.2]) k.rod([x, 0.62, -0.3], [x, 1.0, -2.1], 0.09, { seg: 4, paint: 'dark' });
+  });
+}
+/** A handrail along the points of `way`, `h` high, a post every `every`. */
+export function rail(k, way, { h = 0.42, every = 1.1, paint = 'metal' } = {}) {
+  for (let i = 0; i < way.length - 1; i++) {
+    const a = way[i], b = way[i + 1], l = Math.hypot(...a.map((v, c) => b[c] - v)), n = Math.max(1, Math.round(l / every)), p = (t, y) => a.map((v, c) => mix(v, b[c], t) + (c === 1 ? y : 0));
+    k.rod(p(0, h), p(1, h), 0.035, { seg: 3, paint });
+    for (let j = 0; j <= n; j++) k.rod(p(j / n, 0), p(j / n, h), 0.03, { seg: 3, paint });
+  }
+}
+
+const STROKES = { 1: ['ru', 'rd'], 4: ['lu', 'm', 'ru', 'rd'], 7: ['t', 'ru', 'rd'], 2: ['t', 'ru', 'm', 'ld', 'b'] }; // each digit's bars: which side of it, which half
+/** The ship's number `digits` in block figures on both flanks of `h`, read from outside, its middle at `z`, over stations s0 to s1 (s1 the lower), each figure `w` along the ship, `off` proud. */
+export function number(k, h, digits, z, [s0, s1], w, off, { paint = 'mark', twin = false } = {}) {
+  const t = w * 0.26, mid = (s0 + s1) / 2, bar = (t * (s1 - s0)) / (1.75 * w), all = digits.length * w * 1.35 - w * 0.35;
+  for (const side of SIDES) digits.forEach((d, i) => {
+    // read left to right, it runs aft on the ship's left flank and forward on its right
+    const x0 = i * w * 1.35 - all / 2, put = (a, b, u, v) => { const [e, f] = [z - side * (x0 + a), z - side * (x0 + b)], q = [[Math.min(e, f), u], [Math.max(e, f), u], [Math.max(e, f), v], [Math.min(e, f), v]].map(([p, q]) => spot(h, side, p, q, off, twin)); k.other(quad(side > 0 ? q : [q[1], q[0], q[3], q[2]]), paint); };
+    const make = { t: () => put(0, w, s0, s0 + bar), b: () => put(0, w, s1 - bar, s1), m: () => put(0, w, mid - bar / 2, mid + bar / 2), lu: () => put(0, t, s0, mid), ld: () => put(0, t, mid, s1), ru: () => put(w - t, w, s0, mid), rd: () => put(w - t, w, mid, s1) };
+    for (const b of STROKES[d]) make[b]();
+  });
+}
