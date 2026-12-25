@@ -284,8 +284,8 @@ function mirror(k, s) {
     const list = [], uvs = [], uv = (p, u) => [p[2], (p[1] - foot(place(u))) / (head(place(u)) - foot(place(u)))];
     for (let y = 0; y < NV; y++) for (let x = 0; x < NU; x++) {
       const spots = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([a, b]) => [a / NU, b / NV]), q = spots.map(([a, b]) => point(a, b)), t = spots.map(([a], i) => uv(q[i], a));
-      list.push(s > 0 ? q.toReversed() : q);
-      uvs.push(s > 0 ? t.toReversed() : t);
+      list.push(s > 0 ? q : q.toReversed());
+      uvs.push(s > 0 ? t : t.toReversed());
     }
     quads(k, list, 'glass', uvs);
     const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => point(u, v, -0.01));

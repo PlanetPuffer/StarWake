@@ -10,6 +10,7 @@ import { ARSENAL } from '../gen/warships/arsenal.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
 import { OVARCH } from '../gen/warships/ovarch.js';
+import { PRISM, PRISM_SHIPS } from '../gen/warships/prism.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
 import { piecePose } from '../sim/breakup.js';
@@ -21,21 +22,27 @@ import { createGhostView, ghostDies, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
 import { poseOvarch } from './ovarchview.js';
+import { posePrism } from './prismview.js';
 import { poseStormfort } from './stormfortview.js';
 import { createWarship } from './warship.js';
 
-/** Each warship boss's designs by form (1 where it has none), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, what else stands its fittings each frame (`pose`), and what makes the rest of its picture, one for each (`more`). */
+/** Where the Prism's hull opens as it is worn down, whole or apart: each of its three has only its own of these. */
+const PRISM_WORN = [['shoulder', 0.8], ['wing-left', 0.65], ['flank', 0.5], ['spine', 0.42], ['wing', 0.36], ['shoulder-left', 0.32], ['flank-left', 0.22], ['root', 0.12], ['spine-left', 0.06]];
+/** Each warship boss's designs by form (1 where it has none; a Prism's shards' by which of the three it is), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, `apart`: the role it comes apart into, whose hulls stand ready with its own, what else stands its fittings each frame (`pose`), and what makes the rest of its picture, one for each (`more`). */
 const WARSHIPS = {
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
   arsenal: { designs: { 1: ARSENAL }, paints: {}, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['bow', 0.15], ['bow-left', 0.15]] }, // nobody's: one paint
   ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
+  prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: 'shard' }, // nobody's
+  shard: { designs: PRISM_SHIPS, paints: {}, worn: PRISM_WORN, pose: posePrism },
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
 const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
 const FALLEN = 16, FADE = 2; // what falls off it drifts this long (s), shrinking away over its last this long…
 const AWAY = [6, 9], TUMBLE = [0.12, 0.35]; // …going out from its side this fast (u/s), turning this fast (radians a second)
+const SHOWN = 4;             // frames a hull made ahead is seen to before it is put by
 const TINY = 1e-6;           // a hull made ahead is drawn this small for a frame, so it is on the graphics card before it is met
 
 const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
@@ -67,29 +74,30 @@ const SHUDDER = { time: 0.45, reach: 1.6 }; // s, and units either way
 /** The warships under `group`. What of them burns (`fires`, at most `most` tongues and trails) is drawn with the fallen wrecks' fire (fallen.js). See the top of this file. */
 export function createWarshipViews(group) {
   const views = new Map(), wrecks = [], loose = [], fires = [];
-  let spare = null; // the one that is coming, made ahead: `{ design, side, ship, more, shown }`
+  const spares = []; // those that are coming, made ahead, and a hull put by while its ship is apart: `{ role, design, side, ship, more, shown }`
 
   const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
   const moreOf = (role) => WARSHIPS[role].more?.(group) ?? null;
   const designOf = (role, fit) => WARSHIPS[role].designs[fit];
 
-  const dropSpare = () => { spare?.ship?.object.removeFromParent(); spare?.ship?.dispose(); spare?.more?.dispose(); spare = null; };
+  const dropSpares = () => { for (const { ship, more } of spares.splice(0)) { ship?.dispose(); more?.dispose(); } };
   /** View `v`'s hull: the one made ahead, if it is that one. */
   function dress(v) {
     const { role, side } = v.host;
-    if (spare?.ship && spare.design === v.design && spare.side === side) {
+    const at = spares.findIndex((s) => s.ship && s.design === v.design && s.side === side);
+    if (at >= 0) {
+      const [spare] = spares.splice(at, 1);
       v.ship = spare.ship;
       v.ship.object.scale.setScalar(v.design.unit);
       v.ship.object.visible = true;
       v.ship.veil(null);
       v.more = spare.more;
-      spare = null;
     } else {
       v.ship = build(role, v.design, side);
       v.more = moreOf(role);
     }
     v.mesh.add(v.ship.object);
-    v.rows = v.host.parts.map((part, i) => ({ part, fitting: v.design.fittings[i], state: v.ship.fittings[v.design.fittings[i].name], open: 0 }));
+    v.rows = (v.host.parts ?? []).map((part, i) => ({ part, fitting: v.design.fittings[i], state: v.ship.fittings[v.design.fittings[i].name], open: 0 }));
     v.reload = v.ship.fittings.reload ?? null; // an Arsenal's stern hatch, which is no part of the sim's
     for (const { part, fitting, state } of v.rows) if (!part.alive && !state.gone && fitting.wound) v.ship.hurt(fitting.name);
   }
@@ -131,14 +139,17 @@ export function createWarshipViews(group) {
     /** The hull boss `role` of `side` comes in at `curve` is to be built, and to stand ready; nothing for a boss that is no warship. */
     want(role, curve, side) {
       if (!WARSHIPS[role]) return;
-      const design = designOf(role, bossForm(role, curve)?.fit ?? 1);
-      want({ warship: design }, true);
-      dropSpare();
-      spare = { role, design, side, ship: null, more: null, shown: 0 };
+      dropSpares();
+      const { apart } = WARSHIPS[role], after = apart ? Object.values(WARSHIPS[apart].designs).map((design) => [apart, design]) : [];
+      for (const [its, design] of [[role, designOf(role, bossForm(role, curve)?.fit ?? 1)], ...after]) {
+        want({ warship: design }, true);
+        spares.push({ role: its, design, side, ship: null, more: null, shown: 0 });
+      }
     },
     /** The hull that is coming, once its shape is built (kitbuild.js), stands ready. */
     ready() {
-      if (!spare || spare.ship || !peek({ warship: spare.design }, true)) return;
+      const spare = spares.find((s) => !s.ship && peek({ warship: s.design }, true));
+      if (!spare) return;
       spare.ship = build(spare.role, spare.design, spare.side);
       spare.ship.object.scale.setScalar(TINY);
       for (const m of spare.ship.object.children) m.frustumCulled = false;
@@ -147,14 +158,21 @@ export function createWarshipViews(group) {
     },
     /** Warship `ship`, come into the sector: what stands for it in the scene, as a drawn ship does. */
     add(ship) {
-      const mesh = new THREE.Group(), design = designOf(ship.role, ship.plan.warship), v = { host: ship, mesh, design, ship: null, rows: [], bare: false, worn: 0, more: null };
+      const mesh = new THREE.Group(), design = designOf(ship.role, ship.plan.warship), v = { host: ship, mesh, design, ship: null, rows: [], bare: false, worn: 0, scars: WARSHIPS[ship.role].worn.filter(([name]) => [...design.fittings, ...design.scars].some((f) => f.name === name)), more: null };
       mesh.name = design.id;
       mesh.userData = {
         ...PLACE,
         setEngines: (l) => v.ship.flame.userData.set(l * design.look.flame.burn * (1 + TURN_BURN * (v.host.ai.course?.turning ?? 0))),
         ...(design.flies && { setFlight: (want, dt) => v.ship.fly(want, dt) }),
         setBrace: (level, sealed = false, flash = 1) => v.ship.brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash),
-        dispose() { views.delete(ship.id); v.ship?.dispose(); v.more?.dispose(); },
+        dispose() {
+          views.delete(ship.id);
+          if (ship.alive && ship.split) { // it has come apart, and may be whole again: its hull is put by, as hurt as it is
+            v.ship.object.visible = false;
+            group.add(v.ship.object);
+            spares.push({ role: ship.role, design, side: ship.side, ship: v.ship, more: v.more, shown: SHOWN });
+          } else { v.ship?.dispose(); v.more?.dispose(); }
+        },
       };
       views.set(ship.id, v);
       dress(v);
@@ -165,7 +183,7 @@ export function createWarshipViews(group) {
       const v = views.get(part.mount.host.id), row = v?.rows.find((r) => r.part === part);
       if (!row || row.state.gone || !part.mount.host.alive || !row.fitting.wound) return;
       if (part.role === 'frame') v.shudder = SHUDDER.time;
-      if (['slab', 'stormcoil', 'plate'].includes(row.fitting.kind)) throwOff(v, row.fitting.name, row.fitting.normal);
+      if (['slab', 'stormcoil', 'plate', 'mirror'].includes(row.fitting.kind)) throwOff(v, row.fitting.name, row.fitting.normal);
       else v.ship.hurt(row.fitting.name);
     },
     /** Warship `id` is down, in `fall` (sim/breakup.js): it is drawn from here as that falls. */
@@ -183,7 +201,7 @@ export function createWarshipViews(group) {
     /** A frame on, once every ship stands where it is drawn: `time` the sim's, `recoil(age)` a barrel's (actors.js), `you` where you are. */
     update(dt, time, recoil, you) {
       fires.length = 0;
-      if (spare?.ship) { // drawn as it will be, and under its veil if it has one, then put by
+      for (const spare of spares) if (spare.ship && spare.shown < SHOWN) { // drawn as it will be, and under its veil if it has one, then put by
         if (spare.shown === 2 && spare.design.veil) spare.ship.veil(0);
         else if (spare.shown > 1) spare.ship.object.visible = false;
         spare.shown++;
@@ -196,12 +214,12 @@ export function createWarshipViews(group) {
           ship.object.position.set(a * Math.sin(v.shudder * 61), a * Math.sin(v.shudder * 47), 0);
         }
         for (const row of v.rows) if (row.part.alive) work(row, v, time, dt, recoil);
-        if (!v.bare && host.phase === BOSS_PHASES[host.role].length) {
+        if (!v.bare && host.phase === BOSS_PHASES[host.role]?.length) {
           v.bare = true;
           for (const f of v.design.fittings) if (f.kind === 'prow') throwOff(v, f.name, [f.normal[0], 0.15, -0.5]);
         }
         if (v.reload) doorPose(host.ai.doors, null, v.reload);
-        for (const { worn } = WARSHIPS[host.role]; v.worn < worn.length && share <= worn[v.worn][1]; v.worn++) ship.hurt(worn[v.worn][0]);
+        for (; v.worn < v.scars.length && share <= v.scars[v.worn][1]; v.worn++) ship.hurt(v.scars[v.worn][0]);
         WARSHIPS[host.role].pose?.(ship.fittings, v.rows, host, time);
         v.more?.update(v, time, you);
         ship.pose();
@@ -254,7 +272,7 @@ export function createWarshipViews(group) {
     dispose() {
       for (const l of loose) l.dispose();
       for (const w of wrecks) w.ship.dispose();
-      dropSpare();
+      dropSpares();
     },
   };
 }

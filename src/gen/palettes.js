@@ -93,12 +93,6 @@ const PALETTES = {
     { body: 0x47222a, accent: 0x8a4250, glow: 0x00c8a0, dark: 0x1e0d10 },  // blood red, teal
     { body: 0x23324a, accent: 0x4a6a9a, glow: 0x20d0d0, dark: 0x0d1420 },  // night blue, deep cyan
   ],
-  // A crystal's facets: purple (its body) and blue (its dark), its mirrors pale (its accent). Only bosses wear it, so
-  // its glow and rim are always its type's gold (see pickPalette): it carries none of its own.
-  crystal: [
-    { body: 0x5b3a9e, accent: 0xd6e4ff, dark: 0x2b4fa8 },  // amethyst, sapphire
-    { body: 0x47328f, accent: 0xcfdcff, dark: 0x3364c4 },  // indigo, cobalt
-  ],
 };
 
 /** A raider's finish: clean paint, its engines burning bright. A side's raiders wear it too (see sidepaints.js). */
@@ -106,7 +100,6 @@ export const RAIDER_FINISH = Object.freeze({ finish: 'clean', glare: 0.55 });
 const FINISH = {
   raider: RAIDER_FINISH,
   creature: { finish: 'flesh', glare: 0.4 },
-  crystal: { finish: 'clean', glare: 0.55 },
 };
 /** The finishes a rimmed hull can wear (the worn paint of your station and freighters, and every enemy faction's): the view keeps a rimmed hull of each ready. */
 export const RIMMED_FINISHES = Object.freeze([...new Set([WORN_FINISH.finish, ...Object.values(FINISH).map((v) => v.finish)])]);
@@ -138,9 +131,6 @@ const TYPE_GROUP = {
   tether: 'amber', // a Tether grabs you, as a buzzsaw does: break its arms or boost away
 };
 
-/** The roles of a faction of their own (a crystal's); every other role is a creature's or a raider's, as `creature` says. */
-const FACTIONS = Object.freeze({ prism: 'crystal', shard: 'crystal' });
-
 /** What the holder of a surface paints its defences (shipkit/ground.js): the Hegemony's dark steel and orange, the Compact's
  * blue-grey and azure, the rogues' near black and hazard yellow; each on poured concrete, its warnings orange. */
 export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
@@ -167,9 +157,6 @@ export const broodPaint = (side) => ({ glow: DEFENCE_PAINTS[side].glow, finish: 
 
 /** The Bloom's own on the ground (shipkit/bloomground.js): bone in two tones over plum, magenta sinew, brood light orange and acid green. */
 export const BLOOM_PAINT = Object.freeze({ body: 0xada28a, patch: 0xc4bba4, metal: 0x8c7f66, accent: 0x4e3048, dark: 0x241829, flesh: 0x7a3158, vein: 0xff7428, fire: 0x86e010, lamp: 0x86e010, rim: 0x3a2f45 });
-
-/** The faction whose palettes `role` wears: its own, else a creature's (`creature` true) or a raider's. */
-export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'creature' : 'raider');
 
 /** The light colour `role` wears (one of TYPE_COLORS), or null for a role with none. */
 export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);

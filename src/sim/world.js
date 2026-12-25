@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { OVARCH_GROWN, ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
-import { DEFENCE_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, factionOf, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
+import { DEFENCE_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -4328,7 +4328,7 @@ export function createSim({
     const build = host ?? side;
     const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role, null, null, grow, form?.fit));
     const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
-    const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, factionOf(role, isCreature(role)), role));
+    const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
     if (stats.disguised) palette.rock = plan.material;
     const dmg = createDamageable({
       hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate, flesh: (stats.flesh ?? 0) * tough, fleshRate: (stats.fleshRate ?? 0) * tough,
@@ -7392,6 +7392,7 @@ export function createSim({
     if (shards.length < split.shards.length) {
       if (split.fusing) for (const [k, s] of shards.entries()) s.ai.beam.timer = LANCE_STAGGER * (k + 1);
       split.fusing = false;
+      split.timer = Infinity;
       return;
     }
     if (!split.fusing) {

@@ -1,20 +1,22 @@
 // The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
-//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch]
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [prism] [--of prism,lancer]
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
 // with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `ghost` the Ghost from in front and behind, fading, in the dark, striking and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
-// docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its maw lit, a plate off and hurt. All but the film with none named. What a frame of one
+// docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its maw lit, a plate off and hurt. `prism` the Prism locked from three
+// sides, charged and hurt, and each of its three ships alone, the Lancer unfolded. All but the film with none named; `--of` whose tones, the Arsenal's with none given. What a frame of one
 // costs: `npm run gpuframe -- --stage`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { SKIES, STAGE, openGame, setScene, stagePage } from './gamepage.mjs';
 
 const RATE = 30, SECONDS = 11;
-const [out, ...asked] = process.argv.slice(2);
-if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones]');
+const { values: { of }, positionals: [out, ...asked] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'arsenal' } } });
+if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [prism]');
 const want = (name) => (asked.length ? asked.includes(name) : name !== 'film');
 mkdirSync(out, { recursive: true });
 
@@ -100,6 +102,33 @@ try {
     await shot('plate-gone', 0.9, [50, 62, -50], { eye: [82, 112, -110], look: [0, 12, -8], fov: 34 }, [], ['plate-1', 'plate-3']);
     await shot('hurt', 1.0, [62, 8, -80], { eye: [160, 66, -170], look: [0, 0, 0], fov: 36 }, [['gland-1', { heat: 0 }]], ['plate-1', 'gland-1', 'flank', 'flank-left', 'bow', 'stern']);
   }
+  if (want('prism')) {
+    const lamps = ['lance', 'lens', 'drum', 'mirror-1', 'mirror-2'];
+    const shot = async (name, id, bearing, me, from, { heat = 0.3, sets = [], hurt = [], sky = 'rose' } = {}) => {
+      await stage(sky, bearing);
+      await tab.evaluate(([id, me, lamps, heat, sets, hurt]) => {
+        const ship = warships.put(id);
+        warships.set(lamps.filter((n) => ship.fittings[n]), { heat });
+        for (const [names, to] of sets) warships.set(names, to);
+        for (const part of hurt) ship.hurt(part);
+        warships.hold(me, [0, 0, 0], hurt.length ? 60 : 20);
+      }, [id, me, lamps, heat, sets, hurt]);
+      await save(`prism-${name}`, from);
+    };
+    const bare = { hurt: ['mirror-1', 'mirror-2'] }, out = { sets: [[['radiators', 'pods', 'bridge'], { open: 1 }]] };
+    await shot('front', 'prism', 0.8, [110, 26, -230], { eye: [190, 70, -330], look: [0, 0, -20], fov: 40 });
+    await shot('side', 'prism', 1.1, [150, -30, -30], { eye: [440, 40, 0], look: [0, 0, -30], fov: 40 });
+    await shot('behind', 'prism', -2.4, [-110, 50, 170], { eye: [-190, 120, 300], look: [0, 0, 0], fov: 40 });
+    await shot('mirror', 'prism', 0.6, [90, 14, -120], { eye: [130, 30, -170], look: [40, 0, -30], fov: 42 });
+    await shot('charged', 'prism', 0.8, [60, 26, -230], { eye: [120, 50, -330], look: [0, 0, -40], fov: 40 }, { heat: 1 });
+    await shot('hurt', 'prism', 1.0, [110, 26, -230], { eye: [220, 110, -260], look: [0, 0, -10], fov: 40 }, { hurt: ['mirror-1', 'shoulder', 'wing', 'spine', 'flank', 'root'] });
+    await shot('lancer', 'lancer', 0.9, [90, 26, -150], { eye: [200, 90, -210], look: [0, 0, -5], fov: 42 }, out);
+    await shot('lancer-behind', 'lancer', -2.4, [-70, 26, 150], { eye: [-130, 80, 230], look: [0, 0, 0], fov: 42 }, out);
+    await shot('guard', 'guard', 0.9, [70, 26, -110], { eye: [120, 60, -180], look: [0, 0, 0], fov: 42 }, bare);
+    await shot('guard-behind', 'guard', -2.4, [-70, 26, 110], { eye: [-110, 80, 180], look: [0, 0, 0], fov: 42 }, bare);
+    await shot('splinter', 'splinter', 0.9, [70, 26, -110], { eye: [110, 70, -190], look: [0, 0, 0], fov: 42 });
+    await shot('splinter-behind', 'splinter', -2.4, [-70, 26, 110], { eye: [-110, 80, 180], look: [0, 0, 0], fov: 42 });
+  }
   if (want('ghost')) {
     // It flies 60 a second along the stage's -z, leaning as it turns, to stand at the middle.
     const ghost = async (name, sky, bearing, { mind, secs = 1.6, lean = [0.1, 0.3, 0.7], me = [40, 6, -30], look = [40, 6, -400], hurt = [] }, from) => {
@@ -153,13 +182,13 @@ try {
     await done;
     console.log('parts-moving.mp4');
   }
-  if (want('tones')) for (const sky of ['rose', 'blue', 'dark']) {
+  if (want('tones')) for (const id of of.split(',')) for (const sky of ['rose', 'blue', 'dark']) {
     const all = [];
     for (const [eye, bearing] of [[[190, 60, -170], 0.9], [[250, 30, 0], 1.1], [[-190, 60, 170], -2.5], [[-60, -110, -190], 0.9]]) {
       await stage(sky, bearing);
-      all.push(...await tab.evaluate(async (eye) => {
+      all.push(...await tab.evaluate(async ([id, eye]) => {
         const w = warships, from = { eye, look: [0, 0, 0], fov: 45 }, read = async (url) => { const b = await createImageBitmap(await (await fetch(url)).blob()), g = new OffscreenCanvas(b.width, b.height).getContext('2d'); g.drawImage(b, 0, 0); return g.getImageData(0, 0, b.width, b.height).data; };
-        const { hull, flame } = w.put('arsenal'), own = hull.material;
+        const { hull, flame } = w.put(id), own = hull.material;
         w.hold([900, 900, 900], [0, 2000, 0], 3);
         flame.visible = false;
         hull.material = new w.THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false }); // cut out by drawing it green, without the wrecks it does not show
@@ -173,10 +202,10 @@ try {
           found.push(y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y);
         }
         return found;
-      }, eye));
+      }, [id, eye]));
     }
     all.sort((a, b) => a - b);
-    console.log(`under the ${sky} sky: half over L* ${all[all.length >> 1].toFixed(0)}, nine in ten over ${all[Math.floor(all.length * 0.1)].toFixed(0)}, black (under 10) ${(100 * all.filter((l) => l < 10).length / all.length).toFixed(0)}%`);
+    console.log(`the ${id} under the ${sky} sky: half over L* ${all[all.length >> 1].toFixed(0)}, nine in ten over ${all[Math.floor(all.length * 0.1)].toFixed(0)}, black (under 10) ${(100 * all.filter((l) => l < 10).length / all.length).toFixed(0)}%`);
   }
 } finally {
   await browser.close();

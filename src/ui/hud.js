@@ -782,7 +782,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const name = waveName(sim.waveIndex, sim.waveTotal, { elite: sim.twist === 'elite' && last, final: sim.finale && last }); // final: a boss-less sector's
       return `${name}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
     }
-    case 'boss': return sim.boss?.split ? 'DESTROY THE SHARDS' : 'BOSS';
+    case 'boss': return sim.boss?.split ? 'DESTROY ITS SHIPS' : 'BOSS';
     case 'formup': return `FORM UP · THEIR SQUADRON IN ${clock(sim.phaseTimer)}`;
     case 'duel': if (sim.duel.over === 'lost' && sim.gate) return 'WE BREAK OFF · LEAVE BY THE HOLE';
       return sim.duel.over ? DUEL_ENDS[sim.duel.over] : `BREAK THEIR SQUADRON · ${theirsIn(sim.duel)} LEFT`;
@@ -1022,7 +1022,7 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
  * whether a guard (see stages.js) still armours it, whether heavy fire has hardened
  * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares where its phases
- * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole).
+ * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole, or once it can never be again).
  */
 export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
@@ -1042,7 +1042,7 @@ export function bossBar(sim) {
     frenzied: b.role === 'leviathan' && b.ai.frenzied,
     veiled: goneDark(b),
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
-    fuse: b.split ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
+    fuse: Number.isFinite(b.split?.timer) ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }
 
@@ -1540,7 +1540,7 @@ export function createHud(root) {
 
   const topEl = el('div', 'top', root); // the goal at its left, the bars in its middle, the score and the enemy's cards at its right
   // Top centre while a boss lives: its name, its tags (see bossTags), the hull bar with a shield line and the phase marks, and
-  // while it is split into shards a thin strip under it that empties as its fuse runs down.
+  // while it is split into shards, and may fuse, a thin strip under it that empties as its fuse runs down.
   const bossEl = el('div', 'boss', topEl);
   const bossHead = el('div', 'boss-head', bossEl);
   const bossName = el('span', 'boss-name', bossHead);

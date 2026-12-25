@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
+import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { STORMFORT } from '../../src/gen/warships/stormfort.js';
 import { createWarship } from '../../src/render/warship.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
-const DESIGNS = { ovarch: OVARCH, arsenal: ARSENAL, stormfort: STORMFORT, ghost: GHOST, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
+const DESIGNS = { prism: PRISM, lancer: PRISM_SHIPS[1], guard: PRISM_SHIPS[2], splinter: PRISM_SHIPS[3], ovarch: OVARCH, arsenal: ARSENAL, stormfort: STORMFORT, ghost: GHOST, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
 const S = { ship: null, fire: null, time: 0, turn: new THREE.Quaternion() };
 const scene = () => starwake.gfx.scene;
 /** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z (stand). */

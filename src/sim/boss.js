@@ -29,7 +29,7 @@ export const BEAMS = Object.freeze({
   shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 46, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });
 
-/** How much farther ahead of its middle the Prism's lance leaves it (200) than it left the crystal it first was (26): its range is that much more, so its lance is as far from you as it was tuned at. */
+/** The Prism keeps its lance's mouth, 200 ahead of its middle, as far from you as it was when that stood 26 ahead of it: its range is that much more. */
 const LANCE_LONGER = 174;
 /** A prism's shard's lance pattern, its own and the same in every phase (see BEAMS.shard): as a boss's phase gives one. */
 export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
