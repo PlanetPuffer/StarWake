@@ -1,6 +1,6 @@
 // The page of the studio: the whole game (src/main.js), and `window.studio`, which stands any model on an empty stage in
-// the game's own sky and light, though no run of the game meets it. Bundled with the models to show by open.mjs, which
-// hands them in as `window.MODELS`.
+// the game's own sky, light and ground, though no run of the game meets it, and takes its pictures. Bundled with the
+// models to show by open.mjs, which hands them in as `window.DESIGN` (`MODELS`, and `FILMS` if it has them).
 import '../../src/main.js';
 import * as THREE from 'three';
 import { createRng } from '../../src/core/rng.js';
@@ -15,73 +15,134 @@ import { assembleKitShip } from '../../src/render/kitship.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
 import { createWarship } from '../../src/render/warship.js';
+import { KIT_BASE, kitState } from './check.js';
 
-const turn = new THREE.Quaternion(), built = new Map();
-let standing = null;
-/** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z. */
-const at = (p) => new THREE.Vector3(...p).applyQuaternion(turn);
+const turn = new THREE.Quaternion(), ground = new THREE.Vector3(), built = new Map(), standing = [];
+/** A point of the stage in the world: its middle the world's (on a planet, a level spot of its ground). */
+const at = (p) => new THREE.Vector3(...p).applyQuaternion(turn).add(ground);
 
-/** A drawing of the kit's alone, in `palette`. */
-function drawn(draw, palette) {
+/** A drawing of the kit's alone, painted as `model` says (`paints`, every slot's colour; or a side's `palette`, the Compact's if neither). */
+function drawn(model, draw) {
   const k = createKit();
   draw(k);
-  return assembleKitShip({ geometry: k.finish(), flames: null, parts: k.parts }, { palette }).object;
+  const paints = model.paints && Object.fromEntries(Object.entries(model.paints).map(([slot, hex]) => [slot, new THREE.Color(hex)]));
+  return assembleKitShip({ geometry: k.finish(), flames: null, parts: k.parts }, { palette: model.palette ?? wornPalette(createRng(3), 'compact'), ...(paints && { paints }) });
 }
 
-/** `model` (check.js) as something to stand in the world: the way the game builds it, where it says how (`show`). */
+/** `model` (check.js) as `{ object, set(state) }`: built the way the game builds it where it says how (`show`). */
 function build(model) {
-  const { show } = model, palette = model.palette ?? wornPalette(createRng(3), 'compact');
-  if (show?.kind === 'ship') return buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), palette);
+  const { show } = model, still = (object) => ({ object, set() {} });
+  if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), wornPalette(createRng(3), 'compact')));
   if (show?.kind === 'raider') {
-    const { role, side } = show;
-    const sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
+    const { role, side } = show, sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);
     const paint = sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
-    return buildShipMesh(plan, paint, { builder: side, far: false });
+    return still(buildShipMesh(plan, paint, { builder: side, far: false }));
   }
-  if (show?.kind === 'cruiser') return createCruiser(show.id).object;
-  if (show?.kind === 'guard') return createGuard(show.side, show.id).object;
-  if (model.warship) return createWarship(model.warship).object;
+  if (show?.kind === 'cruiser') return still(createCruiser(show.id).object);
+  if (show?.kind === 'guard') return still(createGuard(show.side, show.id).object);
+  if (model.warship) {
+    const ship = createWarship(model.warship);
+    const set = ({ open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = {}) => {
+      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open, heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
+      ship.pose();
+    };
+    return { object: ship.object, set };
+  }
   if (model.pieces) {
-    const root = new THREE.Group(), hinges = {};
+    const object = new THREE.Group(), hinges = {};
     for (const [key, piece] of Object.entries(model.pieces)) {
       const stood = new THREE.Group(), hinge = new THREE.Group();
       if (piece.at) stood.position.fromArray(piece.at);
       if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
-      hinge.add(drawn(piece.draw, palette));
+      hinge.add(drawn(model, piece.draw).object);
       stood.add(hinge);
       hinges[key] = hinge;
     }
-    for (const [key, piece] of Object.entries(model.pieces)) (piece.on ? hinges[piece.on] : root).add(hinges[key].parent);
-    return root;
+    for (const [key, piece] of Object.entries(model.pieces)) (piece.on ? hinges[piece.on] : object).add(hinges[key].parent);
+    const rest = Object.values(hinges).map((o) => [o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+    const set = (state = {}) => {
+      for (const [o, p, q, s] of rest) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
+      model.pose({ ...model.base, ...state }, hinges);
+    };
+    set();
+    return { object, set };
   }
-  return drawn(model.draw, palette);
+  const ship = drawn(model, model.draw);
+  return { object: ship.object, set: (state = {}) => ship.pose(kitState({ ...KIT_BASE, ...model.base, ...state }), 0) };
 }
 
-/** The model named `name`, built once, stood at the middle of the stage. */
-function put(name) {
-  if (!built.has(name)) {
-    const object = build(window.MODELS.find((m) => m.name === name)), holder = new THREE.Group().add(object);
-    object.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    object.traverse((o) => { if (o.isMesh && o.visible) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
-    object.position.sub(box.getCenter(new THREE.Vector3()));
-    built.set(name, { holder, radius: box.getSize(new THREE.Vector3()).length() / 2 });
-  }
-  if (standing) starwake.gfx.scene.remove(standing.holder);
-  standing = built.get(name);
-  standing.holder.quaternion.copy(turn);
-  starwake.gfx.scene.add(standing.holder);
+/**
+ * The model named `name`: `{ holder, set, radius, size, triangles, draws }`, built once. `holder`'s middle is the model's
+ * (for one that stands on the ground, the ground under its middle), in the world's units (`unit` of them to one of its drawing's).
+ */
+function made(name) {
+  if (built.has(name)) return built.get(name);
+  const model = window.DESIGN.MODELS.find((m) => m.name === name);
+  if (!model) throw new Error(`no model named ${name}`);
+  const { object, set } = build(model), holder = new THREE.Group(), scaled = new THREE.Group().add(object);
+  scaled.scale.setScalar(model.unit ?? 1);
+  holder.add(scaled);
+  holder.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  let triangles = 0, draws = 0;
+  object.traverse((o) => {
+    if (!o.isMesh || !o.visible) return;
+    const g = o.geometry;
+    g.computeBoundingBox();
+    box.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld));
+    triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (o.count ?? 1);
+    draws++;
+  });
+  const middle = box.getCenter(new THREE.Vector3());
+  if (model.ground !== undefined) middle.y = model.ground * (model.unit ?? 1);
+  scaled.position.sub(middle);
+  const size = box.getSize(new THREE.Vector3());
+  built.set(name, { model, holder, set, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });
+  return built.get(name);
 }
 
-/** The stage stood empty so the star lies `bearing` radians round from its -z toward +x: the sector's rocks and hulks, and your own ship, out of it. */
+/** Take everything off the stage. */
+function clear() { for (const s of standing.splice(0)) starwake.gfx.scene.remove(s.holder); }
+
+/** Model `name` stood at `spot` of the stage, turned `yaw`, its moving parts as `state` says; `keep`: beside what stands there. */
+function put(name, { state, spot = [0, 0, 0], yaw = 0, pitch = 0, keep = false } = {}) {
+  if (!keep) clear();
+  const m = made(name);
+  m.set(state);
+  m.holder.position.copy(at(spot));
+  m.holder.quaternion.copy(turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')));
+  if (!standing.includes(m)) standing.push(m);
+  starwake.gfx.scene.add(m.holder);
+  return m;
+}
+
+/** The stage stood empty in space so the star lies `bearing` radians round from its -z toward +x: the sector's rocks and hulks, and your own ship, out of it. */
 function stand(bearing) {
   const { sim, aim, gfx } = starwake, { pos } = sim.plan.star;
   turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), bearing - Math.atan2(pos[0], -pos[2]));
+  ground.set(0, 0, 0);
   const all = gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
   for (const o of all.slice(i + 1, i + 4)) o.visible = false;
+  park(at([4000, 4000, 4000]));
+}
+
+/** The stage on the ground of the planet the sim is on: a level spot of it, your ship far off. */
+function land() {
+  const t = starwake.sim.terrain, normal = new THREE.Vector3();
+  let x = 0;
+  while (x < 600 && t.normalAt(x, 0, normal).y < 0.995) x += 20;
+  turn.identity();
+  ground.set(x, t.surfaceAt(x, 0), 0);
+  // Your own ship stays over the stage, where the ground is drawn for it, out of the camera's sight.
+  park(new THREE.Vector3(x, t.surfaceAt(x, 0) + 300, 0));
+  starwake.view.poseOf(starwake.sim.player).traverse((o) => o.layers.set(5));
+}
+
+/** Every enemy dead and your own ship at `far`, flying away. */
+function park(far) {
+  const { sim, aim } = starwake, f = sim.player.flight;
   for (const e of sim.enemies) e.alive = false;
-  const f = sim.player.flight, far = at([4000, 4000, 4000]);
   f.position.copy(far);
   f.velocity.set(0, 0, 0);
   f.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(far, far.clone().multiplyScalar(2), new THREE.Vector3(0, 1, 0)));
@@ -90,54 +151,152 @@ function stand(bearing) {
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
 }
 
-/** The camera looking at the middle of the stage from toward `from`, the model filling the picture. */
-function look(from, fill = 1.1) {
-  const { camera } = starwake.gfx;
-  camera.fov = 30;
-  const away = (standing.radius * fill) / Math.sin((camera.fov * Math.PI) / 360);
-  camera.position.copy(at(from).setLength(away));
-  camera.up.set(0, 1, 0);
-  camera.lookAt(0, 0, 0);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld(true);
+/** The camera at `eye` looking at `target` (stage points), and the picture drawn. */
+function camera(eye, target, fov = 30) {
+  const { camera: cam } = starwake.gfx;
+  cam.position.copy(at(eye));
+  cam.up.set(0, 1, 0);
+  cam.lookAt(at(target));
+  cam.fov = fov;
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld(true);
   starwake.view.redraw();
 }
 
+/** The camera looking at what was stood first from toward `from`, it filling the picture (`fill` over 1: smaller). */
+function look(from, fill = 1.1) {
+  const middle = [0, standing[0].lift, 0], away = (standing[0].radius * fill) / Math.sin((30 * Math.PI) / 360);
+  camera(new THREE.Vector3(...from).setLength(away).add(new THREE.Vector3(...middle)).toArray(), middle);
+}
+
 const grab = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
-/** The pixels on the screen now. */
-function pixels() {
-  const { domElement: c } = starwake.gfx.renderer;
-  grab.canvas.width = c.width; grab.canvas.height = c.height;
-  grab.drawImage(c, 0, 0);
-  return grab.getImageData(0, 0, c.width, c.height).data;
+/** The pixels on the screen now, `w` by `h`. */
+function pixels(w = starwake.gfx.renderer.domElement.width, h = starwake.gfx.renderer.domElement.height) {
+  grab.canvas.width = w; grab.canvas.height = h;
+  grab.drawImage(starwake.gfx.renderer.domElement, 0, 0, w, h);
+  return grab.getImageData(0, 0, w, h).data;
 }
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** CIE L* of a screen colour (0 to 255 each). */
 const lstar = (r, g, b) => { const y = 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
 
-/** How light the standing model reads from toward `from`: its own pixels' L*, a count for each whole step of 100. Its pixels are cut out by drawing it green. */
-function tone(from) {
+const green = new THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false });
+// A warship's wrecks, not shown while it is whole, are left out of the green too.
+const greenShip = green.clone();
+greenShip.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
+
+/** The picture now with what stands drawn flat green, flames and glows out of it: its pixels, and whether pixel `k` is the model's. */
+function cutOut() {
   const meshes = [], flames = [];
-  // Its hull alone: flames and glows burn over what is behind them.
-  standing.holder.traverse((o) => { if (o.isMesh && o.visible) (o.material.transparent || o.material.blending === THREE.AdditiveBlending ? flames : meshes).push([o, o.material]); });
+  for (const s of standing) s.holder.traverse((o) => { if (o.isMesh && o.visible) (o.material.transparent || o.material.blending === THREE.AdditiveBlending ? flames : meshes).push([o, o.material]); });
   for (const [o] of flames) o.visible = false;
-  const green = new THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false });
-  // A warship's wrecks, not shown while it is whole, are left out of the green too.
-  const hull = green.clone();
-  hull.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
-  for (const [o] of meshes) o.material = o.geometry.attributes.act ? hull : green;
-  look(from);
+  for (const [o] of meshes) o.material = o.geometry.attributes.act ? greenShip : green;
+  starwake.view.redraw();
   const cut = pixels();
   for (const [o, m] of meshes) o.material = m;
-  look(from);
-  const full = pixels(), count = new Array(101).fill(0);
-  for (let k = 0; k < full.length; k += 4) {
-    if (cut[k + 1] < 140 || cut[k + 1] - Math.max(cut[k], cut[k + 2]) < 100) continue;
-    count[Math.min(100, Math.floor(lstar(full[k], full[k + 1], full[k + 2])))]++;
-  }
+  starwake.view.redraw();
+  const full = pixels();
   for (const [o] of flames) o.visible = true;
+  return { full, own: (k) => cut[k + 1] >= 140 && cut[k + 1] - Math.max(cut[k], cut[k + 2]) >= 100 };
+}
+
+/** How light what stands reads from toward `from`: its own pixels' L*, a count for each whole step of 100. */
+function tone(from) {
+  look(from);
+  const { full, own } = cutOut(), count = new Array(101).fill(0);
+  for (let k = 0; k < full.length; k += 4) if (own(k)) count[Math.min(100, Math.floor(lstar(full[k], full[k + 1], full[k + 2])))]++;
   return count;
 }
 
-window.studio = { THREE, stand, put, look, tone, at };
+// ---------- pictures ----------
+
+const jpeg = () => starwake.gfx.renderer.domElement.toDataURL('image/jpeg', 0.92);
+/** The picture with "you" written over `spot`: your ship is a speck beside the big ones. */
+function pointed(spot) {
+  const { domElement: screen } = starwake.gfx.renderer, c = Object.assign(document.createElement('canvas'), { width: screen.width, height: screen.height }), g = c.getContext('2d');
+  const p = at(spot).project(starwake.gfx.camera), x = ((p.x + 1) / 2) * c.width, y = ((1 - p.y) / 2) * c.height;
+  g.drawImage(screen, 0, 0);
+  g.fillStyle = g.strokeStyle = '#fff';
+  g.lineWidth = 2;
+  g.font = `bold ${Math.round(c.width / 24)}px system-ui`; g.textAlign = 'center';
+  g.fillText('you', x, y - 34);
+  g.beginPath(); g.moveTo(x, y - 28); g.lineTo(x, y - 12); g.stroke();
+  return c.toDataURL('image/jpeg', 0.92);
+}
+
+/** The standing model's shape alone, black on white, as it is seen now. */
+function outline() {
+  const { own } = cutOut(), { width, height } = starwake.gfx.renderer.domElement, out = new ImageData(width, height);
+  for (let k = 0; k < out.data.length; k += 4) out.data.set(own(k) ? [0, 0, 0, 255] : [255, 255, 255, 255], k);
+  const c = Object.assign(document.createElement('canvas'), { width, height });
+  c.getContext('2d').putImageData(out, 0, 0);
+  return c.toDataURL('image/jpeg', 0.92);
+}
+
+/** The views every design is shown in, by name. */
+const VIEWS = {
+  'Front quarter': [1, 0.35, -0.9], Side: [1, 0.02, 0], 'From behind': [0.05, 0.25, 1], 'From above': [0, 1, 0.01],
+  Outline: [1, 0.02, 0], 'Beside your ship': [1, 0.3, -0.7],
+};
+/** View `view` of model `name` as `state` says, a picture. */
+function shot(name, view, state) {
+  const m = put(name, { state });
+  if (view === 'Beside your ship') {
+    // Level with its nose, a few lengths of yours off its side.
+    const spot = [m.size.x / 2 + 14, m.lift, -m.size.z / 2];
+    put('your ship', { spot, keep: true });
+    const middle = [7, m.lift, 0], away = ((m.radius + 14) * 1.05) / Math.sin((30 * Math.PI) / 360);
+    camera(new THREE.Vector3(...VIEWS[view]).setLength(away).add(new THREE.Vector3(...middle)).toArray(), middle);
+    return pointed(spot);
+  }
+  look(VIEWS[view]);
+  return view === 'Outline' ? outline() : jpeg();
+}
+
+/** A sheet of `cells` ({ url, label }) in two columns under `lines` (the first its title), readable on a phone: a JPEG. */
+async function sheet(lines, cells) {
+  const W = 540, H = 338, LABEL = 46, HEAD = 70 + 40 * (lines.length - 1);
+  const c = Object.assign(document.createElement('canvas'), { width: W * 2, height: HEAD + Math.ceil(cells.length / 2) * (H + LABEL) }), g = c.getContext('2d');
+  g.fillStyle = '#10141c'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#fff';
+  lines.forEach((line, i) => { g.font = i ? '28px system-ui' : 'bold 40px system-ui'; g.fillText(line, 18, 50 + 40 * i, W * 2 - 36); });
+  for (const [i, { url, label }] of cells.entries()) {
+    const x = (i % 2) * W, y = HEAD + Math.floor(i / 2) * (H + LABEL), image = await createImageBitmap(await (await fetch(url)).blob());
+    g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(label, x + 14, y + 34, W - 28);
+    g.drawImage(image, x + 2, y + LABEL, W - 4, H);
+  }
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+// ---------- films ----------
+
+/**
+ * Frame `n` of film `name` at `rate` a second: `{ url, light }` (its mean L*). A film: `{ name, model, seconds, sky?,
+ * biome?, from, away?, fill?, state?(t), spot?(t), yaw?(t), captions?: [[from second, words]] }`. `from`: 'seat' (from
+ * your ship's seat, `away` units off), or a direction, or `(t) => direction`, to look at it from outside.
+ */
+function frame(name, n, rate) {
+  const film = window.DESIGN.FILMS.find((f) => f.name === name), t = n / rate;
+  const m = put(film.model, { state: film.state?.(t), spot: film.spot?.(t), yaw: film.yaw?.(t) ?? 0 });
+  if (film.from === 'seat') {
+    const away = film.away ?? Math.max(80, m.radius * 3), you = [0, m.lift + away * 0.06, away];
+    put('your ship', { spot: you, keep: true });
+    camera([0, you[1] + 5.5, you[2] + 17], [0, m.lift, 0], 62);
+  } else look(typeof film.from === 'function' ? film.from(t) : film.from, film.fill);
+  const c = Object.assign(document.createElement('canvas'), { width: starwake.gfx.renderer.domElement.width, height: starwake.gfx.renderer.domElement.height }), g = c.getContext('2d');
+  g.drawImage(starwake.gfx.renderer.domElement, 0, 0);
+  const data = pixels(64, 36);
+  let light = 0;
+  for (let k = 0; k < data.length; k += 4) light += lstar(data[k], data[k + 1], data[k + 2]);
+  const words = film.captions?.filter(([from]) => from <= t).at(-1)?.[1];
+  if (words) {
+    g.font = `bold ${Math.round(c.width / 28)}px system-ui`; g.textAlign = 'center';
+    const h = c.width / 18;
+    g.fillStyle = '#000a'; g.fillRect(0, c.height - h * 1.3, c.width, h);
+    g.fillStyle = '#fff'; g.fillText(words, c.width / 2, c.height - h * 0.6, c.width - 30);
+  }
+  return { url: c.toDataURL('image/jpeg', 0.92), light: light / (data.length / 4) };
+}
+
+window.studio = { stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };

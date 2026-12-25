@@ -116,6 +116,10 @@ when the way of working changes (edit it in a PR like any other file).
   each other, faces inside out, shapes with no area), and how light it reads, for every model in the game or a mockup's
   (`--from`: a module exporting `MODELS`, see `scripts/studio/check.js`). **Run it on any new or changed model.** A part
   meant to float or to pass into another is declared by name with why (`allow`).
+- `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
+  new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
+  poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,
+  triangles, draws and flicker printed. See `docs/drawing.md`.
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
   `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
