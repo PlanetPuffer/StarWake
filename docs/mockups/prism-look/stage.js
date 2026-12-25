@@ -25,11 +25,11 @@ function steel(sun) {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP), r = reflect(-v, n);
         float cloud = noise(r * 2.2) * 0.7 + noise(r * 6.0) * 0.3;
         float h = r.y + 0.16 * (noise(r * 2.3 + 5.0) - 0.5);
-        vec3 c = mix(vec3(0.030, 0.036, 0.055), vec3(0.23, 0.28, 0.36), smoothstep(-0.05, 0.02, h));
-        c = mix(c, vec3(0.055, 0.07, 0.11), smoothstep(0.08, 0.6, h));
+        vec3 c = mix(vec3(0.030, 0.036, 0.055), vec3(0.33, 0.36, 0.41), smoothstep(-0.05, 0.02, h));
+        c = mix(c, vec3(0.10, 0.115, 0.14), smoothstep(0.08, 0.6, h));
         c += vec3(0.34, 0.37, 0.42) * exp(-pow((h - 0.015) * 26.0, 2.0));
-        c += vec3(0.085, 0.032, 0.066) * smoothstep(0.45, 0.80, cloud);
-        c += vec3(1.0) * smoothstep(0.86, 0.93, noise(r * 90.0));
+        c += vec3(0.05, 0.022, 0.04) * smoothstep(0.45, 0.80, cloud);
+        c += vec3(0.45) * smoothstep(0.93, 0.97, noise(r * 140.0));
         c += vec3(1.0, 0.93, 0.82) * pow(max(dot(r, uSun), 0.0), 14.0) * 0.55 + vec3(0.07, 0.08, 0.095) * max(dot(n, uSun), 0.0);
         float toLance = max(dot(r, normalize(uFrom - vP)), 0.0);
         c += uLance * vec3(0.55, 0.8, 1.15) * (pow(toLance, 9.0) * 0.8 + 0.05);
