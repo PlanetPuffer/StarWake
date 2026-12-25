@@ -5252,7 +5252,7 @@ export const SCENARIOS = {
     },
   },
   landmarks: {
-    describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them, or wreck,ribcage,rig,arcology,swallowed, older ones; add --gpu)",
+    describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them, or wreck,ribcage,rig, the three older ones; add --gpu)",
     steps: ({ side, sector }) => {
       const kinds = { ring: ['desert', [60, 460, 100, 110], [330, 200, 150, 100], [150, 330, 60, 120]], walker: ['desert', [60, 270, 80, 30], [20, 150, 60, 20], [180, 130, 55, 20]],
         warship: ['ocean', [110, 270, 60, 40], [0, 170, 50, 45], [200, 260, 50, 40]], needles: ['ocean', [60, 520, 110, 130], [20, 170, 120, 130], [180, 300, 120, 150]],
@@ -5262,7 +5262,7 @@ export const SCENARIOS = {
         bowl: ['city', [20, 520, 150, 60, true], [-35, 300, 170, 50, true], [150, 330, 110, 70, true]], split: ['city', [60, 520, 130, 140, true], [10, 230, 140, 150, true], [180, 170, 60, 130, true]],
         shell: ['alien', [90, 520, 110, 100, true], [50, 260, 110, 90, true], [235, 260, 160, 100, true]], stalk: ['alien', [80, 520, 100, 130, true], [40, 260, 90, 140, true], [10, 120, 60, 170, true]],
         wreck: ['rocky', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], ribcage: ['ice', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], rig: ['lava', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]],
-        arcology: ['city', [60, 520, 130, 110], [330, 220, 130, 100], [180, 300, 130, 90]], swallowed: ['alien', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]] };
+        arcology: ['city', [20, 620, 180, 180, true], [-30, 260, 150, 170, true], [150, 300, 240, 200, true]], swallowed: ['alien', [70, 500, 120, 90, true], [30, 290, 100, 80, true], [225, 300, 140, 90, true]] };
       const only = process.env.KINDS?.split(',') ?? Object.keys(kinds);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible,

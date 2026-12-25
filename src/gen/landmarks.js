@@ -22,7 +22,7 @@ const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
 export const SITE_GAP = 55;  // …and this past every circle a site keeps clear (see gen/sites.js), room to fly between…
 const EDGE = SURFACE.half - 100; // …and inside the arena
-const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160], bowl: [130, 170] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds', and the rest's
+const TALL = { arcology: [360, 420], walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160], bowl: [130, 170] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds' (the arcology over every building), and the rest's
 const SHOAL = 18;          // the depth of water a broken warship lies best in
 const CANDIDATES = 48;     // spots compared, the best that fits taken…
 const MAX_TRIES = 1000;    // …or if none does, more tried until one fits
@@ -110,8 +110,6 @@ function assemble(kind, terrain, x, z, yaw, r) {
     face: (turn) => turn.map((_, i) => turn[0].map((_, j) => [c * turn[0][j] - s * turn[2][j], turn[1][j], s * turn[0][j] + c * turn[2][j]][i])), // a turn in its frame, in the world
     floor: (u, v) => { const [px, , pz] = P(u, 0, v); return terrain.heightAt(px, pz); },
     ground: terrain.surfaceAt(x, z),
-    terrainAt: (px, pz) => terrain.heightAt(px, pz), // the floor under a world point
-    across: [-s, c], // the horizontal way across its yaw, [x, z]
     leg: (u, v) => { const [px, , pz] = P(u, 0, v); return { x: px, z: pz }; },
     // Whether a piece lying from a to b, `radius` round, rests on the ground all along: never more than its radius of
     // air under it (else it bridges a hollow, a canyon or a trough, as if it floated).
@@ -171,36 +169,6 @@ const steps = (from, to, count) => Array.from({ length: count + 1 }, (_, i) => f
 
 const BUILD = {
   /**
-   * A city's arcology: a tall tower in three stepped tiers, its foot sunk under the lowest ground round it, a ring
-   * round its middle tier on four spokes, and an antenna crown of four masts leaning in to a spire.
-   */
-  arcology(r, { P, floor, ground, leg }) {
-    const radii = [r.range(40, 48), r.range(30, 36), r.range(20, 25)], tall = [r.range(70, 90), r.range(55, 70), r.range(40, 55)];
-    let low = floor(0, 0);
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; low = Math.min(low, floor(Math.cos(a) * radii[0], Math.sin(a) * radii[0])); }
-    const bars = [];
-    let y = ground;
-    radii.forEach((radius, k) => {
-      bars.push(bar(P(0, k === 0 ? low - SINK : y, 0), P(0, y + tall[k], 0), radius, radius, k % 2));
-      y += tall[k];
-    });
-    const mid = ground + tall[0] + tall[1] / 2, ring = radii[1] + 28;
-    const around = steps(0, Math.PI * 2, 12).map((a) => P(Math.cos(a) * ring, mid, Math.sin(a) * ring));
-    bars.push(...path(around, 4, 4, 1));
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + Math.PI / 12;
-      bars.push(bar(P(Math.cos(a) * radii[1] * 0.8, mid, Math.sin(a) * radii[1] * 0.8), P(Math.cos(a) * ring, mid, Math.sin(a) * ring), 3, 3, 1));
-    }
-    const apex = P(0, y + r.range(30, 40), 0), tip = add(apex, [0, r.range(20, 30), 0]);
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2;
-      bars.push(bar(P(Math.cos(a) * radii[2] * 0.7, y, Math.sin(a) * radii[2] * 0.7), apex, 2.2, 1.6, 1));
-    }
-    bars.push(bar(apex, tip, 1.6, 1.2, 1));
-    return { bars, orbs: [{ c: tip, r: 3, trim: 1 }], legs: [leg(0, 0)] };
-  },
-
-  /**
    * A crashed capital ship: one hulk piece rising from its bow, buried in the ground, and sometimes its stern,
    * broken off, lying beside it.
    */
@@ -229,34 +197,6 @@ const BUILD = {
       }
     }
     return { wreck: { seed: r.int(0, 0x7fffffff), pieces }, legs };
-  },
-
-  /**
-   * A crashed capital ship the living ground is swallowing (an alien world's): the wreck as any crashed one, a mound
-   * of flesh closing over its buried bow, and tendrils of growth arching over its hull from the ground either side.
-   */
-  swallowed(r, frame) {
-    const { wreck, legs } = BUILD.wreck(r, frame);
-    const [bow] = wreck.pieces, { radius, centers } = bow;
-    const [bx, by, bz] = centers[0], mound = radius * r.range(1.25, 1.5);
-    const orbs = [{ c: [bx, frame.terrainAt(bx, bz) - mound * 0.55, bz], r: mound, trim: 0 }];
-    const side = frame.across, bars = [];
-    const count = r.int(4, 6);
-    for (let k = 0; k < count; k++) {
-      // Over a centre along the hull still clear of the ground, out to either side past its hull, and down into the ground.
-      const c = centers[Math.min(centers.length - 1, 1 + Math.floor(((k + r.next()) / count) * (centers.length - 1)))];
-      const out = radius * r.range(1.15, 1.35), thick = r.range(3, 5);
-      const arc = steps(0, Math.PI, 8).map((a) => {
-        const x = c[0] + side[0] * Math.cos(a) * out, z = c[2] + side[1] * Math.cos(a) * out;
-        return [x, Math.max(c[1] + Math.sin(a) * out, frame.terrainAt(x, z)), z];
-      });
-      for (const end of [arc[0], arc[arc.length - 1]]) {
-        end[1] = frame.terrainAt(end[0], end[2]) - SINK;
-        legs.push({ x: end[0], z: end[2] });
-      }
-      bars.push(...path(arc, thick, thick * 0.7, 1));
-    }
-    return { wreck, bars, orbs, legs };
   },
 
   /** A giant creature's ribcage: a spine arched along the ground, paired ribs curving down from it, its skull. */

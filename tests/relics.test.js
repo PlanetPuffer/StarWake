@@ -12,7 +12,7 @@ import { LOOKS } from '../src/render/palettes.js';
 import { createRelic, flowGeometry, relicGeometry, rockGeometry } from '../src/render/relics.js';
 
 const PLACES = [['desert', 'ring'], ['desert', 'walker'], ['ocean', 'warship'], ['ocean', 'needles'],
-  ['rocky', 'dish'], ['rocky', 'digger'], ['ice', 'icebound'], ['ice', 'drill'], ['lava', 'foundry'], ['lava', 'dam'], ['city', 'bowl'], ['city', 'split'], ['alien', 'shell'], ['alien', 'stalk']];
+  ['rocky', 'dish'], ['rocky', 'digger'], ['ice', 'icebound'], ['ice', 'drill'], ['lava', 'foundry'], ['lava', 'dam'], ['city', 'arcology'], ['city', 'bowl'], ['city', 'split'], ['alien', 'swallowed'], ['alien', 'shell'], ['alien', 'stalk']];
 const g2d = new Proxy({}, { get: (_, k) => (k === 'createImageData' || k === 'getImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => g2d }) }; // the kit's material paints its wear on a canvas
 const place = (biome, kind, seed) => {
@@ -121,7 +121,7 @@ test('a relic is one mesh, or two with its rock or its lava, and its shapes outl
 
 test("a city's landmark wears its planet's colours and is lit in its windows' light; an alien one is not lit, and has no metal", () => {
   const paintOf = (relic, slot) => relic.object.children[0].material.userData.u.uPaint.value[SLOTS.indexOf(slot)].getHex(), lampOf = (relic) => relic.object.children[0].material.userData.u.uLamp.value;
-  for (const kind of ['bowl', 'split']) {
+  for (const kind of ['arcology', 'bowl', 'split']) {
     const { l } = place('city', kind, 1), relic = createRelic(l, LOOKS[0]);
     assert.equal(paintOf(relic, 'lamp'), LOOKS[0].window, kind);
     assert.ok(lampOf(relic) > 0, `${kind}: unlit`);
@@ -129,11 +129,11 @@ test("a city's landmark wears its planet's colours and is lit in its windows' li
     assert.equal(paintOf(relic, 'body'), paintOf(createRelic(l, LOOKS[1]), 'body'), `${kind}: not repainted`);
     assert.notEqual(paintOf(relic, 'body'), paintOf(createRelic(l, LOOKS[0]), 'body'), `${kind}: two looks alike`);
   }
-  for (const kind of ['shell', 'stalk']) {
+  for (const kind of ['swallowed', 'shell', 'stalk']) {
     const relic = createRelic(place('alien', kind, 1).l), { u } = relic.object.children[0].material.userData;
     assert.equal(lampOf(relic), 0, kind);
     assert.ok(0.42 * u.uVein.value <= u.uFill.value, `${kind}: the bells' throats glow`); // 0.42: what the kit's shader gives a vein off
-    for (const { y: metal, w: wear } of u.uFinish.value) assert.ok(metal === 0 && wear === 0, `${kind}: metal under its paint`); // a worn edge is drawn as bare metal
+    for (const { y: metal, w: wear } of u.uFinish.value) if (kind !== 'swallowed') assert.ok(metal === 0 && wear === 0, `${kind}: metal under its paint`); // a worn edge is drawn as bare metal; the old ship is built
   }
 });
 

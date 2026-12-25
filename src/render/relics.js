@@ -30,13 +30,14 @@ const WORN = {
   foundry: { body: 0x7a6e66, accent: 0x6e4a3a, patch: 0x908478, dark: 0x4c4644, fill: 0.4 },    // sooted brick, rust
   dam: { body: 0x8a8178, accent: 0x6a5548, patch: 0x7c736b, dark: 0x4e4a48, fill: 0.36 },       // old concrete
   shell: { body: 0xa89a90, accent: 0x6c5262, patch: 0xcabfb0, dark: 0x453a48, fill: 0.34, grown: true, own: { bar: 0xdccfc0, flesh: 0x74707e } }, // bone, bands of dull plum, grey nacre inside
+  swallowed: { body: 0x8a9096, accent: 0x8c6048, patch: 0xaaaca6, dark: 0x454a52, fill: 0.4, own: { flesh: 0x56385e, bar: 0x365a4c, vein: 0x6f9a86 } }, // old grey steel, rust; the growth plum and green
   stalk: { body: 0x7a8a72, accent: 0x9c829c, patch: 0xb4bca2, dark: 0x635a6c, fill: 0.42, grown: true, own: { bar: 0xc6bca8, flesh: 0x5a4c60, vein: 0x9cc0a8 } }, // grey green, bells of dusty mauve
 };
 
 /** What a city's wear, from its palette (palettes.js): its downtown's walls, its windows' light. */
 const mixed = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 const civic = (look, body) => ({ body, accent: mixed(look.accents[0], look.roof, 0.6), patch: look.clad.residential[2], dark: mixed(look.roof, 0x3c4046, 0.55), glow: look.window, fill: 0.16, lamp: 1.3 });
-const CIVIC = { bowl: (look) => civic(look, look.clad.downtown[1]), split: (look) => civic(look, look.clad.downtown[0]) };
+const CIVIC = { arcology: (look) => civic(look, look.clad.downtown[0]), bowl: (look) => civic(look, look.clad.downtown[1]), split: (look) => civic(look, look.clad.downtown[0]) };
 
 const shapes = new Map(); // by name, kept: every planet's are the same
 function shapeOf(name) {
@@ -177,9 +178,9 @@ function relicMaterial(kind, look) {
   u.uFill.value = fill;
   u.uFire.value = 0;
   u.uLamp.value = lamp;
+  u.uVein.value = 0.8; // no brighter than its shaded side: nothing that grew glows
   if (grown) {
     material.map = growthMap();
-    u.uVein.value = 0.8; // no brighter than its shaded side: it does not glow
     for (const finish of u.uFinish.value) finish.set(0.78, 0, 1, 0); // no metal in it nor paint to wear off, and its lines on every part
   }
   const { onBeforeCompile: fogged } = radialFog(material);

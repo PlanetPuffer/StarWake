@@ -419,3 +419,15 @@ A city and an alien world now draw one of three evenly, which finishes the table
 | Stalk | 5.4 / 5.6 | 1.2 / 1.3 |
 
 The limit is 12. Each is one draw of 8,500 to 19,000 triangles. Landing, timed by `tests/tools/planetload.mjs` on twelve planets of each kind: by landmark, the new ones' medians ran from 4 ms less than the old one's to 10 more, the most on any planet 80 more. No heat run was made.
+
+## Built: the two old landmarks redrawn (city and alien)
+
+The owner: "redraw the old landmarks". The arcology and the swallowed wreck are drawn with the ship kit as the other new ones are, and the old drawings are gone. `npm run shot -- landmarks --gpu` with `KINDS=arcology,swallowed` shows them. Rulings:
+
+- **The arcology** stays a great lived-in tower and is now the tallest thing in its city: a podium with shut gates, three tiers of dwellings with ledges and rooms built out from them, a deck at the head of each, four buttresses up its corners, the ring on its spokes (kept), two decks to land on and a lantern under a mast. 395 high; the tallest building met in 8 cities was 316. It takes its planet's colours. A few windows are lit and a line under each deck, no rows.
+- **It stands in one block**, off the avenues, as the split tower does, so no street runs into its foot. It so stands somewhere else than the old one did on the same planet.
+- **The swallowed ship** is plainly a ship: a long armoured hull nose down and her stern high, a pod on a pylon either side, a stepped bridge with a mast, three engines, gun turrets, a flank torn open to its frames. Over her the growth: a mound closed over her bow, thick roots from the ground up to her, vines wound round her, swellings on the plating. About 220 high. It is not the space hulk any more, so it stands somewhere else than before too.
+- **Nothing on either is alive** to look at, and neither glows.
+- **Solids** hold the distances of the others (`tests/relics.test.js` now holds both). Each is one draw, the arcology of 15,000 triangles and 1,700 solids, the ship of 23,000 and 1,200.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5, the same planet with the old drawing and the new, other builds running: High 6.9 / 6.9 (arcology) and 6.3 / 6.5 (ship), Low 1.9 / 1.9 and 1.4 / 1.5. Draw calls from 168 to 165 and 110 to 110. Landing, `tests/tools/planetload.mjs` on ten planets of each kind: the arcology's median 1 ms sooner, the ship's 3 ms sooner.
