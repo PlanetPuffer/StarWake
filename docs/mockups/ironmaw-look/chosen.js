@@ -4,13 +4,13 @@
 import * as THREE from 'three';
 import { BOTH, bridge, cell, engine, frame, gear, hullOf, innards, lamp, loft, panel, plating, railgun, shear, skin, socket, TAU, throat, vent } from './parts.js';
 
-/** A blade's radius: across, it is a little less than the player's ship (4.6 of the world's wide). */
-export const BLADE = 0.22;
+/** A blade's radius: 7 of the world's across (the player's ship is 4.6), so its cutters read in flight. */
+export const BLADE = 0.35;
 /** A launcher (`s` 1 the right's, -1 the left's): the post its rail turns on, how far ahead of it the muzzle is, how far
  *  the rail toes out at rest, where its queue of blades lies along the rail, and the rack's blades, in the order taken. */
-export const RAIL = { pivot: (s) => [s * 5.5, 0, 0.7], muzzle: -4.3, rest: 0.1, queue: [-2.3, -1.65, -1.0] };
-export const RACK = [2.0, 2.58, 3.16, 3.74].flatMap((z) => [0.56, 0, -0.56].map((y) => [y, z]));
-export const rackAt = (s, i) => [s * 5.3, ...RACK[i]];
+export const RAIL = { pivot: (s) => [s * 5.6, 0, 0.7], muzzle: -4.3, rest: 0.1, queue: [-2.6, -1.75, -0.9] };
+export const RACK = [2.15, 3.0, 3.85].flatMap((z) => [0.86, 0, -0.86].map((y) => [y, z]));
+export const rackAt = (s, i) => [s * 5.35, ...RACK[i]];
 
 /** A plate, its outline in the y-z plane as [radius in blade radii, angle] about `c`, `thick` through. */
 function slab(k, c, outline, thick, paint) {
@@ -20,46 +20,53 @@ function slab(k, c, outline, thick, paint) {
 const THIRD = TAU / 3;
 /** The three cutting edges, apart, so a film can run them hot. */
 export function bladeEdges(k, c, paint = 'patch') {
-  for (let i = 0; i < 3; i++) slab(k, c, [[0.62, i * THIRD + 0.12], [1.06, i * THIRD + 1.25], [0.86, i * THIRD + 1.22], [0.55, i * THIRD + 0.35]], 0.12, paint);
+  for (let i = 0; i < 3; i++) slab(k, c, [[0.74, i * THIRD - 0.12], [1.15, i * THIRD + 0.86], [0.99, i * THIRD + 0.9], [0.6, i * THIRD + 0.02]], 0.19, paint);
 }
 /** A blade: three heavy hooked cutters on a thick hub, deep gaps between them, dark steel. */
-export function blade(k, c, { edges = true } = {}) {
-  for (let i = 0; i < 3; i++) slab(k, c, [[0.34, i * THIRD - 0.1], [0.66, i * THIRD + 0.15], [1.02, i * THIRD + 1.22], [0.6, i * THIRD + 0.95], [0.34, i * THIRD + 1.45]], 0.09, 'dark');
+export function blade(k, c, { edges = true, hub = true } = {}) {
+  for (let i = 0; i < 3; i++) slab(k, c, [[0.28, i * THIRD - 0.45], [0.74, i * THIRD - 0.12], [1.13, i * THIRD + 0.85], [0.58, i * THIRD + 0.55], [0.28, i * THIRD + 0.75]], 0.14, 'dark');
   if (edges) bladeEdges(k, c);
-  k.rod([c[0] - 0.08, c[1], c[2]], [c[0] + 0.08, c[1], c[2]], 0.42 * BLADE, { seg: 6, paint: 'soot' });
+  if (hub) bladeHub(k, c);
+}
+export function bladeHub(k, c) {
+  k.rod([c[0] - 0.12, c[1], c[2]], [c[0] + 0.12, c[1], c[2]], 0.36 * BLADE, { seg: 6, paint: 'soot' });
 }
 
 /** The rail, pointing ahead of its post: two armoured guides the blade runs between, open outward, a yoke at the muzzle. */
 export function rail(k, s) {
   const [x, y, z] = RAIL.pivot(s), ahead = z + RAIL.muzzle;
-  for (const up of [1, -1]) k.rod([x, y + up * 0.3, z], [x, y + up * 0.9, z], 0.3, { seg: 10, paint: 'dark' }); // its post, clear of the blades
+  for (const up of [1, -1]) k.rod([x, y + up * 0.48, z], [x, y + up * 1.38, z], 0.42, { seg: 10, paint: 'dark' }); // its post, clear of the blades
   for (const up of [1, -1]) {
-    k.box([0.55, 0.3, 4.6], [x, y + up * 0.42, z - 2.0], { paint: 'dark', both: false, cut: 0.08 });
-    k.box([0.3, 0.12, 4.3], [x + s * 0.08, y + up * 0.24, z - 2.1], { paint: 'soot', both: false, cut: 0 });
-    k.box([0.7, 0.36, 0.5], [x, y + up * 0.45, ahead + 0.25], { paint: 'dark', both: false, cut: 0.1 });
-    for (const d of [1.2, 2.3, 3.4]) k.box([0.68, 0.38, 0.22], [x, y + up * 0.42, ahead + d], { paint: 'soot', both: false, cut: 0.05 });
+    k.box([0.8, 0.44, 4.45], [x, y + up * 0.66, z - 1.93], { paint: 'dark', both: false, cut: 0.12 });
+    k.box([0.44, 0.16, 4.1], [x + s * 0.12, y + up * 0.42, z - 2.05], { paint: 'soot', both: false, cut: 0 });
+    k.box([1.0, 0.52, 0.6], [x, y + up * 0.7, ahead + 0.42], { paint: 'dark', both: false, cut: 0.14 });
+    for (const d of [1.3, 2.4, 3.5]) k.box([0.98, 0.54, 0.3], [x, y + up * 0.66, ahead + d], { paint: 'soot', both: false, cut: 0.07 });
   }
-  k.box([0.16, 0.7, 4.0], [x - s * 0.3, y, z - 1.8], { paint: 'dark', both: false, cut: 0.03 });
-  lamp(k, [0.12, 0.08, 0.3], [x + s * 0.3, y + 0.55, z - 0.3]);
+  k.box([0.24, 1.05, 4.0], [x - s * 0.42, y, z - 1.8], { paint: 'dark', both: false, cut: 0.04 });
+  lamp(k, [0.16, 0.1, 0.4], [x + s * 0.42, y + 0.86, z - 0.3]);
 }
 /** The shuttle: a small clawed carriage, about the blade it holds. */
 export function shuttle(k, s) {
-  k.box([0.14, 0.3, 0.36], [-s * 0.2, 0, 0], { paint: 'accent', both: false, cut: 0.05 });
-  for (const up of [1, -1]) k.box([0.3, 0.08, 0.26], [-s * 0.07, up * 0.25, 0], { paint: 'metal', both: false, cut: 0.02 });
+  k.box([0.2, 0.48, 0.56], [-s * 0.3, 0, 0], { paint: 'accent', both: false, cut: 0.07 });
+  for (const up of [1, -1]) k.box([0.48, 0.12, 0.42], [-s * 0.11, up * 0.42, 0], { paint: 'metal', both: false, cut: 0.03 });
 }
 
-/** The launcher's bay, sunk in the flank: an armoured brow and sill, stout ends, the rack's cradle. */
+/** The launcher's bay, let into the flank: an armoured brow and sill that run back onto the deck and keel, so the bay
+ *  is a swelling of the hull's own armour, with stout ends and the rack's cradle. */
 function bay(k, s) {
-  const lip = (z, out, y0, y1) => [z, [[4.9, y0], [out - 0.15, y0], [out, y0 + 0.15], [out, y1 - 0.15], [out - 0.15, y1], [4.9, y1]].map(([x, y]) => [s * x, y])];
-  const brow = loft(k, [lip(-3.6, 5.25, 1.0, 1.45), lip(-1.6, 5.95, 1.0, 1.7), lip(4.6, 5.95, 1.0, 1.7), lip(5.3, 5.8, 1.0, 1.55)], { paint: () => 'patch' });
-  loft(k, [lip(-3.6, 5.25, -1.5, -1.0), lip(-1.6, 5.95, -1.75, -1.0), lip(4.6, 5.95, -1.75, -1.0), lip(5.3, 5.8, -1.55, -1.0)], { paint: () => 'patch' });
-  for (const [a, b] of [[-1.4, 1.4], [1.6, 4.4]]) panel(k, brow, 2, [a, b], [0.1, 0.9], { rise: 0.1, paint: 'body' });
-  for (const up of [1, -1]) k.box([0.8, 0.72, 0.3], [s * 5.4, up * 0.64, 1.45], { paint: 'dark', both: false, cut: 0.08 }); // the feed's port between
-  k.box([0.8, 2.0, 0.3], [s * 5.4, 0, 4.55], { paint: 'dark', both: false, cut: 0.08 });
-  k.box([0.08, 1.9, 2.8], [s * 5.04, 0, 2.95], { paint: 'soot', both: false, cut: 0 }); // the magazine's dark, the stock's edges pale against it
-  for (const z of [2.29, 2.87, 3.45, 4.03]) k.box([0.34, 1.9, 0.07], [s * 5.17, 0, z], { paint: 'dark', both: false, cut: 0.02 }); // the magazine's dividers
-  k.box([0.2, 0.14, 4.6], [s * 5.1, 0.9, 0.4], { paint: 'dark', both: false, cut: 0.02 }); // the shuttle's track
-  for (let i = 0; i < 4; i++) lamp(k, [0.1, 0.07, 0.16], [s * 5.9, 1.02, 2.0 + i * 0.6]);
+  // `up` 1 the brow, -1 the sill: its mouth's edge, its outer face, a long chamfer, and its root on the hull.
+  const lip = (z, out, up) => [z, [[4.6, 1.45], [out - 0.18, 1.45], [out, 1.63], [out, 1.92], [out - 0.55, 2.22], [3.7, 2.04]].map(([x, y]) => [s * x, up * y])];
+  for (const up of [1, -1]) {
+    const L = loft(k, [lip(-3.6, 5.35, up), lip(-1.5, 6.35, up), lip(4.6, 6.35, up), lip(5.6, 5.9, up)], { paint: () => 'patch' });
+    panel(k, L, 2, [-1.3, 4.4], [0.12, 0.88], { rise: 0.08, paint: 'body' });
+    for (const [a, b] of [[-1.3, 1.3], [1.5, 4.4]]) panel(k, L, 3, [a, b], [0.12, 0.88], { rise: 0.09, paint: 'patch' });
+  }
+  for (const up of [1, -1]) k.box([1.1, 0.92, 0.34], [s * 5.55, up * 1.01, 1.5], { paint: 'dark', both: false, cut: 0.1 }); // the feed's port between
+  k.box([1.1, 2.92, 0.34], [s * 5.55, 0, 4.6], { paint: 'dark', both: false, cut: 0.1 });
+  k.box([0.08, 2.9, 2.9], [s * 5.04, 0, 3.05], { paint: 'soot', both: false, cut: 0 }); // the magazine's dark, the stock's edges pale against it
+  for (const z of [2.575, 3.425, 4.3]) k.box([0.46, 2.9, 0.09], [s * 5.22, 0, z], { paint: 'dark', both: false, cut: 0.02 }); // the magazine's dividers
+  k.box([0.24, 0.18, 4.8], [s * 5.12, 1.33, 0.5], { paint: 'dark', both: false, cut: 0.02 }); // the shuttle's track
+  for (let i = 0; i < 4; i++) lamp(k, [0.12, 0.08, 0.2], [s * 6.0, 1.45, 2.0 + i * 0.7]);
 }
 
 /** `loaded` false leaves off the rails and the racks' blades, for a film that works them itself. */

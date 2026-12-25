@@ -79,15 +79,11 @@ const film = async (p, save, out) => {
 };
 
 /** Your ship in the foreground, the Ironmaw before you: a launcher loads, throws its burst and loads again. */
-const SEAT_FILM = { eye: [224, 34, -274], look: [74, -10, -92], fov: 36, w: 1280, h: 800 };
+const SEAT_FILM = { eye: [336, 58, -200], look: [72, -12, -104], fov: 30, w: 1280, h: 800, me: [146, -17, -214] };
 const fight = async (p, save, out) => {
   await empty(p, 1.0);
-  await p.evaluate((v) => {
-    const eye = v.eye, d = v.look.map((c, i) => c - eye[i]), long = Math.hypot(...d), me = eye.map((c, i) => c + (d[i] / long) * 26);
-    me[1] -= 7;
-    ironmaws.you(me, v.look, 4);
-    ironmaws.ready();
-  }, SEAT_FILM);
+  // Your ship is out where the first blade goes by.
+  await p.evaluate((v) => { ironmaws.you(v.me, [55, 0, -36], 4); ironmaws.ready(); }, SEAT_FILM);
   const dir = mkdtempSync(join(tmpdir(), 'ironmaw-')), FPS = 24, stills = [1.3, 3.4, 4.6, 5.0, 5.3, 5.6, 6.1, 7.6];
   for (let f = 0; f < 10 * FPS; f++) {
     const url = await p.evaluate(({ t, v }) => { ironmaws.attack(t); return ironmaws.snap(v); }, { t: f / FPS, v: SEAT_FILM });

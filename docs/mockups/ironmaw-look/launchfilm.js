@@ -3,7 +3,7 @@
 // `attack.set(t)` stands everything at second `t`.
 import * as THREE from 'three';
 import { drawn } from './build.js';
-import { BLADE, blade, bladeEdges, rackAt, rail, RAIL, shuttle } from './chosen.js';
+import { blade, bladeEdges, bladeHub, RACK, rackAt, rail, RAIL, shuttle } from './chosen.js';
 
 export const LONG = 10;
 const UNIT = 10, Y = new THREE.Vector3(0, 1, 0);
@@ -31,16 +31,21 @@ export function createAttack({ group, ship, paint, material }) {
   hull.frustumCulled = false;
   group.add(hull);
   material.userData.u.uFire.value = 1.15;
-  const body = part((k) => blade(k, [0, 0, 0], { edges: false })).geometry, edge = part((k) => bladeEdges(k, [0, 0, 0])).geometry;
+  const body = part((k) => blade(k, [0, 0, 0], { edges: false, hub: false })).geometry, hub = part((k) => bladeHub(k, [0, 0, 0])).geometry, edge = part((k) => bladeEdges(k, [0, 0, 0])).geometry;
   const disc = () => {
-    const m = new THREE.Mesh(body, material), hot = new THREE.MeshStandardMaterial({ color: 0xc4cad0, metalness: 0.35, roughness: 0.45, emissive: 0x000000 });
+    // Its cutters' own steel, which takes a dull heat in flight, so all three show against the dark.
+    const steel = new THREE.MeshStandardMaterial({ color: 0x5d646e, metalness: 0.3, roughness: 0.55 });
+    const m = new THREE.Mesh(body, steel), hot = new THREE.MeshStandardMaterial({ color: 0xc4cad0, metalness: 0.35, roughness: 0.45, emissive: 0x000000 });
     const rim = new THREE.Mesh(edge, hot);
     m.frustumCulled = rim.frustumCulled = false;
-    m.add(rim);
+    const axle = new THREE.Mesh(hub, material);
+    axle.frustumCulled = false;
+    m.add(rim, axle);
     group.add(m);
-    return { m, hot };
+    return { m, hot, steel };
   };
-  const heat = (d, h) => d.hot.emissive.setRGB(0.16 * (1 - h) + 1.6 * h, 0.18 * (1 - h) + 0.36 * h * h, 0.2 * (1 - h) + 0.02 * h); // cold edges still catch the bay's light
+  const warm = (d, h) => d.steel?.emissive.setRGB(0.2 * h, 0.045 * h, 0.008 * h);
+  const heat = (d, h) => d.hot.emissive.setRGB(0.16 * (1 - h) + 1.05 * h, 0.18 * (1 - h) + 0.24 * h * h, 0.2 * (1 - h) + 0.02 * h); // cold edges still catch the bay's light
 
   const sides = [1, -1].map((s) => {
     const at = world(RAIL.pivot(s)), turn = new THREE.Group(), slide = part((k) => rail(k, s));
@@ -52,7 +57,7 @@ export function createAttack({ group, ship, paint, material }) {
     group.add(turn);
     const claw = part((k) => shuttle(k, s));
     group.add(claw);
-    const racked = Array.from({ length: 12 }, (_, i) => { const d = disc(); d.m.position.copy(world(rackAt(s, i))); return d; });
+    const racked = Array.from({ length: RACK.length }, (_, i) => { const d = disc(); d.m.position.copy(world(rackAt(s, i))); return d; });
     return { s, at, turn, kick, claw, racked };
   });
   const right = sides[0];
@@ -75,7 +80,7 @@ export function createAttack({ group, ship, paint, material }) {
   paintOn.fillStyle = fade;
   paintOn.fillRect(0, 0, 64, 64);
   const sprite = new THREE.CanvasTexture(canvas);
-  const halos = SHOTS.map(() => { const m = new THREE.Sprite(new THREE.SpriteMaterial(glowing({ map: sprite, color: 0xff6a14 }))); m.scale.setScalar(11); group.add(m); return m; });
+  const halos = SHOTS.map(() => { const m = new THREE.Sprite(new THREE.SpriteMaterial(glowing({ map: sprite, color: 0x431a05 }))); m.scale.setScalar(12); group.add(m); return m; });
   const sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(glowing()), 110);
   const stone = new THREE.MeshStandardMaterial({ color: 0x5e564d, roughness: 1, flatShading: true });
   const rough = (seed) => {
@@ -122,19 +127,19 @@ export function createAttack({ group, ship, paint, material }) {
       const a = side.s > 0 ? yaw : RAIL.rest;
       side.turn.rotation.set(0, -side.s * a, 0);
       side.kick.position.set(0, 0, side.s > 0 ? kick : 0);
-      side.claw.position.copy(world([side.s * 5.5, 0, 2.0]));
-      side.racked.forEach((d, i) => { d.m.visible = true; d.m.position.copy(world(rackAt(side.s, i))); d.m.quaternion.identity(); heat(d, 0); });
+      side.claw.position.copy(world([side.s * 5.6, 0, 1.5]));
+      side.racked.forEach((d, i) => { d.m.visible = true; d.m.position.copy(world(rackAt(side.s, i))); d.m.quaternion.identity(); heat(d, 0); warm(d, 0); });
     }
     // The feed: out of the rack, to the port's height, forward through it into the rail; the shuttle goes back empty.
     LOADS.forEach(([start, slot], i) => {
       const k = (t - start) / CARRY;
       if (k < 0) return;
-      const d = right.racked[i], from = world(rackAt(1, i)), out = from.clone().setX(5.5 * UNIT), port = out.clone().setY(0);
+      const d = right.racked[i], from = world(rackAt(1, i)), out = from.clone().setX(right.at.x), port = out.clone().setY(0);
       const home = inRail(slot, k < 1 ? RAIL.rest : yaw);
       const p = k < 0.18 ? from.clone().lerp(out, smooth(k / 0.18)) : k < 0.42 ? out.clone().lerp(port, smooth(span(k, 0.18, 0.42))) : port.clone().lerp(home, smooth(span(k, 0.42, 1)));
       d.m.position.copy(p);
       if (k < 1) { right.claw.position.copy(p); return; }
-      if (k < 1.25) right.claw.position.copy(home).lerp(world([5.5, 0, 2.0]), smooth(span(k, 1, 1.25)));
+      if (k < 1.25) right.claw.position.copy(home).lerp(world([5.6, 0, 1.5]), smooth(span(k, 1, 1.25)));
       if (i < SHOTS.length) return; // fired ones are flown below
       lie(d.m, yaw, 0);
     });
@@ -145,6 +150,7 @@ export function createAttack({ group, ship, paint, material }) {
       if (t < 2.4) return;
       const gone = age >= 0;
       heat(d, smooth(span(t, 2.6, 3.9)));
+      warm(d, smooth(span(t, 2.6, 3.9)));
       lie(d.m, gone ? out : yaw, spinUp(t));
       if (!gone) { d.m.position.copy(inRail(n, yaw)); d.m.position.addScaledVector(along(yaw), -kick); return; }
       const far = run(n, age);
@@ -153,13 +159,13 @@ export function createAttack({ group, ship, paint, material }) {
         d.m.position.copy(inRail(n, out, run(n, bite - start) + 4 * span(t, bite, broken)));
         d.m.visible = t < broken;
       }
-      const length = Math.min(46, Math.max(0, far - (RAIL.queue[n] - RAIL.muzzle) * UNIT)) * (n === BITER ? 1 - span(t, bite, bite + 0.15) : 1);
+      const length = Math.min(62, Math.max(0, far - (RAIL.queue[n] - RAIL.muzzle) * UNIT)) * (n === BITER ? 1 - span(t, bite, bite + 0.15) : 1);
       halos[n].visible = d.m.visible;
       halos[n].position.copy(d.m.position);
       trail.visible = length > 1;
-      trail.position.copy(d.m.position);
+      trail.position.copy(d.m.position).addScaledVector(along(out), -0.3 * UNIT);
       trail.quaternion.setFromUnitVectors(Y, along(out));
-      trail.scale.set(0.75, length, 0.75);
+      trail.scale.set(1.05, length, 1.05);
     });
     // The rock: bitten, cracked apart, the pieces carried on the way the blade was going.
     const since = t - broken;
@@ -186,7 +192,7 @@ export function createAttack({ group, ship, paint, material }) {
     for (let i = 0; i < 110; i++) {
       let born, from, v, life, long = 5;
       const toss = new THREE.Vector3(rnd(i, 3) - 0.5, rnd(i, 4) - 0.5, rnd(i, 5) - 0.5);
-      if (i < 36) { const n = i % 3; born = 3.0 + rnd(i, 1) * 0.85; life = 0.22; from = inRail(n, yaw).add(new THREE.Vector3(1, -2.2, 0)); v = along(yaw).multiplyScalar(-34).add(toss.multiplyScalar(16)); long = 3; }
+      if (i < 36) { const n = i % 3; born = 3.0 + rnd(i, 1) * 0.85; life = 0.22; from = inRail(n, yaw).add(new THREE.Vector3(1.6, -3.5, 0)); v = along(yaw).multiplyScalar(-34).add(toss.multiplyScalar(16)); long = 3; }
       else if (i < 63) { const n = i % 3; born = exits[n] + rnd(i, 1) * 0.04; life = 0.3; from = right.at.clone().addScaledVector(along(SHOTS[n][1]), -RAIL.muzzle * UNIT); v = along(SHOTS[n][1]).multiplyScalar(50).add(toss.multiplyScalar(60)); }
       else { born = bite + rnd(i, 1) * 0.2; life = 0.45; from = where.clone().addScaledVector(way, -ROCK_SIZE * 0.85); v = way.clone().multiplyScalar(-30).add(toss.multiplyScalar(150)); long = 7; }
       const age = t - born;
