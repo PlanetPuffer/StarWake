@@ -7,21 +7,23 @@
 // graphics card too, before it is met.
 import * as THREE from 'three';
 import { ARSENAL } from '../gen/warships/arsenal.js';
+import { CARRIERS, CARRIER_PAINTS } from '../gen/warships/carrier.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
 import { OVARCH } from '../gen/warships/ovarch.js';
 import { MAELSTROM } from '../gen/warships/maelstrom.js';
 import { PRISM, PRISM_SHIPS } from '../gen/warships/prism.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
-import { BOSS_PHASES, bossForm, phaseOf } from '../sim/boss.js';
-import { piecePose } from '../sim/breakup.js';
+import { FALLS, piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
 import { hatchOpen } from '../sim/arsenalfight.js';
+import { BOSS_PHASES, bossForm, isShut, phaseOf } from '../sim/boss.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { createGhostView, ghostDies, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
+import { poseCarrier } from './carrierview.js';
 import { createMaelstromView, maelstromDies, poseMaelstrom } from './maelstromview.js';
 import { poseOvarch } from './ovarchview.js';
 import { posePrism } from './prismview.js';
@@ -32,6 +34,7 @@ import { createWarship } from './warship.js';
 const PRISM_WORN = [['shoulder', 0.8], ['wing-left', 0.65], ['flank', 0.5], ['spine', 0.42], ['wing', 0.36], ['shoulder-left', 0.32], ['flank-left', 0.22], ['root', 0.12], ['spine-left', 0.06]];
 /** Each warship boss's designs by form (1 where it has none), its holder's paints, `worn`: its hull opens at these scars as it falls to these shares, `apart`: the roles it comes apart into, whose hulls stand ready with its own, what else stands its fittings each frame (`pose`), and what makes the rest of its picture, one for each (`more`). */
 const WARSHIPS = {
+  carrier: { designs: CARRIERS, paints: CARRIER_PAINTS, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['island', 0.15], ['island-left', 0.15]], pose: poseCarrier },
   dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS, worn: [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]] },
   arsenal: { designs: { 1: ARSENAL }, paints: {}, worn: [['belt', 0.6], ['belt-left', 0.6], ['stern', 0.45], ['stern-left', 0.45], ['bow', 0.15], ['bow-left', 0.15]] }, // nobody's: one paint
   ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
@@ -42,6 +45,7 @@ const WARSHIPS = {
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
+const BAY_OPENS = 1.2, BAY_TELL = 2; // a carrier's bay rolls open this long, its lamps lighting this long before it launches
 const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
 const FALLEN = 16, FADE = 2; // what falls off it drifts this long (s), shrinking away over its last this long…
 const AWAY = [6, 9], TUMBLE = [0.12, 0.35]; // …going out from its side this fast (u/s), turning this fast (radians a second)
@@ -141,6 +145,10 @@ export function createWarshipViews(group) {
       const left = Number.isFinite(phaseOf(host).salvo) ? host.ai.salvo : Infinity;
       state.heat = Math.min(1, Math.max(0, 1 - left / RACK_TELL));
       state.open = left < OPENS ? Math.min(1, state.open + dt / OPENS) : Math.max(0, state.open - dt / SHUTS);
+    } else if (fitting.kind === 'bay') {
+      const open = isShut(part) ? 0 : 1;
+      state.open = open > state.open ? Math.min(open, state.open + dt / BAY_OPENS) : open;
+      state.heat = open ? Math.min(1, Math.max(0, 1 - part.ai.timer / BAY_TELL)) : 0;
     } else if (fitting.kind === 'core') {
       const { beam } = host.ai;
       state.heat = beam.mode === 'idle' ? Math.max(0, state.heat - dt / SHUTS) : beam.mode === 'charge' ? beam.charge : 1;
@@ -233,9 +241,10 @@ export function createWarshipViews(group) {
           ship.object.position.set(a * Math.sin(v.shudder * 61), a * Math.sin(v.shudder * 47), 0);
         }
         for (const row of v.rows) if (row.part.alive) work(row, v, time, dt, recoil);
-        if (!v.bare && host.phase === BOSS_PHASES[host.role]?.length) {
+        if (!v.bare && host.phase >= (host.plan.bareAt ?? BOSS_PHASES[host.role]?.length)) {
           v.bare = true;
           for (const f of v.design.fittings) if (f.kind === 'prow') throwOff(v, f.name, [f.normal[0], 0.15, -0.5]);
+          if (ship.fittings.strike) ship.fittings.strike.gone = true; // a carrier's lamps go with its catapults
         }
         if (v.reload) doorPose(host.ai.doors, null, v.reload);
         for (; v.worn < v.scars.length && share <= v.scars[v.worn][1]; v.worn++) ship.hurt(v.scars[v.worn][0]);

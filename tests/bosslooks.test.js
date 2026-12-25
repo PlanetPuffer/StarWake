@@ -120,9 +120,9 @@ test('its guns point as the sim aims them, and its shots leave by them', () => {
 });
 
 test('a gun on a boss’s left is drawn as on its right, never its mirror image: that would turn the wrong way', () => {
-  const guns = partsOf('carrier', 1).filter((p) => p.plan.pivots?.length && isKitPlan(p.plan, p.host));
-  assert.ok(guns.some((p) => p.mount.pos[0] < 0), 'none on its left');
-  for (const p of guns) assert.ok(shipOf(p.plan, paintOf('carrier'), { host: p.host, mirrored: p.mount.pos[0] < 0 }).children[0].scale.x > 0);
+  const gun = planShip(createRng(1), 'pdturret');
+  assert.ok(gun.pivots?.length && isKitPlan(gun, null), 'a kit gun');
+  assert.ok(shipOf(gun, paintOf('carrier'), { mirrored: true }).children[0].scale.x > 0);
   const gear = partsOf('ironmaw', 1).find((p) => p.role === 'gear');
   assert.ok(shipOf(gear.plan, paintOf('ironmaw'), { host: gear.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
 });

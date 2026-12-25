@@ -85,10 +85,10 @@ function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt',
   out.round *= 60 / seconds;
   return out;
 }
-/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of a carrier's, as clear of the longer one's. */
-const AHEAD = { carrier: [200, 300, 450], arsenal: [230, 330, 480], dreadnought: [320, 420, 570] };
-/** Degrees round a still pilot a minute, at least: the bigger ship is the statelier. */
-const ROUND = { carrier: 200, arsenal: 170, dreadnought: 175 };
+/** How far ahead of its middle a pilot is parked on its bow: 100 to 350 clear of it. */
+const AHEAD = { carrier: [320, 420, 570], arsenal: [230, 330, 480], dreadnought: [320, 420, 570] };
+/** Degrees round a still pilot a minute, at least: the bigger ship is the statelier, and the Carrier is the longest of them. */
+const ROUND = { carrier: 155, arsenal: 170, dreadnought: 175 };
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 test('the warships fly courses: the carrier, the arsenal and the dreadnought', () => assert.deepEqual(COURSED, ['carrier', 'arsenal', 'dreadnought']));

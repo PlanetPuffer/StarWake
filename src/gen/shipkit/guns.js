@@ -1,7 +1,7 @@
-// The turret family: one language in three sizes, each side its own outline. Compact: smooth, low, blue-grey, long thin
+// The turret family: one language in its sizes, each side its own outline. Compact: smooth, low, blue-grey, long thin
 // barrels. Hegemony: slabs and wedges, orange over dark steel, thick short barrels in sleeves. Rogue (light only): what
 // was bolted on. Every one stands on its ring, turns, and raises its barrels about one trunnion. Which ship wears which:
-// gunboats, the dropship and the Reaver the light one (raiderparts.js turret seats it); a carrier the medium; a
+// gunboats, the dropship and the Reaver the light one (raiderparts.js turret seats it); a
 // capital's point defence the light one on a ring, its terrace and main batteries the heavy. Nothing here knows a hull.
 // Sizes are in gen/shipplan.js turretDesign's units: the ring about 1.1 across the middle, +y out of the deck, the
 // barrels along -z. A moving gun reads `s.turrets[n]` (yaw, pitch, kick); `back` is how far its kick slides its barrels,
@@ -90,45 +90,6 @@ export function pointDefence(k, side, { axis, quad, x, back }) {
 }
 
 /**
- * A carrier's turret (medium). Compact: a low lozenge, sharp fore and aft, rangefinder pods on its cheeks. Hegemony: a
- * tall gunhouse with a bustle overhanging its ring and a stepped face.
- */
-export function medium(k, side, { axis, long, xs, back }) {
-  const fine = k.fine, seg = fine ? 16 : 8, B = (size, at, o = {}) => k.box(size, at, { both: false, cut: 0.05, ...o });
-  k.drum([0, 0], [[-0.3, 1.15, 1.15, 'dark'], [0.12, 1.2, 1.2, 'dark'], [0.18, 1.02, 1.02, 'soot'], [0.18, 0.01, 0.01, 'soot']], { seg, both: false, stand: [0, 0] });
-  k.detail(() => { for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; B([0.14, 0.14, 0.14], [Math.sin(a) * 1.17, 0.14, Math.cos(a) * 1.17], { paint: 'metal' }); } });
-  k.move([0, 0, 0], (s) => ({ turn: [0, s.turrets[0].yaw, 0] }), () => {
-    k.place([0, 0, 0], [1, 1, Math.min(1, long / 2.9)], () => {
-    if (side === 'compact') {
-      k.hull([[-1.25, 0.2, 0.1, 0.15, 0, 0.36], [-0.7, 0.86, 0.42, 0.25, 0, 0.4], [0.1, 1.12, 0.52, 0.27, 0, 0.42], [0.95, 0.8, 0.42, 0.25, 0, 0.42], [1.55, 0.16, 0.12, 0.13, 0, 0.42]], { section: 'fold', smooth: true, steps: fine ? 3 : 1, both: false, paint: 'body', ends: ['dark', 'body'] });
-      for (const s of [1, -1]) {
-        k.hull([[-0.45, 0.04, 0.04, 0.04, s * 1.14, 0.5], [-0.15, 0.2, 0.18, 0.18, s * 1.14, 0.5], [0.55, 0.13, 0.12, 0.12, s * 1.14, 0.5], [0.85, 0.03, 0.03, 0.03, s * 1.14, 0.5]], { section: 'round', smooth: true, steps: fine ? 2 : 1, both: false, paint: 'accent' });
-        k.detail(() => B([0.12, 0.09, 0.05], [s * 1.14, 0.52, -0.4], { paint: 'lamp', cut: 0 }));
-      }
-      B([0.16, 0.06, 1.5], [0, 0.95, 0.25], { paint: 'accent' });
-      k.detail(() => { k.drum([0.45, 0], [[0.82, 0.24, 0.24, 'body'], [1.02, 0.17, 0.17, 'dark'], [1.04, 0.01, 0.01, 'dark']], { seg: 10, both: false, stand: [0, 0.45] }); B([0.3, 0.07, 0.34], [-0.45, 0.9, 0.3], { paint: 'dark' }); });
-    } else {
-      k.hull([[-1.05, 0.72, 0.16, 0.22, 0, 0.42], [-0.6, 0.86, 0.34, 0.24, 0, 0.42], [-0.45, 0.86, 0.68, 0.24, 0, 0.42], [0.55, 0.9, 0.72, 0.24, 0, 0.42]], { section: 'block', both: false, paint: 'dark', ends: ['dark', 'dark'] });
-      k.hull([[0.5, 1.12, 0.5, 0.1, 0, 0.66], [1.5, 1.04, 0.44, 0.06, 0, 0.66]], { section: 'block', both: false, paint: 'body', ends: ['dark', 'dark'] }); // the bustle
-      B([1.3, 0.1, 1.1], [0, 1.18, 0.05], { paint: 'accent' });
-      B([1.5, 0.1, 0.66], [0, 1.2, 1.08], { paint: 'body' });
-      for (const s of [1, -1]) B([0.12, 0.42, 0.9], [s * 0.93, 0.62, -0.05], { paint: 'accent', nose: [1, 0.5] });
-      k.detail(() => {
-        B([0.42, 0.24, 0.42], [-0.45, 1.34, 0.35], { paint: 'body' }); B([0.24, 0.07, 0.05], [-0.45, 1.36, 0.12], { paint: 'lamp', cut: 0 });
-        for (let i = 0; i < 4; i++) B([0.9, 0.05, 0.08], [0, 0.64 + i * 0.13, 1.52], { paint: 'metal', cut: 0 });
-        k.rod([0.62, 1.2, 1.2], [0.66, 2.0, 1.3], 0.03, { seg: 4, paint: 'metal' });
-      });
-    }
-    });
-    k.move([0, axis, 0], (s) => ({ turn: [s.turrets[0].pitch, 0, 0], slide: [0, 0, back * s.turrets[0].kick] }), () => {
-      const out = Math.max(...xs), z0 = (side === 'compact' ? -0.9 : -0.95) * Math.min(1, long / 2.9);
-      B([out * 2 + 0.36, 0.34, 0.4], [0, axis, z0], { paint: 'dark', cut: 0.1 });
-      for (const x of xs) for (const s of [1, -1]) barrel(k, s * x, axis, z0, -long, side === 'compact' ? 0.09 : 0.12, side === 'hegemony');
-    }, { far: true });
-  }, { far: true });
-}
-
-/**
  * A capital's heavy guns (its main batteries and terrace batteries). Compact: a long, flat, chamfered house with a
  * rangefinder across its back. Hegemony: a stepped citadel of slabs, armoured cheeks forward of its ring.
  * `xs` the barrels' places across (all of them); `deep` how much of its house's length it keeps, `masts` its aerials:
@@ -182,7 +143,7 @@ export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep 
 }
 
 /**
- * The family gun that stands where `plan`'s turret (shipplan.js turretDesign) does, `kind` 'pd', 'medium' or 'heavy':
+ * The family gun that stands where `plan`'s turret (shipplan.js turretDesign) does, `kind` 'pd' or 'heavy':
  * its muzzles end at the plan's guns, its trunnion is the plan's pivot, and it kicks as far. Plain rounded numbers:
  * a kit is cached by them (kitbuild.js).
  */
@@ -199,7 +160,6 @@ export function fitGun(plan, kind) {
 export function drawGun(k, side, { kind, axis, s, back, x, xs, long, quad, at }) {
   k.place(at, s, () => {
     if (kind === 'pd') pointDefence(k, side, { axis, quad, x, back });
-    else if (kind === 'medium') medium(k, side, { axis, long, xs: xs.filter((v) => v > 0), back });
     else heavy(k, side, { axis, long, xs, back, tips: true });
   });
 }

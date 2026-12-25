@@ -94,7 +94,7 @@ test('the variant bar keeps one live label, outside its arrows, set only when it
   page('bosses');
   assert.equal(writes, 1, 'another page announced the same entry');
   tile('carrier').click(); // choosing a tile announces its entry
-  assert.match(label.textContent, /^Carrier · /);
+  assert.match(label.textContent, /^Carrier/);
 });
 
 test("a boss's phase stepper: its three phases, the one shown pressed, back to the first on a new entry; none for anything else", () => {

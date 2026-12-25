@@ -129,12 +129,12 @@ test('what the game counts as no kill refills nothing: a husk, or a part off a s
     return controls(bloom, { fire: i < 3 });
   });
   assert.deepEqual([husk.alive, bloom.kills - kills, f.boost], [false, 0, 5]);
-  // a turret shot off a carrier that lives on
+  // a deck gun shot off a carrier that lives on
   const sim = scatter();
   sim.bodies.length = 0;
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'carrier'));
   run(sim, DT * 2, () => controls(sim));
-  const part = sim.enemies.find((e) => e.mount?.host === boss && e.role === 'turret');
+  const part = sim.enemies.find((e) => e.mount?.host === boss && e.role === 'deckgun');
   const g = sim.player.flight;
   g.boost = 5;
   g.refillTimer = 1e9;

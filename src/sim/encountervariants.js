@@ -21,7 +21,7 @@ const SHIPS = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids);
  * What a host is called in its label (a hull unless named here), and each kind of part.
  */
 const HOST_NOUNS = { leviathan: 'head', stormfort: 'keep' };
-const PART_NOUNS = { turret: 'turrets', hangar: 'bays', vent: 'vents', broadside: 'guns', slab: 'slabs', rack: 'racks', frame: 'doors', stormcoil: 'coils', speargun: 'spear guns', nose: 'nose guns', drive: 'engines', veilmast: 'masts', tailgun: 'tail gun', hatch: 'hatches', rockets: 'rocket boxes', core: 'core', coil: 'body', node: 'nodes', capacitor: 'banks', pulser: 'machines', launcher: 'launchers', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring', tetherarm: 'arms' };
+const PART_NOUNS = { turret: 'turrets', deckgun: 'deck guns', hangar: 'bays', vent: 'vents', broadside: 'guns', slab: 'slabs', rack: 'racks', frame: 'doors', stormcoil: 'coils', speargun: 'spear guns', nose: 'nose guns', drive: 'engines', veilmast: 'masts', tailgun: 'tail gun', hatch: 'hatches', rockets: 'rocket boxes', core: 'core', coil: 'body', node: 'nodes', capacitor: 'banks', pulser: 'machines', launcher: 'launchers', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring', tetherarm: 'arms' };
 /** Whether ship `id` (as `side` builds it, if a side does) carries parts of its own (a boss, a buzzsaw), so its variants are its combinations. */
 const hosts = (id, side) => hostsParts(planRole(createRng(0), id, side));
 
@@ -105,7 +105,7 @@ function hostCombos(role, side) {
 /** A host variant's label: "Bulwark hull · twin turrets · clam bays" (as a side builds it, the side for the hull: "Compact · disc saw"). */
 function hostLabel(role, side, kinds, designs) {
   const [host, ...parts] = designs;
-  return [side ? designName(host, side) : `${capital(host)} ${HOST_NOUNS[role] ?? 'hull'}`, ...parts.map((d, k) => `${d} ${PART_NOUNS[kinds[k]] ?? `${kinds[k]}s`}`)].join(' · ');
+  return [side ? designName(host, side) : `${capital(host)} ${HOST_NOUNS[role] ?? 'hull'}`, ...parts.map((d, k) => `${d === kinds[k] ? '' : `${d} `}${PART_NOUNS[kinds[k]] ?? `${kinds[k]}s`}`)].join(' · '); // (a warship's part has no design of its own to say)
 }
 
 const variantsCache = new Map();

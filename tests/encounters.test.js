@@ -353,7 +353,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
 
 test('a boss lists its parts, each with its own weaknesses', () => {
   const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
-  assert.deepEqual(parts('carrier'), ['turret', 'hangar']);
+  assert.deepEqual(parts('carrier'), ['deckgun', 'hangar']);
   assert.deepEqual(parts('dreadnought'), ['broadside', 'slab', 'rack', 'turret', 'core']);
   assert.deepEqual(parts('leviathan'), ['coil', 'node']);
   assert.deepEqual(parts('stormfort'), ['stormcoil', 'speargun']);

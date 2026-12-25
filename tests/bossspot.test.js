@@ -15,7 +15,7 @@ function arrival(seed) {
   const q = new Quaternion(Math.sin(seed * 1.7), Math.cos(seed * 2.3), Math.sin(seed * 0.9), 1 + (seed % 3)).normalize();
   f.quaternion.copy(q);
   const events = [];
-  const boss = sim.spawnBoss();
+  const boss = sim.spawnBoss(undefined, 'ironmaw'); // one that asks no room of its own
   events.push(...sim.drainEvents());
   const off = boss.flight.position.clone().sub(f.position);
   const nose = forwardOf(f.quaternion, new Vector3());
@@ -28,6 +28,15 @@ test('a boss arrives in view but off the nose: 15 degrees clear of it, inside th
     assert.ok(angle >= 15, `seed ${seed}: ${angle.toFixed(1)} degrees off the nose is too near it`);
     assert.ok(angle <= VIEW_HALF - 5, `seed ${seed}: ${angle.toFixed(1)} degrees is outside the view`);
     assert.ok(dist >= 495 && dist <= 755, `seed ${seed}: ${dist.toFixed(0)} away`);
+  }
+});
+
+test('the carrier jumps in far off, the whole of it in view, with room round it', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const sim = arena({}, {}, seed), boss = sim.spawnBoss(), far = boss.flight.position.distanceTo(sim.player.flight.position);
+    assert.equal(boss.role, 'carrier');
+    assert.ok(far >= 745 && far <= 1005, `seed ${seed}: ${far.toFixed(0)} away`);
+    for (const b of sim.bodies) assert.ok(boss.flight.position.distanceTo(b.pos) - b.harm > 230, `seed ${seed}: a body in its room`);
   }
 });
 
@@ -57,7 +66,7 @@ test('with no room in the cone, the old fallbacks still find a spot', () => {
   f.position.set(sim.plan.arena - 50, 0, 0);
   f.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2); // nose along +x, out through the boundary
   assert.ok(forwardOf(f.quaternion, new Vector3()).x > 0.99);
-  const boss = sim.spawnBoss();
+  const boss = sim.spawnBoss(undefined, 'ironmaw');
   assert.ok(boss, 'a boss still arrives');
   const off = boss.flight.position.clone().sub(f.position);
   assert.ok(boss.flight.position.length() < sim.plan.arena - 300, 'inside the boundary');

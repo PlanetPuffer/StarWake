@@ -28,8 +28,8 @@ const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
 const START = new Vector3(0, 0, -420); // the boss spawns this far ahead of the player
-const RING = 400;               // the pilots circle the boss this far out (the ovarch, the maelstrom and the Ironmaw: RINGS)…
-const RINGS = Object.freeze({ ovarch: BOSS_PHASES.ovarch[0].range, maelstrom: 450, ironmaw: 450 }); // …its station
+const RING = 400;               // the pilots circle the boss this far out (the carrier, the ovarch, the maelstrom and the Ironmaw: RINGS)…
+const RINGS = Object.freeze({ carrier: 500, ovarch: BOSS_PHASES.ovarch[0].range, maelstrom: 450, ironmaw: 450 }); // …its station (the carrier: clear of a hull 420 long)
 const FAR = 500;                // the far strafer circles this far out
 const CLOSE = 250;              // the close strafer circles this far from the boss…
 const FRONT_OFF = (20 * Math.PI) / 180; // …this far off its nose, round it: in front of it
@@ -453,7 +453,7 @@ function aceOnGhost(sim, boss, mind) {
  * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
  *   the way it already leans) and boosts until the sweep ends; as a dreadnought's barrels stop, it turns square
  *   to its own motion and the line to it, on the side of its last jink, and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
- *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a
+ *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or deck gun (a
  *   carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
  *   circles once none stands. Against an ovarch: see aceOnOvarch.
  *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion, against the turn the
@@ -518,7 +518,7 @@ const PILOTS = {
         mind.locked = locked;
         if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true, modules });
       }
-      const battery = (boss.role === 'dreadnought' ? guardsNow(boss) : boss.parts.filter((x) => x.alive && x.role === 'turret'))
+      const battery = (boss.role === 'dreadnought' ? guardsNow(boss) : boss.parts.filter((x) => x.alive && x.role === 'deckgun'))
         .sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
       const near = boss.role === 'carrier' ? SIDE_FLARES.leash + boss.radius : NEAR; // it keeps outside a carrier's flares' leash
       if (!battery || (boss.role === 'dreadnought' ? shipGap(boss, p.position, 1) < DECK_NEAR : p.position.distanceTo(boss.flight.position) < near)) {
