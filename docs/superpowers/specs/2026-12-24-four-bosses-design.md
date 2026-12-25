@@ -642,15 +642,17 @@ fight; the old fight must work on it.
 - **The launchers.** *(Ruling)* A mouth swivels from 15° inward of dead ahead to 195° round its side, and 80° up and
   down; aimed astern or steeply it runs out on its arm, so nothing leaves through the hull. With the bow parted, a blade
   spins up behind it and leaves as the halves shut; a blade spun up waits, screaming, for a clear line and a laid rail.
-- **The rail** looks down 30° (the hull's PR had 8), so there is no safe place low and close. It holds its shot while the
-  line to its mark crosses its own hull.
+- **The rail** tips down to 30° (the hull's PR had 8). Nothing through its own hull: a full charge whose shot would cross
+  it waits, unlit, till it would not. So dead ahead and astern it fires no steeper than about 10°; abeam it reaches the
+  whole 30. Low ahead is the spit's, and it turns its front onto you.
+- A launcher breaks off a blade it has spun up when its mark has been out of reach or swivel for 2 s, or a stun lands.
 - A blade is straight, led along the turn you are flying. It hurts the first ship it meets and shatters. The first burst of
   a fight is told of in the comms, and a squadmate is named when a burst is meant for them.
 - **Not held: "close is twice as deadly" in phase 2** (`tests/ironmawfight.test.js`, left as it was): the strafer at 250
-  loses 687 hull a minute against 357 at 450, where 714 is needed. Phases 1 and 3 hold. §3's figures were flown with no
+  loses 598 hull a minute against 357 at 450, where 714 is needed. Phases 1 and 3 hold. §3's figures were flown with no
   swivel limit, hull block or bow clearance; with them, close in usually only one launcher bears.
-- **Danger** (the measure of PR 3): damage taken 671 a minute against 578 before the new fight, hull lost 416 against 307.
-  A good pilot loses no hull, every phase.
+- **Danger** (the measure of PR 3): damage taken 672 a minute against 578 before the new fight, hull lost 417 against 307.
+  A good pilot loses at most 10 hull a minute in every phase.
 - **Stock ships** at sector 8 win in 78 to 145 s by their quickest way (`tests/ironmawends.test.js`). The scripted pilot
   cannot fly the side ships that fire by themselves (Mattock, Shepherd, Ironclad), here or before this change.
 - **Cost:** with its launchers 28,250 triangles near and 18,976 far. The frame was not measured again.

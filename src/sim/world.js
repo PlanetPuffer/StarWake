@@ -8198,10 +8198,10 @@ export function createSim({
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < fieldMax) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
     pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
-    bladeSpin: (ship) => { // a blade drops into a launcher's mouth and spins up; `first`: the fight's first, told of in the comms
-      const host = ship.mount.host.ai;
-      emit({ type: 'bladeSpin', id: ship.id, pos: ship.ai.from.clone(), ...(!host.armed && { first: true }), ...forMate(ship, 'blade') });
-      host.armed = true;
+    bladeSpin: (ship) => { // a blade drops into a launcher's mouth and spins up; `first`: the fight's first for you, when the comms say what they are
+      const host = ship.mount.host.ai, mate = forMate(ship, 'blade'), first = !host.armed && !mate?.mate;
+      emit({ type: 'bladeSpin', id: ship.id, pos: ship.ai.from.clone(), ...(first && { first: true }), ...mate });
+      host.armed ||= first;
     },
     blade: throwBlade,
     bowOpen: (ship) => emit({ type: 'bowOpen', id: ship.id, pos: mawOf(ship, new Vector3()) }), // an Ironmaw's bow parts: its intake pulls

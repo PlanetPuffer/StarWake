@@ -37,7 +37,7 @@ import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
-import { createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
+import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, spoilWall } from './groundguns.js';
 
 /**
@@ -184,8 +184,8 @@ export const ROLE_STATS = {
   frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   rockets: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
-  // front: an intake (a gravity well, see wells.js) pulling into its maw within a cone off its nose, dragging rocks
+  // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design, and
+  // ironmawfight.js). At its bow, which opens for it, an intake (a gravity well, see wells.js) pulls into its maw within a cone off its nose, dragging rocks
   // and hulks in and chewing up what reaches its bite; a shrapnel `spew` from its maw (see the world's spew; its
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
@@ -3037,6 +3037,7 @@ const INTERRUPTS = {
   flakbattery: spoilWall,
   rocketcarrier: packUp,
   repairrig: giveUpRepair,
+  launcher: breakOff,
 };
 
 /** What a stun interrupts in `ship` (see INTERRUPTS), as a fighter breaking off for its bay does (see world.js). */

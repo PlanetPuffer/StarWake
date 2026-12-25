@@ -8,7 +8,7 @@ import { jammed, mawOf, phaseOf, shipHit } from './boss.js';
 import { fairGame, markFor, mateOf, restAfter, spend } from './bossquarry.js';
 import { createCharge, stepCharge } from './charge.js';
 import { forwardOf } from './flight.js';
-import { pivotPoint, turnPivot } from './pivots.js';
+import { barrel, gunPoint, pivotPoint, turnPivot } from './pivots.js';
 import { solidBounds } from './solids.js';
 
 const DEG = Math.PI / 180;
@@ -21,12 +21,12 @@ const LAID = 0.2; // a launcher's rail this near its line is laid
  * does `damage`, flies `reach` and fades for `fade` seconds more, harmless. Its rack holds `rack`. It bears from `inward`
  * of dead ahead to `aft` round its own side and `pitch` up and down; with the bow open, only `clear` or more off ahead.
  */
-export const BLADES = Object.freeze({ start: 350, spin: 0.8, burst: 3, gap: 0.25, speed: 220, radius: 3.5, damage: 12, reach: 420, fade: 0.6, rack: 9, inward: 15 * DEG, aft: 195 * DEG, pitch: 80 * DEG, clear: 13 * DEG, first: 4, jam: 5 });
-/** The bow: it opens `pull` seconds before each spit, for a mark within `reach` of the maw and `cone` of the nose; its halves part at `rate` of their travel a second, and jaws part them `wide` of a pull. */
-export const BOW = Object.freeze({ pull: 4, reach: 300, cone: 60 * DEG, rate: 1.2, wide: 1.8 });
+export const BLADES = Object.freeze({ start: 350, spin: 0.8, burst: 3, gap: 0.25, speed: 220, radius: 3.5, damage: 12, reach: 420, fade: 0.6, rack: 9, inward: 15 * DEG, aft: 195 * DEG, pitch: 80 * DEG, clear: 13 * DEG, first: 4, jam: 5, wait: 2 });
+/** The bow: it opens `pull` seconds before each spit, for a mark within the spit's reach of the maw and its cone off the nose (`spew`, ai.js); its halves part at `rate` of their travel a second, twice that for jaws, which part them `wide` of a pull. */
+export const BOW = Object.freeze({ pull: 4, rate: 1.2, wide: 1.8 });
 
 const _a = new Vector3(), _way = new Vector3(), _c = new Vector3(), _aim = new Vector3(), _off = new Vector3(), _nose = new Vector3(), _maw = new Vector3();
-const _dir = new Vector3(), _to = new Vector3(), _l = new Vector3(), _q = new Quaternion();
+const _dir = new Vector3(), _from = new Vector3(), _to = new Vector3(), _l = new Vector3(), _q = new Quaternion();
 
 /** Its mind as it arrives, `spew` its first phase's spit clock. */
 export const createIronmaw = (rail, launch, spew, haul) => ({
@@ -37,7 +37,7 @@ export const createIronmaw = (rail, launch, spew, haul) => ({
 });
 
 /** A launcher's mind: which side it is on comes of where it is mounted. */
-export const createLauncher = () => ({ mode: 'reload', clock: null, t: 0, left: 0, loaded: BLADES.rack, rest: 0, dir: new Vector3(0, 0, -1), from: new Vector3(), out: 0 });
+export const createLauncher = () => ({ mode: 'reload', clock: null, t: 0, left: 0, loaded: BLADES.rack, rest: 0, lost: 0, dir: new Vector3(0, 0, -1), from: new Vector3(), out: 0 });
 
 /** Its bow's hit boxes parted as far as its halves stand (`ai.open`), and its hull's bounds with them. */
 function swingBow(ship) {
@@ -51,7 +51,8 @@ function swingBow(ship) {
   hull.min.setScalar(Infinity);
   hull.max.setScalar(-Infinity);
   for (const s of hull.solids) solidBounds(s, hull.min, hull.max);
-  hull.reach = Math.max(...hull.solids.map((s) => s.center.length() + s.extent));
+  hull.reach = 0;
+  for (const s of hull.solids) hull.reach = Math.max(hull.reach, s.center.length() + s.extent);
   hull.clusters = null;
 }
 
@@ -113,7 +114,8 @@ export function ironmaw(ship, sim, dt, helm) {
   const c = { ...steer(ship, sim, _a, 0), ...slide(ship, sim, _way, params) };
   // The bow's halves ease to where its pull or its jaws want them; the slam shuts them at once (below).
   const want = ai.jaws > 0 ? BOW.wide : ai.pull ? 1 : 0;
-  ai.open += Math.max(-BOW.rate * dt, Math.min(BOW.rate * dt, want - ai.open)) * (ai.jaws > 0 ? 2 : 1);
+  const part = BOW.rate * (ai.jaws > 0 ? 2 : 1) * dt;
+  ai.open += Math.max(-part, Math.min(part, want - ai.open));
   swingBow(ship);
   if (ship.well) ship.well.off = !ai.pull; // its intake pulls and chews only while its bow is open
   let banks = 0, standing = 0, flying = 0, riding = 0;
@@ -130,9 +132,12 @@ export function ironmaw(ship, sim, dt, helm) {
   const from = pivotPoint(ship, 0, _c);
   const may = markFor(ship, sim, 'rail', { seen, may: (at) => at.position.distanceTo(f.position) <= RAIL.reach && clearOfHull(ship, from, at.position), held: ai.charge.mode !== 'idle' }) !== null;
   const r = attackAim(ship, sim, 'rail'), bend = attackTurn(ship, sim, 'rail');
-  const spews = markFor(ship, sim, 'spew', { seen, may: (at) => before(ship, at.position, BOW.reach, BOW.cone), held: ai.pull }) !== null;
+  const spews = markFor(ship, sim, 'spew', { seen, may: (at) => before(ship, at.position, stats.spew.reach, stats.spew.cone), held: ai.pull }) !== null;
   if (roars) return { ...c, act: 'haul' }; // the roar is heard: its other acts wait a step
-  const act = stepCharge(ai.charge, ai.charge.mode === 'idle' && !may ? 0 : standing, banks, RAIL, phase.rail, dt);
+  // Nothing through its own hull: a full charge whose shot, from its muzzle along its barrel, would cross it is held, unlit, till it would not.
+  const full = ai.charge.mode === 'lock' ? ai.charge.lock <= dt : ai.charge.mode === 'charge' && ai.charge.charge >= 1;
+  const lit = !full || clearOfHull(ship, gunPoint(ship, 0, _from), barrel(ship, 0, _dir).multiplyScalar(RAIL.reach).add(_from));
+  const act = stepCharge(ai.charge, lit ? standing : 0, banks, RAIL, phase.rail, dt);
   if (act === 'fire') ai.charge.timer = restAfter(ship, 'rail', ai.charge.timer, sim.time); // the world fires it, and spends its mark
   if (act === 'lock') ai.aim.copy(curveAhead(r.position, r.velocity, bend, RAIL.lock, _aim)).sub(from).normalize();
   if (ai.charge.mode === 'lock') turnPivot(ship, 0, ai.aim, dt);
@@ -196,23 +201,25 @@ export function mouthOf(gun, dir, from) {
   return { inside, slid, clear: inside && (!open || Math.acos(Math.max(-1, Math.min(1, -_l.z))) >= BLADES.clear) };
 }
 
+/** Launcher `gun`'s spin-up or burst broken off, by a stun or by losing its mark: the next begins with a new spin-up. */
+export function breakOff(ai, gun) {
+  if (ai.mode === 'reload') return;
+  ai.mode = 'reload';
+  ai.clock = 0;
+  spend(gun, 'blade');
+}
+
 /**
  * A blade launcher on its flank. It reloads its phase's `blade` seconds; then, with its mark within reach of it and
  * bearing, a blade spins up (`bladeSpin`; behind a parted bow too) and, once its line is clear of the hull, it throws
- * its burst (`blade`), each led afresh. Jammed by its gear, it
- * throws nothing and a burst under way stops.
+ * its burst (`blade`), each led afresh. A mark gone from its reach or its swivel for `wait`, or dead, breaks it off, as a stun does
+ * (its gear's jam among them: ai.js INTERRUPTS).
  */
 export function launcher(gun, sim, dt, helm) {
   const { HOLD, attackAim, curveAhead, visible } = helm;
   const host = gun.mount.host, ai = gun.ai, side = sideOf(gun), every = phaseOf(host).blade;
   if (every === undefined) return HOLD;
   ai.clock ??= BLADES.first + (side > 0 ? 0 : (every + BLADES.spin + 2 * BLADES.gap) / 2); // the two half a cycle apart
-  const stopped = gun.stun > 0;
-  if (stopped && ai.mode !== 'reload') {
-    ai.mode = 'reload';
-    ai.clock = 0;
-    spend(gun, 'blade');
-  }
   /** The way a blade to `at` would leave, led along the turn its host reads you flying, into `_dir`, and whether it may leave so. */
   const lay = (at) => {
     const turn = mateOf(gun, 'blade') ? sim.zero : host.ai.turn;
@@ -226,29 +233,33 @@ export function launcher(gun, sim, dt, helm) {
   };
   const near = (at) => gun.flight.position.distanceTo(at.position) <= BLADES.start;
   const held = ai.mode !== 'reload';
-  const mark = !stopped && markFor(gun, sim, 'blade', {
+  const mark = markFor(gun, sim, 'blade', {
     seen: visible(sim, host), held,
     // With the bow parted, one may spin up behind its halves, to throw as they shut.
-    may: (at) => near(at) && lay(at).inside && (bowOpen(host) || clearOfHull(host, ai.from, at.position)),
+    may: (at) => near(at) && lay(at).inside && (held || bowOpen(host) || clearOfHull(host, ai.from, at.position)),
   });
+  ai.lost = mark || !held ? 0 : ai.lost + dt;
+  if (ai.lost > BLADES.wait) breakOff(ai, gun); // gone, not just crossing out of its reach or swivel
   let way = null, lined = false;
   if (mark) {
     const at = attackAim(gun, sim, 'blade');
     way = lay(at);
     ai.dir.copy(_dir);
     lined = way.clear && clearOfHull(host, ai.from, at.position); // nothing leaves through its own hull
-  } else forwardOf(_q.setFromAxisAngle(_a.set(0, 1, 0), -side * 0.1).premultiply(host.flight.quaternion), ai.dir);
+  } else {
+    forwardOf(_q.setFromAxisAngle(_a.set(0, 1, 0), -side * 0.1).premultiply(host.flight.quaternion), ai.dir);
+  }
   const off = turnPivot(gun, 0, ai.dir, dt); // a blade leaves only once its rail lies along its way
   ai.out = mouthOf(gun, ai.dir, ai.from).slid;
   if (ai.mode === 'reload') {
     ai.clock = Math.max(0, ai.clock - dt);
     if (ai.rest > 0) ai.loaded = BLADES.rack - Math.ceil((BLADES.rack - ai.rack) * Math.min(1, ai.clock / ai.rest)); // fed up again as it reloads
-    if (ai.clock > 0 || !mark || stopped) return HOLD;
+    if (ai.clock > 0 || !mark) return HOLD;
     ai.mode = 'spin';
     ai.t = BLADES.spin;
     return { ...HOLD, act: 'bladeSpin' };
   }
-  ai.t -= dt;
+  ai.t = Math.max(0, ai.t - dt);
   if (ai.mode === 'spin') {
     if (ai.t > 0 || !lined || off > LAID) return HOLD; // its blade screams on until its line is clear and its rail laid
     ai.mode = 'burst';

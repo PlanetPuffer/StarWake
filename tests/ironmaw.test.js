@@ -9,7 +9,7 @@ import { LAUNCH_FIRST, RAIL, ROLE_STATS } from '../src/sim/ai.js';
 import { BOSS_PHASES, mawOf, shipHit } from '../src/sim/boss.js';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf } from '../src/sim/flight.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { BLADES, BOW } from '../src/sim/ironmawfight.js';
+import { BLADES, BOW, clearOfHull } from '../src/sim/ironmawfight.js';
 import { pivotPoint } from '../src/sim/pivots.js';
 import { MAX_ENEMIES, POINTS } from '../src/sim/world.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -515,6 +515,18 @@ test('a launcher whose gear is jammed throws nothing while it is, and a burst un
   jam(sim, gears[0]);
   const ev = steps(sim, ROLE_STATS.gear.jam - 1, hold);
   assert.equal(ofType(ev, 'bladeThrow').filter((b) => b.id === launchers[0].id).length, 0);
+  assert.equal(launchers[0].ai.mode, 'reload', 'broken off, not put by');
+  const after = steps(sim, 3, hold).filter((e) => e.id === launchers[0].id && /^blade(Spin|Throw)$/.test(e.type));
+  assert.equal(after[0]?.type, 'bladeSpin', 'its next blade is warned of afresh');
+});
+
+test('a launcher whose mark leaves its reach breaks off, and does not keep a blade spun up', () => {
+  const { sim, boss, launchers } = frontArena({ quiet: ['spew'] });
+  steps(sim, BLADES.first + 0.2, abeam(sim, boss, 250, 100));
+  steps(sim, BLADES.wait + 0.5, abeam(sim, boss, 900));
+  assert.equal(launchers[0].ai.mode, 'reload');
+  const after = steps(sim, 3, abeam(sim, boss, 250, 100)).filter((e) => e.id === launchers[0].id && /^blade(Spin|Throw)$/.test(e.type));
+  assert.equal(after[0]?.type, 'bladeSpin');
 });
 
 test('a launcher breaks off: it throws no more, and half of what hit it went to the hull', () => {
@@ -530,16 +542,49 @@ test('a launcher breaks off: it throws no more, and half of what hit it went to 
   assert.equal(ofType(ev, 'bladeThrow').filter((b) => b.id === gun.id).length, 0);
 });
 
-test('with its bow open a launcher throws nothing within BLADES.clear of dead ahead', () => {
-  const { sim, boss } = frontArena();
-  const ev = [];
-  boss.ai.spew = BOW.pull + 0.1;
-  for (let i = 0; i < Math.round(12 / DT); i++) {
-    sim.step(DT, before(sim, boss, 200)());
-    for (const e of sim.drainEvents()) if (e.type === 'bladeThrow' && (boss.ai.pull || boss.ai.open > 0.05)) ev.push(e);
+test('with its bow open a launcher throws past its halves only BLADES.clear or more off dead ahead', () => {
+  for (const off of [2, 40]) {
+    const { sim, boss } = frontArena();
+    const at = (hold) => () => {
+      boss.ai.pull = true; // held open
+      boss.ai.spew = BOW.pull;
+      return hold();
+    };
+    const nose = forwardOf(boss.flight.quaternion, new Vector3()), side = rightOf(boss.flight.quaternion, new Vector3());
+    const place = boss.flight.position.clone().addScaledVector(nose, 230 * Math.cos((off * Math.PI) / 180)).addScaledVector(side, 230 * Math.sin((off * Math.PI) / 180));
+    const stood = boss.flight.position.clone(), faced = boss.flight.quaternion.clone();
+    const ev = steps(sim, 8, at(() => {
+      boss.flight.position.copy(stood); // held facing as it was: it would turn onto you
+      boss.flight.quaternion.copy(faced);
+      sim.player.flight.position.copy(place);
+      sim.player.flight.velocity.set(0, 0, 0);
+      return controls(sim);
+    }));
+    const thrown = ofType(ev, 'bladeThrow'), way = forwardOf(boss.flight.quaternion, new Vector3());
+    if (off < 10) assert.equal(thrown.length, 0, 'none through a half');
+    else assert.ok(thrown.length > 0, 'and it throws past them');
+    for (const e of thrown) assert.ok(e.dir.angleTo(way) >= BLADES.clear - 0.02, `${e.dir.angleTo(way)}`);
   }
-  const nose = forwardOf(boss.flight.quaternion, new Vector3());
-  for (const e of ev) assert.ok(e.dir.angleTo(nose) >= BLADES.clear - 0.02, `${e.dir.angleTo(nose)}`);
+});
+
+test('its rail never fires through its own hull: a charge lit on a clear line is held once the mark goes under it', () => {
+  const { sim, boss } = ironmawArena();
+  const stand = (x, y, z) => {
+    const at = new Vector3(x, y, z).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+    return () => {
+      sim.player.flight.position.copy(at);
+      sim.player.flight.velocity.set(0, 0, 0);
+      return controls(sim);
+    };
+  };
+  boss.ai.charge.timer = 0;
+  const lit = steps(sim, 0.5, stand(200, 80, -200));
+  assert.equal(boss.ai.charge.mode, 'charge', `${lit.length}`);
+  const under = stand(0, -150, 400);
+  for (let i = 0; i < Math.round(12 / DT); i++) { // each shot against the hull as it stood when fired
+    sim.step(DT, under());
+    for (const beam of rails(sim.drainEvents())) assert.ok(clearOfHull(boss, beam.from, beam.to), 'through its hull');
+  }
 });
 
 test('no blind place low and astern: its rail or its launchers bear on a player behind it and 20 degrees under', () => {
