@@ -5118,7 +5118,7 @@ export const SCENARIOS = {
     describe: "your own capital's third improvements (--side compact: the Meridian, hegemony: the Bastion; --sector 8 or later): its launch rails, its tug bringing a wreck home, its flares setting missiles off, the whole ship, then its menders at a small broken gun in a fleet battle",
     steps: ({ side, sector }) => {
       const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', X = side === 'compact' ? 80 : 194, Y = side === 'compact' ? 0 : -24, Z = side === 'compact' ? 135 : 170, B = side === 'compact' ? 179 : 205;
-      const gun = `p.role === 'pdturret' && p.mount.normal.x * flank > 0.9 && p.mount.offset.y > ${side === 'compact' ? 0 : -1e3}`;
+      const gun = `p.role === 'pdturret' && ${side === 'compact' ? 'p.mount.normal.x * flank > 0.9' : 'p.mount.offset.x * flank > 0'} && p.mount.offset.y > 0`;
       const battle = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES.red });
       return [
         ...launchRun(side, n), ...invincible, { call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 3000 },
