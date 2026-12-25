@@ -760,3 +760,19 @@ test('a hit on any ship is drawn, a capital’s turrets and a shoal’s needlefi
     frame(actors, DT);
   }
 });
+
+test('your fire into a Storm Fort from outside makes its bubble ripple; nobody else\'s does', () => {
+  const sim = arena({}, {}, 3), scene = new THREE.Group(), actors = createActors(sim, scene), boss = sim.spawnBoss(new THREE.Vector3(0, 0, -500), 'stormfort');
+  boss.arrival = 0;
+  sim.invincible = true;
+  const ripples = () => scene.getObjectByName('stormbubble').material.uniforms.uRipple.value.filter((r) => r.w >= 0).length;
+  const shot = (owner) => {
+    const top = boss.flight.position.clone().add(new THREE.Vector3(0, 100, 1));
+    sim.projectiles.spawn({ pos: top, vel: new THREE.Vector3(0, -600, 0), damage: 5, owner, life: 0.2, radius: 0.6 });
+    for (let i = 0; i < 8; i++) { step(sim, actors); frame(actors, sim.time); }
+  };
+  shot('wing');
+  assert.equal(ripples(), 0);
+  shot('player');
+  assert.equal(ripples(), 1);
+});

@@ -34,7 +34,7 @@ and you know where it will strike.
 | **Wall** | ahead of whoever it is for | Four rods leave their cradles one after another, strung on one cable, fly out ahead of you, brake, open, and spread their wires. About 4.5 s after the first left, current runs out along it, and it stands live ≈8 s: ≈22 to cross | Round, over, under, or shoot: break a rod and all beyond it is dead |
 | **Surge ring** | everyone | The ring spins up ≈3 s, then flings glowing gas off its rim, lightning in its front, level with the ring and spreading up and down as it goes: ≈26 and a shove | Go over or under it; behind the front it is harmless |
 | **Arcs** (inside) | whoever is in the lane | A coil on the keep lays gas across the lane to the ring's wall, which follows you ≈0.5 s and holds still ≈0.5 s; then an arc runs along it: ≈11. One every 2.4 s, 2.1 and 1.8 by phase | Climb, dive or fly on once it holds still |
-| **Pulse** (inside) | everyone in the bubble | With someone inside for 9 s the keep's coils light up ≈1.6 s, then a wave throws everyone out, up or down out of the lane: ≈12 | Be out of the bubble by then, or let it throw you and come back in |
+| **Pulse** (inside) | everyone in the bubble | With someone inside for 9 s the keep's coils light up ≈1.6 s, then a wave throws everyone out, up or down out of the lane: ≈12 | Be out of the bubble by then, or let it throw you and come back in. In a gate the ring holds you: it hurts, and throws you nowhere |
 
 **A squadmate** is hit by all of it as you are: the same dart, shocks, bolt, balls, wall and surge, at the damage a boss does a
 squadmate anywhere. One in four of its spears, bolts, pairs of balls and walls is meant for one, picked by `src/sim/bossquarry.js` (near it, or
@@ -61,7 +61,9 @@ spears are over five apart. Where no wire can reach you, or with one still in yo
 - *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it at the speed it flies. Every rod stands clear of the fort's hull. Four rods of 45 hull; a
   bastion's cradles take 20 s to fill, and with all three empty there is no wall.
 - *(Ruling)* In the lane its attacks are the arcs and the pulse, in place of the bolts, walls and balls. Under the bubble but over or under the ring, it is the round and the pulse.
-- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come two at once in every phase: far off is no place to rest.
+- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come two at once in every phase, and the bubble turns more aside: its share falls from 45% there to half of that at 640. Far off is no place to rest.
+- *(Ruling)* Its ring spinning up stops what is thrown outside; the arcs and the pulse go on, since the surge does not reach the lane.
+- *(Ruling)* The furnace swells for whoever it can see in the bubble: a cloak keeps it quiet. Out of the bubble it runs down as it ran up.
 
 # 3. Every way to win
 
@@ -70,7 +72,7 @@ No order, no weapon and no place is needed; each only makes it quicker.
 - **Outside, coils never**: shots through the bubble do 45% to its hull, evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
 - **Outside, coils first**: each coil lost weakens the bubble and quiets the bolts from its bastion; the last bursts it.
 - **Inside**: shots do full from the start, and the arcs are at you.
-- **Staying far off must not pay**: the bolts outreach every gun and come in twos there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all.
+- **Staying far off must not pay**: the bolts outreach every gun and come in twos there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all, for a stock ship and a fully upgraded one.
 - **Hanging back while the squad fights** must not win either: one in four is all they draw.
 
 # 4. What is said and heard
@@ -163,13 +165,13 @@ Each way flown to its end by a pilot who sees two of every three attacks in time
 
 | | Stock, sector 4 | Half upgraded, sector 8 | Fully upgraded, sector 12 |
 |---|---|---|---|
-| Coils first | 164 to 227 | 104 to 127 | 81 to 112 |
-| Outside, never a coil | 360 to over 400 | 174 to 266 | 152 to 205 |
-| Under the bubble, over the ring | 137 to 249 | 110 to 152 | 94 to 117 |
-| In the lane | 165 to 264 | 119 to 208 | 85 to 205 |
-| Shooting from far off | 15 to 34% left | 221 to 255 | 133 to 186 |
+| Coils first | 177 to 222 | 109 to 131 | 81 to 112 |
+| Outside, never a coil | 368 to over 400 | 192 to 234 | 143 to 190 |
+| Under the bubble, over the ring | 179 to 249 | 108 to 175 | 94 to 130 |
+| In the lane | 159 to 325 | 126 to 239 | 98 to 195 |
+| Shooting from far off | 12 to 24% left | 211 to 281 | 147 to 210 |
 
-Inside is quicker and costs more. In the lane the stock ship would have fallen in two fights of six, over the ring in one, coils first in none. With three wingmen and you hanging back or far off (`tests/tools/bossquarry.mjs`),
+Inside is quicker and costs more. In the lane the stock ship would have fallen in two fights of six, and in no other way in any. With three wingmen and you hanging back or far off (`tests/tools/bossquarry.mjs`),
 it never fell in four minutes at sectors 5, 8 and 12, with 69 to 81% of its hull left.
-What it takes off a pilot outside, a minute by phase, at sector 8: 67, 149, 193 dodging, 511, 732, 851 never dodging.
+What it takes off a pilot outside, a minute by phase, at sector 8: 67, 148, 192 dodging, 511, 732, 851 never dodging.
 A frame on High: 6.8 ms from the lane with an arc and the pulse, 6.6 in the fight, the Dreadnought's 6.7, the empty stage's 6.0.

@@ -58,7 +58,7 @@ const _eye = new THREE.Vector3(), _turn = new THREE.Quaternion();
 
 /** A Storm Fort's bubble and its pulse, under `scene`; `calm()`: whether flashes are to be reduced. */
 export function createStormBubble(scene, { calm }) {
-  let bubble = null, wave = null; // made as the first Storm Fort comes
+  let bubble = null, wave = null, shells = [], coils = []; // made as the first Storm Fort comes
   let fort = null, fell = null, came = Infinity, next = 0; // whose it is, or was; since when it falls; since when it is here
   const lost = new Set(), patch = new THREE.Vector4(); // its coils lost so far, and where the last of them stood
   const ripples = Array.from({ length: RIPPLES }, () => ({ at: new THREE.Vector3(), since: -Infinity }));
@@ -80,24 +80,26 @@ export function createStormBubble(scene, { calm }) {
     fort = boss;
     fell = null;
     came = Infinity;
+    coils = boss.parts.filter((p) => p.role === 'stormcoil');
     lost.clear();
     patch.set(0, 0, 0, 0);
     for (const r of ripples) r.since = -Infinity;
     if (bubble) return;
     bubble = shell(new THREE.SphereGeometry(BUBBLE.radius, 96, 64), BLUE, SHARE);
     wave = shell(bubble.geometry, WHITE, WAVE);
+    shells = [bubble, wave];
   }
 
   /** The bubble at `time`: how it comes, wears, tears and goes. */
   function wear(time) {
-    const coils = fort.parts.filter((p) => p.role === 'stormcoil'), u = bubble.material.uniforms;
+    const u = bubble.material.uniforms;
     if (fell === null) for (const c of coils) if (!c.alive && !lost.has(c)) {
       lost.add(c);
       const { x, y, z } = _eye.copy(c.mount.offset).setLength(BUBBLE.radius);
       patch.set(x, y, z, GUTTERS);
     }
     const from = fort.ai.burst ?? (fell === null ? Infinity : fell + FALLING), torn = Math.max(0, (time - from) / TEARS);
-    bubble.visible = torn < 1;
+    bubble.visible = torn < 1 && time > came;
     u.uTime.value = time;
     u.uBurst.value = torn;
     u.uThin.value = lost.size / coils.length;
@@ -126,7 +128,7 @@ export function createStormBubble(scene, { calm }) {
       if (!fort) return;
       if (!boss) fell ??= time;
       else if (!(boss.arrival > 0)) came = Math.min(came, time);
-      for (const m of [bubble, wave]) {
+      for (const m of shells) {
         m.position.copy(fort.flight.position);
         m.quaternion.copy(fort.flight.quaternion);
       }
@@ -141,12 +143,11 @@ export function createStormBubble(scene, { calm }) {
     draw(camera) {
       if (!fort) return;
       _eye.setFromMatrixPosition(camera.matrixWorld);
-      for (const m of [bubble, wave]) m.material.uniforms.uInside.value = Number(_eye.distanceTo(m.position) < BUBBLE.radius * m.scale.x);
+      for (const m of shells) m.material.uniforms.uInside.value = Number(_eye.distanceTo(m.position) < BUBBLE.radius * m.scale.x);
     },
     dispose() {
-      if (!bubble) return;
-      bubble.geometry.dispose();
-      for (const m of [bubble, wave]) { m.removeFromParent(); m.material.dispose(); }
+      bubble?.geometry.dispose();
+      for (const m of shells) { m.removeFromParent(); m.material.dispose(); }
     },
   };
 }

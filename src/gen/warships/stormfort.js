@@ -57,6 +57,8 @@ const up = (p, n, d) => p.map((v, i) => v + n[i] * d);
 export const COIL_HEAD = (COIL.head - COIL.middle) * GREAT[0].s * UNIT, SPIRE_HEAD = Object.freeze(world(up(SPIRE.p, SPIRE.n, COIL.head * SPIRE.s)));
 /** …and the heads of the six coils round its keep. */
 export const CROWN_HEADS = Object.freeze(CROWN.map((c) => Object.freeze(world(up(c.p, c.n, COIL.head * c.s)))));
+/** The way out through each of its three gates, level; and one, half as wide, and up to the top of its roof (world units). */
+export const GATES = Object.freeze(THIRDS.map((t) => Object.freeze([-Math.sin(turnOf(t + 0.5)), 0, -Math.cos(turnOf(t + 0.5))]))), GATE = Object.freeze({ half: 29, high: 27 });
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
 /**
  * What works or can be shot off it, in the order the sim has a part at each (a great coil, a spear gun), then what only

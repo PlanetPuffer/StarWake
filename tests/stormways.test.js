@@ -24,3 +24,10 @@ test('no way is the only one: the quickest is not three times as quick as the sl
   assert.ok(Math.max(...near) < 3 * Math.min(...near), JSON.stringify(paces));
   assert.ok(near.every((v) => v > paces.sniper), JSON.stringify(paces));
 });
+
+test('nor is it the quickest of the ways outside with every gun fully upgraded, whose shots reach that far', (t) => {
+  const strong = (way) => [1, 2, 3].map((seed) => flyStorm(way, { name: 'rail', sector: 12, seed, misses: LATE, limit: LONGEST })), far = strong('sniper'), near = strong('outside');
+  t.diagnostic(`${say(far)} against ${say(near)}`);
+  const mean = (fights) => fights.reduce((n, f) => n + f.time, 0) / fights.length;
+  assert.ok(mean(far) > mean(near), `${say(far)} against ${say(near)}`);
+});

@@ -20,6 +20,7 @@ const BOLTS = 6;       // struck and still seen at once
 const WIRE = 20;
 const WAVES = 10;
 const POOL = 15;       // the gas gathers this wide where it ends
+const KEEP_HEADS = [...CROWN_HEADS, SPIRE_HEAD];
 const BLAST = 60;      // puffs of gas in a pulse
 const BALL_LOOK = 7;   // half as wide as a ball of lightning is drawn
 const EASE = 0.14;     // with flashes reduced a bolt takes this long to come up
@@ -318,7 +319,7 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
     const { position: middle, quaternion } = boss.flight;
     if (t < 0) {
       const up = 1 + t / PULSE.tell;
-      for (const h of [...CROWN_HEADS, SPIRE_HEAD]) glow(_p.fromArray(h).applyQuaternion(quaternion).add(middle), 12 + 34 * up, 1.1 * up * up);
+      for (const h of KEEP_HEADS) glow(_p.fromArray(h).applyQuaternion(quaternion).add(middle), 12 + 34 * up, 1.1 * up * up);
       return;
     }
     const out = t * PULSE.speed, left = Math.max(0, 1 - out / BUBBLE.radius);
@@ -358,8 +359,8 @@ export function createStormLight(scene, { calm = () => lessMotion?.matches === t
       }
       mesh.material.uniforms.uTime.value = time;
     },
-    /** `ship`'s hull was struck at `at`: that may have come through its bubble, from where you are. */
-    struck: (sim, ship, at) => bubble.struck(ship, sim.player.flight.position, at, sim.time),
+    /** You struck the boss's hull at `at`: that may have come through its bubble. */
+    struck: (sim, at) => bubble.struck(sim.boss, sim.player.flight.position, at, sim.time),
     draw(camera, heightPx) {
       bubble.draw(camera);
       if (!mesh?.visible) return;

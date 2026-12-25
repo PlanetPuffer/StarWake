@@ -4,9 +4,9 @@
 // which hands it in (its HELM): that file imports this one. The world calls `stepStorm` for what is in the air already,
 // which a stun does not stop; the balls are its missiles (ordnance.js).
 import { Vector3 } from 'three';
-import { COIL_HEAD, CROWN_HEADS, SPIRE_HEAD } from '../gen/warships/stormfort.js';
+import { COIL_HEAD, CROWN_HEADS, GATE, GATES, SPIRE_HEAD } from '../gen/warships/stormfort.js';
 import { phaseOf, stageOf } from './boss.js';
-import { beatAfter, markFor, mateOf, pointsAt, spend } from './bossquarry.js';
+import { beatAfter, fairGame, markFor, mateOf, pointsAt, spend } from './bossquarry.js';
 import { segmentSphereHit } from './collision.js';
 import { barrel, gunPoint, reaches, turnPivot } from './pivots.js';
 import { LIVE, WALL, layWall, letGo, stepWall, wallOver } from './stormwall.js';
@@ -41,15 +41,17 @@ export const BALL = Object.freeze({ count: 2, speed: 78, turn: 0.9, life: 9, dam
 export const SURGE = Object.freeze({ spin: 3, rim: 222, speed: 170, life: 3.2, deep: 14, thick: 14, spreads: 20, damage: 26, shove: 60 });
 /**
  * Its bubble, `radius` across its half: what is fired from outside it does `takes` of its harm to the fort's hull, and evenly
- * more with every great coil lost; with the last it bursts. From inside all of it lands.
+ * more with every great coil lost; with the last it bursts. From inside all of it lands. The farther off, the more it turns
+ * aside: past `near` from its middle that share falls, to `far` of it at `most`.
  */
-export const BUBBLE = Object.freeze({ radius: 262, takes: 0.45 });
+export const BUBBLE = Object.freeze({ radius: 262, takes: 0.45, near: 480, most: 640, far: 0.5 });
 /** The lane between its keep and its ring, where its arcs are for whoever flies: this far out at most, and this far up or down. */
-const LANE = Object.freeze({ out: 200, up: 60, wall: 158 }); // …and where the ring's inner wall is
+const LANE = Object.freeze({ out: 200, up: 60, wall: 158, lip: 45 }); // …where the ring's inner wall is, and how far over or under its middle an arc may meet it
 /** An arc: a bolt from a coil round the keep, across the lane through where they will be, to the ring's wall. One every `every`, by phase. */
 export const ARC = Object.freeze({ every: [2.4, 2.1, 1.8], grow: 0.5, hold: [0.55, 0.5, 0.45], damage: 11, width: 8, jet: 8, fades: 0.45 });
 /** The pulse: with anyone in its bubble for `every`, its furnace swells for `tell` and throws a wave out to the bubble at `speed`: `damage`, and out by `shove`. */
 export const PULSE = Object.freeze({ every: 9, tell: 1.6, speed: 700, damage: 12, shove: 150 });
+export const PULSE_LASTS = BUBBLE.radius / PULSE.speed;
 const DRIFTS = 2; // seconds a wingman is told of balls sent after them
 const ON = 0.05;  // a spear gun is on them this near its aim (radians)
 
@@ -80,21 +82,37 @@ export const headOf = (ship, part, out) => (part ? out.copy(part.mount.up).multi
 
 /** Whether `p` is in its bubble, or where that was. */
 export const inBubble = (ship, p) => p.distanceTo(ship.flight.position) < BUBBLE.radius;
-/** Whether `p` is in the lane round its keep. */
+/** Whether `p` is in the lane round its keep, or a gate into it. */
 export const inLane = (ship, p) => Math.abs(p.y - ship.flight.position.y) < LANE.up && Math.hypot(p.x - ship.flight.position.x, p.z - ship.flight.position.z) < LANE.out;
 /** The share of a hit on its hull that lands, fired from `from` (none: nobody knows where). */
 export function bubbleTakes(ship, from) {
-  const coils = ship.parts.filter((p) => p.role === 'stormcoil'), lost = coils.filter((p) => !p.alive).length / coils.length;
-  return from && inBubble(ship, from) ? 1 : BUBBLE.takes + (1 - BUBBLE.takes) * lost;
+  if (from && inBubble(ship, from)) return 1;
+  let coils = 0, lost = 0;
+  for (const p of ship.parts) if (p.role === 'stormcoil') {
+    coils++;
+    if (!p.alive) lost++;
+  }
+  const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, takes = BUBBLE.takes * (1 + (BUBBLE.far - 1) * off);
+  return takes + ((1 - takes) * lost) / coils;
+}
+/** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */
+function inGate(ship, at) {
+  return Math.abs(at.y) < GATE.high && GATES.some((way) => {
+    const along = at.dot(_way.fromArray(way).applyQuaternion(ship.flight.quaternion));
+    return along > LANE.wall - 25 && at.distanceToSquared(_way.multiplyScalar(along).setY(at.y)) < GATE.half ** 2;
+  });
 }
 
 /** Where bolt `b` leaves the fort (into `out`). */
 const rootOf = (ship, b, out) => (b.of === ARC ? out.fromArray(CROWN_HEADS[b.head]).applyQuaternion(ship.flight.quaternion).add(ship.flight.position) : headOf(ship, b.part, out));
-/** Arc `b`'s end, from where its mark will be on to the ring's wall behind it. */
+/** Arc `b`'s end, through where its mark will be, at the ring's wall: never far over or under it, though they climb or dive out. */
 function acrossLane(ship, b) {
   const from = rootOf(ship, b, _at), way = _way.copy(b.mark).sub(from), x = from.x - ship.flight.position.x, z = from.z - ship.flight.position.z;
   const a = way.x ** 2 + way.z ** 2, half = x * way.x + z * way.z, c = x * x + z * z - LANE.wall ** 2; // where a line crosses a circle
-  if (a > 1) b.mark.copy(from).addScaledVector(way, Math.max(1, (-half + Math.sqrt(Math.max(0, half * half - a * c))) / a));
+  if (a < 1) return;
+  const { y } = ship.flight.position;
+  b.mark.copy(from).addScaledVector(way, (-half + Math.sqrt(Math.max(0, half * half - a * c))) / a);
+  b.mark.y = Math.max(y - LANE.lip, Math.min(y + LANE.lip, b.mark.y));
 }
 
 /** Of its great coils that stand, the one nearest `at` but for `not`, or null. */
@@ -188,7 +206,7 @@ function keepInside(ship, sim, dt, seen) {
   const { ai } = ship;
   ai.arcT = Math.max(0, ai.arcT - dt);
   if (ai.pulse) return;
-  const brewing = [sim.player, ...sim.wing].some((o) => o.alive && inBubble(ship, o.flight.position));
+  const brewing = (seen && inBubble(ship, sim.player.flight.position)) || sim.wing.some((w) => fairGame(w, sim) && inBubble(ship, w.flight.position));
   ai.brews = brewing ? ai.brews + dt : Math.max(0, ai.brews - dt);
   if (ai.brews >= PULSE.every) {
     Object.assign(ai, { brews: 0, pulse: { t: -PULSE.tell, met: new Set(), serial: ++ai.serial } });
@@ -208,7 +226,7 @@ function keepInside(ship, sim, dt, seen) {
   rootOf(ship, b, b.from);
   acrossLane(ship, b);
   ai.bolts.push(b);
-  pointsAt(sim, ship, 'arc', who, sim.time + t);
+  pointsAt(sim, ship, 'crossed', who, sim.time + t);
   ai.did.push({ what: 'arcs', who, pos: b.from.clone() });
   ai.arcT = beatAfter(ship, 'arc', ARC.every[ai.phase - 1], sim.time);
   spend(ship, 'arc');
@@ -343,18 +361,21 @@ function stepBolt(ship, b, dt, { damage, each, emit, radius, stopped }) {
   });
 }
 
-/** Its pulse `s` a step on: swelling, then a wave out to its bubble that hits and throws out whoever it comes to: up or down out of the lane, else straight off. */
+/** Its pulse `s` a step on: swelling, then a wave out to its bubble that hits and throws out whoever it comes to: up or down out of the lane, else straight off, but in a gate, where the ring holds them, nowhere. */
 function stepPulse(ship, s, dt, { damage, each, emit, radius, shove }) {
   const was = s.t, middle = ship.flight.position;
   s.t += dt;
   if (s.t < 0) return;
   if (was < 0) emit('pulse', middle.clone());
+  const front = (t) => Math.max(0, t) * PULSE.speed;
   each((o) => {
-    const at = o.flight.position, off = at.clone().sub(middle), far = off.length();
-    if (s.met.has(o.id) || far > BUBBLE.radius || far > s.t * PULSE.speed + radius(o)) return;
+    const at = o.flight.position, far = at.distanceTo(middle), r = radius(o);
+    if (s.met.has(o.id) || far > BUBBLE.radius || far > front(s.t) + r || far < front(was) - r) return;
     s.met.add(o.id);
+    const off = at.clone().sub(middle);
     if (inLane(ship, at)) off.set(0.2 * off.x / far, off.y < 0 ? -1 : 1, 0.2 * off.z / far);
-    shove(o, off.normalize().clone().multiplyScalar(PULSE.shove)); // before the hurt
+    off.normalize();
+    if (!inGate(ship, _at.copy(at).sub(middle))) shove(o, off.clone().multiplyScalar(PULSE.shove)); // before the hurt
     damage(o, PULSE.damage, at.clone(), off.negate(), ship);
   });
 }
@@ -404,7 +425,7 @@ export function stepStorm(ship, dt, io) {
   if (ai.surge?.t > SURGE.life) ai.surge = null;
   if (!ship.alive) return;
   if (ai.pulse) stepPulse(ship, ai.pulse, dt, io);
-  if (ai.pulse?.t > BUBBLE.radius / PULSE.speed + 0.3) ai.pulse = null;
+  if (ai.pulse?.t > PULSE_LASTS) ai.pulse = null;
   if (!ship.alive) return;
   for (const d of ai.did) {
     if (d.what === 'balls') for (let n = 0; n < BALL.count; n++) {

@@ -160,7 +160,7 @@ test('it ripples where your fire comes through it, never faster than it can be s
   const { sim, boss, view, root, step } = scene({ off: 500 });
   step();
   const { u } = shells(root), running = () => u.uRipple.value.filter((r) => r.w >= 0);
-  for (let i = 0; i < 30; i++) { view.struck(sim, boss, boss.flight.position.clone()); step(); }
+  for (let i = 0; i < 30; i++) { view.struck(sim, boss.flight.position.clone()); step(); }
   assert.ok(running().length >= 3 && running().length <= 5, `${running().length} in half a second`);
   for (const r of running()) {
     const at = new Vector3(r.x, r.y, r.z).applyQuaternion(boss.flight.quaternion).add(boss.flight.position), me = sim.player.flight.position;
@@ -169,7 +169,7 @@ test('it ripples where your fire comes through it, never faster than it can be s
   step(60);
   assert.equal(running().length, 0);
   sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, 200, 0));
-  view.struck(sim, boss, boss.flight.position.clone());
+  view.struck(sim, boss.flight.position.clone());
   step();
   assert.equal(running().length, 0);
 });
