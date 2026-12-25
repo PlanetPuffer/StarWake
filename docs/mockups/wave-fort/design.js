@@ -1,26 +1,24 @@
-// First sketches of a new boss, a fort satellite that attacks with waves of sound that go past shields to the hull.
-// Three ideas, each a different machine: the Bell (one great dish of petals), the Choir (a fort and three satellites it
-// sends out to sing round you) and the Stack (a mast of emitter discs). Sheets and checks:
-//   node scripts/studio/draw.mjs docs/mockups/wave-fort/design.js <out dir> --no-films
-// The owner's pictures:  node docs/mockups/wave-fort/pictures.mjs <out dir>
-import { bell } from './bell.js';
-import { choir, satellite } from './choir.js';
-import { stack } from './stack.js';
+// Sketches of a new boss, a tower satellite that attacks with walls and fronts of sound that go past shields to the
+// hull. Two looks: the Spire (a mast with six satellites on folding arms) and the Split Tower (six wedges that are
+// the tower). Sheets and checks:  node scripts/studio/draw.mjs docs/mockups/wave-fort/design.js <out dir> --no-films
+// The owner's pictures:           node docs/mockups/wave-fort/pictures.mjs <out dir>
+import { spire, satellite as spireSatellite } from './spire.js';
+import { split, satellite as splitSatellite } from './split.js';
 import { PAINTS } from './common.js';
 import { sketch } from './shots.js';
 
-const model = (name, draw, unit = 10) => ({ name, draw, paints: PAINTS, palette: {}, unit, travel: {} });
+const UNIT = 7.7, ALL = [0, 1, 2, 3, 4, 5], AWAY = 2, PAIR = [1, 4]; // the heights whose satellites are away in the attacks
+const model = (name, draw) => ({ name, draw, paints: PAINTS, palette: {}, unit: UNIT, travel: {} });
 
 export const MODELS = [
-  model('bell', (k) => bell(k, true)),
-  model('bell shut', (k) => bell(k, false)),
-  model('choir', (k) => choir(k, true)),
-  model('choir out', (k) => choir(k, false)),
-  model('satellite 1', satellite),
-  model('satellite 2', satellite),
-  model('satellite 3', satellite),
-  model('stack', (k) => stack(k, false), 8),
-  model('stack open', (k) => stack(k, true), 8),
+  model('spire', (k) => spire(k)),
+  model('spire bare', (k) => spire(k, ALL)),
+  model('split', (k) => split(k)),
+  model('split bare', (k) => split(k, ALL)),
+  model('split away', (k) => split(k, [AWAY])),
+  model('split two away', (k) => split(k, PAIR)),
+  ...ALL.map((i) => model(`spire satellite ${i + 1}`, (k) => spireSatellite(k))),
+  ...ALL.map((i) => model(`split satellite ${i + 1}`, (k) => splitSatellite(k, i))),
 ];
 
 if (typeof window !== 'undefined') window.waveFort = sketch;

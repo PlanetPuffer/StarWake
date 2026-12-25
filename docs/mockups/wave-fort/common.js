@@ -1,10 +1,10 @@
-// What the three wave forts share, drawn into the ship kit: lofted many-sided solids, lattice trusses, solar wings,
-// tanks, antennas, docking collars and gun blocks. Kit units; forward is -z, up +y.
+// What the two wave towers share, drawn into the ship kit: angular solids, lattice trusses, solar wings, tanks,
+// antennas and gun blocks. Kit units; forward is -z, up +y.
 import * as THREE from 'three';
-import { loft, plating, panel, quads, stood, upright, TAU, lerp } from '../../../src/gen/warships/ringwork.js';
+import { loft, plating, panel, lights, quads, stood, upright, TAU, lerp } from '../../../src/gen/warships/ringwork.js';
 import { face, hash } from '../../../src/gen/warships/fittings.js';
 
-export { loft, plating, panel, stood, upright, TAU, lerp, hash };
+export { loft, plating, panel, lights, stood, upright, TAU, lerp, hash, face };
 export const DEG = Math.PI / 180;
 
 /** Worn space greys and one calm accent, a verdigris: nobody's side. */
@@ -35,21 +35,6 @@ export function skinned(k, rows, paint, ends = ['dark', 'dark']) {
   for (const [p, list] of Object.entries(by)) quads(k, list, p, list.map((q) => q.map(([x, y, z]) => [x + z, y + z])));
 }
 
-/** A regular outline of `n` corners, radius `r`, the first at angle `from`. */
-export const poly = (n, r, from = Math.PI / n) => Array.from({ length: n }, (_, i) => { const a = from + (i * TAU) / n; return [Math.cos(a) * r, Math.sin(a) * r]; });
-
-/** An armoured many-sided body through `rows` [z, r, band paint]: each band but the narrow ones covered in plates. `outline(r)` its section. */
-export function armoured(k, rows, { outline = (r) => poly(12, r), salt = 0, across = 1, long = 1.4, plate = 0.09, bare = () => false, ends = ['dark', 'dark'], odd = 0.22 } = {}) {
-  const S = loft(k, rows.map(([z, r]) => [z, outline(r)]), { paint: (j, z) => rows.findLast(([at]) => at <= z)?.[2] ?? 'patch', ends });
-  const n = outline(1).length;
-  for (let i = 0; i < rows.length - 1; i++) {
-    const [z0, z1] = [rows[i][0], rows[i + 1][0]];
-    if (z1 - z0 < 0.55 || bare(i)) continue;
-    for (let j = 0; j < n; j++) plating(k, S, j, [z0 + 0.04, z1 - 0.04], { across, long, salt: salt + i * 3 + j, rise: plate, odd, paint: rows[i][2] === 'dark' ? 'patch' : 'body', other: rows[i][2] === 'dark' ? 'dark' : 'patch', cut: 0.04 });
-  }
-  return S;
-}
-
 /** A square lattice boom from `a` to `b`, `w` wide: four longerons, frames and diagonals. */
 export function truss(k, a, b, w, { r = 0.13, bays = 0 } = {}) {
   const d = unit(sub(b, a)), u = unit(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(d, u), long = Math.hypot(...sub(b, a));
@@ -77,7 +62,7 @@ export function solar(k, o, u, v, W, H, cols, rows, { salt = 0 } = {}) {
 
 /** A pressure tank from `a` to `b`, domed, with two straps. */
 export function tank(k, a, b, r, paint = 'flesh') {
-  const at = (t) => a.map((v, i) => lerp(v, b[i], t)), o = { seg: 12 };
+  const at = (t) => a.map((v, i) => lerp(v, b[i], t)), o = { seg: 6 };
   k.rod(at(0), at(0.08), r * 0.45, { r1: r * 0.85, paint: 'dark', ...o });
   k.rod(at(0.08), at(0.18), r * 0.85, { r1: r, paint, ...o });
   k.rod(at(0.18), at(0.82), r, { paint, ...o });
@@ -95,23 +80,6 @@ export function antenna(k, a, b, { r = 0.11, bars = 3, wide = 0.8, across = [1, 
   k.rod(at(0.98), at(1.03), r * 1.3, { seg: 6, paint: 'accent' });
 }
 
-/** A small round dish on a stalk at `p`, looking along `n`, radius `r`. */
-export function dishlet(k, p, n, r, ahead = [0, 0.02, -1]) {
-  stood(k, p, n, Math.abs(unit(n)[2]) > 0.9 ? [0, 1, 0] : ahead, 1, () => upright(k, () => {
-    k.drum([0, 0], [[-0.1, r * 0.16, r * 0.16, 'dark'], [r * 0.45, r * 0.12, r * 0.12, 'dark'], [r * 0.45, r * 0.3, r * 0.3, 'patch'], [r * 0.72, r, r, 'body'], [r * 0.82, r, r, 'metal'], [r * 0.82, r * 0.93, r * 0.93, 'patch'], [r * 0.62, r * 0.25, r * 0.25, 'dark'], [r * 0.62, 0.01, 0.01, 'dark']], { seg: 14, both: false });
-    k.rod([0, 0, r * 0.6], [0, 0, r * 1.35], r * 0.05, { seg: 4, paint: 'metal' });
-    k.rod([0, 0, r * 1.3], [0, 0, r * 1.45], r * 0.11, { seg: 6, paint: 'accent' });
-  }));
-}
-
-/** A docking collar at `p` facing `n`: stepped rings, a dark mouth, four latches. */
-export function collar(k, p, n, r, ahead = [0, 0, -1]) {
-  stood(k, p, n, Math.abs(unit(n)[2]) > 0.9 ? [0, 1, 0] : ahead, 1, () => upright(k, () => {
-    k.drum([0, 0], [[-0.3, r * 0.9, r * 0.9, 'patch'], [0.25, r * 0.9, r * 0.9, 'dark'], [0.25, r, r, 'metal'], [0.6, r, r, 'body'], [0.75, r * 0.86, r * 0.86, 'accent'], [0.85, r * 0.66, r * 0.66, 'metal'], [0.85, r * 0.5, r * 0.5, 'soot'], [0.3, r * 0.45, r * 0.45, 'soot'], [0.3, 0.01, 0.01, 'soot']], { seg: 16, both: false });
-    for (let i = 0; i < 4; i++) { const a = i * (TAU / 4) + 0.785; k.box([r * 0.24, r * 0.34, 0.5], [Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82, 0.75], { paint: 'dark', rot: [0, 0, a], both: false, cut: 0.04 }); }
-  }));
-}
-
 /** A gun block standing at `p` on a face looking `n`, its barrels toward `ahead`: a plinth, a sloped armoured house, a sensor, two sleeved barrels. */
 export function gunBlock(k, p, n, ahead, s = 1) {
   stood(k, p, n, ahead, s, () => {
@@ -127,4 +95,18 @@ export function gunBlock(k, p, n, ahead, s = 1) {
       k.rod([x, 0.82, -2.35], [x, 0.82, -2.65], 0.13, { seg: 7, paint: 'dark' });
     }
   });
+}
+
+/** A plate on the flat four-cornered face `q` (in order round it): the part of it between u0..u1 and v0..v1, `rise` proud. */
+export function slabOn(k, [a, b, c, d], [u0, u1], [v0, v1], paint, rise = 0.16, sink = 0.05) {
+  const at = (u, v) => [0, 1, 2].map((i) => lerp(lerp(a[i], b[i], u), lerp(d[i], c[i], u), v));
+  const n = unit(cross(sub(c, a), sub(d, b)));
+  const loop = (h) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)].map((p) => add(p, mul(n, h)));
+  skinned(k, [loop(-sink), loop(rise)], () => paint, [paint, paint]);
+}
+
+/** A crystal of eight flat faces about `p`, `r` across and `l` long along z. */
+export function crystal(k, [x, y, z], r, l, paint = 'lamp') {
+  const ring = (dz, q) => [[x + q, y, z + dz], [x, y + q, z + dz], [x - q, y, z + dz], [x, y - q, z + dz]];
+  skinned(k, [ring(-l, 0.03), ring(0, r), ring(l, 0.03)], () => paint, [paint, paint]);
 }

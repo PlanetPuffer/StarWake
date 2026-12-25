@@ -56,74 +56,31 @@ function frame(names, from, fill = 1, aspect = 0, fov = 30) {
 
 // ---------- the wave fronts ----------
 
-const VERT = `attribute vec2 band; attribute float gain; varying vec2 vBand; varying float vGain; varying vec3 vAt;
-void main() { vBand = band; vGain = gain; vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-// band: x across the front (0 its leading edge, 1 its trailing), y along it in radians of its own ripple.
-const FRAG = `uniform sampler2D screen; uniform vec2 size; uniform float strength, bend; uniform vec3 quietA, quietB; uniform float wave, shift;
-varying vec2 vBand; varying float vGain; varying vec3 vAt;
+const VERT = `varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+// A front is one thin pale sheet: vAt.x along it, vAt.y up it. Faint between a bright upper and lower edge, bending what
+// is behind it, and fading out at its two ends.
+const FRAG = `uniform sampler2D screen; uniform vec2 size; uniform float strength; varying vec2 vAt;
 void main() {
-  float x = vBand.x;
-  float lead = exp(-pow((x - 0.08) / 0.05, 2.0)), second = exp(-pow((x - 0.42) / 0.035, 2.0)), third = exp(-pow((x - 0.66) / 0.025, 2.0));
-  float body = smoothstep(0.0, 0.06, x) * (1.0 - smoothstep(0.1, 1.0, x));
-  float edge = lead + second * 0.55 + third * 0.3;
-  float g = vGain, cross = 0.0;
-  if (wave > 0.0) { // two voices: where they add it is bright, where they cancel it is not there at all
-    float dA = distance(vAt.xz, quietA.xz), dB = distance(vAt.xz, quietB.xz);
-    float c = 0.5 - 0.5 * cos(6.28318 * (dA - dB) / wave);
-    float other = fract((quietA.y > 0.5 ? dA : dB) / wave - shift);
-    g *= smoothstep(0.12, 0.75, c);
-    cross = exp(-pow(min(other, 1.0 - other) / 0.09, 2.0)) * g;
-  }
+  float t = vAt.y, ends = smoothstep(0.0, 0.12, vAt.x) * (1.0 - smoothstep(0.88, 1.0, vAt.x));
+  float edge = exp(-pow((t - 0.035) / 0.022, 2.0)) + exp(-pow((t - 0.965) / 0.022, 2.0));
+  float fill = 0.13 + 0.05 * sin(t * 18.85);
   vec2 uv = gl_FragCoord.xy / size;
-  float slope = cos(x * 9.42) * body;
-  vec2 push = vec2(dFdx(x), dFdy(x)); push = length(push) > 0.0 ? normalize(push) : vec2(0.0);
-  vec3 behind = texture2D(screen, uv + push * slope * bend * g / size).rgb;
-  float a = clamp((edge * 0.78 + body * 0.13) * g * strength, 0.0, 0.92);
-  vec3 col = mix(behind, vec3(0.78, 0.88, 0.95), a);
-  col = mix(col, vec3(0.96, 0.99, 1.0), cross * (lead + second + body * 0.25) * 0.85);
-  gl_FragColor = vec4(col, clamp(g * (edge * 2.0 + body * 1.5), 0.0, 1.0));
+  vec3 behind = texture2D(screen, uv + vec2(sin(t * 9.42) * 5.0, cos(vAt.x * 25.0) * 2.0) * ends / size).rgb;
+  float a = clamp((edge * 0.85 + fill) * ends * strength, 0.0, 0.95);
+  gl_FragColor = vec4(mix(behind, vec3(0.8, 0.9, 0.96), a), ends > 0.01 ? 1.0 : 0.0);
 }`;
 
-/** A front as a strip between two rows of points (`lead`, `trail`), `gain(i)` how strong at step i. */
-function strip(lead, trail, gain) {
-  const pos = [], band = [], g = [];
-  for (let i = 0; i < lead.length - 1; i++) {
-    const q = [[lead[i], 0, i], [trail[i], 1, i], [trail[i + 1], 1, i + 1], [lead[i], 0, i], [trail[i + 1], 1, i + 1], [lead[i + 1], 0, i + 1]];
-    for (const [p, x, j] of q) { pos.push(...p); band.push(x, j); g.push(gain(j)); }
+/** A front standing from `y0` to `y1` along the plan's line `line(s)` ([x, z]), s 0 to 1. */
+function front({ line, y0, y1, strength = 1 }) {
+  const N = 96, pos = [], uv = [];
+  for (let i = 0; i < N; i++) {
+    const [a, b] = [i / N, (i + 1) / N], [p, q] = [line(a), line(b)];
+    for (const [s, at, y] of [[a, p, 0], [b, q, 0], [b, q, 1], [a, p, 0], [b, q, 1], [a, p, 1]]) { pos.push(at[0], y ? y1 : y0, at[1]); uv.push(s, y); }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('band', new THREE.Float32BufferAttribute(band, 2));
-  geo.setAttribute('gain', new THREE.Float32BufferAttribute(g, 1));
-  return geo;
-}
-
-const N = 160;
-/** A ring front across z: its middle `c`, outer radius `r`, `wide`, its gap `gap` radians round `open`. */
-function ring({ c, r, wide, gap, open, strength = 1 }) {
-  const rows = [r, r - wide].map((q) => Array.from({ length: N + 1 }, (_, i) => { const a = open + gap / 2 + ((Math.PI * 2 - gap) * i) / N; return [c[0] + Math.cos(a) * q, c[1] + Math.sin(a) * q, c[2]]; }));
-  fronts.push({ geo: strip(rows[0], rows[1], (i) => Math.min(1, Math.min(i, N - i) / 4)), strength, bend: 16 });
-}
-/** A flat front in the level plane: an annulus about `c` of outer radius `r`. */
-function level({ c, r, wide, strength = 1, from = 0, to = Math.PI * 2 }) {
-  const rows = [r, r - wide].map((q) => Array.from({ length: N * 2 + 1 }, (_, i) => { const a = from + ((to - from) * i) / (N * 2); return [c[0] + Math.cos(a) * q, c[1], c[2] + Math.sin(a) * q]; }));
-  fronts.push({ geo: strip(rows[0], rows[1], () => 1), strength, bend: 14 });
-}
-/** The two voices: fronts of `c[0]` and `c[1]`, `wave` apart out to `far`, standing `tall` about height `y`, and lying in it. */
-function voices({ c, wave, shifts, from, far, tall, y }) {
-  c.forEach((centre, s) => {
-    for (let n = 0; n < 40; n++) {
-      const r = (n + shifts[s]) * wave;
-      if (r < from || r > far) continue;
-      const other = c[1 - s], quietA = new THREE.Vector3(c[0][0], s === 1 ? 1 : 0, c[0][2]), quietB = new THREE.Vector3(c[1][0], 0, c[1][2]);
-      const fade = (i) => 1 - 0.55 * (r / far) ** 2;
-      const row = (q, h) => Array.from({ length: N * 3 + 1 }, (_, i) => { const a = (i / (N * 3)) * Math.PI * 2; return [centre[0] + Math.cos(a) * q, h, centre[2] + Math.sin(a) * q]; });
-      const u = { quietA, quietB, wave, shift: shifts[1 - s] };
-      fronts.push({ geo: strip(row(r, y), row(r - wave * 0.34, y), fade), strength: 0.75, bend: 9, u }); // lying
-      fronts.push({ geo: strip(row(r, y), row(r, y - tall), fade), strength: 0.55, bend: 7, u });       // and hanging
-      fronts.push({ geo: strip(row(r, y), row(r, y + tall), fade), strength: 0.55, bend: 7, u });
-    }
-  });
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  fronts.push({ geo, strength });
 }
 
 let target = null, screen = null;
@@ -155,9 +112,9 @@ function waves() {
   const group = new THREE.Scene();
   group.quaternion.copy(turn);
   group.updateMatrixWorld(true);
-  for (const { geo, strength, bend, u } of fronts.splice(0)) {
+  for (const { geo, strength } of fronts.splice(0)) {
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { screen: { value: screen }, size: { value: new THREE.Vector2(w, h) }, strength: { value: strength }, bend: { value: bend }, quietA: { value: u?.quietA ?? new THREE.Vector3() }, quietB: { value: u?.quietB ?? new THREE.Vector3() }, wave: { value: u?.wave ?? 0 }, shift: { value: u?.shift ?? 0 } } }));
+      uniforms: { screen: { value: screen }, size: { value: new THREE.Vector2(w, h) }, strength: { value: strength } } }));
     mesh.frustumCulled = false;
     group.add(mesh);
   }
@@ -211,4 +168,4 @@ async function compose(title, words, rows) {
   return c.toDataURL('image/jpeg', 0.9);
 }
 
-export const sketch = { stage, camera, frame, ring, level, voices, waves, take, compose };
+export const sketch = { stage, camera, frame, front, waves, take, compose };
