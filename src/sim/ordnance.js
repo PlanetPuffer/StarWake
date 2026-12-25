@@ -7,6 +7,9 @@ import { leadTarget, markable, targetable } from './ai.js';
 import { pursue } from './minehunt.js';
 import { turnToward } from './steer.js';
 
+const VIA_TURN = 3;      // a missile making for its `via` turns this fast (radians a second)…
+const VIA_NEAR = 30;     // …is there within this…
+const VIA_MOST = 2.5;    // …and gives it up after this long
 export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of its speed each second
 
 const _want = new Vector3();
@@ -29,6 +32,7 @@ export function createOrdnance(max = 160) {
   const slots = Array.from({ length: max }, (_, index) => ({
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
+    via: new Vector3(), climb: 0, // a missile's: the point it makes for before its mark, and seconds left to reach it
     ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
     torpedo: false, // an Arsenal's: shot down beside it, it hurts it
     ball: false, // a Storm Fort's ball of lightning: a missile in all but its look (render/stormlight.js)
@@ -59,6 +63,12 @@ export function createOrdnance(max = 160) {
     if (!t) return;
     if (!followable(t) || t.id !== s.targetId) {
       s.target = null; // lost for good: a recycled, dead or hidden ship is never chased
+      return;
+    }
+    if (s.climb > 0) {
+      s.climb -= dt;
+      turnToward(s.vel, s.pos, s.via, VIA_TURN * dt, s.speed);
+      if (s.pos.distanceTo(s.via) < VIA_NEAR) s.climb = 0;
       return;
     }
     if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
@@ -103,6 +113,8 @@ export function createOrdnance(max = 160) {
       s.pos.copy(spec.pos);
       s.prev.copy(spec.pos);
       s.vel.copy(spec.vel);
+      s.climb = spec.via ? VIA_MOST : 0;
+      if (spec.via) s.via.copy(spec.via);
       s.ribbon = spec.ribbon ?? false;
       s.torpedo = spec.torpedo ?? false;
       s.ball = spec.ball ?? false;

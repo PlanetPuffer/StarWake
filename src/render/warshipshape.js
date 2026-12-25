@@ -6,6 +6,7 @@ import { createKit } from '../gen/shipkit/kit.js';
 import { restState } from '../gen/shipkit/motion.js';
 import { HOW, WHEN, createRig } from '../gen/warships/fittings.js';
 import { flamesOf } from './kitflames.js';
+import { wearSteps } from './worn.js';
 
 export const DIALS = 32; // the most fittings a warship has: the biggest Dreadnought's guns, slabs, racks, cheeks and core are 30
 export const SITES = 40; // the most places it can burn: those, and its hull's own scars
@@ -207,7 +208,7 @@ function* piecesOf(design, { attributes }) {
 /**
  * The shape of warship `design` (gen/warships), made a slice at a time for kitbuild.js to keep: its `geometry`, its `flames`,
  * what moves (`parts`), what its pieces do (`acts`), what it breaks into (`broken`), and what has been thrown off one
- * (`thrown`, by fitting).
+ * (`thrown`, by fitting); a worn one's `soot` (worn.js), else null.
  */
 export function* shapeSteps(design) {
   const k = createKit(), rig = createRig(k, design.fittings.map((f) => f.name));
@@ -225,10 +226,12 @@ export function* shapeSteps(design) {
   if (design.look.plates) for (let i = 0; i < uv.array.length; i++) uv.array[i] *= design.look.plates;
   yield* nearSteps(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit, plain, design.look.grain);
   yield;
+  const soot = design.look.worn ? yield* wearSteps(geometry, { sources: design.soot, engines: k.engines, unit: design.unit }) : null;
+  yield;
   geometry.boundingSphere = boundsOf(geometry, k.parts);
   yield;
   const broken = design.cuts || design.pieceOf ? yield* piecesOf(design, geometry) : [];
-  return { users: 0, geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
+  return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
 }
 /** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */
 export function thrownOf({ geometry, thrown }, name, i) {

@@ -15,7 +15,7 @@
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
-import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
+import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf, STEER_GAIN, throttleFor, uprightTo } from './flight.js';
 import { inStorm } from './hazards.js';
 import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
@@ -174,11 +174,11 @@ export const ROLE_STATS = {
   // The Arsenal: a missile ship, its launch doors down both sides (see launchdoors.js): its frames of them guard it, each
   // hit only while it is open; two torpedo hatches, two boxes of rockets, and turrets.
   arsenal: {
-    class: 'armoured', big: true, hull: 1600, shield: 150, fireInterval: Infinity, knee: 0.014,
+    class: 'armoured', big: true, hull: 1680, shield: 150, fireInterval: Infinity, knee: 0.014,
     holds: true, // its engines hold it against the bodies' pull, as the Dreadnought's do
     arrives: Object.freeze({ near: 600, far: 850, room: 160 }),
-    course: Object.freeze({ reach: 480, round: (75 * Math.PI) / 180, moved: 470, run: 34, turn: 18, slow: 12, wide: 40 }), // see course.js
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.25, alignRate: 0.34 },
+    course: Object.freeze({ about: true, reach: 320, round: (85 * Math.PI) / 180, moved: 500, run: 35, turn: 18, slow: 12, wide: 40, heel: 0.09 }), // see course.js: it comes about between legs, heeling `heel` radians into a turn
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.17, rollRate: 0.25, alignRate: 1.2 }, // it goes where it points: a turn never slides it sideways
   },
   frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -648,7 +648,6 @@ const COIL_SPEED = 12;         // …then springs, boosting while its nose stays
 const LUNGE_CONE = (20 * Math.PI) / 180;
 const MIMIC_CIRCLE = 80;       // circling this far from its prey between lunges
 
-const STEER_GAIN = 2.5;
 const BANK = 0.7;
 const DART_FIRE_CONE = (8 * Math.PI) / 180;
 const DART_FIRE_RANGE = 250;
@@ -1145,12 +1144,6 @@ function breakWaypoint(t, side, out) {
   _right.crossVectors(_fwd, _a.set(0, 1, 0));
   if (_right.lengthSq() < 1e-6) _right.set(1, 0, 0);
   return out.copy(t.position).addScaledVector(_fwd, BREAK_POINT).addScaledVector(_right.normalize(), BREAK_SIDE * side);
-}
-
-/** A throttle input (a rate, like the player's W/S) that brings the ship to `speed`. */
-export function throttleFor(f, params, speed) {
-  const want = (speed - params.minSpeed) / (params.maxSpeed - params.minSpeed);
-  return clamp1((want - f.throttle) * 5);
 }
 
 /**
@@ -1678,11 +1671,22 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
 
+/**
+ * The helm of a great ship that comes about (see flight.js uprightTo), toward `dir`: what is in its way it goes round,
+ * or over on the same shallow climb.
+ */
+function uprightHelm(ship, sim, dir, params, heel) {
+  const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid), 0.5);
+  if (way.lengthSq() < 1e-12) way.copy(dir);
+  return uprightTo(ship.flight.quaternion, way.normalize(), params, heel);
+}
+
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
 function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
   stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
-  return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
+  const helm = spec.about ? uprightHelm(ship, sim, c.dir, flight, spec.heel) : steer(ship, sim, c.dir, 0.5);
+  return { ...helm, throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }
 
 /** Whether a carrier makes its last stand: both its hangar bays are down. */
