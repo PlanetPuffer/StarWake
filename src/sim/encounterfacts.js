@@ -458,6 +458,7 @@ function foundOf(id, section) {
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     // Half the ordinary sectors have a boss, shared out by their weights (run.js BOSS_ODDS, BOSS_DRAW).
+    if (!BOSS_DRAW[id]) return { from, places: ['No route card names it yet'] };
     return { from, places: [`The boss of ${BOSS_DRAW[id] > 1 ? 'some' : 'a few'} of the sectors from ${from}; the route card says which`] };
   }
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };

@@ -16,8 +16,11 @@ export const SWARM = Object.freeze({
   speed: 125, bareSpeed: 48,               // a command drone's, and once it stands bare
   share: 0.7,                              // of the boss bar, the command drones' part; the drones are the rest
   carry: 0.8, reach: 24, most: 9, cell: 0.5, // what a kill has left goes on to the next drone within `reach`, this share, at most so many; its cell goes up on that one, for `cell` of a drone's hull
+  glance: 0.3,                             // a slug that has yet to glance on tears with this share of the carry: the glancing is its spread
   blastCarry: 0.9, blastMost: 22,          // a blast breaks the nearest of those in it, at most so many, and throws the rest
   jolt: 22, thrown: 1.1,                   // a hit throws the drones this near it off their places, for so long
+  lance: 7,                                // the Lance's reach beyond a drone's own: two ranks of them
+  stun: 3,                                 // an EMP leaves every drone in it loose so long
   form: [2.2, 2.6, 3.1],                   // seconds to change shape with three, two and one command drones left
   ragged: [1.2, 4, 7],                     // how far off its place a drone strays, the same
   lit: 1,                                  // a command drone stays lit so long after a change
@@ -74,6 +77,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   const hp = new Float32Array(N), wait = new Float32Array(N), thrown = new Float32Array(N); // hull; seconds till it leaves for its place; seconds it is thrown off it
   const jx = new Float32Array(N), jy = new Float32Array(N), jz = new Float32Array(N); // its own stray
   const tell = new Float32Array(N), fuse = new Float32Array(N); // its gun's light, 0 to 1; adrift, its seconds till it breaks up
+  const told = new Float32Array(N); // how long its gun has been lit without a break: it fires only after the whole tell
   const state = new Uint8Array(N), wing = new Uint8Array(N), rank = new Uint16Array(N); // 0 dead, 1 flying, 2 adrift; whose; its place in the shape
   const lists = [0, 1, 2].map(() => new Uint16Array(N)), counts = [0, 0, 0]; // each wing's drones in the shape
   // Where each drone died, for the view: x, y, z, vx, vy, vz, in a ring of N, `fallen` all there have been.
@@ -125,6 +129,9 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     for (const c of s.commands) if (c.ship.alive) kOf[c.w] = living++;
   };
 
+  /** Where you are to it: where you were last seen, while it cannot see you. */
+  const youAt = () => (player.unseen ? sim.lastSeen : player.flight.position);
+
   /** Every drone flying takes its place in the shape to come, its neighbours still beside it; the farther back, the later it leaves. */
   function deal(slow) {
     counts[0] = counts[1] = counts[2] = 0;
@@ -133,6 +140,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       const i = lists[w][j];
       rank[i] = j;
       wait[i] = (j / counts[w]) * 0.75 * slow + rng.range(0, 0.12);
+      told[i] = 0;
     }
   }
 
@@ -222,7 +230,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
         const g = s.guarded;
         if (j < 0) {
           if (w === g.w) return out.copy(at);
-          _a.copy(g.pos).sub(player.flight.position).normalize();
+          _a.copy(g.pos).sub(youAt()).normalize();
           frameOf(_a, _b, _c);
           return out.copy(at).addScaledVector(_a, 52).addScaledVector(_b, k % 2 ? 26 : -26);
         }
@@ -257,7 +265,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     shoot(i, _dir.copy(to).sub(_p).normalize(), bolt);
   }
 
-  /** One drone still in its place, at random, lights its gun to fire `bolt` in its `tell`. */
+  /** Drone `i`, if it stands in its place, lights its gun to fire `bolt` after `seconds`. */
   function warn(i, bolt, seconds) {
     if (due >= DUE || !fit(i)) return;
     dueI[due] = i;
@@ -298,14 +306,20 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     const fire = !lighting && phase === 1;
     if (fire) phase = 0;
     if (!lighting && !fire) return false;
+    const who = s.mark ?? player, blind = !who.alive || who.unseen; // it holds its fire at what it cannot see
     const glow = 0.25 + 0.75 * ((cycle - (W.every - W.tell)) / W.tell);
     for (let i = 0; i < N; i++) {
-      if (!fit(i)) continue;
+      if (!fit(i) || blind) { told[i] = 0; continue; }
       const x = px[i] - at.x, y = py[i] - at.y, z = pz[i] - at.z;
       const u = x * right.x + y * right.y + z * right.z - litX, v = x * up.x + y * up.y + z * up.z - litY;
-      if (u * u + v * v >= W.patch * W.patch) continue;
-      if (lighting) tell[i] = Math.max(tell[i], glow);
-      else shoot(i, way, W.bolt);
+      const inside = u * u + v * v < W.patch * W.patch;
+      if (lighting) {
+        told[i] = inside ? told[i] + dt : 0;
+        if (inside) tell[i] = Math.max(tell[i], glow);
+      } else {
+        if (inside && told[i] > W.tell - 2 * dt) shoot(i, way, W.bolt);
+        told[i] = 0;
+      }
     }
     return false;
   }
@@ -320,10 +334,17 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       const list = lists[c.w], m = counts[c.w];
       for (let n = 0; n < m; n++) {
         const i = list[n];
-        if (!fit(i) || rank[i] % each) continue;
+        if (rank[i] % each) continue;
+        if (!fit(i)) { told[i] = 0; continue; }
         const u = n / m, ahead = ((((u - run) % 1) + 1) % 1) * G.sweep;
-        if (ahead < G.tell) tell[i] = Math.max(tell[i], 1 - ahead / G.tell);
-        if (beat > G.tell && (was <= run ? u > was && u <= run : u > was || u <= run)) shootAtMark(i, G.bolt);
+        if (ahead < G.tell) {
+          tell[i] = Math.max(tell[i], 1 - ahead / G.tell);
+          told[i] += dt;
+        }
+        if (was <= run ? u > was && u <= run : u > was || u <= run) {
+          if (told[i] > G.tell - 2 * dt) shootAtMark(i, G.bolt);
+          told[i] = 0;
+        }
       }
     }
     return false;
@@ -331,7 +352,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
 
   function holdDefend(dt) {
     const D = S.defend, g = s.guarded;
-    drift.copy(g.pos).sub(player.flight.position).normalize().multiplyScalar(D.back); // it backs away with what it guards
+    drift.copy(g.pos).sub(youAt()).normalize().multiplyScalar(D.back); // it backs away with what it guards
     beat += dt;
     if (beat > D.every) {
       beat = 0;
@@ -397,7 +418,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     for (let k = 0; k < n; k++) {
       const i = found[k];
       if (state[i] !== 1) continue;
-      const dx = px[i] - x, dy = py[i] - y, dz = pz[i] - z, d = Math.hypot(dx, dy, dz);
+      const dx = px[i] - x, dy = py[i] - y, dz = pz[i] - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d >= reach) continue;
       const f = (push * (1 - (0.6 * d) / reach)) / Math.max(d, 1);
       vx[i] += dx * f; vy[i] += dy * f; vz[i] += dz * f;
@@ -428,13 +449,21 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     return n;
   }
 
+  /** `amount` on drone `i` alone: an arc's leap and a slug's glance take one drone each, the leaping being theirs already. */
+  function strike(i, amount) {
+    if (hp[i] <= amount) kill(i);
+    else {
+      hp[i] -= amount;
+      thrown[i] = Math.max(thrown[i], S.thrown);
+    }
+  }
+
   let hitAt = 0;
   /** The first drone the way from `a` to `b` meets within `pad` of its line before `upTo` of it, but those bolt `b` has hit; -1 none. `hitAt`: how far along. */
   function first(a, b, pad, upTo, hits = null) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len2 = dx * dx + dy * dy + dz * dz;
-    if (len2 < 1e-9) return -1;
-    const r = S.hit + pad, c = s.bound;
-    const cx = c.x - a.x, cy = c.y - a.y, cz = c.z - a.z, tc = clamp((cx * dx + cy * dy + cz * dz) / len2, 0, 1), far = s.reach + r;
+    const r = S.hit + pad, c = s.bound, per = len2 > 1e-9 ? 1 / len2 : 0; // a mine at rest meets what reaches it
+    const cx = c.x - a.x, cy = c.y - a.y, cz = c.z - a.z, tc = clamp((cx * dx + cy * dy + cz * dz) * per, 0, 1), far = s.reach + r;
     if ((cx - dx * tc) ** 2 + (cy - dy * tc) ** 2 + (cz - dz * tc) ** 2 > far * far) return -1;
     const len = Math.sqrt(len2), steps = Math.max(1, Math.ceil(len / CELL));
     let best = upTo, who = -1;
@@ -442,7 +471,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       const mid = (step + 0.5) / steps;
       const n = gather(a.x + dx * mid, a.y + dy * mid, a.z + dz * mid, len / steps / 2 + r);
       for (let k = 0; k < n; k++) {
-        const i = found[k], ex = px[i] - a.x, ey = py[i] - a.y, ez = pz[i] - a.z, t = clamp((ex * dx + ey * dy + ez * dz) / len2, 0, 1);
+        const i = found[k], ex = px[i] - a.x, ey = py[i] - a.y, ez = pz[i] - a.z, t = clamp((ex * dx + ey * dy + ez * dz) * per, 0, 1);
         if (t <= best && (ex - dx * t) ** 2 + (ey - dy * t) ** 2 + (ez - dz * t) ** 2 <= r * r && !(hits && hits.includes(-2 - i))) { best = t; who = i; }
       }
     }
@@ -461,7 +490,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       if (on < 0) break;
       share *= b.falloff;
       io.emit({ type: 'arc', owner: b.owner, seed: b.serial * 8 + n, from: droneAt(k, new Vector3()), to: droneAt(on, new Vector3()) });
-      tear(on, b.damage * share, S.carry);
+      strike(on, b.damage * share);
       k = on;
     }
     b.leaps = 0;
@@ -481,7 +510,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       b.hits.push(-2 - i);
       io.harm(b.source, b.damage);
       if (b.burst > 0) io.emit({ type: 'burst', kind: 'flak', pos: out.clone(), radius: b.burst, by: b.source });
-      tear(i, b.damage, S.carry);
+      if (b.bounced) strike(i, b.damage);
+      else tear(i, b.damage, b.bounces ? S.glance : S.carry);
       if (b.leaps) leap(b, i);
       if (b.bounces) {
         const on = nextTo(i, b.bounce.reach);
@@ -548,8 +578,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     return true;
   };
 
-  /** A lance from `from` to `to`, `radius` wide: a clean tunnel through every drone along it. */
-  s.beam = (from, to, radius, damage, source) => {
+  /** A lance from `from` to `to`: a clean tunnel through every drone along it, and those beside it thrown. */
+  s.beam = (from, to, damage, source) => {
     if (deaf()) return;
     io.harm(source, damage);
     _b.copy(to).sub(from);
@@ -558,16 +588,34 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     for (let i = 0; i < N; i++) {
       if (!state[i]) continue;
       _a.set(px[i], py[i], pz[i]).sub(from);
-      const t = clamp(_a.dot(_b) / len2, 0, 1);
-      if (_a.addScaledVector(_b, -t).length() >= S.hit + radius) continue;
-      if (hp[i] <= damage) kill(i);
-      else hp[i] -= damage;
+      const t = clamp(_a.dot(_b) / len2, 0, 1), d = _a.addScaledVector(_b, -t).length();
+      if (d < S.hit + S.lance) strike(i, damage);
+      else if (d < S.jolt && state[i] === 1) {
+        vx[i] += (_a.x / d) * 60; vy[i] += (_a.y / d) * 60; vz[i] += (_a.z / d) * 60;
+        thrown[i] = Math.max(thrown[i], S.thrown * (1 - (0.5 * d) / S.jolt));
+      }
     }
   };
 
+  const bite = (puff) => puff.damage;
+  /** Your spore pods' clouds eat every drone in them, its damage a second. */
+  s.spores = (clouds, step, source) => {
+    if (deaf()) return;
+    let hurt = 0;
+    for (let i = 0; i < N; i++) {
+      if (!state[i]) continue;
+      const puff = clouds.touching(droneAt(i, _v), S.hit, bite);
+      if (!puff) continue;
+      hurt = puff.damage * step;
+      if (hp[i] <= hurt) kill(i);
+      else hp[i] -= hurt;
+    }
+    if (hurt) io.harm(source, hurt);
+  };
+
   /** An EMP at `pos`: every drone within `radius` is loose for `seconds`: no shape, no fire. */
-  s.stun = (pos, radius, seconds) => {
-    for (let i = 0; i < N; i++) if (state[i] === 1 && gap2(i, pos.x, pos.y, pos.z) < radius * radius) thrown[i] = Math.max(thrown[i], seconds);
+  s.stun = (pos, radius) => {
+    for (let i = 0; i < N; i++) if (state[i] === 1 && gap2(i, pos.x, pos.y, pos.z) < radius * radius) thrown[i] = Math.max(thrown[i], S.stun);
   };
 
   /** The drone flying nearest `from`, or -1 with none. */
@@ -605,8 +653,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       state[i] = 2;
       s.alive--;
       tell[i] = 0;
-      wait[i] = Math.hypot(px[i] - c.pos.x, py[i] - c.pos.y, pz[i] - c.pos.z) / S.drift.news; // when its lights go
-      fuse[i] = wait[i] + rng.range(lo, hi);
+      const late = Math.sqrt(gap2(i, c.pos.x, c.pos.y, c.pos.z)) / S.drift.news; // the news reaches it
+      fuse[i] = late + rng.range(lo, hi);
       vx[i] += rng.range(-12, 12); vy[i] += rng.range(-12, 12); vz[i] += rng.range(-12, 12);
     }
     due = 0;
@@ -696,7 +744,6 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       ox[i] = px[i]; oy[i] = py[i]; oz[i] = pz[i];
       tell[i] = Math.max(0, tell[i] - dt * 3.5);
       if (state[i] === 2) { // adrift: no engine, no orders
-        wait[i] -= dt;
         fuse[i] -= dt;
         if (fuse[i] <= 0) { kill(i); continue; }
       } else {
@@ -716,25 +763,36 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
           place(kOf[w], rank[i], Math.max(1, counts[w]), w, _slot);
           const wob = s.time * 0.9 + i, stray = ragged * (0.7 + 0.3 * Math.sin(wob));
           let ax = (_slot.x + jx[i] * stray - px[i]) * S.pull + drift.x, ay = (_slot.y + jy[i] * stray - py[i]) * S.pull + drift.y, az = (_slot.z + jz[i] * ragged - pz[i]) * S.pull + drift.z;
-          const v = Math.hypot(ax, ay, az);
+          const v = Math.sqrt(ax * ax + ay * ay + az * az);
           if (v > S.top) { ax *= S.top / v; ay *= S.top / v; az *= S.top / v; }
           ax -= vx[i]; ay -= vy[i]; az -= vz[i];
-          const q = Math.hypot(ax, ay, az), g = S.accel * dt, u = q > g ? g / q : 1;
+          const q = Math.sqrt(ax * ax + ay * ay + az * az), g = S.accel * dt, u = q > g ? g / q : 1;
           vx[i] += ax * u; vy[i] += ay * u; vz[i] += az * u;
         }
       }
       px[i] += vx[i] * dt; py[i] += vy[i] * dt; pz[i] += vz[i] * dt;
       sx += px[i]; sy += py[i]; sz += pz[i]; n++;
     }
-    // rocks part them: a drone never dies on one
+    part(dt);
+    if (n) {
+      s.bound.set(sx / n, sy / n, sz / n);
+      let far = 0;
+      for (let i = 0; i < N; i++) if (state[i]) far = Math.max(far, gap2(i, s.bound.x, s.bound.y, s.bound.z));
+      s.reach = Math.sqrt(far);
+    } else {
+      s.reach = 0;
+      s.spent = s.done;
+    }
+  }
+
+  /** Rocks and planets part them: a drone never dies on one, nor flies inside it. */
+  function part(dt) {
     rocksIn -= dt;
     if (rocksIn <= 0) {
       rocksIn = 0.25;
       rocks.length = 0;
-      for (const r of io.rocks) {
-        const d = s.reach + r.radius + 60;
-        if (r.alive && r.pos.distanceToSquared(s.bound) < d * d) rocks.push(r);
-      }
+      for (const r of io.rocks) if (r.alive) near(r);
+      for (const b of sim.bodies) near(b);
     }
     for (const r of rocks) {
       const R = r.radius + 4;
@@ -745,16 +803,23 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
         const f = R / Math.sqrt(d2);
         px[i] = r.pos.x + dx * f; py[i] = r.pos.y + dy * f; pz[i] = r.pos.z + dz * f;
       }
+      for (const c of s.commands) if (c.ship.alive) pushOut(c, r.pos, r.radius);
     }
-    if (n) {
-      s.bound.set(sx / n, sy / n, sz / n);
-      let far = 0;
-      for (let i = 0; i < N; i++) if (state[i]) far = Math.max(far, gap2(i, s.bound.x, s.bound.y, s.bound.z));
-      s.reach = Math.sqrt(far);
-    } else {
-      s.reach = 0;
-      s.spent = s.done;
-    }
+  }
+
+  function near(r) {
+    const d = s.reach + r.radius + 60;
+    if (r.pos.distanceToSquared(s.bound) < d * d) rocks.push(r);
+  }
+
+  /** Command drone `c` out of the ball of `radius` at `pos`. */
+  function pushOut(c, pos, radius) {
+    const { ship } = c, R = radius + ship.radius;
+    _a.copy(c.pos).sub(pos);
+    const d2 = _a.lengthSq();
+    if (d2 >= R * R || d2 < 1e-6) return;
+    c.pos.copy(pos).addScaledVector(_a, R / Math.sqrt(d2));
+    ship.flight.position.copy(c.pos);
   }
 
   /** A missile of your side's loosed with no lock turns for the drones ahead of it. */
@@ -784,7 +849,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   }
 
   /** The drone your swarm pod may paint next: the one nearest your nose's line within `cone` degrees and not yet `painted`. */
-  const marks = [], made = [];
+  const marks = [], made = [], offered = [null];
   const droneTarget = (i) => {
     if (marks[i]) return marks[i];
     const mark = {
@@ -801,11 +866,13 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     let who = -1, best = least;
     for (let i = 0; i < N; i++) {
       if (state[i] !== 1 || (marks[i] && painted.includes(marks[i]))) continue;
-      const dx = px[i] - from.x, dy = py[i] - from.y, dz = pz[i] - from.z, d = Math.hypot(dx, dy, dz);
+      const dx = px[i] - from.x, dy = py[i] - from.y, dz = pz[i] - from.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       const c = d > 1e-6 ? (dx * aim.x + dy * aim.y + dz * aim.z) / d : 0;
       if (c > best) { best = c; who = i; }
     }
-    return who < 0 ? NOTHING : [droneTarget(who)];
+    if (who < 0) return NOTHING;
+    offered[0] = droneTarget(who);
+    return offered;
   };
 
   /** Start `shape` now (for a test's or a tool's sake: the fight chooses its own). */

@@ -1352,7 +1352,7 @@ export function createSim({
       host.shardPlaces = Array.from({ length: shatter ? shatter.count : 0 }, () => ({ paid: false })); // see shatterBoss
       host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
       sim.boss = host;
-      if (ROLE_STATS[role].swarm) sim.swarm = createDroneSwarm(sim, host, { sector: sim.sector ?? 1, rng: swarmRng, io: swarmIo });
+      if (ROLE_STATS[role].swarm) sim.swarm = createDroneSwarm(sim, host, { sector: sim.curve || sim.sector || 1, rng: swarmRng, io: swarmIo });
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       callout('boss', voices(), { enemy: host });
@@ -8351,6 +8351,7 @@ export function createSim({
   function stepSpores(dt) {
     sim.spores.step(dt);
     if (sim.spores.activeCount === 0) return;
+    sim.swarm?.spores(sim.spores, dt, player.id);
     const hits = [];
     for (const e of foesOf('player')) {
       if (!e.alive) continue;
@@ -10542,7 +10543,7 @@ export function createSim({
     const stop = owner !== 'enemy' ? domeStop(_from, _to) : null; // your side's stops at a dome; an enemy's passes, as its bolts do
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
     else _to.lerp(_from, 1 - reach);
-    if (owner !== 'enemy') sim.swarm?.beam(_from, _to, st.beamRadius, damage, shooter.id);
+    if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
     const hits = [];
     for (const e of foes) {
       if (!e.alive) continue;
@@ -10771,7 +10772,7 @@ export function createSim({
       if (o.owner === 'enemy' && o.pos.distanceTo(c) <= st.radius) sim.ordnance.kill(o);
     });
     sim.flares.forEachAlive((fl) => { if (fl.owner === 'enemy' && fl.flight.position.distanceTo(c) <= st.radius) flareOut(fl, true); });
-    if (owner !== 'enemy') sim.swarm?.stun(c, st.radius, 3); // every drone in it is loose: no shape, no fire
+    if (owner !== 'enemy') sim.swarm?.stun(c, st.radius); // every drone in it is loose: no shape, no fire
     emit({ type: 'emp', pos: c.clone(), radius: st.radius, owner });
   }
 

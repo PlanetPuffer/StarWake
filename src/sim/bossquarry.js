@@ -169,7 +169,11 @@ export function pointsAt(sim, e, attack, who, until) {
 /** Whether an attack of `e`'s under way at `time` is for wingman `w`: it is lit, and they can see it is for them. */
 export function warned(e, w, time) {
   if (e.ai?.ring > 0 && w.flight.position.distanceTo(e.flight.position) <= e.ai.ring) return true; // a ring swelling or out, all round (the Ovarch's)
-  const marks = e.ai?.marks;
+  // A boss of several bodies is not itself among the ships: its attacks show on each body.
+  return marked(e.ai?.marks, w, time) || (!!e.mount?.free && marked(e.mount.host.ai?.marks, w, time));
+}
+
+function marked(marks, w, time) {
   if (marks) for (const k in marks) if ((marks[k].held && marks[k].on === w) || (marks[k].flies === w && time < marks[k].until)) return true;
   return false;
 }

@@ -10,7 +10,7 @@ import * as ai from '../../src/sim/ai.js';
 import * as run from '../../src/sim/run.js';
 import * as loadout from '../../src/sim/loadout.js';
 import * as progress from '../../src/sim/progress.js';
-import * as guns from '../../src/sim/weapons.js';
+import * as guns from '../../src/sim/guns.js';
 import * as flight from '../../src/sim/flight.js';
 import * as tuning from '../../src/sim/tuning.js';
 import * as stages from '../../src/sim/stages.js';

@@ -90,6 +90,8 @@ export function createDroneSwarmView(sim, group, effects) {
     remove();
     body = new THREE.InstancedMesh(geos.body, mats.body, N);
     lamp = new THREE.InstancedMesh(geos.lamp, mats.lamp, N);
+    body.name = 'swarm drones';
+    lamp.name = 'swarm guns';
     for (const x of [body, lamp]) {
       x.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       x.frustumCulled = false;
