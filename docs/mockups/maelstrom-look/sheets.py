@@ -39,6 +39,12 @@ stack(f'{out}/maelstrom-look/maelstrom.jpg', [
     labelled('From behind and above', picture('m-behind')),
     labelled('One clamp broken: its arm hangs', picture('m-loose')),
 ])
+stack(f'{out}/maelstrom-look/turrets.jpg', [
+    labelled('One gun house, barrels level', picture('t-0')),
+    labelled('Raised', picture('t-45')),
+    labelled('Straight up', picture('t-88')),
+    labelled('Firing at a ship off its flank', picture('t-broadside', (60, 40, 1140, 860))),
+])
 stack(f'{out}/ovarch-look/ovarch.jpg', [
     labelled('Ovarch, from the front', picture('o-front')),
     labelled('From the side', picture('o-side', (0, 90, 1200, 710))),
@@ -52,3 +58,4 @@ stack(f'{out}/maelstrom-look/beside-the-dreadnought.jpg', [
     labelled('Dreadnought, Maelstrom, Ovarch: same scale', picture('sizes', (60, 60, 1140, 1240))),
 ])
 shutil.copy(f'{src}/moving.mp4', f'{out}/maelstrom-look/bosses-moving.mp4')
+shutil.copy(f'{src}/turrets-and-orbs.mp4', f'{out}/maelstrom-look/turrets-and-orbs.mp4')

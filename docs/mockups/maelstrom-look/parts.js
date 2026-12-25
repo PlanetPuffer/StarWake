@@ -92,19 +92,6 @@ export function windows(k, h, j, u, [z0, z1], { gap = 0.42, wide = 0.2, tall = 0
 
 /** An engine: an armoured eight-sided housing round a big bell. */
 export function engine(k, [x, y, z], r) {
-  k.drum([x, y], [[z - r * 2.3, r * 1.12, r * 1.12, 'body'], [z - r * 0.7, r * 1.24, r * 1.24, 'patch'], [z - r * 0.5, r * 1.1, r * 1.1, 'dark']], { ring: 'square', both: false });
-  k.bell([x, y, z + r * 0.35], r, r, { seg: 20, both: false, still: true, long: 1 });
-}
-
-/**
- * The bridge, the ship's one measure of size: a small raked house on a narrow neck, a single row of windows on each
- * face, a mast. `[x, y, z]` its foot.
- */
-export function bridge(k, [x, y, z], { s = 1 } = {}) {
-  const ring = (w, b, t) => [[x - w, y + b], [x + w, y + b], [x + w * 1.08, y + t * 0.62 + b * 0.38], [x + w * 0.7, y + t], [x - w * 0.7, y + t], [x - w * 1.08, y + t * 0.62 + b * 0.38]];
-  loft(k, [[z - 1.0 * s, ring(0.62 * s, -0.3, 0.55 * s)], [z + 1.6 * s, ring(0.7 * s, -0.3, 0.75 * s)]], { paint: () => 'patch' });
-  const B = loft(k, [[z - 0.75 * s, ring(0.8 * s, 0.75 * s, 0.95 * s)], [z - 0.25 * s, ring(1.15 * s, 0.6 * s, 1.55 * s)], [z + 1.1 * s, ring(1.05 * s, 0.6 * s, 1.55 * s)], [z + 1.7 * s, ring(0.7 * s, 0.75 * s, 1.25 * s)]], { paint: () => 'body' });
-  for (const j of [1, 5]) windows(k, B, j, 0.5, [z - 0.2 * s, z + 0.95 * s], { gap: 0.3, wide: 0.15, tall: 0.11, off: 0.02, on: 1 });
-  for (const a of [-0.45, -0.15, 0.15, 0.45]) lamp(k, [0.19, 0.11, 0.05], [x + a * s, y + 1.12 * s, z - 0.57 * s]);
-  for (const [dx, h] of [[-0.45, 2.7], [0.35, 2.3]]) k.rod([x + dx * s, y + 1.4 * s, z + 0.8 * s], [x + dx * 1.3 * s, y + h * s, z + 1.7 * s], 0.06, { r1: 0.02, seg: 5, paint: 'metal' });
+  k.drum([x, y], [[z - r * 2.3, r * 1.12, r * 1.12, 'patch'], [z - r * 0.7, r * 1.24, r * 1.24, 'dark'], [z - r * 0.5, r * 1.1, r * 1.1, 'dark']], { ring: 'square', both: false });
+  k.bell([x, y, z + r * 0.35], r, r, { seg: 20, both: false, still: true, long: 1, petals: 'dark' });
 }

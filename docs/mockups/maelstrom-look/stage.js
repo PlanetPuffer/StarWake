@@ -9,6 +9,8 @@ import { createMoves } from '../../../src/gen/shipkit/motion.js';
 import { flameMesh, flamesOf } from '../../../src/render/kitflames.js';
 import { bake, hullMaterial } from '../warship-bosses/paint.js';
 import * as M from './design.js';
+import { TURRETS, GUN, PITCH, basis, house, barrels } from './guns.js';
+import { arcs as turretArcs, aim, floorAt } from './arcs.js';
 import * as O from '../ovarch-look/design.js';
 
 const UNIT = 10, still = createMoves([]);
@@ -103,6 +105,7 @@ const rod = (from, to, r, mat) => {
 
 // ---------- the Maelstrom ---------------------------------------------------------------------------------------------
 
+let lows = null;
 function maelstrom() {
   const group = new THREE.Group(), material = paintFor(), B = M.BALL.z * UNIT, R = M.BALL.r * UNIT;
   group.add(hullMesh('maelstrom', 'hull', M.hull, material));
@@ -129,6 +132,40 @@ function maelstrom() {
   const arcs = new THREE.Group(), light = new THREE.PointLight(0x8a6cff, 110, 110, 1.2);
   light.position.set(0, 0, B);
   group.add(arcs, light);
+  // The gun houses on their barbettes: each turns, and its barrels raise in it.
+  const floors = (lows ??= turretArcs(M.OPEN, M.LOOSE).map((a) => a.floor)); // worked out once: it is slow
+  const guns = TURRETS.map((t) => {
+    const [R, U, F] = basis(t).map((v) => new THREE.Vector3(...v)), stand = new THREE.Group(), yaw = new THREE.Group(), lift = new THREE.Group();
+    stand.position.set(...t.p).multiplyScalar(UNIT);
+    stand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F));
+    lift.position.set(0, GUN.y * UNIT, GUN.z * UNIT);
+    lift.add(hullMesh('maelstrom', 'barrels', barrels, material));
+    yaw.add(hullMesh('maelstrom', 'house', house, material), lift);
+    stand.add(yaw);
+    group.add(stand);
+    return { yaw, lift };
+  });
+  const orbs = Array.from({ length: 6 }, () => {
+    const o = new THREE.Group();
+    o.add(orb(1, ball, [0, 0, 0]), orb(1.55, halo, [0, 0, 0]), orb(1.3, halo, [0, 0, 0]));
+    group.add(o);
+    return o;
+  });
+  const wake = new THREE.Group();
+  group.add(wake);
+  // An orb's wake, segment `n` of `of`: drawn out to a point and fading.
+  const wisp = (from, to, size, n, of) => {
+    const a = new THREE.Vector3(...from), d = new THREE.Vector3(...to).sub(a), r = (k) => size * 0.42 * (1 - k / of);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.05, r(n + 1)), r(n), d.length(), 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a6cf0, transparent: true, opacity: 0.26 * (1 - n / of), blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    m.frustumCulled = false;
+    return m;
+  };
+  const fire = new THREE.Group(), tracer = new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  group.add(fire);
+  const you = hullMesh('maelstrom', 'you', fighter, material);
+  group.add(you);
   const beams = new THREE.Group();
   group.add(beams);
   let tick = -1;
@@ -163,14 +200,42 @@ function maelstrom() {
     });
   };
   /** `open`: how far each arm is swung out; `dead`: whose clamp is broken; `beams`: the ways they go; `power` theirs (under 0.3: the dotted warning). */
-  const set = ({ open = [0, 0, 0], dead = [false, false, false], beams: ways = [], power = 1, time = 0 }) => {
+  const set = ({ open = [0, 0, 0], dead = [false, false, false], beams: ways = [], power = 1, time = 0, turrets = [], balls, wakes, shots = [], flyer }) => {
+    guns.forEach(({ yaw, lift }, k) => {
+      const { az = 0, el = 0, kick = 0 } = turrets[k] ?? {};
+      yaw.rotation.y = -az;
+      lift.rotation.x = Math.max(floorAt(floors[k], az), Math.min(PITCH[1], el));
+      lift.children[0].position.z = kick * 0.45 * UNIT;
+    });
+    // The black orbs: where `balls` puts them ([x, y, z, radius], the ship's frame, in its own units), else circling.
+    // Each with the way it has just come drawn behind it (`wakes`: its earlier places, newest first).
+    const at = balls ?? (ways.length ? [] : circling(time));
+    const ran = wakes ?? (balls || ways.length ? [] : [1, 2, 3, 4, 5].map((n) => circling(time - n * 0.09)));
+    orbs.forEach((o, i) => { o.visible = !!at[i] && at[i][3] > 0.05; if (!o.visible) return; o.position.set(at[i][0], at[i][1], at[i][2]).multiplyScalar(UNIT); o.scale.setScalar(at[i][3] * UNIT); });
+    wake.clear();
+    at.forEach((ball, i) => {
+      let from = ball;
+      ran.forEach((past, n) => {
+        const to = past[i];
+        if (from && to && Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) > 0.05) wake.add(wisp(from.slice(0, 3).map((v) => v * UNIT), to.slice(0, 3).map((v) => v * UNIT), from[3] * UNIT, n, ran.length));
+        from = to;
+      });
+    });
+    you.visible = !!flyer;
+    if (flyer) { you.position.set(...flyer.at).multiplyScalar(UNIT); you.lookAt(group.localToWorld(new THREE.Vector3(...flyer.to).multiplyScalar(UNIT))); you.rotateY(Math.PI); }
+    fire.clear();
+    for (const [from, to, flash] of shots) {
+      fire.add(rod(from.map((v) => v * UNIT), to.map((v) => v * UNIT), 0.5, tracer));
+      fire.add(orb(1.1, tracer, to.map((v) => v * UNIT)));
+      if (flash) fire.add(orb(3.2, tracer, flash.map((v) => v * UNIT), [1, 1, 1]));
+    }
     arms.forEach((arm, k) => {
       arm.hinge.rotation.x = open[k];
       arm.hinge.rotation.z = dead[k] ? 0.34 : 0; // it hangs askew
       arm.whole.visible = !dead[k];
       arm.dead.visible = dead[k];
     });
-    ball.uniforms.uTime.value = time;
+    ball.uniforms.uTime.value = halo.uniforms.uTime.value = time;
     ball.uniforms.uHot.value = halo.uniforms.uHot.value = ways.length ? power : 0;
     crackle(dead.map((d, k) => !d && open[k] < 0.2), time);
     beams.clear();
@@ -185,8 +250,23 @@ function maelstrom() {
       beams.add(orb(5 + 4 * power, flare, from), rod(from, to, wide * (0.8 * power + 0.12), core), rod(off, to, wide * 2.2 * power, glow));
     }
   };
-  const triangles = piece('maelstrom', 'hull', M.hull).triangles + 3 * piece('maelstrom', 'arm', M.arm).triangles + 2 * ROUND.index.count / 3;
-  return { group, set, triangles };
+  const triangles = piece('maelstrom', 'hull', M.hull).triangles + 3 * piece('maelstrom', 'arm', M.arm).triangles + 6 * (piece('maelstrom', 'house', house).triangles + piece('maelstrom', 'barrels', barrels).triangles) + 2 * (ROUND.index.count / 3) + 12 * (ORB.index.count / 3);
+  return { group, set, triangles, floors };
+}
+
+/** A small fighter for the turrets to follow, nose to -z. */
+function fighter(k) {
+  k.hull([[-1.3, 0.06, 0.05, 0.05], [-0.3, 0.3, 0.24, 0.18], [0.8, 0.34, 0.2, 0.2]], { section: 'fold', paint: 'patch' });
+  k.sheet([[0, -0.2], [1.15, 0.75], [1.1, 0.95], [-1.1, 0.95], [-1.15, 0.75]], -0.05, 0.08, { paint: 'dark' });
+  for (const x of [-0.18, 0.18]) k.box([0.2, 0.2, 0.14], [x, 0, 0.88], { paint: 'fire', both: false, cut: 0.02 });
+}
+
+/** The six orbs on their round of the arms: two rings' worth of a tilted circle, wider than the arms stand open. */
+function circling(time) {
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2 + time * 0.55;
+    return [Math.sin(a) * 10.2, Math.cos(a) * 10.2, -6.4 + 3.4 * Math.sin(a * 2 + i), 0.72];
+  });
 }
 
 // ---------- the Ovarch ------------------------------------------------------------------------------------------------
@@ -372,4 +452,16 @@ function shape(name, state, dir, span, w, h) {
   return url;
 }
 
-window.bosslooks = { put, clear, stand, today, hiveark, you, snap, shape };
+/** Where turret `k` must lay to bear on `target` (the ship's own units), and whether it can: bearing, elevation. */
+function lay(k, target) {
+  const t = TURRETS[k], [, U] = basis(t), from = t.p.map((v, i) => v + U[i] * GUN.y), d = target.map((v, i) => v - from[i]), l = Math.hypot(...d), w = aim(t, d.map((v) => v / l));
+  const bears = w.el >= floorAt(S.ships.maelstrom.floors[k], w.az) - 1e-3 && w.el <= PITCH[1];
+  const fwd = d.map((v) => v / l), muzzles = [-GUN.x, GUN.x].map((x) => {
+    const [R, , F] = basis(t), right = [0, 1, 2].map((i) => R[i] * Math.cos(w.az) + F[i] * Math.sin(w.az));
+    return from.map((v, i) => v + right[i] * x + fwd[i] * GUN.long);
+  });
+  return { ...w, bears, muzzles };
+}
+const sight = () => ({ turrets: TURRETS.map((t) => ({ name: t.name, p: t.p, frame: basis(t) })), floors: S.ships.maelstrom.floors });
+
+window.bosslooks = { put, clear, stand, today, hiveark, you, snap, shape, lay, sight };

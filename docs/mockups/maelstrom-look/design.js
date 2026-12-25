@@ -2,7 +2,7 @@
 // piece; an arm is drawn once, lying at the top (its outside up, +y out from the ship's axis), and stood three times,
 // hinged at its root. Drawn with the ship kit; a unit is 10 of the world's, forward -z.
 import { engine, hash, loft, louvres, panel, plating, quads, TAU, windows } from './parts.js';
-import { twinGun } from '../warship-bosses/parts.js';
+import { barbette, basis, TURRETS } from './guns.js';
 
 export const BALL = { z: -6.6, r: 2.75 };
 export const HINGE = { out: 3.0, z: -0.9 };
@@ -18,24 +18,6 @@ const ring = (w, t, b, deck = 0.46, keel = 0.4) => {
 };
 /** `draw` turned `a` round the ship's axis from the top (toward +x). */
 const round = (k, a, draw) => { const c = Math.cos(a), s = Math.sin(a); k.turned(([x, y, z]) => [x * c + y * s, y * c - x * s, z], draw); };
-/** `draw` (drawn upright at the origin) stood at `p` with its up along `n`, its forward kept toward the bow. */
-function stood(k, p, n, draw) {
-  const l = Math.hypot(...n), U = n.map((v) => v / l);
-  let F = [-U[2] * U[0], -U[2] * U[1], 1 - U[2] * U[2]]; // +z laid on the face
-  const f = Math.hypot(...F);
-  F = F.map((v) => v / f);
-  const R = [U[1] * F[2] - U[2] * F[1], U[2] * F[0] - U[0] * F[2], U[0] * F[1] - U[1] * F[0]];
-  k.turned(([x, y, z]) => [0, 1, 2].map((i) => p[i] + R[i] * x + U[i] * y + F[i] * z), draw);
-}
-
-/** A turret in its barbette on the hull at `p`, facing out along `n`. */
-function turret(k, p, n) {
-  stood(k, p, n, () => {
-    k.drum([0, 0], [[-0.5, 1.2, 1.2, 'dark'], [0.16, 1.2, 1.2, 'patch'], [0.26, 1.08, 1.08, 'soot'], [0.05, 0.98, 0.98, 'soot'], [0.05, 0.01, 0.01, 'soot']], { stand: [0, 0], seg: 18, both: false });
-    twinGun(k, 0.86, { part: 'house', accent: 'patch', long: 3.5 });
-  });
-}
-
 /** A casemate sunk in a belt: a dark port with a stubby gun looking out of it, and its hood. */
 function casemate(k, s, x, y, z) {
   k.box([0.14, 0.52, 0.92], [s * x, y, z], { paint: 'soot', both: false, cut: 0 });
@@ -53,7 +35,6 @@ export function hull(k) {
     const belt = (z, x, h) => [z, [[3.5, -h], [x - 0.18, -h], [x, -h * 0.6], [x, h * 0.6], [x - 0.18, h], [3.5, h]].map(([a, b]) => [s * a, b - 0.1])];
     const B = loft(k, [belt(0.6, 3.9, 0.45), belt(1.8, 4.4, 0.82), belt(6.6, 4.4, 0.82), belt(8.4, 3.55, 0.5)], { paint: (j) => (j === 2 ? 'body' : 'patch') });
     for (const z of [2.45, 3.85, 5.25]) casemate(k, s, 4.36, -0.12, z);
-    louvres(k, H, s > 0 ? 1 : 5, [8.3, 10.4], [0.18, 0.82], 6);
   }
   // The bow bulkhead: the projector that feeds the ball, a dish sunk between the three roots.
   k.drum([0, 0], [[-0.86, 2.0, 2.0, 'patch'], [-1.5, 1.8, 1.8, 'patch'], [-1.5, 1.42, 1.42, 'dark'], [-0.95, 0.9, 0.9, 'dark'], [-0.95, 0.01, 0.01, 'dark']], { seg: 12, both: false });
@@ -61,20 +42,15 @@ export function hull(k) {
   k.rod([0, 0, -1.0], [0, 0, -2.5], 0.34, { r1: 0.12, seg: 8, paint: 'dark' });
   // Each arm's root: two cheeks and a pin across them, the fairing running back into the hull as a ridge.
   for (const a of ARMS) round(k, a, () => {
-    for (const s of [1, -1]) k.hull([[-1.7, 0.2, HINGE.out + 0.6, -HINGE.out + 0.9, s * 1.5], [-0.7, 0.3, HINGE.out + 1.25, -HINGE.out + 1.4, s * 1.55], [1.2, 0.28, HINGE.out + 0.75, -HINGE.out + 1.4, s * 1.55], [2.6, 0.2, 2.9, -2.0, s * 1.5]], { section: 'block', paint: 'patch', ends: ['dark', 'patch'] });
+    for (const s of [1, -1]) k.hull([[-1.7, 0.2, HINGE.out + 0.6, -HINGE.out + 0.9, s * 1.5], [-0.7, 0.3, HINGE.out + 1.25, -HINGE.out + 1.4, s * 1.55], [1.2, 0.28, HINGE.out + 0.75, -HINGE.out + 1.4, s * 1.55], [2.6, 0.2, 2.9, -2.0, s * 1.5]], { section: 'block', paint: 'dark', ends: ['dark', 'dark'] });
     k.rod([-2.0, HINGE.out, HINGE.z], [2.0, HINGE.out, HINGE.z], 0.42, { seg: 10, paint: 'dark' });
     const spine = (z, w, t) => [z, [[-w, 2.4], [w, 2.4], [w * 0.7, t], [-w * 0.7, t]]];
     const S = loft(k, [spine(0.6, 1.3, 3.55), spine(4.2, 1.2, 3.5), spine(6.4, 0.7, 3.05)], { paint: (j) => (j === 2 ? 'body' : 'patch') });
     panel(k, S, 2, [1.1, 3.9], [0.12, 0.42], { rise: 0.08 });
     panel(k, S, 2, [1.1, 3.9], [0.58, 0.88], { rise: 0.08, paint: 'patch' });
   });
-  // Six turrets, all round: two on the shoulders, two on the flanks, two under the belly.
-  for (const s of [1, -1]) {
-    const up = [s * 0.63, 0.78, 0], down = [s * 0.63, -0.78, 0];
-    turret(k, [s * 2.9, 2.0, 3.3], up);
-    turret(k, [s * 3.5, 0.35, 7.6], [s, 0.25, 0]);
-    turret(k, [s * 2.55, -2.3, 3.4], down);
-  }
+  // Six turrets, all round: their barbettes are the hull's; what turns is drawn apart (guns.js).
+  for (const t of TURRETS) { const [R, U, F] = basis(t); k.turned(([x, y, z]) => [0, 1, 2].map((i) => t.p[i] + R[i] * x + U[i] * y + F[i] * z), () => barbette(k)); }
   // Aft: the citadel, stepped and raked, its bridge; the keel's own answer under the stern.
   const step = (stationsOf, paint = 'patch') => loft(k, stationsOf.map(([z, w, y0, y1]) => [z, [[-w, y0], [w, y0], [w * 0.68, y1], [-w * 0.68, y1]]]), { paint: (j) => (j === 2 ? 'body' : paint) });
   const C = step([[5.4, 1.0, 2.3, 3.0], [6.8, 1.9, 2.2, 3.75], [10.2, 1.8, 1.9, 3.75], [11.2, 1.2, 1.8, 3.0]]);
