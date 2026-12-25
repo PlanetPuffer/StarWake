@@ -135,3 +135,13 @@ export function reachLeft(ship, k, want) {
   const [yaw, pitch] = anglesFor(ship, k, want, _angles);
   return between(p.yaw, p.pitch, yaw, pitch);
 }
+
+/** Whether pivot `k`'s limits let its barrel bear on world direction `want` closely enough to fire along it. */
+export function reaches(ship, k, want) {
+  const p = ship.pivots[k], { yaw, pitch } = p;
+  [p.yaw, p.pitch] = anglesFor(ship, k, want, _angles);
+  const off = barrel(ship, k, _b).angleTo(want);
+  p.yaw = yaw;
+  p.pitch = pitch;
+  return off < ON_AIM;
+}

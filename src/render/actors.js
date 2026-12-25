@@ -57,6 +57,7 @@ const SEAL_FLASH = 0.6; // s a boss's seams flare for as its hull seals…
 const SEAL_FLARE = 2;   // …this many times over their sealed glow at first
 const SEAL_REACH = 0.5; // …under a flash of light sized for a ship this share of its radius
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
+const MARKED_FLAK = new Set(['carrier', 'broadside']); // whose flak shells burst inside a ring drawn for them (see ordnance.js)
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
 const MAW_GAPE = 0.6; // an ovarch's lower jaw drops this far (radians) as it gapes
@@ -762,7 +763,7 @@ export function createActors(sim, root) {
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
-        else if (ev.kind === 'flak' && ships.get(ev.by)?.ship.role === 'carrier') ordnance.markedBurst(ev.pos, ev.radius);
+        else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
         else ordnance.burst(ev.pos, ev.radius);
         break;
       case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
@@ -943,7 +944,7 @@ export function createActors(sim, root) {
       drawStrikes();
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
-      cloud.sync(sim.cloud, time);
+      cloud.sync(sim.cloud, time, sim.boss);
       spores.sync(sim.spores, time);
       zones.sync(sim.zones);
       bursts.sync(sim, poseOf, time);
