@@ -204,10 +204,11 @@ What each spec has on main, and what it still has to build. Spec names are witho
 | `cruisers` | plans and looks #406; in the fleet battle #421 | | `NEXT`, map mark, comms, pay and sounds; the Trawler; later, a rival's boss-less last wave |
 | `warship-bosses` | design #392 | guards by stage, open #408 (held until the Dreadnought's attacks are in); the Dreadnought's hull and fight (`dreadnought-hull`) | the Carrier's hull and fight; breaking; from sector 4 |
 | `arsenal-boss` | design #388; how often each boss comes #403; its hull #417 (in no run) | the next part (`arsenal-two`) | met from the debug keys with name and pay, doors and waves, phases 2 and 3, into runs |
-| `ghost-boss` | design #388, made a dogfight #453; look B slimmed to 62 long, no line in the dark, and the Nightjar's unlock, 2026-12-25 | | all five PRs |
+| `ghost-boss` | design #388, made a dogfight #453; look B, no line in the dark, and the Nightjar's unlock #459; 54 long and thicker, 2026-12-25 | | all five PRs |
 | `swarm` | design #390 | | all six PRs |
 | `planet-fights` | design #383; new clouds and signs of war #405; landmarks #415, #426 | city and alien landmarks (`landmarks-three`) | the walkers, the surface tool, the grazer, warden and airfield, the diving warship, sky fortress, gas giant and forest |
 | `ship-looks` | design #367, #376; kit and weapons #377; hulls #393, #402; damage in steps #427 | | |
+| worn metal (no spec) | the owner's yes, 2026-12-25 | built in `worn-metal`: the Dreadnought, the Arsenal, the cruisers (`src/render/worn.js`) | the Carrier, the Talon and the Axe ask for it (`look.worn`) as they are built; not fighters, today's capitals, the Storm Fort or ground guns |
 | `enemy-looks` | design #375; common fighters #419; the odd ones #422 | animals, leviathan, Ringfort and Ironmaw (`enemy-looks-three`) | pieces shot off the gunboat and frigate |
 | `bloom-ship` (the Grafter) | design #360; the ship #399 | perks and guns off big ships, open #428 | |
 | `switchblade` | design #373 | both parts, open #425 | |
@@ -268,6 +269,7 @@ private in a commit, a PR or a doc.
 | The Ghost's attacks | "4 torpedoes. 12 shells good. No sweeping beams we've seen too many of that. And deck turrets yes." (the turrets since replaced by a tail gun and mines, see the next row) | `ghost-boss-design` |
 | The Ghost becomes a dogfight, with the Gunship's fight; no separate Gunship | "A ship that we can have dogfight and goes invisible." Being chased "like 10-15%"; "we don't need to abuse and have every new enemy have the turret" | `ghost-boss-design` |
 | The Ghost: look B, smaller and slimmer, and lost in the dark | "I agree with you on the Ghosts second design B. It is still too big and bulky. And even tho it's invisible it's still super easy to track." 62 long, not 90; its engines leave no line while dark | `ghost-boss-design` |
+| The Ghost: a little smaller and thicker | "make it slightly smaller once more, but slightly thicker than before. Everything else is good." 54 long, not 62 | `ghost-boss-design` |
 | The Nightjar is unlocked by beating the Ghost, not the Dreadnought | "Make sure that nightjar (the one that automatically goes invisible) is unlocked after beating shadow (once that's in the game)": in the Ghost's PR 5, not before | `ghost-boss-design`, §9 |
 | Fights against the Bloom's capital | "Can we have fights against the bloom capital in the bloom sector?": a Bloom solo sector from 8 on always holds it | #418 |
 | All the sounds of sound PRs 3, 4 and 5 | "Yes sounds are good for the rest" | #384, #395, #400 |

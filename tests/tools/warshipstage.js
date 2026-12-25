@@ -7,6 +7,7 @@ import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { STORMFORT } from '../../src/gen/warships/stormfort.js';
 import { createWarship } from '../../src/render/warship.js';
+import { createCruiser } from '../../src/render/cruiser.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
 const DESIGNS = { carrier: CARRIERS[3], 'carrier-1': CARRIERS[1], 'carrier-2': CARRIERS[2], arsenal: ARSENAL, stormfort: STORMFORT, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
@@ -38,6 +39,14 @@ function put(name, roll = 0, paints = {}) {
   return S.ship;
 }
 
+/** Cruiser `name` on the stage at its middle, `paints` over its side's own. */
+function cruiser(name, paints = {}) {
+  S.ship?.dispose();
+  S.ship = createCruiser(name, { paints });
+  S.ship.object.quaternion.copy(S.turn);
+  scene().add(S.ship.object);
+}
+
 /** Boss `name` as a run meets it, on the stage, at rest where a warship would stand. */
 function boss(name) {
   const { sim } = starwake, b = sim.spawnBoss(at([0, 0, 0]), name);
@@ -61,7 +70,7 @@ function hold(me, look, n = 3, dt = 1 / 60) {
     aim.reset(f.quaternion);
     starwake.advance(dt);
     S.time += dt;
-    S.ship?.update(dt);
+    S.ship?.update(dt, p, () => {}); // (a cruiser also asks where it is seen from)
   }
   S.fire?.sync(S.ship?.fires ?? [], S.time, starwake.gfx.quality);
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
@@ -85,4 +94,4 @@ function snap(from) {
   return starwake.gfx.renderer.domElement.toDataURL('image/jpeg', 0.94);
 }
 
-window.warships = { THREE, S, stand, put, boss, set, hold, view, snap };
+window.warships = { THREE, S, stand, put, cruiser, boss, set, hold, view, snap };

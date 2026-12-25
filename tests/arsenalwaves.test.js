@@ -36,7 +36,7 @@ function go(sim, seconds, each = () => {}, fly = () => { sim.player.flight.veloc
 function loose(sim, boss, n) {
   const { did } = boss.ai.doors;
   did.length = 0;
-  for (let k = 0; k < n; k++) did.push({ type: 'launch', frame: k % 3, cell: Math.floor(k / 3) % DOORS, over: false, turn: MISSILE.turn });
+  for (let k = 0; k < n; k++) did.push({ type: 'launch', frame: k % 3, cell: Math.floor(k / 3) % DOORS, turn: MISSILE.turn });
   sim.act(boss, 'doors');
   did.length = 0;
 }
@@ -105,6 +105,36 @@ test('a missile shot down sets off those of its wave within 9, and theirs: by yo
   flare.sim.ordnance.shootDown(flying(flare.sim, flare.boss)[0]);
   assert.deepEqual(flying(flare.sim, flare.boss), [flare.far]);
   assert.equal(ofType(flare.sim.drainEvents(), 'ordnanceHit').length, 2, 'each one set off is seen to go');
+});
+
+test('a missile your flare takes is gone: one turning back for a second pass never comes round again', () => {
+  const chased = (flares) => {
+    const sim = openSpace(arena({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] }));
+    const boss = landed(sim.spawnBoss(new Vector3(0, 0, -900), 'arsenal'));
+    for (const e of sim.enemies) e.stun = 1000;
+    sim.step(DT, controls(sim));
+    loose(sim, boss, 1);
+    const [o] = flying(sim, boss), f = sim.player.flight;
+    f.velocity.set(0, 0, 0);
+    const ahead = forwardOf(f.quaternion, new Vector3());
+    o.pos.copy(f.position).addScaledVector(ahead, -60); // gone by you, going away
+    o.prev.copy(o.pos);
+    o.vel.copy(ahead).multiplyScalar(-o.speed);
+    o.climb = 0;
+    let hits = 0, gone = null;
+    for (let t = 0; t < 8; t += DT) {
+      f.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim, { throttle: -1, modules: [flares && t < 2 * DT] }));
+      hits += ofType(sim.drainEvents(), 'ordnanceHit').filter((e) => e.targetId === sim.player.id).length;
+      if (gone === null && flying(sim, boss).length === 0) gone = t;
+      else if (gone !== null) assert.equal(flying(sim, boss).length, 0, 'taken, it stays gone');
+    }
+    return { hits, gone };
+  };
+  assert.equal(chased(false).hits, 1, 'left alone it comes round and hits');
+  const taken = chased(true);
+  assert.equal(taken.hits, 0);
+  assert.ok(taken.gone !== null);
 });
 
 test('a frame blown with its missiles in it tears 7.5% off the hull, an empty one half that, and neither fires again', () => {

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
-import { MISSILE_URGENT, incomingMissiles, lockWarning, missileWarning } from '../src/ui/hud.js';
+import { HUNTER_WARNED, MISSILE_URGENT, alarming, incomingMissiles, lockWarning, missileWarning } from '../src/ui/hud.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 /** A point `d` ahead of the player (behind, for a negative `d`), `side` to its right. */
@@ -177,4 +177,15 @@ test("a swarm's missiles and a frigate's pair all warn", () => {
     if (plain.drainEvents().some((ev) => ev.type === 'missile' && ev.owner === 'enemy')) pair = incomingMissiles(plain).length;
   }
   assert.equal(pair, f.plan.guns.length, "the frigate's launcher pair");
+});
+
+test("an arsenal's missile or torpedo is warned of, in words and tone, only when about to hit; any other missile from the start", () => {
+  const at = (missile, eta) => ({ missile: { kind: 'missile', ...missile }, eta });
+  for (const hunter of [{ ribbon: true }, { torpedo: true }]) {
+    assert.deepEqual(alarming([at(hunter, HUNTER_WARNED + 0.1), at(hunter, Infinity)]), []);
+    assert.equal(missileWarning(alarming([at(hunter, 0.8), at(hunter, 4)])), 'MISSILE 0.8s');
+  }
+  assert.equal(missileWarning(alarming([at({ ribbon: true }, 5), at({}, 6)])), 'MISSILE 6.0s');
+  const other = [at({}, 6)];
+  assert.equal(alarming(other), other);
 });

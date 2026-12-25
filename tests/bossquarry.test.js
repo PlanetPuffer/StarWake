@@ -9,7 +9,7 @@ import { NEAR_REACH, WARN, broadsideWarns, shellLife } from '../src/sim/dreadnou
 import { gunPoint } from '../src/sim/pivots.js';
 import { createRng } from '../src/core/rng.js';
 import { TORPEDO } from '../src/sim/arsenalfight.js';
-import { DOORS, JAM_EVERY, OPENS, RELOAD, SHUT } from '../src/sim/launchdoors.js';
+import { DOORS, JAM_EVERY, MISSILE, OPENS, RELOAD, SHUT } from '../src/sim/launchdoors.js';
 import { dangerous, incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossFight } from './benchkit.js';
@@ -239,6 +239,7 @@ test('with a squadron every boss goes for it as well as for you, and a warning s
           for (const w of sim.wing) if (warned(e, w, sim.time) && w.flying?.dodge?.by === e.id && w.flying.dodge.left > 0) dodged++;
         }
         for (const ev of events) {
+          if (ev.type === 'klaxon') ev.mate ? theirs++ : yours++; // a wave's mark is spent and the next taken in one step
           if (!WARNINGS.has(ev.type)) continue;
           said[ev.mate ? 'theirs' : 'yours']++;
           if (ev.mate) assert.ok(sim.wing.some((w) => w.id === ev.mate), `${ev.type} names a wingman`);
@@ -440,7 +441,7 @@ test('no Arsenal wave opens over the last: each sends all its missiles, with one
       sim.player.flight.position.copy(b.flight.position).add(new Vector3(300, 0, 0));
       w.flight.position.copy(b.flight.position).add(new Vector3(300, 60, 0));
       w.dmg.hull = w.dmg.hullMax;
-      sim.ordnance.forEachActive((o) => { if (o.life < 5) sim.ordnance.kill(o); }); // the cap is not what is tested
+      sim.ordnance.forEachActive((o) => { if (o.life < MISSILE.life - 2) sim.ordnance.kill(o); }); // the cap is not what is tested
       sim.step(DT, controls(sim));
       for (const ev of doors.did) {
         if (ev.type === 'klaxon') waves.push({ mate: mateOf(b, 'doors') !== null, sent: 0 });
