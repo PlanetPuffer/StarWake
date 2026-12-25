@@ -39,9 +39,12 @@ const checks = new Map(models.map((m) => { const result = checkModel(m); console
 const started = Date.now(), studio = await openStudio(file, { before }), { tab, close } = studio;
 // Where the stage is now: a sky's name in space, or a planet's biome.
 let stage = null;
-const standOn = async (biome, sky = 'rose') => {
+const biomeOf = (m) => (m.ground === undefined ? null : m.biome ?? 'rocky');
+/** The stage in space under `sky`, or on a planet of `biome`, at a spot clear for model `name`. */
+const standOn = async (biome, name, sky = 'rose') => {
   const next = biome ?? sky;
   if (next !== stage) { if (biome) await studio.ground(biome); else await studio.sky(sky, 0.9); stage = next; }
+  if (biome) await tab.evaluate((name) => studio.land(name), name);
 };
 try {
   // The lightness rule is the space designs'; what stands on a planet is read against its ground (tests/tools/groundlit.mjs).
@@ -50,25 +53,27 @@ try {
   for (const t of read) console.log(toneLine(t));
   for (const m of models) {
     const t = Date.now(), was = old.find((o) => o.name === m.name), both = was ? [[`${m.name} (before)`, 'Before: '], [m.name, 'After: ']] : [[m.name, '']];
-    await standOn(m.ground === undefined ? null : m.biome ?? 'rocky');
+    await standOn(biomeOf(m), m.name);
     const views = await tab.evaluate(() => studio.views);
     const scenes = [...views.map((view) => ({ view, label: view })), ...Object.entries(m.poses ?? {}).map(([label, state]) => ({ view: 'Front quarter', label, state }))];
     const cells = [];
     // Before and after stand side by side.
     for (const { view, label, state } of scenes) for (const [name, when] of both) {
-      cells.push({ label: `${when}${label}`, url: await tab.evaluate(([name, view, state]) => studio.shot(name, view, state), [name, view, state]) });
+      cells.push({ label: `${when}${label}`, url: await tab.evaluate(([name, view, state, alike]) => studio.shot(name, view, state, alike), [name, view, state, both.map(([n]) => n)]) });
     }
     const count = await tab.evaluate((name) => studio.counts(name), m.name), tone = read.find((r) => r.name === m.name), found = checks.get(m.name).findings.length;
     const lines = [m.title ?? m.name, `${count.triangles} triangles, ${count.draws} draw${count.draws === 1 ? '' : 's'}. Drawing check: ${found ? `${found} to look at` : 'clean'}`];
     if (tone) lines.push(`Lightness (half over): ${tone.half.rose} rose, ${tone.half.blue} blue, ${tone.half.dark} dark${tone.dim.length ? ' (too dark)' : ''}`);
     const path = join(out, `${m.name.replaceAll(' ', '-')}.jpg`);
     writeFileSync(path, bytes(await tab.evaluate(([lines, cells]) => studio.sheet(lines, cells), [lines, cells])));
-    console.log(`${path}: ${count.triangles} triangles, ${count.draws} draws, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+    console.log(`${path}: ${count.triangles} triangles, ${count.draws} draw${count.draws === 1 ? '' : 's'}, ${((Date.now() - t) / 1000).toFixed(1)} s`);
   }
   await tab.setViewportSize({ width: 1280, height: 720 });
   await tab.evaluate(() => new Promise((ok) => requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); ok(); })));
   for (const film of made) {
-    await standOn(film.biome, film.sky);
+    // A film of what stands on a planet is on one, unless it names a sky.
+    const model = design.MODELS.find((m) => m.name === film.model);
+    await standOn(film.biome ?? (film.sky ? null : biomeOf(model)), film.model, film.sky);
     const RATE = 30, path = join(out, `${film.name.replaceAll(' ', '-')}.mp4`), light = [];
     const encoder = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(RATE), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '22', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path], { stdio: ['pipe', 'inherit', 'inherit'] });
     const done = new Promise((ok, no) => { encoder.on('error', no); encoder.on('exit', (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())); });
@@ -80,7 +85,7 @@ try {
     encoder.stdin.end();
     await done;
     const f = flicker(light, RATE);
-    console.log(`${path}: brightest ${f.brightest.toFixed(0)} of 100, greatest jump between frames ${f.jump.toFixed(1)}, ${f.flashes} flashes in its worst second`);
+    console.log(`${path}: brightest ${f.brightest.toFixed(0)} of 100, greatest jump between frames ${f.jump.toFixed(1)}, ${f.flashes} flashes in its worst second (the worst of 48 parts of the screen)`);
   }
 } finally { await close(); }
 console.log(`drawn in ${((Date.now() - started) / 1000).toFixed(0)} s`);

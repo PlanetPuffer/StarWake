@@ -9,8 +9,11 @@ A design file needs only its models and a short list of scenes (`docs/mockups/st
 
 ```js
 export const MODELS = [{ name: 'flak gun', draw, palette, unit: 1, ground: 0, travel, poses: { Open: { act: 1 } } }];
-export const FILMS = [{ name: 'it opens', model: 'flak gun', seconds: 6, from: 'seat', state: (t) => ({ act: t / 6 }), captions: [[0, 'It opens']] }];
+export const FILMS = [{ name: 'it opens', model: 'flak gun', biome: 'desert', seconds: 6, from: 'seat', state: (t) => ({ act: t / 6 }), captions: [[0, 'It opens']] }];
 ```
+
+A film looks `from` `'seat'` (your ship's, `away` units off) or a direction; `state`, `spot`, `yaw` are of the time, and
+`sky` is rose, blue or dark.
 
 `node scripts/studio/draw.mjs <design.js> <out dir> [--before <old design.js>]`: a sheet a model (front quarter,
 side, behind, above, outline, beside your ship, each pose) with triangles, draws, lightness and the drawing check, and

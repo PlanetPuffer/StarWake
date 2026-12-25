@@ -119,7 +119,7 @@ function put(name, { state, spot = [0, 0, 0], yaw = 0, pitch = 0, keep = false }
 
 /** The stage stood empty in space so the star lies `bearing` radians round from its -z toward +x: the sector's rocks and hulks, and your own ship, out of it. */
 function stand(bearing) {
-  const { sim, aim, gfx } = starwake, { pos } = sim.plan.star;
+  const { sim, gfx } = starwake, { pos } = sim.plan.star;
   turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), bearing - Math.atan2(pos[0], -pos[2]));
   ground.set(0, 0, 0);
   const all = gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
@@ -127,15 +127,43 @@ function stand(bearing) {
   park(at([4000, 4000, 4000]));
 }
 
-/** The stage on the ground of the planet the sim is on: a level spot of it, your ship far off. */
-function land() {
-  const t = starwake.sim.terrain, normal = new THREE.Vector3();
-  let x = 0;
-  while (x < 600 && t.normalAt(x, 0, normal).y < 0.995) x += 20;
+/**
+ * How much the planet round (x, z) is in the way of a model `radius` across: the most the ground rises over the middle
+ * as far out as the camera stands, or differs from it under the model, or anything solid stands that near.
+ */
+function inTheWay(x, z, radius) {
+  const t = starwake.sim.terrain, middle = t.surfaceAt(x, z);
+  const spot = new THREE.Vector3(x, middle, z), near = [], reach = radius * 5;
+  starwake.sim.obstacleGrid.query(spot, reach, near);
+  let worst = Math.max(0, ...near.filter((o) => o.alive).map((o) => reach - (o.pos.distanceTo(spot) - o.radius)));
+  for (let ring = 1; ring <= 8; ring++) {
+    const out = (ring / 8) * radius * 5;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, rise = t.surfaceAt(x + Math.sin(a) * out, z + Math.cos(a) * out) - middle;
+      worst = Math.max(worst, out <= radius ? Math.abs(rise) : rise * 0.5);
+    }
+  }
+  return worst;
+}
+
+/**
+ * The stage on the ground of the planet the sim is on, at the clearest spot for model `name`, your ship over it out of
+ * sight. Throws if the planet has no spot clear enough to see it.
+ */
+function land(name) {
+  const t = starwake.sim.terrain, radius = Math.max(8, name ? made(name).radius : 0);
+  let best = null;
+  for (let x = -1600; x <= 1600; x += 80) {
+    for (let z = -1600; z <= 1600; z += 80) {
+      const worst = inTheWay(x, z, radius);
+      if (!best || worst < best.worst) best = { x, z, worst };
+    }
+  }
+  if (best.worst > radius * 0.6) throw new Error(`no clear ground for ${name}: the ground would stand ${Math.round(best.worst)} in its way; name another biome`);
   turn.identity();
-  ground.set(x, t.surfaceAt(x, 0), 0);
+  ground.set(best.x, t.surfaceAt(best.x, best.z), best.z);
   // Your own ship stays over the stage, where the ground is drawn for it, out of the camera's sight.
-  park(new THREE.Vector3(x, t.surfaceAt(x, 0) + 300, 0));
+  park(new THREE.Vector3(best.x, ground.y + radius * 8 + 300, best.z));
   starwake.view.poseOf(starwake.sim.player).traverse((o) => o.layers.set(5));
 }
 
@@ -160,12 +188,14 @@ function camera(eye, target, fov = 30) {
   cam.fov = fov;
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
+  // Twice: what is drawn by how near the camera is catches up with a camera moved this far on the second.
+  starwake.view.redraw();
   starwake.view.redraw();
 }
 
-/** The camera looking at what was stood first from toward `from`, it filling the picture (`fill` over 1: smaller). */
-function look(from, fill = 1.1) {
-  const middle = [0, standing[0].lift, 0], away = (standing[0].radius * fill) / Math.sin((30 * Math.PI) / 360);
+/** The camera looking at what was stood first from toward `from`, `radius` round it filling the picture (`fill` over 1: smaller). */
+function look(from, fill = 1.1, radius = standing[0].radius) {
+  const middle = [0, standing[0].lift, 0], away = (radius * fill) / Math.sin((30 * Math.PI) / 360);
   camera(new THREE.Vector3(...from).setLength(away).add(new THREE.Vector3(...middle)).toArray(), middle);
 }
 
@@ -236,21 +266,26 @@ function outline() {
 
 /** The views every design is shown in, by name. */
 const VIEWS = {
-  'Front quarter': [1, 0.35, -0.9], Side: [1, 0.02, 0], 'From behind': [0.05, 0.25, 1], 'From above': [0, 1, 0.01],
-  Outline: [1, 0.02, 0], 'Beside your ship': [1, 0.3, -0.7],
+  'Front quarter': [1, 0.35, -0.9], Side: [1, 0.02, 0], 'From behind': [0.05, 0.25, 1], 'From above': [0.01, 1, 0],
+  Outline: [1, 0.02, 0], 'Beside your ship': [1, 0.15, 0],
 };
-/** View `view` of model `name` as `state` says, a picture. */
-function shot(name, view, state) {
-  const m = put(name, { state });
+/**
+ * View `view` of model `name` as `state` says, a picture, framed for the biggest of `alike` (its before and after), so a
+ * change of size shows.
+ */
+function shot(name, view, state, alike = [name]) {
+  const radius = Math.max(...alike.map((n) => made(n).radius)), m = put(name, { state });
   if (view === 'Beside your ship') {
-    // Level with its nose, a few lengths of yours off its side.
-    const spot = [m.size.x / 2 + 14, m.lift, -m.size.z / 2];
+    // Off its nose, clear of its hull, where even a speck shows.
+    const long = Math.max(...alike.map((n) => made(n).size.z)), gap = Math.max(5, long * 0.05), you = made('your ship').size.z;
+    const spot = [0, m.lift, -(long / 2 + gap + you / 2)], middle = [0, m.lift, -(gap + you) / 2];
     put('your ship', { spot, keep: true });
-    const middle = [7, m.lift, 0], away = ((m.radius + 14) * 1.05) / Math.sin((30 * Math.PI) / 360);
+    // Back off by its half width too: its near side is that much nearer than its middle.
+    const away = (Math.max(radius, (long + gap + you) / 2) * 0.75) / Math.sin((30 * Math.PI) / 360) + m.size.x / 2;
     camera(new THREE.Vector3(...VIEWS[view]).setLength(away).add(new THREE.Vector3(...middle)).toArray(), middle);
     return pointed(spot);
   }
-  look(VIEWS[view]);
+  look(VIEWS[view], state ? 1.2 : 0.9, radius); // a pose may reach beyond what stands at rest
   return view === 'Outline' ? outline() : jpeg();
 }
 
@@ -272,7 +307,8 @@ async function sheet(lines, cells) {
 // ---------- films ----------
 
 /**
- * Frame `n` of film `name` at `rate` a second: `{ url, light }` (its mean L*). A film: `{ name, model, seconds, sky?,
+ * Frame `n` of film `name` at `rate` a second: `{ url, light }` (the mean L* of each of
+ * 8 by 6 parts of the picture). A film: `{ name, model, seconds, sky?,
  * biome?, from, away?, fill?, state?(t), spot?(t), yaw?(t), captions?: [[from second, words]] }`. `from`: 'seat' (from
  * your ship's seat, `away` units off), or a direction, or `(t) => direction`, to look at it from outside.
  */
@@ -287,8 +323,8 @@ function frame(name, n, rate) {
   const c = Object.assign(document.createElement('canvas'), { width: starwake.gfx.renderer.domElement.width, height: starwake.gfx.renderer.domElement.height }), g = c.getContext('2d');
   g.drawImage(starwake.gfx.renderer.domElement, 0, 0);
   const data = pixels(64, 36);
-  let light = 0;
-  for (let k = 0; k < data.length; k += 4) light += lstar(data[k], data[k + 1], data[k + 2]);
+  const light = new Array(48).fill(0);
+  for (let k = 0; k < data.length; k += 4) light[Math.floor(k / 4 / 64 / 6) * 8 + Math.floor(((k / 4) % 64) / 8)] += lstar(data[k], data[k + 1], data[k + 2]) / 48;
   const words = film.captions?.filter(([from]) => from <= t).at(-1)?.[1];
   if (words) {
     g.font = `bold ${Math.round(c.width / 28)}px system-ui`; g.textAlign = 'center';
@@ -296,7 +332,7 @@ function frame(name, n, rate) {
     g.fillStyle = '#000a'; g.fillRect(0, c.height - h * 1.3, c.width, h);
     g.fillStyle = '#fff'; g.fillText(words, c.width / 2, c.height - h * 0.6, c.width - 30);
   }
-  return { url: c.toDataURL('image/jpeg', 0.92), light: light / (data.length / 4) };
+  return { url: c.toDataURL('image/jpeg', 0.92), light };
 }
 
 window.studio = { stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };
