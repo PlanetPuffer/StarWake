@@ -79,8 +79,9 @@ when the way of working changes (edit it in a PR like any other file).
   lands, for a pilot who dodges the rest). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
-- `node tests/tools/swarmfight.mjs [landed|lasts] [--sectors 5,8,12] [--seeds n]`: what each of the Swarm's shapes lands on
-  a pilot who heeds it and one who does not, and how long the fight lasts, for a change to its numbers (see that file).
+- `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
+  Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
+  lasts, for a change to its numbers (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
   off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
