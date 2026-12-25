@@ -445,6 +445,27 @@ test('a command drone killed as it arrives takes only its own drones, and the sh
   assert.ok(!swarm.state.some((v) => v === 3));
 });
 
+test('a command drone down before its rack opens leaves nothing in it to be heard', () => {
+  const t = stage({ launching: true }), racks = [];
+  shoot(t, t.bodies[2]);
+  while (t.swarm.launch) {
+    t.step();
+    for (const ev of t.sim.drainEvents()) if (ev.type === 'swarm' && ev.what === 'rack') racks.push(ev.rack);
+  }
+  assert.ok(!racks.includes(2) && racks.includes(1), racks.join());
+});
+
+test('the launch ship breaks the rocks it comes down on, as a boss does, and no other', () => {
+  const t = stage({ launching: true }), { sim, swarm } = t, [on, off] = sim.asteroids.filter((a) => a.alive && a.hp !== Infinity);
+  for (const [a, up] of [[on, 0], [off, 400]]) {
+    a.pos.copy(swarm.launch.flight.position).add(new Vector3(0, up, 0));
+    a.velocity?.set(0, 0, 0);
+    sim.obstacleGrid.insert(a, a.pos, a.radius);
+  }
+  t.run(0.1);
+  assert.ok(!on.alive && off.alive);
+});
+
 // ---- the bombing run, the spear and the cage
 
 /** What the player has lost, hull and shield, with a hull that never runs out; `keep`: hold them where they are. */

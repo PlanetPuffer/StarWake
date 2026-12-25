@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
 import { DT, arena, controls } from './simkit.js';
 import { createActors } from '../src/render/actors.js';
+import { WRECK_LIFE } from '../src/render/swarmlook.js';
 
 const nothing = new THREE.Vector3(0, 0, -1);
 /** A Swarm of `side`'s jumping in ahead of you, drawn: `frame(fire)` steps and draws one, `lit(k)` the k-th of the four numbers of every drone drawn, `broken()` how many are breaking up. */
@@ -44,7 +45,7 @@ test('your own shot kills its command drones, the frames after are drawn, and it
     actors.sync(DT, 1, (t += DT));
     actors.draw(DT, camera, 900);
   };
-  while (boss.arrival > 0) frame();
+  while (boss.arrival > 0 || sim.swarm.launch) frame();
   frame();
   const meshes = () => { let n = 0; group.traverse((o) => { if (o.isInstancedMesh && o.visible && o.count > 0 && o.name.startsWith('swarm')) n++; }); return n; };
   assert.ok(meshes() > 0, 'its drones are drawn');
@@ -62,6 +63,12 @@ test('your own shot kills its command drones, the frames after are drawn, and it
     assert.equal(b.alive, false, 'your gun never killed it');
   }
   assert.equal(sim.boss, null);
+  // Its last drone breaks up as every other did: pieces in the sky for their whole life, though the fight is over.
+  while (sim.swarm) frame();
+  const broken = () => { const m = group.getObjectByName('swarm drones'); return m ? m.geometry.attributes.broken.array.filter((age, i) => i % 2 === 0 && i < 2 * m.count && age > 0).length : 0; };
+  assert.ok(broken() > 0, 'its last pieces vanish');
+  for (let i = 0; i < (WRECK_LIFE - 0.1) / DT; i++) frame();
+  assert.ok(broken() > 0, 'its last pieces are cut short');
   for (let i = 0; i < 600; i++) frame();
   assert.equal(sim.swarm, null);
   assert.ok(bodies.every((b) => !actors.meshOf(b)), 'a command drone still drawn');

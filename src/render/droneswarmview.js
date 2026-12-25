@@ -5,7 +5,7 @@
 // through its own; the cage's way out, by the drones along its lip and a light that runs over the ball toward it; and the
 // news of a command drone's fall, putting its drones' lights out as it reaches them.
 import * as THREE from 'three';
-import { CELLS, COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP } from '../gen/warships/swarm.js';
+import { COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP } from '../gen/warships/swarm.js';
 import { SWARM } from '../sim/droneswarm.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { LAUNCH } from '../sim/launchship.js';
@@ -71,13 +71,13 @@ export function commandDroneMesh(side = null) {
   return mesh;
 }
 
-/** The launch ship as it stands `t` seconds into its stay (`left`: still so long to its arrival), in `paints`. */
+/** A launch ship of `side`'s in `group`: `{ ship, from, sliding, carry, pose(t) }`, `pose` as it stands `t` seconds into its stay; the rest is its streak's. */
 function launchView(side, group) {
   const ship = createWarship(LAUNCH_SHIP, { paints: swarmPaints(side).accent === swarmPaints(null).accent ? {} : { accent: swarmPaints(side).accent, fire: swarmPaints(side).fire } });
   const columns = LAUNCH_SHIP.fittings.map((f) => ship.fittings[f.name]);
   group.add(ship.object);
   return {
-    ship,
+    ship, from: new THREE.Vector3(), sliding: false, carry: 0,
     pose(t) {
       columns.forEach((c, i) => {
         const goes = LAUNCH.first + (i / (columns.length - 1)) * (LAUNCH.last - LAUNCH.first);
@@ -229,6 +229,9 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     else effects.sparks(w.at, false);
   }
 
+  /** Whether the swarm shown is over, but pieces of it are still in the sky. */
+  const breaking = () => Boolean(shown?.spent) && (wrecks.some((w) => w.age < WRECK_LIFE) || set.was.some((state) => state === 1 || state === 2));
+
   return {
     want(role, side) {
       if (role !== 'droneswarm') return;
@@ -237,7 +240,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
       warming = { side, set: null };
     },
     update(alpha, dt, behind) {
-      const s = sim.swarm;
+      const s = sim.swarm ?? (breaking() ? shown : null); // its last pieces outlive the fight
       warm();
       if (s !== shown) {
         shown = s;
@@ -262,10 +265,11 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
         launch.pose(t);
         launch.ship.update(dt);
         if (back > 1 || ahead > 1) {
-          if (launch.from) launch.carry = effects.arrivalStreak(launch.from, object.position, 40, launch.carry ?? 0, back > 1 ? left / HYPERSPACE_TIME : 0.4);
-          launch.from = object.position.clone();
-        } else if (launch.from) {
-          launch.from = null;
+          if (launch.sliding) launch.carry = effects.arrivalStreak(launch.from, object.position, 40, launch.carry, back > 1 ? left / HYPERSPACE_TIME : 0.4);
+          launch.sliding = true;
+          launch.from.copy(object.position);
+        } else if (launch.sliding) {
+          launch.sliding = false;
           effects.arrivalFlash(object.position, 45);
           ripple(object.position, l.radius * 1.6);
         }

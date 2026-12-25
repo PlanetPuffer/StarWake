@@ -3997,7 +3997,10 @@ export function createSim({
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
     if (deadShip) sim.solidHulls.push(deadShip);
-    if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) sim.solidHulls.push(sim.swarm.launch); // what brought the Swarm, while it is there (see launchship.js)
+    if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) { // what brought the Swarm, while it is there (see launchship.js): it breaks the rocks it touches, as a boss does
+      sim.solidHulls.push(sim.swarm.launch);
+      grind(sim.swarm.launch);
+    }
   }
 
   /** A broadside's shell passing you (see broadside.js) hurts you and throws you off its lane. */

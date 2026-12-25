@@ -139,7 +139,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     const a = rng.range(0, 6.283), z = rng.range(-1, 1), r = Math.sqrt(1 - z * z);
     jx[i] = r * Math.cos(a); jy[i] = r * Math.sin(a); jz[i] = z;
   }
-  // What it does that is to be heard (`what`), each where it is (`pos`) and for how long (`lasts`): its launch ship
+  // What it does that is to be heard (`what`), each where it is (`pos`) and for how long (`lasts`; an order has none): its launch ship
   // jumping in, a rack of it beginning to empty (`rack`, 0 the bow's) and its jumping out; its drones' lights going out in
   // a wave from a command drone that fell (`last`: the end of it); and an order to `change` shape.
   const tellOf = (what, pos, lasts, more) => io.emit({ type: 'swarm', what, pos: pos.clone(), lasts, ...more });
@@ -1036,7 +1036,10 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   function stepLaunch(dt) {
     const l = s.launch, was = l.t;
     l.step(dt);
-    l.racks.forEach(({ from, lasts }, rack) => { if (was < from && l.t >= from) tellOf('rack', l.rack(rack, _p), lasts, { rack }); });
+    for (const { w, fell } of s.commands) { // a rack is a command drone's own: with it down, there is nothing left in it
+      const { from, lasts } = l.racks[w];
+      if (!fell && was < from && l.t >= from) tellOf('rack', l.rack(w, _p), lasts, { rack: w });
+    }
     if (was < LAUNCH.leaves && l.t >= LAUNCH.leaves) tellOf('jumpOut', l.flight.position, LAUNCH.gone - LAUNCH.leaves);
     for (let i = 0; i < N; i++) {
       if (state[i] !== 3) continue;

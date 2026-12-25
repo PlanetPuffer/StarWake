@@ -7,7 +7,7 @@ import { armour, clutter, face, hash, windows } from './fittings.js';
 /** The world's units to one of each drawing's. */
 export const DRONE_UNIT = 1.9, COMMAND_UNIT = 1.4, LAUNCH_UNIT = 10;
 /** What the light a drone gives off is (the geometry's `slot`s): its gun's, its engines', and a command drone's lantern. */
-export const TELL = 'lamp', ENGINE = 'fire', LANTERN = 'vein';
+const TELL = 'lamp', ENGINE = 'fire', LANTERN = 'vein';
 
 const CORNERS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 /** A drone's engines, [x, y, z] of each mouth and its half width: the far ends of its cross. */
