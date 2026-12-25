@@ -223,7 +223,8 @@ They are drawn with their own parts: the shelf's track pod and folding arm are t
 
 **Not as first written.** Rockets burst on a hit, not within 5. The noses brighten together, not one after another. The rig
 goes to its patient at once and waits there, or it would come too late to mend anything; it looks within 200, not 150.
-None on ocean worlds. About one rig in six stands where it can drive to nothing.
+None on ocean worlds. Both keep off cracks and steep banks: neither leaned past 31 degrees at 160 sites on rocky, ice,
+desert and lava ground. The price: 28 rigs of 100 there found no way to anything hurt near them.
 
 **Not checked:** flown by a person. The radar's calls for help are not in the measurement, which clears fliers away: a site
 whose radar is a rig calls none.

@@ -259,7 +259,7 @@ test('two rigs never mend one thing, and one that finds its patient whole keeps 
   assert.equal(whole.gun.ai.left, REPAIR.charges);
 });
 
-test('at real sites a rig finds its way to most of what stands on the ground near it, drives through none of it and tips into nothing', () => {
+test('at real sites a rig finds its way to half of what stands on the ground near it or more, and drives through none of it', () => {
   let near = 0, reached = 0;
   for (const biome of ['rocky', 'ice', 'desert']) for (let seed = 1; seed <= 8; seed++) {
     const sim = createSim({ seed, surface: { biome }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
@@ -275,7 +275,6 @@ test('at real sites a rig finds its way to most of what stands on the ground nea
       run(sim, 60, () => {
         sim.player.flight.position.set(4000, 900, 4000);
         if (rig.flight.velocity.length() > 0) for (const e of by) assert.ok(flat(rig.flight.position, e.flight.position) > (rig.plan.radius + e.plan.radius) * 0.7, `${biome} ${seed}: it drove through a ${e.role}`);
-        if (rig.flight.velocity.length() > 0) assert.ok(rig.up.y > 0.82, `${biome} ${seed}: it tips ${((Math.acos(rig.up.y) * 180) / Math.PI).toFixed(0)} degrees over`); // into no crack
         if (rig.ai.mode === 'mend' && rig.ai.patient) { mended.add(rig.ai.patient); rig.ai.patient.dmg.hull = rig.ai.patient.dmg.hullMax; }
         return controls(sim);
       });
@@ -283,5 +282,38 @@ test('at real sites a rig finds its way to most of what stands on the ground nea
       reached += mended.size;
     }
   }
-  assert.ok(near >= 6 && reached / near >= 0.5, `${reached} of ${near}`);
+  assert.ok(near >= 40 && reached / near >= 0.5, `${reached} of ${near}`);
+});
+
+test('at real sites neither vehicle tips into a crack or drops through one, driving, turning or standing where it stopped', () => {
+  // Ice 19 has a crack whose floor is level, across a rig's way; ice 22 one that a carrier's nose would stop over.
+  let moved = 0;
+  for (const [biome, seed] of [['ice', 5], ['ice', 19], ['ice', 22]]) {
+    const sim = createSim({ seed, surface: { biome }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+    sim.invincible = true;
+    for (const e of sim.enemies.filter((x) => x.alive && !x.objective && (x.role === 'radar' || x.role === 'battery'))) { // a rig for every radar, a carrier for every battery, beside its own
+      e.alive = false;
+      sim.spawnGround(e.role === 'radar' ? 'repairrig' : 'rocketcarrier', e.flight.position.x, e.flight.position.z, 5, { objective: false, guard: true });
+    }
+    const cast = sim.enemies.filter((e) => e.alive && !e.objective && (e.role === 'repairrig' || e.role === 'rocketcarrier')).map((ship) => ({ ship, y: null }));
+    for (const e of sim.enemies) if (e.alive && e.class === 'structure' && !e.ai.drive) e.dmg.hull = e.dmg.hullMax * 0.3;
+    for (const { ship } of cast) if (ship.role === 'repairrig') ship.ai.left = 20;
+    const eye = (cast.find((c) => c.ship.role === 'rocketcarrier') ?? cast[0]).ship.flight.position.clone();
+    run(sim, 60, () => {
+      sim.player.flight.position.set(eye.x + 100, eye.y + 250, eye.z + 150);
+      sim.player.flight.velocity.set(0, 0, 0);
+      for (const c of cast) {
+        const { ship } = c, y = ship.flight.position.y;
+        if (c.y === null && ship.flight.velocity.length() > 0) moved++;
+        if (c.y !== null || ship.flight.velocity.length() > 0) {
+          assert.ok(ship.up.y > 0.82, `${biome} ${seed}: a ${ship.role} tips ${((Math.acos(ship.up.y) * 180) / Math.PI).toFixed(0)} degrees over`);
+          assert.ok(Math.abs(y - (c.y ?? y)) < 1, `${biome} ${seed}: a ${ship.role} drops ${Math.abs(y - c.y).toFixed(1)}`);
+          c.y = y;
+        }
+        if (ship.ai.mode === 'mend' && ship.ai.patient) ship.ai.patient.dmg.hull = ship.ai.patient.dmg.hullMax;
+      }
+      return controls(sim);
+    });
+  }
+  assert.ok(moved >= 4, `${moved} drove`);
 });
