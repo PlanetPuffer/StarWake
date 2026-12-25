@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ARSENAL, CUTS } from '../src/gen/warships/arsenal.js';
 import { HOW, WHEN } from '../src/gen/warships/fittings.js';
-import { createWarship, makeShapes, shapeMade, shapeOf, wantShape } from '../src/render/warship.js';
+import { buildSlices, get, peek, pending, want } from '../src/render/kitbuild.js';
+import { createWarship } from '../src/render/warship.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
@@ -18,6 +19,7 @@ globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}
 
 const V = THREE.Vector3, { unit } = ARSENAL;
 const plan = planShip(createRng(1), 'arsenal');
+const shapeOf = (design) => get({ warship: design }, true);
 const { geometry } = shapeOf(ARSENAL), { position, act, part } = geometry.attributes;
 
 /** The ship as the sim stands it at the origin, its parts pinned on. */
@@ -120,10 +122,10 @@ test('what is hit is what is drawn: most shots at it from all round meet its hul
 
 test('it is made in slices, ready for its fight, and the same as made at once', () => {
   const design = { ...ARSENAL };
-  wantShape(design);
-  let slices = 1;
-  while (makeShapes(0)) slices++;
-  assert.ok(slices > 60 && shapeMade(design), `${slices} slices`);
+  want({ warship: design }, true);
+  let slices = 0;
+  for (; pending() > 0; slices++) buildSlices(0);
+  assert.ok(slices > 60 && peek({ warship: design }, true), `${slices} slices`);
   assert.equal(shapeOf(design).geometry.attributes.position.count, position.count);
 });
 
