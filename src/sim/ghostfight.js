@@ -28,8 +28,8 @@ const TORPEDOES = { count: 4, at: 0.25, gap: 0.18, damage: 24, speed: 88, turn: 
  * them, behind and to one side at each of `spots` in turn (an angle off their tail, and how high).
  */
 const DARK = { most: [6, 5, 3], floor: 1.6, speed: 100, slow: 55, curve: 0.6, kick: 0.45, cold: 1.7, swing: 3.6, push: 160, last: 1.7, turn: 2.5, off: 270, spots: [[0.35, 0.2], [0.7, -0.1], [0.2, 0.35]] };
-/** Forced out: hit for `share` of its hull in one dark, from `from` in. It is stunned for `stun`, and soft for `soft` in all. */
-const FORCED = { share: 0.08, from: 2.5, stun: 2, soft: 4, guns: 3 };
+/** Forced out: hit for `share` of its hull in one dark, from `from` in. It is stunned for `stun`, in which its clocks stand still; then soft for `soft` more, its masts up for `up`, its guns shut for `guns`. */
+const FORCED = { share: 0.08, from: 2.5, stun: 2, soft: 2, up: 1, guns: 1 };
 /** Out of the dark: it is lit and `soft` for `tell`, then fires a wall of shells; in its last phase another, `again` later. Then its nose guns rest. */
 export const STRIKE = Object.freeze({ tell: 1.2, again: 0.9, speed: 50, guns: 1.3 });
 /** Twelve shells in a round of thirteen places `wide` apart, one of them empty, laid at where its mark will be, `off` its nose at most. */
@@ -77,8 +77,9 @@ export const createGhost = () => ({
   gun: 1.5, lay: 0, burst: 0, next: 0, shot: 0, point: new Vector3(), // its nose guns: till they may fire, warming, shots left of a burst, till the next, which it is, and where they point
   phase: 0, broken: false,   // the phase it was last seen in, and whether an EMP has broken its veil
   torpedoes: 0,              // how many it has dropped in this fade
-  dark: { side: 1, phase: 0, cold: 0, kicks: 0, turnsIn: false, harm: 0, way: new Vector3(), bends: new Vector3() }, // this dark: which side of them it is for, the phase it began in, till the next kick, how many it has made, whether it has turned in, what it has been hit for, the way of a kick, and what its way bends about
+  dark: { side: 1, phase: 0, cold: 0, kicks: 0, turnsIn: false, harm: 0, sweep: 0, most: 0, way: new Vector3(), bends: new Vector3() }, // this dark: which side of them it is for, the phase it began in, till the next kick, how many it has made, whether it has turned in, what it has been hit for (and by the last blast, and the most of that), the way of a kick, and what its way bends about
   fades: 0, strikes: 0, walls: 1, fired: 0, // how many of each so far; how many walls this strike has, and has fired
+  lifts: false,              // whether this strike is out from under its veil, or was in plain sight all along
   scan: 0, scanned: { at: -Infinity, pos: new Vector3() }, // a scanner's pulse, as it was last step, and when and where one last found it in the dark
   soft: 0, steady: 0,        // soft, or hit too hard to slip, for so long yet
   flip: 0, flipRest: 3,      // a hard turn: how much of it is left, and till the next
@@ -295,10 +296,7 @@ function strikes(ship) {
   ai.fired = 0;
   ai.veil = some(ai, VEIL.every[now.phase]) + STRIKE.tell;
   ai.soft = Math.max(ai.soft, SOFT.strike);
-  if (now.mark) {
-    const mate = mateOf(ship, 'strike');
-    ai.did.push({ what: 'strike', ...(mate && { mate: mate.id }) });
-  }
+  ai.lifts = ai.mode !== 'hunt';
   go(ai, 'strike');
 }
 
@@ -315,7 +313,7 @@ function fires(ship) {
 /** Its veil is broken: it is there, stunned, and soft. */
 function forcedOut(ship) {
   const { ai } = ship;
-  Object.assign(ai, { broken: false, kick: 0, soft: FORCED.soft, steady: FORCED.soft, veil: some(ai, VEIL.every[now.phase]), gun: FORCED.guns });
+  Object.assign(ai, { broken: false, kick: 0, up: FORCED.up, soft: FORCED.soft, steady: FORCED.soft, veil: some(ai, VEIL.every[now.phase]), gun: FORCED.guns });
   ship.stun = FORCED.stun;
   ai.did.push({ what: 'forced' });
   spend(ship, 'strike');
@@ -421,7 +419,7 @@ const MODES = {
     }
     const c = fly(now.nose, now.flight.maxSpeed, true);
     if (ai.broken) forcedOut(ship);
-    else if (ai.t > FADE) goesDark(ship);
+    else if (ai.t > FADE) (left(ship, 'veilmast') > 0 ? goesDark : strikes)(ship); // its last mast gone, the veil draws straight off again
     return c;
   },
 
@@ -443,6 +441,10 @@ const MODES = {
   /** Lit and turning in on them; then its walls of shells, and their tail if it may. */
   strike(ship, sim, dt, fly) {
     const { ai } = ship, c = fly(now.aim, STRIKE.speed), due = STRIKE.tell + STRIKE.again * ai.fired;
+    if (ai.t <= dt && now.mark) { // told once it has its mark: out of the hunt, that is only now
+      const mate = mateOf(ship, 'strike');
+      ai.did.push({ what: 'strike', ...(mate && { mate: mate.id }) });
+    }
     if (ai.t < due) return c;
     fires(ship);
     if (++ai.fired < ai.walls) return c;
@@ -553,10 +555,14 @@ export function ghost(ship, sim, dt, helm) {
   return c;
 }
 
-/** A hit of `amount` on Ghost `ship`, by ship `source` (-1: nobody known) at `time`: hard enough, and it does not slip for a while. */
-export function noteGhostHit({ ai, dmg, flying }, amount, source, time) {
-  ai.struck = time;
-  if (ai.mode === 'dark') ai.dark.harm += amount;
+/** A hit of `amount` on Ghost `ship`, by ship `source` (-1: nobody known) at `time`, `landed` somewhere on it (a burn does not), one of blast `sweep`'s (0: none's): hard enough, and it does not slip for a while. */
+export function noteGhostHit({ ai, dmg, flying }, amount, source, time, { landed, sweep }) {
+  if (landed) ai.struck = time;
+  if (ai.mode === 'dark') {
+    const { dark } = ai, counted = sweep > 0 && sweep === dark.sweep ? dark.most : 0; // a blast counts once, for the most it does to any part of it
+    dark.harm += Math.max(0, amount - counted);
+    Object.assign(dark, { sweep, most: Math.max(amount, counted) });
+  }
   if (amount >= HIT_HARD.share * dmg.hullMax) ai.steady = Math.max(ai.steady, HIT_HARD.time);
   if (flying) Object.assign(flying, { hitAt: time, hurtBy: source });
 }

@@ -5215,7 +5215,7 @@ export function createSim({
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
     const ghost = ship.role === 'ghost' ? ship : ship.mount?.host.role === 'ghost' ? ship.mount.host : null;
-    if (ghost && (by !== null || source >= 0)) noteGhostHit(ghost, amount, source, sim.time);
+    if (ghost && (by !== null || source >= 0)) noteGhostHit(ghost, amount, source, sim.time, { landed: hitPos !== null, sweep });
     const armour = ship !== sim.boss || !isGuarded(ship) ? 1 : ship.role === 'stormfort' ? bubbleTakes(ship, shooterPos(by, source)) : BOSS_ARMOR; // on its hull alone in a fight in stages, on the whole hit in any other
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
@@ -10771,13 +10771,16 @@ export function createSim({
    * its relay share), so overlapping segments never stack. `by`, `kind` and `source` as for hurt; `kind` may be a
    * function of the ship hurt (a spore cloud's, see stepSpores).
    */
+  let sweeps = 0, sweep = 0; // how many there have been, and which one is hurting them now (0: none)
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
     for (const h of hits) {
       const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
+    sweep = ++sweeps;
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, typeof kind === 'function' ? kind(h.ship) : kind, source);
+    sweep = 0;
   }
 
   /**

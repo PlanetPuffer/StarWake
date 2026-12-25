@@ -489,10 +489,12 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 **PR 3, the dark** (25 December). On Tab+S; no run draws it.
 
 - Fade, dark, strike, shells, torpedoes, masts and forcing it out are in `src/sim/ghostfight.js`, flown by §9's numbers. Each fade works round to the other side from the last. The dark ends as soon as, after its last kick, it has you ahead,
-  so it is often under its 6, 5 and 3 s. While it chases it turns two and a half times as fast as it cruises, not three: with the dark in the fight, three had it behind you 16% of the time.
-- **What else gave it away, and is put out with it**: the call for a close pass, a breach's mark, the flash of its shield, the sparks of a stun, the flash as its hull seals and the panels shed at a phase, and a part's ring. An EMP
+  so it is often under its 6, 5 and 3 s; the prototype's least of 3.2, 2.8 and 1.8 s is gone, as that rule never let it be shorter anyway. While it chases it turns two and a half times as fast as it cruises, not three: with the dark in the fight, three had it behind you 16% of the time.
+- **What else gave it away, and is put out with it**: the call for a close pass, a breach's mark, the flash of its shield, the sparks of a stun, the flash as its hull seals and where that is heard from, the panels shed at a phase, the fumes of a burn, a solar flare's flames, a wingman steering round it, and a part's ring. An EMP
   that hits it in the dark breaks the veil instead of only stunning it. A pulse's dashed ring stands for a second where it was.
 - **What the game's own scripted pilots know of it in the dark** is only §6's signs: `tests/eyekit.js`, which the timing, dodging and dogfighting pilots all fly by.
 - Before a strike the comms say which way to look ("GHOST HIGH LEFT"), and whom it is for when that is a wingman ("GHOST ON TALLOW"). The first fade says "GONE DARK · WATCH FOR ITS WISPS", in the comms as well.
-- Upgraded ships take 29 to 56 s at sectors 5, 8 and 12, a stock ship 90 to 125. A pilot who circles loses about 660, 650 and 990 a minute by phase at sector 8, one who dodges 8, 17 and 107. Tail gun, mines and flares are still to come, so all of it is measured again in PR 4.
-- A strike in plain sight, with its masts gone, sends no torpedoes.
+- Upgraded ships take 29 to 54 s at sectors 5, 8 and 12, a stock ship 90 to 125. A pilot who circles loses about 660, 650 and 990 a minute by phase at sector 8, one who dodges 8, 17 and 107. Tail gun, mines and flares are still to come, so all of it is measured again in PR 4.
+- A strike in plain sight, with its masts gone, sends no torpedoes and shows no veil. Its last mast lost while it fades, the veil draws straight off again and it strikes.
+- A blast that meets its hull and its parts at once counts once toward forcing it out. A folded mast cannot be pointed at.
+- **Left as it is**: a rock it flies into in the dark still bursts, as round any boss (seen 4 times in 135 s of dark).

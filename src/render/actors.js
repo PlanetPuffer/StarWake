@@ -820,7 +820,7 @@ export function createActors(sim, root) {
       case 'calledGone': effects.debris(ev.pos, 2); break; // a skimmer of yours scatters, a rider lets go
       case 'regrow': ordnance.acidBurst(ev.pos, 14); break; // your Regrow: a ring of the Bloom's green, flesh knitting over you
       case 'acidGout': effects.acidStream(ev.pos, ev.dir, ev.reach); effects.acid(ev.pos, ev.dir, ev.reach, SPIT_GOUT); break; // your acid spit, out to its reach in its cone
-      case 'burning': effects.acid(ev.pos, FUME_UP, ev.radius * 1.5, Math.PI, FUME_DROPS); break; // a ship your spit burns, fuming
+      case 'burning': if (!ships.get(ev.id)?.ship.hidden) effects.acid(ev.pos, FUME_UP, ev.radius * 1.5, Math.PI, FUME_DROPS); break; // a ship your spit burns, fuming
       case 'shedSkin': effects.debris(ev.pos, 4); break; // your Shed: the old skin torn away (the husk is drawn as the decoy: see decoy.js)
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)

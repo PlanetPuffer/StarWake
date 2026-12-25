@@ -29,12 +29,12 @@ export const glimpse = (far, since) => Math.max(EDGE[2] * ramp(far, EDGE[0], EDG
  * How its veil stands: `out.aft` how far it has come (null: none), `out.out` how much of the last of it is put out,
  * `out.near` how much more shows for being close. `far`: how far it is from you; `since`: how long since a shot landed.
  */
-export function veilOf({ mode, t }, far, since, out = {}) {
+export function veilOf({ mode, t, lifts }, far, since, out = {}) {
   out.near = 0.1;
   out.out = 0;
   if (mode === 'fade') Object.assign(out, { aft: 2 * ENDS * ramp(t / FADE, ...CREEPS) - ENDS, out: ramp(t / FADE, ...GOES), near: 0 });
   else if (mode === 'dark') Object.assign(out, { aft: 1e3, out: 1 - glimpse(far, since), near: 0.25 });
-  else if (mode === 'strike' && t < LIFTS) out.aft = ENDS - 2 * ENDS * ramp(t, 0, LIFTS);
+  else if (mode === 'strike' && lifts && t < LIFTS) out.aft = ENDS - 2 * ENDS * ramp(t, 0, LIFTS);
   else out.aft = null;
   return out;
 }
@@ -67,7 +67,7 @@ export function createGhostView(group) {
       ship.fittings.brakes.open = ship.flying.brake;
       dark = ai.mode === 'dark' || (ai.mode === 'fade' && ai.t > ENGINES_OUT * FADE);
       ship.flame.visible = !dark;
-      bend = (ai.mode === 'dark' ? Math.min(1, ai.t / BEND.rise) : ai.mode === 'strike' ? Math.max(0, 1 - ai.t / BEND.rise) : 0) * ramp(glimpse(far, since), EDGE[2], 0);
+      bend = (ai.mode === 'dark' ? Math.min(1, ai.t / BEND.rise) : ai.mode === 'strike' && ai.lifts ? Math.max(0, 1 - ai.t / BEND.rise) : 0) * ramp(glimpse(far, since), EDGE[2], 0);
       const here = host.arrival <= 0;
       for (let i = 0; i < 3; i++) seen.lay(i, here && !dark ? mouth(view, i) : null, time);
       wisps.lay(0, ai.mode === 'dark' && ai.kick > 0 ? mouth(view, 1) ?? _p.copy(mesh.position) : null, time);

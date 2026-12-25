@@ -241,17 +241,46 @@ test('hit for 8% of its hull in one dark it is forced out, 2.5 s in at the soone
     const says = sim.drainEvents().filter((e) => e.type === 'ghost' && e.what === 'forced');
     assert.equal(says.length, 1);
     const knee = dmg.staying.knee;
-    for (let s = 0; s < 3.5; s += DT) {
+    for (let s = 0; s < 3.9; s += DT) {
       sim.step(DT, controls(sim));
       assert.equal(dmg.staying.knee, knee, 'soft while stunned and after');
       assert.ok(!sim.drainEvents().some((e) => (e.type === 'shot' && e.id === boss.id) || e.type === 'missile'));
     }
+    for (let s = 0; s < 0.2; s += DT) sim.step(DT, controls(sim));
+    assert.ok(dmg.staying.knee < knee && isShut(MASTS(boss)[0]) === (ai.up <= 0), 'soft for 4 s in all');
   }
   const { sim, boss } = met({});
   into(sim, boss, 'dark');
   hit(sim, boss, 0.05 * boss.dmg.hullMax);
   through(sim, boss, 'dark');
   assert.notEqual(boss.ai.mode, 'hunt', 'hit for less, it goes on');
+});
+
+test('a blast that meets it and its parts counts once toward forcing it out', () => {
+  const { sim, boss } = met({}), { ai } = boss;
+  into(sim, boss, 'dark');
+  sim.step(DT, controls(sim));
+  sim.ordnance.spawn({ kind: 'flak', pos: boss.flight.position.clone(), vel: boss.flight.velocity.clone(), damage: 40, blast: 60, life: DT / 2, owner: 'player', speed: 1 });
+  for (let i = 0; i < 5; i++) sim.step(DT, controls(sim));
+  assert.ok(ai.dark.harm > 20 && ai.dark.harm <= 40, `${ai.dark.harm} of 40`);
+});
+
+test('a burn on it gives nothing of it away in the dark, and counts', () => {
+  const { sim, boss } = met({}), { ai } = boss;
+  into(sim, boss, 'dark');
+  boss.dmg.shield = 0;
+  boss.burn = { dps: 5, left: 3, puff: 0, kind: null };
+  for (let i = 0; i < 60; i++) sim.step(DT, controls(sim));
+  assert.ok(ai.dark.harm > 4);
+  assert.equal(ai.struck, -Infinity);
+});
+
+test('its last mast lost as it fades, it goes no further into the dark: it strikes', () => {
+  const { sim, boss } = met({});
+  into(sim, boss, 'fade');
+  MASTS(boss).forEach(down);
+  through(sim, boss, 'fade');
+  assert.deepEqual([boss.ai.mode, boss.ai.lifts, boss.hidden ?? false], ['strike', true, false]);
 });
 
 test('an EMP breaks its veil at once, fading or dark', () => {
@@ -445,7 +474,27 @@ test('it is told in the comms alone: the first fade, and which side a strike com
   assert.ok(said.filter((x) => x.startsWith('strike: GHOST ')).length >= 2 * SEEDS.length);
   assert.ok(said.filter((x) => x.startsWith('wall') || x.startsWith('forced')).every((x) => x.endsWith(': ')));
   const from = { position: new Vector3(), quaternion: openSpace(arena()).player.flight.quaternion.clone().identity() };
-  assert.deepEqual([[-9, 9, -9], [9, 0, 0], [0, -9, 0], [0, 0, 9], [1, 1, -9]].map((p) => wayTo(new Vector3(...p), from)), ['HIGH LEFT', 'RIGHT', 'LOW', 'BEHIND', 'AHEAD']);
+  assert.deepEqual([[-9, 9, -9], [9, 0, 0], [0, -9, 0], [0, 0, 9], [1, 1, -9], [-9, 1, 9], [2, 9, 9], [1, -9, 9]].map((p) => wayTo(new Vector3(...p), from)), ['HIGH LEFT', 'RIGHT', 'LOW', 'BEHIND', 'AHEAD', 'BEHIND LEFT', 'HIGH BEHIND', 'LOW BEHIND']);
+});
+
+test('with its masts gone a strike in plain sight is told as whose it is', () => {
+  let mates = 0, yours = 0;
+  for (const seed of SEEDS) {
+    const sim = bossSim({ boss: 'ghost', seed });
+    MASTS(sim.boss).forEach(down);
+    for (let t = 0; t < 90 && sim.boss?.alive; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0.6 }));
+      for (const s of [sim.player, ...sim.wing, sim.boss]) s.dmg.hull = s.dmg.hullMax;
+      for (const e of sim.drainEvents()) if (e.type === 'ghost' && e.what === 'strike') {
+        const { on } = sim.boss.ai.marks.strike;
+        assert.equal(sim.boss.ai.lifts, false);
+        assert.equal(e.mate, on === null || on === sim.player ? undefined : on.id);
+        if (e.mate) mates++;
+        else yours++;
+      }
+    }
+  }
+  assert.ok(mates > 0 && yours > 0, `${mates} for a wingman, ${yours} for you`);
 });
 
 test('the wingman its strike is for shot down, its shells are for nobody', () => {

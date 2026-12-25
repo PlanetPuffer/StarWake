@@ -324,31 +324,6 @@ function aceOnStorm(sim, boss, mind) {
   return controls(sim, { ...shoot(coil.flight.position, coil.flight.velocity), throttle: 1 });
 }
 
-/**
- * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
- * flies (merged over the stock one):
- * - the strafer circles at cruise (the boss's ring: RINGS, else RING), never shooting, never reacting to anything;
- * - the far strafer is the strafer at FAR; the close strafer circles in front of the boss, CLOSE from it and
- *   FRONT_OFF off its nose, round it (see roundTheFront), as heedless;
- * - the drifter circles at cruise as the strafer does but never steers back onto its ring, going wherever a pull
- *   takes it;
- * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
- *   the way it already leans) and boosts until the sweep ends; as a dreadnought's barrels stop, it turns square
- *   to its own motion and the line to it, on the side of its last jink, and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
- *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a
- *   carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
- *   circles once none stands. Against an ovarch: from a burst's tell till the wall has met it or gone, it boosts
- *   straight out from the sac; as each lob leaves it turns square to the lob's line and its own motion
- *   and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its plane), boosting;
- *   otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
- *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion, against the turn the
- *   rail's lead reads it flying (or to the side of its last jink with none), and boosts for JINK;
- *   it keeps off its front: within its spit's reach and cone (and SHY, and FRONT_SHY), it flies out of the cone,
- *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
- *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest
- *   bank, turning back to the ring NEAR the hull.
- *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm; a Ghost: aceOnGhost.
- */
 const PAST = 90;               // the ace flies on past a Ghost this near
 const TORPEDO_NEAR = [170, 120]; // the ace turns from a torpedo this near, and boosts from this near
 
@@ -384,6 +359,31 @@ function aceOnGhost(sim, boss, mind) {
   if (d < PAST) return controls(sim, { aimDir: nose, throttle: 1, modules });
   return controls(sim, { aimDir: dir, throttle: 1, fire: nose.angleTo(dir) < AIMED, modules });
 }
+/**
+ * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
+ * flies (merged over the stock one):
+ * - the strafer circles at cruise (the boss's ring: RINGS, else RING), never shooting, never reacting to anything;
+ * - the far strafer is the strafer at FAR; the close strafer circles in front of the boss, CLOSE from it and
+ *   FRONT_OFF off its nose, round it (see roundTheFront), as heedless;
+ * - the drifter circles at cruise as the strafer does but never steers back onto its ring, going wherever a pull
+ *   takes it;
+ * - the ace reads every tell: as a dreadnought's beam charges, it turns square to the beam's plane (the arc's axis,
+ *   the way it already leans) and boosts until the sweep ends; as a dreadnought's barrels stop, it turns square
+ *   to its own motion and the line to it, on the side of its last jink, and boosts for JINK, and off a carrier's flak ring the same way till it bursts; with an enemy missile homing on it
+ *   close, it throws flares; otherwise it shoots the nearest part that guards the boss now (a dreadnought's) or turret (a
+ *   carrier's), turning back to the ring when it gets NEAR the boss (a carrier: inside its side flares' leash; a dreadnought: DECK_NEAR its hull), and
+ *   circles once none stands. Against an ovarch: from a burst's tell till the wall has met it or gone, it boosts
+ *   straight out from the sac; as each lob leaves it turns square to the lob's line and its own motion
+ *   and boosts for JINK; through a stream it flies along the stream's sweep axis (square to its plane), boosting;
+ *   otherwise it shoots the nearest of the ovarch's running fins and eggs within PREY, and circles.
+ *   Against an Ironmaw: as its rail locks it turns square to the rail's line and its own motion, against the turn the
+ *   rail's lead reads it flying (or to the side of its last jink with none), and boosts for JINK;
+ *   it keeps off its front: within its spit's reach and cone (and SHY, and FRONT_SHY), it flies out of the cone,
+ *   square to its axis, boosting through its jaws' tell; with machines in their tell within their wave's reach (and SHY), it boosts away from them
+ *   all (the nearer weighing more); otherwise it shoots the nearest flying machine within PREY, then the nearest
+ *   bank, turning back to the ring NEAR the hull.
+ *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm; a Ghost: aceOnGhost.
+ */
 const PILOTS = {
   strafer: {
     loadout: {},

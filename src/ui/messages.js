@@ -124,11 +124,12 @@ const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW
 /** …and it fades, the first time, and shows itself again to strike. */
 const GONE_DARK = 'GONE DARK · WATCH FOR ITS WISPS';
 const _from = new Vector3(), _q = new Quaternion();
-/** Which way off your nose `pos` is, in words: HIGH LEFT, LOW, BEHIND, AHEAD. */
+/** Which way off your nose `pos` is, in words: HIGH LEFT, LOW, AHEAD, and with it behind you HIGH BEHIND, BEHIND LEFT. */
 export function wayTo(pos, { position, quaternion }) {
   const { x, y, z } = _from.copy(pos).sub(position).normalize().applyQuaternion(_q.copy(quaternion).invert());
-  const words = [Math.abs(y) > 0.35 ? (y > 0 ? 'HIGH' : 'LOW') : '', Math.abs(x) > 0.35 ? (x > 0 ? 'RIGHT' : 'LEFT') : ''].filter(Boolean).join(' ');
-  return words || (z > 0 ? 'BEHIND' : 'AHEAD');
+  const high = Math.abs(y) > 0.35 ? (y > 0 ? 'HIGH' : 'LOW') : '', side = Math.abs(x) > 0.35 ? (x > 0 ? 'RIGHT' : 'LEFT') : '', behind = z > 0.35;
+  if (behind) return Math.abs(y) > Math.abs(x) ? `${high} BEHIND`.trim() : `BEHIND ${side}`.trim();
+  return `${high} ${side}`.trim() || 'AHEAD';
 }
 /** What a Ghost's doings say (`ev`), all in the comms: null for one that says nothing. */
 function ghostSays(ev, sim) {
