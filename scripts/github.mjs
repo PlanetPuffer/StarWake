@@ -45,15 +45,10 @@ export function github(root) {
     },
     /** The suite run for `sha`, or null. */
     suite: (sha) => suiteRun(runs(`head_sha=${sha}`), sha),
-    /** The suite run for the pushed head: the one there is (none for `fresh`), an open PR's, or one started now. */
+    /** The suite run for the pushed head: the one there is (none for `fresh`), or one started now. */
     async startSuite(branch, sha, { fresh = false, say }) {
-      const found = () => suiteRun(runs(`head_sha=${sha}`), sha);
       if (!fresh) {
-        let run = found();
-        if (!run && JSON.parse(gh('pr', 'list', '--head', branch, '--state', 'open', '--json', 'number')).length) {
-          say('waiting for the pull request\'s run to appear');
-          run = await until(found, 6);
-        }
+        const run = suiteRun(runs(`head_sha=${sha}`), sha);
         if (run && (run.status !== 'completed' || holds(run))) return run;
       }
       const before = new Set(runs(`head_sha=${sha}`).map((r) => r.id));

@@ -1,0 +1,98 @@
+// scripts/land.sh against a throwaway repository and stand-ins for `gh` and `npm`: two PRs tested as one and merged, and
+// nothing merged when they do not fit, the suite fails or a PR moves on meanwhile. Nothing here reaches GitHub.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const script = resolve(import.meta.dirname, '../scripts/land.sh');
+const skip = process.platform === 'win32' && 'the stand-ins are shell scripts';
+
+// PR n is branch b<n>; its state file holds the fields `gh pr view --jq` prints. A merge squashes it into origin's main.
+const GH = `#!/usr/bin/env bash
+set -e
+git=(git -c user.name=t -c user.email=t@t)
+case "$1 $2" in
+  "auth token") echo token ;;
+  "pr view") if [[ "$*" == *"--json title"* ]]; then echo "Title $3"; else cat "$FAKE/pr$3"; fi ;;
+  "pr merge")
+    work="$FAKE/squash$3"; git clone -q "$FAKE/origin.git" "$work"; cd "$work"
+    "\${git[@]}" merge -q --squash "origin/b$3"; "\${git[@]}" commit -qm "$8"; git push -q origin main
+    sed -i.bak 's/^OPEN/MERGED/' "$FAKE/pr$3" ;;
+esac
+`;
+// The suite: what it was run on goes in \$FAKE/tested. \$FAKE_DURING happens while it runs.
+const NPM = `#!/usr/bin/env bash
+[[ "$*" == *test:queue* ]] || exit 0
+cat [abc].txt > "$FAKE/tested"
+eval "$FAKE_DURING"
+exit "\${FAKE_SUITE:-0}"
+`;
+
+function setup(t, files) {
+  const fake = mkdtempSync(join(tmpdir(), 'starwake-land-'));
+  t.after(() => rmSync(fake, { recursive: true, force: true }));
+  const git = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  const main = join(fake, 'main');
+  git(fake, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+  git(fake, 'clone', '-q', 'origin.git', 'main');
+  writeFileSync(join(main, 'a.txt'), 'main\n');
+  git(main, 'add', '-A');
+  git(main, 'commit', '-qm', 'first');
+  git(main, 'push', '-q', 'origin', 'HEAD:main');
+  files.forEach(([file, text], i) => {
+    const n = i + 1, tree = join(fake, `tree${n}`);
+    git(main, 'worktree', 'add', '-q', '-b', `b${n}`, tree);
+    writeFileSync(join(tree, file), text);
+    git(tree, 'add', '-A');
+    git(tree, 'commit', '-qm', 'work');
+    git(tree, 'push', '-q', 'origin', `b${n}`);
+    writeFileSync(join(fake, `pr${n}`), ['OPEN', 'MERGEABLE', `b${n}`, git(tree, 'rev-parse', 'HEAD'), 'main'].join('\t') + '\n');
+  });
+  mkdirSync(join(fake, 'bin'));
+  for (const [name, text] of [['gh', GH], ['npm', NPM]]) {
+    writeFileSync(join(fake, 'bin', name), text);
+    chmodSync(join(fake, 'bin', name), 0o755);
+  }
+  const run = (env = {}) => spawnSync('bash', [script, ...files.map((_, i) => `${i + 1}`)], { cwd: main, encoding: 'utf8', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
+  const log = () => git(main, 'ls-remote', 'origin', 'main') && git(join(fake, 'origin.git'), 'log', '--format=%s', 'main').split('\n');
+  const tidy = () => {
+    assert.ok(!existsSync(join(fake, 'StarWake-land-1-2')), 'its worktree is gone');
+    assert.equal(git(main, 'branch', '--list', 'land-*'), '');
+    assert.equal(git(main, 'ls-remote', '--heads', 'origin', 'land-1-2'), '');
+  };
+  return { fake, main, git, run, log, tidy };
+}
+const TWO = [['b.txt', 'one\n'], ['c.txt', 'two\n']];
+
+test('land tests the PRs together, then merges each under its own title', { skip }, (t) => {
+  const s = setup(t, TWO), r = s.run();
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(readFileSync(join(s.fake, 'tested'), 'utf8'), 'main\none\ntwo\n');
+  assert.deepEqual(s.log(), ['Title 2 (#2)', 'Title 1 (#1)', 'first']);
+  assert.match(r.stdout, /main is exactly what was tested/);
+  s.tidy();
+});
+
+test('land says so when main moved while they were tested', { skip }, (t) => {
+  const s = setup(t, TWO), r = s.run({ FAKE_DURING: 'cd "$FAKE/main" && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m x && echo z > z && git add z && git -c user.name=t -c user.email=t@t commit -qm moved && git push -q origin main' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /main moved since/);
+  assert.equal(s.log()[0], 'Title 2 (#2)');
+});
+
+for (const [what, files, env, message] of [
+  ['two that do not fit together', [['a.txt', 'one\n'], ['a.txt', 'two\n']], {}, /PR #2 does not fit onto main with those before it: a\.txt/],
+  ['the suite failed', TWO, { FAKE_SUITE: '1' }, /the suite failed on land-1-2/],
+  ['one has a new commit since', TWO, { FAKE_DURING: 'sed -i.bak "s/[0-9a-f]\\{40\\}/$(printf "0%.0s" {1..40})/" "$FAKE/pr2"' }, /PR #2 has a new commit since it was tested/],
+]) {
+  test(`land merges nothing: ${what}`, { skip }, (t) => {
+    const s = setup(t, files), r = s.run(env);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, message);
+    assert.deepEqual(s.log(), ['first']);
+    s.tidy();
+  });
+}
