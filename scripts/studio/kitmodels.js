@@ -17,6 +17,7 @@ import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
+import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
@@ -118,6 +119,11 @@ const ALL = [
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
+  { name: 'maelstrom', warship: MAELSTROM, show: { kind: 'warship', id: 'maelstrom' }, allow: [
+    ...[1, 2, 3].map((n) => ({ kind: 'loose', part: `clamp-${n} (wrecked)`, why: 'torn plate flung out of its wound' })),
+    ...[1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'loose', part: `turret-${n} (wrecked)`, why: 'torn plate flung out of its well' })),
+    ...[2, 3].map((n) => ({ kind: 'cuts', part: `arm-${n}`, why: 'only hanging loose, as it splays in its end: its root drags into the hull' })),
+  ] },
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];

@@ -347,6 +347,8 @@ export const SCENES = {
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
   leviathan: BOSS('leviathan', 130),
+  maelstrom: BOSS('maelstrom', 420),
+  maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   ovarchnear: BOSS('ovarch', 130), // close by: its hull at its largest on screen
   ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;

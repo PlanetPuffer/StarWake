@@ -101,8 +101,8 @@ function* nearSteps(geometry, sites, unit, takes = () => true, grain = 1) {
 
 /** The sphere that holds `geometry` however its fittings are open and its moving `parts` turned. */
 function boundsOf(geometry, parts) {
-  const { position, act, way, hinge, part } = geometry.attributes, p = new THREE.Vector3(), q = new THREE.Vector3();
-  const center = new THREE.Box3().setFromBufferAttribute(position).getCenter(new THREE.Vector3()), hinges = parts.map((o) => new THREE.Vector3(...o.at));
+  const { position, act, way, hinge, part } = geometry.attributes, p = new THREE.Vector3(), q = new THREE.Vector3(), { index } = geometry;
+  const center = (geometry.boundingBox ?? new THREE.Box3().setFromBufferAttribute(position)).getCenter(new THREE.Vector3()), hinges = parts.map((o) => new THREE.Vector3(...o.at));
   const slid = parts.map((o) => { // how far a part runs along itself, at most
     const everything = new Proxy({}, { get: () => ({ yaw: 0, pitch: 0, kick: 1 }) });
     return Math.hypot(...(o.pose({ ...restState(), fittings: everything }).slide ?? [0]));
@@ -117,7 +117,8 @@ function boundsOf(geometry, parts) {
     return Math.max(here, q.distanceTo(to) + p.distanceTo(q));
   };
   let radius = 0;
-  for (let v = 0; v < position.count; v++) {
+  for (let i = 0; i < (index ?? position).count; i++) {
+    const v = index ? index.getX(i) : i;
     let on = part.getX(v);
     if (on < 0) { radius = Math.max(radius, reach(v, center)); continue; }
     let far = reach(v, hinges[on]) + slid[on]; // it may turn any way about its hinge, and that about what it rides on
@@ -231,6 +232,8 @@ export function* shapeSteps(design) {
   geometry.boundingSphere = boundsOf(geometry, k.parts);
   yield;
   const broken = design.cuts || design.pieceOf ? yield* piecesOf(design, geometry) : [];
+  // One whose moving parts swing wide as it dies holds its pieces' spheres round wherever they swing.
+  if (design.splays) for (const piece of broken) piece.boundingSphere = boundsOf(piece, k.parts);
   return { users: 0, geometry, soot, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, broken, thrown: new Map() };
 }
 /** What stands at fitting `name` of `shape`, its `i`th, to be thrown off it. */

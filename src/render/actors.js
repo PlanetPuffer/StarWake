@@ -45,10 +45,9 @@ import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
 import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
-import { createZoneView, zoneGlow } from './zones.js';
+import { createZoneView } from './zones.js';
 import { createDebrisView } from './debris.js';
 import { ROCK_LOOKS } from './asteroids.js';
-import { surgeShare } from '../sim/wells.js';
 import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
@@ -80,8 +79,6 @@ function walkOn(mesh) {
 }
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
-const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
-const DISC_SURGE = 2;   // …and this many times faster again at the peak of a surge
 const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
 const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
@@ -206,14 +203,6 @@ const LOOKS = {
   },
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
-  },
-  maelstrom(ship, mesh, t) { // its disc whirls round its core, spinning up as its pull surges, and its rings and eyes brighten (the tell)
-    const ud = mesh.userData, surge = surgeShare(ship.well);
-    ud.disc ??= { angle: 0, t };
-    ud.disc.angle += Math.max(0, t - ud.disc.t) * DISC_TURN * (1 + DISC_SURGE * surge);
-    ud.disc.t = t;
-    ud.setTurn(ud.disc.angle);
-    ud.setGlow(0.25 * zoneGlow(ship.well) + 0.05 * Math.sin(t * 3));
   },
   ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its bow opens and through its spit's tell; its rail and brow light through the charge and blaze through the lock
     const { dmg, ai } = ship, open = Math.min(1, ai.open);

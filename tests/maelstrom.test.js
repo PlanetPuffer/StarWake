@@ -1,10 +1,12 @@
-// The maelstrom (the Maelstrom's design): its body round a captive black hole, its turrets and clamps, its station,
-// and its well and horizon.
+// The maelstrom (the Maelstrom's design): an armoured warship with three arms round a black ball, its turrets and
+// clamps, its station, and its well and horizon.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { MAEL_TURRET, ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ARMS, BALL, RADIUS, UNIT } from '../src/gen/warships/maelstrom.js';
+import { HOUSE } from '../src/gen/warships/maelstromgun.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, hullGap } from '../src/sim/boss.js';
 import { MAELSTROM_TURN, ROLE_STATS } from '../src/sim/ai.js';
 import { bentLead } from '../src/sim/wells.js';
@@ -34,47 +36,38 @@ function shootAt(sim, from, at, damage) {
   return steps(sim, 12 * DT);
 }
 
-test('a maelstrom is 95–105 across its radius, bigger than every ship but the Ironmaw and the warships', () => {
+test('a maelstrom is 100 across its radius, bigger than every ship but the Ironmaw and the warships', () => {
   const biggest = Math.max(...Object.entries(ROLE_RADIUS).filter(([role]) => !['maelstrom', 'ironmaw', 'dreadnought', 'arsenal', 'stormfort'].includes(role)).map(([, [, hi]]) => hi));
-  for (const seed of SEEDS) {
-    const p = planShip(createRng(seed), 'maelstrom');
-    assert.ok(p.radius >= 95 && p.radius <= 105, `seed ${seed}: ${p.radius}`);
-    assert.ok(p.radius > biggest && p.radius < ROLE_RADIUS.ironmaw[0]);
-  }
+  const p = planShip(createRng(1), 'maelstrom');
+  assert.equal(p.radius, 100);
+  assert.ok(p.radius > biggest && p.radius < ROLE_RADIUS.ironmaw[0]);
 });
 
-test('its hull is three arcs round a core, a crown or a rail, with a turret on top and below each arc and a clamp on its outer face', () => {
-  const designs = new Set();
-  for (const seed of SEEDS) {
-    const p = planShip(createRng(seed), 'maelstrom');
-    designs.add(p.design);
-    const turrets = p.mounts.filter((m) => m.kind === 'turret'), clamps = p.mounts.filter((m) => m.kind === 'clamp');
-    assert.equal(turrets.length, 6);
-    assert.equal(clamps.length, 3);
-    assert.equal(turrets.filter((m) => m.normal[1] === 1 && m.pos[1] > 0).length, 3, 'three on top');
-    assert.equal(turrets.filter((m) => m.normal[1] === -1 && m.pos[1] < 0).length, 3, 'three below');
-    for (const m of turrets) assert.equal(m.size, MAEL_TURRET);
-    for (const m of clamps) {
-      const out = new Vector3(...m.pos).setY(0).normalize();
-      assert.ok(out.dot(new Vector3(...m.normal)) > 0.999, 'facing out from the core');
-      assert.ok(Math.hypot(m.pos[0], m.pos[2]) > p.radius * 0.8, 'on the arc');
-    }
-    assert.ok(p.parts.some((x) => x.kind === 'disc' && x.turns), 'its disc turns');
-  }
-  assert.deepEqual([...designs].sort(), ['crown', 'rail']);
+test('it is a warship drawn whole: three arms a third of a turn apart, a clamp on each, and six turrets, two up, two out and two down', () => {
+  const p = planShip(createRng(1), 'maelstrom');
+  assert.equal(p.design, 'maelstrom');
+  const turrets = p.mounts.filter((m) => m.kind === 'turret'), clamps = p.mounts.filter((m) => m.kind === 'clamp');
+  assert.equal(turrets.length, 6);
+  assert.equal(clamps.length, 3);
+  assert.equal(turrets.filter((m) => m.normal[1] > 0.9).length, 2, 'on the shoulders');
+  assert.equal(turrets.filter((m) => Math.abs(m.normal[0]) > 0.9).length, 2, 'on the flanks');
+  assert.equal(turrets.filter((m) => m.normal[1] < -0.9).length, 2, 'under the belly');
+  for (const m of turrets) assert.equal(m.size, HOUSE.radius / RADIUS);
+  const round = clamps.map((m) => Math.atan2(m.normal[0], m.normal[1]));
+  round.forEach((a, i) => assert.ok(Math.abs(Math.cos(a - ARMS[i]) - 1) < 1e-9, `arm ${i + 1} at ${(a * 180) / Math.PI}`));
+  for (const m of clamps) assert.ok(m.pos[2] < -0.4 * p.radius, 'out along its arm, by the ball');
 });
 
-test('its hit shape holds its arcs and its core, and not the open space between them', () => {
-  for (const seed of SEEDS.slice(0, 6)) {
-    const { sim, boss } = maelArena({ seed, at: new Vector3() });
-    const R = boss.radius, up = new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
-    assert.ok(hullGap(boss, boss.flight.position) < 0, 'the core');
-    const mids = boss.parts.filter((p) => p.role === 'clamp').map((c) => c.flight.position.clone().sub(boss.flight.position).projectOnPlane(up).normalize());
-    for (const out of mids) {
-      assert.ok(hullGap(boss, out.clone().multiplyScalar(R * 0.85).add(boss.flight.position)) < 0, `seed ${seed}: an arc's middle`);
-      assert.ok(hullGap(boss, out.clone().multiplyScalar(R * 0.5).add(boss.flight.position)) > 0, `seed ${seed}: between core and arc`);
-    }
-    sim.step(DT, controls(sim));
+test('its hit shape holds the ball, the body and the arms, and not the open space between the arms', () => {
+  const { boss } = maelArena({ at: new Vector3() });
+  const at = (x, y, z) => new Vector3(x, y, z).multiplyScalar(UNIT).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+  const round = (a, r, z) => at(Math.sin(a) * r, Math.cos(a) * r, z);
+  assert.ok(hullGap(boss, at(0, 0, BALL.z)) < 0, 'the ball');
+  assert.ok(hullGap(boss, at(0, 0, 4)) < 0, 'the body');
+  for (const a of ARMS) {
+    for (const z of [-10.5, -3]) assert.ok(hullGap(boss, round(a, 4.4, z)) < 0, `the arm at ${z}`);
+    assert.ok(hullGap(boss, round(a + Math.PI / 3, 4.4, -10.5)) > 0, 'between two arms, ahead');
+    assert.ok(hullGap(boss, round(a + Math.PI / 3, 4.4, BALL.z)) > 0, 'between two arms, at the ball');
   }
 });
 
@@ -83,7 +76,7 @@ test('it arrives with its nine parts, ten ships, and while a clamp stands its hu
   assert.equal(turrets.length, 6);
   assert.equal(clamps.length, 3);
   assert.equal(sim.enemies.length, 10);
-  for (const t of turrets) assert.ok(Math.abs(t.radius - MAEL_TURRET * boss.radius) < 1e-9, 'a turret at its scale');
+  for (const t of turrets) assert.ok(Math.abs(t.radius - HOUSE.radius) < 1e-9, 'a turret at its scale');
   const before = boss.dmg.hull, hull = boss.flight.position.clone().add(new Vector3(0, 30, 0));
   shootAt(sim, hull.clone().add(new Vector3(0, 60, 0)), boss.flight.position, 40); // light enough to land in full (see staying.js)
   assert.ok(Math.abs(before - boss.dmg.hull - 40 * BOSS_ARMOR) < 1e-6, `took ${before - boss.dmg.hull}`);
@@ -162,32 +155,6 @@ test('at its peak a cruiser circling it is dragged in', () => {
   steps(sim, 2.5, () => controls(sim, { aimDir: round(), throttle: 1 }));
   assert.ok(f.position.distanceTo(boss.flight.position) < 450 - 30, `${f.position.distanceTo(boss.flight.position).toFixed(1)} out`);
   assert.ok(out.length() > 0);
-});
-
-test('at its peak a bolt aimed straight at its core curves off it, and one led round the pull meets it', () => {
-  const { sim, boss } = maelArena({ at: new Vector3() });
-  sim.step(DT, controls(sim));
-  const q = boss.flight.quaternion, R = boss.radius;
-  const from = new Vector3(Math.sin(Math.PI / 3), 1, -Math.cos(Math.PI / 3)).normalize().multiplyScalar(450).applyQuaternion(q); // over a gap between its arcs
-  /** Whether a bolt from `from` aimed at `aim` hits the boss's core (a hit within its core box's reach of its centre). */
-  const hitsCore = (aim) => {
-    boss.well.clock = HOLD_AT();
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-    sim.projectiles.spawn({ pos: from.clone(), vel: aim.clone().sub(from).normalize().multiplyScalar(420), damage: 0, owner: 'player', life: 1.5, radius: 0.5 });
-    let core = false;
-    for (let i = 0; i < 90; i++) {
-      sim.player.flight.position.set(0, 5000, 0);
-      sim.step(DT, controls(sim));
-      for (const ev of sim.drainEvents()) if (ev.type === 'hit' && ev.targetId === boss.id && ev.pos.distanceTo(boss.flight.position) < 0.12 * R * Math.sqrt(3) + 1) core = true;
-    }
-    return core;
-  };
-  assert.equal(hitsCore(boss.flight.position), false, 'straight at it, it curves off');
-  boss.well.clock = HOLD_AT();
-  sim.step(DT, controls(sim));
-  const led = bentLead(sim.wells, { from, carry: new Vector3(), speed: 420, life: 1.5 }, boss.flight.position, new Vector3(), new Vector3());
-  assert.equal(hitsCore(led), true, 'led round the pull, it meets it');
 });
 
 test('at its peak a bolt aimed straight at a clamp curves off it, and one led round the pull meets it', () => {
