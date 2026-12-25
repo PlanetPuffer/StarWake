@@ -2,3 +2,4 @@
 import { squadronBands } from './squadbands.js';
 
 squadronBands('hegemony', { capital: true });
+squadronBands('hegemony', { capital: true, platforms: true }); // improved, what it puts out
