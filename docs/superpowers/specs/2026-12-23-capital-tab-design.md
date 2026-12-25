@@ -17,8 +17,9 @@ expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion
 - Each side gets upgrades of its own. Compact: **Shelter** (your shield recharges faster near the ship) and **Pull-back**
   (once a battle, about to be shot down, you are pulled into its bay). (owner, 2026-12-24)
 - Hegemony: **Bolt-on armour** (visible plates on your ship as you leave the bay, which take the first hits) and
-  **Foundry** (one free item each landing). Bloom: **Veil** (near it enemy missiles cannot lock on you), its second still
-  open. Passed on: a grapple, feelers, feeding, old guns. (owner, 2026-12-24)
+  **Foundry** (one free item each landing). Bloom: **Veil** (near it enemy missiles cannot lock on you), and
+  **Old codes** (once a battle the dead ships' radios give a false order, and the enemy's next group comes late). Passed on:
+  a grapple, feelers, feeding, old guns. (owner, 2026-12-24)
 
 # The owner's three questions
 
