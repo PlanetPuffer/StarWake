@@ -7413,9 +7413,9 @@ export function createSim({
   /**
    * `boss` shatters by its `rule`: its standing parts break off (unscored) and its lance is broken off, its ship
    * leaves the fight, and `rule.count` shards of role `rule.into` break away at `rule.kick`, each from where its plan
-   * says it lies in it (`apart`), in line with it, its share of its hull (at its floor, as a staged show floors it) and of its maximum, each a part of it flying free
-   * (`mount: { host, free }`) in its livery, each of its own design (planShip's `form`), their
-   * lances' first charges LANCE_STAGGER apart from the break.
+   * says it lies in it (`apart`), in line with it, its share of its hull (at its floor, as a staged show floors it) and
+   * of its maximum, each a part of it flying free (`mount: { host, free }`) in its livery, each of its own design
+   * (planShip's `form`), their lances' first charges LANCE_STAGGER apart from the break.
    */
   function shatterBoss(boss, rule) {
     const f = boss.flight, d = boss.dmg, stats = ROLE_STATS[rule.into], looks = createRng(boss.look).fork('shards');

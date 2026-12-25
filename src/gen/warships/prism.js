@@ -157,7 +157,7 @@ function wall(z) {
   return lerp(a[1], b[1], (z - a[0]) / (b[0] - a[0]));
 }
 const CORE = [4.45, -0.1]; // its fire's middle, bare at the back
-const YOKE = { x: 2.9, y: 2.0, turn: 2.1 }; // the hinge line of each half of the yoke, and how far it swings up
+const YOKE = { x: 2.9, y: 2.0, turn: 1.75 }; // the hinge line of each half of the yoke, and how far it swings up
 const LENS = [0, -2.45, -8.95]; // the lamp under its chin
 
 function* guard(k, rig) {
@@ -251,9 +251,9 @@ function* guard(k, rig) {
     rig.act(`mirror-${i + 1}`, { when: 'gone' }, () => bed(k, s));
     // Half of the yoke by which it locks over the Lancer: it swings up on its hinge to let go.
     rig.act(`yoke-${i + 1}`, { how: 'turn', hinge: [s * YOKE.x, YOKE.y, 0], axis: [0, 0, 1], turn: -s * YOKE.turn }, () => {
-      slab(k, [3.1, 0.75, 3.8], [s * 1.55, 2.2, -2.4], 'patch', 0.22);
+      slab(k, [2.9, 0.75, 3.8], [s * 1.45, 2.2, -2.4], 'patch', 0.22);
       for (const z of [-3.7, -2.4, -1.1]) slab(k, [2.2, 0.2, 0.7], [s * 1.5, 2.62, z], 'dark', 0.06);
-      slab(k, [1.1, 1.0, 4.2], [s * YOKE.x, YOKE.y - 0.1, -2.4], 'dark', 0.22);
+      k.rod([s * YOKE.x, YOKE.y, -4.5], [s * YOKE.x, YOKE.y, -0.3], 0.56, { seg: 12, paint: 'dark' }); // its knuckle, round, so it turns in its seat
       port(k, [0.5, 0.12, 0.6], [s * YOKE.x, 2.45, -2.4]);
     });
   });

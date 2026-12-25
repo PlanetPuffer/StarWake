@@ -221,6 +221,7 @@ test('drawn in the sim: it comes apart into its three, and each, killed by your 
     assert.equal(named(`${id} piece`), 3, `the ${id}'s pieces`);
   }
   assert.equal(boss.alive, false, 'and the Prism is down with the last');
+  assert.equal(named('prism'), 0, 'and the hull put by for it with it');
   frames(30);
   actors.dispose();
 });

@@ -3,9 +3,10 @@
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
 // with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `ghost` the Ghost from in front and behind, fading, in the dark, striking and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
-// docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its maw lit, a plate off and hurt. `prism` the Prism locked from three
-// sides, charged and hurt, and each of its three ships alone, the Lancer unfolded. All but the film with none named; `--of` whose tones, the Arsenal's with none given. What a frame of one
-// costs: `npm run gpuframe -- --stage`.
+// docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its
+// maw lit, a plate off and hurt. `prism` the Prism locked from three sides, charged and hurt, and each of its three ships
+// alone, the Lancer unfolded. All but the film with none named; `--of` whose tones, the Arsenal's with none given. What a
+// frame of one costs: `npm run gpuframe -- --stage`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';

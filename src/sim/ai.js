@@ -347,8 +347,9 @@ export const ROLE_STATS = {
   clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The prism: three warships locked round one great lance (gen/warships/prism.js), that hangs off the player, its bow to
-  // them, a mirrored face either side of it, and splits its lance into a fan of beams. After each lance it glides (see ai.js prism): `glide.round` radians round you,
-  // at most `glide.speed`, for at most `glide.most` seconds, then rests `glide.settle` before it may charge.
+  // them, a mirrored face either side of it, and splits its lance into a fan of beams. After each lance it glides (see
+  // prism): `glide.round` radians round you, at most `glide.speed`, for at most `glide.most` seconds, then rests
+  // `glide.settle` before it may charge.
   // A prism shatters, in a phase that `shatters`, into `count` shards of role `into` (see shatter.js for the rule).
   prism: {
     class: 'structure', big: true, hull: 2700, shield: 0, fireInterval: Infinity, knee: 0.03, free: 0,
@@ -357,7 +358,8 @@ export const ROLE_STATS = {
     glide: Object.freeze({ round: Math.PI / 3, speed: 70, most: 12, settle: 1 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 0, accel: 35, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
   },
-  // One of the three ships a prism comes apart into (a shard): no hull of its own, as it takes its share of its boss's as it breaks off (see the world's shatterBoss).
+  // One of the three ships a prism comes apart into (a shard): no hull of its own, as it takes its share of its boss's as
+  // it breaks off (see the world's shatterBoss).
   shard: {
     class: 'structure', big: true, shield: 0, fireInterval: Infinity,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },

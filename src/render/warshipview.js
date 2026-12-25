@@ -74,17 +74,18 @@ const SHUDDER = { time: 0.45, reach: 1.6 }; // s, and units either way
 /** The warships under `group`. What of them burns (`fires`, at most `most` tongues and trails) is drawn with the fallen wrecks' fire (fallen.js). See the top of this file. */
 export function createWarshipViews(group) {
   const views = new Map(), wrecks = [], loose = [], fires = [];
-  const spares = []; // those that are coming, made ahead, and a hull put by while its ship is apart: `{ role, design, side, ship, more, shown }`
+  const spares = []; // those that are coming, made ahead, and a hull put by while its own ship (`of`) is apart: `{ role, design, side, ship, more, shown, of }`
 
   const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
   const moreOf = (role) => WARSHIPS[role].more?.(group) ?? null;
   const designOf = (role, fit) => WARSHIPS[role].designs[fit];
 
-  const dropSpares = () => { for (const { ship, more } of spares.splice(0)) { ship?.dispose(); more?.dispose(); } };
+  const drop = ({ ship, more }) => { ship?.dispose(); more?.dispose(); };
+  const dropSpares = () => spares.splice(0).forEach(drop);
   /** View `v`'s hull: the one made ahead, if it is that one. */
   function dress(v) {
     const { role, side } = v.host;
-    const at = spares.findIndex((s) => s.ship && s.design === v.design && s.side === side);
+    const at = spares.findIndex((s) => s.ship && s.design === v.design && s.side === side && (!s.of || s.of === v.host));
     if (at >= 0) {
       const [spare] = spares.splice(at, 1);
       v.ship = spare.ship;
@@ -170,7 +171,7 @@ export function createWarshipViews(group) {
           if (ship.alive && ship.split) { // it has come apart, and may be whole again: its hull is put by, as hurt as it is
             v.ship.object.visible = false;
             group.add(v.ship.object);
-            spares.push({ role: ship.role, design, side: ship.side, ship: v.ship, more: v.more, shown: SHOWN });
+            spares.push({ role: ship.role, design, side: ship.side, ship: v.ship, more: v.more, shown: SHOWN, of: ship });
           } else { v.ship?.dispose(); v.more?.dispose(); }
         },
       };
@@ -201,6 +202,8 @@ export function createWarshipViews(group) {
     /** A frame on, once every ship stands where it is drawn: `time` the sim's, `recoil(age)` a barrel's (actors.js), `you` where you are. */
     update(dt, time, recoil, you) {
       fires.length = 0;
+      const lost = spares.findIndex((s) => s.of && !s.of.alive); // its ship went down apart
+      if (lost >= 0) spares.splice(lost, 1).forEach(drop);
       for (const spare of spares) if (spare.ship && spare.shown < SHOWN) { // drawn as it will be, and under its veil if it has one, then put by
         if (spare.shown === 2 && spare.design.veil) spare.ship.veil(0);
         else if (spare.shown > 1) spare.ship.object.visible = false;
