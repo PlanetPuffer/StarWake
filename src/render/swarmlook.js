@@ -4,7 +4,7 @@
 // far its gun is lit, a white signal passing over it, how hard its engines burn, and whether it has power at all.
 // The lights are what is read from afar: a small pale one at every engine, never smaller than a pixel or so, drawn over
 // what is behind it and not only added to it, so they show against a bright sky as against a black one; and at a lit gun
-// a hot one that outshines them all.
+// a hot one that outshines them all, its engines burning the same colour, so it reads from behind too.
 import * as THREE from 'three';
 import { SLOTS } from '../gen/shipkit/kit.js';
 import { COMMAND_POD, DRONE_GUN, DRONE_PIECES, DRONE_POD, SWARM_PAINT, SWARM_PAINTS } from '../gen/warships/swarm.js';
@@ -66,7 +66,7 @@ function patch(shader) {
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
       if (vKind > 2.5) totalEmissiveRadiance += vPaint * uLantern * (0.5 + 0.5 * facing);
-      else if (vKind > 1.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.6 * vLit * vLit) * (0.15 + 0.85 * vLit) * (0.25 + 1.1 * vLight.z) * vLight.w;
+      else if (vKind > 1.5) totalEmissiveRadiance += mix(mix(vPaint, vec3(1.0), 0.6 * vLit * vLit), ${glsl(TELL)} * 1.2, vLight.x) * (0.15 + 0.85 * vLit) * (0.25 + 1.1 * vLight.z) * vLight.w;
       else if (vKind > 0.5) totalEmissiveRadiance += ${glsl(TELL)} * (0.05 * vLight.w + 3.2 * vLight.x);
       else {
         totalEmissiveRadiance += paint * mix(${FILL[0]}, ${FILL[1]}, smoothstep(25.0, 160.0, length(vViewPosition))) * mix(vLit, 1.0, 0.25) * (0.45 + 0.55 * facing) * (0.4 + 0.6 * vLight.w)
@@ -134,20 +134,20 @@ export function lightsMaterial(tone) {
         vec4 c = stand * vec4(centre, 1.0);
         float unit = length(stand[0].xyz), pixel = uPixel * max(1.0, -c.z), size = kind.y * unit;
         vAt = position.xy; vStreak = 0.0;
-        vec3 white = ${glsl(SIGNAL)};
+        vec3 white = ${glsl(SIGNAL)}, tone = mix(uTone, ${glsl(TELL)} * 1.2, light.x);
         float near = smoothstep(6.0, 60.0, -c.z); // a hundred of them going by your cockpit must not blind you
         if (kind.x < 0.5) { // an engine's light: a point from afar, a small halo close by, white and wider as an order passes
-          float least = pixel * (1.25 + 0.9 * light.y), r = size * (0.75 + 0.35 * light.z + 0.7 * light.y), far = smoothstep(0.12, 0.8, least / r);
+          float least = pixel * (1.25 + 0.9 * light.y), r = size * (0.75 + 0.35 * light.z + 0.7 * max(light.x, light.y)), far = smoothstep(0.12, 0.8, least / r);
           r = max(r, least);
           c.xy += position.xy * r;
           c.z += unit * mix(0.2, 3.0, min(1.0, 2.5 * far)); // from afar its own hull does not hide it
-          vTone = vec4(mix(uTone, white, light.y) * mix(0.55 + 0.35 * light.z + 1.5 * light.y, 1.0 + 1.7 * light.y, far), 0.55 + 0.35 * far) * light.w * mix(0.35, 1.0, near);
+          vTone = vec4(mix(tone, white, light.y) * mix(0.55 + 0.35 * light.z + 1.5 * light.y, 1.0 + 1.7 * light.y, far), 0.55 + 0.35 * far) * light.w * mix(0.35, 1.0, near);
         } else if (kind.x < 1.5) { // its flame, as long as it flies fast
           vec3 back = normalize(stand[2].xyz), side = cross(back, normalize(c.xyz));
           float slant = length(side), t = position.y * 0.5 + 0.5, burn = light.z * light.z;
           c.xyz += back * t * unit * kind.z * burn + side / max(slant, 0.05) * position.x * max(kind.y * unit * (1.0 - 0.6 * t), pixel * 0.6);
           vStreak = 1.0; vAt = vec2(position.x, t);
-          vTone = vec4(uTone * (0.5 + 0.5 * light.z), 0.35) * light.w * smoothstep(0.05, 0.3, burn) * min(1.0, slant * 3.0) * mix(0.12, 0.8, near);
+          vTone = vec4(tone * (0.5 + 0.5 * light.z), 0.35) * light.w * smoothstep(0.05, 0.3, burn) * min(1.0, slant * 3.0) * mix(0.12, 0.8, near);
         } else if (kind.x < 2.5) { // its gun lighting: the brightest thing on it
           float tell = light.x, r = max(size * (0.25 + 0.75 * tell), pixel * (1.0 + 2.6 * tell));
           c.xy += position.xy * r;

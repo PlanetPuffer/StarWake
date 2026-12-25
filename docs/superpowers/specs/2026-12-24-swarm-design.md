@@ -412,7 +412,8 @@ Still from its debug key and Encounters page only. `npm run shot -- swarm-red|sw
   drone (3 times its size, a mast, an aerial ring and a white lantern) and the launch ship. Steel, one band of the
   holder's paint, blue or orange.
 - **Their light** (`src/render/swarmlook.js`, `droneswarmview.js`): pale engines, brighter as they push; a drone about to
-  fire is the brightest thing on it; the drones round the cage's way out burn white. One mesh for every hull and one for
+  fire is the brightest thing on it, its engines burning as orange as its gun, so it reads from behind too; the drones
+  round the cage's way out burn white. One mesh for every hull and one for
   every light.
 - **An order** runs outward through a command drone's drones as a white pulse. When it falls their lights go out in a
   wave, they coast dark and break in pieces.
@@ -426,7 +427,7 @@ Still from its debug key and Encounters page only. `npm run shot -- swarm-red|sw
 - **Radar and edge arrow:** a diamond, and an arrow when it is off screen, at the middle of the drones, though every
   command drone is dark.
 
-*Rulings:* 1,000 triangles a drone, not 840: they cost under half a millisecond in all and buy shapes that read close by.
+*Rulings:* 1,000 triangles a drone, not 840: they cost under 0.6 ms in all and buy shapes that read close by.
 The launch ship comes a little further off than the 330 of §6, so that all of it is in view.
 
 **What is to be heard** (for PR 6) is one event, `swarm`, by its `what`, each with its `pos` and how long it `lasts`:
@@ -443,10 +444,10 @@ GPU milliseconds a frame, 270 drones, before and after this PR (`npm run gpufram
 
 | Scene | High | Low |
 |---|---|---|
-| Its racks half empty | 5.9 → 6.5 | 1.1 → 1.7 |
-| The wall, firing | 5.8 → 6.2 | 1.0 → 1.5 |
-| The cage, 20 drones breaking up | 6.0 → 6.3 | 1.8 → 1.3 |
-| A Maelstrom, for comparison | 6.2 → 6.2 | 1.5 → 1.4 |
+| Its racks half empty | 5.2 → 5.8 | 1.0 → 1.6 |
+| The wall, firing | 5.2 → 5.6 | 1.0 → 1.3 |
+| The cage, 20 drones breaking up | 5.2 → 5.4 | 1.6 → 1.2 |
+| A Maelstrom, for comparison | 5.3 → 5.3 | 1.3 → 1.3 |
 
 A step costs 0.17 ms by `tests/droneswarmperf.test.js`, its limit 0.224.
 
