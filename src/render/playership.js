@@ -229,9 +229,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       hurt = Math.abs(want - hurt - by) < 0.01 ? want : hurt + by;
       if (hurt > 0) smoulder += dt;
     },
-    /** A loaded flank's hoist stands up with its shell; a Ringfort's siege gun runs its lit collar up to the mouth, `level` of the way. */
+    /** A loaded flank's hoist stands up with its shell. */
     setPivotGlow(k, level) {
-      state.turrets[k].load = raider ? level : level > 0 ? 1 : 0;
+      state.turrets[k].load = level > 0 ? 1 : 0;
     },
     setHeat(level) {
       heat = level;

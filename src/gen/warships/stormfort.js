@@ -119,7 +119,7 @@ const REACHES = 224; // the ball that holds it, about its middle
 export function stormfortPlan() {
   const mounts = FITTINGS.filter((f) => f.kind === 'stormcoil' || f.kind === 'speargun').map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: (f.kind === 'stormcoil' ? COIL : SPEAR).radius / REACHES }));
   return {
-    design: 'stormfort', reach: REACHES, warship: 1, mounts, boxes: BODY, breaks: BREAKS, falls: { runs: RUNS, at: PARTS_AT, large: 13 }, // four at once, so each smaller than a ship's two
+    design: 'stormfort', reach: REACHES, warship: 1, mounts, boxes: BODY, breaks: BREAKS, falls: { runs: RUNS, at: PARTS_AT, large: 10 }, // four at once, so each smaller than a ship's two
     parts: BODY.map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
     guns: [], engines: [],
   };

@@ -19,7 +19,7 @@ const PARTS = 3, HANDS = 8, LONGEST = 60;     // parts of a kind tried, hands tr
 const DT = 1 / 60;
 const HOSTS = {
   capital: ['meridian', 'bastion'],
-  boss: ['carrier', 'dreadnought', 'ringfort', 'leviathan', 'ovarch', 'ironmaw', 'maelstrom'],
+  boss: ['carrier', 'dreadnought', 'stormfort', 'leviathan', 'ovarch', 'ironmaw', 'maelstrom'],
 };
 const args = process.argv.slice(2), json = args.find((a) => a.startsWith('{')), only = args.find((a) => HOSTS[a]);
 const src = resolve(args.find((a) => a !== json && a !== only) ?? join(import.meta.dirname, '../../src'));
@@ -28,7 +28,7 @@ const { createSim } = await load('sim/world.js'), { TUNING_DEFAULTS } = await lo
 const { mergeLoadout } = await load('sim/loadout.js'), { hullGap } = await load('sim/boss.js');
 const { createRng } = await load('core/rng.js'), { ROLE_STATS } = await load('sim/ai.js');
 const tries = JSON.parse(json ?? '{}');
-const SKIP = new Set(['coil', 'ring', 'gear', 'saw', 'gland', 'pulser']); // unbreakable, covered, or flying free
+const SKIP = new Set(['coil', 'gear', 'saw', 'gland', 'pulser']); // unbreakable, covered, or flying free
 
 /** An empty sector with `kind` in it at the origin, a capital flying as it does, a boss held limp by `clear()`, which also rids it of what it launches: `{ sim, host, clear }`. */
 function stage(kind, seed, aimAssist) {
@@ -42,7 +42,6 @@ function stage(kind, seed, aimAssist) {
   host.arrival = 0;
   for (const p of host.parts) {
     p.arrival = 0;
-    p.mount.turn = 0; // a ringfort's rings held still: only the size tells
   }
   for (const p of host.parts) {
     const t = tries[p.role];

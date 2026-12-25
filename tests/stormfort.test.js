@@ -27,10 +27,10 @@ function met({ off = 420, loadout = {}, seed = 3 } = {}) {
 /** You held where you are for `seconds`. */
 const held = (sim, seconds, at = sim.player.flight.position.clone()) => run(sim, seconds, () => { sim.player.flight.position.copy(at); sim.player.flight.velocity.set(0, 0, 0); return controls(sim, { throttle: -1 }); });
 
-test('no run draws it yet, and the guide does not list it', () => {
-  assert.equal(BOSS_DRAW.stormfort, 0);
-  assert.ok(!bossPool(3).includes('stormfort') && bossPool(4).includes('stormfort'), 'known from the sector it will join from');
-  assert.ok(!ENCOUNTER_IDS.includes('stormfort'));
+test('a run draws it from sector 4, and the guide lists it', () => {
+  assert.ok(BOSS_DRAW.stormfort > 0);
+  assert.ok(!bossPool(3).includes('stormfort') && bossPool(4).includes('stormfort'));
+  assert.ok(ENCOUNTER_IDS.includes('stormfort'));
 });
 
 test('the debug key brings it in, with its name, six great coils that guard it and six spear guns', () => {

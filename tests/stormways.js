@@ -22,6 +22,7 @@ const HIGH = 120;                // it goes into the lane from this far over or 
 const PERCH = 205;               // who hangs under the bubble does so this far over or under its middle
 const ON = 0.05;                 // it fires this near its aim (radians)
 const SNIPES = 620;              // who shoots from far off does it from here
+const UP = new Vector3(0, 1, 0);
 
 const standing = (boss, role) => boss.parts.filter((p) => p.role === role && p.alive);
 const nearest = (list, at) => list.reduce((best, p) => (!best || p.flight.position.distanceTo(at) < best.flight.position.distanceTo(at) ? p : best), null);
@@ -51,6 +52,17 @@ function roundLane(sim, boss) {
   }
   way.y = Math.max(-1.2, Math.min(1.2, (OVER * up - at.y) / 45));
   return controls(sim, { aimDir: way.normalize(), throttle: -1, fire: high < 60 });
+}
+
+/** A setup for fightkit.js averaged(): each fight it is given begins from another side of the fort and another place, so that one lucky line does not decide it. */
+export function fromAllSides() {
+  let n = 0;
+  return (sim, boss) => {
+    n++;
+    boss.flight.quaternion.setFromAxisAngle(UP, n * 1.9);
+    sim.player.flight.position.add(new Vector3(37 * n - 120, 60 * Math.sin(n * 2.1), 20 * n));
+    boss.ai.wait = 1 + 0.35 * n;
+  };
 }
 
 /** The ways, each a pilot's controls while nothing is about to strike it. */

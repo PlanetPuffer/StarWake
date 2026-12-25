@@ -22,8 +22,6 @@ const AEGIS = new THREE.Color(0.3, 0.7, 1.5);
 const AEGIS_WIDTH = 0.12;
 const AEGIS_RADII = 2.2; // an aegis bubble's ring is drawn this many of its ship's radii out
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); // a ring in x–y turned into x–z: flat in the wings
-const PYLON_BEAM = new THREE.Color(0.3, 1.4, 0.7);
-const PYLON_WIDTH = 0.5;
 const CHARGE_WIDTH = 0.25;
 const BEAM_GLOW_SHARE = 0.75; // a swept beam's glow is drawn this share of its width across (inside where it hurts)…
 const BEAM_CORE_SHARE = 1.3 / 6.4; // …round a core this share of it (a dreadnought's: 4.8 round 1.3)…
@@ -117,8 +115,7 @@ export function abilityLines(lines, sim, poseOf) {
  * along its aim to where its beam would stop, a tether from each warder (a shield drone, an Aegis) to every ship it wards, each beam of a
  * swept beam's fan (see beam.js: a dreadnought's, a prism's) from its emitter along its aim to where it stops, a beam
  * tower's aiming line (blinking once it locks) and its beam, an Ironmaw's rail line from its muzzle along its locked
- * aim (blinking) through its lock, a Tether's tractor (see tractorLines), and a beam from each standing pylon of a
- * ringfort to its core, flickering.
+ * aim (blinking) through its lock, and a Tether's tractor (see tractorLines).
  * `poseOf(ship)` is where a ship is drawn.
  */
 export function raiderLines(lines, sim, poseOf, time) {
@@ -163,7 +160,6 @@ export function raiderLines(lines, sim, poseOf, time) {
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.55 + 0.45 * Math.sin(time * 40)), CHARGE_WIDTH);
     }
     if (ROLE_STATS[e.role].tractor) tractorLines(lines, e, poseOf);
-    if (e.role === 'pylon') lines.add(poseOf(e).position, poseOf(e.mount.host).position, _color.copy(PYLON_BEAM).multiplyScalar(0.75 + 0.25 * Math.sin(time * 7 + e.id)), PYLON_WIDTH);
     const warder = e.wardedBy === null ? null : liveShip(sim, e.wardedBy);
     if (warder) lines.add(poseOf(warder).position, poseOf(e).position, TETHER, TETHER_WIDTH);
   }

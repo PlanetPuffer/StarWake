@@ -307,7 +307,7 @@ test('a hull stopped at a mark is in the next stage, whatever its size', () => {
   assert.equal(bossPhase('carrier', 0.651 * 3243, 3243), 1);
 });
 
-test('every other boss is guarded by the same parts from first to last, and armoured before its shield', () => {
+test('every other boss is guarded by the same parts from first to last', () => {
   for (const role of Object.keys(BOSS_PHASES)) {
     if (role in STAGED) continue;
     const { sim, boss } = staged(role), guards = boss.parts.filter((p) => ROLE_STATS[p.role].guard);
@@ -317,12 +317,6 @@ test('every other boss is guarded by the same parts from first to last, and armo
     for (const phase of [1, 2, 3]) {
       boss.phase = phase;
       assert.deepEqual(guardsNow(boss), guards, `${role}, phase ${phase}`);
-    }
-    if (role === 'ringfort') {
-      boss.phase = 1;
-      const was = boss.dmg.shield;
-      hit(sim, boss, 20);
-      near(was - boss.dmg.shield, 20 * BOSS_ARMOR, 'its shield too');
     }
   }
 });

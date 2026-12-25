@@ -72,7 +72,7 @@ import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
-import { ACID_LOB, ACID_STREAM, attackAim, attackTurn, CORE_FLAK, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
+import { ACID_LOB, ACID_STREAM, attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -123,7 +123,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
-import { BALL, bubbleTakes, stepStorm } from './stormfortfight.js';
+import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -240,7 +240,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, ringfort: 3000, pylon: 250, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -433,12 +433,6 @@ export const PD_TURN = 0.25;   // …once it has been turned to it this long (it
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 /** Every enemy's mine; what it hunts by: see minehunt.js. Not frozen, so tests/tools/mines.mjs can tune it. */
 export const ENEMY_MINE = { damage: 22, blast: 18, fuse: 12, arm: 1, life: 25, reach: 100, speed: 85, accel: 60, chase: 5 };
-/**
- * A ringfort's own mine (its last phase's: see sowMines): an enemy's, half as large again in body, trigger and blast,
- * at its place in half the time (`drag`: see ordnance.js). It wakes nearer than another's: up to 18 lie together, and at
- * their reach a pilot inside the shell woke so many that it took twice what it had (tests/tools/fightsectors.mjs ring:150).
- */
-export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2, reach: 70 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
 const MORTAR_SPREAD = 50;      // …within this of the mortar,
@@ -446,10 +440,6 @@ const MORTAR_ARM = 1.5;        // arming once it has risen this long
 /** A mine tender's mine comes to rest this far from it, in any direction… */
 export const TENDER_SHELL = Object.freeze([90, 150]);
 const TENDER_MINE_LIFE = 60;   // …and lives this long, so its shell fills to TENDER_MINES before the first goes
-/** A ringfort's core sows this many of its mines (see FORT_MINE) at a time (while fewer than FORT_MINES of its own are live)… */
-export const FORT_SOW = 9;
-/** …each coming to rest this far from it, outside its rings. */
-export const FORT_SHELL = Object.freeze([100, 170]);
 /** An ovarch's shoal bursts out this far past its radius, along the line from its centre through its sac. */
 const BROOD_CLEAR = 8;
 /** An ovarch lobs this many eggs a clutch, while fewer than EGG_MAX of its own are in flight… */
@@ -814,7 +804,6 @@ export function createSim({
     ]).map((a, index) => ({ ...a, index, pos: new Vector3(...a.pos), hp: rockHp(a.radius), hpMax: rockHp(a.radius), alive: true }));
   const derelictRng = createRng(seed).fork('derelict drops'); // its own stream, so a derelict's drop shifts no kill's
   const hostileRng = createRng(seed).fork('hostile satellites'); // the sector's hostile satellite and what it calls
-  const fortRng = createRng(seed).fork('ringfort'); // where a ringfort's mines go, so they shift no other draw
   const ovarchRng = createRng(seed).fork('ovarch'); // where an ovarch's eggs go, the same way
   const wreckRng = createRng(seed).fork('wrecks'); // how a destroyed ship breaks, so a wreck shifts no other draw
   const capitalBreakRng = createRng(seed).fork('capital break-ups'); // how a capital breaks up (see capitalbreak.js)
@@ -5112,7 +5101,7 @@ export function createSim({
 
   /**
    * The boss is down, its parts with it (see destroy): so are the eggs an ovarch has in flight, unhatched, a
-   * leviathan's globs and its acid, on you as well, a ringfort's mines, a Storm Fort's balls of lightning, and its parts' blades; its hull breaks up. (The director clears the sector.)
+   * leviathan's globs and its acid, on you as well, a Storm Fort's balls of lightning, and its parts' blades; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
     sim.cloud.clear();
@@ -5167,9 +5156,8 @@ export function createSim({
       return;
     }
     const relay = ROLE_STATS[ship.role]?.relay;
-    if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share, a ringfort's ring none
-      if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source, ROLE_STATS[ship.role].weak);
-      else if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' }); // armour
+    if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share
+      hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source, ROLE_STATS[ship.role].weak);
       return;
     }
     const finisher = isFinisherPart(ship);
@@ -7436,15 +7424,12 @@ export function createSim({
   /**
    * A host's parts (a boss's, a small machine's) turn on their mounts, each the way its mount turns (see createMount;
    * they are pinned after): a part whose role has a `spin` of its own (a saw) at that, but not while it is stunned
-   * (jammed), and the rest (a ringfort's rings) at their host's phase's `spin` (none without one).
+   * (jammed).
    */
   function turnParts(host, dt) {
-    const rate = phaseOf(host).spin ?? 0;
     for (const p of host.parts) {
-      if (!p.mount.turn) continue; // it holds still (a shard's mount has none)
-      const own = ROLE_STATS[p.role].spin;
-      if (own === undefined) p.mount.spin += p.mount.turn * rate * dt;
-      else if (!(p.stun > 0)) p.mount.spin += p.mount.turn * own * dt;
+      const { spin } = ROLE_STATS[p.role];
+      if (spin !== undefined && !(p.stun > 0)) p.mount.spin += p.mount.turn * spin * dt;
     }
   }
 
@@ -7842,14 +7827,14 @@ export function createSim({
 
   /**
    * A mine of `ship`'s sent out to rest at a point `shell` ([near, far]) from it in a direction from `stream`: launched
-   * at the speed its drag brings to rest there, armed as a mortar's is, living TENDER_MINE_LIFE, with mine `m`'s
-   * numbers (a tender's, else a ringfort's own: see FORT_MINE). Whether it went.
+   * at the speed its drag brings to rest there, armed as a mortar's is, living TENDER_MINE_LIFE. Whether
+   * it went.
    */
-  function sendMine(ship, stream, shell, m = ENEMY_MINE) {
-    const from = ship.flight.position.clone();
+  function sendMine(ship, stream, shell) {
+    const from = ship.flight.position.clone(), m = ENEMY_MINE;
     const rest = randomUnit(stream, new Vector3()).multiplyScalar(stream.range(...shell)).add(from);
-    const vel = rest.sub(from).multiplyScalar(-Math.log(m.drag ?? MINE_DRAG));
-    return sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: from, vel, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id, drag: m.drag, size: m.size });
+    const vel = rest.sub(from).multiplyScalar(-Math.log(MINE_DRAG));
+    return sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: from, vel, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id });
   }
 
   /** A mine tender's mine, TENDER_SHELL out in a direction from the hostile satellites' stream. */
@@ -8048,14 +8033,6 @@ export function createSim({
     for (const way of [f, r, u]) for (const sign of [1, -1]) sim.cloud.lay(way.clone().multiplyScalar(sign * LOB_PUFF).add(center), LOB_PUFF);
   }
 
-  /** A ringfort's core sows a shell of FORT_SOW of its mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */
-  function sowMines(ship) {
-    let live = 0, sown = 0;
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) live++; });
-    while (sown < FORT_SOW && live + sown < FORT_MINES && sendMine(ship, fortRng, FORT_SHELL, FORT_MINE)) sown++;
-    if (sown > 0) emit({ type: 'mineDrop', pos: ship.flight.position.clone(), owner: 'enemy' });
-  }
-
   /**
    * A beam tower's line while it aims or fires: from its emitter (left in `_from`) along its aim, TOWER_REACH long or
    * up to the first rock, prop, structure, body or ground on it (`ai.reach`, its end left in `_to`). Firing, it
@@ -8128,7 +8105,7 @@ export function createSim({
       rod.alive = false;
       emit({ type: 'despawn', id: rod.id });
     },
-    emit: (what, pos, who = null, to = null) => emit({ type: 'storm', what, pos, to, ...(who !== player && meantFor(who)) }),
+    emit: (what, pos, who = null, to = null) => emit({ type: 'storm', id: sim.boss?.id, what, pos, to, ...(who === null || who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
     throwBall: (by, pos, way, who) => sim.ordnance.spawn({
       kind: 'missile', ball: true, size: BALL.size, pos, vel: way.multiplyScalar(BALL.speed), damage: BALL.damage * damageScale(by), life: BALL.life,
       turnRate: BALL.turn, speed: BALL.speed, target: who, targetId: who.id, owner: 'enemy', source: by.id, side: firesFor(by),
@@ -8150,8 +8127,6 @@ export function createSim({
     },
     lob: lobMine,
     tend: tendMine,
-    sow: sowMines,
-    flak: fireCoreFlak,
     hullFlak: fireHullFlak,
     sideFlares: throwSideFlares,
     reserve: launchReserve,
@@ -8216,9 +8191,6 @@ export function createSim({
 
   /** Whether host `e` has a part of `role` standing; true when no role is named. */
   const stands = (e, role) => !role || (e.parts ?? []).some((p) => p.alive && p.role === role);
-
-  /** An enemy's shield refills, but one with a `shieldFrom` (a ringfort's) only while one of those parts stands. */
-  const refills = (e) => stands(e, ROLE_STATS[e.role].shieldFrom);
 
   /**
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
@@ -9276,7 +9248,7 @@ export function createSim({
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius, a.velocity));
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
-      if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings, a prism's shards
+      if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a prism's shards
       for (const cap of sim.solidHulls) pushOutOfHull(ship, cap); // a crash as into rock
       if (sim.station?.alive) pushOutOfHull(ship, sim.station); // a defend's station, likewise
       for (const dome of sim.domes) if (dome.up) pushOut(ship, dome.center, dome.radius); // pushed back, as at the edge: no crash
@@ -9625,9 +9597,9 @@ export function createSim({
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
         if (b.leaps && layersOf(oneBody(ship)) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
-        if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
+        if (--b.pierce <= 0) {
           _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
-          if (b.bounces && !wall(ship)) ricochet(b, _at, _bounce.copy(_at).sub(ship.flight.position), false); // a Ricochet slug glances off
+          if (b.bounces) ricochet(b, _at, _bounce.copy(_at).sub(ship.flight.position), false); // a Ricochet slug glances off
           else sim.projectiles.kill(b, _at);
           _hitShips.fill(null, 0, n);
           return;
@@ -10474,7 +10446,7 @@ export function createSim({
   /**
    * The lance: an instant beam from `shooter`'s nose, or along `dir`, dealing its damage at overcharge `over` (see
    * lanceDamage; only the player's overcharges). The player's runs straight at its target when it
-   * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet, star or a ringfort's ring,
+   * sits inside the aim-assist cone, to its full range or to a hulk, prop, cover, planet or star,
    * hurting every ship, rock and structure it crosses (each once). An enemy's hurts the player and the wing, and a
    * wingman's runs at its enemy in the same cone and hurts the enemies off the ground; like a sniper's beam, both stop
    * at the first rock too, cutting nothing.
@@ -10511,10 +10483,6 @@ export function createSim({
     const hull = capitalEntry(_from, _to, st.beamRadius);
     if (hull) reach = Math.min(reach, hull.t);
     const foes = foesOf(owner, firesFor(shooter));
-    for (const e of foes) {
-      const h = e.alive && wall(e) ? shipHit(e, _from, _to, st.beamRadius, HIT_SCALE) : null;
-      if (h !== null) reach = Math.min(reach, h);
-    }
     const stop = owner !== 'enemy' ? domeStop(_from, _to) : null; // your side's stops at a dome; an enemy's passes, as its bolts do
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
     else _to.lerp(_from, 1 - reach);
@@ -10616,13 +10584,6 @@ export function createSim({
     lay(center);
     for (const way of [f, r, u]) for (const sign of [1, -1]) lay(way.clone().multiplyScalar(sign * radius).add(center));
     emit({ type: 'spores', pos: center, radius: radius * 2 });
-  }
-
-  /** A ringfort's core fires a flak shell from its aimed cannon's muzzle (see the ringfort in ai.js). */
-  function fireCoreFlak(ship) {
-    const ai = ship.ai;
-    const st = { damage: CORE_FLAK.damage * damageScale(ship), blast: CORE_FLAK.blast, fuse: CORE_FLAK.fuse, speed: CORE_FLAK.speed };
-    if (sendFlak(ship, gunPoint(ship, ai.cap, new Vector3()), barrel(ship, ai.cap, new Vector3()), st, ai.burst, fireOf(ship))) ship.pivots[ai.cap].fired = sim.time;
   }
 
   /**
@@ -10766,9 +10727,7 @@ export function createSim({
    * standing or not (a slug that breaks a plate does not go on into the gland it bares).
    */
   const oneBody = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : e.mount?.under ?? e);
-  /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
-  const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
-  const passes = createPasses(sim, { domeStop, oneBody, wall, unhit });
+  const passes = createPasses(sim, { domeStop, oneBody, unhit });
   const arcLeap = createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit });
   const ricochet = createRicochet(sim, { foesFor, passes, emit });
 
@@ -11293,7 +11252,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && !anchored(e)) collideTerrain(e, dt);
     for (const w of sim.wing) if (w.alive) collideTerrain(w, dt);
     for (const f of sim.freighters) if (f.alive) collideTerrain(f, dt);
-    for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
+    for (const e of sim.enemies) if (e.alive && e.role === 'coil') grind(e); // a leviathan's body breaks the rocks it passes through
     if (sim.hazards) weather(dt);
     if (sim.space) spaceEvents.step(dt);
     wreckInside?.step(dt);
@@ -11319,7 +11278,7 @@ export function createSim({
       if (player.dmg.shield >= player.dmg.shieldMax) player.novaArmed = true;
     }
     for (const e of sim.enemies) {
-      if (refills(e)) stepDamageable(e.dmg, dt);
+      stepDamageable(e.dmg, dt);
       stepBreach(e.breach, dt);
       if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
       if (e.jam > 0) e.jam = Math.max(0, e.jam - dt);

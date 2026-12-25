@@ -28,7 +28,7 @@ test('the encounters are 57, in seven sections, each once', () => {
   assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
-  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
+  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
   assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
@@ -250,7 +250,7 @@ test('where they are found', () => {
   assert.deepEqual(found('carrier'), { from: 1, places: ['The boss of some of the sectors from 1; the route card says which'] });
   assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of some of the sectors from 1; the route card says which'] });
   assert.deepEqual(found('leviathan'), { from: 3, places: ['The boss of a few of the sectors from 3; the route card says which'] });
-  assert.deepEqual(found('ringfort'), { from: 4, places: ['The boss of some of the sectors from 4; the route card says which'] });
+  assert.deepEqual(found('stormfort'), { from: 4, places: ['The boss of some of the sectors from 4; the route card says which'] });
   assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of a few of the sectors from 6; the route card says which'] });
   assert.equal(found('flak').from, 3);
   for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7]]) {
@@ -312,10 +312,10 @@ test("an entry names its type's colour; ground targets have none", async () => {
   for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar']) assert.equal(encounterFacts(id).color, null, id);
 });
 
-test("the ringfort's entry names its core's flak cannon and how to slip a shell", () => {
-  const { description, tip } = encounterFacts('ringfort');
-  assert.match(description, /flak cannon/);
-  assert.match(tip, /change course/i);
+test("the Storm Fort's entry names each of its attacks, says its hull is never closed to you, and how to meet each", () => {
+  const { description, tip } = encounterFacts('stormfort');
+  for (const said of [/darts on wires/, /lay gas/, /balls of lightning/, /live wall/, /surge/, /bubble/]) assert.match(description, said);
+  for (const said of [/from anywhere/, /each great coil lost weakens the bubble/, /till it snaps/, /beyond it goes dead/, /over or under the surge/, /arcs cross it/]) assert.match(tip, said);
 });
 
 test("the ovarch's entry names its lobs and their clouds, its shoals sent at you and its stream, and how to meet each", () => {
@@ -344,7 +344,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
     assert.match(staying, /hull hardens/, id);
     assert.match(staying, /Past sector 6 its own attacks hit harder/, id);
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
-    assert.match(staying, id === 'prism' ? /At 60% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
+    assert.match(staying, id === 'prism' ? /At 60% of its hull it seals/ : id === 'stormfort' ? /At 67% and again at 33% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
     assert.ok(staying.includes(`${SEAL_TIME} s`), id);
     assert.doesNotMatch(staying, /parts never harden/, `${id}: a part that never breaks passes its hits to the hull`);
   }
@@ -355,15 +355,15 @@ test('a boss lists its parts, each with its own weaknesses', () => {
   assert.deepEqual(parts('carrier'), ['turret', 'hangar']);
   assert.deepEqual(parts('dreadnought'), ['broadside', 'slab', 'rack', 'turret', 'core']);
   assert.deepEqual(parts('leviathan'), ['coil', 'node']);
-  assert.deepEqual(parts('ringfort'), ['ring', 'pylon', 'turret']);
+  assert.deepEqual(parts('stormfort'), ['stormcoil', 'speargun']);
   assert.deepEqual(parts('ovarch'), ['plate', 'gland']);
-  for (const id of ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'ringfort', 'ovarch', 'maelstrom']) {
+  for (const id of ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'ovarch', 'maelstrom']) {
     for (const p of encounterFacts(id).parts) {
       assert.ok(p.name && p.description, `${id} ${p.role}`);
-      assert.equal(p.weaknesses.length > 0, p.role !== 'ring', `${id} ${p.role}: a ring takes no hurt, so it has no weaknesses`);
+      assert.ok(p.weaknesses.length > 0, `${id} ${p.role}`);
     }
   }
-  assert.equal(encounterFacts('ringfort').color, encounterFacts('leviathan').color, 'gold, as the other bosses');
+  assert.equal(encounterFacts('stormfort').color, encounterFacts('leviathan').color, 'gold, as the other bosses');
   assert.equal(encounterFacts('ovarch').color, encounterFacts('leviathan').color);
   assert.deepEqual(encounterFacts('dart').parts, []);
 });

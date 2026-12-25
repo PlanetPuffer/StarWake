@@ -36,7 +36,7 @@ export const ROLE_RADIUS = {
   reaver: [7.5, 8.7], scrap: [2.2, 2.5], // the rogues' frigate (sidekits.js), half as big again as a gunboat; its plates planned at their share (SCRAP_PLATE)
   tether: [5, 5.8], tetherarm: [1.7, 2.1], // the Hegemony's own frigate (sidekits.js), a gunboat's size; its arms planned at their share (TETHER_ARM)
   // The carrier and its bays stand about 1.6 times what they first came at, so they read as command ships beside the
-  // later bosses. A turret is a ringfort ring's; a carrier's is planned at its share of its host's radius (TURRET_SHARE).
+  // later bosses. A turret is a station's; a carrier's is planned at its share of its host's radius (TURRET_SHARE).
   carrier: [61, 70], turret: [3.4, 3.9], hangar: [8, 9.6], vent: [6.4, 7.4],
   dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], // one size, as they are drawn (gen/warships)…
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
@@ -44,7 +44,7 @@ export const ROLE_RADIUS = {
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
   // the Bastion's terrace battery on a sponson roof 64 across, a fire-control node and a coolant line. Its guns are few
-  // and big (the capital raid design, §2). Its guns, and a ringfort's, a leviathan's, a maelstrom's and
+  // and big (the capital raid design, §2). Its guns, and a leviathan's, a maelstrom's and
   // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
@@ -52,11 +52,10 @@ export const ROLE_RADIUS = {
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4], leviathan: [13.5, 15], coil: [4, 9], node: [3.3, 4],
-  ringfort: [55, 65], ring: [36, 65], pylon: [5, 6.2], // a ring is planned at its share of its fort's radius
   // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
   // the other plates.
   ovarch: dialled([28, 32]), plate: dialled([6.5, 7.5], 0.8), gland: dialled([3.6, 4], 0.85),
-  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss but the Dreadnought, twice the ringfort; a saw is planned at its share of its host's radius
+  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // as wide as a maelstrom and more; a saw is planned at its share of its host's radius
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)
@@ -991,7 +990,7 @@ function carrierDetail(d, parts, { hull, tower, L, W, H, isle, foot, deckTop, bu
 }
 
 /**
- * A carrier's (or a ringfort's) turret: a dome on a ring with twin barrels (a twin), or a squat block with four (a
+ * A carrier's turret: a dome on a ring with twin barrels (a twin), or a squat block with four (a
  * quad). Up is +Y. The dome or block and its eye turn on its one gun mount, which yaws all the way round, the barrels
  * elevating from just under level to nearly straight up (TURRET_MOUNT); the ring stays on the hull.
  */
@@ -1044,7 +1043,6 @@ function hangarDesign(r) {
 const DEG = Math.PI / 180;
 // Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
-const FORT_CANNON_MOUNT = Object.freeze({ yaw: null, rate: [1.2, 0.8] }); // its pitch from its droop, its kick from its drum
 const HULL_FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5] }); // a carrier's, stood out of its hull's corners: a quarter of the sky and more each, all of it between them
 const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
@@ -1850,20 +1848,6 @@ function hegemonyStationDesign(r) {
 /** Your side's station (see sim/defend.js): `side`'s design (the Compact's or the Hegemony's), sized as a station. */
 export const planStation = (rng, side) => finishPlan(rng, 'station', (side === 'hegemony' ? hegemonyStationDesign : compactStationDesign)(rng));
 
-// ---------- the ringfort and its parts ----------
-
-const RING_SECTIONS = 20;            // a ring's band is this many straight sections round it…
-const RING_GAP = Math.PI / 4;        // …those within this of its own -Z (a quarter of its round) its gap, drawn dark
-const RING_TILT = Math.PI / 4;       // its turrets face out from the band, tipped this far toward one face or the other…
-const RING_CONE = Math.cos(Math.PI / 3); // …and fire only at a player within 60° of that (see createMount's `cone`)
-const FORT_RINGS = [0.66, 1];        // a ringfort's inner and outer rings' radii, as shares of its own
-const FORT_PYLON = 0.68;             // its pylons stand this far out (between the rings' bands)…
-const FORT_PYLON_TILT = (40 * Math.PI) / 180; // …tipped this far out of its middle plane, up and down by turns
-const CANNON_DRUM = 0.3;    // its core's flak cannons: the drum's radius, as a share of the core's half-width…
-const CANNON_SEAT = 0.8;    // …its centre this many of its radii above its cap's face…
-const CANNON_BORE = 0.14;   // …the barrel's width…
-const CANNON_LENGTH = 0.7;  // …and its length out of the drum, reaching past the cap's corners
-
 /** A cylinder part along the line from `a` to `b` ([x, y, z] points), `d` across. */
 function strut(kind, a, b, d, opts) {
   const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...v);
@@ -1871,108 +1855,13 @@ function strut(kind, a, b, d, opts) {
   return part(kind, 'cylinder', [d, d, len], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], { ...opts, rot });
 }
 
-/**
- * A ringfort's core: an armoured block under a glowing belt, a cap above and below, sensor eyes on its faces, and a
- * spoke out to each of its three pylons. Its mounts are its two rings round it (`size`: a share of its radius; the
- * inner turning one way, the outer the other, each started a quarter turn off its gap so the two gaps line up 9 s in)
- * and its pylons, between the rings, tipped up and down out of its middle plane by turns. Flat, both rings lie in that
- * plane; crossed, the outer one stands across it. Its rings, pylons and turrets are parts, so it is sized by its outer
- * ring (`reach`), not by its own parts.
- */
-function ringfortDesign(r) {
-  const crossed = r.chance(0.5);
-  const C = r.range(0.28, 0.32), H = C * 0.8;
-  const parts = [
-    part('hull', 'chamfer', [C * 2, H * 2, C * 2], [0, 0, 0]),
-    part('tower', 'chamfer', [C * 1.1, H * 0.45, C * 1.1], [0, H * 1.2, 0], { material: 'accent' }),
-    part('tower', 'chamfer', [C * 1.1, H * 0.45, C * 1.1], [0, -H * 1.2, 0], { material: 'accent' }),
-    part('belt', 'box', [C * 2 + 0.02, H * 0.16, C * 2 + 0.02], [0, 0, 0], { material: 'glow' }),
-    part('band', 'chamfer', [C * 2 + 0.03, H * 0.4, C * 2 + 0.03], [0, H * 0.6, 0], { material: 'dark' }),
-    part('band', 'chamfer', [C * 2 + 0.03, H * 0.4, C * 2 + 0.03], [0, -H * 0.6, 0], { material: 'dark' }),
-  ];
-  for (const [x, z] of [[0, -1], [0, 1], [1, 0]]) parts.push(eye(0.08, [x * (C + 0.012), H * 0.45, z * (C + 0.012)], { rot: [0, x === 0 ? 0 : Math.PI / 2, 0], mirror: x > 0 }));
-  const cannons = fortCannons(parts, C, H);
-  const mounts = [
-    { kind: 'ring', normal: [0, 1, 0], size: FORT_RINGS[0], turn: 1, spin: Math.PI / 2 },
-    { kind: 'ring', normal: crossed ? [1, 0, 0] : [0, 1, 0], size: FORT_RINGS[1], turn: -1, spin: -Math.PI / 2 },
-  ];
-  for (let k = 0; k < 3; k++) { // round at 60°, 180° and 300°: the two up out of its plane a mirrored pair, the one down on its centre line
-    const a = ((k + 0.5) / 3) * Math.PI * 2, e = FORT_PYLON_TILT * (k === 1 ? -1 : 1);
-    const n = [Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)];
-    const at = n.map((v) => v * FORT_PYLON), from = n.map((v) => v * C);
-    if (k < 2) parts.push(strut('spoke', from, at, 0.03, { material: 'dark', mirror: k === 0 }));
-    mounts.push({ kind: 'pylon', pos: at, normal: n });
-  }
-  const drums = cannons.pivots.map(({ at }) => [...at, C * CANNON_DRUM, C * CANNON_DRUM, C * CANNON_DRUM]); // a hit on a drum is a hit on the core
-  return { design: crossed ? 'crossed' : 'flat', parts, engines: [], guns: cannons.guns, boxes: [...hitBoxes(parts), ...drums], mounts, reach: 1, pivots: cannons.pivots };
-}
+// ---------- a capital ship's shield emitter ----------
 
 /**
- * A ringfort core's flak cannon, one in each of its caps (the core's `C` and `H` as in ringfortDesign): an armoured
- * drum seated into the cap's face, banded dark as the core is, a wide barrel out of it along -Z reaching past the
- * cap's corners, and a glowing muzzle ring at the barrel's end. Each is a gun mount (FORT_CANNON_MOUNT; 0 the upper,
- * yawing about +Y, 1 the lower, about -Y) centred on its drum, which turns with it, its barrel and muzzle elevating:
- * no lower than its droop under its cap's face (the most whose barrel, its muzzle ring the widest of it, clears the
- * cap's corners). Pushed onto `parts`; returns `{ guns, pivots }`, its muzzles and its mounts. Its sizes are shares
- * of the core's, so it takes no draws.
- */
-function fortCannons(parts, C, H) {
-  const D = C * CANNON_DRUM, bore = C * CANNON_BORE, length = C * CANNON_LENGTH, barrel = D * 0.6 + length;
-  const face = H * 1.425, corner = C * 0.55 * Math.SQRT2; // the cap's face (its centre H * 1.2 out, and half its height) and its corners' reach
-  const droop = Math.atan((D * CANNON_SEAT - bore * 0.65) / corner);
-  const guns = [], pivots = [];
-  [1, -1].forEach((side, pivot) => {
-    const centre = [0, side * (face + D * CANNON_SEAT), 0];
-    const at = (dz) => [0, centre[1], -dz];
-    parts.push(
-      part('drum', 'sphere', [D * 2, D * 2, D * 2], centre, { pivot }),
-      part('drumband', 'ring', [D * 2.04, D * 2.04, D * 0.2], centre, { rot: [Math.PI / 2, 0, 0], material: 'dark', pivot }),
-      part('bore', 'cylinder', [bore, bore, length], at(D * 0.6 + length / 2), { material: 'dark', pivot, elevates: true }),
-      part('muzzle', 'ring', [bore * 1.3, bore * 1.3, bore * 0.3], at(barrel), { material: 'glow', pivot, elevates: true }),
-    );
-    guns.push(at(barrel));
-    pivots.push({ ...FORT_CANNON_MOUNT, at: centre, up: [0, side, 0], pitch: [-droop, 90 * DEG], kick: D * 0.3, guns: [pivot] });
-  });
-  return { guns, pivots };
-}
-
-/**
- * A ringfort's ring: a band of straight sections round its axis (+Y), its gap (the quarter round its own -Z) dark and
- * the rest lit along their outer faces; ribbed, a rib of accent stands at each joint from its gap's edges round. Its
- * hit shape is the sections' boxes, each turned to lie along the band. Its mounts are four turrets spread along the
- * lit three quarters, facing out and tipped toward one face or the other by turns, each firing within RING_CONE of
- * that. The sections round one side are the other side's, mirrored.
- */
-function ringDesign(r) {
-  const H = r.range(0.2, 0.24), T = 0.045, ribbed = r.chance(0.5);
-  const step = (Math.PI * 2) / RING_SECTIONS, chord = 2 * Math.sin(step / 2) * 1.02;
-  const parts = [], boxes = [];
-  const round = (a, out) => [Math.sin(a) * out, 0, -Math.cos(a) * out];
-  for (let k = 0; k <= RING_SECTIONS / 2; k++) { // from the gap's middle round to the far side, the rest mirrored
-    const a = k * step, gap = a < RING_GAP, rot = [0, -a, 0], mirror = k > 0 && k < RING_SECTIONS / 2;
-    parts.push(part('band', 'chamfer', [chord, H, T], round(a, 1), { rot, mirror, material: gap ? 'dark' : 'body' }));
-    for (const s of mirror ? [1, -1] : [1]) boxes.push([...round(s * a, 1), chord / 2, H / 2, T / 2, -s * a]);
-    if (!gap) parts.push(part('eye', 'box', [chord * 0.6, H * 0.12, 0.01], round(a, 1 + T / 2), { rot, mirror, material: 'glow' }));
-    const joint = a + step / 2;
-    if (ribbed && joint > RING_GAP && joint < Math.PI) parts.push(part('rib', 'chamfer', [0.015, H * 1.12, T * 1.5], round(joint, 1), { rot: [0, -joint, 0], mirror: true, material: 'accent' }));
-  }
-  const mounts = [];
-  for (let j = 0; j < 4; j++) {
-    const a = RING_GAP + (2 * Math.PI - 2 * RING_GAP) * ((j + 0.5) / 4), side = j % 2 === 0 ? 1 : -1;
-    const out = round(a, 1 + T / 2);
-    mounts.push({
-      kind: 'turret', pos: [out[0], side * H * 0.25, out[2]], cone: RING_CONE,
-      normal: [Math.sin(a) * Math.cos(RING_TILT), side * Math.sin(RING_TILT), -Math.cos(a) * Math.cos(RING_TILT)],
-    });
-  }
-  return { design: ribbed ? 'ribbed' : 'plated', parts, engines: [], guns: [], boxes, mounts };
-}
-
-/**
- * A ringfort's shield pylon, its top (+Y) out along its spoke, on a foot: a mast wound with coils under a glowing
+ * A capital ship's shield emitter, its top (+Y) out from the hull, on a foot: a mast wound with coils under a glowing
  * emitter (a coil), or a cage of four posts round a glowing core under a cap (a lantern).
  */
-function pylonDesign(r) {
+function emitterDesign(r) {
   const tall = r.range(1.5, 1.8), coil = r.chance(0.5);
   const parts = [part('foot', 'chamfer', [1.1, 0.35, 1.1], [0, -tall / 2, 0], { material: 'dark' })];
   if (coil) {
@@ -2683,7 +2572,7 @@ const DESIGNS = {
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [emitterDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
   lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
@@ -2697,7 +2586,6 @@ const DESIGNS = {
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
-  ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
   scrap: [scrapDesign], // a Reaver's plate (the Reaver itself only a side builds: see sidekits.js)
   ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign], saw: [sawDesign], gear: [gearDesign],
@@ -2719,7 +2607,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
- * design is sized by how far its parts reach, or by its own `reach` (a ringfort, whose rings are parts of their own; a
+ * design is sized by how far its parts reach, or by its own `reach` (a
  * vehicle, whose trims size nothing).
  * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given.
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.

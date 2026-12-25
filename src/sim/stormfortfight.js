@@ -72,9 +72,16 @@ export const createStormfort = () => ({
   pulse: null,     // { t: 0 as it goes, met: the ships it has hit, by id, serial }
   burst: null,     // when its bubble burst
   surge: null,     // { t: 0 as it is let go, met: the ships it has hit, by id, serial }
+  told: new Set(), // what it has done to you once already (the comms say what each is for, once)
   did: [],         // what it did since the world last asked: { what, pos, who: whom it is for }
 });
 
+/** Whether `what` is done to you for the first time: asked once each time it is. */
+export function firstTime({ ai }, what) {
+  if (ai.told.has(what)) return false;
+  ai.told.add(what);
+  return true;
+}
 /** Its parts of `role` that stand and are not stunned. */
 const standing = (ship, role) => ship.parts.filter((p) => p.role === role && p.alive && !(p.stun > 0));
 /** Where the lightning of coil `part` leaves it, or with none the spire's (into `out`). */
@@ -268,6 +275,11 @@ export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, curveAhead, readTur
   const seen = visible(sim, ship);
   keepRound(ship, sim, dt, seen, wayOf);
   keepInside(ship, sim, dt, seen);
+  for (const p of ship.parts) if (p.role === 'stormcoil' && !p.alive && !p.ai.gone) {
+    p.ai.gone = true;
+    ai.did.push({ what: 'coil', who: null, pos: p.flight.position.clone() });
+  }
+  if (!ai.told.has('inside') && ai.burst === null && inBubble(ship, sim.player.flight.position)) ai.did.push({ what: 'inside', who: sim.player, pos: ship.flight.position.clone() });
   if (ai.burst === null && !ship.parts.some((p) => p.role === 'stormcoil' && p.alive)) {
     ai.burst = sim.time;
     ai.did.push({ what: 'burst', who: null, pos: ship.flight.position.clone() });

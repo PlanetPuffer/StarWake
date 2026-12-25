@@ -1,5 +1,5 @@
 // Every sound the game makes once and lets go of (the held ones, the engine and its like, are in audio.js): your weapons
-// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the dock (dock.js), ships coming and
+// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the Storm Fort (storm.js), the dock (dock.js), ships coming and
 // going and your jump (arrivals.js) and, here, the rest. Each:
 //   bus     which of the mix's buses it plays on (mix.js BUSES); one of `yours` that comes from someone else plays on `guns`
 //   takes   how many arguments of its own it has; the place it comes from (hearing.js) follows them, none being you
@@ -17,6 +17,7 @@ import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
 import { playHail } from './hail.js';
 import { SILENT_SOUNDS } from './silent.js';
+import { STORM_SOUNDS } from './storm.js';
 import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
 
 const STEP = 1 / 60; // s; what comes of one shot in one step of the game is one sound, however many there were
@@ -168,6 +169,7 @@ export const SOUNDS = Object.freeze({
   ...POWER_SOUNDS,
   ...FIGHT_SOUNDS,
   ...SILENT_SOUNDS,
+  ...STORM_SOUNDS,
   ...DOCK_SOUNDS,
   ...ARRIVAL_SOUNDS,
 });

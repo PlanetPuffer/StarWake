@@ -26,7 +26,7 @@ import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
-import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
+import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { mawOf } from '../sim/boss.js';
 import { hardness } from '../sim/staying.js';
 import { forwardOf } from '../sim/flight.js';
@@ -193,12 +193,6 @@ const LOOKS = {
   },
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
-  },
-  ringfort(ship, mesh) { // the firing cap's lit collar runs up its barrel before its shell goes (its belt's shutters: raidertells.js)
-    ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === ship.ai.cap ? cannonGlow(ship) : 0));
-  },
-  pylon(ship, mesh, t) {
-    mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 7)); // its lamp, flickering with its beam to the core
   },
   maelstrom(ship, mesh, t) { // its disc whirls round its core, spinning up as its pull surges, and its rings and eyes brighten (the tell)
     const ud = mesh.userData, surge = surgeShare(ship.well);
