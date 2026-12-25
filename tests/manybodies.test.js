@@ -41,7 +41,9 @@ test('it is its bodies from its arrival: no ship of its own in the fight, its hu
   const { bodies } = boss.split;
   assert.equal(sim.boss, boss);
   assert.equal(markable(boss), false);
-  assert.deepEqual(sim.enemies.filter((e) => e.alive), bodies, 'nothing of the carrier stays: neither its ship nor its turrets');
+  assert.deepEqual(sim.enemies, bodies, 'nothing of the carrier stays: neither its ship nor its turrets');
+  assert.deepEqual([boss.parts, boss.sockets], [bodies, []], 'none was ever mounted');
+  assert.equal(sim.drainEvents().filter((e) => e.type === 'explode' || e.type === 'hit').length, 0);
   for (const b of bodies) {
     assert.equal(b.dmg.staying.full, b.dmg.hullMax);
     assert.deepEqual(b.dmg.staying.marks, [0.5]);
@@ -162,4 +164,32 @@ test('a squadron goes for a living body, and turns to another as one falls', () 
   sim.wakeWreck(gone);
   assert.ok(hunt(), 'and another');
   assert.ok(foes().every((f) => f.alive && f !== sim.boss));
+});
+
+test("the last body's fall is the end, not one more of the boss's phases", () => {
+  const { sim, bodies, hit } = stage();
+  sim.wakeWreck(bodies[0]);
+  sim.wakeWreck(bodies[1]);
+  bodies[2].dmg.staying.marks = []; // one blow takes it, past the boss's last mark
+  sim.drainEvents();
+  const ev = hit(bodies[2], 1e9);
+  assert.equal(sim.boss, null);
+  assert.equal(ofType(ev, 'bossPhase').length, 0);
+});
+
+test('a body with no hull is a sphere the wing flies round and a ship bumps into', () => {
+  const was = ROLE_STATS.carrier.bodies;
+  Object.assign(ROLE_STATS.dart, { knee: 0.038, free: 0.03, marks: Object.freeze([0.5]) });
+  ROLE_STATS.carrier.bodies = Object.freeze({ into: 'dart', at: [[0, 0, 0]] });
+  try {
+    const { sim, boss, bodies: [body], step } = stage();
+    assert.equal(body.hull, null);
+    assert.ok(bulk(sim).some((o) => o.pos === body.flight.position && o.radius === body.radius));
+    sim.player.flight.position.copy(boss.flight.position);
+    sim.player.flight.position.x += 1;
+    step(DT);
+    assert.ok(sim.player.flight.position.distanceTo(body.flight.position) >= body.radius);
+  } finally {
+    ROLE_STATS.carrier.bodies = was;
+  }
 });

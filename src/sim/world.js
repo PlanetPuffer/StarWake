@@ -4353,7 +4353,7 @@ export function createSim({
     sim.enemies.push(enemy);
     emit({ type: 'spawn', ship: enemy });
     if (form) enemy.form = form; // the numbers and the parts' stages of a boss fought in stages (see boss.js BOSS_FORMS)
-    if (hostsParts(shipPlan)) mountParts(enemy);
+    if (hostsParts(shipPlan) && !stats.bodies) mountParts(enemy); // nothing is mounted on what is only its bodies (see embody)
     return enemy;
   }
 
@@ -4586,8 +4586,8 @@ export function createSim({
    * shares of that hull, highest first). Its own hull is theirs, summed, so its bar and its phases follow them.
    */
   function embody(boss, { into, at }) {
-    for (const p of boss.parts ?? []) destroy(p, null); // nothing is mounted on what has no body
-    boss.parts ??= [];
+    boss.parts = [];
+    boss.sockets = [];
     const looks = createRng(boss.look).fork('bodies'), { knee, free, marks } = ROLE_STATS[into], f = boss.flight;
     const bodies = at.map((spot) => {
       const pos = new Vector3(...spot).applyQuaternion(f.quaternion).add(f.position);
@@ -4866,7 +4866,7 @@ export function createSim({
   /** `boss`'s hull is its bodies', summed, and its phase follows it. */
   function poolBodies(boss) {
     boss.dmg.hull = pooledHull(boss.split.bodies);
-    updatePhase(boss);
+    if (boss.dmg.hull > 0) updatePhase(boss); // the last body's fall is its end, not a phase
   }
 
   /** A body that hardens and seals has lost hull: each mark of its own it reaches seals it, as a boss's (see staying.js). */

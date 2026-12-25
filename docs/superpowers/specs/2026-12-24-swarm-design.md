@@ -296,3 +296,27 @@ the sheets', not the game's; the corner marks stand in for the bracket.
 - `node docs/mockups/swarm/fights.mjs times|taken|guns|cost|same`: how long, what lands, what each gun tears, the step, the same fight twice.
 
 **Not shown or tried**: a person's hands on it; the launch ship's jumps; squadmates in the fight; rocks among the rings; the sounds; a phone or a slow computer.
+
+# Built
+
+## PR 1: bosses with several bodies
+
+No player sees a change. The Prism and every other boss fly to the last bit as before (`tests/tools/simtrace.mjs`, which
+now also takes the Prism to where it shatters).
+
+- **A role says it**: `bodies: { into, at }` in `ROLE_STATS` makes a boss, from its arrival, ships of role `into`, one at
+  each place of `at` in its own frame. Nothing is mounted on it. The body's role gives its `hull`, `knee`, `free` and
+  `marks` (the Swarm's: `[0.5]`). The Swarm (PR 2) adds that data.
+- **One path**: the Prism's shards are bodies of the same `boss.split`; what is theirs alone (the fuse, joining again,
+  one hull between them) stays behind its `shatter` rule.
+- **Each body** cools, hardens and seals by itself; the bracket, your pack and your capital's turrets read `sealed` of it.
+- **The boss's hull** is its live bodies', summed, and its phases follow it. It never seals itself.
+
+Rulings: the bar reads HARDENED or SEALED only when every live body is (the bracket says it of each). DESTROY THE SHARDS
+stays the Prism's.
+
+Left for the Swarm's PRs: the drones' 30% of the bar (2); its arrival by launch ship (2 to 4; until then a boss in
+bodies jumps in as any); EMP stuns a body as it does a shard, though no boss (2); the boss arrow and radar diamond, and
+whether a command drone breaks rocks (4); the model's boss of three, the pay split of a third a drone and whether the
+boss's own fall counts as a kill (5). A body with parts of its own is not supported.
+
