@@ -38,7 +38,7 @@ void main() {
   else {
     vec3 d = (modelViewMatrix * vec4(along, 0.0)).xyz, across = cross(d, p.xyz);
     float l = length(across);
-    vShape.w *= min(1.0, 0.05 + 1.2 * pow(l / (length(d) * length(p.xyz) + 1e-6), 1.6)); // seen end on, its haze would pile up
+    vShape.w *= min(1.0, 0.05 + 1.2 * pow(max(l / (length(d) * length(p.xyz) + 1e-6), 0.0), 1.6)); // seen end on, its haze would pile up
     if (shape.z < 0.5) {
       vShape.w *= min(1.0, 0.35 + wide / (dot1 * 0.5));
       wide = min(dot1 * size.y * uFine, max(wide, dot1 * 0.42)) * 9.0;
@@ -62,11 +62,11 @@ void main() {
   float r = vShape.z < 0.5 ? abs(vShape.x) : length(vShape.xy);
   if (r > 1.0) discard;
   float fall = 1.0 - r;
-  if (vShape.z < 0.5) gl_FragColor = vec4((vec3(1.2) * (1.0 - smoothstep(0.05, 0.12, r)) + ${vec(HAZE)} * (0.07 * pow(fall, 3.0) + 0.32 * pow(fall, 9.0))) * light, 1.0); // a thread a ninth of it, its haze the rest
-  else if (vShape.z < 1.5) gl_FragColor = vec4(${vec(HAZE)} * (0.16 * pow(fall, 2.2) + 0.7 * pow(fall, 9.0)) * light, 1.0);
+  if (vShape.z < 0.5) gl_FragColor = vec4((vec3(1.2) * (1.0 - smoothstep(0.05, 0.12, r)) + ${vec(HAZE)} * (0.07 * pow(max(fall, 0.0), 3.0) + 0.32 * pow(max(fall, 0.0), 9.0))) * light, 1.0); // a thread a ninth of it, its haze the rest
+  else if (vShape.z < 1.5) gl_FragColor = vec4(${vec(HAZE)} * (0.16 * pow(max(fall, 0.0), 2.2) + 0.7 * pow(max(fall, 0.0), 9.0)) * light, 1.0);
   else {
     float s = fract(vShape.z) * 370.0, c = n(vShape.xy * 1.6 + s) * 0.65 + n(vShape.xy * 4.2 - s + uTime * 0.4) * 0.35;
-    gl_FragColor = vec4(${vec(GAS)} * pow(fall, 1.3) * smoothstep(0.22, 0.85, c + 0.25 * fall) * light, 1.0);
+    gl_FragColor = vec4(${vec(GAS)} * pow(max(fall, 0.0), 1.3) * smoothstep(0.22, 0.85, c + 0.25 * fall) * light, 1.0);
   }
 }`;
 
