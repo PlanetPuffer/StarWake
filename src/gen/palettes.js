@@ -180,6 +180,14 @@ const TYPE_GROUP = {
 /** The roles of a faction of their own (a crystal's); every other role is a creature's or a raider's, as `creature` says. */
 const FACTIONS = Object.freeze({ prism: 'crystal', shard: 'crystal' });
 
+/** What the holder of a surface paints its defences (shipkit/ground.js): the Hegemony's dark steel and orange, the Compact's
+ * blue-grey and azure, the rogues' near black and hazard yellow; each on poured concrete, its warnings orange. */
+export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
+  hegemony: { body: 0x666e79, patch: 0x8a8f95, dark: 0x363c46, metal: 0x808791, accent: 0xba6426, fire: 0xff5c12, glow: 0xffb45c },
+  compact: { body: 0x8496ad, patch: 0xc3c9cc, dark: 0x3c4858, metal: 0x8f99a6, accent: 0x2f6db5, concrete: 0x99988f, fire: 0xff7a24, glow: 0x8fd4ff },
+  rogue: { body: 0x5a5c63, patch: 0xa8a496, dark: 0x303238, metal: 0x7d8088, accent: 0xd8b032, fire: 0xff5c12, glow: 0xffd23a },
+}).map(([side, paint]) => [side, Object.freeze({ concrete: 0x8a857b, ...paint, rim: 0x2c3442, finish: 'clean', glare: 0.55 })])));
+
 /** The faction whose palettes `role` wears: its own, else a creature's (`creature` true) or a raider's. */
 export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'creature' : 'raider');
 
