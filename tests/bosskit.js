@@ -33,28 +33,7 @@ export function samples(p, n = 5) {
   return out;
 }
 
-/** How far point [x, y, z] is outside the box [cx, cy, cz, hx, hy, hz] (negative inside). */
-const boxGap = ([cx, cy, cz, hx, hy, hz], [x, y, z]) => {
-  const q = [Math.abs(x - cx) - hx, Math.abs(y - cy) - hy, Math.abs(z - cz) - hz];
-  return Math.hypot(...q.map((v) => Math.max(v, 0))) + Math.min(Math.max(...q), 0);
-};
 
-/** The plan's drawn structure lies inside its boxes, and the boxes hold at most `slack` times its volume (tapers integrated). */
-export function checkBoxes(assert, plan, label, slack = 1.12) {
-  for (const s of structure(plan)) {
-    for (const pt of samples(s)) {
-      const gap = Math.min(...plan.boxes.map((b) => boxGap(b, pt)));
-      assert.ok(gap <= 1e-6, `${label} (${plan.design}): a point of its ${s.kind} at ${pt.map(Math.round)} is outside its boxes by ${gap.toFixed(2)}`);
-    }
-  }
-  const drawn = structure(plan).reduce((sum, s) => {
-    let v = 0;
-    for (let k = 0; k < 200; k++) { const [hx, hy] = halfAt(s, s.pos[2] + s.size[2] * ((k + 0.5) / 200 - 0.5)); v += 4 * hx * hy * (s.size[2] / 200); }
-    return sum + v;
-  }, 0);
-  const boxed = plan.boxes.reduce((sum, b) => sum + 8 * b[3] * b[4] * b[5], 0);
-  assert.ok(boxed <= drawn * slack, `${label} (${plan.design}): boxes hold ${(boxed / drawn).toFixed(2)}× what is drawn`);
-}
 
 /**
  * An aim-and-fire pilot: at the nearest enemy, or in the boss stage at the boss's first standing guard, then its hull.

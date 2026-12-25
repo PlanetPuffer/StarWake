@@ -59,7 +59,6 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
 const MEANT = {
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
-  'turret medium compact': turns(0.32, 0.91, { ring: false, dips: true }), 'turret medium hegemony': turns(0.32, 0.91, { ring: false, dips: true }),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   'creature spitter': [
     { kind: 'cuts', part: 'moving part 1 (hinge 0, 3, 0)', into: 'the hull', why: 'its breech settles into the collar of its neck as it cranes up' },
@@ -76,7 +75,7 @@ const MEANT = {
 };
 
 /** The turret family's guns that stand alone (gen/shipkit/guns.js), each as fitted to the turret it stands for. */
-const GUNS = [['pd', 'pdturret'], ['medium', 'turret'], ['heavy', 'terracegun']].flatMap(([kind, role]) => ['compact', 'hegemony'].map((side) => {
+const GUNS = [['pd', 'pdturret'], ['heavy', 'terracegun']].flatMap(([kind, role]) => ['compact', 'hegemony'].map((side) => {
   const fit = fitGun(planShip(createRng(3), role), kind);
   return { name: `turret ${kind} ${side}`, draw: (k) => { drawGun(k, side, fit); } };
 }));

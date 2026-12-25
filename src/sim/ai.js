@@ -2606,13 +2606,14 @@ function track(ship, sim, dt, t = target(sim)) {
   return k >= 0 ? _left[k] : Infinity;
 }
 
+const BAY_OPENING = 1.5; // s a bay has to roll open before the first launch of a phase
 /**
  * A hangar bay launches fighters every launch gap of its carrier's phase, and as each new phase begins, while fewer than
  * CARRIER_FIGHTERS of them fly: always on the straight, never in its carrier's turn (see course.js).
  */
 function hangar(ship, sim, dt) {
   const ai = ship.ai, host = ship.mount.host;
-  ai.timer = ai.phase === host.phase ? ai.timer - dt : 0;
+  ai.timer = ai.phase === host.phase ? ai.timer - dt : BAY_OPENING;
   ai.phase = host.phase;
   if (ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;
   if (host.fighters >= CARRIER_FIGHTERS) {

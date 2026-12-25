@@ -389,8 +389,8 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 
 # 13. How the pictures were made
 
-`node docs/mockups/warship-bosses/draw.mjs <out>` draws every picture and film in the real game's page and light, then `sheets.sh` labels
-them. `cost.mjs` times the frames, `trial.mjs` makes the trial of the fights. In the pictures and films the ships and their pieces are the
+They were drawn by mockup code that went once both ships were built (it is in git history): every picture and film in the real
+game's page and light. In the pictures and films the ships and their pieces are the
 mockup's; your ship, the fighters, the Meridian, the sky and the blasts are the game's. The blasts look a little square: that is the
 game's known square glow, which has its own fix coming.
 
@@ -561,8 +561,9 @@ The approved drawing as a warship (`src/gen/warships/carrier.js`), 420 long in t
 PR 3. What is drawn, hit, aimed and fired comes from the same places.
 
 - **Forms** (by sector 1, 4, 8): 4, 6 and 8 deck guns; 2, 4 and 4 bays; four flak guns of the hull's own always. The deck
-  guns are a new part, `deckgun`; the old carrier's four turrets are gone. A bay opens as it winds up to launch.
-- **It guards by stage** as PR 1 set out: at 65% the deck guns left are torn away with the fore deck and catapults, and the
+  guns are a new part, `deckgun`; the old carrier's four turrets are gone. A bay rolls open at the
+  mark that unshuts it, and first launches once it is open.
+- **It guards by stage** as PR 1 set out: at 65% the deck guns left are destroyed, the fore deck and catapults are torn away, and the
   bays are stage 2's.
 - **It arrives** 750 to 1,000 off, with 230 clear round it, and flies level: a course 500 round you, climbing only as fast as
   its nose can level again. Its last stand holds 600 off (was 640 in this build's first try: its flak fell silent).

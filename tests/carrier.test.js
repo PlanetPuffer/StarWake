@@ -154,7 +154,7 @@ test('a bolt dropped onto any structural part of the carrier hits it, and one 2 
           `seed ${seed} (${plan.design}): a drop onto its ${s.kind} at ${[x, y, z].map(Math.round)} missed`);
       }
     }
-    const edge = Math.max(...structure(plan).map((s) => Math.abs(s.pos[0]) + s.size[0] / 2));
+    const edge = Math.max(...plan.boxes.map((b) => Math.abs(b[0]) + b[3])); // of what is hit: its gun tubs are not one side as the other
     for (let k = -4; k <= 4; k++) {
       const past = at([edge + 2.6, 0, (k / 9) * boss.radius * 2]);
       assert.equal(shipHit(boss, past.clone().addScaledVector(up, 30), past.clone().addScaledVector(up, -30), 0.6, 1), null, `seed ${seed}: a drop past the flank hit`);
@@ -201,7 +201,7 @@ test('bays launch pairs of fighters out of their mouths, never more than six at 
   const { sim, boss, parts } = bossArena();
   inPhase(boss, 2);
   const bays = parts.filter((p) => p.role === 'hangar');
-  for (const b of bays) { b.stun = 0; b.ai.timer = 0; }
+  for (const b of bays) Object.assign(b, { stun: 0 }), Object.assign(b.ai, { timer: 0, phase: boss.phase }); // open already
   boss.ai.course.run = true; // stunned, on the straight
   const ev = run(sim, DT, hold(sim));
   const darts = sim.enemies.filter((e) => e.carrier === boss.id);

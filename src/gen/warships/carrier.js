@@ -43,9 +43,9 @@ const HULL = [
   [36, -6, 62, 6, 13, 32], [-36, -6, 62, 6, 13, 32], [36, -6, -62, 6, 13, 32], [-36, -6, -62, 6, 13, 32], // the bays' sponsons
 ];
 const FORE = [[0, 19.5, -158, 39, 2, 54]]; // the fore deck, its catapults on it
-const tubs = (from) => GUNS.map(([x, , z]) => [x, 13, z, 11, 8, 11]).filter((b) => from(b[2]));
-const BODY = [...HULL, ...FORE, ...tubs(() => true)];
-const BARED = [...HULL, ...tubs((z) => z > -104)]; // once the fore deck has gone
+const TUBS = GUNS.map(([x, , z]) => [x, 13, z, 11, 8, 11]); // the gun tubs, all aft of where the fore deck tears off
+const BODY = [...HULL, ...FORE, ...TUBS];
+const BARED = [...HULL, ...TUBS]; // once the fore deck has gone
 // The pieces it falls into, bow first (sim/breakup.js): each its middle, and the spheres that stand for it.
 const BREAKS = [
   { center: [0, -6, -145], spheres: [[0, -6, -180, 14], [0, -10, -145, 24], [0, -12, -112, 28]] },
@@ -242,8 +242,8 @@ function deckEdge(k, runs, from, to = 18.4) {
   }
 }
 
-/** The fore deck: what is torn off with the guns (the fitting `foredeck`), and what shows when it has gone. */
-function foreDeck(k, rig, guns) {
+/** The fore deck: what is torn off at its mark (the fitting `foredeck`), and what shows when it has gone. */
+function foreDeck(k, rig) {
   rig.act('foredeck', {}, () => {
     k.sheet([...BOWLINE, [4.45, FORE_Z], [-4.45, FORE_Z]], 1.82, 0.56, { paint: 'patch', edge: 'body', cut: 0.12 });
     plating(k, -20.6, FORE_Z);
@@ -270,8 +270,6 @@ function foreDeck(k, rig, guns) {
     k.detail(() => {
       for (const [x, z] of [[0.2, -17.6], [-0.3, -11.4], [3.6, -13.6], [-3.5, -14.4]]) { one(k, [0.32, 0.18, 0.5], [x, DECK + 0.1, z], { paint: 'patch' }); }
     });
-    // The gun tubs on the fore deck go with it.
-    tubsOf(k, guns, (z) => z < FORE_Z);
   });
   rig.act('foredeck', { when: 'gone' }, () => tornDeck(k));
   // The lamps that run forward as a strike is readied: along both catapults, each later the farther forward.
@@ -293,10 +291,9 @@ function tornDeck(k) {
   for (let z = -16; z < FORE_Z; z += 1.5) { k.rod([-2.4, 0.5, z], [-2.5, 1.2 + 0.8 * hash(z, 1), z - 0.3], 0.11, { seg: 5, paint: 'dark' }); k.rod([2.4, 0.5, z], [2.5, 1.1 + 0.9 * hash(z, 2), z + 0.2], 0.11, { seg: 5, paint: 'dark' }); }
 }
 
-/** The tubs of the gun rings `keep(z)` takes, let into the deck's edge on brackets and girders; one the form has no gun for is lidded. */
-function tubsOf(k, fitted, keep) {
+/** The tubs of the gun rings, let into the deck's edge on brackets and girders; one the form has no gun for is lidded. */
+function tubsOf(k, fitted) {
   GUNS.map(kit).forEach(([X, , Z], i) => {
-    if (!keep(Z)) return;
     const s = Math.sign(X);
     k.drum([X, 0], [[0.55, 0.75, 0.75, 'body'], [1.05, 1.24, 1.24, 'body'], [1.5, 1.3, 1.3, 'patch'], [2.12, 1.3, 1.3, 'patch'], [2.26, 1.28, 1.28, 'patch'], [2.26, 1.08, 1.08, 'dark'], [2.02, 1.06, 1.06, 'soot'], [2.02, 0.01, 0.01, 'soot']], { stand: [0, Z], seg: 16, both: false });
     for (let a = 0; a < 8; a++) { const t = (a / 8) * 2 * Math.PI; one(k, [0.14, 0.12, 0.14], [X + Math.sin(t) * 1.19, 2.3, Z + Math.cos(t) * 1.19], { paint: 'metal', cut: 0 }); }
@@ -499,8 +496,8 @@ function* draw(k, rig, fit) {
   yield;
   deck(k);
   yield;
-  foreDeck(k, rig, guns);
-  tubsOf(k, guns, (z) => z >= FORE_Z);
+  foreDeck(k, rig);
+  tubsOf(k, guns);
   yield;
   island(k, rig);
   yield;
