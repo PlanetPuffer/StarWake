@@ -296,8 +296,8 @@ const ENTRIES = {
     tip: 'Read the rings before they burst: turn square to a row, keep turning from a string, hold your course through a circle and fly for the gap in a wall. When a violet line stops, change course. When its bays turn green, boost straight away from it, get a rock between you, or fly through the gap a dead gland leaves: each gland feeds its own part of the ring, and the shell round its bays shows the gaps. It is armoured while a gland stands, and each gland lies under a plate on its back or flanks: explosives crack the plates, kinetic tears the glands. Meet a shoal head-on as it bursts from the bays, and shoot eggs before they hatch.',
   },
   prism: {
-    name: 'Prism', description: 'Three warships locked into one round a single great lance, that hangs off you with its bow to you, and after each lance glides in silence round to a new side. The Lancer carries the lance, the Splinter rides its stern, and the Guard holds them both, a face of polished steel on each of its cheeks that sends your bolts straight back along their line. It charges its lance and splits it into a fan of beams that sweeps round it. Hurt, it sweeps twice; nearly broken, it comes apart into its three ships, which fight on, each with a lance of its own, and lock together again if you leave all three long enough.',
-    tip: "Aim between the mirrors, over them or behind them: at its lance, its back or its stern. Your own shots come back off the polished steel, so don't hold your line as you fire on it. Missiles and explosives crack it. When the lance charges, turn square to its line and hold, or boost. When it comes apart, kill any one of the three and the others can never lock again.",
+    name: 'Prism', description: 'Three warships locked into one round a single great lance, that hangs off you with its bow to you, and glides round you in silence between its lances. The Lancer carries the lance: a violet line follows you, stops, and a thick beam comes down it. The Splinter rides its stern and throws crystals in the gaps. The Guard holds them both, a face of polished steel on each of its cheeks that sends your bolts straight back along their line. Hurt, it comes apart into its three ships, each with work of its own, and locks together again if you leave all three alive long enough.',
+    tip: "Boost across the line as it stops following you. Aim between the mirrors, over them or behind them: your own shots come back off the polished steel. Apart, the Guard covers whichever ship your bracket is on: change your mark, come round it, or wait until it turns its back to vent. Far from the Lancer, it leaves its cover to catch the Lancer's shot and send it on to you, much stronger: hit it hard while it glows white and the shot is lost. Kill any one of the three and they never lock again.",
   },
   meridian: {
     name: 'Meridian carrier', description: `The Compact's capital ship, ${CAPITAL_PLANS.meridian.length} long: its hull takes no harm, but its parts break. It carries a complement of fighters, launches them from its bays, and takes its hurt ones back in to repair them. It falls in three sections, in any order: break a ring\'s shield, knock out the fire control under it, then wreck its bay (the two on either flank burn together). With all three down it is crippled and the sector is yours. Then it tries to jump: fly its ring run, breaking a coupling in each ring, and it breaks up for a finishing bonus; let it go and you lose nothing.`,
@@ -333,8 +333,10 @@ const ENTRIES = {
   },
   scrap: { name: 'Scrap plate', description: "Plating a Reaver tore off a wreck or a derelict hulk and bolted onto its flank. While it stands every hit on the Reaver lands lighter; shot away, it pays no bounty, and the Reaver bolts on another only from a fresh one." },
   plate: { name: 'Carapace plate', description: "Armour on the ovarch's back or flank, over a gland. Breaking it bares the gland; while it stands, whatever reaches the gland lands on it." },
-  shard: { name: "Prism's ship", description: "One of the three warships a Prism comes apart into, nearly broken: the Lancer, long behind the great lance, its radiators and engines out; the Guard, two armoured cheeks on one keel; the Splinter, a flat gunship with a drum of barrels. Each circles you sweeping a lance of its own, and when the last falls the Prism is down. Leave all three long enough and they lock together again." },
-  reflector: { name: 'Mirror', description: "Polished steel bolted over one cheek of the Prism's Guard. It sends your bolts, pellets and slugs back along their line as enemy shots, taking a quarter of each itself; missiles and blasts hurt it in full. Breaking it bares the cheek." },
+  lancer: { name: 'Lancer', description: "One of the three warships a Prism comes apart into, long behind the great lance, its radiators and engines out. It stands far off: a violet line follows you, stops, and a thin lance comes down it. Without it the Guard has nothing to send on." },
+  guard: { name: 'Guard', description: "One of a Prism's three: two armoured cheeks on one keel, a mirror on each, and no gun. It flies before the ship your bracket is on, its mirrors to you, one ship at a time, and turns its back now and then to vent. With you far from the Lancer it catches that ship's shot on a cheek and sends it on to you, much stronger, glowing white first: enough damage then and the shot is lost. The last of the three, it rams." },
+  splinter: { name: 'Splinter', description: "One of a Prism's three: a flat gunship with a drum of barrels. It circles you and throws a spread of crystals, its drum flashing just before. Far off, they spread." },
+  reflector: { name: 'Mirror', description: "Polished steel bolted over one cheek of the Prism's Guard. It sends your bolts, pellets and slugs back along their line as enemy shots, taking a quarter of each itself; missiles, blasts and your lance hurt it in full. Broken, that cheek is only armour. Both are mended as the three first part." },
   gland: { name: 'Gland', description: "Lies under one of the ovarch's plates, hidden until the plate breaks. Destroying it tears into the body." },
   turret: { name: 'Turret', description: "A gun on the hull. It fires at you while you are on its side of the ship." },
   clamp: { name: 'Containment clamp', description: "Holds one of the Maelstrom's arms over its ball, lit violet. It takes half while the arm is shut. Destroying it tears into the hull, and its arm hangs loose." },
@@ -557,7 +559,7 @@ function eliteOf(id) {
 const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersOf(id)[0]);
 
 /**
- * A host's kinds of part (a boss's, a machine's), in the order the sim adds them (see bossparts.js), then the shards it
+ * A host's kinds of part (a boss's, a machine's), in the order the sim adds them (see bossparts.js), then the ships it
  * shatters into, if it does (see shatter.js); each with what it is and its weaknesses. None for a ship with no mounts.
  */
 /** What a design calls, and says of, a part it shares with others, where theirs is not true of it. */
@@ -572,9 +574,9 @@ const PARTS_OF = Object.freeze({
 });
 
 function partsOf(id) {
-  const shards = ROLE_STATS[id]?.shatter?.into ?? ROLE_STATS[id]?.bodies?.into, plating = ROLE_STATS[id]?.plating?.into;
+  const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
   const plan = planOf(id);
-  const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...(shards ? [shards] : []), ...(plating ? [plating] : [])];
+  const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
@@ -589,7 +591,7 @@ function stayingOf(id) {
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
   const at = phases.filter((p) => !p.shatters).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
-    + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them.`
+    + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + `The parts of it that break never harden: spend that fire on them.`
     + past;
 }
 

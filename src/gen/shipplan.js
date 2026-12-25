@@ -61,7 +61,7 @@ export const ROLE_RADIUS = {
   ovarch: [REACH, REACH], plate: [PLATE_R, PLATE_R], gland: [GLAND_R, GLAND_R], // as its hull is drawn (gen/warships/ovarch.js)
   ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], launcher: [38, 42], gear: [5, 6], // as wide as a maelstrom and more; a launcher is planned at its share of its host's radius
   maelstrom: [RADIUS, RADIUS], clamp: [CLAMP.half[0], CLAMP.half[0]], // as its hull is drawn (gen/warships/maelstrom.js)
-  prism: [PRISM_REACH, PRISM_REACH], reflector: [MIRROR_R, MIRROR_R], shard: [Math.min(...SHIP_REACH), Math.max(...SHIP_REACH)], // the Prism, its mirrors, and the ships it comes apart into, each its own size (gen/warships/prism.js)
+  prism: [PRISM_REACH, PRISM_REACH], reflector: [MIRROR_R, MIRROR_R], lancer: [SHIP_REACH.lancer, SHIP_REACH.lancer], guard: [SHIP_REACH.guard, SHIP_REACH.guard], splinter: [SHIP_REACH.splinter, SHIP_REACH.splinter], // the Prism, its mirrors, and the ships it comes apart into (gen/warships/prism.js)
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
@@ -1938,7 +1938,7 @@ const DESIGNS = {
   scrap: [scrapDesign], // a Reaver's plate (the Reaver itself only a side builds: see sidekits.js)
   ironmaw: [() => ironmawPlan()], capacitor: [capacitorDesign], pulser: [pulserDesign], launcher: [() => launcherPlan()], gear: [gearDesign],
   maelstrom: [() => maelstromPlan()], clamp: [WARSHIP_PARTS.clamp], // the Maelstrom's (gen/warships/maelstrom.js)
-  prism: [() => prismPlan()], reflector: [WARSHIP_PARTS.reflector], shard: [(r, loadout, form = 1) => prismShipPlan(form)], // the Prism, its mirrors and the three ships it comes apart into (gen/warships/prism.js)
+  prism: [() => prismPlan()], reflector: [WARSHIP_PARTS.reflector], lancer: [() => prismShipPlan('lancer')], guard: [() => prismShipPlan('guard')], splinter: [() => prismShipPlan('splinter')], // the Prism, its mirrors and the three ships it comes apart into (gen/warships/prism.js)
 };
 
 const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
@@ -2014,7 +2014,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
     ...(boxes && { boxes: boxes.map(boxed) }),
     ...(solids && { solids: solids.map((b) => ({ ...b, center: scale3(b.center, s), half: scale3(b.half, s) })) }),
-    ...(apart && { apart: apart.map(({ at, out }) => ({ at: scale3(at, s), out })) }),
+    ...(apart && { apart: Object.fromEntries(Object.entries(apart).map(([role, { at, out }]) => [role, { at: scale3(at, s), out }])) }),
     ...(bared && { bared: bared.map(boxed) }),
     ...(bareAt && { bareAt }),
     ...(warship && { warship }),

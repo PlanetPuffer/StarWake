@@ -11,6 +11,8 @@ import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { alarmed } from './capitalkit.js';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
+import { emitterOf } from '../src/sim/boss.js';
+import { segmentSphereHit } from '../src/sim/collision.js';
 import { broadside } from '../src/sim/capital.js';
 import { BROADSIDE_DAMAGE, CAPITAL_HULL } from '../src/sim/capitalfight.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
@@ -27,17 +29,23 @@ export const BENCH_SECTOR = 12;
 /** The bosses today's sectors can end in. */
 export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
 /**
- * Today's busiest boss sector by its step time (bench/step.mjs, measured as the capital ships' PR 1 was built: the
- * prism's, about 0.17 ms a step, ahead of the Ironmaw's 0.11 to 0.15). The budget is held against it.
+ * The busiest boss sector by its step time (bench/step.mjs), when the budgets were set against it: the prism's. They are
+ * held against that fight still, its lance up: see yardstick.
  */
 export const BUSIEST_BOSS = 'prism';
+const UP = new Vector3(0, 1, 0);
+/**
+ * The work of the swept lance the prism had then: beams this long, each traced every step to the first rock on it. It had
+ * three; two and what its new fight does come to a little under what it cost (0.18 ms a step against 0.20), so no budget is looser.
+ */
+const OLD_LANCE = Object.freeze({ beams: 2, range: 1200, fan: (4 * Math.PI) / 180 });
 
 /**
  * A belt sector `BENCH_SECTOR` of `seed` ending in `boss`, taken to its boss's fight: its waves skipped, its boss
  * arrived, the player invincible (so the fight runs its whole length). With `capital`, a capital of that design
  * (`true`: a Meridian carrier) lies broadside across the fight (see warpBroadside), arrived. `arena` is the sector's
- * arena radius (see planSector). A boss with a beam (the prism's lance, the dreadnought's) is timed only while it is
- * up (see busy and timeSteps): its fight is that, and the cooldown between costs a tenth of it.
+ * arena radius (see planSector). A boss with a beam (the dreadnought's) is timed only while it is
+ * up (see beaming and timeSteps): its fight is that, and the cooldown between costs a tenth of it.
  */
 export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
   const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss, hull: null, score: 0, slot: 0, arena } });
@@ -54,6 +62,29 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }
+  return sim;
+}
+
+/**
+ * What the budgets are held against: BUSIEST_BOSS's fight with the work of the lance it had when they were set. Its fight
+ * without that lance steps in under half the time, and a budget is a time: were it held against the fight as it is now, every
+ * sector's budget would have halved with nothing in it any slower.
+ */
+export const yardstick = () => withOldLance(bossFight(BUSIEST_BOSS));
+
+/** `sim`, a fight with BUSIEST_BOSS, timed with OLD_LANCE's work in each step. */
+function withOldLance(sim) {
+  const from = new Vector3(), to = new Vector3(), at = new Vector3(), near = [];
+  sim.benchPilot = (s) => {
+    emitterOf(s.boss, from);
+    for (let i = s.lines.length; i < OLD_LANCE.beams; i++) { // (a line of its own now is one of them)
+      to.set(0, 0, -1).applyQuaternion(s.boss.flight.quaternion).applyAxisAngle(UP, (i - 1) * OLD_LANCE.fan).multiplyScalar(OLD_LANCE.range).add(from);
+      near.length = 0;
+      s.obstacleGrid.query(at.copy(from).add(to).multiplyScalar(0.5), OLD_LANCE.range / 2, near);
+      for (const rock of near) if (rock.alive) segmentSphereHit(from, to, rock.pos, rock.radius);
+    }
+    return pilot(s);
+  };
   return sim;
 }
 
@@ -102,12 +133,11 @@ export function yourSquadron({ seed = 7, side = 'compact', boss = false } = {}) 
     sim.drainEvents();
   }
   if (boss && !sim.boss) throw new Error(`no ${BUSIEST_BOSS} came`);
-  if (boss && sim.boss.ai?.beam) sim.benchBusy = beaming;
   for (let i = 0; i < (boss ? 3 : 12) / DT; i++) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }
-  return sim;
+  return boss ? withOldLance(sim) : sim; // like its budget (see yardstick)
 }
 
 /** How far off its hull (past its reach) a raid's pilot keeps to its capital (see raidPilot). */
@@ -234,16 +264,16 @@ export const outOf = (sim, cap) => sim.enemies.filter((e) => e.alive && e.carrie
 /** A boss sector's boss has its beam up (charging or sweeping; see beam.js), or is gone. */
 const beaming = (sim) => !sim.boss?.alive || sim.boss.ai.beam.mode !== 'idle';
 
-/** The most steps timeSteps runs untimed waiting for a sim to be busy: a prism's whole cooldown and more. */
+/** The most steps timeSteps runs untimed waiting for a sim to be busy: a beam's whole cooldown and more. */
 export const BUSY_WAIT = 20 / DT;
 
 /**
  * Milliseconds `steps` steps of `sim` take, fought by its bench pilot (the boss pilot unless it was given one). A sim
  * with a `benchBusy` (a boss fight with a beam: see bossFight) is first stepped, untimed, until it is busy, so each
- * chunk starts in its fight, not its lull. Without this a prism's fight was timed over its 6 s lance and part of its 6 s
- * cooldown (at a tenth of the cost): the median of the chunks fell in the lance's low tail while a steady sim's fell in
- * its middle, and load, which slows the middle of a sim's chunks more than its fastest, pushed every ratio against the
- * prism toward its budget (a raid's failed once in a loaded full run).
+ * chunk starts in its fight, not its lull. Without this a swept beam's fight was timed over its 6 s sweep and part of its 6 s
+ * cooldown (at a tenth of the cost): the median of the chunks fell in the sweep's low tail while a steady sim's fell in
+ * its middle, and load, which slows the middle of a sim's chunks more than its fastest, pushed every ratio against it
+ * toward its budget (a raid's failed once in a loaded full run).
  */
 export function timeSteps(sim, steps) {
   const fly = sim.benchPilot ?? pilot;

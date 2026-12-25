@@ -66,7 +66,7 @@ Violet aims a line, orange is a missile or a mine, as everywhere. The Ironmaw's 
 |---|---|---|---|
 | Ironmaw | 31 to 41 today; hull and armour unchanged (not re-flown) | 123 | heedless ≥40 hull a minute; ≥50% of rails hit it, ≤15% a good pilot; close ≥2× far; good ≤10; banks matter |
 | Maelstrom | **35 to 46 measured** (36 to 47 at 12) | 104 | heedless ≥40; good ≤10 and breaks ≥2 parts a minute; phase 3 ≥ 2 ≥ 1; beams hit heedless ≥50%, good ≤15% (today's flung rocks'; orbs only reported) |
-| Prism | **31 to 49 measured, in every kill order** (sector 8) | 84 to 95 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
+| Prism | **30 to 60, in every kill order** (sectors 8 and 12) | 104 to 145 | heedless ≥40; ≥35% of lances hit it (today "passes"); good ≤10; phase 3 ≥ 2 ≥ 1 |
 | Ovarch | 35 to 54 today; unchanged by design | 112 | heedless ≥150 (≥60 each phase); far ≥25; good ≤10; each jet hits heedless ≥50%, good ≤15% (today the stream's); burst ring ≥80% and 0; harder past sector 6 |
 
 The owner's rule of 30 to 60 s is `tests/bosstime.test.js`, which none of the four is excused from.
@@ -300,7 +300,7 @@ orbs or the closed time, never by cutting the clear second. Keep the door as wid
 Three ships round one lance. **Stays:** its hull bar, mirrors, the glide after a lance, coming apart and back. **Goes:** every
 sweep, three identical shards, fusing that heals. **New:** three different ships, the Guard's cover, the boosted shot.
 
-*(Ruling)* **The three ships apart harden under heavy fire** as the whole does (knee 0.044 of their own hull; today shards never
+*(Ruling)* **The three ships apart harden under heavy fire** as the whole does (knee 0.0425 of their own hull; today shards never
 harden). Without it, coming apart at 60% drops the fight to 19 to 25 s. **Its hull and its mirrors are tuned again in PR 9**, to the
 time band in all six kill orders, with every stock ship able to win: the 2,000 and the cheeks' 75 below were measured with a
 stand-in, and the hulls' PR flies today's fight on 2,700 and 675.
@@ -342,7 +342,7 @@ three beams of width 8, fanned and swept), 55 damage. The clock runs shot to sho
 aims. Answer: **boost as it stops following**: cruising or braking will not clear it. Its mirrors are the Guard's cheeks.
 
 **Together: the Splinter fires too** *(Owner)*: the same spread as apart, **two volleys in each gap** between lances, 0.6 s after a
-lance is loosed and again at 1.4, 1.3 or 1.2 s by phase (apart: every 1.0 or 0.85 s). They leave from just ahead of the Guard's
+lance is loosed and again at 1.4, 1.3 or 1.2 s by phase (apart: every 0.8 or 0.7 s). They leave from just ahead of the Guard's
 yoke, over its own barrel's line, as its muzzle lies inside the yoke while locked. A volley that would reach you after the next
 line has stopped following is not fired, so a spread and a lance are never dodged at once. With the Splinter dead there is no
 joining, so this ends with it.
@@ -353,7 +353,7 @@ They fly as today's shards do.
 
 | Ship | Keeps | Its attack | Warning | Answer |
 |---|---|---|---|---|
-| **Splinter** | its muzzle about 320 off you, strafing | 16 crystals: one dead on where you will be, 15 round it in a 5° cone (your scatter gun's), 5 each, speed 300, reach **600** (your scatter gun: 300) *(Owner)* | its facets flash 0.35 s | get across it; distance thins it |
+| **Splinter** | its muzzle about 320 off you, strafing | 16 crystals: one dead on where you will be, 15 round it in a 5° cone (your scatter gun's), 4 each, speed 300, reach **600** (your scatter gun: 300) *(Owner: almost like the scatter gun, with more range, and more often; the numbers are ours)* | its facets flash 0.35 s | get across it; distance thins it |
 | **Lancer** | its muzzle about 480 off | thin line shot: follows 0.8 s, holds 0.6 s, half-width 3, 28 damage | the violet line | change course once it holds |
 | **Guard** | by whoever it covers | none of its own | | |
 
@@ -364,15 +364,17 @@ back is bare (tanks, pipes and core to be seen), as are its deck and belly. It c
   bracket on nothing or on the Guard, it goes to the ship your squadmates are hurting most, and with none it stays with the ship it
   last covered. Your bracket always comes first. (Which ship the squadron is
   hurting is a record of its own: `bossquarry.js` keeps who hurt the boss, `harmShare`, not which of its ships was hurt.)
-- Moving takes time (at most 120 a second, up to 160 if its swing needs it; two or three seconds between ships) and it covers
+- Moving takes time (at most 160 a second, which its swing round the long Lancer needs; two or three seconds between ships) and it covers
   nobody on the way.
 - **Getting round it.** A level shot meets a cheek's face from dead ahead to about 140° off its bow: only its last 40° astern, and
   steeply above or below, is bare. It swings round the ship it covers at most 0.45 to 0.5 rad/s: close in
   and boost past, or come over the top, or wait for the vent or the boost. Past it, you are in the Splinter's fire.
+- **Cover is partial by design:** the Guard is a hull with gaps round it and time on the way. Some of your shots go by it, and
+  a covered ship is hurt more slowly, never not at all.
 - **It must vent:** after 6 s covering, it swings out of the line and turns its back to you for 3 s, covering nobody. A player who
   never switches and never flanks still hurts the covered ship a third of the time, and sees the Guard's bare back.
 - **The mirrors wear.** Bolts bounce off a cheek (it takes 25%, 60% of the shot's damage goes back, as today's), and every one takes
-  it nearer breaking: 75 hull each. Missiles and your lance break them faster. A broken cheek bounces nothing. With both gone it
+  it nearer breaking: 48 hull each (75 before the build measured it). Missiles and your lance break them faster. A broken cheek bounces nothing. With both gone it
   cannot boost, and its body still blocks: what it blocks, it takes, so no shot is wasted.
 - **Both cheeks are mended when the three first part** *(Ruling)*: facing forward, they take the joined fight's head-on fire, and
   without this the Guard would often come out bare. After that, broken stays broken.
@@ -394,9 +396,9 @@ a mirror's share, mirrors or hull); or stay within 350 of the Lancer, where it g
 **How it catches and sends it.** It turns so that the face of the cheek on the Lancer's side halves the angle between the Lancer and
 you, as a mirror must: the shot comes in off the Lancer, leaves off the same face toward you. Of the two ways to do that it takes
 the one that turns its bow away from you, so its side and back open as it glows. If the angle at it between the Lancer and you is
-over 120°, it first steps aside (within the 0.8 s). With that cheek broken it uses the other.
+over 125°, it first steps aside (taking up to 2.2 s, not 0.8). With that cheek broken it uses the other.
 
-The range is tested only as it starts. The Lancer's thin clock holds meanwhile; a rejoin waits for it; the Lancer or Guard dying or
+The range is tested only as it starts. The Lancer lays no thin lance meanwhile (its clock runs on, so one may follow at once); a rejoin waits for it; the Lancer or Guard dying or
 being stunned cancels it.
 
 **As each dies.**
@@ -425,7 +427,7 @@ the bracket** from the ship behind it: the bracket moves to the Guard only when 
 rule, or cycle to it. A missile lock on a covered ship holds. One boss bar; while apart, the thin strip under it shows the time
 until they join. **Its end:** the last ship shatters in place.
 
-**Measured**, every order of killing the three (2,000 hull, the hardening above; two cheeks of 75, mended at the parting; the Guard
+**Measured in the build:** its times and what it does are in Built, PR 9. **Measured before it**, every order of killing the three (2,000 hull, the hardening above; two cheeks of 75, mended at the parting; the Guard
 as a stand-in: the pilot never flanks, a cheek takes a quarter of each hit, the covered ship is safe 6 s in 9, after that its hits
 go to the Guard): **31 to 49 s** with the upgraded loadouts, stock 84 to 95; Guard first 37 to 49, stock 94 and 95. A line shot of
 each kind, 0.3 s to react, 100 tries: one who never reacts is hit by every one, one who boosts across by 0 to 3.
@@ -594,7 +596,7 @@ its hull in `src/gen/warships/`, which keeps the shared files' edits to a few li
 | 6 | **Ovarch fight**: arrangements, rings, jets; sweep removed | 1, 2 | fight files below |
 | 7 | **Ironmaw fight**: launchers and blades, bow, molten look; saws and the return removed | 3, the Arsenal's course | fight files below |
 | 8 | **Maelstrom fight**: beams, orbs, breath, arms' moving solids; pull, horizon, collapse removed | 1, 4, the Arsenal's course | fight files below |
-| 9 | **Prism fight**: three ships, the Guard, the boosted shot (`src/sim/trio.js`, over `shatter.js`) | 1, 5 | fight files below |
+| 9 | **Prism fight**: three ships, the Guard, the boosted shot (`src/sim/prismfight.js`, over `shatter.js`) | 1, 5 | fight files below |
 
 **Side by side:** PR 1 and the four hulls, five at once (the hulls share only a line each in the plan and view lists). The fights
 all touch `ai.js`, `world.js`, `boss.js`, `ui/messages.js`, `tests/fightkit.js` and `tests/bossquarry.test.js`, in different places:
@@ -770,3 +772,88 @@ fight; the old fight must work on it.
   only. `tests/maelstromfight.test.js` holds the floors.
 - Times: the ten full loadouts 30 to 60 s at sectors 8 and 12, a stock ship under 150.
 - GPU: 6.2 ms a frame on High with a last-stage volley burning (`gpuframe` scene `maelstrombeams`).
+
+## PR 9: the Prism's fight (`prism-fight`)
+
+What was built is §5 as it now reads. The fight is a file of its own, `src/sim/prismfight.js`; the swept lance, the `shard` role
+and its lance, and the mirrors flying off are gone.
+
+- *(Ruling)* **Hull 1,620** (2,700 on the built hulls), hardening knee 0.0425, no free share, **mirrors 48** each. Settled by the
+  kill-order table below: with 1,700 and 0.044 the Scatter took 60.7 s in one order, and the lowest was 30.3.
+- *(Ruling)* The Guard steps aside to boost when the angle at it is over **125°**, not 120, and takes up to 2.2 s to be in place.
+  The bracket hands over to a covering Guard only after 0.6 s of being nearer your aim, so its cover does not steal your target.
+- *(Ruling)* A joined volley must be clear of the next line's hold by 0.15 s. The second one comes sooner when it must (never
+  under 0.55 s after the first) or not at all.
+- *(Ruling)* The vent is 3 s from when it starts to swing out. A boost that falls due in a vent keeps its beat and goes after it.
+- *(Ruling)* A mirror broken as the Guard boosts breaks off the shot, as 120 damage does.
+- *(Ruling)* The Lancer lays no lance of its own while the boosted shot is under way. Its clock runs on, so its next may follow at once:
+  held as well, phase 2 took less off a pilot who never dodges than phase 1.
+- *(Ruling)* A ram is one hit: whoever the charging Guard pushes along takes no crash from its hull besides.
+- *(Ruling)* The Lancer's thin lance goes for a squadmate only within 70° of dead ahead. The first thick lance is 0.8 s after
+  they lock.
+- *(Ruling)* The last Guard's ram ends by the distance it went, so a rock or a planet that holds it ends it too.
+- **How cover comes out:** of the time apart, the Guard covers 15 to 37%, boosts 17 to 42%, vents up to 12% and is on its way for
+  the rest, by the pilot.
+
+**Seconds to destroy it**, by the order its ships go down (S Splinter, L Lancer, G Guard; the median of three seeds;
+`npm run remote -- bossfights --branch <b> -- prism --orders --taken --sector 8`). Band 30 to 60, stock at most 150:
+
+| Sector 8 | pulse | rail | needle | arc | ricochet | scatter | beam | acid | rail, lance | driver, lance | half | stock |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| L G S | 43 | 38 | 48 | 45 | 39 | 50 | 46 | 50 | 37 | 42 | 52 | 118 |
+| L S G | 39 | 34 | 44 | 45 | 39 | 48 | 44 | 46 | 34 | 36 | 49 | 116 |
+| G L S | 49 | 38 | 48 | 57 | 42 | 48 | 53 | 53 | 41 | 42 | 57 | 104 |
+| G S L | 45 | 37 | 49 | 55 | 42 | 45 | 48 | 48 | 41 | 38 | 54 | 117 |
+| S L G | 43 | 35 | 45 | 53 | 38 | 51 | 42 | 45 | 33 | 38 | 45 | 110 |
+| S G L | 44 | 35 | 45 | 53 | 38 | 51 | 42 | 45 | 33 | 37 | 46 | 110 |
+| *Before* (three alike) | 38 | 39 | 42 | 39 | 39 | 37 | 39 | 35 | 33 | 32 | 48 | 82 |
+
+| Sector 12 | pulse | rail | needle | arc | ricochet | scatter | beam | acid | rail, lance | driver, lance | half | stock |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| L G S | 44 | 40 | 52 | 52 | 38 | 53 | 48 | 49 | 38 | 42 | 51 | 139 |
+| L S G | 42 | 38 | 45 | 52 | 37 | 50 | 48 | 46 | 36 | 43 | 50 | 134 |
+| G L S | 50 | 43 | 51 | 59 | 39 | 59 | 54 | 55 | 46 | 45 | 63 | 119 |
+| G S L | 48 | 44 | 52 | 58 | 39 | 55 | 54 | 53 | 45 | 46 | 60 | 122 |
+| S L G | 42 | 39 | 51 | 54 | 40 | 50 | 45 | 50 | 34 | 38 | 51 | 145 |
+| S G L | 42 | 39 | 48 | 54 | 40 | 48 | 45 | 50 | 34 | 38 | 54 | 133 |
+
+Spread 1.35 to 1.61 (1.32 before). The half-bought ship has no band. The lowest is 33 s (rail and lance, the Splinter first), the highest 59 (Arc and Scatter, the
+Guard first, at sector 12).
+
+**Damage a minute** by phase, a stock ship at sector 7 (`tests/prismfight.test.js` holds the "before" as floors):
+
+| | Never dodges: hull | taken | Dodges: hull | taken |
+|---|---|---|---|---|
+| Before | 31 / 283 / 360 | 431 / 646 / 763 | 0 / 0 / 0 | 0 / 0 / 132 |
+| Now | 977 / 1,051 / 1,152 | 1,081 / 1,251 / 1,352 | 0 / 0 / 0 | 5 / 70 / 82 |
+
+A pilot who never dodges is hit by nearly every lance; who dodges, by none. For its neighbours at sector 8, the same: Ovarch 910 / 1,451 / 1,615
+taken, Ironmaw 222 / 357 / 373.
+
+**With three squadmates**, four seeds each at sectors 8 and 12, at most 240 s (`tests/tools/bossquarry.mjs`), before and now:
+
+| You | It falls | Hull left on it | Mates lost a fight | Damage on them | Damage on you a minute |
+|---|---|---|---|---|---|
+| sit far off | 0 of 8, 0 | 96%, 94% | 0, 0.9 | 449, 960 | 367, 843 |
+| hang behind them | 0, 0 | 85%, 77% | 0, 1.5 | 546, 1,196 | 259, 756 |
+| sit still | 0, 0 | 99%, 93% | 0, 1.0 | 487, 620 | 390, 891 |
+| fight, average | 8, 7 | 0%, 4% | 0, 0 | 161, 175 | 1,592, 2,023 |
+| fight well | 8 in 112 s, 8 in 78 s | | 0, 0.1 | 152, 218 | 2,010, 2,290 |
+
+- *(Ruling)* **Crystals are 4 each, not 5.** At 5, a whole volley from within about 110 was 123 at sector 12: more than a level 3
+  Wayfarer's whole hull (117) at once, and all four of the average pilot's fights there were lost to it. At 4 it is 86 at sector 7,
+  99 at 12 and 115 from 20 on. That pilot now wins three of the four; the one lost was a whole volley and another hit in the same
+  instant, with no shield. No volley takes a ship with its shield up. With the shield down it still takes the lightest hulls
+  whole: a stock Interceptor's 75 from the first meeting, one of 90 to 100 from sector 12 to 16 on.
+- *(Ruling)* Apart, a volley comes every 0.8 or 0.7 s (1.0 and 0.85 at 5 each): the same crystal damage a second, in smaller
+  bites. At the old pace the pilot who dodges took 42 a minute, under the 44 the old Prism took off them.
+- **A beam that hits you no longer whites out the screen.** Its core ran past your eye at full strength, and the bloom did the rest. Every wide
+  beam `lines.js` draws (line shots, the Dreadnought's sweep, a beam tower's) now thins away within six of its half-widths of
+  your eye. It stays bright where it leaves its muzzle, and lights the view
+  violet round you.
+- **Any stock ship:** seven of the ten beat it in 105 to 132 s with a scripted hand. That hand cannot bring the Mattock, the
+  Shepherd or the Ironclad to bear on this or most bosses, before this PR too, so those three want a real one.
+- **The step budgets** were set against the old Prism's fight, whose lance cost over half of its step. The new one steps in 0.08 ms
+  (0.20), so `tests/benchkit.js` `yardstick` adds back a little less than that lance's work: every budget is the time it was, or tighter.
+- GPU, 1728x1000 at ratio 2: High 6.2 ms a frame locked, 6.3 close by and 6.3 apart; Low 1.5, 1.5, 1.6. The budget is 12.
+- Pictures: `docs/mockups/prism-look/fight.jpg`.

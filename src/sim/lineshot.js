@@ -47,6 +47,13 @@ export function stepLines(lines, dt, io) {
   lines.length = n;
 }
 
+/** Of `ship`'s shots in `lines` those still to be fired (or `one` of them) are called off. */
+export function dropLines(lines, ship, one = null) {
+  let n = 0;
+  for (const shot of lines) if (shot.ship !== ship || shot.phase === 'burn' || (one && shot !== one)) lines[n++] = shot;
+  lines.length = n;
+}
+
 const _end = new Vector3(), _hit = new Vector3();
 
 function step(shot, dt, io) {
@@ -60,7 +67,7 @@ function step(shot, dt, io) {
   if (shot.phase === 'burn' && !fired && shot.t <= OVER) return false;
   shot.to.copy(shot.from).addScaledVector(shot.dir, spec.reach);
   if (io.stop(shot.from, shot.to, _end)) shot.to.copy(_end);
-  if (shot.phase !== 'burn' || !(fired || spec.burn > 0)) return true;
+  if (shot.phase !== 'burn' || !(fired || spec.burn > 0) || spec.damage === 0) return true;
   strike(shot, io.player, io);
   for (const w of io.wing()) strike(shot, w, io);
   return true;

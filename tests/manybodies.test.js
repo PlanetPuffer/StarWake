@@ -1,5 +1,5 @@
 // A boss in several bodies, each with its own hull, seal and hardening (the Swarm design, §9), held through a made-up
-// one: the carrier's role turned into three bodies flying as a Prism's shards do. The Prism's own, which share one hull
+// one: the carrier's role turned into three bodies flying as a Prism's three do. The Prism's own, which share one hull
 // and join again: prismshatter.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,8 +13,8 @@ import { bossBar, phaseLabel } from '../src/ui/hud.js';
 import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, run } from './simkit.js';
 
-ROLE_STATS.carrier.bodies = Object.freeze({ into: 'shard', at: [[-150, 0, 0], [0, 0, 0], [150, 0, 0]] });
-Object.assign(ROLE_STATS.shard, { hull: 600, knee: 0.038, free: 0.03, marks: Object.freeze([0.5]) });
+ROLE_STATS.carrier.bodies = Object.freeze({ into: 'splinter', at: [[-150, 0, 0], [0, 0, 0], [150, 0, 0]] });
+Object.assign(ROLE_STATS.splinter, { hull: 600, knee: 0.038, free: 0.03, marks: Object.freeze([0.5]) });
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 

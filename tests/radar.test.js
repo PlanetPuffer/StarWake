@@ -96,11 +96,11 @@ test('whose it is: each side its own mark, your own side the ally’s dot, which
   assert.deepEqual(own('ally'), ['dot', ALLY_COLOR]);
 });
 
-test('a boss’s part flying free, or a split boss’s shard, is a dot in the boss’s flame', () => {
+test('a boss’s part flying free, or one of a split boss’s ships, is a dot in the boss’s flame', () => {
   const boss = ship(0, 0, -300, { palette: { glow: 0xffe6a0 } });
   const free = ship(50, 0, -300, { palette: { glow: 0xffe6a0 }, mount: { host: boss, free: true } });
   assert.deepEqual(blips(field({ boss, enemies: [boss, free] })).map((b) => [b.shape, b.color]), [['diamond', 0xffe6a0], ['dot', 0xffe6a0]]);
-  boss.split = { bodies: [free] }; // split: its body is out of the fight, its shards are its marks
+  boss.split = { bodies: [free] }; // split: its body is out of the fight, its ships are its marks
   assert.deepEqual(blips(field({ boss, enemies: [free] })).map((b) => [b.shape, b.color]), [['dot', 0xffe6a0]]);
 });
 

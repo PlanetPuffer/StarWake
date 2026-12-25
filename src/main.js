@@ -22,6 +22,7 @@ import { burnsAt } from './sim/spaceevents.js';
 import { BREATH } from './sim/maelstromfight.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
+import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
@@ -409,10 +410,24 @@ function route(ev, cleared, arrivals) {
     case 'bossSeal': audio.bossSeal(heard(sim.boss?.hidden ? gfx.camera.position : ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long. In the dark it is heard all round you
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
-    case 'leviathanCharge': case 'snipe': case 'flakWall': case 'smokeMark':
+    case 'leviathanCharge': case 'snipe': case 'flakWall': case 'smokeMark': case 'ramTell':
       if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
+    case 'lockingUp': audio.lockingUp(5, heard(ev.pos, AFAR)); break;
+    case 'facets': audio.facets(heard(ev.pos, AFAR)); break; // the Prism's Splinter is about to fire…
+    case 'crystals': audio.crystals(heard(ev.pos, AFAR)); break;
+    case 'prismLance': { // …and a lance of its is laid, or loosed
+      const { follow, hold } = ev.thick ? THICK : THIN;
+      if (ev.fires) audio.glassShot(ev.thick, heard(ev.pos, TELL));
+      else if (!ev.mate) audio.glassNote(follow + hold, ev.thick, heard(ev.pos, TELL));
+      break;
+    }
+    case 'boost':
+      if (ev.stage === 'glow') audio.boostTell(BOOSTED.follow + BOOSTED.hold, heard(ev.pos, FULL));
+      else if (ev.stage === 'broken') audio.boostBroken(heard(ev.pos, TELL));
+      else audio.glassShot(ev.stage === 'fired', heard(ev.pos, TELL)); // into the Guard, then on from it
+      break;
     case 'debrisFling': audio.droneLaunch(heard(ev.pos, AFAR)); break; // a piece of its debris leaves its orbit
     case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'spew': audio.flak(0, heard(ev.pos, AFAR)); break; // an Ironmaw's shrapnel

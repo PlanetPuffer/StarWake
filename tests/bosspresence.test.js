@@ -43,32 +43,38 @@ function watch(role, seconds, each, { seed = 1, from = 400, pilot = still } = {}
 const bearing = (sim, boss) => boss.flight.position.clone().sub(sim.player.flight.position).normalize();
 const faceOff = (sim, boss) => forwardOf(boss.flight.quaternion, new Vector3()).angleTo(bearing(sim, boss).negate()) * DEG;
 
-test('after each lance a prism slides about 60° round you, its face on you, and settles before it charges again', () => {
+/** Fed a prism each step: `slides`, how far round you in degrees each of its glides took it. */
+function glides() {
+  const slides = [];
+  let left = 0, from = null;
+  return { slides, see(sim, boss) {
+    const { glide } = boss.ai;
+    if (glide > 0 && left <= 0) from = bearing(sim, boss);
+    if (glide <= 0 && left > 0) slides.push(from.angleTo(bearing(sim, boss)) * DEG);
+    left = glide;
+  } };
+}
+
+const slidRound = (slides, name = '') => {
+  assert.ok(slides.length >= 2, `${name} ${slides.length} slides`);
+  for (const s of slides) assert.ok(s > 45 && s < 75, `${name} slid ${s.toFixed(0)}°`);
+};
+
+test('between its lances a prism slides about 60° round you, its face on you, and hardly ever stands', () => {
   for (const seed of [1, 2, 3]) {
-    let mode = 'idle', from = null, settled = 0, worst = 0, lanced = false, idle = 0, standing = 0;
-    const slides = [], settles = [];
+    const { slides, see } = glides();
+    let worst = 0, idle = 0, standing = 0;
     watch('prism', 60, (sim, boss) => {
-      const beam = boss.ai.beam, speed = boss.flight.velocity.length();
-      if (mode === 'sweep' && beam.mode === 'idle') from = bearing(sim, boss);
-      if (from) worst = Math.max(worst, faceOff(sim, boss));
-      if (from && beam.mode === 'charge' && mode === 'idle') {
-        slides.push(from.angleTo(bearing(sim, boss)) * DEG);
-        settles.push(settled);
-        from = null;
-      }
-      settled = speed < 4 ? settled + DT : 0;
-      lanced ||= mode === 'sweep' && beam.mode === 'idle';
-      if (lanced && beam.mode === 'idle') { // outside its tells
-        idle += DT;
-        if (speed < 3) standing += DT;
-      }
-      mode = beam.mode;
+      see(sim, boss);
+      if (!Number.isFinite(boss.ai.since)) return; // its first lance yet to come
+      worst = Math.max(worst, faceOff(sim, boss));
+      if (boss.ai.aims > 0) return;
+      idle += DT;
+      if (boss.flight.velocity.length() < 3) standing += DT;
     }, { seed });
-    assert.ok(slides.length >= 2, `seed ${seed}: ${slides.length} slides`);
-    for (const s of slides) assert.ok(s > 45 && s < 75, `seed ${seed}: slid ${s.toFixed(0)}°`);
-    for (const s of settles) assert.ok(s >= 0.5, `seed ${seed}: settled ${s.toFixed(1)} s`);
+    slidRound(slides, `seed ${seed}:`);
     assert.ok(worst < 25, `seed ${seed}: its face ${worst.toFixed(0)}° off you`);
-    assert.ok(standing < idle / 3, `seed ${seed}: stood ${standing.toFixed(1)} of ${idle.toFixed(1)} s outside its tells`);
+    assert.ok(standing < idle / 10, `seed ${seed}: stood ${standing.toFixed(1)} of ${idle.toFixed(1)} s outside its tells`);
   }
 });
 
@@ -122,9 +128,9 @@ test('a seal is answered: the Ironmaw hauls and the prism slides', () => {
     const run = (s) => {
       for (let i = 0; i < s / DT; i++) sim.step(DT, still(sim));
     };
-    run(2);
+    run(role === 'prism' ? 5.5 : 2); // (a prism's first lance is away)
     boss.dmg.staying.seal = 5;
-    run(2);
+    run(1.5);
     assert.ok(boss.flight.velocity.length() > 15, `${role}: ${boss.flight.velocity.length().toFixed(1)}`);
   }
 });
@@ -140,38 +146,28 @@ const flying = (sim) => { // passes, turning about every 8 s
   return controls(sim, {});
 };
 
-test('a prism settles before it charges and holds through its lance, however you fly', () => {
+test('a prism brakes as it takes aim, all but still when its lance leaves, however you fly', () => {
   for (const pilot of [circling, flying]) {
-    let mode = 'idle', charges = 0, worst = 0;
-    watch('prism', 60, (sim, boss) => {
-      const beam = boss.ai.beam, speed = boss.flight.velocity.length();
-      if (beam.mode === 'charge' && mode === 'idle' && charges++ > 0) worst = Math.max(worst, speed);
-      if (beam.mode === 'sweep' && charges > 1) worst = Math.max(worst, speed);
-      mode = beam.mode;
+    let lances = 0, worst = 0;
+    watch('prism', 60, (sim, boss, i, events) => {
+      if (!events.some((e) => e.type === 'prismLance' && e.fires)) return;
+      lances++;
+      worst = Math.max(worst, boss.flight.velocity.length());
     }, { pilot });
-    assert.ok(charges >= 3, `${charges} charges`);
-    assert.ok(worst < 8, `under way at ${worst.toFixed(0)} as it charged or swept`);
+    assert.ok(lances >= 10, `${lances} lances`);
+    assert.ok(worst < 8, `under way at ${worst.toFixed(0)} as it fired`);
   }
 });
 
 test('a prism far below you still slides about 60° round you', () => {
-  let mode = 'idle', from = null;
-  const slides = [];
-  const sim = createSim({ seed: 1, environment: 'belt', bare: {} });
+  const { slides, see } = glides(), sim = createSim({ seed: 1, environment: 'belt', bare: {} });
   sim.invincible = true;
   const boss = landed(sim.spawnBoss(new Vector3(0, -395, -40), 'prism'));
-  for (let i = 0; i < 40 / DT; i++) {
+  for (let i = 0; i < 60 / DT; i++) {
     sim.step(DT, still(sim));
-    const beam = boss.ai.beam;
-    if (mode === 'sweep' && beam.mode === 'idle') from = bearing(sim, boss);
-    if (from && beam.mode === 'charge' && mode === 'idle') {
-      slides.push(from.angleTo(bearing(sim, boss)) * DEG);
-      from = null;
-    }
-    mode = beam.mode;
+    see(sim, boss);
   }
-  assert.ok(slides.length >= 1, 'no slide');
-  for (const s of slides) assert.ok(s > 45 && s < 75, `slid ${s.toFixed(0)}°`);
+  slidRound(slides);
 });
 
 test('a prism and an Ironmaw keep their hulls out of a planet\'s reach, however long you sit by it', () => {

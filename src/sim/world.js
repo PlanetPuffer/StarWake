@@ -67,8 +67,7 @@ import { createArc } from './arc.js';
 import { createMineHunt, hunting } from './minehunt.js';
 import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
-import { cancelBeam } from './beam.js';
-import { fuseReady, fusedHull, pooledHull, wholeAt } from './shatter.js';
+import { fuseReady, pooledHull, wholeAt } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
@@ -81,6 +80,7 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { LUNGE, flyLunge } from './lunge.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
+import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, charging, ofPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
 import { CLING, GLOB_PUFF, LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
@@ -191,7 +191,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'lockingUp', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst', 'prismLance', 'facets', 'crystals', 'boost', 'ramTell', 'covering',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -249,7 +249,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300, smokegun: 275,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -490,7 +490,6 @@ const _bossUp = new Vector3();
 const LAUNCH_SPEED = 40;       // a fighter leaves its bay at this speed
 const LAUNCH_OUT = 6;          // …this far beyond the bay's mouth
 const NO_BODIES = Object.freeze([]);
-const LANCE_STAGGER = 2;       // a shattered boss's shards first charge their lances this far apart from the break, the first this long after it
 const isCreature = (role) => ROLE_STATS[role].creature === true; // a creature palette, not a raider's; floats on a surface
 const LATCH_GAP = 1;           // a leech or a rider this close to the hull latches on
 export const LEECH_DRAIN = 10; // per second, a latched leech's drain on the shield…
@@ -1344,13 +1343,14 @@ export function createSim({
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.split = null; // in several bodies: `{ bodies }`, and a shattered one's `timer` and `fusing` (see stepSplit); null while one ship
+      host.pools = null; // the hull each of a shattered one's ships had left as they last joined, by role (see shatterBoss)
       host.whole = 0; // seconds whole before it may shatter again
       const { bodies } = ROLE_STATS[role];
       if (bodies) embody(host, bodies);
       // its kill, its parts' (mounted as it spawned, see mountParts; its bodies) and (as a fight goes through them) one
-      // shattering's shards' share its pay less the clear's, by their POINTS (a part that never dies has none)
-      const shatter = ROLE_STATS[role].shatter, shards = shatter ? shatter.count * POINTS[shatter.into] : 0;
-      host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + shards);
+      // shattering's ships' share its pay less the clear's, by their POINTS (a part that never dies has none)
+      const shatter = ROLE_STATS[role].shatter, ships = shatter ? shatter.into.reduce((n, r) => n + POINTS[r], 0) : 0;
+      host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + ships);
       sim.boss = host;
       if (ROLE_STATS[role].swarm) sim.swarm = createDroneSwarm(sim, host, { sector: sim.curve || sim.sector || 1, rng: swarmRng, io: swarmIo });
       sim.cloud.clear(); // a new boss's wake, if it leaves one, starts from it
@@ -4854,7 +4854,10 @@ export function createSim({
     if (ship.objective && sim.objective) targetDown(ship);
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
-    if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
+    if (host) for (const p of host.parts) {
+      if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
+      if (p.mount.on === ship) destroy(p, null); // a Guard's mirrors go down with it
+    }
     // A guard blew: its share of GUARD_TEARS (its part of those that guard with it, see stages.js), or a frame of launch doors its own.
     if (host?.alive && guarding(host, ship)) tearHull(host, by, ship.flight.position, ship.mount.door !== null ? blowFrame(host, ship, emit) : GUARD_TEARS / host.parts.filter((p) => guarding(host, p)).length); // the fallen among them
     if (host?.alive && host.role === 'ghost') tearHull(host, by, ship.flight.position, GHOST_TEARS);
@@ -5352,6 +5355,7 @@ export function createSim({
     const armour = ship !== sim.boss || !isGuarded(ship) ? 1 : ship.role === 'stormfort' ? bubbleTakes(ship, shooterPos(by, source)) : BOSS_ARMOR; // on its hull alone in a fight in stages, on the whole hit in any other
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
+    struckGlowing(ship, amount);
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
     const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1);
@@ -5362,6 +5366,7 @@ export function createSim({
     if (sim.boss && sim.wing.length > 0 && (by === 'player' || by === 'wing') && (ship === sim.boss || ship.mount?.host === sim.boss)) noteHarm(sim.boss, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     const of = ship.mount?.host;
     if (of?.split?.bodies.includes(ship)) { // a body's hit is its boss's
+      if (by === 'wing') noteHarm(ship, source, r.hullDamage, sim.time); // which of them your wing is on (see prismfight.js toCover)
       sealAtMark(ship);
       poolBodies(of);
     }
@@ -7551,9 +7556,10 @@ export function createSim({
   /**
    * A boss in several bodies, or one that may shatter, a step on. In bodies, it is where its live ones are, at their mean
    * and their mean velocity. One that shatters (its role's `shatter`, see shatter.js): whole in a phase that `shatters`,
-   * its `whole` timer runs down, and at none it shatters; shattered, its fuse runs down, and at none its shards are
-   * `fusing` (their lances broken off: see ai.js shard): it faces you and stands where they would lie about it, and once
-   * each has come to its place there it fuses. Once one of them is down the others never fuse again: it cannot be whole.
+   * its `whole` timer runs down, and at none it shatters; shattered, its fuse runs down, and at none, once a shot they
+   * make between them is over (prismfight.js boosting), its ships are `fusing`, all they had begun broken off: it faces
+   * you and stands where they would lie about it, and once each has come to its place there they join. Once one of them
+   * is down the others never join again: it cannot be whole.
    */
   function stepSplit(boss, dt) {
     const rule = ROLE_STATS[boss.role].shatter;
@@ -7564,83 +7570,99 @@ export function createSim({
       if (boss.whole === 0) shatterBoss(boss, rule);
       return;
     }
-    const shards = split.bodies.filter((s) => s.alive);
+    const ships = split.bodies.filter((s) => s.alive);
     const f = boss.flight;
     f.position.set(0, 0, 0);
     f.velocity.set(0, 0, 0);
-    for (const s of shards) {
+    for (const s of ships) {
       f.position.add(s.flight.position);
       f.velocity.add(s.flight.velocity);
     }
-    f.position.divideScalar(shards.length);
-    f.velocity.divideScalar(shards.length);
+    f.position.divideScalar(ships.length);
+    f.velocity.divideScalar(ships.length);
     if (!rule) return;
-    if (shards.length < split.bodies.length) {
-      if (split.fusing) for (const [k, s] of shards.entries()) s.ai.beam.timer = LANCE_STAGGER * (k + 1);
+    if (ships.length < split.bodies.length) {
       split.fusing = false;
       split.timer = Infinity;
       return;
     }
     if (!split.fusing) {
       split.timer = Math.max(0, split.timer - dt);
-      if (split.timer > 0) return;
+      if (split.timer > 0 || boosting(boss)) return;
       split.fusing = true;
       lookRotation(f.position, player.flight.position, f.quaternion);
-      for (const s of shards) {
-        if (!s.ai.beam) continue;
-        cancelBeam(s.ai.beam, Infinity);
-        spend(s, 'lance');
-      }
-      emit({ type: 'shardsFusing', role: boss.role, pos: f.position.clone() });
+      emit({ type: 'lockingUp', role: boss.role, pos: f.position.clone() });
     }
-    wholeAt(boss.plan, f.quaternion, shards, f.position);
-    if (fuseReady(boss, shards, rule)) fuseBoss(boss, rule, shards);
+    wholeAt(boss.plan, f.quaternion, ships, f.position);
+    if (fuseReady(boss, ships, rule)) fuseBoss(boss, rule, ships);
   }
 
   /**
-   * `boss` shatters by its `rule`: its standing parts break off (unscored) and its lance is broken off, its ship
-   * leaves the fight, and `rule.count` shards of role `rule.into` break away at `rule.kick`, each from where its plan
-   * says it lies in it (`apart`), in line with it, its share of its hull (at its floor, as a staged show floors it) and
-   * of its maximum, each a part of it flying free (`mount: { host, free }`) in its livery, each of its own design
-   * (planShip's `form`), their lances' first charges LANCE_STAGGER apart from the break.
+   * `boss` shatters by its `rule`: what it had begun is broken off, its own ship leaves the fight, and a ship of each
+   * role of `rule.into` breaks away at `rule.kick`, from where its plan says it lies in it (`apart`), in line with it, a
+   * part of it flying free (`mount: { host, free }`) in its livery. Each has an even share of its maximum hull, and of
+   * its hull (at its floor, as a staged show floors it); once they have been apart before, of its hull what it had left
+   * then, less its share of what the whole has lost since. Each hardens as its boss does. The parts that lie on one of
+   * them (a Prism's mirrors, on its Guard) ride it from here, the first time mended.
    */
   function shatterBoss(boss, rule) {
-    const f = boss.flight, d = boss.dmg, stats = ROLE_STATS[rule.into], looks = createRng(boss.look).fork('shards');
-    for (const p of boss.parts) if (p.alive) destroy(p, null);
-    if (boss.ai.beam) {
-      cancelBeam(boss.ai.beam, 0); // whole again, it lances at once
-      spend(boss, 'lance');
-    }
-    const shards = boss.plan.apart.map((spot, k) => {
+    const f = boss.flight, d = boss.dmg, { knee, free } = ROLE_STATS[boss.role], looks = createRng(boss.look).fork('ships'), { pools } = boss;
+    breakOffPrism(boss, prismIo);
+    const all = pools && rule.into.reduce((sum, role) => sum + pools[role], 0);
+    const ships = rule.into.map((role) => {
+      const spot = boss.plan.apart[role], stats = ROLE_STATS[role];
       const out = new Vector3(...spot.out).normalize().applyQuaternion(f.quaternion), at = hullPoint(boss, _v.fromArray(spot.at), new Vector3());
-      const dmg = createDamageable({ hull: d.hullMax / rule.count, floor: d.floor });
-      dmg.hull = d.hull / rule.count;
-      const shard = makeShip(rule.into, planShip(looks, rule.into, null, null, 1, k + 1), boss.palette, stats.flight, dmg, at, f.quaternion.clone(), { side: boss.side, class: stats.class, fenced: boss.fenced });
-      shard.flight.velocity.copy(f.velocity).addScaledVector(out, rule.kick);
-      if (shard.ai.beam) shard.ai.beam.timer = LANCE_STAGGER * (k + 1);
-      sim.enemies.push(shard);
-      emit({ type: 'spawn', ship: shard });
-      return shard;
+      const dmg = createDamageable({ hull: d.hullMax / rule.into.length, floor: d.floor });
+      dmg.hull = pools ? (d.hull * pools[role]) / all : d.hull / rule.into.length;
+      dmg.staying = createStaying(dmg.hullMax, knee, [], free);
+      const ship = makeShip(role, planShip(looks, role), boss.palette, stats.flight, dmg, at, f.quaternion.clone(), { side: boss.side, class: stats.class, fenced: boss.fenced });
+      ship.flight.velocity.copy(f.velocity).addScaledVector(out, rule.kick);
+      sim.enemies.push(ship);
+      emit({ type: 'spawn', ship });
+      return ship;
     });
-    splitInto(boss, shards, { timer: rule.fuse, fusing: false });
+    if (!pools) for (const p of boss.parts) mend(p);
+    seatMirrors(boss, ships.find((s) => s.role === 'guard'));
+    splitInto(boss, ships, { timer: rule.fuse, fusing: false });
     emit({ type: 'bossShatter', role: boss.role, pos: f.position.clone() });
   }
 
+  /** A boss's part, whole again: one that was down stands where it was (what it paid, it has paid). */
+  function mend(part) {
+    part.dmg.hull = part.dmg.hullMax;
+    if (part.alive) return;
+    part.alive = true;
+    part.dmg.dead = false;
+    if (!sim.enemies.includes(part)) sim.enemies.push(part);
+    emit({ type: 'spawn', ship: part });
+  }
+
+  /** `boss`'s mirrors ride `ship`, one of the three it has come apart into, or with none its own hull, where they lie in the whole. */
+  function seatMirrors(boss, ship = null) {
+    for (const { mount } of boss.parts) {
+      if (mount.kind !== 'reflector') continue;
+      const { at } = boss.plan.apart[(ship ?? mount.on).role];
+      mount.offset.addScaledVector(_v.fromArray(at), ship ? -1 : 1);
+      mount.on = ship;
+    }
+  }
+
   /**
-   * `boss`'s `shards` have met: it fuses, back in the fight where they met (its position, see stepSplit), its hull
-   * fusedHull of theirs, no higher than the top of its phase; they are gone (unscored, unexploded), dropped from its
-   * parts with those shot down meanwhile, and it is whole for `rule.whole`.
+   * `boss`'s `ships` have met: it is one again, back in the fight where they met (its position, see stepSplit), its hull
+   * theirs, as it was; they are gone (unscored, unexploded), and it is whole for `rule.whole`.
    */
-  function fuseBoss(boss, rule, shards) {
-    boss.dmg.hull = fusedHull(pooledHull(shards), rule, boss.dmg.hullMax, phaseOf(boss).at);
-    for (const s of shards) {
+  function fuseBoss(boss, rule, ships) {
+    boss.dmg.hull = pooledHull(ships);
+    boss.pools = Object.fromEntries(ships.map((s) => [s.role, s.dmg.hull]));
+    seatMirrors(boss);
+    for (const s of ships) {
       s.alive = false;
       emit({ type: 'despawn', id: s.id });
     }
-    const split = boss.split.bodies, parts = boss.parts;
-    for (let i = parts.length - 1; i >= 0; i--) if (split.includes(parts[i])) parts.splice(i, 1);
+    for (let i = boss.parts.length - 1; i >= 0; i--) if (ships.includes(boss.parts[i])) boss.parts.splice(i, 1);
     boss.split = null;
     boss.whole = rule.whole;
+    rejoined(boss);
     sim.enemies.push(boss);
     emit({ type: 'spawn', ship: boss });
     emit({ type: 'bossFuse', role: boss.role, pos: boss.flight.position.clone() });
@@ -8245,16 +8267,50 @@ export function createSim({
     }),
   };
 
-  /** What the Ovarch's acid needs of the world (ovarchfight.js stepAcid). */
-  const acidIo = {
+  /** What a boss's fight in a file of its own needs of the world to aim by… */
+  const fightIo = {
     sim,
-    rng: ovarchRng,
     target: () => enemyAim(sim),
     seen: (ship) => visible(sim, ship),
     lead: (from, p, turn, speed, out) => (leadCurve(from, p.position, p.velocity, turn, speed, out) ? out : out.copy(p.position)),
     ahead: (p, turn, t, out) => curveAhead(p.position, p.velocity, turn, t, out),
-    spit: (ship, pos, vel, life, puff) => sim.ordnance.spawn({ kind: 'glob', pos, vel, life, fuse: GLOB.fuse, blast: GLOB.blast, puff, damage: GLOB.damage * damageScale(ship), owner: 'enemy', source: ship.id }),
     emit,
+  };
+  /** …the Ovarch's acid (ovarchfight.js stepAcid)… */
+  const acidIo = {
+    ...fightIo,
+    rng: ovarchRng,
+    spit: (ship, pos, vel, life, puff) => sim.ordnance.spawn({ kind: 'glob', pos, vel, life, fuse: GLOB.fuse, blast: GLOB.blast, puff, damage: GLOB.damage * damageScale(ship), owner: 'enemy', source: ship.id }),
+  };
+  /** …and the Prism's shots (prismfight.js stepPrism). */
+  const prismIo = {
+    ...fightIo,
+    /** A volley of crystals from `from` along unit way `dir`: one dead on, the rest round it in a cone. */
+    throwCrystals(ship, from, dir) {
+      _right.crossVectors(dir, Math.abs(dir.y) < 0.99 ? UP : _w.set(1, 0, 0)).normalize();
+      _up.crossVectors(_right, dir);
+      ship.ai.spin = (ship.ai.spin + GOLDEN) % (Math.PI * 2);
+      scatterPattern(CRYSTALS.ring, CRYSTALS.cone, ship.ai.spin, _pattern);
+      for (let i = -1; i < CRYSTALS.ring; i++) {
+        _dir.copy(dir);
+        if (i >= 0) _dir.addScaledVector(_right, Math.tan(_pattern[i].x)).addScaledVector(_up, Math.tan(_pattern[i].y)).normalize();
+        sim.projectiles.spawn({
+          pos: from, vel: _w.copy(_dir).multiplyScalar(CRYSTALS.speed), damage: CRYSTALS.damage * damageScale(ship), owner: 'enemy', life: CRYSTALS.reach / CRYSTALS.speed, radius: BOLT_RADIUS,
+          damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
+        });
+      }
+      emit({ type: 'crystals', id: ship.id, pos: from.clone(), dir: dir.clone(), ...(ship.ai.quarry && { mate: ship.ai.quarry.id }) });
+    },
+    /** The Guard `ship`, charging, hurts whoever it meets, each once (`struck`). */
+    ram(ship, struck) {
+      for (const who of [player, ...sim.wing]) {
+        if (struck.has(who) || !(who === player ? who.alive : mayStrike(who)) || shipGap(ship, who.flight.position, 1) > who.radius * COLLIDE_SCALE + CONTACT_GAP) continue;
+        struck.add(who);
+        const away = awayFrom(ship, who.flight.position, new Vector3()), at = who.flight.position.clone().addScaledVector(away, -who.radius);
+        emit({ type: 'contact', id: ship.id, role: ship.role, pos: at.clone() });
+        hurt(who, RAM.damage * damageScale(ship), at, away.negate(), null, null, ship.id);
+      }
+    },
   };
 
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
@@ -9286,7 +9342,8 @@ export function createSim({
 
   /**
    * Push a ship out of each solid of `host`'s hull it touches (a boss's, a part's or a capital ship's), each a crash by
-   * its closing speed; its own brood (an ovarch's shoal, born behind it and flying past it) is pushed out without one.
+   * its closing speed; its own brood (an ovarch's shoal, born behind it and flying past it) is pushed out without one, and
+   * whoever a charging Guard meets (its ram is the hurt).
    * A host that can be hurt (not a capital ship, nor your side's: a defend's station) takes the player's Ram plate. Nothing far from the hull's bounding box
    * pays for its solids.
    */
@@ -9299,7 +9356,7 @@ export function createSim({
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
-      if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
+      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
       toLocal(host, pos, _own);
     }
@@ -9369,7 +9426,7 @@ export function createSim({
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
       for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius, a.velocity));
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
-      if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a prism's shards
+      if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a prism's three
       for (const b of boss?.split?.bodies ?? NO_BODIES) if (b !== ship && b.alive && !b.hull && pushOut(ship, b.flight.position, b.radius) >= 0 && ship === player) closeCalls.touched(b);
       for (const cap of sim.solidHulls) pushOutOfHull(ship, cap); // a crash as into rock
       if (sim.station?.alive) pushOutOfHull(ship, sim.station); // a defend's station, likewise
@@ -9694,6 +9751,7 @@ export function createSim({
         if (mirror && b.vel.dot(_face.set(0, 1, 0).applyQuaternion(ship.flight.quaternion)) < 0) { // met on its face: turned back the way it came (see reflect.js), the mirror taking its share
           _at.copy(_v);
           spreadDirection(_bounce.copy(b.vel).normalize().negate(), mirror.spread, reflectRng, _bounce);
+          struckGlowing(ship, b.damage * (1 - mirror.takes)); // what it turns back counts too
           hurt(ship, b.damage * mirror.takes, _at, _w, credit(b.owner), b.damageKind, b.source);
           sim.projectiles.mark(b, _at);
           reflectBolt(b, _at, _bounce, mirror, ship.id);
@@ -11387,6 +11445,7 @@ export function createSim({
         if (!(e.stun > 0)) stepAcid(e, dt, acidIo);
         stepSac(e, dt);
       }
+      if (e.alive && ofPrism(e)) stepPrism(e, dt, prismIo);
       if (e.role === 'maelstrom' && e.alive && !arriving(e) && !(e.stun > 0)) stepMaelstrom(e, dt, maelstromIo);
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
@@ -11450,10 +11509,10 @@ export function createSim({
     hatch();
     sim.landing?.step(dt); // after the enemies' loops, which what it brings would upset
     if (sim.boss) stepStay(sim.boss, dt);
-    if (sim.boss?.split) for (const b of sim.boss.split.bodies) if (b.alive && b.dmg.staying) stepStay(b, dt); // a shard has none
+    if (sim.boss?.split) for (const b of sim.boss.split.bodies) if (b.alive && b.dmg.staying) stepStay(b, dt);
     if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
     stepLines(sim.lines, dt, lineIo);
-    if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its shards (and its ship, leaving or back) would upset
+    if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its ships (and its own, leaving or back) would upset
     if (sim.swarm) { // after it: the boss's place is its drones' middle. Its drones drift on after it falls, till the last breaks up
       sim.swarm.step(dt);
       if (sim.swarm.spent) sim.swarm = null;
