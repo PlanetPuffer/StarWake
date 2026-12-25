@@ -581,3 +581,17 @@ test('TURN BACK and a rival arriving are read out whatever else is said then', (
     assert.match(board.spoken.text, said);
   }
 });
+
+test('a boss\'s attack on a squadmate puts nothing in the middle, of any kind: one line in the comms says whose it is', () => {
+  const sim = { wing: [{ id: 7, callsign: 'KITE' }], enemies: [{ id: 1, alive: true }] };
+  for (const [ev, what] of [
+    [{ type: 'beamCharge', role: 'dreadnought' }, 'BEAM'], [{ type: 'beamCharge', role: 'carrier' }, 'LANCE'], [{ type: 'railCharge' }, 'RAIL SHOT'],
+    [{ type: 'leviathanCharge' }, 'LEVIATHAN'], [{ type: 'gunsLaid' }, 'BROADSIDE'], [{ type: 'rocketLane' }, 'ROCKETS'], [{ type: 'missile' }, 'TORPEDO'],
+    [{ type: 'klaxon', first: false }, 'MISSILES'],
+  ]) {
+    const board = createBoard();
+    board.show(messageFor({ ...ev, id: 1, mate: 7 }, sim));
+    assert.equal(board.centre, null, what);
+    assert.deepEqual([board.turns, board.news.map((l) => l.text)], [[], [`${what} ON KITE`]]);
+  }
+});

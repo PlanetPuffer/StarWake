@@ -329,7 +329,7 @@ middle one". Reading used: the missile warning is the example of what is deadly 
 | Home | What belongs there |
 |---|---|
 | **Under the sight** | MISSILE and MINE, BROADSIDE, LOCK, and the tractor's, leech's or rider's hold with how to shake it. Read off the sim; no message goes here. |
-| **Centre card** | SHIP DESTROYED, and a boss's great shot winding up (BEAM, LANCE, RAIL, LEVIATHAN CHARGING). Today every great shot is laid on you; once an event says whom it is meant for, only yours. |
+| **Centre card** | SHIP DESTROYED, and a boss's great shot winding up (BEAM, LANCE, RAIL, LEVIATHAN CHARGING). Only one aimed at you: a boss's attack on a wingman is one line of news (see the boss quarry design). |
 | **Kit** | What your own gear did or would not do: what you picked up, a refused ability, a shielded dome. |
 | **Status line** | What to do here. Added: FIRE TO LAUNCH in the bay, DESTROY THE SHARDS, TURN BACK while you are past the edge, WE BREAK OFF · LEAVE BY THE HOLE. |
 | **Comms, turning points** | The sector's arrival and kind, SECTOR CLEAR, CAPITAL CRIPPLED, TARGETS DOWN, GROUND HELD, DESCEND, WARP GATE OPEN, a boss inbound, LAST STAND, THEY or WE BREAK OFF, CORE EXPOSED, RESERVES OUT, BATTLE LOST, THE FLEETS CLOSE, CAPITAL RAID, SCRAMBLE, SHIELD DOWN, a section dark, a finisher's opening, NESTS LOST, COURIER CHARGING, DESTROY THE SHARDS, SHARDS FUSING. |

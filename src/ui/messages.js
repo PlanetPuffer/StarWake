@@ -95,6 +95,11 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  * `quiet`: never read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
+/** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
+const onMate = (ev, sim, what) => {
+  const callsign = sim.wing.find((w) => w.id === ev.mate)?.callsign;
+  return callsign ? { news: news('plain', `${what} ON ${callsign}`, { key: 'on a wingman' }) } : null;
+};
 const kit = (text, more) => ({ key: text, text, ...more });
 
 /** The first plate and the first platform your capital loses in a battle (see capitalguard.js), by role. */
@@ -576,14 +581,20 @@ export function messageFor(ev, sim) {
     case 'battleOpen': return { turn: turn(SMALL, 'plain', 'THE FLEETS CLOSE', `${shortName(sim.ship.side)} against ${shortName(ev.rival)}`) };
     case 'battleOver':
       return ev.won ? null : { turn: turn(BIG, 'bad', 'BATTLE LOST', 'Your capital is down'), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
-    case 'klaxon': return ev.first ? { news: news('plain', "DOORS OPENING · HIT THEM WHILE THEY'RE LOADED") } : null;
+    case 'rocketLane': return ev.mate ? onMate(ev, sim, 'ROCKETS') : null;
+    case 'missile': return ev.mate ? onMate(ev, sim, 'TORPEDO') : null; // an Arsenal's; its missiles are told of by the klaxon
+    case 'klaxon': return ev.mate && !ev.first ? onMate(ev, sim, 'MISSILES') : ev.first ? { news: news('plain', "DOORS OPENING · HIT THEM WHILE THEY'RE LOADED") } : null;
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'lastStand': return { turn: turn(BIG, 'bad', 'LAST STAND', `${BOSS_NAMES[ev.role]} · reserve scrambling`) };
-    case 'beamCharge': return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
-    case 'railCharge': return { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
-    case 'leviathanCharge': return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
+    case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
+    case 'beamCharge': if (ev.mate) return onMate(ev, sim, ev.role === 'dreadnought' ? 'BEAM' : 'LANCE');
+      return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
+    case 'railCharge': if (ev.mate) return onMate(ev, sim, 'RAIL SHOT');
+      return { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
+    case 'leviathanCharge': if (ev.mate) return onMate(ev, sim, 'LEVIATHAN');
+      return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
     case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY THE SHARDS', `${BOSS_NAMES[ev.role]} SHATTERED`) };
     case 'shardsFusing': return { turn: turn(NOW, 'bad', 'SHARDS FUSING') };
     case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} FUSED`) };
