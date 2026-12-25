@@ -9,7 +9,7 @@ import { CONVOYS, ROAD_STEP, convoyKind } from '../src/gen/convoys.js';
 import { groundRole } from '../src/gen/sites.js';
 import { inRun, flatDist, high, settle } from './simkit.js';
 import { SURFACE_BONUS } from '../src/sim/world.js';
-import { BROOD_PAINTS, DEFENCE_PAINTS } from '../src/gen/palettes.js';
+import { DEFENCE_PAINTS, broodPaint } from '../src/gen/palettes.js';
 
 const SECTOR = 9;
 /** A run's surface of `biome` at `sector` with a convoy: the first seed from `from` whose roll and road come up. */
@@ -196,8 +196,10 @@ test('a column and its gun wear the paint of who holds the ground, as its defenc
     const sim = convoyRun(biome), { ships, gun } = sim.convoy;
     const bodies = new Set([...ships, gun].map((e) => e.palette.body));
     if (biome === 'alien') {
-      assert.ok(ships.every((e) => e.palette.finish === 'flesh'), 'a brood is flesh');
-      for (const e of ships) assert.ok(BROOD_PAINTS.some((p) => p.body === e.palette.body), `${biome}: not the brood's flesh`);
+      for (const e of ships) assert.deepEqual(e.palette, broodPaint(sim.raiders), 'a brood is flesh');
+      // Marked on the radar as the Bloom's other ground creatures are: in the light of whoever holds the ground.
+      const spitter = sim.spawnGround('spitter', 0, 0, 1, { objective: false });
+      assert.equal(ships[0].palette.glow, spitter.palette.glow);
       continue;
     }
     assert.equal(bodies.size, 1, `${biome}: one paint for the column`);

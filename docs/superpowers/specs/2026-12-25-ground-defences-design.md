@@ -105,6 +105,5 @@ the whole model.
 - So that a swelling creature stays where a shot can meet it (97% of it, tested), a hive and a sac swell less than
   drawn: a broad hive mostly in its light. A spitter's foot stands higher than before, and a laden crawler's rider roots
   in its first egg.
-- A brood's violet, green and wine no longer show on its crawlers: they wear the Bloom's flesh, as drawn. The old paints
-  are still picked (their finish still says flesh when one dies); taking them out is its own change.
-
+- A brood's violet, green and wine are gone: its crawlers wear the Bloom's flesh, as drawn. What their paint still says
+  is that they are flesh (ichor, flesh wreckage) and their radar mark's colour, the one the other ground creatures show.
