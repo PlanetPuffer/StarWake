@@ -36,7 +36,7 @@ test('the Dreadnought and the Arsenal ask to be worn and are built so; the Storm
 
 test('a cruiser is worn, near and far, and its far shape reads the same sources as its near one', () => {
   for (const draw of Object.values(DRAW_CRUISER)) {
-    const [near, far] = [true, false].map((fine) => { const k = createKit({ fine }); draw(k); return k.engines; });
+    const [near, far] = [true, false].map((fine) => { const k = createKit({ fine }); draw(k); return k.engines.map((e) => e.slice(0, 5)); }); // place and size; the far kit has no moving part
     assert.deepEqual(far, near);
   }
   for (const design of ['vigil', 'bombard']) {
