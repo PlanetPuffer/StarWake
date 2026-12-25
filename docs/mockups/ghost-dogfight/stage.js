@@ -189,4 +189,4 @@ function snap({ eye, look, fov = 45, quality = 0.92, up = [0, 1, 0], words = nul
   camera.fov = was; camera.updateProjectionMatrix();
   return url;
 }
-window.ghost = { S, THREE, BANK, UNIT, at, stand, rocks, put, ship, setBank, setVeil, layTrail, bendStars, clear, you, line, glow, mine, unline, spark, onShip, snap };
+window.ghost = { S, THREE, BANK, UNIT, at, stand, rocks, put, setBank, setVeil, layTrail, bendStars, clear, you, line, glow, mine, unline, spark, onShip, snap };

@@ -67,7 +67,7 @@ the sector, as every boss's do.
 
 **For the owner**
 
-**Is it fun to be chased by, and to hunt in the dark?** `ghost-dogfight.mp4` shows both, 56 s of one flight with the ship 62 long; `ghost-54.mp4` is 18 s of it as it is now. Only flying it says whether it is a good time: that is PR 2, and PR 3 for the dark.
+**Is it fun to be chased by, and to hunt in the dark?** `ghost-dogfight.mp4` shows both, 56 s of one flight with the ship 62 long; `ghost-54.mp4` is 18 s of a new flight, as it is now. Only flying it says whether it is a good time: that is PR 2, and PR 3 for the dark.
 
 # 1. What it is
 
@@ -82,7 +82,7 @@ the sector, as every boss's do.
 
 **What the smaller size costs.** The short gun (Scatter) is the one to watch: flown the first way, only 40% of its shots landed on a ship 60 long.
 That was won back in how it flies, not in size: it weaves less and runs slower ahead of you (40, not 50), aims to pass 60 off you and not 80, takes your tail as soon as it
-finds itself behind you, and its hit boxes stand half a unit outside its hull. **Going from 62 to 54 needed nothing more**: the thicker hulls give back what the length takes.
+finds itself behind you, and its hit boxes stand half a unit outside its hull. **Going from 62 to 54 needed no change to how it flies**, only its parts kept as easy to hit as they were (§6): the thicker hulls give back what the length takes.
 
 | Shots that land while you can see it, average and good hands | 90 long | 62 long | **54 long and thicker, now** |
 |---|---|---|---|
@@ -272,7 +272,7 @@ where today a scan gives a hidden ship its hollow radar mark, its arrow and its 
 | Tail gun | 1 | 50 | Nothing fires behind it |
 | Veil mast | 4 | 90, only while up: from the fade until 3 s after a strike | One second less of every dark, down to 1.6 s |
 
-Its parts are hit in circles wider than they look, as wide in the world as when it was 62 long: let to shrink with the ship, the nose and the tail gun took a stock ship 156 s. Each part also tears 2.5% off the hull. Broken parts stay broken and burning.
+Its parts are hit in circles wider than they look, about as wide in the world as when it was 62 long: let to shrink with the ship, the nose and the tail gun took a stock ship 156 s. Each part also tears 2.5% off the hull. Broken parts stay broken and burning.
 
 **All four masts gone, it can never go dark again.** Each time it would have faded it turns in on you in plain sight instead, with the same 1.2 s of warning and the same shells.
 That also ends its torpedoes, and the mines it drops in phase 2's dark. It is your reward for the masts.
@@ -370,7 +370,7 @@ measure again after each.
 | The timing pilot, never dodges | 472 | Prism 1,120, Maelstrom 2,830, others 330 to 1,125 |
 | A good pilot who dodges | 93, 28, 47 (mean 56, no hull lost) | Prism 44, Maelstrom 42, today's Carrier 97, the rest 6 and up |
 
-At sectors 5 and 12 the circling pilot loses 609 to 1,054 and 756 to 1,309, the good one 28 to 73 and 33 to 92. Whoever never dodges loses 12 to 18% more than at 62 long, though nothing in its guns changed: probably because they now sit nearer its middle, so more of a burst lands. If PR 2 finds it too harsh, take it off the damage, not the size. **It punishes flying straight and lets a good pilot
+At sectors 5 and 12 the circling pilot loses 609 to 1,054 and 756 to 1,309, the good one 28 to 73 and 33 to 92. The circling pilot loses 12 to 18% more than at 62 long, though nothing in its guns changed: probably because they now sit nearer its middle, so more of a burst lands. If PR 2 finds it too harsh, take it off the damage, not the size. **It punishes flying straight and lets a good pilot
 off**, which is what a dogfight should do. The good pilot's figures move a lot with small changes, and phase 2 is the gentlest for them. The build holds the average under the Carrier's 97.
 
 **Every kind of gun gets its chance**, sector 8, shots that land over the whole fight, the dark's among them:
@@ -451,7 +451,7 @@ What main has gained since this was first written, and each PR should use:
 - **PRs 2 and 3**: a warning at a squadmate is told with `pointsAt` (`src/sim/bossquarry.js`), as the Storm Fort's are, so yours does not end theirs.
 - **PRs 2 to 5**: the first-time words go to the comms the way `STORM_FIRST` does (`src/ui/messages.js`).
 - **PR 4**: a design may now say which piece each plate goes to (`pieceOf`, as the Storm Fort does), so it can part side from side as well as across. Only breaks across (`cuts`) are cut clean; put side breaks where its hulls already join.
-- **PR 5**: the Storm Fort has the Ringfort's place and weight in the draw, so the odds in §9 stand.
+- **PR 5**: the Storm Fort has the Ringfort's place and weight in the draw, so the odds in §9 stand. They count the Arsenal at its weight of 1; when that goes to 3, as its own spec plans, the Ghost is one in eleven at sector 5 and one in thirteen from sector 8.
 
 | PR | What | Edits `world.js` |
 |---|---|---|
