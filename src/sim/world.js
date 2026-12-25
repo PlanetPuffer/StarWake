@@ -123,7 +123,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
-import { GHOST_TEARS, fireGhost, noteGhostHit } from './ghostfight.js';
+import { GHOST_TEARS, breakVeil, fireGhost, noteGhostHit } from './ghostfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
@@ -10700,6 +10700,7 @@ export function createSim({
     for (const e of foesOf(owner)) {
       if (!e.alive || isShut(e) || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome, nor a part shut away
       REVEALS[e.role]?.(e, owner);
+      if (e.role === 'ghost') breakVeil(e);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);
       if (e !== sim.boss) e.stun = Math.max(e.stun, st.stun);

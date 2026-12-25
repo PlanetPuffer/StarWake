@@ -61,7 +61,7 @@ import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
 import { isGuarded } from '../sim/stages.js';
-import { onYourTail } from '../sim/ghostfight.js';
+import { goneDark, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { lunging } from '../sim/lunge.js';
@@ -368,10 +368,10 @@ export const rosterLayout = (rows) => rows.map((r) => [r.id, r.callsign ?? '', r
 /**
  * How a running scan marks enemy `e`: 'shown', 'hidden' (a dormant mimic or a veiled veilwing: dashed, still not a
  * target), or null for none of its own: a boss's part riding it rides a boss already marked, and a surface's objective,
- * a shield network's relay and a radar have their own markers.
+ * a shield network's relay and a radar have their own markers, and a Ghost in the dark is only shown where the pulse found it (see `update`).
  */
 export function scanMark(e) {
-  if (!e.alive || riding(e) || e.objective || e.relay || e.caller) return null;
+  if (!e.alive || riding(e) || e.objective || e.relay || e.caller || goneDark(e)) return null;
   return e.hidden ? 'hidden' : 'shown';
 }
 
@@ -1024,7 +1024,7 @@ export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
-    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, marks: [], fuse: null };
+    return { name: 'COURIER', hull: d.hull / d.hullMax, shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [], fuse: null };
   }
   if (!b?.alive) return null;
   const d = b.dmg;
@@ -1036,6 +1036,7 @@ export function bossBar(sim) {
     hardened: d.staying.hard && !b.split, // its shards, which never do, are all there is to hit
     sealed: d.staying.seal,
     frenzied: b.role === 'leviathan' && b.ai.frenzied,
+    veiled: goneDark(b),
     marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: b.split ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
@@ -1282,6 +1283,14 @@ export function createHud(root) {
   const arrows = Array.from({ length: ARROWS }, () => svg('polygon', { class: 'arrow', points: '0,-9 7,7 0,3 -7,7' }, overlay));
   // A running scan: a ring on every enemy in view (dashed on a hidden one), as many as there are arrows.
   const scanMarks = Array.from({ length: ARROWS }, () => svg('circle', { class: 'scan-mark', r: 12 }, overlay));
+  /** Scan ring `i` round screen point `s`, in `mark`'s colour: dashed on what is `hidden`. */
+  function ringed(i, s, hidden, mark) {
+    const ring = scanMarks[i];
+    setAttr(ring, 'cx', s.x); setAttr(ring, 'cy', s.y);
+    ring.classList.toggle('hidden', hidden);
+    tint(ring, mark);
+    ring.style.display = '';
+  }
   const gateMark = svg('g', { class: 'gate-mark' }, overlay);
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
   const gateLabel = svg('text', {}, gateMark);
@@ -1868,6 +1877,7 @@ export function createHud(root) {
         setText(bossTag, tags);
         setHidden(bossTag, tags === '');
         bossEl.classList.toggle('sealed', bar.sealed > 0);
+        bossName.classList.toggle('veiled', bar.veiled);
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
         setHidden(bossFuse, bar.fuse === null);
@@ -1961,13 +1971,12 @@ export function createHud(root) {
         } else {
           arrow.style.display = 'none';
         }
-        if (scan && seen) {
-          const ring = scanMarks[scanned++];
-          setAttr(ring, 'cx', s.x); setAttr(ring, 'cy', s.y);
-          ring.classList.toggle('hidden', scan === 'hidden');
-          tint(ring, markOf(e, sim));
-          ring.style.display = '';
-        }
+        if (scan && seen) ringed(scanned++, s, scan === 'hidden', markOf(e, sim));
+      }
+      const found = sim.boss?.alive ? scannedAt(sim.boss, sim.time) : null; // a Ghost in the dark, where a pulse passed it
+      if (found && scanned < scanMarks.length) {
+        const s = projectToScreen(found, camera, width, height);
+        if (onScreen(s, width, height)) ringed(scanned++, s, true, markOf(sim.boss, sim));
       }
       for (let i = shown; i < arrows.length; i++) arrows[i].style.display = 'none';
       for (let i = scanned; i < scanMarks.length; i++) scanMarks[i].style.display = 'none';

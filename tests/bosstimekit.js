@@ -2,6 +2,7 @@
 // §1), a boss fought from the first shot to the last in open space. Read by tests/bosstime.test.js and
 // tests/tools/bossfights.mjs.
 import { Vector3 } from 'three';
+import { createEye, landedOn } from './eyekit.js';
 
 /** The gap the pilot closes to, off the hull it shoots (less for a gun that reaches less, see STAND)… */
 const HOLD = 380;
@@ -194,15 +195,18 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     const hold = Math.min(HOLD, STAND * reach), near = Math.min(NEAR, 0.6 * hold), clear = Math.min(CLEAR, 0.9 * hold);
     const guarded = guardsNow(boss).length > 0;
     const mind = { slot: 0, held: false, heldFor: 0, away: 0, press: 0, stale: 0, left: Infinity, on: null, side: 1, come: false };
-    let first = -1, taken = 0;
+    const eye = createEye('average'); // into the dark after one that hides, by what a person can make out of it
+    let first = -1, taken = 0, hitAt = null;
     for (let i = 0; ; i++) {
       const t = i * dt;
       if (first >= 0 && t - first >= limit) return { time: Infinity, taken, guarded };
       if (first < 0 && t > 30) return { time: Infinity, taken, guarded };
       const target = targetOf(sim, boss, guards), body = target.mount && !target.mount.free ? boss : target;
-      markOn(target, f.position, _aim);
+      eye.see(sim, boss, dt, hitAt);
+      if (boss.hidden) eye.aim(sim, _aim);
+      else markOn(target, f.position, _aim);
       const range = _aim.distanceTo(f.position), gap = B.shipGap(body, f.position, 1);
-      _rel.copy(target.flight.velocity).sub(f.velocity);
+      _rel.copy(boss.hidden ? eye.vel : target.flight.velocity).sub(f.velocity);
       _aim.copy(ai.leadTarget(f.position, _aim, _rel, shot.speed, _to) ?? _aim).sub(f.position).normalize();
       flight.forwardOf(f.quaternion, _fwd);
       const onIt = _fwd.angleTo(_aim) < Math.max(NOSE, Math.atan((BODY * target.radius) / Math.max(1, range))), left = target === boss || target.role === 'core' ? standing(boss) : target.dmg.hull + target.dmg.shield;
@@ -217,7 +221,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
         mind.away = BREAK;
         mind.side = -mind.side;
       }
-      const away = mind.away > 0, fire = !away && onIt && range < reach + (target === boss ? target.radius : 0);
+      const away = mind.away > 0, fire = !away && onIt && (!boss.hidden || eye.sure) && range < reach + (target === boss ? target.radius : 0);
       const second = away && !mind.held ? { select: mind.slot, secondary: false } : secondary(sim, mind, onIt, range, dt);
       const come = !away && turnedAway(boss, target, f, mind.come);
       mind.come = come;
@@ -229,7 +233,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
         fire: fire && !come, modules: [first >= 0], ...second,
       });
       taken += Math.max(0, before - d.hull - d.shield);
-      sim.drainEvents();
+      hitAt = landedOn(boss, sim.drainEvents());
       watch?.(sim, boss, t);
       if (!me.alive) return { time: Infinity, taken, guarded, died: true };
       if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded };

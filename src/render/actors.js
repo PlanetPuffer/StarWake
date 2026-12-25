@@ -743,7 +743,7 @@ export function createActors(sim, root) {
         if (entry) entry.own.struck = sim.time;
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
-        else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
+        else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
         } else if (ev.shield && entry) effects.sparks(ev.pos, true, ev.effect); // under a capital's ring shield: its sleeve ripples (see capital.js)
@@ -835,6 +835,7 @@ export function createActors(sim, root) {
       }
       case 'bossSeal': { // and its hull seals: its seams flare and a white flash runs over it
         const entry = ships.get(ev.id);
+        if (entry?.ship.hidden) break; // nothing gives away a boss that has hidden itself
         if (entry) entry.sealFlash = SEAL_FLASH;
         effects.arrivalFlash(ev.pos, ev.radius * SEAL_REACH);
         break;
@@ -908,7 +909,7 @@ export function createActors(sim, root) {
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
-        if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
+        if (ship.stun > 0 && !ship.hidden && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
@@ -950,7 +951,7 @@ export function createActors(sim, root) {
       flares.sync(sim.flares, dt, time);
       let n = 0;
       for (const e of sim.enemies) {
-        if (!e.alive || breachFactor(e.breach) === 1) continue;
+        if (!e.alive || e.hidden || breachFactor(e.breach) === 1) continue;
         const m = markOf(n++);
         m.pos.copy(poseOf(e).position);
         m.radius = e.radius;

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Group, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
 import { FALLS } from '../src/sim/breakup.js';
+import { applyBreach } from '../src/sim/breach.js';
 import { isGuarded } from '../src/sim/stages.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 import { ENCOUNTER_IDS } from '../src/sim/encounters.js';
@@ -141,6 +142,34 @@ test('what burns on it is not seen in the dark', () => {
   assert.ok(fires('hunt', 1) > 0, 'a shot-off engine burns');
   assert.deepEqual([fires('fade', 0.8), fires('dark', 2)], [0, 0]);
   assert.ok(fires('strike', 0.1) > 0);
+});
+
+test('in the dark nothing drawn round a boss shows it: no breach mark, no glow of its shield, no flash as its hull seals, no sparks while it is stunned', () => {
+  const lit = (mode, what) => {
+    const { sim, boss, actors, draw, to, named } = drawn(), root = named('light')[0].parent, camera = new PerspectiveCamera(70, 1.6, 0.1, 1e5), calls = [];
+    to(mode);
+    draw(0.8);
+    Object.assign(boss.ai, { mode, t: 0.7, kick: 0, veil: 99, runs: 99 });
+    boss.ai.dark.cold = 9;
+    for (const name of ['arrivalFlash', 'shieldFlash', 'sparks']) {
+      const does = actors.effects[name];
+      actors.effects[name] = (...args) => { calls.push(name); does(...args); };
+    }
+    const { drainEvents } = sim, pos = boss.flight.position, events = { seal: { type: 'bossSeal', id: boss.id, pos, radius: boss.radius }, shield: { type: 'hit', targetId: boss.id, pos, shield: true, effect: 'weak' } }[what];
+    if (what === 'breach') applyBreach(boss.breach, 1.5, sim.time, false);
+    if (what === 'stun') boss.stun = 1;
+    sim.drainEvents = () => (sim.drainEvents = drainEvents, events ? [events] : []);
+    draw(0.5);
+    assert.equal(Boolean(boss.hidden), mode === 'dark');
+    actors.draw(DT, camera, 800);
+    root.traverse((o) => { if (o.isLineLoop && o.visible) calls.push('mark'); });
+    actors.dispose();
+    return calls;
+  };
+  for (const [what, shows] of [['breach', 'mark'], ['shield', 'shieldFlash'], ['seal', 'arrivalFlash'], ['stun', 'sparks']]) {
+    assert.ok(lit('run', what).includes(shows), `${what}: seen`);
+    assert.ok(!lit('dark', what).includes(shows), `${what}: in the dark`);
+  }
 });
 
 test('killed by your own shot, in sight or in the dark, it is seen falling apart and the stars behind it are let go', () => {

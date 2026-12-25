@@ -4,6 +4,7 @@ import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { difficulty } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
+import { createEye, landedOn } from './eyekit.js';
 import { HANDS, shooter } from './handskit.js';
 import { DT, controls, landed } from './simkit.js';
 
@@ -31,70 +32,28 @@ export function kitOf(gun, hand) {
   return { primary: item(missile ? 'pulse' : gun), secondaries: missile ? [item('seeker')] : [], shield: item('standard'), modules: [] };
 }
 
-/** What a pilot of each hand can make out of it in the dark: how `late` they take a thing in, how far off they see a wisp and (at what angle off their nose) the stars bend, how sure they read its way and how far wrong (degrees), and how far their aim wanders. */
-const EYES = {
-  average: { late: 0.4, wisp: 260, bend: [80, 2.5], sure: 0.7, slant: 25, fires: 2.2, wander: 9 },
-  good: { late: 0.25, wisp: 380, bend: [120, 4], sure: 0.9, slant: 12, fires: 1.6, wander: 6 },
-};
-const DEG = Math.PI / 180, VIEW = 45 * DEG, EDGE = 70, SHOTS = 440;
-
-/**
- * Where a pilot of `hand` thinks it is once it has gone dark, by what shows (the spec's §6) and no more: a wisp at each
- * kick, the stars it bends, the edge of it close by. `see(sim, boss)` each step; then their controls, `flies(sim)`: they
- * turn to where they think it is, and shoot at it until nothing has told them for a while.
- */
-function eyes(hand) {
-  const E = EYES[hand], pos = new Vector3(), vel = new Vector3(), told = [];
-  let age = 0, kicking = false;
-  return {
-    see(sim, { ai, flight, hidden }) {
-      const f = sim.player.flight, t = sim.time, ends = kicking && !(ai.kick > 0);
-      kicking = ai.kick > 0;
-      if (!hidden) {
-        pos.copy(flight.position);
-        vel.copy(flight.velocity);
-        age = told.length = 0;
-        return;
-      }
-      age += DT;
-      pos.addScaledVector(vel, DT);
-      const far = _to.copy(flight.position).sub(f.position).length(), off = _to.angleTo(forwardOf(f.quaternion, _nose));
-      if (ends && off < VIEW && far < E.wisp) told.push({ at: t + E.late, t, pos: flight.position.clone(), vel: flight.velocity.clone() });
-      if (told.length > 0 && told[0].at <= t) {
-        const wisp = told.shift();
-        vel.copy(wisp.vel).multiplyScalar(E.sure).applyAxisAngle(_to.set(Math.sin(7 * wisp.t), Math.cos(5 * wisp.t), Math.sin(3 * wisp.t + 1)).normalize(), E.slant * DEG);
-        pos.copy(wisp.pos).addScaledVector(vel, t - wisp.t);
-        age = 0;
-      }
-      if (off < VIEW && far < EDGE) {
-        pos.copy(flight.position);
-        vel.copy(flight.velocity);
-        age = 0;
-      } else if (far < E.bend[0] && off < E.bend[1] * DEG) {
-        pos.lerp(flight.position, 6 * DT);
-        vel.lerp(flight.velocity, 2 * DT);
-        age = Math.min(age, 0.3);
-      }
-    },
-    flies(sim) {
-      const f = sim.player.flight, t = sim.time, far = pos.distanceTo(f.position), wide = E.wander + 14 * Math.min(3, age);
-      const aim = new Vector3(Math.sin(1.9 * t), Math.cos(1.3 * t), Math.sin(1.1 * t + 2)).multiplyScalar(wide).add(pos).addScaledVector(vel, far / SHOTS).addScaledVector(f.velocity, -far / SHOTS).sub(f.position).normalize();
-      return controls(sim, { aimDir: aim, throttle: 0.6, fire: age < E.fires && forwardOf(f.quaternion, _nose).angleTo(aim) < 0.12 });
-    },
-  };
+const SHOTS = 440;
+/** Into the dark after it, as `eye` (eyekit.js) has it: they turn to where they think it is, and shoot at it until nothing has told them for a while. */
+function searches(sim, eye) {
+  const f = sim.player.flight, far = eye.pos.distanceTo(f.position);
+  const aim = eye.aim(sim, new Vector3()).addScaledVector(eye.vel, far / SHOTS).addScaledVector(f.velocity, -far / SHOTS).sub(f.position).normalize();
+  return controls(sim, { aimDir: aim, throttle: 0.6, fire: eye.sure && forwardOf(f.quaternion, _nose).angleTo(aim) < 0.12 });
 }
 
-/** `hand` with `gun` flies `seconds` of a fight; `each(sim, boss, lost)` after every step, with what you lost in it. */
+/** `hand` with `gun` flies `seconds` of a fight; `each(sim, boss, lost, events)` after every step, with what you lost in it and what happened. */
 export function dogfight({ gun = 'pulse', hand = 'average', seed = 1, sector = 8, seconds = 90, each }) {
-  const { sim, boss } = met({ seed, sector, loadout: kitOf(gun, hand) }), flies = shooter(HANDS[hand], seed), eye = eyes(hand), d = sim.player.dmg;
+  const { sim, boss } = met({ seed, sector, loadout: kitOf(gun, hand) }), flies = shooter(HANDS[hand], seed), eye = createEye(hand), d = sim.player.dmg;
+  let hitAt = null;
   for (let t = 0; t < seconds && boss.alive; t += DT) {
-    eye.see(sim, boss);
+    eye.see(sim, boss, DT, hitAt);
     const seen = flies(sim);
-    let c = boss.hidden ? eye.flies(sim) : seen;
+    let c = boss.hidden ? searches(sim, eye) : seen;
     if (gun === 'seeker') c = { ...c, fire: false };
     const was = d.hull + d.shield;
     sim.step(DT, c);
-    each(sim, boss, Math.max(0, was - d.hull - d.shield));
+    const events = sim.drainEvents();
+    hitAt = landedOn(boss, events);
+    each(sim, boss, Math.max(0, was - d.hull - d.shield), events);
   }
   return { sim, boss };
 }

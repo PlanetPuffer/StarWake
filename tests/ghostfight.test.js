@@ -91,8 +91,8 @@ test('it does not ram: whoever fights it is not touched, nor whoever flies strai
 
 test('its nose guns glow before every burst, and nothing fires as it fades, in the dark or as it comes out', () => {
   let glowed = 0, lit = false, bursts = 0;
-  for (const seed of SEEDS) dogfight({ seed, each: (sim, boss) => {
-    const { ai } = boss, shots = sim.drainEvents().filter((e) => e.type === 'shot' && e.id === boss.id).length;
+  for (const seed of SEEDS) dogfight({ seed, each: (sim, boss, lost, events) => {
+    const { ai } = boss, shots = events.filter((e) => e.type === 'shot' && e.id === boss.id).length;
     if (ai.lay > 0) glowed += DT;
     if (shots) {
       assert.ok(!['fade', 'dark', 'strike'].includes(ai.mode), `it fired in ${ai.mode}`);
@@ -205,10 +205,10 @@ test('it turns hard onto you when you are well off its nose, bought with its boo
 
 test("its guns swing after you no faster than they may, and never far off its nose", () => { // why turning hard works
   let shots = 0, last = null;
-  for (const seed of SEEDS) dogfight({ seed, each: (sim, { id, ai, flight }) => {
+  for (const seed of SEEDS) dogfight({ seed, each: (sim, { id, ai, flight }, lost, events) => {
     const nose = forwardOf(flight.quaternion, new Vector3());
     if (last && ai.burst > 0 && last.burst > 0) assert.ok(ai.point.angleTo(last.point) <= GUNS.swing * DT + 1e-6);
-    for (const e of sim.drainEvents()) if (e.type === 'shot' && e.id === id) {
+    for (const e of events) if (e.type === 'shot' && e.id === id) {
       shots++;
       assert.ok(nose.angleTo(e.dir) < GUNS.cone + 0.07, `${nose.angleTo(e.dir).toFixed(2)} off its nose`); // it turns on a step after they are aimed
     }
@@ -253,7 +253,7 @@ test('under 30% it turns harder, and hunts again at once after a pass', () => {
   assert.ok(Math.abs(flightOf(boss).yawRate / ROLE_STATS.ghost.flight.yawRate - 1.12) < 1e-9);
   const after = (phase) => {
     Object.assign(boss.ai, { mode: 'pass', t: 1.2, snaps: false });
-    boss.phase = phase;
+    boss.phase = boss.ai.phase = phase;
     sim.step(DT, controls(sim));
     return boss.ai.mode;
   };
@@ -271,14 +271,14 @@ test('no two of its fights are alike, and the same one is always the same', () =
 test('behind you on your tail, and only then, its arrow blinks and the comms say so: what to do the first time, and no oftener than every 20 s', () => {
   const said = [];
   let blinks = 0, ahead = 0, sim = null;
-  for (const seed of SEEDS) ({ sim } = dogfight({ seed, each: (s, boss) => {
+  for (const seed of SEEDS) ({ sim } = dogfight({ seed, each: (s, boss, lost, events) => {
     const f = s.player.flight, behind = forwardOf(f.quaternion, new Vector3()).dot(boss.flight.position.clone().sub(f.position)) < 0;
     if (boss.ai.mode !== 'chase') assert.ok(!onYourTail(boss));
     if (onYourTail(boss)) {
       blinks++;
       ahead += !behind;
     }
-    for (const e of s.drainEvents()) if (e.type === 'ghost') {
+    for (const e of events) if (e.type === 'ghost' && e.what === 'chase') {
       assert.ok(behind, 'said once it is there');
       said.push({ seed, at: s.time, e });
     }
@@ -293,7 +293,8 @@ test('behind you on your tail, and only then, its arrow blinks and the comms say
   });
 });
 
-test('its arrow at the edge of the screen is drawn blinking', async () => {
+/** A Ghost and you, seen through the game's own HUD: `draw()` a frame of it into `root`. */
+async function onScreen() {
   const { installDom } = await import('./domkit.js');
   installDom();
   document.body.toggleAttribute = () => {};
@@ -301,19 +302,48 @@ test('its arrow at the edge of the screen is drawn blinking', async () => {
   const { createHud } = await import('../src/ui/hud.js');
   const root = document.createElement('div'), hud = createHud(root), { sim, boss } = met({}), f = sim.player.flight;
   const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) }, camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
-  const blinking = () => {
+  const draw = () => {
     camera.position.copy(f.position);
     camera.quaternion.copy(f.quaternion);
     camera.updateMatrixWorld(true);
     hud.update(sim, view, camera, 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [], tell: null, seconds: 0 });
-    return root.querySelectorAll('.arrow-tail').length;
   };
   sim.step(DT, controls(sim));
+  return { sim, boss, root, draw };
+}
+
+test('its arrow at the edge of the screen is drawn blinking', async () => {
+  const { sim, boss, root, draw } = await onScreen(), f = sim.player.flight, blinking = () => { draw(); return root.querySelectorAll('.arrow-tail').length; };
   boss.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), -100);
   assert.equal(blinking(), 0);
   boss.ai.mode = 'chase';
   boss.ai.tail.on = true;
   assert.equal(blinking(), 1);
+});
+
+test('in the dark it has no arrow, its name is dimmed, and a pulse is one dashed ring where it found it, standing still', async () => {
+  const { sim, boss, root, draw } = await onScreen(), f = sim.player.flight, ahead = (d) => boss.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), d);
+  const shown = (name) => root.querySelectorAll(name).filter((e) => e.style.display !== 'none'), rings = () => shown('.scan-mark').map((e) => [e.classList.contains('hidden'), e.getAttribute('cx')]);
+  sim.scan = 10;
+  ahead(200);
+  draw();
+  assert.deepEqual(rings().map(([dashed]) => dashed), [false], 'in sight, a scan rings it as any ship');
+  boss.hidden = true;
+  draw();
+  assert.deepEqual(rings(), []);
+  assert.equal(root.querySelectorAll('.boss-name.veiled').length, 1);
+  Object.assign(boss.ai.scanned, { at: sim.time });
+  boss.ai.scanned.pos.copy(boss.flight.position);
+  draw();
+  const [[dashed, x]] = rings();
+  assert.equal(dashed, true);
+  boss.flight.position.x += 60;
+  draw();
+  assert.equal(rings()[0][1], x);
+  ahead(-200);
+  const arrows = shown('.arrow').length;
+  draw();
+  assert.equal(shown('.arrow').length, arrows, 'no arrow, even as a scan runs');
 });
 
 test('unseen, or dead, it neither chases you nor fires at you, and nothing is said', () => {
@@ -326,7 +356,7 @@ test('unseen, or dead, it neither chases you nor fires at you, and nothing is sa
       const events = sim.drainEvents();
       if (t < 4) continue;
       assert.notEqual(boss.ai.mode, 'chase', gone);
-      assert.ok(!events.some((e) => (e.type === 'shot' && e.id === boss.id) || e.type === 'ghost'), gone);
+      assert.ok(!events.some((e) => (e.type === 'shot' && e.id === boss.id) || (e.type === 'ghost' && e.what !== 'fade') || e.type === 'missile'), gone);
     }
   }
 });
@@ -347,7 +377,7 @@ test('with a squadron it goes for a wingman now and then: named in the comms, yo
   let mates = 0, yours = 0, was = null;
   withWing([1, 2, 3, 4, 5, 6], (sim, boss, events) => {
     const { ai } = boss, on = ai.marks?.chase?.on ?? null;
-    for (const e of events) if (e.type === 'ghost') {
+    for (const e of events) if (e.type === 'ghost' && e.what === 'chase') {
       if (e.mate === undefined) yours++;
       else {
         mates++;
