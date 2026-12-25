@@ -22,6 +22,9 @@ export const PAGE = `(() => {
     },
     fort(opts) { const f = w.organFort(opts); own(f.root); return f; },
     guard(kind, p, yaw, pitch = 0, side = '') { const g = w.guard(kind, scene, side); own(g.body); at(g.body, p, yaw, pitch); g.body.scale.setScalar(w.GUARD); return g; },
+    wake(a, b, wide) { own(w.wake(a, b, turn, wide)); },
+    /** Toward \`to\` from \`from\`: the point \`u\` of the way, and the way. */
+    flight(from, to, u) { return { at: from.map((x, i) => x + (to[i] - x) * u), dir: to.map((x, i) => x - from[i]) }; },
     turret(yaw, lift) { const t = w.lone(yaw, lift); own(t); at(t, [0, 0, 0], 0); t.scale.setScalar(w.UNIT); return t; },
   };
 })()`;
