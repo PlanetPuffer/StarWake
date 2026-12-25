@@ -11,10 +11,11 @@ on blocks if you know what I mean."**
 So the outline is the fault, and better plating on today's outline was dropped. Every shape was first judged as a plain black
 outline (`outlines.jpg`); one that could be called "a cylinder with something" or "blocks" was thrown away.
 
-# For the owner
+# Decided *(Owner, 2026-12-24)*
 
-1. **Which shape for the Meridian: the Talon or the Lyre?** *My pick: the Talon.*
-2. **Which shape for the Bastion: the Axe or the Anvil?** *My pick: the Axe.*
+**The Meridian becomes the Talon and the Bastion the Axe**, the Axe with slimmer, sharper blades: from the side its prow as drawn
+reads a little like a fish's tail. "Ensure that with the new design the previous functionalities aren't lost." That is a rule of this
+build, and what it covers is listed under **What must not be lost**. The Lyre and the Anvil are not built.
 
 Three times a reviewer was shown unnamed pictures and told nothing (they were AI agents, not players). The last,
 before the final touches, put the Talon first of five, the Axe second, the Lyre third, the Anvil fourth and the Hive-ark last,
@@ -51,6 +52,37 @@ world units. **Every part keeps its number, kind, hull points and section.**
 The Hive-ark's parts moved by 34 to 122 and its raid times held. The Talon's guns and emitters go further than that, some of its
 guns face the other way and its emitters tilt by 48°, so its cover and raid times are **not** to be taken as safe until they are measured.
 
+# What must not be lost *(Owner)*
+
+All that today's two ships do, the new ones do. The build ends with this table filled in, each row with its test passing on **both** new
+ships and one picture or film of it. A test may be changed where it names a place that has moved, never so that it asks for less.
+A row that cannot be kept goes to the owner before anything merges.
+
+| What the ship does today | Guarded by (`tests/`) |
+|---|---|
+| Every part, its number, kind, hull points and section; the three sections and what breaks with each | `capitalparts`, `capitalsections`, `capitalplan` |
+| Crippling it, part by part; the raid, its times and its marks | `capitalcripple`, `capitalraidhud`, `curve` |
+| Both finishers: a run past three couplings (Compact) and the forge (Hegemony), in raids and in fleet battles | `capitalfinisher`, `battlefinisher` |
+| Its fighters coming out to defend it, bay by bay | `capitalscramble`, `capitalfighters` |
+| Two working bays you can land in, the glide in, the launch out, the minute aboard | `landing`, `landingtimer` |
+| Repair, refit and changing ship aboard | `landingrefit`, `landingswap` |
+| Paid orders: fighters, the elite and the bombers lifting off its deck | `bayorders`, `baylayout` |
+| The rescue shuttle and the pod it brings home | `rescue` |
+| Bay doors: the Bastion's armoured ones, shut and broken open | `capitaldoors` |
+| Its main guns, small guns and broadside, with the lit lanes that warn of it | `capitalfight`, `broadside`, `broadsidelanes` |
+| Its shield and the emitters that hold it up | `capital`, `capitalparts` |
+| Repairs you buy in a battle, and the crews at work on them | `battlemends`, `battlerepairs` |
+| Damage that stays from one battle to the next | `capitalrun`, `capitalstate` |
+| Every upgrade, those in the game and those of `capital-defences` and `capital-crew`: what each does and how it shows | `capitalimproved`, `capitallook`, and those branches' own tests |
+| Its life: traffic, lamps, crews, steam, the parked craft | `capitallife`, `capitaltraffic` |
+| How it is hurt, burns, breaks in three and falls | `capitaldamage`, `battlefall` |
+| Its place in every sector that has one: squadron sectors, raids, fleet battles, clear of rocks and planets | `yourcapitalsim`, `capitalbodies` |
+| Its picture in the dock, with its parts to pick | `capitalpicture`, `capitalmodel` |
+| The cruisers that keep station beside it | `cruiserfight` |
+
+Two things do change, and are named here so that neither is a surprise: the Compact finisher is a run past three scythes in place of
+three rings, and its small guns stand elsewhere. Each keeps its difficulty bands.
+
 # What must be built and measured again
 
 - **Solids.** Both plans' solids are redrawn from the new shapes (`src/gen/capitalplan.js`): what you see is what you hit, and
@@ -63,10 +95,8 @@ guns face the other way and its emitters tilt by 48°, so its cover and raid tim
   `finisher.mjs`. Everything that reads `plan.rings` changes with it: `src/sim/finisher.js` and, under `src/render/`,
   `finisher.js`, `capital.js`, `capitallife.js` and `capitaltraffic.js`. A scythe tears loose as a ring does now. Rings go from the plan:
   nothing is kept that only pretends to be one. What the player is told of rings changes too (`src/ui/messages.js`, `src/sim/encounterfacts.js`).
-- **The Lyre's finisher,** if it is chosen: a way down the gap between its horns, past its heart. The one way tried hits the hull, so
-  the gap must be widened and the finisher designed before it is built.
 - **The Axe's finisher.** The forge stays. Its five columns of flame reach 12 round their middles, and four of them have less than
-  that: 7 at x 71 and -71, 10 at two more, at the foot. The cleft is widened by about 5 there. On the Anvil three have less (4 at worst).
+  that: 7 at x 71 and -71, 10 at two more, at the foot. The cleft is widened by about 5 there.
 - **The shield.** Today's sleeve is measured on the rings and written in `src/render/shield.js`; the only other kind, a plan's `veil`, is
   drawn as the Hive-ark's green membrane. So a plan is to name its field's size and spans, and its tint apart from them.
 - **Bays:** landing, launching, doors, the scramble and the traffic lanes, from the plan's new mouths. A straight way in down
@@ -116,4 +146,4 @@ version, since both ships and one finisher change and no save does.
 
 - Whether the finishers are fair to fly, and whether raid times hold: nothing here was flown in the sim.
 - A battle's frame time, and any machine but one M2 Pro.
-- Whether a person likes them: the owner has not seen these pictures.
+- The slimmer blades of the Axe: not drawn yet. The build shows the owner a picture of them before it goes further.
