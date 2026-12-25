@@ -27,9 +27,9 @@ test('every weapon names its kind, and nothing else does', () => {
 test('every role has a class, and every breakable structure', () => {
   const want = {
     light: ['rival', 'dart', 'strafer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone', 'aegis', 'aegisring'],
-    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'deckgun', 'hangar', 'vent', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets', 'ghost', 'nose', 'drive', 'veilmast', 'tailgun', 'plate', 'ironmaw', 'capacitor', 'saw', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship', 'lampgun'],
+    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'deckgun', 'hangar', 'vent', 'broadside', 'slab', 'rack', 'core', 'arsenal', 'frame', 'hatch', 'rockets', 'ghost', 'nose', 'drive', 'veilmast', 'tailgun', 'plate', 'ironmaw', 'capacitor', 'launcher', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship', 'lampgun'],
     creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland', 'skimmer', 'rider', 'husk', 'crawler', 'root'],
-    structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'relay', 'tender', 'stormfort', 'stormcoil', 'speargun', 'stormrod', 'prism', 'shard', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'burner', 'breech', 'recoilram'],
+    structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'relay', 'tender', 'stormfort', 'stormcoil', 'speargun', 'stormrod', 'prism', 'shard', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'burner', 'breech', 'recoilram'],
   };
   const named = Object.values(want).flat();
   assert.deepEqual([...named].sort(), Object.keys(ROLE_STATS).sort(), 'the table covers every role');

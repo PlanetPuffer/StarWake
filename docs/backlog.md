@@ -2222,5 +2222,7 @@ it), and add new deferred findings here in the PR that defers them.
 - A rocket carrier and a repair rig look where others stand as they choose a way, not where they are driving, so two whose
   ways cross could pass through each other. No site deals both and none stood near another in 150 surfaces; look again
   if sites ever hold two that drive (`src/sim/groundcrew.js` `fits`).
+- A shot or a spark behind a smoke gun's cloud glows through it: they are drawn last of all that is see-through
+  (`src/render/smoke.js` `drawClouds`). It is how your own shots stay in sight inside one.
 - A flier can still come into being too low over steep ground, or diving, and hit it within half a second: on main, 1 of 64 fights as
   `tests/surfacefight.test.js` flies them (rocky and desert, sector 7, nebula and wrecks, seeds 1 to 16; a strafer).

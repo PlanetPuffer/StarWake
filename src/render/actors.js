@@ -26,7 +26,8 @@ import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
-import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
+import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, emitterTell, sawRevs, spitTell } from '../sim/ai.js';
+import { BOW } from '../sim/ironmawfight.js';
 import { mawOf } from '../sim/boss.js';
 import { REPAIR } from '../sim/groundcrew.js';
 import { hardness } from '../sim/staying.js';
@@ -44,10 +45,9 @@ import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
 import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
-import { createZoneView, zoneGlow } from './zones.js';
+import { createZoneView } from './zones.js';
 import { createDebrisView } from './debris.js';
 import { ROCK_LOOKS } from './asteroids.js';
-import { surgeShare } from '../sim/wells.js';
 import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
@@ -79,8 +79,6 @@ function walkOn(mesh) {
 }
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
-const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
-const DISC_SURGE = 2;   // …and this many times faster again at the peak of a surge
 const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
 const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
@@ -206,16 +204,8 @@ const LOOKS = {
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
-  maelstrom(ship, mesh, t) { // its disc whirls round its core, spinning up as its pull surges, and its rings and eyes brighten (the tell)
-    const ud = mesh.userData, surge = surgeShare(ship.well);
-    ud.disc ??= { angle: 0, t };
-    ud.disc.angle += Math.max(0, t - ud.disc.t) * DISC_TURN * (1 + DISC_SURGE * surge);
-    ud.disc.t = t;
-    ud.setTurn(ud.disc.angle);
-    ud.setGlow(0.25 * zoneGlow(ship.well) + 0.05 * Math.sin(t * 3));
-  },
-  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its jaws open and through its spit's tell; its rail and brow light through the charge and blaze through the lock
-    const { dmg, ai } = ship, open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
+  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its bow opens and through its spit's tell; its rail and brow light through the charge and blaze through the lock
+    const { dmg, ai } = ship, open = Math.min(1, ai.open);
     mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
     mesh.userData.setGlow(ai.charge.mode === 'lock' ? 0.8 + 0.2 * Math.sin(t * 30) : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
   },
@@ -228,9 +218,11 @@ const LOOKS = {
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
   },
-  saw(ship, mesh, t) { // its wheel's lamps, all but out while it is stopped (jammed or stunned)
-    if (ship.stun > 0) mesh.userData.setGlow(0, 0);
-    else mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 9));
+  launcher(ship, mesh) { // its rack of nine as it empties, the blade in its mouth from its spin-up through its burst, its lamps out while jammed
+    const { ai } = ship;
+    mesh.userData.setGlow(0, ship.stun > 0 ? 0 : 0.6);
+    mesh.userData.stock(0, ai.loaded);
+    mesh.userData.stock(1, ai.mode === 'reload' ? 0 : 1);
   },
   buzzblade: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
   buzzsaw: (ship, mesh, t) => mesh.userData.setGlow(sawRevs(ship) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35), // its eye burns as it comes for you
@@ -298,6 +290,10 @@ const LOOKS = {
     walkOn(mesh);
     mesh.userData.setAct((open + spent) / 2); // its shell opens and its arms reach; then they fall
     mesh.userData.setGlow(left / REPAIR.charges);
+  },
+  smokegun(ship, mesh) {
+    mesh.userData.setAct(ship.ai.load); // the next bomb rolls down its chute
+    mesh.userData.setGlow(ship.ai.charge);
   },
   pointdef(ship, mesh) {
     const { track, timer } = ship.ai;
@@ -718,6 +714,7 @@ export function createActors(sim, root) {
           }
         }
         const entry = ev.wreck ? ships.get(ev.id) : null;
+        if (entry && ev.role === 'ironmaw') entry.mesh.userData.fly(1, { ...entry.mesh.userData.state, act: BOW.wide }); // its bow's halves fall open as it breaks
         if (ev.wreck?.fall) { // a warship: its blasts come as it falls
           if (entry) warships.fell(ev.id, ev.wreck.fall);
           if (ev.role === 'arsenal') ordnance.laneOff();
@@ -734,6 +731,7 @@ export function createActors(sim, root) {
         const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.size;
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
+        if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
         break;
       }
       case 'hit': {
@@ -760,7 +758,7 @@ export function createActors(sim, root) {
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
-      case 'ordnanceHit': if (ev.salvo) effects.sparks(ev.pos, false); else effects.explosion(ev.pos, 0.8); break; // eight explosions on your own hull washed the screen white
+      case 'ordnanceHit': if (ev.smoke) effects.smokeFizzle(ev.pos); else if (ev.salvo) effects.sparks(ev.pos, false); else effects.explosion(ev.pos, 0.8); break; // eight explosions on your own hull washed the screen white
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
         else effects.breachHit(ev.pos);
@@ -789,6 +787,7 @@ export function createActors(sim, root) {
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
+        else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
         else if (ev.wall) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
@@ -800,7 +799,7 @@ export function createActors(sim, root) {
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'spit': case 'acidVolley': case 'acidJets': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's acid leaving
       case 'acidMark': ordnance.acidMark(ev.pos, ev.radius, ev.life, () => !ev.glob.active || ev.glob.serial !== ev.serial); break; // gone with its glob, shot down
-      case 'contact': case 'spew': case 'bladeThrow': case 'bladeHit': case 'bladeCaught': case 'gearJam': effects.sparks(ev.pos, false); break;
+      case 'contact': case 'spew': case 'bladeThrow': case 'bladeHit': case 'gearJam': effects.sparks(ev.pos, false); break;
       case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'arcBurst': ordnance.shockwave(ev.pos, ev.radius); effects.sparks(ev.pos, true, 'strong'); break; // your side ability's ring

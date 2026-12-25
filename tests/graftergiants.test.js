@@ -120,6 +120,7 @@ test('one torn off feeds your brood, as one shot off does', () => {
       creature.flight.position.copy(sim.player.flight.position).addScaledVector(gun.mount.up, 20);
       return c;
     };
+    run(sim, 2.5, beside); // whole, it is not torn off yet; its gunners come round to you and fire
     hurtTo(gun, 0.4);
     run(sim, 1.3, beside); // the creature goes for something by now
     assert.ok(gun.alive && creature.mind.foe);

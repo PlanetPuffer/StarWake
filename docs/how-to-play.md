@@ -420,7 +420,8 @@ The ground fights back. Besides flak guns, sites stand **ground defenses** that
 unlock by sector: missile batteries (from 3; their tube lids open and glow before a salvo,
 and flares meet the missiles), radar dishes (from 4; while one stands, enemy
 groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
-ACTIVE`), mine mortars (from 5), pop-up guns (from 5; sunk under armored lids till they rise to
+ACTIVE`), mine mortars (from 5), smoke guns (from 5; a spark blinks where a slow bomb will burst into a
+dark cloud, ahead of you and to one side: shoot the bomb, turn, or fly straight on out of the smoke), pop-up guns (from 5; sunk under armored lids till they rise to
 fire one shell, and best hit while up), beam towers (from 6; lights climb the mast as it charges;
 put the ground or a rock between you, or cross the line once it locks), rocket carriers (from 6; they drive about,
 stop, fan out three launchers and fire twelve rockets that fly straight: turn out of their lanes), repair rigs (from 5;

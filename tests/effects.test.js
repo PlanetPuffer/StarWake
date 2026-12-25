@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Object3D, PerspectiveCamera, Vector3, Color, Quaternion } from 'three';
+import { createArc } from '../src/sim/arc.js';
+import { hullOf } from '../src/sim/boss.js';
 import { createEffects, heatColor, emitAlong } from '../src/render/effects.js';
 import { createOrdnanceView } from '../src/render/ordnance.js';
 import { createProjectiles } from '../src/sim/projectiles.js';
@@ -114,6 +116,69 @@ test('a shield flash rides with its ship and is gone after its life', () => {
   assert.ok(bubble.quaternion.angleTo(ship.quaternion) < 1e-6, 'and turns with it');
   fx.update(1, 720, camera);
   assert.equal(bubble.visible, false);
+});
+
+/** The lit shield bubbles after a step. */
+function bubbles(scene, fx) {
+  fx.update(0.016, 720, camera);
+  return named(scene, 'shield').filter((m) => m.visible);
+}
+
+test("a small ship's shield is one bubble round the ship, lit the way the shot came", () => {
+  for (const radius of [3, 4.4, 9]) {
+    const scene = new Group(), fx = createEffects(scene), ship = new Object3D();
+    ship.position.set(30, 0, -40);
+    fx.shieldFlash(ship, radius, new Vector3(radius, 0, 0));
+    fx.shieldFlash(ship, radius, new Vector3(0, 0, -radius));
+    const lit = bubbles(scene, fx);
+    assert.equal(lit.length, 1);
+    assert.ok(lit[0].position.distanceTo(ship.position) < 1e-9);
+    assert.ok(Math.abs(lit[0].scale.x - radius * 1.2) < 1e-9);
+    assert.ok(lit[0].material.uniforms.uHit.value.distanceTo(new Vector3(0, 0, -1)) < 1e-9);
+  }
+});
+
+test("a big ship's shield lights a frigate's bubble where it was struck, and it rides and turns with the ship", () => {
+  const scene = new Group(), fx = createEffects(scene), ship = new Object3D(), bow = new Vector3(14, 6, -205);
+  ship.position.set(10, 0, 0);
+  fx.shieldFlash(ship, 235, bow);
+  for (const turn of [0, 1.2]) {
+    ship.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), turn);
+    ship.position.x += 5;
+    const [spot, ...rest] = bubbles(scene, fx);
+    assert.equal(rest.length, 0);
+    assert.ok(spot.position.distanceTo(bow.clone().applyQuaternion(ship.quaternion).add(ship.position)) < 1e-9, 'the spot is at the struck point');
+    assert.ok(Math.abs(spot.scale.x - 9 * 1.2) < 1e-9, 'as big as a frigate\'s');
+    const lit = spot.material.uniforms.uHit.value.clone().applyQuaternion(spot.quaternion);
+    assert.ok(lit.angleTo(camera.position.clone().sub(spot.position)) < 1e-6, 'its light turned to the camera');
+  }
+});
+
+test('a spot stays put under fire that lands in it, and hits far apart have their own, a few to a ship', () => {
+  const scene = new Group(), fx = createEffects(scene), boss = new Object3D(), you = new Object3D();
+  fx.shieldFlash(boss, 118, new Vector3(0, 0, -100));
+  fx.shieldFlash(boss, 118, new Vector3(3, 2, -98));
+  let lit = bubbles(scene, fx);
+  assert.equal(lit.length, 1);
+  assert.ok(lit[0].position.distanceTo(new Vector3(0, 0, -100)) < 1e-9, 'it does not jump about');
+  fx.shieldFlash(boss, 118, new Vector3(20, 0, 40));
+  lit = bubbles(scene, fx);
+  assert.equal(lit.length, 2, 'two far hits, two spots');
+  // A squadron spraying the hull holds only a few bubbles, so every other ship still has its own.
+  for (let i = 0; i < 4; i++) fx.shieldFlash(boss, 118, new Vector3(30 + i * 30, 0, 0));
+  const places = () => bubbles(scene, fx).filter((m) => m.scale.x > 9).map((m) => m.position.toArray().join()).sort();
+  const held = places();
+  for (let i = 0; i < 40; i++) fx.shieldFlash(boss, 118, new Vector3(0, 60, -100 + i * 30));
+  assert.deepEqual(places(), held, 'lit spots do not hop about under more fire');
+  const others = Array.from({ length: 8 }, (_, i) => Object.assign(new Object3D(), { name: `other ${i}` }));
+  others.forEach((o, i) => { o.position.set(1000 + i * 100, 0, 0); fx.shieldFlash(o, 4, new Vector3(0, 0, -1)); });
+  fx.shieldFlash(you, 4, new Vector3(0, 0, -1));
+  lit = bubbles(scene, fx);
+  assert.equal(lit.filter((m) => m.scale.x > 9).length, 5, 'the boss holds five');
+  assert.equal(lit.length, 5 + 8 + 1);
+  fx.update(0.2, 720, camera); // half faded: one moves to the newest hit
+  fx.shieldFlash(boss, 118, new Vector3(0, -80, 0));
+  assert.ok(bubbles(scene, fx).some((m) => m.position.distanceTo(new Vector3(0, -80, 0)) < 1e-9));
 });
 
 test('a second hit on the same ship reuses its bubble', () => {
@@ -402,4 +467,13 @@ test("a carrier's flak ring stands at its full size from the first frame till th
   assert.ok(inner.every((v, i) => i === 0 || v > inner[i - 1]) && inner.at(-1) > 15);
   view.update(0.11, camera);
   assert.equal(rings().length, 0, 'gone as it bursts');
+});
+
+test('an arc strikes a ship with hit boxes on its hull, not at its middle, where the spot would be inside it', () => {
+  const ship = (z, plan) => ({ id: z, radius: 100, alive: true, hull: plan && hullOf(plan), flight: { position: new Vector3(0, 0, z), quaternion: new Quaternion() } });
+  const near = ship(-20, null), long = ship(-300, { boxes: [[0, 0, 0, 10, 10, 100]] }), struck = [];
+  const sim = { time: 0 };
+  const leap = createArc(sim, { foesFor: () => ({ before: [long], ships: [], chunks: [], takes: [], after: [] }), oneBody: (e) => e, passes: () => false, credit: () => null, emit: () => {}, hurt: (e, damage, at) => struck.push(at) });
+  leap({ serial: 1, leaps: 1, leap: 1000, falloff: 0.5, damage: 10, hits: [], owner: 'player' }, near);
+  assert.ok(struck[0].distanceTo(new Vector3(0, 0, -200)) < 0.01, `struck at ${struck[0].toArray()}`);
 });

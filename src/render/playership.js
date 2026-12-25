@@ -2,9 +2,9 @@
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { easeState, restState } from '../gen/shipkit/motion.js';
+import { createMoves, easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
-import { assembleKitShip, hurtHull, paintsOf } from './kitship.js';
+import { assembleKitShip, hurtHull, paintsOf, shipMaterial } from './kitship.js';
 import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
 import { gunLook, raiderLook } from './raiderlook.js';
 import { groundLook } from './groundlook.js';
@@ -332,5 +332,16 @@ export function kitSwatch() {
   const plan = { design: 'wayfarer', radius: 2.9, parts: [], fitted: { primary: 'pulse', secondaries: [], shield: null, modules: [], turrets: 2 } };
   const ship = buildPlayerShip(plan, { body: 0xffffff, accent: 0xffffff, patch: 0xffffff, dark: 0, glow: 0xffffff });
   ship.visible = false;
+  // And a worn boss's (kitship.js), a program of its own.
+  const worn = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['slot', 1], ['part', 1], ['round', 1], ['edge', 3], ['lit', 1], ['sootBy', 4]]) worn.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size));
+  const hard = new THREE.Mesh(worn, shipMaterial(paintsOf({ body: 0xffffff, accent: 0xffffff, patch: 0xffffff, dark: 0, glow: 0xffffff }), { moves: createMoves([]), wear: { sources: [], worn: 1 } }));
+  ship.add(hard);
+  const { dispose } = ship.userData;
+  ship.userData.dispose = () => {
+    worn.dispose();
+    hard.material.dispose();
+    dispose();
+  };
   return ship;
 }

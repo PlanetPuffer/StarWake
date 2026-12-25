@@ -200,7 +200,7 @@ function readWarship(model) {
   const flown = design.flies ? FLOWN : [], travel = { open: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], ...Object.fromEntries(flown.map((d) => [d, KIT_DIALS[d]])) };
   const whole = sweep(travel, Object.fromEntries(Object.keys(travel).map((d) => [d, 0])));
   const steps = [...whole, ...whole.filter((s) => s.values.open === 0).map(({ label, values }) => ({ label: `${label === 'at rest' ? '' : `${label}, `}its fittings shot off`, values: { ...values, gone: true } }))];
-  const fittings = (values) => new Proxy({}, { get: () => ({ yaw: values.turretYaw, pitch: values.turretPitch, kick: 0 }) });
+  const fittings = (values) => new Proxy({}, { get: () => ({ open: values.open, yaw: values.turretYaw, pitch: values.turretPitch, kick: 0 }) });
   const set = (values) => moves.set({ ...restState(), ...Object.fromEntries(flown.map((d) => [d, values[d]])), fittings: fittings(values) });
   const poses = steps.map(({ label, values }) => ({
     label,

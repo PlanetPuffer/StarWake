@@ -5,8 +5,8 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
-import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, layoutsOf } from '../gen/shipkit/raiders.js';
-import { BOSS_DRAW, BOSS_PARTS, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
+import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
+import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { drawGun, fitGun } from '../gen/shipkit/guns.js';
 import { GROUND, drawGround, groundOf } from '../gen/shipkit/ground.js';
@@ -20,6 +20,7 @@ import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
 import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
 import { shapeSteps } from './warshipshape.js';
+import { wearSteps } from './worn.js';
 import { partGeometries } from './partgeometry.js';
 import { CHASE } from './camera.js';
 
@@ -216,7 +217,8 @@ function* buildFitted(spec, fine) {
 
 const RAIDER_FLAME = 0.35;  // a raider's engines' drawn size, a share of its radius
 const RAIDER_LIGHT = 5;     // far off all its mouths' glow together is this strong for its size, whatever its bells are…
-const RAIDER_REACH = 1.12, GUARD_REACH = 1.2; // …and it never reaches past its hit sphere by more than this, however its parts stand (a buzzsaw's guard stands round a saw as wide as it is)
+const RAIDER_REACH = 1.12; // …and it never reaches past its hit sphere by more than this, however its parts stand, but…
+const REACHES = { buzzsaw: 1.2, launcher: 1.3 }; // …a buzzsaw's guard stands round a saw as wide as it is, and a launcher runs out on its arm
 const LUMP = 0.4, LUMPS = 4; // the Bloom's growth on it: a lump's unit in its radii (your ships are about 2.5 to 4 units, their lumps' unit 1), and how many
 
 /** `spec`'s raider (raiderSpec), as `build` gives it. */
@@ -226,7 +228,7 @@ function* buildRaider({ raider: role, side, alt, growth, gun }, fine) {
     drawGun(kit, side, gun); // its shots are seen where the sim has them: it draws its muzzles there
     return { guns: [], mounts: null };
   };
-  const k = createKit({ fine }), made = draw(k), middle = middleOf(role);
+  const k = createKit({ fine }), made = gun ? draw(k) : yield* raiderSteps(k, { role, side, alt }), middle = middleOf(role);
   const wounds = yield* placesOf({ raider: role, side, alt, gun }, () => {
     if (fine) return { k };
     const near = createKit();
@@ -243,8 +245,11 @@ function* buildRaider({ raider: role, side, alt, growth, gun }, fine) {
   }
   const geometry = yield* k.finishSteps();
   if (gun) geometry.computeBoundingSphere();
-  else geometry.boundingSphere = new Sphere(new Vector3(), middle * (role === 'buzzsaw' ? GUARD_REACH : RAIDER_REACH));
-  const still = mouthsOf(made.guns), built = { users: 0, geometry, parts: k.parts, muzzles: () => still, mounts: made.mounts, wounds, woundUnit: woundUnit({ raider: role }) };
+  else geometry.boundingSphere = new Sphere(new Vector3(), middle * (REACHES[role] ?? RAIDER_REACH));
+  // A boss worn hard (worn.js) is worn close by: far off the marks are finer than a pixel.
+  const wear = fine && BOSS_WEAR[role];
+  const worn = wear ? { worn: wear.worn, sources: yield* wearSteps(geometry, { sources: wear.soot, engines: k.engines, unit: 1 }) } : null;
+  const still = mouthsOf(made.guns), built = { users: 0, worn, geometry, parts: k.parts, muzzles: () => still, mounts: made.mounts, wounds, woundUnit: woundUnit({ raider: role }) };
   if (k.engines.length === 0) return { ...built, flames: null, flame: 0, halo: 1 };
   const [least, most] = ROLE_RADIUS[role], flame = made.flame ?? middle * RAIDER_FLAME, mouths = k.engines.reduce((sum, [, , , w, h]) => sum + Math.max(w, h) ** 2, 0);
   const halo = Math.max(1, Math.cbrt((RAIDER_LIGHT * made.light * middle ** 2) / mouths)); // a glow's light goes by its mouth's area and by its halo's cube

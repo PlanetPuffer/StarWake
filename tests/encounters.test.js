@@ -18,18 +18,18 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStruc
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 63, in seven sections, each once', () => {
+test('the encounters are 64, in seven sections, each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Bosses', 'Capital ships']);
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 63);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 63);
+  assert.equal(ENCOUNTER_IDS.length, 64);
+  assert.equal(new Set(ENCOUNTER_IDS).size, 64);
   assert.deepEqual(ids('Creatures'), ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'], "the Bloom's own first: its fighter, then its rider");
   assert.deepEqual(ids('Capital ships'), ['meridian', 'bastion', 'hiveark']);
   assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether']);
   assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
   assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
   assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw']);
-  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo']);
+  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo']);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('leviathan'));
   for (const id of ['turret', 'coil', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });
@@ -253,7 +253,7 @@ test('where they are found', () => {
   assert.deepEqual(found('stormfort'), { from: 4, places: ['The boss of some of the sectors from 4; the route card says which'] });
   assert.deepEqual(found('ovarch'), { from: 6, places: ['The boss of a few of the sectors from 6; the route card says which'] });
   assert.equal(found('flak').from, 3);
-  for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7], ['popup', 5], ['flakbattery', 7], ['rocketcarrier', 6], ['repairrig', 5]]) {
+  for (const [id, from] of [['battery', 3], ['radar', 4], ['mortar', 5], ['beamtower', 6], ['pointdef', 7], ['popup', 5], ['flakbattery', 7], ['rocketcarrier', 6], ['repairrig', 5], ['smokegun', 5]]) {
     assert.equal(found(id).from, from, id);
     assert.match(foundLine(encounterFacts(id)), new RegExp(`^From sector ${from}: `), id);
   }
@@ -309,7 +309,7 @@ test("an entry names its type's colour; ground targets have none", async () => {
   assert.equal(encounterFacts('dart').color, TYPE_COLORS.red);
   assert.equal(encounterFacts('shielder').color, TYPE_COLORS.green);
   assert.equal(encounterFacts('leviathan').color, TYPE_COLORS.gold);
-  for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig']) assert.equal(encounterFacts(id).color, null, id);
+  for (const id of ['flak', 'generator', 'hive', 'silo', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun']) assert.equal(encounterFacts(id).color, null, id);
 });
 
 test("the Storm Fort's entry names each of its attacks, says its hull is never closed to you, and how to meet each", () => {

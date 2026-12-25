@@ -224,6 +224,8 @@ const domeFragment = /* glsl */ `
   }
 `;
 
+export const DOME_ORDER = 2;
+
 /**
  * The domes of `sim` and their lines, drawn in `root`; `meshOf(ship)` is a ship's mesh (or null), for the sources'
  * glow. `hit(ev)` for a `domeHit`, `broke(ev)` a `domeBreak`, `back(ev)` a `domeBack`, `down(ev)` a `domeDown`,
@@ -235,6 +237,9 @@ export function createDomes(sim, root, meshOf = () => null) {
   const plans = planLines(sim);
   // Each line's state: its flow's clock, a shot's flicker, a pulse sent home and its arrival's flash.
   const lineState = plans.map((plan, i) => ({ plan, i, ship: sim.enemies.find((e) => e.id === plan.source.id) ?? null, clock: 0, flicker: 0, back: null, home: 0 }));
+  const group = new THREE.Group(); // the shells', which a cloud of smoke in front of one puts under itself (see smoke.js)
+  group.name = 'domes';
+  root.add(group);
   const shells = sim.domes.map((dome) => {
     const material = new THREE.ShaderMaterial({
       vertexShader: domeVertex, fragmentShader: domeFragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -250,9 +255,9 @@ export function createDomes(sim, root, meshOf = () => null) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(dome.center);
     mesh.scale.setScalar(dome.radius);
-    mesh.renderOrder = 2; // over the ground's own transparents
+    mesh.renderOrder = DOME_ORDER; // over the ground's own transparents
     mesh.visible = dome.up; // a view built after it fell
-    root.add(mesh);
+    group.add(mesh);
     return { dome, mesh, lines, ripples: [], fall: null, shatter: null, flash: 0, shimmer: 0 };
   });
   const shellAt = (center) => shells.find((s) => s.dome.center.distanceTo(center) < 1e-6);
@@ -379,10 +384,10 @@ export function createDomes(sim, root, meshOf = () => null) {
     },
     dispose() {
       for (const s of shells) {
-        root.remove(s.mesh);
+        group.remove(s.mesh);
         s.mesh.material.dispose();
       }
-      root.remove(lineMesh);
+      root.remove(group, lineMesh);
       lineGeometry.dispose();
       lineMaterial.dispose();
       geometry.dispose();

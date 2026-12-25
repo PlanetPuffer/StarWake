@@ -53,6 +53,18 @@ const FACE = (at, to) => `{
     sw.advance(1 / 60);
   }
 }`;
+/** Page code: a smoke gun's cloud at its thickest (sent for you by one near by), your ship `off` from its middle, looking through it; or, `there` false, the same view without it. */
+const SMOKED = (off, there = true) => SURFACE('ice', 0, `{
+  const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+  for (const e of s.enemies) e.alive = false;
+  if (${there}) s.spawnGround('smokegun', 0, -200, 7, { objective: false });
+  const y = s.terrain.surfaceAt(0, 0) + 90, at = new V(0, y, -60);
+  for (let k = 0; ${there} && k < 1200 && !s.smoke.clouds.length; k++) { f.position.set(0, y, 60); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+  if (${there} && !s.smoke.clouds.length) throw new Error('no smoke');
+  ${there ? 'Object.assign(s.smoke.clouds[0], { left: 60 }).pos.copy(at);' : ''}
+  ${FACE(`{ x: 0, y, z: at.z + ${off} }`, '{ x: 0, y, z: -600 }')} sw.advance(1);
+  ${FACE(`{ x: 0, y, z: at.z + ${off} }`, '{ x: 0, y, z: -600 }')}
+}`);
 /** Page code: a dead ship adrift, your ship held at `eye` facing `to`, each an expression for a point in the wreck's own frame, of its `plan`, `V` a vector. */
 const WRECK = (eye, to) => `
   if (!sw.jumpToSector(${SECTOR}, { deadShip: true, planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
@@ -335,6 +347,8 @@ export const SCENES = {
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
   leviathan: BOSS('leviathan', 130),
+  maelstrom: BOSS('maelstrom', 420),
+  maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   ovarchnear: BOSS('ovarch', 130), // close by: its hull at its largest on screen
   ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;
@@ -474,6 +488,9 @@ export const SCENES = {
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }`),
+  cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
+  cloudin: SMOKED(0), // …from its middle…
+  cloudless: SMOKED(24, false), // …and the first view without it
   site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
     const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
     const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
@@ -535,6 +552,8 @@ export const STAGED = {
   carrier: BROADSIDE("warships.boss('carrier');"),
   carriernear: `${BROADSIDE("warships.boss('carrier');")} ${NEAR}`,
   carrierhurtnear: `${BROADSIDE("{ const s = warships.put('carrier'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound && f.kind !== 'break') s.hurt(f.name); warships.set('foredeck', { gone: 1 }); s.update(9); }")} ${NEAR}`,
+  ironmaw: BROADSIDE("warships.boss('ironmaw');"), // the Ironmaw, a great ship of the kit's, worn (render/worn.js)…
+  ironmawnear: `${BROADSIDE("warships.boss('ironmaw');")} ${NEAR}`, // …and filling the view
   ovarchnear: `${BROADSIDE("warships.boss('ovarch');")} ${NEAR}`, // the Ovarch as a run meets it, filling the screen
   arsenal: BROADSIDE("warships.put('arsenal');"),
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),

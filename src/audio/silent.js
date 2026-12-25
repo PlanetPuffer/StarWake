@@ -125,7 +125,7 @@ export const QUIET = Object.freeze({
   ringFlash: SHOWN, relight: SHOWN, shellAway: "its broadside is heard as it opens (broadside)", sectionShield: SHOWN, sectionDark: SHOWN, alarm: SHOWN,
   sectionGone: "a wreck's last fade, long after the break was heard",
   bossUnseal: SHOWN, shardsFusing: 'the fused boss is heard arriving (bossFuse)', debrisStrike: HEARD, acidMark: 'the glob is heard leaving (acidVolley)',
-  chew: NONE, bladeCaught: SHOWN, tractorMiss: NONE, tendrilSlip: NONE, riderTurn: NONE, riderFree: SHOWN, riderFuse: SHOWN, ward: SHOWN, burning: 'seen fuming; the spit that set it was heard', brood: SHOWN,
+  chew: NONE, tractorMiss: NONE, tendrilSlip: NONE, riderTurn: NONE, riderFree: SHOWN, riderFuse: SHOWN, ward: SHOWN, burning: 'seen fuming; the spit that set it was heard', brood: SHOWN,
   glint: "a rail elite's flash of 0.4 s, seen as sparks; it has no sound", lockWarn: 'the lock warning is sounded every frame while it is on you (main.js)', empWind: SHOWN,
   gust: 'the wind is heard rising with it', spout: 'the hurt it does is heard as a hit',
   structureDown: 'its explosion is heard', beachhead: HEARD, lowFlight: NONE, descent: SHOWN,

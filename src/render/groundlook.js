@@ -36,7 +36,7 @@ export function groundPaints(palette, id) {
     metal: c(palette.metal ?? palette.dark),
     flesh: concrete, // the kit's flesh slot is poured concrete on a defence
     fire: c(id === 'repairrig' ? MENDS.fire : palette.fire ?? 0xff5c12),
-    vein: c(id === 'repairrig' ? MENDS.vein : id === 'generator' || id === 'bowl' ? DOME_VEIN : palette.glow),
+    vein: c(id === 'repairrig' ? MENDS.vein : id === 'smokegun' ? palette.fire ?? 0xff5c12 : id === 'generator' || id === 'bowl' ? DOME_VEIN : palette.glow),
     lamp: c(0xffdba0),
   };
 }
@@ -70,6 +70,7 @@ const LIGHTS = {
     fire: (l, charge, time, act) => { const { reach, spent } = rigStance(act); return 0.05 + (reach === 1 ? 5.5 * (1 - spent) * (0.75 + 0.25 * Math.sin(time * 31) * Math.sin(time * 13)) : 0); },
     lamp: (l, charge, time, act) => 0.9 * (1 - rigStance(act).spent),
   },
+  smokegun: { charge: (l) => l, fire: (l, charge) => 0.4 + 2.2 * charge, vein: () => 0.7 }, // the lights on its bombs, and its barrel warm inside before it fires
   pointdef: { vein: (l) => 0.8 + 3 * l },
   radar: { lamp: (l) => 0.5 + 2 * l },
   generator: { vein: (l) => 2.4 + 3 * l },

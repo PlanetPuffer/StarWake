@@ -184,6 +184,30 @@ export const SOUNDS = Object.freeze({
     k.burst(t, 2.2, 0.32, 'lowpass', 160, 700, out);
     k.burst(t + 0.15, 1.6, 0.1, 'bandpass', 2600, 800, out); } },
 
+  // ---- the Ironmaw
+  /** A launcher feeds a blade into its mouth: the rack ratchets, then the blade shrieks up to speed. */
+  bladeShriek: { bus: 'warn', takes: 0, dur: 0.85, play(k, t, out) {
+    for (let i = 0; i < 3; i++) k.burst(t + i * 0.07, 0.03, 0.07, 'bandpass', 1500, 900, out);
+    k.tone('sawtooth', 220, 1900, t + 0.2, 0.62, 0.035, out, { a: 0.3 });
+    k.tone('sine', 440, 3800, t + 0.2, 0.62, 0.02, out, { a: 0.3 }); } },
+  /** A blade leaves its rail: a flat iron clack. */
+  bladeClack: { bus: 'ships', takes: 0, dur: 0.16, gap: STEP, play(k, t, out) {
+    k.burst(t, 0.035, 0.22, 'bandpass', 1900, 800, out);
+    k.tone('square', 310, 190, t, 0.09, 0.07, out);
+    k.tone('triangle', 920, 860, t, 0.16, 0.035, out); } },
+  /** The Ironmaw's bow parts: its rams whine, its halves bang to their stops, and air is drawn in, deep. */
+  bowDraw: { bus: 'warn', takes: 0, dur: 2.6, play(k, t, out) {
+    k.tone('sawtooth', 70, 120, t, 0.8, 0.05, out, { a: 0.1 });
+    k.burst(t + 0.75, 0.12, 0.18, 'lowpass', 700, 120, out);
+    k.burst(t + 0.2, 2.4, 0.14, 'bandpass', 180, 900, out, { a: 1.4 });
+    k.tone('sine', 38, 62, t + 0.2, 2.4, 0.16, out, { a: 1.2 }); } },
+  /** Its furnace roars up through the `seconds` before it spits, and cracks wet as it does. */
+  furnaceRoar: { bus: 'warn', takes: 1, dur: (seconds) => seconds + 0.3, duck: 'warn', play(k, t, out, seconds) {
+    k.burst(t, seconds, 0.2, 'lowpass', 150, 1100, out, { a: seconds * 0.8 });
+    k.tone('sawtooth', 55, 165, t, seconds, 0.07, out, { a: seconds * 0.7 });
+    k.burst(t + seconds, 0.3, 0.3, 'bandpass', 900, 160, out);
+    k.tone('sine', 140, 45, t + seconds, 0.28, 0.2, out); } },
+
   // ---- what you gain
   /** A drop collected: a short bright blip, higher for a credit chip. */
   pickup: { bus: 'dock', takes: 1, dur: 0.15, play(k, t, out, kind) {
