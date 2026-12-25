@@ -3,9 +3,8 @@
 // crates of goods, or round tanks of fuel. The trucks run on short fat tracks under hoods; the wagons each drive
 // themselves, on shoes that clasp the one thick rail (render/convoy.js RAIL). -z is ahead, y up from the ground.
 import { block, loft, ngon, pipe, plate, solid, stack, stand } from './groundparts.js';
+import { slab, trackPod } from './shelf.js';
 
-/** A solid across the vehicle from `x0` to `x1`, its outline `line` of [z, y]. */
-const slab = (k, line, x0, x1, o = {}) => solid(k, [x0, x1].map((x) => line.map(([z, y]) => [x, y, z])), { ends: ['body', 'body'], ...o });
 const SIDES = [1, -1];
 
 // ---------- what they share ----------
@@ -96,16 +95,10 @@ function tank(k, y, z, r) {
 
 // ---------- the trucks ----------
 
-const TRACKS = SIDES.flatMap((s) => [[s * 0.82, -4.05, -1.05], [s * 0.82, 1.05, 4.05]]), TRACK = [1.2, 0.95]; // four short fat units, [x, from, to] each; how wide and high
+const TRACKS = SIDES.flatMap((s) => [[s * 0.82, -4.05, -1.05], [s * 0.82, 1.05, 4.05]]); // four short fat units, [x, from, to] each
 function truck(k, load) {
   frame(k, -3.9, 4.15, true);
-  const [w, h] = TRACK;
-  for (const [x, a, b] of TRACKS) {
-    slab(k, [[a + 0.62, 0.04], [b - 0.62, 0.04], [b, 0.5], [b - 0.2, h], [a + 0.2, h], [a, 0.5]], x - w / 2, x + w / 2, { paint: 'dark', ends: ['dark', 'dark'] });
-    const o = x + Math.sign(x) * (w / 2 + 0.02);
-    slab(k, [[a + 0.8, 0.18], [b - 0.8, 0.18], [b - 0.4, 0.5], [a + 0.4, 0.5]], o, o + Math.sign(x) * 0.06, { paint: 'metal', ends: ['metal', 'metal'] });
-    for (const [z, y] of [[a + 0.3, 0.24], [b - 0.3, 0.24]]) block(k, [w + 0.06, 0.12, 0.26], [x, y, z], { paint: 'metal' });
-  }
+  for (const [x, a, b] of TRACKS) trackPod(k, x, a, b);
   hood(k, -2.54, 1.66);
   hood(k, 2.54, 1.6);
   front(k, -4.2, -1.5, 2.05);

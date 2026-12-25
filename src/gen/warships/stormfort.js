@@ -3,6 +3,7 @@
 // that a ship can fly. `STORMFORT` is its design, as render/warship.js builds it and as the sim may read it: places and
 // sizes in the world's units in its own frame, forward -z, up +y. `draw(k, rig)` draws it, in the ship kit's units, a
 // section at a time. What the sim flies is planned from the same places (`stormfortPlan`).
+import { capacitorBank } from '../shipkit/shelf.js';
 import { Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { hash } from './fittings.js';
@@ -151,14 +152,10 @@ function bastion(k, rig, t) {
   }
 }
 
-/** Cans of a capacitor bank on the deck `x` up, in three rows, a bus bar over each, and the cables that go off to the coils. */
+/** A capacitor bank on the deck `x` up, on side `s`, and the cables that go off from it to the coils. */
 function bank(k, up_, s) {
-  const x = DECK + 0.05, d = 0.62, z0 = s > 0 ? 1.55 : -1.55 - 2 * d, at = (h, i, j) => [up_ * (x + h), -0.7 + i * d, z0 + j * d];
-  k.box([0.3, 3 * d + 0.1, 3 * d + 0.1], at(0, 1, 1), { paint: 'dark', both: false, cut: 0 });
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 3; j++) k.rod(at(0, i, j), at(0.82, i, j), 0.24, { seg: 7, paint: 'metal' });
-    k.rod(at(0.9, i, -0.3), at(0.9, i, 2.3), 0.08, { seg: 4, paint: 'accent' });
-  }
+  const x = DECK + 0.05, d = 0.62;
+  capacitorBank(k, { x, y: -0.7, z: s > 0 ? 1.55 : -1.55 - 2 * d, up: up_, d });
   for (const c of [0, 0.5]) { cable(k, [up_ * (x + 0.9), 0.2 - c, s * 2.2], [up_ * (x + 2.2), 2.7, s * (0.35 + c * 0.4)], 0.5, [-up_, 0, 0]); cable(k, [up_ * (x + 0.9), 0.1 - c, s * 2.9], [up_ * (x + 1.5), -0.3 + c * 0.4, s * 3.9], 0.3, [-up_, 0, 0], { r: 0.08 }); }
 }
 

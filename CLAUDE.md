@@ -116,6 +116,9 @@ when the way of working changes (edit it in a PR like any other file).
   each other, faces inside out, shapes with no area), and how light it reads, for every model in the game or a mockup's
   (`--from`: a module exporting `MODELS`, see `scripts/studio/check.js`). **Run it on any new or changed model.** A part
   meant to float or to pass into another is declared by name with why (`allow`).
+- `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
+  paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
+  `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
   new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
   poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,
