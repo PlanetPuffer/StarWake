@@ -12,7 +12,6 @@ import { BURST, sacOf } from '../src/sim/ovarch.js';
 import { createSim } from '../src/sim/world.js';
 import { ROCKETS } from '../src/sim/arsenalfight.js';
 import { frameOpen } from '../src/sim/launchdoors.js';
-import { BOLT } from '../src/sim/stormfortfight.js';
 import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -37,6 +36,7 @@ const DECK_NEAR = 200;          // …and off a dreadnought, whose hull is far l
 const FIRE_CONE = 0.998;        // …and fires with its nose this near its target (the cosine)
 const FLARE_NEAR = 160;         // it throws flares at a missile homing on it this close
 const ACE_LOADOUT = Object.freeze({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
+const STORM_ROOM = 450;         // the ace, this near a Storm Fort's middle, breaks away from its hull
 const JINK = 1.5;               // the ace, as a ringfort's shell leaves, turns off its line and boosts this long
 const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 const PREY = 350;               // the ace shoots an ovarch's running fins and eggs this close
@@ -288,11 +288,13 @@ function aceOnStorm(sim, boss, mind) {
     if (seen.has(what)) return;
     seen.add(what);
     const square = p.velocity.clone().cross(line).normalize();
-    mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square; // the same side as its last
+    const out = p.position.clone().sub(boss.flight.position);
+    const side = out.length() < STORM_ROOM ? out : mind.jink; // off its hull when near it, else the same side as its last
+    mind.jink = side?.dot(square) < 0 ? square.negate() : square;
     mind.until = sim.time + time;
   };
   for (const s of spears) if (s.who === sim.player && s.mode === 'fly') jink(s, s.vel, 1);
-  for (const b of bolts) if (b.who === sim.player && b.t >= -BOLT.hold && b.t < 0) jink(b, b.mark.clone().sub(b.from), BOLT.hold);
+  for (const b of bolts) if (b.who === sim.player && b.t >= -b.hold && b.t < 0) jink(b, b.mark.clone().sub(b.from), b.hold);
   if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
   const forward = forwardOf(p.quaternion, new Vector3());
   const shoot = (pos, vel) => {
