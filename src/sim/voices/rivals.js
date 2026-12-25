@@ -393,9 +393,6 @@ export const RANK_HAILS = 2;
 /** The words of every line that speaks of your rank, to know one as it is said. */
 export const RANK_LINES = new Set(Object.values(RIVAL_LINES.hail).filter(Array.isArray).flat().filter((l) => l.needs?.includes('ranked')).map((l) => l.text));
 
-/** Seconds a hail's card holds the centre (ui/messages.js); the first answer to it waits for it to leave (onair.js). */
-export const HAIL_TIME = 3.5;
-
 /** Every fact a rival's line may need (onair.js works them out). */
 export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',

@@ -211,12 +211,19 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .chip-pips { font-size: 0.8em; color: var(--hull); }
 .foes .roster-card { --word: var(--mark); border-left: 0; border-right: 3px solid var(--mark); }
 
-/* The log (see ui/messages.js): what happened, standing on the left column over the roster without widening it. News
-   (short capitals, a coloured edge) over the pilots' voices (a side's mark and callsign: a friend's with a solid azure
+/* The log (see ui/messages.js): what happened, standing on the left column over the roster without widening it. A turning
+   point of the fight (a larger line) over the news (short capitals, a coloured edge) over the pilots' voices (a side's mark and callsign: a friend's with a solid azure
    edge, a foe's with a dashed red one), each line on the plate. */
 .log { position: absolute; left: 0; bottom: calc(100% + 6px); display: grid; gap: 0.35em; justify-items: start; width: min(21em, 42vw); } /* ends left of the fullest deck */
-.log-news, .log-voices { display: grid; gap: 0.2em; justify-items: start; width: 100%; }
-.log-news:empty, .log-voices:empty { display: none; }
+.log-turns, .log-news, .log-voices { display: grid; gap: 0.2em; justify-items: start; width: 100%; }
+.log-turns:empty, .log-news:empty, .log-voices:empty { display: none; }
+/* A turning point of the fight: over the news, larger and brighter, so it is caught from the corner of the eye. */
+.turn { --edge: var(--ink); box-sizing: border-box; max-width: 100%; padding: 0.2em 0.7em 0.3em; border-left: 6px solid var(--edge); background: var(--plate); box-shadow: inset 0 0 0 1px var(--edge); color: #fff; overflow-wrap: anywhere; }
+.turn[data-tone="good"] { --edge: var(--strong); }
+.turn[data-tone="bad"] { --edge: var(--danger); }
+.turn-head { font: 700 max(15px, 1.2em)/1.25 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.turn[data-tone="bad"] .turn-head { color: var(--danger-word); }
+.turn-under { font: 500 max(12px, 0.9em)/1.35 var(--font-display); }
 .news { --edge: var(--hud); padding: 0.15em 0.6em; border-left: 3px solid var(--edge); background: var(--plate); font: 600 max(11px, 0.8em)/1.5 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
 .news[data-tone="good"] { --edge: var(--strong); }
 .news[data-tone="bad"] { --edge: var(--danger); }
@@ -483,29 +490,24 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .warn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em; }
 .warn { padding: 0.15em 0.6em; border-radius: 0.15em; background: var(--plate); box-shadow: inset 0 0 0 2px var(--danger); font: 700 1em/1.35 var(--font-mono); letter-spacing: 0.04em; color: var(--danger-word); white-space: nowrap; }
 .warn.flying { background: var(--danger); box-shadow: none; color: #12060a; }
-.warn.calm { box-shadow: none; color: var(--ink); }
 .warn.urgent { box-shadow: 0 0 0 2px var(--ink); animation: lock-blink 0.36s steps(2, jump-none) infinite; }
-.warn:empty, .reticle-notes:empty { display: none; }
+.warn:empty { display: none; }
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
-/* The centre's card (see ui/messages.js): a chapter in white, a danger in red between two arrowheads, a rival's hail in
-   their mark, on the plate 15% down, under the bars and the goal (see .top), clear of your aim and between the enemy's cards and their like on the left. Where the window is too narrow for the log to
-   stand beside it, the log stands under it (hud.js measures). */
-.flight-card { --mark: var(--ink); grid-area: 3 / 1 / 4 / 4; justify-self: center; z-index: 1; box-sizing: border-box; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: min(40em, 100vw - 32em); padding: 0.4em 1.4em; text-align: center; background: var(--plate); border-radius: 0.25em; pointer-events: none; }
+/* The centre's card (see ui/messages.js): your death, or a great shot winding up, in red between two arrowheads, on the
+   plate 15% down, under the bars and the goal (see .top), clear of your aim and between the enemy's cards and their like
+   on the left. Where the window is too narrow for the log to stand beside it, the log stands under it (hud.js measures). */
+.flight-card { grid-area: 3 / 1 / 4 / 4; justify-self: center; z-index: 1; box-sizing: border-box; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: min(40em, 100vw - 32em); padding: 0.4em 1.4em; text-align: center; background: var(--plate); border-radius: 0.25em; pointer-events: none; }
 .flight-card-over { font: 600 0.78em var(--font-mono); letter-spacing: 0.08em; color: var(--mute); }
 .flight-card-over:empty, .flight-card-under:empty { display: none; }
-.flight-card-head { font-size: 1.5em; font-weight: 700; line-height: 1.25; letter-spacing: 0.1em; color: var(--ink); }
+.flight-card-head { font-size: 1.5em; font-weight: 700; line-height: 1.25; letter-spacing: 0.1em; color: var(--danger-word); }
 .flight-card-under { font-size: 1em; font-weight: 500; letter-spacing: 0.02em; color: var(--ink); }
-.flight-card[data-style="danger"] .flight-card-head { color: var(--danger-word); }
-.flight-card[data-style="danger"] .flight-card-head::before { content: "▸ "; }
-.flight-card[data-style="danger"] .flight-card-head::after { content: " ◂"; }
-.flight-card[data-style="hail"] .flight-card-head { color: var(--mark); }
+.flight-card-head::before { content: "▸ "; }
+.flight-card-head::after { content: " ◂"; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Your own gear and what you picked up: notes on the line over the deck, the newest lowest. */
 .kit-notes { justify-self: start; display: grid; gap: 3px; justify-items: start; max-width: 100%; }
 .kit-note { padding: 3px 8px; border-left: 3px solid var(--hud); background: var(--plate); font: 600 12px/1.4 var(--font-mono); letter-spacing: 0.06em; color: var(--ink); }
-/* The timed warnings and what was refused (calm), under the row. */
-.reticle-notes { display: grid; justify-items: center; gap: 0.4em; }
 
 /* Launch / pause screen */
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.85)); cursor: pointer; user-select: none; }

@@ -23,7 +23,7 @@ import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
 import { bossBar, phaseLabel } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
-import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
+import { arrivalSaid, turnSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const WING = OBJECTIVES.intercept.wing;
@@ -444,12 +444,12 @@ test('the HUD line: the clock and the courier\'s health, charging once it is at 
 test('the messages: an intercept arrives saying so (and its wing), its attacks say whose they are, the courier charging, down or away', () => {
   for (const sim of [interceptSim(), interceptSim({ wing: WING })]) { // who flies with you is the roster's
     const said = arrivalSaid(sim);
-    assert.match(said.card, /^SECTOR \d+ · .+ \/ INTERCEPT$/);
+    assert.match(said.turn, /^INTERCEPT \/ SECTOR \d+ · /);
     assert.deepEqual([said.goal, said.news], ['STOP THE COURIER · 1:15', []]);
   }
   assert.equal(newsSaid({ type: 'waveStart', index: 0, total: 4, from: 'escort' }), 'ATTACK 1/4 · ITS ESCORT');
   assert.equal(newsSaid({ type: 'waveStart', index: 2, total: 4, from: 'rearguard' }), 'ATTACK 3/4 · ITS REARGUARD');
-  assert.equal(cardSaid({ type: 'courierCharge' }), 'COURIER CHARGING / Its jump');
+  assert.equal(turnSaid({ type: 'courierCharge' }), 'COURIER CHARGING / Its jump');
   assert.equal(newsSaid({ type: 'courierDown' }), 'COURIER DOWN');
   assert.equal(newsSaid({ type: 'courierJump' }), 'COURIER ESCAPED · NO BONUS · KILL PAY HALVED');
 });
@@ -458,7 +458,7 @@ test('the clear says how the intercept went: won, with what it paid; lost, with 
   const objective = (won, deduction) => ({ kind: 'intercept', saved: won ? 1 : 0, total: 1, won, deduction });
   const clear = (boss, flawless, o) => {
     const ev = { type: 'sectorClear', role: 'intercept', bonus: 100, boss, flawless, objective: o };
-    return [cardSaid(ev), newsSaid(ev)];
+    return [turnSaid(ev), newsSaid(ev)];
   };
   assert.deepEqual(clear(400, false, objective(true, 0)), ['SECTOR CLEAR / +500', 'COURIER DOWN']);
   assert.deepEqual(clear(400, true, objective(true, 0)), ['SECTOR CLEAR / +500 · FLAWLESS', 'COURIER DOWN']);
