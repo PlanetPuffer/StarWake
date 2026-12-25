@@ -123,6 +123,7 @@ import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
+import { GHOST_TEARS, fireGhost, noteGhostHit } from './ghostfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
@@ -4750,6 +4751,7 @@ export function createSim({
     if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
     // A guard blew: its share of GUARD_TEARS (its part of those that guard with it, see stages.js), or a frame of launch doors its own.
     if (host?.alive && guarding(host, ship)) tearHull(host, by, ship.flight.position, ship.mount.door !== null ? blowFrame(host, ship, emit) : GUARD_TEARS / host.parts.filter((p) => guarding(host, p)).length); // the fallen among them
+    if (host?.alive && host.role === 'ghost') tearHull(host, by, ship.flight.position, GHOST_TEARS);
     if (host?.split?.shards.includes(ship) && host.alive) shardDown(host, ship, by);
     for (const part of ship.parts ?? []) destroy(part, null); // a host's parts go down with it, unscored
     if (ship === sim.boss) bossDown(ship);
@@ -5204,6 +5206,8 @@ export function createSim({
     const sealed = ship.dmg.shield <= 0 && ship.dmg.staying?.seal > 0; // a boss's hull that nothing gets through
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
+    const ghost = ship.role === 'ghost' ? ship : ship.mount?.host.role === 'ghost' ? ship.mount.host : null;
+    if (ghost && (by !== null || source >= 0)) noteGhostHit(ghost, amount, source, sim.time);
     const armour = ship !== sim.boss || !isGuarded(ship) ? 1 : ship.role === 'stormfort' ? bubbleTakes(ship, shooterPos(by, source)) : BOSS_ARMOR; // on its hull alone in a fight in stages, on the whole hit in any other
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
@@ -8126,6 +8130,7 @@ export function createSim({
       const prey = sideQuarry(ship, sim) ?? player;
       if (player.alive) fireArsenal(ship, sim, { emit, forMate: (attack) => forMate(ship, attack), prey: prey === player && player.unseen ? null : prey, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship) });
     },
+    ghost: (ship) => fireGhost(ship, { sim, emit, scale: damageScale(ship), kind: fireOf(ship), side: firesFor(ship), voice: voiceOf(ship) }),
     lob: lobMine,
     popShot: firePopup,
     wallWarn: (ship) => emit({ type: 'flakWall', id: ship.id, pos: ship.flight.position.clone(), radius: FLAK_WALL.blast, life: FLAK_WALL.light + FLAK_WALL.fly, ...forMate(ship, 'wall') }),

@@ -28,10 +28,10 @@ function met({ off = 200, seed = 3 } = {}) {
 }
 const still = (sim) => () => controls(sim, { throttle: -1 });
 
-test('no run draws it yet, and the guide does not list it', () => {
+test('no run draws it yet, though the Encounters page has it', () => {
   assert.equal(BOSS_DRAW.ghost, 0);
   assert.ok(!bossPool(4).includes('ghost') && bossPool(5).includes('ghost'), 'known from the sector it will join from');
-  assert.ok(!ENCOUNTER_IDS.includes('ghost'));
+  assert.ok(ENCOUNTER_IDS.includes('ghost'));
 });
 
 test('the debug key brings it in, with its name and its parts, which guard nothing', () => {
@@ -43,20 +43,17 @@ test('the debug key brings it in, with its name and its parts, which guard nothi
   assert.equal(isGuarded(boss), false, 'its hull can be hurt from the first shot');
 });
 
-test('it wheels round you and comes to its circle, fades, is out of sight, and comes back', () => {
-  const { sim, boss } = met({ off: 400 }), modes = new Set();
-  let least = Infinity, most = 0;
+test('while it is dark it and its parts are out of sight, and only then', () => {
+  const { sim, boss } = met({ off: 400 });
+  let dark = 0;
   for (let t = 0; t < 45; t += DT) {
     sim.step(DT, still(sim)());
     sim.drainEvents();
-    modes.add(boss.ai.mode);
-    const far = boss.flight.position.distanceTo(sim.player.flight.position);
-    if (t > 15) { least = Math.min(least, far); most = Math.max(most, far); }
+    dark += boss.ai.mode === 'dark';
     assert.equal(Boolean(boss.hidden), boss.ai.mode === 'dark');
     for (const p of boss.parts) if (p.alive) assert.equal(Boolean(p.hidden), Boolean(boss.hidden));
   }
-  assert.deepEqual([...modes], ['hunt', 'fade', 'dark', 'strike']);
-  assert.ok(least > 60 && most < 330, `${least.toFixed(0)} to ${most.toFixed(0)} off you`);
+  assert.ok(dark > 0);
 });
 
 /** A Ghost in open space drawn as the game draws it, held `at` off you if given: `draw(seconds)`; `to(mode)`: on until it is in that mode; its meshes by name. */

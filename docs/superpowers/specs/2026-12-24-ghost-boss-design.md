@@ -161,14 +161,14 @@ for about 6 s, or a little less if the phase ended in the middle of a chase (mea
 
 | You | The chase lasts | You lose | Then it is in your sights, soft, for |
 |---|---|---|---|
-| **Do nothing** | 4.0 s | 132 | 2.7 s |
-| Weave gently | 2.1 s | 46 | 2.1 s |
+| **Do nothing** | 4.0 s | 100 | 2.6 s |
+| Weave gently | 2.6 s | 19 | 1.7 s |
 | **Turn hard, to face it** | 1.2 s | 0 | 1.3 s |
-| Turn hard, round and round | 2.1 s | 62 | 1.8 s |
+| Turn hard, round and round | 2.6 s | 61 | 1.5 s |
 | **Cut the throttle** | 1.1 s | 0 | 2.6 s |
 | Brake | 0.9 s | 0 | 2.6 s |
-| **Boost, straight** | 1.9 s | 29 | 1.3 s |
-| Boost and turn | 1.6 s | 0 | 1.1 s |
+| **Boost, straight** | 2.2 s | 53 | 1.3 s |
+| Boost and turn | 1.9 s | 0 | 1.7 s |
 | Cut the throttle and turn | 1.0 s | 0 | 1.4 s |
 
 All three answers work, none is the only one, and even doing nothing is survived and pays with a shot. Slowing is the quickest and opens the
@@ -178,13 +178,12 @@ best shot, but leaves you slow for whatever comes next; boosting keeps you movin
 
 | | Before the owner's answer | Now |
 |---|---|---|
-| Average hands, over five weapons | 1 to 7% | **10%** (8 to 15% by weapon) |
-| Good hands, over five weapons | 1 to 7% | **12%** (8 to 23%) |
+| Average hands, over five weapons | 1 to 7% | **12%** (11 to 13% by weapon) |
+| Good hands, over five weapons | 1 to 7% | **12%** (10 to 14%) |
 | A pilot who never turns to fight | 23% | 30% |
 | Chases a minute | not kept | 3 to 5 |
 
-A pilot with nothing but missiles is chased most (15 and 23%), having no reason to point at it; with a gun it is 8 to 10%.
-**Average hands sit at the low edge of the 10 to 15%** (10% over sixteen flights a weapon too), so a change that makes it chase less takes it out: watch it in PR 2.
+(As built in PR 2, twenty-four flights of 90 s a weapon. In the prototype average hands sat at the low edge, 10%: it now turns faster while it chases, so its nose stays on you.)
 
 **How you know**, without a word in the middle of the screen: the arrow at the screen's edge that every enemy has, which for the Ghost **blinks** while it is on your tail, as
 a missile's does (new: today a boss's arrow is red and still); its engine note behind you, and a rising tone as the guns warm; the light of its nose guns on your own hull; and the comms, "On your six!",
@@ -194,7 +193,7 @@ the first time and then no oftener than every 20 s.
 
 | Attack | How often | Damage | You see it coming by | The answer, with any ship |
 |---|---|---|---|---|
-| **Nose guns**, 12 shots (14 from phase 2) in 1.1 s | every 3 s (then 2) when it points at you within 420 | 8 a shot | the three mouths glow for 0.8 s | change direction: they swing after you slowly |
+| **Nose guns**, 12 shots (14 from phase 2) in 1.1 s | every 3 s (then 2) when it points at you within 420 | 6 a shot | the three mouths glow for 0.8 s | change direction: they swing after you slowly |
 | **Twelve shells** at a strike, a round wall 52 across with thirteen places and one empty | each time it comes out of the dark; twice in phase 3 | 15 a shell | 1.2 s of glow and hum, the comms call the side | the gap, or off its nose. A different place is empty each time |
 | **Four torpedoes** | at every fade | 24 | they drop from its belly; the game's own `MISSILE` warning | shoot them, a flare, or turn across them |
 | **Tail gun**, 5 small shots | every 2.6 s (2.2, 1.8) | 5 a shot | a panel slides back and glows for 0.7 s | sit off to a side: it covers 35° round dead astern, to 330 |
@@ -476,3 +475,12 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 - What burns on it is already put out in the dark, which §6 asks of PR 3.
 - Its masts are the role `veilmast`: `mast` is a ground target's.
 - `src/sim/ghostfight.js` only shows it for now: it wheels round you, fades, goes dark and comes back, and fires nothing. PR 2 replaces that. The view already reads its nose guns, its tail gun and the last shot that landed on it; nothing sets those before PRs 2 to 4.
+
+**PR 2, the dogfight** (25 December). On Tab+S, and on the Encounters page; no run draws it.
+
+- `src/sim/ghostfight.js` is the fight: hunt, pass, chase, overshoot, run, hard turns, slips, and its nose guns from the three mouths that are drawn. Its engines and its nose count as parts. Going dark still only shows the veil.
+- Being chased is 12% of a fight, in average hands and in good, and every answer in §4's table works as it says.
+- **Why it cost a circling pilot more at 54 long: its guns' place, and nothing else.** With the muzzles put where the 62 long ship had them, it costs exactly what that one did. Its nose shots do 6 instead of 8 for that, so the bursts
+  of a circling pilot's fight cost what they cost at 62 long. The whole fight is measured again once all its weapons are in (PR 4).
+- You are told by the edge arrow, which blinks while it is on your tail, and by the comms: "ON YOUR SIX", with what to do the first time, and no oftener than every 20 s. On a wingman's tail the comms name them, and your arrow is still.
+  The sounds come with PR 5. Its nose guns lighting your own hull is left out: their shots light the view already.
