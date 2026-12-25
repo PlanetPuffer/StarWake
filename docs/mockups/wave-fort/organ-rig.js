@@ -172,7 +172,7 @@ export function organFort({ yaw = 0 } = {}) {
   const racked = [];
   for (let c = 0; c < 5; c++) for (let r = 0; r < 5; r++) {
     const g = guard(kindAt(c), root);
-    g.body.scale.setScalar(GUARD / UNIT);
+    g.body.scale.setScalar(GUARD[g.kind] / UNIT);
     g.body.position.set(...rack(c, r));
     racked.push({ g, c, r });
   }
@@ -209,7 +209,7 @@ export function organFort({ yaw = 0 } = {}) {
       thrusters.begin();
       BANK_JETS.forEach((list, i) => thrusters.add(STILL, list, levels(list, jets[i] ?? 0), i, t));
       berths.forEach((b, i) => { if (satJets[i]) thrusters.add(b.sat, SAT_STREAMS, levels(SAT_STREAMS, satJets[i]), 20 + i, t); });
-      for (const { g } of leaving) if (g.jets) thrusters.add(g.body, scaled(ANVIL_STREAMS, GUARD / UNIT), levels(ANVIL_STREAMS, g.jets), 30, t);
+      for (const { g } of leaving) if (g.jets) thrusters.add(g.body, scaled(ANVIL_STREAMS, GUARD.anvil / UNIT), levels(ANVIL_STREAMS, g.jets), 30, t);
       thrusters.end();
       drives.begin();
       drives.add(STILL, DRIVE, levels(DRIVE, drive), 3, t);

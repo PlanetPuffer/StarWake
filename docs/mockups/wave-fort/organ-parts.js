@@ -50,6 +50,6 @@ export const ORGAN = [
   model('sat docked', sat(false)), model('sat flying', sat(true)),
   model('turret ring', turretRing), model('turret yoke', turretYoke), model('turret head', turretHead),
   model('bay door left', (k) => bayDoor(k, -1)), model('bay door right', (k) => bayDoor(k, 1)), model('launch rail', rail),
-  model('fork', fork, GUARD), model('anvil', anvil, GUARD), model('anvil gun', anvilGun, GUARD), model('anvil whole', anvilWhole, GUARD),
-  ...Object.entries(SIDES).flatMap(([side, paints]) => [['fork', fork], ['anvil', anvil], ['anvil gun', anvilGun]].map(([name, draw]) => model(`${name} ${side}`, draw, GUARD, paints))),
+  model('fork', fork, GUARD.fork), model('anvil', anvil, GUARD.anvil), model('anvil gun', anvilGun, GUARD.anvil), model('anvil whole', anvilWhole, GUARD.anvil),
+  ...Object.entries(SIDES).flatMap(([side, paints]) => [['fork', fork], ['anvil', anvil], ['anvil gun', anvilGun]].map(([name, draw]) => model(`${name} ${side}`, draw, GUARD[name.split(' ')[0]], paints))),
 ];

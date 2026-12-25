@@ -6,7 +6,7 @@ import { PIVOT } from './parts.js';
 export const UNIT = 5.6;
 /** A satellite is drawn so much bigger here than it is drawn. */
 export const SAT = 1.45;
-export const GUARD = 0.65; // a guard unit, in the game's: the taller is about twice your ship
+export const GUARD = { fork: 0.64, anvil: 0.575 }; // a unit of each guard, in the game's: neither is past twice your ship
 
 const M = (at, q = new THREE.Quaternion(), s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(...at), q, new THREE.Vector3(s, s, s));
 const turned = (yaw = 0, roll = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, roll, 'YXZ'));
