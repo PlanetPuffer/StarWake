@@ -50,7 +50,7 @@ function watched(o) {
 }
 
 /** The dials of a kit ship (motion.js): sticks both ways, the rest from rest to full. */
-const KIT_DIALS = {
+export const KIT_DIALS = {
   pitch: [-1, 1], yaw: [-1, 1], roll: [-1, 1], speed: [0, 1], boost: [0, 1], brake: [0, 1], act: [0, 1], hurt: [0, 1], kick: [0, 1],
   spin: [0, 2 * Math.PI], time: [0, 6], charge: [0, 1], recoil: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], turretKick: [0, 1],
 };

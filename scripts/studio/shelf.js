@@ -28,15 +28,15 @@ function crane(k) {
   k.rod([0, -0.1, 0], [0, 0.05, 0], 0.14, { paint: 'metal' });
   const joint = (at, turn, size, mid, long) => ({ at, pose: (s) => ({ turn: [turn * s.act, 0, 0] }), knuckle: [size, at], draw: () => block(k, long, mid) });
   foldingArm(k, [
-    joint([0, 0.18, 0], -0.45, [0.24, 0.26, 0.3], [0, 0.2, 0.8], [0.15, 0.17, 1.6]),
-    joint([0, 0.22, 1.55], 1.2, [0.24, 0.16, 0.2], [0, 0.3, 0.95], [0.11, 0.12, 1.3]),
+    joint([0, 0.18, 0], -0.28, [0.24, 0.26, 0.3], [0, 0.2, 0.8], [0.15, 0.17, 1.6]),
+    joint([0, 0.22, 1.55], 0.7, [0.24, 0.16, 0.2], [0, 0.3, 0.95], [0.11, 0.12, 1.3]),
     joint([0, 0.32, 0.35], 0.8, [0.17, 0.14, 0.14], [0, 0.32, 0.12], [0.07, 0.08, 0.5]),
   ]);
 }
 
 /** A hull slab on four telescoping legs. */
 function legs(k) {
-  block(k, [8, 1.6, 14], [0, -1.2, 0]);
+  block(k, [8, 2.4, 14], [0, -0.8, 0]);
   for (const z of [-5, 5]) landingLeg(k, 3.4, z, { top: -1.6, foot: -4.95 });
 }
 
@@ -103,7 +103,7 @@ export const MODELS = [
     ...act, base: { act: 1 }, poses: { 'Drawn up': { act: 0 } },
     allow: [-5, 5].flatMap((z) => [3.4, -3.4].map((x, i) => ({ kind: 'cuts', part: `moving part ${(z > 0 ? 2 : 0) + i} (hinge ${x}, -2.6, ${z})`, into: 'the hull', why: 'its strut draws up into the hull' }))),
   }),
-  part('track pods', tracks, { ground: 0, allow: [{ kind: 'loose', part: 'the hull', why: 'the plate down a pod stands 0.02 proud of its belt, as on the trucks' }] }),
+  part('track pods', tracks, { ground: 0, allow: [1.8, -1.8].map((x) => ({ kind: 'loose', part: 'the hull', at: [x, 0.3, 0], why: 'the plate down a pod stands 0.02 proud of its belt, as on the trucks' })) }),
   part('lift engines', lifts, { ...act, poses: { Tilted: { act: 1 } } }),
   part('capacitor bank', capacitors),
   part('engine nozzles', nozzles, { view: 'From behind' }),
