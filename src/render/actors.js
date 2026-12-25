@@ -65,6 +65,8 @@ const MAW_GAPE = 0.6; // an ovarch's lower jaw drops this far (radians) as it ga
 const HUSK_FROM = 0.35; // the Bloom's growth where a small ship died starts this share of its size, and swells to whole as it creeps
 const HUSK_ON_HULK = 1 / (HULK_FILL * HUSK_OVER); // on a hulk it starts as big as the hulk's chunk, so it shows over it from the first
 
+const SPIT_FILLS = 0.5, SPIT_WINDS = 0.6; // a spitter's sac fills over this after it spits, and slackens past this with no more
+const walks = new WeakMap(); // by crawler's mesh, where it last stood and how far it has gone
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
@@ -261,16 +263,24 @@ const LOOKS = {
     mesh.userData.setGlow(0.15 + 0.15 * Math.sin(t * 2.2)); // the core's slow pulse
   },
   hive(ship, mesh, t) {
-    mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 1.4) + 0.5 * Math.max(0, 1 - ship.ai.timer / HIVE_TELL)); // breathing, swelling before a spore
+    mesh.userData.setGlow(Math.max(0, 1 - ship.ai.timer / HIVE_TELL)); // it swells and lights before a spore (its breathing is its model's own)
   },
   eggsac(ship, mesh, t) { LOOKS.hive(ship, mesh, t); }, // a hatching sac breathes and swells as a hive does
+  crawler(ship, mesh) { // its legs step it over the ground it covers
+    const at = mesh.position, gone = walks.get(mesh) ?? { last: at.clone(), far: 0 };
+    gone.far += gone.last.distanceTo(at);
+    gone.last.copy(at);
+    walks.set(mesh, gone);
+    mesh.userData.setWalk(gone.far);
+  },
   bay: heave, // a Hive-ark's sacs and bladders (a navy's bays and engines are still)
   engine: heave,
   burner(ship, mesh, t) {
     mesh.userData.setGlow(0.7 + 0.3 * Math.sin(t * 17 + ship.id)); // its pilot lights gutter
   },
-  spitter(ship, mesh, t) {
-    mesh.userData.setGlow(0.25 + 0.15 * Math.sin(t * 1.9)); // its gullet and eyes throb (its mount's kick jerks the gullet as it spits)
+  spitter(ship, mesh, t, now) {
+    const since = now - ship.pivots[0].fired; // its jaws gape and its sac fills after each gob, for the next
+    mesh.userData.setGlow(since < SPIT_WINDS ? Math.min(1, since / SPIT_FILLS) : 0);
   },
   battery(ship, mesh) {
     mesh.userData.setGlow(0.08 + 0.92 * Math.max(0, 1 - ship.ai.timer / SALVO_TELL)); // its lids open and light before a salvo
@@ -863,7 +873,7 @@ export function createActors(sim, root) {
       const events = sim.drainEvents();
       for (const ev of events) handle(ev, quality);
       events.unshift(...read.splice(0));
-      sites?.sync();
+      sites?.sync(time);
 
       const stepDt = sim.time - stepFrom;
       thrusters.begin(); // the player's ship is the first: its jets always find room
@@ -876,7 +886,7 @@ export function createActors(sim, root) {
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
-        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
+        if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);

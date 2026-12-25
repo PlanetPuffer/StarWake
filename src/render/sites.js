@@ -8,10 +8,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
 import { radialFog } from './fog.js';
-import { DEFENCE_PAINTS } from '../gen/palettes.js';
+import { BLOOM_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
 import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { FIT, WORKS } from '../gen/shipkit/works.js';
-import { groundPaints, shares } from './groundlook.js';
+import { NESTLINGS } from '../gen/shipkit/bloomground.js';
+import { LAMP_UNIT, VEIN_UNIT, bloomPaints, groundPaints, shares } from './groundlook.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { shipMaterial } from './kitship.js';
 
@@ -19,9 +20,9 @@ const SHADE = 0.05;      // each corner's colour is up to this share lighter or 
 const PAD_LIFT = 0.3;    // the paving lies this far over the levelled ground (and is drawn in front of it)…
 const PAD_SIDES = 24;    // …as a disc of this many sides
 const PAD_BLEND = 0.35;  // …in its kind's colour, this share of the way to the ground's
-/** A grown kind's colours: its body and its trim (a band, a cap). */
-const PAINT = { pod: [0x7a4a8c, 0xb8d45a], spire: [0xd6ccb0, 0xa89c80] };
-const GRAIN = 0.2;  // the kit's plates are drawn for a gun's size: a structure's are this many times as broad
+const GRAIN = 0.2;  // the kit's plates are drawn for a gun's size: a structure's are this many times as broad…
+const GROWN_GRAIN = 0.1; // …and a grown one's, broader still
+const NEST_VEIN = 0.6, NEST_LAMP = 0.62, NEST_BREATH = 0.14; // a nest's brood light, and its acid, which breathes (bloomground.js's units)
 const FUEL = { mark: 0xa8482a, bar: 0xc9bfa6 }; // a fuel drum is rust red and cream, whoever holds it…
 const FUEL_AS = { accent: 'mark', patch: 'bar' }; // …in these slots, in place of its holder's
 /** A site's paving by its layout (a nest's whatever its shape). */
@@ -34,18 +35,6 @@ const LINKS = {
   alien: { color: 0x7be0c8, half: 1.4, lift: 0.4, glow: true },                                     // root-veins
 };
 const LINK_STEP = 4; // a link follows the ground in samples this far apart
-
-const cylinder = (top, bottom, height, sides) => new THREE.CylinderGeometry(top, bottom, height, sides).translate(0, height / 2, 0);
-
-/** A grown kind's parts in its own frame (y up from its foot): [geometry, 0 for the body or 1 for trim]. */
-const PARTS = {
-  pod: () => [[new THREE.IcosahedronGeometry(1, 1).scale(4, 3.5, 4).translate(0, 3.5, 0), 0], [new THREE.IcosahedronGeometry(0.9, 0).translate(0, 7, 0), 1]],
-  spire: () => {
-    const shaft = new THREE.CylinderGeometry(1.2, 4, 40, 7, 4).translate(0, 20, 0), pos = shaft.attributes.position;
-    for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + 1.5 * (pos.getY(i) / 40) ** 2); // a bone's curve
-    return [[shaft, 0], [cylinder(3.6, 3.6, 1.2, 7).translate(0, 8, 0), 1], [cylinder(2.9, 2.9, 1, 7).translate(0.4, 20, 0), 1]];
-  },
-};
 
 /** `geo` flat-shaded (non-indexed, no uv) and coloured `color`, each corner shaded a little by where it is. */
 export function paint(geo, color) {
@@ -73,27 +62,23 @@ function work(kind) {
   k.place([0, 0, 0], FIT[kind], () => WORKS[kind](k));
   g = k.finish();
   const { uv, slot } = g.attributes;
-  for (let i = 0; i < uv.array.length; i++) uv.array[i] *= GRAIN;
+  for (let i = 0; i < uv.array.length; i++) uv.array[i] *= Object.hasOwn(NESTLINGS, kind) ? GROWN_GRAIN : GRAIN;
   if (kind === 'tank') for (const [from, to] of Object.entries(FUEL_AS)) for (let v = 0; v < slot.count; v++) if (slot.getX(v) === SLOTS.indexOf(from)) slot.setX(v, SLOTS.indexOf(to));
   drawn.set(kind, g);
   return g;
 }
 
+/** The paints a structure of `kind` wears where none are said: a grown one the Bloom's, a built one the Hegemony's. */
+const paintsFor = (kind) => (Object.hasOwn(NESTLINGS, kind) ? bloomPaints() : worksPaints('hegemony'));
+
 /**
- * A structure (`{ kind, x, y, z, yaw }`) as one geometry with position, normal and colour, in the world. What the kit
- * draws is painted by its slots (the site's material, createSites), its colour what `paints` puts in each.
+ * A structure (`{ kind, x, y, z, yaw }`) as one geometry with position, normal and colour, in the world. It is painted
+ * by its slots (the site's material, createSites), its colour what `paints` puts in each.
  */
-export function sitesGeometry({ kind, x, y, z, yaw }, paints = worksPaints('hegemony')) {
-  if (Object.hasOwn(WORKS, kind)) {
-    const g = work(kind).clone().rotateY(-yaw).translate(x, y, z), { slot } = g.attributes, colour = new Float32Array(slot.count * 3);
-    for (let v = 0; v < slot.count; v++) paints[SLOTS[slot.getX(v)]].toArray(colour, v * 3);
-    return g.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-  }
-  const colors = PAINT[kind].map((hex) => new THREE.Color(hex));
-  const parts = PARTS[kind]().map(([geo, trim]) => paint(geo.rotateY(-yaw).translate(x, y, z), colors[trim]));
-  const merged = mergeGeometries(parts);
-  for (const g of parts) g.dispose();
-  return merged;
+export function sitesGeometry({ kind, x, y, z, yaw }, paints = paintsFor(kind)) {
+  const g = work(kind).clone().rotateY(-yaw).translate(x, y, z), { slot } = g.attributes, colour = new Float32Array(slot.count * 3);
+  for (let v = 0; v < slot.count; v++) paints[SLOTS[slot.getX(v)]].toArray(colour, v * 3);
+  return g.setAttribute('color', new THREE.BufferAttribute(colour, 3));
 }
 
 /** Every one of `sites`' paving as one geometry, a disc on each pad; `ground` is the ground's low colour. */
@@ -179,10 +164,13 @@ export function createSites(sim, root) {
   const pavingMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   // A site is built or a nest, so one material draws its structures.
   const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
-  const grown = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const flesh = bloomPaints(), grown = worksMaterial(flesh, BLOOM_PAINT.rim), lights = grown.userData.u;
+  lights.uMottle.value = 1;
+  lights.uVein.value = NEST_VEIN / VEIN_UNIT;
+  const paintsAt = (i) => (sim.sites[i].nest ? flesh : paints);
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
   const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial) : null;
-  const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paints), site.nest ? grown : built));
+  const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paintsAt(i)), site.nest ? grown : built));
   if (paving) paving.name = 'sitePaving';
   for (const m of meshes) m.name = 'siteStructures';
   if (paving) root.add(paving, ...meshes);
@@ -200,11 +188,12 @@ export function createSites(sim, root) {
     remove(id) {
       stale.add(sim.structures[id].site);
     },
-    sync() {
+    sync(time = 0) {
+      lights.uLamp.value = (NEST_LAMP + NEST_BREATH * Math.sin(time * 2)) / LAMP_UNIT;
       for (const i of stale) {
         const mesh = meshes[i];
         mesh.geometry.dispose();
-        mesh.geometry = standingGeometry(standing(i), paints);
+        mesh.geometry = standingGeometry(standing(i), paintsAt(i));
       }
       stale.clear();
     },

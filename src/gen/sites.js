@@ -813,10 +813,22 @@ function standWalls(site, court, corners) {
 /** `count` values from `from` to `to`, evenly spaced (just `from` for one). */
 const spaced = (from, to, count) => Array.from({ length: count }, (_, i) => (count === 1 ? from : from + ((to - from) * i) / (count - 1)));
 
+/** A bone spire's: up its spine, down the spurs that hang on its outer side, round its claws and out to its ribs. */
+function spireSpheres(at) {
+  const lean = (h) => 1.5 * (h / 40) ** 2, wide = (h) => 4 - (2.8 * h) / 40;
+  return [
+    ...spaced(2, 38.5, 17).map((h) => at(lean(h) + 0.12, h, 0, wide(h) * 0.86 + 0.4)),
+    at(-4.2, 1.2, 0.4, 2), // the lowest spur
+    ...spaced(0.5, 30, 9).slice(1).map((h) => at(lean(h) - wide(h) * 0.9 - 0.39, h, 0, wide(h) * 0.55 - 0.1)),
+    ...[0, 1, 2, 3, 4].map((i) => { const a = ((i + 0.5) / 5) * Math.PI * 2; return at(Math.sin(a) * 3.66, 1.2, -Math.cos(a) * 3.66, 1.5); }),
+    ...[6, 15, 24].flatMap((h) => [1, -1].map((side) => at(lean(h) + 0.3, h, side * wide(h) * 0.92, 1.55))),
+  ];
+}
+
 /**
  * The spheres a structure (`{ kind, x, z, yaw }`, standing at height `y`) is solid with, as [{ pos: [x, y, z],
  * radius }], fitted to the shape render/sites.js draws for it (its length along its yaw): a column of them up a
- * tank, silo, mast or spire, two rows along a wall or a bunker, one for a pod.
+ * tank, silo or mast, two rows along a wall or a bunker, two for a pod, and a spire's by its parts (spireSpheres).
  */
 export function structureSpheres({ kind, x, z, yaw }, y) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -827,10 +839,10 @@ export function structureSpheres({ kind, x, z, yaw }, y) {
   const rows = (layers) => layers.flatMap(([up, side, radius, count, half]) => spaced(-half, half, count).map((along) => at(along, up, side, radius)));
   switch (kind) {
     case 'tank': return column(() => 4.8, 6);
-    case 'pod': return [at(0, 3.5, 0, 4)];
+    case 'pod': return [at(0.25, 3.3, 0, 4), at(0, 5.5, 0, 1.75)]; // its split shell, and the sac standing out of it
     case 'mast': return spaced(1.2, 44.8, 20).map((h) => at(0, h, 0, 1.6)); // round a pole under 1 thick, its arms and beacon
     case 'silo': return column(() => 10, 24);
-    case 'spire': return column((h) => 4 - (2.8 * h) / 40, 40, (h) => 1.5 * (h / 40) ** 2);
+    case 'spire': return spireSpheres(at);
     case 'wall': return rows([[2.5, 0, 3.5, 10, 13], [7, 0, 3, 11, 13]]);
     case 'bunker': return rows([[1.5, -1.8, 3.4, 4, 6], [1.5, 1.8, 3.4, 4, 6], [4, 0, 2.4, 4, 5]]);
     default: throw new Error(`unknown structure '${kind}'`);

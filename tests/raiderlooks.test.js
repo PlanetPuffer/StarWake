@@ -353,7 +353,7 @@ test('a fusion’s part is its host’s builder’s, not the Bloom’s', () => {
 
 test('only what draws it is new: every raider’s plan is a kit ship’s, and a creature, a carrier or a ground target is not', () => {
   for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) assert.ok(isKitPlan(planOf(role, side)), role);
-  for (const role of ['leech', 'jelly', 'carrier', 'relay', 'hive', 'turret', 'vent']) assert.equal(isKitPlan(planShip(createRng(1), role)), false, role);
+  for (const role of ['leech', 'jelly', 'carrier', 'relay', 'turret', 'vent']) assert.equal(isKitPlan(planShip(createRng(1), role)), false, role);
   const plan = planOf('gunboat', 'compact', 2);
   assert.equal(specOf(overgrow(plan, createRng(1))).growth, true);
   const ally = shipOf(planOf('dart', 'compact'), wornPalette(createRng(1), 'compact', true));

@@ -15,7 +15,7 @@ const { buildShipMesh } = await import('../src/render/ships.js');
 /** A plan of each defence's and each convoy vehicle's model, by its id. */
 const PLANS = (() => {
   const found = {};
-  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar']) {
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler']) {
     for (let seed = 1; seed < 40; seed++) {
       const plan = planShip(createRng(seed), role);
       found[groundOf(plan)] ??= plan;
@@ -123,15 +123,16 @@ test("a planet site's buildings are drawn in its holder's paint and its nests in
   const THREE = await import('three');
   const { createSites, sitesGeometry } = await import('../src/render/sites.js');
   const { createSim } = await import('../src/sim/world.js');
-  const { DEFENCE_PAINTS } = await import('../src/gen/palettes.js');
+  const { BLOOM_PAINT, DEFENCE_PAINTS } = await import('../src/gen/palettes.js');
   // (a sector with a nest round its hive among its built sites)
   const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
   assert.ok(sim.sites.some((s) => s.nest) && sim.sites.some((s) => !s.nest), 'no nest among built sites');
   const root = new THREE.Group(), sites = createSites(sim, root);
   const meshes = root.children.filter((c) => c.name === 'siteStructures');
   sim.sites.forEach((site, i) => {
-    assert.equal(Boolean(meshes[i].material.isMeshStandardMaterial), !site.nest, `${site.kind}: drawn in the wrong paint`);
-    assert.equal(Boolean(meshes[i].geometry.attributes.slot), !site.nest, `${site.kind}: drawn from the wrong shapes`);
+    const flesh = meshes[i].material.userData.u.uPaint.value[SLOTS.indexOf('flesh')].getHex();
+    assert.equal(flesh === new THREE.Color(BLOOM_PAINT.flesh).getHex(), Boolean(site.nest), `${site.kind}: drawn in the wrong paint`);
+    assert.ok(meshes[i].geometry.attributes.slot, `${site.kind}: not drawn from the kit`);
   });
   const i = sim.sites.findIndex((s) => !s.nest), { uPaint } = meshes[i].material.userData.u;
   const paint = (slot) => uPaint.value[SLOTS.indexOf(slot)].getHex(), hex = (n) => new THREE.Color(n).getHex();
@@ -146,4 +147,47 @@ test("a planet site's buildings are drawn in its holder's paint and its nests in
   meshes[i].material.onBeforeCompile(shader);
   assert.ok(!shader.vertexShader.includes('#include <fog_vertex>') && shader.fragmentShader.includes('vShare'), 'not the kit in radial fog');
   sites.dispose();
+});
+
+test("what a creature is drawn as is what a shot can hit: its taller body is inside the sphere the sim tests", async () => {
+  const { createSim } = await import('../src/sim/world.js');
+  const { shipHit } = await import('../src/sim/boss.js');
+  const sim = createSim({ seed: 1, environment: 'belt', surface: { biome: 'alien' } });
+  // (as the sim stands it: a target and a convoy's crawler; a spitter, which may only guard, as a guard)
+  for (const [role, how] of [['spitter', { guard: true }], ['eggsac', { required: true }], ['hive', { required: true }], ['crawler', { required: true }]]) {
+    for (let look = 1; look <= 6; look++) {
+      const e = sim.spawnGround(role, 400 * look, 0, look, how), mesh = buildShipMesh(e.plan, { ...DEFENCE_PAINTS.compact }, { ground: true });
+      mesh.position.copy(e.flight.position);
+      mesh.quaternion.copy(e.flight.quaternion);
+      for (const charge of [0, 0.5, 1]) { // at rest, and as it swells toward a send or a spit
+        mesh.userData.setGlow(charge);
+        mesh.userData.fly(0, {});
+        const points = stood(mesh), out = new THREE.Vector3(), from = new THREE.Vector3();
+        // A shot flying straight in at a drawn point from outside must meet the creature.
+        const met = points.filter((p) => shipHit(e, from.copy(e.flight.position).add(out.subVectors(p, e.flight.position).multiplyScalar(4)), p, 0, 0.9) !== null);
+        assert.ok(met.length > 0.97 * points.length, `${role}/${e.plan.design} at charge ${charge}: ${(100 - (100 * met.length) / points.length).toFixed(1)}% of it drawn where no shot can meet it`);
+      }
+    }
+  }
+});
+
+test('a creature steps, winds and swells as it is told, a rooted one footed still', () => {
+  for (const [role, design, tell] of [
+    ['crawler', 'long', (mesh) => mesh.userData.setWalk(8)],
+    ['crawler', 'humped', (mesh) => mesh.userData.setWalk(8)],
+    ['spitter', 'stalk', (mesh) => mesh.userData.setGlow(1)],
+    ['eggsac', 'clutch', (mesh) => mesh.userData.setGlow(1)],
+    ['hive', 'mound', (mesh) => mesh.userData.setGlow(1)],
+    ['hive', 'spire', (mesh) => mesh.userData.setGlow(1)],
+  ]) {
+    let plan = null;
+    for (let seed = 1; plan?.design !== design; seed++) plan = planShip(createRng(seed), role);
+    const mesh = buildShipMesh(plan, { ...DEFENCE_PAINTS.compact }, { ground: true });
+    mesh.userData.fly(0, {});
+    const at = stood(mesh);
+    tell(mesh);
+    mesh.userData.fly(0, {});
+    const gone = moved(at, stood(mesh));
+    assert.ok(gone > 0 && (role === 'crawler' || gone < at.length), `${role}/${design}: ${gone} of ${at.length} points moved`); // a crawler's whole body bobs as it walks
+  }
 });
