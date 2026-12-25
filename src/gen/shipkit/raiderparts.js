@@ -1,4 +1,5 @@
 // What the ships the raiders fly share, drawn with the ships' kit (see raiders.js): bands, mines, girders, engines, turrets.
+import { light } from './guns.js';
 
 export const accentBand = (k, h, z, w, s = 9) => k.plate(h, [z, z + w], [-s, s], { rise: 0.014, paint: 'accent' });
 
@@ -48,33 +49,15 @@ export function engine(k, [x, y, z], w, h, from, o = {}) {
 
 /**
  * A turret of twin barrels on a deck (`out` 1) or under a belly (-1): `n` which of the ship's turrets, `u` its size, its
- * muzzles 0.95 u ahead of its axis and 0.2 u either side of it.
+ * muzzles 1.02 u ahead of its axis and 0.2 u either side of it.
  */
 export function turret(k, side, [x, y, z], n, { out = 1, u = 1, name = `turret${n}`, paint = 'body' } = {}) {
-  const t = (s) => s.turrets[n], base = y - out * 0.42 * u, lip = base + out * 0.2 * u;
+  const base = y - out * 0.42 * u, lip = base + out * 0.2 * u;
   // Its seat: the deck itself swells up round it to the lip of the well it turns in, so it stands in the hull and not on it.
   const seat = (f, w, z1) => [z + z1 * u, w * u, out > 0 ? f * u : 0.5 * u, out > 0 ? 0.5 * u : f * u, x, base];
   if (side === 'compact') k.hull([seat(0.02, 0.2, -1.7), seat(0.17, 0.8, -0.85), seat(0.2, 1.02, 0), seat(0.17, 0.8, 0.95), seat(0.02, 0.16, 2.1)], { section: 'round', smooth: true, steps: 2, both: false, paint });
   else if (side === 'hegemony') k.hull([seat(0.02, 0.8, -1.35), seat(0.2, 0.95, -1.0), seat(0.2, 1.0, 0.95), seat(0.02, 0.85, 1.4)], { section: 'block', both: false, paint });
   else { k.box([2.0 * u, 0.62 * u, 2.0 * u], [x, base - out * 0.11 * u, z + 0.05 * u], { both: false, paint: 'dark', cut: 0.2 * u }); k.box([0.5 * u, 0.5 * u, 1.3 * u], [x + 0.95 * u, base - out * 0.12 * u, z + 0.2 * u], { both: false, paint: 'patch', cut: 0.08 * u }); }
-  k.drum([x, 0], [[-0.02 * u, 0.86 * u, 0.86 * u, 'dark'], [0.03 * u, 0.84 * u, 0.84 * u, 'soot'], [0.03 * u, 0.001, 0.001, 'soot']], { seg: 14, both: false, stand: [out > 0 ? lip : lip - 0.03 * u, z] });
-  k.move([x, y, z], (s) => ({ turn: [0, out * t(s).yaw, 0] }), () => { // hung under the belly, it turns about its own up (sim/pivots.js)
-    if (side === 'compact') { // a round dome, a hoop at its foot
-      k.drum([x, 0], (out > 0 ? [[0, 0.66, 'accent'], [0.12, 0.68, 'body'], [0.42, 0.58, 'body'], [0.66, 0.34, 'body'], [0.72, 0.001, 'body']] : [[-0.72, 0.001, 'body'], [-0.66, 0.34, 'body'], [-0.42, 0.58, 'body'], [-0.12, 0.68, 'accent'], [0, 0.66, 'accent']]).map(([h, r, p]) => [h * u, Math.max(r * u, 0.001), Math.max(r * u, 0.001), p]), { seg: 14, both: false, stand: [base + out * 0.14 * u, z] });
-    } else if (side === 'hegemony') { // a slab-sided house, its roof edged in its trim
-      k.box([1.3 * u, 0.56 * u, 1.35 * u], [x, y - out * 0.02 * u, z + 0.1 * u], { both: false, nose: [0.72, 0.8], cut: 0.12 * u });
-      k.box([0.8 * u, 0.06 * u, 0.7 * u], [x, y + out * 0.28 * u, z + 0.2 * u], { both: false, paint: 'accent' });
-    } else { // a rogue's: a bare mount behind a bent shield
-      k.box([0.7 * u, 0.5 * u, 0.9 * u], [x, y - out * 0.05 * u, z + 0.25 * u], { both: false, paint: 'dark' });
-      k.box([1.3 * u, 0.8 * u, 0.12 * u], [x, y + out * 0.04 * u, z - 0.25 * u], { both: false, paint, rot: [0.18 * out, 0, 0.05] });
-    }
-    k.box([0.1 * u, 0.06 * u, 0.34 * u], [x, y + out * (side === 'compact' ? 0.3 : side === 'hegemony' ? 0.33 : 0.23) * u, z + (side === 'compact' ? 0 : 0.2) * u], { paint: 'lamp', both: false, cut: 0 });
-    k.move([x, y, z], (s) => ({ turn: [out * t(s).pitch, 0, 0], slide: [0, 0, 0.22 * u * t(s).kick] }), () => {
-      k.box([0.74 * u, 0.3 * u, 0.36 * u], [x, y, z - 0.46 * u], { paint: 'dark', both: false, cut: 0.05 * u });
-      for (const dx of [-0.2, 0.2]) {
-        k.rod([x + dx * u, y, z - 0.3 * u], [x + dx * u, y, z - 0.98 * u], 0.085 * u, { paint: 'metal', seg: 8 });
-        k.rod([x + dx * u, y, z - 0.86 * u], [x + dx * u, y, z - 1.02 * u], 0.12 * u, { paint: 'dark', seg: 8 });
-      }
-    }, { far: true });
-  }, { far: true, name });
+  k.drum([x, 0], [[-0.02 * u, 0.86 * u, 0.86 * u, 'dark'], [0.03 * u, 0.84 * u, 0.84 * u, 'soot'], [0.03 * u, 0.001, 0.001, 'soot']], { seg: k.fine ? 14 : 8, both: false, stand: [out > 0 ? lip : lip - 0.03 * u, z] });
+  light(k, side, [x, y, z], n, { out, u, name, paint });
 }

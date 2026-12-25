@@ -26,9 +26,11 @@ export function faces(k, list, paint) {
 
 /**
  * A convex solid through `rings` of points (as many in each). `paint(band, side)` names a side's colour, `ends` its two
- * flat ends' (null: open, for what is never seen). `face(band, side)` gives a side back, wound to face out.
+ * flat ends' (null: open, for what is never seen). `face(band, side)` gives a side back, wound to face out. `turned`: not
+ * convex but turned on a lathe, its rings (going round as ngon's do) a profile from its foot up, over its lips and back
+ * down into any bore, which is faced from inside it.
  */
-export function solid(k, rings, { paint = 'body', ends = [null, 'body'] } = {}) {
+export function solid(k, rings, { paint = 'body', ends = [null, 'body'], turned = false } = {}) {
   const n = rings[0].length, all = mean(rings.flat()), by = {}, kept = [], name = typeof paint === 'function' ? paint : () => paint;
   // Turned to face out from `mid`; turned over, a side still runs the same way from ring to ring.
   const out = (q, mid = all) => { const m = mean(q), c = q.length > 3 ? cross(sub(q[2], q[0]), sub(q[3], q[1])) : cross(sub(q[1], q[0]), sub(q[2], q[0])), v = sub(m, mid), d = c[0] * v[0] + c[1] * v[1] + c[2] * v[2]; return d >= 0 ? q : q.length > 3 ? [q[1], q[0], q[3], q[2]] : [q[0], q[2], q[1]]; };
@@ -36,9 +38,9 @@ export function solid(k, rings, { paint = 'body', ends = [null, 'body'] } = {}) 
   for (let i = 0; i < rings.length - 1; i++) {
     kept.push([]);
     const mid = mean([...rings[i], ...rings[i + 1]]), level = Math.hypot(...sub(mean(rings[i]), mean(rings[i + 1]))) < 1e-6; // two rings in one plane: a flat lip
-    for (let j = 0; j < n; j++) { const q = [rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]]; kept[i].push(out(q, level ? all : mid)); add(kept[i][j], name(i, j)); }
+    for (let j = 0; j < n; j++) { const q = [rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]]; kept[i].push(turned ? [q[0], q[3], q[2], q[1]] : out(q, level ? all : mid)); add(kept[i][j], name(i, j)); }
   }
-  [rings[0], rings.at(-1)].forEach((r, e) => { if (ends[e]) for (let j = 1; j < n - 1; j += 2) add(out(j + 2 < n ? [r[0], r[j], r[j + 1], r[j + 2]] : [r[0], r[j], r[j + 1]]), ends[e]); });
+  [rings[0], rings.at(-1)].forEach((r, e) => { if (ends[e]) for (let j = 1; j < n - 1; j += 2) { const q = j + 2 < n ? [r[0], r[j], r[j + 1], r[j + 2]] : [r[0], r[j], r[j + 1]]; add(turned ? (e ? [...q].reverse() : q) : out(q), ends[e]); } });
   for (const [p, list] of Object.entries(by)) faces(k, list, p);
   return { face: (i, j) => kept[i][j], rings };
 }

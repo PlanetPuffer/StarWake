@@ -9,12 +9,9 @@ import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
 import { toLocal } from '../sim/boss.js';
 import { silenced, works } from '../sim/capitalraid.js';
-import { shipGeometries } from './ships.js';
+import { mountFit } from './capitalguns.js';
+import { fitGun, gunTop } from '../gen/shipkit/guns.js';
 
-/** A mount is as tall as its size gives it, but no taller than one this size (a terrace battery): its dome's top is 1.22 times this. */
-export const MOUNT_RISE = 4.9;
-/** The height of a mount's guns (their pitch) over its foot, as a share of its height. */
-export const GUN_HEIGHT = 0.8;
 /** The sim's bolt leaves this far off its mount (world.js COVER_MUZZLE), so its `shot` event is that far up it. */
 const MUZZLE = 4;
 /** A shot's event this near a mount's muzzle is that mount's; a bay's mouth gun is further off every one. */
@@ -41,14 +38,14 @@ const plans = new WeakMap();
 
 /**
  * The point-defence and terrace mounts of `plan`, each its `name`, its foot `pos`, `up`, `fwd` (its guns at rest),
- * `right`, `size`, `height` and `pivot` (where its guns pitch and yaw).
+ * `right`, `kind`, `size`, `top` (how high its gun stands) and `pivot` (where its guns pitch and yaw).
  */
 export function pointMounts(plan) {
   if (plans.has(plan)) return plans.get(plan);
   const out = (plan.mounts ?? []).filter((m) => m.kind !== 'main').map((m) => {
     const pos = new THREE.Vector3(...m.pos), up = new THREE.Vector3(...m.up), fwd = new THREE.Vector3(...m.aim);
-    const height = Math.min(m.size, MOUNT_RISE);
-    return { name: m.name, pos, up, fwd, right: new THREE.Vector3().crossVectors(fwd, up), size: m.size, height, pivot: pos.clone().addScaledVector(up, GUN_HEIGHT * height) };
+    const { trunnion, top } = mountFit(m);
+    return { name: m.name, pos, up, fwd, right: new THREE.Vector3().crossVectors(fwd, up), kind: m.kind, size: m.size, top, pivot: pos.clone().addScaledVector(up, trunnion) };
   });
   plans.set(plan, out);
   return out;
@@ -145,22 +142,6 @@ export function createPointGuns(cap, uniforms, first) {
   };
 }
 
-const tops = new WeakMap(); // by a turret's plan
-
-/** How high a turret of `plan` stands over its own middle (its frame: +y is off its mount). */
-function topOf(plan) {
-  if (!tops.has(plan)) {
-    let top = 0;
-    for (const g of Object.values(shipGeometries(plan))) {
-      g.computeBoundingBox();
-      top = Math.max(top, g.boundingBox.max.y);
-      g.dispose();
-    }
-    tops.set(plan, top);
-  }
-  return tops.get(plan);
-}
-
 /**
  * The beacons of `cap`'s turrets, one over each: its lamps' points, those of `kind`, one a mount in pointMounts' order
  * (see capitallife.js lampList). Each is stood over its own turret's top, and is out while that turret is broken,
@@ -175,7 +156,7 @@ export function createBeacons(cap, lamps, kind) {
     const turret = cap.parts.find((p) => (p.role === 'pdturret' || p.role === 'terracegun') && p.mount.offset.distanceToSquared(m.pos) < 1);
     if (turret) { // its middle stands off its mount's foot
       const off = _v.copy(turret.flight.position).sub(cap.flight.position).applyQuaternion(_back.copy(cap.flight.quaternion).invert()).sub(m.pos).dot(m.up);
-      _v.copy(m.pos).addScaledVector(m.up, off + topOf(turret.plan) + BEACON_OVER);
+      _v.copy(m.pos).addScaledVector(m.up, off + gunTop(fitGun(turret.plan, turret.role === 'terracegun' ? 'heavy' : 'pd')) + BEACON_OVER);
       position.setXYZ(at[i], _v.x, _v.y, _v.z);
       position.needsUpdate = true;
     }

@@ -52,6 +52,8 @@ export const CRADLES = THIRDS.flatMap((third) => SIDES.flatMap((up) => SIDES.map
 const LIE = 1.05, HINGE = 0.42;
 
 const up = (p, n, d) => p.map((v, i) => v + n[i] * d);
+/** Where its lightning leaves it, in the world's units: a great coil's head, this far out from the middle of the part the sim has there, and the head of the coil on its spire. */
+export const COIL_HEAD = (COIL.head - COIL.middle) * GREAT[0].s * UNIT, SPIRE_HEAD = Object.freeze(world(up(SPIRE.p, SPIRE.n, COIL.head * SPIRE.s)));
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
 /**
  * What works or can be shot off it, in the order the sim has a part at each (a great coil, a spear gun), then what only
@@ -321,7 +323,7 @@ function spearGun(k, rig, name, { p, n, ahead }) {
   }));
 }
 /** A dart, its point toward -z, its middle at 0: a shaft, a head with four barbs swept back, a glazed collar where the wire is made fast. */
-function dart(k) {
+export function dart(k) {
   k.rod([0, 0, 0.45], [0, 0, -0.42], 0.06, { seg: 6, paint: 'metal' });
   k.rod([0, 0, -0.4], [0, 0, -0.86], 0.14, { r1: 0.008, seg: 6, paint: 'patch' });
   for (let i = 0; i < 4; i++) { const a = (i * TAU) / 4 + 0.785, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.07, y * 0.07, -0.56], [x * 0.2, y * 0.2, -0.14], 0.045, { r1: 0.012, seg: 4, paint: 'metal' }); }

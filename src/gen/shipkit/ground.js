@@ -1,8 +1,9 @@
 // The ground's defences, drawn into the kit (kit.js): the flak gun (twin, and the quad on its field carriage), the
 // missile battery, the beam tower, the mine mortar, point defence, the radar and the shield generator (on pylons, or low
 // in its bowl). Each stands on a poured footing and turns, lifts, opens or charges as the game has it do
-// (docs/superpowers/specs/2026-12-25-ground-defences-design.md).
+// (docs/superpowers/specs/2026-12-25-ground-defences-design.md). A convoy's vehicles stand among them (convoy.js).
 import { CREATURES } from './bloomground.js';
+import { VEHICLES } from './convoy.js';
 import { TAU, block, cable, door, faces, footing, hatch, lamp, loft, ngon, pipe, plate, rect, round, run, rungs, solid, stack, stand } from './groundparts.js';
 
 const DEG = Math.PI / 180;
@@ -400,7 +401,7 @@ export const lidOpen = (charge, i) => eased((charge - 0.4 - i * 0.14) / 0.24);
 const MORTAR_REST = 58 * DEG, BEAM_SIZE = 1.62, BEAM_AT = 7.3 - 7.95 * BEAM_SIZE, BEAM_HINGE = BEAM_AT + TOWER_TOP * BEAM_SIZE;
 
 /**
- * Every defence (and the Bloom's creatures, bloomground.js), in its drawing's units, y from the ground it stands on: `foot` how far under its plan's middle that
+ * Every defence, every convoy vehicle and every one of the Bloom's creatures (bloomground.js), in its drawing's units, y from the ground it stands on: `foot` how far under its plan's middle that
  * ground is, `reach` what its plan is sized by (its radius is this many units; see shipplan.js), `guns` where its shots
  * leave at rest, `hinge` the point its guns turn and lift about, `rest` the pitch they lie at with nothing to aim at, and
  * `draw`. Its moving parts stand as the ship's state says (motion.js): the gun's yaw, pitch and kick in `turrets[0]`,
@@ -439,10 +440,12 @@ export const GROUND = Object.freeze({
         part(k, (s) => ({ turn: [0.32 * Math.cos((s.turn ?? 0) * 1.4), 0, 0.32 * Math.sin((s.turn ?? 0) * 1.4)] }), () => halo(1.24)(k)); // tipped, the tip going round
       });
     } },
+  ...VEHICLES,
 });
 
 /** Which of GROUND `plan` is, or null for any other plan. */
 export function groundOf({ role, design }) {
+  if (role === 'truck' || role === 'railcar') return design;
   if (role === 'flak' && design === 'quad') return 'quad';
   if (role === 'generator' && design === 'dish') return 'bowl';
   if (role === 'hive') return design === 'spire' ? 'tallhive' : 'hive';

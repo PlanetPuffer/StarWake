@@ -1,0 +1,346 @@
+// What a Storm Fort throws, drawn (docs/superpowers/specs/2026-12-25-storm-fort-design.md): its darts on their wires, the
+// gas it lays and the lightning that runs down it, its balls of lightning. All of the light is one draw of quads whose
+// buffers are made once, laid anew each frame from the sim's own state (sim/stormfortfight.js) and turned to the eye by the
+// shader; a dart is a model of the ship kit's. Nothing it draws covers the screen, and a bolt flashes once.
+import * as THREE from 'three';
+import { UNIT, dart } from '../gen/warships/stormfort.js';
+import { createKit } from '../gen/shipkit/kit.js';
+import { BALL, BOLT, SPEAR, headOf } from '../sim/stormfortfight.js';
+import { gunPoint } from '../sim/pivots.js';
+import { assembleKitShip } from './kitship.js';
+
+const QUADS = 3400;
+const WAY = 48;        // a jet of gas is this many straight pieces…
+const FINE = 2, KINKS = WAY * 2 ** FINE; // …each kinked into 4 by the lightning down it…
+const FORKS = 7, TWIG = 16, TWIGS = 2, SPRIG = 8; // …which forks: so many off it, of so many pieces, each with twigs of its own
+const FORK_POINTS = (TWIG + 1) + TWIGS * (SPRIG + 1), POINTS = KINKS + 1 + FORKS * FORK_POINTS;
+const BOLTS = 6;       // struck and still seen at once
+const WIRE = 20;
+const WAVES = 10;
+const POOL = 15;       // the gas gathers this wide where it ends
+const BALL_LOOK = 7;   // half as wide as a ball of lightning is drawn
+const EASE = 0.14;     // with flashes reduced a bolt takes this long to come up
+const HAZE = [0.62, 0.76, 1], GAS = [0.55, 0.68, 0.9];
+const THIN = 0.12;     // gas and glows are this faint right before the eye
+const FLIES = 0.6, STUCK = 0.3; // a dart in the air, and in a ship, which is far smaller than it, as much of the size it has in its gun
+const RIBBON = 0, GLOW = 1, PUFF = 2, JET = 3;
+
+const vertexShader = /* glsl */`
+attribute vec3 along; attribute vec4 shape; attribute vec2 size; // shape: across, up (a ribbon's: how far along it), its kind, its light; size: half as wide (world units), and the most pixels a ribbon's thread takes
+uniform float uPixel, uFine;
+varying vec4 vShape;
+void main() {
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  float dot1 = max(-p.z, 1.0) * uPixel, wide = size.x;
+  vShape = shape;
+  if (shape.z > 0.5) vShape.w *= mix(${THIN}, 1.0, smoothstep(20.0, 160.0, -p.z)); // you see out from inside it
+  if (shape.z > 0.5 && shape.z < 2.5) p.xy += shape.xy * wide;
+  else {
+    vec3 d = (modelViewMatrix * vec4(along, 0.0)).xyz, across = cross(d, p.xyz);
+    float l = length(across);
+    vShape.w *= min(1.0, 0.05 + 1.2 * pow(max(l / (length(d) * length(p.xyz) + 1e-6), 0.0), 1.6)); // seen end on, its haze would pile up
+    if (shape.z < 0.5) {
+      vShape.w *= min(1.0, 0.35 + wide / (dot1 * 0.5));
+      wide = min(dot1 * size.y * uFine, max(wide, dot1 * 0.42)) * 9.0;
+    } else wide = max(wide, dot1 * 2.0);
+    if (l > 1e-6) p.xyz += across / l * shape.x * wide;
+  }
+  gl_Position = projectionMatrix * p;
+}`;
+const vec = (c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`;
+const fragmentShader = /* glsl */`
+varying vec4 vShape; uniform float uTime;
+float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+  float light = vShape.w;
+  if (vShape.z > 2.5) { // a jet of gas, seen by its puffs, that run along it
+    float fall = 1.0 - abs(vShape.x), c = n(vec2(vShape.y * 0.16 - uTime * 5.0, vShape.x * 1.6 + 3.0)) * 0.6 + n(vec2(vShape.y * 0.5 - uTime * 9.0, vShape.x * 3.5)) * 0.4;
+    gl_FragColor = vec4(${vec(GAS)} * fall * fall * (0.25 + 1.1 * smoothstep(0.3, 0.75, c)) * light, 1.0);
+    return;
+  }
+  float r = vShape.z < 0.5 ? abs(vShape.x) : length(vShape.xy);
+  if (r > 1.0) discard;
+  float fall = 1.0 - r;
+  if (vShape.z < 0.5) gl_FragColor = vec4((vec3(1.2) * (1.0 - smoothstep(0.05, 0.12, r)) + ${vec(HAZE)} * (0.07 * pow(max(fall, 0.0), 3.0) + 0.32 * pow(max(fall, 0.0), 9.0))) * light, 1.0); // a thread a ninth of it, its haze the rest
+  else if (vShape.z < 1.5) gl_FragColor = vec4(${vec(HAZE)} * (0.16 * pow(max(fall, 0.0), 2.2) + 0.7 * pow(max(fall, 0.0), 9.0)) * light, 1.0);
+  else {
+    float s = fract(vShape.z) * 370.0, c = n(vShape.xy * 1.6 + s) * 0.65 + n(vShape.xy * 4.2 - s + uTime * 0.4) * 0.35;
+    gl_FragColor = vec4(${vec(GAS)} * pow(max(fall, 0.0), 1.3) * smoothstep(0.22, 0.85, c + 0.25 * fall) * light, 1.0);
+  }
+}`;
+
+/** A number from 0 to 1 of `seed` and `i` alone. */
+function rnd(seed, i) {
+  let h = Math.imul(seed ^ 0x5bd1e995, 0x27d4eb2d) ^ Math.imul(i + 1, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 0x100000000;
+}
+
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0.1, 1, 0);
+
+/** A way across `d` at random, into `out`. */
+function across(d, seed, i, out) {
+  out.set(rnd(seed, i) - 0.5, rnd(seed, i + 1) - 0.5, rnd(seed, i + 2) - 0.5);
+  return out.addScaledVector(d, -out.dot(d) / (d.lengthSq() || 1)).normalize();
+}
+
+/** The way a jet of gas takes from `a` to `b`, swaying as at `time`: its first `n` + 1 places of WAY + 1, into `out`. */
+function streamWay(a, b, seed, time, n, out) {
+  _d.copy(b).sub(a);
+  const long = _d.length();
+  across(_d, seed, 0, _x);
+  _y.crossVectors(_d, _x).normalize();
+  for (let i = 0; i <= n; i++) {
+    const u = i / WAY, hold = Math.min(1, u * 3, (1 - u) * 14);
+    let p = 0, q = 0;
+    for (let w = 0; w < WAVES; w++) {
+      const s = Math.sin(u * (2 + w * 3.1 + rnd(seed, 10 + w) * 2) * 3.1 + rnd(seed, 30 + w) * 6.3 + time * (rnd(seed, 50 + w) - 0.5) * (3 + w) * 1.6) * (0.0085 / (1 + w * 0.62)) * long * hold;
+      if (w % 2) p += s; else q += s;
+    }
+    _p.copy(a).addScaledVector(_d, u).addScaledVector(_x, p).addScaledVector(_y, q).toArray(out, i * 3);
+  }
+}
+
+/** Kinks the line in `out` whose ends stand at points `at` and `at + n` (`n` a power of two): each half's middle put off by up to `rough` of its length. */
+function kink(out, at, n, rough, seed) {
+  for (let step = n; step > 1; step /= 2) for (let i = 0; i < n; i += step) {
+    _a.fromArray(out, (at + i) * 3);
+    _b.fromArray(out, (at + i + step) * 3);
+    _d.copy(_b).sub(_a);
+    const long = _d.length(), k = (at + i) * 7 + step;
+    across(_d, seed, k, _x);
+    _a.addScaledVector(_d, 0.38 + 0.24 * rnd(seed, k + 3)).addScaledVector(_x, long * rough * (0.25 + rnd(seed, k + 4))).toArray(out, (at + i + step / 2) * 3);
+  }
+}
+
+/** A line of `n` pieces from the point at `from` of `out`, laid at `at`: `long`, on the way it was going there but off to a side. */
+function fork(out, from, at, n, long, seed) {
+  _a.fromArray(out, from * 3);
+  _d.fromArray(out, (from + 1) * 3).sub(_a);
+  if (_d.lengthSq() < 1e-9) _d.set(0, 1, 0);
+  _d.normalize();
+  across(_d, seed, 1, _x);
+  _d.addScaledVector(_x, 0.6 + 0.7 * rnd(seed, 5)).normalize();
+  _a.toArray(out, at * 3);
+  _a.addScaledVector(_d, long).toArray(out, (at + n) * 3);
+  kink(out, at, n, 0.17, seed);
+}
+
+/** The lightning of a bolt that struck, down the jet of gas `way`, into `out`: its channel, then its forks and their twigs. */
+function strikeShape(way, seed, out) {
+  for (let i = 0; i <= WAY; i++) for (let c = 0; c < 3; c++) out[i * 2 ** FINE * 3 + c] = way[i * 3 + c];
+  for (let i = 0; i < WAY; i++) kink(out, i * 2 ** FINE, 2 ** FINE, 0.1, seed);
+  const whole = Math.min(420, _a.fromArray(way, 0).distanceTo(_b.fromArray(way, WAY * 3)));
+  for (let f = 0; f < FORKS; f++) {
+    const at = KINKS + 1 + f * FORK_POINTS, long = whole * 0.25 * (0.2 + 0.8 * rnd(seed, 90 + f) * rnd(seed, 110 + f));
+    fork(out, Math.floor(KINKS * (0.1 + 0.8 * rnd(seed, 70 + f))), at, TWIG, long, seed * 3 + f);
+    for (let t = 0; t < TWIGS; t++) fork(out, at + 2 + Math.floor(rnd(seed, 130 + f * 2 + t) * (TWIG - 4)), at + TWIG + 1 + t * (SPRIG + 1), SPRIG, long * 0.45, seed * 5 + f * 2 + t);
+  }
+}
+
+const lessMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+/** What the Storm Fort throws, under `scene`; `calm()`: whether flashes are to be reduced, for someone who asked for less motion. */
+export function createStormLight(scene, { calm = () => lessMotion?.matches === true } = {}) {
+  let mesh = null, quads = 0; // made as the first Storm Fort comes
+  const at = { pos: null, along: null, shape: null, size: null };
+  const way = new Float32Array((WAY + 1) * 3), wire = new Float32Array((WIRE + 1) * 3);
+  const struck = Array.from({ length: BOLTS }, () => ({ bolt: null, points: new Float32Array(POINTS * 3) }));
+  let nextStruck = 0;
+  const darts = [];
+  let model = null;
+
+  function build() {
+    const geometry = new THREE.BufferGeometry(), index = new Uint16Array(QUADS * 6);
+    for (let i = 0; i < QUADS; i++) index.set([0, 1, 2, 1, 3, 2].map((k) => i * 4 + k), i * 6);
+    for (const [name, key, n] of [['position', 'pos', 3], ['along', 'along', 3], ['shape', 'shape', 4], ['size', 'size', 2]]) {
+      const attribute = new THREE.BufferAttribute(new Float32Array(QUADS * 4 * n), n).setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute(name, attribute);
+      at[key] = attribute;
+    }
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { uTime: { value: 0 }, uPixel: { value: 0.001 }, uFine: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    mesh.name = 'stormlight';
+    mesh.frustumCulled = false; // laid anew each frame
+    mesh.renderOrder = 5;
+    scene.add(mesh);
+  }
+
+  /** Corner `c` of the next quad. */
+  function corner(c, x, y, z, dx, dy, dz, sx, sy, kind, light, wide, most) {
+    const i = quads * 4 + c;
+    at.pos.setXYZ(i, x, y, z);
+    at.along.setXYZ(i, dx, dy, dz);
+    at.shape.setXYZW(i, sx, sy, kind, light);
+    at.size.setXY(i, wide, most);
+  }
+  /** The `n` + 1 places of `line` from its `from`th, as a ribbon `wide` (`wide1` at its far end), as bright as `light(u, i)`, or `light` throughout. */
+  function ribbon(line, from, n, wide, light, { kind = RIBBON, wide1 = wide, most = 3.4 } = {}) {
+    let run = 0;
+    for (let i = 0; i < n && quads < QUADS; i++, quads++) {
+      const o = (from + i) * 3, u = i / n, v = (i + 1) / n;
+      const x = line[o], y = line[o + 1], z = line[o + 2], X = line[o + 3], Y = line[o + 4], Z = line[o + 5];
+      const b = i > 0 ? o - 3 : o, e = i < n - 1 ? o + 6 : o + 3; // its corners lie square to the way through each end, as its neighbours' do
+      const long = Math.hypot(X - x, Y - y, Z - z), l0 = typeof light === 'number' ? light : light(u, i), l1 = typeof light === 'number' ? light : light(v, i + 1);
+      const w0 = wide + (wide1 - wide) * u, w1 = wide + (wide1 - wide) * v;
+      for (const s of [0, 1]) {
+        corner(s, x, y, z, X - line[b], Y - line[b + 1], Z - line[b + 2], s * 2 - 1, run, kind, l0, w0, most);
+        corner(s + 2, X, Y, Z, line[e] - x, line[e + 1] - y, line[e + 2] - z, s * 2 - 1, run + long, kind, l1, w1, most);
+      }
+      run += long;
+    }
+  }
+  /** A round of light at `p`, `r` across its half; with `seed` (0 to 1) a puff of gas. */
+  function glow(p, r, light, seed = -1) {
+    if (quads >= QUADS || light <= 0.004) return;
+    for (let c = 0; c < 4; c++) corner(c, p.x, p.y, p.z, 0, 0, 0, (c % 2) * 2 - 1, c < 2 ? -1 : 1, seed < 0 ? GLOW : PUFF + seed * 0.4, light, r, 0);
+    quads++;
+  }
+
+  /** Dart `n` at `p`, its point along `to`, `size` times as big as in its gun. */
+  function showDart(n, palette, p, to, size) {
+    if (!model) {
+      const k = createKit({ fine: true });
+      dart(k);
+      model = { geometry: k.finish(), flames: null, parts: k.parts };
+    }
+    if (!darts[n]) {
+      darts[n] = assembleKitShip(model, { palette, radius: 1, flame: 1 });
+      darts[n].object.name = 'stormdart';
+      scene.add(darts[n].object);
+    }
+    const { object } = darts[n];
+    object.visible = true;
+    object.scale.setScalar(UNIT * size);
+    object.position.copy(p);
+    object.quaternion.setFromRotationMatrix(_m.lookAt(_a.set(0, 0, 0), to, _up));
+  }
+
+  /** Spear `s` of `boss`: its gun's glint, or its dart and its wire, with the shocks that run along it. */
+  function spear(boss, s, n, time, lag, placeOf) {
+    if (s.mode === 'aim') {
+      const g = Math.min(1, s.on / SPEAR.tell);
+      if (s.on > 0) { glow(s.pos, 5 + 12 * g, 1.3 * g); glow(s.pos, 3 + 3 * g, 1.6 * g); }
+      return;
+    }
+    const from = gunPoint(s.part, 0, _y), slack = s.mode === 'in' ? 0.012 : 0.03, gone = s.mode === 'reel' ? Math.min(1, s.t / SPEAR.reel) : 0;
+    _p.copy(s.mode === 'in' ? placeOf(s.who).position : s.pos);
+    if (s.mode === 'fly') _p.addScaledVector(s.vel, -lag);
+    if (gone > 0) _p.lerp(from, gone);
+    _d.copy(_p).sub(from);
+    const long = _d.length();
+    if (long < 1) return;
+    if (s.mode === 'fly') showDart(n, boss.palette, _p, _d, FLIES);
+    else if (s.mode === 'in') showDart(n, boss.palette, _a.copy(_p).addScaledVector(_d, -3 / long), _d, STUCK); // its point in the hull
+    across(_d, n + 1, 0, _x);
+    for (let i = 0; i <= WIRE; i++) {
+      const u = i / WIRE, off = (Math.sin(u * Math.PI) + 0.4 * Math.sin(u * 7 - time * 9)) * slack * long * Math.min(1, u * 5, (1 - u) * 5);
+      _a.copy(from).addScaledVector(_d, u).addScaledVector(_x, off).toArray(wire, i * 3);
+    }
+    ribbon(wire, 0, WIRE, 0.09, 0.75 * (1 - gone), { most: 1.4 });
+    if (s.mode !== 'in') return;
+    const beat = 1 - s.beat / SPEAR.beat; // a shock runs out along it to each beat, and crawls over whom it is in
+    ribbon(wire, 0, WIRE, 0.14, (u) => Math.max(0, 1 - Math.abs(u - beat) * 8), { most: 2.6 });
+    const shock = Math.max(0, 1 - beat * 1.6);
+    glow(_p, 7, 0.7 * shock);
+    for (let k = 0; k < 5; k++) crawl(_p, 2.3, k + Math.floor(time * 9) * 5, 0.9 * shock);
+  }
+
+  /** A small arc over a ball `r` round `p`, one shape for each `seed`. */
+  function crawl(p, r, seed, light) {
+    if (light <= 0.01) return;
+    _d.set(rnd(seed, 1) - 0.5, rnd(seed, 2) - 0.5, rnd(seed, 3) - 0.5).normalize();
+    across(_d, seed, 4, _x);
+    _a.copy(p).addScaledVector(_d, r * 0.35).toArray(wire, 0);
+    _b.copy(p).addScaledVector(_d, r * 0.3).addScaledVector(_x, r * (0.9 + 0.5 * rnd(seed, 8))).toArray(wire, 24);
+    kink(wire, 0, 8, 0.24, seed);
+    ribbon(wire, 0, 8, 0.07, light, { most: 1.5 });
+  }
+
+  /** Bolt `b`: its gas on its way and where it ends, its coil's head as it charges; then its lightning, once. */
+  function bolt(b, time) {
+    const seed = b.serial * 13 + 1, before = -b.t, laid = BOLT.grow + BOLT.hold;
+    if (before > laid) return; // the last phase's second waits its turn
+    if (!b.to) {
+      const grown = Math.min(1, (laid - before) / (0.6 * BOLT.grow)), held = Math.max(0, 1 - before / BOLT.hold), n = Math.max(1, Math.round(WAY * grown));
+      streamWay(b.from, b.mark, seed, Math.min(b.t, -BOLT.hold), n, way);
+      ribbon(way, 0, n, 2.2, (u) => (0.45 + 0.35 * held) * Math.min(1, (1 - u) * 12 + (grown === 1 ? 0.6 : 0)), { kind: JET, wide1: 7 });
+      ribbon(way, 0, n, 0.06, 0.12 + 0.5 * held, { most: 1.2 });
+      glow(b.from, 12 + 14 * held, 0.5 + 0.8 * held);
+      if (grown === 1) for (let i = 0; i < 4; i++) { // where it will strike
+        _p.set(rnd(seed, 200 + i) - 0.5, rnd(seed, 210 + i) - 0.5, rnd(seed, 220 + i) - 0.5).multiplyScalar(POOL * 0.8).add(b.mark);
+        glow(_p, POOL * (0.7 + 0.5 * held), 0.35 + 0.3 * held, i / 4);
+      }
+      return;
+    }
+    let shape = struck.find((s) => s.bolt === b);
+    if (!shape) {
+      shape = struck[nextStruck];
+      nextStruck = (nextStruck + 1) % BOLTS;
+      shape.bolt = b;
+      streamWay(b.from, b.to, seed, -BOLT.hold, WAY, way);
+      strikeShape(way, seed, shape.points);
+    }
+    const soft = calm(), light = Math.max(0, 1 - b.t / BOLT.fades) ** 1.6 * (soft ? 0.6 * Math.min(1, b.t / EASE) : 1);
+    ribbon(shape.points, 0, KINKS, 0.5, (u) => light * (0.7 + 0.6 * rnd(seed, 300 + Math.floor(u * 14))), { most: 3.2 });
+    for (let f = 0; f < FORKS; f++) {
+      const o = KINKS + 1 + f * FORK_POINTS;
+      ribbon(shape.points, o, TWIG, 0.3, (u) => light * 0.55 * (1 - u), { wide1: 0.06, most: 2 });
+      for (let t = 0; t < TWIGS; t++) ribbon(shape.points, o + TWIG + 1 + t * (SPRIG + 1), SPRIG, 0.14, (u) => light * 0.35 * (1 - u), { wide1: 0.04, most: 1.3 });
+    }
+    glow(b.from, 26, 1.1 * light);
+    glow(b.to, 30, 1.2 * light);
+    glow(b.to, 11, 1.2 * light);
+  }
+
+  /** Ball of lightning `o`: gas with lightning caught in it, shedding some behind it. */
+  function ball(o, time, lag) {
+    _y.copy(o.pos).addScaledVector(o.vel, -lag);
+    const beat = Math.floor(time * (calm() ? 3 : 9)) + o.index * 7;
+    glow(_y, BALL_LOOK * 1.7, 0.4, (o.index % 5) / 5);
+    for (let i = 1; i <= 4; i++) glow(_p.copy(_y).addScaledVector(o.vel, (-i * 0.75 * BALL_LOOK) / BALL.speed), BALL_LOOK * (1.1 - 0.15 * i), 0.4 * (1 - i / 5), i / 5);
+    glow(_y, BALL_LOOK * 1.1, 1.1);
+    glow(_y, BALL_LOOK * 0.5, 1.5);
+    for (let i = 0; i < 7; i++) crawl(_y, BALL_LOOK * 0.65, beat * 7 + i, 0.8);
+  }
+
+  return {
+    /** Lay all of it for this frame, `lag` seconds before the sim's last step; `placeOf(ship)`: where a ship is drawn. */
+    sync(sim, time, lag, placeOf) {
+      const { boss } = sim, storm = boss?.role === 'stormfort' ? boss : null;
+      for (const d of darts) if (d) d.object.visible = false;
+      quads = 0;
+      if (!storm) {
+        if (mesh) mesh.visible = false;
+        return;
+      }
+      if (!mesh) build();
+      for (let i = 0; i < storm.ai.spears.length; i++) spear(storm, storm.ai.spears[i], i, time, lag, placeOf);
+      for (const b of storm.ai.bolts) bolt(b, time);
+      sim.ordnance.forEachActive((o) => { if (o.ball) ball(o, time, lag); });
+      mesh.visible = quads > 0;
+      mesh.geometry.setDrawRange(0, quads * 6);
+      for (const a of Object.values(at)) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, quads * 4 * a.itemSize);
+        a.needsUpdate = true;
+      }
+      mesh.material.uniforms.uTime.value = time;
+    },
+    draw(camera, heightPx) {
+      if (!mesh?.visible) return;
+      mesh.material.uniforms.uPixel.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / (camera.zoom * heightPx);
+      mesh.material.uniforms.uFine.value = heightPx / 900;
+    },
+    dispose() {
+      for (const d of darts) { d?.object.removeFromParent(); d?.hull.material.dispose(); }
+      model?.geometry.dispose();
+      if (!mesh) return;
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    },
+  };
+}

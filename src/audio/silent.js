@@ -129,5 +129,6 @@ export const QUIET = Object.freeze({
   gust: 'the wind is heard rising with it', spout: 'the hurt it does is heard as a hit',
   structureDown: 'its explosion is heard', beachhead: HEARD, lowFlight: NONE, descent: SHOWN,
   droneDown: "one of your pack, which builds it again; the HUD's count says it", wakeStop: 'its husk blowing up is heard',
+  storm: 'the Storm Fort, that no run meets yet: its sounds come with the part that puts it in a run (its spec, §7)',
   stationWarn: SPOKEN, stationHeld: SPOKEN,
 });

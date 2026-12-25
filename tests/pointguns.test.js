@@ -71,7 +71,7 @@ test('your capital\'s small mounts are coded to turn in the hull\'s mesh, in slo
       assert.ok(n > 0, `${m.name} has guns to turn`);
     });
     const armed = buildCapitalMesh(plan, 'high', false).children.find((o) => o.name === 'hull');
-    assert.ok(Math.max(...armed.geometry.attributes.aGun.array) <= barrelCode(mains - 1), 'no small guns on one with parts');
+    assert.ok(armed.geometry.attributes.aGun.array.reduce((most, code) => Math.max(most, code), 0) <= barrelCode(mains - 1), 'no small guns on one with parts');
     const u = mountUniforms(plan);
     mounts.forEach((m, i) => assert.ok(u.uGunPivot.value[mains + i].distanceTo(m.pivot) < 1e-9));
     assert.ok(u.uGunPose.value.length >= mains + mounts.length);

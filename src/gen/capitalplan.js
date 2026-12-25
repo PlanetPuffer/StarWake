@@ -73,11 +73,11 @@ function pdMounts() {
 }
 
 /** A main battery's two solids: its housing (a cylinder standing on the hull, round its up) and its barrels (a box along its aim). */
-function gunSolids(m) {
+function gunSolids(m, design) {
   const at = (h, along) => m.pos.map((p, i) => p + m.up[i] * h + m.aim[i] * along);
   return [
-    { type: 'cylinder', part: 'turret', mount: m.name, center: at(MAIN.half, 0), radius: MAIN.radius, half: MAIN.half, turn: basis(m.aim, m.up) },
-    { ...box('barrels', at(MAIN.half + 2, MAIN.barrels[2]), MAIN.barrels, basis(m.up, m.aim)), mount: m.name },
+    { type: 'cylinder', part: 'turret', design, mount: m.name, center: at(MAIN.half, 0), radius: MAIN.radius, half: MAIN.half, turn: basis(m.aim, m.up) },
+    { ...box('barrels', at(MAIN.half + 2, MAIN.barrels[2]), MAIN.barrels, basis(m.up, m.aim)), mount: m.name, design },
   ];
 }
 
@@ -110,7 +110,7 @@ function meridianSolids() {
       z += len;
     });
   }
-  for (const m of MAINS) solids.push(...gunSolids(m));
+  for (const m of MAINS) solids.push(...gunSolids(m, 'meridian'));
   return solids;
 }
 
@@ -300,7 +300,7 @@ function bastionSolids() {
       z += l;
     });
   }
-  for (const m of B_MAINS) solids.push(...gunSolids(m));
+  for (const m of B_MAINS) solids.push(...gunSolids(m, 'bastion'));
   return solids;
 }
 

@@ -22,7 +22,7 @@ export function beam(k, pts, sizes, { n = 4, paint = 'body', side = null, ends =
     const v = cross(d, u);
     return Array.from({ length: n }, (_, j) => { const q = ((j + 0.5) / n) * Math.PI * 2, c = n === 4 ? Math.sign(Math.cos(q)) : Math.cos(q), s = n === 4 ? Math.sign(Math.sin(q)) : Math.sin(q); return p.map((x, m) => x + (u[m] * c * w + v[m] * s * h) / 2); });
   });
-  return solid(k, rings, { paint, ends });
+  return solid(k, rings.map((r) => r.reverse()), { paint, ends, turned: true }); // (bent, so faced by how its rings go round, not from its middle)
 }
 /** A shell over `grid` (rows of points, its outer skin), `t` thick toward `c`; `paint(row, column)` colours its cells, `inner` its lining, `edge` its rim. */
 export function shell(k, grid, c, t, { paint = 'body', inner = 'dark', edge = 'patch' } = {}) {

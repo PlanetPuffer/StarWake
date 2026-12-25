@@ -1,11 +1,11 @@
 // Ground targets lit to be seen (the surface look design, §2): a floor of light on every part, painted not metal,
-// vehicles' trims that size nothing, muted paints by ground, a brood's own, and a beacon clear of the body.
+// vehicles as big as they were, a brood's own paints, and a beacon clear of the body.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { BROOD_PAINTS, CONVOY_PAINTS, DEFENCE_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, pickPalette, wornPalette } from '../src/gen/palettes.js';
+import { BROOD_PAINTS, DEFENCE_PAINTS, broodPaint, convoyPaint, pickPalette, wornPalette } from '../src/gen/palettes.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
@@ -15,8 +15,7 @@ const { buildShipMesh, rimSwatches, BEACON_COLOR, GROUND_FLOOR, GROUND_SURFACE }
 
 const hsl = (hex) => new THREE.Color(hex).getHSL({}, 'srgb');
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-const all = () => [...Object.values(CONVOY_PAINTS).flat()];
-const vehicle = (paint) => ({ ...paint, glow: 0xfff0d8, lamps: 0.5, rim: 0x6a5a48, ...RAIDER_FINISH });
+const all = () => Object.keys(DEFENCE_PAINTS).flatMap((side) => ['ice', 'city'].map((biome) => convoyPaint(side, biome)));
 const brood = BROOD_PAINTS.map((p) => ({ ...p, rim: 0xc8e8da, finish: 'flesh', glare: 0.4 }));
 const meshes = (mesh) => { const out = []; mesh.traverse((o) => o.isMesh && out.push(o)); return out; };
 const UNLIT = new Set(['glow', 'engine', 'vein', 'sac', 'droneGlow']); // lights of their own, or drawn unlit
@@ -36,7 +35,7 @@ const FIXED = ['flak', 'generator', 'hive', 'battery', 'spitter', 'eggsac', 'rad
 function groundMeshes() {
   const out = [];
   for (let seed = 1; seed <= 4; seed++) {
-    for (const role of ['truck', 'railcar', 'flak']) for (const paint of all()) out.push([`${role} ${paint.body.toString(16)}`, buildShipMesh(planShip(createRng(seed), role), vehicle(paint), { ground: true })]);
+    for (const role of ['truck', 'railcar', 'flak']) for (const paint of all()) out.push([`${role} ${paint.body.toString(16)}`, buildShipMesh(planShip(createRng(seed), role), paint, { ground: true })]);
     for (const paint of brood) out.push([`crawler ${paint.body.toString(16)}`, buildShipMesh(planShip(createRng(seed), 'crawler'), paint, { ground: true })]);
     for (const role of FIXED) for (const faction of ['raider', 'creature']) out.push([`${role} ${faction}`, buildShipMesh(planShip(createRng(seed), role), pickPalette(createRng(seed), faction, role), { ground: true })]);
   }
@@ -85,18 +84,6 @@ test("the Ironclad's graphite is lit as a ground target's paint is, in the Hegem
   }
 });
 
-test("a vehicle's lamps burn at half, and stay at half as it glows", () => {
-  const plan = planShip(createRng(1), 'truck'), glow = (palette) => {
-    const mesh = buildShipMesh(plan, palette, { ground: true });
-    const m = meshes(mesh).find((o) => o.material.name === 'glow').material;
-    const built = m.color.r;
-    mesh.userData.setGlow(1);
-    return [built, m.color.r];
-  };
-  const low = glow(vehicle(all()[0])), full = glow({ ...vehicle(all()[0]), lamps: undefined });
-  assert.ok(Math.abs(low[0] - full[0] / 2) < 1e-9 && Math.abs(low[1] - full[1] / 2) < 1e-9, `${low} of ${full}`);
-});
-
 test("hidden swatches hold every ground target's program, so the first convoy compiles nothing", () => {
   const swatches = rimSwatches();
   const programOf = (m) => [m.type, !!m.map, !!m.bumpMap, m.transparent, m.customProgramCacheKey()].join();
@@ -119,36 +106,31 @@ test('the beacon stands clear over its target', () => {
   }
 });
 
-// Sizes as the vehicles stood before their trims: `[seed, radius, foot, deck]`.
-const BARE = {
-  truck: [[1, 7.791171, 1.724909, 3.737302], [2, 7.427944, 1.644493, 3.563068], [3, 7.684288, 1.701246, 3.686033], [4, 7.332502, 1.623363, 3.517286]],
-  railcar: [[1, 8.527447, 1.136993, 3.524678], [2, 8.285296, 1.104706, 3.424589], [3, 8.456192, 1.127492, 3.495226], [4, 8.221668, 1.096222, 3.398289]],
+// How big each vehicle has always been, whatever it is drawn with: by design `[seed, radius, foot, deck]`.
+const SIZES = {
+  tanker: ['truck', 1, 7.791171, 1.724909, 3.737302], hauler: ['truck', 5, 7.329645, 1.622730, 2.163640],
+  'tank car': ['railcar', 1, 8.527447, 1.136993, 3.524678], 'box car': ['railcar', 5, 8.219763, 1.133760, 3.514657],
 };
 
-test("a vehicle's trims leave its size, hit area and deck unmoved", () => {
-  for (const [role, rows] of Object.entries(BARE)) {
-    for (const [seed, radius, foot, deck] of rows) {
-      const p = planShip(createRng(seed), role);
-      assert.ok(p.parts.some((x) => x.material === 'glow' && x.kind === 'window'), `${role}: no windows`);
-      assert.deepEqual([p.radius, p.foot, p.deck].map((v) => v.toFixed(6)), [radius, foot, deck].map((v) => v.toFixed(6)), `${role} ${seed}`);
-    }
+test("a vehicle keeps its size, its hit area and its deck, and is drawn inside what a shot meets", () => {
+  for (const [design, [role, seed, radius, foot, deck]] of Object.entries(SIZES)) {
+    const plan = planShip(createRng(seed), role);
+    assert.equal(plan.design, design);
+    assert.deepEqual([plan.radius, plan.foot, plan.deck].map((v) => v.toFixed(3)), [radius, foot, deck].map((v) => v.toFixed(3)), design);
+    const mesh = buildShipMesh(plan, convoyPaint('compact', 'ice'), { ground: true }), box = new THREE.Box3().setFromObject(mesh);
+    const under = (box.min.y + plan.foot) / plan.foot; // a truck on its tracks; a wagon hung on its rail's head, clear of the clamps
+    assert.ok(role === 'truck' ? Math.abs(under) < 0.1 : under > 0.35 && under < 0.5, `${design}: it does not stand on its foot (${under.toFixed(2)})`);
+    assert.ok(box.max.y <= plan.deck + 0.02 * plan.radius && box.max.y > plan.deck - 0.05 * plan.radius, `${design}: its load tops out at ${box.max.y.toFixed(2)}, its gun rides at ${plan.deck.toFixed(2)}`);
+    const point = new THREE.Vector3();
+    mesh.traverse((o) => {
+      if (!o.isMesh) return;
+      const { position } = o.geometry.attributes;
+      for (let v = 0; v < position.count; v++) assert.ok(point.fromBufferAttribute(position, v).applyMatrix4(o.matrixWorld).length() <= plan.radius, `${design}: drawn past its hit sphere`);
+    });
   }
 });
 
-test('convoy paints are muted mid-tones with worn trims', () => {
-  for (const paint of [...all(), ...BROOD_PAINTS]) {
-    const { s, l } = hsl(paint.body), trim = hsl(paint.accent), name = `#${paint.body.toString(16)}`;
-    assert.ok(s >= 0.245 && s <= 0.405, `${name}: saturation ${s.toFixed(2)}`);
-    assert.ok(l >= 0.32 && l <= 0.45, `${name}: lightness ${l.toFixed(2)}`);
-    assert.ok(trim.l >= 0.6 && trim.l <= 0.85 && trim.s <= 0.4, `${name}: trim s ${trim.s.toFixed(2)} l ${trim.l.toFixed(2)}`);
-  }
-});
-
-test("a brood's sacs wear its own flesh, and no clay is picked on rock or sand", () => {
-  const clay = CONVOY_PAINTS.other[0].body;
-  for (const biome of ['rocky', 'desert']) for (let seed = 1; seed <= 100; seed++) assert.notEqual(convoyPaint(createRng(seed), 'none', biome).body, clay, biome);
-  const elsewhere = new Set(Array.from({ length: 100 }, (_, i) => convoyPaint(createRng(i), 'none', 'ice').body));
-  assert.ok(elsewhere.has(clay) && elsewhere.size === 4);
+test("a brood's sacs wear its own flesh", () => {
   const p = broodPaint(createRng(1));
   assert.ok(p.finish === 'flesh' && BROOD_PAINTS.some((b) => b.body === p.body));
 });

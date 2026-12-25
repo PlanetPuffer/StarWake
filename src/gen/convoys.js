@@ -1,6 +1,6 @@
 // Convoys: a surface's moving targets (the ground sites design, §3), planned from the seed on the ground as it is
 // (before the pads level it), so the sim and the view always agree. From CONVOY_FROM about one surface in three sends a
-// short column of vehicles along a road from one of its sites to shelter by another: armoured trucks on a dirt track,
+// short column of vehicles along a road from one of its sites to shelter by another: armoured trucks on a plated road,
 // a train on a rail (a desert's, half the time, and a city's, along its elevated lines: see gen/city.js planRails), or on the alien world a migrating
 // brood of crawling sacs along a root-vein trail. The column stands in place of as many of the surface's fixed required
 // targets (CONVOY_VEHICLES of its roles; a city's train, CITY_CARS cars, in place of one district's target and

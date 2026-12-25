@@ -14,9 +14,9 @@ const shift = (line, x, z) => line.map(([a, b]) => [a + x, b + z]);
  * there and not as a pale line across the ground.
  */
 function rootbone(k, a, [r0, y0], [r1, y1], w) {
-  const span = r1 - r0, knee = Math.max(y0, w) + w * 0.9;
-  beam(k, curve([at(a, r0, y0), at(a, r0 + span * 0.36, knee), at(a + 0.05, r0 + span * 0.7, w * 0.62), at(a + 0.08, r1 - span * 0.04, w * 0.55), at(a + 0.08, r1, y1)]), [[w * 0.9], [w * 1.45], [w * 0.62], [w * 1.05], [w * 0.22]], { n: 6, paint: (b, j) => (b >= 2 && b < 5 ? 'patch' : 'body'), ends: [null, 'dark'] });
-  beam(k, curve([at(a, r0, y0 + w * 0.5), at(a, r0 + span * 0.2, knee + w * 0.15), at(a + 0.04, r0 + span * 0.5, knee * 0.75)]), [[w * 0.3], [w * 0.42], [w * 0.1]], { paint: 'flesh', ends: [null, null] }); // the sinew over its knee
+  const span = r1 - r0, knee = Math.max(y0, w) + w * 0.9, side = [Math.cos(a), 0, Math.sin(a)];
+  beam(k, curve([at(a, r0, y0), at(a, r0 + span * 0.36, knee), at(a + 0.05, r0 + span * 0.7, w * 0.62), at(a + 0.08, r1 - span * 0.04, w * 0.55), at(a + 0.08, r1, y1)]), [[w * 0.9], [w * 1.45], [w * 0.62], [w * 1.05], [w * 0.22]], { n: 6, side, paint: (b, j) => (b >= 2 && b < 5 ? 'patch' : 'body'), ends: [null, 'dark'] });
+  beam(k, curve([at(a, r0, y0 + w * 0.5), at(a, r0 + span * 0.2, knee + w * 0.15), at(a + 0.04, r0 + span * 0.5, knee * 0.75)]), [[w * 0.3], [w * 0.42], [w * 0.1]], { side, paint: 'flesh', ends: [null, null] }); // the sinew over its knee
 }
 /** `n` of them, from `r0` out to `r1`, leaving the body at `h`. */
 const claws = (k, n, r0, r1, h, w, off = 0.5, tip = -0.35) => each(n, off, (a) => rootbone(k, a, [r0, h * 0.86], [r1, tip], w));
@@ -61,8 +61,8 @@ function jaw(k) {
 function chimney(k, a, d, h, r, lean) {
   stand(k, at(a, d, 0), [-lean * Math.cos(a), 0, -lean * Math.sin(a)], () => {
     const n = 8;
-    stack(k, [[1.2, ngon(n, r * 1.05)], [h * 0.6, ngon(n, r * 0.74)], [h - 0.1, ngon(n, r * 0.84)], [h, ngon(n, r * 0.62)]], { paint: (b, j) => (b === 2 ? 'dark' : j % 2 ? 'flesh' : 'accent'), ends: [null, null] });
-    stack(k, [[h, ngon(n, r * 0.62)], [h - 0.35, ngon(n, r * 0.5)], [h - 0.6, ngon(n, r * 0.3)]], { paint: (b) => (b ? 'vein' : 'dark'), ends: [null, 'vein'] });
+    stack(k, [[1.2, ngon(n, r * 1.05)], [h * 0.6, ngon(n, r * 0.74)], [h - 0.1, ngon(n, r * 0.84)], [h, ngon(n, r * 0.62)]], { paint: (b, j) => (b === 2 ? 'dark' : j % 2 ? 'flesh' : 'accent'), ends: [null, null], turned: true });
+    stack(k, [[h, ngon(n, r * 0.62)], [h - 0.35, ngon(n, r * 0.5)], [h - 0.6, ngon(n, r * 0.3)]], { paint: (b) => (b ? 'vein' : 'dark'), ends: [null, 'vein'], turned: true });
     for (const q of [0.46, 0.64, 0.82]) stack(k, [[h * q, ngon(n, r * (1.16 - q * 0.22))], [h * q + 0.09, ngon(n, r * (1.16 - q * 0.22))], [h * q + 0.24, ngon(n, r * 0.8)]], { paint: (b) => (b ? 'body' : 'metal'), ends: ['dark', null] });
     each(4, 0.5, (b) => beam(k, curve([at(b, r * 0.92, h * 0.78), at(b, r * 1.12, h - 0.06), at(b, r * 0.86, h + 0.34), at(b, r * 0.4, h + 0.56)]), [[0.34, 0.16], [0.36, 0.17], [0.26, 0.13], [0.06]], { paint: 'body', ends: ['dark', null] }));
   });
@@ -76,7 +76,7 @@ function hiveFoot(k) {
 /** The carapace, that lifts off the light as it swells. */
 function hiveShell(k) {
   // Six plates that lap one over the next round the shoulders, each keeled, and what hangs down inside them.
-  each(6, 0.5, (a, i) => { leaf(k, a, [[2.56 - 0.04 * (i % 2), 1.0, 0.56], [2.36, 1.42, 0.55], [1.86, 1.95, 0.55], [1.1, 2.3, 0.5]], 0.13, { paint: (r) => (r === 0 ? 'accent' : 'body') }, 3); beam(k, curve([at(a, 2.5, 1.14), at(a, 2.36, 1.62), at(a, 1.5, 2.3)]), [[0.1, 0.16], [0.16, 0.24], [0.08, 0.1]], { paint: 'patch', ends: ['dark', 'dark'] }); });
+  each(6, 0.5, (a, i) => { leaf(k, a, [[2.56 - 0.04 * (i % 2), 1.0, 0.56], [2.36, 1.42, 0.55], [1.86, 1.95, 0.55], [1.1, 2.3, 0.5]], 0.13, { paint: (r) => (r === 0 ? 'accent' : 'body') }, 3); beam(k, curve([at(a, 2.5, 1.14), at(a, 2.36, 1.62), at(a, 1.5, 2.3)]), [[0.1, 0.16], [0.16, 0.24], [0.08, 0.1]], { paint: 'patch', ends: ['dark', 'dark'] }); beam(k, [at(a, 2.3, 1.6), at(a, 1.75, 0.8)], [[0.2], [0.14]], { paint: 'flesh', ends: [null, 'dark'] }); }); // (and the sinew each plate stays joined by as it lifts)
 }
 function hiveLungs(k) {
   stack(k, [[1.3, ngon(9, 1.7)], [2.3, ngon(9, 1.42)], [2.7, ngon(9, 0.7)]], { paint: (b, j) => (j % 3 === 1 && b === 0 ? 'vein' : j % 2 ? 'flesh' : 'accent'), ends: [null, 'accent'] });
@@ -93,8 +93,8 @@ function stalkFoot(k) {
 function stalkThroat(k) {
   stack(k, [[0.6, ngon(10, 1.0)], [2.2, ngon(10, 0.78)], [4.0, ngon(10, 0.58)], [5.7, ngon(10, 0.5)]], { paint: (b, j) => (j % 2 ? (hash(j, b) > 0.3 ? 'vein' : 'flesh') : 'accent'), ends: [null, null] });
   for (const [y, r] of [[2.0, 1.0], [3.3, 0.84], [4.5, 0.78]]) stack(k, [[y, ngon(10, r)], [y + 0.1, ngon(10, r)], [y + 0.34, ngon(10, r * 0.78)]], { paint: (b) => (b ? 'body' : 'metal'), ends: ['dark', 'dark'] });
-  stack(k, [[5.4, ngon(10, 0.62)], [6.1, ngon(10, 0.74)], [6.6, ngon(10, 1.2)], [6.72, ngon(10, 1.22)], [6.7, ngon(10, 0.98)], [6.3, ngon(10, 0.72)], [5.95, ngon(10, 0.4)]], { paint: (b) => ['body', 'body', 'patch', 'patch', 'dark', 'vein'][b], ends: ['dark', 'vein'] });
-  each(5, 0.5, (a) => beam(k, curve([at(a, 0.8, 5.7), at(a, 1.34, 6.4), at(a, 1.24, 7.1), at(a, 0.72, 7.5)]), [[0.36, 0.2], [0.42, 0.2], [0.26, 0.15], [0.05]], { paint: 'body', ends: [null, null] })); // the crown of hooks at its lip
+  stack(k, [[5.4, ngon(10, 0.62)], [6.1, ngon(10, 0.74)], [6.6, ngon(10, 1.2)], [6.72, ngon(10, 1.22)], [6.7, ngon(10, 0.98)], [6.3, ngon(10, 0.72)], [5.95, ngon(10, 0.4)]], { paint: (b) => ['body', 'body', 'patch', 'patch', 'dark', 'vein'][b], ends: ['dark', 'vein'], turned: true });
+  each(5, 0.5, (a) => beam(k, curve([at(a, 0.64, 5.7), at(a, 1.34, 6.4), at(a, 1.24, 7.1), at(a, 0.72, 7.5)]), [[0.36, 0.2], [0.42, 0.2], [0.26, 0.15], [0.05]], { paint: 'body', ends: [null, null] })); // the crown of hooks at its lip
 }
 /** What it is about to send, a bulge of light that climbs the throat. */
 const gulp = (k) => { stack(k, [[-0.95, ngon(9, 0.5)], [-0.45, ngon(9, 0.95)], [0.25, ngon(9, 0.98)], [0.9, ngon(9, 0.5)]], { paint: (b, j) => ((b + j) % 4 ? 'vein' : 'flesh'), ends: [null, null] }); };
@@ -139,7 +139,7 @@ const crawlerBody = (humped) => (k) => {
   // Laden, its back is open: three great eggs stand up out of it, hooped in with bone.
   if (humped) {
     [[0.45, 1.0, 4.3], [1.65, 1.12, 4.75], [2.8, 0.86, 4.0]].forEach(([z, r, h]) => { stack(k, [[1.7, shift(ngon(8, r * 0.7), 0, z)], [2.5, shift(ngon(8, r), 0, z)], [h - 0.75, shift(ngon(8, r * 0.84), 0, z)], [h, shift(ngon(8, r * 0.2), 0, z)]], { paint: (b, j) => ((b * 3 + j) % 5 ? 'vein' : 'flesh'), ends: [null, 'flesh'] }); });
-    [-0.2, 1.05, 2.25, 3.35].forEach((z, i) => { for (const s of [1, -1]) beam(k, curve([[s * 1.0, 1.7, z], [s * 1.42, 2.7, z], [s * 1.02, 4.0 - 0.35 * (i === 3 || i === 0), z + 0.15], [s * 0.28, 4.7 - 0.5 * (i === 3 || i === 0), z + 0.4]]), [[0.34, 0.24], [0.36, 0.24], [0.26, 0.18], [0.06]], { side: [0, 0, 1], paint: 'body', ends: [null, null] }); });
+    [-0.2, 1.05, 2.25, 3.35].forEach((z, i) => { for (const s of [1, -1]) beam(k, curve([i < 3 ? [s * 1.0, 1.7, z] : [s * 0.55, 1.35, z - 0.55], [s * 1.42, 2.7, z], [s * 1.02, 4.0 - 0.35 * (i === 3 || i === 0), z + 0.15], [s * 0.28, 4.7 - 0.5 * (i === 3 || i === 0), z + 0.4]]), [[0.34, 0.24], [0.36, 0.24], [0.26, 0.18], [0.06]], { side: [0, 0, 1], paint: 'body', ends: [null, null] }); });
   }
   // Ahead, a ram of bone with no face to it: two plates that meet in an edge, and the tusks that feel the way.
   shell(k, [[-2.7, 1.06, 2.5, 0.95], [-3.5, 0.98, 2.18, 0.8], [-4.2, 0.66, 1.66, 0.7], [-4.85, 0.16, 0.98, 0.62]].map(([z, w, y, f]) => [[-w, f, z + 0.25], [-w * 0.85, y - 0.4, z], [0, y, z - 0.1], [w * 0.85, y - 0.4, z], [w, f, z + 0.25]]), [0, 1.0, -3.3], 0.13, { paint: (r, c) => (r === 1 ? 'patch' : 'body') });
@@ -165,7 +165,7 @@ function pod(k) {
   each(7, 0.2, (a, i) => beam(k, skin.map(([y, r], j) => { const p = at(a + 0.2 * Math.sin(i * 2.1 + j * 1.9), r + 0.05, y); return [p[0] + lean(y) * 1.5, p[1], p[2]]; }), [[0.7, 0.4], [0.44, 0.24], [0.3, 0.2], [0.34, 0.2], [0.3, 0.2], [0.2, 0.2]], { paint: 'flesh', ends: [null, null] }));
   // The shell it has split: four broken plates of unlike height, a thorn standing off each.
   [[0.3, 4.6], [1.75, 3.3], [3.3, 5.2], [4.75, 3.7]].forEach(([a, h]) => { leaf(k, a, [[3.0, 0.05, 0.6], [3.4, 1.2, 0.62], [3.5, h * 0.62, 0.46], [3.1, h, 0.07]], 0.3, { paint: (r) => (r ? 'body' : 'accent') }); beam(k, curve([at(a, 3.3, h * 0.3), at(a, 3.9, h * 0.5), at(a, 4.5, h * 0.95)]), [[0.8, 0.6], [0.5, 0.4], [0.1]], { paint: 'metal', ends: [null, null] }); });
-  for (const [a, y, r] of [[1.0, 4.4, 2.6], [2.5, 4.9, 2.3], [4.1, 4.5, 2.6], [5.5, 5.3, 2.1], [0.1, 6.2, 1.1]]) { const p = at(a, r, y), q = at(a, r + 1.3, y + 1.3); beam(k, [p, q].map((v) => [v[0] + lean(y) * 1.5, v[1], v[2]]), [[0.5, 0.5], [0.06]], { paint: 'metal', ends: [null, null] }); }
+  for (const [a, y, r] of [[1.0, 4.4, 2.6], [2.5, 4.9, 2.3], [4.1, 4.5, 2.6], [5.5, 5.3, 2.1], [0.1, 6.2, 1.1]]) { const p = at(a, r - 0.3, y - 0.3), q = at(a, r + 1.3, y + 1.3); beam(k, [p, q].map((v) => [v[0] + lean(y) * 1.5, v[1], v[2]]), [[0.5, 0.5], [0.06]], { paint: 'metal', ends: [null, null] }); }
 }
 /** A spire: a dead giant's spine stood on end, waisted bones on dark discs, their long spurs hanging down its outer side; it curves as today's does. */
 function spire(k) {

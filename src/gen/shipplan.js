@@ -1014,19 +1014,6 @@ function turretDesign(r) {
 }
 
 /**
- * A capital ship's gun (a point-defence turret, a terrace battery): a turret with glowing tips, so it is found on its
- * hull from attack range: a light at each muzzle, elevating with its barrel, and one on its crown. They lie inside the
- * turret's reach, so they size nothing.
- */
-function capitalGunDesign(r) {
-  const built = turretDesign(r), twin = built.design === 'twin', on = { pivot: 0, material: 'glow' };
-  const width = twin ? 0.4 : 0.3;
-  for (const [x, y, z] of built.guns.filter(([gx]) => gx > 0)) built.parts.push(part('tip', 'cylinder', [width, width, 0.2], [x, y, z + 0.18], { ...on, mirror: true, elevates: true }));
-  built.parts.push(part('tip', 'sphere', [0.8, 0.5, 0.8], [0, twin ? 0.86 : 0.78, 0.15], on));
-  return built;
-}
-
-/**
  * A carrier's hangar bay, facing -Z: a hood over a glowing mouth (a clam), or a wide slot crossed by ribs (a slot). Each
  * has ribs across its frame's top, an apron out under its mouth with a guide rail down each side, and a row of landing
  * lights along the mouth's sill.
@@ -1391,16 +1378,6 @@ function sink(parts, guns, foot) {
 /** How far `parts` reach from their centre: what a design is sized by (see finishPlan). */
 export const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
 
-/**
- * A vehicle `built` of `parts` with `trims` on it, which draw its shape and size nothing: its size is its parts' reach
- * alone, so its hit area and its deck (`deck` over its foot's ground) stand as they would bare.
- */
-function trimmed(built, parts, trims, footing, deck) {
-  const foot = sink(parts, [], footing);
-  sink(trims, [], footing);
-  return { ...built, parts: [...parts, ...trims], reach: reachOf(parts), foot, deck: deck - foot };
-}
-
 // ---------- the ground defences ----------
 
 // Each is drawn from the kit (shipkit/ground.js, its pieces and its motion); its plan says where it stands, turns and
@@ -1408,6 +1385,7 @@ function trimmed(built, parts, trims, footing, deck) {
 // the ground, and a paint; then what it turns with, and its eye or core (which every enemy's plan has).
 const TURNS = { pivot: 0 }, LIFTS = { pivot: 0, elevates: true }; // on its mount's house, or on what lifts in it
 const beadAt = (y, z, on) => [[0.3, 0.3, 0.3], [0, y, z], 'glow', on, 'eye']; // (the lamp or lens it is drawn with)
+const lampAt = (y, z) => [[0.5, 0.1, 0.1], [-0.88, y, z], 'glow', undefined, 'eye']; // (the slit a vehicle sees by)
 const BULK = Object.freeze({
   flak: [[[3.4, 1, 3.4], [0, 0.4, 0], 'dark'], [[2, 1.1, 2.3], [0, 1.45, 0], 'body', TURNS], [[0.8, 0.3, 1.2], [0, 1.62, -1.55], 'dark', LIFTS], beadAt(1.9, -0.9, TURNS)],
   quad: [[[3, 0.6, 3], [0, 0.35, 0], 'dark'], [[1.9, 1.5, 1.7], [0, 1.5, 0], 'body', TURNS], [[1.7, 0.6, 1.6], [0, 1.62, -1.2], 'dark', LIFTS], beadAt(2, -0.8, TURNS)],
@@ -1424,11 +1402,15 @@ const BULK = Object.freeze({
   crawler: [[[2.4, 1.6, 6.8], [0, 1.9, 0], 'body'], [[1.6, 1.2, 1.8], [0, 1.4, -4], 'body'], beadAt(1.6, -4.9)],
   laden: [[[2.4, 1.6, 6.8], [0, 1.9, 0], 'body'], [[1.6, 1.2, 1.8], [0, 1.4, -4], 'body'], [[2, 2, 3.4], [0, 3.6, 1.6], 'accent'], beadAt(1.6, -4.9)],
   bowl: [[[4.2, 1.6, 4.2], [0, 0.8, 0], 'dark'], [[3.6, 2.4, 3.6], [0, 2.4, 0], 'body'], [[1.8, 1.8, 1.8], [0, 3.1, 0], 'glow', undefined, 'core']],
+  hauler: [[[3, 0.8, 8.2], [0, 0.8, 0], 'dark'], [[3, 1.1, 2.7], [0, 1.5, -2.85], 'body'], [[2.7, 1.5, 5.2], [0, 2.05, 1.4], 'body'], lampAt(1.47, -4.05)],
+  tanker: [[[3, 0.8, 8.2], [0, 0.8, 0], 'dark'], [[3, 1.1, 2.7], [0, 1.5, -2.85], 'body'], [[2.5, 2.5, 5.2], [0, 2.5, 1.4], 'body'], lampAt(1.47, -4.05)],
+  'box car': [[[3, 0.8, 10], [0, 0.8, 0], 'dark'], [[3, 1.1, 0.9], [0, 1.7, -4.75], 'body'], [[2.7, 2.6, 8.8], [0, 2.6, 0.3], 'body'], lampAt(1.72, -5.05)],
+  'tank car': [[[3, 0.8, 10], [0, 0.8, 0], 'dark'], [[3, 1.1, 0.9], [0, 1.7, -4.75], 'body'], [[2.8, 2.8, 8.6], [0, 2.6, 0.15], 'body'], lampAt(1.72, -5.05)],
 });
 
 /** Defence `id` (ground.js GROUND) as `design`, with its one gun mount `mount` if it has guns, turning about its drawn hinge. */
 function defence(id, design, mount = null) {
-  const { foot, reach, guns, hinge } = GROUND[id];
+  const { foot, reach, guns = [], hinge } = GROUND[id];
   const parts = BULK[id].map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, 'box', size, [x, y - foot, z], { material, ...on }));
   const built = { design, parts, engines: [], guns: guns.map(([x, y, z]) => [x, y - foot, z]), foot, reach };
   if (mount) built.pivots = [{ ...mount, at: [hinge[0], hinge[1] - foot, 0], trunnion: -hinge[2], guns: guns.map((_, k) => k) }];
@@ -1478,71 +1460,12 @@ function eggsacDesign(r) {
 }
 
 export const UPRIGHT = [Math.PI / 2, 0, 0]; // a cylinder, cone, ring or disc stood upright
-const ACROSS = [0, Math.PI / 2, 0]; // a cylinder laid across (a wheel's axle)
-
-/**
- * An armoured truck (a convoy's, see gen/convoys.js): a cab over a chassis on three pairs of wheels, its load behind
- * under armour plate (a box) or in a tank, a lit windscreen. Its `deck` is the top of its load, where a flak gun rides.
- */
-function truckDesign(r) {
-  const tanker = r.chance(0.5);
-  const parts = [
-    part('chassis', 'box', [3, 0.6, 8.4], [0, 0.9, 0], { material: 'dark' }),
-    part('cab', 'chamfer', [2.9, 1.8, 2.2], [0, 2.1, -3], { taper: [0.85, 0.8] }),
-    part('screen', 'box', [2.2, 0.35, 0.05], [0, 2.5, -4.12], { material: 'glow' }),
-  ];
-  for (const z of [-2.8, 0.2, 2.8]) parts.push(part('wheel', 'cylinder', [1.5, 1.5, 0.6], [1.45, 0.75, z], { rot: ACROSS, mirror: true, material: 'dark' }));
-  if (tanker) {
-    parts.push(part('load', 'cylinder', [2.6, 2.6, 4.8], [0, 2.5, 1.4]));
-    for (const z of [0, 2.8]) parts.push(part('band', 'ring', [2.7, 2.7, 0.25], [0, 2.5, z], { material: 'accent' }));
-  } else {
-    parts.push(part('load', 'chamfer', [3.1, 1.6, 5.2], [0, 2, 1.3], { taper: [0.9, 0.9] }));
-    parts.push(part('band', 'box', [3.15, 0.25, 5], [0, 2.2, 1.3], { material: 'accent' }));
-  }
-  const lamp = { material: 'glow' }, trim = { material: 'accent' };
-  const trims = [
-    part('window', 'box', [0.05, 0.42, 0.9], [1.27, 2.45, -3.1], { mirror: true, ...lamp }), // the cab's side windows
-    part('lamp', 'box', [0.36, 0.22, 0.08], [1.05, 1.55, -4.14], { mirror: true, ...lamp }), // headlamps
-    part('lamp', 'box', [0.26, 0.18, 0.08], [1.2, 1.25, 4.22], { mirror: true, ...lamp }), // tail lamps
-    part('roof', 'box', [2.7, 0.14, 2], [0, 3.02, -3], { taper: [0.85, 0.8], ...trim }), // the cab's pale roof
-    part('skirt', 'box', [3.08, 0.12, 8.45], [0, 1.22, 0], trim), // a pale line the length of the chassis
-  ];
-  if (tanker) trims.push(part('lamp', 'box', [0.05, 0.2, 0.8], [1.3, 2.5, 1.4], { mirror: true, ...lamp }));
-  else {
-    for (const x of [-1.38, 1.38]) trims.push(part('edge', 'box', [0.16, 0.16, 5.1], [x, 2.84, 1.3], trim)); // the load's top edges
-    for (const z of [-1.2, 3.8]) trims.push(part('edge', 'box', [2.9, 0.16, 0.16], [0, 2.84, z], trim));
-    for (const z of [0.2, 2.4]) trims.push(part('lamp', 'box', [0.05, 0.2, 0.7], [1.54, 1.72, z], { mirror: true, ...lamp })); // lit cargo slits
-  }
-  return trimmed({ design: tanker ? 'tanker' : 'hauler', engines: [], guns: [] }, parts, trims, 1.2, tanker ? 3.8 : 2.8);
+/** A convoy's vehicle (see gen/convoys.js) as `design`: drawn from the kit as a defence is (shipkit/convoy.js), its plan its bulk; a flak gun rides on its `deck`. */
+function vehicle(design) {
+  return { ...defence(design, design), deck: GROUND[design].deck - GROUND[design].foot };
 }
-
-/**
- * A train's armoured rail car (a convoy's, see gen/convoys.js): a long body on two bogies, a ridge along its roof and
- * couplers at its ends; a box car or a tank car. Its `deck` is its roof, where a flak gun rides.
- */
-function railcarDesign(r) {
-  const tank = r.chance(0.4);
-  const parts = [];
-  for (const z of [-3.3, 3.3]) {
-    parts.push(part('bogie', 'box', [2.6, 0.7, 2.4], [0, 0.7, z], { material: 'dark' }));
-    for (const dz of [-0.7, 0.7]) parts.push(part('wheel', 'cylinder', [1, 1, 0.4], [1.1, 0.5, z + dz], { rot: ACROSS, mirror: true, material: 'dark' }));
-  }
-  for (const z of [-5.2, 5.2]) parts.push(part('coupler', 'box', [0.6, 0.4, 0.6], [0, 1, z], { material: 'dark' }));
-  if (tank) {
-    parts.push(part('body', 'cylinder', [2.9, 2.9, 9.4], [0, 2.5, 0]));
-    parts.push(part('walk', 'box', [1.2, 0.2, 9], [0, 4, 0], { material: 'dark' }));
-  } else {
-    parts.push(part('body', 'chamfer', [3, 2.6, 10], [0, 2.3, 0], { taper: [0.92, 0.9] }));
-    parts.push(part('ridge', 'box', [1.4, 0.4, 9], [0, 3.75, 0], { material: 'dark' }));
-  }
-  parts.push(part('band', 'box', [3.05, 0.3, 9.6], [0, 1.6, 0], { material: 'accent' }));
-  parts.push(part('lamp', 'box', [0.05, 0.3, 6], [1.53, 2.7, 0], { mirror: true, material: 'glow' }));
-  const trim = { material: 'accent' };
-  const trims = [-4.9, 4.9].map((z) => part('edge', 'box', [2.9, 0.18, 0.18], [0, 3.62, z], trim)); // pale roof edges
-  if (!tank) for (const x of [-1.35, 1.35]) trims.push(part('edge', 'box', [0.18, 0.18, 9.8], [x, 3.6, 0], trim));
-  for (const z of [-5.03, 5.03]) trims.push(part('window', 'box', [1.1, 0.3, 0.06], [0, 2.9, z], { material: 'glow' })); // lit end windows
-  return trimmed({ design: tank ? 'tank car' : 'box car', engines: [], guns: [] }, parts, trims, 1, 4.1);
-}
+const truckDesign = (r) => vehicle(r.chance(0.5) ? 'tanker' : 'hauler');
+const railcarDesign = (r) => vehicle(r.chance(0.4) ? 'tank car' : 'box car');
 
 /**
  * A crawler (an alien world's convoy, its migrating brood: see gen/convoys.js): an armoured beast on six legs behind a
@@ -2702,7 +2625,7 @@ const DESIGNS = {
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
   lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)

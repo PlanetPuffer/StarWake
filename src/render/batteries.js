@@ -78,18 +78,21 @@ export const MOUNT_POSITION = `vGunDead = 0.0;
   }`;
 
 /**
- * `g`, drawn for solid `spec` of `plan` as it lies at rest (about whatever middle `spec` is about), posed as its battery
- * lay in `pose` (see mountUniforms): for a broken ship's sections, so its guns stay as they were when it broke. Only a
- * battery's barrels turn; anything else is returned as it is.
+ * `g`, the `piece` (`ring`, `house` or `barrels`: see capitalguns.js sectionGun) of a main battery drawn for solid `spec`
+ * of `plan` as it lies at rest (about whatever middle `spec` is about), posed as its battery lay in `pose` (see
+ * mountUniforms): for a broken ship's sections, so its guns stay as they were when it broke.
  */
-export function poseSolid(g, spec, plan, pose) {
-  if (spec.part !== 'barrels') return g;
+export function poseSolid(g, spec, plan, pose, piece) {
   const mains = mainGuns(plan), i = mains.findIndex((m) => m.name === spec.mount);
-  if (i < 0) return g;
+  if (i < 0 || piece === 'ring') return g;
   const { fwd, up } = mains[i], { x: yaw, y: elev, z: back } = pose[i];
-  _a.set(...spec.center).addScaledVector(fwd, -spec.half[2]); // its pivot
-  g.translate(-_a.x, -_a.y, -_a.z).translate(-fwd.x * back, -fwd.y * back, -fwd.z * back);
-  g.applyQuaternion(_back.setFromAxisAngle(_side.crossVectors(fwd, up), elev));
+  _a.set(...spec.center); // over its foot: it yaws about the line up through it
+  if (piece === 'barrels') _a.addScaledVector(fwd, -spec.half[2]); // their pivot
+  g.translate(-_a.x, -_a.y, -_a.z);
+  if (piece === 'barrels') {
+    g.translate(-fwd.x * back, -fwd.y * back, -fwd.z * back);
+    g.applyQuaternion(_back.setFromAxisAngle(_side.crossVectors(fwd, up), elev));
+  }
   g.applyQuaternion(_back.setFromAxisAngle(up, -yaw));
   return g.translate(_a.x, _a.y, _a.z);
 }

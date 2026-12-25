@@ -16,8 +16,8 @@ const DOME_VEIN = 0x8fd4ff; // a shield generator burns its dome's pale blue, wh
 const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
 const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-/** By the kit's slot, the share of its paint in `paints` a defence gives off: whatever brings it to its floor. */
-export const shares = (paints) => SLOTS.map((slot) => (FLOORED[slot] ? GROUND_FLOOR[FLOORED[slot]] / Math.max(0.004, luma(paints[slot])) : 0));
+/** By the kit's slot, the share of its paint in `paints` a defence gives off: whatever brings it to its floor, or to the higher one `own` gives that slot (a convoy's, palettes.js). */
+export const shares = (paints, own = {}) => SLOTS.map((slot) => (FLOORED[slot] ? (own[slot] ?? GROUND_FLOOR[FLOORED[slot]]) / Math.max(0.004, luma(paints[slot])) : 0));
 
 /** A defence's paints in `palette` (gen/palettes.js DEFENCE_PAINTS; a convoy gun in its vehicle's), by the kit's slots. */
 export function groundPaints(palette, id) {
@@ -78,7 +78,7 @@ export function groundLook(palette, id) {
         uMottle.value = 1; // what glows is a skin over something: never one flat colour
         uRim.value.set(BLOOM_PAINT.rim).multiplyScalar(RIM_SHARE);
       }
-      uShare.value = shares(paints);
+      uShare.value = shares(paints, def.bloom ? undefined : palette.light);
       v.moves.stock(0, 0);
     },
     /** Its charge (0 to 1) as the view sets its glow to `level`. */

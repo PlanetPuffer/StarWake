@@ -104,33 +104,6 @@ const PALETTES = {
 /** A raider's finish: clean paint, its engines burning bright. A side's raiders wear it too (see sidepaints.js). */
 export const RAIDER_FINISH = Object.freeze({ finish: 'clean', glare: 0.55 });
 /**
- * A convoy's paints (gen/convoys.js; the owner, 2026-12-21: weathered, military, "it can't be too colorful"): muted
- * mid-tones that read as coloured vehicles on sand, snow, rock, lava and a city's streets, each with a worn off-white
- * or sand trim. The holder side's own where it has one (the Compact's slate blue, the Hegemony's brick), else one of
- * the rest; the clay sinks into rock and sand, so it is never picked there.
- */
-const CLAY = { body: 0x8d5e3f, accent: 0xd2c6a8, dark: 0x483528 }; // clay, sand
-export const CONVOY_PAINTS = {
-  compact: [{ body: 0x476190, accent: 0xd6d0c0, dark: 0x283448 }],  // slate blue, worn off-white
-  hegemony: [{ body: 0x994850, accent: 0xccb48a, dark: 0x482d30 }], // brick, sand
-  other: [
-    CLAY,
-    { body: 0x677740, accent: 0xcdbf98, dark: 0x3e4828 }, // olive, sand
-    { body: 0x407277, accent: 0xd4ceba, dark: 0x284548 }, // dull teal, off-white
-    { body: 0x874f73, accent: 0xd5c7bb, dark: 0x48283c }, // dusty mauve, off-white
-  ],
-};
-const NO_CLAY = new Set(['rocky', 'desert']);
-const CONVOY_LIGHTS = 0xfff0d8; // its lamps and screens: warm white, clear of every type colour
-const CONVOY_LAMPS = 0.5;       // …burning at this share of a raider's glow, so their bloom does not wash the paint out
-const CONVOY_RIM = 0x6a5a48;    // a thin warm rim round a vehicle
-/** A convoy's paint for holder `side` on `biome`'s ground, picked by `rng` (one for the whole column, its gun too). */
-export function convoyPaint(rng, side, biome) {
-  const paints = CONVOY_PAINTS[side] ?? CONVOY_PAINTS.other.filter((p) => p !== CLAY || !NO_CLAY.has(biome));
-  return { ...rng.pick(paints), glow: CONVOY_LIGHTS, lamps: CONVOY_LAMPS, rim: CONVOY_RIM, ...RAIDER_FINISH };
-}
-
-/**
  * A migrating brood's own palettes: brighter flesh than a creature's (muted violet, green and wine), pale legs and a
  * pale rim, each sac's lights its creature's.
  */
@@ -187,6 +160,17 @@ export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
   compact: { body: 0x8496ad, patch: 0xc3c9cc, dark: 0x3c4858, metal: 0x8f99a6, accent: 0x2f6db5, concrete: 0x99988f, fire: 0xff7a24, glow: 0x8fd4ff },
   rogue: { body: 0x5a5c63, patch: 0xa8a496, dark: 0x303238, metal: 0x7d8088, accent: 0xd8b032, fire: 0xff5c12, glow: 0xffd23a },
 }).map(([side, paint]) => [side, Object.freeze({ concrete: 0x8a857b, ...paint, rim: 0x2c3442, finish: 'clean', glare: 0.55 })])));
+/**
+ * How much light a convoy's paints give off where that is more than a defence's (render/groundlook.js GROUND_FLOOR): its
+ * loads stay pale from their shaded side, on dark ground and light; over a city's streets, which are as grey and as bright
+ * as its steel, its hull too. For tests/tools/groundlit.mjs, which measures how each stands out.
+ */
+const CONVOY_LIGHT = Object.freeze({ open: Object.freeze({ patch: 0.28 }), city: Object.freeze({ patch: 0.44, body: 0.15 }) });
+/** What `side` paints its convoy (gen/convoys.js) on `biome`'s ground, the whole column and its gun: as its defences are, on no concrete. */
+export function convoyPaint(side, biome) {
+  const { concrete, ...paint } = DEFENCE_PAINTS[side];
+  return { ...paint, light: CONVOY_LIGHT[biome] ?? CONVOY_LIGHT.open };
+}
 
 /** The Bloom's own on the ground (shipkit/bloomground.js): bone in two tones over plum, magenta sinew, brood light orange and acid green. */
 export const BLOOM_PAINT = Object.freeze({ body: 0xada28a, patch: 0xc4bba4, metal: 0x8c7f66, accent: 0x4e3048, dark: 0x241829, flesh: 0x7a3158, vein: 0xff7428, fire: 0x86e010, lamp: 0x86e010, rim: 0x3a2f45 });
