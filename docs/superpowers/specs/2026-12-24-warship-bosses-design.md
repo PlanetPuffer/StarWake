@@ -207,6 +207,10 @@ so a ship that turned is missed by all of them.
 So a pilot who holds the line is hit, and one who changes course is not. The other answers: leave its arc (75° either side of straight
 out: over the top, underneath, off the bow or the stern), or break guns. A side with a gun gone has a hole in its row to fly through.
 
+*Added by the owner (24 December 2026):* "make it so the last shot it fires from the side cannons be the one similar to our
+secondary ... the shot that if it reaches proximity it blows up (not the mines)". The last shell of a side's broadside (the
+third of the last gun that can still fire) is a flak shell; it replaces that shell, adds none.
+
 ## Its attacks
 
 | Attack | Stage | How often: 1 to 3 / 4 to 7 / 8 on | Damage | How you see it | Your answer |
@@ -500,3 +504,15 @@ drawn once very small before it is met. At sector 1 and then 8, in two sessions,
 
 **Left**: the roll (PR 7); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
 
+## The broadside's flak shell, and the leviathan's wake
+
+- The broadside's last shell is the flak cannon's shell (the pool, look, burst, sound and ring mark the carrier's flak has), drawn
+  2.4 times the size. It is laid and flies as the other shells do (640 a second), bursts beside what it passes (fuse 6) or
+  where it was laid, and hurts within 16 for 11 (the ringfort's core's harm) times the damage scale, half that at the rim.
+- Its blast and fuse are smaller than other flak (28 and 10 on a ringfort, 22 on a carrier, 42 yours): from 150 off with
+  one gun left, a turn made as the barrels stop could not get clear of a wider one. A turn of 90 degrees or a boost made
+  as they stop is clear from 100 to 550; flying on, turning 10 degrees or turning 1.2 s late is hit at 250 to 350.
+- A leviathan's cloud is drawn thinner (`src/render/cloud.js` `THIN`): 1.08 of its reach instead of 1.25, faint inside
+  with its edge marked, and fainter still over its head and coils. Where it hurts is unchanged; the ovarch's acid and
+  spore clouds look as before.
+- A danger card for a boss's charge goes when the boss that sent it dies.

@@ -637,3 +637,15 @@ test('a squadron duel says itself at its opening and its end, and little between
   assert.match(at({ type: 'pilotDown', callsign: 'KITE', name: 'A B', how: 'gotOut' }).news.text, /KITE DOWN · A B · GOT OUT/);
   assert.match(at({ type: 'wingDown', callsign: 'WREN', name: 'C D', how: 'gotOut' }).news.text, /WREN DOWN · C D · GOT OUT/);
 });
+
+test("a charge's card goes when the ship that sent it dies, and stays its time while it lives", () => {
+  for (const type of ['beamCharge', 'railCharge', 'leviathanCharge']) {
+    const boss = { id: 7, alive: true }, sim = simOf({ enemies: [boss] }), b = createBoard();
+    b.show(messageFor({ type, id: 7, role: 'dreadnought' }, sim));
+    b.step(0.5);
+    assert.ok(b.centre, type);
+    boss.alive = false;
+    b.step(0.1);
+    assert.equal(b.centre, null, type);
+  }
+});

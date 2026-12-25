@@ -1,6 +1,8 @@
 // A leviathan's acid cloud (src/sim/cloud.js): puffs laid along a path, shrinking as they fade, bounded.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Color, Matrix4 } from 'three';
+import { createCloudView } from '../src/render/cloud.js';
 import { Vector3 } from 'three';
 import { CLOUD_LIFE, CLOUD_STEP, LOB_PUFF, WAKE_PUFF, createCloud, puffReach } from '../src/sim/cloud.js';
 
@@ -95,4 +97,39 @@ test('touching with a score names the touching puff that scores highest, never o
   assert.equal(cloud.touching(new Vector3(2, 0, 0), 1, (p) => p.worth), b);
   assert.equal(cloud.touching(new Vector3(2, 0, 0), 1, (p) => (p === b ? 0 : p.worth)), a);
   assert.equal(cloud.touching(new Vector3(2, 0, 0), 1, () => 0), null);
+});
+
+/** A puff as its view draws it: how wide beside its reach, and how bright (its greenest). */
+function drawn(boss, at = new Vector3(), laid = createCloud()) {
+  const added = [], view = createCloudView({ add: (m) => added.push(m), remove() {} }, laid.max);
+  if (laid.activeCount === 0) laid.lay(at, 10);
+  view.sync(laid, 0, boss);
+  const m = new Matrix4(), c = new Color();
+  added[0].getMatrixAt(0, m);
+  added[0].getColorAt(0, c);
+  return { wide: m.getMaxScaleOnAxis() / 10, bright: c.g, view };
+}
+/** A boss of `role` with its head at `head` and one coil at `coil`. */
+const bossAt = (role, head, coil) => ({ role, alive: true, radius: 8, flight: { position: head }, parts: [{ alive: true, radius: 6, flight: { position: coil } }] });
+
+test("a leviathan's cloud is drawn narrower and thinner than another's, and thinner still over its body; where it hurts is the same", () => {
+  const far = new Vector3(500, 0, 0), farther = new Vector3(600, 0, 0), here = new Vector3();
+  const plain = drawn(null), ovarch = drawn(bossAt('ovarch', here, here)), clear = drawn(bossAt('leviathan', far, farther)), over = drawn(bossAt('leviathan', far, here));
+  assert.ok(Math.abs(plain.wide - 1.25) < 1e-6);
+  assert.deepEqual([ovarch.wide, ovarch.bright], [plain.wide, plain.bright], "another boss's is as it was");
+  assert.ok(clear.wide > 1 && clear.wide < 1.1, `drawn ${clear.wide} of its reach: all it hurts, and little past it`);
+  assert.ok(clear.bright < 0.75 * plain.bright && clear.bright > 0.5 * plain.bright, `${clear.bright} beside ${plain.bright}`);
+  assert.ok(over.bright < 0.4 * clear.bright, `over its body ${over.bright} beside ${clear.bright}`);
+  const cloud = createCloud();
+  cloud.lay(here, 10);
+  assert.ok(cloud.touches(new Vector3(11, 0, 0), 2) && !cloud.touches(new Vector3(13, 0, 0), 2));
+});
+
+test("a leviathan's wake stays thin once it is dead", () => {
+  const cloud = createCloud(), added = [], view = createCloudView({ add: (m) => added.push(m), remove() {} }, cloud.max), m = new Matrix4();
+  cloud.lay(new Vector3(), 10);
+  view.sync(cloud, 0, bossAt('leviathan', new Vector3(500, 0, 0), new Vector3(600, 0, 0)));
+  view.sync(cloud, 0, null);
+  added[0].getMatrixAt(0, m);
+  assert.ok(m.getMaxScaleOnAxis() / 10 < 1.1);
 });

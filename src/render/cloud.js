@@ -13,7 +13,7 @@ const PUFF = ACID.clone().multiplyScalar(0.3); // a new puff's glow; it thins to
 // A leviathan's own cloud is thinner, so its body shows through its wake: drawn only `rim` past its reach, `glow` of a
 // puff's, faint in the middle with its edge (where it starts to hurt) marked by `edge` more, and over the body itself
 // only `body` as bright. Where it hurts is the sim's, and the same.
-const THIN = Object.freeze({ rim: 1.08, glow: 0.45, edge: 0.6, body: 0.35 });
+const THIN = Object.freeze({ rim: 1.08, glow: 0.62, edge: 0.6, body: 0.3 });
 /** Your spore pods' clouds: a mauve haze, the Bloom's own colour, so it never reads as a leviathan's acid on you. */
 export const SPORE_PUFF = new THREE.Color(0.75, 0.3, 0.85).multiplyScalar(0.4);
 
@@ -50,10 +50,8 @@ diffuseColor.a = min(1.0, max(outgoingLight.r, max(outgoingLight.g, outgoingLigh
 
   /** How bright puff `p` of a leviathan's cloud is beside another's: less over its head and coils. */
   function over(p, reach) {
-    let near = Infinity;
-    const gap = (b) => { if (b.alive) near = Math.min(near, p.pos.distanceTo(b.flight.position) - b.radius); };
-    gap(leviathan);
-    leviathan.parts.forEach(gap);
+    let near = p.pos.distanceTo(leviathan.flight.position) - leviathan.radius;
+    for (const coil of leviathan.parts) if (coil.alive) near = Math.min(near, p.pos.distanceTo(coil.flight.position) - coil.radius);
     return THIN.glow * THREE.MathUtils.lerp(THIN.body, 1, THREE.MathUtils.smoothstep(near, 0, reach));
   }
 
