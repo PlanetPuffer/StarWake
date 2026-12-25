@@ -120,8 +120,8 @@ const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) 
  */
 export const BOSS_FORMS = {
   carrier: [
-    carrierForm({ from: 1, fit: 1, hull: 1200, knee: 0.015, free: 0.0127, gun: 55, bay: 112, every: 0.7, flak: 1.8 }),
-    carrierForm({ from: 4, fit: 2, hull: 1380, knee: 0.008, free: 0.0075, gun: 70, bay: 160, every: 0.8, flak: 2, mines: true, escort: 'strafer' }),
+    carrierForm({ from: 1, fit: 1, hull: 1200, knee: 0.011, free: 0.0127, gun: 55, bay: 112, every: 0.7, flak: 1.8 }),
+    carrierForm({ from: 4, fit: 2, hull: 1380, knee: 0.008, free: 0.0075, gun: 55, bay: 120, every: 0.8, flak: 2, mines: true, escort: 'strafer' }),
     carrierForm({ from: 8, fit: 3, hull: 1380, knee: 0.0044, free: 0.0066, gun: 45, bay: 120, every: 1.11, flak: 2.15, mines: true, escort: 'gunboat' }),
   ],
   dreadnought: [
