@@ -63,7 +63,7 @@ export function switchblade(k) {
   k.hull([[-0.74, 0.1, 0.05, 0.05, 0, 0.42], [-0.4, 0.13, 0.09, 0.05, 0, 0.42], [0.5, 0.12, 0.08, 0.05, 0, 0.41], [WELL - 0.46, 0.115, 0.07, 0.05, 0, 0.41]], { section: 'block', paint: 'accent' });
   k.detail(() => {
     for (const z of [0.05, 0.98]) k.drum([0.27, 0], [[0.36, 0.055, 0.055, 'metal'], [0.425, 0.055, 0.055, 'metal'], [0.425, 0.001, 0.001, 'metal']], { seg: 10, stand: [0, z] });
-    k.rod([0.12, 0.44, 1.7], [0.14, 0.8, 1.92], 0.012, { r1: 0.005, paint: 'metal' });
+    k.rod([0.12, 0.37, 1.657], [0.14, 0.8, 1.92], 0.012, { r1: 0.005, paint: 'metal' });
   });
 
   // The shoulders: a lug over and under each blade's root, the bolt through them.
