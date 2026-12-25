@@ -173,7 +173,7 @@ export function createCruisers(world) {
       }
       if (l.shot && (l.lit -= dt) <= 1e-9) {
         emit({ type: 'lampBurn', id: c.id, from: l.part.flight.position.clone(), to: l.shot.pos.clone() });
-        sim.ordnance.kill(l.shot);
+        sim.ordnance.shootDown(l.shot);
         l.shot = null;
         c.burnt++;
       }

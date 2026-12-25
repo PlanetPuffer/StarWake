@@ -45,6 +45,7 @@ export const BOSS_PHASE_NOTES = {
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
+  arsenal: { 2: 'TORPEDOES LOADED', 3: 'DOORS JAMMED OPEN' },
 };
 
 /** What the bar says as `role`'s stage `phase` begins: nothing for a boss with no word for it. */
@@ -575,6 +576,7 @@ export function messageFor(ev, sim) {
     case 'battleOpen': return { turn: turn(SMALL, 'plain', 'THE FLEETS CLOSE', `${shortName(sim.ship.side)} against ${shortName(ev.rival)}`) };
     case 'battleOver':
       return ev.won ? null : { turn: turn(BIG, 'bad', 'BATTLE LOST', 'Your capital is down'), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
+    case 'klaxon': return ev.first ? { news: news('plain', "DOORS OPENING · HIT THEM WHILE THEY'RE LOADED") } : null;
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);

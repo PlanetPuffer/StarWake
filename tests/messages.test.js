@@ -39,7 +39,7 @@ const HOMES = [
   [{ type: 'reaverArrive', credits: 900 }, ['news']],
   [{ type: 'aceArrive', name: 'VEX', role: 'dart' }, ['news']],
   [{ type: 'eliteArrive', role: 'strafer' }, ['news']],
-  [{ type: 'pilotArrive', callsign: CALLSIGN, tier: 'veteran', ship: 'interceptor', rival: true, side: 'compact' }, ['news']],
+  [{ type: 'pilotArrive', callsign: CALLSIGN, tier: 'veteran', ship: 'interceptor', rival: true, side: 'compact' }, ['news', 'say']],
   [{ type: 'pilotArrive', callsign: 'VESPER', tier: 'veteran', ship: 'gunship', rival: false, side: 'compact' }, ['news']],
   [{ type: 'pilotDown', callsign: 'VESPER', name: 'A B', how: 'brokeUp' }, ['news']],
   [{ type: 'bayClear' }, ['news']],

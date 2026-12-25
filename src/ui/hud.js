@@ -546,6 +546,8 @@ export function broadsideWarning(sim) {
 export const MISSILE_URGENT = 1;
 /** The most missiles homing on the player that get a marker or an edge arrow, the soonest first. */
 export const MISSILE_MARKS = 8;
+/** An Arsenal's come 24 at once: that few of them point from the screen's edge, the soonest (the radar shows them all). */
+export const WAVE_ARROWS = 3;
 
 const homing = [];
 /**
@@ -2212,12 +2214,14 @@ export function createHud(root) {
       if (lockSeen) setAttr(lockChevron, 'transform', `translate(${ls.x},${ls.y - 22 - bracketSize(view.poseOf(locker).position.distanceTo(camera.position)) / 2})`);
       else if (locker) edgeArrow(lockArrow, ls, cx, cy);
 
+      const mostArrows = sim.boss?.role === 'arsenal' ? WAVE_ARROWS : MISSILE_MARKS;
+      let pointing = 0;
       missileMarks.forEach(({ mark, arrow }, i) => {
         const m = incoming[i];
         const ms = m ? projectToScreen(m.missile.pos, camera, width, height) : null;
         const seen = m && onScreen(ms, width, height);
         mark.style.display = seen ? '' : 'none';
-        arrow.style.display = m && !seen ? '' : 'none';
+        arrow.style.display = m && !seen && pointing++ < mostArrows ? '' : 'none';
         if (!m) return;
         mark.classList.toggle('urgent', m.urgent);
         arrow.classList.toggle('urgent', m.urgent);

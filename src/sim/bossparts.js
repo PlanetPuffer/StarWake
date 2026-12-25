@@ -3,10 +3,11 @@
 import { createRng } from '../core/rng.js';
 import { planShip, planWarshipPart } from '../gen/shipplan.js';
 import { planHivePart } from '../gen/hiveparts.js';
+import { deepTurret } from '../gen/warships/parts.js';
 import { SPACING, TRAIL_STEP } from './boss.js';
 
 /** Who plans a part of each `variant`: the Hive-ark's own (gen/hiveparts.js), a warship's (gen/warships/parts.js). */
-const VARIANTS = { hiveark: (rng, kind) => planHivePart(rng, kind), warship: planWarshipPart };
+const VARIANTS = { hiveark: (rng, kind) => planHivePart(rng, kind), warship: planWarshipPart, deepturret: (rng, kind) => planWarshipPart(rng, kind, null, deepTurret) };
 
 /** Whether a ship planned as `plan` hosts parts (see bossParts): it has part mounts, or a body. */
 export const hostsParts = (plan) => Boolean(partMounts(plan) || plan.body);

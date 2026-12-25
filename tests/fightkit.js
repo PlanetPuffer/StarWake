@@ -10,6 +10,8 @@ import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { BURST, sacOf } from '../src/sim/ovarch.js';
 import { createSim } from '../src/sim/world.js';
+import { ROCKETS } from '../src/sim/arsenalfight.js';
+import { frameOpen } from '../src/sim/launchdoors.js';
 import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -17,7 +19,7 @@ import { guardsNow } from '../src/sim/stages.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -220,6 +222,57 @@ function aceOnMaelstrom(sim, boss) {
   return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
 }
 
+const WAVE_NEAR = 100; // the ace against an Arsenal boosts across a wave as its first missile comes this near…
+const WAVE_TIME = 0.8; // …for this long, and shoots at those nearer than PREY otherwise
+
+/**
+ * The ace against an Arsenal (see PILOTS), with no flares: off its rocket lane as it shows; across a wave as it closes,
+ * boosting, and with the bar empty shooting the wave; else shooting the nearest open frame, then turret, weaving.
+ */
+function aceOnArsenal(sim, boss, mind) {
+  const p = sim.player.flight, forward = forwardOf(p.quaternion, new Vector3());
+  const { lane } = boss.ai;
+  if (lane.tell > 0 || lane.firing) {
+    const off = p.position.clone().sub(lane.from);
+    off.addScaledVector(lane.dir, -off.dot(lane.dir));
+    if (off.length() < 4 * ROCKETS.width) {
+      if (off.lengthSq() < 1e-6) rightOf(boss.flight.quaternion, off);
+      return controls(sim, { aimDir: off.normalize(), throttle: 1, boost: true });
+    }
+  }
+  let near = null, bestD = Infinity;
+  sim.ordnance.forEachActive((o) => {
+    if (o.owner !== 'enemy' || o.kind !== 'missile' || o.target !== sim.player) return;
+    const d = o.pos.distanceTo(p.position);
+    if (d < bestD) { near = o; bestD = d; }
+  });
+  const across = () => { // square to the line to it, the side of its last
+    const line = near.pos.clone().sub(p.position).normalize();
+    const square = line.clone().cross(RING_AXIS).normalize();
+    mind.jink = mind.jink?.dot(square) < 0 ? square.negate() : square;
+    return mind.jink;
+  };
+  if (near && bestD < WAVE_NEAR && !(sim.time < (mind.until ?? -Infinity)) && p.boost > TUNING_DEFAULTS.boostMinStart) {
+    across();
+    mind.until = sim.time + WAVE_TIME;
+  }
+  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
+  const shoot = (pos, vel) => {
+    const aim = leadTarget(p.position, pos, vel.clone().sub(p.velocity), TUNING_DEFAULTS.boltSpeed, new Vector3()) ?? pos.clone();
+    const dir = aim.sub(p.position).normalize();
+    return { aimDir: dir, fire: forward.angleTo(dir) < AIMED };
+  };
+  if (near && bestD < PREY) return controls(sim, { ...shoot(near.pos, near.vel), throttle: -1 });
+  const nearest = (xs) => xs.sort((a, b) => a.flight.position.distanceTo(p.position) - b.flight.position.distanceTo(p.position))[0];
+  const seen = (x) => x.alive && x.mount.up.clone().applyQuaternion(boss.flight.quaternion).dot(p.position.clone().sub(x.flight.position)) > 0;
+  const mark = nearest(boss.parts.filter((x) => x.role === 'frame' && frameOpen(boss.ai.doors, x.mount.door) && seen(x)))
+    ?? nearest(boss.parts.filter((x) => x.role === 'turret' && seen(x)));
+  if (!mark || p.position.distanceTo(boss.flight.position) < NEAR) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  const at = shoot(mark.flight.position, mark.flight.velocity);
+  const weave = rightOf(p.quaternion, new Vector3()).multiplyScalar(0.12 * Math.sign(Math.sin(sim.time * 3)));
+  return controls(sim, { aimDir: at.aimDir.add(weave).normalize(), throttle: 1, fire: at.fire });
+}
+
 /**
  * The pilots, each `(sim, boss, mind) => controls` (`mind` is the pilot's own, one a fight), with the loadout each
  * flies (merged over the stock one):
@@ -266,6 +319,7 @@ const PILOTS = {
   ace: {
     loadout: ACE_LOADOUT,
     fly(sim, boss, mind) {
+      if (boss.role === 'arsenal') return aceOnArsenal(sim, boss, mind);
       if (boss.role === 'ovarch') return aceOnOvarch(sim, boss, mind);
       if (boss.role === 'ironmaw') return aceOnIronmaw(sim, boss, mind);
       if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss);
