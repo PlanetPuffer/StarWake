@@ -1,6 +1,6 @@
 // The small craft a navy's capital sends out (docs/superpowers/specs/2026-12-23-capital-tab-design.md, "A third improvement for
-// each part"): the drones that
-// mend it and its salvage tug, each `draw(k)` put into a kit (kit.js) at CREW_UNIT world units to one of the kit's: fewer than
+// each part"): the drones that mend it and its salvage tug, each
+// `draw(k)` put into a kit (kit.js) at CREW_UNIT world units to one of the kit's: fewer than
 // what its defences put out (guards.js), so that the kit's panels and worn edges are in scale. Drawn here in world units, both
 // facing -Z, up +Y: a drone stands on the hull at y 0, its torch ahead; the tug holds a wreck ahead of it, in its claws.
 const TAU = Math.PI * 2;
