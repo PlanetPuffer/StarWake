@@ -67,7 +67,7 @@ test('each part is one draw, or two with engines; the whole of it inside its tri
 });
 
 test('what is drawn of each part stands where the sim hits it, at every look, and all of it inside the sphere it is left undrawn by', () => {
-  // How far a corner may stand out of what is hit: a share of the part's radius, a saw's its hooks, .
+  // How far a corner may stand out of what is hit: a share of the part's radius, a saw's its hooks.
   const OUT = { saw: 0.27, capacitor: 0.2, pulser: 0.1, gear: 0.24, vent: 0.06 };
   for (const role of BOSSES) for (const seed of LOOKS) for (const p of partsOf(role, seed)) {
     const built = get(specOf(p.plan, null, p.host), true), scale = kitScale(p.plan, p.host), r = p.plan.radius, out = { least: Infinity, most: 0, inside: 0, all: 0 };
@@ -115,6 +115,14 @@ test('its guns point as the sim aims them, and its shots leave by them', () => {
       assert.ok(seen.distanceTo(new THREE.Vector3(...built.mounts[k]).multiplyScalar(scale).addScaledVector(aim, 4)) < 1e-6);
     });
   }
+});
+
+test('a gun on a boss’s left is drawn as on its right, never its mirror image: that would turn the wrong way', () => {
+  const guns = partsOf('carrier', 1).filter((p) => p.plan.pivots?.length && isKitPlan(p.plan, p.host));
+  assert.ok(guns.some((p) => p.mount.pos[0] < 0), 'none on its left');
+  for (const p of guns) assert.ok(shipOf(p.plan, paintOf('carrier'), { host: p.host, mirrored: p.mount.pos[0] < 0 }).children[0].scale.x > 0);
+  const saw = partsOf('ironmaw', 1).find((p) => p.role === 'saw');
+  assert.ok(shipOf(saw.plan, paintOf('ironmaw'), { host: saw.host, mirrored: true }).children[0].scale.x < 0, 'any other part is');
 });
 
 test('its paint is its own, every look of it: grey, or rust, lifted off the black of space, its furnace an ember', () => {

@@ -355,8 +355,8 @@ export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], 
 /**
  * Pin a mounted ship to its host: seated on its mount at its rest turn, moving with the host. A part that aims (a
  * turret, a dreadnought's battery) turns its guns on their own mount (see pivots.js), its base staying put.
- * A body segment lies on its host's trail, facing up it, nearer its head as it draws up to lunge (see lunge.js); a node is seated on its segment, and a turret on its ring
- * (each pinned after the part it rides); a ring is turned about its axis by its spin.
+ * A body segment lies on its host's trail, facing up it, nearer its head as it draws up to lunge (see lunge.js); a node is seated on its segment
+ * (pinned after it).
  */
 export function pin(part) {
   const m = part.mount, f = part.flight;
