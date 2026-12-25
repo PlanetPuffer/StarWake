@@ -89,7 +89,7 @@ test('its hull moves as it flies, and an engine shot off takes what moved with i
 });
 
 test('its veil comes from the nose aft over a second, stands still in the dark, and draws off forward as it strikes', () => {
-  const at = (mode, t, far = 200, since = Infinity) => ({ ...veilOf({ mode, t }, far, since, {}) });
+  const at = (mode, t, far = 200, since = Infinity, lifts = true) => ({ ...veilOf({ mode, t, lifts }, far, since, {}) });
   assert.equal(at('hunt', 3).aft, null, 'none on it as it hunts');
   const run = [0.2, 0.4, 0.6, 0.8, 1].map((t) => at('fade', t * FADE));
   for (let i = 1; i < run.length; i++) assert.ok(run[i].aft > run[i - 1].aft, 'further aft all the way');
@@ -97,6 +97,7 @@ test('its veil comes from the nose aft over a second, stands still in the dark, 
   assert.equal(at('dark', 2).out, 1, 'and nothing far off in the dark');
   const back = [0.1, 0.4, 0.7].map((t) => at('strike', t).aft);
   assert.ok(back[0] > back[1] && back[1] > back[2] && at('strike', 0.8).aft === null, `${back}`);
+  assert.equal(at('strike', 0.1, 200, Infinity, false).aft, null, 'none on a strike in plain sight');
 });
 
 test('in the dark a faint edge of it shows close by, and where a shot of yours has just landed', () => {

@@ -11,6 +11,7 @@
 // `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally `side`, `foe`,
 // `rival`, `talk: { id, last }` and `echo` (the Bloom's, under the lost pilot's name). A recording out of a satellite
 // (the story's, sim/voyage.js) is in the voices too, with a mark of its own.
+import { Quaternion, Vector3 } from 'three';
 import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
@@ -46,6 +47,7 @@ export const BOSS_PHASE_NOTES = {
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
   arsenal: { 2: 'TORPEDOES LOADED', 3: 'DOORS JAMMED OPEN' },
+  ghost: { 2: 'MINED WAKE', 3: 'VEIL FAILING' },
 };
 
 /** What the bar says as `role`'s stage `phase` begins: nothing for a boss with no word for it. */
@@ -116,6 +118,30 @@ const STORM_FIRST = Object.freeze({
 });
 /** …and what of its is on a wingman. */
 const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
+
+/** A Ghost takes your tail: the first time in a fight, and after. */
+const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW DOWN OR BOOST`;
+
+/** …you sit behind it, the first time. */
+const TAIL_GUN = 'TAIL GUN · GET OFF ITS SIX';
+/** …and it fades, the first time, and shows itself again to strike. */
+const GONE_DARK = 'GONE DARK · WATCH FOR ITS WISPS';
+const _from = new Vector3(), _q = new Quaternion();
+/** Which way off your nose `pos` is, in words: HIGH LEFT, LOW, AHEAD, and with it behind you HIGH BEHIND, BEHIND LEFT. */
+export function wayTo(pos, { position, quaternion }) {
+  const { x, y, z } = _from.copy(pos).sub(position).normalize().applyQuaternion(_q.copy(quaternion).invert());
+  const high = Math.abs(y) > 0.35 ? (y > 0 ? 'HIGH' : 'LOW') : '', side = Math.abs(x) > 0.35 ? (x > 0 ? 'RIGHT' : 'LEFT') : '', behind = z > 0.35;
+  if (behind) return Math.abs(y) > Math.abs(x) ? `${high} BEHIND`.trim() : `BEHIND ${side}`.trim();
+  return `${high} ${side}`.trim() || 'AHEAD';
+}
+/** What a Ghost's doings say (`ev`), all in the comms: null for one that says nothing. */
+function ghostSays(ev, sim) {
+  if (ev.mate) return onMate(ev, sim, BOSS_NAMES.ghost);
+  if (ev.what === 'chase') return { news: news('bad', ev.first ? SHAKE_IT : ON_YOUR_SIX, { key: ON_YOUR_SIX }) };
+  if (ev.what === 'tail') return { news: news('plain', TAIL_GUN) };
+  if (ev.what === 'fade') return ev.first ? { news: news('plain', GONE_DARK) } : null;
+  return ev.what === 'strike' ? { news: news('bad', `${BOSS_NAMES.ghost} ${wayTo(ev.pos, sim.player.flight)}`, { key: 'ghost strikes' }) } : null;
+}
 
 /** What a distress call says: as it comes, when its freighter jumps clear with its pay, and when it is lost. */
 export function distressText(ev) {
@@ -599,6 +625,7 @@ export function messageFor(ev, sim) {
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
+    case 'ghost': return ghostSays(ev, sim);
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);

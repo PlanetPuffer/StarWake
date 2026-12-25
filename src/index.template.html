@@ -52,6 +52,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* The one a squadmate has just warned you of, on your tail: pulsing amber here and on the radar. */
 .hud-svg .arrow-warned { fill: var(--hull); stroke: var(--ink); stroke-width: 1.5; opacity: 1; filter: drop-shadow(0 0 5px var(--hull)); animation: lock-blink 0.4s steps(2, jump-none) infinite; }
 .hud-svg .arrow-boss { fill: var(--danger); stroke: var(--ink); stroke-width: 1.5; opacity: 1; }
+.hud-svg .arrow-tail { animation: lock-blink 0.5s steps(2, jump-none) infinite; } /* a Ghost's, on your tail */
 /* The open warp gate: a cyan diamond with its distance in view, a cyan edge arrow out of it. */
 .hud-svg .arrow-gate { fill: var(--gate); opacity: 1; }
 .hud-svg .gate-mark polygon { fill: none; stroke: var(--gate); stroke-width: 1.5; }
@@ -417,6 +418,7 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .boss-note { color: var(--hull); }
 .boss-track { position: relative; height: 0.8em; background: rgba(163, 180, 198, 0.22); }
 .boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: var(--danger); transform-origin: left; transition: transform 0.15s linear, background 0.3s; }
+.boss-name.veiled { opacity: 0.45; } /* a Ghost in the dark */
 .boss.sealed .boss-hull { background: var(--hud); } /* nothing gets through: it stops reading as damage to do */
 .boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 20%; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .boss-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--void); opacity: 0.85; }

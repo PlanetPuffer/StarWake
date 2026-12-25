@@ -404,7 +404,7 @@ function route(ev, cleared, arrivals) {
     case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you: on you, so in the middle
     case 'bossWarning': audio.inbound(ev.side); break;
     case 'lastStand': audio.stand(ev.side); break;
-    case 'bossSeal': audio.bossSeal(heard(ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long
+    case 'bossSeal': audio.bossSeal(sim.boss?.hidden ? undefined : heard(ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long. From nowhere, if it is in the dark
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
