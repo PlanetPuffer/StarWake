@@ -237,7 +237,7 @@ so no way out is left to one mount:
 | Belly | down, leaned 15° out | all below, ahead, astern, up to 10° past level |
 
 Every direction is within at least two turrets' reach, and straight out to a side within three (worked out over 200,000 directions;
-the hull and arms in the way were not). In the sim the mount's cone is -0.17, and a gun fires only with its line clear.
+the hull and arms in the way were not). In the sim the mount's cone is -0.09, and a gun fires only with its line clear.
 
 **Its end:** the arms splay, the ball tears loose, swells, flickers and falls in on itself. To be seen only. **Targeting:** turrets
 and clamps as parts; orbs are rocks, not bracketed.
@@ -248,7 +248,8 @@ cone, drag and bite. Also: the aim lead goes back to the plain one, the `wellSur
 the harness's horizon tallies and its Maelstrom pilot, and the guide's words.
 
 **The turrets' size** *(Owner: "please reduce the size of the turrets")*, in world units: the hinge 6 over the ring, barrels ending 22 ahead
-of it and 2.8 either side, a swept radius of 14, 11 high, a hit sphere of 9 centred 6 up. Mounts as `docs/mockups/maelstrom-look/` has them.
+of it and 2.8 either side, a swept radius of 14, 11 high, a hit sphere of 9 centred 6 up. Mounts as `docs/mockups/maelstrom-look/` has them (branch
+`boss-looks-three`, which the build brings in).
 
 **Measured** (no pull, no horizon, two volleys, clamps at half for 6.5 of every 11 s): 35 to 46 s, stock 104. The closed arms barely change it.
 
