@@ -43,6 +43,7 @@ import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
 import { openTubes } from './dreadnought.js';
 import { createFall, fallHulks, rideHulk, stepFall } from './breakup.js';
+import { createDeck, parkCraft, stepDeck } from './carrierfight.js';
 import { createWings, stepWings, wingsMul } from './swing.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
@@ -1345,6 +1346,10 @@ export function createSim({
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       callout('boss', voices(), { enemy: host });
       warpIn(host);
+      if (host.plan.strip) {
+        host.deck = createDeck();
+        parkCraft(host, () => deckCraft(host));
+      }
       return host;
     },
     /**
@@ -3898,7 +3903,7 @@ export function createSim({
       ship.arrival -= dt;
       if (ship.arrival > 1e-9) return;
       ship.arrival = 0; // on the step its time is up, not one later for the float's error
-      if (!ship.alive || ship.mount) return;
+      if (!ship.alive || ship.mount || ship.berth) return;
       emit({ type: 'arrived', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
       if (ship.role !== 'rival' || sim.wing.some((w) => w.pilot?.sworn?.to === ship.pilot.id)) return;
       if (ship.pilot.nemesis || ship.pilot.sworn?.to === 'you' || voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
@@ -4623,7 +4628,7 @@ export function createSim({
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's
+      if (e.mount || e.berth || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -5215,7 +5220,7 @@ export function createSim({
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }
     if (boss.role === 'ironmaw') ironmawEnds(boss);
-    for (const e of sim.enemies) if (e.role === 'stormrod') destroy(e, null);
+    for (const e of sim.enemies) if (e.role === 'stormrod' || e.berth?.host === boss) destroy(e, null); // what stands on its deck burns with it
     sim.boss = null;
     callout('bossDown', voices());
   }
@@ -7377,6 +7382,22 @@ export function createSim({
     };
   }
 
+  /** A fighter of `host`'s for its deck (see carrierfight.js), jumping in with it if it still is. Null with no room. */
+  function deckCraft(host) {
+    const dart = sim.spawnEnemy('dart', host.flight.position.clone(), host.flight.quaternion.clone(), host.fighterLook, { fenced: host.fenced });
+    if (dart) dart.arrival = host.arrival;
+    return dart;
+  }
+
+  const deckIo = {
+    spawn: () => deckCraft(sim.boss),
+    launched(dart) {
+      dart.carrier = sim.boss.id; // a boss's fighters are its own
+      sim.boss.fighters++;
+      emit({ type: 'scramble', id: dart.id, pos: dart.flight.position.clone() });
+    },
+  };
+
   /** A hangar bay launches up to two fighters out of its mouth, while its carrier has fewer than CARRIER_FIGHTERS out. */
   function scramble(bay) {
     const host = bay.mount.host, f = bay.flight;
@@ -8255,7 +8276,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * ship (a leech), a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => riding(e) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
+  const anchored = (e) => riding(e) || Boolean(e.berth) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
@@ -11232,7 +11253,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
-    const crew = sim.capitals.length > 0 ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
+    const crew = sim.capitals.length > 0 || sim.boss?.deck ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
     const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
@@ -11290,6 +11311,7 @@ export function createSim({
     stepZones(dt);
     for (const e of sim.enemies) if (e.parts) turnParts(e, dt);
     for (const e of sim.enemies) if (riding(e)) pin(e);
+    if (sim.boss?.deck) stepDeck(sim.boss, sim, dt, deckIo);
     pinRiders();
 
     stepVeils(dt);

@@ -1940,7 +1940,7 @@ export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind])
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -1999,6 +1999,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(maw && { maw: scale3(maw, s) }),
     ...(launchers && { launchers: launchers.map((p) => scale3(p, s)) }),
     ...(hatches && { hatches: hatches.map((p) => scale3(p, s)) }),
+    ...(strip && { strip: { spots: strip.spots.map(([x, y, z, yaw]) => [x * s, y * s, z * s, yaw]), lifts: strip.lifts.map((p) => scale3(p, s)), catapults: strip.catapults.map((p) => scale3(p, s)), bow: strip.bow * s } }),
     ...(pivots && { pivots: pivots.map((p) => ({ ...p, at: scale3(p.at, s), kick: p.kick * s, ...(p.trunnion && { trunnion: p.trunnion * s }) })) }),
   };
 }

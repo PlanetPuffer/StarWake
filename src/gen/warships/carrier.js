@@ -577,7 +577,7 @@ export function carrierPlan(fit) {
     pivots: FLAK.map(([x, y, z], i) => ({ at: [x, y, z], up: ways[i], face: [0, 0, -1], guns: [i], yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5], kick: 3 })),
     launchers: SIDES.flatMap((s) => FLARES.map((z) => [s * 37, -0.5, z])),
     hatches: HATCHES.map(([x, y, z]) => [x, y - 3, z]),
-    deck: { spots: DECK_SPOTS, lifts: LIFTS, catapults: CATAPULTS, bow: -206 },
+    strip: { spots: DECK_SPOTS, lifts: LIFTS, catapults: CATAPULTS, bow: -206 },
     engines: [[14.5, -5.5, 203, 10.5], [-14.5, -5.5, 203, 10.5], [0, -20.5, 197, 6], [25.5, -17.5, 194, 4.2], [-25.5, -17.5, 194, 4.2]],
   };
 }
