@@ -72,7 +72,7 @@ export const QUIET = Object.freeze({
   playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
-  klaxon: ARSENAL, doorsJammed: ARSENAL, frameBlow: ARSENAL,
+  klaxon: ARSENAL, doorsJammed: ARSENAL, frameBlow: ARSENAL, rocketLane: ARSENAL,
   lampBurn: CRUISERS, cruiserCharge: CRUISERS, shotSpoiled: CRUISERS, cruiserDown: CRUISERS, cruiserOut: CRUISERS,
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
   calledGone: 'what your ability brought scatters or lets go: it jumps nowhere', shoalRun: "a shoal turning in on its prey, seen; it jumps nowhere",

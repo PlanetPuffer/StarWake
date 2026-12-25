@@ -76,6 +76,14 @@ export function createRibbons(scene, effects) {
   mesh.visible = false;
   scene.add(mesh);
 
+  // An Arsenal's rocket lane: a pale tube ahead of its bow, in the warning red of a carrier's flak rings.
+  const lane = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.2, 0.1), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+  lane.name = 'rocketLane';
+  lane.visible = false;
+  scene.add(lane);
+  let laneLeft = 0;
+
   // A trail: the points its head has passed, newest first (`count` of them), and its head; `key` the pool slot and
   // occupant it follows (-1: none), `seen` the frame it was last fed, `going` how much of it is left as it fades.
   const trails = Array.from({ length: TRAILS }, () => ({ key: -1, seen: 0, going: 0, count: 0, points: Array.from({ length: POINTS }, () => new THREE.Vector3()) }));
@@ -171,9 +179,22 @@ export function createRibbons(scene, effects) {
         loose.push({ trail: t, pos: at, dir, u, v, speed: 35 + Math.random() * 35, age: -Math.random() * 0.35, spin: (6 + Math.random() * 6) * (i % 2 ? 1 : -1) });
       }
     },
+    /** A lane from `pos` along `dir`, `length` long and `width` to each side, for `life` seconds. */
+    rocketLane(pos, dir, length, width, life) {
+      lane.position.copy(pos);
+      lane.quaternion.setFromUnitVectors(a.set(0, 0, 1), dir);
+      lane.scale.set(width, width, length);
+      lane.visible = true;
+      laneLeft = life;
+    },
     /** After this frame's missiles have been followed: `dt` on. */
     update(dt) {
       clock += dt;
+      if (lane.visible) {
+        laneLeft -= dt;
+        lane.visible = laneLeft > 0;
+        lane.material.opacity = 0.09 + 0.05 * Math.sin(clock * 12);
+      }
       // Nothing of an Arsenal's about, as in most sectors: nothing to do.
       if (!mesh.visible && !blasts.length && !loose.length && !trails.some(live)) {
         frame++;
@@ -211,7 +232,9 @@ export function createRibbons(scene, effects) {
       frame++;
     },
     dispose() {
-      scene.remove(mesh);
+      scene.remove(mesh, lane);
+      lane.geometry.dispose();
+      lane.material.dispose();
       geometry.dispose();
       material.dispose();
     },

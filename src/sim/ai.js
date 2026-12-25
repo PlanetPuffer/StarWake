@@ -32,9 +32,8 @@ import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { createCourse, stepCourse } from './course.js';
-import { createDoors } from './launchdoors.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
-import { arsenal, deckGun } from './arsenalfight.js';
+import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -3084,7 +3083,7 @@ function roleState(role, rng) {
       course: createCourse(), veered: false, // off its leg to lie side-on or to close (see dreadnought.js)
     };
   }
-  if (role === 'arsenal') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), doors: createDoors() };
+  if (role === 'arsenal') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), ...createArsenal() };
   if (role === 'leviathan') {
     return {
       axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,

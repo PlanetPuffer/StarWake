@@ -1,0 +1,188 @@
+// The Arsenal's later phases (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md, §2 to §5): its half roll, its
+// torpedoes, its rocket lane, its end, and that it is never left unarmed. Its waves: arsenalwaves.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import { difficulty } from '../src/sim/run.js';
+import { upOf } from '../src/sim/flight.js';
+import { ROCKETS, TORPEDO, sideTo } from '../src/sim/arsenalfight.js';
+import { RELOAD } from '../src/sim/launchdoors.js';
+import { DT, arena, controls, inPhase, landed, openSpace, run } from './simkit.js';
+
+const ofType = (events, type) => events.filter((e) => e.type === type);
+const partsOf = (boss, role) => boss.parts.filter((p) => p.role === role);
+const torpedoes = (sim) => { const out = []; sim.ordnance.forEachActive((o) => { if (o.torpedo) out.push(o); }); return out; };
+const rockets = (sim, boss) => { const out = []; sim.projectiles.forEachActive((b) => { if (b.kind === 'slug' && b.source === boss.id) out.push(b); }); return out; };
+
+/** An Arsenal at rest in open space, its bow toward -z, the player unhurtable and held at `at` from it; in `phase`. */
+function met({ at = [420, 0, 0], phase = 1, seed = 3 } = {}) {
+  const sim = openSpace(arena({}, {}, seed));
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'arsenal'));
+  sim.invincible = true;
+  boss.flight.quaternion.identity();
+  const still = boss.flight.position.clone(), where = new Vector3(...at).add(still);
+  if (phase > 1) {
+    boss.dmg.hull = boss.dmg.hullMax * [1, 0.59, 0.29][phase - 1];
+    inPhase(boss, phase);
+  }
+  /** `seconds` on, it and the player held where they are (its turn left to it), `each(events, t)` after every step. */
+  const go = (seconds, each = () => {}, bowOn = false) => {
+    for (let t = 0; t < seconds; t += DT) {
+      boss.flight.position.copy(still);
+      boss.flight.velocity.set(0, 0, 0);
+      if (bowOn) boss.flight.quaternion.identity();
+      sim.player.flight.position.copy(where);
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim, { throttle: -1 }));
+      each(sim.drainEvents(), t);
+    }
+  };
+  return { sim, boss, go, where };
+}
+
+test('under 60% it rolls belly up in about 5 s, a fresh side to you, and is held so', () => {
+  const { boss, go } = met({ phase: 2 });
+  const before = sideTo(boss, new Vector3(420, 0, -600));
+  go(2.5);
+  const half = upOf(boss.flight.quaternion, new Vector3()).y;
+  assert.ok(Math.abs(half) < 0.5, `half way at 2.5 s: up ${half}`);
+  go(3);
+  assert.ok(upOf(boss.flight.quaternion, new Vector3()).y < -0.9);
+  assert.equal(sideTo(boss, new Vector3(420, 0, -600)), -before);
+  go(10);
+  assert.ok(upOf(boss.flight.quaternion, new Vector3()).y < -0.9, 'and stays over');
+});
+
+test('with every frame on your side gone it rolls early', () => {
+  const { boss, go } = met();
+  for (const i of [0, 1, 2]) {
+    boss.ai.doors.frames[i].gone = true;
+    partsOf(boss, 'frame')[i].alive = false;
+  }
+  go(6);
+  assert.ok(upOf(boss.flight.quaternion, new Vector3()).y < -0.9);
+});
+
+test('from the second phase a torpedo leaves a hatch every 14 s, its hatch lifting first, and a lost hatch\'s turn goes by', () => {
+  const count = (lost, phase = 2) => {
+    const { sim, boss, go } = met({ phase });
+    for (const h of partsOf(boss, 'hatch').slice(0, lost)) h.alive = false;
+    const seen = new Set(), times = [];
+    go(60, (events, t) => { for (const o of torpedoes(sim)) if (!seen.has(`${o.index} ${o.serial}`)) { seen.add(`${o.index} ${o.serial}`); times.push(t); assert.equal(o.damage, TORPEDO.damage * difficulty(1).damage); } });
+    return times;
+  };
+  assert.equal(count(0, 1).length, 0);
+  const both = count(0);
+  assert.equal(both.length, 5);
+  assert.ok(Math.abs(both[0] - TORPEDO.first) < 0.1 && Math.abs(both[1] - both[0] - TORPEDO.every) < 0.1, `${both}`);
+  assert.equal(count(1).length, 2);
+  assert.equal(count(2).length, 0);
+});
+
+test('a torpedo is shot down by one bolt; beside the ship that tears 3% off the hull, farther off none', () => {
+  for (const [beside, share] of [[true, TORPEDO.tears], [false, 0]]) {
+    const { sim, boss, go } = met({ phase: 2 });
+    go(TORPEDO.first + 0.1);
+    const [o] = torpedoes(sim);
+    assert.ok(o);
+    boss.dmg.shield = 0;
+    boss.dmg.staying.seal = 0;
+    o.pos.set(0, 60, -600);
+    if (!beside) o.pos.set(300, 60, -600);
+    o.prev.copy(o.pos);
+    o.vel.set(0, 0, 0);
+    o.speed = 0;
+    o.target = null;
+    const hull = boss.dmg.hull;
+    sim.projectiles.spawn({ pos: o.pos.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -600, 0), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+    run(sim, 0.1, () => controls(sim));
+    assert.equal(torpedoes(sim).length, 0);
+    assert.ok(Math.abs(hull - boss.dmg.hull - share * boss.dmg.hullMax) < 0.5, `${hull - boss.dmg.hull}`);
+  }
+});
+
+test('off its bow, a lane is laid for 1.2 s and 12 rockets fly straight down it, 6 with a box gone, none with both', () => {
+  const volley = (lost, at = [0, 0, -500]) => {
+    const { sim, boss, go } = met({ at });
+    for (const p of partsOf(boss, 'rockets').slice(0, lost)) p.alive = false;
+    for (const d of boss.ai.doors.frames) d.gone = true; // the doors are not what is tested
+    let warned = null, first = null;
+    const all = new Map();
+    go(ROCKETS.every / 2 + 4, (events, t) => {
+      if (warned === null && ofType(events, 'rocketLane').length) warned = t;
+      for (const b of rockets(sim, boss)) if (!all.has(`${b.index} ${b.serial}`)) { first ??= t; all.set(`${b.index} ${b.serial}`, b.vel.clone()); }
+    }, true);
+    return { warned, first, all: [...all.values()] };
+  };
+  const { warned, first, all } = volley(0);
+  assert.equal(all.length, ROCKETS.count);
+  assert.ok(first - warned >= ROCKETS.tell - DT, `told ${first - warned} s ahead`);
+  for (const vel of all) assert.ok(Math.abs(vel.length() - ROCKETS.speed) < 1);
+  assert.equal(volley(1).all.length, ROCKETS.count / 2);
+  assert.equal(volley(2).all.length, 0);
+  assert.equal(volley(0, [420, 0, 0]).all.length, 0, 'beside it, never');
+});
+
+test('rockets hurt a ship that sits in the lane and miss one that has left it', () => {
+  const hurt = (leaves) => {
+    const { sim, boss } = met({ at: [0, 0, -500] });
+    for (const d of boss.ai.doors.frames) d.gone = true;
+    sim.invincible = false;
+    for (const t of partsOf(boss, 'turret')) t.alive = false;
+    const still = boss.flight.position.clone(), where = new Vector3(0, 0, -500).add(still);
+    let hits = 0, told = false;
+    for (let t = 0; t < ROCKETS.every / 2 + 4; t += DT) {
+      boss.flight.position.copy(still);
+      boss.flight.velocity.set(0, 0, 0);
+      boss.flight.quaternion.identity();
+      if (leaves && told) where.x = Math.min(40, where.x + 40 * DT);
+      sim.player.flight.position.copy(where);
+      sim.player.flight.velocity.set(0, 0, 0);
+      boss.ai.doors.reload.age = null;
+      boss.ai.doors.next = 99;
+      sim.step(DT, controls(sim, { throttle: -1 }));
+      const events = sim.drainEvents();
+      told ||= ofType(events, 'rocketLane').length > 0;
+      hits += ofType(events, 'playerHit').length;
+      sim.player.dmg.hull = sim.player.dmg.hullMax;
+      sim.player.dmg.shield = 0;
+    }
+    return hits;
+  };
+  assert.ok(hurt(false) >= 10);
+  assert.equal(hurt(true), 0);
+});
+
+test('as it dies its missiles and torpedoes lose you and fly on, and its magazines go up from bow to stern', () => {
+  const { sim, boss, go } = met({ phase: 2 });
+  go(TORPEDO.first + 2);
+  let flying = 0;
+  sim.ordnance.forEachActive((o) => { if (o.source === boss.id && o.target) flying++; });
+  assert.ok(flying > 1, `${flying} flying`);
+  boss.dmg.shield = 0;
+  boss.dmg.staying.seal = 0;
+  boss.dmg.hull = 1;
+  for (const p of boss.parts) p.stun = 100;
+  sim.projectiles.spawn({ pos: new Vector3(0, 0, -800), vel: new Vector3(0, 0, 900), damage: 500, owner: 'player', life: 1, radius: 1 });
+  const blasts = [];
+  for (let t = 0; t < 2.2; t += DT) {
+    sim.step(DT, controls(sim));
+    for (const e of ofType(sim.drainEvents(), 'explode')) if (e.id === -1) blasts.push(e.pos.z);
+  }
+  assert.equal(boss.alive, false);
+  let left = 0;
+  sim.ordnance.forEachActive((o) => { if (o.source === boss.id) { left++; assert.equal(o.target, null); } });
+  assert.ok(left > 0);
+  assert.ok(blasts.length >= 7);
+  for (let i = 1; i < 7; i++) assert.ok(blasts[i] > blasts[i - 1], `${blasts}`);
+});
+
+test('with every part gone something still fires within 8 s', () => {
+  const { boss, go } = met();
+  for (const p of boss.parts) p.alive = false;
+  for (const d of boss.ai.doors.frames) d.gone = true;
+  boss.ai.doors.next = 1; // as its last frame's loss leaves it
+  let first = null;
+  go(8, (events, t) => { if (first === null && ofType(events, 'missile').length) first = t; });
+  assert.ok(first !== null && first < RELOAD.every + 2, `${first}`);
+});

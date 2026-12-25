@@ -751,6 +751,7 @@ export function createActors(sim, root) {
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
+      case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
       case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)

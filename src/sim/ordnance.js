@@ -30,6 +30,7 @@ export function createOrdnance(max = 160) {
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
     index, serial: 0, active: false, kind: 'missile', pos: new Vector3(), prev: new Vector3(), vel: new Vector3(),
     ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
+    torpedo: false, // an Arsenal's: shot down beside it, it hurts it
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
@@ -99,6 +100,7 @@ export function createOrdnance(max = 160) {
       s.prev.copy(spec.pos);
       s.vel.copy(spec.vel);
       s.ribbon = spec.ribbon ?? false;
+      s.torpedo = spec.torpedo ?? false;
       s.damage = spec.damage ?? 0;
       s.blast = spec.blast ?? 0;
       s.fuse = spec.fuse ?? 0;
@@ -137,19 +139,19 @@ export function createOrdnance(max = 160) {
       free.push(s);
       api.activeCount--;
     },
-    /** Told of each missile a shoot-down sets off (the world's). */
-    onChain: null,
+    /** Told of each missile shot down, and whether another's blast set it off (the world's). */
+    onDown: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
      * it goes, and they theirs (a missile has no other use for a blast).
      */
-    shootDown(s) {
+    shootDown(s, chained = false) {
       api.kill(s);
+      api.onDown?.(s, chained);
       if (s.kind !== 'missile' || !(s.blast > 0)) return;
       for (const o of slots) {
         if (!o.active || o.kind !== 'missile' || o.source !== s.source || o.pos.distanceTo(s.pos) > s.blast) continue;
-        api.onChain?.(o);
-        api.shootDown(o);
+        api.shootDown(o, true);
       }
     },
     /** Move everything one step. `onExpire(slot)` runs for each one whose life runs out, before its slot is freed. */
