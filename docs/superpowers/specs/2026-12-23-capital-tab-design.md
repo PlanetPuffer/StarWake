@@ -293,7 +293,7 @@ step needs none of it. The tab is as it was, with three bars to a part. The Hive
 - **Balance**: the 5 points of 7, above, are for all twelve improvements together, shared with PR 3's. What each gives alone is
   measured in the build.
 
-**Are there wrecks for the tug?** Counted by `tests/tools/wreckcount.mjs`: squadron sectors 4, 8 and 12, both navies, 24 flights a sky, an
+**Are there wrecks for the tug?** Counted before it was built, its trips worked out (`tests/tools/wreckcount.mjs` now flies the tug itself: PR 5): squadron sectors 4, 8 and 12, both navies, 24 flights a sky, an
 average scripted pilot, five minutes at most. "Near" is within 900 of the ship. A trip is one the tug would have had time for.
 
 | Sky | Ships killed | Big ones | Flights with a big wreck near | Trips, big wrecks only | Trips, with fighters' wrecks (fewest) |
@@ -524,12 +524,13 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
   apart. Each burns 2.5 s and sets off one missile that passes within 16. Missiles alone: there is no torpedo in the game.
 - **Drones mend one part a battle.** Without a limit they won a weak pilot up to 25 more battles in 100.
 - They set out 8 s after a gun or a bay breaks, from the nearest bay. All three mend a part in 45 s, two in 68, one in 135; they go to the nearest
-  broken part, but never one whose fire control or section is down: it would stand there dark. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it. A part
+  broken part, but never a gun whose fire control is down, which would stand there dark, and leave one that goes dark as they weld. A bay of a
+  fallen section they mend: that brings it back. Then they go home. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it, a cruiser's too. A part
   a paid crew is on is theirs.
 - **The tug** takes only the pieces that wait for it. This is less than the design, which had it take big wrecks first: those are what the Reaver,
   the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too, but not in a fleet battle, where its wreck stays whole. Nothing hurts it, and it falls with the ship.
 - **It slides round a rock** that comes in its way, comes round the ship when the ship is between it and every bay, gives up a wreck it cannot
-  reach in 40 s, and never uses the bay you are in. A piece the ship's own hull comes upon fades. It takes nothing larger than itself.
+  reach in 40 s, never uses the bay you are in, and leaves you the one it is coming in at. It keeps pace with a bay as the ship turns. A piece the ship's own hull comes upon fades. It takes nothing larger than itself.
 - **A small fighter's piece is drawn up to twice its size**, or it could not be seen in the claws.
 - **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far, the 100 for clearing it counted from the start.
 - **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.

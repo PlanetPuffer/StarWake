@@ -1,4 +1,4 @@
-// How many wrecks a sector with your capital in it really holds, for its salvage tug (the capital tab's design, §4): squadron
+// How many wrecks a sector with your capital in it really holds, for its salvage tug (the capital tab's design, "A third improvement for each part"): squadron
 // sectors under each sky (a route draws the five evenly) flown by tests/handskit.js's average hand with a wing of three, and
 // whole fleet battles. An attack and a defence are flown alike by the sim, so they are one row.
 //
