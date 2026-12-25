@@ -1366,7 +1366,7 @@ const LOOK_AT_COLUMN = (back, up) => `(() => {
 const HIT_THE_LEAD = (share, seconds) => `(() => {
   const sim = starwake.sim, [e] = sim.convoy.ships, p = e.flight.position, v = e.flight.velocity.clone().setY(0).normalize();
   const from = p.clone().set(p.x, p.y + 30, p.z);
-  if (${share}) sim.projectiles.spawn({ pos: from, vel: from.clone().set(0, -600, 0), damage: e.dmg.hullMax * ${share} * 3, owner: 'player', life: 1, radius: 0.6, kind: 'bolt' });
+  if (${share}) sim.projectiles.spawn({ pos: from, vel: from.clone().set(0, -600, 0), damage: e.dmg.hullMax * ${share}, owner: 'player', life: 1, radius: 0.6, kind: 'bolt' });
   const before = e.dmg.hull;
   starwake.advance(${seconds});
   return 'hull ' + Math.round(before) + ' to ' + Math.round(e.dmg.hull) + ' of ' + Math.round(e.dmg.hullMax) + ', ' + ${LOOK('{ x: p.x - v.x * 45 + v.z * 30, y: p.y + 28, z: p.z - v.z * 45 - v.x * 30 }', 'p')};
@@ -5519,7 +5519,7 @@ export const SCENARIOS = {
       { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 }, ...(process.env.BIOME === 'alien' ? [] : [RUN_JS(`window.__lit.repaint(${convoyPick}, ${JSON.stringify(palettes.convoyPaint(process.env.PAINT ?? 'hegemony', process.env.BIOME))})`)]),
       { call: LOOK_AT_COLUMN(26, 16) }, { shot: 'close' }, ...CONVOY_SHOTS.slice(1),
       { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 60, 30) }, { shot: 'bridge' },
-      ...[['hurt', 0.75, 1.5], ['down', 2, 0.25], ['wreck', 0, 1]].flatMap(([name, share, seconds]) => [{ call: HIT_THE_LEAD(share, seconds) }, { shot: name }]),
+      ...[['hurt', 0.4, 1.5], ['down', 4, 0.25], ['wreck', 0, 1]].flatMap(([name, share, seconds]) => [{ call: HIT_THE_LEAD(share, seconds) }, { shot: name }]),
     ],
   },
   network: {

@@ -18,7 +18,7 @@ import { CONVOYS, ROAD_STEP } from '../gen/convoys.js';
 const SHADE = 0.06; // each corner's colour is up to this share lighter or darker
 /** By biome, a road's plates and its kerbs: pale plates between dark kerbs, so what drives on it stands out from it (tests/tools/groundlit.mjs). */
 const TRACKS = {
-  rocky: [0xb0b0ab, 0x3a3d40], ice: [0xcfd8e0, 0x4a5563], desert: [0x8f8474, 0x4c453c], lava: [0xa8a4a0, 0x3c3b3a],
+  rocky: [0xb0b0ab, 0x3a3d40], ice: [0xcfd8e0, 0x4a5563], desert: [0xcdb588, 0x4c453c], lava: [0xa8a4a0, 0x3c3b3a],
 };
 const KERB = 5.5, PLATE = 2; // a road's half width, its kerbs in it; a plate is this many points long
 const RAIL = { half: 1.15, top: 0.95, web: 0.7, neck: 0.6, crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x95928a }; // over the ground; the wagons' shoes clasp its head (gen/shipkit/convoy.js)
@@ -143,7 +143,7 @@ const apart = (geo) => { const out = geo.toNonIndexed(); geo.dispose(); return o
 
 /**
  * The road of `plan` (a convoy's, see gen/convoys.js) on `terrain`, as one geometry with position, normal and colour: its
- * faces (see FACES) along its bed, each segment of it whole, and a plated road's joints.
+ * faces (see FACES) along its bed, each segment of it whole, its two ends, and a plated road's joints.
  */
 export function roadGeometry(plan, terrain, road, biome) {
   const bed = bedOf(plan, terrain), out = quads(), n = bed.points.length;
@@ -159,6 +159,12 @@ export function roadGeometry(plan, terrain, road, biome) {
       const l = bed.at(i, -KERB + 0.7, 0.36), r = bed.at(i, KERB - 0.7, 0.36);
       out.quad([along(l, -0.18), along(r, -0.18), along(r, 0.18), along(l, 0.18)], kerb);
     }
+  }
+  // Its two ends, closed: what stands over the ground there is not hollow.
+  const caps = { track: [[[-KERB - 1.2, null], [KERB + 1.2, null], [KERB, 0.5], [-KERB, 0.5]]], rail: [[[-RAIL.web, null], [RAIL.web, null], [RAIL.web, RAIL.neck], [-RAIL.web, RAIL.neck]], [[-RAIL.half, RAIL.neck], [RAIL.half, RAIL.neck], [RAIL.half, RAIL.top], [-RAIL.half, RAIL.top]]] }[road] ?? [];
+  for (const cap of caps) for (const i of [0, n - 1]) {
+    const ring = cap.map(([off, lift]) => bed.at(i, off, lift ?? footLift(bed, terrain, i, off)));
+    out.quad(i ? ring.reverse() : ring, road === 'track' ? TRACKS[biome][1] : RAIL.side);
   }
   const geo = out.build();
   geo.computeBoundingSphere();

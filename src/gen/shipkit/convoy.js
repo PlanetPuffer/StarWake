@@ -10,7 +10,7 @@ const SIDES = [1, -1];
 
 // ---------- what they share ----------
 
-/** The spine, the sills and the from z0 to z1; between a truck's tracks (`slung`), what drives it. */
+/** The spine and the sills from z0 to z1; between a truck's tracks (`slung`), what drives it. */
 function frame(k, z0, z1, slung) {
   const mid = (z0 + z1) / 2, long = z1 - z0, gap = slung ? 0.8 : 1.6;
   block(k, [1.0, 0.42, long], [0, 0.8, mid], { paint: 'dark' });
