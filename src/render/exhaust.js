@@ -19,7 +19,8 @@ uniform vec3 uHot, uCool;
 varying float vAge, vSide;
 void main() {
   if (vAge >= 1.0) discard;
-  float in_ = max(0.0, 1.0 - abs(vSide)), a = pow(1.0 - vAge, 1.8) * (0.7 * pow(in_, 5.0) + 0.45 * pow(in_, 1.4));
+  float in_ = max(0.0, 1.0 - abs(vSide));
+  float a = pow(max(0.0, 1.0 - vAge), 1.8) * (0.7 * pow(in_, 5.0) + 0.45 * pow(in_, 1.4));
   gl_FragColor = vec4(mix(uHot, uCool, smoothstep(0.0, 0.22, vAge)) * a, 1.0);
 }`;
 const FAR_PAST = -1e4;
