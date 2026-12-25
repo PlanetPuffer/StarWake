@@ -49,6 +49,10 @@ when the way of working changes (edit it in a PR like any other file).
   [--perks aab] [--set '{"wait":3}']`: the Nightjar's own cloak flown by scripted hands beside the same ship without it and
   the Wayfarer: damage dealt and taken, the time dark and striking, and the fire the dark keeps off (`curvekit.js`
   DARK_HELD), for a change to its numbers (see that file).
+- `node tests/tools/switchblade.mjs [--fly wayfarer,none,plain,ease,brake,dive,camp,blade] [--hands average,good,weak] [--level n]
+  [--perks aab] [--gun rail] [--set '{"open":{"damage":1.2}}']`: the Switchblade's wings flown by scripted hands beside the same
+  ship with wings that do nothing and the Wayfarer: what it lands and takes, the time open, and what the wings are worth
+  (`curvekit.js` WINGS), for a change to its numbers (see that file); `tests/switchbladebands.test.js` holds the bands.
 - `node tests/tools/groundlit.mjs`: how ground targets read from their shaded side (near black, L*, ΔE to the
   ground) for every convoy paint on every ground, with a sheet of them, from real shots on the GPU (see that file).
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).

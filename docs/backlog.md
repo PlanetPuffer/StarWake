@@ -2205,3 +2205,8 @@ it), and add new deferred findings here in the PR that defers them.
   gunned pilot's 0.9 in the model. It takes four cannons before any other gun; the bands are held with the best mixed set.
 - **No tool flies the Grafter in a capital raid**, so how often a capital's turrets are torn, and what it does to the raid's
   length, is not measured (`tests/tools/raid.mjs` flies unaligned ships).
+
+## The Switchblade (switchblade-two)
+
+- Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker
+  swing, a harder brake, turn or boost, so Spring hinges and Air brake are set by eye (`tests/tools/switchblade.mjs --perks aaa` flies them).

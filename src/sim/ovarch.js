@@ -4,7 +4,7 @@
 // mind's (ai.js ovarch); the world sets the wall off and steps it.
 import { Quaternion, Vector3 } from 'three';
 import { OVARCH_GROWN } from '../gen/shipplan.js';
-import { hullPoint } from './boss.js';
+import { hullPoint, shotRadius } from './boss.js';
 
 /**
  * The burst (its tell and reach set so every ship, the slowest included, boosting straight out from the station as the
@@ -45,7 +45,7 @@ export function stepBurst(ship, player, dt, blocked, hit) {
   wave.r = Math.min(BURST.reach, wave.r + BURST.speed * dt);
   if (!wave.done && player.alive) {
     _to.copy(player.flight.position).sub(wave.center);
-    if (_to.length() - player.radius * HIT_SCALE <= wave.r) {
+    if (_to.length() - shotRadius(player) * HIT_SCALE <= wave.r) {
       wave.done = true;
       _to.applyQuaternion(_q.copy(wave.frame).invert());
       const glands = glandsOf(ship);
