@@ -1,0 +1,141 @@
+# New ground defences
+
+Five more things that stand on a planet's ground. Their looks are approved (`docs/mockups/ground-more` on the branch
+`ground-look`: `defences.js`, the second of `carriers.js` and of `menders.js`, `smokegun.js` and `smoke.js`); this says
+what they do. They follow the ground sites design (2026-12-07) and wear their holder's paint (2026-12-25, redrawn).
+
+What the owner decided:
+
+- **Pop-up gun:** sits sunk in the ground, rises, fires, sinks again. Hittable while up; its cover only slows a player.
+- **Flak battery:** one big gun with many barrels; 5 to 8 seconds between bursts; gaps wide enough for the biggest ship.
+- **Rocket carrier:** a vehicle whose side launchers fan out, visibly joined to it. Its rockets are their own kind of threat.
+- **Repair rig:** 5 repairs in all; mends only what is damaged, never what is destroyed; 5 seconds for a full repair.
+- **Smoke gun:** one big mortar, its bombs on a side chute (never two eyes from afar). Its bomb bursts near you, does some
+  damage and leaves a dark cloud about 88 across: 7 seconds in still air, 3 in strong wind or a desert tornado, drifting
+  with the wind. You can simply fly out of it. "Only thing to watch for is to not make it annoying". To be noticed from
+  about 600 away on ice.
+
+## Rules for all five
+
+- **In an old one's place, never on top.** Each stands in for its nearest kin at a site: the site keeps its count of
+  guards, where they stand, and everything else about it. Which guards are swapped is drawn from a stream of its own.
+  At most one of each kind at a site.
+- **No harder, no easier.** What a site lands on a pilot, and how long it takes to clear, is measured before and after
+  with scripted pilots (`tests/tools/sitefight.mjs`), and numbers are set to what an old one does.
+- **The whole squadron.** They go for you, but a quarter of the time for a squadmate in their reach, by the bosses' own
+  rule (`src/sim/bossquarry.js`), and for a squadmate when you are out of their reach. A shot on a squadmate is extra: it
+  never uses up one of yours. A warning says whom it is for: only yours sounds and shows an arrow for you.
+- **Nothing in the middle of the screen, no new keys, no new words** but each one's name on its bracket and its page.
+- **Alive ground keeps its creatures:** none of the five stands on an alien world.
+- **Any order, any weapon, any ship.** None is a site's required target, none hides, none cannot be hurt.
+
+| | Stands in for | From sector | How often | Hull | Score |
+|---|---|---|---|---|---|
+| Pop-up gun | a flak gun | 5 | 1 site in 3 | 110 | 275 |
+| Flak battery | a flak gun | 7 | 1 site in 3 | 160 | 350 |
+| Rocket carrier | a missile battery | 6 | 1 battery in 3 | 140 | 325 |
+| Repair rig | a radar | 5 | 1 radar in 2 | 130 | 300 |
+| Smoke gun | a mine mortar | 5 | 1 mortar in 2 | 120 | 275 |
+
+Why these: each does its kin's job in another way, so a site keeps its mix of threats. They start a sector or more after
+the kin they stand in for, so you know that one first. Scores are the old ones' (200 to 350): a little over the kin's,
+since each takes a moment more to deal with. A city's districts swap theirs the same way.
+
+## Pop-up gun (`popup`)
+
+| | | Why |
+|---|---|---|
+| Hull | 110; a quarter of any harm gets through while its lids are shut | the flak gun's hull; a barbshell's rule and share |
+| Reach | 650, all round | the flak gun's and beam tower's |
+| Cycle | sunk 2.5 to 3.5 s; rises 1 s; aims 1 s; fires; stays up 1.5 s; sinks 0.8 s | about 4 s open in every 7: a pass always finds it up |
+| Shot | one heavy shell, 24 damage, 230 a second, where you will be | between a missile (18) and a beam tower (34), for one shot in 7 s |
+| Warning | lids swing open, it rises with its coils lit, its barrel levels on you and its coils burn; the last 0.3 s its aim is locked | the beam tower's: 2 s from the first sign, and the moment to turn |
+
+- **Never blocked.** Shut, its lids can be shot through at a quarter; the target bracket says `SHUT`. It comes up whenever
+  anyone is in reach, whoever they are, and never stays down to spite you. With nobody in reach it waits sunk.
+- **Counter:** hit it while it is up; turn when its barrel stops following you.
+
+## Flak battery (`flakbattery`)
+
+| | | Why |
+|---|---|---|
+| Hull | 160 | the most of any gun (beam tower 150): it is the biggest |
+| Reach | 700 | the mortar's: it is one to see coming |
+| Between bursts | 5 to 8 s | the owner's |
+| Warning | its barrels light one pair after another over 1.2 s as a ring shows where each shell will burst; they burst 0.5 s after it fires | 1.7 s to read it: twice a carrier's hull flak, for twenty times the sky |
+| Burst | ten shells, two high in five files across your way, a sixth file left empty | the drawing's wall |
+| Each shell | 20 damage within 14 | a missile's; the files leave no hole to be hit twice in |
+| The gap | 40 clear between the rings on either side, one file left or right of straight ahead | the biggest ship is 9 across (Ironclad, Switchblade): four of them would pass |
+
+- **What to do:** a small turn into the gap, or over, under or round the wall. Flying straight on meets one shell.
+- The wall is laid across the way you are going as the barrels start to light, where you will be as it bursts, and does
+  not move after. Its smoke hangs a moment and does no harm.
+- **Counter:** it cannot turn a wall once it is laid, and its breeches stand open while it cools.
+
+## Rocket carrier (`rocketcarrier`)
+
+| | | Why |
+|---|---|---|
+| Hull | 140 | a battery's 130, on tracks |
+| Reach | 650 | between the battery's 600 and the mortar's 700 |
+| Cycle | drives to another stand of its own 1.5 to 3 s; stands and fans its three racks 1.1 s; fires for 1 s; packs up 1 s; about 7 s in all | the battery's 5.5 to 6.5 s, slower for its bigger salvo |
+| Rockets | twelve, unguided, four a rack, 150 a second, 9 damage each within 5 | a battery's salvo is 54 damage homing; this is twice that and does not follow |
+| The fan | the middle rack at where you will be, the others 16 degrees either side | clean lanes between the three trails |
+| Warning | it stops, lifts and fans its racks, whose mouths light one after another | nobody misses it: 1.1 s, a battery's 1 s |
+
+- **Its own threat:** missiles follow you and can be dodged late; these fly straight in three lanes of four. Hold still in
+  a lane and you take the rack; move out of it early and none reach you. A hard turn may carry you into the next lane.
+- It drives between stands within 60 of its spot, on ground its site keeps clear, and never fires on the move.
+- Rockets can be shot down, and point defence of yours stops them, as any missile.
+- **Counter:** hit it while it stands with its racks out, or catch it driving.
+
+## Repair rig (`repairrig`)
+
+| | | Why |
+|---|---|---|
+| Hull | 130 | above the radar's 100: it moves and it is worth finding |
+| Repairs | 5 in all, a cell on its back going dark for each | the owner's |
+| A repair | 20 % of a structure's hull a second, 5 s for a full one; never its shield | the owner's |
+| Whom | the most hurt target or guard of its own site within 150, not hit for 4 s, under 90 % of its hull | what you are shooting stays hurt; what you left is mended |
+| Pace | drives at 22 a second, one job at a time | a target 60 off is reached in 3 s, so you see it go |
+
+- **Never the only way:** keep shooting anything and it dies as it did; the rig stops while its patient is being hit.
+  Spent, it does nothing more. It has no gun.
+- **Warning:** its torches light on what it mends, whose bracket shows its hull rising.
+- **Counter:** shoot it first, finish what you start, or make it waste its five.
+
+## Smoke gun (`smokegun`)
+
+| | | Why |
+|---|---|---|
+| Hull | 120 | the mortar's |
+| Reach | 650 | the drawing's; the mortar's 700 |
+| Bomb | 75 a second, big, blinking; one hit breaks it to a harmless puff | the drawing's |
+| Where | 1.5 s ahead of you and to one side, over clear ground, never on your nose | turn, or fly on, and you miss it |
+| Burst | 12 damage within 30 | "some damage": half a mine |
+| Cloud | 88 across, 7 s in still air, 3 in strong wind or near a tornado, drifting with it | the owner's |
+| Rest | one cloud a pilot, then 12 s from its end, shared by every smoke gun on the planet | "not annoying": you are in smoke a small part of a fight |
+| Warning | a spark flies to the spot first and blinks there till the bomb bursts | 2 s or more |
+
+- Inside, your ship, the ground under you, what is within 45 and every mark stay; the far view goes. Enemy guns and
+  missiles lose whoever is inside it too.
+- **Seen on ice from 600:** a darker barrel and a band of its holder's accent round it; checked at 600 on every ground.
+- **Counter:** shoot the bomb, turn, or fly straight on: out in a second and a half.
+
+## Tests
+
+- Each role: its numbers, its cycle, its warning before every shot, who it goes for with a wing and without, nothing fired
+  at an unseen or cloaked player, that it can be killed at every moment of its cycle.
+- Sites: never more guards than before, kin only, the sectors and shares above, none on alive ground, the rest of every
+  site as it was to the last number.
+- The wall: every flyable ship passes the gap at any angle of the wall, and flying straight on is hit.
+- Before and after: `sitefight.mjs`, by sector and hands. The difficulty bands as they are.
+- One draw each, at the triangles of the guns there now; frame cost beside main.
+
+## Build
+
+1. Pop-up gun and flak battery, the swap, and the measuring tool.
+2. Rocket carrier and repair rig.
+3. Smoke gun and its cloud.
+
+## Built
