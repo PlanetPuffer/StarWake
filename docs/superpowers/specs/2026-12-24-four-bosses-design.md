@@ -1,9 +1,10 @@
 # The Ironmaw, Maelstrom, Prism and Ovarch: four new fights
 
-**Approved by the owner on 24 December 2026, with the changes recorded here; to be built after the Arsenal and the Carrier.** Design
-only: nothing in the game changes. Replaces the fights of `2026-11-27-ironmaw-boss-design.md`, `-maelstrom-`, `-prism-` and the
-Ovarch's acid from `2026-12-08-boss-offence-design.md`. The new hulls are drawn elsewhere (`ironmaw-look`: Ironmaw, then Prism;
-`boss-looks-three`: Maelstrom, Ovarch); this says what each must carry (§7).
+**Approved by the owner on 24 December 2026, with the changes recorded here; the go to build was given on 25 December** (checked
+against main at fe0f291; the order is §12). This document changes nothing in the game. Replaces the fights of
+`2026-11-27-ironmaw-boss-design.md`, `-maelstrom-`, `-prism-` and the Ovarch's acid from `2026-12-08-boss-offence-design.md`. The
+new hulls are drawn elsewhere (`ironmaw-look`: Ironmaw, then Prism; `boss-looks-three`: Maelstrom, Ovarch); this says what each must
+carry (§7).
 
 Marks: *(Owner)* said by the owner; *(Ruling)* a detail settled here. "Measured" means a throwaway copy of the sim, not kept; §11
 says what it left out. Damage and hull are at sector 1 and grow with the sector, as every boss's do. "Half-width" is how far from a
@@ -17,7 +18,8 @@ shot's line its edge is; your ship's own radius (about 3) comes on top.
   only one.
 - **Bosses shoot at your squadron too** *(Owner: "some shots should still be targeted towards them... otherwise wouldn't the game
   get easier where we can sit it out and let the squads who never get targeted hurt the boss?")*. All four fights, and any work on
-  enemies. Who each attack goes for is in §9; the shared rule is built and specified on branch `boss-quarry`, not here.
+  enemies. The shared rule is built (`src/sim/bossquarry.js`, `2026-12-24-boss-quarry-design.md`); how these fights use it is §9.
+- **Calm middle of the screen** *(Owner: only what is super deadly goes there; every other message in the comms)*, §8.
 - **Approved with the fights:** the Guard's rule (§5) and the Ovarch's arrangements (§6); the Prism comes apart at 60%; the
   Maelstrom's two pull-only tests ("a drifter is dragged in", "at most 2 s a minute inside") are retired with the pull, and its
   beams are held to the numbers its flung rocks are held to today. Every other limit stays.
@@ -69,6 +71,35 @@ Violet aims a line, orange is a missile or a mine, as everywhere. The Ironmaw's 
 
 The owner's rule of 30 to 60 s is `tests/bosstime.test.js`, which none of the four is excused from.
 
+## How dangerous
+
+Today's fights, main at fe0f291, sector 8, a stock ship with a hull that never runs out, **hull lost a minute by phase** and, in
+brackets, **all damage taken** (shield and hull). `node tests/tools/fightsectors.mjs <boss> --sectors 8 --pilots strafer,ace`; the
+pilots are the fight tests' (`tests/fightkit.js`): the strafer circles and never dodges, the ace reads every tell.
+
+| Today | Never dodges: 1 | 2 | 3 | Dodges: 1 | 2 | 3 |
+|---|---|---|---|---|---|---|
+| Ironmaw | 175 (475) | 248 (386) | 259 (625) | 6 (51) | 0 (32) | 0 (37) |
+| Maelstrom | 0 (313) | 11 (408) | 201 (478) | 0 (62) | 0 (21) | 0 (44) |
+| Prism | 31 (431) | 283 (646) | 360 (763) | 0 (0) | 0 (0) | 0 (132) |
+| Ovarch | 818 (918) | 1,063 (1,163) | 1,241 (1,341) | 0 (31) | 0 (18) | 0 (0) |
+
+(The Ovarch's far strafer, at 500: 359, 161, 358 hull.) A good pilot loses shield, not hull, to all four today, so **the pressure on
+a dodging pilot is the damage in brackets**: Prism 44 a minute over the three phases, Maelstrom 42, Ovarch 16 and **falling to
+nothing in its last phase**. That is the weakness the owner feels.
+
+**Targets for the new fights**, the same measure, each a test in that boss's fight file:
+
+| New | Never dodges, at least, by phase | Dodges |
+|---|---|---|
+| Ovarch | hull 800, 1,000, 1,200 (today's, without the stream) | takes at least **30, 45, 60** by phase (45 over the three, as the other two), hull at most 10 |
+| Maelstrom | today's: hull 0, 11, 201; taken 313, 408, 478 | takes at least 40 over the three (today 42), hull at most 10 |
+| Prism | today's: hull 31, 283, 360; taken 431, 646, 763 | takes at least 44 over the three (today 44), hull at most 10 |
+
+Each phase takes at least as much off both pilots as the one before (the Maelstrom's and Prism's dodging pilot: phase 3 at least
+phase 1). The aces are taught the new answers first (§10): a figure from a pilot who cannot read an attack says nothing. If a target
+and a band cannot both hold, the build stops and reports the numbers.
+
 **Ignoring every part still wins** (no plate, vent, clamp or launcher need be broken: the hull takes 40% behind them). Measured on
 today's fights, a stock ship aiming only at the hull: Ovarch 112 s and Prism 87 (no different), Ironmaw 171 and Maelstrom 170
 (against 123 and 118 breaking parts). Slower, past the 150 s the usual way is held to, never stuck. That is the rule working.
@@ -94,7 +125,8 @@ that comes due waits for a pull and its spit; the spit's clock holds while the j
 **The blade launchers.** *(Owner: a supply of smaller blades that do not return.)* An armoured box on each side of the prow where a
 saw was, with a rack of small blades that can be seen (**nine**, fed up again between bursts; it never runs dry), and a mouth that
 swivels up to 100° off its side, forward and out. **With the bow open or wide it must be turned at least 13° out from dead ahead**
-before it fires, or the blade would clip the bow half; the burst waits until it is.
+before it fires, or the blade would clip the bow half; the burst waits until it is. **A blade is gone once thrown**: it never comes
+back, and the rack shows nine, three fewer after each burst until it is fed.
 
 | Step | What you see | Numbers |
 |---|---|---|
@@ -156,9 +188,9 @@ flung rocks. **New:** beams from the ball, black orbs, arms that open and close.
 *(Ruling)* Breaking clamps tears hull, so it brings the next stage on (they are what hold the ball steady). A phase change does not
 restart the breath; the stage is read as each set of lines is laid.
 
-**One breath**, about 12 s, **two volleys an opening with a clear second between** *(Owner, 25 December: "after first beam fires, wait a
-sec, then show the new beam warning purple lines, then fire, then close")*. Without that second the new lines come up as the old beams
-die and read as left over.
+**One breath**, about 12 s, **two volleys an opening with a clear second between** *(Owner, 25 December: "after first beam fires,
+wait a sec, then show the new beam warning purple lines, then fire, then close")*. Without that second the new lines come up as the
+old beams die and read as left over.
 
 | Time | What happens | What you do |
 |---|---|---|
@@ -171,10 +203,11 @@ die and read as left over.
 | Lines 1.4 s, beams 0.8 s | A second volley, laid afresh | Again |
 | Arms close, 1 s | **All nine orbs come back out** of the ball to their round of the arms, shot and flung ones too | |
 
-**The beams** *(Owner: straight, never turning)*. **Half-width 3.5** ("The beams are too thick now": drawn and hitting alike), reach 1,500, 40 damage, **at most one hit a volley**. *(Owner asked:
-random, or towards you?)* Both. The draws are **pseudo-random**, from the fight's seeded stream (the same seed gives the same
-fight), and some beams are aimed at you while the rest are not. All are laid at the ball, in the plane square to the line from the
-ball, round where you will be 1.6 s on (your lead along your turn). Angles are round that plane, 0° opposite the door.
+**The beams** *(Owner: straight, never turning)*. **Half-width 3.5** ("The beams are too thick now": drawn and hitting alike), reach
+1,500, 40 damage, **at most one hit a volley**. *(Owner asked: random, or towards you?)* Both. The draws are **pseudo-random**, from
+the fight's seeded stream (the same seed gives the same fight), and some beams are aimed at you while the rest are not. All are laid
+at the ball, in the plane square to the line from the ball, round where you will be 1.6 s on (your lead along your turn). Angles are
+round that plane, 0° opposite the door.
 
 **Aimed** (the ball still under control):
 - beam 1 on your lead point;
@@ -209,6 +242,9 @@ near-black violet core, a soft bright rim, sparks running along it, and no wide 
 **The ball keeps its bow on you** *(Ruling)*: today's slow spin goes, it steers bow on at 0.25 rad/s (yaw and pitch, from 0.15), and
 beams leave within 60° of its bow. If you are more than 60° off as the breath would open, the arms stay shut until it has come
 round; turrets and orbs go on. So behind it is not a safe place.
+It turns as the great ships do (the Arsenal's upright turn, `uprightHelm` on `arsenal-course`: about the upright, no roll), but
+**its climb limit is 45°, not the Arsenal's 18°**: at 18° a player straight above or below would stay more than 60° off its bow, and
+the arms would never open. The limit becomes part of the ship's numbers.
 
 **No beam ever meets an arm** *(Owner: "we need to ensure it doesn't do this thing where the beams are shot into the arms")*:
 - The arms swing out **46°** (the drawing's 36° is clear only to 60° off the bow; 46° is clear to 70°, a broken arm's hang to 85°:
@@ -249,15 +285,15 @@ swirl, bend, pulse, `bentLead` and shot bending (only the Maelstrom); **the Iron
 cone, drag and bite. Also: the aim lead goes back to the plain one, the `wellSurge` event and sound, the show pilot's zone dodge,
 the harness's horizon tallies and its Maelstrom pilot, and the guide's words.
 
-**The turrets' size** *(Owner: "please reduce the size of the turrets")*, in world units: the hinge 6 over the ring, barrels ending 22 ahead
-of it and 2.8 either side, a swept radius of 14, 11 high, a hit sphere of 9 centred 6 up. Mounts as `docs/mockups/maelstrom-look/` has them (branch
-`boss-looks-three`, which the build brings in).
+**The turrets' size** *(Owner: "please reduce the size of the turrets")*, in world units: the hinge 6 over the ring, barrels ending
+22 ahead of it and 2.8 either side, a swept radius of 14, 11 high, a hit sphere of 9 centred 6 up. Mounts as
+`docs/mockups/maelstrom-look/` has them (branch `boss-looks-three`, which the build brings in).
 
 **Measured** (no pull, no horizon, clamps at half for 6.5 of every 11 s): 35 to 46 s, stock 104. The closed arms barely change it.
 
-**To measure again in the build.** Everything above about hits, lengths and cover was worked out with no clear second, half-width 7 and the larger
-turrets. The new Maelstrom must be **no less dangerous than today's** (sector 8, damage a minute: 2,830 to a pilot who never dodges, 42 to a
-good one). If thinner beams fall short, make it up with the turrets, the orbs or the closed time, never by cutting the clear second. Keep the door as wide as it is.
+**To measure again in the build.** Everything above about hits, lengths and cover was worked out with no clear second, half-width 7
+and the larger turrets. The new Maelstrom is held to §2's targets. If thinner beams fall short, make it up with the turrets, the
+orbs or the closed time, never by cutting the clear second. Keep the door as wide as it is.
 
 # 5. The Prism
 
@@ -312,7 +348,8 @@ back is bare (tanks, pipes and core to be seen), as are its deck and belly. It c
 "how will the guard protect the other two?")* It is the pack's one shield and can only be in one place:
 - It covers **the ship your bracket is on**: it flies to 45 (hull to hull) off that ship, on the line to you, bow to you. With the
   bracket on nothing or on the Guard, it goes to the ship your squadmates are hurting most, and with none it stays with the ship it
-  last covered. Your bracket always comes first.
+  last covered. Your bracket always comes first. (Which ship the squadron is
+  hurting is a record of its own: `bossquarry.js` keeps who hurt the boss, `harmShare`, not which of its ships was hurt.)
 - Moving takes time (at most 120 a second; about 1.5 s between ships) and it covers nobody on the way.
 - **Getting round it.** A level shot meets a cheek's face from dead ahead to about 140° off its bow: only its last 40° astern, and
   steeply above or below, is bare. It swings round the ship it covers at most 0.7 rad/s, so from far off you will not outfly it:
@@ -420,9 +457,14 @@ The numbers above for spacing, damage and cadence are **guesses**: the build fli
 | Boss | Where | Needs drawing |
 |---|---|---|
 | Ironmaw | bow split left and right, hinged, with a furnace and crushing edges inside; a blade launcher on each side of the prow (no saws or arms: the drawing's cutters come off); six banks down the spine, railgun on its back; three machine sockets; a gear each for the two launchers and the jaws; belly vents | bow shut, open, wide and slammed; launcher idle with its rack full, spinning up, firing, reloading, jammed, broken off; a small blade in flight and buried in a rock; molten gouts and threads |
-| Maelstrom | black ball forward of the hull; three arms hinged at their roots (one up, two low), a clamp on the inner face of each root, covered when shut; six turrets on turning rings with barrels that raise (-10° to 85°), decks facing: shoulders up 15° out, flanks out 14° up, belly down 15° out. No casemate, hood or arm may stand in a turret's near line | arms shut, open, loose; orbs (circling, drawn in, lit rim); beam and its line; ball tearing free. Arm solids must move with the arms |
+| Maelstrom | black ball forward of the hull; three arms hinged at their roots (one up, two low), a clamp on the inner face of each root, covered when shut; six turrets on turning rings with barrels that raise (5° below the deck to 88°, at §4's smaller size), decks facing: shoulders up 15° out, flanks out 14° up, belly down 15° out. No casemate, hood or arm may stand in a turret's near line | arms shut, open, loose; orbs (circling, drawn in, lit rim); beam and its line; ball tearing free. Arm solids must move with the arms |
 | Prism | as `prism-look` draws it at cf2e1a1f (being refined there): the Lancer through the middle; the Guard round it, two mirrored cheeks in a V facing forward, a bridge between, bare back; the Splinter over the stern, its wings shutting the Guard's back, its drum of short barrels on its face | apart: the three told apart at 450, and **the Lancer a warship of its own, not a needle** (fins, radiators or side engines unfolding as it leaves; no number changes unless its hit shape grows); parting and joining; each cheek broken; the Guard venting (back to you), banking and glowing; the Splinter's volley while joined |
 | Ovarch | four plates with a gland under each; the sac (bays); maw gun forward | maw lit, a glob's ring mark, jets, the curtain's gap |
+
+Drawn by `docs/drawing.md`: into the ship kit, shelf parts before new ones (`foldingArm` or `ram` for the Maelstrom's arms and the
+bow's hinges, `capacitorBank` for the Ironmaw's banks; a boss's own weapons are its own), shown with `scripts/studio`, and clean by
+`modelcheck` (nothing shoots into its own parts). The approved drawings are in `docs/mockups/` on branches `ironmaw-look` and
+`boss-looks-three`; the hull PRs bring them in.
 
 # 8. Sounds, in words, and the few words on screen
 
@@ -436,18 +478,43 @@ The numbers above for spacing, damage and cadence are **guesses**: the build fli
 One comms line a fight each: "Blade launchers on both sides. They have to reload." / "It's drawing the orbs in. Beams next." / "The
 mirror ship only covers one at a time." / "Read the rings before they burst." The bar's phase notes: none new but `SPLIT`.
 
+**The middle of the screen** (`src/ui/messages.js`): the warning is the thing itself (line, ring, glow). Centre cards only for the
+Ironmaw's `RAIL CHARGING` (as today) and the Prism's boosted shot *(Ruling: 75 damage)*. **The thick lance loses today's `LANCE
+CHARGING` card** *(Ruling: it comes every 3.5 to 4.5 s)*; beams, jets, arrangements, blades and jaws have none. A wingman's warnings
+are comms lines (`RAIL SHOT ON TALLOW`, as built).
+
 # 9. Who each attack goes for, targeting, saves and pay
 
-**With no squadron every attack is yours, as written above, and the measured numbers stand.** With one, the shared rule
-(`boss-quarry`) picks: small guns go for whoever is near or hurting the boss, favouring you; big attacks mostly for you, sometimes
-for a squadmate. **The warning always shows who is meant**: the line ends on them, the rings ring them, the mouth turns to them.
+**The rule is the one built**, `src/sim/bossquarry.js`. A small gun picks for itself (`pickGunMark`, every 1.5 s: whoever weighs
+nearest, you favoured, and whoever is hurting the boss). An aimed attack takes a mark as its warning may start (`markFor`), holds it
+to its end (`held`, `holdMark`), tells it on its event (`forMate`), then `restAfter` and `spend`: **you three times in four, a
+wingman one in four, and a wingman whenever you are out of reach**, on top of yours. With no wing nothing is chosen or drawn, so the
+solo numbers above stand.
 
-| Boss | Small: near or hurting it, you favoured | Big: mostly you, sometimes a squadmate |
-|---|---|---|
-| Ironmaw | blade bursts (each launcher picks its own); the machines' waves go all round, at everyone | rail; the pull, spit and jaws take whoever is before the bow, you favoured |
-| Maelstrom | turrets, orbs | aimed beams **always yours**; up to three of a volley's wild beams may be laid on squadmates, still clear of your door and your way to it |
-| Prism | Splinter, thin lance | thick lance, the lone Guard's ram; the boosted shot is yours (your distance starts it) |
-| Ovarch | shoals | arrangements and jets; the burst ring goes all round, at everyone |
+| Boss | Attack | How | Who, with a wing |
+|---|---|---|---|
+| Ironmaw | rail | `markFor` `rail` (as today) | you, sometimes a squadmate |
+| | pull and spit | `markFor` `spew` (the spit's, as today): the bow's "within 350 and 60°" is asked of the mark | the bow opens at its mark; the pull drags whoever is in the cone |
+| | jaws | `markFor` `jaws`, `may` = before the bow, held through the 1.2 s tell | **whoever is nearest the bow, favouring you** *(Ruling)*; the slam hurts everyone in the cone |
+| | blades | `markFor` `blade`, each launcher for itself, **one mark a burst**, held from spin-up | **one aimed big attack** *(Ruling)*: all three at one ship, warned |
+| | machines' waves | not marked | all round: everyone |
+| Maelstrom | turrets | `pickGunMark` | near or hurting it, you favoured |
+| | orbs | `markFor` `fling`, one a string (today's flung debris) | you, sometimes a squadmate |
+| | aimed beams | not asked | **always yours** |
+| | wild beams | `markFor` `wild`, once a volley that has any; no `restAfter`, the breath keeps its clock | a squadmate's: up to three wild ones are laid on them, still clear of your door and your way to it |
+| Prism | Splinter, apart or joined | `pickGunMark` | near or hurting it, you favoured |
+| | thin and thick lance | `markFor` `lance`; a squadmate only within 70° of dead ahead (as today) | you, sometimes a squadmate |
+| | the lone Guard's ram | `markFor` `ram` | you, sometimes a squadmate |
+| | boosted shot | not asked | yours: your distance starts it |
+| Ovarch | arrangements | `markFor` `lob`, one mark an arrangement, held from the first ring | you, sometimes a squadmate |
+| | jets | `markFor` `jets`, one for the three, within 70° of dead ahead | you, sometimes a squadmate |
+| | burst ring | not marked | all round: everyone |
+
+**Anything drawn in space hurts whoever is in it** *(Ruling)*, player or squadmate: beams and jets, blades, orbs, every glob's burst
+and puff, the burst ring, the machines' waves, the slam. Today the burst ring (`stepSac`), the Ironmaw's machines' waves
+(`emitWave` with no side) and the jaws (`slam`) hurt only you; their builds change that for these bosses alone (the Prism has no
+ring). Each at most once a ship where it hurts you once. **The burst ring's swell also counts as a warning for a squadmate in its
+reach** (`warned`), or the wing, which jinks only at what is lit for it, would stand in every ring.
 
 Honest targeting as is, with the additions in §3 and §5. No boss is added or removed: weights, first sectors, pay and the Tab keys
 are as they are. The Prism's `shard` role becomes `splinter`, `lancer`, `guard`; their `POINTS` split what the shards' did. The
@@ -480,6 +547,11 @@ guide's entries for the four and their parts are rewritten. The release that car
   alive; each weapon of the table; a covering Guard does not take the bracket.
 - Ovarch: never more than 24 globs or 64 puffs, over six seeds. `gpuframe` with a full arrangement, under 12 ms; step tests
   unchanged.
+- §2's targets, in each fight file.
+- No violet line is left in the air from the step its beam comes; no attack sweeps (no `sweep` in the four's fights).
+- A blade thrown never comes back; a rack shows nine and three fewer after a burst.
+- `tests/bossquarry.test.js` follows §9: a warning for a squadmate names one and puts no card up; the ring, the waves and the slam
+  hurt a squadmate in them; with no wing the fight draws nothing.
 - New sounds go in `tests/tools/soundcatalogue.js`.
 
 # 11. What was not flown
@@ -489,22 +561,32 @@ the Ironmaw's fight test; the Maelstrom and Prism times (the Prism's six orders 
 phases with a rough thick lance and the Splinter's volleys; the acid's GPU cost. **Not flown:** the launchers' spin-up, swivel and
 breaking; the Maelstrom's and Prism's damage bands; its turrets' new mounts; the arms' moving solids; who the attacks go for; the
 13°; the orbs, the Splinter apart, the boosted shot, the cheeks' real arc, the Guard's flight, the lock-together, the arrangements,
-the bow cycle; any stock ship but the Wayfarer.
+the bow cycle; any stock ship but the Wayfarer. §2's targets for the new fights are aims: only today's fights have been measured.
 
 # 12. Build, in small PRs
 
-After the Arsenal and the Carrier. Keep `world.js` edits small; rules live in their own files.
+Still nine. Each boss's new fight goes in its own file, `src/sim/<boss>fight.js` (as `arsenalfight.js` and `stormfortfight.js`), and
+its hull in `src/gen/warships/`, which keeps the shared files' edits to a few lines.
 
-| PR | What | Edits `world.js` |
-|---|---|---|
-| 1 | Line shot and arrangements | **yes**, a few lines |
-| 2 | Ovarch arrangements, rings, jets; sweep removed | **yes** |
-| 3 | Ovarch's new hull | no |
-| 4 | Ironmaw's new hull, bow still (the saws drawn until PR 5) | no |
-| 5 | Ironmaw: launchers and straight blades, bow cycle, molten look; saws and the return removed | **yes** |
-| 6 | Maelstrom's new hull, arms that open (solids that move, as the capital doors do) | **yes**, a few lines |
-| 7 | Maelstrom: beams, orbs, the breath; pull, horizon, collapse removed | **yes**, mostly deletion |
-| 8 | The Prism's four hulls | no |
-| 9 | Prism: three ships, the Guard, the boosted shot (`src/sim/trio.js`, over `shatter.js`) | **yes** |
+| PR | What | Needs first | Shared files |
+|---|---|---|---|
+| 1 | Line shot, arrangements, their beam pool and lines | nothing | `world.js`, a few lines; `render/ordnance.js` |
+| 2 | Ovarch's hull | worn metal | drawing and plan only |
+| 3 | Ironmaw's hull, bow shut (the saws drawn until PR 7) | worn metal | drawing and plan only |
+| 4 | Maelstrom's hull, arms that can be posed but stay still | worn metal | drawing and plan only |
+| 5 | Prism's four hulls | worn metal | drawing and plan only |
+| 6 | **Ovarch fight**: arrangements, rings, jets; sweep removed | 1, 2 | fight files below |
+| 7 | **Ironmaw fight**: launchers and blades, bow, molten look; saws and the return removed | 3, the Arsenal's course | fight files below |
+| 8 | **Maelstrom fight**: beams, orbs, breath, arms' moving solids; pull, horizon, collapse removed | 1, 4, the Arsenal's course | fight files below |
+| 9 | **Prism fight**: three ships, the Guard, the boosted shot (`src/sim/trio.js`, over `shatter.js`) | 1, 5 | fight files below |
 
-Each PR carries its boss's words, sounds, guide entry and tests. A hull PR may ship before its fight; the old fight must work on it.
+**Side by side:** PR 1 and the four hulls, five at once (the hulls share only a line each in the plan and view lists). The fights
+all touch `ai.js`, `world.js`, `boss.js`, `ui/messages.js`, `tests/fightkit.js` and `tests/bossquarry.test.js`, in different places:
+**two at a time at most**, the second to merge taking main in. PR 6 first: it answers the owner's "weak", and needs no other build.
+
+**From the other builds.** The Arsenal's (`arsenal-course`): the upright turn, and it edits `ai.js`, `world.js` and `course.js`, so
+PRs 7 and 8 wait for it. Worn metal (`worn-metal`): the wear the hull PRs draw with; if it slips, a hull PR ships clean and takes
+the wear later. The Carrier's (`carrier-boss`): **no code**; it edits the same shared files, so take main in after it lands.
+
+Each PR carries its boss's words, sounds, guide entry and tests, and a `changes/<branch>.md` fragment. A hull PR may ship before its
+fight; the old fight must work on it.
