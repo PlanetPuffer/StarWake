@@ -51,9 +51,10 @@ test('every part of it is a kit ship, and what other bosses carry too is drawn s
 });
 
 test('each part is one draw, or two with engines; the whole of it inside its triangles, near and far', () => {
-  // Near and far, its parts with it, and a twentieth more. The Ironmaw: what its redrawn hull was measured at (the four
+  // Near and far, its parts with it, and a twentieth more. The Ironmaw: what its hull and all it carries, its launchers among
+  // them, were measured at (the four
   // bosses design, "Built": the frame there cost no more for it, 5.7 ms on High before and after).
-  for (const [role, most] of Object.entries({ ironmaw: [28322, 19188] })) {
+  for (const [role, most] of Object.entries({ ironmaw: [28250, 18976] })) {
     const parts = partsOf(role, 1);
     for (const [i, fine] of [true, false].entries()) {
       const n = parts.reduce((sum, p) => sum + triangles(get(specOf(p.plan, null, p.host), fine)), 0);
