@@ -818,7 +818,7 @@ export function createSim({
     rocks: asteroids,
     damageScale: (boss) => damageScale(boss),
     harm: (id, amount) => { if (sim.wing.length > 0 && sim.boss === sim.swarm.boss) noteHarm(sim.boss, id, amount, sim.time); },
-    bump: (amount, dir) => hurt(player, amount, null, dir, null),
+    hurt: (ship, amount, dir) => hurt(ship, amount, null, dir, null),
     goesOff: (o, at) => (o.kind === 'mine' ? (burst(o, at, 'mine'), true) : goesOff(o, at)),
     emit: (event) => emit(event),
   };
@@ -6072,8 +6072,12 @@ export function createSim({
       for (const s of kit.secondaries) {
         const free = kitFree(w) && s.charges > 0;
         let held = false;
+        // With no ship in its nose, a swarm takes a Swarm's drones, as yours does: they are no ships (see droneswarm.js).
+        const drones = s.use === 'paint' && sim.swarm && !(foe && inSight(w, foe, SEEK_RANGE, SEEK_CONE))
+          ? sim.swarm.paintable(w.flight.position, forwardOf(w.flight.quaternion, _nose), s.stats.cone, s.painted) : NONE;
+        const prey = drones[0] ?? foe;
         if (s.use === 'lock' || s.use === 'paint' || s.use === 'charge') {
-          const rule = foe !== null && inSight(w, foe, SEEK_RANGE, SEEK_CONE);
+          const rule = prey !== null && inSight(w, prey, SEEK_RANGE, SEEK_CONE);
           if (s.phase !== 'idle' && !rule) resetSecondary(s);
           const ready = s.phase === 'locked' || (s.phase === 'painting' && s.painted.length > 0 && s.paintT <= 0)
             || (s.phase === 'charging' && s.chargeT >= s.stats.chargeTime && inSight(w, foe, s.stats.range, tuning.aimAssist));
@@ -6084,8 +6088,9 @@ export function createSim({
           if (held) kit.empNear = 0;
         } else if (s.id === 'flak') held = free && foe !== null && inSight(w, foe, FLAK_RANGE, FLAK_CONE);
         else if (s.id === 'mines') held = free && foe !== null && inSight(w, foe, MINE_BEHIND, 90, true);
-        const candidates = held && s.use === 'paint' ? swarmCandidates(w, forwardOf(w.flight.quaternion, _nose), s.stats.cone) : NONE;
-        const shot = stepSecondary(s, { held, target: foe, candidates }, dt);
+        let candidates = held && s.use === 'paint' ? swarmCandidates(w, forwardOf(w.flight.quaternion, _nose), s.stats.cone) : NONE;
+        if (held && candidates.length === 0) candidates = drones;
+        const shot = stepSecondary(s, { held, target: prey, candidates }, dt);
         if (shot && fireSecondary(w, s.stats, shot)) {
           spendCharge(s);
           kitFired(w);
