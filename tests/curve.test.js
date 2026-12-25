@@ -19,7 +19,7 @@ import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
-import { AS_BUILT, YOUR_CAPITAL_ODDS, capitalPerks } from '../src/sim/capitalstate.js';
+import { YOUR_CAPITAL_ODDS } from '../src/sim/capitalstate.js';
 import { BATTLE_FROM } from '../src/sim/battleroute.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -330,9 +330,9 @@ const PILOTS = [null, ...PLAYABLE_SIDES];
 /**
  * Each kind of sector a pilot flying for `side` meets in sector 12 with the front line at `line`, and its odds there
  * (see sectormix.js mixOdds; the share held for the special kinds is solo's until they land), a squadron's wing at
- * three, with your capital at its odds, `there` (a whole one's unless given): `[[held, odds]]`.
+ * three, with your capital at its odds (YOUR_CAPITAL_ODDS): `[[held, odds]]`.
  */
-function sectorOdds(side, line, there = YOUR_CAPITAL_ODDS) {
+function sectorOdds(side, line) {
   const o = mixOdds(line), squadron = SIDE_IDS.includes(side) ? o.squadron : 0;
   // An incursion is picked, never drawn on you: the route-wide figures count it at none, the rest of the map at its own odds.
   const map = (PLAYABLE_SIDES.includes(side) ? TERRITORY_MAP : UNALIGNED_MAP).map(([slot, p]) => [heldBy(side, slot, SOLO), p]).filter(([held]) => !bloomHeld(held.territory));
@@ -340,18 +340,18 @@ function sectorOdds(side, line, there = YOUR_CAPITAL_ODDS) {
   const solo = map.map(([held, p]) => [held, (1 - squadron) * (p / whole)]);
   if (!SIDE_IDS.includes(side)) return solo;
   const both = (slot, role, odds) => [
-    [heldBy(side, slot, squad(role, 3, true)), odds * there[role]], [heldBy(side, slot, squad(role, 3)), odds * (1 - there[role])],
+    [heldBy(side, slot, squad(role, 3, true)), odds * YOUR_CAPITAL_ODDS[role]], [heldBy(side, slot, squad(role, 3)), odds * (1 - YOUR_CAPITAL_ODDS[role])],
   ];
   return [...both('rival1', 'attack', squadron * o.attack), ...both('yours', 'defence', squadron * (1 - o.attack)), ...solo];
 }
 
 /**
  * What sector 12's mix shift adds to a maxed pilot flying for `side`'s attrition, over the sector mix at `line`, each
- * sector boss-less with `finale`, your capital `there` at its odds (sectorOdds).
+ * sector boss-less with `finale`.
  */
-function mixShiftOver(side, line, finale = false, there = YOUR_CAPITAL_ODDS) {
+function mixShiftOver(side, line, finale = false) {
   const p = pilot(5, 1, side);
-  return sectorOdds(side, line, there).reduce((n, [held, odds]) => {
+  return sectorOdds(side, line).reduce((n, [held, odds]) => {
     const shifted = cost(12, p, { waves: sectorWaves(12, { held, you: side, finale }), boss: at(12).boss }).attrition;
     return n + odds * (shifted / cost(12, p, { waves: sectorWaves(12, { held, shift: NO_SHIFT, you: side, finale }), boss: at(12).boss }).attrition - 1);
   }, 0);
@@ -1169,19 +1169,15 @@ test('the model takes no ability as none, and beam surge as nothing on a kinetic
 
 // The war (the war design, §1, and the sector mix): the front line's position sets the squadron's share and whether it
 // attacks or defends (sectormix.js mixOdds). Every band above is measured per kind of sector, so it holds wherever the
-// line stands; what the line moves are the figures weighted by the mix. For the record, at the middle and either end,
-// your capital's engines as built, improved once and twice (the capital tab, §4: at the last, there in every squadron
-// sector). They move no band: each is held in a squadron sector with your capital and without it alike.
+// line stands; what the line moves are the figures weighted by the mix. For the record, at the middle and either end.
 for (const [finale, shape] of SHAPE_NAMES) test(`the war's line at either end, ${shape}: the mix-weighted figures, for the record`, (t) => {
   for (const line of [-LINE_END, 0, LINE_END]) {
-    for (const side of SIDE_IDS) for (const engines of [0, 1, 2]) {
-      const { odds: there } = capitalPerks({ ...AS_BUILT, levels: { engines } });
-      const mix = mixShiftOver(side, line, finale, there);
+    for (const side of SIDE_IDS) {
+      const mix = mixShiftOver(side, line, finale);
       const primary = side === 'compact' ? 'pulse' : 'scatter';
-      const refit = sectorOdds(side, line, there).reduce((n, [held, odds]) => n + odds * refitGain(side, primary, held, finale), 0);
-      const said = `line ${line}, ${side}, engines at level ${engines}: the mix shift adds ${(mix * 100).toFixed(1)}%`;
-      t.diagnostic(`${said}; refit on ${primary} ×${refit.toFixed(3)}`);
-      assert.ok(mix >= 0.025, said);
+      const refit = sectorOdds(side, line).reduce((n, [held, odds]) => n + odds * refitGain(side, primary, held, finale), 0);
+      t.diagnostic(`line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%; refit on ${primary} ×${refit.toFixed(3)}`);
+      assert.ok(mix >= 0.025, `line ${line}, ${side}: the mix shift adds ${(mix * 100).toFixed(1)}%`);
     }
   }
 });

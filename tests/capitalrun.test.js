@@ -57,24 +57,9 @@ test('with its engines broken it joins fewer sectors, and no other part of a car
   assert.ok(count.broken > 0 && count.broken < 0.75 * count.whole, JSON.stringify(count));
 });
 
-test('with its engines improved it joins more attacks, then every squadron sector, and no other part of a card moves', () => {
-  const held = { 0: { defence: 0, attack: 0 }, 1: { defence: 0, attack: 0 }, 2: { defence: 0, attack: 0 } }, drawn = { defence: 0, attack: 0 };
-  for (let seed = 1; seed <= 700; seed++) {
-    const cards = [0, 1, 2].map((engines) => routeCards(launch(seed, 'compact', [], { sector: 6, levels: engines ? { engines } : {} })));
-    cards[0].forEach((card, i) => {
-      if (card.mix.kind !== 'squadron' || card.planet) return;
-      drawn[card.mix.role]++;
-      cards.forEach((all, engines) => {
-        const { capital: here, ...mix } = all[i].mix, { capital: _, ...plain } = card.mix;
-        assert.deepEqual({ ...all[i], mix }, { ...card, mix: plain });
-        held[engines][card.mix.role] += here ? 1 : 0;
-      });
-    });
-  }
-  assert.ok(drawn.attack > 90 && drawn.defence > 90, JSON.stringify(drawn));
-  assert.equal(held[1].defence, held[0].defence, 'the first is for attacks alone');
-  assert.ok(Math.abs(held[1].attack / drawn.attack - 0.8) < 0.08, JSON.stringify(held));
-  assert.deepEqual(held[2], drawn, 'all of them');
+test('improved in every part it comes as often as it was built to, and no card moves', () => {
+  const levels = { bays: 2, defences: 2, engines: 2, decks: 2 };
+  for (let seed = 1; seed <= 200; seed++) assert.deepEqual(routeCards(launch(seed, 'compact', [], { sector: 6, levels })), routeCards(launch(seed, 'compact', [], { sector: 6 })));
 });
 
 test('a run launched with improvements keeps them through its sectors and its bank, and lands them all broken without losing one', () => {

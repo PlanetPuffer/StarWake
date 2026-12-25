@@ -114,7 +114,8 @@ import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
 } from './capitalraid.js';
-import { WHOLE_PERKS, brokenBy, partOf } from './capitalstate.js';
+import { WHOLE_PERKS, brokenBy, readyShip } from './capitalstate.js';
+import { createGuards } from './capitalguard.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
@@ -179,7 +180,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -1074,6 +1075,7 @@ export function createSim({
   // fleet's ships still to warp out, each `{ ship, at }`), or null.
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
+  let guards = null;  // what your capital puts out round itself, improved (see capitalguard.js)
   let repairs = null; // what its crews mend of it in a fleet battle (see battlerepairs.js)
   let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
@@ -3923,9 +3925,10 @@ export function createSim({
       if (arriving(cap) || (cap.grind -= dt) > 1e-9) continue;
       cap.grind = CAPITAL_GRIND;
       grind(cap);
+      for (const g of cap.guards) if (g.solid) grind(g);
     }
     sim.solidHulls.length = 0;
-    for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
+    for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap, ...cap.guards.filter((g) => g.solid));
     for (const c of sim.cruisers) if (!arriving(c) && !c.apart) sim.solidHulls.push(c);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
@@ -6289,9 +6292,9 @@ export function createSim({
       { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
     ], bodies);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
-    for (const p of ours.parts) p.dmg.hull *= sim.yours.hulls[partOf(p)]; // what an earlier battle broke of it
-    ours.improved = sim.yours.improved;
+    readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
+    guards = guardsOf(ours, theirs);
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => {
       const looks = new Map(); // one design a role in a group, as a wave's
@@ -6368,6 +6371,7 @@ export function createSim({
     const cap = sim.warpCapital(position, quaternion, design, { side: ship.side, arrived: true });
     if (!cap) return null;
     cap.improved = sim.yours.improved;
+    guards = guardsOf(cap, null);
     const guns = [
       ...cap.plan.mounts.filter((m) => m.kind === 'pd' || m.kind === 'terrace').map((m) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up) })),
       ...docksOf(cap.plan).map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
@@ -6376,6 +6380,11 @@ export function createSim({
       ...berthAt(cap), reserve: SQUAD * sim.ship.perks.extraSquads,
       cover: guns.map((g, i) => ({ ...g, wait: (i / guns.length) * COVER_EVERY })),
     };
+  }
+
+  /** What your capital `cap` puts out round itself, improved, against `foe`, the rival's (none in a squadron sector). */
+  function guardsOf(cap, foe) {
+    return createGuards(cap, sim.yours.guards, foe, { sim, emit, newId: () => nextId++, cover: stepCover });
   }
 
   /** What the Hive-ark, your capital `home`, does beyond the others (see hivehome.js). */
@@ -6655,6 +6664,7 @@ export function createSim({
         if (d < best && _coverRel.dot(up) >= cos * d && !capitalEntry(at, e.flight.position, BOLT_RADIUS)) [foe, best] = [e, d];
       }
       t.wait = foe ? guns.every : COVER_IDLE;
+      t.foe = foe;
       if (foe) fireCover(cap, at, foe, guns.damage);
     }
   }
@@ -9455,7 +9465,7 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
-      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf), hullT = hull?.t ?? null;
+      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf), hullT = hull?.t ?? null, guard = hull?.cap.struck;
       if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {
@@ -9541,6 +9551,7 @@ export function createSim({
         return;
       }
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
+      if (stopT === hullT) guard?.(b);
       if (rock) hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
       if (!glances) return;
       _at.copy(b.prev).lerp(b.pos, stopT); // again: what it struck may have used it
@@ -10922,6 +10933,7 @@ export function createSim({
         }
         return;
       }
+      met?.struck?.(o); // a capital's plate or platform (see capitalguard.js)
       if (!met || goesOff(o, _v)) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
       sim.ordnance.kill(o);
@@ -11018,6 +11030,7 @@ export function createSim({
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
     stepCapitals(dt);
+    guards?.step(dt);
     stepFleets(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay

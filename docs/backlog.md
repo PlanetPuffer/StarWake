@@ -2174,7 +2174,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Bought orders take a flying pilot over the battle's limits** (the figures: the cruisers design, "Two orders a battle").
   `tests/battlemodel.test.js` holds battles without orders only.
-- An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.
+- An improved ship has 21 to 23% more triangles at low quality, and 1.31 times the hull's vertices (`tests/capitallook.test.js` allows
+  1.4): its landing decks could be plainer there. What it puts out is drawn as finely on Low as on High (`capitalguards.js`).
+- `sector.battle.repairs` (`battlerepairs.js` `terms`: the first repair's price, the hull a part comes back with) is set by nothing in
+  the game: it was for the defences' improvements as first planned. Delete it, with `first` in `landing.js` `mendPrice`.
+- Shells of your capital's own pass through its shield plates while they stand, about one in three (`capitalguard.js`): a plate
+  could draw in as its ship fires.
 
 ## The cruisers in the fleet battle (`cruisers-two`)
 

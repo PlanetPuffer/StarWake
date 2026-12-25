@@ -30,7 +30,7 @@ import { SOLO, SQUADRON_WING } from '../src/sim/sectormix.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const x = (v, r) => v / r;
-const squad = (role, wing, capital) => Object.freeze({ kind: 'squadron', role, wing, ...(capital ? { capital } : {}) });
+const squad = (role, wing, capital, platforms) => Object.freeze({ kind: 'squadron', role, wing, ...(capital ? { capital } : {}), ...(platforms ? { platforms } : {}) });
 /**
  * The mixes a check of every reachable squadron (every multiset of the tiers, plain and with everything bought, up to
  * the places, both sides, with and without your capital, squadron sectors, escorts, intercepts and defends; the
@@ -192,22 +192,27 @@ export function midwayBands(side, { every = false } = {}) {
   }
 }
 
-/** Registers the squadron's band tests for a pilot flying for `side`, with your capital in its sectors or without. */
-export function squadronBands(side, { capital = false } = {}) {
+/**
+ * Registers the squadron's band tests for a pilot flying for `side`, with your capital in its sectors or without; with
+ * `platforms`, your capital's defences improved twice (see curvekit.js PLATFORMS_LANDED), and only no mates, the EDGES and
+ * a full squadron of upgraded veterans.
+ */
+export function squadronBands(side, { capital = false, platforms = false } = {}) {
   const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
   const rival = SIDE_IDS.find((r) => r !== side), home = capital ? CAPITALS[side] : null;
-  const yours = capital ? ` with your ${home}` : '';
+  const yours = capital ? ` with your ${home}${platforms ? ' and its gun platforms' : ''}` : '';
+  const squads = (wing) => (platforms ? [[], ...EDGES.filter((mates) => mates.length <= wing), Array(wing).fill('veteran+')] : wing === 3 ? [[], ...squadsOf(wing)] : squadsOf(wing));
 
   test(`a squadron's defence and its attack cost the same, flying for the ${SIDES[side].short}${yours}, with its boss and boss-less`, () => {
     const p = pilot(5, 1, side), mates = ['veteran', 'veteran'];
-    const defence = { territory: fillTerritory('yours', side, rival), mix: squad('defence', 2, home) };
-    const attack = { territory: fillTerritory('rival1', side, rival), mix: squad('attack', 2, home) };
+    const defence = { territory: fillTerritory('yours', side, rival), mix: squad('defence', 2, home, platforms) };
+    const attack = { territory: fillTerritory('rival1', side, rival), mix: squad('attack', 2, home, platforms) };
     assert.deepEqual(armedCost(12, p, attack, 0, false, mates), armedCost(12, p, defence, 0, false, mates));
     assert.deepEqual(armedCost(12, p, finaleOf(attack), 0, false, mates), armedCost(12, p, finaleOf(defence), 0, false, mates));
   });
 
-  for (const wing of WINGS) for (const mates of wing === 3 ? [[], ...squadsOf(wing)] : squadsOf(wing)) {
-    const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', wing, home) };
+  for (const wing of WINGS) for (const mates of squads(wing)) {
+    const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', wing, home, platforms) };
     test(`the bands hold flying for the ${SIDES[side].short} in a squadron sector of ${wing} places${yours}, mates ${squadName(mates)} flying, on every fit at its ranks, its boss sectors and its boss-less ones`, (t) => {
       for (const { primary, fit, rank, regulars } of flightsOf(side, capital)) {
         const lift = rankPerks(rank).allyElites;

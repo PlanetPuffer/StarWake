@@ -3,17 +3,19 @@
 // it, both playable sides, sectors 4, 8 and 12, defence and attack, five seeds each, 90 s of the wave phase, the pilot
 // holding still at its start. Also the bolts fired a second.
 //
-//   node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n]
+//   node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '{"defences":2}']
 //
-// `--src` is another checkout's `src`, to compare. About a minute.
+// `--src` is another checkout's `src`, to compare; `--levels`, your capital's improvements (its gun platforms: PLATFORMS_LANDED). About a minute.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
 const opt = (name, otherwise) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : otherwise; };
 const src = resolve(opt('--src', join(import.meta.dirname, '../../src'))), seeds = Number(opt('--seeds', 5));
+const levels = JSON.parse(opt('--levels', '{}'));
 const load = (path) => import(pathToFileURL(join(src, path)));
 const { createRun, sectorOptions } = await load('sim/run.js');
+const { capitalPerks } = await load('sim/capitalstate.js');
 const { createSim } = await load('sim/world.js');
 const { shipStats, startingProgress } = await load('sim/progress.js');
 const { controls, DT } = await import(pathToFileURL(join(import.meta.dirname, '../simkit.js')));
@@ -25,7 +27,8 @@ for (const [side, design] of [['compact', 'meridian'], ['hegemony', 'bastion']])
     for (const number of [4, 8, 12]) {
       for (let seed = 1; seed <= seeds; seed++) {
         const run = { ...createRun(seed, [], 'wayfarer', side), sector: number, planet: false, twist: null, territory, mix: { kind: 'squadron', role, wing: 3, capital: design } };
-        const sim = createSim({ ...sectorOptions(run), ship: shipStats({ ...startingProgress(seed), side }) });
+        const options = sectorOptions(run);
+        const sim = createSim({ ...options, sector: { ...options.sector, yours: capitalPerks({ broken: [], levels }) }, ship: shipStats({ ...startingProgress(seed), side }) });
         sim.invincible = true;
         const bolts = new Map(); // a cover bolt in flight: what it had hit
         let waved = 0;
