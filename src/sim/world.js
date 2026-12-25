@@ -121,7 +121,7 @@ import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
-import { BROADSIDE_FLAK, takeShell } from './dreadnought.js';
+import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireDoors } from './arsenalfight.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
@@ -7472,9 +7472,10 @@ export function createSim({
     else if (shot) fired = fireKit(ship, _v, _n, shot);
     else {
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
+      const life = ship.role === 'broadside' ? shellLife(ship, ENEMY_BOLT_LIFE) : ENEMY_BOLT_LIFE; // a great gun's gets there from however far
       fired = sim.projectiles.spawn({
-        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: stats.boltRadius ?? BOLT_RADIUS,
-        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, ENEMY_BOLT_LIFE),
+        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
+        damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, life),
       });
       if (fired) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });
     }
