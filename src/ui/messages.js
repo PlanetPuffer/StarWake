@@ -593,9 +593,9 @@ export function messageFor(ev, sim) {
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'lastStand': return { centre: turning('LAST STAND', { style: 'danger', over: BOSS_NAMES[ev.role], under: 'Reserve scrambling' }) };
-    case 'beamCharge': return { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
-    case 'railCharge': return { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
-    case 'leviathanCharge': return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
+    case 'beamCharge': return ev.mate ? null : { centre: windUp(sim, ev.id, ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
+    case 'railCharge': return ev.mate ? null : { centre: windUp(sim, ev.id, 'RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };
+    case 'leviathanCharge': return ev.mate ? null : { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
     case 'bossShatter': return { centre: danger('DESTROY THE SHARDS', { over: `${BOSS_NAMES[ev.role]} SHATTERED` }) };
     case 'shardsFusing': return { centre: danger('SHARDS FUSING') };
     case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} FUSED`) };

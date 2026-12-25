@@ -24,6 +24,7 @@ import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } f
 import { BURST } from './ovarch.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
+import { holdMark, markFor, mateOf, pickGunMark, restAfter, spend } from './bossquarry.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
 import { open, silenced, works } from './capitalraid.js';
@@ -690,6 +691,7 @@ const _way = new Vector3();
 const _course = new Vector3();
 const _maw = new Vector3();
 const _nose = new Vector3();
+const _mawAt = new Vector3();
 const _off = new Vector3();
 const _near = [];
 
@@ -898,6 +900,11 @@ export function target(sim) {
   return p.unseen ? { position: sim.lastSeen, velocity: sim.zero } : p.flight;
 }
 
+/** What `attack` of a boss's (`ship`, or a part of one) is aimed at: the wingman it is for (see bossquarry.js), where they were last if they are gone, else the target as ever. */
+export const attackAim = (ship, sim, attack) => mateOf(ship, attack)?.flight ?? target(sim);
+/** The turn it reads its mark flying (see readTurn): yours; a wingman's it does not read. */
+export const attackTurn = (ship, sim, attack) => (mateOf(ship, attack) ? sim.zero : ship.ai.turn ?? sim.zero);
+
 export const QUARRY_EVERY = 1.5; // an enemy that takes a quarry re-picks it this often (a rival by their reflexes, see wing.js rivalThink)…
 export const QUARRY_YOU = 0.6; // …counting your distance as this much of it, so it prefers you…
 export const PREY_YOU = 0.06;   // …and a creature that hunts (see PREY_ROLES) as this much: the Bloom wants you most…
@@ -1100,8 +1107,8 @@ export const comingForYou = (ship, sim) => !ship.dock && !ship.bound
 /**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
  * fleet battle's ships of your capital); a hunting creature only while your side is hostile to its own (flying for
- * the Bloom, never); every other ship (a raider, a boss, a fenced creature) always: a boss fights only you, whatever
- * your side.
+ * the Bloom, never); every other ship (a raider, a boss, a fenced creature) always: a boss fights you, whatever
+ * your side, and those who fly with you (see bossquarry.js).
  */
 export const comesForYou = (ship, sim) => !ship.friendly && (!hunts(ship) || hostile(ship.side, sim.player.side));
 
@@ -1707,14 +1714,16 @@ function carrier(ship, sim, dt) {
 }
 
 /**
- * A carrier's hull flak run a step: whether a shell is due, every `every` seconds. While it sees the player within
- * HULL_FLAK.reach its guns all turn on where they will be HULL_FLAK.tell from now if they fly on; the shell leaves the
- * next in turn that is on that spot (`ai.gun`), for it (`ai.mark`). Its clock runs on while it has nothing to fire at.
+ * A carrier's hull flak run a step: whether a shell is due, every `every` seconds. While it has a mark (you, or a
+ * wingman: see bossquarry.js) within HULL_FLAK.reach its guns all turn on where they will be HULL_FLAK.tell from now if
+ * they fly on; the shell leaves the next in turn that is on that spot (`ai.gun`), for it (`ai.mark`). Its clock runs on
+ * while it has nothing to fire at.
  */
 function hullFlak(ship, sim, every, dt) {
-  const ai = ship.ai, t = target(sim), n = ship.pivots.length;
+  const ai = ship.ai, n = ship.pivots.length;
   ai.flak = Math.max(0, ai.flak - dt);
-  if (!visible(sim, ship) || shipGap(ship, t.position, 1) > HULL_FLAK.reach) return false;
+  if (!markFor(ship, sim, 'flak', { seen: visible(sim, ship), may: (f) => shipGap(ship, f.position, 1) <= HULL_FLAK.reach })) return false;
+  const t = attackAim(ship, sim, 'flak');
   const at = _b.copy(t.position).addScaledVector(t.velocity, HULL_FLAK.tell);
   let on = -1;
   for (let i = 1; i <= n; i++) {
@@ -1722,7 +1731,7 @@ function hullFlak(ship, sim, every, dt) {
     if (turnPivot(ship, k, _aim.copy(at).sub(pivotPoint(ship, k, _c)).normalize(), dt) < ON_AIM && on < 0) on = k;
   }
   if (ai.flak > 0 || on < 0) return false;
-  ai.flak = every;
+  ai.flak = every * spend(ship, 'flak');
   ai.gun = on;
   ai.mark.copy(at);
   return true;
@@ -1739,7 +1748,9 @@ function hullFlak(ship, sim, every, dt) {
  */
 function leviathan(ship, sim, dt) {
   const ai = ship.ai, phase = phaseOf(ship), t = target(sim), lost = nodesLost(ship), haste = 1 - NODE_HASTE * lost;
-  const near = visible(sim, ship) ? ship.flight.position.distanceTo(sim.player.flight.position) : Infinity;
+  const at = ship.flight.position, seen = visible(sim, ship), on = ai.mode === 'charge' || lunging(ai);
+  const prey = markFor(ship, sim, 'strike', { seen, may: (f) => on || at.distanceTo(f.position) <= STRIKE_REACH, held: on });
+  const near = prey ? at.distanceTo(prey.flight.position) : Infinity;
   ai.frenzied = lost === ship.plan.nodes.length;
   ai.clock += dt;
   ai.spit -= dt;
@@ -1747,23 +1758,24 @@ function leviathan(ship, sim, dt) {
   if (lunging(ai)) {
     const act = stepLunge(ship, sim, dt, near);
     if (lunging(ai)) return act ? { ...HOLD, act } : HOLD;
-    ai.timer = phase.cooldown * haste;
+    ai.timer = phase.cooldown * haste * spend(ship, 'strike');
   } else if (ai.mode === 'charge') {
     ai.timer -= dt;
     if (ai.timer > 0 && near < Infinity) return near <= LUNGE.from && poise(ship, sim) ? { ...HOLD, act: 'poise' } : strike(ship, sim);
-    ai.timer = phase.cooldown * haste;
+    ai.timer = phase.cooldown * haste * spend(ship, 'strike');
   }
   ai.mode = phase.coil ? 'coil' : 'weave';
   const c = phase.coil ? coil(ship, sim) : circle(ship, sim, WEAVE_WIDTH * Math.sin((ai.clock * 2 * Math.PI) / WEAVE_PERIOD));
   ai.timer -= dt;
   if (ai.timer <= 0 && near <= STRIKE_REACH) {
+    holdMark(ship, 'strike');
     ai.mode = 'charge';
     ai.timer = STRIKE_TIME;
     ai.lunges = 0;
     return { ...c, act: 'strike' };
   }
-  if (ai.spit > 0 || near > SPIT_REACH) return c;
-  ai.spit = phase.spit * haste;
+  if (!markFor(ship, sim, 'spit', { seen, may: (f) => at.distanceTo(f.position) <= SPIT_REACH }) || ai.spit > 0) return c;
+  ai.spit = phase.spit * haste * restAfter(ship, 'spit'); // the world spits at its mark, and spends it
   return { ...c, act: 'spit' };
 }
 
@@ -1776,9 +1788,9 @@ export const nodesLost = (ship) => ship.parts.reduce((n, p) => n + (p.role === '
  * a body in the way.
  */
 function poise(ship, sim) {
-  const ai = ship.ai, t = target(sim), from = stopsAt(ship.flight, _b);
+  const ai = ship.ai, t = attackAim(ship, sim, 'strike'), turn = attackTurn(ship, sim, 'strike'), from = stopsAt(ship.flight, _b);
   let there = LUNGE.tell; // when it reaches them: its tell, then its flight to where they are by then
-  for (let k = 0; k < 4; k++) there = LUNGE.tell + curveAhead(t.position, t.velocity, ai.turn, there, _aim).distanceTo(from) / LUNGE.speed;
+  for (let k = 0; k < 4; k++) there = LUNGE.tell + curveAhead(t.position, t.velocity, turn, there, _aim).distanceTo(from) / LUNGE.speed;
   const way = _aim.sub(from), far = way.length();
   if (far < 1e-6) forwardOf(ship.flight.quaternion, way);
   else way.divideScalar(far);
@@ -1806,7 +1818,7 @@ function stepLunge(ship, sim, dt, near) {
     ai.timer = Math.min(LUNGE.time, ai.run / LUNGE.speed);
     return 'lunge';
   }
-  if (ai.timer > 0 && _b.copy(f.position).sub(target(sim).position).dot(ai.line) < LUNGE.past) return null;
+  if (ai.timer > 0 && _b.copy(f.position).sub(attackAim(ship, sim, 'strike').position).dot(ai.line) < LUNGE.past) return null;
   leaveLunge(f, ai);
   if (ai.frenzied && ai.lunges < 2 && near <= LUNGE.again && poise(ship, sim)) return 'poise';
   ai.mode = 'weave'; // or its coil: see leviathan
@@ -1871,8 +1883,8 @@ function onto(f, dir) {
  * that. Near them it lunges (see poise).
  */
 function strike(ship, sim) {
-  const f = ship.flight, t = target(sim);
-  if (!leadCurve(f.position, t.position, t.velocity, ship.ai.turn, ROLE_STATS.leviathan.flight.boostSpeed, _aim)) _aim.copy(t.position);
+  const f = ship.flight, t = attackAim(ship, sim, 'strike');
+  if (!leadCurve(f.position, t.position, t.velocity, attackTurn(ship, sim, 'strike'), ROLE_STATS.leviathan.flight.boostSpeed, _aim)) _aim.copy(t.position);
   _desired.copy(_aim).sub(f.position);
   if (_desired.lengthSq() < 1e-12) forwardOf(f.quaternion, _desired);
   _desired.normalize();
@@ -1882,23 +1894,29 @@ function strike(ship, sim) {
 
 /**
  * A ship's beam (`ai.beam`, see beam.js; its numbers BEAMS[role]), a step on, in `pattern` (a boss's phase): idle, it
- * rests; rested, it charges at a visible player inside its range of the emitter, centred on them; charging and
- * sweeping, its arc's centre tracks where the enemies see the player. True as a charge starts.
+ * rests; rested, it charges at its mark (you, seen, or a wingman: see bossquarry.js) inside its range of the emitter,
+ * centred on them (a prism's face is to you, so only at a wingman before it); charging and
+ * sweeping, its arc's centre tracks where the enemies see that mark. True as a charge starts.
  */
 function lance(ship, sim, dt, pattern) {
   const beam = ship.ai.beam, spec = BEAMS[ship.role], from = emitterOf(ship, _aim);
   if (beam.mode === 'idle') {
     beam.timer -= dt;
-    if (beam.timer > 0 || !visible(sim, ship)) return false;
-    _rel.copy(sim.player.flight.position).sub(from);
+    if (beam.timer > 0) return false;
+    const inRange = (at) => at.position.distanceTo(from) <= spec.range && at.position.distanceTo(from) >= 1e-6;
+    const ahead = (at) => ship.role !== 'prism' || _b.copy(at.position).sub(from).normalize().dot(forwardOf(ship.flight.quaternion, _nose)) >= LANCE_AHEAD;
+    const mark = markFor(ship, sim, 'lance', { seen: visible(sim, ship), may: inRange, mayMate: (at) => inRange(at) && ahead(at) });
+    if (!mark) return false;
+    holdMark(ship, 'lance');
+    _rel.copy(mark.flight.position).sub(from);
     const d = _rel.length();
-    if (d > spec.range || d < 1e-6) return false;
     chargeBeam(beam, spec, pattern, _rel.divideScalar(d), (out) => randomUnit(sim.rng, out));
     return true;
   }
-  _rel.copy(target(sim).position).sub(from);
+  _rel.copy(attackAim(ship, sim, 'lance').position).sub(from);
   const d = _rel.length();
   stepBeam(beam, spec, pattern, d < 1e-6 ? null : _rel.divideScalar(d), d, dt, (out) => randomUnit(sim.rng, out));
+  if (beam.mode === 'idle') beam.timer *= spend(ship, 'lance');
   return false;
 }
 
@@ -1912,14 +1930,16 @@ function capitalGun(ship, sim, dt) {
  * A turret turns its mount after the player while they are on its side of the hull (above its mount), or on a
  * ringfort's ring within its mount's cone, and fires once its barrels are on them (see track). A fleet battle's
  * capital's turret (see the world's armParts) takes the nearest ship of a side hostile to its own in its sights as its
- * quarry instead (see turretQuarry), you among them while you are one; your side's never fires on you. One that aims
+ * quarry instead (see turretQuarry), you among them while you are one; your side's never fires on you. A boss's picks
+ * between you and your wing (see bossquarry.js). One that aims
  * under its own deck too (its mount's cone below 0) fires only from a barrel whose line of fire the hull leaves clear.
  */
 function turret(ship, sim, dt) {
-  if (ship.mount.host.battle) turretQuarry(ship, sim, dt);
+  const { host, up, cone } = ship.mount;
+  if (host.battle) turretQuarry(ship, sim, dt);
+  else if (host === sim.boss) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
   const t = goesFor(ship, sim);
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
-  const { host, up, cone } = ship.mount;
   if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t) >= ON_AIM) return HOLD;
   return cone >= 0 || clearOf(ship, host) ? FIRE : HOLD;
 }
@@ -1989,10 +2009,10 @@ function ringfort(ship, sim, dt) {
     ai.pulse = FORT_PULSE;
     return { ...c, act: 'pulse' };
   }
-  const shell = fortCannon(ship, sim, seen && d > ship.radius && d <= CORE_FLAK.reach, dt);
+  const shell = fortCannon(ship, sim, seen, dt);
   const sow = sowDue(ship, sim, phase, dt);
   if (shell) {
-    ai.cannon = CORE_FLAK.every * phase.fire;
+    ai.cannon = CORE_FLAK.every * phase.fire * spend(ship, 'flak');
     return { ...c, act: 'flak' };
   }
   if (!sow) return c;
@@ -2001,15 +2021,16 @@ function ringfort(ship, sim, dt) {
 }
 
 /**
- * A ringfort core's flak cannon, its clock run a step: whether a shell is due. While it `may` fire (it sees the player
- * outside its radius and within CORE_FLAK.reach) it turns (aimFortCannon) and its clock runs; a shell is due once the
- * clock has run out with the cannon turned as far onto its aim as its droop lets it (a player below that is shot at
+ * A ringfort core's flak cannon, its clock run a step: whether a shell is due. While it may fire (it has a mark, you
+ * `seen` or a wingman (see bossquarry.js), outside its radius and within CORE_FLAK.reach) it turns (aimFortCannon) and
+ * its clock runs; a shell is due once the clock has run out with the cannon turned as far onto its aim as its droop lets it (a player below that is shot at
  * its lowest), and waits for that, lit. Otherwise the clock holds a tell's length off, so its muzzle glows only before
  * a shell it will fire.
  */
-function fortCannon(ship, sim, may, dt) {
-  const ai = ship.ai;
-  if (!may) {
+function fortCannon(ship, sim, seen, dt) {
+  const ai = ship.ai, at = ship.flight.position;
+  const may = (f) => { const d = f.position.distanceTo(at); return d > ship.radius && d <= CORE_FLAK.reach; };
+  if (!markFor(ship, sim, 'flak', { seen, may, held: ai.cannon < CORE_FLAK.tell })) {
     ai.cannon = Math.max(ai.cannon, CORE_FLAK.tell);
     return false;
   }
@@ -2029,7 +2050,7 @@ function fortCannon(ship, sim, may, dt) {
  * turn toward the nearest aim its limits allow (see reachLeft).
  */
 function aimFortCannon(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = target(sim), most = CORE_FLAK.reach / CORE_FLAK.speed;
+  const ai = ship.ai, f = ship.flight, t = attackAim(ship, sim, 'flak'), most = CORE_FLAK.reach / CORE_FLAK.speed;
   _rel.copy(t.velocity).sub(f.velocity);
   const near = leadTarget(f.position, t.position, _rel, CORE_FLAK.speed, _aim) ? _aim : t.position;
   ai.cap = _c.copy(near).sub(f.position).dot(upOf(f.quaternion, _up)) >= 0 ? 0 : 1;
@@ -2103,6 +2124,7 @@ export function jawsClock(ai, spec, every, able, near, dt) {
   return 'jaws';
 }
 
+const LANCE_AHEAD = Math.cos((70 * Math.PI) / 180); // a prism's lance and an ovarch's stream go for a wingman this near dead ahead of them
 const JAWS_OPEN = 0.3; // crusher jaws open wide over this much of their tell
 /** How open a role's crusher jaws are (0 shut, 1 wide): wide over the first JAWS_OPEN of a tell, held through it. */
 export const jawsOpen = (ai, spec) => (ai.jaws > 0 ? Math.min(1, (spec.tell - ai.jaws) / JAWS_OPEN) : 0);
@@ -2149,8 +2171,8 @@ function maelstrom(ship, sim, dt) {
 
 /**
  * A host of debris (`ship.debris`, its hold: see debris.js) reads the player's turn (see readTurn) and counts down to
- * its next fling (`ai.fling`); come due, while it sees them within its spec's `reach`, it starts its piece nearest them
- * telling (pickFling), and the next is due its phase's `fling` seconds on (else its spec's `every`). The world flings
+ * its next fling (`ai.fling`); come due, with a mark (you, or a wingman: see bossquarry.js) within its spec's `reach`, it
+ * starts its piece nearest them telling (pickFling), and the next is due its phase's `fling` seconds on (else its spec's `every`). The world flings
  * the piece as its tell ends, at their lead along that turn.
  */
 function flingClock(ship, sim, t, dt) {
@@ -2158,8 +2180,10 @@ function flingClock(ship, sim, t, dt) {
   readTurn(ai, t, dt);
   if (!hold) return;
   ai.fling = Math.max(0, ai.fling - dt);
-  if (ai.fling > 0 || !visible(sim, ship) || t.position.distanceTo(ship.flight.position) > hold.spec.reach) return;
-  if (pickFling(sim.debris, hold, t.position)) ai.fling = phaseOf(ship).fling ?? hold.spec.every;
+  if (ai.fling > 0) return;
+  const mark = markFor(ship, sim, 'fling', { seen: visible(sim, ship), may: (f) => f.position.distanceTo(ship.flight.position) <= hold.spec.reach });
+  if (!mark || !pickFling(sim.debris, hold, mark.flight.position, mateOf(ship, 'fling'))) return;
+  ai.fling = (phaseOf(ship).fling ?? hold.spec.every) * spend(ship, 'fling'); // the piece carries its mark (see the world's launchPiece)
 }
 
 /**
@@ -2196,9 +2220,11 @@ function ovarch(ship, sim, dt) {
   if (ai.burst < BURST.tell) ai.brood = Math.max(ai.brood, SAC_TELL); // a tell under way is not cut short
   if (ai.burst < BURST.tell || ai.wave !== null) ai.spray = Math.max(ai.spray, ACID_TELL);
   const spraying = ai.stream > 0 || (sprays && ai.spray < ACID_TELL);
+  const seen = visible(sim, ship), maw = gunPoint(ship, 0, _mawAt), before = (at) => _b.copy(at.position).sub(maw).normalize().dot(forwardOf(f.quaternion, _nose)) >= LANCE_AHEAD;
+  if (sprays && ai.stream <= 0) markFor(ship, sim, 'spray', { seen, may: () => true, mayMate: (at) => at.position.distanceTo(maw) <= ACID_STREAM.reach && before(at), held: ai.spray < ACID_TELL });
   ai.burst = spraying || ai.brood < SAC_TELL ? Math.max(ai.burst - dt, BURST.tell) : ai.burst - dt;
   const held = ai.burst < BURST.tell && ai.lob >= ACID_LOB.tell; // no lob's tell begins inside the burst's; one lit goes on
-  const lobs = !spraying && !held && visible(sim, ship) && gunPoint(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
+  const lobs = !spraying && !held && markFor(ship, sim, 'lob', { seen, may: (at) => maw.distanceTo(at.position) <= ACID_LOB.reach, held: ai.lob < ACID_LOB.tell });
   ai.lob = lobs ? ai.lob - dt : Math.max(ai.lob - dt, ACID_LOB.tell);
   const c = spraying || ai.burst < BURST.tell ? { ...HOLD, throttle: throttleFor(f, params, 0) } : hangOff(ship, sim, phase.range, params);
   if (ai.burst <= 0) {
@@ -2211,7 +2237,7 @@ function ovarch(ship, sim, dt) {
     return { ...c, act: 'sacTell' };
   }
   if (sprays && ai.spray <= 0) {
-    ai.spray = phase.spray;
+    ai.spray = phase.spray * restAfter(ship, 'spray'); // the world lays its line at its mark, and spends it
     ai.stream = ACID_STREAM.time;
     return { ...c, act: 'spray' };
   }
@@ -2224,7 +2250,7 @@ function ovarch(ship, sim, dt) {
     return { ...c, act: 'clutch' };
   }
   if (ai.lob > 0) return c;
-  ai.lob = phase.lob;
+  ai.lob = phase.lob * restAfter(ship, 'lob');
   return { ...c, act: 'hurl' };
 }
 
@@ -2281,33 +2307,34 @@ function ironmaw(ship, sim, dt) {
       else riding++;
     }
   }
-  const may = visible(sim, ship) && d <= RAIL.reach;
-  if (!seenAhead(ship, sim, ROLE_STATS.ironmaw.spew)) ai.spew = Math.max(ai.spew, ROLE_STATS.ironmaw.spew.tell); // its spit's clock holds, no lower than its tell (see spitTell)
+  const seen = visible(sim, ship);
+  const may = markFor(ship, sim, 'rail', { seen, may: (at) => at.position.distanceTo(f.position) <= RAIL.reach, held: ai.charge.mode !== 'idle' }) !== null;
+  const r = attackAim(ship, sim, 'rail'), bend = attackTurn(ship, sim, 'rail');
+  const spews = markFor(ship, sim, 'spew', { seen, may: (at) => inFront(ship, at.position, ROLE_STATS.ironmaw.spew), held: ai.spew < ROLE_STATS.ironmaw.spew.tell }) !== null;
+  if (!spews) ai.spew = Math.max(ai.spew, ROLE_STATS.ironmaw.spew.tell); // its spit's clock holds, no lower than its tell (see spitTell)
   if (roars) return { ...c, act: 'haul' }; // the roar is heard: its other acts wait a step
   const act = stepCharge(ai.charge, ai.charge.mode === 'idle' && !may ? 0 : standing, banks, RAIL, phase.rail, dt);
   const from = pivotPoint(ship, 0, _c);
-  if (act === 'lock') ai.aim.copy(curveAhead(t.position, t.velocity, ai.turn, RAIL.lock, _aim)).sub(from).normalize();
+  if (act === 'fire') ai.charge.timer *= restAfter(ship, 'rail'); // the world fires it, and spends its mark
+  if (act === 'lock') ai.aim.copy(curveAhead(r.position, r.velocity, bend, RAIL.lock, _aim)).sub(from).normalize();
   if (ai.charge.mode === 'lock') turnPivot(ship, 0, ai.aim, dt);
-  else turnPivot(ship, 0, (ai.charge.mode === 'charge' ? curveAhead(t.position, t.velocity, ai.turn, RAIL.lock, _aim) : _aim.copy(t.position)).sub(from).normalize(), dt);
+  else turnPivot(ship, 0, (ai.charge.mode === 'charge' ? curveAhead(r.position, r.velocity, bend, RAIL.lock, _aim) : _aim.copy(r.position)).sub(from).normalize(), dt);
   ai.launch = Math.max(0, ai.launch - dt);
   if (act) return { ...c, act: act === 'charge' ? 'railCharge' : act === 'lock' ? 'railLock' : 'rail' };
-  const stats = ROLE_STATS.ironmaw, seen = visible(sim, ship);
+  const stats = ROLE_STATS.ironmaw;
   const jaws = jawsClock(ai, stats.jaws, phase.slam, !jammed(ship, 'slam'), seen && inFront(ship, t.position, stats.jaws), dt);
   if (jaws) return { ...c, act: jaws };
-  const spews = seenAhead(ship, sim, stats.spew), before = ai.spew;
+  const before = ai.spew;
   if (spews) ai.spew -= dt;
   if (spews && before >= stats.spew.tell && ai.spew < stats.spew.tell) return { ...c, act: 'spewGather' }; // its tell starts
   if (spews && ai.spew <= 0) {
-    ai.spew = phase.spew;
+    ai.spew = phase.spew * restAfter(ship, 'spew');
     return { ...c, act: 'spew' };
   }
   if (ai.launch > 0 || flying >= phase.machines || riding === 0) return c;
   ai.launch = phase.launch;
   return { ...c, act: 'detach' };
 }
-
-/** Whether `ship` sees the player and has them in front of its maw by `spec` (see inFront). */
-const seenAhead = (ship, sim, spec) => visible(sim, ship) && inFront(ship, target(sim).position, spec);
 
 /** The level way round the player, who lies `to` of a ship (into `out`, of length 1). */
 function sideways(out, to) {
@@ -2355,10 +2382,10 @@ function inFront(ship, pos, spec) {
  */
 function saw(ship, sim, dt) {
   const host = ship.mount?.host, every = host ? phaseOf(host).blade : undefined, blade = ROLE_STATS.saw.blade;
-  if (!Number.isFinite(every) || !visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > blade.range) return HOLD;
+  if (!Number.isFinite(every) || !markFor(ship, sim, 'blade', { seen: visible(sim, ship), may: (at) => ship.flight.position.distanceTo(at.position) <= blade.range })) return HOLD;
   ship.ai.blade -= dt;
   if (ship.ai.blade > 0) return HOLD;
-  ship.ai.blade = every;
+  ship.ai.blade = every * restAfter(ship, 'blade'); // the world throws it at its mark, and spends it
   return { ...HOLD, act: 'throw' };
 }
 
@@ -3134,7 +3161,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, boltSpeed, curveAhead, flyCourse, lance, readTurn, steer, target, track, visible });
+const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, attackAim, boltSpeed, curveAhead, flyCourse, lance, readTurn, steer, target, track, visible });
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
   arsenal: flyCourse, frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
