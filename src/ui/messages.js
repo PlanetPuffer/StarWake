@@ -646,7 +646,7 @@ export function messageFor(ev, sim) {
     case 'leviathanCharge': if (ev.mate) return onMate(ev, sim, 'LEVIATHAN');
       return { centre: windUp(sim, ev.id, 'LEVIATHAN CHARGING') };
     case 'bossShatter': return { turn: turn(NOW, 'bad', 'DESTROY ITS SHIPS', `${BOSS_NAMES[ev.role]} APART`) };
-    case 'shardsFusing': return { turn: turn(NOW, 'bad', 'ITS SHIPS ARE LOCKING UP') };
+    case 'shardsFusing': return { turn: turn(NOW, 'bad', 'THEY ARE LOCKING UP') };
     case 'bossFuse': return { news: news('bad', `${BOSS_NAMES[ev.role]} FUSED`) };
     case 'riderLatch': case 'riderFree': case 'riderFuse': { // on you the reticle warns while it holds on
       const text = riderText(ev);

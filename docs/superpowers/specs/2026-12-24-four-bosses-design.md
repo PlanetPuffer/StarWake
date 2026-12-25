@@ -641,6 +641,11 @@ fight; the old fight must work on it.
 - Those kill-time pilots, who fly at its face, lose less than before (stock 784, was 1,656): much of the old figure was their own shots
   coming back off plates that covered the whole face. That is what "never a mirror over every way in" costs; PR 9's boosted
   shot is what makes the mirrors bite.
+- In the built game at 1728x1000 and ratio 2, High and Low: locked 6.3 and 1.5 ms a frame (before 6.2 and 1.1), close by 6.3 and
+  1.5 (6.1 and 1.1), apart 6.2 and 1.4. Draw calls 49 (56). The budget is 12.
+- Found on the way: since the odd enemies' new looks (#422) drawing a shard threw an error, so the old Prism's three never
+  appeared. They are drawn as warships now, which cures it, and a test draws them.
+- Pictures: `docs/mockups/prism-look/built.jpg`, `docs/mockups/prism-look/beside-today.jpg`.
 
 ## PR 6: the Ovarch's fight (`ovarch-fight`)
 

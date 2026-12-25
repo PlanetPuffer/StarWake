@@ -6,3 +6,7 @@
 - **When it comes apart, each part is a ship of its own.** They pull out of each other and the Lancer unfolds its engines,
   radiators and bridge. Each breaks up its own way.
 - **Destroy one of the three and the others can no longer lock together.** Before, those left would still join up again.
+
+### Fixed
+
+- **The Prism's three parts can be seen again.** An error kept them from being drawn when it came apart.

@@ -288,7 +288,8 @@ function mirror(k, s) {
       uvs.push(s > 0 ? t : t.toReversed());
     }
     quads(k, list, 'glass', uvs);
-    const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => point(u, v, -0.01));
+    const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => point(u, v, -0.01)), back = corners.map((_, i) => point([0, 1, 1, 0][i], [0, 0, 1, 1][i], -0.04));
+    quads(k, [s > 0 ? back.toReversed() : back], 'dark'); // its back, seen once it is thrown off
     corners.forEach((c, i) => k.rod(c, corners[(i + 1) % 4], 0.085, { seg: 4, paint: 'metal' }));
     const long = Math.hypot(...corners[0].map((v, i) => v - corners[1][i]));
     k.detail(() => { for (const v of [0.13, 0.87]) for (let u = 0.07; u < 0.95; u += 0.55 / long) k.rod(point(u, v, -0.02), point(u, v, 0.06), 0.06, { seg: 4, paint: 'metal' }); });

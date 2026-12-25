@@ -38,4 +38,5 @@ export function posePrism(fittings, rows, host, time) {
   for (const [name, span] of Object.entries(STAGES)) if (fittings[name]) fittings[name].open = stage(s.out, span);
   for (const name of ['lance', 'lens', 'drum', 'mirror-1', 'mirror-2']) if (fittings[name]) fittings[name].heat = s.lit;
   for (const name of ['yoke-1', 'yoke-2']) if (fittings[name]) fittings[name].open = s.yoke;
+  if (apart) for (const name of ['mirror-1', 'mirror-2']) if (fittings[name]) fittings[name].gone = true; // they broke off as it came apart
 }

@@ -180,6 +180,7 @@ test('its lamps light with its lance, its yoke lets go as they part, and the Lan
   run(1, 2);
   assert.ok(wide['yoke-1'].open > 0.9, 'the yoke swings off');
   assert.ok(long.radiators.open > long.bridge.open, 'its radiators first');
+  assert.ok(wide['mirror-1'].gone && wide['mirror-2'].gone && !whole['mirror-1'].gone, 'its mirrors broke off as they parted');
   run(2.05, 7);
   assert.equal(wide['yoke-2'].open, 0, 'and shuts');
   for (const n of ['radiators', 'pods', 'bridge']) assert.equal(long[n].open, 1, n);

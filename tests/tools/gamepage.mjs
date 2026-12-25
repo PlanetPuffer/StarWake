@@ -351,11 +351,12 @@ export const SCENES = {
       boss.stun = 0;
       sw.advance(0.55);
     }
+  }`,
   prism: BOSS('prism', 420), // the three warships locked in one, all of them in view…
   prismnear: BOSS('prism', 190), // …from close by, a mirror's side of it filling the screen…
   prismapart: `${BOSS('prism', 420)} { // …and come apart, the three out of their berths and unfolded
     const boss = sw.sim.boss;
-    boss.dmg.hull = boss.dmg.hullMax * 0.29;
+    boss.dmg.hull = boss.dmg.hullMax * 0.29; sw.sim.updateBossPhase();
     sw.advance(6);
     if (!boss.split) throw new Error('still locked');
     ${FACE('boss.split.shards[0].flight.position.clone().add(new (boss.flight.position.constructor)(260, 60, 0))', 'boss.split.shards[0].flight.position')}
