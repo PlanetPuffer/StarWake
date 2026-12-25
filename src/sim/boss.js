@@ -321,8 +321,8 @@ const UPRIGHT = new Set(['turret', 'veilmast', 'rack', 'frame', 'hatch', 'rocket
  * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
  * then it is `free`, no longer pinned, and flies (see the world's launchPart). A gear `drives` a part (its ship) or an
- * act of its host's (its name), which it jams when a hit would break it (see the world's jamGear, and jammed). A shard a boss shatters into (see
- * shatter.js) has a mount of its host alone, free from its start. A capital ship's parts but its engines and
+ * act of its host's (its name), which it jams when a hit would break it (see the world's jamGear, and jammed). A body of a boss in several
+ * has a mount of its host alone, free from its start. A capital ship's parts but its engines and
  * emitters lie in a `section`, an emitter `shields` one, a bay names its hangar slot, `bay`, and its `twin` group (those
  * that burn together), and a Bastion's terrace battery the bays whose doors it guards, `doors` (see gen/capitalplan.js, capitalraid.js and capitaldoors.js).
  * `door`: which of an Arsenal's frames of launch doors a frame is (see launchdoors.js and isShut), else null.
@@ -335,8 +335,9 @@ const UPRIGHT = new Set(['turret', 'veilmast', 'rack', 'frame', 'hatch', 'rocket
 export const riding = (e) => Boolean(e.mount) && !e.mount.free;
 
 /**
- * Whether a boss has a body to bump into, fly round, target and mark: not while it is split into shards (see
- * shatter.js), when its own ship is out of the fight and its shards, its parts, are its bodies.
+ * Whether a boss has a body to bump into, fly round, target and mark: not while it is in several (`split`), when its own
+ * ship is out of the fight and its `bodies`, parts of it flying free, are its bodies: a shattered one's shards (see
+ * shatter.js), or all along a boss whose role has `bodies` (see the world's embody).
  */
 export const bodily = (boss) => !boss.split;
 

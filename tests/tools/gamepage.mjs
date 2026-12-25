@@ -361,7 +361,7 @@ export const SCENES = {
     boss.dmg.hull = boss.dmg.hullMax * 0.29; sw.sim.updateBossPhase();
     sw.advance(6);
     if (!boss.split) throw new Error('still locked');
-    ${FACE('boss.split.shards[0].flight.position.clone().add(new (boss.flight.position.constructor)(260, 60, 0))', 'boss.split.shards[0].flight.position')}
+    ${FACE('boss.split.bodies[0].flight.position.clone().add(new (boss.flight.position.constructor)(260, 60, 0))', 'boss.split.bodies[0].flight.position')}
   }`,
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals

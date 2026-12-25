@@ -214,7 +214,7 @@ test('drawn in the sim: it comes apart into its three, and each, killed by your 
   assert.equal(named('prism piece'), 2, 'its mirrors thrown');
   for (const id of ['lancer', 'guard', 'splinter']) assert.equal(named(id), 2, id);
   frames(Math.ceil(4 / DT)); // clear of each other
-  for (const s of boss.split.shards) {
+  for (const s of boss.split.bodies) {
     const id = PRISM_SHIPS[s.plan.warship].id;
     shoot(s);
     assert.equal(s.alive, false, id);
