@@ -2203,3 +2203,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The mockup `docs/mockups/warship-bosses/` stays until the Carrier's hull is built: the two share its stage, paint and parts. That PR deletes its code; `trial.mjs` no longer runs.
 - The first Dreadnought of a session can cost one 33 ms frame a second or two after the jump.
+
+## The Switchblade (switchblade-two)
+
+- Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker
+  swing, a harder brake, turn or boost, so Spring hinges and Air brake are set by eye (`tests/tools/switchblade.mjs --perks aaa` flies them).
