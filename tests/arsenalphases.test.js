@@ -1,11 +1,11 @@
-// The Arsenal's later phases (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md, §2 to §5): its half roll, its
+// The Arsenal's later phases (docs/superpowers/specs/2026-12-24-arsenal-boss-design.md, §2 to §5): how it moves, its
 // torpedoes, its rocket lane, its end, and that it is never left unarmed. Its waves: arsenalwaves.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
-import { upOf } from '../src/sim/flight.js';
-import { ROCKETS, TORPEDO, hatchOpen, sideTo } from '../src/sim/arsenalfight.js';
+import { forwardOf, upOf } from '../src/sim/flight.js';
+import { ROCKETS, TORPEDO, hatchOpen } from '../src/sim/arsenalfight.js';
 import { RELOAD } from '../src/sim/launchdoors.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, arena, controls, inPhase, landed, openSpace, run } from './simkit.js';
@@ -26,7 +26,7 @@ function met({ at = [420, 0, 0], phase = 1, seed = 3 } = {}) {
     boss.dmg.hull = boss.dmg.hullMax * [1, 0.59, 0.29][phase - 1];
     inPhase(boss, phase);
   }
-  /** `seconds` on, it and the player held where they are (its turn left to it), `each(events, t)` after every step. */
+  /** `seconds` on, it and the player held where they are , `each(events, t)` after every step. */
   const go = (seconds, each = () => {}, bowOn = false) => {
     for (let t = 0; t < seconds; t += DT) {
       boss.flight.position.copy(still);
@@ -41,27 +41,41 @@ function met({ at = [420, 0, 0], phase = 1, seed = 3 } = {}) {
   return { sim, boss, go, where };
 }
 
-test('under 60% it rolls belly up in about 5 s, a fresh side to you, and is held so', () => {
-  const { boss, go } = met({ phase: 2 });
-  const before = sideTo(boss, new Vector3(420, 0, -600));
-  go(2.5);
-  const half = upOf(boss.flight.quaternion, new Vector3()).y;
-  assert.ok(Math.abs(half) < 0.5, `half way at 2.5 s: up ${half}`);
-  go(3);
-  assert.ok(upOf(boss.flight.quaternion, new Vector3()).y < -0.9);
-  assert.equal(sideTo(boss, new Vector3(420, 0, -600)), -before);
-  go(10);
-  assert.ok(upOf(boss.flight.quaternion, new Vector3()).y < -0.9, 'and stays over');
+test('it never rolls over: under way through every phase it stays upright, heeling a few degrees at most, its nose where it goes', () => {
+  const sim = openSpace(arena({}, {}, 3));
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'arsenal'));
+  sim.invincible = true;
+  let heel = 0, drift = 0, turn = 0;
+  const nose = new Vector3(), was = forwardOf(boss.flight.quaternion, new Vector3());
+  for (let t = 0; t < 150; t += DT) {
+    if (t > 50) boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * 0.59);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    sim.drainEvents();
+    heel = Math.max(heel, upOf(boss.flight.quaternion, new Vector3()).angleTo(new Vector3(0, 1, 0)));
+    forwardOf(boss.flight.quaternion, nose);
+    if (t > 5) drift = Math.max(drift, nose.angleTo(boss.flight.velocity));
+    turn = Math.max(turn, nose.angleTo(was) / DT);
+    was.copy(nose);
+  }
+  assert.ok(heel > 0.03 && heel < 0.17, `it heels into its turns, a little: ${heel}`);
+  assert.ok(drift < 0.15, `it does not slide sideways: ${drift}`);
+  assert.ok(turn < 0.2, `it does not snap its nose: ${turn}`);
 });
 
-test('with every frame on your side gone it rolls early', () => {
-  const { boss, go } = met();
+test('with every frame on the side to you gone, the far side still fires, up over its hull', () => {
+  const { sim, boss, go } = met();
   for (const i of [0, 1, 2]) {
     boss.ai.doors.frames[i].gone = true;
     partsOf(boss, 'frame')[i].alive = false;
   }
-  go(6);
-  assert.ok(upOf(boss.flight.quaternion, new Vector3()).y < -0.9);
+  let over = 0;
+  const seen = new Set();
+  go(6, () => sim.ordnance.forEachActive((o) => {
+    if (o.kind === 'missile' && o.source === boss.id) { seen.add(o.index); over = Math.max(over, o.pos.y - boss.flight.position.y); }
+  }));
+  assert.ok(seen.size >= 8, `${seen.size}`);
+  assert.ok(over > 45, `over the hull: ${over}`);
 });
 
 test('from the second phase a torpedo leaves a hatch every 14 s, its hatch lifting first, and a lost hatch\'s turn goes by', () => {
@@ -143,25 +157,6 @@ test('with the ship under way, every rocket flies down the lane that was shown',
     }
   }
   assert.ok(seen > 0);
-});
-
-test('it owes a roll as phase 2 comes, made no sooner than 12 s after the last, and none back to the worse side', () => {
-  const up = (boss) => upOf(boss.flight.quaternion, new Vector3()).y;
-  const worse = met();
-  worse.boss.ai.doors.frames[3].gone = true; // the far side from you
-  worse.boss.dmg.hull = 0.59 * worse.boss.dmg.hullMax;
-  inPhase(worse.boss, 2);
-  worse.go(20);
-  assert.ok(up(worse.boss) > 0.9, 'the side to you is the fresher');
-  const soon = met();
-  for (const i of [0, 1, 2]) soon.boss.ai.doors.frames[i].gone = true;
-  soon.go(6);
-  assert.ok(up(soon.boss) < -0.9);
-  soon.where.x = -soon.where.x; // to the side you have emptied, now turned away
-  soon.boss.dmg.hull = 0.59 * soon.boss.dmg.hullMax;
-  inPhase(soon.boss, 2);
-  soon.go(8);
-  assert.ok(up(soon.boss) < -0.9, 'resting');
 });
 
 test('a hatch lifts before its torpedo leaves and is down again after', () => {

@@ -174,8 +174,8 @@ export const ROLE_STATS = {
     class: 'armoured', big: true, hull: 1600, shield: 150, fireInterval: Infinity, knee: 0.014,
     holds: true, // its engines hold it against the bodies' pull, as the Dreadnought's do
     arrives: Object.freeze({ near: 600, far: 850, room: 160 }),
-    course: Object.freeze({ reach: 480, round: (75 * Math.PI) / 180, moved: 470, run: 34, turn: 18, slow: 12, wide: 40 }), // see course.js
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.15, yawRate: 0.15, rollRate: 0.25, alignRate: 0.34 },
+    course: Object.freeze({ about: true, reach: 340, round: (80 * Math.PI) / 180, moved: 470, run: 36, turn: 20, slow: 12, wide: 40, heel: 0.09 }), // see course.js: it comes about between legs, heeling `heel` radians into a turn
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.16, rollRate: 0.25, alignRate: 1.2 }, // it goes where it points: a turn never slides it sideways
   },
   frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -598,7 +598,7 @@ const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or 
 const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
 const GLIDE_BRAKE = 0.8;       // a gliding prism brakes for its spot on this share of its acceleration, so it does not pass it
-const _side = new Vector3();
+const _side = new Vector3(), _eased = new Vector3();
 const UP = Object.freeze(new Vector3(0, 1, 0));
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
@@ -1666,11 +1666,36 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
   return flyTo(ship, sim, _way, ROLE_STATS[ship.role].flight, 0.5);
 }
 
+const CLIMB_GAIN = 0.6; // a ship that comes about takes up its climb this much of what is left a second
+
+/**
+ * The helm of a great ship that comes about, toward `dir` and clear of what is in its way: it turns about the upright,
+ * nose level with its climb, heeling `heel` radians into the turn. Turned about its own axes instead, a long hull that
+ * is climbing rolls onto its side half way round.
+ */
+function uprightHelm(ship, sim, dir, { pitchRate, yawRate, rollRate }, heel) {
+  const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid), 0.5);
+  if (way.lengthSq() < 1e-12) way.copy(dir);
+  way.normalize();
+  const { quaternion } = ship.flight, nose = forwardOf(quaternion, _eased);
+  const off = Math.atan2(way.z * nose.x - way.x * nose.z, way.x * nose.x + way.z * nose.z); // round the upright: + to its right
+  const turn = clamp1(off * STEER_GAIN), spin = -turn * yawRate; // radians a second about the world's up…
+  _local.copy(UP).applyQuaternion(_inv.copy(quaternion).invert()); // …which is this way in its own frame
+  const climb = (Math.asin(way.y) - Math.asin(nose.y)) * CLIMB_GAIN;
+  const lean = clamp1((rightOf(quaternion, _right).y + Math.sin(turn * heel)) * 3);
+  return {
+    pitch: clamp1((spin * _local.x + climb) / pitchRate),
+    yaw: clamp1((-spin * _local.y) / yawRate),
+    roll: clamp1(lean - (spin * _local.z) / rollRate),
+  };
+}
+
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
 function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
   stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
-  return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
+  const helm = spec.about ? uprightHelm(ship, sim, c.dir, flight, spec.heel) : steer(ship, sim, c.dir, 0.5);
+  return { ...helm, throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }
 
 /** Whether a carrier makes its last stand: both its hangar bays are down. */

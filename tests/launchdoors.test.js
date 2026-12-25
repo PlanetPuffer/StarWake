@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BURST, CAP, DONE, DOORS, EVERY, FIRST, FRAMES, GLOW, JAM_EVERY, MISSILE, OPENS, RELOAD, RIPPLE, SHUT, TEAR,
-  createDoors, doorPose, doorsStand, frameOpen, gunSpeaks, gunsGlow, gunsTogether, loseFrame, sideOf, sideToShow, stepDoors,
+  createDoors, doorPose, doorsStand, frameOpen, gunSpeaks, gunsGlow, gunsTogether, loseFrame, sideOf, stepDoors,
 } from '../src/sim/launchdoors.js';
 
 const DT = 1 / 60;
@@ -25,7 +25,7 @@ const burning = (t, log) => log.filter((e) => e.type === 'launch' && t - e.t < M
 test('one frame at a time on the side that faces you, a wave about every 5 seconds, the next as the last has shut', () => {
   const log = fly(createDoors(), 30), klaxons = of(log, 'klaxon');
   assert.ok(near(klaxons[0].t, FIRST));
-  assert.deepEqual(klaxons.map((k) => k.frames), [[0], [1], [2], [0], [1], [2]]);
+  assert.deepEqual(klaxons.map((k) => k.frames), [[0], [1], [3], [2], [0], [4]]);
   for (let i = 1; i < klaxons.length; i++) {
     const gap = klaxons[i].t - klaxons[i - 1].t;
     assert.ok(near(gap, EVERY[1]) && gap >= SHUT && gap < 5.5, `${gap}`);
@@ -40,7 +40,7 @@ test('a frame opens for 1.6 s, then its eight go one after another, a door each,
   assert.deepEqual(out.map((e) => e.cell), [0, 1, 2, 3, 4, 5, 6, 7]);
   assert.ok(near(out[0].t, OPENS) && out.at(-1).t <= DONE);
   for (let i = 1; i < out.length; i++) assert.ok(near(out[i].t - out[i - 1].t, RIPPLE), 'a ripple, not a volley');
-  assert.ok(out.every((e) => e.frame === 0 && !e.over && e.turn === 1));
+  assert.ok(out.every((e) => e.frame === 0 && !e.far && e.turn === MISSILE.turn));
 });
 
 test('it can be hit from the first instant it opens until its lids are down, and shut it is hull', () => {
@@ -61,26 +61,32 @@ test('its lids, lamps and missiles are drawn as it goes: up over 1.6 s, its nose
   assert.deepEqual(at.shut, { open: 0, heat: 0, spent: 0 });
 });
 
-test('in its second phase two open together, 16 missiles: one wave over the top, one straight at you', () => {
+test('in its first phase every third wave is out of the side turned from you, to come over the hull', () => {
+  const log = fly(createDoors(), FIRST + EVERY[1] * 5 + 4), klaxons = of(log, 'klaxon').map((k) => k.frames);
+  assert.deepEqual(klaxons.map((f) => sideOf(f[0])), [1, 1, -1, 1, 1, -1]);
+  const out = of(log, 'launch');
+  assert.ok(out.every((e) => e.far === (sideOf(e.frame) === -1)));
+});
+
+test('in its second phase one of each side opens together, 16 missiles', () => {
   const log = fly(createDoors(), 20, { phase: 2 }), klaxons = of(log, 'klaxon');
-  assert.deepEqual(klaxons.map((k) => k.frames), [[0, 1], [2, 0], [1, 2]]);
+  assert.deepEqual(klaxons.map((k) => k.frames), [[0, 3], [1, 4], [2, 5]]);
   assert.ok(near(klaxons[1].t - klaxons[0].t, EVERY[2]));
   const first = of(log, 'launch').filter((e) => e.t < klaxons[1].t);
   assert.equal(first.length, 2 * DOORS);
-  assert.deepEqual([0, 1].map((f) => new Set(first.filter((e) => e.frame === f).map((e) => e.over)).size), [1, 1]);
-  assert.deepEqual([first.filter((e) => e.over).length, first.filter((e) => !e.over).length], [DOORS, DOORS]);
+  assert.equal(first.filter((e) => e.far).length, DOORS);
 });
 
-test('two frames of the side facing it if it has them, else one of each; its last alone comes straight', () => {
+test('a side with no frame left leaves it all to the other; its last alone', () => {
   const doors = createDoors();
-  loseFrame(doors, 0);
-  loseFrame(doors, 1);
-  assert.deepEqual(of(fly(doors, FIRST + DT, { phase: 2 }), 'klaxon')[0].frames, [2, 3]);
+  for (const i of [0, 1, 2]) loseFrame(doors, i);
+  const log = fly(doors, FIRST + DT, { phase: 2 });
+  assert.deepEqual(of(log, 'klaxon')[0].frames, [3, 4]);
   const one = createDoors();
   for (const i of [0, 1, 2, 3, 4]) loseFrame(one, i);
-  const log = fly(one, 6, { phase: 2 });
-  assert.deepEqual(of(log, 'klaxon')[0].frames, [5]);
-  assert.ok(of(log, 'launch').length === DOORS && of(log, 'launch').every((e) => !e.over));
+  const last = fly(one, 6, { phase: 2 });
+  assert.deepEqual(of(last, 'klaxon')[0].frames, [5]);
+  assert.ok(of(last, 'launch').length === DOORS && of(last, 'launch').every((e) => e.far));
 });
 
 test('a frame blown up never opens or fires again, and the rest go on in their turn', () => {
@@ -89,23 +95,8 @@ test('a frame blown up never opens or fires again, and the rest go on in their t
   loseFrame(doors, 0);
   const log = fly(doors, 25);
   assert.ok([...of(log, 'launch')].every((e) => e.frame !== 0) && of(log, 'klaxon').every((k) => !k.frames.includes(0)));
-  assert.deepEqual(of(log, 'klaxon').slice(0, 4).map((k) => k.frames), [[1], [2], [1], [2]]);
+  assert.deepEqual(of(log, 'klaxon').slice(0, 4).map((k) => k.frames), [[1], [3], [2], [1]]);
   assert.equal(frameOpen(doors, 0), false);
-});
-
-test('it puts to you a side with frames left, and in its second phase the fresher one', () => {
-  const doors = createDoors();
-  assert.equal(sideToShow(doors, 1), 1);
-  for (const i of [0, 1]) loseFrame(doors, i);
-  assert.equal(sideToShow(doors, 1), 1, 'one left there: it stays, in its first phase');
-  doors.phase = 2;
-  assert.equal(sideToShow(doors, 1), -1, 'three on the other: it rolls, in its second');
-  assert.equal(sideToShow(doors, -1), -1);
-  doors.phase = 1;
-  loseFrame(doors, 2);
-  assert.equal(sideToShow(doors, 1), -1, 'none left there: it rolls early');
-  for (const i of [3, 4, 5]) loseFrame(doors, i);
-  assert.deepEqual([sideToShow(doors, 1), sideToShow(doors, -1)], [1, -1], 'none left at all: it stays as it is');
 });
 
 test('blown up full it tears twice what an empty one does: full with four of its eight still inside', () => {

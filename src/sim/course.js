@@ -36,7 +36,12 @@ const _inv = new Quaternion();
 const _b = new Vector3(), _a = new Vector3(), _p = new Vector3(), _v = new Vector3(), _w = new Vector3(), _axis = new Vector3();
 
 /** A course not yet begun. `run`: on the straight; `legs` counts them; `phase` is the boss's phase as the leg began. */
-export const createCourse = () => ({ from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, slow: false, legs: 0, phase: 0, spec: null, age: 0 });
+export const createCourse = () => ({
+  from: new Vector3(), to: new Vector3(), dir: new Vector3(), speed: 0, run: false, slow: false, legs: 0, phase: 0, spec: null, age: 0,
+  // For a great ship that comes about (`about` in its spec): the side they were on for the last leg (1 its right, -1 its
+  // left), how hard it is turning (0 to 1), and which sides it has something to show on.
+  shown: 1, turning: 0, armed: { 1: true, [-1]: true },
+});
 
 /** The way from `at` to `to`, into `out` and of length 1, climbing or diving no steeper than CLIMB; returns how far on the level. */
 function toward(at, to, out) {
@@ -126,15 +131,24 @@ function level(v, ship) {
   return v.normalize();
 }
 
+/** The side of a leg flown `way` (level) that the player is on, `back` being the way from them to where it starts: 1 its right, -1 its left. */
+const sideOfLeg = (way, back) => (back.x * way.z - back.z * way.x >= 0 ? 1 : -1);
+
 /**
  * Begin a leg round the player at `mark`, flying at `going`: on the way it heads, or the way that passes them, `round`
- * further, or the first other with room, or the one with most. Legs end on the player's level.
+ * further, or the first other with room, or the one with most. Legs end on the player's level. With `about`, the last is
+ * flown out by a ship that comes about: it goes back the other way, to show them its other side, unless that side has
+ * nothing left to show (and with nothing left on this one, it comes about whatever its spec says).
  */
-function begin(course, ship, mark, going, spec, params, sim) {
+function begin(course, ship, mark, going, spec, params, sim, about) {
   const f = ship.flight;
   level(_b.copy(f.position).sub(mark).divideScalar(spec.reach), ship);
   _a.set(-_b.z, 0, _b.x); // across the line to it: the way its nose is on, or past them as they fly the other way
   if (forwardOf(f.quaternion, _v).dot(_a) < going.dot(_a) / PASSING) _a.negate();
+  if (about) {
+    const now = sideOfLeg(_a, _b), want = course.armed[-course.shown] ? -course.shown : course.shown;
+    if (now !== want) _a.negate();
+  }
   let most = -Infinity;
   for (const slow of spec.slow ? [false, true] : [false]) for (const side of [1, -1]) for (const share of WAYS) {
     if (most >= 0) break;
@@ -147,6 +161,7 @@ function begin(course, ship, mark, going, spec, params, sim) {
       course.to.copy(_p);
     }
   }
+  course.shown = sideOfLeg(_v.copy(course.to).sub(f.position).setY(0), _b);
   course.from.copy(mark);
   course.spec = spec;
   course.phase = ship.phase;
@@ -168,10 +183,11 @@ export function stepCourse(course, ship, mark, going, spec, params, sim, dt) {
   // its point behind it and too near to come about onto: it would only circle it
   const missed = course.age > REST && left < (2 * spec.turn) / params.yawRate && forwardOf(ship.flight.quaternion, _a).dot(course.dir) < 0;
   if (course.spec !== spec || left < CORNER || missed || crossed || course.phase !== ship.phase || course.from.distanceTo(mark) > spec.moved) {
-    begin(course, ship, mark, going, spec, params, sim);
+    begin(course, ship, mark, going, spec, params, sim, spec.about && course.spec === spec && left < CORNER);
   }
   const far = toward(at, course.to, course.dir);
   const off = forwardOf(ship.flight.quaternion, _a).angleTo(course.dir);
   course.run = off < (course.run ? OFF : ONTO);
+  course.turning = spec.about ? Math.min(1, off / OFF) : 0;
   course.speed = !course.run ? (course.slow ? spec.slow : spec.turn) : at.distanceTo(mark) > spec.reach + BEHIND ? Infinity : far > CORNER + EASE ? spec.run : spec.turn;
 }
