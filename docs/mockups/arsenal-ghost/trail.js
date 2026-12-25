@@ -29,11 +29,11 @@ export function createTrail({ lines = 3, most = 160, life = 7, wide = 4, hot = 0
   const write = (l, i, p, d, t) => { const v = (l * most + i) * 2; for (const s of [0, 1]) { p.toArray(at, (v + s) * 3); d.toArray(way, (v + s) * 3); born[(v + s) * 2] = t; born[(v + s) * 2 + 1] = s ? 1 : -1; } };
   return {
     object,
-    /** The mouths are at `points` (world; null: gone out) at time `t`: the newest point of each line follows them. */
+    /** The mouths are at `points` (world; null: gone out, till it is lit again) at time `t`: the newest point of each line follows them. */
     lay(points, t) {
       points.forEach((p, l) => {
-        if (!p) return;
-        if (!last[l]) { last[l] = p.clone(); write(l, 0, p, new THREE.Vector3(0, 0, 1), t); count[l] = 1; return; }
+        if (!p) { last[l] = null; return; }
+        if (!last[l]) { last[l] = p.clone(); for (let i = 0; i < most; i++) write(l, i, p, new THREE.Vector3(0, 0, 1), t); count[l] = 1; return; }
         const d = p.clone().sub(last[l]), far = d.length();
         if (far > 1e-3) d.divideScalar(far); else d.set(0, 0, 1);
         if (count[l] >= most) { const a = l * most * 2; at.copyWithin(a * 3, (a + 2) * 3, (a + most * 2) * 3); way.copyWithin(a * 3, (a + 2) * 3, (a + most * 2) * 3); born.copyWithin(a * 2, (a + 2) * 2, (a + most * 2) * 2); count[l]--; }

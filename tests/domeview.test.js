@@ -177,7 +177,7 @@ test('the HUD teaches both ways through a dome, and says when one breaks and com
   assert.equal(shieldedText({ generator: true, relays: 0 }), 'SHIELDED · FIND ITS GENERATOR');
   assert.equal(shieldedText({ generator: false, relays: 3 }), 'SHIELDED · FIND ITS 3 RELAYS', 'a network names its relays'); // more in domesources.test.js
   const first = messageFor({ type: 'domeHit', owner: 'player', generator: true, relays: 0 }, {});
-  assert.deepEqual([first.reticle.text, first.reticle.seconds, first.news.text], ['SHIELDED · FIND ITS GENERATOR', 4, 'HEAVY FIRE BREAKS THE DOME TOO']);
+  assert.deepEqual([first.kit.text, first.kit.seconds, first.news.text], ['SHIELDED · FIND ITS GENERATOR', 4, 'HEAVY FIRE BREAKS THE DOME TOO']);
   assert.ok(GENERATOR_BLINK >= 3 && GENERATOR_BLINK <= 5, 'a few seconds of blinking');
   assert.equal(newsSaid({ type: 'domeBreak' }), 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS');
   assert.equal(newsSaid({ type: 'domeBack', guarding: true }), 'SHIELD DOME BACK UP');

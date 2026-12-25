@@ -71,7 +71,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   down to its surface and back, against bigger waves: in a **defence** the
   rival named on the card attacks your space, in an **attack** you go into
   theirs. Their kills pay their full points, and a cleared squadron sector
-  earns a point of standing more. Sectors 1 and 2 are solo; after that about
+  earns a point of standing more. A boss fights all of you: its guns take
+  whoever is near or hurting it, you first, and about one big attack in four is
+  for a wingman; a warning on your screen is always yours. Sectors 1 and 2 are
+  solo; after that about
   three sectors in ten are squadron sectors, more as the war nears either end,
   mostly attacks when your side is pushing forward and defences when it is
   pushed back. A solo sector is never in your space. **A rival's space** solo
@@ -212,6 +215,13 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
   into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
   ship. Yours (the mine dropper) do the same to whoever is on your tail.
+- **The middle of the screen** is only for what is about to hit you or holds you
+  (under the sight: `LOCK`, `MISSILE`, `MINE`, `BROADSIDE`, a tractor or a leech
+  and how to shake it), a boss's great shot winding up, and your own death.
+  Everything else is said in the **comms**, over the radar at the bottom left: a
+  turning point (the sector, a clear, a boss inbound, a fleet's turns) as a larger
+  line, then the news, then your pilots' voices. What to do is always on the line
+  at the top left.
 - The **radar** at the bottom left shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),
