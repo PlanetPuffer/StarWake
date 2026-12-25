@@ -355,6 +355,9 @@ test('the bombing run circles, straightens, and only then lets its missiles go a
   assert.ok(m.pos.distanceTo(sim.player.flight.position) / SWARM.run.missile.speed > 1, 'over a second off');
 });
 
+/** The share of its flying drones whose guns are lit. */
+const alight = (s) => { let n = 0; for (let i = 0; i < s.N; i++) if (s.state[i] === 1 && s.tell[i] > 0) n++; return n / flying(s); };
+
 test('the spear lights for its whole warning, meets a ship that holds still once, and never one that boosts aside', () => {
   const flown = (aside) => {
     const t = stage({ safe: false });
@@ -364,7 +367,7 @@ test('the spear lights for its whole warning, meets a ship that holds still once
     for (let time = 0; time < 9 && swarm.shape === 'spear'; time += DT) {
       const to = swarm.right.clone(), before = lost();
       sim.step(DT, controls(sim, aside ? { aimDir: to, throttle: 1, boost: swarm.act === 'hold' } : { throttle: 0 }));
-      if (lit === null && swarm.act === 'hold') lit = time;
+      if (lit === null && swarm.act === 'hold' && alight(swarm) > 0.9) lit = time;
       if (struck === null && lost() - before > SWARM.spear.damage * 0.9) struck = time;
     }
     return { struck, lit };
@@ -484,4 +487,122 @@ test("a wingman's swarm pod paints drones", () => {
     sim.ordnance.forEachActive((o) => { if (o.source === w.id && o.target?.drone !== undefined) painted++; });
   }
   assert.ok(painted > 0);
+});
+
+test('the diving stream lights before its first missile, and a cage gun lights its whole warning before its bolt', () => {
+  const t = stage();
+  t.swarm.begin('run');
+  while (!t.swarm.paths.some((p) => p.dived)) t.step();
+  t.step();
+  assert.equal(missiles(t.sim).length, 0);
+  assert.ok(alight(t.swarm) > 0.15, `${alight(t.swarm)}`);
+  const c = stage();
+  hold(c, 'cage');
+  let lit = null, shot = null;
+  for (let time = 0; time < 4 && shot === null; time += DT) {
+    c.step();
+    if (lit === null && c.swarm.tell.some((v) => v > 0)) lit = time;
+    if (enemyBolts(c.sim) > 0) shot = time;
+  }
+  assert.ok(shot - lit >= SWARM.cage.tell - 3 * DT, `${shot - lit}`);
+  while (c.swarm.t < SWARM.cage.hold - SWARM.cage.all + 0.2) c.step();
+  assert.ok(alight(c.swarm) > 0.9, 'every gun, at the last');
+});
+
+test('no missile leaves close on its mark, though you fly at the loops', () => {
+  for (const seed of [1, 2, 3]) {
+    const t = stage({ seed });
+    const { swarm, sim } = t;
+    swarm.begin('run');
+    const seen = new Set();
+    for (let time = 0; time < 14 && swarm.shape === 'run'; time += DT) {
+      const head = swarm.paths.find((p) => p.dived)?.head ?? swarm.bound;
+      sim.step(DT, controls(sim, { aimDir: head.clone().sub(sim.player.flight.position).normalize(), throttle: 1, boost: true }));
+      for (const m of missiles(sim)) {
+        if (seen.has(m)) continue;
+        seen.add(m);
+        assert.ok(m.pos.distanceTo(sim.player.flight.position) > SWARM.run.least - 5, `${m.pos.distanceTo(sim.player.flight.position)}`);
+      }
+    }
+  }
+});
+
+test('the spear and the cage meet nobody with no drones there: far off, or loose from an EMP', () => {
+  for (const shape of ['spear', 'cage']) {
+    for (const way of ['far', 'emp']) {
+      const t = stage({ safe: false });
+      const lost = bleeding(t), { swarm, sim, step } = t;
+      if (way === 'far') sim.player.flight.position.set(0, 0, 2500);
+      swarm.begin(shape);
+      for (let time = 0; time < 9 && swarm.shape === shape; time += DT) {
+        if (way === 'emp' && swarm.act === 'hold') swarm.stun(swarm.bound, 5000);
+        sim.player.flight.velocity.set(0, 0, 0);
+        step();
+      }
+      assert.ok(lost() < 20, `${shape} ${way}: ${lost()}`);
+    }
+  }
+});
+
+test('the spear meets the squadmate it is for', () => {
+  const { sim, swarm, step } = winged();
+  let hurt = false;
+  for (let k = 0; k < 40 && !hurt; k++) {
+    swarm.begin('spear');
+    step();
+    const who = swarm.mark;
+    if (!who || who === sim.player) continue;
+    const had = who.dmg.hull + who.dmg.shield;
+    sim.invincible = true;
+    for (let time = 0; time < 9 && swarm.shape === 'spear' && !hurt; time += DT) {
+      who.flight.velocity.set(0, 0, 0);
+      step();
+      hurt = who.dmg.hull + who.dmg.shield < had - SWARM.spear.damage * 0.9;
+    }
+  }
+  assert.ok(hurt);
+});
+
+test('a torn swarm too thin for them flies neither a cage nor a spear', () => {
+  const t = stage();
+  const { swarm } = t;
+  for (let i = 0; i < swarm.N; i++) if (i % 8 !== 0) swarm.state[i] = 0;
+  swarm.alive = Math.ceil(swarm.N / 8);
+  for (let k = 0; k < 90 / DT; k++) {
+    t.step();
+    assert.ok(!['cage', 'spear', 'wall'].includes(swarm.shape), swarm.shape);
+  }
+});
+
+test('a command drone stripped bare stays slow in the spear', () => {
+  const t = stage();
+  const { swarm, run, bodies } = t;
+  for (let i = 0; i < swarm.N; i++) if (swarm.wing[i] === 0 && i % 3 === 0 && i % 2 === 0) swarm.state[i] = 0;
+  for (let i = 0; i < swarm.N; i++) if (swarm.wing[i] === 0 && i % 8 !== 0) swarm.state[i] = 0;
+  swarm.begin('spear');
+  run(5);
+  assert.ok(bodies[0].flight.velocity.length() <= SWARM.bareSpeed + 1, `${bodies[0].flight.velocity.length()}`);
+});
+
+test("a wingman's swarm pod keeps its paint once it has painted all in its nose", () => {
+  const { sim, swarm, step } = winged();
+  const [w] = sim.wing;
+  w.kit = { secondaries: [createSecondary('swarm', 5, 0)], module: null, shield: null, cool: 0, empNear: 0, empWind: 0, ace: false, glint: 0, novaArmed: false };
+  swarm.begin('guns');
+  for (let i = 3; i < swarm.N; i++) swarm.state[i] = 0; // three drones: all painted at once
+  const s = w.kit.secondaries[0];
+  let dropped = 0, salvos = 0, had = 0;
+  const darts = () => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.source === w.id && o.target?.drone !== undefined) n++; }); return n; };
+  for (let k = 0; k < 20 / DT; k++) {
+    const flew = darts();
+    w.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(swarm.px[0], swarm.py[0], swarm.pz[0]).sub(w.flight.position).normalize());
+    swarm.state[0] = swarm.state[1] = swarm.state[2] = 1; // they stand, however often they are hit
+    step();
+    const fired = darts() > flew;
+    if (fired) salvos++;
+    else if (had > 0 && s.painted.length === 0) dropped++;
+    had = s.painted.length;
+  }
+  assert.ok(salvos > 0);
+  assert.ok(dropped <= 2, `${dropped} paints thrown away, ${salvos} salvos`);
 });

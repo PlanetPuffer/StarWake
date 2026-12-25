@@ -6075,7 +6075,8 @@ export function createSim({
         // With no ship in its nose, a swarm takes a Swarm's drones, as yours does: they are no ships (see droneswarm.js).
         const drones = s.use === 'paint' && sim.swarm && !(foe && inSight(w, foe, SEEK_RANGE, SEEK_CONE))
           ? sim.swarm.paintable(w.flight.position, forwardOf(w.flight.quaternion, _nose), s.stats.cone, s.painted) : NONE;
-        const prey = drones[0] ?? foe;
+        // All in its nose painted, it holds to one it has, and its paint with it.
+        const prey = drones[0] ?? (s.use === 'paint' && sim.swarm ? s.painted.find((m) => m.drone !== undefined && m.alive && inSight(w, m, SEEK_RANGE, SEEK_CONE)) : undefined) ?? foe;
         if (s.use === 'lock' || s.use === 'paint' || s.use === 'charge') {
           const rule = prey !== null && inSight(w, prey, SEEK_RANGE, SEEK_CONE);
           if (s.phase !== 'idle' && !rule) resetSecondary(s);

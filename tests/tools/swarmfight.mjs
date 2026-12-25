@@ -4,7 +4,7 @@
 //   node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout stock,rail]
 // `landed`: hull and shield lost a time the shape is flown (from its first drone leaving to its end).
 // `minute`: the same a minute of whatever it chooses to fly, with three, two and one command drones, the pilot not firing.
-// Pilots: `still` holds its course at the shape; `round` circles it, never dodging; `heeds` answers each shape: across a
+// Pilots: `still` sits where it is and `straight` holds its course at full throttle; `round` circles it, never dodging; `heeds` answers each shape: across a
 // wall's way while it lights, weaving round a ring or a Defend, across the dive's line with boost as missiles come, aside
 // from the spear, and out of the cage's opening.
 import { Vector3 } from 'three';
@@ -46,7 +46,8 @@ function missileNear(sim, reach) {
 
 /** Where `hands` point and whether they boost, this step. */
 const HANDS = {
-  still: (sim, s, to) => ({ aimDir: to.copy(s.at).sub(sim.player.flight.position).normalize() }),
+  still: () => ({ throttle: 0 }),
+  straight: () => ({ throttle: 1 }),
   round: (sim, s, to) => ({ aimDir: roundIt(sim, s.bound, 220, to).normalize(), throttle: 1 }),
   heeds(sim, s, to) {
     const f = sim.player.flight;

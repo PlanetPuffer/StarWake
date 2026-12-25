@@ -32,14 +32,17 @@ export const SWARM = Object.freeze({
   wall: { hold: 6.4, off: 175, gap: 12.5, near: 110, close: 9, slide: 34, every: 2.7, first: 0.3, tell: 1, patch: 62, bolt: { speed: 135, damage: 18, radius: 3.8, life: 2.4 } },
   guns: { hold: 7.5, radius: 120, spin: 0.26, sweep: 2.6, shots: 22, tell: 0.5, reach: 420, bolt: { speed: 230, damage: 7, radius: 0.8, life: 1.8 } },
   // Three loops, one a command drone, `away` off its mark. Each dives in turn (`gap` apart) past it `off` to a side, and
-  // from `lead` seconds after it straightens, or `drop` short of passing, lets its missiles go.
-  run: { hold: 11, gap: 1.7, speed: 165, away: 250, off: 42, loop: 34, lead: 0.4, drop: 190, missiles: 4, missile: { speed: 95, turnRate: 1.2, life: 6, damage: 20 } },
+  // from `lead` seconds after it straightens, or `drop` short of passing, lets its missiles go: each from a drone flying the
+  // dive's line, `least` or more from the mark, so a missile always has its way to come.
+  run: { hold: 11, gap: 1.7, speed: 165, away: 250, off: 42, loop: 34, lead: 0.4, drop: 190, least: 150, missiles: 4, missile: { speed: 95, turnRate: 1.2, life: 6, damage: 20 } },
   // Four vanes behind one point, `long` and `wide`: they draw back and light for `tell`, then charge at `speed`, bending after
-  // their mark no faster than `turn` (radians a second).
-  spear: { hold: 4.6, off: 240, tell: 1.3, speed: 235, turn: 0.244, damage: 48, long: 165, wide: 32, top: 300, accel: 520 },
+  // their mark no faster than `turn` (radians a second). It meets a ship when a drone of it, at the charge, reaches within
+  // `reach` of its hull. It `needs` so many drones.
+  spear: { hold: 4.6, off: 240, tell: 1.3, speed: 235, turn: 0.244, damage: 48, long: 165, wide: 32, top: 300, accel: 520, reach: 6, needs: 40 },
   // A ball round you with one way out (`gap`, the half angle of the opening, radians), closing `from` → `to` while it follows
-  // no faster than `follow`, firing in; in its last `all` seconds every gun lights, and shut it strikes whoever is in it.
-  cage: { hold: 6.2, from: 135, to: 44, follow: 58, every: 0.22, tell: 0.5, all: 2, gap: 0.6, damage: 45, needs: 110, bolt: { speed: 170, damage: 4, radius: 0.8, life: 1.6 } },
+  // no faster than `follow`, firing in; in its last `all` seconds every gun lights, and shut it strikes you in it, if `shuts`
+  // or more drones stand in their places round you. It is flown only with `needs` drones or more.
+  cage: { hold: 6.2, from: 135, to: 44, follow: 58, every: 0.22, tell: 0.5, all: 2, gap: 0.6, damage: 45, shuts: 40, needs: 110, bolt: { speed: 170, damage: 4, radius: 0.8, life: 1.6 } },
   defend: { hold: 5.5, inner: 20, outer: 32, every: 0.75, tell: 0.5, needs: 24, form: 0.9, back: 22, bolt: { speed: 210, damage: 5, radius: 0.8, life: 2 } },
   wallNeeds: 50,                           // the wall needs so many drones
   bump: { damage: 5, every: 0.125 },       // a drone you fly into dies, and hurts you
@@ -189,7 +192,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     weights[0] = s.alive >= S.wallNeeds ? 1.1 + (pace > 0.8 ? 0.8 : 0) + (far ? 1 : 0) : 0;
     weights[1] = 1 + (pace < 0.8 ? 0.5 : 0);
     weights[2] = 1 + (far ? 0.6 : 0);
-    weights[3] = last === 'cage' ? 0 : 0.9 + (slow ? 1 : 0);
+    weights[3] = s.alive >= S.spear.needs && last !== 'cage' ? 0.9 + (slow ? 1 : 0) : 0;
     weights[4] = s.alive >= S.cage.needs && living >= 2 && last !== 'spear' && player.alive ? 0.9 + (slow ? 0.8 : 0) : 0;
     let sum = 0;
     for (let i = 0; i < SHAPES.length; i++) sum += weights[i] = SHAPES[i] === last ? 0 : weights[i] / (1 + 1.5 * s.used[SHAPES[i]]);
@@ -255,7 +258,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     spend(boss, 'shape');
     findMark();
     shape ??= choose();
-    if (shape === 'cage') { // only ever yours: whoever the rule had picked has the next
+    if (shape === 'cage') { // only ever yours, whoever the rule picked
       spend(boss, 'shape');
       s.mark = player;
       markPos.copy(youAt());
@@ -488,13 +491,25 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       // So many drones apart, one lets a missile go.
       const first = Math.max(R.lead * R.speed, p.length - R.drop);
       while (p.dropped < R.missiles && run >= first + p.dropped * (m / 3 / R.missiles) * 10.5) {
-        let n = Math.floor((p.dropped * m) / R.missiles);
+        const i = blind ? -1 : bearer(list, m, Math.floor((p.dropped * m) / R.missiles), p.dive, who);
+        if (i < 0 && !blind && run < p.length) break; // none flies straight and far enough off yet: it waits
         p.dropped++;
-        while (n < m && !fit(list[n])) n++;
-        if (n < m && !blind) launch(list[n], p.dive, who);
+        if (i >= 0) launch(i, p.dive, who);
       }
     }
     return !left;
+  }
+
+  /** A drone of `list`'s `m`, from the `from`th on, that may let a missile go at `who`: on the dive line `dir`, far enough off; -1 none. */
+  function bearer(list, m, from, dir, who) {
+    const R = S.run, to = who.flight.position;
+    for (let k = 0; k < m; k++) {
+      const i = list[(from + k) % m];
+      if (!fit(i) || gap2(i, to.x, to.y, to.z) < R.least * R.least) continue;
+      const along = vx[i] * dir.x + vy[i] * dir.y + vz[i] * dir.z;
+      if (along > 0 && along * along > 0.8 * (vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i])) return i;
+    }
+    return -1;
   }
 
   /** Drone `i` lets a homing missile go along `dir` at `who`. */
@@ -508,14 +523,14 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     io.emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: true, owner: 'enemy', friendly: false });
   }
 
-  /** Whether ship `e` is in the spear: within its vanes, behind its point. */
-  function inSpear(e) {
-    const P = S.spear;
-    _a.copy(e.flight.position).sub(at);
-    const z = -_a.dot(way);
-    if (z < -6 || z > P.long) return false;
-    const r = 5 + 0.75 * P.wide * Math.sqrt(Math.max(0, z) / P.long);
-    return _a.lengthSq() - z * z < r * r;
+  /** Whether a drone of the charging spear has reached ship `e`. */
+  function speared(e) {
+    const P = S.spear, p = e.flight.position, reach = e.radius + P.reach, n = gather(p.x, p.y, p.z, reach), least = (P.speed / 2) ** 2;
+    for (let k = 0; k < n; k++) {
+      const i = found[k];
+      if (fit(i) && gap2(i, p.x, p.y, p.z) < reach * reach && vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i] > least) return true;
+    }
+    return false;
   }
 
   /** The spear runs through `e`. */
@@ -539,15 +554,22 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     }
     drift.copy(way).multiplyScalar(P.speed);
     for (let i = 0; i < N; i++) if (state[i] === 1) tell[i] = Math.max(tell[i], 0.55);
-    if (!youMet && player.alive && inSpear(player)) {
+    if (!youMet && player.alive && speared(player)) {
       youMet = true;
       gore(player);
     }
-    if (!mateMet && s.mark && s.mark !== player && s.mark.alive && inSpear(s.mark)) {
+    if (!mateMet && s.mark && s.mark !== player && s.mark.alive && speared(s.mark)) {
       mateMet = true;
       gore(s.mark);
     }
     return false;
+  }
+
+  /** How many drones stand in their places within `r` of the shape's middle. */
+  function standing(r) {
+    let n = 0;
+    for (let i = 0; i < N; i++) if (fit(i) && gap2(i, at.x, at.y, at.z) < r * r) n++;
+    return n;
   }
 
   function holdCage(dt) {
@@ -563,7 +585,9 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       warn(Math.floor(rng.next() * N), C.bolt, C.tell);
     }
     if (s.t < C.hold - 0.3) return false;
-    if (player.alive && player.flight.position.distanceTo(at) <= s.radius) io.hurt(player, C.damage * io.damageScale(boss), _b.copy(_a).normalize()); // shut
+    if (player.alive && player.flight.position.distanceTo(at) <= s.radius && standing(s.radius + 20) >= C.shuts) {
+      io.hurt(player, C.damage * io.damageScale(boss), _b.copy(_a).normalize()); // shut
+    }
     return true;
   }
 
@@ -942,7 +966,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       else if (guarding) c.vel.lerp(drift, 1 - Math.exp(-2 * dt));
       else {
         place(k, -1, Math.max(1, m), c.w, _slot);
-        _a.copy(_slot).sub(c.pos).multiplyScalar(2.4).add(drift).clampLength(0, s.shape === 'spear' ? S.spear.speed + 10 : c.bare ? S.bareSpeed : S.speed);
+        _a.copy(_slot).sub(c.pos).multiplyScalar(2.4).add(drift).clampLength(0, c.bare ? S.bareSpeed : s.shape === 'spear' ? S.spear.speed + 10 : S.speed);
         c.vel.add(_a.sub(c.vel).clampLength(0, 260 * dt));
       }
       c.pos.addScaledVector(c.vel, dt);
