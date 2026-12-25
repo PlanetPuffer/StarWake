@@ -50,7 +50,12 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   **Storm Fort** (a ring that throws lightning: move off its gas once it holds
   still, pull its wires till they snap, go round its walls, and over or under
   its surge; its bubble weakens your fire from outside till its six great coils are
-  gone, or fly in under it, where all of it lands), and from sector 6
+  gone, or fly in under it, where all of it lands), from sector 5 the **Ghost** (a
+  fighter that dogfights you: shoot it as it flies past or ahead of you, but not
+  from right behind it, and when it is on your tail turn hard, slow down or boost;
+  every so often it goes dark, so watch for its grey wisps and shoot where they
+  lead, then get off its nose or into the gap as it strikes; shoot off its four
+  masts and it goes dark no more), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a
@@ -247,7 +252,7 @@ its rail and Lance reaching a third further) and the **Gunship** (slow, tough,
 no hit taking more than 20% of its hull), and once you have downed their boss
 the **Tender** (the carrier: support, its modules running longer and cutting
 each other's cooldowns, carrying four consumable kinds of 4), the **Nightjar**
-(the dreadnought: stealth, it goes dark by itself after 2 s without firing, with
+(the Ghost: stealth, it goes dark by itself after 2 s without firing, with
 no cloak module, and firing from the dark hits 50% harder for 3 s; the thin bar
 under its boost says whether it is dark, and why not), the **Mattock** (the leviathan: a heavy
 missile carrier with up to four secondaries, each holding one more charge) and the **Switchblade**
@@ -427,7 +432,7 @@ required targets.
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
-carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost (still being built), `K` destroy all
+carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector

@@ -30,7 +30,7 @@ const WAYS = {
   departure: { ship: ['ship'], capital: ['capital'] }, jumpOut: { tunnel: ['leave'], dock: ['launch'] },
   boost: { on: [true], off: [false] },
   lockTick: { starting: [0], landing: [1] }, lockWarn: { starting: [0], landing: [1] }, missileWarn: { far: [false], urgent: [true] },
-  gasLaid: { bolt: [1.5], arc: [0.95] }, boltStrikes: { bolt: [false], arc: [true] }, ringSpins: { surge: [3] }, furnaceSwells: { pulse: [1.6] }, frameBlows: { full: [true], empty: [false] },
+  gasLaid: { bolt: [1.5], arc: [0.95] }, boltStrikes: { bolt: [false], arc: [true] }, ringSpins: { surge: [3] }, ghostRises: { strike: [1.2] }, furnaceSwells: { pulse: [1.6] }, frameBlows: { full: [true], empty: [false] },
   gustTell: { tell: [1.5] }, groundTell: { rock: [1.5], geyser: [2] }, sacTell: { tell: [1.6] }, lungeTell: { tell: [1.1] },
   hail: { compact: ['compact'], hegemony: ['hegemony'] },
   pickup: { hull: ['hull'], credits: ['credits'] },
