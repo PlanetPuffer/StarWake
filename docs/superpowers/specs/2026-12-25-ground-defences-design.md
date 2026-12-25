@@ -64,5 +64,23 @@ the whole model.
 - The mast's legs are heavier and its top lamp bigger than drawn, so it can still be made out far off.
 - Painted by the kit's ship material in the holder's colours; fuel is rust red and cream whoever holds it. A site's
   buildings are still one draw. Nests keep their shapes (the Bloom's are redrawn separately).
-- The convoy keeps today's look: its drawings are being redone.
 - Frame cost on a full site (High / Low): 6.2 / 1.7 ms before and after; draw calls 152 / 140 both.
+
+**Convoys, their road and rail** (the third PR; the owner: "Yes build the convoy with the changes").
+
+- Four vehicles in the kit (`shipkit/convoy.js`), stood, painted and lit as the defences are: a truck with crates or two
+  round tanks, a wagon with crates or three. Their size, hit area, deck, speed and pay are what they were, pinned by a
+  test, and each is drawn inside what a shot meets.
+- They wear `DEFENCE_PAINTS`, by who holds the ground; the convoys' own paints are gone. Accents are thin marks (a bar on
+  a lid, a belt on a tank, the latches), never lit, so the Hegemony's orange is not a warning's.
+- Their loads give off more light than a defence's plates, so they stay pale from the shaded side; in a city, whose
+  streets are as grey as their steel, more still, and their hulls too (`palettes.js` CONVOY_LIGHT).
+- The road is pale steel plates between dark kerbs; the rail is one thick rail in clamps, as big as the wagons' shoes
+  that clasp it (a city's stand bigger, and so does its rail).
+- **The break by a bridge was in the game:** each edge of the road took the ground's own height under it, so an edge fell
+  into the gap, or up a cliff, beside a middle that stood on the bridge (up to 94 units on one desert road). The road is
+  now one cross-section run along the line its vehicles drive, leaning at most as they do, and a bridge is one beam from
+  bank to bank. The ground is drawn a little lower round a road (at most 4 units), as its coarse mesh came up through
+  the plates; what a ship crashes on is unchanged.
+- The flak gun rides where it did, on the middle of the last vehicle's load: moving it would move its aim and its hit
+  area.

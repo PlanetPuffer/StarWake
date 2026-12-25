@@ -1335,11 +1335,11 @@ const KILL_A_RELAY = `(() => {
 
 /**
  * Sector `from` on up to 40 seeds of its own, each seed's surfaces (L through its biomes) until one has a convoy (`biome`
- * its biome, or any but `not`): the same seed finds the same one.
+ * its biome, `kind` its kind, or any but `not`): the same seed finds the same one.
  */
-const FIND_CONVOY = (from, { biome = null, not = null } = {}) => `(() => {
+const FIND_CONVOY = (from, { biome = null, not = null, kind = null } = {}) => `(() => {
   const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
-  const fits = () => starwake.sim.convoy && ${biome ? `starwake.sim.terrain.plan.biome === '${biome}'` : 'true'} && ${not ? `starwake.sim.convoy.plan.kind !== '${not}'` : 'true'};
+  const fits = () => starwake.sim.convoy && ${biome ? `starwake.sim.terrain.plan.biome === '${biome}'` : 'true'} && ${not ? `starwake.sim.convoy.plan.kind !== '${not}'` : 'true'} && ${kind ? `starwake.sim.convoy.plan.kind === '${kind}'` : 'true'};
   const seen = [];
   for (let n = ${from}; n < ${from} + 40; n++) {
     starwake.jumpToSector(${from}, { sectorSeed: n * 7919 }); // a seed of its own each time round
@@ -1360,6 +1360,16 @@ const LOOK_AT_COLUMN = (back, up) => `(() => {
   const at = { x: p.x - v.x * 25, y: p.y, z: p.z - v.z * 25 };
   const eye = { x: p.x - v.x * ${back} + v.z * 20, y: p.y + ${up}, z: p.z - v.z * ${back} - v.x * 20 };
   return c.plan.kind + ': ' + ${LOOK('eye', 'at')};
+})()`;
+
+/** A round from over the convoy's first vehicle takes `share` of its hull; `seconds` on, look where it stands or stood. */
+const HIT_THE_LEAD = (share, seconds) => `(() => {
+  const sim = starwake.sim, [e] = sim.convoy.ships, p = e.flight.position, v = e.flight.velocity.clone().setY(0).normalize();
+  const from = p.clone().set(p.x, p.y + 30, p.z);
+  if (${share}) sim.projectiles.spawn({ pos: from, vel: from.clone().set(0, -600, 0), damage: e.dmg.hullMax * ${share}, owner: 'player', life: 1, radius: 0.6, kind: 'bolt' });
+  const before = e.dmg.hull;
+  starwake.advance(${seconds});
+  return 'hull ' + Math.round(before) + ' to ' + Math.round(e.dmg.hull) + ' of ' + Math.round(e.dmg.hullMax) + ', ' + ${LOOK('{ x: p.x - v.x * 45 + v.z * 30, y: p.y + 28, z: p.z - v.z * 45 - v.x * 30 }', 'p')};
 })()`;
 
 /** Look along the convoy's road at its `pick` (a page expression over `c`, the convoy, giving { x, z, dx, dz }), from `far` off and `up` over. */
@@ -1512,17 +1522,14 @@ const measured = (name, pick) => [
   { call: `window.__lit.mask(${pick})` }, { shot: `${name}-mask` }, RUN_JS(`window.__lit.reset()`),
 ];
 
-/** Every convoy paint, by name (as the sheet's columns). */
-const LIT_PAINTS = () => {
-  const { compact, hegemony, other } = palettes.CONVOY_PAINTS;
-  return { compact: compact[0], hegemony: hegemony[0], clay: other[0], olive: other[1], teal: other[2], mauve: other[3] };
-};
+/** Every convoy paint, by whose it is (as the sheet's columns). */
+const LIT_PAINTS = (ground) => Object.fromEntries(Object.keys(palettes.DEFENCE_PAINTS).map((side) => [side, palettes.convoyPaint(side, ground)]));
 const COLUMN = 'sim.convoy.ships.concat(sim.convoy.gun).filter((e) => e.alive)';
 const convoyPick = `(() => { const sim = starwake.sim; return ${COLUMN}; })()`;
 const sacsPick = 'starwake.sim.convoy.ships.filter((e) => e.alive)'; // without the spitter riding it, which keeps its own
 /** Each paint on the convoy now found, from 250 (measured, and drawn) and from 90 (drawn, for the sheet). */
-const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, { body, accent, dark }]) => [
-  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify({ body, accent, dark })})`),
+const sweep = (ground, paints, pick) => Object.entries(paints).flatMap(([name, paint]) => [
+  RUN_JS(`window.__lit.repaint(${pick}, ${JSON.stringify(paint)})`),
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 233, 90) }, ...measured(`${ground}-${name}`, pick), { shot: `${ground}-${name}-far` },
   { call: LOOK_SHADED('starwake.sim.convoy.ships', 1, 80, 40) }, { shot: `${ground}-${name}-near` },
 ]);
@@ -5606,7 +5613,7 @@ export const SCENARIOS = {
         ...launchRun(side, from), ...invincible, { call: LIT_HELPERS },
         ...[...LIT_GROUNDS, 'alien'].flatMap((ground) => [
           { call: FIND_CONVOY(from, { biome: ground }) }, CALM, { settle: 6 },
-          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(), convoyPick)), ...fixed(ground),
+          ...(ground === 'alien' ? sweep(ground, brood, sacsPick) : sweep(ground, LIT_PAINTS(ground), convoyPick)), ...fixed(ground),
         ]),
       ];
     },
@@ -5622,6 +5629,16 @@ export const SCENARIOS = {
       { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 90, 40) }, { shot: 'ground-bridge' },
       { call: FIND_CONVOY(Math.max(sector, 9), { biome: 'city' }) },
       ...CONVOY_SHOTS.map((s) => (s.shot ? { shot: `city-${s.shot}` } : s)),
+    ],
+  },
+  'convoy-close': {
+    describe: "one convoy close by, from over it and its road by its bridge and shelter (BIOME=ice, KIND=train, PAINT=compact for another; sector 9 up)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible, { call: LIT_HELPERS },
+      { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 }, ...(process.env.BIOME === 'alien' ? [] : [RUN_JS(`window.__lit.repaint(${convoyPick}, ${JSON.stringify(palettes.convoyPaint(process.env.PAINT ?? 'hegemony', process.env.BIOME))})`)]),
+      { call: LOOK_AT_COLUMN(26, 16) }, { shot: 'close' }, ...CONVOY_SHOTS.slice(1),
+      { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 60, 30) }, { shot: 'bridge' },
+      ...[['hurt', 0.4, 1.5], ['down', 4, 0.25], ['wreck', 0, 1]].flatMap(([name, share, seconds]) => [{ call: HIT_THE_LEAD(share, seconds) }, { shot: name }]),
     ],
   },
   network: {
