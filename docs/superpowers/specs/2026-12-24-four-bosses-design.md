@@ -616,5 +616,6 @@ fight; the old fight must work on it.
   1.4 s by phase (guessed 2.2, 1.9, 1.7). The jets are as guessed.
 - A pilot who never dodges loses about 1,000, 1,360 and 1,520 hull a minute by phase; one who reads it takes about 55, 56
   and 81 damage and loses no hull. §2 asks for at least 30, 45 and 60.
+- Its puffs lie on your wing as on you (§9); a squadmate's glob shapes and jets are told in the comms.
 - *(Ruling)* The test pilot who reads it now reckons on every ring, stopped jet and cloud at once, and turns only as far as
   it must to stay out of them.

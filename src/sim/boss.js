@@ -44,7 +44,7 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The
  * Storm Fort's: its range is how far off it lets the player be before it drifts after them (stormfortfight.js). The ovarch's: seconds between the
  * shoals it births, between its clutches of eggs, between its acid
- * lobs and between its bursts, and the part it
+ * arrangements and between its bursts, and the part it
  * `shed`s as the phase begins (its plates, in the third); its range is how far off it hangs. The prism's: its lance's
  * pattern, as the dreadnought's beam's; its range is how far off it hangs; in a phase that `shatters` it breaks into
  * shards and fuses back (see shatter.js and the world's stepSplit). The Ironmaw's: seconds its

@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { CLING, GLOB_PUFF, LOB_PUFF } from '../src/sim/cloud.js';
 import { ACID_FIRST, ACID_TELL, GLOB, JETS, MOST_GLOBS, mawLit, openIn, takes } from '../src/sim/ovarchfight.js';
+import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -145,7 +146,7 @@ test('a stun holds its acid', () => {
   assert.equal(ofType(run(sim, 4), 'acidVolley').length, 0);
 });
 
-test('a glob shot down bursts there, its mark gone with it', async () => {
+test('a glob shot down is gone, so its mark has nothing to show', async () => {
   const { sim, boss } = acidArena();
   sim.player.flight.position.set(0, -200, 0);
   const [mark] = ofType(spit(sim, boss, 'single'), 'acidMark');
@@ -160,4 +161,55 @@ test('the first shape says to read the rings, in the comms', async () => {
   assert.ok(boss.ai.called);
   assert.equal(first.first, true);
   assert.equal(second.first, undefined);
+});
+
+/** An ovarch with one wingman 290 ahead of its maw, you `away` from it, only its acid running. */
+function mated(away) {
+  const sim = bossSim({ boss: 'ovarch', number: 8, wing: 3, mates: 3, seed: 1 });
+  const boss = landed(sim.boss);
+  sim.step(DT, controls(sim));
+  sim.wing.splice(1);
+  sim.invincible = true;
+  Object.assign(boss.ai, { brood: Infinity, clutch: Infinity, burst: Infinity });
+  const w = sim.wing[0];
+  const keep = () => {
+    w.flight.position.set(0, 0, -290).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+    sim.player.flight.position.copy(boss.flight.position).add(new Vector3(0, away, 0));
+    for (const s of [w.flight, sim.player.flight]) s.velocity.set(0, 0, 0);
+    w.dmg.hull = w.dmg.hullMax; // kept alive, to be spat at again
+  };
+  keep();
+  return { sim, boss, w, keep };
+}
+const shots = (events) => events.filter((e) => e.type === 'acidVolley' || e.type === 'acidJets');
+
+test('with you out of its reach and your wing before it, it goes on spitting at them', () => {
+  const { sim, boss, keep } = mated(900);
+  boss.phase = 3;
+  assert.ok(shots(run(sim, 60, keep)).length >= 6);
+});
+
+test('a wingman it is lit for lost, its acid goes on', () => {
+  const { sim, boss, w, keep } = mated(290);
+  let lost = null;
+  const events = run(sim, 60, () => {
+    keep();
+    if (lost === null && boss.ai.lit && Object.values(boss.ai.marks ?? {}).some((m) => m.on === w)) { sim.wing.splice(0, 1); lost = sim.time; }
+  });
+  assert.ok(lost !== null, 'it was lit for the wingman');
+  assert.ok(shots(events).filter((e) => e.t > lost).length >= (60 - lost) / 6, 'and spat on');
+});
+
+test('its acid lying about hurts a wingman in it', () => {
+  const { sim, boss, w, keep } = mated(900);
+  boss.ai.next = Infinity;
+  const health = () => w.dmg.hull + w.dmg.shield;
+  run(sim, 2 * DT, keep);
+  const had = health();
+  sim.cloud.lay(w.flight.position, 18, 5);
+  for (let i = 0; i < 60; i++) {
+    w.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+  }
+  assert.ok(health() < had);
 });

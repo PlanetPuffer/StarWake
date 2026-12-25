@@ -33,7 +33,7 @@ export const JETS = Object.freeze({
 export const createOvarch = () => ({
   brood: BROOD_FIRST, clutch: CLUTCH_FIRST, seen: null, turn: new Vector3(),
   burst: BURST.first, swelling: false, wave: null, ring: 0, // `ring`: how far its burst's warning reaches while it swells or flies
-  next: ACID_FIRST, pick: null, last: null, way: null, volley: null, called: false,
+  next: ACID_FIRST, pick: null, last: null, way: null, volley: null, lit: false, called: false,
 });
 
 /** The names open in `phase`. */
@@ -108,12 +108,15 @@ export function stepAcid(ship, dt, io) {
   const nose = _dir.set(0, 0, -1).applyQuaternion(ship.flight.quaternion);
   const ahead = (at) => jetsReach(at) && _at.copy(at.position).sub(_maw).normalize().dot(nose) >= JETS.cone;
   const may = jets ? jetsReach : (at) => at.position.distanceTo(_maw) <= GLOB.reach;
-  const mark = room && markFor(ship, sim, attack, { seen: io.seen(ship), may, mayMate: jets ? ahead : may, held: ai.next < ACID_TELL });
+  const mark = room && markFor(ship, sim, attack, { seen: io.seen(ship), may, mayMate: jets ? ahead : may, held: ai.lit });
   if (!mark) {
     ai.next = Math.max(ai.next, ACID_TELL);
+    if (ai.lit) spend(ship, attack); // whom it was lit for is lost: given up, the next marked afresh
+    ai.lit = false;
     if (room) ai.pick = null; // nothing it can reach with this one: draw again
     return;
   }
+  ai.lit = true;
   if (ai.next > 0) return;
   holdMark(ship, attack, sim.time);
   const name = ai.pick, mate = mateOf(ship, attack), shape = ARRANGEMENTS[name];
@@ -123,6 +126,7 @@ export function stepAcid(ship, dt, io) {
   ai.next = restAfter(ship, attack, phaseOf(ship).acid, sim.time, ACID_TELL);
   showsTill(ship, attack, sim.time + ai.volley.ends + (jets ? 0 : GLOB.reach / GLOB.speed));
   spend(ship, attack);
+  ai.lit = false;
   ai.pick = null;
   ai.last = name;
   io.emit({ type: jets ? 'acidJets' : 'acidVolley', id: ship.id, pos: _maw.clone(), dir: nose.clone(), name, ...(mate && { mate: mate.id }), ...(!ai.called && { first: true }) });
@@ -153,4 +157,4 @@ function spitDue(ship, dt, io) {
 }
 
 /** Whether its maw is lit: a shape drawn and about to leave, or leaving. */
-export const mawLit = (ship) => ship.ai.volley !== null || (ship.ai.pick !== null && ship.ai.next < ACID_TELL);
+export const mawLit = (ship) => ship.ai.volley !== null || ship.ai.lit;

@@ -7947,7 +7947,7 @@ export function createSim({
 
   /**
    * An acid glob bursts at `at`: its splash (a blast: see burst), then its cloud: a leviathan's glob's one puff
-   * (`puff`), an ovarch's lob's seven of LOB_PUFF, one on the point and one LOB_PUFF out along each of the six ways of
+   * (`puff`), a lone ovarch glob's seven of LOB_PUFF, one on the point and one LOB_PUFF out along each of the six ways of
    * the lob's own frame (its flight, a way square to it, and the third), so they overlap with no gap.
    */
   function splashAcid(o, at) {
@@ -8227,13 +8227,16 @@ export function createSim({
 
   /**
    * The acid cloud ages, a leviathan's head lays its wake (see cloud.js), and a player inside any puff is drained
-   * CLOUD_DPS (times the damage scale), once a step however many puffs reach them. Out of it (or of an ovarch's stream)
+   * CLOUD_DPS (times the damage scale), once a step however many puffs reach them. Out of it
    * the acid clings to them (`player.acid`, seconds left; see CLING), draining on, which holds their shield's refill;
    * a shed's fresh skin takes it off.
    */
   function stepCloud(dt) {
     sim.cloud.step(dt);
     if (sim.boss?.role === 'leviathan' && !arriving(sim.boss)) sim.cloud.trace(sim.boss.flight.position); // no wake from a jump
+    if (sim.boss?.role === 'ovarch') { // its acid lies on your wing too, while they are in it
+      for (const w of sim.wing) if (mayStrike(w) && sim.cloud.touches(w.flight.position, shotRadius(w))) drain(w, CLOUD_DPS * damageScale(sim.boss) * dt, sim.boss.id);
+    }
     const inside = player.alive && sim.cloud.touches(player.flight.position, shotRadius(player));
     if (inside) player.acid = CLING.time;
     if (!player.alive || drainProof(player.ability)) player.acid = 0;
@@ -10515,7 +10518,7 @@ export function createSim({
 
   /**
    * A spore pod bursts at `at` into its cloud: SPORE_PUFFS puffs of its `blast`, one on the point and one `blast` out
-   * along each of the six ways of its own flight's frame (as an ovarch's lob lays its acid), each living its `linger`
+   * along each of the six ways of its own flight's frame (as a lone ovarch glob lays its acid), each living its `linger`
    * and eating its `damage` a second (see stepSpores).
    */
   function sporeBurst(o, at) {
