@@ -75,6 +75,24 @@ function fittingsOf(fit) {
 const SCARS = Object.entries({ belt: [[30, -16, -20], [1, -0.2, 0], 12, 18, 180], stern: [[31, -6, 160], [1, 0, 0], 14, 22, 240], island: [[48, 36, 96], [1, 0.2, 0], 9, 13] })
   .flatMap(([name, [at, out, r, long, smoke]]) => SIDES.map((s) => ({ name: s > 0 ? name : `${name}-left`, wound: burns([s * at[0], at[1], at[2]], [s * out[0], out[1], out[2]], r, long, smoke) })));
 
+/** Where it is blackened and where it is worn by hands (render/worn.js), on its right side, with guns on the rings `guns` and `bays` bays; its engines' fans are their own. */
+const sootOf = ({ guns, bays }) => [
+  ...GUNS.slice(0, guns).filter(([x]) => x > 0).flatMap(([x, y, z]) => [
+    { at: [x, y + 6, z - 2.7 * DECK_GUN.unit], r: 7, along: [0, 0, 1], long: 18, dark: 0.95, gun: true },
+    { at: [x + 11, 17, z], r: 9, along: [-0.05, -1, 0.2], long: 28, dark: 0.9 }, // its blast, down the deck's edge
+  ]),
+  ...BAYS.slice(0, bays).filter(([x]) => x > 0).flatMap(([x, y, z]) => [
+    { at: [x + 3, y - 9, z], r: 12, along: [0, -1, 0.3], long: 26, dark: 0.85 }, // spilled under its mouth
+    { at: [x + 3, y - 10, z - 14], r: 8, scuff: 1 },
+  ]),
+  ...FLAK.filter(([x]) => x > 0).map(([x, y, z, ox, oy]) => ({ at: [x + ox * FLAK_LONG, y + oy * FLAK_LONG, z], r: 6, along: [-ox, -oy, 0.6], long: 18, dark: 0.9 })),
+  ...[-170, -135].map((z) => ({ at: [5, 21, z], r: 14, along: [0, 0, 1], long: 46, dark: 0.8 })), // the catapults' wake
+  ...[-60, 20, 100].map((z) => ({ at: [12, 21, z], r: 10, scuff: 1 })), // where they land and are turned round
+  { at: [34, -8, 176], r: 12, along: [0, 0, 1], long: 34, dark: 0.9 }, // ahead of the engines
+  { at: [32, -18, -20], r: 10, along: [0, -0.1, 1], long: 40, dark: 0.8 },
+  { at: [46, 48, 82], r: 6, along: [0, -0.2, 1], long: 24, dark: 0.85 }, // the island's louvres
+];
+
 // ---------- its drawing (lengths from here on are the kit's) ----------
 
 /** A lamp let into a floor or a wall. */
@@ -519,13 +537,13 @@ function* draw(k, rig, fit) {
 const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
 const LOOK = { // one blue-grey steel; only its stripe and its engines are its holder's
   paints: { body: 0x858f99, accent: 0x9c7a28, patch: 0x636b75, dark: 0x30353c, metal: 0x969ca2, glass: 0x0a1118, soot: 0x07080a, fire: 0xffc860, lamp: 0xffe2b0, flesh: 0x888888, vein: 0xffd9a0 },
-  fill: 0.16, window: 0.85, lamp: 1.5, flame: { color: 0xffc860, long: 34, radius: 150, burn: 0.5 },
+  fill: 0.16, window: 0.85, lamp: 1.5, flame: { color: 0xffc860, long: 34, radius: 150, burn: 0.5 }, worn: 1,
 };
 /** Its holder's own over those, by the side that flies it: a rogue's are as built. */
 export const CARRIER_PAINTS = freeze({ compact: { accent: 0x2f6db5, fire: 0x9fd8ff }, hegemony: { accent: 0x94683a, fire: 0xffb050 } });
 /** Its designs by form (1 to 3); `cuts`, where it breaks. */
 export const CARRIERS = freeze([null, 1, 2, 3].map((fit) => fit && {
-  id: 'carrier', name: 'Carrier', unit: UNIT, length: 420, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, draw: (k, rig) => draw(k, rig, fit), look: LOOK,
+  id: 'carrier', name: 'Carrier', unit: UNIT, length: 420, fittings: fittingsOf(fit), scars: SCARS, cuts: CUTS, soot: sootOf(FITS[fit]), draw: (k, rig) => draw(k, rig, fit), look: LOOK,
 }));
 
 const _from = new Vector3(), _to = new Vector3(), _q = new Quaternion();
