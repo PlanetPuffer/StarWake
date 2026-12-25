@@ -13,6 +13,8 @@ const CORNERS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 /** A drone's engines, [x, y, z] of each mouth and its half width: the far ends of its cross. */
 export const DRONE_POD = Object.freeze({ x: 1.6, y: 1.25, z: 1.2, r: 0.3 });
 export const DRONE_GUN = 3.2; // how far ahead of its middle its gun's muzzle is
+/** The middle of each piece a drone breaks into, by the number its triangles carry: its body, its gun, and its arms, each with its engine. */
+export const DRONE_PIECES = Object.freeze([[0, 0, 0.1], [0, 0, -2], ...CORNERS.map(([a, b]) => [a * 1.4, b * 1.1, 0.2])]);
 export const COMMAND_POD = Object.freeze({ x: 4.5, y: 3.5, z: 3.7, r: 0.92 });
 
 /**
@@ -20,20 +22,22 @@ export const COMMAND_POD = Object.freeze({ x: 4.5, y: 3.5, z: 3.7, r: 0.92 });
  * three slits down each side and round its muzzle, so the light is seen from wherever it points. (About 840 triangles.)
  */
 export function drawDrone(k) {
+  k.tag(1, () => { // its gun, one of the pieces it breaks into (DRONE_PIECES)
+    // The gun: a six-sided sleeve with slits that light, a bare barrel, and a ring round its muzzle.
+    k.drum([0, 0], [[-2.0, 0.175, 0.175, 'dark'], [-1.96, 0.28, 0.28, 'dark'], [-1.86, 0.34, 0.34, 'dark'], [-0.8, 0.38, 0.38, 'dark']], { seg: 6 });
+    for (const s of [1, -1]) k.box([0.1, 0.17, 0.86], [s * 0.33, 0, -1.36], { paint: TELL, cut: 0, both: false });
+    k.box([0.17, 0.1, 0.86], [0, 0.35, -1.36], { paint: TELL, cut: 0, both: false });
+    k.drum([0, 0], [[-2.66, 0.153, 0.153, 'metal'], [-1.9, 0.18, 0.18, 'metal']], { seg: 6 });
+    k.drum([0, 0], [[-DRONE_GUN, 0.02, 0.02, TELL], [-DRONE_GUN, 0.2, 0.2, 'metal'], [-DRONE_GUN + 0.06, 0.32, 0.32, 'metal'], [-2.72, 0.32, 0.32, 'metal'], [-2.66, 0.153, 0.153, 'metal']], { seg: 6 });
+  });
   // The body: an armoured breech, its brow sloped to the gun, one band of the side's paint, two ribs of the cooler behind it.
   const h = k.hull([[-1.05, 0.34, 0.34, 0.34], [-0.62, 0.6, 0.56, 0.6], [0.35, 0.68, 0.62, 0.66], [0.72, 0.62, 0.56, 0.6], [1.3, 0.4, 0.36, 0.38]], {
     section: 'block', cuts: [0.02, 0.35], paint: (z) => (z > 0.02 && z < 0.35 ? 'accent' : z > 0.72 ? 'dark' : 'body'), ends: ['dark', 'soot'],
   });
   k.plate(h, [-0.56, -0.06], [0, 0.95], { rise: 0.07, paint: 'patch', both: true });
-  // The gun: a six-sided sleeve with slits that light, a bare barrel, and a ring round its muzzle.
-  k.drum([0, 0], [[-2.0, 0.175, 0.175, 'dark'], [-1.96, 0.28, 0.28, 'dark'], [-1.86, 0.34, 0.34, 'dark'], [-0.8, 0.38, 0.38, 'dark']], { seg: 6 });
-  for (const s of [1, -1]) k.box([0.1, 0.17, 0.86], [s * 0.33, 0, -1.36], { paint: TELL, cut: 0, both: false });
-  k.box([0.17, 0.1, 0.86], [0, 0.35, -1.36], { paint: TELL, cut: 0, both: false });
-  k.drum([0, 0], [[-2.66, 0.153, 0.153, 'metal'], [-1.9, 0.18, 0.18, 'metal']], { seg: 6 });
-  k.drum([0, 0], [[-DRONE_GUN, 0.02, 0.02, TELL], [-DRONE_GUN, 0.2, 0.2, 'metal'], [-DRONE_GUN + 0.06, 0.32, 0.32, 'metal'], [-2.72, 0.32, 0.32, 'metal'], [-2.66, 0.153, 0.153, 'metal']], { seg: 6 });
-  for (const [a, b] of CORNERS) {
+  CORNERS.forEach(([a, b], i) => k.tag(2 + i, () => {
     const { x, y, z, r } = DRONE_POD, X = a * x, Y = b * y;
-    // A deep girder to each engine, thin at its far end, and a stay from the breech.
+    // A girder to each engine, and a stay from the breech.
     k.rod([a * 0.4, b * 0.36, 0.18], [X * 0.93, Y * 0.92, 0.3], 0.2, { r1: 0.13, seg: 4, paint: 'metal' });
     k.rod([a * 0.3, b * 0.3, -0.72], [X * 0.9, Y * 0.88, -0.05], 0.085, { seg: 4, paint: 'dark' });
     // The engine: an open mouth in front, an armoured shell, a collar and a throat to look down.
@@ -41,7 +45,7 @@ export function drawDrone(k) {
       [-0.55, 0.02, 0.02, 'soot'], [-0.8, 0.2, 0.2, 'metal'], [-0.84, 0.28, 0.28, 'body'], [-0.42, 0.42, 0.42, 'body'], [0.45, 0.39, 0.39, 'patch'],
       [0.62, 0.32, 0.32, 'dark'], [z, r, r, 'soot'], [z - 0.26, 0.21, 0.21, ENGINE, 0.6], [z - 0.3, 0.02, 0.02, ENGINE, 1],
     ], { ring: 'square', both: false });
-  }
+  }));
 }
 
 /**

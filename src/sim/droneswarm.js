@@ -96,8 +96,6 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   const told = new Float32Array(N); // how long its gun has been lit without a break: it fires only after the whole tell
   const state = new Uint8Array(N), wing = new Uint8Array(N), rank = new Uint16Array(N); // 0 dead, 1 flying, 2 adrift, 3 in its cell on the launch ship; whose; its place in the shape
   const lists = [0, 1, 2].map(() => new Uint16Array(N)), counts = [0, 0, 0]; // each wing's drones in the shape
-  // Where each drone died, for the view: x, y, z, vx, vy, vz, in a ring of N, `fallen` all there have been.
-  const downs = new Float32Array(N * 6);
   // The grid your fire asks: each bucket's first drone, each drone's next and its cell.
   const head = new Int32Array(BUCKETS), next = new Int32Array(N), cellOf = new Int32Array(N), found = new Int32Array(N);
   const nearest = new Int32Array(S.blastMost), nearestD = new Float32Array(S.blastMost);
@@ -106,7 +104,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   let due = 0;
 
   const s = {
-    N, px, py, pz, ox, oy, oz, vx, vy, vz, state, wing, tell, thrown, hp, news, downs, fallen: 0,
+    N, px, py, pz, ox, oy, oz, vx, vy, vz, state, wing, tell, thrown, hp, news,
     shape: 'arrive', act: 'form', t: 0, over: LAUNCH.gone, time: 0, called: -Infinity, alive: N, killed: 0, shots: 0, done: false, spent: false,
     at: new Vector3(), way: new Vector3(0, 0, 1), right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0), bound: new Vector3(), reach: 0,
     commands: [], guarded: null, mark: null, used: { wall: 0, guns: 0, run: 0, spear: 0, cage: 0 }, boss,
@@ -140,7 +138,10 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     const a = rng.range(0, 6.283), z = rng.range(-1, 1), r = Math.sqrt(1 - z * z);
     jx[i] = r * Math.cos(a); jy[i] = r * Math.sin(a); jz[i] = z;
   }
-  for (const c of s.commands) ride(c);
+  for (const c of s.commands) {
+    c.ship.brought = s.launch; // drawn sliding in with it
+    ride(c);
+  }
   at.copy(boss.flight.position);
   s.bound.copy(at);
   s.reach = 200;
@@ -644,9 +645,6 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     if (state[i] === 1) s.alive--;
     state[i] = 0;
     s.killed++;
-    const k = (s.fallen++ % N) * 6;
-    downs[k] = px[i]; downs[k + 1] = py[i]; downs[k + 2] = pz[i];
-    downs[k + 3] = vx[i]; downs[k + 4] = vy[i]; downs[k + 5] = vz[i];
   }
 
   /** Throw the drones within `reach` of (x, y, z) off their places. */
