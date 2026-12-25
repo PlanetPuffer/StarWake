@@ -86,7 +86,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
-    Object.freeze({ at: 1, brood: 12, clutch: Infinity, acid: 3.4, burst: 14, fire: 1, range: 260 + OVARCH_GROWN }),
+    Object.freeze({ at: 1, brood: 12, clutch: Infinity, acid: 5.0, burst: 14, fire: 1, range: 260 + OVARCH_GROWN }),
     Object.freeze({ at: 0.6, brood: 10, clutch: 8, acid: 1.8, burst: 11, fire: 1, range: 260 + OVARCH_GROWN }),
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, acid: 1.4, burst: 9, shed: 'plate', fire: 1, range: 260 + OVARCH_GROWN }),
   ]),
