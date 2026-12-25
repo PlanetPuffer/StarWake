@@ -305,6 +305,9 @@ Rulings:
 - **Mastery already flown counts**: a Grafter past a rank has that rank's first perk at once, as every ship does.
 - **The ark grows a Fourth slot Grafter four guns**, the fourth a repeater: with three it would stand 4 to 6% over the
   attrition ceiling until it took one.
+- **A stolen gun is never drawn hurt.** The ship's own flesh, plates and weapons blacken with its hull (#427); a stolen gun keeps
+  its clean paint, as none is ever lost (§7), so it still tells whose it was (`shiphurt.mjs`, whose Grafter now wears four).
+- **A cruiser's guns (#421) do not come up**: a Bloom pilot is never offered the fleet battle cruisers fly in.
 
 Checked: every wave band with the usual and the best guns, no perks and all eight choices (attrition at most 0.997 of its
 band), the Compact raid's floor with all eight (0.903 to 0.929); once by hand, every band with every brood in every kind of
