@@ -565,16 +565,14 @@ PR 3. What is drawn, hit, aimed and fired comes from the same places.
   mark that unshuts it, and first launches once it is open.
 - **It guards by stage** as PR 1 set out: at 65% the deck guns left are destroyed, the fore deck and catapults are torn away, and the
   bays are stage 2's.
-- **It arrives** 750 to 1,000 off, with 230 clear round it, its nose level nine tenths of the time: a course 500 round
-  you, climbing only as fast as its nose can level again. Its last stand holds 600 off.
-- **Deviations from §5:** it turns at 26 (spec 24) and yaws 8° a second (spec 7°), to go 200° round you a minute as the
-  course tests ask. Its flak ring shows 0.9 s ahead (spec 0.8 s): an ace with no boost left could not turn off it.
-- **Not yet on the Arsenal's turning law** (`uprightTo`), so it still banks in a climbing turn (about 30° at the middle,
-  50° at most; today's carrier 20° and 50°). On that law it stays within 2°, but no course found for it held every
-  limit at its size. The nearest goes 170° a minute round a still pilot (at least 200) with every other course test
-  holding. Courses tried that go round fast enough broke the side-on time against a circling pilot, or left the
-  guards-first pilot of `tests/bosstime.test.js` unable to finish (8 of 10 kits must be quicker that way). PR 3 takes it
-  up, once those limits are decided.
+- **It arrives** 750 to 1,000 off, with 230 clear round it, and flies the Arsenal's turning law (`about`, `uprightTo`):
+  it comes about between legs, level and bow first, leaning 2 degrees and pitching 15 at most. Its course is 480 round
+  you in legs of 65 degrees, and it keeps a leg until you have moved 1,000 from where it began, so you can fly round to
+  its far bay. Its last stand holds about 600 off.
+- **It goes at least 155 degrees round a still pilot a minute**, not 200: that figure was set while it was the smallest
+  of the warships. Any steady figure from 150 to 185 was allowed; 155 is what holds every time and danger limit at this
+  length. It turns 9 degrees a second (spec 7), 42 top speed, and its flak ring shows 0.95 s ahead (spec 0.8 s): an ace
+  with no boost left could not turn off it sooner.
 - **Worn metal** (`look.worn`), with soot from its own guns, bays, catapults and flak.
 - **A carrier fight is longer from sector 4 in this PR already** (section 10's bands), not only from PR 3 as section 12
   had it: the longer hull is what takes the time.

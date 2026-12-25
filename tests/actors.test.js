@@ -302,7 +302,7 @@ test('a hurt ship smokes and burns as it is drawn; a cloaked one shows nothing',
 test("a boss's phase mark tears panels off its hull", () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'maelstrom'); // (a warship throws off its own plates: carrierhull, dreadnoughthull)
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'prism'); // (a warship throws off its own plates: carrierhull, dreadnoughthull)
   boss.arrival = 0; // here now: a boss still jumping in sheds nothing
   frame(actors, DT);
   boss.dmg.hull = 0.3 * boss.dmg.hullMax;
