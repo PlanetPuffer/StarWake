@@ -415,9 +415,11 @@ function route(ev, cleared, arrivals) {
     case 'debrisFling': audio.droneLaunch(heard(ev.pos, AFAR)); break; // a piece of its debris leaves its orbit
     case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'spew': audio.flak(0, heard(ev.pos, AFAR)); break; // an Ironmaw's shrapnel
-    case 'spewGather': if (!ev.mate) audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
+    case 'spewGather': if (!ev.mate) audio.furnaceRoar(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
     case 'haul': audio.heatRoar(heard(ev.pos, AFAR)); break; // an Ironmaw's engines roar
-    case 'bladeThrow': audio.droneLaunch(heard(ev.pos, AFAR)); break;
+    case 'bowOpen': audio.bowDraw(heard(ev.pos, FULL)); break; // an Ironmaw's bow parts
+    case 'bladeSpin': audio.bladeShriek(heard(ev.pos, AFAR)); break;
+    case 'bladeThrow': audio.bladeClack(heard(ev.pos, AFAR)); break;
     case 'gearJam': audio.hit('armoured', null, heard(ev.pos, { level: 0.6 })); break;
     case 'jawsSlam': audio.explosion(1, heard(ev.pos)); break;
     case 'scramble': case 'clutch': audio.droneLaunch(heard(ev.pos, AFAR)); break;

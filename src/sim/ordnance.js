@@ -14,7 +14,6 @@ export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of 
 
 const _want = new Vector3();
 const _line = new Vector3();
-const Z0 = new Vector3();
 
 /**
  * Seconds until something at `pos` moving at `vel` reaches a target at `at` moving at `atVel`: the distance over the
@@ -44,7 +43,7 @@ export function createOrdnance(max = 160) {
     dropped: false, // a mine dropped behind a ship, not lobbed: they share a limit (see the world's roomForMine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     through: null, // a blade's: the wingmen it has been through
-    out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
+    out: 0, // a blade's: seconds left in which it cuts
     size: 1, // how big it is drawn, and how near a shot must pass to break it (a Dreadnought's flak shell is bigger)
     reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
     wall: false,  // one of a flak battery's ten, its burst drawn fainter
@@ -73,26 +72,6 @@ export function createOrdnance(max = 160) {
     }
     if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
     turnFor(s, _want, dt);
-  }
-
-  /**
-   * A returning blade (see the world's throwBlade) flies out while it has `out` left, its path turning `curve` radians
-   * a second about its `axis`; then, while its thrower (its target) is the same live ship, it turns for the thrower's
-   * middle at its turnRate. With its thrower gone it flies on straight.
-   */
-  function steerBlade(s, dt) {
-    if (s.out > 0) {
-      s.out -= dt;
-      s.vel.applyAxisAngle(s.axis, s.curve * dt);
-      return;
-    }
-    const t = s.target;
-    if (!t) return;
-    if (!t.alive || t.id !== s.targetId) {
-      s.target = null;
-      return;
-    }
-    turnFor(s, _want.copy(t.flight.position), dt);
   }
 
   /** `s` turns its velocity toward the point `at` by at most turnRate·dt, at its speed. */
@@ -138,8 +117,6 @@ export function createOrdnance(max = 160) {
       s.side = spec.side ?? null;
       s.through = spec.through ?? null;
       s.out = spec.out ?? 0;
-      s.curve = spec.curve ?? 0;
-      s.axis.copy(spec.axis ?? Z0);
       s.linger = spec.linger ?? 0;
       s.wall = spec.wall ?? false;
       s.quiet = spec.quiet ?? false;
@@ -184,7 +161,7 @@ export function createOrdnance(max = 160) {
           continue;
         }
         if (s.kind === 'missile') home(s, dt);
-        else if (s.kind === 'blade') steerBlade(s, dt);
+        else if (s.kind === 'blade' && (s.out -= dt) <= 0) s.damage = 0; // a blade past its reach tumbles on, harmless
         else if (s.kind === 'mine' && s.target) pursue(s, dt);
         else if (s.kind === 'mine' || s.kind === 'egg') s.vel.multiplyScalar(MINE_DRAG ** dt);
         const arming = s.arm > 0;

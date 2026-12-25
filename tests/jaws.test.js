@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { jawsClock, jawsOpen } from '../src/sim/ai.js';
+import { jawsClock } from '../src/sim/ai.js';
 import { arena } from './simkit.js';
 
 const SPEC = Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 60, shove: 80 });
@@ -76,14 +76,99 @@ test("a tell its host can't finish (jammed) is broken off: the jaws shut harmles
   assert.equal(ai.slam, 6);
 });
 
-test('how open the jaws are: shut out of a tell, wide over the first of it, held wide through the rest', () => {
-  const at = (left) => jawsOpen({ jaws: left }, SPEC);
-  assert.equal(at(0), 0, 'shut');
-  assert.equal(at(SPEC.tell), 0, 'the tell just begun');
-  const early = at(SPEC.tell - 0.1), later = at(SPEC.tell - 0.2);
-  assert.ok(early > 0 && early < later && later < 1, `${early} ${later}`);
-  assert.equal(at(0.1), 1, 'wide by the end');
+test('a slam crushes the rocks in its reach and cone', () => {
+  const { sim, e, from, dir } = jaws();
+  const rock = sim.asteroids.find((a) => a.alive && !a.satellite);
+  rock.pos.copy(from).addScaledVector(dir, 80);
+  sim.slam(e, from, dir, SPEC);
+  assert.equal(rock.alive, false);
 });
+
+test("the jaws' clock: due, able and near, it tells for its tell, then slams and rests; it waits while it can't", () => {
+  const ai = { slam: 1, jaws: 0 };
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.5), null);
+  assert.equal(jawsClock(ai, SPEC, 6, true, false, 0.6), null, 'due, but no one near: it waits');
+  assert.equal(jawsClock(ai, SPEC, 6, false, true, 0.1), null, 'due, but jammed: it waits');
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.01), 'jaws', 'the tell starts');
+  assert.equal(ai.jaws, SPEC.tell);
+  let act = null, t = 0;
+  while (!act && t < 5) { act = jawsClock(ai, SPEC, 6, true, false, 0.1); t += 0.1; }
+  assert.equal(act, 'slam', 'it slams whether or not they stayed');
+  assert.ok(Math.abs(t - SPEC.tell) < 0.11, `${t}`);
+  assert.equal(ai.slam, 6, 'and rests its every');
+  assert.equal(jawsClock(ai, SPEC, Infinity, true, true, 100), null, 'in a phase without jaws, never');
+});
+
+test("a tell its host can't finish (jammed) is broken off: the jaws shut harmlessly and rest", () => {
+  const ai = { slam: 0, jaws: 0 };
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.1), 'jaws');
+  assert.equal(jawsClock(ai, SPEC, 6, false, true, 0.1), null);
+  assert.equal(ai.jaws, 0);
+  assert.equal(ai.slam, 6);
+});
+
+test('a slam crushes the rocks in its reach and cone', () => {
+  const { sim, e, from, dir } = jaws();
+  const rock = sim.asteroids.find((a) => a.alive && !a.satellite);
+  rock.pos.copy(from).addScaledVector(dir, 80);
+  sim.slam(e, from, dir, SPEC);
+  assert.equal(rock.alive, false);
+});
+
+test("the jaws' clock: due, able and near, it tells for its tell, then slams and rests; it waits while it can't", () => {
+  const ai = { slam: 1, jaws: 0 };
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.5), null);
+  assert.equal(jawsClock(ai, SPEC, 6, true, false, 0.6), null, 'due, but no one near: it waits');
+  assert.equal(jawsClock(ai, SPEC, 6, false, true, 0.1), null, 'due, but jammed: it waits');
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.01), 'jaws', 'the tell starts');
+  assert.equal(ai.jaws, SPEC.tell);
+  let act = null, t = 0;
+  while (!act && t < 5) { act = jawsClock(ai, SPEC, 6, true, false, 0.1); t += 0.1; }
+  assert.equal(act, 'slam', 'it slams whether or not they stayed');
+  assert.ok(Math.abs(t - SPEC.tell) < 0.11, `${t}`);
+  assert.equal(ai.slam, 6, 'and rests its every');
+  assert.equal(jawsClock(ai, SPEC, Infinity, true, true, 100), null, 'in a phase without jaws, never');
+});
+
+test("a tell its host can't finish (jammed) is broken off: the jaws shut harmlessly and rest", () => {
+  const ai = { slam: 0, jaws: 0 };
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.1), 'jaws');
+  assert.equal(jawsClock(ai, SPEC, 6, false, true, 0.1), null);
+  assert.equal(ai.jaws, 0);
+  assert.equal(ai.slam, 6);
+});
+
+test('a slam crushes the rocks in its reach and cone', () => {
+  const { sim, e, from, dir } = jaws();
+  const rock = sim.asteroids.find((a) => a.alive && !a.satellite);
+  rock.pos.copy(from).addScaledVector(dir, 80);
+  sim.slam(e, from, dir, SPEC);
+  assert.equal(rock.alive, false);
+});
+
+test("the jaws' clock: due, able and near, it tells for its tell, then slams and rests; it waits while it can't", () => {
+  const ai = { slam: 1, jaws: 0 };
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.5), null);
+  assert.equal(jawsClock(ai, SPEC, 6, true, false, 0.6), null, 'due, but no one near: it waits');
+  assert.equal(jawsClock(ai, SPEC, 6, false, true, 0.1), null, 'due, but jammed: it waits');
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.01), 'jaws', 'the tell starts');
+  assert.equal(ai.jaws, SPEC.tell);
+  let act = null, t = 0;
+  while (!act && t < 5) { act = jawsClock(ai, SPEC, 6, true, false, 0.1); t += 0.1; }
+  assert.equal(act, 'slam', 'it slams whether or not they stayed');
+  assert.ok(Math.abs(t - SPEC.tell) < 0.11, `${t}`);
+  assert.equal(ai.slam, 6, 'and rests its every');
+  assert.equal(jawsClock(ai, SPEC, Infinity, true, true, 100), null, 'in a phase without jaws, never');
+});
+
+test("a tell its host can't finish (jammed) is broken off: the jaws shut harmlessly and rest", () => {
+  const ai = { slam: 0, jaws: 0 };
+  assert.equal(jawsClock(ai, SPEC, 6, true, true, 0.1), 'jaws');
+  assert.equal(jawsClock(ai, SPEC, 6, false, true, 0.1), null);
+  assert.equal(ai.jaws, 0);
+  assert.equal(ai.slam, 6);
+});
+
 
 test('a slam crushes a derelict satellite in its reach and cone, as the intake and a collapse do', () => {
   const { sim, e, from, dir } = jaws();

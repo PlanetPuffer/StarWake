@@ -1,5 +1,5 @@
-// The saw ring (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, Reusable parts), on a host that isn't the
-// Ironmaw: two saws put on a dreadnought's nose, counter-spinning.
+// The saw ring (a buzzsaw's buzzblade; docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, Reusable parts), on a
+// big host: two put on a dreadnought's nose, counter-spinning.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -9,7 +9,7 @@ import { ROLE_STATS, targetable } from '../src/sim/ai.js';
 import { guardsNow } from '../src/sim/stages.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
-const SAW = ROLE_STATS.saw;
+const SAW = ROLE_STATS.buzzblade;
 const total = (d) => d.hull + d.shield;
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
@@ -20,7 +20,7 @@ function host() {
   sim.player.dmg.hull = sim.player.dmg.hullMax = 10000;
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -500), 'dreadnought'));
   boss.ai.beam.timer = Infinity; // no beam
-  const saws = [1, -1].map((side) => sim.addPart(boss, planShip(createRng(7), 'saw', 0.28 * boss.radius), { kind: 'saw', pos: [side * 25, 0, -60], normal: [side, 0, 0], turn: side }));
+  const saws = [1, -1].map((side) => sim.addPart(boss, planShip(createRng(7), 'buzzblade', 0.28 * boss.radius), { kind: 'buzzblade', pos: [side * 25, 0, -60], normal: [side, 0, 0], turn: side }));
   return { sim, boss, saws };
 }
 const steps = (sim, seconds, make = () => controls(sim)) => { for (let i = 0; i < Math.round(seconds / DT); i++) sim.step(DT, make()); return sim.drainEvents(); };
@@ -57,7 +57,7 @@ test('touching a saw hurts by its contact and shoves the player off its face', (
   sim.step(DT, controls(sim));
   const evs = ofType(sim.drainEvents(), 'contact');
   assert.equal(evs.length, 1);
-  assert.equal(evs[0].role, 'saw');
+  assert.equal(evs[0].role, 'buzzblade');
   assert.ok(Math.abs(before - total(p.dmg) - SAW.contact.damage * sim.difficulty.damage) < 1e-6, `took ${before - total(p.dmg)}`);
   assert.ok(p.flight.velocity.dot(saw.mount.up) > SAW.contact.shove * 0.9, 'shoved off its face');
 });
@@ -77,7 +77,7 @@ test('a saw never breaks and is never a target; a hit on it passes its relay to 
 
 test('a saw is a disc across its mount: its hit shape is flat along its axis and wide across it', () => {
   for (let seed = 0; seed < 6; seed++) {
-    const p = planShip(createRng(seed), 'saw', 30);
+    const p = planShip(createRng(seed), 'buzzblade', 30);
     const thick = Math.max(...p.boxes.map((b) => b[4])), wide = Math.max(...p.boxes.map((b) => Math.hypot(b[3], b[5])));
     assert.ok(thick < 0.15 * p.radius, `${p.design}: ${thick} thick`);
     assert.ok(wide > 0.8 * p.radius, `${p.design}: ${wide} wide`);
@@ -97,7 +97,7 @@ function smallHost() {
   const at = new Vector3(0, 0, -300);
   const host = sim.spawnEnemy('gunboat', at.clone());
   host.stun = 1e9;
-  const saw = sim.addPart(host, planShip(createRng(7), 'saw', 2), { kind: 'saw', pos: [0, 0, -20], normal: [1, 0, 0], turn: 1 });
+  const saw = sim.addPart(host, planShip(createRng(7), 'buzzblade', 2), { kind: 'buzzblade', pos: [0, 0, -20], normal: [1, 0, 0], turn: 1 });
   const hold = () => {
     host.flight.position.copy(at);
     host.flight.velocity.set(0, 0, 0);
@@ -131,7 +131,7 @@ test('on a small host, touching it hurts by its contact at most once a rest, and
   const p = sim.player, before = total(p.dmg);
   const touches = ofType(steps(sim, SAW.contact.rest * 2.5, onSaw(sim, saw, hold)), 'contact');
   assert.equal(touches.length, 3, 'once a rest');
-  assert.ok(touches.every((e) => e.role === 'saw' && e.id === saw.id));
+  assert.ok(touches.every((e) => e.role === 'buzzblade' && e.id === saw.id));
   assert.ok(Math.abs(before - total(p.dmg) - 3 * SAW.contact.damage * sim.difficulty.damage) < 1e-6, `took ${before - total(p.dmg)}`);
 });
 
@@ -161,16 +161,4 @@ test("a small host's saw goes down with it, unscored, and is no ship of its own"
   assert.equal(host.alive, false);
   assert.equal(saw.alive, false, 'with its host');
   assert.deepEqual(ofType(events, 'kill').map((k) => k.role), ['gunboat'], 'only its host scores');
-});
-
-test("the Ironmaw's saws are as they were: the same numbers, and the same spins and poses after 6 s (pinned before part hosting was generalised; the places re-pinned when the Ironmaw took to trudging and when it was redrawn)", () => {
-  assert.deepEqual([SAW.spin, SAW.relay, SAW.untargeted, { ...SAW.contact }], [2.5, 0.5, true, { damage: 25, shove: 60, rest: 1 }]);
-  const sim = arena({}, {}, 11);
-  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -500), 'ironmaw', 3));
-  steps(sim, 6);
-  const saws = boss.parts.filter((p) => p.role === 'saw').map((s) => [s.mount.spin, ...s.flight.position.toArray(), ...s.flight.quaternion.toArray()].map((x) => +x.toFixed(6)));
-  assert.deepEqual(saws, [
-    [15, -10.900376, -2.404844, -404.46429, -0.233603, 0.254021, -0.699749, -0.625503],
-    [-15, 79.549771, 5.642185, -398.707968, 0.254021, 0.233603, -0.625503, 0.699749],
-  ]);
 });

@@ -10,6 +10,8 @@ import { createRibbons } from './ribbons.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
+import { CUTTER, EDGE } from '../gen/warships/ironmaw.js';
+import { BLADES } from '../sim/ironmawfight.js';
 
 const MAX_BEAMS = 4;
 const MAX_RINGS = 24; // a flak battery's ten, and as many of anything else
@@ -74,14 +76,31 @@ const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's 
 const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (a leviathan's, an ovarch's lob), wobbling as it flies
 const POD = new THREE.Color(0.9, 0.35, 1.0).multiplyScalar(1.6); // your spore pod: a mauve sac, pulsing as it flies…
 const SPORE_RING = new THREE.Color(0.8, 0.35, 0.95); // …and the ring its cloud breaks open in
-const BLADE_SPIN = 18; // rad/s a returning blade spins about its throw's axis…
-const BLADE_EDGE = new THREE.Color(1.0, 0.45, 0.15); // …its edges hot from the saw
+const BLADE_SPIN = 24;   // rad/s an Ironmaw's blade spins, end over end as it flies…
+const BLADE_TUMBLE = 5;  // …and tumbles past its reach, shrinking away as it fades
+const BLADE_STEEL = new THREE.Color(0x6d7582), BLADE_HOT = new THREE.Color(1.0, 0.5, 0.2); // dark steel, its edges hot
+const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 
-/** A returning blade: a thin six-pointed steel star, two hexagons a twelfth turn apart, about +Y. */
+/**
+ * An Ironmaw's blade, as its launcher draws it (gen/warships/ironmaw.js): three hooked cutters round a hub, its axle
+ * along X, BLADES.radius round; its cutting edges' corners coloured hot.
+ */
 function bladeGeometry() {
-  const hex = (r, turn) => new THREE.CylinderGeometry(r, r, 0.25, 6).rotateY(turn);
-  return mergeGeometries([hex(3, 0), hex(2.6, Math.PI / 6), new THREE.CylinderGeometry(0.8, 0.8, 0.45, 10)]);
+  const scale = BLADES.radius / Math.max(...EDGE.map(([r]) => r)), third = (2 * Math.PI) / 3;
+  const plate = (outline, i, thick, colour) => {
+    const shape = new THREE.Shape(outline.map(([r, a]) => new THREE.Vector2(Math.cos(a + i * third) * r * scale, Math.sin(a + i * third) * r * scale)));
+    return painted(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2).rotateY(Math.PI / 2), colour);
+  };
+  const painted = (geometry, colour) => {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry;
+    const n = g.attributes.position.count, rgb = new Float32Array(3 * n);
+    for (let v = 0; v < n; v++) colour.toArray(rgb, 3 * v);
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    return g;
+  };
+  const hub = painted(new THREE.CylinderGeometry(0.36 * scale, 0.36 * scale, 1, 8).rotateZ(Math.PI / 2), BLADE_STEEL);
+  return mergeGeometries([hub, ...[0, 1, 2].flatMap((i) => [plate(CUTTER, i, 0.6, BLADE_STEEL), plate(EDGE, i, 0.8, BLADE_HOT)])]);
 }
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
 export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
@@ -227,7 +246,7 @@ export function createOrdnanceView(scene, effects, max) {
   const eggs = instanced(new THREE.SphereGeometry(1.6, 10, 8).scale(1, 1, 1.3), new THREE.MeshBasicMaterial({ color: EGG, toneMapped: false }), scene, max, 'egg');
   const globs = instanced(new THREE.IcosahedronGeometry(3.6, 1), new THREE.MeshBasicMaterial({ color: GLOB, toneMapped: false }), scene, max, 'glob');
   const pods = instanced(new THREE.IcosahedronGeometry(1.3, 1).scale(1, 1, 1.4), new THREE.MeshBasicMaterial({ color: POD, toneMapped: false }), scene, max, 'pod');
-  const blades = instanced(bladeGeometry(), new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.3, metalness: 0.8, emissive: BLADE_EDGE, emissiveIntensity: 0.6 }), scene, max, 'blade');
+  const blades = instanced(bladeGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7, emissive: 0x3a2a20 }), scene, max, 'blade');
   const spin = new THREE.Quaternion();
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -416,9 +435,10 @@ export function createOrdnanceView(scene, effects, max) {
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;
       ordnance.forEachActive((o) => {
-        if (o.kind === 'blade') { // flat across its throw, spinning
-          q.setFromUnitVectors(Y, o.axis).multiply(spin.setFromAxisAngle(Y, time * BLADE_SPIN + o.index));
-          m.compose(o.pos, q, s.setScalar(1));
+        if (o.kind === 'blade') { // end over end along its way, straight; spent, it tumbles and shrinks away
+          q.setFromUnitVectors(Z, d.copy(o.vel).normalize()).multiply(spin.setFromAxisAngle(X, time * BLADE_SPIN + o.index));
+          if (!(o.damage > 0)) q.multiply(spin.setFromAxisAngle(Y, (BLADES.fade - o.life) * BLADE_TUMBLE + o.index));
+          m.compose(o.pos, q, s.setScalar(o.damage > 0 ? 1 : Math.min(1, o.life / BLADES.fade)));
           blades.setMatrixAt(nb++, m);
           return;
         }

@@ -3,7 +3,7 @@
 // `pin`), so each is drawn apart from its host, in its own frame: its top (+Y) faces out along the mount, or its front
 // (-Z) for a pulser and a vent. All in the world's units, at the sizes of DRAWN; how big each stands is `unitOf`'s, from
 // what the sim hits and turns (gen/warships/ironmaw.js). `state.act` is its tell (render/raidertells.js).
-import { REACH, drawIronmaw, gunMount, ironmawSoot } from '../warships/ironmaw.js';
+import { LAUNCHER_REACH, REACH, drawIronmaw, drawLauncher, gunMount, ironmawSoot } from '../warships/ironmaw.js';
 import { capacitorBank } from './shelf.js';
 
 const TAU = 2 * Math.PI;
@@ -11,24 +11,13 @@ const TAU = 2 * Math.PI;
 // ---------- the Ironmaw ----------
 
 const U = 120 / REACH;            // its own drawing's unit (gen/warships/ironmaw.js) in the drawn ones
-const PART = 9.0533;              // what its saws and gears are measured in
 const heat = 'vein', lit = 'lamp'; // its furnace always burns; its lamps are its tells
 
 /** The Ironmaw itself, drawn by its own file. */
 const ironmaw = (k) => drawIronmaw(k, U);
 
-/** A saw on its cheek: a wheel, its axis its top, hooks round it leaning back from the way it turns. */
-function saw(k) {
-  const R = 2.7 * U, at = (d, a) => [Math.cos(a) * d, 0, -Math.sin(a) * d], disc = (r, h, paint, seg) => k.rod([0, -h * U, 0], [0, h * U, 0], r, { paint, seg });
-  disc(R, 0.13, 'metal', 24);
-  disc(R * 0.66, 0.19, 'dark', 18);
-  for (let i = 0; i < 5; i++) { const a = ((i + 0.5) * TAU) / 5; k.box([0.16 * U, 0.44 * U, 0.9 * U], at(1.05 * U, a), { both: false, rot: [0, a, 0], paint: lit, cut: 0 }); }
-  for (let i = 0; i < 9; i++) {
-    const a = (i * TAU) / 9;
-    k.rod(at(R - 0.5 * U, a), at(R + 0.25 * U, a - 0.12), 0.42 * U, { r1: 0.3 * U, paint: 'accent', seg: 5 });
-    k.rod(at(R + 0.2 * U, a - 0.1), at(R + 0.92 * U, a - 0.34), 0.32 * U, { r1: 0.03 * U, paint: 'accent', seg: 5 });
-  }
-}
+/** A blade launcher on its flank, drawn by the Ironmaw's own file. */
+const launcher = (k) => drawLauncher(k, U);
 
 /** One of the banks down its back: the shelf's cans stood in their well, their caps lit in their turn as the railgun charges. */
 function capacitor(k) {
@@ -62,9 +51,9 @@ function mawvent(k) {
 }
 
 /** What draws each (raiders.js drawRaider). */
-export const BOSS_DRAW = { ironmaw, saw, capacitor, pulser, gear, mawvent };
+export const BOSS_DRAW = { ironmaw, launcher, capacitor, pulser, gear, mawvent };
 /** Each one's radius, as it is drawn. */
-export const DRAWN = Object.freeze({ ironmaw: 120, saw: 33.6, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9 });
+export const DRAWN = Object.freeze({ ironmaw: 120, launcher: LAUNCHER_REACH * U, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9 });
 /** The parts of each host that are drawn here under another name than their role's: other bosses carry them too, drawn as they were. */
 export const HOSTED = Object.freeze({ ironmaw: { vent: 'mawvent' } });
 /** Where each one's gun mounts stand, in its plan's order. */
@@ -77,4 +66,4 @@ export const unitOf = (role, plan) => UNIT[role]?.(plan) ?? plan.radius / DRAWN[
 /** A boss worn hard (render/worn.js): how hard, and where it is blackened, in its drawn lengths. */
 export const BOSS_WEAR = Object.freeze({ ironmaw: { worn: 1, soot: ironmawSoot(U) } });
 /** What each boss is drawn from, itself first, so it is all built before it comes (render/kitbuild.js wantBoss). */
-export const BOSS_PARTS = Object.freeze({ ironmaw: ['ironmaw', 'saw', 'capacitor', 'pulser', 'gear', 'mawvent'] });
+export const BOSS_PARTS = Object.freeze({ ironmaw: ['ironmaw', 'launcher', 'capacitor', 'pulser', 'gear', 'mawvent'] });

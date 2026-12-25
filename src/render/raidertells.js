@@ -1,6 +1,7 @@
 // What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js, oddraiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
-import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
+import { BLADES } from '../sim/ironmawfight.js';
+import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
 
 const COMES = 0.8;     // a ship flying with no raider's mind (one of your wing) has its guns out this long after a shot (s)
 const RESTS = ROLE_STATS.sniper.lance.rest[0] - 0.1; // only a shot has a sniper wait this long or more (s), a frame of it gone
@@ -11,6 +12,7 @@ const LAND_TIME = 1.6; // …taking at least this long (s)
 const RING = [0.5, 3];  // a shield drone's ring turns this fast at rest, and while it wards another (radians a second)
 const COIL = [1, 9];    // a rogue pulse drone's coil: at rest, and as its pulse is due
 const CHEW = 0.18, CHEW_RATE = 9; // a scavenger's jaws work this far (a share of their gape) and this fast (radians a second) on what it has caught
+const BLADE_RATE = 24; // a launcher's blade spins up to this (radians a second)
 const TURNS_BEFORE = 1; // a courier's load turns to its next mine over this long before it can drop it (s)
 const share = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
@@ -76,8 +78,14 @@ const TELLS = {
     const { ai } = ship.mount.host;
     out.act = ai.mode === 'aim' ? ai.charge : 0;
   },
-  ironmaw(out, { ship }) { // its bow parts before its jaws slam
-    out.act = jawsOpen(ship.ai, ROLE_STATS.ironmaw.jaws);
+  ironmaw(out, { ship }) { // its bow's halves, as far as they stand parted
+    out.act = ship.ai.open;
+  },
+  launcher(out, { ship, own }, sim, since, dt) { // out on its arm when swung astern; the blade in its mouth spins up, and spins on through its burst
+    const { mode, t, out: slid } = ship.ai;
+    const rate = mode === 'spin' ? BLADE_RATE * (1 - t / BLADES.spin) : mode === 'burst' ? BLADE_RATE : 0;
+    out.act = slid;
+    out.spin = own.spun = (own.spun ?? 0) + rate * dt;
   },
   reaver(out, { ship }) { // its cutting arm reaches out as it strips a wreck
     const w = ship.ai.wreck, at = w?.alive && !w.stripped && !(ship.stun > 0) ? stripSpot(w, ship.flight.position) : null;

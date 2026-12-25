@@ -1,4 +1,4 @@
-// The Ironmaw's fight harness (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, The harness): a strafer and an
+// The Ironmaw's fight harness (docs/superpowers/specs/2026-11-27-ironmaw-boss-design.md, The harness; its launchers: 2026-12-24-four-bosses-design.md §2): a strafer and an
 // ace fight it in each phase at sector 8's damage scale (where a run first meets it), in a stock Wayfarer, circling at
 // 450, with a close strafer at 250 (its front's band), and each band says what must get through to them.
 import { test } from 'node:test';
@@ -25,7 +25,7 @@ test('the table', () => {
   const rows = [];
   for (const pilot of ['strafer', 'close', 'ace']) for (const phase of PHASES) {
     const r = of(pilot, phase);
-    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  spits ${r.spits.toFixed(1).padStart(4)}  blades ${r.bladed.toFixed(1)}/${r.blades.toFixed(1)}  saws ${r.sawed.toFixed(1)}  slams ${r.slammed.toFixed(1)}/${r.slams.toFixed(1)}`);
+    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  spits ${r.spits.toFixed(1).padStart(4)}  blades ${r.bladed.toFixed(1)}/${r.blades.toFixed(1)}  slams ${r.slammed.toFixed(1)}/${r.slams.toFixed(1)}`);
   }
   for (const banks of ['half', 'all']) for (const phase of PHASES) {
     const r = of('strafer', phase, banks);
