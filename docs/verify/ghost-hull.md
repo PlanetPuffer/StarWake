@@ -1,6 +1,6 @@
 ## The Ghost's hull (ghost-hull)
 
-Tab+S in flight brings it in, from any sector. It does not fight yet: it wheels round you, fades, and comes back.
+Tab+S in flight brings it in, from any sector.
 
 - [ ] In a turn its flaps, fins and foreplanes move, its side hulls swing, and its engine nozzles turn with it.
 - [ ] As it fades the veil runs from its nose to its tail, its lines stop, and then nothing of it is left but, now and then, a grey wisp.

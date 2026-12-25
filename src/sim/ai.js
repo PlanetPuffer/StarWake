@@ -35,7 +35,7 @@ import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { createCourse, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
-import { createGhost, ghost } from './ghostfight.js';
+import { createGhost, ghost, ghostFlight } from './ghostfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, spoilWall } from './groundguns.js';
 
@@ -315,7 +315,7 @@ export const ROLE_STATS = {
     class: 'armoured', big: true, hull: 1200, shield: 220, fireInterval: Infinity, knee: 0.0097, free: 0.01,
     holds: true, // it is flown clear of the bodies' pull
     arrives: Object.freeze({ near: 500, far: 700, room: 60 }),
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 68, minSpeed: 12, accel: 42, boostSpeed: 135, pitchRate: 0.85, yawRate: 0.85, rollRate: 1.8, alignRate: 1.6 },
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 68, minSpeed: 12, accel: 42, boostSpeed: 135, pitchRate: 0.85, yawRate: 0.85, rollRate: 1.8, alignRate: 1.6, boostDrain: 30, boostRefill: 16, boostMinStart: 15 },
   },
   nose: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   drive: { class: 'armoured', big: true, hull: 40, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -492,7 +492,7 @@ const COIL_FLIGHT = Object.freeze({ ...ROLE_STATS.leviathan.flight, pitchRate: C
 /** A battle fleet's Aegis flies as fast as this, to keep by the frigate it shelters (75 at most, and it slows to aim its lance): at its own 70 it falls behind. */
 const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
 /** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), a leviathan's in a phase that coils (see coil), or a battle fleet's Aegis's. */
-export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
+export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
   : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
 const DROPSHIP_CIRCLE = 170, DROPSHIP_LEAD = 0.6; // a dropship circles its beachhead this far off, flying for a point this much further round (radians)…
