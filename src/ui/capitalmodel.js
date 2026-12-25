@@ -13,23 +13,23 @@ const NAMES = Object.freeze({ meridian: 'Meridian', bastion: 'Bastion', hiveark:
 const PARTS = Object.freeze({
   bays: {
     name: 'Bays', broken: 'You can send one order fewer each sector.',
-    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a third.'],
+    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'Later orders cost no more than the first, and a battle takes three.', 'You launch at full speed with a full boost gauge.'],
   },
   defences: {
     name: 'Defences', broken: 'Its shields and guns start your next battle damaged.',
-    levels: ['Two shield plates stand out beside it and stop enemy fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
+    levels: ['Two shield plates stand out beside it and stop enemy fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.', 'It throws flares that blow up missiles on their way in, four times a battle.'],
   },
   engines: {
     name: 'Engines', broken: 'It joins you less often.',
-    levels: ['Its guns, shields, bays and engines have a twentieth more hit points in a battle.', 'It throws decoys that draw bombers off, twice a battle.'],
+    levels: ['Its guns, shields, bays and engines have a twentieth more hit points in a battle.', 'It throws decoys that draw bombers off, twice a battle.', 'Small drones mend one small gun or bay in each battle.'],
   },
   decks: {
     name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.',
-    levels: ['Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
+    levels: ['Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.', 'A small tug brings wrecks home for credits.'],
   },
 });
 /** A whole part in a word, by its level. */
-const STATES = Object.freeze(['Whole', 'Improved once', 'Finished']);
+const STATES = Object.freeze(['Whole', 'Improved once', 'Improved twice', 'Finished']);
 
 /** `words` as a list in a sentence: `a`, `a and b`, `a, b and c`. */
 const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -58,7 +58,7 @@ export function capitalTab(progress, picked) {
   const told = () => {
     if (down) return { line: PARTS[id].broken, then: at > 0 ? 'What you improved here works again once it is whole.' : null };
     if (next) return { line: does[at], then: next.locked ? `Opens when you win a war for the ${SIDES[progress.side].short}.` : null };
-    return { line: does[at - 1], then: does[at - 2] };
+    return { line: does[at - 1], then: does.slice(0, at - 1).join(' ') || null };
   };
   return {
     design, name,

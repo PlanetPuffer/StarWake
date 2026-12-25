@@ -190,6 +190,140 @@ const GUARDS_OUT = `(() => {
   ];
   return cap.guards.length + ' out';
 })()`;
+/** Page code: an enemy ship destroyed off your capital's lit flank, and its tug, flown until it has a piece of it on its way into a bay. */
+const TUG_HOME = `(() => {
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const e = sim.spawnEnemy('reaver', local([420, 40, 60]), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
+  e.arrival = 0;
+  for (let i = 0; i < 120; i++) { // built and drawn, before it breaks up
+    e.stun = 1;
+    e.dmg.hull = e.dmg.hullMax;
+    e.flight.position.copy(local([420, 40, 60]));
+    e.flight.velocity.copy(cap.flight.velocity);
+    sw.advance(1 / 60);
+  }
+  sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 1, radius: 3 });
+  for (let i = 0; i < 60 * 240; i++) {
+    sim.player.flight.position.copy(local([700, 300, 0]));
+    sw.advance(1 / 60);
+    const tug = cap.crew.find((c) => c.kind === 'tug');
+    if (tug?.phase !== 'back' || tug.flight.position.distanceTo(cap.flight.position) > 480) continue;
+    let drawn = false; // the waves cleared before it fell unbuilt: their pieces are not seen
+    sw.gfx.scene.traverse((o) => { drawn ||= o.name === 'chunk' && o.position.distanceTo(tug.wreck.pos) < 1; });
+    if (!drawn) continue;
+    return 'home with a piece of ' + tug.wreck.radius.toFixed(1);
+  }
+  return 'FAIL: the tug never came home';
+})()`;
+/** The camera flown beside the tug, wherever it goes, for half a second. */
+const BY_THE_TUG = `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
+  const tug = cap.crew.find((c) => c.kind === 'tug'), way = tug.go.clone().normalize(), lit = new V(...sim.plan.star.pos).sub(tug.flight.position).projectOnPlane(way).normalize();
+  for (let k = 0; k < 30; k++) {
+    const at = tug.flight.position.clone().addScaledVector(way, 8), step = tug.flight.velocity.clone().multiplyScalar(1 / 60);
+    f.position.copy(at).addScaledVector(lit, 20).addScaledVector(new V(0, 1, 0), 6).add(step);
+    f.velocity.copy(tug.flight.velocity);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at.add(step), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'by the tug';
+})()`;
+/**
+ * The fight flown, your ship held off your capital's lit flank, until page expression `what` gives a point (or `seconds`
+ * are up, a failure); then your ship brought to `off` from it and turned to it, as you would see it: from the nearest to
+ * straight out of that flank and a little above that has nothing solid in the way, `size` round it aside.
+ */
+const SEEN_IN_BATTLE = (what, seconds, off, size) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; let t = 0, at = null;
+  ${LIT_FLANK}
+  const put = (from, to) => {
+    f.position.copy(from);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(from, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+  };
+  const find = () => (${what}) ?? null, berth = local([620, 140, 0]);
+  for (; t < ${seconds} && !(at = find()); t += 0.1) {
+    put(berth, cap.flight.position);
+    sw.advance(0.1);
+  }
+  if (!at) return 'FAIL: not in ${seconds} s, phase ' + sim.phase;
+  at = at.clone();
+  const drawn = [], out = berth.clone().sub(cap.flight.position).normalize();
+  sw.gfx.scene.traverseVisible((o) => { if (o.isMesh && !o.isInstancedMesh && !o.material.transparent && o.geometry.attributes.position?.count > 200) drawn.push(o); });
+  const clear = (way) => {
+    const hits = [], ray = { ray: { origin: at.clone().addScaledVector(way, ${off} + 30), direction: way.clone().negate() }, near: 0, far: ${off} + 30 - ${size}, params: {} };
+    for (const o of drawn) o.raycast(ray, hits);
+    return hits.length === 0;
+  };
+  const ways = [];
+  for (let a = 0; a < 24; a++) for (const y of [-0.5, -0.2, 0.1, 0.4, 0.7, 0.9]) ways.push(new V(Math.cos((a * Math.PI) / 12) * Math.sqrt(1 - y * y), y, Math.sin((a * Math.PI) / 12) * Math.sqrt(1 - y * y)));
+  const way = ways.sort((a, b) => b.dot(out) - a.dot(out)).find(clear);
+  if (!way) return 'FAIL: it cannot be seen from anywhere';
+  for (let k = 0; k < 24; k++) {
+    at = find()?.clone() ?? at;
+    put(at.clone().addScaledVector(way, ${off}), at);
+    sw.advance(1 / 60);
+  }
+  return 'after ' + t.toFixed(0) + ' s';
+})()` });
+/** Page code: your own ship not drawn, for a look at something smaller than it. */
+const NO_SHIP = `(() => {
+  const sw = starwake, near = (o) => o.position.distanceTo(sw.sim.player.flight.position);
+  const mesh = [...sw.gfx.scene.getObjectByName('actors').children].filter((o) => o.isGroup || o.isMesh).sort((a, b) => near(a) - near(b))[0];
+  mesh.traverse((o) => o.layers.set(31));
+  return 'hidden';
+})()`;
+/** Your capital's flares meeting the enemy's missiles, stood on its lit flank (render/capitalguards.js draws them). */
+const CREW_OUT = `(() => {
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const craft = (kind, pos, to) => { const p = local(pos); return { kind, alive: true, flight: { position: p, quaternion: new Q().setFromRotationMatrix(new M().lookAt(p, local(to), new V(0, 1, 0))), velocity: new V() } }; };
+  const fan = [[210, 60, -300], [228, 78, -262], [240, 44, -230], [222, 26, -330], [250, 66, -350], [262, 90, -300], [270, 36, -280], [205, 88, -240]].map((p) => craft('flare', p, [0, 0, 0]));
+  cap.guards = [craft('decoy', [330, 30, -180], [600, 60, -100])];
+  cap.crew = fan;
+  return 'out';
+})()`;
+/** Page code: the enemy's missiles on their way at your capital's lit flank, two already set off by its flares (see CREW_OUT). */
+const MISSILES_IN = `(() => {
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const flares = cap.crew.filter((g) => g.kind === 'flare'), side = sim.ship.side === 'compact' ? 'hegemony' : 'compact', fx = sw.view.effects, pale = sw.gfx.scene.getObjectByProperty('isDirectionalLight', true).color.clone().set(0xffe0b0);
+  for (const g of flares.slice(0, 2)) fx.explosion(g.flight.position, 1.2);
+  sw.advance(0.4);
+  for (let i = 0; i < 60; i++) { // each one's trail, along its arc out of its rack
+    for (const g of flares) fx.flame(local([90, 30, -330]).lerp(g.flight.position, i / 60).add(new V(0, 14 * Math.sin((Math.PI * i) / 60), 0)), pale, 0.5 + i / 60, 0.6);
+  }
+  for (const [x, y, z] of [[330, 80, -330], [350, 50, -270], [390, 95, -300], [420, 60, -340]]) {
+    const pos = local([x, y, z]), vel = local([120, 40, -300]).sub(pos).setLength(90);
+    for (let i = 0; i < 24; i++) fx.smoke(pos.clone().addScaledVector(vel, -i * 0.02), 1.2);
+    sim.ordnance.spawn({ kind: 'missile', pos, vel, life: 5, damage: 0, blast: 0, owner: 'enemy', side });
+  }
+  sw.advance(1 / 60);
+  return flares.length + ' burning';
+})()`;
+/** Page code: three menders round the first of your capital's parts `match` picks, on its hull, torches lit; seen from `off` outward. */
+const MENDERS = (match, off) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
+  const p = cap.parts.find((p) => ${match});
+  if (!p) return 'FAIL: no such part';
+  const n = p.mount.normal.clone(), at = p.mount.offset.clone(), along = new V(0, 0, 1), across = new V().crossVectors(n, along), foot = at.clone().addScaledVector(n, -(p.stands ?? 0));
+  cap.crew = [[14, 0, 0], [-13, 7, 1], [-3, -14, 2]].map(([z, x]) => {
+    const pos = foot.clone().addScaledVector(along, z).addScaledVector(across, x), q = new Q().setFromRotationMatrix(new M().lookAt(pos, foot, n));
+    return { kind: 'drone', alive: true, working: true, flight: { position: pos.applyQuaternion(cap.flight.quaternion).add(cap.flight.position), quaternion: cap.flight.quaternion.clone().multiply(q) } };
+  });
+  const world = (v) => v.applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  const eye = world(foot.clone().addScaledVector(n, ${off}).addScaledVector(along, -${off} * 0.6).add(new V(0, ${off} * 0.35, 0))), to = world(foot.clone());
+  for (let k = 0; k < 20; k++) {
+    f.position.copy(eye);
+    f.velocity.copy(cap.flight.velocity);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return cap.crew.length + ' at ' + p.role;
+})()`;
 const LOOK_FROM = (eye, at) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
   for (let k = 0; k < 30; k++) {
@@ -1480,7 +1614,7 @@ const DEFENCE_ROW = `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   for (const e of sim.enemies) if (e.alive) e.alive = false;
   window.__row = {};
-  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'tenfold']].forEach(([name, role, design], i) => {
+  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'tenfold'], ['rocketcarrier', 'rocketcarrier', 'crawler'], ['repairrig', 'repairrig', 'hand']].forEach(([name, role, design], i) => {
     for (let look = 1; look < 60; look++) {
       const e = sim.spawnGround(role, (i % 5) * 60 - 120, Math.floor(i / 5) * 70, look * 977, { objective: false });
       if (e.plan.design === design) { window.__row[name] = e; return; }
@@ -1548,6 +1682,10 @@ const capitalShots = (design) => [[300, 1], [450, 1], [600, 1], [300, -1], [300,
  * before you, its nose down -Z, and seen from `from` (a direction of its own frame) `off` away, after page code `set`
  * (over `boss`, the first): your ship is put `off` out along `from`, looking at it.
  */
+/** Your own rounds down onto the parts of the boss `pick` says, along each one's mount: a gland's from farther out, so it lands after its plate's. */
+const LOSE = (pick) => `for (const p of boss.parts.filter(${pick})) { const up = p.mount.up; sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.role === 'gland' ? 200 : 40), vel: up.clone().multiplyScalar(-800), damage: 1e7, owner: 'player', life: 1, radius: 0.6, pierce: 1 }); }`;
+/** An ovarch's glands `which` (by their order) shot out, the plates over them first. */
+const LOSE_GLANDS = (which) => LOSE(`(p) => { const g = boss.parts.filter((x) => x.role === 'gland').filter((_, i) => ${JSON.stringify(which)}.includes(i)); return g.includes(p) || g.some((x) => x.mount.under === p); }`);
 const POSE = ({ from = [1, 0.1, 0], off = 260, set = '' } = {}) => `(() => {
   const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
   const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
@@ -4545,12 +4683,12 @@ export const SCENARIOS = {
     },
   },
   'capital-tab': {
-    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; an improvement on offer, once bought, the second still closed, all of them, and one asleep; the defences' and the engines' first, second and both bought; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark, whole)",
+    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; an improvement on offer, once bought, the second still closed, all of them, and one asleep; the defences' and the engines' first, second and both bought; each part's third; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark, whole)",
     steps: ({ side }) => {
       const left = (parts, levels = {}, won = 0) => ({ call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: parts, levels } })}; starwake.progress.warsWon = { '${side}': ${won} }; starwake.progress.credits = 18420; return 'ok'; })()` });
       const tab = (id) => ({ click: `#dock-tab-${id}` });
       const again = (parts, shot, levels, won, pick) => [tab('shop'), left(parts, levels, won), tab('capital'), ...(pick ? [{ click: `.cap-part.${pick}` }] : []), { wait: 1200 }, { shot }]; // the tab draws what it is opened on
-      const every = { bays: 2, defences: 2, engines: 2, decks: 2 };
+      const each = (level) => ({ bays: level, defences: level, engines: level, decks: level }), every = each(3);
       const open = [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }];
       if (side === 'bloom') return [...open, tab('capital'), { wait: 1200 }, { shot: 'whole' }];
       return [
@@ -4562,6 +4700,7 @@ export const SCENARIOS = {
         ...again([], 'second-open', { engines: 1, decks: 1 }, 1, 'engines'),
         ...again([], 'all-bought', every, 1, 'decks'), ...again(['bays', 'engines'], 'asleep', every, 1, 'bays'),
         ...['defences', 'engines'].flatMap((id) => ['first', 'second', 'both'].flatMap((name, n) => again([], `${id}-${name}`, { [id]: n }, 1, id))),
+        ...['bays', 'defences', 'engines', 'decks'].flatMap((id) => again([], `${id}-third`, each(2), 1, id)),
         ...launchFromDock(1), left(['bays', 'defences']),
         { call: `starwake.showRunOver(${JSON.stringify({ ...RUN_OVERS.lost, credits: 480, war: null, word: null, capital: { design: side === 'compact' ? 'meridian' : 'bastion', broken: ['bays', 'defences'] } })}, { still: true }) ?? 'ok'` },
         { wait: 300 }, { shot: 'run-over' }, { call: `(() => {
@@ -5040,11 +5179,11 @@ export const SCENARIOS = {
     ],
   },
   ovarch: {
-    describe: 'the ovarch held still: at its fighting distance from in front, a quarter, a flank, behind, above and below, near and far, telling its birth and its lob, in its last phase, its glands close up, two of them broken, and on Low',
+    describe: 'the ovarch held still: at its fighting distance from in front, a quarter, a flank, behind, above and below, near and far, telling its birth and its lob, in its last phase, its glands close up, two of them shot out, and on Low',
     steps: (ctx) => {
       const off = BOSS_PHASES.ovarch[0].range;
       const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
-      const bare = `for (const p of boss.parts) if (p.role === 'plate') p.alive = false; for (const p of boss.parts) p.hidden = false; boss.phase = 3`;
+      const bare = `${LOSE("(p) => p.role === 'plate'")}; boss.phase = 3`;
       return [
         ...OVARCH_IN(ctx),
         ...view('front', { from: [0.2, 0.2, -1], set: 'boss.ai.brood = 9; boss.ai.lob = 9' }),
@@ -5063,19 +5202,19 @@ export const SCENARIOS = {
         ...view('lob', { from: [0.4, 0.15, -1], off: off * 0.7, set: 'boss.ai.brood = 9; boss.ai.lob = 0.1' }),
         ...view('last-phase', { from: [0.75, 0.35, -0.45], set: `boss.ai.lob = 9; ${bare}` }),
         ...view('glands', { from: [0.8, 0.55, -0.2], off: off * 0.5 }),
-        ...view('gland-gone', { from: [0.8, 0.55, -0.2], off: off * 0.5, set: `const g = boss.parts.filter((p) => p.role === 'gland'); g[0].alive = false; g[2].alive = false` }),
+        ...view('gland-gone', { from: [0.8, 0.55, -0.2], off: off * 0.5, set: LOSE_GLANDS([0, 2]) }),
       ];
     },
   },
   ovarchburst: {
-    describe: "the ovarch's attacks: its sac swelling for a burst (whole, and with a gland dead), the wall on its way and as it reaches you, the gap from the open side, the marks on its covered glands, and its stream's tell and hit",
+    describe: "the ovarch's attacks: its sacs standing out for a burst (whole, and with a gland dead), the wall on its way and as it reaches you, the gap from the open side, the marks on its covered glands, and its stream's tell and hit",
     steps: (ctx) => {
       const off = BOSS_PHASES.ovarch[0].range;
       const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
       const calm = 'const d = sim.player.dmg; d.hull = d.hullMax; d.shield = d.shieldMax; sim.player.acid = 0; boss.ai.brood = 9; boss.ai.lob = 9; boss.ai.stream = 0; boss.ai.wave = null';
       const front = [0.15, 0.2, -1], sac = 'const c = at.clone().add(new V(...boss.plan.sac))';
       const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false }`;
-      const dead = "const g = boss.parts.filter((p) => p.role === 'gland'); g[0].alive = false";
+      const dead = LOSE_GLANDS([0]);
       const stream = (s) => `${calm}; boss.ai.burst = Infinity; boss.phase = 2; const maw = at.clone().add(new V(...boss.plan.guns[0])); const to = f.position.clone().set(...[0.15, 0.2, -1]).normalize().multiplyScalar(${off}).add(at).sub(maw).normalize(); boss.ai.sweep.set(0, 1, 0); boss.ai.start.copy(to); boss.ai.line.copy(to).applyAxisAngle(boss.ai.sweep, ${s}); ${''}boss.ai.start.copy(boss.ai.line); boss.ai.stream = 2.5; boss.ai.burned = true`;
       return [
         ...OVARCH_IN(ctx),
@@ -5183,6 +5322,44 @@ export const SCENARIOS = {
       ...[['all', [760, 210, -560], [60, 20, 0]], ['plates', [560, 60, -470], [230, 0, -250]], ['behind-a-plate', [130, 70, -520], [280, 5, -300]], ['platforms', [330, 160, -90], [240, 112, 10]], ['decoys', [500, 130, 420], [440, 55, 90]], ['launchers', [150, 150, 70], [30, 60, 36]]]
         .flatMap(([name, eye, at]) => [{ call: LOOK_FROM(eye, at) }, { shot: name }]),
     ],
+  },
+  'capital-upgrades': {
+    describe: "a finished capital's upgrades at work in a fleet battle, from your own seat with the HUD on, a battle to each (--side compact|hegemony; --sector 8): launched off the rails, its plates under the enemy's shells, a platform firing, decoys, flares, the drones and the tug with a wreck",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact';
+      const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+      const battle = [{ call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, { call: JUMP(n, changes, 'true') }, PASS(20, 'sim.home && !sim.opening')];
+      const guard = (kind) => `cap.guards.find((g) => g.alive && g.kind === '${kind}'`;
+      return [
+        ...launchRun(side, n), ...invincible, ...battle, { shot: '1-launched' },
+        SEEN_IN_BATTLE(`sim.capitals.some((c) => c.volley?.foe === cap && c.volley.fired) && ${guard('plate')})?.flight.position`, 90, 260, 70), { shot: '2-plates' },
+        ...battle, SEEN_IN_BATTLE(`${guard('platform')} && g.guns.some((gun) => gun.kick > 0.3))?.flight.position`, 200, 130, 60), { shot: '3-platform' },
+        ...battle, SEEN_IN_BATTLE(`${guard('decoy')})?.flight.position`, 240, 150, 12), { shot: '4-decoys' },
+        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.kind === 'flare')?.flight.position`, 240, 110, 3), { shot: '5-flares' },
+        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.working)?.flight.position`, 300, 45, 4), { shot: '6-drones' },
+        ...battle, SEEN_IN_BATTLE(`cap.crew.find((g) => g.alive && g.kind === 'tug' && g.held)?.flight.position`, 300, 45, 22), { shot: '7-tug' },
+      ];
+    },
+  },
+  'capital-crew': {
+    describe: "your own capital's third improvements (--side compact: the Meridian, hegemony: the Bastion; --sector 8 or later): its launch rails, its tug bringing a wreck home, its flares setting missiles off, the whole ship, then its menders at a small broken gun in a fleet battle",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', X = side === 'compact' ? 80 : 194, Y = side === 'compact' ? 0 : -24, Z = side === 'compact' ? 135 : 170, B = side === 'compact' ? 179 : 205;
+      const gun = `p.role === 'pdturret' && ${side === 'compact' ? 'p.mount.normal.x * flank > 0.9' : 'p.mount.offset.x * flank > 0'} && p.mount.offset.y > 0`;
+      const battle = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES.red });
+      return [
+        ...launchRun(side, n), ...invincible, { call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 3000 },
+        { call: LAND }, { wait: 400 }, { call: `(() => { document.querySelector('#landing-bay [data-act="launch"]').click(); for (let i = 0; i < 15; i++) starwake.advance(1 / 60); const lamps = starwake.gfx.scene.getObjectByName('launch rails'), c = lamps.clone(), cap = starwake.sim.home.cap.flight.position, then = cap.clone(); c.onBeforeRender = () => c.matrixWorld.setPosition(cap.clone().sub(then)); lamps.parent.add(starwake.__lamps = c); return 'away'; })()` }, { shot: 'launching' }, { call: `(starwake.__lamps.removeFromParent(), 'on')` }, { settle: 2 },
+        { call: LOOK_FROM([X + 190, Y + 60, Z - 90], [X + 30, Y - 10, Z]) }, { shot: 'rails' },
+        { call: LOOK_FROM([X + 12, Y, B], [X + 400, Y, B]) }, { shot: 'rails-leaving' },
+        { call: TUG_HOME }, { call: NO_SHIP }, { call: BY_THE_TUG }, { shot: 'tug' }, { call: CREW_OUT },
+        { call: LOOK_FROM([350, 85, -420], [220, 50, -280]) }, { call: MISSILES_IN }, { shot: 'flares' },
+        { call: GUARDS_OUT }, { call: LOOK_FROM([620, 200, -520], [80, 20, 0]) }, { shot: 'all' },
+        { call: JUMP(n, battle, 'true') }, PASS(40, '!sim.opening'), PASS(90, `sim.enemies.some((e) => e.alive && e.bomber && e.side !== sim.ship.side)`),
+        { call: WRECK_OURS(gun.replace('flank', '(new sim.player.flight.position.constructor(...sim.plan.star.pos).sub(cap.flight.position).dot(new sim.player.flight.position.constructor(1, 0, 0).applyQuaternion(cap.flight.quaternion)) > 0 ? 1 : -1)')) },
+        QUIET(3), { call: NO_SHIP }, { call: MENDERS(gun, 32) }, { shot: 'menders' },
+      ];
+    },
   },
   'capital-stations': {
     describe: "battle stations: your own capital with an enemy 80 off its hull (and on watch, with one 500 off), then the other side's in a raid",
@@ -5529,9 +5706,9 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and the wall of a flak battery (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down, the wall of a flak battery, the volley of a rocket carrier and a repair rig at work (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
-      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery'];
+      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible, ...SURFACE(process.env.BIOME ?? 'rocky'), CALM, { settle: 1 }, { call: DEFENCE_ROW },
@@ -5542,6 +5719,9 @@ export const SCENARIOS = {
         ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
         ...series('rise', 'popup', [0.6, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5].map((seconds) => ({ seconds }))),
         ...series('wall', 'flakbattery', [0.1, 1.8, 0.4, 0.4, 0.4, 0.4, 0.6, 1].map((seconds, i) => ({ seconds, warn: i === 0 }))),
+        ...series('volley', 'rocketcarrier', [0.1, 0.9, 0.5, 0.4, 0.5, 0.5, 0.7, 1.5].map((seconds) => ({ seconds }))),
+        RUN_JS('const { dmg } = window.__row.radar; dmg.hull = dmg.hullMax * 0.3'),
+        ...series('mend', 'repairrig', [1.5, 1.5, 1.5, 1, 1, 1, 1.5, 2].map((seconds) => ({ seconds, from: [1.2, 2.4, -2] }))),
       ];
     },
   },

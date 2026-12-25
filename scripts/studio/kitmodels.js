@@ -15,6 +15,7 @@ import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
@@ -82,6 +83,9 @@ const GUNS = [['pd', 'pdturret'], ['medium', 'turret'], ['heavy', 'terracegun']]
   return { name: `turret ${kind} ${side}`, draw: (k) => { drawGun(k, side, fit); } };
 }));
 
+/** By defence, how far its guns are ever laid, where that is less than the check would try. */
+const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] } };
+
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
   { ...yours('wayfarer', FITTED), name: 'wayfarer with a shield and modules' },
@@ -97,11 +101,12 @@ const ALL = [
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
-  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0 })),
+  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
+  { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];

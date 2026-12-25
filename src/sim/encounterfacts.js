@@ -187,6 +187,14 @@ const ENTRIES = {
     name: 'Flak battery', description: 'Ten barrels that throw a wall of bursts across your path. Rings show where, with a gap to one side of dead ahead.',
     tip: 'Turn a little into the gap, or go over or under the rings. They do not move once they show.',
   },
+  rocketcarrier: {
+    name: 'Rocket carrier', description: 'Drives to a new spot, stops, fans out three launchers and fires twelve rockets. They fly straight, in three lanes.',
+    tip: 'It follows you till its last rocket is gone, so turn as it fires, not before. You can shoot its rockets down.',
+  },
+  repairrig: {
+    name: 'Repair rig', description: 'Drives to what you have hurt and left, and mends it. It has five repairs, one for each lit cell on its back, and no gun.',
+    tip: 'Finish what you start: one hit on what it mends stops it. Its repairs run out, so it can be left alone.',
+  },
   mortar: {
     name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site, and fly after you once you come near.',
     tip: 'Its mouth flashes as each mine leaves it. Climb over the mines, shoot them before you pass, or boost away from one that wakes.',
@@ -264,8 +272,8 @@ const ENTRIES = {
     tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. Under the bubble your fire does its full damage. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
   },
   ghost: {
-    name: 'Ghost', description: 'A slate fighter 54 long that dogfights you: it turns in on you with its nose guns, passes close by, takes your tail, then flies out ahead of you. Every so often it goes dark under a veil.',
-    tip: 'It is soft for a few seconds each time it flies past you: that is your shot. On your tail, it goes by sooner if you turn hard, slow right down or boost. Its three engines and its nose guns can be shot off it, and each engine lost slows it.',
+    name: 'Ghost', description: 'A slate fighter 54 long that dogfights you: it turns in on you with its nose guns, passes close by, takes your tail, then flies out ahead of you. Every so often four masts rise, it drops torpedoes and goes dark under a veil, then strikes from another side with a wall of shells that has one gap in it. Once worn down it leaves mines behind it, and brakes in front of you to get back on your tail.',
+    tip: 'It is soft for a few seconds each time it flies past you: that is your shot. On your tail, it goes by sooner if you turn hard, slow right down or boost. In the dark, watch for its grey wisps and shoot where they lead: hurt enough, it is forced out. Do not sit right behind it: its tail gun covers its six. Any part of it can be shot off, and each mast lost makes the dark shorter.',
   },
   nose: { name: 'Nose guns', description: "A Ghost's, one long gun and a pair, let into the front of it." },
   drive: { name: 'Ghost engine', description: 'One of a Ghost\'s three. Each it loses slows it and widens its turns.' },
@@ -275,8 +283,8 @@ const ENTRIES = {
   speargun: { name: 'Spear gun', description: "One of a Storm Fort's six, two to a bastion. Destroying one frees whoever is on its wire, and no more darts come from there." },
   stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Destroying one makes the wall beyond it go dead." },
   ovarch: {
-    name: 'Ovarch', description: 'A swollen, plated creature that hangs off you, turning slowly to keep its maw to you. Every few seconds it lobs a glob of acid at where you are heading, which bursts into a lingering acid cloud. Its egg sac swells and bursts into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sac swells far bigger, turning acid green, and bursts a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores and streams acid from its maw, sweeping the stream across your path; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',
-    tip: 'When the sac turns green, boost straight away from it, get a rock between you, or fly through the gap a dead gland leaves: each gland feeds its own part of the ring, and the shell round the swelling sac shows the gaps. It is armoured while a gland stands, and each gland lies under a plate on its back or flanks: explosives crack the plates, kinetic tears the glands. When its maw glows, change course once the lob leaves, or shoot the lob down. Meet a shoal head-on as it bursts from the sac, and shoot eggs before they hatch. When the stream starts, turn square to its sweep and boost.',
+    name: 'Ovarch', description: 'A grown warship of the Bloom, plated above and ribbed below round its brood bays, that hangs off you, turning slowly to keep its forked bow to you. Every few seconds it lobs a glob of acid at where you are heading, which bursts into a lingering acid cloud. Its belly doors part and its bays burst into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sacs in its bays stand out, acid green, and burst a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores and streams acid from its maw, sweeping the stream across your path; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',
+    tip: 'When its bays turn green, boost straight away from it, get a rock between you, or fly through the gap a dead gland leaves: each gland feeds its own part of the ring, and the shell round its bays shows the gaps. It is armoured while a gland stands, and each gland lies under a plate on its back or flanks: explosives crack the plates, kinetic tears the glands. When its bow glows, change course once the lob leaves, or shoot the lob down. Meet a shoal head-on as it bursts from its bays, and shoot eggs before they hatch. When the stream starts, turn square to its sweep and boost.',
   },
   prism: {
     name: 'Prism', description: 'A towering crystal that hangs off you, turning its face to you, and after each lance glides in silence round to a new side. Mirror plates on its front facets send your bolts straight back along their line. It charges a lance and splits it through its facets into a fan of beams that sweeps round it. Hurt, it sweeps twice; nearly broken, it shatters into three shards that fight on, each with a lance of its own, and fuse back together if you leave them long enough.',

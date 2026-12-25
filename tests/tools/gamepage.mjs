@@ -335,7 +335,7 @@ export const SCENES = {
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
   leviathan: BOSS('leviathan', 130),
-  ovarchnear: BOSS('ovarch', 130), // close by: its sac's see-through skin at its largest on screen
+  ovarchnear: BOSS('ovarch', 130), // close by: its hull at its largest on screen
   ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;
     boss.stun = 100;
@@ -454,6 +454,16 @@ export const SCENES = {
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
   }`),
+  crew: SURFACE('ice', 0, `{ // four rocket carriers in the midst of a volley and four repair rigs before you (missile batteries and radars where a build has neither)
+    const s = sw.sim, f = s.player.flight, put = (role, kin, x, z) => { try { return s.spawnGround(role, x, z, 7, { objective: false }); } catch { return s.spawnGround(kin, x, z, 7, { objective: false }); } };
+    for (const e of s.enemies) e.alive = false;
+    for (let i = 0; i < 4; i++) { put('rocketcarrier', 'battery', i * 50 - 75, -200); put('repairrig', 'radar', i * 50 - 75, -140); }
+    let shots = 0;
+    for (let k = 0; k < 900 && shots < 16; k++) { shots = 0; s.ordnance.forEachActive(() => shots++); f.position.set(0, s.terrain.surfaceAt(0, 0) + 70, 0); f.velocity.set(0, 0, -40); sw.advance(1 / 60); }
+    f.quaternion.identity();
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }`),
   site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
     const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
     const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
@@ -512,6 +522,7 @@ export const STAGED = {
   dreadnoughtnear: `${BROADSIDE("warships.boss('dreadnought');")} ${NEAR}`,
   dreadnoughthurt: BROADSIDE(BARED),
   dreadnoughthurtnear: `${BROADSIDE(BARED)} ${NEAR}`,
+  ovarchnear: `${BROADSIDE("warships.boss('ovarch');")} ${NEAR}`, // the Ovarch as a run meets it, filling the screen
   arsenal: BROADSIDE("warships.put('arsenal');"),
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
   arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),

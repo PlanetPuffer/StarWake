@@ -66,9 +66,10 @@ then a boss, then a warp gate. Sectors get harder, add elites and aces, and
 start throwing in twists: ion storms, ambushes, bounty hunters, salvage
 fields. Your hull carries over between jumps. There is no respawn.
 
-**Nine bosses, each a puzzle.** Shoot off the carrier's
+**Ten bosses, each a puzzle.** Shoot off the carrier's
 turrets, then its hangar bays as they open. Hide behind a rock when the dreadnought sweeps its beam.
 Fly in under the Storm Fort's bubble, or break the coils that hold it up.
+Dogfight the Ghost, and find it again when it goes dark.
 Break the ovarch's plates, shoot its eggs before they hatch, and get behind
 it when its maw lights up.
 

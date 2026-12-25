@@ -1,24 +1,52 @@
 // The Ghost's fight (docs/superpowers/specs/2026-12-24-ghost-boss-design.md): a dogfight. It hunts you and passes close by;
 // takes your tail, and always ends by overshooting you, soft and in your sights; runs ahead of you for a while; and turns
-// hard and slips aside on its boost, as you do. Every so often it goes dark; for now that only shows
-// its veil: it comes back as it went, and nothing of it fires till then.
-// Its engines and its nose guns can be shot off it: each engine slows it and widens its turns, the nose halves its bursts.
+// hard and slips aside on its boost, as you do. Every so often it goes dark: it drops torpedoes as it fades, coasts cold,
+// kicking itself round behind or beside you, and shows itself again to fire a wall of shells with one gap in it. Hit it
+// hard enough in there and it is forced out. Nothing that knows where it is tells you meanwhile: it is `hidden`.
+// Its parts can be shot off it: each engine slows it and widens its turns, the nose halves its bursts and its walls, and
+// each veil mast, out while it veils itself, makes its darks shorter; with none left it can never go dark again. A tail gun
+// keeps you off its six, flares throw a missile off it, and from its second phase it leaves mines and brakes before you.
 // Whom it is after is bossquarry.js's to say. What any ship flies and aims by is ai.js's, which hands it in (its HELM):
 // that file imports this one. The world calls `fireGhost` for what it does in a step, and `noteGhostHit` for a hit on it.
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { NOSE_MOUTHS } from '../gen/warships/ghost.js';
+import { BAY, BAY_HALF, NOSE_MOUTHS, TAIL_MOUTHS } from '../gen/warships/ghost.js';
 import { stageOf } from './boss.js';
-import { markFor, mateOf, restAfter, spend } from './bossquarry.js';
+import { markFor, mateOf, pickGunMark, pointsAt, restAfter, spend } from './bossquarry.js';
 import { forwardOf, rightOf, upOf } from './flight.js';
 
 // Three figures are by phase.
 export const GUN_TELL = 0.8;   // its nose guns glow this long before a burst (s)
 export const FADE = 1;         // its veil takes this long to run down it
-const STRIKE = 1.2;            // and it is this long coming out of the dark
-const VEIL = { first: 9, every: [13, 12, 8], dark: 5, wheel: 170, kick: [0.45, 1.7] }; // it fades so long into the fight, and so long after it was dark; how long it is, how far off it wheels round you in it, and a kick of its engines, this long, every so often
+const VEIL = { first: 9, every: [13, 12, 8], boost: 85 }; // it fades so long into the fight, and so long after a strike; it has at least this much boost as it does
+/** Dropped from its belly as it fades: the first at `at`, `gap` apart, thrown out by `out` and down by `down`. */
+const TORPEDOES = { count: 4, at: 0.25, gap: 0.18, damage: 24, speed: 88, turn: 0.7, life: 9, out: 25, down: 18, off: [-1, 1, -0.4, 0.4] };
+/**
+ * The dark: over after `most`, a second less for each mast gone, and never under `floor`. It coasts at `speed`, its way bending by `curve` a second, and `kick`s itself round for so long, the next after `cold` (a
+ * fifth either way): its way swings by `swing` a second, its speed changes by `push`. The last kick, `last` before the
+ * end, turns it in on them at `slow`, and it strikes as soon as it has them ahead. Till then it kicks for a place `off`
+ * them, behind and to one side at each of `spots` in turn (an angle off their tail, and how high).
+ */
+const DARK = { most: [6, 5, 3], floor: 1.6, speed: 100, slow: 55, curve: 0.6, kick: 0.45, cold: 1.7, swing: 3.6, push: 160, last: 1.7, turn: 2.5, off: 270, spots: [[0.35, 0.2], [0.7, -0.1], [0.2, 0.35]] };
+/** Forced out: hit for `share` of its hull in one dark, from `from` in. It is stunned for `stun`, in which its clocks stand still; then soft for `soft` more, its masts up for `up`, its guns shut for `guns`. */
+const FORCED = { share: 0.08, from: 2.5, stun: 2, soft: 2, up: 1, guns: 1 };
+/** Out of the dark: it is lit and `soft` for `tell`, then fires a wall of shells; in its last phase another, `again` later. Then its nose guns rest. */
+export const STRIKE = Object.freeze({ tell: 1.2, again: 0.9, speed: 50, guns: 1.3 });
+/** Twelve shells in a round of thirteen places `wide` apart, one of them empty, laid at where its mark will be, `off` its nose at most. */
+export const WALL = Object.freeze({ speed: 230, damage: 15, size: 2.6, life: 3.2, wide: 13, off: 0.5, gaps: [4, 1, 3, 2] });
+/** The thirteen places: the middle, four round it, eight round them. */
+const PLACES = [[0, 0], ...[0.5, 1.5, 2.5, 3.5].map((i) => [Math.cos((i * Math.PI) / 2), Math.sin((i * Math.PI) / 2)]), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [2 * Math.cos((i * Math.PI) / 4), 2 * Math.sin((i * Math.PI) / 4)])];
+const SCANNED = 1;             // a scanner's pulse shows where it was in the dark for so long
 /** Its nose guns: `shots`, `gap` apart, at `speed`, its mark within `reach` and `off` of its nose. They swing after it at `swing` a second, `cone` off the nose at most. */
 export const GUNS = Object.freeze({ every: [3, 2, 2], shots: [12, 14, 14], gap: 0.09, speed: 330, damage: 6, life: 1.7, size: 0.6, reach: 420, off: 0.3, swing: 0.7, cone: 0.16 });
+/** Its tail gun, a small one: a panel slides back and it glows for `tell`, then `shots`, `gap` apart, at whoever is within `reach` and `cone` of dead astern. */
+export const TAIL_GUN = Object.freeze({ tell: 0.7, every: [2.6, 2.2, 1.8], shots: 5, gap: 0.12, speed: 300, damage: 5, life: 1.4, size: 0.6, reach: 330, cone: 0.62 });
+/** Its mines, from its second phase: one `every` so long as it runs with them `behind` it (a cosine) and `within`, and all through that phase's dark; `most` of them at once. The game's enemy mine otherwise (world.js). */
+export const MINES = Object.freeze({ every: 0.9, most: 7, damage: 18, life: 14, drag: 0.3, behind: 0.4, within: 380 });
+/** From its second phase, `after` so long of a run, with them `behind` it (a cosine) and `within`, and once it is soft no more: it brakes, for `time` at most, so they go by. */
+const BRAKE = { after: 1.2, within: 230, behind: 0.7, time: 1.7, speed: 12 };
+/** Flares, `every` so often at most, for a missile homing on it that is `near`. */
+const FLARES = { first: 3, every: 9, near: 190, thrown: { count: 4, burn: 4, seek: 250 } };
 /** Of its hull, what each part shot off tears away (world.js tearHull). */
 export const GHOST_TEARS = 0.025;
 const LOSES = 0.13;            // each engine gone: this share of its speed, boost and turn
@@ -30,7 +58,7 @@ const SLIP = { push: 78, cost: 40, pace: 3.4 }; // a slip out of a line of fire:
 /** Who flies it, for its dodges: what wing.js createFlying makes `ship.flying` of (world.js, as it comes). */
 export const GHOST_PILOT = Object.freeze([{ traits: { nerve: 0.5 }, habit: null }, () => ({ react: 0.7, press: 1, spread: 1, lead: 1 }), SLIP.pace]);
 const HIT_HARD = { share: 0.035, time: 3 }; // one hit of this much of its hull, and it does not slip for so long
-const SOFT = { times: 1.8, pass: 2, over: 2.5 }; // soft, heavy fire wears it down so many times as fast: for so long after a pass, and after an overshoot
+export const SOFT = Object.freeze({ times: 1.8, pass: 2, over: 2.5, strike: 3.2 }); // soft, heavy fire wears it down so many times as fast: for so long after a pass, after an overshoot, and as it comes out of the dark
 /**
  * On their tail: `at` behind them and `up`, held there by `push`, no faster than `speed` and no slower than `floor`. It is
  * over after `most`; or with them slower than `slow` for `slowFor`; when its boost runs out, `work` a second as they turn
@@ -38,9 +66,9 @@ const SOFT = { times: 1.8, pass: 2, over: 2.5 }; // soft, heavy fire wears it do
  * sooner than `every`. It takes a tail as it comes back from a pass, or in a hunt once it has been behind them for
  * `after`, `within` this far. It has at least a `tank` of boost to start on.
  */
-export const CHASE = Object.freeze({ at: 85, up: 36, push: 255, brake: 32, speed: 145, floor: 64, turn: 3, most: 4, slow: 46, slowFor: 0.7, work: 28, loses: 160, lost: 0.6, far: 420, finds: 2.4, every: 6, after: 0.6, within: 300, tank: 80 });
+export const CHASE = Object.freeze({ at: 85, up: 36, push: 255, brake: 32, speed: 145, floor: 64, turn: 2.5, most: 4, slow: 46, slowFor: 0.7, work: 28, loses: 160, lost: 0.6, far: 420, finds: 2.4, every: 6, after: 0.6, within: 300, tank: 80 });
 const OVER = { run: [4.5, 4.5, 4], ahead: 260, wide: 60 }; // an overshoot: how long it runs after, and where it flies to, ahead of them and to one side
-const CLEAR = { flying: 60, chasing: 70, chaseFrom: 110, from: 170, push: 520 }; // it slides aside from a way that would bring it nearer them than this
+const CLEAR = { flying: 60, veiled: 100, chasing: 70, chaseFrom: 110, from: 170, push: 520 }; // it slides aside from a way that would bring it nearer them than this
 const BEHIND = 0.15;           // it is behind them once they look away from it by this much more than square on (a cosine)
 const SAYS = 20;               // the comms call a chase of yours no oftener than this
 
@@ -57,10 +85,18 @@ export const createGhost = () => ({
   side: 1,                   // which way it goes round next
   veil: VEIL.first,          // seconds till it fades
   gun: 1.5, lay: 0, burst: 0, next: 0, shot: 0, point: new Vector3(), // its nose guns: till they may fire, warming, shots left of a burst, till the next, which it is, and where they point
+  phase: 0, broken: false,   // the phase it was last seen in, and whether an EMP has broken its veil
+  torpedoes: 0,              // how many it has dropped in this fade
+  dark: { side: 1, phase: 0, cold: 0, kicks: 0, turnsIn: false, harm: 0, sweep: 0, most: 0, way: new Vector3(), bends: new Vector3() }, // this dark: which side of them it is for, the phase it began in, till the next kick, how many it has made, whether it has turned in, what it has been hit for (and by the last blast, and the most of that), the way of a kick, and what its way bends about
+  fades: 0, strikes: 0, walls: 1, fired: 0, // how many of each so far; how many walls this strike has, and has fired
+  lifts: false,              // whether this strike is out from under its veil, or was in plain sight all along
+  scan: 0, scanned: { at: -Infinity, pos: new Vector3() }, // a scanner's pulse, as it was last step, and when and where one last found it in the dark
   soft: 0, steady: 0,        // soft, or hit too hard to slip, for so long yet
   flip: 0, flipRest: 3,      // a hard turn: how much of it is left, and till the next
   dodge: 0,                  // which of its dodges (wing.js) it last slipped aside in
   behind: 0,                 // how long it has been behind them
+  rear: { rest: 1, lay: 0, left: 0, next: 0, called: false }, // its tail gun: till it may fire, warming, shots left and till the next, and whether the comms have said it has one
+  mine: 0, brake: 0, flares: FLARES.first, // till its next mine; how long it brakes yet; till it may throw flares
   passes: 0, snaps: false,   // whether it turns back in at once after this pass
   runs: 0,                   // how long this run is
   tail: { rest: 0, on: false, called: false, near: false, lost: 0, slow: 0, work: 0, way: new Vector3() }, // its chase: till the next; whether it is behind them now, and that has been said; whether it has closed in; and how they have flown since
@@ -70,28 +106,32 @@ export const createGhost = () => ({
   rng: null, staying: null,  // its own draws; its hull's knee and free share as it arrived
 });
 
+/** In the dark its engines are cold: its way is its own, whichever way it points. */
+const COASTS = { maxSpeed: 160, alignRate: 0.001 };
 const flown = {};
 /** The flight it flies by now, of its role's, `base`. Read it at once: the next call writes over it. */
 export function ghostFlight(ship, base) {
   const { mode, flip, lay, burst } = ship.ai, k = drives(ship);
-  const turn = k * (stageOf(ship) === 3 ? 1.12 : 1) * (flip > 0 ? FLIP.turn : mode === 'chase' ? CHASE.turn : lay > 0 || burst > 0 ? 0.6 : 1);
+  const turn = k * (stageOf(ship) === 3 ? 1.12 : 1) * (flip > 0 ? FLIP.turn : mode === 'chase' ? CHASE.turn : mode === 'dark' ? DARK.turn : lay > 0 || burst > 0 || mode === 'strike' ? 0.6 : 1);
   Object.assign(flown, base);
   flown.maxSpeed *= k;
   flown.boostSpeed *= k;
   flown.pitchRate *= turn;
   flown.yawRate *= turn;
+  if (mode === 'dark') Object.assign(flown, COASTS);
   return flown;
 }
 
-/** What it makes of its mark this step, for all below: `mark` whom it may fire at (null: nobody), `q` the flight it goes by; the way `to` them, `dist` off; the `aim` that leads them, `off` its `nose`; `theirs`, the way they point; `behind`, how far astern of it they are (1: dead astern), and `astern`, it of them. */
-const now = { mark: null, q: null, to: new Vector3(), dist: 0, aim: new Vector3(), off: 0, nose: new Vector3(), theirs: new Vector3(), speed: 0, behind: 0, astern: 0, phase: 0, flight: null };
+/** What it makes of its mark this step, for all below: `mark` whom it may fire at (null: nobody), `q` the flight it goes by; the way `to` them, `dist` off; the `aim` that leads them, `off` its `nose`; `theirs`, the way they point; `behind`, how far astern of it they are (1: dead astern), and `astern`, it of them; `from`, where it is; `lead`, ai.js's leadTarget. */
+const now = { mark: null, q: null, to: new Vector3(), dist: 0, aim: new Vector3(), off: 0, nose: new Vector3(), theirs: new Vector3(), speed: 0, behind: 0, astern: 0, phase: 0, from: null, flight: null, lead: null };
 
 function look(ship, sim, { ROLE_STATS, attackAim, leadTarget, visible }) {
   const { ai, flight: f } = ship;
   now.phase = stageOf(ship) - 1;
   now.flight = ghostFlight(ship, ROLE_STATS.ghost.flight);
-  now.mark = markFor(ship, sim, 'chase', { seen: visible(sim, ship), may: (q) => q.position.distanceTo(f.position) < 900, held: ai.mode === 'chase' || ai.mode === 'over' || (ai.mode === 'hunt' && ai.t > 0.1) }); // one mark from the hunt to the overshoot
-  const q = now.q = now.mark?.flight ?? attackAim(ship, sim, 'chase');
+  const attack = VEILED.has(ai.mode) ? 'strike' : 'chase'; // a mark each: one from the hunt to the overshoot, one from the fade to the strike
+  now.mark = markFor(ship, sim, attack, { seen: visible(sim, ship), may: (q) => q.position.distanceTo(f.position) < 900, held: ai.mode === 'strike' || ai.mode === 'chase' || ai.mode === 'over' || (ai.mode === 'hunt' && ai.t > 0.1) });
+  const q = now.q = now.mark?.flight ?? attackAim(ship, sim, attack);
   now.to.copy(q.position).sub(f.position);
   now.dist = Math.max(1, now.to.length());
   now.speed = q.velocity.length();
@@ -101,6 +141,8 @@ function look(ship, sim, { ROLE_STATS, attackAim, leadTarget, visible }) {
   if (!leadTarget(f.position, q.position, _a.copy(q.velocity).sub(f.velocity), GUNS.speed, now.aim)) now.aim.copy(q.position);
   now.aim.sub(f.position).normalize();
   now.off = now.nose.angleTo(now.aim);
+  now.from = f.position;
+  now.lead = leadTarget;
   now.behind = -now.to.dot(now.nose) / now.dist;
   now.astern = now.to.dot(now.theirs) / now.dist;
 }
@@ -140,6 +182,13 @@ function guns(ship, dt) {
   if (ai.burst === 0) ai.gun = GUNS.every[now.phase];
 }
 
+/** It runs ahead of them for `time`. */
+function runs(ai, time) {
+  ai.runs = time;
+  ai.brake = 0;
+  go(ai, 'run');
+}
+
 /** It has gone by them: it draws clear, and `snaps` round again or runs. */
 function passes(ship) {
   const { ai } = ship;
@@ -150,6 +199,58 @@ function passes(ship) {
   if (!ai.snaps) ai.steady = Math.max(ai.steady, 1.6);
   spend(ship, 'chase');
   go(ai, 'pass');
+}
+
+/** Whether `q` is where its tail gun can fire at. */
+function astern(q) {
+  const d = _b.copy(q.position).sub(now.from).length();
+  return d < TAIL_GUN.reach && -_b.dot(now.nose) > Math.cos(TAIL_GUN.cone) * d;
+}
+
+/** Its tail gun, on whoever sits behind it: small, so at whoever is hurting it. Silent while it veils itself, and while an EMP has it. */
+function tailGun(ship, sim, dt) {
+  const { ai } = ship, { rear } = ai, gun = ship.parts.find((p) => p.role === 'tailgun'), T = TAIL_GUN;
+  rear.rest = Math.max(0, rear.rest - dt);
+  if (!gun.alive || gun.stun > 0 || VEILED.has(ai.mode)) rear.lay = rear.left = 0;
+  else {
+    pickGunMark(gun, ship, sim, dt, astern);
+    const { player } = sim, q = gun.ai.quarry?.flight ?? (player.alive && !player.unseen ? player.flight : null), on = q !== null && astern(q);
+    if (rear.lay > 0) {
+      rear.lay -= dt;
+      if (rear.lay <= 0) Object.assign(rear, { left: T.shots, next: 0 });
+    } else if (rear.left > 0) {
+      rear.next -= dt;
+      if (rear.next <= 0) {
+        rear.next += T.gap;
+        rear.left--;
+        if (on) ai.did.push({ what: 'tailShot', q, mouth: rear.left % TAIL_MOUTHS.length });
+        if (rear.left === 0) rear.rest = T.every[now.phase];
+      }
+    } else if (rear.rest <= 0 && on) {
+      rear.lay = T.tell;
+      if (!gun.ai.quarry && !rear.called) {
+        rear.called = true;
+        ai.did.push({ what: 'tail' });
+      }
+    }
+  }
+  const lit = rear.lay > 0 || rear.left > 0 ? 1 : 0; // its panel opens as it warms, and shuts behind it
+  ai.tailLit += clamp(lit - ai.tailLit, -dt / 0.4, dt / (0.6 * T.tell));
+}
+
+/** A mine behind it, every so often. */
+function mines({ ai }, dt) {
+  ai.mine -= dt;
+  if (ai.mine > 0) return;
+  ai.mine = MINES.every;
+  ai.did.push({ what: 'mine' });
+}
+
+/** Whether a missile of theirs homes on it or a part of it, near it. */
+function hunted(ship, sim) {
+  let yes = false;
+  sim.ordnance.forEachActive((o) => { yes ||= o.kind === 'missile' && o.owner !== 'enemy' && o.target !== null && (o.target === ship || o.target.mount?.host === ship) && o.pos.distanceTo(ship.flight.position) < FLARES.near; });
+  return yes;
 }
 
 /** Whether it may take their tail now. */
@@ -204,6 +305,93 @@ function slides(ship, dt) {
   f.velocity.add(_pull);
 }
 
+/** Its masts go up, its guns fall silent and its veil runs down it. */
+function fades(ship) {
+  const { ai, flight: f } = ship;
+  lets(ai);
+  ai.fades++;
+  ai.torpedoes = 0;
+  ai.dark.side *= -1;
+  ai.did.push({ what: 'fade', first: ai.fades === 1 });
+  f.boost = Math.max(f.boost, VEIL.boost);
+  go(ai, 'fade');
+}
+
+function goesDark({ ai }) {
+  Object.assign(ai.dark, { phase: now.phase, cold: 0, kicks: 0, turnsIn: false, harm: 0 });
+  ai.kick = 0;
+  go(ai, 'dark');
+}
+
+/** Where it would strike from: behind them and to one side, another place each time. */
+function place({ ai }, out) {
+  const { q, theirs } = now, [angle, high] = DARK.spots[ai.fades % DARK.spots.length], turn = angle * ai.dark.side;
+  out.copy(theirs).multiplyScalar(-Math.cos(turn));
+  if (q.quaternion) out.addScaledVector(rightOf(q.quaternion, _b), Math.sin(turn)).addScaledVector(upOf(q.quaternion, _b), high);
+  return out.normalize().multiplyScalar(DARK.off).add(q.position);
+}
+
+/** A kick of its cold engines sets out: the first aside from the way it was seen to go, the next for the place it means to strike from, the `last` in on them. */
+function kicks(ship, last) {
+  const { ai, flight: f } = ship, { dark } = ai, { way } = dark;
+  if (dark.kicks++ === 0) {
+    way.copy(f.velocity).cross(now.to);
+    if (way.lengthSq() < 1e-4) upOf(f.quaternion, way);
+    way.normalize().multiplyScalar(dark.side).addScaledVector(now.nose, 0.35).normalize();
+  } else {
+    dark.turnsIn ||= last;
+    if (dark.turnsIn) way.copy(now.aim);
+    else place(ship, way).sub(f.position).normalize();
+  }
+  ai.kick = DARK.kick;
+  dark.cold = DARK.cold * ai.rng.range(0.8, 1.2);
+}
+
+/** The kick swings its way round, and as it ends its way bends about an axis of its own. */
+function burns(ship, dt) {
+  const { ai, flight: f } = ship, { dark } = ai, v = f.velocity, speed = v.length();
+  ai.kick = Math.max(0, ai.kick - dt);
+  _way.copy(v).divideScalar(speed || 1);
+  const o = _way.angleTo(dark.way), want = dark.turnsIn ? DARK.slow : DARK.speed * drives(ship);
+  if (o > 1e-3) _way.lerp(dark.way, Math.min(1, (DARK.swing * dt) / o)).normalize();
+  v.copy(_way).multiplyScalar(speed + clamp(want - speed, -DARK.push * dt, DARK.push * dt));
+  if (ai.kick === 0) dark.bends.set(ai.rng.range(-1, 1), ai.rng.range(-1, 1), ai.rng.range(-1, 1)).cross(v).normalize();
+}
+
+/** It shows itself, lit and soft, and turns in on them. */
+function strikes(ship) {
+  const { ai } = ship;
+  lets(ai);
+  ai.kick = 0;
+  ai.strikes++;
+  ai.walls = now.phase === 2 ? 2 : 1;
+  ai.fired = 0;
+  ai.veil = some(ai, VEIL.every[now.phase]) + STRIKE.tell;
+  ai.soft = Math.max(ai.soft, SOFT.strike);
+  ai.lifts = ai.mode !== 'hunt';
+  go(ai, 'strike');
+}
+
+/** A wall of shells, laid at where its mark will be as they come. */
+function fires(ship) {
+  const { ai, flight: f } = ship, { q } = now;
+  if (!now.mark) return;
+  if (!now.lead(f.position, q.position, _a.copy(q.velocity).sub(f.velocity), WALL.speed, _b)) _b.copy(q.position);
+  const far = _b.sub(f.position).length(), dir = _b.divideScalar(far || 1).clone(), off = now.nose.angleTo(dir);
+  if (off > WALL.off) dir.copy(now.nose).lerp(_b, WALL.off / off).normalize();
+  ai.did.push({ what: 'wall', dir, far, gap: WALL.gaps[(ai.strikes + 2 * ai.fired) % WALL.gaps.length], half: left(ship, 'nose') === 0 });
+}
+
+/** Its veil is broken: it is there, stunned, and soft. */
+function forcedOut(ship) {
+  const { ai } = ship;
+  Object.assign(ai, { broken: false, kick: 0, up: FORCED.up, soft: FORCED.soft, steady: FORCED.soft, veil: some(ai, VEIL.every[now.phase]), gun: FORCED.guns });
+  ship.stun = FORCED.stun;
+  ai.did.push({ what: 'forced' });
+  spend(ship, 'strike');
+  go(ai, 'hunt');
+}
+
 /** What it flies in each mode this step: its controls, by `fly(way, speed, boost)`. Each may go on to another mode. */
 const MODES = {
   /** Round onto them, matching their speed, until it passes them by, or finds itself behind them. */
@@ -219,13 +407,13 @@ const MODES = {
     }
     if (idle && ai.veil <= 0) {
       spend(ship, 'chase');
-      go(ai, 'fade');
+      if (left(ship, 'veilmast') > 0) fades(ship);
+      else strikes(ship); // in plain sight
     } else if (idle && ai.behind > CHASE.after && mayChase(ship) && dist < CHASE.within && off < 0.6 && ai.veil > 3) takes(ship);
     else if (idle && ai.t > HUNT.most && RUN.time[now.phase] > 0) {
       spend(ship, 'chase');
-      ai.runs = RUN.time[now.phase];
       ai.side = -ai.side;
-      go(ai, 'run');
+      runs(ai, RUN.time[now.phase]);
     } else guns(ship, dt);
     return c;
   },
@@ -242,9 +430,9 @@ const MODES = {
         go(ai, 'hunt');
       }
     } else if (ai.t > PASS) {
-      ai.runs = RUN.time[now.phase];
       ai.side = -ai.side;
-      go(ai, ai.runs > 0 ? 'run' : 'hunt');
+      if (RUN.time[now.phase] > 0) runs(ai, RUN.time[now.phase]);
+      else go(ai, 'hunt');
     }
     return c;
   },
@@ -252,6 +440,10 @@ const MODES = {
   /** On their tail: whatever they do, it goes past them in the end. */
   chase(ship, sim, dt, fly) {
     const { ai } = ship, c = { ...fly(now.aim, 60), throttle: 1 };
+    if (ai.t <= dt && (!now.mark || now.dist > CHASE.far)) { // out of a strike at another: this one is nowhere near
+      go(ai, 'hunt');
+      return c;
+    }
     slides(ship, dt);
     guns(ship, dt);
     if (shaken(ship, dt)) {
@@ -273,8 +465,7 @@ const MODES = {
     ai.steady = Math.max(ai.steady, 2);
     if (ai.t > 0.5 && (now.astern * now.dist < -60 || ai.t > 3)) {
       spend(ship, 'chase');
-      ai.runs = some(ai, OVER.run[now.phase]);
-      go(ai, 'run');
+      runs(ai, some(ai, OVER.run[now.phase]));
     }
     return fly(_way.sub(f.position).normalize(), now.flight.maxSpeed, true);
   },
@@ -283,35 +474,71 @@ const MODES = {
   run(ship, sim, dt, fly) {
     const { ai, flight: f } = ship;
     _way.copy(now.to).divideScalar(-now.dist).lerp(now.nose, 0.55).addScaledVector(rightOf(f.quaternion, _a), Math.sin(ai.t * 1.5) * 0.9 * ai.side * RUN.weave).addScaledVector(upOf(f.quaternion, _a), 0.3 * Math.cos(ai.t * 1.1));
+    if (ai.brake > 0) {
+      ai.brake -= dt;
+      if (ai.brake <= 0 || now.mark === null || now.behind < -0.3) { // they have gone by, or out of its sight
+        ai.brake = 0;
+        ai.gun = Math.min(ai.gun, 0);
+        go(ai, 'hunt');
+      }
+      return { ...fly(now.nose, BRAKE.speed), throttle: -1, brake: true };
+    }
     const c = fly(_way.normalize(), RUN.speed);
+    const chased = now.phase > 0 && now.mark !== null;
+    if (chased && now.behind > MINES.behind && now.dist < MINES.within) mines(ship, dt);
+    if (chased && ai.t > BRAKE.after && ai.soft <= 0 && now.behind > BRAKE.behind && now.dist < BRAKE.within) {
+      ai.brake = BRAKE.time;
+      return c;
+    }
     if (ai.t > ai.runs) go(ai, 'hunt');
-    else if (ai.veil <= 0 && ai.t > 1) go(ai, 'fade');
+    else if (ai.veil <= 0 && ai.t > 1 && left(ship, 'veilmast') > 0) fades(ship);
     return c;
   },
 
+  /** Straight on under boost, its masts up, dropping its torpedoes. */
   fade(ship, sim, dt, fly) {
-    if (ship.ai.t > FADE) go(ship.ai, 'dark');
-    return fly(now.nose, now.flight.maxSpeed, true);
+    const { ai } = ship, T = TORPEDOES;
+    while (ai.torpedoes < T.count && ai.t > T.at + T.gap * ai.torpedoes) {
+      const off = T.off[ai.torpedoes++];
+      if (now.mark) ai.did.push({ what: 'torpedo', off, mark: now.mark });
+    }
+    const c = fly(now.nose, now.flight.maxSpeed, true);
+    if (ai.broken) forcedOut(ship);
+    else if (ai.t > FADE) (left(ship, 'veilmast') > 0 ? goesDark : strikes)(ship); // its last mast gone, the veil draws straight off again
+    return c;
   },
-  /** Round them, level with them, drawn in or let out to its circle. */
+
+  /** Cold: it goes where its last kick sent it, on a slow curve, pointing that way; from its last kick on it turns in on them. */
   dark(ship, sim, dt, fly) {
-    const { ai } = ship, { to, dist } = now, [kick, every] = VEIL.kick;
-    ai.kick = Math.max(0, kick - (ai.t % every));
-    if (ai.t > VEIL.dark) {
-      ai.kick = 0;
-      go(ai, 'strike');
-    }
-    return fly(_way.set(-to.z, 0, to.x).normalize().addScaledVector(to, (dist - VEIL.wheel) / VEIL.wheel / dist).normalize(), 60, dist > 2 * VEIL.wheel);
+    const { ai, flight: f } = ship, { dark } = ai;
+    const most = Math.max(DARK.floor, DARK.most[dark.phase] - (4 - left(ship, 'veilmast')));
+    dark.cold -= dt;
+    const last = !dark.turnsIn && ai.t > most - DARK.last;
+    if (ai.kick <= 0 && (dark.cold <= 0 || last)) kicks(ship, last);
+    if (dark.phase === 1) mines(ship, dt);
+    if (ai.kick > 0) burns(ship, dt);
+    else f.velocity.applyAxisAngle(dark.bends, DARK.curve * dt);
+    const c = fly(dark.turnsIn ? now.aim : _way.copy(f.velocity).normalize(), f.velocity.length());
+    if (ai.broken || (dark.harm >= FORCED.share * ship.dmg.hullMax && ai.t >= FORCED.from)) forcedOut(ship);
+    else if (ai.t >= most || (ai.t >= DARK.floor && dark.turnsIn && now.off < 0.45 && now.dist > 170 && now.dist < 420)) strikes(ship);
+    return c;
   },
+
+  /** Lit and turning in on them; then its walls of shells, and their tail if it may. */
   strike(ship, sim, dt, fly) {
-    const { ai } = ship;
-    if (ai.t > STRIKE) {
-      ai.veil = some(ai, VEIL.every[now.phase]);
-      ai.gun = 1.3;
-      if (mayChase(ship)) takes(ship);
-      else go(ai, 'hunt');
+    const { ai } = ship, c = fly(now.aim, STRIKE.speed), due = STRIKE.tell + STRIKE.again * ai.fired;
+    if (ai.t <= dt && now.mark) { // told once it has its mark: out of the hunt, that is only now
+      const mate = mateOf(ship, 'strike');
+      ai.did.push({ what: 'strike', ...(mate && { mate: mate.id }) });
     }
-    return fly(now.aim, 50);
+    if (ai.t < due) return c;
+    fires(ship);
+    if (++ai.fired < ai.walls) return c;
+    ai.gun = STRIKE.guns;
+    spend(ship, 'strike');
+    if (mayChase(ship)) takes(ship);
+    else go(ai, 'hunt');
+    return c;
   },
 };
 const VEILED = new Set(['fade', 'dark', 'strike']);
@@ -323,7 +550,7 @@ function flips(ship, dt) {
   if (ai.flip > 0) {
     ai.flip = now.off < 0.25 ? 0 : Math.max(0, ai.flip - dt);
     if (ai.flip === 0) ai.steady = Math.max(ai.steady, 1);
-  } else if (ai.mode === 'hunt' && ai.lay <= 0 && ai.burst <= 0 && ai.flipRest <= 0 && ai.steady <= 0 && now.off > FLIP.off && now.dist < FLIP.within && f.boost >= FLIP.cost && left(ship, 'drive') > 0) {
+  } else if ((ai.mode === 'hunt' || (ai.mode === 'dark' && ai.dark.turnsIn)) && ai.lay <= 0 && ai.burst <= 0 && ai.flipRest <= 0 && ai.steady <= 0 && now.off > FLIP.off && now.dist < FLIP.within && f.boost >= FLIP.cost && left(ship, 'drive') > 0) {
     ai.flip = FLIP.time;
     ai.flipRest = FLIP.every[now.phase];
     f.boost -= FLIP.cost;
@@ -338,7 +565,7 @@ function keepsClear(ship, dt) {
   const speed = _a.length(), gone = _a.dot(now.to);
   if (gone <= 0 || speed < 10) return;
   const near = _miss.copy(_a).multiplyScalar(gone / (speed * speed)).sub(now.to).length(); // where they will be nearest, from them to it
-  if (near >= (chasing ? CLEAR.chasing : CLEAR.flying)) return;
+  if (near >= (chasing ? CLEAR.chasing : ai.mode === 'dark' || ai.mode === 'strike' ? CLEAR.veiled : CLEAR.flying)) return;
   if (near < 2) upOf(f.quaternion, _miss);
   f.velocity.addScaledVector(_miss.normalize(), CLEAR.push * dt);
 }
@@ -356,33 +583,59 @@ function slips(ship, sim) {
   }
 }
 
+/** At a phase's end it fades, while a mast stands: at once, or as what it is at is over. */
+function marks(ship) {
+  const { ai } = ship, was = ai.phase;
+  ai.phase = now.phase;
+  if (now.phase <= was || left(ship, 'veilmast') === 0 || ai.mode === 'fade' || ai.mode === 'dark') return;
+  ai.veil = 0;
+  if (ai.mode === 'chase' || ai.mode === 'strike') return;
+  spend(ship, 'chase');
+  ai.flip = 0;
+  fades(ship);
+}
+
+/** In the dark it and its parts are hidden from all that would mark them; a scanner's pulse finds where it was then. */
+function hides(ship, sim) {
+  const { ai } = ship, dark = ai.mode === 'dark';
+  if (Boolean(ship.hidden) !== dark) for (const s of [ship, ...ship.parts]) s.hidden = dark;
+  if (dark && sim.scan > ai.scan) {
+    ai.scanned.at = sim.time;
+    ai.scanned.pos.copy(ship.flight.position);
+  }
+  ai.scan = sim.scan;
+}
+
 /** Its controls this step. */
 export function ghost(ship, sim, dt, helm) {
   const { ai, flight: f } = ship, { staying } = ship.dmg;
   if (!ai.rng) {
     ai.rng = createRng(sim.seed).fork('ghost');
     ai.veil = some(ai, ai.veil);
-    ai.side = ai.rng.next() < 0.5 ? 1 : -1;
+    ai.side = ai.dark.side = ai.rng.next() < 0.5 ? 1 : -1;
     if (staying) ai.staying = { knee: staying.knee, free: staying.free };
   }
   ai.did.length = 0;
   ai.t += dt;
   ai.gun -= dt;
   ai.veil -= dt;
+  ai.flares -= dt;
   ai.soft = Math.max(0, ai.soft - dt);
   ai.steady = Math.max(0, ai.steady - dt);
   ai.tail.rest = Math.max(0, ai.tail.rest - dt);
-  if (staying) {
-    staying.knee = ai.staying.knee * (ai.soft > 0 ? SOFT.times : 1);
-    staying.free = ai.staying.free * (ai.soft > 0 ? SOFT.times : 1);
-  }
   look(ship, sim, helm);
+  marks(ship);
   ai.behind = now.astern > BEHIND ? ai.behind + dt : 0;
   flips(ship, dt);
   const fly = (way, speed, boost = false) => ({ ...helm.steer(ship, sim, way, 0.8), throttle: helm.throttleFor(f, now.flight, speed), boost, fire: false, brake: false });
   const c = MODES[ai.mode](ship, sim, dt, fly);
-  const dark = ai.mode === 'dark';
-  if (Boolean(ship.hidden) !== dark) for (const s of [ship, ...ship.parts]) s.hidden = dark;
+  hides(ship, sim);
+  tailGun(ship, sim, dt);
+  if (ai.flares <= 0 && ai.mode !== 'fade' && ai.mode !== 'dark' && ai.steady <= 0 && hunted(ship, sim)) ai.did.push({ what: 'flares' });
+  if (staying) {
+    staying.knee = ai.staying.knee * (ai.soft > 0 ? SOFT.times : 1);
+    staying.free = ai.staying.free * (ai.soft > 0 ? SOFT.times : 1);
+  }
   ai.up = VEILED.has(ai.mode) ? 3 : Math.max(0, ai.up - dt);
   keepsClear(ship, dt);
   slips(ship, sim);
@@ -390,28 +643,91 @@ export function ghost(ship, sim, dt, helm) {
   return c;
 }
 
-/** A hit of `amount` on Ghost `ship`, by ship `source` (-1: nobody known) at `time`: hard enough, and it does not slip for a while. */
-export function noteGhostHit({ ai, dmg, flying }, amount, source, time) {
-  ai.struck = time;
+/** A hit of `amount` on Ghost `ship`, by ship `source` (-1: nobody known) at `time`, `landed` somewhere on it (a burn does not), one of blast `sweep`'s (0: none's): hard enough, and it does not slip for a while. */
+export function noteGhostHit({ ai, dmg, flying }, amount, source, time, { landed, sweep }) {
+  if (landed) ai.struck = time;
+  if (ai.mode === 'dark') {
+    const { dark } = ai, counted = sweep > 0 && sweep === dark.sweep ? dark.most : 0; // a blast counts once, for the most it does to any part of it
+    dark.harm += Math.max(0, amount - counted);
+    Object.assign(dark, { sweep, most: Math.max(amount, counted) });
+  }
   if (amount >= HIT_HARD.share * dmg.hullMax) ai.steady = Math.max(ai.steady, HIT_HARD.time);
   if (flying) Object.assign(flying, { hitAt: time, hurtBy: source });
 }
 
+/** An EMP reaches Ghost `ship`: veiling itself or veiled, it is forced out. */
+export const breakVeil = ({ ai }) => { ai.broken = ai.mode === 'fade' || ai.mode === 'dark'; };
+
+/** Whether `e` is a Ghost in the dark: a scan does not follow it, as it does what else is hidden. */
+export const goneDark = (e) => e.role === 'ghost' && e.hidden === true;
+
+/** Where a scanner's pulse last found Ghost `e` in the dark, for a second after it: else null. */
+export const scannedAt = (e, time) => (e.role === 'ghost' && time - e.ai.scanned.at < SCANNED ? e.ai.scanned.pos : null);
+
 /** Whether `e` is a Ghost on your tail, behind you: its edge arrow blinks. */
 export const onYourTail = (e) => e.role === 'ghost' && e.ai.mode === 'chase' && e.ai.tail.on && !mateOf(e, 'chase');
 
-/** What Ghost `ship` did this step, done in `sim`: `emit` its events; its shots do `scale` of their harm, of `kind`, for `side`; `voice` how they sound. */
-export function fireGhost(ship, { sim, emit, scale, kind, side, voice }) {
-  const { flight: f } = ship;
-  for (const { what, ...did } of ship.ai.did) {
-    if (what !== 'shot') {
-      emit({ type: 'ghost', what, id: ship.id, pos: f.position.clone(), ...did });
-      continue;
-    }
-    const pos = new Vector3().fromArray(NOSE_MOUTHS[did.mouth]).applyQuaternion(f.quaternion).add(f.position);
-    const vel = did.dir.clone().multiplyScalar(GUNS.speed).add(f.velocity);
-    if (sim.projectiles.spawn({ pos, vel, damage: GUNS.damage * scale, owner: 'enemy', life: GUNS.life, radius: GUNS.size, damageKind: kind, source: ship.id, side })) {
-      emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind: voice, pos: pos.clone(), dir: did.dir });
-    }
+/** Torpedo `off` its middle for `mark`, out of the bay in its belly. */
+function drops(ship, { off, mark }, { sim, emit, scale, kind, side }) {
+  const { flight: f } = ship, T = TORPEDOES, pos = new Vector3(...BAY).addScaledVector(_a.set(1, 0, 0), off * BAY_HALF).applyQuaternion(f.quaternion).add(f.position);
+  const vel = f.velocity.clone().multiplyScalar(0.6).addScaledVector(rightOf(f.quaternion, _a), off * T.out).addScaledVector(upOf(f.quaternion, _a), -T.down).setLength(T.speed);
+  if (!sim.ordnance.spawn({ kind: 'missile', pos, vel, damage: T.damage * scale, life: T.life, turnRate: T.turn, speed: T.speed, target: mark, targetId: mark.id, owner: 'enemy', source: ship.id, damageKind: kind, side })) return;
+  pointsAt(sim, ship, 'torpedo', mark, sim.time + T.life);
+  emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: true, owner: 'enemy', friendly: false });
+}
+
+/** A wall of shells along `dir`, the places `wide` apart where its mark will be, `far` off; `half`: with its nose guns gone, every other place too is empty. */
+function wall(ship, { dir, far, gap, half }, { sim, emit, scale, kind, side }) {
+  const { flight: f } = ship, from = new Vector3(...NOSE_MOUTHS[0]).applyQuaternion(f.quaternion).add(f.position);
+  const x = new Vector3().crossVectors(dir, upOf(f.quaternion, _a)).normalize(), y = new Vector3().crossVectors(x, dir);
+  PLACES.forEach(([a, b], i) => {
+    if (i === gap || (half && i % 2)) return;
+    const vel = dir.clone().multiplyScalar(far).addScaledVector(x, a * WALL.wide).addScaledVector(y, b * WALL.wide).setLength(WALL.speed).add(f.velocity);
+    sim.projectiles.spawn({ pos: from.clone().addScaledVector(x, a * 1.6).addScaledVector(y, b * 0.8), vel, damage: WALL.damage * scale, owner: 'enemy', life: WALL.life, radius: WALL.size, kind: 'shell', damageKind: kind, source: ship.id, side });
+  });
+  emit({ type: 'ghost', what: 'wall', id: ship.id, pos: from });
+}
+
+/** A shot of its nose guns. */
+function shoots(ship, { dir, mouth }, { sim, emit, scale, kind, side, voice }) {
+  const { flight: f } = ship, pos = new Vector3().fromArray(NOSE_MOUTHS[mouth]).applyQuaternion(f.quaternion).add(f.position);
+  const vel = dir.clone().multiplyScalar(GUNS.speed).add(f.velocity);
+  if (sim.projectiles.spawn({ pos, vel, damage: GUNS.damage * scale, owner: 'enemy', life: GUNS.life, radius: GUNS.size, damageKind: kind, source: ship.id, side })) {
+    emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind: voice, pos: pos.clone(), dir });
+  }
+}
+
+/** A shot of its tail gun, at `q`. */
+function tailShoots(ship, { q, mouth }, { sim, emit, scale, kind, side, voice }) {
+  const { flight: f } = ship, pos = new Vector3().fromArray(TAIL_MOUTHS[mouth]).applyQuaternion(f.quaternion).add(f.position), dir = new Vector3();
+  if (!now.lead(pos, q.position, _a.copy(q.velocity).sub(f.velocity), TAIL_GUN.speed, dir)) dir.copy(q.position);
+  const vel = dir.sub(pos).normalize().clone().multiplyScalar(TAIL_GUN.speed).add(f.velocity);
+  if (sim.projectiles.spawn({ pos, vel, damage: TAIL_GUN.damage * scale, owner: 'enemy', life: TAIL_GUN.life, radius: TAIL_GUN.size, damageKind: kind, source: ship.id, side })) {
+    emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind: voice, pos: pos.clone(), dir });
+  }
+}
+
+/** Its flares out by `flares`; a throw refused for want of room spends nothing. */
+function throws(ship, did, { flares }) {
+  if (flares(ship, FLARES.thrown) > 0) ship.ai.flares = FLARES.every;
+}
+
+/** A mine out behind it: `mine`, the game's enemy mine. */
+function lays(ship, did, { sim, emit, scale, kind, side, mine }) {
+  let laid = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) laid++; });
+  if (laid >= MINES.most) return;
+  const { flight: f } = ship, pos = new Vector3(0, -1, ship.radius).applyQuaternion(f.quaternion).add(f.position);
+  if (sim.ordnance.spawn({ ...mine, kind: 'mine', pos, vel: f.velocity.clone().multiplyScalar(MINES.drag), damage: MINES.damage * scale, life: MINES.life, owner: 'enemy', source: ship.id, damageKind: kind, side })) {
+    emit({ type: 'mineDrop', pos: pos.clone(), owner: 'enemy' });
+  }
+}
+
+const LOOSES = { shot: shoots, torpedo: drops, wall, tailShot: tailShoots, mine: lays, flares: throws };
+/** What Ghost `ship` did this step, done in `world.sim`: `emit` its events; its shots do `scale` of their harm, of `kind`, for `side`; `voice` how they sound; `mine`, what an enemy's mine is; `flares(ship, thrown)`, its flares out. */
+export function fireGhost(ship, world) {
+  for (const did of ship.ai.did) {
+    if (LOOSES[did.what]) LOOSES[did.what](ship, did, world);
+    else world.emit({ type: 'ghost', id: ship.id, pos: ship.flight.position.clone(), ...did });
   }
 }

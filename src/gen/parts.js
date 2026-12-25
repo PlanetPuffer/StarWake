@@ -8,26 +8,21 @@
  * tube) or shell (a piece of an ellipsoid's skin, `cut` out of it). `taper` [x, y] narrows the part toward its nose end (-Z) to that share of its width and height. A part
  * that `turns` is drawn on the ship's turning head, about its upright axis (a radar's dish on its mast); one that is
  * `hinged` on its lid, which swings about the ship's sideways axis through the plan's `hinge` (a barbshell's valve); one
- * that `swells` on its sac, which the view scales about the plan's `sac` (an ovarch's egg sac); one with a `feed` (k) glows
- * with that light of its own (the veins an ovarch's gland k feeds); one with a `tendril` (k) sways about the plan's
- * `tendrils[k]`; one with a `pivot` (k)
+ * with a `pivot` (k)
  * turns with that gun mount of the plan's `pivots` (see sim/pivots.js) about its yaw, and, if it also `elevates`, its
  * pitch, sliding back with its kick as it fires (a mount's barrels). A cylinder or cone with `sides` has that many
  * flat faces round its axis (a crystal's facets) in place of a smooth round.
  */
-export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, swells = false, pivot = null, elevates = false, sides = null, feed = null, tendril = null } = {}) => {
+export const part = (kind, shape, size, pos, { rot = [0, 0, 0], mirror = false, material = 'body', taper = null, outline = null, seed = null, turns = false, hinged = false, pivot = null, elevates = false, sides = null } = {}) => {
   const p = { kind, shape, size, pos, rot, mirror, material };
   if (taper) p.taper = taper;
   if (turns) p.turns = true;
   if (hinged) p.hinged = true;
-  if (swells) p.swells = true;
   if (pivot !== null) p.pivot = pivot;
   if (elevates) p.elevates = true;
   if (outline) p.outline = outline;
   if (seed !== null) p.seed = seed;
   if (sides !== null) p.sides = sides;
-  if (feed !== null) p.feed = feed;
-  if (tendril !== null) p.tendril = tendril;
   return p;
 };
 
