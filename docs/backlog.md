@@ -2210,3 +2210,8 @@ it), and add new deferred findings here in the PR that defers them.
 - §6's bracket: pointing at a shut frame should fall back to the hull. Today it says SHUT, as a Carrier's shut bay does.
 - Its stages have no words on the bar until they do what the words say (`TORPEDOES LOADED`, `DOORS JAMMED OPEN`).
 - No gun of its bears on you over its stern quarters: the bridge stands before the one on its deck.
+
+## The Switchblade (switchblade-two)
+
+- Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker
+  swing, a harder brake, turn or boost, so Spring hinges and Air brake are set by eye (`tests/tools/switchblade.mjs --perks aaa` flies them).

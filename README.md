@@ -99,8 +99,8 @@ its sectors with you, and gains or loses ground depending on how you fly.
 sectors to pick from: who holds each one, its environment, its planet, its
 boss and what it pays. A warp shop sells supplies for the road.
 
-**A dock to come home to.** Six ships (Wayfarer, Interceptor, Gunship,
-Tender, Nightjar and Mattock), a hangar full of guns, missiles, shields,
+**A dock to come home to.** Seven ships (Wayfarer, Interceptor, Gunship,
+Tender, Nightjar, Mattock and Switchblade), a hangar full of guns, missiles, shields,
 modules and consumables, upgrade tracks for each ship, and ranks with your
 side that unlock its best kit.
 

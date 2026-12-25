@@ -13,7 +13,8 @@ const EASE = Object.entries({ pitch: 0.07, yaw: 0.07, roll: 0.07, speed: 0.25, b
 const STICK = new Set(['pitch', 'yaw', 'roll']);
 const CALM = 0.4; // with less motion asked for, controls move this share of their travel
 
-export const restState = () => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act: 0, hurt: 0, time: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
+/** A ship nothing flies, its own motion at `act`. */
+export const restState = (act = 0) => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act, hurt: 0, time: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
 
 /** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. */
 export function easeState(state, want, dt, calm = false) {
@@ -25,7 +26,7 @@ export function easeState(state, want, dt, calm = false) {
   return state;
 }
 
-const _v = new Vector3();
+const _v = new Vector3(), _p = new Vector3();
 /** The moving `parts` of a ship as its shaders read them, stood by `set(state)`. */
 export function createMoves(parts) {
   const fill = (make) => Array.from({ length: PARTS }, (_, k) => make(parts[k]));
@@ -43,6 +44,18 @@ export function createMoves(parts) {
       if (round > 0 && (round - 1) % 16 >= uStock[Math.floor((round - 1) / 16)]) return true;
       for (let k = part, i = 0; i < DEEP && k >= 0; i++, k = uAt[k].w) if (uAt[k].w < -1.5) return true;
       return false;
+    },
+    /** Point `p` of what is drawn on part `part`, moved as the shader moves it (render/kitmoves.js `carry`), in place. */
+    carry(p, part) {
+      for (let k = part, i = 0; i < DEEP && k >= 0; i++, k = uAt[k].w) {
+        const wide = 1 + uSlide[k].w * Math.max(0, p.z - uAt[k].z);
+        _p.copy(uAt[k]);
+        p.sub(_p);
+        p.x *= wide;
+        p.y *= wide;
+        p.add(uSlide[k]).applyQuaternion(uTurn[k]).add(_p);
+      }
+      return p;
     },
     set(state) {
       Object.assign(other, state);

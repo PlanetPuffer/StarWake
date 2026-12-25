@@ -418,14 +418,17 @@ export function along(trail, head, dist, out, dir) {
   return out.copy(from);
 }
 
+/** The radius of a ship with no hull as shots and blasts meet it: its own, or its `hitRadius` (the Switchblade's, by its wings). What it bumps into reads `radius`. */
+export const shotRadius = (ship) => ship.hitRadius ?? ship.radius;
+
 /**
  * Where (0–1) the segment p0 → p1 first comes within `pad` of the ship, or null. A ship with a hull is its solids
  * (each grown by `pad` along its own axes), tested only once the segment reaches the sphere its reach makes and its
  * bounding box, and each only once it reaches the sphere its extent makes, each sphere grown by the most a pad grows a
- * solid's corner; any other is its bounding radius times `scale`.
+ * solid's corner; any other is its shotRadius times `scale`.
  */
 export function shipHit(ship, p0, p1, pad, scale) {
-  if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, ship.radius * scale + pad);
+  if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, shotRadius(ship) * scale + pad);
   const h = ship.hull;
   if (!reachesSphere(p0, p1, ship.flight.position, h.reach + pad * SQRT3)) return null;
   toLocal(ship, p0, _a);
@@ -467,7 +470,7 @@ export function awayFrom(ship, p, out) {
   return out;
 }
 
-/** How far `p` is outside the ship (negative inside): from its hull boxes, or its bounding radius times `scale`. */
+/** How far `p` is outside the ship (negative inside): from its hull boxes, or its shotRadius times `scale`. */
 export function shipGap(ship, p, scale) {
-  return ship.hull ? hullGap(ship, p) : ship.flight.position.distanceTo(p) - ship.radius * scale;
+  return ship.hull ? hullGap(ship, p) : ship.flight.position.distanceTo(p) - shotRadius(ship) * scale;
 }

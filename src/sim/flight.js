@@ -17,7 +17,7 @@ const BOOST_ACCEL_FACTOR = 3;
 
 /**
  * The brake (a control only the player's ship is given: `brake`): speed is lost at `rate` times the ship's ordinary
- * rate, down to its least speed; in an atmosphere to `stall` times its stall speed, so a level ship never drops.
+ * rate (times its `brake`, if its numbers have one), down to its least speed; in an atmosphere to `stall` times its stall speed, so a level ship never drops.
  */
 export const BRAKE = Object.freeze({ rate: 2, stall: 1.1 });
 
@@ -244,7 +244,7 @@ function fly(s, c, p, dt, yawScale, authority, align, brakeTo) {
   // The engines push along the nose, so speed is gained only as far as the velocity points that way; a ship
   // knocked backwards does not speed up tail-first.
   const ahead = Math.max(0, _dir.dot(_fwd));
-  speed = speed < target ? Math.min(target, speed + accel * ahead * dt) : Math.max(target, speed - accel * (braking ? BRAKE.rate : 1) * dt);
+  speed = speed < target ? Math.min(target, speed + accel * ahead * dt) : Math.max(target, speed - accel * (braking ? BRAKE.rate * (p.brake ?? 1) : 1) * dt);
 
   s.velocity.copy(_dir).multiplyScalar(speed);
   s.position.addScaledVector(s.velocity, dt);
