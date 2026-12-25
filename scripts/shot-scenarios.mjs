@@ -203,11 +203,14 @@ const TUG_HOME = `(() => {
     sw.advance(1 / 60);
   }
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 1, radius: 3 });
-  for (let i = 0; i < 60 * 150; i++) {
+  for (let i = 0; i < 60 * 240; i++) {
     sim.player.flight.position.copy(local([700, 300, 0]));
     sw.advance(1 / 60);
     const tug = cap.crew.find((c) => c.kind === 'tug');
     if (tug?.phase !== 'back' || tug.flight.position.distanceTo(cap.flight.position) > 480) continue;
+    let drawn = false; // the waves cleared before it fell unbuilt: their pieces are not seen
+    sw.gfx.scene.traverse((o) => { drawn ||= o.name === 'chunk' && o.position.distanceTo(tug.wreck.pos) < 1; });
+    if (!drawn) continue;
     return 'home with a piece of ' + tug.wreck.radius.toFixed(1);
   }
   return 'FAIL: the tug never came home';
