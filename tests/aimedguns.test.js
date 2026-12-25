@@ -53,7 +53,7 @@ test("a turret's shot leaves its turned muzzle along its barrel, stamping its mo
     for (const ev of events) {
       if (ev.type !== 'shot' || ev.id !== turret.id) continue;
       shots++;
-      const g = (turret.gunIndex - 1) % turret.plan.guns.length;
+      const g = (shots - 1) % turret.plan.guns.length; // its barrels in turn, both in a step (a deck gun fires twin bolts)
       assert.ok(ev.pos.distanceTo(gunPoint(turret, g, new Vector3())) < 1e-9, 'from its muzzle as it stands');
       const along = barrel(turret, 0, new Vector3()); // by the cross product: angleTo's acos can't resolve under about 1e-8
       assert.ok(ev.dir.clone().cross(along).length() < 1e-9 && ev.dir.dot(along) > 0, 'along its barrel');

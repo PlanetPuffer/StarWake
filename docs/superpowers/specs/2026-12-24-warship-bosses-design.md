@@ -171,6 +171,16 @@ once, as stage 2 begins, are not replaced, pay as their kind does, and are the s
 **A run along the deck**, bow to stern, was flown in the trial: 6 to 12 hull at sector 1 flown straight, 2 to 6 weaving; 20 to 30 and 6 to 18 at
 sector 8. The first trial had flares over the deck and lost 50 a run, which is why they now stay off it.
 
+## The craft on its deck are its strikes (Owner, 25 December)
+
+The fighters standing on the flight deck are the first stage's strikes: seven on the deck and one by the lift, as many as the
+stage launches. For each strike two leave their places, roll to the catapults while the deck lights run, and launch; their
+places stay empty. A pair every 9 s, at most 6 flying. A stage that outlasts them brings more up the lifts, seen coming up;
+none appears out of thin air. They can be shot where they stand or roll, by anything: one shot is one fewer to take off (a
+reward for a run along the deck, not needed to win). Once the fore deck goes, what still stands aft stays and no longer
+launches; if the ship dies they burn with it. A bay's fighters are its own, on top of these. Parked and flying it is the same
+fighter: same model, size and paint.
+
 # 6. The Dreadnought
 
 ## Its stages

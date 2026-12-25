@@ -1890,6 +1890,7 @@ const DESIGNS = {
   lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
+  bridge: [WARSHIP_PARTS.bridge], // the Carrier's
   arsenal: [() => arsenalPlan()], frame: [WARSHIP_PARTS.frame], hatch: [WARSHIP_PARTS.hatch], rockets: [WARSHIP_PARTS.rockets], // the Arsenal's
   ghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's

@@ -18,7 +18,7 @@ function deckArena(seed = 5) {
       each?.();
     }
   };
-  const on = (mode) => sim.enemies.filter((e) => e.alive && e.berth && (!mode || e.berth.mode === mode));
+  const on = (mode) => sim.enemies.filter((e) => e.alive && e.onStrip && (!mode || e.onStrip.mode === mode));
   return { sim, boss, events, run, on };
 }
 const flying = (sim, boss) => sim.enemies.filter((e) => e.alive && e.carrier === boss.id);
@@ -74,7 +74,7 @@ test('a stage that outlasts them brings more up the lifts, never out of thin air
     for (const e of sim.enemies) {
       if (seen.has(e.id)) continue;
       seen.add(e.id);
-      if (e.role === 'dart') { assert.equal(e.berth?.mode, 'rise'); rose++; }
+      if (e.role === 'dart') { assert.equal(e.onStrip?.mode, 'rise'); rose++; }
     }
   });
   assert.equal(rose, 2);

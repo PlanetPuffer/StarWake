@@ -1348,7 +1348,7 @@ export function createSim({
       emit({ type: 'bossArrive', role: host.role, pos: host.flight.position.clone() });
       callout('boss', voices(), { enemy: host });
       warpIn(host);
-      if (host.plan.strip) {
+      if (host.plan.strip && !host.split) { // (in several bodies it has no deck)
         host.deck = createDeck();
         parkCraft(host, () => deckCraft(host));
       }
@@ -3913,7 +3913,7 @@ export function createSim({
       ship.arrival -= dt;
       if (ship.arrival > 1e-9) return;
       ship.arrival = 0; // on the step its time is up, not one later for the float's error
-      if (!ship.alive || ship.mount || ship.berth) return;
+      if (!ship.alive || ship.mount || ship.onStrip) return;
       emit({ type: 'arrived', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
       if (ship.role !== 'rival' || sim.wing.some((w) => w.pilot?.sworn?.to === ship.pilot.id)) return;
       if (ship.pilot.nemesis || ship.pilot.sworn?.to === 'you' || voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
@@ -4638,7 +4638,7 @@ export function createSim({
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if (e.mount || e.berth || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet
+      if (e.mount || e.onStrip || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -5230,7 +5230,7 @@ export function createSim({
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }
     if (boss.role === 'ironmaw') ironmawEnds(boss);
-    for (const e of sim.enemies) if (e.role === 'stormrod' || e.berth?.host === boss) destroy(e, null); // what stands on its deck burns with it
+    for (const e of sim.enemies) if (e.role === 'stormrod' || e.onStrip?.host === boss) destroy(e, null); // what stands on its deck burns with it
     sim.boss = null;
     callout('bossDown', voices());
   }
@@ -8316,7 +8316,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * ship (a leech), a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => riding(e) || Boolean(e.berth) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
+  const anchored = (e) => riding(e) || Boolean(e.onStrip) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not

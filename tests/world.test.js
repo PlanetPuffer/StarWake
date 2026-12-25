@@ -65,7 +65,7 @@ test('smoke: 120 s of bot-flown combat stays sane', () => {
   for (let i = 0; i < 120 / DT; i++) {
     sim.step(DT, bot(sim));
     assert.ok(sim.projectiles.activeCount <= 400);
-    assert.ok(sim.enemies.filter((e) => !e.mount).length <= MAX_ENEMIES, "a carrier's parts are outside the cap");
+    assert.ok(sim.enemies.filter((e) => !e.mount && !e.onStrip).length <= MAX_ENEMIES, "a carrier's parts, and what stands on its deck, are outside the cap");
     if (i % 60 === 0) {
       for (const ship of [sim.player, ...sim.enemies]) {
         assert.ok(finite(ship.flight.position) && finite(ship.flight.velocity), `NaN on ${ship.role}`);
