@@ -125,7 +125,7 @@ for (const [where, height] of [['well above', () => 600], ['well below', () => -
   });
 }
 
-test('among the bodies and rocks of a real sector it arrives level and never noses up or down past 20 degrees', () => {
+test('among the bodies and rocks of a real sector it arrives on a shallow slope and never noses up or down past 20 degrees', () => {
   for (const seed of [1, 6, 10]) {
     const sim = bossFight('arsenal', { seed }), boss = sim.boss;
     let steepest = pitchOf(boss);

@@ -72,7 +72,7 @@ import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
-import { ACID_LOB, ACID_STREAM, attackAim, attackTurn, CORE_FLAK, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
+import { ACID_LOB, ACID_STREAM, attackAim, attackTurn, CLIMB_MOST, CORE_FLAK, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
@@ -1314,9 +1314,15 @@ export function createSim({
       if (sim.boss || terrain) return null; // bosses stay in space
       const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
       const pos = position ?? findBossSpot(ROLE_STATS[role].arrives);
-      // One that keeps upright (its course comes about) arrives level, heading your way, not nose up or down at you.
-      const level = pos && ROLE_STATS[role].course?.about ? lookRotation(pos, _v.copy(player.alive ? player.flight.position : startPoint).setY(pos.y), new Quaternion()) : undefined;
-      const host = sim.spawnEnemy(role, pos, level, look, { fenced: true }); // a boss fights you and your wing alone (see makeShip)
+      // One that keeps upright (its course comes about) arrives heading your way, on no steeper a slope than it climbs.
+      let slope;
+      if (pos && ROLE_STATS[role].course?.about) {
+        _v.copy(player.alive ? player.flight.position : startPoint).sub(pos);
+        const most = Math.hypot(_v.x, _v.z) * Math.tan(CLIMB_MOST);
+        _v.y = Math.max(-most, Math.min(most, _v.y));
+        slope = lookRotation(pos, _v.add(pos), new Quaternion());
+      }
+      const host = sim.spawnEnemy(role, pos, slope, look, { fenced: true }); // a boss fights you and your wing alone (see makeShip)
       if (!host) return null;
       host.phase = 1;
       const { knee, free } = host.form ?? ROLE_STATS[role];
