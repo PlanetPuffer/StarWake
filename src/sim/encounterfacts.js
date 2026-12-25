@@ -264,8 +264,8 @@ const ENTRIES = {
     tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. Under the bubble your fire does its full damage. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
   },
   ghost: {
-    name: 'Ghost', description: 'A slate fighter 54 long that dogfights you: it turns in on you with its nose guns, passes close by, takes your tail, then flies out ahead of you. Every so often it goes dark under a veil.',
-    tip: 'It is soft for a few seconds each time it flies past you: that is your shot. On your tail, it goes by sooner if you turn hard, slow right down or boost. Its three engines and its nose guns can be shot off it, and each engine lost slows it.',
+    name: 'Ghost', description: 'A slate fighter 54 long that dogfights you: it turns in on you with its nose guns, passes close by, takes your tail, then flies out ahead of you. Every so often four masts rise, it drops torpedoes and goes dark under a veil, then strikes from another side with a wall of shells that has one gap in it.',
+    tip: 'It is soft for a few seconds each time it flies past you: that is your shot. On your tail, it goes by sooner if you turn hard, slow right down or boost. In the dark, watch for its grey wisps and shoot where they lead: hurt enough, it is forced out. Its engines, its nose guns and its masts can be shot off it, and each mast lost makes the dark shorter.',
   },
   nose: { name: 'Nose guns', description: "A Ghost's, one long gun and a pair, let into the front of it." },
   drive: { name: 'Ghost engine', description: 'One of a Ghost\'s three. Each it loses slows it and widens its turns.' },
