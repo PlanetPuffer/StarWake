@@ -56,8 +56,8 @@ const up = (p, n, d) => p.map((v, i) => v + n[i] * d);
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
 /**
  * What works or can be shot off it, in the order the sim has a part at each (a great coil, a spear gun), then what only
- * works: a cradle and its rod; the furnace in its keep; its rim, which lights as the ring spins up; and what shows where
- * it has broken.
+ * works: a cradle and its rod; the furnace in its keep; its rim, which lights as the ring spins up; and what shows at
+ * each gate once it has broken there.
  */
 const FITTINGS = [
   ...GREAT.map(({ p, n, s }, i) => ({ name: `coil-${i + 1}`, kind: 'stormcoil', at: world(up(p, n, COIL.middle * s)), normal: n, size: [30, 60], wound: burns(world(up(p, n, 1.8 * s)), n, 15, 30, i % 2 ? 0 : 160) })),
@@ -65,7 +65,7 @@ const FITTINGS = [
   ...CRADLES.map(({ p, n }, i) => ({ name: `cradle-${i + 1}`, kind: 'cradle', at: world(up(p, n, LIE)), normal: n, size: [50, 20], wound: null })),
   { name: 'furnace', kind: 'furnace', at: [0, 0, 0], normal: [0, 1, 0], size: [60, 20], wound: null },
   { name: 'rim', kind: 'rim', at: [0, 0, 0], normal: [0, 1, 0], size: [420, 60], wound: null },
-  { name: 'break-1', kind: 'break', at: [0, 0, 0], normal: [0, 1, 0], size: [340, 60], wound: null },
+  ...THIRDS.map((t) => { const at = world([-Math.sin(turnOf(t + 0.5)) * OUT, 0, -Math.cos(turnOf(t + 0.5)) * OUT]); return { name: `break-${t + 1}`, kind: 'break', at, normal: [0, 1, 0], size: [60, 60], wound: burns(at, [0, 1, 0], 26, 40, 240) }; }),
 ];
 /** Where its hull itself opens as it is worn down: a wall of each third, then its keep. */
 const SCARS = [
@@ -93,21 +93,21 @@ const BODY = [
   ...[0, TAU / 8].map((a) => [0, 0, 0, 24, 34, 24, a]),
   ...SIDES.map((s) => [0, s * 48, 0, 23, 16, 23, TAU / 16]), [0, 74, 1, 13, 14, 16],
 ];
-/** What it falls into (sim/breakup.js): its ring in three at its gates, each with its bridge, and what stood in the middle; each its middle, the way it goes, and the spheres that stand for it. */
+/** What it falls into (sim/breakup.js): its ring in three at its gates, each with its bridge, and what stood in the middle; each its middle, the way it goes, and the spheres that stand for it, twelve in all (sim/wreck.js MAX_WRECK_HULKS). */
 const KEEP = 3; // the last of them
 const BREAKS = [
   ...THIRDS.map((t) => {
     const at = (a, r, y = 0) => spun([-Math.sin(a) * r, y, -Math.cos(a) * r], turnOf(t));
-    return { center: at(0, 165), out: at(0, 1.3), spheres: [[...at(0, 190), 30], ...SIDES.flatMap((s) => [[...at(s * 0.35, 178), 26], [...at(s * 0.7, 172), 22]]), [...at(0, 118), 10]] };
+    return { center: at(0, 165), out: at(0, 1.3), spheres: [[...at(0, 186), 34], ...SIDES.map((s) => [...at(s * 0.52, 175), 30])] };
   }),
-  { center: [0, 8, 0], out: [0.15, 0.35, 0], spheres: [[0, 0, 0, 32], [0, 44, 0, 24], [0, -44, 0, 22], [0, 78, 0, 14], ...THIRDS.map((t) => [...spun([0, 0, -60], turnOf(t) + 0.35), 18])] },
+  { center: [0, 8, 0], out: [0.15, 0.35, 0], spheres: [[0, 0, 0, 60], [0, 62, 0, 24], [0, -48, 0, 24]] },
 ];
 /** Which of those the point [x, y, z] of it goes to. */
 const pieceOf = ([x, , z]) => (Math.hypot(x, z) < 76 ? KEEP : ((Math.round(Math.atan2(-x, -z) / (TAU / 3)) % 3) + 3) % 3);
 /** Its end: small blasts walk round the ring and up the keep, `[when, where, how big]`, then a great one at each gate and in its heart as it parts. */
 const RUNS = [...[0.4, 2.6, 4.7, 1.5, 5.8, 3.7].map((a, i) => [0.15 + 0.32 * i, [-Math.sin(a) * 178, i % 2 ? 14 : -12, -Math.cos(a) * 178], 9 + (i % 3)]), [2.1, [0, 40, 10], 12]];
 const PARTS_AT = [...THIRDS.map((t) => spun([0, 0, -172], turnOf(t) + TAU / 6)), [0, 0, 0]];
-const REACHES = 212; // the ball that holds it, about its middle
+const REACHES = 224; // the ball that holds it, about its middle
 
 /** What it is planned from, for shipplan.js to finish: its mounts one to each fitting the sim has a part at, in their order. */
 export function stormfortPlan() {
@@ -381,7 +381,7 @@ function* draw(k, rig) {
     for (const s of SIDES) { each(() => windings(k, rig, s)); yield; }
     each(() => { for (let i = 0; i < 18; i++) k.box([1.5, 0.3, 0.7], [0, -1.82, lerp(-13.4, 13.4, i / 17)], { paint: i % 2 ? 'patch' : 'metal', both: false, cut: 0 }); }); // the race inside, its pole pieces in a row
     about(k, turnOf(t), () => bridge(k));
-    rig.act('break-1', { when: 'gone' }, () => each(() => { for (const s of SIDES) torn(k, s, t); }));
+    for (const s of SIDES) rig.act(`break-${s > 0 ? t + 1 : ((t + 2) % 3) + 1}`, { when: 'gone' }, () => each(() => torn(k, s, t)));
     yield;
   }
   k.place([0, 0, 0], HEART, () => { innerRing(k); keep(k, rig); });
