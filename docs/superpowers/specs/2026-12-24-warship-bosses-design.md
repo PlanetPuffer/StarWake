@@ -565,10 +565,15 @@ PR 3. What is drawn, hit, aimed and fired comes from the same places.
   mark that unshuts it, and first launches once it is open.
 - **It guards by stage** as PR 1 set out: at 65% the deck guns left are destroyed, the fore deck and catapults are torn away, and the
   bays are stage 2's.
-- **It arrives** 750 to 1,000 off, with 230 clear round it. It flies the Arsenal's turning law (`uprightTo`): it comes
-  about between legs level, never rolling onto its side. @COURSE@
-- **Its flak ring shows 0.9 s ahead**, not §5's 0.8 s: round the new course an ace with no boost left could not turn
-  off it, and the harness's limit on him is kept.
+- **It arrives** 750 to 1,000 off, with 230 clear round it, its nose level nine tenths of the time: a course 500 round
+  you, climbing only as fast as its nose can level again. Its last stand holds 600 off.
+- **Deviations from §5:** it turns at 26 (spec 24) and yaws 8° a second (spec 7°), to go 200° round you a minute as the
+  course tests ask. Its flak ring shows 0.9 s ahead (spec 0.8 s): an ace with no boost left could not turn off it.
+- **Not yet on the Arsenal's turning law** (`uprightTo`), so it still banks in a climbing turn (about 30° at the middle,
+  50° at most; today's carrier 20° and 50°). On that law it stays within 2°, but two limits then fail at its size: it
+  goes 170° a minute round a still pilot (at least 200) while every other course test holds, and the guards-first pilot
+  of `tests/bosstime.test.js` never gets a bay to bear (8 of 10 kits must be quicker that way). Courses tuned to clear
+  the first break its side-on time or its last stand. PR 3 takes it up, once those two limits are decided.
 - **Worn metal** (`look.worn`), with soot from its own guns, bays, catapults and flak.
 - **A carrier fight is longer from sector 4 in this PR already** (section 10's bands), not only from PR 3 as section 12
   had it: the longer hull is what takes the time.

@@ -115,7 +115,7 @@ const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) 
  */
 export const BOSS_FORMS = {
   carrier: [
-    carrierForm({ from: 1, fit: 1, hull: 1360, knee: 0.0145, free: 0.0122, gun: 85, bay: 110 }),
+    carrierForm({ from: 1, fit: 1, hull: 1050, knee: 0.0145, free: 0.0122, gun: 88, bay: 110 }),
     carrierForm({ from: 4, fit: 2, hull: 1380, knee: 0.008, free: 0.0075, gun: 70, bay: 160 }),
     carrierForm({ from: 8, fit: 3, hull: 1380, knee: 0.0044, free: 0.0066, gun: 55, bay: 120 }),
   ],
