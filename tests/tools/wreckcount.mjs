@@ -9,7 +9,7 @@
 // field's dead capitals (`field`, scenery tens of units thick) and derelict satellites (`satellites`, yours to shoot); every
 // ship destroyed (`ships`) and those within `--reach` of your capital's middle (`close`); the big ones, a missile frigate
 // and up (`big`), and those of them as near (`near`); the share of the fight with a piece of one adrift (`adrift`); when
-// the first big one went down; and what the tug itself (src/sim/salvagetug.js) did: the `loads` it brought home, the least of
+// the first big one went down; and what the tug itself (src/sim/salvagetug.js) did: the `loads` it was paid for, the least of
 // any flight, their credits, and those as a share of the sector's own pay (score / 10 + SECTOR_CREDITS and its chips): the
 // mean, and the most of any flight.
 import { ENVIRONMENTS } from '../../src/gen/scene.js';

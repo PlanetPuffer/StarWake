@@ -218,7 +218,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 ## 9. Under the hood
 - `src/sim/capitalstate.js` (new, pure): the parts, `brokenBy(cap)`, `mend`, `fix`, `improve`, prices, and
   `capitalPerks(state)`, the one place that turns a state into numbers: orders, odds, prices, repair time, part hulls.
-- `progress.capitals = { [side]: { broken: [ids], levels: { [id]: 0..2 } } }`, merged field by field (`progress.js`
+- `progress.capitals = { [side]: { broken: [ids], levels: { [id]: 0..3 } } }`, merged field by field (`progress.js`
   `mergeProgress`, `platform/savemerge.js`). `warsWon` by side is counted when a campaign ends (`run.js` `endRun`); an old save starts it
   from the wars its history still holds (the last five).
 - The rival's scars are `campaign.scars = { side, broken }`, for the look alone; they are dropped if you switch sides.
@@ -532,7 +532,8 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 - **The tug** takes only the pieces that wait for it. This is less than the design, which had it take big wrecks first: those are what the Reaver,
   the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too, but not in a fleet battle, where its wreck stays whole. Nothing hurts it, and it falls with the ship.
 - **It slides round a rock** that comes in its way, comes round the ship when the ship is between it and every bay, gives up a wreck it cannot
-  reach in 40 s, never uses the bay you are in, and leaves you the one it is coming in at. It keeps pace with a bay as the ship turns. A piece the ship's own hull comes upon fades. It takes nothing larger than itself.
+  reach in 40 s, never sets out from the bay you are in, and leaves you the one it is coming in at. If you come in just as it leaves, it passes you; now and then it brushes a ring of
+  the Compact's ship (4 sectors in 80, a second at most). Nothing touches it, so neither does harm. It keeps pace with a bay as the ship turns. A piece the ship's own hull comes upon fades. It takes nothing larger than itself.
 - **A small fighter's piece is drawn larger than it is**, or it could not be seen in the claws.
 - **On the capital tab** the tug and the three drones are out beside the ship once bought, drawn larger there: at their own size they are a speck. In a
   sector they are seen only while they work.

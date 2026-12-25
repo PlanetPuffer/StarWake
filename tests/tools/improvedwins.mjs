@@ -17,13 +17,22 @@ import { LEVELS_MOST } from '../../src/sim/capitalstate.js';
 export const IMPROVED_MOST = 12;
 const LOT = 96; // battles a job
 
-/** The battles in fleetwar.mjs's printed `text`, by side and pilot: `{ side, hands, built: { won, of }, improved: { won, of } }`. */
+/**
+ * The battles in the `text` scripts/remote.mjs prints of its fleetwar.mjs jobs, by side and pilot: `{ rows: [{ side, hands, built: { won, of }, improved: { won, of } }],
+ * refused }`, `refused` why any of it cannot be judged by: a job that failed, was flown otherwise than main() does, or is in it twice.
+ */
 export function tally(text) {
-  const rows = new Map();
+  const rows = new Map(), seen = new Set(), refused = [];
   let which = null;
   for (const line of text.split('\n')) {
-    const set = /^=== fleetwar .*--levels (\{.*?\})/.exec(line);
-    if (set) which = set[1] === '{}' ? 'built' : 'improved';
+    const job = /^=== fleetwar (.*) \((.*)\) ===$/.exec(line);
+    if (job) {
+      const [, asked, end] = job, levels = /--levels (\{.*?\})/.exec(asked)?.[1];
+      which = levels === '{}' ? 'built' : levels === JSON.stringify(LEVELS_MOST) ? 'improved' : null;
+      const why = !end.startsWith('exit 0,') ? end : !which || /--(set|buy|sector) /.test(asked) ? 'flown otherwise' : seen.has(asked) ? 'here twice' : null;
+      if (why) [which] = [null, refused.push(`${asked}: ${why}`)];
+      seen.add(asked);
+    }
     const said = /^(\w+)\s+for the (\w+).*? won (\d+) of (\d+)/.exec(line);
     if (!said || !which) continue;
     const [, hands, side, won, of] = said, key = `${side} ${hands}`;
@@ -32,7 +41,7 @@ export function tally(text) {
     cell.won += Number(won);
     cell.of += Number(of);
   }
-  return [...rows.values()];
+  return { rows: [...rows.values()], refused };
 }
 
 /** Of a tally's `row`: the points `more` in 100 the improved ship wins, `give`, one standard error of that, and whether it is `over` the limit. */
@@ -42,15 +51,31 @@ export function gain({ built, improved }) {
   return { more, give: 100 * Math.sqrt(noise(built) + noise(improved)), over: more > IMPROVED_MOST };
 }
 
-function judge(text) {
-  const rows = tally(text), whole = rows.filter((r) => r.built.of > 0 && r.improved.of > 0);
-  for (const r of whole) {
-    const { more, give, over } = gain(r), said = (c) => `${((100 * c.won) / c.of).toFixed(1)}% of ${c.of}`;
-    console.log(`${r.side.padEnd(8)} ${r.hands}: as built ${said(r.built)}, improved ${said(r.improved)}: ${more.toFixed(1)} more in 100, give or take ${give.toFixed(1)}${r.hands !== 'average' ? '' : over ? `, OVER the limit of ${IMPROVED_MOST}` : `, within ${IMPROVED_MOST}`}`);
+/** What `text` (see tally) comes to: `{ lines, held }`, what to print, and whether both sides are whole and within the limit. */
+export function verdict(text) {
+  const { rows, refused } = tally(text), lines = refused.map((why) => `not counted: ${why}`), said = (c) => `${((100 * c.won) / c.of).toFixed(1)}% of ${c.of}`;
+  let held = refused.length === 0;
+  for (const r of rows) {
+    if (r.built.of !== r.improved.of) {
+      lines.push(`${r.side} ${r.hands}: ${r.built.of} battles as built, ${r.improved.of} improved: not the same battles`);
+      held = false;
+      continue;
+    }
+    const { more, give, over } = gain(r), near = Math.abs(more - IMPROVED_MOST) < 2 * give ? ' (chance alone could move it across: fly more to be sure)' : '';
+    lines.push(`${r.side.padEnd(8)} ${r.hands}: as built ${said(r.built)}, improved ${said(r.improved)}: ${more.toFixed(1)} more in 100, give or take ${give.toFixed(1)}${r.hands !== 'average' ? '' : `${over ? `, OVER the limit of ${IMPROVED_MOST}` : `, within ${IMPROVED_MOST}`}${near}`}`);
+    if (r.hands === 'average' && over) held = false;
   }
-  const held = whole.filter((r) => r.hands === 'average');
-  if (held.length < 2) console.log('not both sides measured');
-  return held.length === 2 && !held.some((r) => gain(r).over);
+  if (rows.filter((r) => r.hands === 'average').length < 2) {
+    lines.push('not both sides measured');
+    held = false;
+  }
+  return { lines, held };
+}
+
+function judge(text) {
+  const { lines, held } = verdict(text);
+  for (const line of lines) console.log(line);
+  return held;
 }
 
 async function main() {
