@@ -124,3 +124,5 @@ function ready() {
 const attack = (t) => S.attack.set(t);
 
 window.ironmaws = { put, clear, stand, today, you, snap, ready, attack };
+// The Prism's mockup stands its ships on this same stage.
+export { PAINTS, UNIT, S, at, faced, scene, still };
