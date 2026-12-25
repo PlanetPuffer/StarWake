@@ -172,7 +172,7 @@ import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, bossPhase, isShut, shutInto, solidContact, createMount,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, isShut, phaseReached, shutInto, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullEntry, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius,
   toLocal,
 } from './boss.js';
@@ -1638,6 +1638,16 @@ export function createSim({
     /** The boss's phase follows its hull where a show or a test has set it: a new phase is announced and sheds what it sheds, with no seal. */
     updateBossPhase() {
       if (sim.boss) updatePhase(sim.boss, true);
+    },
+    /** A show opens its boss in `phase`: its hull at that phase's mark, or as many of its bodies down as that stage has lost. */
+    stageBoss(phase) {
+      const boss = sim.boss, { at, fallen } = BOSS_PHASES[boss.role][phase - 1];
+      if (fallen === undefined) boss.dmg.hull = at * boss.dmg.hullMax;
+      else {
+        for (const body of boss.split.bodies.slice(0, fallen)) destroy(body, null);
+        sim.swarm?.dismiss();
+      }
+      updatePhase(boss, true);
     },
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
@@ -5185,7 +5195,7 @@ export function createSim({
    * boss.js BOSS_FORMS) goes with it: it tears nothing off the hull, as it guards no more, and pays you as your kill.
    */
   function updatePhase(boss, staged = false) {
-    const phase = bossPhase(boss.role, boss.dmg.hull, boss.dmg.hullMax);
+    const phase = phaseReached(boss);
     if (phase <= boss.phase) return;
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });

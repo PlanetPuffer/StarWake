@@ -206,7 +206,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     } else if (shape === 'guns') at.copy(markPos);
     else at.copy(guarded.pos);
     if (!guarded) for (const c of s.commands) c.lit = s.over + S.lit;
-    io.emit({ type: 'swarm', what: 'change', shape, pos: at.clone() });
+    io.emit({ type: 'swarm', what: 'change', shape, pos: at.clone(), id: s.commands.find((c) => c.ship.alive)?.ship.id }); // a command drone calls it
   }
 
   /** Drone `j` of `m` of wing `w` (the `k`th of `living`): its place in the shape now, into `out`. `j` -1: its command drone's own. */
@@ -641,6 +641,17 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     let sum = 0;
     for (const c of s.commands) if (c.ship.alive) sum += S.share * (c.ship.dmg.hull / c.ship.dmg.hullMax) + (1 - S.share) * Math.min(1, s.flying(c.w) / (N / 3));
     return sum / 3;
+  };
+
+  /** A show opening with command drones already down: their drones are long gone. */
+  s.dismiss = () => {
+    for (const c of s.commands) {
+      if (c.ship.alive || c.fell) continue;
+      c.fell = true;
+      for (let i = 0; i < N; i++) if (wing[i] === c.w && state[i] === 1) { state[i] = 0; s.alive--; }
+    }
+    countLiving();
+    index();
   };
 
   /** A command drone is down: its drones lose their orders and fall away, breaking up as the news reaches them; the rest scatter. */

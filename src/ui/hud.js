@@ -1043,7 +1043,7 @@ export function bossBar(sim) {
     sealed: bodies ? Math.min(...bodies.map((x) => x.dmg.staying?.seal ?? 0)) : d.staying.seal,
     frenzied: b.role === 'leviathan' && b.ai.frenzied,
     veiled: goneDark(b),
-    marks: swarm ? [1 / 3, 2 / 3] : BOSS_PHASES[b.role].slice(1).map((p) => p.at),
+    marks: BOSS_PHASES[b.role].slice(1).map((p) => p.at),
     fuse: Number.isFinite(b.split?.timer) ? b.split.timer / ROLE_STATS[b.role].shatter.fuse : null,
   };
 }

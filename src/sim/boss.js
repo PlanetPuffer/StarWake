@@ -93,7 +93,8 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, brood: 8, clutch: Infinity, acid: 1.4, burst: 9, shed: 'plate', fire: 1, range: 260 + OVARCH_GROWN }),
   ]),
   ghost: Object.freeze([{ at: 1, fire: 1 }, { at: 0.6, fire: 0.85 }, { at: 0.3, fire: 0.7 }].map(Object.freeze)), // (ghostfight.js)
-  droneswarm: Object.freeze([Object.freeze({ at: 1, fire: 1 })]), // its changes are its command drones' (droneswarm.js)
+  // The Swarm's stages are its command drones': `fallen` of them down, `at` its hull at the most then.
+  droneswarm: Object.freeze([1, 2 / 3, 1 / 3].map((at, fallen) => Object.freeze({ at, fallen, fire: 1 }))),
   stormfort: Object.freeze([1, 2 / 3, 1 / 3].map((at) => Object.freeze({ at, fire: 1, range: 480 }))),
   maelstrom: Object.freeze([
     Object.freeze({ at: 1, period: 10, fling: 6, fire: 1, range: 600 }),
@@ -153,6 +154,11 @@ export function bossPhase(role, hull, full = 1) {
   BOSS_PHASES[role].forEach((p, i) => { if (hull <= p.at * full) phase = i + 1; });
   return phase;
 }
+
+/** The phase `boss` has come to: its hull's, or, where its stages are its bodies', one more for each body fallen. */
+export const phaseReached = (boss) => (BOSS_PHASES[boss.role][0].fallen === undefined
+  ? bossPhase(boss.role, boss.dmg.hull, boss.dmg.hullMax)
+  : 1 + boss.split.bodies.filter((b) => !b.alive).length);
 
 /** The form boss `role` flies at sector `s`: the last of its forms (`forms`) from there or before, or null with none. */
 export const bossForm = (role, s, forms = BOSS_FORMS) => (Object.hasOwn(forms, role) ? forms[role].findLast((f) => f.from <= s) ?? forms[role][0] : null);

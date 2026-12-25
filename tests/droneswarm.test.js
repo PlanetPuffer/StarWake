@@ -6,6 +6,11 @@ import { markable } from '../src/sim/ai.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { SWARM, droneCount } from '../src/sim/droneswarm.js';
 import { DT, arena, controls } from './simkit.js';
+import { encounterVariants } from '../src/sim/encountervariants.js';
+import { stageShow } from '../src/sim/show.js';
+import { BASE_SHIP } from '../src/sim/progress.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
 
 /** A Swarm 450 ahead, arrived: `{ sim, boss, swarm, bodies, step, run }`; `safe`: nothing hurts you. */
 function stage({ seed = 1, sector = 8, safe = true } = {}) {
@@ -306,4 +311,16 @@ test('its drones and command drones are kept out of a planet', () => {
   for (let i = 0; i < swarm.N; i++) if (swarm.state[i] && planet.pos.distanceTo(new Vector3(swarm.px[i], swarm.py[i], swarm.pz[i])) < planet.radius) inside++;
   assert.equal(inside, 0);
   for (const b of bodies) assert.ok(b.flight.position.distanceTo(planet.pos) >= planet.radius);
+});
+
+test("the Encounters page stages it with three, two and one command drones, and its guns fire in each", () => {
+  for (const phase of [1, 2, 3]) {
+    const show = stageShow({ id: 'droneswarm', variant: encounterVariants('droneswarm', {})[0], phase, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    const { sim } = show;
+    assert.equal(show.staged.ships.length, 4 - phase);
+    assert.equal(sim.boss.phase, phase);
+    assert.equal(flying(sim.swarm), ((4 - phase) * sim.swarm.N) / 3);
+    for (let i = 0; i < 20 / DT && sim.swarm.shots === 0; i++) show.step(DT);
+    assert.ok(sim.swarm.shots > 0, `phase ${phase}: no fire in 20 s`);
+  }
 });
