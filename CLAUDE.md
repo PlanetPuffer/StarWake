@@ -15,10 +15,14 @@ when the way of working changes (edit it in a PR like any other file).
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
   log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
   fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
-- `npm run test:queue -- --remote`: **the full suite before hand-off.** GitHub runs all but the timing tests
-  (`.github/workflows/tests.yml`, about 10 minutes, on every push to a PR) for your pushed head, then the timing tests run
-  here in the queue; the same ten lines. Commit and push first. `--fresh` starts a new run instead of reading the one
-  there is. A branch cut before the workflow existed needs rebasing.
+- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 7 minutes) for your
+  pushed head, all but the timing tests, which then run here in the queue; the same ten lines. Commit and push first.
+  `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
+- `scripts/land.sh <n> [<n> ...]`: **every PR goes through the full suite here, on its way into main.** The coordinating session
+  runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
+  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs two
+  suites at a time, so one asked for early keeps finished work waiting. The split over GitHub's jobs is by
+  `scripts/test-times.json`; when the shards drift apart, refresh it (`scripts/ci-suite.mjs times`).
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
   machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
   (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
@@ -257,7 +261,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
   band and perf limit changes, tests and the related ones run, what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its
-  refusals (see that file). Only on the owner's say to merge.
+  refusals (see that file). Only on the owner's say to merge. It tests nothing: `scripts/land.sh` does, and calls it.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
 
 ## Where the state lives (read these, not old chats)
@@ -275,7 +279,7 @@ when the way of working changes (edit it in a PR like any other file).
 
 - Designs with the owner, writes or commissions specs, dispatches builds, verifies their PRs, and merges only when
   the owner says so (squash), then pulls `main`, rebuilds, and removes the build's worktree and branch. Check with
-  `node scripts/check-pr.mjs <n>`, merge with `scripts/merge-pr.sh <n>`.
+  `node scripts/check-pr.mjs <n>`, merge with `scripts/land.sh <n>`.
 - One build agent per PR, each in its own git worktree cut from current `origin/main`, with its own browser port.
   Brief it with `docs/build-brief.md` filled in; never retell `docs/build-rules.md` in the brief.
 - Every brief says **DO NOT MERGE**: the agent opens its PR and stops.
@@ -335,7 +339,7 @@ when the way of working changes (edit it in a PR like any other file).
 
 Efficiency never buys a weaker result. Spend less by doing less redundant work, not by checking less.
 
-- **Correctness first:** test-first, the full suite before any PR, the difficulty bands held, and a fresh reviewer
+- **Correctness first:** test-first, the full suite before anything merges (`scripts/land.sh`), the difficulty bands held, and a fresh reviewer
   for every code PR (Sonnet on small, Opus on full). A cheaper model is fine for a small build; a skipped check is
   not.
 - **Frame rate:** the game must stay smooth. Anything that adds per-frame work (meshes, particles, shaders,
@@ -344,7 +348,7 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
   report. Reuse geometry and materials, pool short-lived objects, and avoid allocations in the frame loop.
 - **Verify, do not trust:** check a build's diff and test results before telling the owner it is done; say plainly
   what was not checked (a look in the browser, a feel).
-- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite per round (remote), no repeated
+- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite as it lands, no repeated
   re-reading of large files, no polling, tools reused from the repo, and the smallest tier that fits the work.
 
 ## Rules that never bend

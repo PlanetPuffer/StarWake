@@ -1,9 +1,12 @@
 // The GitHub runs' pure parts (scripts/ci-lib.mjs) and the workflows' safety rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { LOCAL_TOOLS, SHARDS, argSets, checkTool, gather, hasResults, ownCheckFiles, parseRemote, split, suiteLine, suiteRun, where } from '../scripts/ci-lib.mjs';
+import { pathToFileURL } from 'node:url';
+import { LOCAL_TOOLS, SHARDS, argSets, checkTool, gather, hasResults, ownCheckFiles, parseRemote, pieces, split, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -14,20 +17,51 @@ test('timing tests stay local, every other test file runs remotely', () => {
     { remote: ['tests/a.test.js', 'tests/b.test.js'], local: ['tests/fleetperf.test.js', 'tests/perf.test.js'] });
 });
 
-test('every file is in exactly one shard, the longest alone, long files apart', () => {
+test('every file is in exactly one shard, a long one in parts, and the shards take as long as each other', () => {
   const files = Array.from({ length: 40 }, (_, i) => `f${i}`);
-  const times = { f0: 500, f1: 400, f2: 300 };
+  const times = { f0: 500, f1: 400, 'f1#1/2': 300, 'f1#2/2': 100, f2: 230 };
   for (let i = 3; i < 40; i++) times[i < 30 ? `f${i}` : 'gone'] = 10;
-  const got = split(files, times, 4, 2);
-  assert.deepEqual(got.flat().sort(), [...files].sort());
-  assert.equal(new Set([0, 1, 2].map((i) => got.findIndex((s) => s.includes(`f${i}`)))).size, 3);
-  assert.deepEqual(got[0], ['f0'], 'the longest sets how long the run takes: nothing runs beside it');
+  const all = pieces(files, times), got = split(files, times, 4, 2);
+  assert.deepEqual(all.slice(0, 6), ['f0#1/3', 'f0#2/3', 'f0#3/3', 'f1#1/2', 'f1#2/2', 'f2']);
+  assert.deepEqual(got.flat().sort(), [...all].sort());
+  assert.equal(new Set(['f1#1/2', 'f2', 'f0#1/3', 'f0#2/3'].map((p) => got.findIndex((s) => s.includes(p)))).size, 4, 'the longest are apart');
   const wall = got.map((s) => { // as the shard runs them: two at once, in this order
     const busy = [0, 0];
-    for (const f of s) busy[busy[0] <= busy[1] ? 0 : 1] += times[f] ?? 10;
+    for (const p of s) busy[busy[0] <= busy[1] ? 0 : 1] += times[p] ?? (p.startsWith('f0') ? 500 / 3 : 10);
     return Math.max(...busy);
   });
-  assert.ok(Math.max(...wall) <= 500, `${wall}`);
+  assert.equal(Math.max(...wall), 300, `${wall}: no longer than the longest part`);
+});
+
+test('the times are the median over the runs read, a file run in parts their sum', () => {
+  const run = (...files) => [{ files: files.map(([file, seconds]) => ({ file, seconds })) }];
+  assert.deepEqual(timesOf([run(['a', 10], ['b', 300]), run(['a', 90], ['b#1/2', 200], ['b#2/2', 120]), run(['a', 12], ['b#1/2', 220], ['b#2/2', 140])]),
+    { a: 12, b: 320, 'b#1/2': 220, 'b#2/2': 140 });
+});
+
+test("a long file's parts between them run each of its tests once", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-part-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'long.test.mjs');
+  writeFileSync(file, "import { test } from 'node:test';\nfor (let i = 0; i < 7; i++) test(`t${i}`, async (t) => { await t.test('inner', () => {}); console.log(`ran ${i}`); });\n");
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT; // it is a run of its own, not a part of this one
+  const ran = [1, 2, 3].map((k) => execFileSync(process.execPath, [`--import=${pathToFileURL(join(root, 'scripts/test-part.mjs')).href}`, file], { encoding: 'utf8', env: { ...env, STARWAKE_TEST_PART: `${k}/3` } })
+    .match(/ran \d/g).map((w) => Number(w.at(-1))));
+  assert.deepEqual(ran, [[0, 3, 6], [1, 4], [2, 5]]);
+});
+
+test('every file long enough to be run in parts can be: it and the kits it imports take `{ test }`', () => {
+  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), long = where(readdirSync(join(root, 'tests'))).remote.filter((f) => pieces([f], times).length > 1);
+  assert.ok(long.length > 0);
+  const read = new Set(), todo = long.map((f) => join(root, f));
+  while (todo.length) {
+    const file = todo.pop(), text = readFileSync(file, 'utf8');
+    if (read.has(file)) continue;
+    read.add(file);
+    assert.doesNotMatch(text, /^import (test[ ,]|.*\b(it|describe|suite)\b.*'node:test')/m, file);
+    for (const [, kit] of text.matchAll(/from '(\.\/[^']+)'/g)) todo.push(join(root, 'tests', kit));
+  }
 });
 
 test('a file no shard ran fails the whole, by name', () => {
@@ -58,12 +92,12 @@ test('the argument sets are split at each "--" and passed on word for word', () 
 });
 
 test('the run that answers for a head: one still going, else the newest with a result, never a cancelled one', () => {
-  const run = (id, conclusion, more = {}) => ({ id, path: '.github/workflows/tests.yml', head_sha: 's', status: conclusion ? 'completed' : 'in_progress', conclusion, event: 'pull_request', html_url: `u${id}`, ...more });
+  const run = (id, conclusion, more = {}) => ({ id, path: '.github/workflows/tests.yml', head_sha: 's', status: conclusion ? 'completed' : 'in_progress', conclusion, html_url: `u${id}`, ...more });
   assert.equal(suiteRun([run(1, 'success'), run(2, 'cancelled')], 's').id, 1);
   assert.equal(suiteRun([run(1, 'success'), run(2, null)], 's').id, 2);
   assert.equal(suiteRun([run(3, 'success', { head_sha: 't' }), run(4, 'success', { path: '.github/workflows/measure.yml' })], 's'), null);
-  assert.equal(suiteLine(run(1, 'failure')), 'failure (head merged with main) u1');
-  assert.equal(suiteLine(null), 'no run for this head');
+  assert.equal(suiteLine(run(1, 'failure')), 'failure u1');
+  assert.match(suiteLine(null), /^no run for this head: /);
 });
 
 test('a run whose results have expired counts for nothing; a PR that changes its own checks is told apart', () => {

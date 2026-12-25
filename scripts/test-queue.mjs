@@ -4,9 +4,9 @@
 //   npm run test:queue                                 wait for the turn, then run everything
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
-//   npm run test:queue -- --remote [--fresh]           the suite on GitHub for the pushed head (the run its push started,
-//                                                      or one started now; --fresh: a new one), then only the files that
-//                                                      stay local (timing tests) here, in the queue
+//   npm run test:queue -- --remote [--fresh]           the suite on GitHub for the pushed head (the run there is, or one
+//                                                      started now; --fresh: a new one), then only the files that stay
+//                                                      local (timing tests) here, in the queue
 //
 // Stdout is at most ten lines: commit, counts, each failing test, the log's path (the whole output of the run) and the
 // exit code. A failing timing test (*perf.test.js) is rerun once alone and said to be flaky if it then passes. What it
@@ -20,7 +20,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { availableParallelism, tmpdir, uptime } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { gather, where } from './ci-lib.mjs';
+import { gather, pieces, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { HEAP, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
 
@@ -90,9 +90,9 @@ async function onGitHub() {
   try {
     const found = hub.download(run, dir) ? readdirSync(dir, { recursive: true }) : [];
     const read = (ext) => found.filter((f) => new RegExp(`shard-\\d+\\.${ext}$`).test(f)).map((f) => readFileSync(join(dir, f), 'utf8'));
-    const got = gather(where(readdirSync(join(root, 'tests'))).remote, read('json').map((t) => JSON.parse(t)));
+    const got = gather(pieces(where(readdirSync(join(root, 'tests'))).remote, JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'))), read('json').map((t) => JSON.parse(t)));
     if (run.conclusion !== 'success' && !got.failures.length) got.failures.push({ name: `the GitHub run ended ${run.conclusion}` });
-    return { ...got, at, note: `GitHub run ${run.id} ${run.conclusion}${run.event === 'pull_request' ? ' (merged with main)' : ''}`, text: `${run.html_url}\n${read('log').join('')}` };
+    return { ...got, at, note: `GitHub run ${run.id} ${run.conclusion}`, text: `${run.html_url}\n${read('log').join('')}` };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1991,7 +1991,6 @@ it), and add new deferred findings here in the PR that defers them.
 - **One creature brings the same waves at any stage**, and fed broods of more bring only a ship or two more: any more
   passes a ceiling in the bands.
 - Feeding was not measured in the Hive-ark's home sectors (their bands hold).
-- `scripts/test-times.json` has no times for the `broodbands-*` and `broodregrow-*` files yet, so GitHub shares them out as middling ones.
 
 ## Main batteries (branch `main-batteries`)
 
