@@ -175,8 +175,8 @@ export const ROLE_STATS = {
     class: 'armoured', big: true, hull: 1600, shield: 150, fireInterval: Infinity, knee: 0.014,
     holds: true, // its engines hold it against the bodies' pull, as the Dreadnought's do
     arrives: Object.freeze({ near: 600, far: 850, room: 160 }),
-    course: Object.freeze({ about: true, reach: 320, round: (85 * Math.PI) / 180, moved: 500, run: 35, turn: 18, slow: 12, wide: 40, heel: 0.09 }), // see course.js: it comes about between legs, heeling `heel` radians into a turn
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.17, rollRate: 0.25, alignRate: 1.2 }, // it goes where it points: a turn never slides it sideways
+    course: Object.freeze({ about: true, runs: 2, reach: 320, round: (90 * Math.PI) / 180, moved: 500, run: 36, turn: 18, slow: 12, wide: 40, heel: 0.09 }), // see course.js: two long legs by them, then it comes about, heeling `heel` radians into a turn
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 38, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.18, rollRate: 0.25, alignRate: 1.2 }, // it goes where it points: a turn never slides it sideways
   },
   frame: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   hatch: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
