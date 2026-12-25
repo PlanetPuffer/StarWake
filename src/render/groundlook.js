@@ -9,14 +9,14 @@ import { paintsOf } from './kitship.js';
 // the linear luminance that light has where a face looks at you, the same for every paint.
 export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, flesh: 0.095 });
 /** By the kit's slot, which floor it is held to; the rest (its lights, its bores) are given none. */
-export const FLOORED = Object.freeze({ body: 'body', accent: 'accent', patch: 'patch', flesh: 'flesh', dark: 'dark', metal: 'dark' });
+export const FLOORED = Object.freeze({ body: 'body', accent: 'accent', patch: 'patch', flesh: 'flesh', dark: 'dark', metal: 'dark', mark: 'accent', bar: 'patch' });
 const DOME_VEIN = 0x8fd4ff; // a shield generator burns its dome's pale blue, whoever holds it
 
 const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
 const luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 /** By the kit's slot, the share of its paint in `paints` a defence gives off: whatever brings it to its floor. */
-const shares = (paints) => SLOTS.map((slot) => (FLOORED[slot] ? GROUND_FLOOR[FLOORED[slot]] / Math.max(0.004, luma(paints[slot])) : 0));
+export const shares = (paints) => SLOTS.map((slot) => (FLOORED[slot] ? GROUND_FLOOR[FLOORED[slot]] / Math.max(0.004, luma(paints[slot])) : 0));
 
 /** A defence's paints in `palette` (gen/palettes.js DEFENCE_PAINTS; a convoy gun in its vehicle's), by the kit's slots. */
 export function groundPaints(palette, id) {

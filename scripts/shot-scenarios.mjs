@@ -1451,6 +1451,18 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
 
+/** The first standing structure of `kind`, seen from `out` times its near view. */
+const AT_BUILDING = (kind, out) => `(() => {
+  const sw = starwake, s = sw.sim.structures.find((x) => x.alive && x.kind === '${kind}');
+  if (!s) return 'no ${kind} on this surface';
+  const size = { tank: 28, silo: 44, mast: 56, wall: 36, bunker: 26 }['${kind}'] * ${out}, at = { x: s.x, y: s.y + ({ silo: 13, mast: 25 }['${kind}'] ?? 4), z: s.z };
+  sw.gfx.camera.position.set(at.x + size * 0.55, at.y + size * 0.35, at.z - size * 0.8);
+  sw.gfx.camera.up.set(0, 1, 0);
+  sw.gfx.camera.lookAt(at.x, at.y, at.z);
+  sw.gfx.camera.updateMatrixWorld();
+  sw.view.redraw();
+  return '${kind}';
+})()`;
 /** The ground defences stood in a row on open ground (window.__row, by name), everything else gone. */
 const DEFENCE_ROW = `(() => {
   const sim = starwake.sim;
@@ -4646,7 +4658,7 @@ export const SCENARIOS = {
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
   },
   encounters: {
-    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
+    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' and the three buildings' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {
       const open = (id, page) => [
         { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${page}"]'); if (!b) return 'FAIL: no page ${page}'; b.click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile ${id}'; t.click(); return 'ok'; })()` },
@@ -4654,11 +4666,11 @@ export const SCENARIOS = {
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
-        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { call: `(() => { for (const id of ['meridian', 'bastion', 'carrier', 'dreadnought', 'flak', 'battery', 'beamtower', 'tank', 'mast', 'silo']) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
         { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 },
         ...open('meridian', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'meridian' },
         ...open('bastion', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'bastion' },
-        ...['flak', 'battery', 'beamtower'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
+        ...['flak', 'battery', 'beamtower', 'tank', 'mast', 'silo'].flatMap((id) => [...open(id, 'ground'), { shot: id }]),
         ...['compact', 'hegemony'].flatMap((navy) => [
           { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${navy}-pilots"]'); if (!b) return 'FAIL: no pilots page'; b.click(); return document.querySelector('.enc-page :is(.enc-tile, .dock-note)') ? 'ok' : 'FAIL: an empty pilots page'; })()` },
           { settle: 6 }, { wait: 4000 }, { shot: `${navy}-pilots` },
@@ -5460,7 +5472,7 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence close by and at the distance you come in at, a battery through its salvo, a gun following you and a beam tower charging (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you and a beam tower charging (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
       const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
@@ -5469,6 +5481,7 @@ export const SCENARIOS = {
         ...names.flatMap((name) => [{ call: AT_DEFENCE(name, { seconds: 2 }) }, { shot: `${name}-close` }, { call: AT_DEFENCE(name, { from: [3, 5, -14], seconds: 0.1 }) }, { shot: `${name}-far` }]),
         ...series('salvo', 'battery', [0.1, 0.5, 0.3, 0.3, 0.25, 0.25].map((seconds) => ({ seconds, warn: true }))),
         ...series('follow', 'flak', [[-120, 40, -90], [-50, 70, -140], [40, 90, -130], [120, 60, -60], [130, 40, 50]].map((off) => ({ off, seconds: 0.9 }))),
+        ...['tank', 'silo', 'mast', 'wall', 'bunker'].flatMap((kind) => [{ call: AT_BUILDING(kind, 1) }, { shot: `${kind}-close` }, { call: AT_BUILDING(kind, 4.5) }, { shot: `${kind}-far` }]),
         ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
       ];
     },
