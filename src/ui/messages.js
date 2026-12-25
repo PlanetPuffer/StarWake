@@ -122,8 +122,9 @@ const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 /** A Ghost takes your tail: the first time in a fight, and after. */
 const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW DOWN OR BOOST`;
 
-/** …and it fades, the first time, and shows itself again to strike. */
+/** …you sit behind it, the first time. */
 const TAIL_GUN = 'TAIL GUN · GET OFF ITS SIX';
+/** …and it fades, the first time, and shows itself again to strike. */
 const GONE_DARK = 'GONE DARK · WATCH FOR ITS WISPS';
 const _from = new Vector3(), _q = new Quaternion();
 /** Which way off your nose `pos` is, in words: HIGH LEFT, LOW, AHEAD, and with it behind you HIGH BEHIND, BEHIND LEFT. */
