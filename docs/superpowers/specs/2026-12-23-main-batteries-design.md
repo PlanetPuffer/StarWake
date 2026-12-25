@@ -75,7 +75,9 @@ Looks only: health, damage, rates, arcs, turn speeds, aim limits, where shots le
   stay inside their triangle limits; the main batteries and mesh mounts carry no panel lines or wear, their houses are
   shorter fore and aft (0.7) to stay by their hit drums, and their aerials are left off; a main battery's trunnion is 9
   over its foot, where its barrels' solid hinges; a mount's ring is 1.2 deeper, clear of the hull's plating, and no
-  mount stands more than 6 high; the Meridian's gun plates are its hull's pale grey.
-- **Triangles** (near / far): a main battery 2664 / 956 (Meridian), 3136 / 896 (Bastion); a point-defence turret about
-  630 / 440; a terrace battery about 3000 / 900. All of one ship's guns: Meridian 27,000 / 12,000, Bastion 48,000 /
+  mount stands more than 6 high; the Meridian's gun plates are its hull's pale grey, with one more on the roof; a turret's
+  lamps burn brighter on its far version, so it is still found on its hull from attack range.
+- **Triangles** (near / far): a main battery 2692 / 984 (Meridian), 3136 / 896 (Bastion); a point-defence turret about
+  630 / 360 to 440; a terrace battery about 3000 / 900. All of one ship's guns: Meridian 27,000 / 12,000, Bastion 48,000 /
   17,000 (the drawings: 60,000 close up on the Bastion).
+- `npm run shot -- turrets` frames each of them close and at fighting distance.

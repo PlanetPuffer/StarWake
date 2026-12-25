@@ -70,12 +70,12 @@ function groupsOf(geometry, parts) {
   });
 }
 
-/** The one material of the guns painted in `palette`, instanced. */
-function gunMaterial(palette) {
+/** A material of the guns painted in `palette`, instanced, their lamps `risen` for how far off they are seen (0 close by, 1 far). */
+function gunMaterial(palette, risen = 0) {
   const look = gunLook(palette), moves = createMoves([]);
   const material = shipMaterial(look.paints, { moves, rim: palette.rim ?? null });
   look.dress({ hull: { material }, moves });
-  material.userData.u.uLamp.value = look.lamps(0, 1);
+  material.userData.u.uLamp.value = look.lamps(0, 1, risen);
   return material;
 }
 
@@ -110,14 +110,14 @@ export function createTurrets() {
     return { mesh, group };
   }
 
-  /** The meshes of a family gun, near and far, and its material. */
+  /** The meshes of a family gun, near and far, and their materials (one program). */
   function gunMeshes(ship, side) {
-    const material = gunMaterial(ship.palette), spec = specOf(ship.plan, side);
-    const lods = [true, false].map((fine) => {
-      const built = get(spec, fine);
+    const materials = [gunMaterial(ship.palette), gunMaterial(ship.palette, 1)], spec = specOf(ship.plan, side);
+    const lods = [true, false].map((fine, i) => {
+      const built = get(spec, fine), material = materials[i];
       return { n: 0, meshes: groupsOf(built.geometry, built.parts).map(({ group, geometry }) => instanced(group, geometry, material, fine ? group : `far ${group}`)) };
     });
-    return { lods, materials: [material] };
+    return { lods, materials };
   }
 
   /** The meshes of a gun drawn from its plan's parts, one detail at any distance, and its materials. */

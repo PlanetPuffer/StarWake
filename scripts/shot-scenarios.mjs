@@ -3874,6 +3874,108 @@ const WINGS_AT = (t) => `(() => {
 })()`;
 const WINGS = [['folded', 0], ['half', 0.5], ['open', 1]];
 
+/**
+ * A gun from close by: `pick` (a page expression after `sim`, `V`, `Q`) gives { at, up, fwd, r } of it, the camera stands
+ * `off` times `r` from it, ahead of its rest aim on the sun's side (`side` -1: the other), your ship held 45 degrees
+ * round from the camera for `seconds`, so the guns lay on it (and are drawn near) with their barrels seen from the side.
+ */
+const GUN_LOOK = (pick, off, side = 1, seconds = 1.5) => `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+  const g = () => (${pick});
+  const eye = new V(), at = new V(), up = new V();
+  let turn = 1;
+  const stand = () => {
+    const { at: a, up: u, fwd, r } = g();
+    at.copy(a); up.copy(u);
+    const right = new V().crossVectors(fwd, up).normalize();
+    let sun = null;
+    sw.gfx.scene.traverse((o) => { if (o.isDirectionalLight && (!sun || o.intensity > sun.intensity)) sun = o; });
+    turn = ${side} * (sun.position.clone().sub(sun.target.position).dot(right) < 0 ? -1 : 1);
+    eye.copy(fwd).addScaledVector(right, turn * 0.8).addScaledVector(up, 0.75).normalize().multiplyScalar(${off} * r).add(at);
+  };
+  for (let k = 0; k < ${seconds} * 60; k++) {
+    stand();
+    sim.player.flight.position.copy(eye).sub(at).applyAxisAngle(up, turn * 0.8).multiplyScalar(1.3).add(at);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sw.advance(1 / 60);
+  }
+  stand();
+  cam.position.copy(eye);
+  cam.up.copy(up);
+  cam.lookAt(at);
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  document.getElementById('hud').style.visibility = 'hidden';
+  return 'gun at ' + at.toArray().map(Math.round);
+})()`;
+
+/** A raider of `role` built by `side`, alone ahead, kept as `starwake.shown`. */
+const GUN_RAIDER = (role, side) => `(() => {
+  const sim = starwake.sim, V = sim.player.flight.position.constructor;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  for (const c of sim.capitals) c.alive = false;
+  sim.capitals.length = 0;
+  starwake.advance(0.1);
+  starwake.shown = sim.spawnEnemy('${role}', new V(0, 0, -400), undefined, 3, ${side ? `{ side: '${side}' }` : '{}'});
+  return starwake.shown ? 'ok' : 'FAIL: no ${role}';
+})()`;
+const RAIDER_GUN = `(() => { const e = starwake.shown, q = e.flight.quaternion, p = e.plan.pivots[0]; return { at: new V(...p.at).applyQuaternion(q).add(e.flight.position), up: new V(0, 1, 0).applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(q), r: e.radius }; })()`;
+
+/** The Carrier alone ahead, and its highest turret as GUN_LOOK picks. */
+const GUN_CARRIER = `(() => {
+  const sim = starwake.sim, V = sim.player.flight.position.constructor;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  starwake.advance(0.1);
+  starwake.shown = sim.spawnEnemy('carrier', new V(0, 0, -900), undefined, 3);
+  starwake.advance(0.5);
+  return starwake.shown ? 'turrets ' + sim.enemies.filter((e) => e.alive && e.role === 'turret').length : 'FAIL: no carrier';
+})()`;
+const CARRIER_GUN = `(() => { const host = starwake.shown, t = sim.enemies.filter((e) => e.alive && e.role === 'turret' && e.mount?.host === host).sort((a, b) => b.flight.position.y - a.flight.position.y)[0], q = t.flight.quaternion; return { at: t.flight.position.clone(), up: t.mount.normal ? t.mount.normal.clone().applyQuaternion(host.flight.quaternion) : new V(0, 1, 0).applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(host.flight.quaternion), r: t.radius }; })()`;
+
+/** A capital of `design` alone ahead with its parts, at rest. */
+const GUN_CAPITAL = (design, side) => `(() => {
+  const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  for (const c of sim.capitals) c.alive = false;
+  sim.capitals.length = 0;
+  starwake.advance(0.1);
+  return sim.warpCapital(new V(0, 0, -1400), new Q(), '${design}', { side: '${side}', parts: true, arrived: true }) ? 'ok' : 'FAIL: no capital';
+})()`;
+/** Its first part of `role`, or its main battery `n`, as GUN_LOOK picks. */
+const PART_GUN = (role, r) => `(() => { const c = sim.capitals[0], p = c.parts.find((x) => x.role === '${role}'); const q = c.flight.quaternion; return { at: p.flight.position.clone(), up: p.mount.normal.clone().applyQuaternion(q), fwd: new V(0, 0, -1).applyQuaternion(q), r: ${r} }; })()`;
+const MAIN_GUN = (r) => `(() => { const c = sim.capitals[0], m = c.plan.mounts.find((x) => x.kind === 'main' && x.up[1] > 0.9), q = c.flight.quaternion, up = new V(...m.up).applyQuaternion(q); return { at: new V(...m.pos).applyQuaternion(q).add(c.flight.position).addScaledVector(up, 8), up, fwd: new V(...m.aim).applyQuaternion(q), r: ${r} }; })()`;
+
+const TURRET_SHOTS = [
+  { call: GUN_CARRIER },
+  { call: GUN_LOOK(CARRIER_GUN, 4.5) }, { shot: 'carrier-close' },
+  { call: GUN_LOOK(CARRIER_GUN, 4.5, -1) }, { shot: 'carrier-following' },
+  { call: GUN_LOOK(CARRIER_GUN, 16) }, { shot: 'carrier-far' },
+  ...[['gunboat', 'compact'], ['gunboat', 'hegemony'], ['gunboat', 'rogue'], ['dropship', 'compact'], ['dropship', 'hegemony'], ['reaver', null]].flatMap(([role, side]) => {
+    const tag = `${role}${side ? `-${side}` : ''}`;
+    return [
+      { call: GUN_RAIDER(role, side) },
+      { call: GUN_LOOK(RAIDER_GUN, 0.8) }, { shot: `${tag}-close` },
+      { call: GUN_LOOK(RAIDER_GUN, 0.8, -1) }, { shot: `${tag}-following` },
+      { call: GUN_LOOK(RAIDER_GUN, 5) }, { shot: `${tag}-far` },
+    ];
+  }),
+  ...[['meridian', 'compact'], ['bastion', 'hegemony']].flatMap(([design, side]) => [
+    { call: GUN_CAPITAL(design, side) },
+    { call: GUN_LOOK(PART_GUN('pdturret', 8), 3) }, { shot: `${design}-point-close` },
+    { call: GUN_LOOK(MAIN_GUN(30), 3) }, { shot: `${design}-main-close` },
+    { call: GUN_LOOK(MAIN_GUN(30), 9) }, { shot: `${design}-main-far` },
+    ...(design === 'bastion' ? [
+      { call: GUN_LOOK(PART_GUN('terracegun', 16), 2.6) }, { shot: `${design}-terrace-close` },
+      { call: GUN_LOOK(PART_GUN('terracegun', 16), 14) }, { shot: `${design}-terrace-far` },
+      { call: `(() => { const sim = starwake.sim, p = sim.capitals[0].parts.find((x) => x.role === 'terracegun'); starwake.broken = p.flight.position.clone(); starwake.brokenUp = p.mount.normal.clone().applyQuaternion(sim.capitals[0].flight.quaternion); p.alive = false; starwake.advance(3); return 'broken'; })()` },
+      { call: GUN_LOOK(`({ at: starwake.broken, up: starwake.brokenUp, fwd: new V(0, 0, -1).applyQuaternion(sim.capitals[0].flight.quaternion), r: 16 })`, 2.6) }, { shot: `${design}-terrace-destroyed` },
+    ] : []),
+  ]),
+];
+
 export const SCENARIOS = {
   switchblade: {
     describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
@@ -4019,6 +4121,10 @@ export const SCENARIOS = {
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...['meridian', 'bastion'].flatMap((design) => [
       ...BATTERY_SHOTS(design, 'dark'), ...BATTERY_SHOTS(design, 'bright'), ...BATTERY_SHOTS(design, 'dark', 'low'),
     ])],
+  },
+  turrets: {
+    describe: "the turret family on the ships: each raider's turret close, from the other side (it follows your ship) and from fighting distance; the capitals' point defence, main and terrace batteries, and one destroyed",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...TURRET_SHOTS],
   },
   'capital-guns': {
     describe: "the small guns that turn, the beacons and the idle main batteries of your Meridian and Bastion, near and from the usual distance, dark and bright, High and Low; and a broadside from a kilometre off",

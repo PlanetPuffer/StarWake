@@ -38,7 +38,7 @@ const GUN_LAMP = 2.6; // a ship's gun's lamps (its muzzles' tips and its crown's
 /** How a gun of the family on its ship (kitbuild.js gunOf) is seen in `palette`: its ship's paint, its plates the hull's where the palette names no second one, its ship's rim as it is, its lamps lit. */
 export function gunLook(palette) {
   const look = raiderLook({ parts: [] }, { patch: palette.body, ...palette }, null);
-  return { ...look, edge: () => 1, lamps: (act, lit) => GUN_LAMP * Math.min(1, lit) };
+  return { ...look, edge: () => 1, lamps: (act, lit, risen = 0) => GUN_LAMP * Math.min(1, lit) * (1 + LAMP.far * risen) }; // far off they burn brighter, as a raider's do
 }
 
 /** How `plan`'s raider, drawn as `role` (kitbuild.js raiderOf), is seen in `palette`: what playership.js asks of it beside what it asks of any kit ship. */

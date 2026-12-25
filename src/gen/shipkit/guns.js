@@ -143,6 +143,7 @@ export function heavy(k, side, { axis, long, xs, tips = false, back = 0.3, deep 
     if (side === 'compact') {
       const h = k.hull([[-1.3, 0.62, 0.1, 0.18, 0, 0.36], [-0.55, 1.12, 0.46, 0.22, 0, 0.4], [1.0, 1.16, 0.48, 0.22, 0, 0.4], [1.7, 0.72, 0.34, 0.1, 0, 0.44]], { section: 'fold', smooth: true, steps: fine ? 2 : 1, both: false, paint: 'body', ends: ['dark', 'dark'] });
       for (const [z0, z1] of [[-0.45, 0.2], [0.3, 0.95]]) k.plate(h, [z0, z1], [2, 6], { rise: 0.04, paint: 'patch', both: true });
+      k.plate(h, [-0.5, 0.05], [-1.7, 1.7], { rise: 0.04, paint: 'patch' }); // and one on its roof, ahead of the rangefinder's hood
       k.rod([-1.1, 0.78, 0.95], [1.1, 0.78, 0.95], 0.15, { seg: fine ? 8 : 4, paint: 'dark' });
       for (const s of [1, -1]) {
         k.hull([[0.6, 0.05, 0.05, 0.05, s * 1.15, 0.805], [0.85, 0.2, 0.17, 0.17, s * 1.15, 0.805], [1.3, 0.14, 0.12, 0.12, s * 1.15, 0.805]], { section: 'round', smooth: true, steps: 1, both: false, paint: 'accent' });
