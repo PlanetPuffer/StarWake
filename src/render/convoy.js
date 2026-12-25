@@ -1,8 +1,13 @@
 // A surface's convoy on screen (the ground sites design, §3): its road drawn on the ground so you can see where the
-// column is going and cut it off (a dirt track with its ruts, a rail on its sleepers, or on the alien world a glowing
-// root-vein trail), its bridges (a deck on piers over a gap; a city's viaduct is its own, see gen/city.js), and its shelter (a hangar with a dark door, or on living
-// ground a burrow). All built once, when the surface's view is made: two meshes, the road and what stands, nothing
-// done a frame. The vehicles themselves are ground targets, drawn as ships are.
+// column is going and cut it off (a road of steel plates between kerbs, one thick rail held in clamps, or on the alien
+// world a glowing root-vein trail), its bridges (a deck on piers over a gap; a city's viaduct is its own, see
+// gen/city.js), and its shelter (a hangar with a dark door, or on living ground a burrow). All built once, when the
+// surface's view is made: two meshes, the road and what stands, nothing done a frame. The vehicles themselves are ground
+// targets, drawn as ships are.
+//
+// Every part of a road is one cross-section run along one bed (see bedOf): the line its vehicles drive on, and how far
+// it leans there. Nothing asks the ground for its own height, so no edge drops into a crevasse or climbs a cliff beside
+// the road, and road meets bridge without a step.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
@@ -11,20 +16,34 @@ import { radialFog } from './fog.js';
 import { CONVOYS } from '../gen/convoys.js';
 
 const SHADE = 0.06; // each corner's colour is up to this share lighter or darker
-/**
- * Each road's strips, `[across, half, lift, colour]` (its middle `across` from the road's, `half` its half width, `lift`
- * over the ground), by biome: a track's bed and ruts, a rail's two rails (its sleepers apart, see SLEEPERS), a vein.
- */
+/** By biome, a road's plates and its kerbs: paler than the dirt track it was, a step darker or lighter than its ground. */
 const TRACKS = {
-  rocky: [0x8d8474, 0x5f584c], ice: [0x3a4650, 0x242c33], desert: [0x5a4c39, 0x3e3427], lava: [0x8f877b, 0x5c564e], // each standing out from its ground
+  rocky: [0x9b9c98, 0x5c6064], ice: [0x7f8b98, 0x424d5a], desert: [0x8f8371, 0x4f4a45], lava: [0x8d8985, 0x54524f],
 };
-const STRIPS = {
-  track: (biome) => [[0, 5.5, 0.35, TRACKS[biome][0]], [-3, 0.8, 0.45, TRACKS[biome][1]], [3, 0.8, 0.45, TRACKS[biome][1]]],
-  rail: () => [[-2.6, 0.5, 0.9, 0xc8ccd0], [2.6, 0.5, 0.9, 0xc8ccd0]],
-  vein: () => [[0, 1.8, 0.4, 0x7be0c8], [-3.6, 0.7, 0.35, 0x4fb8a4], [3.6, 0.7, 0.35, 0x4fb8a4]],
+const KERB = 5.5, PLATE = 2; // a road's half width, its kerbs in it; a plate is this many points long
+const RAIL = { half: 1.15, top: 0.85, web: 0.7, neck: 0.4, crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x807b72 }; // over the ground; the wagons' shoes clasp its head (gen/shipkit/convoy.js)
+/**
+ * Each road's faces, left to right across it, `[off, lift, off, lift, colour, plated]`: from one line along the bed to the next,
+ * each `off` its middle and `lift` over it. A lift of null is the ground's own there, or a deck's top (its shoulder's foot).
+ */
+const FACES = {
+  track: (biome) => {
+    const [plate, kerb] = TRACKS[biome];
+    return [
+      [-KERB - 1.2, null, -KERB, 0.5, kerb], [-KERB, 0.5, -KERB + 0.7, 0.5, kerb],
+      [-KERB + 0.7, 0.32, -0.16, 0.32, plate, true], [-0.16, 0.3, 0.16, 0.3, kerb], [0.16, 0.32, KERB - 0.7, 0.32, plate, true],
+      [KERB - 0.7, 0.5, KERB, 0.5, kerb], [KERB, 0.5, KERB + 1.2, null, kerb],
+    ];
+  },
+  rail: () => [
+    [-RAIL.web, null, -RAIL.web, RAIL.neck, RAIL.side], [-RAIL.half, RAIL.neck, -RAIL.half, RAIL.top, RAIL.side],
+    [-RAIL.half, RAIL.top, RAIL.half, RAIL.top, RAIL.crown],
+    [RAIL.half, RAIL.top, RAIL.half, RAIL.neck, RAIL.side], [RAIL.web, RAIL.neck, RAIL.web, null, RAIL.side],
+  ],
+  vein: () => [[-1.8, 0.4, 1.8, 0.4, 0x7be0c8], [-4.3, 0.35, -2.9, 0.35, 0x4fb8a4], [2.9, 0.35, 4.3, 0.35, 0x4fb8a4]],
 };
-const SLEEPERS = { half: 4.6, depth: 0.9, lift: 0.4, color: 0x4a3c30 }; // a rail's, across it at each of its points
-const DECK = { half: 6.5, depth: 2.4, pier: 1.4, every: 20, color: 0x77736a, alien: 0xc8bca0 }; // a bridge's, under the road
+const DEEP = [1, 14]; // a shoulder's foot is sunk this far in the ground, and reaches down for it at most this far
+const DECK = { half: { track: 6.8, rail: 2.6, vein: 6.5 }, depth: 2.4, pier: 1.4, every: 20, color: 0x77736a, alien: 0xc8bca0 }; // a bridge's, under the road
 const PAINT = {
   hangar: { body: 0x6f7266, frame: 0xc9a23a, door: 0x0b0b0c },
   burrow: { body: 0x4a3550, frame: 0x8a5a7a, door: 0x07050a },
@@ -37,70 +56,150 @@ const waysOf = (points) => points.map((p, i) => {
   return { x: (b.x - a.x) / d, z: (b.z - a.z) / d };
 });
 
-/** A ribbon's corners pushed in `position`, `color` and `index`: along `points` (with their `ways`), `across` off the middle. */
-function strip(out, points, ways, heightOf, [across, half, lift, hex]) {
-  const c = new THREE.Color(hex), base = out.position.length / 3;
-  points.forEach((p, i) => {
-    const w = ways[i];
-    for (const side of [-1, 1]) {
-      const off = across + half * side, x = p.x - w.z * off, z = p.z + w.x * off;
-      out.position.push(x, heightOf(p, x, z) + lift, z);
-      const shade = 1 + SHADE * (hash(x, 0, z) * 2 - 1);
-      out.color.push(c.r * shade, c.g * shade, c.b * shade);
-    }
-    if (i < points.length - 1) {
-      const k = base + i * 2;
-      out.index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); // facing up
-    }
+const LEAN = 0.45;   // a bed leans across its road at most this steeply…
+const LEVEL = 2;    // …taken over this many points each side, and level on a bridge
+
+/**
+ * The bed `plan`'s road lies on: at each of its points the height its vehicles drive at (`y`), its way (`x` and `z` of
+ * `ways`), how it leans across (`lean`, up to its right a unit out: about as its vehicles do) and whether it is a
+ * bridge's `deck`. `at(i, off, lift)` is the place `off` its middle at point `i`, `lift` over it.
+ */
+function bedOf(plan, terrain) {
+  const { points } = plan, ways = waysOf(points);
+  const deck = points.map((p) => p.y !== undefined), y = points.map((p) => p.y ?? terrain.surfaceAt(p.x, p.z));
+  const side = (p, w, off) => terrain.surfaceAt(p.x - w.z * off, p.z + w.x * off);
+  const steep = points.map((p, i) => (deck[i] ? 0 : THREE.MathUtils.clamp((side(p, ways[i], KERB) - side(p, ways[i], -KERB)) / (2 * KERB), -LEAN, LEAN)));
+  const lean = steep.map((_, i) => {
+    let sum = 0;
+    for (let k = -LEVEL; k <= LEVEL; k++) sum += steep[Math.min(points.length - 1, Math.max(0, i + k))];
+    return deck[i] ? 0 : sum / (2 * LEVEL + 1);
   });
+  return {
+    points, ways, deck, y, lean,
+    at: (i, off, lift) => [points[i].x - ways[i].z * off, y[i] + lean[i] * off + lift, points[i].z + ways[i].x * off],
+  };
 }
+
+const CUT = { reach: 20, under: 0.5, most: 4 }; // the ground drawn this near a road's middle (a cell of its mesh past the road's edge) lies this far under its bed, cut down by at most this much
+/**
+ * The ground as drawn beside `plan`'s road: a function giving the height to draw at (x, z) for its own height `h` there.
+ * The ground's mesh is far coarser than a road, so it would come up through the plates between its corners. Null for a
+ * road off the ground (a city's).
+ */
+export function roadCutting(plan, terrain) {
+  if (plan.viaduct) return null;
+  const bed = bedOf(plan, terrain), cells = new Map(), key = (i, j) => `${i},${j}`, cell = (v) => Math.floor(v / CUT.reach);
+  bed.points.forEach((p, i) => {
+    const k = key(cell(p.x), cell(p.z));
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push(i);
+  });
+  return (x, z, h) => {
+    let near = CUT.reach, y = h;
+    for (let a = cell(x) - 1; a <= cell(x) + 1; a++) for (let b = cell(z) - 1; b <= cell(z) + 1; b++) for (const i of cells.get(key(a, b)) ?? []) {
+      const dx = x - bed.points[i].x, dz = z - bed.points[i].z, off = dz * bed.ways[i].x - dx * bed.ways[i].z;
+      if (Math.hypot(dx, dz) >= near) continue;
+      near = Math.hypot(dx, dz);
+      y = bed.y[i] + bed.lean[i] * off - CUT.under;
+    }
+    return Math.min(h, Math.max(y, h - CUT.most));
+  };
+}
+
+/** How far under the bed the ground is `off` its middle at point `i` (a shoulder's foot, sunk in it), or a deck's top. */
+function footLift(bed, terrain, i, off) {
+  if (bed.deck[i]) return -0.1;
+  const [x, y, z] = bed.at(i, off, 0);
+  return -THREE.MathUtils.clamp(y - terrain.surfaceAt(x, z) + DEEP[0], DEEP[0], DEEP[1]);
+}
+
+/** A run of flat faces, four corners each, for one geometry: `quad` adds one (its corners round it, facing out). */
+function quads() {
+  const position = [], color = [], index = [], c = new THREE.Color();
+  return {
+    quad(corners, hex, shade = 1) {
+      const base = position.length / 3;
+      c.set(hex);
+      for (const [x, y, z] of corners) {
+        const s = shade * (1 + SHADE * (hash(x, 0, z) * 2 - 1));
+        position.push(x, y, z);
+        color.push(c.r * s, c.g * s, c.b * s);
+      }
+      index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    },
+    build() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+      geo.setIndex(index);
+      geo.computeVertexNormals();
+      return geo;
+    },
+  };
+}
+
+/** `geo` with no index, its faces apart, to be merged with what `paint` gives. */
+const apart = (geo) => { const out = geo.toNonIndexed(); geo.dispose(); return out; };
 
 /**
  * The road of `plan` (a convoy's, see gen/convoys.js) on `terrain`, as one geometry with position, normal and colour: its
- * strips (see STRIPS) following the ground under each corner, or a bridge's deck where the road has one (a point's `y`).
+ * faces (see FACES) along its bed, each segment of it whole, and a plated road's joints.
  */
 export function roadGeometry(plan, terrain, road, biome) {
-  const { points } = plan, ways = waysOf(points), out = { position: [], color: [], index: [] };
-  const heightOf = (p, x, z) => p.y ?? terrain.surfaceAt(x, z);
-  for (const s of STRIPS[road](biome)) strip(out, points, ways, heightOf, s);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(out.position, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(out.color, 3));
-  geo.setIndex(out.index);
-  geo.computeVertexNormals();
+  const bed = bedOf(plan, terrain), out = quads(), n = bed.points.length;
+  for (const [a, up, b, down, hex, plated] of FACES[road](biome)) {
+    const edge = (off, lift) => Array.from({ length: n }, (_, i) => bed.at(i, off, lift ?? footLift(bed, terrain, i, off)));
+    const left = edge(a, up), right = edge(b, down);
+    for (let i = 0; i < n - 1; i++) out.quad([left[i], right[i], right[i + 1], left[i + 1]], hex, plated ? 1 + 0.16 * (hash(Math.floor(i / PLATE), 0, a) - 0.5) : 1);
+  }
+  if (road === 'track') {
+    const [, kerb] = TRACKS[biome];
+    for (let i = PLATE; i < n - 1; i += PLATE) {
+      const { x, z } = bed.ways[i], along = ([px, py, pz], d) => [px + x * d, py + ((bed.y[i + 1] - bed.y[i - 1]) / 10) * d, pz + z * d];
+      const l = bed.at(i, -KERB + 0.7, 0.36), r = bed.at(i, KERB - 0.7, 0.36);
+      out.quad([along(l, -0.18), along(r, -0.18), along(r, 0.18), along(l, 0.18)], kerb);
+    }
+  }
+  const geo = out.build();
   geo.computeBoundingSphere();
   return geo;
 }
 
 /**
- * What stands of `plan`'s road, as one flat-shaded geometry: a rail's sleepers, each bridge's deck (a beam under its
- * road) and piers down to the ground, and the shelter.
+ * What stands of `plan`'s road, as one flat-shaded geometry: a rail's clamps, each bridge's deck (one beam under its
+ * road, bank to bank) and piers down to the ground, and the shelter.
  */
 export function standingGeometry(plan, terrain, road, biome) {
-  const { points } = plan, ways = waysOf(points), parts = [];
-  const box = (w, h, d, x, y, z, yaw, hex) => parts.push(paint(new THREE.BoxGeometry(w, h, d).rotateY(-yaw).translate(x, y, z), new THREE.Color(hex)));
+  const { points } = plan, bed = bedOf(plan, terrain), parts = [], basis = new THREE.Matrix4();
+  /** A box `w` across the road, `h` high from `lift` and `d` along it at point `i`, lying on the bed. */
+  const onBed = (i, w, h, d, lift, hex) => {
+    const a = new THREE.Vector3(...bed.at(Math.max(0, i - 1), 0, 0)), b = new THREE.Vector3(...bed.at(Math.min(points.length - 1, i + 1), 0, 0));
+    const along = b.sub(a).normalize(), right = new THREE.Vector3(...bed.at(i, 1, 0)).sub(new THREE.Vector3(...bed.at(i, 0, 0))).normalize(), up = new THREE.Vector3().crossVectors(right, along);
+    basis.makeBasis(right, up, along.negate()).setPosition(...bed.at(i, 0, 0));
+    parts.push(paint(new THREE.BoxGeometry(w, h, d).translate(0, lift + h / 2, 0).applyMatrix4(basis), new THREE.Color(hex)));
+  };
   if (road === 'rail') {
-    points.forEach((p, i) => {
-      const yaw = Math.atan2(ways[i].x, -ways[i].z); // its length across the road
-      box(SLEEPERS.half * 2, 0.3, SLEEPERS.depth, p.x, (p.y ?? terrain.surfaceAt(p.x, p.z)) + SLEEPERS.lift, p.z, yaw, SLEEPERS.color);
-    });
-  }
-  // Each bridge: a run of points with a deck.
-  const deck = biome === 'alien' ? DECK.alien : DECK.color;
-  for (let i = plan.viaduct ? points.length : 0; i < points.length;) {
-    if (points[i].y === undefined) { i++; continue; }
-    let j = i;
-    while (j + 1 < points.length && points[j + 1].y !== undefined) j++;
-    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, j + 1)];
-    for (let k = i; k <= j; k++) {
-      const p = points[k], q = points[Math.min(points.length - 1, k + 1)], len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
-      box(len + 0.2, DECK.depth, DECK.half * 2, (p.x + q.x) / 2, (p.y + (q.y ?? p.y)) / 2 - DECK.depth / 2, (p.z + q.z) / 2, Math.atan2(q.z - p.z, q.x - p.x), deck);
+    for (let i = 0; i < points.length; i += 2) {
+      onBed(i, 4.6, 1.1, 2, -0.8, RAIL.foot);
+      onBed(i, 2.9, 0.42, 1.1, 0.2, RAIL.clamp);
     }
-    const span = Math.hypot(b.x - a.x, b.z - a.z), piers = Math.floor(span / DECK.every);
+  }
+  // Each bridge: a run of points with a deck, its beam from the bank before it to the bank after.
+  const color = biome === 'alien' ? DECK.alien : DECK.color, half = DECK.half[road];
+  for (let i = plan.viaduct ? points.length : 0; i < points.length;) {
+    if (!bed.deck[i]) { i++; continue; }
+    let j = i;
+    while (j + 1 < points.length && bed.deck[j + 1]) j++;
+    const from = Math.max(0, i - 1), to = Math.min(points.length - 1, j + 1), beam = quads(), top = road === 'rail' ? 0.05 : 0.2;
+    const line = (off, lift) => (k) => bed.at(k, off, lift), [tl, tr, br, bl] = [line(-half, top), line(half, top), line(half * 0.8, -DECK.depth), line(-half * 0.8, -DECK.depth)];
+    for (let k = from; k < to; k++) for (const [a, b] of [[tl, tr], [tr, br], [br, bl], [bl, tl]]) beam.quad([a(k), b(k), b(k + 1), a(k + 1)], color);
+    for (const [k, ring] of [[from, [bl, br, tr, tl]], [to, [tl, tr, br, bl]]]) beam.quad(ring.map((q) => q(k)), color);
+    parts.push(apart(beam.build()));
+    const piers = Math.floor(Math.hypot(points[to].x - points[from].x, points[to].z - points[from].z) / DECK.every);
     for (let n = 1; n <= piers; n++) {
       const k = Math.min(j, i + Math.round(((j - i) * n) / (piers + 1))), p = points[k];
-      const floor = terrain.liquidAt(p.x, p.z) ? terrain.heightAt(p.x, p.z) : terrain.surfaceAt(p.x, p.z), top = p.y - DECK.depth;
-      if (top - floor > 1) box(DECK.pier * 2, top - floor, DECK.pier * 2, p.x, (top + floor) / 2, p.z, 0, deck);
+      const floor = terrain.liquidAt(p.x, p.z) ? terrain.heightAt(p.x, p.z) : terrain.surfaceAt(p.x, p.z), under = p.y - DECK.depth;
+      if (under - floor > 1) parts.push(paint(new THREE.BoxGeometry(DECK.pier * 2, under - floor, DECK.pier * 2).translate(p.x, (under + floor) / 2, p.z), new THREE.Color(color)));
     }
     i = j + 1;
   }

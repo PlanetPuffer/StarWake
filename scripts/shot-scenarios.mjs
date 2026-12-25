@@ -1335,11 +1335,11 @@ const KILL_A_RELAY = `(() => {
 
 /**
  * Sector `from` on up to 40 seeds of its own, each seed's surfaces (L through its biomes) until one has a convoy (`biome`
- * its biome, or any but `not`): the same seed finds the same one.
+ * its biome, `kind` its kind, or any but `not`): the same seed finds the same one.
  */
-const FIND_CONVOY = (from, { biome = null, not = null } = {}) => `(() => {
+const FIND_CONVOY = (from, { biome = null, not = null, kind = null } = {}) => `(() => {
   const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
-  const fits = () => starwake.sim.convoy && ${biome ? `starwake.sim.terrain.plan.biome === '${biome}'` : 'true'} && ${not ? `starwake.sim.convoy.plan.kind !== '${not}'` : 'true'};
+  const fits = () => starwake.sim.convoy && ${biome ? `starwake.sim.terrain.plan.biome === '${biome}'` : 'true'} && ${not ? `starwake.sim.convoy.plan.kind !== '${not}'` : 'true'} && ${kind ? `starwake.sim.convoy.plan.kind === '${kind}'` : 'true'};
   const seen = [];
   for (let n = ${from}; n < ${from} + 40; n++) {
     starwake.jumpToSector(${from}, { sectorSeed: n * 7919 }); // a seed of its own each time round
@@ -5402,6 +5402,15 @@ export const SCENARIOS = {
       { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 90, 40) }, { shot: 'ground-bridge' },
       { call: FIND_CONVOY(Math.max(sector, 9), { biome: 'city' }) },
       ...CONVOY_SHOTS.map((s) => (s.shot ? { shot: `city-${s.shot}` } : s)),
+    ],
+  },
+  'convoy-close': {
+    describe: "one convoy close by, from over it and its road by its bridge and shelter (BIOME=ice, KIND=train for another; --side sets whose it is: the other side's; sector 9 up)",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector, 9)), ...invincible,
+      { call: FIND_CONVOY(Math.max(sector, 9), { biome: process.env.BIOME ?? 'desert', kind: process.env.KIND }) }, CALM, { settle: 6 },
+      { call: LOOK_AT_COLUMN(26, 16) }, { shot: 'close' }, ...CONVOY_SHOTS.slice(1),
+      { call: LOOK_ALONG_ROAD(FIRST_BRIDGE, 60, 30) }, { shot: 'bridge' },
     ],
   },
   network: {

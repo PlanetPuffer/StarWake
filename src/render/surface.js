@@ -16,6 +16,7 @@ import { filmed, radialFog } from './fog.js';
 import { createCloudSheet, createHighCloud } from './skybake.js';
 import { CLOUDS, SKY_GLSL, cloudTones, createSkyClouds } from './skyclouds.js';
 import { createFarWar } from './farwar.js';
+import { roadCutting } from './convoy.js';
 import { NOISE_GLSL } from './glsl.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
@@ -60,12 +61,17 @@ export function chunksAround(x, z, radius, size) {
   return out.sort((a, b) => a[2] - b[2]).map(([i, j]) => [i, j]);
 }
 
-/** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges. */
-function buildChunk(terrain, i, j, colors) {
+/** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges, cut away under a road by `cut` (see roadCutting in convoy.js). */
+function buildChunk(terrain, i, j, colors, cut = null) {
   const n = CELLS + 1, step = CHUNK / CELLS, x0 = i * CHUNK, z0 = j * CHUNK;
   const g = CELLS + 3;
   const h = new Float32Array(g * g);
-  for (let b = 0; b < g; b++) for (let a = 0; a < g; a++) h[b * g + a] = terrain.heightAt(x0 + (a - 1) * step, z0 + (b - 1) * step);
+  for (let b = 0; b < g; b++) {
+    for (let a = 0; a < g; a++) {
+      const x = x0 + (a - 1) * step, z = z0 + (b - 1) * step, y = terrain.heightAt(x, z);
+      h[b * g + a] = cut ? cut(x, z, y) : y;
+    }
+  }
   const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
   const [lo, hi] = BANDS[terrain.plan.biome];
   const lava = terrain.plan.liquid?.kind === 'lava' ? terrain.plan.liquid.level : null;
@@ -218,6 +224,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   let life = look ? createCityLife(sim, look) : null;
   if (life) root.add(life.object);
   detail.setDusk(look?.dusk ?? 0); // a city's street lamps light the road at dusk
+  const cut = sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null;
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
 
@@ -242,7 +249,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       if (built >= limit) return;
       const key = chunkKey(i, j);
       if (chunks.has(key)) continue;
-      const meshes = [new THREE.Mesh(buildChunk(terrain, i, j, colors), ground)];
+      const meshes = [new THREE.Mesh(buildChunk(terrain, i, j, colors, cut), ground)];
       const all = props.chunk(i, j);
       const drawn = propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors);
       if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
