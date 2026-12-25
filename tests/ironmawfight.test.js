@@ -51,8 +51,8 @@ test('at most 15% of the rail shots fired at the ace hurt it', () => {
   assert.ok(rails > 0 && railed / rails <= 0.15, `${railed.toFixed(1)} of ${rails.toFixed(1)}`);
 });
 
-test('getting close is deadly: the strafer circling at 250 loses at least twice the hull of the one at 450, in every phase', () => {
-  for (const phase of PHASES) {
+test('getting close is deadly: the strafer circling at 250 loses at least twice the hull of the one at 450, in phases 1 and 3', () => {
+  for (const phase of [1, 3]) { // phase 2's figure is its own, in ironmawclose.test.js
     const close = of('close', phase).hull, far = of('strafer', phase).hull;
     assert.ok(close >= 2 * far, `phase ${phase}: ${close.toFixed(0)} against ${far.toFixed(0)}`);
   }

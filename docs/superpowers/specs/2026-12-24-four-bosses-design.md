@@ -637,7 +637,7 @@ fight; the old fight must work on it.
 
 - The fight is `src/sim/ironmawfight.js`. The saws, the returning blade, `blade.test.js` and the intake that always pulled
   are gone. Each launcher is a part with its own drawing, rail, rack of nine and jam.
-- **The bow** pulls and is wide as §3 has it, and its hit boxes swing with it. *(Ruling, not yet the owner's)* Its pull
+- **The bow** pulls and is wide as §3 has it, and its hit boxes swing with it. *(The coordinating session's ruling)* Its pull
   starts within **300** of the maw, not 350: at 350 the close band fails in phases 1 and 2.
 - **The launchers.** *(Ruling)* A mouth swivels from 15° inward of dead ahead to 195° round its side, and 80° up and
   down; aimed astern or steeply it runs out on its arm, so nothing leaves through the hull. With the bow parted, a blade
@@ -648,9 +648,10 @@ fight; the old fight must work on it.
 - A launcher breaks off a blade it has spun up when its mark has been out of reach or swivel for 2 s, or a stun lands.
 - A blade is straight, led along the turn you are flying. It hurts the first ship it meets and shatters. The first burst of
   a fight is told of in the comms, and a squadmate is named when a burst is meant for them.
-- **Not held: "close is twice as deadly" in phase 2** (`tests/ironmawfight.test.js`, left as it was): the strafer at 250
-  loses 598 hull a minute against 357 at 450, where 714 is needed. Phases 1 and 3 hold. §3's figures were flown with no
-  swivel limit, hull block or bow clearance; with them, close in usually only one launcher bears.
+- **"Close is deadly" in phase 2 is 1.7 times**, the owner's figure of 25 December ("Yes with 1.7x for the middle part");
+  phases 1 and 3 keep twice. Phase 2 is measured over seeds 1 to 30 (`tests/ironmawclose.test.js`): the strafer at 250
+  loses 617 hull a minute against 356 at 450, 1.73 times. It is not 2 because close in usually only one launcher bears;
+  §3's figures were flown with no swivel limit, hull block or bow clearance.
 - **Danger** (the measure of PR 3): damage taken 672 a minute against 578 before the new fight, hull lost 417 against 307.
   A good pilot loses at most 10 hull a minute in every phase.
 - **Stock ships** at sector 8 win in 78 to 145 s by their quickest way (`tests/ironmawends.test.js`). The scripted pilot

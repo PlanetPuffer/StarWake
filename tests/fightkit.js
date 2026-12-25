@@ -632,9 +632,9 @@ function onSegment(p, a, b) {
 /** The hull `pilot` loses a minute to a `role` boss, over its three phases, on each of `sectors` (its damage scale and its growth). */
 export const hullBySector = (role, sectors, pilot = 'strafer') => sectors.map((sector) => [1, 2, 3].reduce((n, phase) => n + averaged(role, phase, pilot, undefined, sector).hull, 0) / 3);
 
-/** `fight` averaged over FIGHT_SEEDS, at `sector` (its FIGHT_SECTORS one if not given). */
-export function averaged(role, phase, name, setup, sector) {
-  const runs = FIGHT_SEEDS.map((seed) => fight(role, phase, name, seed, setup, sector));
+/** `fight` averaged over `seeds` (FIGHT_SEEDS if not given), at `sector` (its FIGHT_SECTORS one if not given). */
+export function averaged(role, phase, name, setup, sector, seeds = FIGHT_SEEDS) {
+  const runs = seeds.map((seed) => fight(role, phase, name, seed, setup, sector));
   const out = {};
   for (const k of Object.keys(runs[0])) out[k] = runs.reduce((n, r) => n + r[k], 0) / runs.length;
   return out;
