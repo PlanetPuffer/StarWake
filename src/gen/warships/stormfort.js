@@ -54,6 +54,8 @@ export const LIE = 1.05, HINGE = 0.42;
 const up = (p, n, d) => p.map((v, i) => v + n[i] * d);
 /** Where its lightning leaves it, in the world's units: a great coil's head, this far out from the middle of the part the sim has there, and the head of the coil on its spire. */
 export const COIL_HEAD = (COIL.head - COIL.middle) * GREAT[0].s * UNIT, SPIRE_HEAD = Object.freeze(world(up(SPIRE.p, SPIRE.n, COIL.head * SPIRE.s)));
+/** …and the heads of the six coils round its keep. */
+export const CROWN_HEADS = Object.freeze(CROWN.map((c) => Object.freeze(world(up(c.p, c.n, COIL.head * c.s)))));
 const burns = (at, out, r, long, smoke = 0) => ({ at, out, r, long, smoke });
 /**
  * What works or can be shot off it, in the order the sim has a part at each (a great coil, a spear gun), then what only
