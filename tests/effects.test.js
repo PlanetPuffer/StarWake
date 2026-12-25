@@ -116,6 +116,24 @@ test('a shield flash rides with its ship and is gone after its life', () => {
   assert.equal(bubble.visible, false);
 });
 
+test("a hit's patch of shield stays about a small ship's size, however big the ship", () => {
+  /** How far from the struck point, over the bubble, a hit's glow has fallen to half, for a ship of `radius`. */
+  const patch = (radius) => {
+    const scene = new Group();
+    const fx = createEffects(scene);
+    fx.shieldFlash(new Object3D(), radius, new Vector3(0, 0, -1));
+    fx.update(0.016, 720, camera);
+    const [bubble] = named(scene, 'shield').filter((m) => m.visible);
+    return bubble.scale.x * Math.acos(0.5 ** (1 / bubble.material.uniforms.uSharp.value));
+  };
+  for (const small of [2, 4.4, 9]) assert.ok(Math.abs(patch(small) / small - patch(3) / 3) < 1e-9, `${small}: as it always was, a share of the ship`);
+  for (const big of [65, 120, 235]) {
+    assert.ok(patch(big) > patch(9), `${big}: grows a little`);
+    assert.ok(patch(big) < 2.5 * patch(9), `${big}: ${patch(big).toFixed(1)} against ${patch(9).toFixed(1)}`);
+    assert.ok(patch(big) < 0.15 * big, `${big}: the ship behind stays in sight`);
+  }
+});
+
 test('a second hit on the same ship reuses its bubble', () => {
   const scene = new Group();
   const fx = createEffects(scene);

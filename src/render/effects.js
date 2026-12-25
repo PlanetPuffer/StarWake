@@ -360,11 +360,18 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 
+// A hit's bright patch keeps about the size it has on a small ship: up to this radius the bubble looks as it always
+// has, and past it the patch grows only as the fourth root of the ship's radius, so a big ship is not hidden behind it.
+const SHIELD_PATCH_RADIUS = 9; // the biggest frigate's
+/** How sharply a hit's glow falls off round the bubble of a ship of `radius` (the power of the cosine to the struck way). */
+const shieldSharp = (radius) => 6 * Math.max(1, radius / SHIELD_PATCH_RADIUS) ** 1.5;
+
 // A faint rim all round, bright where the shot struck.
 const shieldFragment = /* glsl */ `
 uniform vec3 uColor;
 uniform vec3 uHit;
 uniform float uStrength;
+uniform float uSharp;
 varying vec3 vNormal;
 varying vec3 vLocalNormal;
 varying vec3 vView;
@@ -372,7 +379,7 @@ void main() {
   // Clamped: where the bubble faces the camera square on, abs(dot) can round a hair past 1, and pow of the
   // negative base left is NaN, which the bloom blurs into a black square.
   float rim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vView))), 0.0, 1.0), 2.5);
-  float hit = pow(max(dot(normalize(vLocalNormal), uHit), 0.0), 6.0);
+  float hit = pow(max(dot(normalize(vLocalNormal), uHit), 0.0), uSharp);
   gl_FragColor = vec4(uColor * (0.35 * rim + 1.4 * hit) * uStrength, 1.0);
 }`;
 
@@ -429,7 +436,7 @@ export function createEffects(scene) {
   const shields = Array.from({ length: MAX_SHIELDS }, () => {
     const mesh = new THREE.Mesh(sphere, new THREE.ShaderMaterial({
       vertexShader: shieldVertex, fragmentShader: shieldFragment,
-      uniforms: { uColor: { value: SHIELD_GLOW.clone() }, uHit: { value: new THREE.Vector3(0, 0, -1) }, uStrength: { value: 0 } },
+      uniforms: { uColor: { value: SHIELD_GLOW.clone() }, uHit: { value: new THREE.Vector3(0, 0, -1) }, uStrength: { value: 0 }, uSharp: { value: shieldSharp(1) } },
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
     }));
     mesh.name = 'shield';
@@ -695,6 +702,7 @@ export function createEffects(scene) {
       const b = shields.find((x) => x.target === target && x.life > 0) ?? oldest(shields);
       b.target = target;
       b.radius = radius;
+      b.mesh.material.uniforms.uSharp.value = shieldSharp(radius);
       b.life = SHIELD_LIFE;
       const hit = b.mesh.material.uniforms.uHit.value.copy(localDir);
       if (hit.lengthSq() < 1e-9) hit.set(0, 0, -1);
