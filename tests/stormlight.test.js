@@ -46,7 +46,7 @@ test('all it can have in the air at once is one draw, inside buffers made once',
   let top = 0;
   for (let i = 0; i < 40; i++) { step(); top = Math.max(top, quads()); }
   for (const w of boss.ai.walls) letGo(w); // …and then the surge, as they fall
-  boss.ai.surge = { t: 0, met: new Set() };
+  boss.ai.surge = { t: 0, met: new Set(), serial: 1 };
   for (let i = 0; i < 40; i++) { step(); top = Math.max(top, quads()); }
   assert.ok(top > 1500 && top < 0.95 * most, `${top} of ${most}`);
   assert.ok(root.children.filter((c) => c.name === 'stormlight').length === 1 && mesh().geometry === geometry && geometry.attributes.position.array === array);
@@ -110,7 +110,7 @@ test('a wall is drawn from its cradles to its fall: its rods, then its wires, th
 test('the surge gathers on the rim, flies out, and is gone; none of its light comes or goes at a blow', () => {
   for (const calm of [false, true]) {
     const { boss, step, light, quads } = scene({ calm });
-    boss.ai.surge = { t: -SURGE.spin, met: new Set() };
+    boss.ai.surge = { t: -SURGE.spin, met: new Set(), serial: 1 };
     const seen = [];
     for (let i = 0; i < (SURGE.spin + SURGE.life) / DT - 2; i++) { step(); seen.push(light()); }
     const top = Math.max(...seen);
@@ -118,4 +118,15 @@ test('the surge gathers on the rim, flies out, and is gone; none of its light co
     step(4);
     assert.equal(quads(), 0);
   }
+});
+
+test('a bolt laid while a surge is out moves none of the surge', () => {
+  const { sim, boss, step, mesh, quads } = scene({ off: 1000 });
+  boss.ai.surge = { t: 1, met: new Set([sim.player.id]), serial: 1 };
+  step();
+  const n = quads(), { array } = mesh().geometry.attributes.position, was = array.slice(0, n * 12);
+  boss.ai.serial += 5;
+  step();
+  const moved = Array.from({ length: Math.min(100, n) }, (_, i) => Math.hypot(array[i * 12] - was[i * 12], array[i * 12 + 1] - was[i * 12 + 1], array[i * 12 + 2] - was[i * 12 + 2]));
+  assert.ok(Math.max(...moved) < 12, `${Math.max(...moved).toFixed(0)} in a step`);
 });

@@ -124,7 +124,7 @@ export function createStormWalls(scene, { glow, kink, ribbon, rnd, calm }) {
     if (stood[0].gone && away(0) > 0) { // the cable home
       const { p, n } = CRADLES[wall.cradles[0]];
       _q.fromArray(p).addScaledVector(_off.fromArray(n), 0.55).multiplyScalar(UNIT).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
-      wire(_q.clone(), stood[0].eye, 0.04 + 0.3 * loose(0), 0.45 * away(0), loose(0) ? 0 : lit(0), 2);
+      wire(_q, stood[0].eye, 0.04 + 0.3 * loose(0), 0.45 * away(0), loose(0) ? 0 : lit(0), 2);
     }
     for (let n = 1; n < RODS; n++) {
       const a = stood[n - 1], b = stood[n];
@@ -135,12 +135,12 @@ export function createStormWalls(scene, { glow, kink, ribbon, rnd, calm }) {
     }
     for (let n = 0; n < RODS; n++) if (!dead(n) && lit(n) > 0) for (const h of stood[n].heads) glow(h, 4, 0.55 * lit(n));
     const hit = wall.lost < RODS ? dead(wall.lost) : 1;
-    if (hit < 0.7) glow(stood[wall.lost].eye, 14 + 20 * hit, 1.2 * (1 - hit / 0.7), 0.4);
+    if (hit < 0.7) glow(stood[wall.lost].eye, 14 + 20 * hit, (calm() ? 0.6 * Math.min(1, hit / 0.14) : 1.2) * (1 - hit / 0.7), 0.4);
   }
 
   /** The surge `s` of `boss`: gas that heaps up on its rim, then the front it flies out in, thinning, with lightning in it. */
   function surge(boss, s, time, lag) {
-    const t = s.t - lag, middle = boss.flight.position, serial = boss.ai.serial + 1, r = (n) => rnd(serial, n);
+    const t = s.t - lag, middle = boss.flight.position, { serial } = s, r = (n) => rnd(serial, n);
     const put = (a, out, y) => _p.set(-Math.sin(a) * out, y, -Math.cos(a) * out).add(middle);
     if (t < 0) {
       const heap = 1 + t / SURGE.spin;

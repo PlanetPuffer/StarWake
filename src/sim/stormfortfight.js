@@ -51,10 +51,10 @@ export const createStormfort = () => ({
   read: new Map(), // how you and each wingman turn, by id: as ai.js readTurn keeps it
   spears: [],      // { part: its gun, who, mode: 'aim', 'fly', 'in' (them) or 'reel', t, tell, speed, beat, pos, vel }
   bolts: [],       // { part: its coil (null: the spire), who, t: 0 as it strikes, hold, from, mark, to: where it struck, serial }
-  serial: 0,       // …and which it is, for how it looks
+  serial: 0,       // …and which it is, for how it looks (a surge too)
   walls: [],       // see stormwall.js layWall
   cradles: [0, 0, 0], // seconds till each bastion's cradles are full again
-  surge: null,     // { t: 0 as it is let go, met: the ships it has hit, by id }
+  surge: null,     // { t: 0 as it is let go, met: the ships it has hit, by id, serial }
   did: [],         // what it did since the world last asked: { what, pos, who: whom it is for }
 });
 
@@ -101,7 +101,7 @@ function begin(ship, sim, what, twice, seen, wayOf) {
   const { ai } = ship, pos = new Vector3();
   if (what === 'surge') {
     ai.walls.forEach(letGo);
-    ai.surge = { t: -SURGE.spin, met: new Set() };
+    ai.surge = { t: -SURGE.spin, met: new Set(), serial: ++ai.serial };
     ai.did.push({ what: 'spin', who: null, pos: pos.copy(ship.flight.position) });
     return what;
   }

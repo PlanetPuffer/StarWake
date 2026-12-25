@@ -14,15 +14,18 @@ const DRAWN = (RODS - 1) * STEP + KICK + FLY + OPEN; // all of them stood, the w
 export const LIVE = DRAWN + 0.2 + RUN;
 /**
  * Its rods stand `apart`, their wires `tall` up and down; live, for `stands` seconds, it does `damage` to a ship that
- * crosses it, not `again` for so long. It is laid across where they will be `room` seconds after it is live, no nearer the
- * fort's middle than `near` nor farther than `far`. The current `waits` this long at most while a ship would cross within
+ * crosses it, not `again` for so long. It is laid across where they will be `room` seconds after it is live, its middle no nearer
+ * the fort's than `near` nor farther than `far`, and every rod `clear` of it. The current `waits` this long at most while a ship would cross within
  * `room`. A bastion's cradles take `reload` to fill again, and a wall let go falls for `fades`.
  */
-export const WALL = Object.freeze({ apart: 56, tall: 55, damage: 22, again: 1.5, stands: 8, room: 1.4, near: 290, far: 900, waits: 2.5, reload: 20, fades: 1.6 });
+export const WALL = Object.freeze({ apart: 56, tall: 55, damage: 22, again: 1.5, stands: 8, room: 1.4, near: 290, clear: 250, far: 900, waits: 2.5, reload: 20, fades: 1.6 });
+const HALF = ((RODS - 1) / 2) * WALL.apart; // of its length
 const TAU = 2 * Math.PI, LEAVES = 0.25; // the way round the ring its rods leave (radians)
 const ORDER = [1, 3, 2, 0]; // a bastion's cradles, its innermost rod's first
 
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
+const BESIDE = 30;  // a ship that would cross this far past its edge may yet drift into it
+const AHEAD = 19;   // a folded rod's masts lie forward: it is hit about a middle this far on
 const UP = Object.freeze(new Vector3(0, 1, 0)), O = Object.freeze(new Vector3());
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 
@@ -47,8 +50,10 @@ export function layWall(ship, at, heading, who) {
     const k = WALL.near / Math.max(1, flat);
     mid.set(mid.x * k, mid.y, mid.z * k);
   }
-  if (mid.length() > WALL.far) return null;
   if (mid.dot(along) < 0) along.negate(); // out from the fort: rod 0 is the one nearest it
+  const past = Math.abs(mid.x * face.x + mid.z * face.z), inner = mid.dot(along) - HALF; // how far off its line passes the fort's middle, and how far along that rod 0 is
+  if (past < WALL.clear) mid.addScaledVector(along, Math.max(0, inner > 0 ? Math.sqrt(WALL.clear ** 2 - past ** 2) - inner : 0));
+  if (mid.length() > WALL.far) return null;
   _b.copy(mid).applyQuaternion(_q.copy(ship.flight.quaternion).invert());
   const round = Math.atan2(-_b.x, -_b.z) - LEAVES;
   let third = -1, least = Infinity; // the bastion behind it, the way its rods leave
@@ -62,7 +67,7 @@ export function layWall(ship, at, heading, who) {
   const from = ORDER.map((n) => third * RODS + n), berths = from.map((c) => berth(ship, c, { p: new Vector3(), n: new Vector3(), ahead: new Vector3() }));
   return {
     who, t: 0, held: 0, face, cradles: from, berths,
-    places: ORDER.map((_, n) => mid.clone().addScaledVector(along, (n - (RODS - 1) / 2) * WALL.apart).addScaledVector(UP, (n % 2) * 6)),
+    places: ORDER.map((_, n) => mid.clone().addScaledVector(along, n * WALL.apart - HALF).addScaledVector(UP, (n % 2) * 6)),
     rods: [], lost: Infinity, dead: ORDER.map(() => null), // its first broken rod, and when each went dead
     end: LIVE + WALL.stands, met: new Map(), // when it last hurt each ship, by id
   };
@@ -100,11 +105,13 @@ export const currentAt = (t) => Math.max(0, ((t - (LIVE - RUN)) / RUN) * RODS);
 
 /** Whether a ship would cross wall `w` too soon to turn away. */
 function crowded(w, each) {
-  const middle = _a.copy(w.places[1]).lerp(w.places[2], 0.5);
+  const middle = _a.copy(w.places[1]).lerp(w.places[2], 0.5), along = _c.copy(w.places[RODS - 1]).sub(w.places[0]).setY(0).normalize();
   let near = false;
   each((o) => {
-    const off = _b.copy(o.flight.position).sub(middle).dot(w.face), go = o.flight.velocity.dot(w.face);
-    near ||= off * go < 0 && -off / go < WALL.room && o.flight.position.distanceTo(middle) < 3 * WALL.apart;
+    const { position, velocity } = o.flight, off = _b.copy(position).sub(middle), t = -off.dot(w.face) / velocity.dot(w.face);
+    if (!(t > 0 && t < WALL.room)) return;
+    off.addScaledVector(velocity, t); // where it would cross
+    near ||= Math.abs(off.dot(along)) < HALF + BESIDE && Math.abs(off.y) < WALL.tall + BESIDE;
   });
   return near;
 }
@@ -126,9 +133,13 @@ export function stepWall(ship, w, dt, io) {
   for (let n = 1; n < Math.min(RODS, w.lost) && currentAt(w.t) >= n + 1; n++) crossed(ship, w, n, dt, io);
 }
 
-/** Its rod `n` a step on: aboard, it turns with the fort; away, it goes to its place; broken, or past a broken one, it is dead. */
+/** Its rod `n` a step on: aboard, it is a piece of the fort and turns with it; away, it goes to its place; broken, or past a broken one, it is dead. */
 function stepRod(ship, w, n, dt, { addRod, dropRod, emit }) {
-  if (!rodGone(w, n)) berth(ship, w.cradles[n], w.berths[n]);
+  if (!rodGone(w, n)) {
+    berth(ship, w.cradles[n], w.berths[n]);
+    if (w.dead[n] === null && (n >= w.lost || w.t >= w.end)) w.dead[n] = w.t; // it stays in its cradle
+    return;
+  }
   if (w.dead[n] !== null) return;
   const rod = (w.rods[n] ??= addRod(ship, w.berths[n].p)), f = rod.flight;
   if (!rod.alive) {
@@ -141,6 +152,7 @@ function stepRod(ship, w, n, dt, { addRod, dropRod, emit }) {
     return;
   }
   const { p, ahead, open } = rodPose(w, n, w.t, _pose);
+  p.addScaledVector(ahead, AHEAD * (1 - open));
   f.velocity.copy(p).sub(f.position).divideScalar(dt);
   f.position.copy(p);
   if (open < 0.5) f.quaternion.setFromUnitVectors(UP, ahead); // folded, its long way lies along its way

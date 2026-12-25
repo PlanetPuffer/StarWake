@@ -58,7 +58,7 @@ spears are over five apart. Where no wire can reach you, or with one still in yo
   the ring spins up, and its walls let go. *(Ruling)* A wall that has no ship to stop (one with a dart in it, out of reach, or going nowhere) is a bolt. Broken guns and coils drop out, and the rest keep the beat.
 - *(Ruling)* Shooting pays at once. With the spear gun nearest you gone, its darts drop out of the round. A coil shot away before its bolt strikes
   takes the bolt with it. With one coil left there are no second bolts; with none, bolts come from the spire on the keep.
-- *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it. Four rods of 45 hull; a
+- *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it at the speed it flies. Every rod stands clear of the fort's hull. Four rods of 45 hull; a
   bastion's cradles take 20 s to fill, and with all three empty there is no wall.
 - *(Ruling)* Its attacks on a ship inside are the arcs and the pulse, in place of the bolts, walls and balls, which are for outside.
 
@@ -136,16 +136,17 @@ leave them out. There is no Reduce flashing setting in the game yet: the browser
 A frame with two bolts striking, two on their way, two darts in you and four balls: 6.3 ms on High, the Dreadnought's 6.4.
 
 **3. Walls and the surge** (`storm-fort-walls`). `src/sim/stormwall.js` has a wall's rules: where it is laid, the way each rod flies, its current,
-what crosses it. A rod is a ship (`stormrod`) any weapon breaks; it pays nothing. `src/render/stormwalls.js` draws both, in the light's one draw.
+what crosses it. A rod is a ship (`stormrod`) any weapon breaks; it pays nothing. `src/render/stormwalls.js` draws both: their light is in the one draw, and
+a rod is three more, only while it is out of its cradle.
 The last phase's bolts were too much for one who never dodges and nothing to one who does. *(Ruling)* So it grows in what a dodger feels: darts fly
 faster, gas holds still for less, and the last phase sends its darts in pairs, in place of most of its second bolts.
-Hull and shield together lost a minute, phase by phase (`tests/tools/stormfight.mjs`, from 24 starts for the ace, 6 for the strafer):
+Hull and shield together lost a minute, phase by phase (`tests/tools/stormfight.mjs`, from 12 starts for the ace, 6 for the strafer):
 
 | | Sector 5 | Sector 8 | Sector 12 |
 |---|---|---|---|
-| One who always dodges (ace) | 76, 119, 160 | 58, 118, 164 | 81, 122, 192 |
+| One who always dodges (ace) | 89, 144, 168 | 71, 125, 164 | 80, 131, 204 |
 | One who never does (strafer) | 468, 658, 748 | 521, 732, 833 | 581, 817, 929 |
 | The Prism's last phase, never dodging | 685 | 763 | 851 |
 
-The ace's hull hardly falls (0 to 17 a minute): its shield mends between hits, as against the Maelstrom's and the Prism's first two phases.
+The ace's hull hardly falls (0 to 27 a minute): its shield mends between hits, as against the Maelstrom's and the Prism's first two phases.
 A frame of it on High: 6.7 ms with a wall live across the view, 7.6 with the surge's front at the camera, 5.9 of the empty stage.

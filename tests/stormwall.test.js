@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { LIVE, RODS, WALL, currentAt, layWall, newPose, rodPose } from '../src/sim/stormwall.js';
 import { ROUNDS, SURGE } from '../src/sim/stormfortfight.js';
+import { markFor } from '../src/sim/bossquarry.js';
+import { bossSim } from './bossquarrykit.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const did = (events, what) => events.filter((e) => e.type === 'storm' && e.what === what);
@@ -47,13 +49,26 @@ test('a wall is laid across their way, near enough and no nearer, from the cradl
   const a = lay(new Vector3(0, 0, 400));
   assert.ok(a.places.every((p, n) => Math.abs(p.clone().sub(a.places[0]).dot(a.face)) < 1e-6 && (!n || Math.abs(p.distanceTo(a.places[n - 1]) - WALL.apart) < 1)), 'four on one line, square to their way');
   assert.ok(middle(a).distanceTo(new Vector3(0, 3, 400)) < 1);
-  assert.ok(Math.hypot(middle(lay(new Vector3(0, 0, 100))).x, middle(a).z) >= WALL.near - 1, 'clear of its hull');
-  assert.ok(lay(new Vector3(400, 0, 0), new Vector3(0, 0, -60)));
+  assert.ok(middle(lay(new Vector3(0, 0, 100))).z > WALL.near - 1, 'no nearer');
+  assert.ok(lay(new Vector3(400, 0, 0)));
   assert.equal(lay(new Vector3(0, 0, 400)), null, 'every bastion has fired');
   boss.ai.cradles.fill(0);
   assert.equal(lay(new Vector3(0, 0, WALL.far + 200)), null, 'too far');
   assert.equal(lay(new Vector3(0, 0, 400), new Vector3(0, 60, 0)), null, 'they go straight up');
   assert.deepEqual(boss.ai.cradles, [0, 0, 0], 'and nothing was spent');
+});
+
+test('wherever they fly past it, no rod stands in its hull, and the wall is still across their way', () => {
+  const { sim, boss } = met();
+  for (let k = 0; k < 24; k++) for (const off of [120, 230, 290, 330]) for (const way of [0, 1.2, Math.PI / 2, 2.5]) {
+    boss.ai.cradles.fill(0);
+    const a = (k * Math.PI) / 12, at = new Vector3(Math.sin(a) * off, 0, Math.cos(a) * off), go = new Vector3(Math.sin(a + way), 0, Math.cos(a + way)).multiplyScalar(-60);
+    const w = layWall(boss, boss.flight.position.clone().add(at), go, sim.player), offs = w.places.map((p) => Math.hypot(p.x - boss.flight.position.x, p.z - boss.flight.position.z));
+    assert.ok(Math.min(...offs) >= WALL.clear - 1e-6, `${off} off, ${way} round: a rod at ${Math.min(...offs).toFixed(0)}`);
+    if (off < WALL.near) continue;
+    const along = w.places[3].clone().sub(w.places[0]).setY(0).normalize(), past = at.clone().add(boss.flight.position).sub(w.places[0]).dot(along);
+    assert.ok(past > 0 && past < 3 * WALL.apart, `their way crosses it ${past.toFixed(0)} along`);
+  }
 });
 
 test('its rods leave their cradles one after another, the outermost first, come to their places unbroken, and stand open there', () => {
@@ -69,7 +84,7 @@ test('its rods leave their cradles one after another, the outermost first, come 
   const left = [];
   for (let i = 0; i < 1.2 / DT; i++) {
     hold(sim, DT, () => away);
-    for (let n = 0; n < RODS; n++) if (!left.includes(n) && wall.rods[n].flight.velocity.length() > 30) left.push(n);
+    for (let n = 0; n < RODS; n++) if (!left.includes(n) && wall.rods[n]) left.push(n);
   }
   assert.deepEqual(left, [3, 2, 1, 0]);
   hold(sim, LIVE - 1.2, () => away);
@@ -127,6 +142,15 @@ test('its current waits for a ship about to cross, though not for ever', () => {
   assert.equal(did(hold(again.sim, LIVE + WALL.waits + 0.1, () => there, () => way), 'lit').length, 1);
 });
 
+test('its current waits as well for one who boosts at it, and not for one who will pass beside it', () => {
+  for (const speed of [60, 150, 250]) for (const beside of [false, true]) {
+    const { sim, wall, away } = walled(), way = wall.face.clone().multiplyScalar(speed), at = wall.places[1].clone().lerp(wall.places[2], 0.5).addScaledVector(way, -(WALL.room - 0.1));
+    if (beside) at.addScaledVector(wall.places[3].clone().sub(wall.places[0]).setY(0).normalize(), 160);
+    hold(sim, 3, () => away);
+    assert.equal(did(hold(sim, LIVE - 3 + 0.2, () => at, () => way), 'lit').length, beside ? 1 : 0, `${speed} u/s${beside ? ', beside it' : ''}`);
+  }
+});
+
 test('its rods pay nothing, and fall with the fort', () => {
   const { sim, boss, away } = walled(), had = sim.score;
   hold(sim, LIVE, () => away);
@@ -144,7 +168,36 @@ test('its rods pay nothing, and fall with the fort', () => {
   assert.equal(rodsOf(sim).filter((r) => r.alive).length, 0);
 });
 
-test('no wall for a ship with a dart in it: a bolt instead; and one meant for a wingman crosses theirs', () => {
+test('a wall meant for a wingman is laid across their way, says so, and strikes them; yours is still to come', () => {
+  const sim = bossSim({ boss: 'stormfort', number: 8, wing: 1, mates: 1, seed: 2 }), { boss, player } = sim, [mate] = sim.wing;
+  sim.obstacleGrid.clear();
+  landed(boss);
+  const spot = boss.flight.position.clone().add(new Vector3(0, 0, 420)), away = boss.flight.position.clone().add(new Vector3(-500, 300, 0));
+  const step = (at, way) => {
+    for (const [s, p, v] of [[player, away, new Vector3(0, 0, -30)], [mate, at, way]]) { s.flight.position.copy(p); s.flight.velocity.copy(v); s.dmg.hull = s.dmg.hullMax = 1e5; }
+    const had = layers(mate);
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    return { lost: had - layers(mate), events: sim.drainEvents() };
+  };
+  boss.phase = 2;
+  markFor(boss, sim, 'wall', { seen: true, may: () => true });
+  boss.ai.marks.wall.wing = true;
+  const next = ROUNDS[1].at.findIndex((a) => a[1] === 'wall');
+  Object.assign(boss.ai, { phase: 2, next, wait: 0 });
+  const { events } = step(spot, new Vector3(0, 0, -30));
+  assert.equal(did(events, 'wall')[0]?.mate, mate.id);
+  assert.equal(boss.ai.next, next, 'yours is still to come');
+  const [wall] = boss.ai.walls;
+  assert.equal(wall.who, mate);
+  boss.ai.wait = Infinity;
+  for (let i = 0; i < (LIVE + 0.1) / DT; i++) step(spot.clone().add(new Vector3(0, 200, 200)), new Vector3());
+  const at = wall.places[0].clone().lerp(wall.places[1], 0.5), way = wall.face.clone().multiplyScalar(60);
+  let lost = 0;
+  for (let i = 0; i < 30; i++) lost += Math.max(0, step(at.clone().addScaledVector(wall.face, i - 15), way).lost);
+  assert.ok(lost > 0, 'it strikes them');
+});
+
+test('no wall for a ship with a dart in it: a bolt instead', () => {
   const { sim, boss } = met(), at = sim.player.flight.position.clone(), next = ROUNDS[1].at.findIndex((a) => a[1] === 'wall');
   boss.ai.spears.push({ part: boss.parts.find((p) => p.role === 'speargun'), who: sim.player, mode: 'in', t: 0, on: 1, tell: 1, speed: 300, beat: 1, pos: at.clone(), vel: new Vector3() });
   Object.assign(boss.ai, { next, wait: 0 });

@@ -8105,8 +8105,8 @@ export function createSim({
   const meantFor = (w) => (w ? { mate: w.id } : null);
   const forMate = (ship, attack) => meantFor(mateOf(ship, attack));
 
-  /** What a Storm Fort's darts, bolts and balls need of the world (stormfortfight.js stepStorm). */
-  let rodPlan = null; // every rod's (stormwall.js)
+  let rodPlan = null; // every rod's of a Storm Fort's walls (stormwall.js)
+  /** What a Storm Fort's attacks need of the world (stormfortfight.js stepStorm). */
   const stormIo = {
     each(fn) {
       if (player.alive) fn(player);
