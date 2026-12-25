@@ -92,7 +92,7 @@ const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' })
  */
 const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
 /** The Carrier's legs round you (see course.js): shorter than the Dreadnought's, closer in and turning a little faster. */
-const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Math.PI) / 180, moved: 1000, run: 48, turn: 22, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]), heel: 0.04 }); // it comes about between legs, level, as the Arsenal does; a long `moved`, so a pilot can fly round it to its far bay
+const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Math.PI) / 180, moved: 1000, run: 42, turn: 22, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]), heel: 0.04 }); // it comes about between legs, level, as the Arsenal does; a long `moved`, so a pilot can fly round it to its far bay
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
