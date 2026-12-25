@@ -1,4 +1,5 @@
-// How light each model reads, by the rule of the designs (the Arsenal's and the Ghost's specs): half of its own pixels,
+// How light each model reads, by the warship designs' rule (the Arsenal's figures, unless a model asks its own: the
+// Ghost's spec asks 35 and 27): half of its own pixels,
 // seen from four sides, over a lightness (CIE L*) under two of the game's skies, and over a lower one under the dimmest.
 import { openStudio } from './open.mjs';
 

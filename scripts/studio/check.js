@@ -14,12 +14,14 @@
 //
 // `ground`, the height of the ground for what stands on it: all that reaches down to it is held by it.
 //
-// `allow` declares what is meant: [{ kind, part, why, at? }]. `part` is the name a finding gives; `at` ([x, y, z]) picks
+// `allow` declares what is meant: [{ kind, part, why, at?, into? }]. `part` is the name a finding gives, `into` what a
+// cut goes into; `at` ([x, y, z]) picks
 // one lump of it. A finding so declared is listed apart, with its reason.
 import * as THREE from 'three';
 import { createKit, SLOTS } from '../../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../../src/gen/shipkit/motion.js';
 import { HOW, WHEN, createRig } from '../../src/gen/warships/fittings.js';
+import { SWIFT } from '../../src/render/warship.js';
 
 /** Gaps and depths as shares of the model's longest side: what is under them cannot be seen. */
 export const LIMITS = Object.freeze({
@@ -28,7 +30,7 @@ export const LIMITS = Object.freeze({
   flat: 1e-4,    // a shape this thin has no thickness
 });
 const STEPS = 4;      // how many places each dial is stopped at, from one end to the other
-const SAMPLES = 1500; // the most points of a part's skin looked for inside another
+const ROUND = { spin: 16, time: 16 }; // and more for those that go round and round
 
 // ---------- reading a model ----------
 
@@ -68,9 +70,9 @@ function sweep(travel, base) {
   const out = [{ label: 'at rest', values: { ...base } }];
   // Each alone first: poses that stand the model the same way are looked at once, under the plainest name.
   for (const [with_, words] of [[{}, ''], [end(1), ', the rest full'], [end(0), ', the rest at their other end']]) for (const n of names) {
-    const [from, to] = travel[n];
-    for (let i = 0; i <= STEPS; i++) {
-      const v = +(from + ((to - from) * i) / STEPS).toFixed(3);
+    const [from, to] = travel[n], steps = ROUND[n] ?? STEPS;
+    for (let i = 0; i <= steps; i++) {
+      const v = +(from + ((to - from) * i) / steps).toFixed(3);
       out.push({ label: `${n} ${v}${words}`, values: { ...base, ...with_, [n]: v } });
     }
   }
@@ -136,10 +138,10 @@ function readJointed(model) {
     if (piece.at) stood.position.fromArray(piece.at);
     if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
     stood.add(hinge);
-    (piece.on ? parts[piece.on] : root).add(stood);
     parts[key] = hinge;
     bodies.push({ name: key, on: piece.on ?? null, hinge, ...pickTris(k.finish({ shade: false }), () => true) });
   }
+  for (const b of bodies) (b.on ? parts[b.on] : root).add(b.hinge.parent); // once all are there: a piece may be listed before what carries it
   const first = bodies.findIndex((b) => !b.on);
   bodies.unshift(...bodies.splice(first, 1));
   bodies.forEach((b, i) => { b.carrier = i === 0 ? null : b.on ? bodies.findIndex((o) => o.name === b.on) : 0; });
@@ -174,7 +176,7 @@ function readWarship(model) {
   const groups = new Map();
   for (let v = 0; v < part.length; v += 3) {
     const act = rig.acts[tag[v]], name = act ? design.fittings[act.dial].name : null;
-    const key = `${part[v]} ${act ? `${act.dial} ${act.when} ${act.how} ${act.hinge} ${act.way}` : ''}`;
+    const key = `${part[v]} ${act ? `${act.dial} ${act.when} ${act.how} ${act.delay} ${act.hinge} ${act.way}` : ''}`;
     if (!groups.has(key)) groups.set(key, { kit: part[v], act, name, at: [] });
     groups.get(key).at.push(v);
   }
@@ -202,7 +204,9 @@ function readWarship(model) {
     has: (body) => !body.act || body.act.when === WHEN.always || (body.act.when === WHEN.gone) === Boolean(values.gone),
     place(body, out) {
       set(values);
-      const { act } = body, open = act && !values.gone ? values.open : 0;
+      const { act } = body;
+      // A piece with a delay goes later in its fitting's opening (render/warship.js).
+      const late = act && !values.gone ? Math.min(1, Math.max(0, values.open * SWIFT - act.delay * (SWIFT - 1))) : 0, open = late * late * (3 - 2 * late);
       for (let i = 0; i < body.p.length; i += 3) {
         v.set(body.p[i], body.p[i + 1], body.p[i + 2]);
         if (open && act.how === HOW.turn) v.sub(axis.fromArray(act.hinge)).applyQuaternion(q.setFromAxisAngle(axis.fromArray(act.way).normalize(), act.way[3] * open)).add(axis.fromArray(act.hinge));
@@ -319,11 +323,15 @@ function lumpsOf(body, grain) {
   });
 }
 
-/** The area of `lump` turned against its neighbours: two faces that share an edge run it opposite ways when both face out. */
-function turnedIn(p, lump) {
-  const index = new Map(lump.tris.map((t, i) => [t, i])), next = lump.tris.map(() => []);
+/**
+ * The area of `lump` that faces the wrong way, shell by shell (faces that share edges; two boxes that only touch at a
+ * corner are two): where two faces share an edge they run it opposite ways when both face out, and a closed shell whose
+ * faces agree but hold less than nothing is inside out all over (`thin`: how little of that is nothing).
+ */
+function turnedIn(p, lump, thin) {
+  const index = new Map(lump.tris.map((t, i) => [t, i])), next = lump.tris.map(() => []), rim = new Set();
   for (const uses of lump.edges.values()) {
-    if (uses.length !== 2) continue;
+    if (uses.length !== 2) { for (const [t] of uses) rim.add(index.get(t)); continue; }
     const [[a, x], [b, y]] = uses, i = index.get(a), j = index.get(b), differ = x === y ? 1 : 0;
     next[i].push([j, differ]);
     next[j].push([i, differ]);
@@ -332,14 +340,18 @@ function turnedIn(p, lump) {
   let wrong = 0;
   for (let s = 0; s < side.length; s++) {
     if (side[s] >= 0) continue;
-    const areas = [0, 0], queue = [s];
+    const areas = [0, 0], volumes = [0, 0], queue = [s];
+    let open = false;
     side[s] = 0;
     while (queue.length) {
       const i = queue.pop(), [a, b, c] = triangle(p, lump.tris[i]);
       areas[side[i]] += Math.hypot(...cross(sub(b, a), sub(c, a))) / 2;
+      volumes[side[i]] += dot(a, cross(b, c)) / 6;
+      if (rim.has(i)) open = true;
       for (const [j, differ] of next[i]) if (side[j] < 0) { side[j] = side[i] ^ differ; queue.push(j); }
     }
-    wrong += Math.min(...areas);
+    const most = areas[0] >= areas[1] ? 0 : 1, area = areas[0] + areas[1];
+    wrong += !open && volumes[most] - volumes[1 - most] < -area * thin ? areas[most] : areas[1 - most];
   }
   return wrong;
 }
@@ -405,21 +417,21 @@ function joined(A, B, gap) {
   return [[A, B], [B, A]].some(([X, Y]) => Y.closed && within(X.tris[0].v[0], Y.box) && inside(X.tris[0].v[0], Y));
 }
 
-/** Points all over the skin of a body whose corners are `p`, about `apart` from each other and no more than SAMPLES: [triangle's first number, u, v]. */
+/**
+ * Points all over the skin of a body whose corners are `p`, one to each cube `apart` a side that the skin passes through:
+ * [triangle's first number, u, v]. So many finely cut shapes take no more than they cover, and leave none out.
+ */
 function skinPoints(p, apart) {
-  for (let space = apart; ; space *= 1.5) {
-    const points = new Map();
-    for (let t = 0; t < p.length; t += 9) {
-      const [a, b, c] = [corner(p, t), corner(p, t + 3), corner(p, t + 6)];
-      const n = Math.max(1, Math.ceil(Math.max(Math.hypot(...sub(b, a)), Math.hypot(...sub(c, a)), Math.hypot(...sub(c, b))) / space));
-      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
-        const [u, v] = [i / n, j / n];
-        points.set([0, 1, 2].map((k) => Math.round((a[k] * (1 - u - v) + b[k] * u + c[k] * v) * 1e3)).join(), [t, u, v]);
-      }
-      if (points.size > SAMPLES * 4) break;
+  const points = new Map();
+  for (let t = 0; t < p.length; t += 9) {
+    const [a, b, c] = [corner(p, t), corner(p, t + 3), corner(p, t + 6)];
+    const n = Math.max(1, Math.ceil(Math.max(Math.hypot(...sub(b, a)), Math.hypot(...sub(c, a)), Math.hypot(...sub(c, b))) / apart));
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
+      const [u, v] = [i / n, j / n], key = [0, 1, 2].map((k) => Math.round((a[k] * (1 - u - v) + b[k] * u + c[k] * v) / apart)).join();
+      if (!points.has(key)) points.set(key, [t, u, v]);
     }
-    if (points.size <= SAMPLES || space > apart * 30) return [...points.values()].slice(0, SAMPLES);
   }
+  return [...points.values()];
 }
 
 // ---------- the check ----------
@@ -456,14 +468,15 @@ export function checkModel(model) {
   const middle = (lump) => { const b = placed(bodies[lump.body].rest, lump).box; return new THREE.Vector3((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); };
   const boxOf = (lump) => placed(bodies[lump.body].rest, lump).box;
   /** A finding kept by `key`: the worst of it, and how many poses show it. */
-  const found = (key, kind, part, by, when, text, lump, mark = { pose: rest, red: lump ? lump.tris.map((t) => [lump.body, t]) : [] }) => {
+  const found = (key, kind, part, by, when, text, lump, mark = { pose: rest, red: lump ? lump.tris.map((t) => [lump.body, t]) : [] }, into = undefined) => {
     const was = findings.get(key);
     if (was) {
       was.times++;
-      if (by > was.by + 1e-9 && was.when !== 'at rest') Object.assign(was, { by, when, text, mark });
+      // The worst of it is told; what was so at rest and gets no worse is told as at rest.
+      if (by > was.by + length * LIMITS.joined) Object.assign(was, { by, when, text, mark });
       return;
     }
-    findings.set(key, { kind, part, by, when, text, mark, times: 1, at: lump ? middle(lump).toArray().map(round3) : null, box: lump ? boxOf(lump) : null });
+    findings.set(key, { kind, part, into, by, when, text, mark, times: 1, at: lump ? middle(lump).toArray().map(round3) : null, box: lump ? boxOf(lump) : null });
   };
   const trisOf = (list) => list.flatMap((l) => l.tris.map((t) => [l.body, t]));
 
@@ -471,10 +484,10 @@ export function checkModel(model) {
   for (const shape of empty) found(`empty ${shape}`, 'flat', shape, 0, 'as drawn', `a ${shape} drew nothing`);
   for (const lump of lumps) {
     const body = bodies[lump.body], at = () => `${body.name} (${where(middle(lump), all)}, ${lump.paint})`;
-    const paper = lump.closed && isFlat(body.p, lump, length * LIMITS.flat), wrong = paper ? 0 : turnedIn(body.p, lump);
+    const paper = lump.closed && isFlat(body.p, lump, length * LIMITS.flat), wrong = paper ? 0 : turnedIn(body.p, lump, length * LIMITS.flat);
     if (paper) found(`flat ${lump.id}`, 'flat', body.name, 0, 'as drawn', `${at()}: it has no thickness`, lump);
-    else if (wrong > lump.area * 0.001 && wrong > gap * gap) found(`turned ${lump.id}`, 'inside-out', body.name, wrong, 'as drawn', `${at()}: ${Math.round((wrong / lump.area) * 100)}% of its skin is turned against the rest`, lump);
-    else if (lump.closed && lump.volume < -lump.area * length * LIMITS.flat) found(`turned ${lump.id}`, 'inside-out', body.name, lump.area, 'as drawn', `${at()}: the whole of it is turned inside out`, lump);
+    else if (wrong > lump.area * 0.999) found(`turned ${lump.id}`, 'inside-out', body.name, wrong, 'as drawn', `${at()}: the whole of it is turned inside out`, lump);
+    else if (wrong > lump.area * 0.001 && wrong > gap * gap) found(`turned ${lump.id}`, 'inside-out', body.name, wrong, 'as drawn', `${at()}: ${Math.round((wrong / lump.area) * 100)}% of its skin is turned inside out`, lump);
     if (lump.area < (length * LIMITS.flat) ** 2) found(`speck ${lump.id}`, 'flat', body.name, 0, 'as drawn', `${at()}: it has no area`, lump);
   }
 
@@ -587,7 +600,7 @@ export function checkModel(model) {
       const by = buried.get(k);
       if (by > 0) {
         const [moving, into] = i > j ? [i, j] : [j, i];
-        found(`cuts ${into} ${moving}`, 'cuts', bodies[moving].name, by, pose.label, `${bodies[moving].name} and ${bodies[into].name} cut into each other, ${percent(by)} deep`, null, { pose, red: trisOf(bodies[moving].lumps), amber: trisOf(bodies[into].lumps) });
+        found(`cuts ${into} ${moving}`, 'cuts', bodies[moving].name, by, pose.label, `${bodies[moving].name} and ${bodies[into].name} cut into each other, ${percent(by)} deep`, null, { pose, red: trisOf(bodies[moving].lumps), amber: trisOf(bodies[into].lumps) }, bodies[into].name);
       }
     }
   }
@@ -615,7 +628,7 @@ export function checkModel(model) {
     return out;
   });
   const allow = model.allow ?? [], used = new Set();
-  const meant = (f) => allow.find((a) => (a.kind ?? f.kind) === f.kind && a.part === f.part && (!a.at || (f.box && a.at.every((q, k) => q >= f.box[k] - gap && q <= f.box[k + 3] + gap))));
+  const meant = (f) => allow.find((a) => (a.kind ?? f.kind) === f.kind && a.part === f.part && (!a.into || a.into === f.into) && (!a.at || (f.box && a.at.every((q, k) => q >= f.box[k] - gap && q <= f.box[k + 3] + gap))));
   const declared = [], open = [];
   for (const f of list) {
     const a = meant(f);
@@ -634,6 +647,6 @@ export function report({ name, findings, declared, unused, poses, ms }) {
     head,
     ...findings.map((f) => `  ${f.says}`),
     ...declared.map((f) => `  meant: ${f.says}. ${f.why}`),
-    ...unused.map((a) => `  declared and not found: ${a.kind} of ${a.part}`),
+    ...unused.map((a) => `  declared and not found: ${a.kind ?? 'anything'} of ${a.part}`),
   ].join('\n');
 }

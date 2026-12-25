@@ -76,7 +76,7 @@ test('faces turned inside out are found, a few or all of them', () => {
     for (let t = 0; t < p.length; t += 9) if (turn(t / 9)) for (let k = 0; k < 3; k++) [p[t + 3 + k], p[t + 6 + k]] = [p[t + 6 + k], p[t + 3 + k]];
     return g;
   };
-  for (const [turn, words] of [[(i) => i < 2, /turned against the rest/], [() => true, /turned inside out/]]) {
+  for (const [turn, words] of [[(i) => i < 2, /of its skin is turned inside out/], [() => true, /turned inside out/]]) {
     const f = only(checkModel({ name: 'box', draw: (k) => k.other(geometry(turn), 'metal') }), 'inside-out', 'the hull');
     assert.match(f.says, words);
   }
@@ -113,7 +113,7 @@ test('a warship\'s fitting that opens away from its hull is found', () => {
     },
   };
   const f = only(checkModel({ name: 'warship', warship: design }), 'loose', 'door');
-  assert.match(f.when, /open 1/);
+  assert.match(f.when, /open (0\.5|0\.75|1)/);
 });
 
 test('what stands on the ground is held by it', () => {
@@ -136,4 +136,29 @@ test('the mistakes the check found in shipped models and that were put right sta
   assert.deepEqual(found('guard hegemony platform', 'loose', 'the hull'), [], 'its lamps');
   assert.deepEqual(found('dropship compact', 'carried'), [], 'its legs');
   assert.deepEqual(checkModel(MODELS.find((m) => m.name === 'shielder hegemony')).findings, [], 'its frame');
+});
+
+test('a part is found cutting however much of it was drawn first', () => {
+  const draw = (k) => {
+    k.box([0.4, 2, 0.4], [0, 1, -1.5], { both: false });
+    k.box([2, 0.4, 3], [0, -0.2, 0], { both: false });
+    k.move([0, 1, 0], (s) => ({ turn: [0, Math.PI * s.act, 0] }), () => {
+      k.other(new THREE.SphereGeometry(0.3, 48, 32).translate(0, 1, 0.3), 'metal');
+      k.box([0.2, 0.2, 1.8], [0, 1, 1], { both: false });
+    });
+  };
+  assert.ok(checkModel({ name: 'gun', draw, travel: {} }).findings.some((f) => f.kind === 'cuts'));
+});
+
+test('an inside-out box touching a good one at a corner is found', () => {
+  const inside = () => { const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), p = g.attributes.position.array; for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]]; return g.translate(1.5, 1.5, 1.5); };
+  const found = checkModel({ name: 'two', draw: (k) => { k.other(new THREE.BoxGeometry(2, 2, 2), 'metal'); k.other(inside(), 'metal'); } }).findings;
+  assert.ok(found.some((f) => f.kind === 'inside-out'));
+});
+
+test('a loose part is told at its worst, and a piece may be listed before what carries it', () => {
+  const [f] = checkModel({ name: 'pod', draw: (k) => { k.box([2, 2, 2], [0, 0, 0], { both: false }); k.move([0, 0, 0], (s) => ({ slide: [5 * s.act, 0, 0] }), () => k.box([1, 1, 1], [1.7, 0, 0], { both: false })); } }).findings.filter((x) => x.kind !== 'cuts');
+  assert.ok(f.by > 4, f.says);
+  const pieces = { arm: { on: 'bed', draw: (k) => k.box([1, 1, 1], [0, 1, 0], { both: false }) }, bed: { draw: (k) => k.box([2, 1, 2], [0, 0, 0], { both: false }) } };
+  assert.deepEqual(checkModel({ name: 'order', pieces, pose() {}, travel: {} }).findings, []);
 });

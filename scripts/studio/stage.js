@@ -50,9 +50,9 @@ function build(model) {
       if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
       hinge.add(drawn(piece.draw, palette));
       stood.add(hinge);
-      (piece.on ? hinges[piece.on] : root).add(stood);
       hinges[key] = hinge;
     }
+    for (const [key, piece] of Object.entries(model.pieces)) (piece.on ? hinges[piece.on] : root).add(hinges[key].parent);
     return root;
   }
   return drawn(model.draw, palette);
@@ -118,10 +118,15 @@ const lstar = (r, g, b) => { const y = 0.2126 * lin(r / 255) + 0.7152 * lin(g / 
 
 /** How light the standing model reads from toward `from`: its own pixels' L*, a count for each whole step of 100. Its pixels are cut out by drawing it green. */
 function tone(from) {
-  const meshes = [];
-  standing.holder.traverse((o) => { if (o.isMesh && o.visible) meshes.push([o, o.material]); });
+  const meshes = [], flames = [];
+  // Its hull alone: flames and glows burn over what is behind them.
+  standing.holder.traverse((o) => { if (o.isMesh && o.visible) (o.material.transparent || o.material.blending === THREE.AdditiveBlending ? flames : meshes).push([o, o.material]); });
+  for (const [o] of flames) o.visible = false;
   const green = new THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false });
-  for (const [o] of meshes) o.material = green;
+  // A warship's wrecks, not shown while it is whole, are left out of the green too.
+  const hull = green.clone();
+  hull.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
+  for (const [o] of meshes) o.material = o.geometry.attributes.act ? hull : green;
   look(from);
   const cut = pixels();
   for (const [o, m] of meshes) o.material = m;
@@ -131,6 +136,7 @@ function tone(from) {
     if (cut[k + 1] < 140 || cut[k + 1] - Math.max(cut[k], cut[k + 2]) < 100) continue;
     count[Math.min(100, Math.floor(lstar(full[k], full[k + 1], full[k + 2])))]++;
   }
+  for (const [o] of flames) o.visible = true;
   return count;
 }
 
