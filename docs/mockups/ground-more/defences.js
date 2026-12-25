@@ -4,12 +4,12 @@
 import { TAU, block, door, footing, ngon, pipe, plate, rungs, solid, stack, loft, stand } from '../ground-look/parts.js';
 import { beam, curve } from './grow.js';
 
-const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, mod = (a, b) => ((a % b) + b) % b;
+export const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); }, mod = (a, b) => ((a % b) + b) % b;
 const each = (n, off, f) => { for (let i = 0; i < n; i++) f(((i + off) / n) * TAU, i); };
 /** A slab through x0 to x1 of a side view, `line` of [z, y]. */
-const slab = (k, line, x0, x1, o = {}) => solid(k, [x0, x1].map((x) => line.map(([z, y]) => [x, y, z])), { ends: ['body', 'body'], ...o });
+export const slab = (k, line, x0, x1, o = {}) => solid(k, [x0, x1].map((x) => line.map(([z, y]) => [x, y, z])), { ends: ['body', 'body'], ...o });
 /** A ring lying flat: outside and inside radii, from y0 to y1. */
-const hoop = (k, n, r0, r1, y0, y1, paint = 'metal') => stack(k, [[y0, ngon(n, r1)], [y0, ngon(n, r0)], [y1, ngon(n, r0)], [y1, ngon(n, r1)], [y0, ngon(n, r1)]], { paint, ends: [null, null] });
+export const hoop = (k, n, r0, r1, y0, y1, paint = 'metal') => stack(k, [[y0, ngon(n, r1)], [y0, ngon(n, r0)], [y1, ngon(n, r0)], [y1, ngon(n, r1)], [y0, ngon(n, r1)]], { paint, ends: [null, null] });
 
 // ---------- running gear ----------
 
@@ -21,9 +21,9 @@ function track(k, x, z0, z1, w, h, wheels, s, { skirt = true, lift = 0 } = {}) {
   for (let i = 0; i < wheels; i++) { const z = z0 + q + ((z1 - z0 - 2 * q) * i) / (wheels - 1); pipe(k, [face - s * 0.02, mid - q * 0.12, z], [face + s * 0.12, mid - q * 0.12, z], q * 0.78, { n: 9, paint: 'metal', cap: 'patch' }); pipe(k, [face + s * 0.1, mid - q * 0.12, z], [face + s * 0.2, mid - q * 0.12, z], q * 0.26, { n: 6, paint: 'dark' }); }
   if (skirt) slab(k, [[z0 - 0.1, mid + q * 0.3], [z1 + 0.1, mid + q * 0.3], [z1 + 0.1, lift + h + 0.14], [z0 - 0.1, lift + h + 0.14]], face - s * 0.1, face + s * 0.24, { paint: 'body' });
 }
-const LINK = 0.42;
+export const LINK = 0.42;
 /** The links of tracks at `list` of [x, z0, z1, w, h, lift]: `top` those that run back over the wheels, or those on the ground. */
-const links = (list, top) => (k) => { for (const [x, z0, z1, w, h] of list) for (let z = z0 + 0.5; z < z1 - 0.7; z += LINK) block(k, [w + 0.1, 0.09, 0.2], [x, top ? h - 0.02 : 0.0, z], { paint: 'flesh' }); };
+export const links = (list, top) => (k) => { for (const [x, z0, z1, w, h] of list) for (let z = z0 + 0.5; z < z1 - 0.7; z += LINK) block(k, [w + 0.1, 0.09, 0.2], [x, top ? h - 0.02 : 0.0, z], { paint: 'flesh' }); };
 
 // ---------- the rocket truck ----------
 
@@ -71,7 +71,7 @@ function rack(k) {
   k.detail(() => { for (const z of [-3.2, -1.2]) block(k, [0.5, 0.06, 0.9], [0, 0.86, z], { paint: 'patch' }); });
 }
 const sq = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
-const oct = (x, y, r, n = 6) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * TAU; return [x + Math.sin(a) * r, y - Math.cos(a) * r]; });
+export const oct = (x, y, r, n = 6) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * TAU; return [x + Math.sin(a) * r, y - Math.cos(a) * r]; });
 const rockettruck = {
   name: 'Rocket truck', wide: 11,
   pieces: {
@@ -171,7 +171,7 @@ function rigHouse(k) {
   block(k, [0.5, 0.12, 0.5], [-0.6, 1.88, 1.0], { paint: 'dark' }); stack(k, [[2.0, shift(ngon(6, 0.2), -0.6, 1.0)], [2.4, shift(ngon(6, 0.16), -0.6, 1.0)]], { paint: 'lamp', ends: [null, 'lamp'] });
   for (const s of [0.55, 1.35]) slab(k, [[-1.0, 0.1], [0.9, 0.1], [0.2, 1.5], [-0.3, 1.5]], s - 0.12, s + 0.12, { paint: 'metal', ends: ['metal', 'metal'] }); // the boom's own feet
 }
-const shift = (line, x, z) => line.map(([a, b]) => [a + x, b + z]);
+export const shift = (line, x, z) => line.map(([a, b]) => [a + x, b + z]);
 /** A lattice arm out to -z: four chords and their braces. */
 function lattice(k, long, a, b, paint) {
   const w = (t) => a + (b - a) * t, n = Math.round(long / 1.1);

@@ -12,10 +12,10 @@ import { rig } from './rig.js';
 export const WORK_SECONDS = 17.8;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v) => Math.min(1, Math.max(0, v)), ease = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 const TUBES = [0, 1, 2].flatMap((r) => [[-0.29, 0.58], [0.29, 0.58], [-0.29, 0], [0.29, 0]].map(([x, y]) => [r, x, y]));
-const from = (m, part, x, y, z) => { const o = m.parts[part]; o.updateWorldMatrix(true, false); return { p: V(x, y, z).applyMatrix4(o.matrixWorld), d: V(0, 0, -1).transformDirection(o.matrixWorld) }; };
+export const from = (m, part, x, y, z) => { const o = m.parts[part]; o.updateWorldMatrix(true, false); return { p: V(x, y, z).applyMatrix4(o.matrixWorld), d: V(0, 0, -1).transformDirection(o.matrixWorld) }; };
 const steel = new THREE.MeshLambertMaterial({ color: 0x9a9fa6, emissive: 0x2a2d31, flatShading: true }), red = new THREE.MeshLambertMaterial({ color: 0xba4a1c, emissive: 0x331005, flatShading: true });
 /** A small rocket at `p` going `d`, its smoke back along `way` (a function of 0 to 1) for as much as it has flown, `t`. */
-function rocket(fx, way, t) {
+export function rocket(fx, way, t) {
   const p = way(t), d = way(t + 0.01).sub(way(t - 0.01)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d), n = Math.round(10 + 46 * t);
   for (const [geo, mat, off] of [[[0.34, 0.34, 3.0], steel, 0], [[0.02, 0.34, 0.9], red, 1.95], [[0.34, 0.8, 0.8], steel, -1.3]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(...geo, off < -1 ? 4 : 7), mat); b.position.copy(p).addScaledVector(d, off); b.quaternion.copy(q); fx.add(b); }
   for (let i = 0; i < n; i++) { const k = 1 - i / n, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffs(), transparent: true, depthWrite: false, opacity: 0.5 * (1 - k * 0.65), color: 0xb9b2a6, rotation: i * 1.9 })); m.position.copy(way((t * i) / n)); m.scale.setScalar(1.8 + k * 3); fx.add(m); }
@@ -55,8 +55,8 @@ function steam(fx, m, t, k) {
   }
 }
 /** A torch at work: a hard blue-white point and sparks that fall from it. */
-function sparks(fx, p, t) {
-  fx.add(flare(p, 7 + 3 * Math.sin(t * 60), 0xbfe0ff, 1.2), flare(p, 2.4, 0xffffff, 1.6));
+export function sparks(fx, p, t, k = 1) {
+  fx.add(flare(p, k * (7 + 3 * Math.sin(t * 60)), 0xbfe0ff, 1.2), flare(p, 2.4 * k, 0xffffff, 1.6));
   for (let i = 0; i < 16; i++) { const u = (t * 2.2 + i * 0.137) % 1, a = i * 2.4, v = V(Math.cos(a) * 5, 3 + 3 * ((i * 0.61) % 1), Math.sin(a) * 5), q = p.clone().addScaledVector(v, u).add(V(0, -9 * u * u, 0)); fx.add(tracer(q, q.clone().addScaledVector(v.clone().add(V(0, -18 * u, 0)), 0.07), 0.07, 0xffb060, 1 - u)); }
 }
 /** The same for a still picture (stage.js's `stand`). */

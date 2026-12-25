@@ -43,6 +43,14 @@ const machines = (list) => async (page) => {
   }
   return lay(page, body);
 };
+/** Two versions of one machine side by side, a row for each thing to compare: [what it shows, how the first is seen, how the second]. */
+const versions = ([one, two], rows) => async (page) => {
+  await size(page, 595, 470);
+  let body = '<style>.v .row i{font-size:46px;bottom:14px}.v .row i.l{left:18px}.v .row i.r{top:10px;bottom:auto;right:22px;font-size:76px;font-weight:800}</style><div class="v">';
+  for (const [says, a, b] of rows) { body += '<div class="two">'; for (const [n, id, { yaw = 0, state = {}, ...o }] of [[1, one, a], [2, two, b]]) body += row(await page.evaluate(([l, q]) => window.more.stand(l, q), [[[id, 0, 0, yaw, state]], { fov: 40, ...o }]), '', n === 1 ? says : '', String(n)); body += '</div>'; }
+  return lay(page, `${body}</div>`);
+};
+const FIRING = { set: 1, yaw: 0.1, pitch: 0.7, charge: 0.25 }, AIR = { fov: 19, eye: [62, 118, 92], aim: [1, 4, -2], ship: [27, 34, 0], toward: [-30, 30, -90] }, HARD = { reach: 1, weld: 1, left: 2.6, time: 1 };
 const LINES = [['Spitter', 'spitter', { span: 14, state: { pitch: 0.6, open: 0.5 } }], ['Hive', 'hive', { span: 46 }], ['Tall hive', 'tallhive', { span: 42 }], ['Egg sac', 'eggsac', { span: 42 }], ['Crawler', 'crawler', { span: 20 }], ['Crawler, laden', 'laden', { span: 20 }], ['Spore pod', 'pod', { span: 13 }], ['Bone spire', 'spire', { span: 46 }]];
 
 const BLACK = [['Rocket truck, driving', 'rockettruck', {}], ['Rocket truck, firing', 'rockettruck', { state: { set: 1, yaw: 0.3 } }], ['Pop-up gun, shut', 'popup', {}], ['Pop-up gun, up', 'popup', { state: { up: 1, pitch: 0.5 } }], ['Repair rig, driving', 'rig', {}], ['Repair rig, working', 'rig', { state: { reach: 1 } }], ['Flak battery, laying', 'flakbattery', { state: { pitch: 0.5 } }], ['Flak battery, cooling', 'flakbattery', { state: { cool: 0.8, pitch: 1.36 } }]];
@@ -84,6 +92,22 @@ export const SHEETS = {
       { place: DESERT, state: { cool: 0.8, pitch: 1.36, time: 1 }, act: 'cool', eye: [27, 18, 40], aim: [0, 13, 0], says: 'Cools, breeches open' }]],
   ]),
   'defence-outlines': async (page) => { let cells = ''; for (const [label, id, o] of BLACK) cells += `<div><img src="${await page.evaluate(([a, b]) => window.more.shape(a, 'new', b), [id, { yaw: 2.2, span: 38, up: 0.45, ...o }])}">${label}</div>`; return lay(page, `<div class="grid">${cells}</div>`); },
+  carriers: versions(['sled', 'split'], [
+    ['Moving', { place: DESERT, floats: 1, eye: [-21, 13, -28], aim: [0, 4.5, -1] }, { place: DESERT, eye: [-20, 13, -27], aim: [0, 3.5, -1] }],
+    ['Fires', { place: DESERT, state: FIRING, yaw: 2.9, salvoes: 0.95, fov: 46, eye: [20, 17, 42], aim: [1, 13, 4] }, { place: DESERT, state: FIRING, yaw: 2.9, salvoes: 0.95, fov: 46, eye: [20, 17, 42], aim: [1, 13, 4] }],
+    ['From the air', { place: DESERT, ...AIR, yaw: 0.5, state: FIRING }, { place: DESERT, ...AIR, yaw: 0.5, state: FIRING }],
+    ['The joint, packed', { place: DESERT, floats: 1, fov: 34, eye: [16, 21, 17], aim: [0, 6.5, 1] }, { place: DESERT, fov: 34, eye: [16, 20, 13], aim: [0, 5, -1] }],
+    ['The joint, fanned', { place: DESERT, state: FIRING, fov: 34, eye: [15, 24, 20], aim: [0, 8, 0] }, { place: DESERT, state: FIRING, fov: 34, eye: [15, 24, 20], aim: [0, 8.5, 1] }],
+  ]),
+  menders: versions(['tender', 'hand'], [
+    ['Moving', { place: ICE, floats: 1, eye: [-24, 19, -30], aim: [0, 3, 0] }, { place: ICE, eye: [-20, 14, -26], aim: [0, 3.5, 0] }],
+    ['Mends', { place: ICE, state: HARD, gun: 0.8, weld: 0.3, floats: 0.8, eye: [-24, 17, -30], aim: [0, 5, 0] }, { place: ICE, state: HARD, gun: 0.8, weld: 0.3, eye: [-36, 18, -24], aim: [0, 5, -9] }],
+    ['Scars close', { place: ICE, state: { ...HARD, left: 2.15, time: 3 }, gun: 0.22, weld: 0.5, floats: 0.8, eye: [-24, 17, -30], aim: [0, 5, 0] }, { place: ICE, state: { ...HARD, left: 2.15, time: 3 }, gun: 0.22, weld: 0.5, eye: [-36, 18, -24], aim: [0, 5, -9] }],
+    ['From the air', { place: ICE, ...AIR, yaw: 0.6, state: HARD, gun: 0.5, weld: 0.3, floats: 0.8 }, { place: ICE, ...AIR, yaw: 0.6, state: HARD, gun: 0.5, weld: 0.3 }],
+    ['The joints', { place: ICE, state: HARD, gun: 0.4, fov: 30, eye: [25, 20, -9], aim: [6, 7, 1] }, { place: ICE, state: HARD, gun: 0.4, fov: 30, eye: [18, 21, 8], aim: [1, 6, -7] }],
+['Five mends left', { place: ICE, floats: 1, eye: [3, 27, 38], aim: [0, 3, 1] }, { place: ICE, eye: [2, 21, 27], aim: [0, 2.5, 0] }],
+    ['None left: spent', { place: ICE, state: { left: 0, spent: 1, reach: 1 }, eye: [3, 27, 38], aim: [0, 1.5, 1] }, { place: ICE, state: { left: 0, spent: 1, reach: 1 }, eye: [2, 21, 27], aim: [0, 2.5, 0] }],
+  ]),
   'nest-outlines': async (page) => { let cells = ''; for (const [label, id, o] of LINES) cells += `<div><img src="${await page.evaluate(([a, b]) => window.more.shape(a, 'now', b), [id, { yaw: 2, ...o }])}">${label}</div>`; return lay(page, `<div class="grid">${cells}</div>`); },
   nest: site({ biome: 'alien', seed: 5, sector: 9 }, 2, { out: 165, up: 72, fov: 52 }),
 };

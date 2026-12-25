@@ -13,6 +13,8 @@ const c = (hex) => new THREE.Color(hex), COMMON = { glass: c(0x0a1118), soot: c(
 export const PAINTS = {
   // The Ovarch's own: bone in two tones over plum, magenta sinew; brood light orange, acid green.
   bloom: { ...COMMON, body: c(0xada28a), patch: c(0xc4bba4), metal: c(0x8c7f66), accent: c(0x4e3048), dark: c(0x241829), flesh: c(0x7a3158), vein: c(0xff7428), fire: c(0x86e010), lamp: c(0x86e010) },
+  // A mender's: the Hegemony's steel, and one light of its own, the pale blue of its torches.
+  mender: { ...COMMON, body: c(0x666e79), patch: c(0x8a8f95), dark: c(0x363c46), metal: c(0x808791), accent: c(0xba6426), flesh: c(0x8a857b), fire: c(0x9fdcff), vein: c(0x7fd0ff) },
   hegemony: { ...COMMON, body: c(0x666e79), patch: c(0x8a8f95), dark: c(0x363c46), metal: c(0x808791), accent: c(0xba6426), flesh: c(0x8a857b), fire: c(0xff4c06), vein: c(0xff6416) },
 };
 const NOMINAL = 3, baked = new Map();
@@ -50,7 +52,8 @@ export function rig(def, side = 'bloom', s = 1) {
     parts[key] = hinge; triangles += n;
   }
   group.scale.setScalar(s);
-  const set = (state = {}) => { const l = def.pose(state, parts); u.uFire.value = (l.fire ?? 0.3) * hot; u.uWindow.value = l.glow; u.uLamp.value = l.lamp; for (const [k, v] of Object.entries(l.own ?? {})) { own[k].uFire.value = v.fire * hot; own[k].uWindow.value = v.glow; } };
+  const set = (state = {}) => { const l = def.pose(state, parts); u.uFire.value = (l.fire ?? 0.3) * hot; u.uWindow.value = l.glow; u.uLamp.value = l.lamp; for (const [k, v] of Object.entries(l.own ?? {})) { own[k].uFire.value = v.fire * hot; own[k].uWindow.value = v.glow; if (v.lamp !== undefined) own[k].uLamp.value = v.lamp; }
+    if (l.dead !== undefined) for (const q of [u, ...Object.values(own)]) q.uDead.value = l.dead; };
   set();
   return { def, group, set, parts, triangles, draws: Object.keys(def.pieces).length, s };
 }
