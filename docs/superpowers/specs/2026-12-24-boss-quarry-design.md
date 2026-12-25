@@ -137,7 +137,7 @@ you should hurt a wingman it touches.
 |---|---|---|---|
 | Carrier (new) | deck guns | hull flak | flares and keel mines (whoever is at that side or under it); strikes choose for themselves |
 | Dreadnought (new) | turrets | broadsides, racks, beam | |
-| Ghost | deck turrets | ambush and volleys, spine gun; each pair of torpedoes | mines. **The side it strikes from is always chosen by you**, and the dark's call is yours |
+| Ghost | tail gun | a chase and its strike | mines. Its own design has it in full (`2026-12-24-ghost-boss-design.md`, §8) |
 | Ironmaw (new) | each launcher's burst of blades | rail; pull, spit and jaws take whoever is before the bow, you favoured | the machines' waves, all round |
 | Maelstrom (new) | turrets, orbs | | aimed beams are **always yours**; up to three of a volley's wild ones may be laid on wingmen, clear of your door and your way to it |
 | Prism (new) | Splinter, thin lance | thick lance, the lone Guard's ram | the boosted shot is yours: your distance starts it |
