@@ -23,6 +23,13 @@ import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
 const STEP = 1 / 60; // s; what comes of one shot in one step of the game is one sound, however many there were
 const between = (a, b) => (x) => a + (b - a) * x;
 
+/** Each arrangement's gulp: when each swallow comes, how high it starts (Hz) and how long it lasts. */
+const GULPS = Object.freeze({
+  single: { at: [0], from: 230, long: 0.3 }, fan: { at: [0, 0.06, 0.12, 0.18, 0.24], from: 300, long: 0.14 },
+  string: { at: [0, 0.22, 0.44, 0.66, 0.88, 1.1], from: 210, long: 0.26 }, ring: { at: [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35], from: 360, long: 0.12 },
+  curtain: { at: [0, 0.16], from: 150, long: 0.7 },
+});
+
 export const SOUNDS = Object.freeze({
   // ---- what else is fired
   /** An arc leaping on: a quieter crackle. */
@@ -70,6 +77,23 @@ export const SOUNDS = Object.freeze({
   sacBurst: { bus: 'blasts', takes: 0, dur: 1.6, play(k, t, out) {
     k.tone('sine', 160, 34, t, 0.5, 0.35, out);
     k.burst(t, 1.6, 0.12, 'bandpass', 2600, 300, out); } },
+  /** The Ovarch spitting an arrangement, a gulp for each shape (`name`, sim/volleys.js): one, a quick five, a long rolling six, a round eight, or a long swallow for the curtain. */
+  acidGulp: { bus: 'blasts', takes: 1, dur: (name) => GULPS[name].at.at(-1) + GULPS[name].long, play(k, t, out, name) {
+    const { at, from, long } = GULPS[name];
+    at.forEach((when, i) => {
+      const f = from * (1 + 0.04 * (i % 3));
+      k.tone('sine', f, f * 0.35, t + when, long, 0.16, out);
+      k.burst(t + when, long, 0.07, 'lowpass', f * 6, f * 1.5, out);
+    });
+  } },
+  /** Its jets: a long hiss, three times over. */
+  acidJets: { bus: 'blasts', takes: 0, dur: 2.3, play(k, t, out) {
+    for (const at of [0.5, 0.9, 1.3]) {
+      k.burst(t + at, 0.6, 0.1, 'highpass', 5200, 2600, out);
+      k.burst(t + at + 0.5, 0.45, 0.06, 'bandpass', 3000, 900, out);
+    }
+    k.tone('sawtooth', 70, 140, t, 0.5, 0.06, out);
+  } },
   /** A spore pod's cloud breaking open: a soft, breathy puff under a low wobble. */
   spores: { bus: 'blasts', takes: 0, dur: 0.5, play(k, t, out) {
     k.burst(t, 0.5, 0.1, 'lowpass', 900, 250, out);

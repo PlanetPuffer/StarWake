@@ -1,7 +1,7 @@
-// The ovarch's burst and its stream (the boss offence design, §3). The burst is a wall of acid going out from its sac in
+// The ovarch's burst (the boss offence design, §3). The burst is a wall of acid going out from its sac in
 // every direction, in four arcs, one fed by each gland: a gland dead leaves its arc open. The wall lives on the
 // ovarch's own mind (`ai.wave`), so each ovarch has its own and a dead one's goes with it. The clock and the tell are its
-// mind's (ai.js ovarch); the world sets the wall off and steps it.
+// mind's (ovarchfight.js ovarch); the world sets the wall off and steps it.
 import { Quaternion, Vector3 } from 'three';
 import { OVARCH_GROWN } from '../gen/shipplan.js';
 import { hullPoint, shotRadius } from './boss.js';
@@ -32,33 +32,40 @@ export function arcOf(normals, dir) {
 
 /** The sac bursts: the wall leaves it, its arcs set by how the ovarch lies now. */
 export function startBurst(ship) {
-  ship.ai.wave = { r: 0, center: sacOf(ship, new Vector3()), frame: ship.flight.quaternion.clone(), done: false, struck: false };
+  ship.ai.wave = { r: 0, center: sacOf(ship, new Vector3()), frame: ship.flight.quaternion.clone(), done: false, struck: false, met: new Set() };
+}
+
+/** The wall meets `who` as it reaches them: whether it strikes, through a fed arc with nothing between; null if it has not reached them. */
+function meets(ship, wave, who, blocked) {
+  _to.copy(who.flight.position).sub(wave.center);
+  if (_to.length() - shotRadius(who) * HIT_SCALE > wave.r) return null;
+  _to.applyQuaternion(_q.copy(wave.frame).invert());
+  const glands = glandsOf(ship);
+  return glands[arcOf(glands.map((g) => g.mount.normal), _to)].alive && !blocked(wave.center, who.flight.position);
 }
 
 /**
- * The wall a step on. It meets the player once: through an open arc (its gland dead), or with `blocked(from, to)` (a
- * rock or a body between), it passes them by; else `hit(from)`.
+ * The wall a step on. It meets the player, and each of `mates` (your wing), once: through an open arc (its gland dead),
+ * or with `blocked(from, to)` (a rock or a body between), it passes them by; else `hit(who, from)`.
  */
-export function stepBurst(ship, player, dt, blocked, hit) {
+export function stepBurst(ship, player, mates, dt, blocked, hit) {
   const wave = ship.ai.wave;
   if (!wave) return;
   wave.r = Math.min(BURST.reach, wave.r + BURST.speed * dt);
   if (!wave.done && player.alive) {
-    _to.copy(player.flight.position).sub(wave.center);
-    if (_to.length() - shotRadius(player) * HIT_SCALE <= wave.r) {
+    const strikes = meets(ship, wave, player, blocked);
+    if (strikes !== null) {
       wave.done = true;
-      _to.applyQuaternion(_q.copy(wave.frame).invert());
-      const glands = glandsOf(ship);
-      wave.struck = glands[arcOf(glands.map((g) => g.mount.normal), _to)].alive && !blocked(wave.center, player.flight.position);
-      if (wave.struck) hit(wave.center);
+      wave.struck = strikes;
+      if (strikes) hit(player, wave.center);
     }
   }
+  for (const w of mates) {
+    if (wave.met.has(w.id)) continue;
+    const strikes = meets(ship, wave, w, blocked);
+    if (strikes === null) continue;
+    wave.met.add(w.id);
+    if (strikes) hit(w, wave.center);
+  }
   if (wave.r >= BURST.reach) ship.ai.wave = null;
-}
-
-/** What a step of the stream on the player takes (before the damage scale): `spec.dps`, up to `spec.most` a stream. */
-export function streamBite(ai, dt, spec) {
-  const amount = Math.max(0, Math.min(spec.dps * dt, spec.most - ai.dealt));
-  ai.dealt += amount;
-  return amount;
 }

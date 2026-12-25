@@ -1,12 +1,12 @@
-// The ovarch's burst and its stream (the boss offence design, §3): the ring of acid from its sac, the arcs its glands
+// The ovarch's burst (the boss offence design, §3): the ring of acid from its sac, the arcs its glands
 // feed, what stops it, and the escape it must always leave.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES } from '../src/sim/boss.js';
-import { ACID_STREAM, ACID_TELL, ROLE_STATS, SAC_TELL } from '../src/sim/ai.js';
+import { SAC_TELL, takes } from '../src/sim/ovarchfight.js';
 import { CLING } from '../src/sim/cloud.js';
-import { BURST, arcOf, sacOf, streamBite } from '../src/sim/ovarch.js';
+import { BURST, arcOf, sacOf } from '../src/sim/ovarch.js';
 import { difficulty } from '../src/sim/run.js';
 import { SHIPS, shipStats } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
@@ -29,7 +29,7 @@ function burstArena({ due = DT / 2, rocks, seed = 5, d = STATION, ship } = {}) {
   boss.ai.burst = due;
   return { sim, boss };
 }
-function hush(boss) { boss.ai.brood = boss.ai.clutch = boss.ai.spray = boss.ai.lob = boss.ai.burst = Infinity; }
+function hush(boss) { boss.ai.brood = boss.ai.clutch = boss.ai.next = boss.ai.burst = Infinity; }
 
 const still = (sim) => () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim); };
 function steps(sim, seconds, make = still(sim)) {
@@ -144,31 +144,20 @@ test('boosting straight out as the tell begins clears it, with no gap: every shi
   }
 });
 
-test('one tell at a time: no stream, lob or birth starts during the burst, and it waits for a stream', () => {
+test('one tell at a time: no shape or birth starts during the burst, and none that would not have left before it', () => {
   const { sim, boss } = burstArena({ due: BURST.tell });
   sim.invincible = true;
   boss.phase = 3;
-  boss.ai.spray = ACID_TELL + 0.1;
-  boss.ai.lob = 0.6;
+  boss.ai.next = 0.6;
   boss.ai.brood = SAC_TELL + 0.1;
   const events = steps(sim, BURST.tell - 0.05);
-  assert.deepEqual(['acid', 'spit', 'birth'].map((t) => ofType(events, t).length), [0, 0, 0]);
-  assert.equal(ofType(steps(sim, BURST.reach / BURST.speed - 0.1), 'acid').length, 0, 'no stream while its wall is out');
-  const b = burstArena({ due: BURST.tell + 0.2 });
+  assert.deepEqual(['acidVolley', 'acidJets', 'birth'].map((t) => ofType(events, t).length), [0, 0, 0]);
+  assert.equal(ofType(steps(sim, BURST.reach / BURST.speed - 0.1), 'acidVolley').length, 0, 'none while its wall is out');
+  const b = burstArena({ due: BURST.tell + takes('string') - 0.1 });
   b.sim.invincible = true;
-  b.boss.phase = 3;
-  b.boss.ai.spray = ACID_TELL;
-  const order = steps(b.sim, 14).filter((e) => ['acid', 'sacTell'].includes(e.type));
-  assert.equal(order[0].type, 'acid');
-  assert.ok(order[1].t - order[0].t >= ACID_STREAM.time - 0.05, 'the tell waits out the stream');
-});
-
-test('a lob already lit when the burst\'s tell begins is still hurled', () => {
-  const { sim, boss } = burstArena({ due: BURST.tell + 0.2 });
-  boss.ai.lob = 0.4; // lit, 0.4 s before it leaves
-  const events = steps(sim, 0.6);
-  assert.equal(ofType(events, 'sacTell').length, 1);
-  assert.equal(ofType(events, 'spit').length, 1);
+  Object.assign(b.boss.ai, { next: 0.1, pick: 'string' });
+  const late = steps(b.sim, BURST.tell + BURST.reach / BURST.speed + 3).filter((e) => ['acidVolley', 'sacBurst'].includes(e.type));
+  assert.deepEqual(late.map((e) => e.type).slice(0, 2), ['sacBurst', 'acidVolley'], 'a string that would still be leaving waits for the wall to go');
 });
 
 test('a dead ovarch takes its wall with it', () => {
@@ -192,21 +181,6 @@ test('the next ovarch, on a later lap, bursts on its own clock', () => {
   assert.equal(ofType(events, 'sacBurst').length, 1);
   const wall = BURST.damage * sim.difficulty.damage;
   assert.ok(lost(sim) > wall && lost(sim) < wall * 1.4, `one wall and its cling, at the later lap's scale: ${lost(sim)}`);
-});
-
-test('it streams from phase 2, dealing its damage across the sweep, about 60 at sector 6 and no more', () => {
-  assert.deepEqual(BOSS_PHASES.ovarch.map((p) => Number.isFinite(p.spray)), [false, true, true]);
-  assert.ok(Math.abs(ACID_STREAM.most * difficulty(6).damage - 60) < 5);
-  const ai = { dealt: 0 };
-  let total = 0, step = 0;
-  for (let i = 0; i < 600; i++) {
-    const a = streamBite(ai, DT, ACID_STREAM);
-    total += a;
-    step = Math.max(step, a);
-  }
-  assert.ok(Math.abs(total - ACID_STREAM.most) < 1e-9, `${total}`);
-  assert.ok(step <= ACID_STREAM.dps * DT + 1e-9, 'a step at a time, not all at once');
-  assert.ok(ROLE_STATS.ovarch);
 });
 
 test('a covered gland is marked from the start, a bare or dead one is not', async () => {

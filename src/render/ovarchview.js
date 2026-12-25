@@ -1,9 +1,7 @@
 // What the Ovarch's fittings (gen/warships/ovarch.js) do in play: its belly doors part and its sacs swell before each
-// birth, its sacs stand out acid green before each burst, its maw and the veins that feed it flare before each lob and
-// stream, and each gland beats while it lives. Opened at once and shut in its own time.
+// birth, its sacs stand out acid green before each burst, its maw and the veins that feed it flare as it spits its acid, and each gland beats while it lives. Opened at once and shut in its own time.
 import { BURST } from '../sim/ovarch.js';
-import { ACID_LOB, ACID_TELL, SAC_TELL } from '../sim/ai.js';
-import { phaseOf } from '../sim/boss.js';
+import { SAC_TELL, mawLit } from '../sim/ovarchfight.js';
 
 const SHUT_RATE = 2.5; // its doors and sacs close at this share of their travel a second
 const BREATH = 0.45;   // how far its sacs come out before a birth, and as far as they go before a burst
@@ -22,9 +20,6 @@ export function easeShut(shown, time, swell, burst) {
   shown.burst = Math.max(burst, shown.burst - fall);
   return shown;
 }
-
-/** Whether an ovarch's maw is lit: over the ACID_LOB.tell before a lob, and in the phase that streams, over the ACID_TELL before a stream and through it. */
-export const mawLit = (ship) => ship.ai.lob < ACID_LOB.tell || ship.ai.stream > 0 || (Number.isFinite(phaseOf(ship).spray) && ship.ai.spray < ACID_TELL);
 
 const eased = new WeakMap(); // what is drawn of each ovarch
 
