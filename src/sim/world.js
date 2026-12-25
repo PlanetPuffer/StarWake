@@ -1289,12 +1289,12 @@ export function createSim({
      * of one, under the shoals' rule (see spawnShoal), else null. `fenced` fences it off from the other sides (see makeShip);
      * `side` and `rings` are addEnemy's.
      */
-    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff), { fenced = false, side, rings, host } = {}) {
+    spawnEnemy(role, position, quaternion, look = rng.int(0, 0xffffffff), { fenced = false, side, rings, host, radius } = {}) {
       if (freeEnemies() >= fieldMax) return null;
       if (role === 'needlefin') return spawnShoal(position, quaternion, look, { size: 1, fenced })[0] ?? null;
       const pos = position ?? findSpawnPoint();
       if (!pos) return null;
-      return addEnemy(role, pos, quaternion, look, { fenced, side, rings, host });
+      return addEnemy(role, pos, quaternion, look, { fenced, side, rings, host, radius });
     },
     /**
      * Rival `pilot` (campaign.js castFor's) arrives at `position`, facing the player (or as `quaternion`), as a sector's
@@ -4349,7 +4349,7 @@ export function createSim({
    * overgrown, flesh over its hull, flying erratically from its own stream. A woken wreck (see rise) gives its own hull
    * (`body`, overgrown again) and paint (`paint`; null: its host's build's, from its look).
    */
-  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1 } = {}) {
+  function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1, radius = null } = {}) {
     const side = host ? 'bloom' : sideOfRole(role, given);
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
     const form = bossForm(role, sim.curve ?? 1), own = bossStats(role, sim.curve ?? 1);
@@ -4361,7 +4361,7 @@ export function createSim({
     // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
-    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role, null, null, grow, form?.fit));
+    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings, radius }) : planShip(looks, role, radius, null, grow, form?.fit));
     const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
     const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, isCreature(role) ? 'creature' : 'raider', role));
     if (stats.disguised) palette.rock = plan.material;
@@ -7393,8 +7393,11 @@ export function createSim({
   }
 
   /** A fighter of `host`'s for its deck (see carrierfight.js), jumping in with it if it still is. Null with no room. */
+  /** One of a boss's own fighters at `pos`: its design and livery, and the size its deck says (see the carrier's plan). */
+  const spawnCraft = (host, pos, quaternion) => sim.spawnEnemy('dart', pos, quaternion, host.fighterLook, { fenced: host.fenced, radius: host.plan.strip?.craft });
+
   function deckCraft(host) {
-    const dart = sim.spawnEnemy('dart', host.flight.position.clone(), host.flight.quaternion.clone(), host.fighterLook, { fenced: host.fenced });
+    const dart = spawnCraft(host, host.flight.position.clone(), host.flight.quaternion.clone());
     if (dart) dart.arrival = host.arrival;
     return dart;
   }
@@ -7443,7 +7446,7 @@ export function createSim({
     let launched = 0;
     for (let i = 0; i < 2 && host.fighters < CARRIER_FIGHTERS; i++) {
       const pos = f.position.clone().addScaledVector(out, bay.radius + LAUNCH_OUT).addScaledVector(up, i ? -4 : 4);
-      const dart = sim.spawnEnemy('dart', pos, f.quaternion.clone(), host.fighterLook, { fenced: host.fenced }); // a boss's fighters are its
+      const dart = spawnCraft(host, pos, f.quaternion.clone()); // a boss's fighters are its
       if (!dart) break;
       dart.carrier = host.id;
       dart.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(f.velocity);
@@ -7466,7 +7469,7 @@ export function createSim({
     const f = host.flight, { hatches } = host.plan, down = upOf(f.quaternion, new Vector3()).negate();
     for (let i = 0; host.fighters < CARRIER_FIGHTERS; i++) {
       const pos = hullPoint(host, _from.fromArray(hatches[i % hatches.length]), new Vector3()).addScaledVector(down, LAUNCH_OUT * (1 + 2 * Math.floor(i / hatches.length)));
-      const dart = sim.spawnEnemy('dart', pos, f.quaternion.clone(), host.fighterLook, { fenced: host.fenced });
+      const dart = spawnCraft(host, pos, f.quaternion.clone());
       if (!dart) return;
       dart.carrier = host.id;
       dart.flight.velocity.copy(down).multiplyScalar(LAUNCH_SPEED).add(f.velocity);

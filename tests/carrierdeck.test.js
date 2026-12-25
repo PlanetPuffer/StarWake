@@ -127,3 +127,10 @@ test('drawn in the sim with a strike on its catapults, it is killed by your own 
   assert.ok(sim.enemies.every((e) => !e.onStrip), 'nothing left standing on a deck');
   actors.dispose();
 });
+
+test('its fighters are one size, on the deck and out of a bay, and big enough to be seen on it', () => {
+  const sim = arena({}, {}, 5), boss = sim.spawnBoss(new THREE.Vector3(0, 0, -700));
+  const own = sim.enemies.filter((e) => e.role === 'dart');
+  assert.equal(own.length, 8);
+  assert.ok(own.every((e) => e.radius === boss.plan.strip.craft && e.radius > 4));
+});

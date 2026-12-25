@@ -25,8 +25,10 @@ const HATCHES = [[17, -38, -20], [-17, -38, -20], [17, -38, 50], [-17, -38, 50]]
 const FLARES = [-21, -7, 7, 21];
 /** The bridge: the middle of its band of glass. */
 export const BRIDGE = Object.freeze([41, 56, 56]);
+/** The size of its own fighters, on the deck and off it (a ship's radius, the world's units): twice a dart met alone, to be seen on a deck 420 long. */
+const CRAFT = 4.5;
 /** Where its fighters stand on the deck (x, y, z, and the way each is turned), the two lifts that bring up more, the catapults' starts, and how far forward a throw goes. */
-export const DECK_SPOTS = Object.freeze([[12, 22.4, -33, 0], [34, 22.2, -26, 0.9], [35, 22.2, -8, 0.9], [35, 22.2, 10, 0.9], [35, 22.2, 152, 2.4], [35, 22.2, 172, 2.4], [8, 22.2, 168, 3.14], [18, 22.2, 168, 3.14]]);
+export const DECK_SPOTS = Object.freeze([[12, 22.4, -33, 0], [27, 22.2, -26, 0.9], [28, 22.2, -8, 0.9], [28, 22.2, 10, 0.9], [28, 22.2, 152, 2.4], [28, 22.2, 172, 2.4], [8, 22.2, 168, 3.14], [18, 22.2, 168, 3.14]]);
 const LIFTS = [[12, 22.4, -33], [12, 22.4, 14]];
 const CATAPULTS = [[21, 22.2, -110], [-21, 22.2, -110]];
 /** Where it breaks in three as it dies: these far along it. */
@@ -578,7 +580,7 @@ export function carrierPlan(fit) {
     pivots: FLAK.map(([x, y, z], i) => ({ at: [x, y, z], up: ways[i], face: [0, 0, -1], guns: [i], yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5], kick: 3 })),
     launchers: SIDES.flatMap((s) => FLARES.map((z) => [s * 37, -0.5, z])),
     hatches: HATCHES.map(([x, y, z]) => [x, y - 3, z]),
-    strip: { spots: DECK_SPOTS, lifts: LIFTS, catapults: CATAPULTS, bow: -206 },
+    strip: { spots: DECK_SPOTS, lifts: LIFTS, catapults: CATAPULTS, bow: -206, craft: CRAFT },
     engines: [[14.5, -5.5, 203, 10.5], [-14.5, -5.5, 203, 10.5], [0, -20.5, 197, 6], [25.5, -17.5, 194, 4.2], [-25.5, -17.5, 194, 4.2]],
   };
 }
