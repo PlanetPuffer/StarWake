@@ -446,6 +446,12 @@ export const SCENES = {
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
+  site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
+    const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
+    const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
+    const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
+    ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
+  }`),
   homeground: `sw.progress.side = 'bloom'; sw.run.side = 'bloom';
     if (!sw.jumpToSector(9, { planet: true, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('jumpToSector refused');
     for (let i = 0; i < 2 && !sw.sim.landing; i++) key('KeyL');

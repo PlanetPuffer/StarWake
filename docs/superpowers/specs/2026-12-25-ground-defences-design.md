@@ -1,0 +1,34 @@
+# Ground defences redrawn
+
+The owner, of the drawings (`docs/mockups/ground-look`, branch `ground-look`): "I love these." Looks only: health,
+damage, ranges, rates, warnings' timing and what each does stay as they were.
+
+## What each is
+
+Each is one kit model (`src/gen/shipkit/ground.js`), one draw. Sizes and hit spheres are unchanged; triangles are of
+the whole model.
+
+| Defence | Drawn as | Moves and warns | Triangles |
+|---|---|---|---|
+| Flak, twin | two long barrels in an armoured house behind a blast wall | turns and lifts after you, kicks | 1186 |
+| Flak, quad | four barrels on an open field carriage with legs | as the twin | 1128 |
+| Missile battery | three tubes on two arms over a turntable | lids open one after another and glow before a salvo; a small steady light at rest | 1260 |
+| Beam tower | a latticed mast and a lens held in three claws on a squared breech | five plates light up the mast as it charges, then the lens burns | 1150 |
+| Mine mortar | a fat ringed tube in a walled pit | turns, kicks, its mouth glows before a lob | 1142 |
+| Point defence | a sensor box and one thin gun on a post | turns and lifts; its eye brightens | 589 |
+| Radar | a dish on a mast over a cabin | the dish turns | 676 |
+| Shield generator, pylons | coils and a lit core between armoured claws | the core goes round; dark once destroyed | 1122 |
+| Shield generator, bowl | the same, low in a bowl | as above | 1044 |
+
+## Changed from the drawings for the game
+
+- **Colours** are by who holds the planet (`DEFENCE_PAINTS`: the Hegemony, the Compact, or no one). A gun riding a
+  convoy wears its vehicle's paint, with no poured concrete.
+- **Light:** every painted part gives off the same floor of light as before (`GROUND_FLOOR`), so it reads from its
+  shaded side on dark ground.
+- **Missile battery** shows a modest steady light at rest.
+- **Beam tower's head** is a squared breech with side vanes, a ringed stem and an open three-clawed lens, so it no
+  longer looks like a helmet from the front.
+- **Mortar** tube stands at a fixed angle: the game aims it by turning only.
+- **Battery** tubes follow the game's aim, which stops at 60 degrees.
+- **Hit shapes:** unchanged. Every body lies inside the sphere it had; thin barrel tips may stand outside it.

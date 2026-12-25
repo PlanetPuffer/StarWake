@@ -151,7 +151,7 @@ test("turrets, batteries, the ringfort's cannons and the ground guns each carry 
   }
   assert.deepEqual(planShip(createRng(3), 'dreadnought').pivots.map((v) => [v.face, v.kick < 0]), [[[0, 1, 0], false]], "the dreadnought's missiles leave straight up out of its racks");
   const mortar = planShip(createRng(3), 'mortar').pivots[0];
-  assert.deepEqual([mortar.face, mortar.yaw, mortar.pitch], [[0, 1, 0], [0, 0], [0, 0]], "the mortar's tube stands up and never turns");
+  assert.ok(mortar.yaw === null && mortar.pitch[0] === mortar.pitch[1] && mortar.stow === mortar.pitch[0], "the mortar's tube stands at one angle and turns all round");
   for (let seed = 0; seed < 10; seed++) {
     const battery = planShip(createRng(seed), 'battery').pivots[0];
     assert.ok(battery.stow >= battery.pitch[0] && battery.stow <= battery.pitch[1], `battery seed ${seed}: its rails stowed at ${battery.stow} inside its limits`);

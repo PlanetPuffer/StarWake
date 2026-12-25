@@ -5,10 +5,12 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { BROOD_PAINTS, CONVOY_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, pickPalette, wornPalette } from '../src/gen/palettes.js';
+import { BROOD_PAINTS, CONVOY_PAINTS, DEFENCE_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, pickPalette, wornPalette } from '../src/gen/palettes.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
+const { SLOTS } = await import('../src/gen/shipkit/kit.js');
+const { FLOORED } = await import('../src/render/groundlook.js');
 const { buildShipMesh, rimSwatches, BEACON_COLOR, GROUND_FLOOR, GROUND_SURFACE } = await import('../src/render/ships.js');
 
 const hsl = (hex) => new THREE.Color(hex).getHSL({}, 'srgb');
@@ -18,7 +20,10 @@ const vehicle = (paint) => ({ ...paint, glow: 0xfff0d8, lamps: 0.5, rim: 0x6a5a4
 const brood = BROOD_PAINTS.map((p) => ({ ...p, rim: 0xc8e8da, finish: 'flesh', glare: 0.4 }));
 const meshes = (mesh) => { const out = []; mesh.traverse((o) => o.isMesh && out.push(o)); return out; };
 const UNLIT = new Set(['glow', 'engine', 'vein', 'sac', 'droneGlow']); // lights of their own, or drawn unlit
-const painted = (mesh) => meshes(mesh).map((o) => o.material).filter((m) => !UNLIT.has(m.name) && !/^pivot\d/.test(m.name));
+const painted = (mesh) => (mesh.userData.kit ? [] : meshes(mesh).map((o) => o.material).filter((m) => !UNLIT.has(m.name) && !/^pivot\d/.test(m.name)));
+// A defence is drawn from the kit: one material, its paints by slot.
+const uniforms = (mesh) => meshes(mesh)[0].material.userData.u;
+const paintOf = (mesh, slot) => uniforms(mesh).uPaint.value[SLOTS.indexOf(slot)];
 const compiled = (material) => {
   const lib = THREE.ShaderLib.standard;
   const shader = { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: THREE.UniformsUtils.clone(lib.uniforms) };
@@ -40,6 +45,9 @@ function groundMeshes() {
 
 test("every painted part of a ground target gives off its paint up to its floor where it faces you, in every paint, and is painted not metal", () => {
   for (const [label, mesh] of groundMeshes()) {
+    if (mesh.userData.kit) {
+      for (const [slot, floor] of Object.entries(FLOORED)) assert.ok(lum(paintOf(mesh, slot)) * uniforms(mesh).uShare.value[SLOTS.indexOf(slot)] >= GROUND_FLOOR[floor] - 1e-9, `${label}: ${slot} under its floor`);
+    }
     for (const m of painted(mesh)) {
       const floor = GROUND_FLOOR[m.name];
       assert.ok(floor > 0, `${label}: ${m.name} has no floor`);
@@ -54,19 +62,19 @@ test("every painted part of a ground target gives off its paint up to its floor 
   assert.ok(GROUND_FLOOR.accent > GROUND_FLOOR.body && GROUND_FLOOR.body > GROUND_FLOOR.dark);
 });
 
-test('a fixed target keeps its own colours', () => {
-  const palette = pickPalette(createRng(3), 'raider', 'flak'), plan = planShip(createRng(3), 'flak');
-  for (const m of painted(buildShipMesh(plan, palette, { ground: true }))) {
-    assert.equal(m.color.getHex(), m.name === 'accent' ? palette.accent : m.name === 'dark' ? palette.dark : palette.body, m.name);
+test("a defence wears its holder's paint, on every side", () => {
+  for (const [side, paint] of Object.entries(DEFENCE_PAINTS)) {
+    const mesh = buildShipMesh(planShip(createRng(3), 'flak'), { ...paint }, { ground: true });
+    for (const slot of ['body', 'accent']) {
+      const got = paintOf(mesh, slot).getHSL({}, 'srgb'), want = hsl(paint[slot]);
+      assert.ok(Math.abs(got.h - want.h) < 0.03, `${side}: ${slot} hue ${got.h.toFixed(2)} for ${want.h.toFixed(2)}`);
+    }
   }
 });
 
 test("a ship off the ground is lit as it was", () => {
-  const palette = pickPalette(createRng(3), 'raider', 'flak'), plan = planShip(createRng(3), 'flak');
-  for (const m of painted(buildShipMesh(plan, palette))) {
-    assert.equal(m.userData.fill, undefined, m.name);
-    assert.ok(m.metalness > 0.5, m.name);
-  }
+  const palette = pickPalette(createRng(3), 'creature', 'hive'), plan = planShip(createRng(3), 'hive');
+  for (const m of painted(buildShipMesh(plan, palette))) assert.equal(m.userData.fill, undefined, m.name);
 });
 
 test("the Ironclad's graphite is lit as a ground target's paint is, in the Hegemony's worn colours", () => {
