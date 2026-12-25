@@ -58,6 +58,17 @@ const FIGHTS = {
       if (!sw.sim.boss) throw new Error('no ovarch'); sw.advance(2);`,
     cues: [...Array.from({ length: 150 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.75 * d.hullMax) d.hull = d.hullMax;']), [23, BREAK(0.6)], [46, BREAK(0.3)], [69, BREAK(0)]].sort((a, b) => a[0] - b[0]),
   },
+  carrier: { // its fight from your seat, hurt as you are: over its deck as the strikes leave, along its bays, at its bridge, and its end
+    seconds: 76,
+    set: `${SECTOR(8, "boss: 'carrier'")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no carrier'); sw.advance(1); // unhurt along its deck, so nothing flashes over it
+      Object.assign(sw.sim.player.dmg, { hull: 250, hullMax: 250 }); // tough enough to be filmed through its salvos`,
+    // [second, where you fly and what you look at (both in its frame), what you shoot]
+    path: [[0, [70, 80, 45], [12, 22, -62]], [9, [62, 62, 5], [10, 22, -76]], [13, [58, 56, 0], [20, 22, -60], 'parked'], [19, [58, 56, -6], [20, 22, -60], 'parked'],
+      [25, [80, 70, -110], [0, 20, -150]], [32, [230, 50, 0], [0, 0, 0]], [40, [150, 15, 60], [0, 0, 0], 'hangar'], [50, [170, 40, -60], [0, 0, 0], 'hangar'],
+      [56, [120, 100, -120], [41, 50, 50], 'bridge'], [66, [95, 85, -90], [41, 57, 50], 'bridge'], [70, [260, 130, -220], [0, 0, 0]], [76, [320, 150, -260], [0, 0, 0]]],
+    cues: [...Array.from({ length: 750 }, (_, i) => [0.1 * i + 0.1, 'const d = sw.sim.player.dmg; if (d.hull < 0.85 * d.hullMax) d.hull = d.hullMax;']), [25, 'sw.sim.invincible = false;'], [27, BREAK(0.6)], [52, BREAK(0.3)], [68, BREAK(0)]].sort((a, b) => a[0] - b[0]),
+  },
   maelstrom: { // its fight from your seat, out of each volley's way, a clamp broken while its arm is open, through its phases to its end with its beams in the air
     seconds: 86, orbit: 340, round: true,
     set: `${SECTOR(8, "boss: 'maelstrom'")} sw.sim.invincible = false; for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
@@ -108,7 +119,7 @@ const OFFLINE = (seconds) => `(() => {
 })()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, cues = [], orbit, round, film, gain }) {
+async function record({ seconds, opens, cues = [], orbit, round, path, film, gain }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
@@ -118,7 +129,8 @@ async function record({ seconds, opens, cues = [], orbit, round, film, gain }) {
   if (opens) words(opens);
   // The hand: it turns after the nearest enemy, leads it, holds the trigger on it, and breaks off when it is close.
   const f = () => sw.sim.player.flight, V = f().position.constructor, M = sw.gfx.camera.matrix.constructor;
-  let away = 0, safe = null;
+  let away = 0, safe = null, flown = 0;
+  const held = path && { at: new V(), turn: sw.sim.player.flight.quaternion.clone() }; // where its frame last was, to watch its end from
   const { step } = sw.sim;
   sw.sim.step = function (dt, controls) {
     const me = f(), at = me.position;
@@ -137,7 +149,22 @@ async function record({ seconds, opens, cues = [], orbit, round, film, gain }) {
       me.velocity.set(0, 0, 0);
       [on, best, away] = [raided, 400, 0];
     }
-    if (orbit && boss?.alive) { // round it, in and out and up and down, the nose on it
+    if (path) {
+      if (boss?.alive) { held.at.copy(boss.flight.position); held.turn.copy(boss.flight.quaternion); }
+      const t = flown += dt, next = path.findIndex((k) => k[0] > t), b = path[next < 0 ? path.length - 1 : next], a = path[next < 0 ? path.length - 1 : Math.max(0, next - 1)];
+      const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0] || 1))), eased = u * u * (3 - 2 * u);
+      const inIt = (i) => new V(...a[i]).lerp(new V(...b[i]), eased).applyQuaternion(held.turn).add(held.at);
+      const shot = a[3];
+      let mark = null;
+      if (shot === 'parked') mark = sw.sim.enemies.find((e) => e.alive && e.onStrip?.mode === 'parked');
+      else if (shot) mark = boss?.parts.filter((p) => p.alive && p.role === shot).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0];
+      at.copy(inIt(1));
+      me.velocity.set(0, 0, 0);
+      const look = mark ? mark.flight.position : inIt(2);
+      sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, look, new V(0, 1, 0))), 2.2 * dt);
+      controls.throttle = 0;
+      controls.fire = !!mark && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(look.clone().sub(at)) < 0.06 && t % 2 < 1.4;
+    } else if (orbit && boss?.alive) { // round it, in and out and up and down, the nose on it
       const t = sw.sim.time, out = orbit + 60 * Math.sin(t * 0.45);
       const turn = round ? Math.atan2(at.z - boss.flight.position.z, at.x - boss.flight.position.x) + 0.3 : t * 0.14; // on from where you are, never through it
       let to = new V(Math.cos(turn) * out, 45 * Math.sin(t * 0.7), Math.sin(turn) * out).add(boss.flight.position), speed = 45;

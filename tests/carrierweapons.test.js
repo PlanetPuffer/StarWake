@@ -1,6 +1,6 @@
 // The carrier's own weapons and its last stand (the boss offence design, §1, on the boss presence design's course):
-// the hull flak and its warning ring, the side flares on their leash, the launches on the straight, and the reserve
-// once both bays are down.
+// the hull flak and its warning ring, the side flares of its second stage, the launches on the straight, and the
+// reserve of its third. (What stands on its deck: tests/carrierdeck.test.js.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
@@ -42,7 +42,7 @@ test('four flak guns stand on its hull, no parts of it: one always bears, its mu
     const ship = planned(look);
     assert.equal(ship.plan.pivots.length, 4);
     assert.deepEqual(ship.plan.pivots.map((p) => p.guns), [[0], [1], [2], [3]]);
-    assert.ok(ship.plan.mounts.every((m) => m.kind === 'deckgun' || m.kind === 'hangar'), 'none is a part');
+    assert.ok(ship.plan.mounts.every((m) => ['deckgun', 'hangar', 'bridge'].includes(m.kind)), 'none is a part');
     for (const way of ways) {
       let bear = 0;
       for (let k = 0; k < 4; k++) {
@@ -96,8 +96,9 @@ test('each shell bursts where its ring was drawn, 0.8 s after it, as big as the 
       assert.equal(s.size, s.radius);
     }
     const apart = all.slice(1).map((s, k) => s.t - all[k].t); // never sooner; a shell may wait for its next gun to come round
-    for (const s of apart) assert.ok(s > phase.flak - 0.05 && s < phase.flak + 0.6, `phase ${i + 1}: ${s.toFixed(2)} s apart`);
-    assert.ok(Math.min(...apart) < phase.flak + 0.05);
+    const every = boss.form.flak * phase.flak;
+    for (const s of apart) assert.ok(s > every - 0.05 && s < every + 0.6, `phase ${i + 1}: ${s.toFixed(2)} s apart`);
+    assert.ok(Math.min(...apart) < every + 0.05);
   });
 });
 
@@ -130,7 +131,7 @@ test('one who sits still takes every shell, and so does one who flies on heedles
     const p = sim.player.flight;
     if (!mind.ring) return controls(sim, { aimDir: round(sim, boss), throttle: 1 });
     mind.ring.way ??= p.velocity.clone().cross(boss.flight.position.clone().sub(p.position)).normalize();
-    return controls(sim, { aimDir: mind.ring.way, throttle: 1, boost: true });
+    return controls(sim, { aimDir: mind.ring.way, throttle: 1, boost: mind.ring.until - sim.time > 0.35 }); // clear by then: boost spared for the next
   });
   assert.ok(read.fired >= 4);
   assert.equal(read.hit, 0, `turning: ${read.hit} of ${read.fired}`);
@@ -152,7 +153,7 @@ test('its flak keeps silent past its reach, and at one it cannot see', () => {
 /** The carrier's own flares alive now. */
 const flaresOf = (sim, boss) => { const out = []; sim.flares.forEachAlive((f) => { if (f.from === boss) out.push(f); }); return out; };
 
-test('with nothing near it throws no flare; with you inside the leash, a spread from the flank you are on, by its phase', () => {
+test('its flares are its second stage\'s: with you inside the leash, a spread from the flank you are on, off a bay standing there', () => {
   const far = carrierArena({ off: 480 }), keepFar = pinned(far.boss);
   shells(far.sim, far.boss, 10, hold(far.sim), keepFar);
   assert.equal(flaresOf(far.sim, far.boss).length, 0);
@@ -174,6 +175,7 @@ test('with nothing near it throws no flare; with you inside the leash, a spread 
         thrown.push(sim.time);
       }
     }
+    if (i !== 1) { assert.equal(thrown.length, 0, `phase ${i + 1}: ${thrown.length}`); continue; }
     assert.ok(thrown.length >= 2, `phase ${i + 1}: ${thrown.length}`);
     for (let k = 1; k < thrown.length; k++) assert.ok(Math.abs(thrown[k] - thrown[k - 1] - phase.flares) < 0.1, `phase ${i + 1}: ${(thrown[k] - thrown[k - 1]).toFixed(2)} apart`);
   }
@@ -181,6 +183,7 @@ test('with nothing near it throws no flare; with you inside the leash, a spread 
 
 test('a flare strikes the ship it meets once, about 15, and seeks nothing past the leash', () => {
   const near = carrierArena({ off: 200 });
+  near.boss.phase = 2;
   near.sim.invincible = false;
   const d = near.sim.player.dmg, keep = pinned(near.boss);
   let struck = 0;
@@ -198,6 +201,7 @@ test('a flare strikes the ship it meets once, about 15, and seeks nothing past t
   assert.ok(struck > 0, 'they reach a ship close by');
 
   const { sim, boss } = carrierArena({ off: 200 }), held = pinned(boss);
+  boss.phase = 2;
   let away = false, last = null;
   for (let k = 0; k < 8 / DT; k++) {
     held();
@@ -213,7 +217,7 @@ test('a flare strikes the ship it meets once, about 15, and seeks nothing past t
 test('a flare meets a missile homing on the carrier, or on a part of it, and spends it', () => {
   for (const on of ['hull', 'bay']) {
     const { sim, boss } = carrierArena({ off: 520 }), keep = pinned(boss);
-    if (on === 'bay') inPhase(boss, 2); // its bays open
+    inPhase(boss, 2); // its bays open
     const mark = on === 'hull' ? boss : boss.parts.find((p) => p.role === 'hangar');
     let spent = 0;
     for (let k = 0; k < 10 / DT; k++) {
@@ -233,6 +237,7 @@ test('a flare meets a missile homing on the carrier, or on a part of it, and spe
 
 test('its flares can be shot down', () => {
   const { sim, boss } = carrierArena({ off: 220 }), keep = pinned(boss);
+  boss.phase = 2;
   let shot = 0;
   for (let k = 0; k < 10 / DT; k++) {
     keep();
@@ -252,6 +257,7 @@ test('its flares can be shot down', () => {
 
 test('its throws leave the flares yours need', () => {
   const { sim, boss } = carrierArena({ off: 200 }), keep = pinned(boss);
+  boss.phase = 2;
   const room = sim.flares.max - 12; // your biggest throw
   for (let k = 0; k < room - SIDE_FLARES.count + 1; k++) sim.flares.spawn({ pos: new Vector3(5000, 0, 0), vel: new Vector3(), life: 100 });
   for (let k = 0; k < 9 / DT; k++) {
@@ -287,10 +293,11 @@ test('its bays launch nothing in its first stage; from its second, on the straig
 
 // ---------- the last stand ----------
 
-test('with both bays down the reserve scrambles at once out of its hatches, up to six, one of them an elite in a kit', () => {
+test('with its bridge bare the reserve scrambles at once out of its hatches, up to six, one of them an elite in a kit', () => {
   const { sim, boss } = carrierArena({ off: 450 });
-  assert.equal(lastStand(boss), false);
-  for (const p of boss.parts) p.alive = false;
+  for (const p of boss.parts) if (p.role === 'hangar') p.alive = false;
+  assert.equal(lastStand(boss), false, 'not as the last bay falls');
+  boss.phase = 3;
   assert.equal(lastStand(boss), true);
   const ev = run(sim, 2 * DT, hold(sim)), out = sim.enemies.filter((e) => e.alive && e.carrier === boss.id);
   assert.equal(out.length, CARRIER_FIGHTERS);
@@ -304,8 +311,8 @@ test('with both bays down the reserve scrambles at once out of its hatches, up t
 });
 
 test('the reserve is topped up to six every 6 s, on the straight, an elite in each launch; only the first of each place in it pays', () => {
-  const { sim, boss } = carrierArena({ off: 450 });
-  for (const p of boss.parts) p.alive = false;
+  const { sim, boss } = carrierArena({ off: 450, bays: false });
+  boss.phase = 3;
   const launches = [], pays = [];
   for (let i = 0; i < 60 / DT; i++) {
     const was = new Set(sim.enemies);
@@ -338,6 +345,7 @@ test('the reserve is topped up to six every 6 s, on the straight, an elite in ea
 
 test('a stand held open is not worth farming: six fighters pay, one for each place in a launch, and no more', () => {
   const { sim, boss } = carrierArena({ off: 450, bays: false });
+  boss.phase = 3;
   let paid = 0, downed = 0;
   for (let i = 0; i < 60 / DT; i++) {
     const dart = sim.enemies.find((e) => e.alive && e.carrier === boss.id && e.arrival <= 0);
@@ -372,15 +380,16 @@ test('its last mark takes its bays and begins its last stand', () => {
 test('its reserve waits for a live player', () => {
   const { sim, boss } = carrierArena({ off: 450 });
   sim.player.alive = false;
-  for (const p of boss.parts) p.alive = false;
+  boss.phase = 3;
   const ev = run(sim, 2, () => controls(sim, {}));
   assert.equal(ofType(ev, 'lastStand').length, 0);
   assert.equal(sim.enemies.filter((e) => e.carrier === boss.id).length, 0);
 });
 
-test('its last stand opens the range to 600 on its course, its flak and flares at its last phase\'s pace whatever its hull', () => {
+test('its last stand opens the range to 600 on its course, its flak at its last phase\'s pace', () => {
   const { sim, boss } = carrierArena({ off: 450, bays: false });
-  const last = BOSS_PHASES.carrier.at(-1), gaps = [], high = [];
+  boss.phase = 3;
+  const every3 = boss.form.flak * BOSS_PHASES.carrier.at(-1).flak, gaps = [], high = [];
   const all = [];
   for (let i = 0; i < 100 / DT; i++) {
     alone(sim, boss);
@@ -393,11 +402,11 @@ test('its last stand opens the range to 600 on its course, its flak and flares a
   assert.ok(mean > 520 && mean < 680, `${mean.toFixed(0)} off on average`);
   assert.ok(Math.min(...gaps) > 430, `never nearer than ${Math.min(...gaps).toFixed(0)}`);
   assert.ok(Math.max(...high) > 38, 'on its surge');
-  assert.equal(boss.phase, 1);
+  assert.equal(boss.phase, 3);
   const every = all.slice(1).map((t, i) => t - all[i]).sort((a, b) => a - b);
-  assert.ok(Math.abs(every[every.length >> 1] - last.flak) < 0.1, `a shell every ${every[every.length >> 1]?.toFixed(2)} s`);
-  assert.ok(every.at(-1) < 3 * last.flak, `silent for ${every.at(-1).toFixed(1)} s: its own guns reach as far as it stands off`);
-  assert.ok(all.length >= 0.85 * (100 / last.flak), `${all.length} shells in 100 s`);
+  assert.ok(Math.abs(every[every.length >> 1] - every3) < 0.1, `a shell every ${every[every.length >> 1]?.toFixed(2)} s`);
+  assert.ok(every.at(-1) < 3 * every3, `silent for ${every.at(-1).toFixed(1)} s: its own guns reach as far as it stands off`);
+  assert.ok(all.length >= 0.85 * (100 / every3), `${all.length} shells in 100 s`);
 });
 
 test('two carriers of one seed fight the same fight, last stand and all', () => {

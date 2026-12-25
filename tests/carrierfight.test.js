@@ -12,7 +12,7 @@ const runs = {};
 /** The averaged fight of `pilot` in `phase` (with `variant` set up), worked out once. */
 const of = (pilot, phase, variant = 'plain', setup) => (runs[`${pilot} ${phase} ${variant}`] ??= averaged('carrier', phase, pilot, setup));
 const stripped = (sim, boss) => { for (const p of boss.parts) p.alive = false; };
-const bare = (pilot) => of(pilot, 1, 'stripped', stripped); // its last stand keeps its last phase's pace whatever its hull
+const bare = (pilot) => of(pilot, 3, 'stripped', stripped); // its last stand: its last phase, every part of it down
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 test('the table', () => {

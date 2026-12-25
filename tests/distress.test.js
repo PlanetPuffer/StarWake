@@ -62,15 +62,16 @@ const PINNED = [ // re-pinned when the carrier came to fly a course (the boss pr
   // all re-pinned when the Carrier's and the Dreadnought's guards went by stage (the warship bosses design, §4): in its
   // first stage a Carrier launches nothing
   // all re-pinned when the Carrier became a great ship (the warship bosses design, §5): its parts, its course and where it arrives
-  // (and again when it took the Arsenal's turning law)
+  // (and again when it took the Arsenal's turning law, and again when its fight came: the craft on its deck, its bridge,
+  // their size and their places on the deck)
   // seeds 21 to 27 re-pinned when raiders came to wear their side's look (the sides design, §2 and §4): their guns and
   // hulls sit differently; and again when a sector no one holds came to be the rogues' (territory, §3), in their hulls
-  [21, 3, 'wrecks', null, { phase: 'boss', ships: 7, sum: 927.92, shots: 33, spawns: 27, next: 0.7807100787758827 }],
-  [23, 3, 'wrecks', null, { phase: 'boss', ships: 14, sum: 1915.14, shots: 82, spawns: 37, next: 0.25015813228674233 }],
-  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 14, sum: -2789.67, shots: 88, spawns: 45, next: 0.6744686362799257 }],
-  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 11, sum: -15325.53, shots: 66, spawns: 48, next: 0.1757844383828342 }],
+  [21, 3, 'wrecks', null, { phase: 'boss', ships: 16, sum: 4746.1, shots: 55, spawns: 36, next: 0.43214284954592586 }],
+  [23, 3, 'wrecks', null, { phase: 'boss', ships: 20, sum: 1591.05, shots: 98, spawns: 43, next: 0.20632927399128675 }],
+  [25, 4, 'belt', 'ion', { phase: 'boss', ships: 24, sum: -5965.36, shots: 157, spawns: 54, next: 0.6811092565767467 }],
+  [26, 5, 'nebula', 'ambush', { phase: 'boss', ships: 20, sum: -24445.53, shots: 133, spawns: 57, next: 0.5755266109481454 }],
   // re-pinned when the sides came to fight each other (the sides design, §2): its nebula's creatures and raiders trade fire
-  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 18, sum: -6514.79, shots: 93, spawns: 61, next: 0.8517186818644404 }],
+  [27, 5, 'nebula', 'ambush', { phase: 'boss', ships: 24, sum: -10831.93, shots: 179, spawns: 67, next: 0.9391963607631624 }],
 ];
 
 test('a sector with no distress call flies exactly as before', () => {

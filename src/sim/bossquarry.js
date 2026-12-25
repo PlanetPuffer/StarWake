@@ -46,6 +46,17 @@ export function harmShare(boss, id, time) {
   return all > 1e-6 ? harmOf(boss, id, time) / all : 0;
 }
 
+/** Whoever of you and the wingmen a boss goes for has lately done `boss` the most harm, or null with none done: whom its escorts turn on. */
+export function harmer(boss, sim) {
+  let best = null, most = 0;
+  for (const s of [sim.player, ...sim.wing]) {
+    if (s === sim.player ? !s.alive || s.unseen : !fairGame(s, sim)) continue;
+    const share = harmShare(boss, s.id, sim.time);
+    if (share > most) [best, most] = [s, share];
+  }
+  return best;
+}
+
 /** How far off ship `s` counts as from `from` for `boss`: nearer for you, and for whoever hurts it. */
 const weigh = (boss, s, from, sim) => s.flight.position.distanceTo(from) * (s === sim.player ? YOU : 1) * (1 - (1 - HARM) * harmShare(boss, s.id, sim.time));
 

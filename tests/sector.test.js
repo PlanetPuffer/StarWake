@@ -218,7 +218,7 @@ test('waves run in order with a breather, then the boss is warned of and arrives
   ev = run(sim, 0.4, hold(sim));
   assert.equal(ofType(ev, 'bossArrive').length, 1);
   assert.equal(sim.boss.role, 'carrier');
-  assert.equal(sim.enemies.filter((e) => e.mount?.host === sim.boss).length, 6, 'four turrets and two bays');
+  assert.equal(sim.enemies.filter((e) => e.mount?.host === sim.boss).length, 7, 'four turrets, two bays and its bridge');
   ev = run(sim, 2, hold(sim));
   assert.equal(ofType(ev, 'gateOpen').length, 0);
   sim.skipWave();

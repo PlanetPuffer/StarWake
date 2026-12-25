@@ -52,7 +52,7 @@ export function sidesPresent(sim) {
   const scanning = sim.scan > 0;
   let mask = 0;
   for (const e of sim.enemies) {
-    if (!e.alive || (e.hidden && !scanning)) continue;
+    if (!e.alive || e.onStrip || (e.hidden && !scanning)) continue; // what stands on a carrier's deck is part of it, till it flies
     const m = markOf(e, sim);
     if (m) mask |= MARK_BIT.get(m);
   }

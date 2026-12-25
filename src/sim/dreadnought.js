@@ -222,7 +222,7 @@ function sail(ship, sim, dt, phase, { ROLE_STATS, flyCourse, steer, target, visi
  * The level heading that puts its side to `at` (into `_way`): the one nearer the way it goes, or whichever turns to them
  * a side that still has a part of the stage it is in (see freshSide). With them straight over it or under, the way it goes.
  */
-function sideOn(ship, at) {
+export function sideOn(ship, at) {
   const f = ship.flight, nose = forwardOf(f.quaternion, _nose);
   _way.set(f.position.z - at.z, 0, at.x - f.position.x); // flying so, they are off its left
   if (_way.lengthSq() < 1) return _way.copy(nose).setY(0).normalize();

@@ -678,13 +678,14 @@ export function wingControls(w, sim, dt) {
     if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
     const dir = _aim.sub(f.position).normalize();
     const press = fly?.press ?? 1; // a cautious mate passes wider and longer
-    const great = e.hull && e.hull.reach > RUN_BREAK; // so long that its hull is met well before its middle is near
-    const off = great ? hullGap(e, f.position) : dist;
+    const host = e.onStrip?.host ?? e.mount?.host, body = host && host === sim.boss && host.plan.warship ? host : e; // what stands on a great boss, a gun or a fighter on its deck, is met as its hull is
+    const great = body.hull && body.hull.reach > RUN_BREAK; // so long that its hull is met well before its middle is near
+    const off = great ? hullGap(body, f.position) : dist;
     if (m.pass > 0) m.pass = off > PASS_FAR ? 0 : m.pass - dt;
     else if (off < (great ? RUN_BREAK : PASS_NEAR) * press) m.pass = PASS_TIME * press;
     const passing = m.pass > 0;
     // Flying on past a small ship is clear; off a great one it breaks away from its middle, before the hull is close.
-    const steer = steerFor(w, sim, !passing ? dir : great ? _seek.copy(f.position).sub(e.flight.position).normalize().addScaledVector(_fwd, 0.4).normalize() : _fwd);
+    const steer = steerFor(w, sim, !passing ? dir : great ? _seek.copy(f.position).sub(body.flight.position).normalize().addScaledVector(_fwd, 0.4).normalize() : _fwd);
     const angle = _fwd.angleTo(dir);
     const throttle = dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN);
     const fire = !passing && dist < reach && angle < WING_GUN.cone;
