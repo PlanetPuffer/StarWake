@@ -1,6 +1,6 @@
 # The Bloom's ship: the Grafter
 
-Designed 2026-12-23, **approved by the owner the same day** ("Sure looks good"); PR 1 of §9 is built (see Built). The third side ship, after the Shepherd and the Ironclad. What
+Designed 2026-12-23, **approved by the owner the same day** ("Sure looks good"); both PRs of §9 are built (see Built). The third side ship, after the Shepherd and the Ironclad. What
 `2026-12-07-side-ships-design.md` rules holds here and is not repeated: the side-only rule (§1), who flies one (§5), the
 dock (§6), saves (§7), the harness and parity rule (§10). Marks: *(Owner)*, *(Approved)* a proposal the owner took,
 *(Ruling)* settled here. Figures are from a throwaway copy of the sim and of `curvekit.js`'s model, kept outside the
@@ -146,7 +146,7 @@ bring that to 40% or less by widening the bolts' spread, not by cutting damage, 
 | Rank | a | b |
 |---|---|---|
 | 1, the tendril | **Long tendril**: tears, and takes from the dying, at 110; −3% stolen gun damage. | **Quick tendril**: tears in half the time, but reaches 70. |
-| 2, the meal | **Long meal**: eating lasts 8 s; −3% stolen gun damage. | **Rush**: eating lasts 3 s, and gives back a quarter of your boost. |
+| 2, the meal | **Long meal**: eating lasts 8 s; −5% stolen gun damage (−3% broke a floor: see Built, PR 2). | **Rush**: eating lasts 3 s, and gives back a quarter of your boost. |
 | 3, the hull | **Fourth slot**: wears four guns; −20% stolen gun damage. | **Deep roots**: +25% stolen gun damage; −7% to your own gun. |
 
 Edits on a `rack` record (`count`, `damage`, `reach`, `tear`, `feast`, `boost`), as the others are. Eating ran 37% of the
@@ -167,7 +167,7 @@ sixth more guns from living ships. The model does not see that, nor Rush's boost
   (so through a planet) and in `BANKED`, so a sector flown again starts with what you brought. They end with the run. A
   run is not kept over a reload, so saves gain only the ship.
 - **Changing ship** (only in the Hive-ark's maw): a Grafter you leave keeps its guns for its return this run. One first
-  boarded in mid-run is grown a set by the ark: three repeaters, or from sector 7 a repeater, a lance and a cannon.
+  boarded in mid-run is grown a set by the ark: three repeaters, or from sector 7 a repeater, a lance and a cannon (with Fourth slot, one more repeater).
 
 ### Its own weapons, its moving parts and its damage *(Owner, 2026-12-23: every ship you fly shows all three)*
 
@@ -274,3 +274,63 @@ same to the last bit as main (`simtrace`, 95 of 95). Three guns add 1.2 µs to a
 the cord out, 5.5 ms a frame on High and 1.1 on Low (the Ironclad's scene 5.1 and 0.9).
 
 Not checked: flown by a person; a brood beside it in the sim; its sounds were measured, not listened to.
+
+### PR 2: the perks, the fourth place, and guns off big ships (#428)
+
+| Where | What |
+|---|---|
+| `src/sim/progress.js` | The six perks, edits on `shipStats`' `rack`, which now also holds `reach`, `tear`, `feast` and `boost` |
+| `src/sim/rack.js` | Reads them; `gunOn` takes a big ship's part that has a gun; a part that goes down with its ship gives none |
+| `src/sim/world.js` | `disarm`: a big ship's gun torn off is destroyed by you (`explode` says `torn`) |
+| `src/gen/shipplan.js`, `src/gen/shipkit/grafter.js` | The fourth place, on a tail that arches over the stern |
+| `src/render/actors.js`, `lash.js` | A torn part breaks off in sparks and scraps; four guns worn |
+| `tests/graftergiants.test.js` | Every boss and capital with guns, by its parts as they are listed |
+
+Rulings:
+
+- **What a big ship gives is read off its parts, not off a list of bosses**: any part riding a host whose plan has a gun.
+  Today that is `turret` (Carrier 4, Dreadnought 4, Ringfort 8, Maelstrom 6), `broadside` (Dreadnought 4) and `pdturret`.
+  A new hull needs no change here, and whatever closes a part to your shots (a shield, a guard, a dark section, the far side
+  of the hull) closes it to the tendril.
+- **The Bastion's terrace batteries stay.** §2 does not list them, they are a step of the raid (breaking them is what opens
+  the next), and they are twice the size of any other gun.
+- **A big ship's gun shot off within reach gives its gun too**, as any ship that dies there does. One that goes with its
+  ship, or with a piece of it (a Meridian's ring torn loose), gives none: a boss's death would hand you four at once.
+- **A torn gun does not blow up.** The blast of a turret 45 away whites out the screen and hid the gun flying to you.
+- **The tail is an arch, in the fin's place.** Low on the stern the fourth gun covered the second module, and as a low hump it
+  covered your bow gun from the chase camera. With three places the fin is as it was.
+- **Long meal costs 5%, not 3%.** With the best guns, Long tendril, Long meal and Fourth slot a Compact raid stood at 0.898 of
+  the gunned floor's 0.9, which the design did not measure; now 0.903. Raising Fourth slot's cost instead took an ordinary
+  sector over its ceiling (1.002).
+- **Mastery already flown counts**: a Grafter past a rank has that rank's first perk at once, as every ship does.
+- **The ark grows a Fourth slot Grafter four guns**, the fourth a repeater: with three it would stand 4 to 6% over the
+  attrition ceiling until it took one.
+- **A stolen gun is never drawn hurt.** The ship's own flesh, plates and weapons blacken with its hull (#427); a stolen gun keeps
+  its clean paint, as none is ever lost (§7), so it still tells whose it was (`shiphurt.mjs`, whose Grafter now wears four).
+- **A cruiser's guns (#421) do not come up**: a Bloom pilot is never offered the fleet battle cruisers fly in.
+
+Checked: every wave band with the usual and the best guns, no perks and all eight choices (attrition at most 0.997 of its
+band), the Compact raid's floor with all eight (0.903 to 0.929); once by hand, every band with every brood in every kind of
+sector with all eight, usual and best (4,352 cases, none broken). Fights without a Grafter are the same to the last bit as
+main (`simtrace`, 95 of 95). With four guns firing and the cord out a frame takes 5.9 ms on High and 1.1 on Low, as the
+Ironclad's scene.
+
+**The Carrier, looked at** (`sideships.mjs sim boss`, sector 8, scripted hands, median seconds, before this PR and with it):
+
+| | Good hands, 16 fights | Average hands, 8 fights | Guns torn off it a fight |
+|---|---|---|---|
+| Carrier | 304, now 264 (the Wayfarer 479) | 737, now 955 (the Wayfarer mostly unfinished) | 0.6 to 0.8 |
+| Dreadnought | 127, now 121 (128) | 191, now 190 (231) | 2 to 3 |
+
+Single fights run from 167 to 637 s, so the Carrier's change is within the noise either way: these pilots rarely come close enough to
+tear a Carrier's guns. The Grafter's lead over the Wayfarer there is PR 1's (its guns clear the fighters), and no larger for the tears.
+With Long tendril, Long meal and Fourth slot a Carrier took 275 s, with their opposites 266 (8 fights each, 226 with none).
+
+**The share that fires by itself, with the perks** (average hands, ordinary sectors 4, 8 and 12, 8 fights each): 22, 37 and 36% with
+none; 32, 40 and 43% with Long tendril, Long meal and Fourth slot; 37, 40 and 57% with their opposites, the last from fights the pilot
+could not finish (3 of 8). The owner took about 40% for the ship without perks; no perk made a sector clearly quicker.
+
+Not checked: flown by a person, who may go for the turrets as no scripted hand does; a capital raid in the sim (its bands hold in the
+model, which does not count a torn turret); its sounds, not listened to. The strongest rack there can be, four cannons with Long tendril,
+Long meal and Fourth slot, puts a Compact raid at 0.896 of the 0.9 floor; it takes four cannons before any other gun, as a cannon never
+takes a place while another is worn, so the bands are held with one of each kind and a second cannon.

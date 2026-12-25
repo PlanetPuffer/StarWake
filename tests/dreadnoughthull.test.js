@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { CUTS, DREADNOUGHTS, FITS, dreadnoughtPlan } from '../src/gen/warships/dreadnought.js';
 import { WHEN } from '../src/gen/warships/fittings.js';
-import { DIALS, SITES, createWarship, makeShapes, shapeMade, shapeOf, wantShape } from '../src/render/warship.js';
+import { buildSlices, get, peek, pending, want } from '../src/render/kitbuild.js';
+import { createWarship } from '../src/render/warship.js';
+import { DIALS, SITES } from '../src/render/warshipshape.js';
 import { PARTS } from '../src/gen/shipkit/kit.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -13,6 +15,8 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { createMount, hullGap, hullOf, pin, shipHit } from '../src/sim/boss.js';
 import { createPivots, gunPoint } from '../src/sim/pivots.js';
 import { aimed } from '../src/render/warshipview.js';
+
+const shapeOf = (design) => get({ warship: design }, true);
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
 
@@ -111,11 +115,11 @@ test('with its prow gone the sim has the bare barrel in its place, inside where 
 
 test('it is made in slices, ready for its fight, and the same as made at once', () => {
   const design = { ...DREADNOUGHTS[1] };
-  assert.equal(shapeMade(design), false);
-  wantShape(design);
-  let slices = 1;
-  while (makeShapes(0)) slices++;
-  assert.ok(slices > 60 && shapeMade(design), `${slices} slices`);
+  assert.equal(peek({ warship: design }, true), null);
+  want({ warship: design }, true);
+  let slices = 0;
+  for (; pending() > 0; slices++) buildSlices(0);
+  assert.ok(slices > 60 && peek({ warship: design }, true), `${slices} slices`);
   assert.equal(shapeOf(design).geometry.attributes.position.count, shapeOf(DREADNOUGHTS[1]).geometry.attributes.position.count);
 });
 

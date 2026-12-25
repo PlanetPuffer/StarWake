@@ -1193,7 +1193,6 @@ export function createSim({
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
-    bossComing: sector?.boss ?? null, // the role of the boss the sector ends on, for the view to make its hull ahead
     boss: null,         // the live boss, while one flies
     // Your side's capital as your wing's berth, in a squadron sector (see standYourCapital) and in a fleet battle (see
     // berthAt): `{ cap, fleet (a battle's, else null), cover (its turrets, each `{ pos, up, wait }` in its frame), stowed
@@ -1758,7 +1757,7 @@ export function createSim({
   });
   const rack = createRack(sim, {
     rng: createRng(seed).fork('rack'), spread: spreadDirection, hidden: (pos) => stormy(pos), reaches: (from, e) => targeting.reaches(from, e), boltRadius: BOLT_RADIUS, emit,
-    strike: (e, damage, at, dir) => hurt(e, damage, at, dir.clone().negate(), 'player', 'acid', RACK_SOURCE), disarm,
+    strike: (e, damage, at, dir) => hurt(e, damage, at, dir.clone().negate(), 'player', 'acid', RACK_SOURCE), disarm, refill: refillBoost,
   });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
@@ -4667,7 +4666,7 @@ export function createSim({
     if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
     if (sim.ship.rack) rack.died(ship);
     const wreck = bodily(ship) ? breakUp(ship) : null; // a boss split into shards has no body to break up
-    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck });
+    emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck, ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
     if (!noteClaim(ship, wreck)) noteFallen(ship, wreck);
     if (ship.role === 'husk') {
       stopClaim(ship, by);
@@ -7488,10 +7487,15 @@ export function createSim({
 
   /**
    * Enemy `ship`'s gun is torn off it (see rack.js): from here its trigger does nothing, nor its role's own shot
-   * (GUN_ACTS), one it was aiming or winding up lost. All else it does as it did.
+   * (GUN_ACTS), one it was aiming or winding up lost. All else it does as it did. A big ship's gun comes off whole: you
+   * destroyed it.
    */
   function disarm(ship) {
     ship.disarmed = true;
+    if (riding(ship)) {
+      brood?.wreck(ship.flight.position, -1);
+      return destroy(ship, 'player');
+    }
     if (ROLE_STATS[ship.role].lance) interrupt(ship);
     if (ship.kit?.glint > 0) ship.kit.glint = 0;
   }
@@ -9023,7 +9027,7 @@ export function createSim({
     endModules();
     sim.leftAboard[ship.id] = player.dmg.hull;
     armAboard(next, loadout, consumables, Object.hasOwn(sim.leftAboard, next.id) ? sim.leftAboard[next.id] : null);
-    if (next.rack) sim.rack.guns ??= grownSet(sim.sector ?? 1); // first boarded in mid-run, the ark grows it a set
+    if (next.rack) sim.rack.guns ??= grownSet(sim.sector ?? 1, next.rack.count); // first boarded in mid-run, the ark grows it a set
     player.flight.boost = playerParams.boostMax;
     l.swapped = true;
     return true;
@@ -9540,7 +9544,7 @@ export function createSim({
     });
   }
 
-  /** A close scatter kill gives back `share` of your boost (the weapons design, §2), with a cue on the gauge. */
+  /** A close scatter kill, or a gun a Grafter with Rush eats, gives back `share` of your boost (the weapons design, §2), with a cue on the gauge. */
   function refillBoost(share) {
     const f = player.flight;
     if (!player.alive || f.boost >= playerParams.boostMax) return;

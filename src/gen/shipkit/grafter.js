@@ -4,7 +4,7 @@
 // motion: the lids peel back while its tendril is out (`act`); its growth splits and its veins dim as it is hurt (`hurt`).
 import { COWL, PRIMARIES, SECONDARIES, WELL, bare } from './arsenal.js';
 
-/** Where the knots stand on a ship of the middle size: left shoulder, right shoulder, by the spine (else the sim's own pivots). */
+/** Where the knots stand on a ship of the middle size: left shoulder, right shoulder, by the spine (else the sim's own pivots, a fourth on the tail among them with that perk). */
 const KNOTS = [[-1.1, 0.56, -0.2], [1.1, 0.56, -0.2], [-0.52, 0.84, 0.85]];
 /** Where the tendril leaves the bow, in the kit's units. */
 export const MOUTH = Object.freeze([0, 0.12, -2.35]);
@@ -70,7 +70,11 @@ export function grafter(k, { mounts = null } = {}) {
       lump(k, [x * 0.86, y - 0.42, z], [0.46, 0.36, 0.85]);
       for (const dz of [-0.5, 0.5]) root(k, [[x, y - 0.3, z + dz * 0.5], [x + s * 0.12, y - 0.55, z + dz], [x * 0.75, y - 0.95, z + dz * 1.3]], 0.12, 0.03);
       vein(k, [[x * 0.62, y - 0.12, z - 0.7], [x * 0.92, y - 0.06, z - 0.4], [x * 1.16, y - 0.22, z], [x * 0.95, y - 0.1, z + 0.55]]);
-    } else lump(k, [x, y - 0.3, z], [0.4, 0.28, 0.6]);
+    } else if (i === 2) lump(k, [x, y - 0.3, z], [0.4, 0.28, 0.6]);
+    else { // the tail's: it arches up off the stern to hold it, in the fin's place
+      root(k, [[0.02, 0.1, z + 0.1], [0, 0.4, z + 0.42], [0.02, 0.8, z + 0.46], [x - 0.24, y - 0.18, z + 0.26], [x, y - 0.14, z]], 0.19, 0.14);
+      vein(k, [[0.02, 0.36, z + 0.61], [0.05, 0.8, z + 0.63], [x - 0.2, y - 0.1, z + 0.42], [x + 0.04, y - 0.05, z + 0.26]], 0.045);
+    }
     // The knot: a cup of flesh with a lit rim, that a gun's root fills.
     const lean = shoulder ? s * 1.29 : 0, c = Math.cos(lean), n = Math.sin(lean), at = (a, h) => [x + a[0] * c + h * n, y - a[0] * n + h * c, z + a[1]];
     lump(k, at([0, 0], -0.2), [0.31, 0.2, 0.33]);
@@ -93,11 +97,11 @@ export function grafter(k, { mounts = null } = {}) {
     }, { far: true });
   }
 
-  // The stern: the engine it came with on the left, one half swallowed on the right; a tail of flesh that steers.
+  // The stern: the engine it came with on the left, one half swallowed on the right; a fin of flesh that steers.
   k.bell([-0.36, 0.14, 2.95], 0.34, 0.34, { both: false });
   k.bell([0.42, 0.16, 2.8], 0.27, 0.27, { both: false, collar: 'flesh' });
   lump(k, [0.44, 0.17, 2.15], [0.4, 0.34, 0.42]);
-  k.move([0.1, 0.36, 1.9], (st) => ({ turn: [-0.15 * st.pitch, 0.35 * st.yaw, 0] }), () => k.fin([[0, 0], [0.62, 0.62], [0.7, 0.95], [0, 0.62]], 0.1, [0.1, 0.34, 1.75], -0.18, { paint: 'flesh', both: false }));
+  if (knots.length < 4) k.move([0.1, 0.36, 1.9], (st) => ({ turn: [-0.15 * st.pitch, 0.35 * st.yaw, 0] }), () => k.fin([[0, 0], [0.62, 0.62], [0.7, 0.95], [0, 0.62]], 0.1, [0.1, 0.34, 1.75], -0.18, { paint: 'flesh', both: false }));
   // Gills behind the shoulders, that stand out to brake.
   k.move([0.74, 0.02, 1.0], (st) => ({ turn: [0, 0.75 * st.brake + 0.12 * st.boost, 0] }), () => k.box([0.07, 0.42, 0.6], [0.8, -0.1, 1.28], { paint: 'flesh', both: true, tail: [1, 0.6] }));
 

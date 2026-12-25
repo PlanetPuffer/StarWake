@@ -666,7 +666,7 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
-      case 'bossWarning': wantBoss(ev.role); break; // its hull is built while it is on its way
+      case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
@@ -709,6 +709,11 @@ export function createActors(sim, root) {
         if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
         if (entry?.whole) warships.lost(entry.ship);
         else if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
+        if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
+          effects.sparks(ev.pos, false, 'strong');
+          effects.debris(ev.pos, ev.size * 0.4);
+          break;
+        }
         const size = entry?.whole ? Math.min(ev.size, FITTING_BLAST) : ev.size;
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
@@ -836,12 +841,10 @@ export function createActors(sim, root) {
       }
       // Who is known to be coming too, so its arrival mid-fight finds its ship built.
       for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
-      if (sim.bossComing) warships.want(sim.bossComing, sim.curve ?? 1, sim.raiders);
       let hurry = false;
       for (; pending(hurry) > 0; hurry = yield) buildSlices(BUILD_MS);
       wantRaiders(raidersAhead(sim, read), sim.raiders);
       for (; !hurry && pending() > 0; hurry = yield) buildSlices(BUILD_MS);
-      for (; !hurry && warships.make(BUILD_MS); hurry = yield);
     },
     beforeStep() {
       for (const entry of ships.values()) {
@@ -965,7 +968,8 @@ export function createActors(sim, root) {
         swap(entry, entry.coming);
         entry.coming = null;
       }
-      if (!warships.make(BUILD_MS)) buildSlices(BUILD_MS);
+      buildSlices(BUILD_MS);
+      warships.ready();
     },
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;

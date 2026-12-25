@@ -701,9 +701,10 @@ function ironcladDesign(r, loadout) {
  * shoulder and one on the spine where the guns it steals grow. Each knot is a gun mount of its own that carries none of
  * your guns (sim/rack.js fires from it), left shoulder, right, spine; the shoulders' lean out, so between them they bear
  * on every way round, two of the three on nearly all of it, and none turns its barrel into the ship. All of them stand
- * on top: your own guns are in the bow, and what you fit goes low on the flanks and below.
+ * on top: your own guns are in the bow, and what you fit goes low on the flanks and below. With Fourth slot (`rack`,
+ * shipStats's record, in the loadout, says how many) a fourth stands on the tail, arched up over the stern: clear of the modules, and of the bow gun, as you see them from behind.
  */
-function grafterDesign(r) {
+function grafterDesign(r, loadout) {
   const len = r.range(4.9, 5.4), w = r.range(1.7, 1.95), h = r.range(0.9, 1.05);
   const DEG = Math.PI / 180;
   const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.42, 0.6] });
@@ -715,7 +716,8 @@ function grafterDesign(r) {
     part('keel', 'chamfer', [w * 0.5, h * 0.26, len * 0.6], [0, -h * 0.52, len * 0.06], { material: 'dark', taper: [0.5, 0.5] }),
     part('prow', 'chamfer', [w * 0.36, h * 0.44, len * 0.16], [0, -h * 0.04, -len * 0.5], { material: 'accent', taper: [0.5, 0.6] }),
   ];
-  const knots = [[-w * 0.62, h * 0.6, len * -0.04], [w * 0.62, h * 0.6, len * -0.04], [-w * 0.29, topAt(hull, 0, len * 0.16) + h * 0.32, len * 0.16]];
+  const knots = [[-w * 0.62, h * 0.6, len * -0.04], [w * 0.62, h * 0.6, len * -0.04], [-w * 0.29, topAt(hull, 0, len * 0.16) + h * 0.32, len * 0.16], [w * 0.33, h * 1.27, len * 0.42]]
+    .slice(0, loadout?.rack?.count ?? 3);
   const pivots = knots.map(([x, y, z]) => {
     parts.push(part('knot', 'sphere', [w * 0.32, h * 0.4, w * 0.36], [x, y - h * 0.16, z], { material: 'patch' }));
     const shoulder = Math.abs(x) > w * 0.5, lean = shoulder ? Math.sign(x) * 74 * DEG : 0;

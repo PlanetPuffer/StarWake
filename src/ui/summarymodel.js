@@ -205,9 +205,8 @@ function detailsOf(s, news) {
   return sections;
 }
 
-/** The run-over screen for the run's `summary` (see run.js endRun and mergeSummary). A ship with no perks yet keeps its mastery unsaid. */
-export function summaryModel(summary) {
-  const s = { ...summary, mastery: summary.mastery.filter((m) => SHIPS[m.ship].perks.length > 0) };
+/** The run-over screen for summary `s` (see run.js endRun and mergeSummary). */
+export function summaryModel(s) {
   const news = pilotNews(s.war);
   return {
     wake: { passed: Math.min(s.sector, WAKE_MAX) - 1, many: s.sector > WAKE_MANY },

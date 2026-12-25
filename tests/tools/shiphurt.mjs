@@ -28,11 +28,11 @@ if (!o.out || !SKIES[o.sky]) throw new Error('usage: node tests/tools/shiphurt.m
 if (!o.want.length) o.want.push('sheets');
 mkdirSync(o.out, { recursive: true });
 
-const FLOWN = { // each ship with weapons in all its seats
+const FLOWN = { // each ship with weapons in all its seats, and the Grafter with four stolen guns, each of a side's ship
   wayfarer: ['Wayfarer', 'compact', 'pulse', ['seeker', 'swarm', 'mines']], interceptor: ['Interceptor', 'compact', 'pulse', ['seeker', 'mines', 'swarm']],
   gunship: ['Gunship', 'compact', 'scatter', ['swarm', 'lance', 'penetrator']], tendership: ['Tender', 'compact', 'rail', ['seeker', 'flak']], shepherd: ['Shepherd', 'compact', 'pulse', ['seeker', 'lance']],
   nightjar: ['Nightjar', 'hegemony', 'pulse', ['penetrator', 'emp']], mattock: ['Mattock', 'hegemony', 'scatter', ['swarm', 'seeker', 'siegemortar', 'mines']], ironclad: ['Ironclad', 'hegemony', 'scatter', ['siegemortar', 'emp', 'seeker']],
-  grafter: ['Grafter', 'bloom', 'pulse', ['seeker', 'mines']],
+  grafter: ['Grafter', 'bloom', 'pulse', ['seeker', 'mines'], [['cannon', 'compact'], ['cannon', 'hegemony'], ['lance', 'compact'], ['repeater', 'hegemony']]],
 };
 const SIDES = { compact: ['Compact', 'wayfarer'], hegemony: ['Hegemony', 'ironclad'], bloom: ['Bloom', 'grafter'] };
 const STATES = [['Whole', 1], ['Hurt', 0.45], ['Badly hurt', 0.2], ['Nearly gone', 0.06]];
@@ -40,11 +40,12 @@ const RATE = 30;
 
 /** Page code: `ship` flown in an empty sector, `hurt.fly(share, seconds)` on it with that much of its hull left and `hurt.snap(near)` a JPEG of what is on screen, cut to its middle. */
 const FLY = (ship) => {
-  const [, side, primary, secondaries] = FLOWN[ship], at = (id) => ({ id, level: 5 });
+  const [, side, primary, secondaries, stolen = null] = FLOWN[ship], at = (id) => ({ id, level: 5 });
   return `
     sw.progress.side = sw.run.side = '${side}';
     sw.progress.fleet['${ship}'] = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, mounts: 3, sap: 3 }, secondarySlots: ${secondaries.length}, moduleSlots: 1 };
     for (const id of ${JSON.stringify([primary, ...secondaries])}) sw.progress.items[id] = 5;
+    ${stolen ? `sw.progress.mastery['${ship}'] = { points: 60, perks: ['a', 'a', 'a'] };` : ''}
     sw.run.ship = '${ship}';
     sw.run.loadouts['${ship}'] = ${JSON.stringify({ primary: at(primary), secondarySlots: secondaries.length, secondaries: secondaries.map(at), shield: null, moduleSlots: 1, modules: [null] })};
     if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, boss: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${SKIES[o.sky]} })) throw new Error('no sector');
@@ -52,6 +53,10 @@ const FLY = (ship) => {
     const { sim } = sw, p = sim.player, Q = p.flight.quaternion.constructor, V = p.flight.position.constructor, X = new V(1, 0, 0), Y = new V(0, 1, 0), q = new Q(), start = p.flight.position.clone(), star = new V(...sim.plan.star.pos);
     const ahead = start.clone().sub(star).setY(0).normalize(), base = Math.atan2(-ahead.x, -ahead.z) - 0.7; // the star behind you and to a side, so what is seen of the ship is lit
     sim.invincible = true;
+    ${stolen ? `{
+      const paints = Object.fromEntries(['compact', 'hegemony'].map((side) => [side, sim.spawnEnemy('dart', new V(0, 5000, 0), undefined, 7, { side }).palette]));
+      sim.rack.guns = ${JSON.stringify(stolen)}.map(([kind, side]) => ({ kind, paint: paints[side] }));
+    }` : ''}
     let time = 0;
     window.hurt = {
       fly(share, seconds, weave = 0) {
