@@ -47,3 +47,22 @@ the whole model.
 - Readability (`tests/tools/groundlit.mjs`): every paint meets the targets on every ground.
 - The `radar` shot scenario fails on main as well (it finds no radar to stand beside), so the radar was looked at
   with the new `defences` scenario.
+
+**Buildings** (the second PR). The fuel drums, silo, signal mast, blast wall and bunker.
+
+| Building | Triangles (old shapes about 100) | Fitted to its hit spheres (x, y, z) |
+|---|---|---|
+| Fuel drums | 548 | 1.10, 1.005, 1.10 |
+| Silo | 784 | 1, 1.002, 1 |
+| Signal mast | 354 | 0.93, 1, 0.93 |
+| Blast wall | 426 | 1.012, 1.08, 0.96 |
+| Bunker | 284 | 1.028, 1.003, 1.149 |
+
+- Hit spheres are unchanged; the drawings were fitted to them (the existing test holds both ways, at its old limits).
+- Changed from the drawings for that fit: the silo's body is broader and its head house a little taller, the wall's
+  slabs thicker at the top and its foot a little narrower, the bunker's vent shorter.
+- The mast's legs are heavier and its top lamp bigger than drawn, so it can still be made out far off.
+- Painted by the kit's ship material in the holder's colours; fuel is rust red and cream whoever holds it. A site's
+  buildings are still one draw. Nests keep their shapes (the Bloom's are redrawn separately).
+- The convoy keeps today's look: its drawings are being redone.
+- Frame cost on a full site (High / Low): 6.2 / 1.7 ms before and after; draw calls 152 / 140 both.
