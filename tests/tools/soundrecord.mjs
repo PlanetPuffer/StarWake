@@ -8,7 +8,7 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch` and `maelstrom` (its fight, damage on, your hull
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `swarm` (each of its shapes in turn) and `maelstrom` (its fight, damage on, your hull
 // filled again when low) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
@@ -27,6 +27,8 @@ for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--fil
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
 const HULL = (share) => `boss.dmg.hull = ${share} * boss.dmg.hullMax;`, BREAK = (share) => `Object.assign(boss.dmg, { shield: 0, hull: ${share} * boss.dmg.hullMax + 1 }); boss.dmg.staying.seal = 0; strike(boss, 1e6);`, BAR = (whose, share) => `${whose}.hullBar.hp = ${share} * ${whose}.hullBar.max;`;
+/** Page code: the first of a Swarm's command drones left, shot down to `share` of its hull. */
+const COMMAND = (share) => `{ const c = sw.sim.swarm.commands.find((c) => c.ship.alive).ship; c.dmg.hull = ${share} * c.dmg.hullMax + 1; c.dmg.staying.seal = 0; strike(c, ${share ? 30 : 1e6}); }`;
 /** Page code, cues of a raid: section `s` of its capital broken from second `from` on, two of the parts it still asks for at a time. */
 const FELL = (s, from) => Array.from({ length: 16 }, (_, i) => [from + i * 0.4, `const cap = sw.sim.raidStatus().cap;
   for (const p of cap.parts.filter((p) => p.alive && (p.mount.section ?? p.mount.shields) === ${s} && ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'].includes(p.role)).slice(0, 2)) strike(p, 1e6);`]);
@@ -75,6 +77,20 @@ const FIGHTS = {
       if (!sw.sim.boss) throw new Error('no maelstrom'); sw.advance(2);`,
     cues: [...Array.from({ length: 172 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.6 * d.hullMax) d.hull = d.hullMax;']), [26, 'sw.clampDue = true;'], [30, BREAK(0.6)], [54, BREAK(0.3)], [70, 'sw.killDue = true;']].sort((a, b) => a[0] - b[0]),
   },
+  swarm: { // from your seat, in a teal nebula, where its dark drones show: each of its shapes in turn, named on the film, then its command drones one by one, to its end
+    seconds: 80, among: true, captions: true,
+    set: `${SECTOR(12, `boss: 'droneswarm', sectorSeed: 4685`)} sw.sim.invincible = false; for (let i = 0; i < 120 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.swarm) throw new Error('no swarm');`,
+    cues: [...Array.from({ length: 800 }, (_, i) => [0.1 * i + 0.1, 'const d = sw.sim.player.dmg; if (d.hull < 0.85 * d.hullMax) d.hull = d.hullMax;']),
+      [0, "caption('THE SWARM ARRIVES', 'one hum for all 270 drones');"],
+      ...[[3, 'wall', 'THE WALL', 'a rising whine, then one flat crack'], [11.4, 'guns', 'THE RING OF GUNS', 'a tap as each gun lights, half a second before its shot'],
+        [21, 'run', 'THE BOMBING RUN', 'engines falling at you, a clunk for each missile'], [32, 'spear', 'THE SPEAR', 'the hum falls away, silence, then the roar'],
+        [38.7, 'cage', 'THE CAGE', 'the hum closes in from both sides and climbs']].map(([at, shape, ...said]) => [at, `sw.sim.swarm.begin('${shape}'); caption(${JSON.stringify(said).slice(1, -1)});`]),
+      [47.1, `${COMMAND(0.5)} caption('A COMMAND DRONE IS HURT', 'an alarm chirp, and the rest rush back to it');`],
+      [53.6, `${COMMAND(0)} caption('ONE DOWN', 'the hum sags and thins');`], [56.7, "sw.sim.swarm.begin('wall');"],
+      [62.8, `${COMMAND(0)} caption('TWO DOWN', 'thinner again');`], [65.9, "sw.sim.swarm.begin('guns');"],
+      [72.5, `${COMMAND(0)} caption('THE LAST ONE', 'the hum winds down and stops');`]].sort((a, b) => a[0] - b[0]),
+  },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
     set: `${SECTOR(8, "capital: 'bastion', territory: { kind: 'rival', sides: ['hegemony'] }")} sw.advance(8);`,
@@ -119,17 +135,17 @@ const OFFLINE = (seconds) => `(() => {
 })()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, cues = [], orbit, round, path, film, gain }) {
+async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, film, gain }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
   const { off } = __sound;
   if (!off) throw new Error('M built no sound');
   for (const [name, fn] of Object.entries(sw.audio)) if (typeof fn === 'function' && !name.startsWith('set')) sw.audio[name] = (...a) => { asked[name] = (asked[name] ?? 0) + 1; return fn(...a); };
-  if (opens) words(opens);
+  if (opens || captions) words(opens);
   // The hand: it turns after the nearest enemy, leads it, holds the trigger on it, and breaks off when it is close.
   const f = () => sw.sim.player.flight, V = f().position.constructor, M = sw.gfx.camera.matrix.constructor;
-  let away = 0, safe = null, flown = 0;
+  let away = 0, safe = null, flown = 0, mark = null, marked = 0;
   const held = path && { at: new V(), turn: sw.sim.player.flight.quaternion.clone() }; // where its frame last was, to watch its end from
   const { step } = sw.sim;
   sw.sim.step = function (dt, controls) {
@@ -196,6 +212,17 @@ async function record({ seconds, opens, cues = [], orbit, round, path, film, gai
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, boss.flight.position, new V(0, 1, 0))), 2.2 * dt);
       controls.throttle = 0;
       controls.fire = t % 3 < 2;
+    } else if (among && sw.sim.swarm) { // in the middle of a Swarm: drifting, the nose on a lit command drone, or a drone before you; out of the spear's way as it charges
+      const { swarm } = sw.sim, { shape, act, t: into, way } = swarm, ahead = new V(0, 0, -1).applyQuaternion(me.quaternion);
+      const lit = swarm.commands.filter((c) => c.ship.alive && c.lit > 0).sort((a, b) => a.pos.distanceTo(at) - b.pos.distanceTo(at))[0];
+      if (sw.sim.time > marked || !(swarm.state[mark] === 1)) [mark, marked] = [swarm.nearestDrone(at.clone().addScaledVector(ahead, 120)), sw.sim.time + 1.2];
+      const look = lit ? lit.pos : mark >= 0 ? new V(swarm.px[mark], swarm.py[mark], swarm.pz[mark]) : swarm.bound, dodges = shape === 'spear' && act === 'hold' && into > 1.2;
+      const side = new V().crossVectors(dodges ? way : ahead, new V(0, 1, 0)).normalize();
+      at.addScaledVector(side, (dodges ? 90 : 30 * Math.cos(sw.sim.time * 0.5)) * dt);
+      me.velocity.set(0, 0, 0);
+      sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, look, new V(0, 1, 0))), 1.6 * dt);
+      controls.throttle = 0;
+      controls.fire = !swarm.done && ahead.angleTo(look.clone().sub(at)) < 0.12 && sw.sim.time % 4 < 2.2;
     } else if (on) {
       if (best < 35) away = on === boss ? 2.5 : 1.2;
       away -= dt;
@@ -223,7 +250,7 @@ async function record({ seconds, opens, cues = [], orbit, round, path, film, gai
     }
     __sound.tick?.();
     sw.advance(1 / 60);
-    if (opens) wordsDue(n / 60);
+    if (opens || captions) wordsDue(n / 60);
     if (film && n % (60 / film) === 0) await filmFrame();
   };
   await frame(0);
@@ -237,7 +264,7 @@ async function record({ seconds, opens, cues = [], orbit, round, path, film, gai
   return { pcm: btoa(text), asked, told: globalThis.told };
 }
 
-/** In the page: what the music is told is shown in big words, `opens` first. */
+/** In the page: big words over the picture: what the music is told, `opens` first; or, with none, only what a show's cues say (`caption`). */
 function words(opens) {
   const box = document.body.appendChild(document.createElement('div')), big = box.appendChild(document.createElement('b')), small = box.appendChild(document.createElement('span'));
   box.style.cssText = 'position:fixed;z-index:99999;left:0;right:0;top:13%;text-align:center;font:600 24px system-ui;color:#fff;text-shadow:0 0 6px #000,0 0 14px #000,0 2px 3px #000;pointer-events:none';
@@ -254,6 +281,9 @@ function words(opens) {
     incursion: [['BLOOM INCURSION', 'a slow heart, clicks, sliding voices'], ['ROUSED', 'faster: drums that never quite land']],
     mood: { losing: ['LOSING', 'their tune, darker'], even: ['', 'their tune, then yours'], winning: ['WINNING', 'your tune, brighter'] },
   };
+  globalThis.caption = (...said) => say(said);
+  globalThis.wordsDue = (t) => { now = t; };
+  if (!opens) return;
   const { audio } = starwake, { setScene, endMusic } = audio;
   let ending = 0; // while its words stand, till this clock time of the sim's
   const later = [];
@@ -300,7 +330,7 @@ for (const scene of opt.scenes.split(',')) for (const [name, file] of builds) {
     const peak = Number(heard.match(/max_volume: (\S+)/)[1]), loud = heard.match(/I:\s+(\S+) LUFS/)[1], gap = Math.max(0, ...[...heard.matchAll(/silence_duration: (\S+)/g)].map((m) => Number(m[1])));
     const wrong = peak >= -0.1 || gap >= 1;
     if (wrong) bad++;
-    console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  the music: ${told.join(', ')}` : ''}`);
+    console.log(`${to}\n  peak ${peak} dBFS, ${loud} LUFS, longest silence ${gap.toFixed(2)} s${wrong ? '   WRONG' : ''}\n  ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n, c]) => `${n} ${c}`).join(', ')}${told ? `\n  ${show.captions ? 'shown' : 'the music'}: ${told.join(', ')}` : ''}`);
   } finally {
     await browser.close();
   }

@@ -17,8 +17,8 @@ export const SWARM_SOUNDS = Object.freeze({
   /** The mass, one voice for all of it: `piece` is `{ seconds, share, from, to }`, how much of it there still is and its pitch as it begins and ends, times its own note. Its weight goes first as it dies; what is left is a thin line. */
   swarmHum: { bus: 'ships', takes: 1, dur: ({ seconds }) => seconds + RUN, play(k, t, out, { seconds, share, from, to }) {
     held(k, 'thump', LOW * from, LOW * to, t, seconds, 0.075 * share, out);
-    held(k, 'square', 2 * LOW * from, 2 * LOW * to, t, seconds, 0.014 * share, out);
-    held(k, 'triangle', 5 * LOW * from, 5 * LOW * to, t, seconds, 0.02 * Math.sqrt(share), out); } },
+    held(k, 'square', 2 * LOW * from, 2 * LOW * to, t, seconds, 0.014 * Math.sqrt(share), out);
+    held(k, 'triangle', 5 * LOW * from, 5 * LOW * to, t, seconds, 0.03 * Math.sqrt(share), out); } },
   /** A command drone gives the order: three short radio ticks. */
   swarmOrders: { bus: 'warn', takes: 0, sure: true, dur: 0.24, play(k, t, out) {
     for (let i = 0; i < 3; i++) {
@@ -45,8 +45,8 @@ export const SWARM_SOUNDS = Object.freeze({
     k.buzz('sawtooth', 310 * k.about(0.06), 120, 0.13, 2.4, t, 0.09, 0.06, out, { a: 0.004 }); } },
   /** A stream straightening into its dive: an engine note falling as it comes. */
   streamDives: { bus: 'warn', takes: 0, sure: true, dur: 1.7, duck: 'warn', hold: 0.7, play(k, t, out) {
-    k.buzz('sawtooth', 520, 116, 0.5, 0.7, t, 1.7, 0.1, out, { a: 0.1 });
-    k.tone('triangle', 780, 174, t, 1.7, 0.06, out, { a: 0.1 });
+    k.buzz('sawtooth', 520, 116, 0.5, 0.7, t, 1.7, 0.1, out, { a: 0.1, hold: 0.9 });
+    k.tone('triangle', 780, 174, t, 1.7, 0.06, out, { a: 0.1, hold: 0.9 });
     k.burst(t, 1.7, 0.1, 'bandpass', 2400, 420, out, { q: 1.2, a: 0.3 }); } },
   /** A missile let go of its rack: a clunk. */
   rackDrops: { bus: 'blasts', takes: 0, dur: 0.2, play(k, t, out) {
@@ -56,9 +56,9 @@ export const SWARM_SOUNDS = Object.freeze({
   /** The spear drawing back, `seconds` till it charges: the hum falls out from under everything, and then nothing. */
   spearDraws: { bus: 'warn', takes: 1, sure: true, dur: (seconds) => seconds - 0.5, duck: (seconds) => ({ kind: 'alarm', wait: 0, hold: seconds }), play(k, t, out, seconds) {
     const falls = seconds - 0.5;
-    k.tone('thump', LOW, LOW * 0.42, t, falls, 0.17, out, { a: 0.03 });
+    k.tone('thump', LOW, LOW * 0.42, t, falls, 0.17, out, { a: 0.03, hold: 0.25 });
     k.tone('square', 4 * LOW, 1.6 * LOW, t, falls, 0.04, out, { a: 0.03 });
-    k.tone('triangle', 10 * LOW, 4 * LOW, t, falls, 0.05, out, { a: 0.03 }); } },
+    k.tone('triangle', 10 * LOW, 4 * LOW, t, falls, 0.09, out, { a: 0.03, hold: 0.25 }); } },
   /** Its charge, half a second and a bit of one long roar, each run into the next; `opens`, the first of it, which comes out of the silence at once. */
   spearRoars: { bus: 'warn', takes: 1, sure: true, dur: 0.5 + RUN, duck: 'warn', play(k, t, out, opens) {
     const shape = opens ? { a: 0.05, rel: RUN } : RUNS_ON;
@@ -98,7 +98,7 @@ export const SWARM_SOUNDS = Object.freeze({
   swarmStops: { bus: 'ships', takes: 0, sure: true, dur: 2.9, play(k, t, out) {
     k.tone('thump', LOW, LOW * 0.3, t, 2.9, 0.2, out, { hold: 1.2 });
     k.tone('square', 4 * LOW, LOW, t, 2.4, 0.035, out, { hold: 0.8 });
-    k.tone('triangle', 10 * LOW, 2 * LOW, t, 2, 0.05, out, { hold: 0.6 }); } },
+    k.tone('triangle', 10 * LOW, 2 * LOW, t, 2, 0.08, out, { hold: 0.6 }); } },
   /** The launch ship in from hyperspace: a long flat slab, and its racks unlatching down its side. */
   launchShipIn: { bus: 'ships', takes: 0, sure: true, dur: HYPERSPACE_TIME + 1.62, duck: () => ({ kind: 'big', wait: HYPERSPACE_TIME * 0.6, hold: 1 }), play(k, t, out) {
     const there = drop(k, t, out, { time: HYPERSPACE_TIME, size: 0.85 });
