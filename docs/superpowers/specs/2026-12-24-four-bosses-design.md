@@ -156,9 +156,9 @@ flung rocks. **New:** beams from the ball, black orbs, arms that open and close.
 *(Ruling)* Breaking clamps tears hull, so it brings the next stage on (they are what hold the ball steady). A phase change does not
 restart the breath; the stage is read as each set of lines is laid.
 
-**One breath**, about 9 s *(Owner, 25 December: "there's no more purple line after the beam fires")*: **one volley an opening**. Lines, beams,
-then nothing violet in the sky until the next opening. (It was two volleys; the second's lines came up as the first's beams died and read
-as left over. The closed time is a second shorter to make up some of it.)
+**One breath**, about 12 s, **two volleys an opening with a clear second between** *(Owner, 25 December: "after first beam fires, wait a
+sec, then show the new beam warning purple lines, then fire, then close")*. Without that second the new lines come up as the old beams
+die and read as left over.
 
 | Time | What happens | What you do |
 |---|---|---|
@@ -166,7 +166,9 @@ as left over. The closed time is a second shorter to make up some of it.)
 | Last 1.5 s closed | **Every orb is drawn back into the ball.** The one sign a volley is coming | Get moving, save boost |
 | Arms swing open, 1 s | Turrets fall silent. The clamps are bare | Hit the clamps |
 | Lines, 1.4 s | The beams' violet lines appear, still | Find the gap, boost into it |
-| Beams, 0.8 s | Every line goes as its beam comes. Straight dark energy | Stay off the lines |
+| Beams, 0.8 s | Every line goes as its beam comes. Straight dark energy; it fades at near full width, never thinning to a line | Stay off the lines |
+| Clear, 1 s | Nothing violet in the sky, counted from when the last beam is wholly gone. Arms still open | Hit the clamps, turn for the next |
+| Lines 1.4 s, beams 0.8 s | A second volley, laid afresh | Again |
 | Arms close, 1 s | **All nine orbs come back out** of the ball to their round of the arms, shot and flung ones too | |
 
 **The beams** *(Owner: straight, never turning)*. **Half-width 3.5** ("The beams are too thick now": drawn and hitting alike), reach 1,500, 40 damage, **at most one hit a volley**. *(Owner asked:
@@ -251,12 +253,11 @@ the harness's horizon tallies and its Maelstrom pilot, and the guide's words.
 of it and 2.8 either side, a swept radius of 14, 11 high, a hit sphere of 9 centred 6 up. Mounts as `docs/mockups/maelstrom-look/` has them (branch
 `boss-looks-three`, which the build brings in).
 
-**Measured** (no pull, no horizon, two volleys, clamps at half for 6.5 of every 11 s): 35 to 46 s, stock 104. The closed arms barely change it.
+**Measured** (no pull, no horizon, clamps at half for 6.5 of every 11 s): 35 to 46 s, stock 104. The closed arms barely change it.
 
-**To measure again in the build.** Everything above about hits, lengths and cover was worked out with two volleys, half-width 7 and the larger
+**To measure again in the build.** Everything above about hits, lengths and cover was worked out with no clear second, half-width 7 and the larger
 turrets. The new Maelstrom must be **no less dangerous than today's** (sector 8, damage a minute: 2,830 to a pilot who never dodges, 42 to a
-good one). If one volley of thinner beams falls short, make it up with the turrets, the orbs or the closed time, never with a second volley or
-lines left in the sky. Keep the door as wide as it is.
+good one). If thinner beams fall short, make it up with the turrets, the orbs or the closed time, never by cutting the clear second. Keep the door as wide as it is.
 
 # 5. The Prism
 
