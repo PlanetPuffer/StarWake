@@ -79,7 +79,8 @@ Read from the code on main at `f0b2abe`; the numbers measured with throwaway scr
   pair 2 from two; a named rookie, regular and veteran 0.92, 1.05 and 1.36. A pilot costs more than that alone would make them
   *(Owner, 2026-12-21)*: they fly a player's ship with a mind of their own, and may be asked for by name again.
   They cost the tier they **fly** at (a high rank lifts it), not the one they hold.
-- **Limits, not price, hold a rich pilot** *(Ruling)*: each order once a sector, three a sector over all your landings,
+- **Limits, not price, hold a rich pilot** *(Ruling)*: each order once a sector, three a sector over all your landings
+  (two in a battle since 2026-12-24: the cruisers design, "Two orders a battle"),
   never past the wing's four places (`MAX_WING`), and in a squadron sector an elite **or** a named pilot, not both
   (§4.2). With one place left, `Fighters` sells one at half price. The shuttle and the crews do not count.
 - **How they fly, chosen once** *(Proposal)*: `With me`, `Attack`, or, in a battle, `Cover the capital`. One switch
@@ -313,7 +314,7 @@ Built as §9 item 3 (`squadron.js` `hiresFor`, `bayorders.js`, `src/sim/rescue.j
 - **Who may be asked is fixed as the run launches**: your side's roster, fit to fly, not flying with you. One picked who
   is recovering is not offered; one picked past your slots is.
 - **Hired is written as they lift off**, not as you pay: a pilot refunded inside the bay flew nothing and may be asked again.
-- **Three orders a sector** counts pilots; the shuttle and the crews are outside it. The elite or a pilot in a squadron sector, both
+- **The most orders** (three a sector; two in a battle since 2026-12-24) counts pilots; the shuttle and the crews are outside it. The elite or a pilot in a squadron sector, both
   in a battle, within the wing's four.
 - **The answer** takes a hired pilot as a mate in the card's next place, a veteran's larger waves among it.
 - **The field's room, for every ship you buy** (`bayorders.js` `answeredRoom`): each place bought brings one more to the field, and

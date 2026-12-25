@@ -18,7 +18,7 @@ const fly = (sim, seconds) => {
   return sim;
 };
 function battle() {
-  const sim = fleetBattle({ ship: flying('compact', 3) });
+  const sim = fleetBattle({ ship: flying('compact', 3), levels: { bays: 2 } });
   sendOrders(sim, ['elite', 'fighters', 'bombers'], 'attack');
   return fly(sim, 25);
 }

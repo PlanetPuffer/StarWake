@@ -351,8 +351,8 @@ to break it was not taken again: by its hull, about 25 to 29 seconds.
 The rows of one and two orders were flown before the Bombard was made tougher, when three gave 79%.
 
 - **Orders still win battles**, a little less than they did: about seven in a hundred for each one bought. The smallest change that moves it is
-  **two orders a battle in place of three** (`ORDERS_MOST` in `bayorders.js`; a squadron sector sells two already;
-  bays improved twice then sell a third): 73%. One would be 66 to 68%. No number of orders is inside 62%.
+  **two orders a battle in place of three** (a squadron sector sells two already;
+  bays improved twice then sell a third): 73%. Built since: "Two orders a battle", below. One would be 66 to 68%. No number of orders is inside 62%.
 - Two gentler answers were tried on 48 battles each and hardly helped: the ships you buy taking places of your own fleet's (77%), and the rival
   putting out one ship more for each of them (75%).
 
@@ -367,3 +367,35 @@ The rows of one and two orders were flown before the Bombard was made tougher, w
 | …the same with everything bought | 1.27 to 1.53 | 1.26 to 1.70 | 2.0 |
 
 `gpuframe`, 1728x1000 at 2x, the best of 12 to 30 rounds, other work running: `--scenes cruisers` is new. `stepcost`, on GitHub. 17 ships a side stay: 16 were not needed.
+
+## Two orders a battle (`two-orders`, 2026-12-24)
+
+The owner, on the figures above: **"Paid order two"**. You may place two paid orders from your capital's bay in a fleet battle, not three.
+
+### Built
+
+| Orders | Bays broken | As built | Bays improved twice |
+|---|---|---|---|
+| In a fleet battle | 1 | 2 | 3 |
+| In any other sector | 1 | 3 | 3 |
+
+The numbers are one table, `ORDERS` in `src/sim/capitalstate.js`. A refused order says `Two sent` or `Three sent`. The repairs of your capital
+are counted apart and stay at three. A squadron sector sells two at most whatever the table allows, as before.
+
+**Measured** (`fleetwar`, sector 8, rank 3, sent to attack, both navies together, 96 battles a row; no limit is set with orders bought):
+
+| Two orders | Average pilot | …Compact, Hegemony | Weak pilot | …Compact, Hegemony |
+|---|---|---|---|---|
+| The elite and the bombers | **71%** (68) | 71%, 71% | **40%** (38) | 50%, 29% |
+| A veteran pilot and the bombers | 69% (66) | 73%, 65% | 35% (34) | 48%, 23% |
+| The elite and a veteran pilot | 77% (74) | 79%, 75% | 39% (37) | 50%, 27% |
+| *Three orders, for comparison* | *78%* | | *43%* | |
+| *No orders* | *57%* | | *28%* | |
+
+- An average pilot wins 69 to 77 in a hundred with two orders, still over the 62 held without orders. A weak pilot is inside 40.
+- With nobody flying, every pair and the improved ship's three stay under the 0.25 margin and run 5.5 minutes or more (`battleorders.test.js`,
+  `battlemends.test.js`).
+- **The price floor.** The hangar command design's §4.3 asks the orders bought to cost at least half of what the battle pays. A battle now takes
+  fewer, so the cheapest two with the bombers come to 0.52 at sector 8, 0.48 at sector 9 and 0.35 at sector 16, at the highest rank's discount. No
+  price was changed. `battleorders.test.js` still holds the prices of three and four as they were.
+- **Not measured:** the improved ship's three orders with a scripted pilot.

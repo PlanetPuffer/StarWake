@@ -23,7 +23,7 @@ launches the fighters you are fighting, and that later you can land on and fight
 - **Keep those sectors, rare.**
 - **It must not strain the computer.**
 
-Added 2026-12-24: both navies' capitals are being redrawn; the new shapes are with the owner on branch `capital-look`.
+Added 2026-12-24: both navies' capitals are to be redrawn, as the Talon and the Axe (`2026-12-24-capital-look-design.md`).
 (owner, 2026-12-24)
 
 ## Approaches considered

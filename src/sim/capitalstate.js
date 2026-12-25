@@ -34,10 +34,12 @@ export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.85, attack: 0.6 });
 const SLOW_ODDS = Object.freeze({ defence: 0.6, attack: 0.3 });
 /** The odds its engines give it by their level: as built, more attacks, every squadron card. */
 const LEVEL_ODDS = Object.freeze([YOUR_CAPITAL_ODDS, Object.freeze({ defence: 0.85, attack: 0.8 }), Object.freeze({ defence: 1, attack: 1 })]);
-/** With its bays broken it sends this many orders a sector, in a battle and elsewhere: one fewer than it sells you (bayorders.js). */
-const FEWER_ORDERS = Object.freeze({ battle: 2, sector: 1 });
-/** …and with them improved twice, these: a fourth in a battle. */
-const MORE_ORDERS = Object.freeze({ battle: 4, sector: 3 });
+/** The most orders you may place from its bay (bayorders.js) in a fleet `battle` or any other `sector`: with its bays broken, as built, and with them improved twice. */
+export const ORDERS = Object.freeze({
+  broken: Object.freeze({ battle: 1, sector: 1 }),
+  built: Object.freeze({ battle: 2, sector: 3 }),
+  improved: Object.freeze({ battle: 3, sector: 3 }),
+});
 /** With its decks broken repair and rearm aboard cost this many times as much. */
 const DECKS_SERVICE = 1.5;
 /** …and with them improved twice, this many. */
@@ -110,8 +112,8 @@ export function mended({ broken, hit }, cleared) {
 
 /**
  * The numbers a capital with `broken` parts, improved to `levels`, gives a run and its sectors; an improvement sleeps
- * while its part is broken. The `odds` it joins a squadron sector (see yourCapital); the `orders` it sends (null: all it
- * sells, else the most `battle` and `sector`), and whether a further one costs no more than the first (`flatOrders`);
+ * while its part is broken. The `odds` it joins a squadron sector (see yourCapital); the most `orders` it sends (see
+ * ORDERS), and whether a further one costs no more than the first (`flatOrders`);
  * whether ships taken aboard are ready as soon as hurried crews have them (`quick`), and pilots shot down where it flies
  * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); the share of their hull its parts
  * enter a battle with (`hulls`); and what it shows of them (`improved`: the `levels` bought, and the parts of them that are `dark`).
@@ -120,7 +122,7 @@ export function capitalPerks({ broken, levels }) {
   const has = (id) => broken.includes(id), hull = (id) => (has(id) ? PART_FLOOR : 1), at = (id) => (has(id) ? 0 : levels[id] ?? 0);
   return {
     odds: has('engines') ? SLOW_ODDS : LEVEL_ODDS[at('engines')],
-    orders: has('bays') ? FEWER_ORDERS : at('bays') > 1 ? MORE_ORDERS : null,
+    orders: ORDERS[has('bays') ? 'broken' : at('bays') > 1 ? 'improved' : 'built'],
     flatOrders: at('bays') > 1,
     quick: at('bays') > 0,
     ward: at('decks') > 0,

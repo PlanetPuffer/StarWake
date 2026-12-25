@@ -182,7 +182,7 @@ goes on after you launch.
 | **An engine** | 500 | 780 | your guns get its share back | 25 s |
 | **Patch the hull** | 700 | 1,090 | 3% of the bar (built as 2%) | at once |
 
-- **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the three orders. **The rival never repairs**.
+- **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the orders. **The rival never repairs**.
 - **A part comes back at half its hull. The enemy can stop it**: while crews work the part stands at a quarter of its
   hull, doing nothing. Broken again before they finish, the job is lost and half the price comes back.
 - **What it buys, measured with nobody flying**: at 3 minutes, a pair of emitters and a patch moved the margin by 0.08

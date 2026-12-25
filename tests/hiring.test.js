@@ -71,12 +71,17 @@ test('each refusal: the rank, no one free, the wing full, too late, already sent
   assert.equal(status(pilot, 'elite').reason, 'other');
 });
 
-test('three orders a sector: in a battle, where an elite and a pilot may both go, the fourth is refused', () => {
+test('two orders a battle: the third is refused, and the panel says two went', () => {
   const hires = toHire('compact', ['rookie']), sim = battle({ hires });
   land(sim);
-  for (const [id, who] of [['elite'], ['pilot', hires[0].id], ['bombers']]) assert.ok(send(sim, id, 'with', who), id);
-  assert.equal(status(sim, 'fighters').reason, 'limit');
-  assert.equal(send(sim, 'fighters'), false);
+  for (const [id, who] of [['elite'], ['pilot', hires[0].id]]) assert.ok(send(sim, id, 'with', who), id);
+  const [r, progress] = bank(sim);
+  for (const id of ['fighters', 'bombers']) {
+    assert.equal(status(sim, id).reason, 'limit');
+    assert.equal(send(sim, id), false);
+    const card = bayModel(r, sim, progress).send.orders.find((o) => o.id === id);
+    assert.deepEqual([card.price, card.disabled], ['Two sent', true]);
+  }
 });
 
 test('a pilot costs by the tier they fly at, as the owner approved them, and climbs as any order does', () => {

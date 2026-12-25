@@ -200,7 +200,7 @@ What each spec has on main, and what it still has to build. Spec names are witho
 | Spec | On main | Being built or open | Still to build |
 |---|---|---|---|
 | `capital-tab` | damage that stays #391; bays, engines and decks improved #410; leaving a losing battle counts as a loss #413 | two paid orders, not three, open #429; defences and engines (`capital-defences`); the third steps (`capital-crew`) | your old ship met in battle, the rival's scars, the Hive-ark's page; each side's own upgrades |
-| `capital-ships` (new shapes) | | shapes with the owner (`capital-look`) | the ships redrawn, once a shape is picked |
+| `capital-look` | the shapes chosen: the Talon and the Axe | | both ships, in four PRs, losing nothing today's do |
 | `cruisers` | plans and looks #406; in the fleet battle #421 | | `NEXT`, map mark, comms, pay and sounds; the Trawler; later, a rival's boss-less last wave |
 | `warship-bosses` | design #392 | guards by stage, open #408 (held until the Dreadnought's attacks are in); the Dreadnought's hull and fight (`dreadnought-hull`) | the Carrier's hull and fight; breaking; from sector 4 |
 | `arsenal-boss` | design #388; how often each boss comes #403; its hull #417 (in no run) | the next part (`arsenal-two`) | met from the debug keys with name and pay, doors and waves, phases 2 and 3, into runs |
@@ -301,19 +301,16 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 | `boss-stages` (#408) | Warship bosses PR 1, **held open**: it leaves the Dreadnought quiet after its first stage until its new attacks are in |
 | `dreadnought-hull` | The Dreadnought's hull and fight (warship bosses PRs 4 and 5) |
 | `capital-defences`, `capital-crew` | The capital's defences and engines; then launch rails, flares, repair drones and the salvage tug |
-| `capital-look` | New shapes for both navies' capitals, with the owner |
 | `enemy-looks-three` | The animals, the leviathan, the Ringfort and the Ironmaw redrawn |
 | `landmarks-three` | City and alien landmarks |
 | `arsenal-two` | The Arsenal's next part |
 
-**To build next**: the Carrier's hull and fight; each side's own capital upgrades; capital tab PR 4; cruisers PRs 3 and
+**To build next**: the Axe and the Talon (`capital-look`); each side's own capital upgrades; the Carrier's hull and fight; capital tab PR 4; cruisers PRs 3 and
 4; the rest of the Arsenal, then the Ghost and the Swarm; the walkers and the rest of the planets' plan; the story's
 chapters; pieces shot off enemies; the square glow round big blasts (`docs/backlog.md`).
 
 **Waiting for the owner**
 
-- *Which new shape for each navy's capital* (`capital-look`).
-- *The Bloom's second upgrade* for its capital (the first is Veil).
 - *Orders' prices* (#429): bought orders were to cost at least half of what a battle pays; with two, the cheapest pair
   with the bombers is 0.52 at sector 8 and 0.35 at sector 16. No price was changed.
 - *Your own capital's shells* hurt you in their lanes (as now).
