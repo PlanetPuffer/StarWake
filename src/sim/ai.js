@@ -418,8 +418,8 @@ export const ROLE_STATS = {
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   mortar: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  popup: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  flakbattery: { class: 'structure', big: true, hull: 140, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  popup: { class: 'structure', big: true, hull: 60, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  flakbattery: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   pointdef: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, and the alien world's crawling sac.

@@ -33,8 +33,8 @@ What the owner decided:
 
 | | Stands in for | From sector | How often | Hull | Score |
 |---|---|---|---|---|---|
-| Pop-up gun | a flak gun | 5 | 1 site in 3 | 90 | 275 |
-| Flak battery | a flak gun | 7 | 1 site in 3 | 140 | 350 |
+| Pop-up gun | a flak gun | 5 | 1 site in 3 | 60 | 275 |
+| Flak battery | a flak gun | 7 | 1 site in 3 | 100 | 350 |
 | Rocket carrier | a missile battery | 6 | 1 battery in 3 | 140 | 325 |
 | Repair rig | a radar | 5 | 1 radar in 2 | 130 | 300 |
 | Smoke gun | a mine mortar | 5 | 1 mortar in 2 | 120 | 275 |
@@ -47,9 +47,9 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 
 | | | Why |
 |---|---|---|
-| Hull | 90; a quarter of any harm gets through while its lids are shut | under the flak gun's 110, for the time its lids cost you; a barbshell's rule and share |
+| Hull | 60; a quarter of any harm gets through while its lids are shut | under the flak gun's 110, for the time its lids cost you; a barbshell's rule and share |
 | Reach | 650, all round | the flak gun's and beam tower's |
-| Cycle | sunk 2.5 to 3.5 s; rises 1 s; aims 1 s; fires; stays up 1.5 s; sinks 0.8 s | about 4 s open in every 7: a pass always finds it up |
+| Cycle | sunk 4 to 6 s; rises 1 s; aims 1 s; fires; stays up 1.5 s; sinks 0.8 s | about 4 s open in every 9: a pass always finds it up |
 | Shot | one heavy shell, 16 damage, 230 a second, where you will be | by measurement: see below |
 | Warning | lids swing open, it rises with its coils lit, its barrel levels on you and its coils burn; the last 0.3 s its aim is locked | the beam tower's: 2 s from the first sign, and the moment to turn |
 
@@ -62,12 +62,12 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 
 | | | Why |
 |---|---|---|
-| Hull | 140 | between a missile battery (130) and a beam tower (150) |
+| Hull | 100 | about the flak gun's 110: one that keeps you dodging must not also stand longer |
 | Reach | 700 | the mortar's: it is one to see coming |
 | Between bursts | 5 to 8 s | the owner's |
 | Warning | its barrels light one pair after another over 1.2 s as a ring shows where each shell will burst; they burst 0.5 s after it fires | 1.7 s to read it: twice a carrier's hull flak, for twenty times the sky |
 | Burst | ten shells, two high in five files across your way, a sixth file left empty | the drawing's wall |
-| Each shell | 9 damage within 14 | by measurement: see below; flying straight on meets two |
+| Each shell | 7 damage within 14 | by measurement: see below; flying straight on meets two |
 | The gap | 40 clear between the rings on either side, one file left or right of straight ahead | the biggest ship is 9 across (Ironclad, Switchblade): four of them would pass |
 
 - **What to do:** a small turn into the gap, or over, under or round the wall. Flying straight on meets the two shells
