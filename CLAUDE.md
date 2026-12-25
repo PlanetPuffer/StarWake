@@ -172,7 +172,7 @@ when the way of working changes (edit it in a PR like any other file).
   waves they are out, fighting and aboard, mates lost, what you take and how long it lasts (see that file).
 - `node tests/tools/groundlanded.mjs [--seeds n]`: what the spitters and nests of a Bloom pilot's own ground land on the
   landing force, and when an undefended one is lost: `curvekit.js` `GROUND_LANDED` and `GROUND_BESIDE`.
-- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n]`: what your capital's turrets land in a squadron
+- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '<json>']`: what your capital's turrets land in a squadron
   sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).

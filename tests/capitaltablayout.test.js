@@ -37,7 +37,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
         document.body.dataset.mode = 'hangar';
         const root = document.getElementById('dock'), noop = () => {};
         const dock = Dock.createDock(root, { tuning: Dock.TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
-        const progress = { ...Dock.startingProgress(1), side, credits: 100, capitals: side ? { [side]: improved ? { broken: [], levels: { bays: 1, engines: 1, decks: 1 } } : { broken: ['bays', 'defences', 'engines', 'decks'] } } : {} };
+        const progress = { ...Dock.startingProgress(1), side, credits: 100, capitals: side ? { [side]: improved ? { broken: [], levels: { bays: 1, defences: 1, engines: 1, decks: 1 } } : { broken: ['bays', 'defences', 'engines', 'decks'] } } : {} };
         dock.open({ progress, loadouts: Dock.mergeLoadouts(null, null, progress), midRun: false, tab: 'capital' });
         root.querySelector(improved ? '.cap-part.bays' : '.cap-part.defences')?.click(); // the longest line
         const of = (e) => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; };

@@ -867,15 +867,15 @@ function openCapital({ side = 'compact', broken = [], levels = {}, won = 0, cred
   return { root, dock, fixed, q, all, states: () => all('.cap-part').map((b) => b.textContent), told: () => q('.cap-told'), credits: () => progress.credits };
 }
 
-test('the Capital tab names the ship and its four parts; the chosen one says what it is, and what is not sold has no button', () => {
+test('the Capital tab names the ship and its four parts; the chosen one says what its improvement does, with the button that buys it', () => {
   const { q, all, states, told } = openCapital({ side: 'hegemony' });
   assert.equal(q('.cap-title').textContent, 'Bastion');
   assert.deepEqual(states(), ['BaysWhole', 'DefencesWhole', 'EnginesWhole', 'DecksWhole']);
-  assert.deepEqual(all('.cap-part').map((b) => b.querySelectorAll('.cap-levels').length), [1, 0, 1, 1]);
+  assert.deepEqual(all('.cap-part').map((b) => b.querySelectorAll('.cap-levels').length), [1, 1, 1, 1]);
   all('.cap-part')[1].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
-  assert.equal(told().textContent, 'DefencesNothing to fix.');
-  assert.equal(all('.cap-buy').length, 0);
+  assert.equal(told().textContent, 'DefencesTwo shield plates stand out beside it and stop enemy fire until they break.Improve 5,000');
+  assert.equal(all('.cap-buy').length, 1);
   all('.cap-part')[3].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');
 });
@@ -908,12 +908,12 @@ test('Fix all fixes everything at once', () => {
 test('an improvement is bought from the line under the ship, fills a bar and keeps the focus; the second waits for a war won', () => {
   const { q, all, states, told, credits } = openCapital({ credits: 16000, side: 'hegemony' }), bars = () => all('.cap-part')[2].querySelector('.cap-levels').children.map((b) => b.className);
   all('.cap-part')[2].click();
-  assert.equal(told().textContent, 'EnginesIt joins four attack sectors in five, not three.Improve 5,000');
+  assert.equal(told().textContent, 'EnginesIts guns, shields, bays and engines have a twentieth more hit points in a battle.Improve 5,000');
   assert.deepEqual(bars(), ['', '']);
   q('.cap-buy').click();
   assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '']]);
   assert.equal(document.activeElement.dataset.part, 'engines', 'the focus is lost with the button');
-  assert.equal(told().textContent, 'EnginesIt joins every squadron sector.Opens when you win a war for the Hegemony.Improve 10,000');
+  assert.equal(told().textContent, 'EnginesIt throws decoys that draw bombers off, twice a battle.Opens when you win a war for the Hegemony.Improve 10,000');
   assert.equal(q('.cap-buy').disabled, true);
   const won = openCapital({ credits: 10000, levels: { engines: 1 }, won: 1 });
   won.all('.cap-part')[2].click();
