@@ -1,6 +1,6 @@
 # The Ghost: a dogfight with a ship that goes dark
 
-Designed 2026-12-24 as a stealth warship, made a dogfighter on 2026-12-25 and, later that day, slimmer and far harder to follow in the dark.
+Designed 2026-12-24 as a stealth warship, made a dogfighter on 2026-12-25 and, later that day, slimmer and far harder to follow in the dark; then a little smaller and thicker, its size now.
 This page is the whole of the design as it now stands.
 Design only: nothing in the game changes in this PR. Its twin is `2026-12-24-arsenal-boss-design.md`, which also settles how often every
 boss comes up (its §10). Builds on `2026-12-21-boss-presence-design.md`, `2026-12-08-boss-offence-design.md`,
@@ -28,7 +28,7 @@ the sector, as every boss's do.
 - *(Owner)* Offered the Gunship, "a fighter the size of a boss that flies like you do. It boosts, rolls, dodges, gets on your tail and drops
   flares", he asked: **"Can we respec the Ghost to be like that the gunship in terms of the kind of fight? This would be a better idea right?
   A ship that we can have dogfight and goes invisible. Is the size okay for this?"** So one boss has the Gunship's fight and its own veil.
-  **There is no separate Gunship.** The size was not right: 225 long is something to circle. It became 90, then **62** (below, and §1).
+  **There is no separate Gunship.** The size was not right: 225 long is something to circle. It became 90, then 62, then **54** (below, and §1).
 - *(Owner)* "We probably need to update the design too now." The look was drawn again, twice, for him to choose.
 - *(Owner)* "we don't need to abuse and have every new enemy have the turret lol. I do like the design." **The two deck turrets he agreed to
   are gone. A small gun let into its tail, and mines in its wake, take their place** (§5): what makes it unwise to sit behind it.
@@ -40,16 +40,21 @@ the sector, as every boss's do.
 **2026-12-25, slimmer, and lost in the dark**
 
 - *(Owner)* **"I agree with you on the Ghosts second design B. It is still too big and bulky. And even tho it's invisible it's still super easy to track."**
-  So B it is, and the other look is dropped. It is **62 long, not 90**, and thinner all through (§2). In the dark its engines run cold and
+  So B it is, and the other look is dropped. It became 62 long, not 90, and thinner all through (54 since: the next round). In the dark its engines run cold and
   **leave no line at all**: a faint short wisp when it kicks itself round is all there is to see (§6).
 - *(Owner)* **"Make sure that nightjar (the one that automatically goes invisible) is unlocked after beating shadow (once that's in the game)"**,
   the shadow being the Ghost. The Nightjar waits for this boss, not the Dreadnought (§9).
+
+**2026-12-25, the size settled**
+
+- *(Owner)* **"For the Ghost, make it slightly smaller once more, but slightly thicker than before. Everything else is good."** It is **54 long, not 62**, and about
+  half as deep again in its hulls (§1). The look, the fight, the veil and the Nightjar stand as they were.
 
 **What the changes replaced**
 
 | Before | Now |
 |---|---|
-| 225 long, 60 a second, passes you side-on | 62 long, flies as a pilot does |
+| 225 long, 60 a second, passes you side-on | 54 long, flies as a pilot does |
 | Three glowing lines to follow in the dark | None: its engines run cold. Wisps, bending stars, your own sparks, a low sound |
 | An outline within 90, a trail on the radar | A faint edge within 70. Nothing on the radar |
 | Shots in the dark count six-tenths | They count in full |
@@ -62,43 +67,44 @@ the sector, as every boss's do.
 
 **For the owner**
 
-**Is it fun to be chased by, and to hunt in the dark?** `ghost-dogfight.mp4` shows both, 56 s of one flight. Only flying it says whether it is a good time: that is PR 2, and PR 3 for the dark.
+**Is it fun to be chased by, and to hunt in the dark?** `ghost-dogfight.mp4` shows both, 56 s of one flight with the ship 62 long; `ghost-54.mp4` is 18 s of it as it is now. Only flying it says whether it is a good time: that is PR 2, and PR 3 for the dark.
 
 # 1. What it is
 
 | | |
 |---|---|
-| Size | **62 long, 31 wide, 10 tall** (it was 90, 58, 19). Eleven of your ship. The Dreadnought is nearly seven times as long |
-| Shape | Three needle hulls on thin drooping wings, the side hulls reaching far forward, sky between them. From dead ahead, a knife edge. Low canopy, no bridge, no turrets |
+| Size | **54 long, 27 wide, 11 tall** (it was 62, 31, 9). Nine or ten of your ship. The Dreadnought is nearly eight times as long |
+| Thickness | Middle hull 5.5 deep (it was 3.6), side hulls 4.0 (2.6), engine mouths 2.6 (1.6 and 1.8), wing roots 2.4 (1.0) |
+| Shape | Three slim, solid hulls on drooping wings, the side hulls reaching far forward, sky between them. From dead ahead, narrow, with some body to it. Low canopy, no bridge, no turrets |
 | Who flies it | Rogues, in one paint everywhere: slate, in plates of slightly different greys. No flag, no name |
 | Lights | Engines, gun mouths as they warm, two small lamps. Nothing else |
 | First sector | 5, at the usual odds of a boss |
 
 **What the smaller size costs.** The short gun (Scatter) is the one to watch: flown the first way, only 40% of its shots landed on a ship 60 long.
-That is won back in how it flies, not in size: it weaves less and runs slower ahead of you (40, not 50), aims to pass 60 off you and not 80, takes your tail as soon as it
-finds itself behind you, and its hit boxes stand half a unit outside its hull.
+That was won back in how it flies, not in size: it weaves less and runs slower ahead of you (40, not 50), aims to pass 60 off you and not 80, takes your tail as soon as it
+finds itself behind you, and its hit boxes stand half a unit outside its hull. **Going from 62 to 54 needed nothing more**: the thicker hulls give back what the length takes.
 
-| Shots that land while you can see it, average and good hands | 90 long, before | 62 long, now |
-|---|---|---|
-| Fast (Pulse) | 70%, 63% | 71%, 76% |
-| Slow (Mass driver) | 60%, 76% | 86%, 91% |
-| **Short (Scatter)** | **53%, 46%** | **57%, 57%** |
-| Steady beam | 69%, 81% | 79%, 80% |
+| Shots that land while you can see it, average and good hands | 90 long | 62 long | **54 long and thicker, now** |
+|---|---|---|---|
+| Fast (Pulse) | 70%, 63% | 71%, 76% | **77%, 78%** |
+| Slow (Mass driver) | 60%, 76% | 86%, 91% | **91%, 89%** |
+| **Short (Scatter)** | 53%, 46% | 57%, 57% | **60%, 63%** |
+| Steady beam | 69%, 81% | 79%, 80% | **82%, 87%** |
 
-So nothing is lost while it can be seen. **The cost is in the dark**, which is what the owner asked for: over the whole fight an average pilot's short gun lands 41% where it landed 51% (§9).
+A few points either way are chance: what to read is that nothing was lost. **The cost is in the dark**, which is what the owner asked for: over the whole fight an average pilot's short gun lands 42% where it landed 51% at 90 long (§9).
 
 **Its paint is dark, but you can always see it when it is not veiled** *(Ruling)*: the light rule stays, half of its pixels over lightness 35 (of 100) under two of the game's skies and over
-27 under the dimmest star. The first shape met it; the new one has the same paint and is measured in PR 1.
+27 under the dimmest star. Measured at this size, with the 0.6 of its own light the design gives its paint: 37, 37 and 29. Built with a common ship's lesser glow it reads 24, 25 and 12, too dark: PR 1 keeps the 0.6.
 
 # 2. The look
 
-`old-and-new.jpg` has the first B beside this one at the same scale, with your ship between them: from the front, behind and in a hard turn. `size.jpg` has it over the
-Dreadnought, beside a gunboat and your ship, and on your tail.
+`before-and-now.jpg` has the ship 62 long beside this one at the same scale, with your ship between them: from the side, the front, behind and in a hard turn, in its slate and in the Hegemony's
+paint, which only shows that the shape carries a navy's colours: it flies in slate. `size.jpg` has it over the Dreadnought, beside a gunboat and your ship, and on your tail.
 
-What made B stays: side hulls that reach ahead like claws, wings that droop, three engines. What made it heavy is gone: the hulls are needles, the wing roots thin, the engine blocks about a third of
-their old size.
+What made B stays: side hulls that reach ahead like claws, wings that droop, three engines. The hulls taper to points as before, but have a body behind them: solid from the side, quick from everywhere.
+Its model passes the game's drawing check (`node tests/tools/modelcheck.mjs --from docs/mockups/ghost-dogfight/design.js`): nothing loose, nothing cut through, over its whole travel.
 
-Drawn as a fighter: a low canopy where the bridge was, the three guns in the nose, its wings thin plates. **It moves as it flies**, and
+Drawn as a fighter: a low canopy where the bridge was, the three guns in the nose, its wings slim but solid. **It moves as it flies**, and
 that is how you read it:
 
 | Part | Moves when |
@@ -109,7 +115,7 @@ that is how you read it:
 | Brake plates on its back | it cuts its speed, just before it lets you go past |
 | Panels level with the hull | veil masts, torpedoes and flares come from behind them; the tail gun's slides back |
 
-About 4,170 triangles; still one draw, its pieces turned in the shader as the Arsenal's fittings are.
+About 4,330 triangles; still one draw, its pieces turned in the shader as the Arsenal's fittings are.
 
 # 3. The fight
 
@@ -149,7 +155,7 @@ Its guns follow you at a limited rate, so they mostly miss a ship that is turnin
 
 **How it ends.** After 4 s, or sooner: its boost runs out faster the harder you turn and when you boost, and while it chases it cannot fly slower than 64, so fly under 46 for 0.7 s and it runs on past. Whatever ends it, it goes
 **past you, close by, in plain sight, and soft for 2.5 s**. Being chased is the way to a good shot. It then runs ahead of you for about 4 s. It does not sit on your tail again
-for about 6 s, or a little less if the phase ended in the middle of a chase (measured: 4.2 s at the least, usually 10).
+for about 6 s, or a little less if the phase ended in the middle of a chase (measured: 5 s at the least, usually 10).
 
 **Each answer, measured**: 16 chases each at sector 8, starting 110 behind you, with you doing only this:
 
@@ -172,12 +178,13 @@ best shot, but leaves you slow for whatever comes next; boosting keeps you movin
 
 | | Before the owner's answer | Now |
 |---|---|---|
-| Average hands, over five weapons | 1 to 7% | **12%** (9 to 15% by weapon) |
-| Good hands, over five weapons | 1 to 7% | **12%** (7 to 25%) |
+| Average hands, over five weapons | 1 to 7% | **10%** (8 to 15% by weapon) |
+| Good hands, over five weapons | 1 to 7% | **12%** (8 to 23%) |
 | A pilot who never turns to fight | 23% | 30% |
 | Chases a minute | not kept | 3 to 5 |
 
-A pilot with nothing but missiles is chased most (15 and 25%), having no reason to point at it; with a gun it is 7 to 12%.
+A pilot with nothing but missiles is chased most (15 and 23%), having no reason to point at it; with a gun it is 8 to 10%.
+**Average hands sit at the low edge of the 10 to 15%** (10% over sixteen flights a weapon too), so a change that makes it chase less takes it out: watch it in PR 2.
 
 **How you know**, without a word in the middle of the screen: the arrow at the screen's edge that every enemy has, which for the Ghost **blinks** while it is on your tail, as
 a missile's does (new: today a boss's arrow is red and still); its engine note behind you, and a rising tone as the guns warm; the light of its nose guns on your own hull; and the comms, "On your six!",
@@ -196,15 +203,15 @@ the first time and then no oftener than every 20 s.
 
 - **How fast**: nose shots 330, shells 230, torpedoes 88, tail shots 300. A mine lasts 14 s, a torpedo 9.
 - **Nothing fires from the dark.** Only what it dropped before can hurt you there.
-- **It works round behind or beside you**, to the other side each time, and shows itself wherever it has got to: 84 to 406 off, usually 105 to 120. After the 1.2 s of warning it is 91 or more off as it fires its shells.
-- **It does not mean to ram.** On a way that would bring it within 60 of you it slides aside, 100 in the dark. Measured: three light touches in 24 flights of 90 s
-  against pilots who fight it, none in the dark; 60 is what it aims for; you turn too, and it usually ends up passing 30 to 40 off, centre to centre. A light touch costs what brushing any ship does.
+- **It works round behind or beside you**, to the other side each time, and shows itself wherever it has got to: 88 to 361 off, half of them within 115. After the 1.2 s of warning it is 92 or more off as it fires its shells.
+- **It does not mean to ram.** On a way that would bring it within 60 of you it slides aside, 100 in the dark. Measured: four light touches in 24 flights of 90 s
+  against pilots who fight it, none in the dark; 60 is what it aims for; you turn too, and it ends up passing 33 off at the nearest, half the time within about 50, centre to centre. A light touch costs what brushing any ship does.
 - **No spot is safe and none is needed.** Far away, it comes to you or goes for a squadmate (§8).
 
 # 6. The dark, and its parts
 
 The rule *(Ruling)*: **there is always something to shoot and somewhere to be; the dark is never longer than 6 s at a stretch nor two-fifths of the fight.**
-Measured: 6.0, 5.0 and 3.0 s at the longest by phase, 19 to 26% of a fight on average by weapon, 28% in the darkest one.
+Measured: 6.0, 5.0 and 3.0 s at the longest by the phase it began in, 21 to 27% of a fight on average by weapon, 30% in the darkest one.
 
 - **No line, no arrow, no mark.** Its engines run cold and it coasts. Its lines while it can be seen are dim, last 1.3 s, and stop being laid half a second into the fade: what is left of them is gone 0.8 s into the dark and points the way it *was* flying, which its first kick has already changed.
 - **Five small signs, and you must look for them:**
@@ -222,22 +229,22 @@ Measured: 6.0, 5.0 and 3.0 s at the longest by phase, 19 to 26% of a fight on av
   it appears stunned for 2 s, guns shut, soft for 4. What your shots would do to a bare hull is counted, so this works at a phase mark too.
 - **Never only waiting**: four torpedoes come at you at every fade, and in phase 2 the mines; in phase 3 it is over in 3 s.
 - **An EMP** breaks the veil at once. **Within 70** a faint edge of it shows, so nobody flies into it blind.
-- Not shooting in the dark is slower, not hopeless: 33 to 51 s with the upgraded loadouts.
+- Not shooting in the dark is slower, not hopeless: 33 to 47 s with the upgraded loadouts, 99 to 130 with a stock ship.
 
-**How lost is lost.** Scripted pilots who know only those signs, 6 to 8 flights with each of four guns, against the same pilots before the change. "Lost" is more than 15° wrong about where it is.
+**How lost is lost.** Scripted pilots who know only those signs, 6 to 8 flights with each of four guns, against the same pilots when it was 90 long and left three lines. "Lost" is more than 15° wrong about where it is.
 
 | | Before, good hands | **Now, good** | Before, average | **Now, average** |
 |---|---|---|---|---|
-| Loses it in the dark | 19% of the time | **68%** | 20% | **96%** |
-| … after | 4.0 s | **1.5 s** | 4.4 s | **0.9 s** |
+| Loses it in the dark | 19% of the time | **69%** | 20% | **94%** |
+| … after | 4.0 s | **1.7 s** | 4.4 s | **0.6 s** |
 | Then has a first idea again after | 1.0 s | 0.8 s | 0.9 s | 0.4 s |
-| Knows about where it is, share of the dark | 94% | **77%** | 94% | **55%** |
-| Shots in the dark that land | 51% | **25%** | 48% | **12%** |
-| … from 1.5 s in | 26% | **15%** | 34% | **6%** |
-| Forces it out | 63% of darks | **31%** | 57% | **1%** |
+| Knows about where it is, share of the dark | 94% | **79%** | 94% | **51%** |
+| Shots in the dark that land | 51% | **26%** | 48% | **12%** |
+| … from 1.5 s in | 26% | **16%** | 34% | **6%** |
+| Forces it out | 63% of darks | **38%** | 57% | **5%** |
 
 So a good pilot finds it again and again, and forces it out one time in three; an average one loses it nearly every time and still lands a shot or two after losing it. One fresh pair of eyes, shown eight stills of the dark from
-the film, was sure of none and 50 to 290 pixels off on a picture 1,280 wide; both stills in which it could be seen it found at once.
+the longer film (62 long), was sure of none and 50 to 290 pixels off on a picture 1,280 wide; both stills in which it could be seen it found at once.
 
 **Nothing of the game's own may give it away** *(Ruling)*. Whatever knows where it is goes out with the veil, at once, for as long as it is dark:
 
@@ -265,22 +272,22 @@ where today a scan gives a hidden ship its hollow radar mark, its arrow and its 
 | Tail gun | 1 | 50 | Nothing fires behind it |
 | Veil mast | 4 | 90, only while up: from the fade until 3 s after a strike | One second less of every dark, down to 1.6 s |
 
-Engines and tail gun are hit in a circle wider than they look, or a stock ship would spend its fight missing them. Each part also tears 2.5% off the hull. Broken parts stay broken and burning.
+Its parts are hit in circles wider than they look, as wide in the world as when it was 62 long: let to shrink with the ship, the nose and the tail gun took a stock ship 156 s. Each part also tears 2.5% off the hull. Broken parts stay broken and burning.
 
 **All four masts gone, it can never go dark again.** Each time it would have faded it turns in on you in plain sight instead, with the same 1.2 s of warning and the same shells.
 That also ends its torpedoes, and the mines it drops in phase 2's dark. It is your reward for the masts.
 
-**Every order wins.** Sector 8, going for one kind first, six tries each: upgraded 30 to 54 s. A stock ship, which may shoot at anything in 103 to 135 s, takes longer when it insists on a part:
+**Every order wins.** Sector 8, going for one kind first, six tries each: upgraded 30 to 54 s. A stock ship, which may shoot at anything in 96 to 123 s, takes longer when it insists on a part:
 twelve tries each, middle first:
 
 | A stock ship goes first for | Middle | All twelve |
 |---|---|---|
-| Masts | 124 s | 95 to 161 |
-| Engines | 140 s | 110 to 191 |
-| Tail gun | 141 s | 100 to 193 |
-| Nose guns | 146 s | 116 to 170 |
+| Masts | 127 s | 102 to 151 |
+| Engines | 135 s | 109 to 203 |
+| Tail gun | 140 s | 113 to 186 |
+| Nose guns | 138 s | 94 to 187 |
 
-The limit of 150 s, which the game's test takes from the middle try, holds, **but only just for the nose, and single stubborn fights go past it**. Every one was won.
+The limit of 150 s, which the game's test takes from the middle try, holds, **but single stubborn fights go past it**. Every one was won.
 
 **Its end**: the veil stutters on and off twice; one side hull tears loose; the engines cough out; a flash, and the rest flies apart.
 About 3 s, to be seen only: the sector clears at once, as today.
@@ -327,8 +334,8 @@ sit it out and let the squads who never get targeted hurt the boss?" It uses the
   chases. That is safe here because its turn at a squadmate is short and leaves its back to you. Past 900 from it, a squadmate nearer by is its mark; with none, it comes for you.
 - **The tail gun** is a small gun: whoever is behind it, whoever does the hurting first. **Mines and flares** are for anyone.
 
-Measured with three wingmen at sector 8, four tries each, up to 240 s: a pilot who stays far off left it 83% of its hull, and one who hangs back 72%; neither ever won. One who
-flies with the squadron but never shoots won one try in four, after 229 s, and otherwise left it 62%, losing 426 a minute. Average hands won every time, in 74 s, and good hands in 59.
+Measured with three wingmen at sector 8, four tries each, up to 240 s: a pilot who stays far off left it 82% of its hull, one who hangs back 73%, and one who flies with the squadron but never shoots
+58%, losing 437 a minute. **None of them ever won** (at 62 long the last did once in four). Average hands won every time, in 72 s, and good hands in 59; alone, in 113 and 72.
 
 # 9. Pay, length, difficulty, cost
 
@@ -347,11 +354,11 @@ dark only what §6 lets a person know. For the build: hull 1,200, shield 220, `k
 
 | Sector | Ten upgraded loadouts | A stock ship (limit 150) |
 |---|---|---|
-| 5, where it is first met | 33 to 54 | 98 to 118 |
-| 8 | 31 to 48 | 103 to 135 |
-| 12 | 33 to 56 | 105 to 134 |
+| 5, where it is first met | 33 to 55 | 91 to 111 |
+| 8 | 33 to 49 | 96 to 123 |
+| 12 | 34 to 50 | 100 to 131 |
 
-31 is near the floor (the Ricochet gun). The game's own test would look at sectors 8 and 12, so the Ghost's own test adds sector 5. **The build has it draw its own times** (when it fades, which side, how long it
+33 is near the floor (the Ricochet gun and the rail). The game's own test would look at sectors 8 and 12, so the Ghost's own test adds sector 5. **The build has it draw its own times** (when it fades, which side, how long it
 coasts) from the sector's seed: without that every try of a loadout is the same fight, and one lucky length stands for all. Small changes to how it flies still move single loadouts by 5 to 10 s, so
 measure again after each.
 
@@ -359,23 +366,23 @@ measure again after each.
 
 | Pilot | Ghost | Others |
 |---|---|---|
-| Circles, never dodges | 578, 650, 1,047 | today's Carrier 304 to 603, Prism 431 to 763, Maelstrom 313 to 478 |
-| The timing pilot, never dodges | 462 | Prism 1,120, Maelstrom 2,830, others 330 to 1,125 |
-| A good pilot who dodges | 59, 9, 71 (mean 46, no hull lost) | Prism 44, Maelstrom 42, today's Carrier 97, the rest 6 and up |
+| Circles, never dodges | 678, 769, 1,173 | today's Carrier 304 to 603, Prism 431 to 763, Maelstrom 313 to 478 |
+| The timing pilot, never dodges | 472 | Prism 1,120, Maelstrom 2,830, others 330 to 1,125 |
+| A good pilot who dodges | 93, 28, 47 (mean 56, no hull lost) | Prism 44, Maelstrom 42, today's Carrier 97, the rest 6 and up |
 
-At sectors 5 and 12 the circling pilot loses 520 to 941 and 646 to 1,169, the good one 5 to 63 and 12 to 84. **It punishes flying straight and lets a good pilot
+At sectors 5 and 12 the circling pilot loses 609 to 1,054 and 756 to 1,309, the good one 28 to 73 and 33 to 92. Whoever never dodges loses 12 to 18% more than at 62 long, though nothing in its guns changed: probably because they now sit nearer its middle, so more of a burst lands. If PR 2 finds it too harsh, take it off the damage, not the size. **It punishes flying straight and lets a good pilot
 off**, which is what a dogfight should do. The good pilot's figures move a lot with small changes, and phase 2 is the gentlest for them. The build holds the average under the Carrier's 97.
 
 **Every kind of gun gets its chance**, sector 8, shots that land over the whole fight, the dark's among them:
 
 | Hands | Fast (Pulse) | Slow (Mass driver) | Short (Scatter) | Steady beam | Seeker |
 |---|---|---|---|---|---|
-| Average | 49% | 61% | 41% | 53% | 60% |
-| Good | 53% | 66% | 44% | 59% | 68% |
+| Average | 54% | 65% | 42% | 58% | 59% |
+| Good | 53% | 65% | 45% | 64% | 74% |
 | *At 90 long: average* | *54%* | *60%* | *51%* | *57%* | *61%* |
 | *At 90 long: good* | *54%* | *75%* | *50%* | *65%* | *61%* |
 
-It is in your sights 19 to 30% of the time and within 150 of you 68 to 86%.
+It is in your sights 18 to 29% of the time and within 150 of you 69 to 86%.
 
 **The difficulty model** (for the build): `bossSoak` counts hull, shield and parts already. New terms: the share of the fight it is dark (few shots land), and `knee` and `free` 1.8 times
 while soft.
@@ -391,7 +398,7 @@ nothing solid bends and nothing is drawn twice.
 | Flight | speed 68, boost 135, acceleration 42, turn 0.85, roll 1.8, velocity follows the nose at 1.6. A tank of 100: 30 a second to boost, 16 back, after 0.7 |
 | Hard turn | three times its turn for up to 1.4, costs 35, at most every 7, 6, 4.5; when you are over 1.0 off its nose and within 480 |
 | Phase 3 | turns 1.12 times as hard |
-| Hunt | flies at your speed, more when far, boosts when over 330 off; a pass starts 78 off. Behind you within 300 for 0.6, it takes your tail |
+| Hunt | flies at your speed, more when far, boosts when over 330 off; a pass starts 76 off. Behind you within 300 for 0.6, it takes your tail |
 | On your tail | held by a push of 255 a second a second, braking 32, top speed 145, no slower than 64. Drains 10 a second, up to 34 more as you turn or boost hard |
 | Nose guns | fire when you are within 0.3 of its nose; a shot each 0.09; they swing after you at 0.7 a second and 0.16 off the nose at most |
 | Slip aside | a push of 78 and a roll, costs 40; 0.9 long, about 5 between them. None for 3 after a hit of 3.5% of its hull |
@@ -402,18 +409,18 @@ nothing solid bends and nothing is drawn twice.
 | Tail gun | a cone of 0.62; a shot each 0.12 |
 | Mines | the game's enemy mine (blast 18, wakes at 100, arms in 1) with 18 damage, a life of 14 |
 | Flares | when a missile of yours is within 190, and it has not just been hit hard |
-| Hit circles, at 62 long | nose 2.8, outer engines 5.1, middle engine 4.5, masts 2.3, tail gun 4.0 |
+| Hit circles | nose 2.9, outer engines 5.0, middle engine 4.5, masts 2.3, tail gun 4.1 |
 
 # 10. Measured, and guessed
 
 **Measured**: everything given above as a number in seconds, hull or per cent, in a build that flew the whole fight: the chase and its answers, passes, slips, fades, the dark and forcing it out of it, masts, nose guns, shells,
-torpedoes, tail gun, mines, flares, parts, phases and the squadron's rule. The film's flight was recorded just before the engines and tail gun were made easier to hit; nothing else has changed since.
+torpedoes, tail gun, mines, flares, parts, phases and the squadron's rule. The short film's flight is this fight, at this size; the longer one's was flown at 62 long.
 
 **Guessed**: what a person can make out in the dark, on which every number about the dark rests. The scripted good pilot sees a wisp up to 380 off a quarter of a second late and reads its way 12° wrong, sees bent stars within 120, and
 turns toward the sound; the average one, 260, 0.4 s, 25°, 80, and does not hear it. Both take a wisp in only when it is in front of them. Also guessed: that average hands take half a second to answer
 something behind them; that being chased for an eighth of it is fun; that the gap among the shells can be read from 90 to 150 off.
 
-**Not flown**: sounds, comms and marks, an EMP, a scan, what the bodies of a crowded sector do to its turns, its end (in the film that is drawn by hand). **No person has played it.**
+**Not flown**: sounds, comms and marks, an EMP, a scan, what the bodies of a crowded sector do to its turns, its end (in the longer film that is drawn by hand). **No person has played it.**
 
 # 11. Tests
 
@@ -421,13 +428,13 @@ something behind them; that being chased for an eighth of it is fun; that the ga
 - **The chase**: never over 4 s; never two within 4 s; every one ends with it in front of you and soft; each row of §4's table within a quarter of its figure; a hard turn, a cut throttle and a boost each end it sooner than doing nothing.
 - **The share**: chased 10 to 15% of the fight, as the mean of five weapons and six seeds, for average hands and for good.
 - **It does not ram**: over six seeds its hull never touches a ship that flies straight, and at most once in ten minutes one that fights it.
-- **The dark**: over six seeds, never over 6, 5 and 3 s by phase, never over 40% of a fight; it can be hit in every second of it; no engine line is laid from half a second into the fade, no engine is lit but during a kick, each kick leaves one wisp, and no two are more than 2.5 s apart.
+- **The dark**: over six seeds, never over 6, 5 and 3 s by the phase it began in, never over 40% of a fight; it can be hit in every second of it; no engine line is laid from half a second into the fade, no engine is lit but during a kick, each kick leaves one wisp, and no two are more than 2.5 s apart.
 - **Nothing gives it away**: for every step of the dark, no target, lead, warm sight, bent shot, lock, homing missile, radar mark, edge arrow, part's mark, turret, drone or squadmate is on it (§6's table, a row each).
 - No gun of its fires while it is dark, fading, or in the first 1.2 s of a strike. Every burst follows its glow.
 - Twelve shells and one gap: a ship in the gap is not touched.
 - Masts: each takes a second off, four end it. 8% in one dark forces it out from 2.5 s in, sealed or not.
 - Chased, struck at or faded from, `messages.js` puts nothing in the centre; the edge arrow blinks while it is on **your** tail, and not while it is on a squadmate's.
-- `ghostfight`: every phase in the fight bands: the circling pilot loses 60 or more hull in each, the good one 15 at most (hull alone, as every boss's test counts it; measured, 147 to 726 and none). With a squadron, a pilot who stays far off never wins.
+- `ghostfight`: every phase in the fight bands: the circling pilot loses 60 or more hull in each, the good one 15 at most (hull alone, as every boss's test counts it; measured, 193 to 809 and none). With a squadron, a pilot who stays far off never wins.
 - With no wing the squadron's rule draws nothing.
 - The Nightjar: `tests/ships.test.js` (its row of the milestones, `dreadnought` to `ghost`), `tests/hangar.test.js` (add its card: "Down the ghost first.", then on sale), `tests/docksound.test.js` (reads the milestones, so it follows by itself), and a save that owns one, or has downed only the Dreadnought.
 - The look: `npm run gpuframe` with it seen, veiled, bending stars and turning, under 12 ms; its lightness against §1.
@@ -435,6 +442,16 @@ something behind them; that being chased for an eighth of it is fun; that the ga
 # 12. Build, in small PRs
 
 The ship kit for bosses, the boss weights and the squadron's rule are on main already. Until PR 5 its weight is 0: never drawn, met from the debug keys.
+
+What main has gained since this was first written, and each PR should use:
+
+- **PR 1**: `render/warship.js` stands a warship's turrets but never hands it how it is flying (`pitch`, `yaw`, `roll`, `boost`, `brake` stay at rest), so flaps, side hulls and nozzles need that passed in. It has no veil either: that is new,
+  its depth pass too. Masts, doors, brake plates and the tail gun's panel are its fittings; the hulls, flaps, fins and nozzles the kit's moving parts (11 of the 28 allowed). Take shared pieces from the parts shelf (`docs/drawing.md`), and add the ship to `scripts/studio/kitmodels.js` with
+  `tone: { bright: 35, dim: 27 }`: `node tests/tools/modelcheck.mjs ghost` then checks its shape and how light it reads.
+- **PRs 2 and 3**: a warning at a squadmate is told with `pointsAt` (`src/sim/bossquarry.js`), as the Storm Fort's are, so yours does not end theirs.
+- **PRs 2 to 5**: the first-time words go to the comms the way `STORM_FIRST` does (`src/ui/messages.js`).
+- **PR 4**: a design may now say which piece each plate goes to (`pieceOf`, as the Storm Fort does), so it can part side from side as well as across. Only breaks across (`cuts`) are cut clean; put side breaks where its hulls already join.
+- **PR 5**: the Storm Fort has the Ringfort's place and weight in the draw, so the odds in §9 stand.
 
 | PR | What | Edits `world.js` |
 |---|---|---|
