@@ -2174,9 +2174,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Bought orders take a flying pilot over the battle's limits** (the figures: the cruisers design, "Two orders a battle").
   `tests/battlemodel.test.js` holds battles without orders only.
-- **The orders' price floor no longer holds for what a battle takes.** The hangar command design's §4.3 asks at least half of
-  what the battle pays for the orders bought. Two as built, the cheapest with the bombers, come to 0.52 at sector 8 and 0.35
-  at 16, at the highest rank's discount. `tests/battleorders.test.js` still sums the prices of three and four.
 - An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.
 
 ## The cruisers in the fleet battle (`cruisers-two`)
