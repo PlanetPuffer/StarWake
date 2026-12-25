@@ -449,7 +449,7 @@ test('the ovarch fight ends: a pilot that shoots its glands (through their plate
 
 test('one dial sizes it: it stands with the carrier and the dreadnought, its plates and glands grow with it', () => {
   const mid = ([lo, hi]) => (lo + hi) / 2;
-  assert.ok(mid(ROLE_RADIUS.ovarch) >= 0.8 * mid(ROLE_RADIUS.carrier), `${mid(ROLE_RADIUS.ovarch)} beside a carrier's ${mid(ROLE_RADIUS.carrier)}`);
+  assert.ok(mid(ROLE_RADIUS.ovarch) >= 0.8 * 65.5, `${mid(ROLE_RADIUS.ovarch)} beside the 65.5 carrier it was sized to`); // (the carrier is a warship since)
   assert.ok(mid(ROLE_RADIUS.ovarch) <= mid(ROLE_RADIUS.dreadnought), 'and is no bigger than a dreadnought');
   assert.ok(Math.abs(mid(ROLE_RADIUS.ovarch) - 30 * OVARCH_SIZE) < 1e-9);
   assert.ok(Math.abs(OVARCH_GROWN - 30 * (OVARCH_SIZE - 1)) < 1e-9);

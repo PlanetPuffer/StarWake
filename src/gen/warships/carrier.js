@@ -330,7 +330,7 @@ function deckGun(k, rig, name, at) {
       k.move(pivot, ({ fittings }) => ({ turn: [fittings[name].pitch, 0, 0], slide: [0, 0, 0.35 * r * fittings[name].kick] }), () => {
         one(k, [1.22, 0.46, 0.34], [0, 0.55, -1.12], { paint: 'dark' });
         for (const x of [-0.36, 0.36]) {
-          k.rod([x, 0.55, -1.1], [x, 0.55, -1.72], 0.23, { r1: 0.2, seg: 8, paint: 'dark' });
+          k.rod([x, 0.55, pivot[2]], [x, 0.55, -1.72], 0.23, { r1: 0.2, seg: 8, paint: 'dark' });
           k.rod([x, 0.55, -1.72], [x, 0.55, -2.4], 0.13, { r1: 0.11, seg: 8, paint: 'metal' });
           k.rod([x, 0.55, -2.35], [x, 0.55, -2.7], 0.18, { seg: 8, paint: 'dark' });
           k.rod([x, 0.55, -2.7], [x, 0.55, -2.71], 0.11, { seg: 6, paint: 'lamp' });
@@ -554,7 +554,7 @@ export function carrierPlan(fit) {
   const ways = FLAK.map(([, , , ox, oy]) => new Vector3(ox, oy, 0).normalize().toArray());
   return {
     design: 'carrier', reach: REACHES, warship: fit, mounts,
-    parts: BODY.map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
+    parts: [...HULL, ...FORE].filter(([x, , z]) => HULL.some((o) => o[0] === -x && o[2] === z) || x === 0).map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
     boxes: BODY, bared: BARED, bareAt: 2, breaks: BREAKS,
     guns: FLAK.map(([x, y, z]) => [x, y, z - FLAK_LONG]), // as their mounts stand at rest, facing forward (pivots.js)
     pivots: FLAK.map(([x, y, z], i) => ({ at: [x, y, z], up: ways[i], face: [0, 0, -1], guns: [i], yaw: null, pitch: [0, 90 * DEG], rate: [3, 2.5], kick: 3 })),

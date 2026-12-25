@@ -13,7 +13,7 @@ export const GUN = Object.freeze({ radius: 16, rise: 6, high: 6.6, trunnion: 13,
 /** A small twin turret's: `unit` is what fittings.js twinGun draws it at. */
 export const TWIN = Object.freeze({ radius: 11, unit: 8.6 });
 /** The Carrier's deck guns (carrier.js): `unit` what they are drawn at, how far ahead of their yaw their barrels hinge, how far down they reach, and how fast they turn (radians a second). */
-export const DECK_GUN = Object.freeze({ radius: 12, unit: 10.5, trunnion: 11.5, low: 10 * DEG, turn: 40 * DEG });
+export const DECK_GUN = Object.freeze({ radius: 12, unit: 10.5, trunnion: 4.2, low: 10 * DEG, turn: 40 * DEG });
 /** The mouth of one of the Carrier's bays: half as wide (along the ship), tall and deep. */
 export const BAY = Object.freeze({ radius: 20, half: Object.freeze([24, 12, 5]) });
 
@@ -40,7 +40,7 @@ const deckGun = () => {
   const u = DECK_GUN.unit, back = DECK_GUN.radius * SEATED, y = 0.55 * u - back;
   return plan('deckgun', DECK_GUN.radius, [part('turret', 'chamfer', [2 * u, u, 2.2 * u], [0, y, 0]), part('barrel', 'box', [u, 0.3 * u, 1.8 * u], [0, y, -1.9 * u])], {
     guns: [-1, 1].map((x) => [x * 0.36 * u, y, -2.7 * u]),
-    pivots: [{ at: [0, y, 0], trunnion: DECK_GUN.trunnion, guns: [0, 1], yaw: null, pitch: [DECK_GUN.low, 85 * DEG], rate: [DECK_GUN.turn, DECK_GUN.turn], kick: 0.35 * u, stow: DECK_GUN.low }],
+    pivots: [{ at: [0, y, 0], trunnion: DECK_GUN.trunnion, guns: [0, 1], yaw: null, pitch: [DECK_GUN.low, 90 * DEG], rate: [DECK_GUN.turn, DECK_GUN.turn], kick: 0.35 * u, stow: DECK_GUN.low }],
   });
 };
 

@@ -71,9 +71,9 @@ test('a missile frigate leaves two hulks in the obstacle grid; a dart none', () 
   assert.equal(darts.wreckHulks.length, 0);
 });
 
-test("a boss (but a Dreadnought, whose pieces tests/dreadnought.test.js has) leaves three hulks, its parts none; a ground target's wreck leaves none", () => {
+test("a boss (but a warship, which breaks where it is cut) leaves three hulks, its parts none; a ground target's wreck leaves none", () => {
   const sim = arena();
-  oneAhead(sim, 'carrier', 600);
+  oneAhead(sim, 'maelstrom', 600);
   killAll(sim);
   assert.equal(sim.wreckHulks.length, 3);
   const ground = inRun('rocky', 6);

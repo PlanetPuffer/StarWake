@@ -1,4 +1,4 @@
-// A boss fought in stages (the warship bosses design, §4): the Carrier's turrets guard its hull first and its bays next,
+// A boss fought in stages (the warship bosses design, §4): the Carrier's deck guns guard its hull first and its bays next,
 // the Dreadnought's slabs of armour and then its racks. Every other boss is guarded by its roles' guards from first to last.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { closedWord } from '../src/ui/hud.js';
 import { bossSoak } from './curvekit.js';
 import { DT, arena, controls, landed, openDoors, openSpace, run } from './simkit.js';
 
-const STAGED = { carrier: ['turret', 'hangar'], dreadnought: ['slab', 'rack'] };
+const STAGED = { carrier: ['deckgun', 'hangar'], dreadnought: ['slab', 'rack'] };
 const FORWARD = new Vector3(0, 0, -1);
 const ofType = (events, type) => events.filter((e) => e.type === type);
 

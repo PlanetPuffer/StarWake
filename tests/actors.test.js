@@ -302,7 +302,7 @@ test('a hurt ship smokes and burns as it is drawn; a cloaked one shows nothing',
 test("a boss's phase mark tears panels off its hull", () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'carrier');
+  const boss = sim.spawnBoss(new THREE.Vector3(0, 0, -600), 'maelstrom'); // (a warship throws off its own plates: carrierhull, dreadnoughthull)
   boss.arrival = 0; // here now: a boss still jumping in sheds nothing
   frame(actors, DT);
   boss.dmg.hull = 0.3 * boss.dmg.hullMax;
@@ -324,7 +324,7 @@ for (const role of ['carrier', 'dreadnought']) test(`a ${role}'s seams heat as i
   const glowOf = (ship) => {
     let hull = null;
     actors.meshOf(ship).traverse((m) => { hull ??= m.material?.userData.brace ?? m.material?.userData.u?.uBrace ?? null; }); // a kit hull's, or a warship's
-    return hull.value;
+    return hull?.value ?? null;
   };
   const s = boss.dmg.staying;
   assert.equal(glowOf(boss).r, 0);
@@ -342,7 +342,7 @@ for (const role of ['carrier', 'dreadnought']) test(`a ${role}'s seams heat as i
   assert.ok(flare > glowOf(boss).r, 'white');
   for (let k = 0; k < 90; k++) step();
   assert.ok(glowOf(boss).b > 0 && glowOf(boss).b < flare / 2, 'the flare dies down to a steady glow');
-  if (role === 'carrier') for (const p of boss.parts) if (p.alive) assert.equal(glowOf(p).b, 0, p.role);
+  for (const p of boss.parts) if (p.alive) assert.equal(glowOf(p), null, p.role); // drawn with their ship: nothing of their own to glow
   s.heat = 0;
   for (let k = 0; k < 20 / DT; k++) step();
   assert.equal(s.seal, 0);
