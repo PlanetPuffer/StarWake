@@ -10,9 +10,13 @@ import { ALLY_COLOR } from '../gen/palettes.js';
 const MAX_PARTICLES = 3000;
 const MAX_SMOKE = 1500;
 const MAX_BOLTS = 400;
-const MAX_SHIELDS = 8;
+const MAX_SHIELDS = 16;
 const MAX_FLASHES = 24;
 const SHIELD_LIFE = 0.35;
+// A small ship's shield bubble is the ship's own. A bigger ship's hit lights a bubble of that size round the point
+// struck instead, its light turned to the camera, so the spot is where the shot landed and the ship stays in sight.
+const SHIELD_BUBBLE = 9;  // the biggest frigate's radius
+const SHIELD_SPOTS = 5;   // the bubbles one big ship may hold at once: the rest of the pool is everyone else's
 const FLASH_LIFE = 0.07;
 const WAKE_SPACING = 1.6; // a rail slug's wake: one spark per this many units flown
 const BLAST_CAP = 5;      // explosions bigger than this grow in size, not in particle count
@@ -437,8 +441,9 @@ export function createEffects(scene) {
     mesh.name = 'shield';
     mesh.visible = false;
     scene.add(mesh);
-    return { mesh, target: null, radius: 1, life: 0 };
+    return { mesh, target: null, radius: 1, life: 0, big: false, at: new THREE.Vector3() }; // `at`: its middle, in the ship's frame
   });
+  const _turn = new THREE.Quaternion();
 
   // Muzzle flashes: a star facing the camera, riding with the gun (or fixed in space when it has no ship).
   const star = starGeometry();
@@ -715,15 +720,28 @@ export function createEffects(scene) {
         light.spawn(p, _spray.x * v, _spray.y * v, _spray.z * v, ACID, 1.4, ACID_LIFE, 0);
       }
     },
-    /** Light up `target`'s shield, brightest toward `localDir` (in the ship's own frame), for a third of a second. */
-    shieldFlash(target, radius, localDir) {
-      const b = shields.find((x) => x.target === target && x.life > 0) ?? oldest(shields);
+    /** Light `target`'s shield for a third of a second where a shot struck it at `localHit` (in the ship's own frame). */
+    shieldFlash(target, radius, localHit) {
+      const big = radius > SHIELD_BUBBLE, size = Math.min(radius, SHIELD_BUBBLE);
+      const lit = shields.filter((x) => x.target === target && x.life > 0);
+      // A small ship has one bubble. A big ship's spot stays put under fire that lands within it; a hit further off has
+      // its own. With SHIELD_SPOTS lit, the faintest moves to it once half faded; until then its sparks alone mark it.
+      let b = big ? lit.find((x) => x.at.distanceTo(localHit) <= size * 1.2) : lit[0];
+      if (!b) {
+        b = lit.length >= SHIELD_SPOTS ? oldest(lit) : oldest(shields);
+        if (lit.length >= SHIELD_SPOTS && b.life > SHIELD_LIFE / 2) return;
+        if (big) b.at.copy(localHit);
+        else b.at.set(0, 0, 0);
+      }
       b.target = target;
-      b.radius = radius;
+      b.radius = size;
+      b.big = big;
       b.life = SHIELD_LIFE;
-      const hit = b.mesh.material.uniforms.uHit.value.copy(localDir);
-      if (hit.lengthSq() < 1e-9) hit.set(0, 0, -1);
-      hit.normalize();
+      if (!big) {
+        const hit = b.mesh.material.uniforms.uHit.value.copy(localHit);
+        if (hit.lengthSq() < 1e-9) hit.set(0, 0, -1);
+        hit.normalize();
+      }
       b.mesh.visible = true;
     },
     /** A muzzle flash at `local` in `target`'s frame (or at world point `local` when `target` is null). */
@@ -784,9 +802,10 @@ export function createEffects(scene) {
           b.target = null;
           continue;
         }
-        b.mesh.position.copy(b.target.position);
+        b.mesh.position.copy(b.at).applyQuaternion(b.target.quaternion).add(b.target.position);
         b.mesh.quaternion.copy(b.target.quaternion);
         b.mesh.scale.setScalar(b.radius * 1.2);
+        if (b.big) b.mesh.material.uniforms.uHit.value.copy(camera.position).sub(b.mesh.position).applyQuaternion(_turn.copy(b.target.quaternion).invert()).normalize();
         b.mesh.material.uniforms.uStrength.value = (b.life / SHIELD_LIFE) ** 1.5;
       }
       for (const f of flashes) {
