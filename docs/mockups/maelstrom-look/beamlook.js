@@ -16,7 +16,7 @@ const FRAG = `uniform float uTime, uWidth, uSwell, uSeed; varying vec3 vP, vA, v
 void main() {
   vec3 rd = normalize(vP), w0 = -vA; float b = dot(rd, vD), d = dot(rd, w0), e = dot(vD, w0), den = max(1.0 - b * b, 1e-5);
   float s = clamp((e - b * d) / den, 0.0, vLen); vec3 q = vA + vD * s; vec3 off = rd * max(dot(rd, q), 0.0) - q;
-  float width = uWidth * uSwell * mix(0.55, 1.0, smoothstep(0.0, 55.0, s)); // it leaves the ball narrow
+  float width = uWidth * mix(0.6, 1.0, uSwell) * mix(0.55, 1.0, smoothstep(0.0, 55.0, s)); // it leaves the ball narrow
   float r = length(off) / max(width, 1e-3), x = dot(off, normalize(cross(vD, w0))) / max(width, 1e-3);
   float near = mix(0.16, 1.0, smoothstep(40.0, 260.0, length(q))); // a veil where it passes the camera
   vec3 col; float a;
@@ -36,7 +36,7 @@ void main() {
   col += streak * inside * vec3(0.18, 0.06, 0.46);
   col = mix(col, vec3(0.56, 0.34, 0.97), min(arc, 1.0));
   a = max((1.0 - smoothstep(0.78, 1.3, r)) * mix(0.9, 0.72, smoothstep(0.5, 1.0, r)), min(arc, 1.0) * 0.9);
-  a *= near * smoothstep(0.0, 0.15, uSwell);
+  a *= near * uSwell; // it goes by fading, never thinned to a line, which would read as a warning
   if (a < 0.004) discard;
   gl_FragColor = vec4(col * a, a);
 }`;
