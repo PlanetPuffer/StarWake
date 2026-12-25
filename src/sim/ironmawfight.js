@@ -176,6 +176,9 @@ export const clearOfHull = (host, from, to) => shipHit(host, from, to, 0, 1) ===
 /** Which side of its host `gun` rides: 1 the right, -1 the left. */
 export const sideOf = (gun) => Math.sign(gun.mount.offset.x) || 1;
 
+/** Whether `ship`'s bow is parted, or about to be. */
+const bowOpen = (ship) => ship.ai.pull || ship.ai.jaws > 0 || ship.ai.open > 0.05;
+
 /**
  * Where launcher `gun`'s mouth is and whether it may throw along `dir` (a world unit vector): inside its swivel and with
  * the hull clear of its way (with the bow open or wide, `clear` or more off dead ahead). The mouth is written to `from`.
@@ -188,14 +191,15 @@ export function mouthOf(gun, dir, from) {
   const pitch = Math.asin(Math.max(-1, Math.min(1, _l.y)));
   const slid = launcherOut(out, pitch); // swung astern, or far up or down, it runs out on its arm, clear of its bay
   from.set(side * LAUNCHER_OUT * slid * unit, 0, 0).applyQuaternion(host.flight.quaternion).add(gun.flight.position).addScaledVector(dir, MUZZLE * unit);
-  const open = host.ai.pull || host.ai.jaws > 0 || host.ai.open > 0.05;
+  const open = bowOpen(host);
   const inside = out >= -BLADES.inward && out <= BLADES.aft && Math.abs(pitch) <= BLADES.pitch;
   return { inside, slid, clear: inside && (!open || Math.acos(Math.max(-1, Math.min(1, -_l.z))) >= BLADES.clear) };
 }
 
 /**
  * A blade launcher on its flank. It reloads its phase's `blade` seconds; then, with its mark within reach of it and
- * bearing, a blade spins up (`bladeSpin`) and it throws its burst (`blade`), each led afresh. Jammed by its gear, it
+ * bearing, a blade spins up (`bladeSpin`; behind a parted bow too) and, once its line is clear of the hull, it throws
+ * its burst (`blade`), each led afresh. Jammed by its gear, it
  * throws nothing and a burst under way stops.
  */
 export function launcher(gun, sim, dt, helm) {
@@ -224,12 +228,15 @@ export function launcher(gun, sim, dt, helm) {
   const held = ai.mode !== 'reload';
   const mark = !stopped && markFor(gun, sim, 'blade', {
     seen: visible(sim, host), held,
-    may: (at) => near(at) && lay(at).inside && clearOfHull(host, ai.from, at.position),
+    // With the bow parted, one may spin up behind its halves, to throw as they shut.
+    may: (at) => near(at) && lay(at).inside && (bowOpen(host) || clearOfHull(host, ai.from, at.position)),
   });
-  let way = null;
+  let way = null, lined = false;
   if (mark) {
-    way = lay(attackAim(gun, sim, 'blade'));
+    const at = attackAim(gun, sim, 'blade');
+    way = lay(at);
     ai.dir.copy(_dir);
+    lined = way.clear && clearOfHull(host, ai.from, at.position); // nothing leaves through its own hull
   } else forwardOf(_q.setFromAxisAngle(_a.set(0, 1, 0), -side * 0.1).premultiply(host.flight.quaternion), ai.dir);
   const off = turnPivot(gun, 0, ai.dir, dt); // a blade leaves only once its rail lies along its way
   ai.out = mouthOf(gun, ai.dir, ai.from).slid;
@@ -243,12 +250,12 @@ export function launcher(gun, sim, dt, helm) {
   }
   ai.t -= dt;
   if (ai.mode === 'spin') {
-    if (ai.t > 0 || !way?.clear || off > LAID) return HOLD; // the bow open, it waits to be turned clear of it
+    if (ai.t > 0 || !lined || off > LAID) return HOLD; // its blade screams on until its line is clear and its rail laid
     ai.mode = 'burst';
     ai.left = BLADES.burst;
     ai.t = 0;
   }
-  if (ai.t > 0 || !way?.clear || off > LAID) return HOLD;
+  if (ai.t > 0 || !lined || off > LAID) return HOLD;
   ai.t = BLADES.gap;
   ai.left -= 1;
   ai.loaded -= 1;

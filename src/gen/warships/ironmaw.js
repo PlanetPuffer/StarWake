@@ -22,8 +22,8 @@ export const LAUNCHER_OUT = 1.9; // swung astern, or far up or down, it runs out
 /** How far out on its arm (0 to 1) a launcher stands aimed `out` radians from dead ahead round its side and `pitch` up: astern or steeply, clear of its bay. */
 export const launcherOut = (out, pitch) => Math.min(1, Math.max(0, (out - 1.2) / 0.5, (Math.abs(pitch) - 0.25) / 0.35));
 const RACK = Object.freeze([2.15, 3.0, 3.85].flatMap((z) => [0.86, 0, -0.86].map((y) => [y, z])));
-/** Its railgun: the trunnion its barrel tips about and how long it is, and how low it can be laid without crossing the bow. */
-const RAIL = Object.freeze({ at: [0, 3.5, -0.8], long: 7, pitch: [-20 * DEG, 90 * DEG] });
+/** Its railgun: the trunnion its barrel tips about and how long it is, and how low it can be laid: under a close pilot circling its nose, clear of the bow. */
+const RAIL = Object.freeze({ at: [0, 3.5, -0.8], long: 7, pitch: [-30 * DEG, 90 * DEG] });
 /** The hinge each half of the bow swings on, how far it swings and how far it slides out, open. */
 const BOW = Object.freeze({ at: (s) => [s * 4.3, 0, -3.6], turn: 0.2, slide: 1.5 });
 /** How its halves stand parted, for its hit boxes (sim/ironmawfight.js): their turn, their slide, and where they hinge, fore and aft about its middle. */
@@ -331,7 +331,12 @@ export function drawLauncher(k, unit) {
       k.move(mouth, (st) => ({ turn: [-st.spin, 0, 0] }), () => put(() => k.load(1, 0, () => blade(k, [0, 0, LAUNCHER.queue]))), { far: true }); // the mesh's stock 1: whether one is in its mouth
     }, { far: true });
     put(() => {
-      box(k, [0.3, 0.3, 1.4], [0, 0, 0.6], 'metal', 0.08); // the arm it runs out on
+      box(k, [0.3, 0.3, 1.4], [0, 0, 0.6], 'metal', 0.08); // the arm it runs out on, from a ram that stays seated in the bay
+      k.rod([0, -0.56, 0], [0, 0.56, 0], 0.17, { seg: 8, paint: 'metal' }); // the pin its rail turns on
+      box(k, [LAUNCHER_OUT + 0.5, 0.26, 0.26], [-(LAUNCHER_OUT + 0.3) / 2, 0, 0.9], 'dark', 0.05);
+      box(k, [0.14, 0.14, 2.6], [-0.25, 0, 2.3], 'dark', 0.03); // the rack's spine, and a shelf under each row of blades
+      for (const y of [0.86, 0, -0.86]) box(k, [0.14, 0.1, 2.3], [-0.25, y - 0.12, 2.3], 'dark', 0.02);
+      box(k, [0.12, 1.9, 0.14], [-0.25, -0.06, 3.5], 'dark', 0.02);
       const [px, , pz] = LAUNCHER.pivot(1);
       RACK.forEach(([y, z], i) => k.load(0, i, () => blade(k, [5.35 - px, y, z - pz])));
     });
