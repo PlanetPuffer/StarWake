@@ -320,7 +320,7 @@ const UPRIGHT = new Set(['turret', 'rack', 'frame', 'hatch', 'rockets', 'pdturre
  * (`coil`) lies `dist` back along the host's trail. A ring or a saw is turned `spin` about its axis past its rest, and
  * the world turns it on in the way of `turn` (1 or -1; 0 holds it): a ring by its host's phase, a saw by its own. A turret fires at a player
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull; below 0, a
- * little under its deck too, where its own hull is not in the way: see ai.js turret). An ovarch's
+ * little under its deck too, and it fires past its hull, never through it: see ai.js turret). An ovarch's
  * gland lies `under` its plate (the plate's ship): covered while the plate stands (see the world). A capacitor bank
  * lights in its `order` (see charge.js). A part on a mount that can `detach` rides it until its host launches it;
  * then it is `free`, no longer pinned, and flies (see the world's launchPart). A gear `drives` a part (its ship) or an

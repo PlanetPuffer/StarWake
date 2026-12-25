@@ -11,7 +11,7 @@ import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { createMount, hullGap, hullOf, pin, shipHit } from '../src/sim/boss.js';
 import { DOORS, FRAMES, RELOAD, sideOf } from '../src/sim/launchdoors.js';
-import { ON_AIM, createPivots, gunPoint, pivotPoint, restOf, turnPivot } from '../src/sim/pivots.js';
+import { createPivots, gunPoint, restOf } from '../src/sim/pivots.js';
 import { aimed } from '../src/render/warshipview.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
@@ -76,23 +76,6 @@ test("a turret's shot leaves the mouth that is drawn, however it is turned", () 
     }
   });
   ship.dispose();
-});
-
-test('wherever you are but over its stern, a turret bears on you with its muzzle clear of the hull: level with it too', () => {
-  const { host, parts } = standing(), guns = parts.filter((p) => p.role === 'turret'), way = new V();
-  /** Whether `gun` may fire at `at`: inside its mount's cone, its barrels on it, no muzzle in the hull (ai.js turret). */
-  const bears = (gun, at) => {
-    way.copy(at).sub(gun.flight.position).normalize();
-    if (way.dot(gun.mount.up) <= gun.mount.cone) return false;
-    for (let k = 0; k < 200; k++) if (turnPivot(gun, 0, way.copy(at).sub(pivotPoint(gun, 0, new V())).normalize(), 0.1) < ON_AIM) return gun.plan.guns.some((_, g) => hullGap(host, gunPoint(gun, g, new V())) > 0);
-    return false;
-  };
-  for (const off of [250, 480]) for (const up of [-300, -120, -40, -15, 0, 15, 40, 120, 300]) for (let k = 0; k < 24; k++) {
-    const at = new V(Math.sin((k * Math.PI) / 12) * off, up, -Math.cos((k * Math.PI) / 12) * off);
-    if (up > 0 && k >= 9 && k <= 15) continue; // over its stern quarters: its bridge stands before the one gun on its deck
-    assert.ok(guns.some((g) => bears(g, at)), `${off} off, ${15 * k}° round from the bow, ${up} up: nothing bears`);
-  }
-  for (const g of guns) assert.ok(Math.abs(hullGap(host, g.mount.offset)) < 0.5 * g.radius, 'and each stands on the hull');
 });
 
 test('every missile has a mouth of its own, over the one drawn there, in the order they are drawn to go: the frames, then the reload hatch', () => {

@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { targetable } from '../src/sim/ai.js';
-import { isShut } from '../src/sim/boss.js';
+import { isShut, shipHit } from '../src/sim/boss.js';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
+import { barrel } from '../src/sim/pivots.js';
 import { BOSS_DRAW, bossPool, drawBoss } from '../src/sim/run.js';
 import { bossStats, isGuarded } from '../src/sim/stages.js';
 import { closedWord } from '../src/ui/hud.js';
@@ -89,6 +90,33 @@ test('an open frame is hurt, and its hull is armoured till the last frame is gon
     assert.equal(frame.alive, false);
   }
   assert.equal(isGuarded(boss), false);
+});
+
+test('wherever you are but astern and above, a turret fires on you, and never through its own hull', () => {
+  const { sim, boss } = met({ asleep: false }), at = new Vector3(), still = boss.flight.position.clone(), way = new Quaternion();
+  sim.invincible = true;
+  for (const off of [250, 380]) for (const up of [-120, -15, 0, 15, 40, 120]) for (let k = 0; k < 24; k++) {
+    if (up >= 0 && k >= 9 && k <= 15) continue; // its bridge stands before the one gun on its deck
+    if (off === 250 && up === 0 && k === 0) continue; // close before its bow, between its deck's gun and its belly's: a sliver neither can dip to
+    at.set(Math.sin((k * Math.PI) / 12) * off, up, -Math.cos((k * Math.PI) / 12) * off).add(still);
+    let shots = 0;
+    for (let t = 0; t < 2.5; t += DT) {
+      boss.flight.position.copy(still);
+      boss.flight.velocity.set(0, 0, 0);
+      boss.flight.quaternion.copy(way);
+      sim.player.flight.position.copy(at);
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim, { throttle: -1 }));
+      for (const e of ofType(sim.drainEvents(), 'shot')) {
+        const gun = boss.parts.find((p) => p.id === e.id);
+        if (!gun) continue;
+        shots++;
+        const away = barrel(gun, 0, new Vector3()).multiplyScalar(off).add(e.pos);
+        assert.equal(shipHit(boss, e.pos, away, 0, 1), null, `${off} off, ${15 * k}° round, ${up} up: a shot through its hull`);
+      }
+    }
+    assert.ok(shots > 1, `${off} off, ${15 * k}° round from the bow, ${up} up: ${shots} shots`);
+  }
 });
 
 test('it is never quiet for long: its turrets fire at you, over it or level with it', () => {

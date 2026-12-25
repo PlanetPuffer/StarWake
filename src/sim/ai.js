@@ -22,7 +22,7 @@ import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { BURST } from './ovarch.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, hullGap, isShut, jammed, mawOf, phaseOf, shipGap } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
@@ -1913,7 +1913,7 @@ function capitalGun(ship, sim, dt) {
  * ringfort's ring within its mount's cone, and fires once its barrels are on them (see track). A fleet battle's
  * capital's turret (see the world's armParts) takes the nearest ship of a side hostile to its own in its sights as its
  * quarry instead (see turretQuarry), you among them while you are one; your side's never fires on you. One that aims
- * under its own deck too (its mount's cone below 0) holds its fire while the hull is in the way of its muzzle.
+ * under its own deck too (its mount's cone below 0) fires only from a barrel whose line of fire the hull leaves clear.
  */
 function turret(ship, sim, dt) {
   if (ship.mount.host.battle) turretQuarry(ship, sim, dt);
@@ -1921,7 +1921,19 @@ function turret(ship, sim, dt) {
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
   const { host, up, cone } = ship.mount;
   if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t) >= ON_AIM) return HOLD;
-  return cone < 0 && hullGap(host, gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _c)) <= 0 ? HOLD : FIRE;
+  return cone >= 0 || clearOf(ship, host) ? FIRE : HOLD;
+}
+
+/** Whether a gun of `ship`'s, as its barrels lie, fires clear of `host`'s hull: the turn goes to the next one that does. */
+function clearOf(ship, host) {
+  const n = ship.plan.guns.length;
+  for (let i = 0; i < n; i++) {
+    const g = (ship.gunIndex + i) % n, from = gunPoint(ship, g, _a);
+    if (shipHit(host, from, barrel(ship, pivotOf(ship.plan, g), _b).multiplyScalar(2 * host.radius).add(from), 0, 1) !== null) continue;
+    ship.gunIndex += i;
+    return true;
+  }
+  return false;
 }
 
 /**

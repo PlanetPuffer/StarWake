@@ -73,7 +73,7 @@ const BREAKS = [
 ];
 const REACHES = 141; // the ball that holds it, about its middle
 const TUBE = 0.16;   // a missile leaves this far out of its door (kit units)
-const ROLE = { frame: 'frame', hatch: 'hatch', rockets: 'rockets', turret: 'turret' }; // the role of the part mounted at each kind of fitting
+const PARTS = ['frame', 'hatch', 'rockets', 'turret']; // the kinds of fitting the sim has a part at, of that role
 const RADIUS = { frame: 20, hatch: 14, rockets: 12 };
 const DIP = -0.105; // its guns bear a little under their own decks, so one level with it is never out of their reach
 
@@ -86,8 +86,8 @@ function mouths(f, size, first) {
 /** What it is planned from, for shipplan.js to finish: its mounts one to each fitting the sim has a part at, in their order; a gun for every missile, frame by frame as sim/launchdoors.js counts them and then the reload hatch's; `warship`, which the picture draws. */
 export function arsenalPlan() {
   const banks = [...FRAMES.map((f, i) => mouths(f, FRAME, 8 * i)), mouths(RELOADS, { ...RELOAD, rows: 1 }, 8 * FRAMES.length)];
-  const mounts = FITTINGS.filter((f) => f.kind in ROLE).map((f) => ({
-    kind: ROLE[f.kind], variant: 'warship', pos: [...f.at], normal: [...f.normal], ...(f.door !== undefined && { door: f.door }),
+  const mounts = FITTINGS.filter((f) => PARTS.includes(f.kind)).map((f) => ({
+    kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], ...(f.door !== undefined && { door: f.door }),
     size: (RADIUS[f.kind] ?? (TWIN.radius * f.size[0]) / (2 * TWIN.unit)) / REACHES, // a turret as big as it is drawn
     ...(f.kind === 'turret' && { cone: DIP }),
   }));

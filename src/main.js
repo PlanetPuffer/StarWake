@@ -30,7 +30,7 @@ import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { BOSS_DRAW, advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -1530,14 +1530,14 @@ window.starwake = {
     return true;
   },
   /**
-   * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss from that sector's pool, no twist),
+   * Debug (the screenshot tool): this sector again as sector `n` of the run (its boss one a run draws there, no twist),
    * with `changes` over that (`{ planet: true, spaceWaves: 0 }` a straight-down planet sector, `{ boss: null }` a
    * boss-less one).
    */
   jumpToSector(n, changes = {}) {
     this.settleJump();
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
-    const pool = bossPool(n);
+    const pool = bossPool(n).filter((id) => BOSS_DRAW[id] > 0);
     run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, ...changes });
     buildSector();
     return true;

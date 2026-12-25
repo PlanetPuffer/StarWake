@@ -349,7 +349,7 @@ The Arsenal is a boss of the game at weight 0: `Tab` + `M`, `npm run shot -- ars
 It has its name, pay (between the Leviathan's and the Ringfort's), first sector (3), hull, 14 parts, solids, course, turrets, its
 hurt looks, and its end: it holds together for 2.5 s, then breaks in two before the last frames.
 
-`src/sim/launchdoors.js` is §3 and §5 as rules alone, called by nothing in the fight yet: which frame opens and when, the
+`src/sim/launchdoors.js` is §2 to §5's doors as rules alone, called by nothing in the fight yet: which frame opens and when, the
 missiles as they leave, the cap of 24, the torn hull, the jam, the reload hatch, and which guns speak and when their lamps
 fill. The game's drawing reads the same state, so the doors move by themselves once it is stepped.
 
@@ -362,9 +362,10 @@ Rulings:
 - Missiles held back by the cap stay in their cells; the window still closes on time.
 - The frames of the facing side go bow to stern, then the other side's. Of two together, the first goes over the top.
 - A frame blown while the doors are jammed counts as full. The guns' burst always ends by the next klaxon.
-- Its guns bear 6° under their own decks, so one level with it is never out of all of them; each holds its fire while the
-  hull is before its muzzle. A cone of 0 or more, every other turret, is as it was.
-- **Nothing on it bears on you over its stern quarters**: the bridge stands before the one gun on its deck. Left as the
+- Its guns bear 6° under their own decks, so one level with it is not out of all of them (but for a sliver close before its bow); each fires only
+  from a barrel whose shot clears the ship's own hull. A cone of 0 or more, every other turret, is as it was.
+- With the frames gone, the deck guns' burst is 1.5 s, not 2: the reload hatch's next klaxon ends it, every time.
+- **Nothing on it bears on you astern and above** (within 45° of its stern; level with it, within 15°): the bridge stands before the one gun on its deck. Left as the
   approved shape has it. It turns its side to you, so you are there only by keeping up with it.
 - The Found line of a rare boss reads `The boss of a few of the sectors from N`; the usual ones, `some of the sectors`.
   The Arsenal has no page in the guide until it can be met.

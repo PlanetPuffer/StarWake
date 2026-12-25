@@ -135,6 +135,7 @@ test('in its third phase every frame left jams open for good, counts as full, an
   const out = of(log, 'launch');
   assert.ok(near(out[0].t, OPENS) || out[0].t < OPENS + 2 * DT, 'once the lids are up');
   for (let i = 1; i < out.length; i++) assert.ok(near(out[i].t - out[i - 1].t, JAM_EVERY));
+  assert.ok(near(out.at(-1).t - out[0].t, JAM_EVERY * (out.length - 1)), 'and at that rate over all of them: no part of a step is lost');
   assert.deepEqual(out.slice(0, 6).map((e) => e.frame), [0, 2, 3, 4, 5, 0], 'from each in its turn');
   assert.deepEqual(out.filter((e) => e.frame === 0).map((e) => e.cell), out.filter((e) => e.frame === 0).map((_, i) => i % DOORS), 'and each of its doors');
   assert.ok(out.every((e) => e.turn === MISSILE.bent) && MISSILE.bent === 0.7 * MISSILE.turn);
