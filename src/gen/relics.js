@@ -1,6 +1,6 @@
 // The landmarks drawn with the ship kit, and the sea's needles (docs/superpowers/specs/2026-12-24-planet-fights-design.md,
 // section 4), the desert's and the ocean's: a ring fallen from orbit, a dead walker, a warship broken in two, rock stacks
-// with a dead beacon. relicsland.js has the rocky, the ice and the lava planet's. Plain data the sim and the view share: a
+// with a dead beacon. relicsland.js has the rocky, the ice and the lava planet's, relicscity.js the city's, relicsalien.js the alien world's. Plain data the sim and the view share: a
 // relic's `pieces` ({ shape, at, turn }: a shape of gen/shipkit/relics.js, where it stands and how it is turned, three rows
 // of three), its `stacks` of rock or its `flow` of lava, its `legs`, and `lay()`, what it is solid with, laid along each shape
 // by hand (SOLIDS): `rods` (bars, see gen/landmarks.js) and `balls` ([{ pos, radius }]). One whose solids are many says
@@ -10,6 +10,8 @@ import { createNoise3D, fbm3 } from '../core/noise.js';
 import { createRng } from '../core/rng.js';
 import { add, cross, normalize, scale } from './geom.js';
 import { SINK, TAU, UNIT, about, both, box, euler, facing, layer, mul, moved, over, rod, turned } from './relickit.js';
+import { ALIEN_RELICS } from './relicsalien.js';
+import { CITY_RELICS } from './relicscity.js';
 import { LAND_RELICS } from './relicsland.js';
 
 // ---------- the shapes, and their solids ----------
@@ -207,4 +209,6 @@ export const RELICS = {
     return { pieces, stacks, legs, lay: all };
   },
   ...LAND_RELICS,
+  ...CITY_RELICS,
+  ...ALIEN_RELICS,
 };
