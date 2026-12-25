@@ -13,7 +13,8 @@
 // theirs (`--short` leaves them out). `--launches` lists what each side sent and when, seed by seed (`*` one of its last
 // twelve, `+` with its side's own warship, `>you` sent after you). `--buy` also sends ships out of your capital's bay 90 s
 // in, flying `--way` (the hangar command design): orders joined by `+` go together, `rookie`, `regular` and `veteran` are a
-// named pilot of that tier, `all` the elite, the fighters and the bombers; use `--rank 3`, the rank that opens them all.
+// named pilot of that tier, `all` the elite, the fighters and the bombers; use `--rank 3`, the rank that opens them all. A
+// battle takes two orders, three with `--levels '{"bays":2}'` (capitalstate.js ORDERS): one past that is refused and passed over.
 // Repairs of your capital go in it too, each bought as soon as it can be had from then on, one at a time: `fix-open`,
 // `fix-control`, `fix-bay`, `fix-engine`, `fix-hull` or `fix-best` (whatever the panel puts forward), `repairs` three
 // `fix-best`; the line then says how many were done and stopped a battle. `--ours` and

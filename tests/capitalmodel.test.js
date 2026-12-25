@@ -50,7 +50,7 @@ test('improvements: the first on offer, the second once a war is won for that si
   const chosen = (id, level, over = {}) => capitalTab({ ...flying('hegemony', [], 12000, { [id]: level }), ...over }, id).chosen;
   const won = { warsWon: { hegemony: 1 } };
   for (const [id, first, second] of [
-    ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
+    ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a third.'],
     ['engines', 'It joins four attack sectors in five, not three.', 'It joins every squadron sector.'],
     ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
   ]) {
