@@ -80,6 +80,8 @@ export const SHEET = Object.freeze({
   explosion: 1,
   killed: 1,
   sacBurst: 0.85,
+  acidGulp: 1,
+  acidJets: 1,
   spores: 1.1,
   bossSeal: 1,
   lockTick: 1,

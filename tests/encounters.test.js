@@ -318,13 +318,14 @@ test("the Storm Fort's entry names each of its attacks, says its hull is never c
   for (const said of [/from anywhere/, /each great coil lost weakens the bubble/, /till it snaps/, /beyond it goes dead/, /over or under the surge/, /arcs cross it/]) assert.match(tip, said);
 });
 
-test("the ovarch's entry names its lobs and their clouds, its shoals sent at you and its stream, and how to meet each", () => {
+test("the ovarch's entry names the shapes of its acid and their rings, its shoals sent at you and its jets, and how to meet each", () => {
   const { description, tip } = encounterFacts('ovarch');
-  assert.match(description, /lob/);
-  assert.match(description, /cloud/);
+  assert.match(description, /ring where it will burst/);
+  assert.match(description, /wall with a gap/);
   assert.match(description, /straight at you/);
-  assert.match(description, /stream/);
-  assert.doesNotMatch(description, /sprays acid/, 'the spray is gone');
+  assert.match(description, /three straight jets/);
+  assert.doesNotMatch(description, /stream|sprays/, 'the stream and the spray are gone');
+  assert.match(tip, /[Rr]ead the rings/);
   assert.match(tip, /change course/i);
   assert.match(tip, /shoot/);
   assert.match(tip, /head-on/);

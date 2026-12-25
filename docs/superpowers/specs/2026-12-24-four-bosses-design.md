@@ -610,3 +610,14 @@ fight; the old fight must work on it.
 - *(Ruling)* Its hull is 1,420 (was 1,500). The bigger ship lasted about 5 s longer under the same guns, past the 60 s band
   for one loadout; with this a stock ship takes as long as before and every loadout is back in its band.
 - `ringwork.js` `panel` wound its two end faces inside out; fixed, which also shows them on the Storm Fort.
+
+## PR 6: the Ovarch's fight (`ovarch-fight`)
+
+- `src/sim/ovarchfight.js`: its brood, its clutch, its burst ring and its acid. The sweeping stream and the lone lob are gone.
+- *(Ruling)* The numbers flown against its bands: a glob's hit 6 (spec §6 guessed 10), one arrangement every 5, 1.8 and
+  1.4 s by phase (guessed 2.2, 1.9, 1.7). The jets are as guessed.
+- At sector 8 a pilot who never dodges loses about 920, 1,450 and 1,620 hull a minute by phase; one who reads it takes
+  about 40, 59 and 85 damage and loses no hull. §2 asks for at least 30, 45 and 60.
+- Its puffs lie on your wing as on you (§9); a squadmate's glob shapes and jets are told in the comms.
+- *(Ruling)* The test pilot who reads it now reckons on every ring, stopped jet and cloud at once, and turns only as far as
+  it must to stay out of them.

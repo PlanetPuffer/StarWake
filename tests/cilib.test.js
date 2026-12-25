@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, SHARDS, argSets, checkTool, gather, hasResults, ownCheckFiles, parseRemote, pieces, split, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, SHARDS, argSets, checkTool, gather, hasResults, ownCheckFiles, parseRemote, pieceOf, pieces, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -19,36 +19,56 @@ test('timing tests stay local, every other test file runs remotely', () => {
 
 test('every file is in exactly one shard, a long one in parts, and the shards take as long as each other', () => {
   const files = Array.from({ length: 40 }, (_, i) => `f${i}`);
-  const times = { f0: 500, f1: 400, 'f1#1/2': 300, 'f1#2/2': 100, f2: 230 };
+  const times = { f0: [[0, 170], [4, 160], [9, 170]], f1: [[0, 300], [2, 100]], f2: 230 };
   for (let i = 3; i < 40; i++) times[i < 30 ? `f${i}` : 'gone'] = 10;
   const all = pieces(files, times), got = split(files, times, 4, 2);
-  assert.deepEqual(all.slice(0, 6), ['f0#1/3', 'f0#2/3', 'f0#3/3', 'f1#1/2', 'f1#2/2', 'f2']);
+  assert.deepEqual(all.slice(0, 6), ['f0#0-4', 'f0#4-9', 'f0#9-', 'f1#0-2', 'f1#2-', 'f2']);
   assert.deepEqual(got.flat().sort(), [...all].sort());
-  assert.equal(new Set(['f1#1/2', 'f2', 'f0#1/3', 'f0#2/3'].map((p) => got.findIndex((s) => s.includes(p)))).size, 4, 'the longest are apart');
+  assert.equal(new Set(['f1#0-2', 'f2', 'f0#0-4', 'f0#9-'].map((p) => got.findIndex((s) => s.includes(p)))).size, 4, 'the longest are apart');
+  const took = { 'f0#0-4': 170, 'f0#4-9': 160, 'f0#9-': 170, 'f1#0-2': 300, 'f1#2-': 100, f2: 230 };
   const wall = got.map((s) => { // as the shard runs them: two at once, in this order
     const busy = [0, 0];
-    for (const p of s) busy[busy[0] <= busy[1] ? 0 : 1] += times[p] ?? (p.startsWith('f0') ? 500 / 3 : 10);
+    for (const p of s) busy[busy[0] <= busy[1] ? 0 : 1] += took[p] ?? 10;
     return Math.max(...busy);
   });
   assert.equal(Math.max(...wall), 300, `${wall}: no longer than the longest part`);
 });
 
-test('the times are the median over the runs read, a file run in parts their sum', () => {
-  const run = (...files) => [{ files: files.map(([file, seconds]) => ({ file, seconds })) }];
-  assert.deepEqual(timesOf([run(['a', 10], ['b', 300]), run(['a', 90], ['b#1/2', 200], ['b#2/2', 120]), run(['a', 12], ['b#1/2', 220], ['b#2/2', 140])]),
-    { a: 12, b: 320, 'b#1/2': 220, 'b#2/2': 140 });
+test('by the times there are, the shards run every test file from its first test to its last', () => {
+  const files = where(readdirSync(join(root, 'tests'))).remote, ends = {};
+  for (const [file, part] of split(files, JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'))).flat().map((p) => Object.values(pieceOf(p)))) (ends[file] ??= []).push((part ?? '0-').split('-'));
+  assert.deepEqual(Object.keys(ends).sort(), files);
+  for (const [file, parts] of Object.entries(ends)) {
+    parts.sort((a, b) => a[0] - b[0]);
+    assert.deepEqual(parts.map(([from]) => from), ['0', ...parts.slice(0, -1).map(([, to]) => to)], file);
+    assert.equal(parts.at(-1)[1], '', file);
+  }
 });
 
-test("a long file's parts between them run each of its tests once", (t) => {
+test('a long file is cut between its tests, into stretches as even as they allow', () => {
+  assert.deepEqual(stretches([100, 20, 30, 90, 60], 2), [[0, 150], [3, 150]]);
+  assert.deepEqual(stretches([10, 300, 10, 10], 3), [[0, 10], [1, 300], [2, 20]]);
+  assert.deepEqual(stretches([500], 3), [[0, 500]]);
+  assert.deepEqual(stretches([1, 2, 3], 1), [[0, 6]]);
+});
+
+test("the times are each file's median run, a run in parts put together again, and a long one cut where that helps", () => {
+  const run = (...files) => [{ files: files.map(([file, before, ...took]) => ({ file, seconds: took.reduce((a, b) => a + b, before), took })) }];
+  assert.deepEqual(timesOf([run(['a', 0, 10], ['b', 5, 300, 1]), run(['a', 0, 90], ['b#1-', 5, 120, 40], ['b#0-1', 5, 200]), run(['a', 0, 12], ['b', 5, 400, 1])]),
+    { a: 12, b: [[0, 205], [1, 165]] });
+  assert.deepEqual(timesOf([run(['one', 0, 400, 20], ['slow start', 200, 100, 100], ['none', 3])]), { one: 420, 'slow start': 400, none: 3 }, 'left whole');
+});
+
+test("a long file's parts between them run each of its tests once, and any added since its cuts were made", (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'starwake-part-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'long.test.mjs');
   writeFileSync(file, "import { test } from 'node:test';\nfor (let i = 0; i < 7; i++) test(`t${i}`, async (t) => { await t.test('inner', () => {}); console.log(`ran ${i}`); });\n");
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT; // it is a run of its own, not a part of this one
-  const ran = [1, 2, 3].map((k) => execFileSync(process.execPath, [`--import=${pathToFileURL(join(root, 'scripts/test-part.mjs')).href}`, file], { encoding: 'utf8', env: { ...env, STARWAKE_TEST_PART: `${k}/3` } })
+  const ran = pieces([file], { [file]: [[0, 9], [3, 9], [4, 9]] }).map((p) => execFileSync(process.execPath, [`--import=${pathToFileURL(join(root, 'scripts/test-part.mjs')).href}`, file], { encoding: 'utf8', env: { ...env, STARWAKE_TEST_PART: pieceOf(p).part } })
     .match(/ran \d/g).map((w) => Number(w.at(-1))));
-  assert.deepEqual(ran, [[0, 3, 6], [1, 4], [2, 5]]);
+  assert.deepEqual(ran, [[0, 1, 2], [3], [4, 5, 6]]);
 });
 
 test('every file long enough to be run in parts can be: it and the kits it imports take `{ test }`', () => {

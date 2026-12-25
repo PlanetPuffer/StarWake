@@ -424,7 +424,9 @@ function route(ev, cleared, arrivals) {
     case 'scramble': case 'clutch': audio.droneLaunch(heard(ev.pos, AFAR)); break;
     case 'bayFlare': audio.siren(heard(ev.pos, FULL)); break;
     case 'birth': audio.explosion(0.4, heard(ev.pos)); break; // its sac bursts
-    case 'acid': case 'spit': audio.breach(0, heard(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
+    case 'spit': audio.breach(0, heard(ev.pos)); break; // a leviathan's spit
+    case 'acidVolley': audio.acidGulp(ev.name, heard(ev.pos, TELL)); break; // the Ovarch's, a gulp of its own for each shape
+    case 'acidJets': audio.acidJets(heard(ev.pos, TELL)); break;
     case 'leechLatch': // a leech on another ship (a rival, a wingman) is no warning of yours
       if (ev.you) audio.hitYou(true);
       break;

@@ -47,7 +47,7 @@ function play(show, seconds, each = () => {}) {
 
 /** The acts: events an encounter's weapons, launches and contacts send. */
 const ACTS = new Set([
-  'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acid', 'acidStream',
+  'shot', 'snipe', 'beam', 'beamCharge', 'missile', 'mineDrop', 'flakFire', 'burst', 'shockRing', 'scramble', 'birth', 'clutch', 'acidVolley', 'acidJets',
   'leechLatch', 'riderLatch', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev', 'intercept', 'glint', 'empWind', 'emp', 'kitModule', 'lockWarn',
   'chew', 'spew', 'storm', 'weld', 'smokeFire',
 ]);
@@ -413,15 +413,14 @@ test('the leviathan spits and leaves its acid cloud in its show, at every varian
   }
 });
 
-test('the ovarch lobs acid that bursts into its cloud in its show, at every variant, in every phase, and streams from phase 2', () => {
+test('the ovarch spits acid that bursts into its cloud in its show, at every variant, in every phase', () => {
   for (const [variant, phase] of variantsOf('ovarch').flatMap((v) => [1, 2, 3].map((n) => [v, n]))) {
     const show = stage('ovarch', variant, phase);
     let puffs = 0;
     const events = play(show, 20, () => { puffs = Math.max(puffs, show.sim.cloud.activeCount); });
-    assert.ok(events.some((e) => e.type === 'spit' && e.id === show.sim.boss.id), `${variant.key} phase ${phase}: it lobbed`);
-    assert.ok(events.some((e) => e.type === 'burst' && e.kind === 'acid'), `${variant.key} phase ${phase}: a lob burst`);
+    assert.ok(events.some((e) => e.type === 'acidVolley' && e.id === show.sim.boss.id), `${variant.key} phase ${phase}: it spat`);
+    assert.ok(events.some((e) => e.type === 'burst' && e.kind === 'acid'), `${variant.key} phase ${phase}: a glob burst`);
     assert.ok(puffs > 0, `${variant.key} phase ${phase}: its cloud`);
-    assert.equal(events.some((e) => e.type === 'acidStream'), phase >= 2, `${variant.key} phase ${phase}: it streams from phase 2`);
   }
 });
 
