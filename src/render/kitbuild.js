@@ -133,7 +133,7 @@ function build(spec, fine) {
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
 }
 
-const SWEEP = 1.45; // its guns and lids reach past where they are drawn as they turn and lift: its sphere allows that much
+const SWEEP = 1.5;  // its guns, lids and jaws reach past where they are drawn as they turn and lift: its sphere allows that much
 
 /** `spec`'s defence (ground.js), as `build` gives it: no engines, its shots leaving where its plan says. */
 function* buildGround({ ground }, fine) {
