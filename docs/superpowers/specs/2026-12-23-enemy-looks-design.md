@@ -389,3 +389,6 @@ What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after; n
 | `beasts`, a full field of the four | 5.5 → 5.3 ms | 1.0 → 1.0 ms | 80 → 55 |
 
 Drawing them takes the page 4.9, 5.3, 4.1 and 3.7 million instructions a frame, from 6.6, 6.9, 5.7 and 4.5 (`drawcost`).
+
+The jump is no worse (`jumpframes`, each build's in turn on a busy machine): the longest seen frame of ten jumps 33 ms, from 50; of eighteen launches 100 ms, from 133, and 8 frames lost, from 15.
+The animals’ shapes are built in 72 steps, the longest 16 ms; main built its 36 in a single step of 230.
