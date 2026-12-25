@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { difficulty } from '../src/sim/run.js';
 import { upOf } from '../src/sim/flight.js';
-import { ROCKETS, TORPEDO, sideTo } from '../src/sim/arsenalfight.js';
+import { ROCKETS, TORPEDO, hatchOpen, sideTo } from '../src/sim/arsenalfight.js';
 import { RELOAD } from '../src/sim/launchdoors.js';
 import { DT, arena, controls, inPhase, landed, openSpace, run } from './simkit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const partsOf = (boss, role) => boss.parts.filter((p) => p.role === role);
 const torpedoes = (sim) => { const out = []; sim.ordnance.forEachActive((o) => { if (o.torpedo) out.push(o); }); return out; };
-const rockets = (sim, boss) => { const out = []; sim.projectiles.forEachActive((b) => { if (b.kind === 'slug' && b.source === boss.id) out.push(b); }); return out; };
+const rockets = (sim, boss) => { const out = []; sim.projectiles.forEachActive((b) => { if (b.kind === 'rocket' && b.source === boss.id) out.push(b); }); return out; };
 
 /** An Arsenal at rest in open space, its bow toward -z, the player unhurtable and held at `at` from it; in `phase`. */
 function met({ at = [420, 0, 0], phase = 1, seed = 3 } = {}) {
@@ -121,6 +121,56 @@ test('off its bow, a lane is laid for 1.2 s and 12 rockets fly straight down it,
   assert.equal(volley(1).all.length, ROCKETS.count / 2);
   assert.equal(volley(2).all.length, 0);
   assert.equal(volley(0, [420, 0, 0]).all.length, 0, 'beside it, never');
+});
+
+test('with the ship under way, every rocket flies down the lane that was shown', () => {
+  const sim = openSpace(arena({}, {}, 3));
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'arsenal'));
+  sim.invincible = true;
+  boss.flight.quaternion.identity();
+  for (const d of boss.ai.doors.frames) d.gone = true;
+  let lane = null, seen = 0;
+  for (let t = 0; t < ROCKETS.every / 2 + 4; t += DT) {
+    if (!lane) sim.player.flight.position.copy(boss.flight.position).addScaledVector(new Vector3(0, 0, -1).applyQuaternion(boss.flight.quaternion), 450);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim, { throttle: -1 }));
+    lane ??= ofType(sim.drainEvents(), 'rocketLane')[0] ?? null;
+    for (const b of rockets(sim, boss)) {
+      const off = b.pos.clone().sub(lane.pos);
+      assert.ok(off.addScaledVector(lane.dir, -off.dot(lane.dir)).length() <= lane.width / 2, `${off.length()} off the lane`);
+      seen++;
+    }
+  }
+  assert.ok(seen > 0);
+});
+
+test('it owes a roll as phase 2 comes, made no sooner than 12 s after the last, and none back to the worse side', () => {
+  const up = (boss) => upOf(boss.flight.quaternion, new Vector3()).y;
+  const worse = met();
+  worse.boss.ai.doors.frames[3].gone = true; // the far side from you
+  worse.boss.dmg.hull = 0.59 * worse.boss.dmg.hullMax;
+  inPhase(worse.boss, 2);
+  worse.go(20);
+  assert.ok(up(worse.boss) > 0.9, 'the side to you is the fresher');
+  const soon = met();
+  for (const i of [0, 1, 2]) soon.boss.ai.doors.frames[i].gone = true;
+  soon.go(6);
+  assert.ok(up(soon.boss) < -0.9);
+  soon.where.x = -soon.where.x; // to the side you have emptied, now turned away
+  soon.boss.dmg.hull = 0.59 * soon.boss.dmg.hullMax;
+  inPhase(soon.boss, 2);
+  soon.go(8);
+  assert.ok(up(soon.boss) < -0.9, 'resting');
+});
+
+test('a hatch lifts before its torpedo leaves and is down again after', () => {
+  const { boss, go } = met({ phase: 2 });
+  go(TORPEDO.first - TORPEDO.tell / 2);
+  assert.ok(hatchOpen(boss, 0) > 0.3 && hatchOpen(boss, 0) < 0.8 && hatchOpen(boss, 1) === 0, `${hatchOpen(boss, 0)}`);
+  go(TORPEDO.tell);
+  assert.equal(hatchOpen(boss, 0), 1);
+  go(3);
+  assert.equal(hatchOpen(boss, 0), 0);
 });
 
 test('rockets hurt a ship that sits in the lane and miss one that has left it', () => {

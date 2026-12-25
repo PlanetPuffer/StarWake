@@ -6,7 +6,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { stageOf } from './boss.js';
 import { forwardOf, rightOf } from './flight.js';
-import { CAP, DOORS, FRAMES, MISSILE, createDoors, gunSpeaks, gunsTogether, loseFrame, sideToShow, stepDoors } from './launchdoors.js';
+import { CAP, DOORS, FRAMES, MISSILE, createDoors, gunSpeaks, gunsTogether, loseFrame, sideOf, sideToShow, stepDoors } from './launchdoors.js';
 import { barrel, gunPoint, pivotOf } from './pivots.js';
 
 /** A frame's blast knocks the ship this fast (u/s) away from the side it was on, harder with its missiles in it. */
@@ -34,7 +34,7 @@ const HULL_BOX = Object.freeze([30, 40, 130]); // half its beam, height and leng
 /** Its mind as it arrives: its doors, and its roll, torpedoes and rocket lane. */
 export const createArsenal = () => ({
   doors: createDoors(),
-  roll: { up: 1, left: 0, rest: 0, phase: 1 }, // `up`: -1 once it is belly up; `left`: radians of the roll still to turn
+  roll: { up: 1, left: 0, rest: 0, phase: 1, owed: false }, // `up`: -1 once it is belly up; `left`: radians of the roll still to turn
   torpedo: { clock: TORPEDO.first, hatch: 0, since: Infinity }, // `hatch`: whose turn is next; `since`: seconds since the last left
   lane: { clock: ROCKETS.every / 2, tell: 0, sent: 0, wait: 0, firing: false, from: new Vector3(), dir: new Vector3(), far: 0 },
   did: [], // what it did this step besides its doors
@@ -55,15 +55,22 @@ export function flyingOf(ship, sim) {
   return n;
 }
 
-/** Its roll a step on: begun as its second phase comes and whenever the side to you should change (see sideToShow), and turned over at its own pace. Whether it is turning. */
+/**
+ * Its roll a step on, turned over at its own pace, no two within ROLL.rest: owed as its second phase comes (made unless
+ * the side to you is then the fresher), and else whenever the side to you should change (see sideToShow). Whether it is turning.
+ */
 function stepRoll(ship, sim, dt, facing) {
   const { roll, doors } = ship.ai, phase = stageOf(ship);
   roll.rest = Math.max(0, roll.rest - dt);
+  if (phase === 2 && roll.phase === 1) roll.owed = true;
+  roll.phase = phase;
   if (roll.left === 0) {
-    const fresh = phase === 2 && roll.phase === 1 && doors.frames.some((f, i) => !f.gone && (i < FRAMES / 2 ? 1 : -1) !== facing);
-    if (fresh || (roll.rest === 0 && sideToShow(doors, facing) !== facing)) roll.left = Math.PI;
-    roll.phase = phase;
-    if (roll.left === 0) return false;
+    if (roll.rest > 0) return false;
+    const stand = (side) => doors.frames.filter((f, i) => !f.gone && sideOf(i) === side).length;
+    const fresh = roll.owed && stand(-facing) > 0 && stand(-facing) >= stand(facing);
+    roll.owed = false;
+    if (!fresh && sideToShow(doors, facing) === facing) return false;
+    roll.left = Math.PI;
   }
   const turn = Math.min(roll.left, (Math.PI / ROLL.time) * dt);
   ship.flight.quaternion.multiply(_q.setFromAxisAngle(ROLL_AXIS, turn)).normalize();
@@ -95,7 +102,7 @@ function stepTorpedoes(ship, sim, dt) {
 /** How far hatch `i` of its two stands open, 0 to 1: up before its torpedo leaves, and a moment after. */
 export function hatchOpen(ship, i) {
   const { torpedo } = ship.ai;
-  if (torpedo.since < 1.5 && i !== torpedo.hatch) return 1;
+  if (torpedo.since < 2.3 && i !== torpedo.hatch) return Math.min(1, (2.3 - torpedo.since) / 0.8); // shutting
   return stageOf(ship) >= 2 && i === torpedo.hatch ? Math.max(0, Math.min(1, 1 - torpedo.clock / TORPEDO.tell)) : 0;
 }
 
@@ -104,8 +111,10 @@ const boxes = (ship) => ship.parts.filter((p) => p.role === 'rockets' && p.alive
 
 /** Its rocket lane a step on: laid at a player off its bow, shown, then its rockets down it one after another. */
 function stepLane(ship, sim, dt, t) {
-  const { lane, did, roll } = ship.ai, left = boxes(ship);
+  const { lane, did, roll } = ship.ai;
   lane.clock -= dt;
+  if (!lane.firing && lane.tell <= 0 && lane.clock > 0) return;
+  const left = boxes(ship);
   if (left.length === 0) {
     lane.tell = 0;
     lane.firing = false;
@@ -115,7 +124,7 @@ function stepLane(ship, sim, dt, t) {
     const count = (ROCKETS.count / 2) * left.length;
     lane.wait -= dt;
     while (lane.wait <= 0 && lane.sent < count) {
-      did.push({ type: 'rocket', box: left[lane.sent % left.length], n: lane.sent++ });
+      did.push({ type: 'rocket', n: lane.sent++ });
       lane.wait += ROCKETS.over / count;
     }
     if (lane.sent >= count) lane.firing = false;
@@ -126,7 +135,7 @@ function stepLane(ship, sim, dt, t) {
     if (lane.tell <= 0) Object.assign(lane, { firing: true, sent: 0, wait: 0 });
     return;
   }
-  if (lane.clock > 0 || roll.left > 0 || sim.player.unseen || !sim.player.alive) return;
+  if (roll.left > 0 || sim.player.unseen || !sim.player.alive) return;
   _v.copy(t).sub(ship.flight.position);
   const far = _v.length();
   if (far > ROCKETS.reach || forwardOf(ship.flight.quaternion, _fwd).angleTo(_v) > ROCKETS.cone) return;
@@ -165,15 +174,14 @@ function sendTorpedo(ship, sim, hatch, { emit, prey, scale, kind, side }) {
   if (spawned) emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: prey !== null, owner: 'enemy', friendly: false });
 }
 
-/** Rocket `n` of a lane out of `box`, straight down it, to a place of its own within the lane. */
-function sendRocket(ship, sim, box, n, { scale, kind, side }) {
-  const { lane } = ship.ai, from = box.flight.position.clone().addScaledVector(forwardOf(ship.flight.quaternion, _fwd), 6);
+/** Rocket `n` of a lane: from a place of its own at the lane's start, straight down it, as the lane showed it. */
+function sendRocket(ship, sim, n, { scale, kind, side }) {
+  const { lane } = ship.ai;
   _across.crossVectors(lane.dir, _up).normalize();
   _v.crossVectors(_across, lane.dir);
   const turn = n * 2.4, off = (ROCKETS.width * (n % 3)) / 5; // some down the middle of it, none past half its width
-  _way.copy(lane.from).addScaledVector(lane.dir, lane.far).addScaledVector(_across, Math.cos(turn) * off).addScaledVector(_v, Math.sin(turn) * off);
-  const vel = _way.clone().sub(from).normalize().multiplyScalar(ROCKETS.speed);
-  sim.projectiles.spawn({ pos: from, vel, damage: ROCKETS.damage * scale, owner: 'enemy', side, life: ROCKETS.life, radius: 1.5, kind: 'slug', damageKind: kind, source: ship.id });
+  const pos = lane.from.clone().addScaledVector(_across, Math.cos(turn) * off).addScaledVector(_v, Math.sin(turn) * off);
+  sim.projectiles.spawn({ pos, vel: lane.dir.clone().multiplyScalar(ROCKETS.speed), damage: ROCKETS.damage * scale, owner: 'enemy', side, life: ROCKETS.life, radius: 1.5, kind: 'rocket', damageKind: kind, source: ship.id });
 }
 
 /**
@@ -185,7 +193,7 @@ export function fireArsenal(ship, sim, to) {
   const { emit, prey, scale, kind, side } = to, mouths = [];
   for (const ev of ship.ai.did) {
     if (ev.type === 'torpedo') sendTorpedo(ship, sim, ev.hatch, to);
-    else if (ev.type === 'rocket') sendRocket(ship, sim, ev.box, ev.n, to);
+    else if (ev.type === 'rocket') sendRocket(ship, sim, ev.n, to);
     else {
       const { from, dir, far } = ship.ai.lane;
       emit({ type: 'rocketLane', id: ship.id, pos: from.clone(), dir: dir.clone(), length: far + 120, width: ROCKETS.width, life: ROCKETS.tell + ROCKETS.over });

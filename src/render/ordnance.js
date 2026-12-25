@@ -404,6 +404,7 @@ export function createOrdnanceView(scene, effects, max) {
     /** A frame of an Arsenal's launch doors blows up (see ribbons.js). */
     frameBlow: ribbons.frameBlow,
     rocketLane: ribbons.rocketLane,
+    laneOff: ribbons.laneOff,
     /** Place every live missile, shell, mine, egg, glob, blade and spore pod; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;

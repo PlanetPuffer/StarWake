@@ -706,6 +706,7 @@ export function createActors(sim, root) {
         const entry = ev.wreck ? ships.get(ev.id) : null;
         if (ev.wreck?.fall) { // a warship: its blasts come as it falls
           if (entry) warships.fell(ev.id, ev.wreck.fall);
+          if (ev.role === 'arsenal') ordnance.laneOff();
           break;
         }
         if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are

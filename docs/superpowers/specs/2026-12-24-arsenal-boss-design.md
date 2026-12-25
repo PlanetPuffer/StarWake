@@ -410,8 +410,10 @@ Rulings:
 - It rolls on entering phase 2 even with nothing broken, so the change is seen.
 - It does not swing further toward you as a frame opens (§5): on its legs its side is already to you, and its missiles
   come round.
-- A torpedo the EMP or a discharge takes tears nothing: those take what their rings reach, they do not shoot it.
+- A torpedo the EMP, a discharge or your barrier takes tears nothing: those stop what reaches them, they do not shoot it.
 - A missile of a salvo that lands flashes small: eight at once washed the screen white.
 - A frame's own part blast is small (its blow is `frameBlow`'s).
-- Its rockets leave from the box that stands and converge down the lane, all within half its width.
+- Its rockets start at the lane's own start, ahead of its bow, and fly straight down it within half its width, so the
+  lane shown is the lane they take even as the ship flies on. The boxes light; each standing one sends six.
+- The roll owed for phase 2 is dropped if the side to you then has more frames than the other.
 

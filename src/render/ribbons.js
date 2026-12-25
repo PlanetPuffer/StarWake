@@ -179,6 +179,8 @@ export function createRibbons(scene, effects) {
         loose.push({ trail: t, pos: at, dir, u, v, speed: 35 + Math.random() * 35, age: -Math.random() * 0.35, spin: (6 + Math.random() * 6) * (i % 2 ? 1 : -1) });
       }
     },
+    /** The lane's ship is gone: nothing is coming down it. */
+    laneOff() { lane.visible = false; },
     /** A lane from `pos` along `dir`, `length` long and `width` to each side, for `life` seconds. */
     rocketLane(pos, dir, length, width, life) {
       lane.position.copy(pos);
