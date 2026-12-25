@@ -26,7 +26,8 @@ import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
-import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
+import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, emitterTell, sawRevs, spitTell } from '../sim/ai.js';
+import { BOW } from '../sim/ironmawfight.js';
 import { mawOf } from '../sim/boss.js';
 import { REPAIR } from '../sim/groundcrew.js';
 import { hardness } from '../sim/staying.js';
@@ -203,8 +204,8 @@ const LOOKS = {
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
-  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its jaws open and through its spit's tell; its rail and brow light through the charge and blaze through the lock
-    const { dmg, ai } = ship, open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
+  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its bow opens and through its spit's tell; its rail and brow light through the charge and blaze through the lock
+    const { dmg, ai } = ship, open = Math.min(1, ai.open);
     mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
     mesh.userData.setGlow(ai.charge.mode === 'lock' ? 0.8 + 0.2 * Math.sin(t * 30) : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
   },
@@ -217,9 +218,11 @@ const LOOKS = {
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
   },
-  saw(ship, mesh, t) { // its wheel's lamps, all but out while it is stopped (jammed or stunned)
-    if (ship.stun > 0) mesh.userData.setGlow(0, 0);
-    else mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 9));
+  launcher(ship, mesh) { // its rack of nine as it empties, the blade in its mouth from its spin-up through its burst, its lamps out while jammed
+    const { ai } = ship;
+    mesh.userData.setGlow(0, ship.stun > 0 ? 0 : 0.6);
+    mesh.userData.stock(0, ai.loaded);
+    mesh.userData.stock(1, ai.mode === 'reload' ? 0 : 1);
   },
   buzzblade: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
   buzzsaw: (ship, mesh, t) => mesh.userData.setGlow(sawRevs(ship) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35), // its eye burns as it comes for you
@@ -707,6 +710,7 @@ export function createActors(sim, root) {
           }
         }
         const entry = ev.wreck ? ships.get(ev.id) : null;
+        if (entry && ev.role === 'ironmaw') entry.mesh.userData.fly(1, { ...entry.mesh.userData.state, act: BOW.wide }); // its bow's halves fall open as it breaks
         if (ev.wreck?.fall) { // a warship: its blasts come as it falls
           if (entry) warships.fell(ev.id, ev.wreck.fall);
           if (ev.role === 'arsenal') ordnance.laneOff();
@@ -723,6 +727,7 @@ export function createActors(sim, root) {
         const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.size;
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
+        if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
         break;
       }
       case 'hit': {
@@ -789,7 +794,7 @@ export function createActors(sim, root) {
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'spit': case 'acidVolley': case 'acidJets': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's acid leaving
       case 'acidMark': ordnance.acidMark(ev.pos, ev.radius, ev.life, () => !ev.glob.active || ev.glob.serial !== ev.serial); break; // gone with its glob, shot down
-      case 'contact': case 'spew': case 'bladeThrow': case 'bladeHit': case 'bladeCaught': case 'gearJam': effects.sparks(ev.pos, false); break;
+      case 'contact': case 'spew': case 'bladeThrow': case 'bladeHit': case 'gearJam': effects.sparks(ev.pos, false); break;
       case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'arcBurst': ordnance.shockwave(ev.pos, ev.radius); effects.sparks(ev.pos, true, 'strong'); break; // your side ability's ring

@@ -28,7 +28,7 @@ const { createSim } = await load('sim/world.js'), { TUNING_DEFAULTS } = await lo
 const { mergeLoadout } = await load('sim/loadout.js'), { hullGap } = await load('sim/boss.js');
 const { createRng } = await load('core/rng.js'), { ROLE_STATS } = await load('sim/ai.js');
 const tries = JSON.parse(json ?? '{}');
-const SKIP = new Set(['coil', 'gear', 'saw', 'gland', 'pulser']); // unbreakable, covered, or flying free
+const SKIP = new Set(['coil', 'gear', 'gland', 'pulser']); // unbreakable, covered, or flying free
 
 /** An empty sector with `kind` in it at the origin, a capital flying as it does, a boss held limp by `clear()`, which also rids it of what it launches: `{ sim, host, clear }`. */
 function stage(kind, seed, aimAssist) {

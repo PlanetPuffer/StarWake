@@ -8,6 +8,7 @@ import { ITEMS } from '../src/sim/arsenal.js';
 import { HULL_FLAK, ROLE_STATS, SIDE_FLARES, leadTarget, pulseGlow } from '../src/sim/ai.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { BOW } from '../src/sim/ironmawfight.js';
 import { BURST, sacOf } from '../src/sim/ovarch.js';
 import { puffReach } from '../src/sim/cloud.js';
 import { createSim } from '../src/sim/world.js';
@@ -178,6 +179,24 @@ function aceOnOvarch(sim, boss, mind) {
   return controls(sim, { aimDir: round, throttle: 1 });
 }
 
+const ACROSS = 14, SOON = 1.6; // …a blade that would pass within ACROSS of it in SOON seconds it crosses
+
+/** The way across the nearest blade coming at `p` (square to its line and the ship's motion), or null with none coming. */
+function bladeAt(sim, p) {
+  let way = null, first = SOON;
+  sim.ordnance.forEachActive((o) => {
+    if (o.kind !== 'blade' || !(o.damage > 0)) return;
+    const rel = o.pos.clone().sub(p.position), closing = o.vel.clone().sub(p.velocity);
+    const t = -rel.dot(closing) / Math.max(closing.lengthSq(), 1e-9);
+    if (t < 0 || t > first || rel.addScaledVector(closing, t).length() > ACROSS) return;
+    first = t;
+    const across = o.vel.clone().cross(p.velocity.lengthSq() > 1e-6 ? p.velocity : new Vector3(0, 1, 0)).normalize();
+    if (across.dot(rel) > 0) across.negate(); // away from where it passes
+    way = across;
+  });
+  return way;
+}
+
 /** The ace against an Ironmaw (see PILOTS). */
 function aceOnIronmaw(sim, boss, mind) {
   const p = sim.player.flight, locked = boss.ai.charge.mode === 'lock';
@@ -189,7 +208,9 @@ function aceOnIronmaw(sim, boss, mind) {
   }
   mind.locked = locked;
   if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
-  const front = ROLE_STATS.ironmaw.spew; // it keeps off its front: out of its spit's cone, square to its axis, boosting through its jaws' tell
+  const blade = bladeAt(sim, p);
+  if (blade) return controls(sim, { aimDir: blade, throttle: 1, boost: true }); // across a burst coming at it
+  const front = BOW; // it keeps off its front: out of its bow's cone, square to its axis, boosting through its jaws' tell
   const nose = forwardOf(boss.flight.quaternion, new Vector3()), off = p.position.clone().sub(mawOf(boss, new Vector3()));
   if (off.length() < front.reach + SHY && off.angleTo(nose) < front.cone + FRONT_SHY) {
     off.addScaledVector(nose, -off.dot(nose));
@@ -530,8 +551,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * many struck them (`walled`), its shoals' nips (`fins`), and
  * the damage taken in steps with no hit (`cloud`: its acid drains with none). A splash, a jet that hit and a nip
  * are not counted among the bolts. Against an Ironmaw, its rail shots (`rails`) and those that hit the player
- * (`railed`), its shrapnel spits (`spits`; their bolts are bolts), its saws' blades thrown (`blades`) and those that hit
- * (`bladed`), the player's touches on a saw (`sawed`), and its jaws' slams (`slams`) and those that caught the player
+ * (`railed`), its shrapnel spits (`spits`; their bolts are bolts), its launchers' blades thrown (`blades`) and those that hit
+ * (`bladed`), and its jaws' slams (`slams`) and those that caught the player
  * (`slammed`); none but the spits' bolts counted among the bolts. Against any boss with a danger zone, the damage taken in steps the player
  * ends inside one (`horizon`) and the seconds spent there (`inside`). Against any boss with debris, the pieces it
  * flung (`flung`) and those that struck the player (`struck`; not counted among the bolts). The boss's parts broken in
@@ -550,7 +571,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
   setup(sim, boss);
   const tally = {
     taken: 0, hull: 0, horizon: 0, inside: 0, broken: 0, flung: 0, struck: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
-    lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, sawed: 0, slams: 0, slammed: 0, lunges: 0, bites: 0, acid: 0,
+    lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, slams: 0, slammed: 0, lunges: 0, bites: 0, acid: 0,
   };
   const bySource = role === 'leviathan';
   if (bySource) for (const s of LEVIATHAN_SOURCES) tally[`${s}Taken`] = tally[`${s}Hull`] = tally[`${s}Hits`] = 0;
@@ -576,7 +597,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, flared = 0, splashed = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, sawed = 0, slammed = 0;
+    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, flared = 0, splashed = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, slammed = 0;
     const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
@@ -598,7 +619,6 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
       if (ev.type === 'spew' && ev.id === boss.id) tally.spits++;
       if (ev.type === 'bladeThrow') tally.blades++;
       if (ev.type === 'bladeHit') bladed++;
-      if (ev.type === 'contact' && ev.role === 'saw') sawed++;
       if (ev.type === 'jawsSlam' && ev.id === boss.id) { tally.slams++; if (ev.hit) slammed++; }
     }
     for (const l of role === 'ovarch' ? sim.lines : []) {
@@ -633,10 +653,9 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
     tally.struck += struck;
     tally.fins += nips;
     tally.bladed += bladed;
-    tally.sawed += sawed;
     tally.slammed += slammed;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - bladed - sawed - slammed - walled;
+    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - bladed - slammed - walled;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;
@@ -654,9 +673,9 @@ function onSegment(p, a, b) {
 /** The hull `pilot` loses a minute to a `role` boss, over its three phases, on each of `sectors` (its damage scale and its growth). */
 export const hullBySector = (role, sectors, pilot = 'strafer') => sectors.map((sector) => [1, 2, 3].reduce((n, phase) => n + averaged(role, phase, pilot, undefined, sector).hull, 0) / 3);
 
-/** `fight` averaged over FIGHT_SEEDS, at `sector` (its FIGHT_SECTORS one if not given). */
-export function averaged(role, phase, name, setup, sector) {
-  const runs = FIGHT_SEEDS.map((seed) => fight(role, phase, name, seed, setup, sector));
+/** `fight` averaged over `seeds` (FIGHT_SEEDS if not given), at `sector` (its FIGHT_SECTORS one if not given). */
+export function averaged(role, phase, name, setup, sector, seeds = FIGHT_SEEDS) {
+  const runs = seeds.map((seed) => fight(role, phase, name, seed, setup, sector));
   const out = {};
   for (const k of Object.keys(runs[0])) out[k] = runs.reduce((n, r) => n + r[k], 0) / runs.length;
   return out;

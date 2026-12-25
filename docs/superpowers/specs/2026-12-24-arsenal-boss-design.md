@@ -463,3 +463,8 @@ Rulings:
   pushed off its way (`avoidance`), which no forecast counts. With no way that has room at its reach, it looks 1.3 times as far out, and goes
   there only for one that has room. A pilot parked on the arena's edge, 64 fights: within 90 in one (80), where no way it has keeps 90.
 
+## Its weight, 3
+
+- `BOSS_DRAW` has it at 3, §10's figure and a warship's, since 25 December; PR 6 had it at 1. The guide says "some of the sectors" for it now, not "a few".
+- It is now 30% of the bosses met at sector 3, 19% at 5 and 15% from 8 (it was 13, 7 and 6%), counted by the bare weights. The model's boss time at sector 8 goes from 102.6 to 104.1 s for a stock ship and from 73.8 to 74.3 for a full one.
+- Every other boss is met a little less. The Ghost, which unlocks the Nightjar: half of the players whose runs end in sectors 6 to 10 have beaten one by run 3, where it was run 2; ending in 5 to 8, by run 5, where it was 4.

@@ -17,6 +17,7 @@ import { arsenalPlan } from './warships/arsenal.js';
 import { dreadnoughtPlan } from './warships/dreadnought.js';
 import { WARSHIP_PARTS } from './warships/parts.js';
 import { ghostPlan } from './warships/ghost.js';
+import { ironmawPlan, launcherPlan } from './warships/ironmaw.js';
 import { stormfortPlan } from './warships/stormfort.js';
 import { GLAND_R, PLATE_R, REACH, ovarchPlan } from './warships/ovarch.js';
 import { CLAMP, RADIUS, maelstromPlan } from './warships/maelstrom.js';
@@ -56,7 +57,7 @@ export const ROLE_RADIUS = {
   // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
   // the other plates.
   ovarch: [REACH, REACH], plate: [PLATE_R, PLATE_R], gland: [GLAND_R, GLAND_R], // as its hull is drawn (gen/warships/ovarch.js)
-  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // as wide as a maelstrom and more; a saw is planned at its share of its host's radius
+  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], launcher: [38, 42], gear: [5, 6], // as wide as a maelstrom and more; a launcher is planned at its share of its host's radius
   maelstrom: [RADIUS, RADIUS], clamp: [CLAMP.half[0], CLAMP.half[0]], // as its hull is drawn (gen/warships/maelstrom.js)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)
@@ -2047,93 +2048,6 @@ function skimmerDesign(r) {
 /** The designs a role picks from (for tests). */
 export const designsOf = (role) => DESIGNS[role];
 
-// ---------- the Ironmaw: a mining engine with a railgun on its back ----------
-
-const RAIL_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [0.8, 0.6], kick: 0.4 }); // all the way round, up to overhead
-const BANKS_AT = [7, 4, 1];        // its capacitor banks: pairs across its spine at these z (it is 20 long), stern first…
-const BANK_OUT = 1.25;             // …this far out from its middle, on its back's top…
-const BANK_LEAN = 0.5;             // …leaning out by this much of their up (their normal's x to y)
-const SAW_SIZE = 0.28;             // its saw rings' share of its radius
-
-/**
- * The Ironmaw: a long, heavy chassis (its nose -Z) under a wider head, the Thresher's mouth glowing with its furnace,
- * with a raised spine down its back carrying the railgun's turning mount (its one gun mount, RAIL_MOUNT: a drum and a
- * long barrel whose muzzle lights as it locks), stacks and piston rams along its flanks, a furnace glowing orange in
- * its belly (`heat` parts) and a bank of engines astern. Its mounts: two vents set in its belly (its guards, the
- * furnace's grates), six capacitor banks along its spine, a pair across it at each of BANKS_AT from the stern forward
- * (their `order`, the way they light), and three sockets for its shock machines (`detach`: they ride there until
- * it launches them), on its flanks and its back aft; then its Thresher's front: two saw rings standing either side of its
- * prow (SAW_SIZE of its radius, their axes out across it, counter-spinning by their `turn`), and three gears on its
- * flanks, two driving the saws (by their indices) and one its jaws' `slam`. Its upper jaw, the top lip and its fangs, is
- * `hinged` behind the lip (its plan's `hinge`), and its `maw` is the point just before its mouth. Two designs, alike but
- * for the head: the thresher's wide, tapering head, its stacks aft, or the crusher's blunt, tall one under a heavy
- * brow, its stacks forward of the engines and taller; its mounts are the same on both.
- */
-function ironmawDesign(r) {
-  const crusher = r.chance(0.5);
-  const W = 6, H = 3, L = 15, top = H / 2;
-  const hull = part('hull', 'chamfer', [W, H, L], [0, 0, 2], { taper: [0.92, 0.9] });
-  const [hw, hh, hl, hz] = crusher ? [8.4, 4.6, 4.4, -7.3] : [8, 4, 5, -7.5], front = hz - hl / 2;
-  const [upper, lower] = crusher ? [1.9, -1.7] : [1.6, -1.4]; // its jaws' lips
-  const head = part('deck', 'chamfer', [hw, hh, hl], [0, 0.2, hz], { taper: crusher ? [0.75, 0.95] : [0.9, 0.85], material: 'accent' });
-  const spine = part('spine', 'chamfer', [2, 1.2, 12], [0, top + 0.55, 2.5], { taper: [0.8, 1] });
-  const parts = [
-    hull, head, spine,
-    part('keel', 'chamfer', [3.4, 0.6, 11], [0, -top - 0.25, 2.5], { material: 'dark' }),
-    part('maw', 'disc', crusher ? [6.4, 3.2, 0.01] : [6, 2.6, 0.01], [0, 0.1, front - 0.01], { rot: [0, Math.PI, 0], material: 'heat' }), // the mouth's furnace glow
-    part('lip', 'chamfer', [7, 0.5, 0.8], [0, upper, front + 0.1], { material: 'dark', hinged: true }), // the upper jaw, on its hinge
-    part('lip', 'chamfer', [7, 0.5, 0.8], [0, lower, front + 0.1], { material: 'dark' }),
-    part('furnace', 'box', [2.4, 0.06, 7], [0, -top - 0.56, 2.5], { material: 'heat' }), // the belly's glow along the keel
-  ];
-  if (crusher) parts.push(part('brow', 'chamfer', [8.6, 0.8, 1.6], [0, 2.5, front + 0.9], { material: 'dark' }));
-  for (const x of [0.7, 1.9, 3.1]) parts.push(part('fang', 'cone', [0.4, 0.4, 0.7], [x, upper - 0.55, front + 0.1], { rot: [Math.PI / 2, 0, 0], mirror: true, material: 'accent', hinged: true }));
-  for (const x of [1.3, 2.5]) parts.push(part('fang', 'cone', [0.4, 0.4, 0.6], [x, lower + 0.5, front + 0.1], { rot: [-Math.PI / 2, 0, 0], mirror: true, material: 'accent' }));
-  const grate = crusher ? 3.4 : 2.8; // dark bars across the maw, its furnace glowing between them
-  parts.push(part('grate', 'box', [0.35, grate, 0.2], [0, 0.1, front - 0.1], { material: 'dark' }));
-  for (const x of [1.1, 2.2]) parts.push(part('grate', 'box', [0.35, grate * (x > 2 ? 0.7 : 0.92), 0.2], [x, 0.1, front - 0.1], { mirror: true, material: 'dark' }));
-  for (const z of [front + 1, front + 3.5]) parts.push(part('eye', 'box', [0.06, 0.18, 0.9], [hw / 2 + 0.02, 1.3, z], { mirror: true, material: 'glow' }));
-  for (const z of [-2, 2, 6]) { // piston rams along each flank: a cylinder and its rod
-    parts.push(part('piston', 'cylinder', [0.7, 0.7, 2.4], [3.15, -0.3, z], { mirror: true, material: 'dark' }));
-    parts.push(part('rod', 'cylinder', [0.3, 0.3, 1.6], [3.15, -0.3, z - 1.9], { mirror: true, material: 'accent' }));
-  }
-  const [sz, sh] = crusher ? [5.6, 2.6] : [7.8, 1.8];
-  parts.push(part('stack', 'cylinder', [0.8, 0.8, sh], [1.9, top + sh / 2, sz], { rot: UPRIGHT, mirror: true, material: 'dark' })); // exhaust stacks…
-  parts.push(part('stack', 'disc', [0.6, 0.6, 0.01], [1.9, top + sh + 0.01, sz], { rot: [-Math.PI / 2, 0, 0], mirror: true, material: 'heat' })); // …glowing at their mouths
-  // The railgun: a drum on the spine, its long barrel railed down both sides along -Z, the muzzle lit as it locks.
-  const at = [0, top + 1.75, 0], on = { pivot: 0 }, barrel = 7.5;
-  parts.push(part('drum', 'sphere', [2, 1.4, 2.4], at, on));
-  parts.push(part('gun', 'chamfer', [0.9, 0.9, barrel], [0, at[1], at[2] - barrel / 2 - 0.6], { ...on, elevates: true, material: 'dark' }));
-  parts.push(part('gun', 'chamfer', [0.16, 1.0, barrel * 0.9], [0.38, at[1], at[2] - barrel / 2 - 0.8], { ...on, elevates: true, mirror: true, material: 'accent' }));
-  parts.push(part('muzzle', 'ring', [1.1, 1.1, 0.3], [0, at[1], at[2] - barrel - 0.6], { ...on, elevates: true, material: 'glow' }));
-  const guns = [[0, at[1], at[2] - barrel - 0.8]];
-  const back = 2 + L / 2;
-  const engines = pair(...nacelle(parts, [1.6, -0.2, back + 0.6], 0.9, 1.6, { material: 'dark' }));
-  const mounts = [
-    { kind: 'vent', pos: [1.2, -top - 0.55, 0.5], normal: [0, -1, 0] },
-    { kind: 'vent', pos: [-1.2, -top - 0.55, 4.5], normal: [0, -1, 0] },
-  ];
-  const lean = Math.hypot(1, BANK_LEAN);
-  BANKS_AT.forEach((z, k) => {
-    for (const side of [1, -1]) mounts.push({ kind: 'capacitor', pos: [side * BANK_OUT, top, z], normal: [(side * BANK_LEAN) / lean, 1 / lean, 0], order: k * 2 + (side > 0 ? 0 : 1) });
-  });
-  mounts.push(
-    { kind: 'pulser', pos: [W / 2, 0.6, -3.6], normal: [1, 0, 0], detach: true },
-    { kind: 'pulser', pos: [-W / 2, 0.6, -3.6], normal: [-1, 0, 0], detach: true },
-    { kind: 'pulser', pos: [0, top, 9], normal: [0, 1, 0], detach: true },
-  );
-  const saws = mounts.length;
-  for (const side of [1, -1]) mounts.push({ kind: 'saw', size: SAW_SIZE, pos: [side * (hw / 2 + 0.35), 0.2, front + 0.8], normal: [side, 0, 0], turn: side });
-  mounts.push(
-    { kind: 'gear', pos: [W / 2 + 0.05, 0.55, 0], normal: [1, 0, 0], drives: saws },
-    { kind: 'gear', pos: [-W / 2 - 0.05, 0.55, 0], normal: [-1, 0, 0], drives: saws + 1 },
-    { kind: 'gear', pos: [W / 2 + 0.05, 0.55, 4], normal: [1, 0, 0], drives: 'slam' },
-  );
-  return {
-    design: crusher ? 'crusher' : 'thresher', parts, engines, guns, boxes: hitBoxes(parts), mounts, pivots: [{ ...RAIL_MOUNT, at, guns: [0] }],
-    maw: [0, 0.1, front - 0.5], hinge: [0, upper, front + 1.5],
-  };
-}
-
 /**
  * An Ironmaw's capacitor bank, its top facing out, its glow (its `core`) lit as its turn in the charge comes (see the
  * view): a squat can on a dark collar ringed by three glowing coils under an insulator cap, or a square cell, a
@@ -2191,7 +2105,7 @@ function pulserDesign(r) {
 export const BUZZ_SAW = 0.55; // a buzzsaw's saw ring's share of its radius
 
 /**
- * A saw ring, its axis (+Y) along its mount's normal: a dark steel disc ringed by an accent rim and teeth, round a
+ * A buzzsaw's saw ring, its axis (+Y) along its mount's normal: a dark steel disc ringed by an accent rim and teeth, round a
  * glowing hub (the world turns it on its mount; see the saw's role). A ripper's teeth are long and pointed on a thin
  * disc; a grinder's are short and blunt, its disc thick and ribbed across both faces. Its hit shape is two squares
  * across it, one turned an eighth: a flat octagon.
@@ -2290,7 +2204,7 @@ const DESIGNS = {
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
   ovarch: [() => ovarchPlan()], plate: [WARSHIP_PARTS.plate], gland: [WARSHIP_PARTS.gland], // the Ovarch's (gen/warships/ovarch.js)
   scrap: [scrapDesign], // a Reaver's plate (the Reaver itself only a side builds: see sidekits.js)
-  ironmaw: [ironmawDesign], capacitor: [capacitorDesign], pulser: [pulserDesign], saw: [sawDesign], gear: [gearDesign],
+  ironmaw: [() => ironmawPlan()], capacitor: [capacitorDesign], pulser: [pulserDesign], launcher: [() => launcherPlan()], gear: [gearDesign],
   maelstrom: [() => maelstromPlan()], clamp: [WARSHIP_PARTS.clamp], // the Maelstrom's (gen/warships/maelstrom.js)
   reflector: [reflectorDesign], prism: [prismDesign], shard: [shardDesign],
 };
