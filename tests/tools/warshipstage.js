@@ -7,13 +7,14 @@ import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
+import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { STORMFORT } from '../../src/gen/warships/stormfort.js';
 import { createWarship } from '../../src/render/warship.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
 
-const DESIGNS = { maelstrom: MAELSTROM, carrier: CARRIERS[3], 'carrier-1': CARRIERS[1], 'carrier-2': CARRIERS[2], ovarch: OVARCH, arsenal: ARSENAL, stormfort: STORMFORT, ghost: GHOST, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
+const DESIGNS = { maelstrom: MAELSTROM, prism: PRISM, lancer: PRISM_SHIPS[1], guard: PRISM_SHIPS[2], splinter: PRISM_SHIPS[3], carrier: CARRIERS[3], 'carrier-1': CARRIERS[1], 'carrier-2': CARRIERS[2], ovarch: OVARCH, arsenal: ARSENAL, stormfort: STORMFORT, ghost: GHOST, dreadnought: DREADNOUGHTS[3], 'dreadnought-1': DREADNOUGHTS[1], 'dreadnought-2': DREADNOUGHTS[2] };
 const S = { ship: null, fire: null, time: 0, turn: new THREE.Quaternion() };
 const scene = () => starwake.gfx.scene;
 /** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z (stand). */

@@ -11,8 +11,7 @@
 // stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 // What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Quaternion, Vector3 } from 'three';
-import { carryBeam } from './beam.js';
-import { emitterOf, phaseOf, stageOf } from './boss.js';
+import { phaseOf, stageOf } from './boss.js';
 import { BEHIND, aboard, inWay, roomAlong } from './course.js';
 import { forwardOf } from './flight.js';
 import { markFor, mateOf, restAfter, spend } from './bossquarry.js';
@@ -186,9 +185,6 @@ export function dreadnought(ship, sim, dt, helm) {
       ship.ai.warned = yours ? null : mate; // whose the warning that starts now is: yours, if either side's is
     }
   }
-  const { beam, emitter } = ship.ai, from = emitterOf(ship, _from);
-  if (beam.mode !== 'idle') carryBeam(beam, emitter, from, helm.attackAim(ship, sim, 'lance').position);
-  emitter.copy(from);
   const charging = beamOut(phase) && helm.lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase, helm);
   if (!Number.isFinite(phase.salvo)) spend(ship, 'racks'); // a salvo its last stage cut short
   const tells = charging && !(warns && !ship.ai.warned && mateOf(ship, 'lance')); // a warning of yours is never lost to a wingman's

@@ -21,6 +21,7 @@ import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
+import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
 
 const loadout = (primary, secondaries = []) => ({ primary: { id: primary, level: 5 }, secondaries: secondaries.map((id) => ({ id, level: 5 })) });
@@ -125,6 +126,8 @@ const ALL = [
     ...[1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'loose', part: `turret-${n} (wrecked)`, why: 'torn plate flung out of its well' })),
     ...[2, 3].map((n) => ({ kind: 'cuts', part: `arm-${n}`, why: 'only hanging loose, as it splays in its end: its root drags into the hull' })),
   ] },
+  { name: 'prism', warship: PRISM, show: { kind: 'warship', id: 'prism' }, allow: [{ kind: 'cuts', part: 'radiators', why: 'they never open while it is locked: they lie folded in the berth until the Lancer is out of it' }] },
+  ...[1, 2, 3].map((n) => ({ name: `prism ${PRISM_SHIPS[n].id}`, warship: PRISM_SHIPS[n], show: { kind: 'warship', id: PRISM_SHIPS[n].id } })),
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];
