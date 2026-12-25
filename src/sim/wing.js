@@ -9,10 +9,10 @@ import { Vector3 } from 'three';
 import { SHIPS, SHARED_SHIPS } from './progress.js';
 import {
   ALLY_RANGE, GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, QUARRY_EVERY, avoidance, leadTarget, pickQuarry, pullUp, quarry, sideQuarry,
-  steerToward, throttleFor,
+  steerToward,
 } from './ai.js';
 import { FACING_AWAY, facing, sound } from './targeting.js';
-import { forwardOf } from './flight.js';
+import { forwardOf, throttleFor } from './flight.js';
 import { bodily, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
 import { planKit } from './kits.js';
