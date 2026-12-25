@@ -265,6 +265,7 @@ test("after a lance at a wingman the Prism's next comes at once", () => {
       const b = sim.boss, m = b?.ai.marks?.lance;
       if (!b?.alive || b.phase > 1 || b.dmg.staying?.seal > 0) return void (over = null);
       if (b.ai.aims > 0) {
+        assert.equal(dangerous(b), !m.flies, 'your edge arrow warns of yours alone');
         if (over !== null && over.at !== null) {
           assert.ok(sim.time - over.at < GAP + 0.1, `${sim.time - over.at} s`);
           met++;
@@ -307,7 +308,6 @@ test('a broadside for a wingman rests, reaches and flies by how far off they are
 test('a beam or a charge at a wingman is no danger of yours at the screen\'s edge', () => {
   const [w] = scene().wing, at = (role, ai, attack) => [null, w].map((on) => dangerous({ role, ai: { mode: 'x', ...ai, marks: { [attack]: { on, held: true } } } }));
   assert.deepEqual(at('dreadnought', { beam: { mode: 'charge' } }, 'lance'), [true, false]);
-  assert.deepEqual(at('prism', { aims: 1 }, 'lance'), [true, false]);
   assert.deepEqual(at('leviathan', { mode: 'charge' }, 'strike'), [true, false]);
 });
 

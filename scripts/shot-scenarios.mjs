@@ -4306,7 +4306,7 @@ export const SCENARIOS = {
       steps: IRONMAW_SHOTS(seed),
     }],
     [`prism-${sky}`, {
-      describe: `the Prism, its three warships locked in one, under a ${sky} sky: whole, its lance warning and sweeping, gliding round to a new side, and your own shots coming back off its mirrors`,
+      describe: `the Prism, its three warships locked in one, under a ${sky} sky: whole, its lance warned and fired, its crystals, gliding round to a new side, and your own shots coming back off its mirrors`,
       steps: PRISM_SHOTS(seed),
     }],
   ])),

@@ -364,7 +364,7 @@ back is bare (tanks, pipes and core to be seen), as are its deck and belly. It c
   bracket on nothing or on the Guard, it goes to the ship your squadmates are hurting most, and with none it stays with the ship it
   last covered. Your bracket always comes first. (Which ship the squadron is
   hurting is a record of its own: `bossquarry.js` keeps who hurt the boss, `harmShare`, not which of its ships was hurt.)
-- Moving takes time (at most 120 a second, up to 160 if its swing needs it; two or three seconds between ships) and it covers
+- Moving takes time (at most 160 a second, which its swing round the long Lancer needs; two or three seconds between ships) and it covers
   nobody on the way.
 - **Getting round it.** A level shot meets a cheek's face from dead ahead to about 140° off its bow: only its last 40° astern, and
   steeply above or below, is bare. It swings round the ship it covers at most 0.45 to 0.5 rad/s: close in

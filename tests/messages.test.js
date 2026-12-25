@@ -61,7 +61,7 @@ const HOMES = [
   [{ type: 'leviathanCharge' }, ['centre']],
   [{ type: 'lastStand', role: 'carrier' }, ['turn']],
   [{ type: 'bossShatter', role: 'prism' }, ['turn']],
-  [{ type: 'shardsFusing' }, ['turn']],
+  [{ type: 'lockingUp' }, ['turn']],
   [{ type: 'bossFuse', role: 'prism' }, ['news']],
   [{ type: 'riderLatch', callsign: 'TALLOW' }, ['news']],
   [{ type: 'riderFree', callsign: 'TALLOW' }, ['news']],

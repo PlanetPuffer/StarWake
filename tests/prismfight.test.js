@@ -53,5 +53,5 @@ test('one who heeds nothing loses no less than to the Prism before it, in every 
     assert.ok(r[what] >= BEFORE[what][phase - 1], `phase ${phase}: ${what} ${r[what].toFixed(0)}`);
   }
   assert.ok(mean(PHASES.map((phase) => of('ace', phase).taken)) >= 44, 'the ace, over the three phases');
-  assert.ok(of('ace', 3).taken >= 1);
+  assert.ok(of('ace', 3).taken >= Math.max(1, of('ace', 1).taken), 'and no less at the end than at the start');
 });

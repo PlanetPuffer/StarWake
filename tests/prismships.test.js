@@ -7,6 +7,7 @@ import { Vector3 } from 'three';
 import { BOSS_PHASES, emitterOf } from '../src/sim/boss.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { BOOST, BOOSTED, COVER, CRYSTALS, RAM, STAND, THICK, THIN, boosting } from '../src/sim/prismfight.js';
+import { FLASH } from '../src/sim/lineshot.js';
 import { DT, arena, controls, landed, placeAhead } from './simkit.js';
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
@@ -60,12 +61,12 @@ test('the thick lance: a line on you every 4.5 s, still for its hold, then one h
   } });
   assert.ok(starts.length >= 3);
   for (let i = 1; i < starts.length; i++) assert.ok(Math.abs(starts[i] - starts[i - 1] - BOSS_PHASES.prism[0].lance) < 2 * DT, `${starts[i] - starts[i - 1]}`);
-  boss.ai.sent = 2; // no volley with the next
-  fly(9, { until: () => sim.lines[0]?.phase === 'burn' });
+  const quiet = { each: () => { boss.ai.sent = 2; } }; // no volleys
+  fly(9, { until: () => sim.lines[0]?.phase === 'follow', ...quiet });
+  fly(9, { until: () => sim.lines[0].phase === 'hold', ...quiet });
   const hull = sim.player.dmg.hull;
-  boss.ai.sent = 2;
-  fly(THICK.burn + 0.1);
-  assert.ok(sim.player.dmg.hull <= hull && hull - sim.player.dmg.hull < THICK.damage * sim.difficulty.damage + 1e-6, 'never twice');
+  fly(THICK.hold + THICK.burn + 0.1, quiet);
+  assert.ok(Math.abs(hull - sim.player.dmg.hull - THICK.damage * sim.difficulty.damage) < 1e-6, `once: ${hull - sim.player.dmg.hull}`);
   const at = emitterOf(boss, new Vector3()).lerp(sim.player.flight.position, 0.5), rock = sim.asteroids[0];
   rock.pos.copy(at);
   rock.radius = 20;
@@ -216,13 +217,43 @@ test('near the Lancer it sends nothing on, nor with the Lancer down, nor stunned
   guard.stun = 1;
   const ev = fly(3 * DT);
   assert.deepEqual([ofType(ev, 'boost').map((e) => e.stage), boosting(boss)], [['broken'], null], 'stunned as it glows, it is lost');
-  assert.ok(!sim.lines.some((l) => l.ship === guard));
+  assert.ok(!sim.lines.some((l) => l.spec === BOOSTED));
   lancer.dmg.hull = 0.01;
   shoot(sim, lancer.flight.position.clone().add(new Vector3(0, 60, 0)), lancer.flight.position, 50);
   fly(0.3);
   assert.equal(lancer.alive, false);
   guard.ai.next = 0;
   assert.equal(ofType(fly(8), 'boost').length, 0, 'no Lancer');
+});
+
+test('the Lancer lays no lance of its own till the boosted shot is away', () => {
+  const s = scene({ phase: 2 }), { sim, fly, body, boss } = s, lancer = body('lancer');
+  boost(s);
+  lancer.ai.next = 0;
+  let glowed = false;
+  fly(5, { until: () => boosting(boss) === null, each: () => {
+    if (boosting(boss) === null) return;
+    glowed ||= boosting(boss).stage === 'glow';
+    assert.ok(!sim.lines.some((l) => l.ship === lancer && l.phase !== 'burn') && !(lancer.ai.aims > 0), boosting(boss).stage);
+  } });
+  assert.ok(glowed);
+  assert.equal(ofType(fly(0.5), 'prismLance').length, 1, 'then at once');
+});
+
+test('the Guard or the Lancer going down as the shot is fed ends it, line and all', () => {
+  for (const role of ['guard', 'lancer']) {
+    const s = scene({ phase: 2 }), { sim, fly, body, boss } = s;
+    boost(s);
+    fly(4, { until: () => boosting(boss).stage === 'feed' });
+    assert.equal(sim.lines.length, 1);
+    body(role).dmg.hull = 0.01;
+    const at = body(role).flight.position; // from astern: no mirror
+    shoot(sim, new Vector3(0, 0, 150).applyQuaternion(body(role).flight.quaternion).add(at), at, 1000);
+    fly(0.4, { until: () => !body(role).alive });
+    fly(2 * DT);
+    assert.equal(body(role).alive, false);
+    assert.ok(!sim.lines.some((l) => l.spec.damage === 0), role);
+  }
 });
 
 test('120 damage on the Guard as it glows loses it the shot, on its mirrors or its hull, counted as fired; less does not', () => {
@@ -265,6 +296,24 @@ test('its thin lance: a line on you, still for its hold, 28 to one who stays and
   }
 });
 
+test('one hit, too, on a player who drifts and is carried along', () => {
+  for (const x of [0, 40, 70]) {
+    const { sim, fly, body } = scene({ phase: 2 }), guard = body('guard');
+    fly(2);
+    for (const role of ['lancer', 'splinter']) {
+      body(role).dmg.hull = 0.01;
+      shoot(sim, body(role).flight.position.clone().add(new Vector3(0, 80, 0)), body(role).flight.position, 1000);
+    }
+    fly(3); // the last crystals gone by
+    fly(20, { until: () => guard.ai.ram?.left > 0 });
+    sim.player.flight.position.addScaledVector(new Vector3(1, 0, 0), x);
+    const hull = sim.player.dmg.hull;
+    for (let i = 0; i < 6 / DT && guard.ai.ram; i++) sim.step(DT, controls(sim, { throttle: -1 }));
+    const lost = hull - sim.player.dmg.hull, hit = RAM.damage * sim.difficulty.damage;
+    assert.ok(lost < 1e-6 || Math.abs(lost - hit) < 1e-6, `${x} off its line: ${lost.toFixed(1)}`);
+  }
+});
+
 test('the Guard alone rams: a glint, then straight on through where you were bound, one hit, and past, its back to you', () => {
   const { sim, fly, body } = scene({ phase: 2 }), guard = body('guard');
   fly(2);
@@ -283,10 +332,14 @@ test('the Guard alone rams: a glint, then straight on through where you were bou
 });
 
 test('nothing it does sweeps, and no line is left in the air once its shot has gone', () => {
-  const { sim, boss, fly } = scene({ phase: 3 });
+  const { sim, boss, fly } = scene({ phase: 3 }), since = new Map(), whole = (s) => s.follow + s.hold + Math.max(s.burn, FLASH);
   fly(40, { each: () => {
     for (const s of [boss, ...(boss.split?.bodies ?? [])]) assert.equal(s.ai.beam, undefined);
-    for (const l of sim.lines) assert.ok(l.phase === 'burn' ? l.t <= THICK.burn : l.t <= THICK.follow, l.phase);
+    for (const l of sim.lines) {
+      if (!since.has(l)) since.set(l, sim.time);
+      assert.ok(sim.time - since.get(l) <= whole(l.spec) + 2 * DT, `${l.phase}, ${(sim.time - since.get(l)).toFixed(2)} s`);
+    }
   } });
+  assert.ok(since.size > 10);
   assert.ok(ROLE_STATS.prism.shatter.into.length === 3);
 });

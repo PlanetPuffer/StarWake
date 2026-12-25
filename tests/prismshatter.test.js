@@ -135,16 +135,18 @@ test('its fuse strip empties as its fuse runs down; whole, it has none', () => {
 
 test('after its fuse its ships fly together and lock: back in the fight where they met, with just their hull, the ships gone unscored, its mirrors on it again', () => {
   const { sim, boss, hold } = shatterArena();
+  boss.ai.glide = 9; // under way as it parted
   shatter(sim, boss, hold);
   const pools = { lancer: 200, guard: 100, splinter: 50 };
   for (const s of shipsOf(boss)) s.dmg.hull = pools[s.role];
   const score = sim.score;
   const early = fly(sim, hold, RULE.fuse - 0.5);
-  assert.equal(ofType(early, 'shardsFusing').length, 0);
+  assert.equal(ofType(early, 'lockingUp').length, 0);
   const ev = fly(sim, hold, 60, () => !boss.split);
-  assert.equal(ofType(ev, 'shardsFusing').length, 1);
+  assert.equal(ofType(ev, 'lockingUp').length, 1);
   assert.equal(ofType(ev, 'bossFuse').length, 1);
   assert.equal(boss.split, null);
+  assert.equal(boss.ai.glide, 0, 'no glide left from before');
   assert.ok(sim.enemies.includes(boss), 'back in the fight');
   assert.ok(ofType(ev, 'spawn').some((e) => e.ship === boss));
   assert.ok(near(boss.dmg.hull, 350), 'nothing healed');
@@ -167,7 +169,7 @@ test('once one of them is down the others never fuse again: they fight on, and t
   fly(sim, hold, DT);
   assert.equal(bossBar(sim).fuse, null, 'no fuse runs');
   const ev = fly(sim, hold, RULE.fuse + 20);
-  assert.equal(ofType(ev, 'shardsFusing').length + ofType(ev, 'bossFuse').length, 0);
+  assert.equal(ofType(ev, 'lockingUp').length + ofType(ev, 'bossFuse').length, 0);
   assert.ok(boss.split && rest.every((s) => s.alive), 'the two fight on');
   assert.ok(ofType(ev, 'crystals').length > 4, 'the Splinter with them');
   for (const s of rest) bolt(sim, s, 1e6);

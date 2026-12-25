@@ -264,7 +264,7 @@ export function stepPrism(ship, dt, io) {
 }
 
 /** The three are one again: its lance comes soon. */
-export const rejoined = (boss) => Object.assign(boss.ai, { next: FIRST.again, since: -Infinity, sent: 0 });
+export const rejoined = (boss) => Object.assign(boss.ai, { next: FIRST.again, since: -Infinity, sent: 0, glide: 0 });
 
 /** What `ship` had under way is off. */
 export function breakOff(ship, io) {
@@ -302,8 +302,7 @@ const STEPS = {
     flash(ship, io, from);
   },
   lancer(ship, dt, io, phase) {
-    const shot = boosting(ship.mount.host);
-    if (shot && shot.stage !== 'glow') return; // its clock holds while the Guard has it
+    if (boosting(ship.mount.host)) return; // its clock holds till the boosted shot is away
     stepLance(ship, dt, io, THIN, phase.thin);
   },
   guard(ship, dt, io, phase) {
@@ -341,7 +340,7 @@ function stepLance(ship, dt, io, spec, every) {
   ai.next = restAfter(ship, 'lance', every, sim.time, all);
   showsTill(ship, 'lance', sim.time + all);
   spend(ship, 'lance');
-  Object.assign(ai, { aims: all, loosed: false });
+  Object.assign(ai, { aims: all, mate, loosed: false });
   addLine(sim.lines, { ship, spec, muzzle: (out) => emitterOf(ship, out), lead: (t, out) => { const p = mate?.flight ?? io.target(); return io.ahead(p, turn, t, out); } });
   io.emit({ type: 'prismLance', id: ship.id, thick: spec === THICK, fires: false, pos: from.clone(), ...(mate && { mate: mate.id }) });
   return true;
@@ -392,7 +391,7 @@ function stepBoost(ship, dt, io, phase) {
   b.t += dt;
   if (b.stage === 'turn' && ((b.ready && b.t >= BOOST.turns) || b.t >= BOOST.most)) {
     Object.assign(b, { stage: 'feed', t: 0 });
-    b.line = addLine(sim.lines, { ship: from, spec: { ...FEED }, muzzle: (out) => emitterOf(from, out), lead: (t, out) => out.copy(b.cheek.flight.position) });
+    b.line = addLine(sim.lines, { ship, spec: { ...FEED }, muzzle: (out) => emitterOf(from, out), lead: (t, out) => out.copy(b.cheek.flight.position) }); // the Guard's: it ends with either
     io.emit({ type: 'boost', id: ship.id, stage: 'feed', pos: emitterOf(from, new Vector3()) });
   }
   if (b.stage === 'feed') {
@@ -414,7 +413,7 @@ function endBoost(ship, io) {
   const b = ship.ai.boost;
   if (!b) return;
   ship.ai.boost = null;
-  if (b.line) dropLines(io.sim.lines, b.line.ship, b.line);
+  if (b.line) dropLines(io.sim.lines, ship, b.line);
   if (b.stage === 'glow') io.emit({ type: 'boost', id: ship.id, stage: 'broken', pos: ship.flight.position.clone() });
 }
 
@@ -432,6 +431,16 @@ export function lanceCharge(ship) {
   const spec = ship.role === 'prism' ? THICK : THIN;
   return aims > 0 ? Math.min(1, 1 - (aims - spec.burn) / (spec.follow + spec.hold)) : 0;
 }
+
+/** Whether `ship` is one of the Prism's with something on its way to you: a lance laid, the shot the Guard glows with, a charge. One for a squadmate is no danger of yours. */
+export function menaces(ship) {
+  if (!ofPrism(ship)) return false;
+  const { ram, aims, mate } = ship.ai;
+  return ram ? !ram.mate : lanceCharge(ship) > 0 && !(aims > 0 && mate);
+}
+
+/** Whether `ship` is the last Guard driving along its line, or a mirror on it: what it does to whoever it meets is its ram's (see world.js ram). */
+export const charging = (ship) => (ship.mount?.on ?? ship).ai?.ram?.left > 0;
 
 /** The Guard alone: its clock, its glint, and its charge, which hurts each ship it meets once. */
 function stepRam(ship, dt, io) {

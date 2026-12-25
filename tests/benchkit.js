@@ -29,8 +29,8 @@ export const BENCH_SECTOR = 12;
 /** The bosses today's sectors can end in. */
 export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
 /**
- * The busiest boss sector by its step time (bench/step.mjs), when the budgets were set against it: the prism's, about
- * 0.17 ms a step while its lance swept. The budgets are held against that fight still: see yardstick.
+ * The busiest boss sector by its step time (bench/step.mjs), when the budgets were set against it: the prism's. They are
+ * held against that fight still, its lance up: see yardstick.
  */
 export const BUSIEST_BOSS = 'prism';
 const UP = new Vector3(0, 1, 0);
@@ -70,8 +70,11 @@ export function bossFight(boss, { seed = 7, capital = false, arena } = {}) {
  * without that lance steps in under half the time, and a budget is a time: were it held against the fight as it is now, every
  * sector's budget would have halved with nothing in it any slower.
  */
-export function yardstick() {
-  const sim = bossFight(BUSIEST_BOSS), from = new Vector3(), to = new Vector3(), at = new Vector3(), near = [];
+export const yardstick = () => withOldLance(bossFight(BUSIEST_BOSS));
+
+/** `sim`, a fight with BUSIEST_BOSS, timed with OLD_LANCE's work in each step. */
+function withOldLance(sim) {
+  const from = new Vector3(), to = new Vector3(), at = new Vector3(), near = [];
   sim.benchPilot = (s) => {
     emitterOf(s.boss, from);
     for (let i = s.lines.length; i < OLD_LANCE.beams; i++) { // (a line of its own now is one of them)
@@ -130,12 +133,11 @@ export function yourSquadron({ seed = 7, side = 'compact', boss = false } = {}) 
     sim.drainEvents();
   }
   if (boss && !sim.boss) throw new Error(`no ${BUSIEST_BOSS} came`);
-  if (boss && sim.boss.ai?.beam) sim.benchBusy = beaming;
   for (let i = 0; i < (boss ? 3 : 12) / DT; i++) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }
-  return sim;
+  return boss ? withOldLance(sim) : sim; // like its budget (see yardstick)
 }
 
 /** How far off its hull (past its reach) a raid's pilot keeps to its capital (see raidPilot). */

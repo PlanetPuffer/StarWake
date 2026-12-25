@@ -414,7 +414,7 @@ function route(ev, cleared, arrivals) {
       if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
-    case 'shardsFusing': audio.lockingUp(5, heard(ev.pos, AFAR)); break;
+    case 'lockingUp': audio.lockingUp(5, heard(ev.pos, AFAR)); break;
     case 'facets': audio.facets(heard(ev.pos, AFAR)); break; // the Prism's Splinter is about to fire…
     case 'crystals': audio.crystals(heard(ev.pos, AFAR)); break;
     case 'prismLance': { // …and a lance of its is laid, or loosed

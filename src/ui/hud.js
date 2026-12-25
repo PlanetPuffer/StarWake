@@ -60,17 +60,13 @@ import { mateOf } from '../sim/bossquarry.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
-import { lanceCharge } from '../sim/prismfight.js';
+import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
 import { goneDark, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
-
-/** Whether `e` is a Prism, or one of its three, with a lance laid at you, a shot on its way to you by the Guard, or a charge. */
-const PRISMS = new Set(['prism', 'lancer', 'guard']);
-const prismDanger = (e) => PRISMS.has(e.role) && ((lanceCharge(e) > 0 && !mateOf(e, 'lance')) || Boolean(e.ai.ram && !mateOf(e, 'ram')));
 
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
@@ -80,7 +76,7 @@ const prismDanger = (e) => PRISMS.has(e.role) && ((lanceCharge(e) > 0 && !mateOf
  */
 export function dangerous(e) {
   const { mode } = e.ai;
-  return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || prismDanger(e)
+  return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'leviathan' && (mode === 'charge' || lunging(e.ai)) && !mateOf(e, 'strike')) || (e.role === 'veilwing' && mode !== 'glide')
     || (e.role === 'barbshell' && mode === 'tell') || e.role === 'husk';
