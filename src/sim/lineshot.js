@@ -1,0 +1,75 @@
+// A line shot (the four bosses' design §1): a thin line from a muzzle that follows you (`follow` seconds), holds still
+// (`hold`), then a straight shot down it, half-width `width`: at once, or burning `burn` seconds. It stops at the first
+// rock, hulk, prop, body or ground on it, hurts each ship at most once, and from the hold on is frozen in the world. The
+// world holds the pool (`sim.lines`) and says what stops it and whom it hurts; render/lines.js draws it.
+import { Vector3 } from 'three';
+import { segmentSphereHit } from './collision.js';
+
+export const MAX_LINES = 32;
+/** The seconds a shot that does not burn is still drawn, fired. */
+export const FLASH = 0.2;
+const OVER = 1e-9; // a phase's clock this near nothing is run out
+
+/**
+ * A shot of `spec` ({ follow, hold, burn, width, damage, reach }) from `ship`, into `lines`; null if they are full.
+ * `muzzle(out)` is where it leaves from. Its way: `lead(t, out)`, where its mark will be in `t` seconds, followed until
+ * the hold; or `dir`, a unit vector it keeps.
+ */
+export function addLine(lines, { ship, spec, muzzle, lead = null, dir = null }) {
+  if (lines.length >= MAX_LINES) return null;
+  const shot = { ship, spec, muzzle, lead, phase: 'follow', t: spec.follow, from: new Vector3(), to: new Vector3(), dir: new Vector3(0, 0, -1), struck: new Set() };
+  if (dir) shot.dir.copy(dir);
+  aim(shot, 0);
+  shot.to.copy(shot.from).addScaledVector(shot.dir, spec.reach);
+  lines.push(shot);
+  return shot;
+}
+
+/** Its muzzle where it now is, and its way turned onto its mark, `dt` into this step's following. */
+function aim(shot, dt) {
+  shot.muzzle(shot.from);
+  if (!shot.lead) return;
+  shot.lead(Math.max(0, shot.t - dt) + shot.spec.hold, shot.dir).sub(shot.from);
+  if (shot.dir.lengthSq() < OVER) shot.dir.set(0, 0, -1);
+  else shot.dir.normalize();
+}
+
+/**
+ * Every shot in `lines` through `dt`; one run out, or whose ship is gone, is taken out. `io`: `stop(from, to, out)` (truthy,
+ * with where into `out`, if something stops a line), `player`, `wing()`, `may(ship)` (may it be hurt), `at(ship)`,
+ * `radius(ship)` and `hurt(ship, damage, point, from direction, source)`.
+ */
+export function stepLines(lines, dt, io) {
+  let n = 0;
+  for (const shot of lines) {
+    if (step(shot, dt, io)) lines[n++] = shot;
+  }
+  lines.length = n;
+}
+
+const _end = new Vector3(), _hit = new Vector3();
+
+function step(shot, dt, io) {
+  const { spec, ship } = shot;
+  if (!ship.alive) return false;
+  let fired = false;
+  if (shot.phase === 'follow') aim(shot, dt);
+  shot.t -= dt;
+  if (shot.phase === 'follow' && shot.t <= OVER) { shot.phase = 'hold'; shot.t += spec.hold; }
+  if (shot.phase === 'hold' && shot.t <= OVER) { shot.phase = 'burn'; shot.t += Math.max(spec.burn, FLASH); fired = true; }
+  if (shot.phase === 'burn' && !fired && shot.t <= OVER) return false;
+  shot.to.copy(shot.from).addScaledVector(shot.dir, spec.reach);
+  if (io.stop(shot.from, shot.to, _end)) shot.to.copy(_end);
+  if (shot.phase !== 'burn' || !(fired || spec.burn > 0)) return true;
+  strike(shot, io.player, io);
+  for (const w of io.wing()) strike(shot, w, io);
+  return true;
+}
+
+function strike(shot, who, io) {
+  if (shot.struck.has(who.id) || !io.may(who)) return;
+  const t = segmentSphereHit(shot.from, shot.to, io.at(who), io.radius(who) + shot.spec.width);
+  if (t === null) return;
+  shot.struck.add(who.id);
+  io.hurt(who, shot.spec.damage, _hit.copy(shot.from).lerp(shot.to, t).clone(), shot.dir.clone().negate(), shot.ship);
+}

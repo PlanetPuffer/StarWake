@@ -27,6 +27,13 @@ const BEAM_GLOW_SHARE = 0.75; // a swept beam's glow is drawn this share of its 
 const BEAM_CORE_SHARE = 1.3 / 6.4; // …round a core this share of it (a dreadnought's: 4.8 round 1.3)…
 const TOWER_GLOW_WIDTH = 1.8; // …and a beam tower's
 const TOWER_CORE_WIDTH = 0.48;
+// A boss's line shots are violet (red is a lance's aim): a thin line while it follows you, brighter once it holds, and
+// fired, a glow as wide as it hurts round a core.
+const SHOT_AIM = new THREE.Color(0.55, 0.16, 1.0);
+const SHOT_GLOW = new THREE.Color(0.75, 0.2, 1.7);
+const SHOT_CORE = new THREE.Color(2.0, 1.4, 2.4);
+const SHOT_FOLLOW = 0.45; // how bright it follows, beside 1 as it holds
+const SHOT_GLOW_SHARE = 0.75, SHOT_CORE_SHARE = 0.2; // of its half-width: how far out each is drawn
 const Z = new THREE.Vector3(0, 0, 1);
 
 /** A pool of up to `max` lines: begin(), add() each line, end(). */
@@ -174,6 +181,18 @@ function tractorLines(lines, e, poseOf) {
   if (mode === 'aim' && mark?.alive) lines.add(poseOf(e).position, poseOf(mark).position, _color.copy(CLAMP).multiplyScalar(0.15 + 0.55 * charge), AIM_WIDTH);
   if (mode !== 'hold' || !held?.alive) return;
   for (const arm of e.parts) if (arm.alive) lines.add(poseOf(arm).position, poseOf(held).position, CLAMP, CLAMP_WIDTH);
+}
+
+/** The line shots in the air (see sim/lineshot.js) into `lines`. */
+export function lineShotLines(lines, shots, time) {
+  for (const { phase, from, to, spec } of shots) {
+    if (phase !== 'burn') {
+      lines.add(from, to, _color.copy(SHOT_AIM).multiplyScalar(phase === 'hold' ? 1 : SHOT_FOLLOW), phase === 'hold' ? CHARGE_WIDTH : AIM_WIDTH);
+      continue;
+    }
+    lines.add(from, to, _color.copy(SHOT_GLOW).multiplyScalar(0.85 + 0.15 * Math.sin(time * 30)), SHOT_GLOW_SHARE * spec.width);
+    lines.add(from, to, SHOT_CORE, SHOT_CORE_SHARE * spec.width);
+  }
 }
 
 function liveShip(sim, id) {
