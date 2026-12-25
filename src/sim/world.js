@@ -2257,7 +2257,7 @@ export function createSim({
     // The holder's paint for the column and its gun (see palettes.js convoyPaint); a brood's sacs each wear one
     // of its own (broodPaint), and its spitter keeps its flesh.
     const paints = createRng(seed).fork('convoy paint');
-    const brood = plan.kind === 'brood', paint = () => (brood ? broodPaint(paints) : convoyPaint(raiders));
+    const brood = plan.kind === 'brood', paint = () => (brood ? broodPaint(paints) : convoyPaint(raiders, surface.biome));
     const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint() }));
     const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: brood ? null : paint() });
     sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };

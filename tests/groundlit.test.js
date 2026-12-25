@@ -15,7 +15,7 @@ const { buildShipMesh, rimSwatches, BEACON_COLOR, GROUND_FLOOR, GROUND_SURFACE }
 
 const hsl = (hex) => new THREE.Color(hex).getHSL({}, 'srgb');
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-const all = () => Object.keys(DEFENCE_PAINTS).map(convoyPaint);
+const all = () => Object.keys(DEFENCE_PAINTS).flatMap((side) => ['ice', 'city'].map((biome) => convoyPaint(side, biome)));
 const brood = BROOD_PAINTS.map((p) => ({ ...p, rim: 0xc8e8da, finish: 'flesh', glare: 0.4 }));
 const meshes = (mesh) => { const out = []; mesh.traverse((o) => o.isMesh && out.push(o)); return out; };
 const UNLIT = new Set(['glow', 'engine', 'vein', 'sac', 'droneGlow']); // lights of their own, or drawn unlit
@@ -117,7 +117,7 @@ test("a vehicle keeps its size, its hit area and its deck, and is drawn inside w
     const plan = planShip(createRng(seed), role);
     assert.equal(plan.design, design);
     assert.deepEqual([plan.radius, plan.foot, plan.deck].map((v) => v.toFixed(3)), [radius, foot, deck].map((v) => v.toFixed(3)), design);
-    const mesh = buildShipMesh(plan, convoyPaint('compact'), { ground: true }), box = new THREE.Box3().setFromObject(mesh);
+    const mesh = buildShipMesh(plan, convoyPaint('compact', 'ice'), { ground: true }), box = new THREE.Box3().setFromObject(mesh);
     const under = (box.min.y + plan.foot) / plan.foot; // a truck on its tracks; a wagon hung on its rail's head, clear of the clamps
     assert.ok(role === 'truck' ? Math.abs(under) < 0.1 : under > 0.35 && under < 0.5, `${design}: it does not stand on its foot (${under.toFixed(2)})`);
     assert.ok(box.max.y <= plan.deck + 0.02 * plan.radius && box.max.y > plan.deck - 0.05 * plan.radius, `${design}: its load tops out at ${box.max.y.toFixed(2)}, its gun rides at ${plan.deck.toFixed(2)}`);

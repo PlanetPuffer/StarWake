@@ -160,10 +160,16 @@ export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
   compact: { body: 0x8496ad, patch: 0xc3c9cc, dark: 0x3c4858, metal: 0x8f99a6, accent: 0x2f6db5, concrete: 0x99988f, fire: 0xff7a24, glow: 0x8fd4ff },
   rogue: { body: 0x5a5c63, patch: 0xa8a496, dark: 0x303238, metal: 0x7d8088, accent: 0xd8b032, fire: 0xff5c12, glow: 0xffd23a },
 }).map(([side, paint]) => [side, Object.freeze({ concrete: 0x8a857b, ...paint, rim: 0x2c3442, finish: 'clean', glare: 0.55 })])));
-/** What `side` paints its convoy (gen/convoys.js), the whole column and its gun: as its defences are, on no concrete. */
-export function convoyPaint(side) {
+/**
+ * How much light a convoy's paints give off where that is more than a defence's (render/groundlook.js GROUND_FLOOR): its
+ * loads stay pale from their shaded side, on dark ground and light; over a city's streets, which are as grey and as bright
+ * as its steel, its hull too. For tests/tools/groundlit.mjs, which measures how each stands out.
+ */
+const CONVOY_LIGHT = Object.freeze({ open: Object.freeze({ patch: 0.28 }), city: Object.freeze({ patch: 0.44, body: 0.15 }) });
+/** What `side` paints its convoy (gen/convoys.js) on `biome`'s ground, the whole column and its gun: as its defences are, on no concrete. */
+export function convoyPaint(side, biome) {
   const { concrete, ...paint } = DEFENCE_PAINTS[side];
-  return paint;
+  return { ...paint, light: CONVOY_LIGHT[biome] ?? CONVOY_LIGHT.open };
 }
 
 /** The faction whose palettes `role` wears: its own, else a creature's (`creature` true) or a raider's. */
