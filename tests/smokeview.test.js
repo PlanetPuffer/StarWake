@@ -102,6 +102,35 @@ test('its spark goes out if it gives up its shot, and if it is destroyed before 
   }
 });
 
+test('what it made on the GPU goes with it', () => {
+  const s = drawn();
+  assert.ok(s.frame(8, () => s.gun.ai.mode === 'marked'));
+  const gone = new Set(), all = s.root.children.filter((o) => /^smoke[A-Z]/.test(o.name));
+  for (const o of all) for (const part of [o.geometry, o.material, o.isInstancedMesh && o]) if (part) part.addEventListener('dispose', () => gone.add(part));
+  s.view.dispose();
+  for (const o of all) {
+    assert.ok(gone.has(o.material), `${o.name}'s material`);
+    if (!o.isSprite) assert.ok(gone.has(o.geometry), `${o.name}'s shape`); // (every sprite shares three's own)
+    if (o.isInstancedMesh) assert.ok(gone.has(o), `${o.name}'s instances`);
+  }
+});
+
+test("the dock's show of it draws its spark, its bomb and its cloud", async () => {
+  const { createShowView } = await import('../src/render/show.js');
+  const { BASE_SHIP } = await import('../src/sim/progress.js');
+  const { DEFAULT_LOADOUT } = await import('../src/sim/loadout.js');
+  const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
+  const { encounterVariants } = await import('../src/sim/encountervariants.js');
+  const view = createShowView({ id: 'smokegun', variant: encounterVariants('smokegun', {}, null)[0], ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+  const seen = new Set();
+  for (let i = 0; i < 40 * 60 && seen.size < 3; i++) {
+    view.frame(DT, 800, 600);
+    view.scene.traverse((o) => { if (/^smoke[A-Z]/.test(o.name) && o.visible && o.count !== 0) seen.add(o.name); });
+  }
+  assert.deepEqual([...seen].sort(), ['smokeBombs', 'smokeCloud', 'smokeGlow']);
+  view.dispose();
+});
+
 test('a surface with no smoke gun makes nothing of it', () => {
   const s = drawn({ gun: false });
   s.frame(1);

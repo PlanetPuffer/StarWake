@@ -650,7 +650,7 @@ const _dock = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaterni
 const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
-const _hostile = []; // the enemy missiles, mines, eggs and globs live this step, which the player's bolts can shoot
+const _hostile = []; // the enemy missiles, mines, eggs, globs and smoke bombs live this step, which the player's bolts can shoot
 const _flung = [];   // …and the flung debris
 const _dragged = [], _crumbled = []; // what a collapse drags in this step, and what crumbles (see stepCollapses)
 const _flingAim = new Vector3();
@@ -10686,7 +10686,10 @@ export function createSim({
     vel.y += (4 * lob) / t;
     ship.pivots[0].fired = sim.time;
     const bomb = sim.ordnance.spawn({ kind: 'smoke', pos, vel, fall: (8 * lob) / t ** 2, life: t, damage: damage * damageScale(ship), blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), for: place.by });
-    if (!bomb) return;
+    if (!bomb) { // (no room for it: its spark goes out)
+      ship.ai.place = null;
+      return;
+    }
     place.bomb = { slot: bomb, serial: bomb.serial };
     emit({ type: 'smokeFire', id: ship.id, pos, way: barrel(ship, 0, new Vector3()) });
   }

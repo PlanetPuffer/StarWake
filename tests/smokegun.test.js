@@ -54,13 +54,11 @@ test('a spark marks the place, the bomb leaves after it, and it bursts there int
 
 test('flying on or turning you are never hurt; only one at the place as it bursts is', () => {
   for (const turn of ['on', 'left', 'right', 'up']) {
-    const { v, fly } = range({ invincible: false });
-    let marked = false;
+    const { gun, v, fly } = range({ invincible: false });
     const ev = fly(9, () => {
-      if (marked || turn === 'on') return;
-      marked = true;
-      v.set(turn === 'left' ? -60 : turn === 'right' ? 60 : 0, turn === 'up' ? 40 : 0, turn === 'up' ? -45 : 0);
+      if (gun.ai.mode === 'marked' && turn !== 'on') v.set(turn === 'left' ? -60 : turn === 'right' ? 60 : 0, turn === 'up' ? 40 : 0, turn === 'up' ? -45 : 0);
     });
+    assert.ok(of(ev, 'burst').length >= 1, `${turn}: none burst`);
     assert.equal(of(ev, 'playerHit').length, 0, turn);
   }
   const { sim, p, v, fly } = range({ invincible: false });
@@ -141,8 +139,12 @@ test('inside it no enemy sees you, nor you them less: guns hold their fire, miss
   run(sim, 4, () => { stay(out); return controls(sim); });
   w.flight.position.copy(out);
   assert.ok(fairGame(w, sim));
+  const two = seek();
+  [two.target, two.targetId] = [w, w.id];
   w.flight.position.copy(at);
   assert.ok(!fairGame(w, sim));
+  sim.step(DT, controls(sim));
+  assert.equal(two.target, null, 'a missile kept after a wingman in the smoke');
 });
 
 test('however many smoke guns stand, you never have two clouds at once, and have twelve seconds between them', () => {
@@ -190,14 +192,15 @@ test('far off, cloaked, or with no clear ground on your way it sends nothing, an
 test('a place it picks is over clear ground all along your way, and no trap for a dive', () => {
   let found = 0, none = 0;
   for (const biome of ['rocky', 'ice', 'desert', 'lava']) {
-    const { terrain, smoke } = createSim({ seed: 5, surface: { biome } }), sim = { terrain, smoke, time: 100 };
+    const { terrain, smoke } = createSim({ seed: 5, surface: { biome } }), sim = { terrain, smoke, time: 100, player: { flight: null } };
     for (let i = 0; i < 400; i++) {
       const r = (n) => { const s = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return s - Math.floor(s); };
       const x = (r(1) - 0.5) * 1600, z = (r(2) - 0.5) * 1600, a = r(3) * 6.28, d = 100 + 500 * r(4), s = 20 + 130 * r(5), dive = (r(6) - 0.7) * 1.2;
       const from = new Vector3(x, terrain.surfaceAt(x, z) + 5, z), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
       const position = new Vector3(px, terrain.surfaceAt(px, pz) + 20 + 200 * r(7), pz);
       const velocity = from.clone().sub(position).setY(0).normalize().applyAxisAngle(new Vector3(0, 1, 0), (r(8) - 0.5) * 2).setY(dive).normalize().multiplyScalar(s);
-      const spot = smokeSpot(sim, { position, velocity }, from, 1);
+      sim.player.flight = { position, velocity };
+      const spot = smokeSpot(sim, sim.player, from, 1);
       if (!spot) { none++; continue; }
       found++;
       assert.ok(spot.flies >= SMOKE_BOMB.least && spot.flies <= SMOKE_BOMB.most);
@@ -266,5 +269,25 @@ test('it can be killed at any moment; its bomb in the air flies on, its spark wi
     const ev = fly(9, () => { if (!struck && sim.time >= at) { struck = true; sim.projectiles.spawn({ pos: gun.flight.position.clone().add(new Vector3(0, 14, 0)), vel: new Vector3(0, -400, 0), damage: 1e5, owner: 'player', life: 1, radius: 0.6 }); } });
     assert.ok(!gun.alive, `it stood at ${at} s`);
     assert.equal(of(ev, 'burst').filter((e) => e.kind === 'smoke').length, of(ev, 'smokeFire').length, `${at} s`);
+  }
+});
+
+test('one meant for a wingman behind you is never sent where you are, and yours comes all the same', () => {
+  for (const behind of [60, 90, 110]) {
+    const { sim, gun, p, v, start, fly } = range({ invincible: false });
+    let near = Infinity, wings = 0;
+    const ev = fly(90, () => {
+      if (p.z < start.z - 560) p.copy(start);
+      gun.dmg.hull = gun.dmg.hullMax;
+      if (!sim.wing.some((w) => w.alive)) sim.callWing();
+      for (const w of sim.wing) { w.flight.position.copy(p).z += behind; w.flight.velocity.copy(v); w.dmg.hull = w.dmg.hullMax; }
+      if (gun.ai.marks?.smoke) gun.ai.marks.smoke.wing ??= true; // it would go for them every time
+      if (gun.ai.marks?.smoke?.wing) wings++;
+      for (const c of sim.smoke.clouds) if (c.by === 'wing' && c.age < 0.1) near = Math.min(near, c.pos.distanceTo(p));
+    });
+    assert.ok(wings > 0, 'it never drew the wing');
+    assert.ok(near > 55, `${behind} behind: one burst ${near.toFixed(0)} from you`);
+    assert.equal(of(ev, 'playerHit').length, 0);
+    assert.ok(of(ev, 'smokeMark').some((e) => e.mate === undefined), `${behind} behind: none came at you`);
   }
 });

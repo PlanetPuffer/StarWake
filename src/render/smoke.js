@@ -139,8 +139,8 @@ export function createSmokeView(sim, root, scene, effects) {
     if (box) return;
     box = new THREE.BoxGeometry(2, 2, 2);
     const shared = {
-      uNoise: { value: stormNoise() }, uSun: { value: sunDirection(sim.terrain.plan) }, uHaze: { value: scene.fog.color.clone() },
-      uFog: { value: new THREE.Vector2() }, uFine: { value: 1 },
+      uNoise: { value: stormNoise() }, uSun: { value: sunDirection(sim.terrain.plan) }, uHaze: { value: new THREE.Color() },
+      uFog: { value: new THREE.Vector2(1e6, 2e6) }, uFine: { value: 1 },
     };
     for (let i = 0; i < CLOUDS; i++) {
       const own = { uAt: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uWay: { value: new THREE.Vector3(1, 0, 0) } };
@@ -243,7 +243,10 @@ export function createSmokeView(sim, root, scene, effects) {
       u.uAge.value = c.age + 3;
       u.uGone.value = ease((0.7 - leftOf(c)) / 1.3);
       u.uInside.value = THREE.MathUtils.smoothstep(smokeDepth(c, eye.x, eye.y, eye.z), -0.1, 0.25) * (1 - u.uGone.value);
-      u.uFog.value.set(scene.fog.near, scene.fog.far);
+      if (scene.fog) { // (the dock's show has none)
+        u.uHaze.value.copy(scene.fog.color);
+        u.uFog.value.set(scene.fog.near, scene.fog.far);
+      }
       u.uSteps.value = Math.round(STEPS[quality === 'low' ? 'low' : 'high'] * (1 - (1 - WITHIN) * u.uInside.value));
       u.uFine.value = quality === 'low' ? 0 : 1;
       // Where it sorts among what is see-through: at its near side, and never nearer than it covers, so your flames lie over it.
@@ -284,9 +287,11 @@ export function createSmokeView(sim, root, scene, effects) {
     },
     dispose() {
       for (const o of [...clouds, ...glows]) o.material.dispose();
-      box?.dispose();
-      bombs?.geometry.dispose();
-      bombs?.material.dispose();
+      if (!box) return;
+      box.dispose();
+      bombs.geometry.dispose();
+      bombs.material.dispose();
+      bombs.dispose(); // its instances, on the GPU
     },
   };
 }

@@ -24,6 +24,7 @@ export const WALL_SHELLS = FLAK_WALL.rows.length * FLAK_WALL.files.length;
  */
 export const SMOKE_GUN = Object.freeze({ reach: 650, rest: 4, loads: 3 });
 const LOOKS = 0.25;   // a smoke gun looks for a place this often (seconds)
+const PASSES = 1;     // with no place for one meant for a wingman it is you it looks to, this long (seconds)
 const BEARS = (10 * Math.PI) / 180; // a flak battery lights, or a smoke gun marks, once its barrels are this near its mark
 const LOW = 7;        // no ring's middle is nearer the ground than this
 const WALLS_APART = 400; // one battery lays no wall while another's hangs this near its mark
@@ -32,11 +33,12 @@ const HOLDS_WAY = 5;  // slower than this a mark has no way of its own, and the 
 const UP = new Vector3(0, 1, 0);
 const _at = new Vector3(), _from = new Vector3(), _way = new Vector3(), _side = new Vector3(), _over = new Vector3();
 
-/** Whom `attack` of ground gun `ship`'s, that carries `reach`, is for (see markFor): nobody while a storm or smoke is over it. */
-export function preyOf(ship, sim, helm, attack, reach, held) {
+/** Whom `attack` of ground gun `ship`'s, that carries `reach`, is for (see markFor): nobody while a storm or smoke is over it. `mates`: whether it may be a wingman. */
+export function preyOf(ship, sim, helm, attack, reach, held, mates = true) {
   const p = ship.flight.position;
   if (veiled(sim, p)) return null;
-  return markFor(ship, sim, attack, { seen: helm.visible(sim, ship), may: (f) => f.position.distanceTo(p) <= reach, held, squad: true });
+  const may = (f) => f.position.distanceTo(p) <= reach;
+  return markFor(ship, sim, attack, { seen: helm.visible(sim, ship), may, mayMate: mates ? may : () => false, held, squad: true });
 }
 
 /** A pop-up gun's state: `up` how far out of the ground it is (0 to 1), `charge` its aim's. */
@@ -163,15 +165,16 @@ export function spoilWall(ai) {
 }
 
 /** A smoke gun's state: `load` how far its next bomb has rolled (1 in), `charge` its barrel's, `hand` the side of its mark's way the next goes to, `lays` where its barrel is laid meanwhile (null: on its mark), `place` the last marked: where (`at`), how long the bomb flies (`flies`), whose it is (`by`), and the `bomb` once it is away. */
-export const smokeGunState = (rng) => ({ mode: 'rest', timer: rng.range(1, 2), look: 0, charge: 0, load: 1, hand: 1, lays: null, place: null });
+export const smokeGunState = (rng) => ({ mode: 'rest', timer: rng.range(1, 2), look: 0, charge: 0, load: 1, hand: 1, lays: null, place: null, passes: 0 });
 
 export function smokegun(ship, sim, dt, helm) {
   const ai = ship.ai;
   ai.timer = Math.max(0, ai.timer - dt);
   ai.look = Math.max(0, ai.look - dt);
   ai.load = Math.min(1, ai.load + dt / SMOKE_GUN.loads);
-  const mark = preyOf(ship, sim, helm, 'smoke', SMOKE_GUN.reach, ai.mode === 'marked'), from = gunPoint(ship, 0, _from);
-  if (ai.mode === 'marked') {
+  const held = ai.mode === 'marked', mates = held || (sim.time >= ai.passes && mayBeSent(sim, 'wing'));
+  const mark = preyOf(ship, sim, helm, 'smoke', SMOKE_GUN.reach, held, mates), from = gunPoint(ship, 0, _from);
+  if (held) {
     if (!mark) { // gone, or cloaked: its spark goes out
       spoilSmoke(ai);
       return helm.HOLD;
@@ -184,11 +187,12 @@ export function smokegun(ship, sim, dt, helm) {
     spend(ship, 'smoke');
     return { ...helm.HOLD, act: 'smokeShot' };
   }
-  if (!mark || !mayBeSent(sim, mark)) return helm.HOLD;
+  if (!mark || (mark === sim.player && !mayBeSent(sim, 'you'))) return helm.HOLD;
   let spot = null;
   if (ai.look <= 0) {
     ai.look = LOOKS;
-    spot = smokeSpot(sim, mark.flight, from, ai.hand) ?? smokeSpot(sim, mark.flight, from, -ai.hand);
+    spot = smokeSpot(sim, mark, from, ai.hand) ?? smokeSpot(sim, mark, from, -ai.hand);
+    if (!spot && mark !== sim.player) ai.passes = sim.time + PASSES;
     ai.lays = spot?.at ?? null;
   }
   turnPivot(ship, 0, _way.copy(ai.lays ?? mark.flight.position).sub(from).normalize(), dt);
@@ -198,7 +202,7 @@ export function smokegun(ship, sim, dt, helm) {
   return { ...helm.HOLD, act: 'smokeMark' };
 }
 
-/** A smoke gun loses its shot: its spark goes out, and it looks for another place. */
+/** A smoke gun loses its shot: its spark goes out, and whoever it was for has the rest of one sent. */
 export function spoilSmoke(ai) {
   if (ai.mode === 'marked') Object.assign(ai, { mode: 'rest', charge: 0, place: null, timer: 1 });
 }

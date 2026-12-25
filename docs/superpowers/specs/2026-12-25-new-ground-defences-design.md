@@ -235,15 +235,31 @@ whose radar is a rig calls none.
 As above, in `src/sim/smoke.js` (the clouds), `src/sim/groundguns.js`, `src/gen/shipkit/smokegun.js` and
 `src/render/smoke.js`.
 
+**Sites before and after.** 960 flights, as for the others (sectors 6, 7, 9 and 12), each set against the same flight with
+mine mortars in their places. The aim, set before measuring, was within 5 % on both:
+
+| Pilot | Damage a flight | Time to clear |
+|---|---|---|
+| Heeds no warning | **-30 of 584, give or take 8 (-5.2 %)** | -3 s, give or take 2 (-1 %) |
+| Heeds every warning | -26 of 594, give or take 9 (-4.3 %) | +4 s, give or take 3 (+1 %) |
+
+The first pilot's damage misses the aim by a hair, on the easy side. A mortar lands about 50 a minute on whoever is near
+it; the smoke gun's bomb landed nothing on these pilots, who neither stop nor speed up into it. As many flights clear their
+sites (543 of 960 against 542). It was left there: a bomb that lands on whoever flies on would break the rule that you can.
+
 **Not as first written.**
 
 - It looks for a place before it marks one, and holds its fire where there is none: over high or broken ground, where
   smoke would hide what you are about to fly into, or when its slow bomb would be more than 5 s on the way. So it does not
   shoot at a ship hovering far off, or one flying away at the edge of its reach.
-- One cloud for you, and at most one more for the whole squadron.
+- One cloud for you, and at most one more for the whole squadron; theirs is never where you are, nor on your way. With no
+  such place it looks to you instead.
+- Flying on at your speed or turning you miss the burst; speeding up straight ahead can carry you into it, for its 12.
 - From the inside a veil over the far view does most of the hiding: billows alone let bright ground show through in places.
 - What shines (shots, sparks, a shield's dome) shows through the smoke. It keeps your own shots in sight inside it.
 
 **Frame cost** (`gpuframe.mjs`, High / Low, ms): inside the cloud 10.3 / 2.3 and just within its edge 10.7 / 2.3, where the
 same view without it takes 6.7 / 1.6 (budget 12; a wall of dust filling the view takes 10.4 / 2.1). A site, a city, rocky
 and desert ground: as before.
+
+**Not checked:** flown by a person; how it plays with a squadron, which the measurement leaves out.

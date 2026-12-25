@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { gustStrength, inStorm } from './hazards.js';
 
 /** A bomb flies this fast (units a second), though never for under `least` seconds nor over `most`, over the straight line by `lob` at the middle; it bursts with `damage` within `blast`. */
-export const SMOKE_BOMB = Object.freeze({ speed: 75, least: 2, most: 5, lob: 26, damage: 12, blast: 30, size: 1 });
+export const SMOKE_BOMB = Object.freeze({ speed: 75, least: 2, most: 5, lob: 26, damage: 12, blast: 30 });
 /** Its place is marked this long before it leaves (seconds). */
 export const SMOKE_TELL = 0.4;
 /** A cloud is `radius` round, a little flatter; it opens over `opens` seconds and hangs `still` seconds, `windy` in a wind. */
@@ -21,6 +21,7 @@ const ON = 4;             // …for this many seconds
 const LIFTS = [0, 15, 30, 45, 60]; // what it is raised by where a dive would come out of it too near the ground
 const OUT = 1;            // whoever flies straight on through it has this long left (seconds)…
 const FLOOR = 10;         // …before they are this near the ground
+const BESIDE = 60;        // the middle of one meant for your wing is never this near you, nor your way on, from its burst
 const APART = 120;        // two are never nearer than this, middle to middle: nobody meets a second in the first
 const NEAR_SPOUT = 250;   // a tornado's (or a waterspout's) wind reaches this far
 const GATHERS = 2.4;      // a wind has drawn a cloud right out in this long (seconds)
@@ -34,15 +35,19 @@ const _way = new Vector3(), _side = new Vector3(), _p = new Vector3(), _q = new 
 export const createSmoke = () => ({ clouds: [], sent: { you: { at: null, until: 0 }, wing: { at: null, until: 0 } } });
 /** Whose a bomb for `mark` is: `you` or `wing`. */
 const whose = (sim, mark) => (mark === sim.player ? 'you' : 'wing');
-/** Whether `mark` may be sent a bomb. */
-export const mayBeSent = (sim, mark) => sim.time >= sim.smoke.sent[whose(sim, mark)].until;
+/** Whether a bomb may be sent for `by`: `you` or `wing`. */
+export const mayBeSent = (sim, by) => sim.time >= sim.smoke.sent[by].until;
 /** A bomb for `mark` is on its way to `at`; whose it is. */
 export function send(sim, mark, at) {
   const by = whose(sim, mark);
   hold(sim, by, at);
   return by;
 }
-const hold = (sim, by, at) => Object.assign(sim.smoke.sent[by], { at, until: sim.time + SMOKE_REST });
+function hold(sim, by, at) {
+  const last = sim.smoke.sent[by];
+  last.at = at;
+  last.until = sim.time + SMOKE_REST;
+}
 
 /** Opens a cloud at `pos`, sent for `by` (see send). */
 export function openCloud(smoke, pos, by) {
@@ -111,18 +116,21 @@ float smokeDepth(float px, float py, float pz) {
 }`;
 
 /** Whether `p` is inside a cloud of `smoke` (none: no smoke there). */
-export const inSmoke = (smoke, p) => Boolean(smoke) && smoke.clouds.some((c) => c.left > 0 && smokeDepth(c, p.x, p.y, p.z) > 0);
+export function inSmoke(smoke, p) {
+  if (smoke) for (const c of smoke.clouds) if (c.left > 0 && smokeDepth(c, p.x, p.y, p.z) > 0) return true;
+  return false;
+}
 /** Whether `p` is where no enemy sees in or out: in a wall of dust, or in smoke. */
 export const veiled = (sim, p) => inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z) || inSmoke(sim.smoke, p);
 
 /**
- * Where a bomb that leaves `from` in SMOKE_TELL seconds bursts for the ship that flies as flight `t` has it, and how long
- * it flies: `{ at, flies }`, on `hand`'s side of its way (1 or -1). It is AHEAD of them as it bursts if they fly on, so
- * they turn, or go over or under it, and never meet it. Null where there is no such place: they are leaving it behind,
- * its way there or theirs on is not clear of the ground, a dive through it would end in the ground, or another cloud is there.
+ * Where a bomb that leaves `from` in SMOKE_TELL seconds bursts for `mark`, and how long it flies: `{ at, flies }`, on
+ * `hand`'s side of its way (1 or -1). It is AHEAD of them as it bursts if they fly on as they do, so its blast finds only
+ * who speeds up into it. Null where there is no such place: they are leaving it behind, its way there or theirs on is not
+ * clear of the ground, a dive through it would end in the ground, another cloud is there, or it is a wingman's and you are.
  */
-export function smokeSpot(sim, t, from, hand) {
-  const { terrain } = sim, v = t.velocity, speed = v.length();
+export function smokeSpot(sim, mark, from, hand) {
+  const { terrain } = sim, t = mark.flight, v = t.velocity, speed = v.length();
   _way.copy(v).setY(0);
   if (_way.length() < 5) _way.copy(t.position).sub(from).setY(0); // (it holds its place, or goes straight up)
   if (_way.lengthSq() < 1e-6) _way.set(0, 0, -1);
@@ -143,12 +151,19 @@ export function smokeSpot(sim, t, from, hand) {
   const lift = LIFTS.find((up) => clear(up, t, flies, terrain));
   if (lift === undefined) return null;
   _spot.y += lift;
+  if (mark !== sim.player && sim.player.alive && meets(sim.player.flight, SMOKE_TELL + flies)) return null;
   for (const s of Object.values(sim.smoke.sent)) if (sim.time < s.until - SMOKE_REST + 2 * SMOKE_TELL && s.at.distanceTo(_spot) < APART) return null; // (its spark, its bomb or its cloud is there)
   for (let k = 0.15; k < 1; k += 0.17) { // its own way there
     _p.copy(from).lerp(_spot, k).y += SMOKE_BOMB.lob * 4 * k * (1 - k);
     if (_p.y < terrain.surfaceAt(_p.x, _p.z) + 5) return null;
   }
   return { at: _spot.clone(), flies };
+}
+
+/** Whether ship `t`, flying on, comes BESIDE a cloud at _spot that opens in `bursts` seconds. */
+function meets(t, bursts) {
+  for (let s = bursts; s <= bursts + ON; s += 0.25) if (_p.copy(t.position).addScaledVector(t.velocity, s).distanceTo(_spot) < BESIDE) return true;
+  return false;
 }
 
 /** Whether a cloud at _spot, raised by `up`, is fair to `t`: over clear ground all along their level way on, and no trap for a dive. */
