@@ -526,7 +526,7 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 - They set out 8 s after a small gun or a bay breaks, from the nearest bay. All three mend a part in 45 s, two in 68, one in 135; they go to the nearest
   broken part, but never a small gun whose fire control is down, which would stand there dark, and leave one that goes dark as they weld. A bay of a
   fallen section they mend: that brings it back. **Not the Hegemony's big batteries**: one is a twentieth of all its defences, and the enemy's
-  broadside grows with those down, so a battery mended early was worth 10 battles in 100 by itself, however weak it stood. Then they go home, to the nearest bay standing; with none, they start at the broken part, and wait on the hull. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it, a cruiser's too. A part
+  broadside grows with those down. In battles won it measured the same either way. Then they go home, to the nearest bay standing; with none, they start at the broken part, and wait on the hull. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it, a cruiser's too. A part
   a paid crew is on is theirs.
 - **The tug** takes only the pieces that wait for it. This is less than the design, which had it take big wrecks first: those are what the Reaver,
   the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too, but not in a fleet battle, where its wreck stays whole. Nothing hurts it, and it falls with the ship.

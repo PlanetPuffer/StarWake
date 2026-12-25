@@ -23,7 +23,7 @@ export const MEND_SHARE = 0.5;
 export const MENDS = 1;
 /** They start on a part this long after it broke, once its fire has died down. */
 export const COOLED = 8;
-/** What they mend: its small guns and its bays. Not a terrace battery: one is a twentieth of a Bastion's defences, and mended won it 10 more battles in 100. */
+/** What they mend: its small guns and its bays. Not a terrace battery, which is a crew's work: one is a twentieth of a Bastion's defences, and the enemy's broadside grows with those down. */
 const MENDED = Object.freeze(new Set([TURRET, BAY]));
 const RING = 14;           // each stands this far from the part's middle, about it
 const TRIES = 6, STEP = 25;  // …on the hull no further over or under it than this
