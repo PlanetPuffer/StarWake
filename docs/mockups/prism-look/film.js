@@ -1,7 +1,7 @@
 // The film: the locked ship looses its one great lance; the locks open and the three part; the Splinter throws its
 // spreads; the Guard turns your bolts, then turns its mirrors to the Lancer, takes its lance and throws it at you.
 import * as THREE from 'three';
-import { CHEEK, LANCE_TIP } from './ships.js';
+import { BEAM, LANCE_TIP, PIVOT, SIDE } from './ships.js';
 
 export const LONG = 14;
 /** Where you are, out ahead of the locked ship. */
@@ -63,40 +63,43 @@ export function createFight({ group, parts, mirror }) {
   const M = new THREE.Matrix4(), S3 = V(1, 1, 1);
   const lay = (mesh, i, pos, way, w, long) => mesh.setMatrixAt(i, way ? M.compose(pos, new THREE.Quaternion().setFromUnitVectors(Z, way), S3.set(w, w, long)) : M.makeScale(0, 0, 0));
 
-  const yawTo = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
   const turned = (yaw, pitch = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-  const facing = (from, to) => turned(yawTo(from, to), Math.asin((to.y - from.y) / from.distanceTo(to)));
+  /** Turned so that the bow looks from `from` to `to`; a side ship turned further so that its outer flank does. */
+  const facing = (from, to) => turned(Math.atan2(-(to.x - from.x), -(to.z - from.z)), Math.asin((to.y - from.y) / from.distanceTo(to)));
+  const flank = (from, to, side) => facing(from, to).multiply(turned((side * Math.PI) / 2));
+  const own = (name) => V(...PIVOT[name]).multiplyScalar(UNIT);
 
-  // Where each goes. The Guard first stands between you and the Lancer, then steps aside to bank its lance round to you.
-  const LANCER = V(-150, 40, 40), SPLINTER = V(160, 40, 20), COVER = you.clone().lerp(LANCER, 0.5), BANK = V(20, -15, -130);
-  const lancerTurn = facing(LANCER, you), splinterTurn = facing(SPLINTER, you), coverTurn = facing(COVER, you);
-  // The bank: the cheek on the Lancer's side is stood so that its face sends the lance from the Lancer on to you.
-  const [px, pz] = CHEEK.point, [qx, qz] = CHEEK.shoulder, along = V(qx - px, 0, qz - pz).normalize();
-  const faceNormal = V(along.z, 0, -along.x), faceAt = V((px + qx) / 2, 0, (pz + qz) / 2).multiplyScalar(UNIT).addScaledVector(faceNormal, 9);
-  faceNormal.x *= -1; faceAt.x *= -1;
+  // Where each one's own middle goes. The Guard first turns its mirror to you, between you and the Lancer, then steps
+  // aside to bank its lance round to you.
+  const LANCER = V(-30, 55, 60), SPLINTER = V(150, 45, -20), COVER = you.clone().lerp(LANCER, 0.45).add(V(-30, -25, 0)), BANK = V(-175, -20, -70);
+  const lancerTurn = facing(LANCER, you), splinterTurn = facing(SPLINTER, you).multiply(turned(SIDE.splinter * 1.05)), coverTurn = flank(COVER, you, SIDE.guard);
+  // The bank: the Guard's flank stood so that it sends the lance from the Lancer on to you.
+  const faceAt = V(SIDE.guard * (BEAM + 2.4), 0, 3).multiplyScalar(UNIT).sub(own('guard'));
   const toLancer = LANCER.clone().sub(BANK).normalize(), toYou = you.clone().sub(BANK).normalize(), normal = toLancer.add(toYou).normalize();
-  const bankTurn = turned(Math.atan2(-normal.x, -normal.z) - Math.atan2(-faceNormal.x, -faceNormal.z), Math.asin(normal.y));
+  const bankTurn = flank(BANK, BANK.clone().add(normal), SIDE.guard);
   const bankAt = BANK.clone().sub(faceAt.clone().applyQuaternion(bankTurn));
   const tip = (g) => V(0, 0, LANCE_TIP * UNIT).applyQuaternion(g.quaternion).add(g.position);
 
   function set(t) {
     const unlock = ease(t, 3.0, 3.6), apart = ease(t, 3.4, 5.6), lockedTurn = facing(V(0, 0, 0), you);
-    // The locked ship looks at you; each leaves that stance for its own.
-    const base = (g, to, turn, via) => {
-      g.position.copy(to).multiplyScalar(apart).add(V(...via).multiplyScalar(Math.sin(Math.PI * apart)));
-      g.quaternion.copy(lockedTurn).slerp(turn, apart);
+    // Where each ship's middle is and how it is turned: locked, looking at you; then on its own.
+    const pose = (name, middle, turn, u, via) => {
+      const g = parts[name], from = own(name).applyQuaternion(lockedTurn);
+      const at = from.lerp(middle, u).add(V(...via).multiplyScalar(Math.sin(Math.PI * u)));
+      g.quaternion.copy(lockedTurn).slerp(turn, u);
+      g.position.copy(at).sub(own(name).applyQuaternion(g.quaternion));
     };
-    base(parts.lancer, LANCER, lancerTurn, [0, 0, 0]);
-    base(parts.splinter, SPLINTER, splinterTurn, [0, 60, 30]);
-    base(parts.guard, COVER, coverTurn, [40, -120, -60]);
-    // The Guard steps aside and turns its mirrors to the Lancer.
+    pose('lancer', LANCER, lancerTurn, apart, [0, 0, 0]);
+    pose('splinter', SPLINTER, splinterTurn, apart, [0, 120, 0]);
+    pose('guard', COVER, coverTurn, apart, [30, -90, -30]);
+    // The Guard steps aside and banks the Lancer's shot.
     const bank = ease(t, 8.4, 9.8) - ease(t, 12.6, 13.8);
     if (bank > 0) {
       parts.guard.position.lerp(bankAt, bank);
       parts.guard.quaternion.slerp(bankTurn, bank);
     }
-    // The Guard's yoke swings open to let the Lancer go, and shuts again as its own bridge once clear.
-    parts.guard.userData.open(unlock - ease(t, 5.0, 5.8));
+    // The locks let go and draw home into the two side ships.
+    for (const name of ['guard', 'splinter']) parts[name].userData.open(unlock);
 
     // The one great lance, locked: it gathers at the emitter and looses straight past you.
     const from = tip(parts.lancer), aimed = you.clone().add(V(70, 10, 0)), past = from.clone().lerp(aimed, 1.5);
@@ -113,10 +116,12 @@ export function createFight({ group, parts, mirror }) {
     const feed = span(t, 10.0, 10.15);
     thin(from, from.clone().lerp(face, feed), t > 10 && t < 11.0 ? 1.8 : 0);
     const charge = ease(t, 10.1, 10.8) * (1 - ease(t, 11.6, 12.4));
-    mirror.uniforms.uCharge.value = 0.36 * charge * (1 + 0.12 * Math.sin(t * 40));
+    // The mirror only carries the light that falls on it: the great lance's, then the lance fed to it.
+    mirror.uniforms.uFrom.value.copy(t < 6 ? from : face.clone().lerp(from, 0.5)).applyMatrix4(group.matrixWorld);
+    mirror.uniforms.uLance.value = t < 6 ? span(t, 1.7, 1.85) * held : charge;
     hit.visible = charge > 0.02;
     hit.position.copy(face);
-    hit.scale.setScalar(30 + 50 * charge);
+    hit.scale.setScalar(14 + 26 * charge);
     hit.material.color.setRGB(0.14 * charge, 0.28 * charge, 0.5 * charge);
     const end = face.clone().lerp(you.clone().add(V(0, 4, 0)), 1.35);
     const way = end.clone().sub(face).normalize(), shown = t > 10.25 && t < 11.0 ? span(t, 10.25, 10.55) : 0;
@@ -128,24 +133,24 @@ export function createFight({ group, parts, mirror }) {
     thrown(face, face.clone().lerp(end, go), t > 11 ? 8.5 * still : 0);
     flash.visible = t > 11 && t < 11.5;
     flash.position.copy(face);
-    flash.scale.setScalar(150 * (1 - span(t, 11, 11.5)));
+    flash.scale.setScalar(90 * (1 - span(t, 11, 11.5)));
     flash.material.color.setRGB(0.6, 0.75, 1.0);
 
     // The Splinter's spreads of crystal, nine to a volley, from 5.4 on.
-    const muzzles = V(0, 24, -20).applyQuaternion(parts.splinter.quaternion).add(parts.splinter.position);
+    // It fights broadside on: its flank's bank toward you.
+    const muzzles = V(SIDE.splinter * (BEAM + 3) * UNIT, 0, 10).applyQuaternion(parts.splinter.quaternion).add(parts.splinter.position);
     for (let i = 0; i < 140; i++) {
       const volley = Math.floor(i / 14), n = i % 14, born = 5.5 + volley * 0.8, age = t - born - rnd(i, 1) * 0.06;
       if (age < 0 || age > 1.1) { lay(shards, i, null, null); continue; }
       const way = you.clone().sub(muzzles).normalize().add(V((n / 13 - 0.5) * 0.42, (rnd(i, 2) - 0.5) * 0.14 + (n % 2) * 0.04, 0)).normalize();
-      lay(shards, i, muzzles.clone().addScaledVector(way, 520 * age).add(V((n - 6.5) * 9, 0, 0).applyQuaternion(parts.splinter.quaternion)), way, 2.4, 12);
+      lay(shards, i, muzzles.clone().addScaledVector(way, 520 * age).add(V(0, 0, (n - 6.5) * 13).applyQuaternion(parts.splinter.quaternion)), way, 2.4, 12);
     }
-    // Your bolts at the Lancer, stopped by the Guard's mirrors and sent back.
-    const quat = parts.guard.quaternion, n1 = V(faceNormal.x, 0, faceNormal.z), n2 = V(-faceNormal.x, 0, faceNormal.z);
+    // Your bolts at the Lancer, stopped by the Guard's mirror and sent back.
+    const quat = parts.guard.quaternion, n = V(SIDE.guard, 0, 0).applyQuaternion(quat);
     for (let i = 0; i < 40; i++) {
-      const born = 6.0 + i * 0.065, age = t - born, side = i % 2 ? 1 : -1;
-      const n = (side < 0 ? n1 : n2).clone().applyQuaternion(quat), spot = V(side * Math.abs(faceAt.x) + (rnd(i, 5) - 0.5) * 30, (rnd(i, 3) - 0.5) * 30, faceAt.z + (rnd(i, 4) - 0.5) * 30);
-      spot.applyQuaternion(quat).add(parts.guard.position);
-      const start = you.clone().add(V(side * 7, -4, 14)), d = spot.clone().sub(start), reach = d.length() / 620;
+      const born = 6.0 + i * 0.065, age = t - born;
+      const spot = V(SIDE.guard * (BEAM + 2.3), (rnd(i, 3) - 0.5) * 1.6, -5 + rnd(i, 4) * 15).multiplyScalar(UNIT).applyQuaternion(quat).add(parts.guard.position);
+      const start = you.clone().add(V((i % 2 ? 7 : -7), -4, 14)), d = spot.clone().sub(start), reach = d.length() / 620;
       d.normalize();
       const live = born < 8.0 && age > 0;
       lay(bolts, i, live && age < reach ? start.clone().addScaledVector(d, 620 * age) : null, live && age < reach ? d : null, 1.6, 11);

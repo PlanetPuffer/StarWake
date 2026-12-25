@@ -18,10 +18,10 @@ const empty = (p, bearing) => p.evaluate(({ seed, bearing }) => {
 const jpeg = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 const snap = (p, v) => p.evaluate((v) => ironmaws.snap(v), v);
 
-/** A still of `names` (turned about `middle`, units aft of the drawing's middle). */
-const still = (name, { names = ALL, bearing = 1.0, eye, look, fov, w = 1200, h = 800, yaw = 0, middle = 0 }) => async (p, save) => {
+/** A still of `names`. */
+const still = (name, { names = ALL, bearing = 1.0, eye, look, fov, w = 1200, h = 800 }) => async (p, save) => {
   await empty(p, bearing);
-  await p.evaluate(({ names, yaw, middle }) => prisms.only(names, yaw, middle), { names, yaw, middle });
+  await p.evaluate((names) => prisms.only(names), names);
   save(name, await snap(p, { eye, look, fov, w, h }));
 };
 const FRONT = { eye: [250, 170, -360], look: [0, -5, -30], fov: 32 };
@@ -32,10 +32,10 @@ const VIEWS = {
   top: { bearing: 1.2, eye: [1, 640, -30], look: [0, 0, -30], fov: 33 },
   ahead: { bearing: 0.55, eye: [0, 40, -520], look: [0, 0, 0], fov: 23 },
 };
-const alone = (name, middle) => ({
-  [`${name}-front`]: still(`${name}-front`, { names: [name], middle, eye: [220, 160, -300], look: [0, 0, 0], fov: 29 }),
-  [`${name}-ahead`]: still(`${name}-ahead`, { names: [name], middle, bearing: 0.55, eye: [0, 50, -470], look: [0, 0, 0], fov: 23 }),
-  [`${name}-back`]: still(`${name}-back`, { names: [name], middle, bearing: -2.1, eye: [-200, 170, 300], look: [0, 0, 0], fov: 29 }),
+/** One ship alone, from its outer side and from the other. */
+const alone = (name, out) => ({
+  [`${name}-outer`]: still(`${name}-outer`, { names: [name], eye: [out * 230, 240, -290], look: [0, 0, 0], fov: 30 }),
+  [`${name}-inner`]: still(`${name}-inner`, { names: [name], bearing: -2.1, eye: [-out * 270, 150, -270], look: [0, 0, 0], fov: 30 }),
 });
 
 const opening = async (p, save) => {
@@ -73,6 +73,6 @@ const fight = async (p, save, out) => {
 
 export const SCENES = {
   ...Object.fromEntries(Object.entries(VIEWS).map(([key, v]) => [key, still(key, v)])),
-  ...alone('lancer', -3), ...alone('guard', -3), ...alone('splinter', 6),
+  ...alone('lancer', 1), ...alone('guard', 1), ...alone('splinter', -1),
   opening, sizes, fight,
 };

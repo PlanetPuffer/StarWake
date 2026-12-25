@@ -36,9 +36,9 @@ stack('prism', [
     labelled('From above', 'top', (180, 150, 1020, 650)),
 ])
 stack('the-three', [
-    labelled('Lancer: the long needle, the lance', 'lancer-front', (150, 150, 1200, 780)),
-    labelled('Splinter: short barrels, many', 'splinter-front', (150, 130, 1050, 720)),
-    labelled('Guard: broad, mirrors in front', 'guard-front', (160, 90, 1110, 720)),
-    labelled('Guard from behind: bare', 'guard-back', (220, 100, 1060, 720)),
+    labelled('Lancer: the needle, the lance', 'lancer-outer', (90, 90, 1110, 700)),
+    labelled('Splinter: bristling with barrels', 'splinter-outer', (90, 90, 1110, 700)),
+    labelled('Guard: its mirror flank', 'guard-outer', (90, 90, 1110, 700)),
+    labelled('Guard: its inner flank is bare', 'guard-inner', (90, 90, 1110, 700)),
 ])
 stack('beside-the-dreadnought', [labelled('Dreadnought above, Prism below', 'sizes', (90, 0, 1110, 900))])
