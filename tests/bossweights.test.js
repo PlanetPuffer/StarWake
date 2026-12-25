@@ -19,8 +19,8 @@ function sharesOf(pool, weights) {
   return Object.fromEntries(pool.map((b) => [b, count[b] / DRAWS]));
 }
 
-test("each boss has its weight: the warships 3, the Ringfort and the Ironmaw 2, the odd ones 1", () => {
-  assert.deepEqual(BOSS_DRAW, { carrier: 3, dreadnought: 3, leviathan: 1, ringfort: 2, maelstrom: 1, ovarch: 1, prism: 1, ironmaw: 2 });
+test("each boss has its weight: the warships 3, the Ringfort and the Ironmaw 2, the odd ones 1, and the Arsenal none while it is being built", () => {
+  assert.deepEqual(BOSS_DRAW, { carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 0, ringfort: 2, maelstrom: 1, ovarch: 1, prism: 1, ironmaw: 2 });
   assert.deepEqual(Object.keys(BOSS_DRAW).sort(), [...ALL_BOSSES].sort());
 });
 
@@ -64,7 +64,7 @@ test("the route's cards draw by the weights, never the boss just flown", () => {
   }
   assert.equal(count.prism, undefined);
   const pool = bossPool(8).filter((b) => b !== 'prism'), total = pool.reduce((s, b) => s + BOSS_DRAW[b], 0);
-  for (const b of pool) assert.ok(Math.abs(count[b] / n - BOSS_DRAW[b] / total) < 0.015, `${b}: ${count[b] / n}`);
+  for (const b of pool) assert.ok(Math.abs((count[b] ?? 0) / n - BOSS_DRAW[b] / total) < 0.015, `${b}: ${count[b] / n}`);
 });
 
 test("a rank's extra card draws by the weights too", () => {
@@ -81,7 +81,7 @@ test("a rank's extra card draws by the weights too", () => {
     n++;
   }
   const pool = bossPool(8), total = pool.reduce((s, b) => s + BOSS_DRAW[b], 0);
-  for (const b of pool) assert.ok(Math.abs(count[b] / n - BOSS_DRAW[b] / total) < 0.015, `${b}: ${count[b] / n}`);
+  for (const b of pool) assert.ok(Math.abs((count[b] ?? 0) / n - BOSS_DRAW[b] / total) < 0.015, `${b}: ${count[b] / n}`);
 });
 
 test("the difficulty model and the economy average the bosses by the same weights", () => {

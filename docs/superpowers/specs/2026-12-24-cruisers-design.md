@@ -394,8 +394,8 @@ are counted apart and stay at three. A squadron sector sells two at most whateve
 
 - An average pilot wins 69 to 77 in a hundred with two orders, still over the 62 held without orders. A weak pilot is inside 40.
 - With nobody flying, every pair and the improved ship's three stay under the 0.25 margin and run 5.5 minutes or more (`battleorders.test.js`,
-  `battlemends.test.js`).
+  `battlepairs.test.js`, `battlethree.test.js`, `battlemends.test.js`).
 - **The price floor.** The hangar command design's §4.3 asks the orders bought to cost at least half of what the battle pays. A battle now takes
   fewer, so the cheapest two with the bombers come to 0.52 at sector 8, 0.48 at sector 9 and 0.35 at sector 16, at the highest rank's discount. No
-  price was changed. `battleorders.test.js` still holds the prices of three and four as they were.
+  price was changed, and the owner retired the floor (24 December): two orders a battle is the brake now.
 - **Not measured:** the improved ship's three orders with a scripted pilot.

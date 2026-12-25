@@ -146,6 +146,7 @@ The band that binds is the geared pilot at sector 12, never under 0.9 times the 
   weak play loses as many.
 - **Economy**: buying freely at 1.5 bays a run (§5) costs about 2,300 of the 21,500 a run to sector 10 banks. A new
   check in `economykit.js`: the bombers and any two more cost at least half of what winning that battle's sector earns.
+  *(Retired by the owner, 2026-12-24: a battle takes two orders now, and that is the brake. The prices stand.)*
 - **The rival** *(Proposal)*: in a battle its capital already calls its ships home at 40% and refills its field. It buys
   nothing. A rival bomber flight would only cancel the one you paid for. In a squadron sector, which has no rival
   capital, §4.2 is the reply, and the news says `THE ENEMY ANSWERS`.
@@ -301,7 +302,7 @@ duels, a wing that waits for your first shot). Rulings, and what differs:
 | Strong | 12, 12; 0.89, 0.98 | the same | the same | the same | the same |
 
 All three sent to `Attack` or `Cover the capital`, nobody flying: 0.13 / 0.08 and 0.15 / 0.11. The band (mean at most
-0.25, no battle under 5.5 min, `tests/battleorders.test.js`) holds every way.
+0.25, no battle under 5.5 min, `tests/battleorders.test.js`, `battlepairs`, `battlethree`) holds every way.
 
 ### PR 3: named pilots and the shuttle (`hangar-pilots`)
 

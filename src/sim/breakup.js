@@ -20,7 +20,7 @@ const _q = new Quaternion();
 export function createFall(ship, time, rng) {
   const f = ship.flight, breaks = ship.plan.breaks.map(({ center }) => new Vector3(...center)), middle = (breaks.length - 1) / 2;
   const pieces = breaks.map((center, n) => {
-    const out = new Vector3(rng.range(-0.35, 0.35), rng.range(-0.3, 0.3), (n - middle) / Math.max(1, middle)).applyQuaternion(f.quaternion).multiplyScalar(APART);
+    const out = new Vector3(rng.range(-0.35, 0.35), rng.range(-0.3, 0.3), (n - middle) / (middle || 1)).applyQuaternion(f.quaternion).multiplyScalar(APART);
     const axis = new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-0.4, 0.4)).normalize();
     return { center, out, axis, spin: rng.range(...SPIN) };
   });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, masteryGained, mergeSummary,
+  BOSS_DRAW, CURVE_TOP, OPENING, bossPool, routeCards, waveCount, waveSize, difficulty, mixShift, roleMix, surfaceMix, planWaves, createRun, advanceRun, endRun, masteryGained, mergeSummary,
   WAVE_WEIGHT, foldLeg, restartSector, sectorOptions, curveOf, curveAfter,
 } from '../src/sim/run.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
@@ -50,15 +50,15 @@ test('a run opens in a belt, a ringed field or the wrecks, against the carrier o
   assert.deepEqual([...seen].sort(), [...OPENING].sort());
 });
 
-test('bosses: the carrier and the dreadnought in sectors 1 and 2, the leviathan from sector 3, the ringfort from 4, the maelstrom from 5, the ovarch from 6, the prism from 7, the Ironmaw from 8', () => {
+test('bosses: the carrier and the dreadnought in sectors 1 and 2, the leviathan and the arsenal from sector 3, the ringfort from 4, the maelstrom from 5, the ovarch from 6, the prism from 7, the Ironmaw from 8', () => {
   assert.deepEqual(bossPool(1), ['carrier', 'dreadnought']);
   assert.deepEqual(bossPool(2), ['carrier', 'dreadnought']);
-  assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'leviathan']);
-  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'leviathan', 'ringfort']);
-  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom']);
-  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch']);
-  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism']);
-  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
+  assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'leviathan', 'arsenal']);
+  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort']);
+  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'maelstrom']);
+  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'maelstrom', 'ovarch']);
+  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'maelstrom', 'ovarch', 'prism']);
+  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'ringfort', 'maelstrom', 'ovarch', 'prism', 'ironmaw']);
 });
 
 test("the cards: 2, or 3 from sector 3, each its own environment, never the sector just flown's, nor its boss", () => {
@@ -124,15 +124,16 @@ test("the sector built from a card, flown to its boss stage, brings the card's b
     }
     return sim;
   };
-  const wanted = new Map(); // a card for each boss, and a planet card
-  for (let seed = 1; seed <= 30 && wanted.size < bossPool(4).length + 1; seed++) {
+  const drawn = bossPool(4).filter((b) => BOSS_DRAW[b] > 0);
+  const wanted = new Map(); // a card for each boss a run meets, and a planet card
+  for (let seed = 1; seed <= 30 && wanted.size < drawn.length + 1; seed++) {
     const run = { ...createRun(seed), sector: 3, route: [0, 1] };
     for (const card of routeCards(run)) {
       const key = card.planet ? card.boss && 'planet' : card.boss; // a boss-less planet card ends on its surface (see planetflow.test.js)
       if (key && !wanted.has(key)) wanted.set(key, { next: { ...advanceRun(run, leaving(run), card), leg: 'space', snared: false }, card }); // no jump trap on the way; a boss-less card has no boss to bring
     }
   }
-  assert.deepEqual([...wanted.keys()].sort(), [...bossPool(4), 'planet'].sort());
+  assert.deepEqual([...wanted.keys()].sort(), [...drawn, 'planet'].sort());
   for (const [key, { next, card }] of wanted) {
     const sim = toBoss(sectorOptions(key === 'planet' ? { ...next, leg: 'orbit' } : next));
     assert.equal(sim.boss?.role, card.boss, `a ${key} card's sector`);

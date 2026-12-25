@@ -29,7 +29,7 @@ import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { SIDE_MARKS, markKey } from './sidemarks.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
@@ -45,6 +45,12 @@ export const BOSS_PHASE_NOTES = {
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'LANCE DOUBLING', 3: 'SHATTERING' },
 };
+
+/** What the bar says as `role`'s stage `phase` begins: nothing for a boss with no word for it. */
+function stageNote(role, phase) {
+  const text = BOSS_PHASE_NOTES[role]?.[phase];
+  return text ? { boss: { text, seconds: 3 } } : null;
+}
 
 /** A score as the HUD and the screens print it, grouped in thousands. */
 export const scoreText = (n) => n.toLocaleString('en-US');
@@ -577,8 +583,8 @@ export function messageFor(ev, sim) {
     case 'battleOver':
       return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };
     case 'bossWarning': return { centre: turning(BOSS_NAMES[ev.role], { style: 'danger', under: 'Inbound' }) };
-    case 'bossArrive': return BOSS_PHASE_NOTES[ev.role]?.[1] ? { boss: { text: BOSS_PHASE_NOTES[ev.role][1], seconds: 3 } } : null;
-    case 'bossPhase': return { boss: { text: BOSS_PHASE_NOTES[ev.role][ev.phase], seconds: 3 } };
+    case 'bossArrive': return stageNote(ev.role, 1);
+    case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'lastStand': return { centre: turning('LAST STAND', { style: 'danger', over: BOSS_NAMES[ev.role], under: 'Reserve scrambling' }) };
     case 'beamCharge': return { centre: danger(ev.role === 'dreadnought' ? 'BEAM CHARGING' : 'LANCE CHARGING', { over: ev.role.toUpperCase() }) };
     case 'railCharge': return { centre: danger('RAIL CHARGING', { over: BOSS_NAMES.ironmaw }) };

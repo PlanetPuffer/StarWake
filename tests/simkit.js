@@ -150,3 +150,9 @@ export function inPhase(boss, phase) {
   for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) p.alive = false;
   if (boss.plan.bared && phase === BOSS_PHASES[boss.role].length) boss.hull = hullOf({ boxes: boss.plan.bared });
 }
+
+/** Every frame of launch doors on `boss` stands open (an Arsenal's: shut, they are hull; see launchdoors.js), if it has any. Returns the boss. */
+export function openDoors(boss) {
+  for (const f of boss.ai.doors?.frames ?? []) f.age = 0;
+  return boss;
+}

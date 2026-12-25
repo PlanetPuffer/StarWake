@@ -10,7 +10,7 @@ import { SEAL_TIME } from '../src/sim/staying.js';
 import { bossStats, guardsNow, isGuarded } from '../src/sim/stages.js';
 import { closedWord } from '../src/ui/hud.js';
 import { bossSoak } from './curvekit.js';
-import { DT, arena, controls, landed, openSpace, run } from './simkit.js';
+import { DT, arena, controls, landed, openDoors, openSpace, run } from './simkit.js';
 
 const STAGED = { carrier: ['turret', 'hangar'], dreadnought: ['slab', 'rack'] };
 const FORWARD = new Vector3(0, 0, -1);
@@ -311,6 +311,7 @@ test('every other boss is guarded by the same parts from first to last, and armo
   for (const role of Object.keys(BOSS_PHASES)) {
     if (role in STAGED) continue;
     const { sim, boss } = staged(role), guards = boss.parts.filter((p) => ROLE_STATS[p.role].guard);
+    openDoors(boss);
     assert.equal(boss.form, undefined, role);
     assert.ok(boss.parts.every((p) => !isShut(p)), role);
     for (const phase of [1, 2, 3]) {
