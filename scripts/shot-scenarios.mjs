@@ -2801,11 +2801,11 @@ const MINE_AT = ({ ahead, seconds = 0.4, yours = false }) => `(() => {
  * on it, unhurt, until page expression `until` (over `sim`, `boss` and its `ai`) holds, then for `more` seconds. `first`
  * runs before, once; with `fire`, your guns play on it all the while; with `off` 0, you stay where you were.
  */
-const FACING = ({ until = 'true', more = 0, off = 330, aside = 0.25, first = '', fire = false }) => `(() => {
+const FACING = ({ until = 'true', more = 0, off = 330, aside = 0.25, first = '', fire = false, hurts = false }) => `(() => {
   const sw = starwake, sim = sw.sim, boss = sim.boss, ai = boss.ai, f = sim.player.flight;
   const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0);
   const look = () => { f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up)); sw.aim.reset(f.quaternion); };
-  sim.invincible = true;
+  sim.invincible = ${!hurts};
   ${first};
   if (${off} > 0) {
     const nose = new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).setY(0).normalize();
@@ -2863,7 +2863,8 @@ const PRISM_SHOTS = (seed) => (ctx) => [
   ...UNDER(ctx, 'prism', seed),
   { call: FACING({ first: 'ai.next = 99', more: 2 }) }, { shot: 'whole' },
   { call: FACING({ first: 'ai.next = 0', until: 'ai.aims > 0', more: 1.4 }) }, { shot: 'lance-warning' },
-  { call: FACING({ off: 0, until: 'ai.aims < 0.4', more: 0.1 }) }, { shot: 'lance' },
+  { call: FACING({ off: 0, until: `sim.lines.some((l) => l.phase === 'burn')`, hurts: true }) }, { shot: 'lance' }, // on you, just fired: the picture at its brightest
+  { call: FACING({ off: 0, more: 0.3 }) }, { shot: 'lance-burning' },
   { call: FACING({ off: 0, until: 'ai.facets > 0', more: 0.6 }) }, { shot: 'crystals' },
   { call: FACING({ first: 'ai.next = 99', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
 ];

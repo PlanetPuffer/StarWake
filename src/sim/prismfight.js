@@ -23,7 +23,7 @@ const FEED = Object.freeze({ follow: 0.6, hold: 0, burn: 0, width: 3, damage: 0,
 /** A lance goes for a squadmate only this near dead ahead of it. */
 const AHEAD = Math.cos(70 * DEG);
 /** The Splinter's volley: a crystal on where you will be and `ring` more over a `cone` (degrees, half) round it; its facets flash `tell` before. */
-export const CRYSTALS = Object.freeze({ ring: 15, cone: 5, damage: 5, speed: 300, reach: 600, tell: 0.35 });
+export const CRYSTALS = Object.freeze({ ring: 15, cone: 5, damage: 4, speed: 300, reach: 600, tell: 0.35 });
 /** Joined, its first volley leaves this long after a lance is loosed, the second its phase's `second` after that: sooner if it must be to reach you before the next lance holds, but never this near the first, and `clear` of the hold. */
 const JOINED = Object.freeze({ first: 0.6, least: 0.55, clear: 0.15, mouth: Object.freeze([0, 24, -48]) }); // it leaves from ahead of the yoke, which its own muzzle lies inside of
 /** How far their muzzles keep off you. */

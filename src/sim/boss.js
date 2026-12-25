@@ -77,8 +77,8 @@ export const BOSS_PHASES = Object.freeze({
   ]),
   prism: Object.freeze([
     Object.freeze({ at: 1, lance: 4.5, second: 1.4, fire: 1, range: 420 + LANCE_LONGER }),
-    Object.freeze({ at: 0.6, lance: 4, second: 1.3, crystals: 1, thin: 3, boost: 7, fire: 1, range: 400 + LANCE_LONGER, shatters: true }),
-    Object.freeze({ at: 0.3, lance: 3.5, second: 1.2, crystals: 0.85, thin: 2.5, boost: 6, fire: 1, range: 380 + LANCE_LONGER, shatters: true }),
+    Object.freeze({ at: 0.6, lance: 4, second: 1.3, crystals: 0.8, thin: 3, boost: 7, fire: 1, range: 400 + LANCE_LONGER, shatters: true }),
+    Object.freeze({ at: 0.3, lance: 3.5, second: 1.2, crystals: 0.7, thin: 2.5, boost: 6, fire: 1, range: 380 + LANCE_LONGER, shatters: true }),
   ]),
   ironmaw: Object.freeze([
     Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 5, slam: Infinity, fire: 1, range: 380 }),

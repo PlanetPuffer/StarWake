@@ -146,7 +146,7 @@ test('in the world: a rock between stops it, and a boss\'s held orbs do not', ()
 
 test('drawn: a thin line while it follows, a brighter, thicker one held, and fired a beam as wide as it hurts', () => {
   const { io } = range(), lines = [], drawn = [];
-  const sink = { add: (from, to, color, width) => drawn.push({ lum: color.r + color.g + color.b, width, long: from.distanceTo(to) }) };
+  const sink = { add: (from, to, color, width, near = 0) => drawn.push({ lum: color.r + color.g + color.b, width, near, long: from.distanceTo(to) }) };
   addLine(lines, { ship, spec, muzzle, dir: new Vector3(0, 0, -1) });
   const draw = () => { drawn.length = 0; lineShotLines(sink, lines, 0); return drawn.map((d) => ({ ...d })); };
   const [following] = draw();
@@ -157,4 +157,5 @@ test('drawn: a thin line while it follows, a brighter, thicker one held, and fir
   assert.ok(held.lum > following.lum && held.width > following.width && following.width < 0.5);
   assert.equal(fired.length, 2);
   assert.ok(fired[0].width > held.width && fired[0].width <= spec.width && fired[0].long === spec.reach);
+  assert.ok(following.near === 0 && held.near === 0 && fired.every((d) => d.near > 4 * spec.width), 'fired on you it thins away toward your eye, glow and core: whole there, it whites out the screen');
 });
