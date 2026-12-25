@@ -4,10 +4,13 @@
 // Which building has what comes from where it stands, so the same city always looks the same. Every piece keeps under
 // the caps below. See docs/superpowers/specs/2026-12-07-city-look-design.md §3.
 import { hash } from './props.js';
+import { NECK } from '../gen/formations.js';
 
 export const CAPS = Object.freeze({ mast: { thick: 1.2, high: 25 }, vent: { high: 4 }, sign: { thick: 1, wide: 12 } });
 const TALL = 100;       // a top this high carries a light's housing, and a tower this high may have a mast
 const MAST_ODDS = 1 / 3;
+const LEDGE_PLANT = 4.5; // a setback this wide has plant on it
+const CROWNED = 130, CROWN_ODDS = 0.3; // a tower this high may be crowned
 const SIGN_ODDS = 1 / 5; // one building in five, downtown and residential only
 const POST_EVERY = 14;  // a pipe run's supports
 const METAL = 0x54585e, PLANT = 0x6c7076, BOARD = 0x23262c;
@@ -39,9 +42,40 @@ export function detailOf(p, look) {
   /** A board `wide` across, centred at (x, y, z), facing along `yaw` + a quarter turn, with its face lit. */
   const sign = (x, y, z, yaw, wide) => out.push(box('sign', [x, y, z], [wide, between(3, 5), 0.8], { yaw, color: BOARD, glow: accent }));
 
+  /** Plant on a round tower's roofs: a house on its head, boxes where a tier steps in, and on some tall ones a crown
+   * of four thin blades. */
+  const rooftop = () => {
+    let h = 0;
+    p.tiers.forEach(([r, th], k) => {
+      h += th;
+      const head = (p.y ?? 0) + h - r, on = (q) => head + Math.sqrt(r * r - q * q); // the roof's cap, q out from the middle
+      const next = p.tiers[k + 1]?.[0] ?? (p.needle ? p.needle.radius : 0);
+      if (!next) {
+        // To one side: the middle is its light's and its sign's.
+        const a = between(0, Math.PI * 2), q = r * 0.55;
+        out.push(box('vent', [p.x + Math.cos(a) * q, on(q) + 1.2, p.z + Math.sin(a) * q], [r * 0.35, CAPS.vent.high, r * 0.35], { yaw: -a, color: PLANT }));
+        return;
+      }
+      const ledge = r * NECK - next; // the flat a tier leaves round the one over it
+      if (ledge < LEDGE_PLANT) return;
+      for (let n = 0; n < 3; n++) {
+        const a = between(0, Math.PI * 2), q = next + ledge / 2, tall = between(1.5, 3), wide = Math.min(ledge - 1, between(3, 5));
+        out.push(box('vent', [p.x + Math.cos(a) * q, on(q) + tall / 2 - 0.5, p.z + Math.sin(a) * q], [wide, tall, wide], { yaw: -a, color: PLANT }));
+      }
+    });
+    const [r] = p.tiers[p.tiers.length - 1];
+    if (p.shape === 'tower' && p.height > CROWNED && next() < CROWN_ODDS) {
+      for (let n = 0; n < 4; n++) {
+        const a = (n / 4) * Math.PI * 2 + 0.7, q = r * 0.6, tall = between(14, CAPS.mast.high);
+        out.push(box('mast', [p.x + Math.cos(a) * q, top - r + Math.sqrt(r * r - q * q) - 1 + tall / 2, p.z + Math.sin(a) * q], [CAPS.mast.thick, tall, CAPS.mast.thick]));
+      }
+    }
+  };
+
   switch (p.shape) {
+    case 'spire': rooftop(); break;
     case 'block': {
-      if (p.kind === 'station') break;
+      if (p.kind === 'station' || p.kind === 'gate leg') break;
       const roof = [p.size - p.depth / 2, p.depth / 2 - 1.5];
       vents(roof[0], roof[1], top);
       if (lit && next() < SIGN_ODDS) {
@@ -62,7 +96,8 @@ export function detailOf(p, look) {
       break;
     }
     case 'tower': {
-      if (p.kind === 'pier' || p.kind === 'tank' || p.kind === 'smokestack') break;
+      if (p.kind === 'pier' || p.kind === 'stilt' || p.kind === 'tank' || p.kind === 'smokestack') break;
+      if (p.kind !== 'control tower' && p.hood) rooftop();
       if (p.height > TALL && p.kind !== 'control tower' && next() < MAST_ODDS) {
         const h = between(10, CAPS.mast.high);
         out.push(box('mast', [p.x, top - 0.5 + h / 2, p.z], [CAPS.mast.thick * 0.8, h, CAPS.mast.thick * 0.8]));
@@ -96,5 +131,9 @@ export function detailOf(p, look) {
     }
   }
   if (p.height > TALL && (p.shape === 'tower' || p.shape === 'spire') && p.kind !== 'pier') out.push(box('housing', [p.x, top + 0.4, p.z], [1.2, 0.9, 1.2]));
+  if (p.height > TALL && p.shape === 'wedge') {
+    const [x, z] = local(p.size - p.depth / 2, 0);
+    out.push(box('housing', [x, top + 0.4, z], [1.2, 0.9, 1.2]));
+  }
   return out;
 }

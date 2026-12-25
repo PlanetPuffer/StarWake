@@ -83,3 +83,31 @@ test('a palette recolours the city and leaves its shape as it is', () => {
   assert.deepEqual(a.attributes.position.array, b.attributes.position.array);
   assert.notDeepEqual(a.attributes.color.array, b.attributes.color.array);
 });
+
+test('the facades differ: each neighbourhood draws several kinds, a curtain wall downtown alone', () => {
+  const kinds = new Map();
+  for (const p of buildings.filter((q) => q.shape === 'block' || q.shape === 'tower')) {
+    if (['tank', 'smokestack', 'pier', 'control tower', 'hangar', 'shed', 'station'].includes(p.kind)) continue;
+    const geo = buildingsGeometry([p], { detail: false }), [bay, , , kind] = geo.attributes.facade.array;
+    geo.dispose();
+    if (bay > 0) kinds.set(p.hood, (kinds.get(p.hood) ?? new Set()).add(kind));
+  }
+  assert.ok(kinds.get('downtown').size >= 4 && kinds.get('residential').size >= 3, [...kinds].map(([h, k]) => `${h}: ${[...k]}`).join('; '));
+  assert.ok(!kinds.get('residential').has(1), 'a curtain wall among the homes');
+});
+
+test("every tower's trim stays as solid as it looks, and a district's stand has none", () => {
+  const trimmed = (p) => buildingsGeometry([p], { detail: false }).attributes.position;
+  const v = new THREE.Vector3();
+  for (const p of buildings.filter((q) => q.shape === 'tower')) {
+    const pos = trimmed(p);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      if (v.y < p.y) continue;
+      const out = Math.min(...p.spheres.map((s) => Math.hypot(v.x - s.pos[0], v.y - s.pos[1], v.z - s.pos[2]) - s.radius));
+      assert.ok(out <= 1, `a ${p.kind} ${p.height.toFixed(0)} tall drawn ${out.toFixed(2)} outside its spheres`);
+    }
+  }
+  const tower = buildings.find((q) => q.kind === 'tower' && q.height > 100);
+  assert.ok(trimmed({ ...tower, hood: undefined }).count < trimmed(tower).count);
+});

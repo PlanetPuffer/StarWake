@@ -699,7 +699,7 @@ test("a city's buildings are drawn inside their spheres: a tower or a dome withi
   }
   assert.deepEqual([...new Set(buildings.map((p) => p.shape))].sort(), [...BUILDING_SHAPES].sort());
   const slab = (depth) => 0.55 * (depth / 2); // a slab's flat faces over its grid of spheres
-  const POKE = { tower: 1, spire: 1, bridge: 1, vault: 1, hull: 1, dome: 1, block: (p) => slab(p.depth), stepped: (p) => slab(p.depth) };
+  const POKE = { tower: 1, spire: 1, bridge: 1, vault: 1, hull: 1, dome: 1, block: (p) => slab(p.depth), wedge: (p) => slab(p.depth), beam: (p) => slab(p.depth), stepped: (p) => slab(p.depth) };
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
   for (const p of buildings) {
     const geo = buildingsGeometry([p], { detail: false }), pos = geo.attributes.position; // small detail is drawn, not solid

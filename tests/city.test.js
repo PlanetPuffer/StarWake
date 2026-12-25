@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createProps, fieldChunks } from '../src/gen/props.js';
 import { AVENUE, CITY_BLOCK, DECK, TALL_CAP, createCity, planCity, planRails } from '../src/gen/city.js';
-import { BUILDING_SHAPES, NECK, feetOf, reachOf } from '../src/gen/formations.js';
+import { BUILDING_SHAPES, NECK, feetOf, reachOf, roofAt } from '../src/gen/formations.js';
 
 const terrain = (seed = 7) => createTerrain(planSurface(seed, 'city'));
 const all = (city) => fieldChunks(SURFACE.half).flatMap(([i, j]) => city.chunk(i, j));
@@ -29,7 +29,7 @@ function bounds(b) {
     return [Math.min(b.a[0], b.b[0]) - b.r, Math.max(b.a[0], b.b[0]) + b.r, Math.min(b.a[2], b.b[2]) - b.r, Math.max(b.a[2], b.b[2]) + b.r];
   }
   let ex = reachOf(b), ez = ex;
-  if (b.shape === 'block' || b.shape === 'vault' || b.shape === 'stepped') {
+  if (['block', 'wedge', 'beam', 'vault', 'stepped'].includes(b.shape)) {
     const c = Math.abs(Math.cos(b.yaw)), s = Math.abs(Math.sin(b.yaw)), half = b.depth / 2;
     [ex, ez] = [c * b.size + s * half, s * b.size + c * half];
   }
@@ -113,8 +113,8 @@ test('the city has every shape, solid and unbreakable, and the same seed gives t
 });
 
 test("a city's buildings keep out of its clearings", () => {
-  const clearings = [{ x: 0, z: 0, r: 300 }, { x: 900, z: -400, r: 145 }];
-  for (const p of all(createCity(terrain(), 7, clearings)).filter((q) => q.hood !== 'rail')) {
+  const clearings = [{ x: 0, z: 0, r: 300 }, { x: 900, z: -400, r: 145 }, ...[-2, -1, 1, 2].flatMap((i) => [-2, -1, 1, 2].map((j) => ({ x: i * 240, z: j * 240, r: 20 })))];
+  for (const p of [1, 7, 9].flatMap((seed) => all(createCity(terrain(seed), seed, clearings))).filter((q) => q.hood !== 'rail')) {
     for (const c of clearings) assert.ok(Math.hypot(p.x - c.x, p.z - c.z) >= c.r + reachOf(p) - 1e-6, `a ${p.kind} in a clearing`);
   }
 });
@@ -153,7 +153,8 @@ test("a control tower is a shaft under a wider cab, its cab at least as tall as 
 
 test('a building stands on the ground: its base under the ground all across its footprint', () => {
   const t = terrain();
-  for (const p of all(createCity(t, 7, [])).filter((q) => q.kind !== 'station roof')) { // it stands on its station
+  // A station's roof, and what a deck carries, stand on a building, not the ground.
+  for (const p of all(createCity(t, 7, [])).filter((q) => q.kind !== 'station roof' && !q.carried)) {
     for (const [x, z, r] of feetOf(p)) {
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2;
@@ -240,4 +241,60 @@ test('a parked ship lies just over its landing pad', () => {
     }
   }
   assert.ok(ships > 8, `${ships} ships`);
+});
+
+test('the city has its own shapes, a handful of each: blades under raked roofs, decks on two legs and on four', () => {
+  const kinds = new Map();
+  for (const seed of SEEDS) for (const p of built(seed).buildings) kinds.set(p.kind, (kinds.get(p.kind) ?? 0) + 1 / SEEDS.length);
+  for (const kind of ['blade', 'gate deck', 'stilt deck']) assert.ok(kinds.get(kind) >= 2 && kinds.get(kind) <= 60, `${kind}: ${kinds.get(kind)} a city`);
+});
+
+test('a carried deck or tower rests on what carries it, and the way under a deck is open to fly', () => {
+  const reaches = (a, b) => a.spheres.some((s) => b.spheres.some((o) => Math.hypot(...s.pos.map((v, i) => v - o.pos[i])) < s.radius + o.radius));
+  let gates = 0, stilts = 0;
+  for (const seed of SEEDS.slice(0, 8)) {
+    const list = offRail(seed);
+    for (const deck of list.filter((p) => p.kind === 'gate deck' || p.kind === 'stilt deck')) {
+      const block = blockOf(deck.x, deck.z).join(), here = list.filter((p) => blockOf(p.x, p.z).join() === block);
+      const legs = here.filter((p) => p.kind === (deck.kind === 'gate deck' ? 'gate leg' : 'stilt'));
+      assert.equal(legs.length, deck.kind === 'gate deck' ? 2 : 4, `seed ${seed}: ${legs.length} legs`);
+      for (const leg of legs) assert.ok(reaches(leg, deck), `seed ${seed}: a leg short of its deck`);
+      for (const t of here.filter((p) => p.kind === 'stilt tower')) assert.ok(reaches(t, deck));
+      assert.ok(!here.some((p) => p.kind === 'low block'), `seed ${seed}: something under a deck`);
+      // Under the middle of the deck there is room to fly through.
+      const mid = [deck.x, deck.y - 18, deck.z];
+      for (const p of here) for (const s of p.spheres) assert.ok(Math.hypot(...s.pos.map((v, i) => v - mid[i])) >= s.radius + 8, `seed ${seed}: the way under a ${deck.kind} is shut by a ${p.kind}`);
+      if (deck.kind === 'gate deck') gates++; else stilts++;
+    }
+  }
+  assert.ok(gates > 0 && stilts > 0, `${gates} gates, ${stilts} on stilts`);
+});
+
+test('most built blocks have low buildings between, and downtown stands higher in its middle than at its edge', () => {
+  for (const seed of [7, 8]) {
+    const { buildings } = built(seed), { downtown } = planCity(seed);
+    const blocks = (list) => new Set(list.map((p) => blockOf(p.x, p.z).join()));
+    const lows = buildings.filter((p) => p.kind === 'low block' || (p.kind === 'tank' && p.hood === 'industrial'));
+    assert.ok(blocks(lows).size >= 0.4 * blocks(offRail(seed)).size, `seed ${seed}: ${blocks(lows).size} of ${blocks(offRail(seed)).size}`);
+    const tall = (lo, hi) => {
+      const list = buildings.filter((p) => p.hood === 'downtown' && ['tower', 'spire', 'stepped', 'wedge'].includes(p.shape) && flat(p, downtown) >= lo && flat(p, downtown) < hi);
+      return list.reduce((s, p) => s + p.height, 0) / list.length;
+    };
+    assert.ok(tall(0, 350) > 1.3 * tall(500, 900), `seed ${seed}: ${tall(0, 350).toFixed(0)} in the middle, ${tall(500, 900).toFixed(0)} outward`);
+  }
+});
+
+test("a blade's solid is under its roof: no invisible wall over the slope", () => {
+  const blades = SEEDS.slice(0, 6).flatMap((seed) => built(seed).buildings.filter((p) => p.shape === 'wedge'));
+  assert.ok(blades.length > 40);
+  for (const p of blades) {
+    const half = p.size - p.depth / 2, cos = Math.cos(p.yaw), sin = Math.sin(p.yaw);
+    for (const { pos: [x, y, z], radius } of p.spheres) {
+      for (let k = 0; k <= 24; k++) { // over the sphere's top, along the roof
+        const a = (k / 24) * Math.PI, u = (x - p.x) * cos + (z - p.z) * sin + Math.cos(a) * radius;
+        const roof = roofAt(p, Math.max(-half, Math.min(half, u)));
+        assert.ok(y + Math.sin(a) * radius - p.y <= roof + 0.5, `a blade ${p.height.toFixed(0)} tall: solid ${(y + Math.sin(a) * radius - p.y - roof).toFixed(1)} over its roof`);
+      }
+    }
+  }
 });
