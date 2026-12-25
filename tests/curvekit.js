@@ -97,7 +97,7 @@ export const ELITE_WING_FIRE = 1.75;
  */
 export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78, hiveark: 0.56 });
 /** …and how many bolts of PLATFORM_DAMAGE its two gun platforms land besides, its defences improved twice (a `platforms` mix; see capitalguard.js): the same measure, with `--levels '{"defences":2}'`. */
-export const PLATFORMS_LANDED = Object.freeze({ meridian: 0.44, bastion: 0.16, hiveark: 0 });
+export const PLATFORMS_LANDED = Object.freeze({ meridian: 0.16, bastion: 0.17, hiveark: 0 });
 export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98, hiveark: 1 }); // your brood flies with you, not from the ark
 /**
  * The damage a second the Hive-ark's skimmers land on the waves, before the wing's growth (see hivehome.js), measured

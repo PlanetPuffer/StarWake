@@ -16,18 +16,18 @@ export const PLATE_POSTS = Object.freeze([55, -55].map((y) => Object.freeze([285
 /** With no capital to face, one off each flank, by its bow and by its stern: far enough along to leave its cover guns their view. */
 const FLANK_POSTS = Object.freeze([[285, 0, -450], [-285, 0, 450]].map(Object.freeze));
 /** A plate takes this much before it breaks: a broadside is 100, all its shells together. More wins too many battles (see the design's Built, PR 3). */
-export const PLATE_HULL = 75;
+export const PLATE_HULL = 50;
 /** They turn about its keel line as the foe does, at this most (radians a second), and slide on ahead of their posts, the further ahead it lies the further, by this most, at this rate. */
 const TURN = 0.2, SLIDE = 120, SLIDE_RATE = 20;
 
 /** Its platforms, one off each flank, amidships and over its bays' ways. */
 export const PLATFORM_POSTS = Object.freeze([1, -1].map((s) => Object.freeze([s * 245, 118, 0])));
 /** What one takes before it breaks. */
-export const PLATFORM_HULL = 120;
+export const PLATFORM_HULL = 40;
 /** What a bolt of its guns does; the ship's own cover guns' do 6. */
-export const PLATFORM_DAMAGE = 2;
+export const PLATFORM_DAMAGE = 1;
 /** Its two guns, over its deck and under it, each a turret of the ship's (see the world's stepCover)… */
-export const PLATFORM_GUNS = Object.freeze({ reach: 350, every: 0.9, damage: PLATFORM_DAMAGE });
+export const PLATFORM_GUNS = Object.freeze({ reach: 350, every: 1.8, damage: PLATFORM_DAMAGE });
 const GUN_UP = 16;         // …its bolts leaving this far over the deck
 const KICK = 0.15;         // seconds a barrel runs back as it fires
 
@@ -72,7 +72,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
   let out = foe ? 0 : 1, turn = null, slide = 0; // `turn`: about its keel, 0 starboard; `slide`: ahead, less than 0
   let throws = has.decoys ? DECOY_THROWS : 0, wait = 0;
 
-  /** `line` once in a battle, with event `ev`: whether this is that once. */
+  /** `line` once in a battle: whether this is that once. */
   const first = (line) => !said.has(line) && Boolean(said.add(line));
 
   function solid(kind, hp, box) {
@@ -120,10 +120,10 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     for (const { g, post: [x, y, z] } of platforms) stand(g, x * k, y * (0.4 + 0.6 * k), z, 0);
   }
 
-  /** The shells of the enemy's capital on their way that meet a plate or a platform this step stop there. (Its cruiser's one shot comes from over them.) */
+  /** The shells of the enemy's capital on their way that meet a plate or a platform this step stop there. (Its cruiser's great shot goes by over them.) */
   function stopShells() {
     const v = foe?.volley;
-    if (!v || v.last) return;
+    if (!v) return;
     for (const s of v.shells) {
       if (s.state !== 'away') continue;
       const from = shellAt(v, s, v.step), to = shellAt(v, s);
@@ -188,10 +188,13 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     }
     return best;
   }
+  /** Whether `e` is after the ship itself: a breaker or a raider goes for its cruiser first (see fleetjobs.js), which has no decoys. */
+  const afterIt = (e) => e.alive && e.bomber === cap && (!e.task.mark || cap.parts.includes(e.task.mark));
+
   function stepDecoys(dt) {
     wait -= dt;
     if (throws > 0 && wait <= 0) {
-      const raider = sim.enemies.find((e) => e.alive && e.bomber === cap && !arriving(e) && e.flight.position.distanceTo(e.task.mark?.flight.position ?? cap.flight.position) < DECOY_NEAR);
+      const raider = sim.enemies.find((e) => afterIt(e) && !arriving(e) && e.flight.position.distanceTo(e.task.mark?.flight.position ?? cap.flight.position) < DECOY_NEAR);
       if (raider) throwDecoys(raider);
     }
     if (!guards.some((g) => g.kind === 'decoy')) return;
@@ -203,7 +206,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
       g.flight.position.addScaledVector(g.flight.velocity, dt);
     }
     clear();
-    for (const e of sim.enemies) if (e.alive && e.bomber === cap && !e.task.lure?.alive) e.task.lure = nearestDecoy(e.flight.position);
+    for (const e of sim.enemies) if (afterIt(e) && !e.task.lure?.alive) e.task.lure = nearestDecoy(e.flight.position);
     const met = (from, to, pad) => guards.find((g) => g.kind === 'decoy' && g.alive && segmentSphereHit(from, to, g.flight.position, g.radius + pad) !== null);
     const theirs = (shot) => shot.owner === 'enemy' && shot.side && hostile(shot.side, cap.side);
     sim.ordnance.forEachActive((o) => {
