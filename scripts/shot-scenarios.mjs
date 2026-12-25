@@ -1467,17 +1467,17 @@ const POSE = ({ from = [1, 0.1, 0], off = 260, set = '' } = {}) => `(() => {
   return 'radius ' + boss.radius.toFixed(1) + ', ' + boss.parts.filter((p) => p.alive).length + ' parts';
 })()`;
 
-/** The carrier, the ovarch and the dreadnought abreast, side on, `off` from you: the sizes a player meets them at. */
-const ABREAST = (off) => `(() => {
+/** The sector's boss with those of `beside` (its role, how many places along) abreast of it, side on, `off` from you: the sizes a player meets them at. */
+const ABREAST = (off, beside) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
   if (!window.__row) {
-    const at = sim.boss.flight.position.clone(), ovarch = sim.boss;
-    window.__row = [[ovarch, at.clone(), 0]];
-    for (const [role, x] of [['carrier', -1], ['dreadnought', 1]]) {
+    const at = sim.boss.flight.position.clone(), own = sim.boss;
+    window.__row = [[own, at.clone(), 0]];
+    for (const [role, x] of ${JSON.stringify(beside)}) {
       sim.boss = null;
       window.__row.push([sim.spawnBoss(at.clone().add(new V(0, 0, x * 175)), role), at.clone().add(new V(0, 0, x * 175)), x]);
     }
-    sim.boss = ovarch;
+    sim.boss = own;
     sw.advance(6);
   }
   const at = window.__row[0][1], eye = at.clone().add(new V(-${off}, ${off} * 0.12, 0));
@@ -1579,19 +1579,19 @@ const PARADE = ({ until = 'true', more = 0, off = 330, how = 'still', first = ''
 const TO_MARK = (share) => `boss.dmg.shield = 0; boss.dmg.hull = ${share + 0.001} * boss.dmg.hullMax;
   sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new V(0, 0, 0.5)), vel: new V(0, 0, -60), damage: 500, owner: 'player', life: 1, radius: 0.6 })`;
 /**
- * The Dreadnought watched from `off` away along `from` in its own frame, held there whatever way it turns, until page
- * expression `until` (over `sim`, `boss`, `ai` and `broad`, the guns of the side you are off) holds, then for `more`
+ * A warship boss watched from `off` away along `from` in its own frame, held there whatever way it turns, until page
+ * expression `until` (over `sim`, `boss`, `ai` and `broad`, a Dreadnought's guns of the side you are off) holds, then for `more`
  * seconds; `quiet`: its guns asleep. `first` runs before, once. Falling apart, it is watched from where you were.
  */
 const BESIDE = ({ from, off = 460, until = 'true', more = 0.5, first = '', quiet = false }) => `(() => {
-  const sw = starwake, sim = sw.sim, boss = window.__dread = sim.boss ?? window.__dread, ai = boss.ai, f = sim.player.flight;
-  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, broad = ai.broadsides[${from[0] > 0} ? 'right' : 'left'];
+  const sw = starwake, sim = sw.sim, boss = window.__warship = sim.boss ?? window.__warship, ai = boss.ai, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, broad = ai.broadsides?.[${from[0] > 0} ? 'right' : 'left'];
   ${first};
   let left = null;
   for (let t = 0; t < 60; ) {
     for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
     for (const p of boss.parts) p.stun = ${quiet} || t < 1 ? 0.2 : 0; // the eye comes to rest first
-    if (t < 1) Object.assign(broad, { from: Infinity, locked: false });
+    if (broad && t < 1) Object.assign(broad, { from: Infinity, locked: false });
     f.position.copy(new V(${from}).normalize().multiplyScalar(${off}).applyQuaternion(boss.flight.quaternion)).add(boss.flight.position);
     f.velocity.copy(boss.flight.velocity);
     f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, new V(0, 1, 0)));
@@ -1605,6 +1605,15 @@ const BESIDE = ({ from, off = 460, until = 'true', more = 0.5, first = '', quiet
   }
   return 'FAIL: never came to it';
 })()`;
+/** For BESIDE's `first`: the arsenal's doors held up, some of their missiles away, as a launch leaves them (sim/launchdoors.js). */
+const DOORS_UP = 'for (const [i, b] of [...ai.doors.frames, ai.doors.reload].entries()) { b.age = 2; b.rounds = b.full - (i % 4); }';
+/** For BESIDE's `first`: the two foremost frames on its right shot away, and its hull at two fifths. */
+const ARSENAL_HURT = `boss.dmg.shield = 0; boss.dmg.hull = 0.4 * boss.dmg.hullMax;
+  for (const e of boss.parts.filter((p) => p.role === 'frame' && p.mount.offset.x > 0).slice(0, 2)) {
+    const out = e.mount.normal.clone().applyQuaternion(boss.flight.quaternion);
+    ai.doors.frames[e.mount.door].age = 2;
+    sim.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(out, 30), vel: out.multiplyScalar(-900), damage: 2000, owner: 'player', life: 1, radius: 0.6 });
+  }`;
 const SIDE_ON = 'Math.abs(new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).dot(f.position.clone().sub(boss.flight.position).normalize())) < 0.35';
 const MID_LEG = `ai.course.run && boss.flight.velocity.length() > 38 && ${SIDE_ON}`;
 
@@ -4702,6 +4711,32 @@ export const SCENARIOS = {
       { call: BESIDE({ from: [1, 0.25, -0.2], more: 6 }) }, { shot: 'broken' },
     ],
   },
+  arsenal: {
+    describe: 'the arsenal beside a carrier for size, from its side, its bow and over its stern, its turrets firing, its launch doors up (posed: nothing in the fight opens them yet), hurt, and the way it breaks in two',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector),
+      { call: JUMP(sector, JSON.stringify({ boss: 'arsenal', planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES.red }), `starwake.run.boss === 'arsenal'`) },
+      { call: BOSS_IN }, ...invincible, { settle: 3 },
+      { call: BESIDE({ from: [1, 0.16, 0], more: 5, quiet: true }) }, { shot: 'side' },
+      { call: BESIDE({ from: [0.55, 0.25, -1], quiet: true }) }, { shot: 'bow' },
+      { call: BESIDE({ from: [0, 0.06, -1], off: 330, quiet: true }) }, { shot: 'front' },
+      { call: BESIDE({ from: [-0.6, 0.6, 0.9], quiet: true }) }, { shot: 'stern' },
+      { call: BESIDE({ from: [0.8, -0.3, -0.5], off: 330, until: 'sim.projectiles.activeCount > 1', more: 0.8 }) }, { shot: 'turrets' },
+      { call: BESIDE({ from: [1, 0.2, -0.35], off: 330, quiet: true, first: DOORS_UP }) }, { shot: 'doors' },
+      { call: BESIDE({ from: [1, 0.25, -0.5], off: 330, quiet: true, first: ARSENAL_HURT, more: 7 }) }, { shot: 'hurt' },
+      { call: BESIDE({ from: [1, 0.25, -0.2], first: `boss.dmg.staying.seal = 0; ${TO_MARK(0)}`, until: '!boss.alive', more: 1.7 }) }, { shot: 'dying' },
+      { call: BESIDE({ from: [1, 0.25, -0.2], more: 6 }) }, { shot: 'broken' },
+    ],
+  },
+  arsenalline: {
+    describe: 'the arsenal and the carrier abreast, side on: their sizes beside each other',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      { call: JUMP(sector, JSON.stringify({ boss: 'arsenal', planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES.red }), `starwake.run.boss === 'arsenal'`) },
+      { call: BOSS_IN }, { settle: 3 },
+      { call: ABREAST(420, [['carrier', -1.7]]) }, { shot: 'abreast' },
+    ],
+  },
   leviathan: {
     describe: 'the leviathan: weaving with its acid wake behind it, its spit on the way, its globs burst into cloud, its lunge told (as it starts and late), the lunge, acid clinging to you, and its coil in the last phase',
     steps: ({ side, sector }) => [
@@ -4776,7 +4811,7 @@ export const SCENARIOS = {
   },
   ovarchline: {
     describe: 'the carrier, the ovarch and the dreadnought abreast, side on, at the fighting distance and farther off: their sizes beside each other',
-    steps: (ctx) => [...OVARCH_IN(ctx), { call: ABREAST(330) }, { shot: 'abreast' }],
+    steps: (ctx) => [...OVARCH_IN(ctx), { call: ABREAST(330, [['carrier', -1], ['dreadnought', 1]]) }, { shot: 'abreast' }],
   },
   braced: {
     describe: 'a carrier and an ovarch (sector 8 up): as built, hardened under heavy fire, sealing at a phase mark, sealed, and cooled',

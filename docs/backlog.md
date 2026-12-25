@@ -2203,3 +2203,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The mockup `docs/mockups/warship-bosses/` stays until the Carrier's hull is built: the two share its stage, paint and parts. That PR deletes its code; `trial.mjs` no longer runs.
 - The first Dreadnought of a session can cost one 33 ms frame a second or two after the jump.
+
+## The Arsenal (arsenal-two)
+
+- Step its doors in the fight (`launchEnemyMissiles`, `tearHull` in `world.js`): until then its frames are shut and its fight is its turrets.
+- §6's bracket: pointing at a shut frame should fall back to the hull. Today it says SHUT, as a Carrier's shut bay does.
+- Its stages have no words on the bar until they do what the words say (`TORPEDOES LOADED`, `DOORS JAMMED OPEN`).
+- No gun of its bears on you over its stern quarters: the bridge stands before the one on its deck.
