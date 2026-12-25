@@ -55,6 +55,22 @@ function stageNote(role, phase) {
   return text ? { boss: { text, seconds: 3 } } : null;
 }
 
+/**
+ * What the comms say of a Swarm (its design, §8): as it arrives, at its first change of shape, at its first Defend, and
+ * as each command drone falls but the last (SWARM DOWN says that). Each has its own few ways of being said; one fight
+ * says the same of its way throughout (its boss's `look`), the next may not.
+ */
+export const SWARM_SAYS = Object.freeze({
+  arrive: ["LAUNCH SHIP ON SCOPE · DROPPING DRONES · HUNDREDS", 'A SHIP IS SHEDDING DRONES · HUNDREDS OF THEM', 'DRONES OFF A LAUNCH SHIP · HUNDREDS'],
+  orders: ['THREE OF THEM GIVE THE ORDERS · WATCH THE LIGHTS', 'THREE BIG ONES CALL IT · THEY LIGHT AS THEY DO', "THREE DRONES FLY THE REST · HIT THEM WHEN LIT"],
+  cover: ["THEY'RE COVERING IT · BREAK THROUGH, OR BREATHE", "IT'S CALLED THEM IN · PUNCH THROUGH, OR BREATHE", "THEY'RE CLOSING ROUND IT · CUT IN, OR WAIT"],
+  two: ["THAT'S ONE · THE REST ARE LOSING SHAPE", 'ONE DOWN · ITS DRONES ARE DRIFTING', 'FIRST ONE GONE · THE RANKS ARE THINNING'],
+  one: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN · FINISH THE LAST ONE', "ONE LEFT · IT'S LOSING ITS GRIP"],
+});
+
+/** The Swarm's line `what` (see SWARM_SAYS), as this fight says it. */
+const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
+
 /** A score as the HUD and the screens print it, grouped in thousands. */
 export const scoreText = (n) => n.toLocaleString('en-US');
 /** An amount with its sign: +1,140, or −300 with a true minus. */
@@ -637,7 +653,10 @@ export function messageFor(ev, sim) {
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
     case 'ghost': return ghostSays(ev, sim);
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
-    case 'bossArrive': return stageNote(ev.role, 1);
+    case 'bossArrive': return ev.role === 'droneswarm' ? swarmSays('arrive', sim) : stageNote(ev.role, 1);
+    case 'swarm':
+      if (ev.what === 'down') return ev.left > 0 ? swarmSays(ev.left === 2 ? 'two' : 'one', sim, 'good') : null;
+      return ev.first ? swarmSays(ev.shape === 'defend' ? 'cover' : 'orders', sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': if (ev.mate) return onMate(ev, sim, ev.role === 'dreadnought' ? 'BEAM' : 'LANCE');

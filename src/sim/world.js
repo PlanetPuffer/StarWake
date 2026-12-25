@@ -242,7 +242,7 @@ export const GATE_CLEAR = 60;
  */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
-  carrier: 2000, droneswarm: 100, commanddrone: 800, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
+  carrier: 2000, droneswarm: 0, commanddrone: 800, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
@@ -4822,15 +4822,19 @@ export function createSim({
       return;
     }
     const wasPaid = paidFor(ship); // a part in a place already paid pays and drops nothing
+    // A boss that is only its bodies (a Swarm) was killed as they were: its fall is that boss defeated, no kill of its own.
+    const fall = Boolean(ROLE_STATS[ship.role].bodies);
     if (by === 'player') {
-      const f = player.flight;
-      if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
-      sim.kills++;
       defeat(ship.role, ship.side);
-      if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
-      scoreKill(ship);
-      yourKill(ship);
-    } else if (by === 'wing') scoreWingKill(ship);
+      if (!fall) {
+        const f = player.flight;
+        if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
+        sim.kills++;
+        if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
+        scoreKill(ship);
+        yourKill(ship);
+      }
+    } else if (by === 'wing' && !fall) scoreWingKill(ship);
     if (by) {
       if (ship.kit) {
         if (!wasPaid) kitDrops(ship);

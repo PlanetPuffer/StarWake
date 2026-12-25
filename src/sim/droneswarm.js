@@ -12,7 +12,7 @@ import { markFor, pickGunMark, spend } from './bossquarry.js';
 /** Every number of the fight. Damage is at sector 1's scale, times the boss's (world.js damageScale). */
 export const SWARM = Object.freeze({
   drones: [[5, 180], [8, 225], [12, 270]], // how many, by sector, evenly between
-  hull: 12, hit: 5.2,                      // a drone's hull (times the sector's) and how near a shot's line takes it
+  hull: 8, hit: 5.2,                      // a drone's hull (times the sector's) and how near a shot's line takes it
   cover: 34, few: 3,                       // with `few` or fewer drones within `cover` of a command drone, it stands in the open
   speed: 125, bareSpeed: 48,               // a command drone's, and once it stands bare
   share: 0.7,                              // of the boss bar, the command drones' part; the drones are the rest
@@ -117,6 +117,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   const rocks = [], kOf = [0, 0, 0], weights = new Float64Array(SHAPES.length);
   const gapRight = new Vector3(), gapUp = new Vector3();
   let youMet = false, mateMet = false; // the spear has met each, this charge
+  let changed = false, covered = false; // it has changed shape, and flown a Defend
   s.paths = [0, 1, 2].map(() => ({ head: new Vector3(), dive: new Vector3(), exit: new Vector3(), side: 1, starts: 0, length: 0, dived: false, dropped: 0 }));
 
   s.commands = boss.split.bodies.map((ship, w) => {
@@ -301,7 +302,10 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     } else if (shape === 'guns') at.copy(markPos);
     else at.copy(guarded.pos);
     if (!guarded) for (const c of s.commands) c.lit = s.over + S.lit;
-    io.emit({ type: 'swarm', what: 'change', shape, pos: at.clone(), id: s.commands.find((c) => c.ship.alive)?.ship.id }); // a command drone calls it
+    const first = shape === 'defend' ? !covered : !changed; // the comms say the first of each (see messages.js)
+    if (shape === 'defend') covered = true;
+    else changed = true;
+    io.emit({ type: 'swarm', what: 'change', shape, first, pos: at.clone(), id: s.commands.find((c) => c.ship.alive)?.ship.id }); // a command drone calls it
   }
 
   /** Drone `j` of `m` of wing `w` (the `k`th of `living`): its place in the shape now, into `out`. `j` -1: its command drone's own. */
@@ -898,6 +902,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       fuse[i] = late + rng.range(lo, hi);
       vx[i] += rng.range(-12, 12); vy[i] += rng.range(-12, 12); vz[i] += rng.range(-12, 12);
     }
+    io.emit({ type: 'swarm', what: 'down', left: living, pos: c.pos.clone() });
     due = 0;
     spend(boss, 'shape');
     s.guarded = null;

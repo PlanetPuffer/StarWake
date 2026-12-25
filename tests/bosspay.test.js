@@ -52,7 +52,7 @@ test('a boss pays within its sector\'s band, the tougher more, and the band reac
     for (let i = 1; i < pays.length; i++) assert.ok(pays[i] >= pays[i - 1], `sector ${s}: ${pays}`);
   }
   assert.deepEqual([bossPay('carrier', 1), bossPay('ironmaw', 8)], [150, 900], 'the band\'s ends');
-  assert.equal(bossPay('arsenal', 4), 436, 'the Arsenal, as its spec says');
+  assert.equal(bossPay('arsenal', 4), 431, 'the Arsenal, half a step under the Storm Fort');
 });
 
 test('between the bands the pay rises evenly, and past sector 8 it keeps the growth from 5 to 8', () => {
@@ -156,7 +156,7 @@ test("a boss's whole take, its kill, all its parts and its share of the clear, i
       const { kills, clear } = killBoss(role, s);
       const take = kills.reduce((n, k) => n + k.points, 0) + clear.boss;
       assert.ok(Math.abs(take - 10 * bossPay(role, s)) <= kills.length + 1, `${role} in sector ${s}: ${take} for a pay of ${bossPay(role, s)}`);
-      assert.ok(kills.some((k) => k.role === role), `${role}: its own kill scored`);
+      assert.equal(kills.some((k) => k.role === role), !ROLE_STATS[role].bodies, `${role}: its own kill scored, unless it is only its bodies, whose kills were it`);
       assert.equal(clear.boss, Math.round(10 * bossPay(role, s) * BOSS_CLEAR_SHARE), `${role}: the clear's share`);
     }
   }

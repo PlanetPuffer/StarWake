@@ -5,10 +5,11 @@
 /**
  * Where in its sector's band each boss pays, 0 its bottom and 1 its top: by toughness, the order the bosses join the
  * pool (the game's own ladder of harder fights), the dreadnought above the carrier by its hull and parts, one even step
- * apart; the Arsenal between the leviathan and the Storm Fort, by its toughness; the Ghost between the maelstrom and the ovarch. Every boss must have one (spawnBoss refuses a boss without): a new boss takes the place its toughness earns.
+ * apart; the Arsenal between the leviathan and the Storm Fort, by its toughness; the Swarm a step of its own between the Storm Fort
+ * and the maelstrom (its design, §10); the Ghost between the maelstrom and the ovarch. Every boss must have one (spawnBoss refuses a boss without): a new boss takes the place its toughness earns.
  */
 export const BOSS_WEIGHT = Object.freeze({
-  carrier: 0, dreadnought: 1 / 7, leviathan: 2 / 7, arsenal: 5 / 14, stormfort: 3 / 7, droneswarm: 1 / 2, maelstrom: 4 / 7, ghost: 9 / 14, ovarch: 5 / 7, prism: 6 / 7, ironmaw: 1,
+  carrier: 0, dreadnought: 1 / 8, leviathan: 2 / 8, arsenal: 5 / 16, stormfort: 3 / 8, droneswarm: 4 / 8, maelstrom: 5 / 8, ghost: 11 / 16, ovarch: 6 / 8, prism: 7 / 8, ironmaw: 1,
 });
 
 /**
