@@ -410,7 +410,7 @@ and flares meet the missiles), radar dishes (from 4; while one stands, enemy
 groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
 ACTIVE`), mine mortars (from 5), pop-up guns (from 5; sunk under armored lids till they rise to
 fire one shell, and best hit while up), beam towers (from 6; lights climb the mast as it charges;
-put the ground or a rock between you, or cross the line once it locks) point defense (from 7; it
+put the ground or a rock between you, or cross the line once it locks), point defense (from 7; it
 shoots down your missiles and mines) and flak batteries (from 7; rings show where a
 wall of shells will burst across your way: fly for the gap). Batteries and beam towers can also be
 required targets.

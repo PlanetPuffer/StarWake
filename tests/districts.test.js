@@ -59,6 +59,24 @@ test("a district's target and guards stand under its dome, by the sectors they u
   }
 });
 
+test('a stand-in takes a guard\'s place in some districts, one of a kind at most, from its sector', () => {
+  const seen = (sector) => {
+    const n = Object.fromEntries(Object.keys(STAND_INS).map((role) => [role, 0]));
+    for (let seed = 1; seed <= 30; seed++) for (const d of plan(seed, sector)) {
+      const roles = [...d.guards, ...(d.generator.guard ? [d.generator.guard] : [])].map((g) => g.role);
+      for (const role in n) {
+        const here = roles.filter((r) => r === role).length;
+        assert.ok(here <= 1, `seed ${seed}: ${here} of ${role} in one district`);
+        n[role] += here;
+      }
+    }
+    return n;
+  };
+  assert.deepEqual(seen(4), { flakbattery: 0, popup: 0 });
+  const late = seen(9);
+  for (const role in late) assert.ok(late[role] > 0, `no ${role} in any city`);
+});
+
 test('the same seed gives the same districts; another seed differs', () => {
   assert.deepEqual(plan(5, 8), plan(5, 8));
   assert.notDeepEqual(plan(5, 8), plan(6, 8));

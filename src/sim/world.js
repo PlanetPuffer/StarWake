@@ -5226,8 +5226,7 @@ export function createSim({
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
-    const fights = ship.mount?.host ?? ship; // what the hit makes angry, if whom it goes for turns on that (see bossquarry.js)
-    if (sim.wing.length > 0 && (by === 'player' || by === 'wing') && (fights === sim.boss || ROLE_STATS[fights.role]?.squad)) noteHarm(fights, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
+    if (sim.boss && sim.wing.length > 0 && (by === 'player' || by === 'wing') && (ship === sim.boss || ship.mount?.host === sim.boss)) noteHarm(sim.boss, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     const of = ship.mount?.host;
     if (of?.split?.shards.includes(ship)) of.dmg.hull = pooledHull(of.split.shards); // a shard's hit is its boss's (see stepSplit)
     if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: warded || passed < dealt || r.shieldDamage > 0, effect, cls: ship.class });
@@ -10556,7 +10555,7 @@ export function createSim({
   function sendFlak(shooter, from, dir, st, life, kind, quiet = false) {
     const owner = ownerOf(shooter);
     _w.copy(dir).multiplyScalar(st.speed).add(shooter.flight.velocity);
-    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size, quiet });
+    const shell = sim.ordnance.spawn({ kind: 'flak', pos: from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, life, owner, damageKind: kind, source: shooter.id, side: firesFor(shooter), size: st.size, wall: st.wall, quiet });
     if (!shell) return false;
     if (!quiet) emit({ type: 'flakFire', pos: from.clone(), owner });
     return true;
@@ -10669,7 +10668,7 @@ export function createSim({
     const { marks } = ship.ai.laid, damage = FLAK_WALL.damage * damageScale(ship);
     marks.forEach((mark, i) => {
       const from = gunPoint(ship, i, new Vector3()), way = mark.clone().sub(from).divideScalar(FLAK_WALL.fly), speed = way.length();
-      sendFlak(ship, from, way.divideScalar(speed), { damage, blast: FLAK_WALL.blast, fuse: 0, speed }, FLAK_WALL.fly, fireOf(ship), i > 0);
+      sendFlak(ship, from, way.divideScalar(speed), { damage, blast: FLAK_WALL.blast, fuse: 0, speed, wall: true }, FLAK_WALL.fly, fireOf(ship), i > 0);
     });
     ship.pivots[0].fired = sim.time;
   }
@@ -10814,9 +10813,9 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), quiet = o.quiet;
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet } = o;
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(quiet && { quiet }) });
+    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }) });
     blast(center, radius, damage, owner, damageKind, source, side);
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);

@@ -93,7 +93,8 @@ const LINE_CLEAR = 10;         // the props keep this far off a trench or a netw
 export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar: 5, beamtower: 6, pointdef: 7 });
 /**
  * The defences that stand in for another (docs/superpowers/specs/2026-12-25-new-ground-defences-design.md): from sector
- * `from`, at `odds` of the sites with a guard of role `for`, one such guard is this in its place. Dealt in this order.
+ * `from`, at `odds` of the sites with a guard of role `for`, one such guard is this in its place. Dealt in this order, so
+ * where two come up for one guard the first has it.
  */
 export const STAND_INS = Object.freeze({
   flakbattery: Object.freeze({ for: 'flak', from: 7, odds: 1 / 3 }),

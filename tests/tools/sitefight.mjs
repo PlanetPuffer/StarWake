@@ -23,6 +23,7 @@ import { createSim } from '../../src/sim/world.js';
 import { HANDS } from '../handskit.js';
 import { DT } from '../simkit.js';
 
+const CRASH = 1000; // a loss this great in a step is the ground's
 const PAST = 420, ABOUT = 130, CAP = 420, DEG = Math.PI / 180, UP = new Vector3(0, 1, 0), NEAR = 700;
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
@@ -36,7 +37,7 @@ function deal(sim, how) {
   for (const e of [...sim.enemies]) {
     if (!e.alive || !e.grounded || e.objective || !e.up) continue;
     const as = what === 'plain' ? STAND_INS[e.role]?.for : what === 'dealt' ? null : (STAND_INS[e.role]?.for ?? e.role) === (STAND_INS[role]?.for ?? role) ? role : null;
-    if (!as || as === e.role) continue;
+    if (!as || (as === e.role && what !== 'none')) continue;
     e.alive = false;
     if (what !== 'none') sim.spawnGround(as, e.flight.position.x, e.flight.position.z, e.id * 7919, { objective: false, guard: true });
   }
@@ -96,7 +97,7 @@ function fly(biome, sector, seed, hands, how) {
     sim.step(DT, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: false, fire: !away && turnTill <= sim.time && d < reach && off < cone * DEG, secondary: false, select: null });
     sim.drainEvents();
     const lost = Math.max(0, hull - p.dmg.hull) + Math.max(0, shield - p.dmg.shield);
-    if (lost > 0) {
+    if (lost > 0 && lost < CRASH) {
       const who = sim.enemies.find((e) => e.id === sim.hurtYou.by && sim.hurtYou.at > sim.time - 2 * DT);
       if (who) taken += lost, tally(who.role).landed += lost; // (else the ground's, or the weather's)
     }

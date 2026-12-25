@@ -19,7 +19,8 @@ What the owner decided:
 
 - **In an old one's place, never on top.** Each stands in for its nearest kin at a site: the site keeps its count of
   guards, where they stand, and everything else about it. Which guards are swapped is drawn from a stream of its own.
-  At most one of each kind at a site.
+  At most one of each kind at a site; a site with one flak gun for both to take has the flak battery, so the pop-up gun
+  is at 1 site in 4 in sectors 7 and 8.
 - **No harder, no easier.** What a site lands on a pilot, and how long it takes to clear, is measured before and after
   with scripted pilots (`tests/tools/sitefight.mjs`), and numbers are set to what an old one does.
 - **The whole squadron.** They go for you, but a quarter of the time for a squadmate in their reach, by the bosses' own
@@ -32,8 +33,8 @@ What the owner decided:
 
 | | Stands in for | From sector | How often | Hull | Score |
 |---|---|---|---|---|---|
-| Pop-up gun | a flak gun | 5 | 1 site in 3 | 110 | 275 |
-| Flak battery | a flak gun | 7 | 1 site in 3 | 160 | 350 |
+| Pop-up gun | a flak gun | 5 | 1 site in 3 | 90 | 275 |
+| Flak battery | a flak gun | 7 | 1 site in 3 | 140 | 350 |
 | Rocket carrier | a missile battery | 6 | 1 battery in 3 | 140 | 325 |
 | Repair rig | a radar | 5 | 1 radar in 2 | 130 | 300 |
 | Smoke gun | a mine mortar | 5 | 1 mortar in 2 | 120 | 275 |
@@ -46,10 +47,10 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 
 | | | Why |
 |---|---|---|
-| Hull | 110; a quarter of any harm gets through while its lids are shut | the flak gun's hull; a barbshell's rule and share |
+| Hull | 90; a quarter of any harm gets through while its lids are shut | under the flak gun's 110, for the time its lids cost you; a barbshell's rule and share |
 | Reach | 650, all round | the flak gun's and beam tower's |
 | Cycle | sunk 2.5 to 3.5 s; rises 1 s; aims 1 s; fires; stays up 1.5 s; sinks 0.8 s | about 4 s open in every 7: a pass always finds it up |
-| Shot | one heavy shell, 24 damage, 230 a second, where you will be | between a missile (18) and a beam tower (34), for one shot in 7 s |
+| Shot | one heavy shell, 16 damage, 230 a second, where you will be | by measurement: see below |
 | Warning | lids swing open, it rises with its coils lit, its barrel levels on you and its coils burn; the last 0.3 s its aim is locked | the beam tower's: 2 s from the first sign, and the moment to turn |
 
 - **Never blocked.** Shut, its lids can be shot through at a quarter, and hits on them spark weakly, as on any
@@ -61,19 +62,21 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 
 | | | Why |
 |---|---|---|
-| Hull | 160 | the most of any gun (beam tower 150): it is the biggest |
+| Hull | 140 | between a missile battery (130) and a beam tower (150) |
 | Reach | 700 | the mortar's: it is one to see coming |
 | Between bursts | 5 to 8 s | the owner's |
 | Warning | its barrels light one pair after another over 1.2 s as a ring shows where each shell will burst; they burst 0.5 s after it fires | 1.7 s to read it: twice a carrier's hull flak, for twenty times the sky |
 | Burst | ten shells, two high in five files across your way, a sixth file left empty | the drawing's wall |
-| Each shell | 20 damage within 14 | a missile's; the files leave no hole to be hit twice in |
+| Each shell | 9 damage within 14 | by measurement: see below; flying straight on meets two |
 | The gap | 40 clear between the rings on either side, one file left or right of straight ahead | the biggest ship is 9 across (Ironclad, Switchblade): four of them would pass |
 
 - **What to do:** a small turn into the gap, or over, under or round the wall. Flying straight on meets the two shells
   either side of your way.
 - The wall is laid across the way you are going as the barrels start to light, where you will be as it bursts, and does
   not move after. Its smoke hangs a moment and does no harm.
-- **Counter:** it cannot turn a wall once it is laid, and its breeches stand open while it cools.
+- **Counter:** it cannot turn a wall once it is laid; cloak or leave its reach while it lights and it fires nothing; its
+  breeches stand open while it cools.
+- Two in reach take turns: one lights only when no other's wall hangs near you, or each would close the other's gap.
 
 ## Rocket carrier (`rocketcarrier`)
 
@@ -124,6 +127,12 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
   missiles lose whoever is inside it too.
 - **Seen on ice from 600:** a darker barrel and a band of its holder's accent round it; checked at 600 on every ground.
 - **Counter:** shoot the bomb, turn, or fly straight on: out in a second and a half.
+
+## Damage, by measurement
+
+A flak gun lands about 17 a minute on a scripted pilot in its reach. The new guns give more warning, so what they land
+turns on whether you heed it. Each gun's damage is set so that a pilot who heeds half its warnings takes what a flak gun
+lands: one who heeds none takes about twice that, one who heeds all about a third.
 
 ## Tests
 

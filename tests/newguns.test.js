@@ -102,6 +102,7 @@ test('a flak battery shows where its ten shells will burst, and they burst there
   assert.equal(seen.filter((e) => e.type === 'flakWall').length, 1);
   assert.equal(seen.filter((e) => e.type === 'flakFire').length, 1, 'ten shells are heard as one shot');
   assert.equal(bursts.filter((e) => !e.quiet).length, 1);
+  assert.ok(bursts.every((e) => e.wall), 'a burst not known for one of a wall');
   assert.equal(bursts.length, WALL_SHELLS);
   for (const mark of laid.marks) assert.ok(bursts.some((b) => b.pos.distanceTo(mark) < 1), 'a ring with no burst');
   assert.ok(at !== null);
@@ -158,6 +159,61 @@ test('a flak battery killed or stunned as it lights fires nothing', () => {
     spoil(sim, gun);
     assert.equal(watch(1.4, up(from)).filter((e) => e.type === 'flakFire').length, 0);
   }
+});
+
+test('a flak battery lighting for a player who cloaks, or leaves its reach, fires nothing', () => {
+  for (const lose of [(sim) => { sim.player.cloaked = true; }, null]) {
+    const { sim, gun, from, watch } = range('flakbattery');
+    for (let i = 0; i < 600 && gun.ai.mode !== 'light'; i++) watch(DT, up(from));
+    watch(0.5, up(from));
+    assert.equal(gun.ai.mode, 'light');
+    assert.equal(watch(6, lose ? up(from) : up(from, 300, 1200), undefined, () => lose?.(sim)).filter((e) => e.type === 'flakFire').length, 0);
+  }
+});
+
+test('a stun costs a pop-up gun its shot, and it sinks', () => {
+  const { gun, from, watch } = range('popup');
+  for (let i = 0; i < 600 && gun.ai.mode !== 'aim'; i++) watch(DT, up(from));
+  assert.equal(gun.ai.mode, 'aim');
+  gun.stun = 0.5;
+  const ev = watch(POPUP.stay + POPUP.sink + 0.9, up(from));
+  assert.equal(ev.filter((e) => e.type === 'flakFire').length, 0);
+  assert.equal(gun.ai.mode, 'shut');
+});
+
+test('either can be destroyed at any moment of its cycle', () => {
+  for (const [role, seconds] of [['popup', 8], ['flakbattery', 9]]) for (let at = 0.25; at < seconds; at += 0.5) {
+    const { sim, gun, from, watch } = range(role);
+    watch(at, up(from));
+    const mode = gun.ai.mode;
+    for (let i = 0; i < 60 && gun.alive; i++) {
+      sim.projectiles.spawn({ pos: gun.flight.position.clone().addScaledVector(gun.up, gun.radius), vel: gun.up.clone().multiplyScalar(-600), damage: 20, owner: 'player', life: 0.1, radius: 0.6, damageKind: null });
+      watch(0.05, up(from));
+    }
+    assert.ok(!gun.alive, `${role} stands through 1200 damage from its ${mode}, ${at} s in`);
+  }
+});
+
+test('a ship flown into the gap is not hurt, and one flown straight on meets two shells', () => {
+  const fly = (dodges) => {
+    const { sim, gun, from, watch } = range('flakbattery', { invincible: false });
+    const p = up(from, 260, 420, -200), v = new Vector3(80, 0, 0);
+    gun.ai.timer = 0;
+    let to = null;
+    const ev = watch(6, () => {
+      const laid = gun.ai.laid;
+      if (dodges && laid && !to) { // the gap's middle, on the side of dead ahead whose rings stand furthest off
+        const room = (z) => Math.min(...laid.marks.map((m) => m.distanceTo(laid.at.clone().setZ(laid.at.z + z))));
+        to = laid.at.clone().setZ(laid.at.z + (room(34) > room(-34) ? 34 : -34));
+        v.copy(to).sub(p).divideScalar(FLAK_WALL.light + FLAK_WALL.fly);
+      }
+      return gun.ai.laid?.till < sim.time ? p : p.addScaledVector(v, DT);
+    }, v);
+    assert.ok(ev.filter((e) => e.type === 'burst').length >= WALL_SHELLS, 'it never fired');
+    return ev.filter((e) => e.type === 'playerHit').length;
+  };
+  assert.equal(fly(true), 0);
+  assert.equal(fly(false), 2);
 });
 
 test('both go for the whole wing: one shot in four in your reach, all of them out of it, and their warnings say so', () => {
