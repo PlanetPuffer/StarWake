@@ -14,6 +14,7 @@ const ENGINES_OUT = 0.5;         // its lines stop, and its fires are out, this 
 const EDGE = [70, 50, 0.25];     // in the dark a faint edge of it shows from this near, at its most from here, this much of the veil
 const GLINT = [0.3, 0.18];       // so long after a shot lands in the dark, this much of it shows
 const BEND = { size: 34, most: 0.5, rise: 0.5 }; // the stars are bent within so far of its middle; the sine of the widest that is ever seen; it comes on and goes over this long
+const TRIES = [[0.15, 0.6], [0.8, 1.35]], COUGHS = [[0, 0.2], [0.4, 0.52], [0.7, 0.78], [1.15, 1.22]]; // as it falls: when its veil tries to come down again, and when its engines catch
 const warm = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 const SEEN = { lines: 3, most: 90, life: 1.3, wide: 1.3, step: 4, hot: warm(0xffb88a, 0.41), cool: warm(0x6b3a28, 0.255) };
 const WISP = { lines: 1, most: 40, life: 0.9, wide: 1.5, step: 2, hot: warm(0x9aa6bc, 0.5), cool: warm(0x5b6474, 0.315) };
@@ -29,12 +30,12 @@ export const glimpse = (far, since) => Math.max(EDGE[2] * ramp(far, EDGE[0], EDG
  * How its veil stands: `out.aft` how far it has come (null: none), `out.out` how much of the last of it is put out,
  * `out.near` how much more shows for being close. `far`: how far it is from you; `since`: how long since a shot landed.
  */
-export function veilOf({ mode, t }, far, since, out = {}) {
+export function veilOf({ mode, t, lifts }, far, since, out = {}) {
   out.near = 0.1;
   out.out = 0;
   if (mode === 'fade') Object.assign(out, { aft: 2 * ENDS * ramp(t / FADE, ...CREEPS) - ENDS, out: ramp(t / FADE, ...GOES), near: 0 });
   else if (mode === 'dark') Object.assign(out, { aft: 1e3, out: 1 - glimpse(far, since), near: 0.25 });
-  else if (mode === 'strike' && t < LIFTS) out.aft = ENDS - 2 * ENDS * ramp(t, 0, LIFTS);
+  else if (mode === 'strike' && lifts && t < LIFTS) out.aft = ENDS - 2 * ENDS * ramp(t, 0, LIFTS);
   else out.aft = null;
   return out;
 }
@@ -49,6 +50,13 @@ export function poseGhost(fittings, rows, host) {
     else if (part.role === 'tailgun') state.open = state.heat = host.ai.tailLit;
   }
   fittings.bays.open = mode === 'fade' ? ramp(t, 0, 0.3) : 0;
+}
+
+/** The Ghost `ship` (warship.js) as it falls, `t` in, still whole: its veil tries twice to run down it, and its engines cough. */
+export function ghostDies(ship, t) {
+  const at = TRIES.find(([a, b]) => t > a && t < b);
+  ship.veil(at ? ENDS * (1.6 * Math.sin((Math.PI * (t - at[0])) / (at[1] - at[0])) - 1) : null);
+  ship.flame.visible = COUGHS.some(([a, b]) => t >= a && t < b);
 }
 
 /** What one of them draws in `group` besides its hull: its lines, its wisps, and its veil. See the top of this file. */
@@ -67,7 +75,7 @@ export function createGhostView(group) {
       ship.fittings.brakes.open = ship.flying.brake;
       dark = ai.mode === 'dark' || (ai.mode === 'fade' && ai.t > ENGINES_OUT * FADE);
       ship.flame.visible = !dark;
-      bend = (ai.mode === 'dark' ? Math.min(1, ai.t / BEND.rise) : ai.mode === 'strike' ? Math.max(0, 1 - ai.t / BEND.rise) : 0) * ramp(glimpse(far, since), EDGE[2], 0);
+      bend = (ai.mode === 'dark' ? Math.min(1, ai.t / BEND.rise) : ai.mode === 'strike' && ai.lifts ? Math.max(0, 1 - ai.t / BEND.rise) : 0) * ramp(glimpse(far, since), EDGE[2], 0);
       const here = host.arrival <= 0;
       for (let i = 0; i < 3; i++) seen.lay(i, here && !dark ? mouth(view, i) : null, time);
       wisps.lay(0, ai.mode === 'dark' && ai.kick > 0 ? mouth(view, 1) ?? _p.copy(mesh.position) : null, time);

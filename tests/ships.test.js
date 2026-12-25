@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BASE_SHIP, GUN_TRACKS, PRICES, SHIPS, SHIP_IDS, SHARED_SHIPS, TRACKS, buy, mergeProgress, priceOf, shipStats, startingProgress, trackIds, traitOf,
+  BASE_SHIP, GUN_TRACKS, PRICES, SHIPS, SHIP_IDS, SHARED_SHIPS, TRACKS, buy, mergeProgress, ownsShip, priceOf, shipStats, startingProgress, trackIds, traitOf,
 } from '../src/sim/progress.js';
 import { mergeLoadout, MAX_CONSUMABLE_KINDS, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../src/sim/loadout.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
@@ -104,7 +104,7 @@ test('the gun tracks have their own ladder; the signature tracks share the hull 
 
 test('a milestone ship waits for its boss, then sells at its price', () => {
   const p = { ...owning([]), credits: 99999 };
-  for (const [id, boss, price] of [['tendership', 'carrier', 1800], ['nightjar', 'dreadnought', 2200], ['mattock', 'leviathan', 2600]]) {
+  for (const [id, boss, price] of [['tendership', 'carrier', 1800], ['nightjar', 'ghost', 2200], ['mattock', 'leviathan', 2600]]) {
     assert.equal(SHIPS[id].milestone, boss);
     assert.deepEqual(buy(p, { kind: 'ship', id }), { ok: false, reason: 'milestone' }, `${id} before the ${boss}`);
     assert.equal(priceOf(p, { kind: 'ship', id }), null);
@@ -114,6 +114,14 @@ test('a milestone ship waits for its boss, then sells at its price', () => {
   }
   for (const id of ['interceptor', 'gunship']) assert.equal(SHIPS[id].milestone, null);
   assert.deepEqual(buy({ ...p, defeated: { dreadnought: 1 } }, { kind: 'ship', id: 'tendership' }), { ok: false, reason: 'milestone' }, 'another boss does not count');
+});
+
+test('whoever owns a Nightjar keeps it, the Ghost never met; whoever only downed the dreadnought has the Ghost to beat', () => {
+  const save = (p) => mergeProgress(JSON.parse(JSON.stringify(p))), p = { ...startingProgress(1), credits: 9000, defeated: { dreadnought: 2 } };
+  const owner = save({ ...p, ship: 'nightjar', fleet: { ...p.fleet, nightjar: owning(['nightjar']).fleet.nightjar } });
+  assert.deepEqual([owner.ship, ownsShip(owner, 'nightjar')], ['nightjar', true]);
+  assert.equal(buy(owner, { kind: 'track', ship: 'nightjar', id: 'damage' }).ok, true, 'and goes on upgrading it');
+  assert.deepEqual(buy(save(p), { kind: 'ship', id: 'nightjar' }), { ok: false, reason: 'milestone' });
 });
 
 test('a PR 1 save gains the new tracks at level 1, and keeps its levels and slots', () => {

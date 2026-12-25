@@ -121,7 +121,7 @@ test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED
   assert.equal(bossBar({ boss: null }), null);
   const bay = { alive: true, role: 'hangar', mount: { stage: 2 } }, turret = { alive: true, role: 'turret', mount: { stage: 1 } };
   const boss = { alive: true, role: 'carrier', phase: 1, form: BOSS_FORMS.carrier[0], dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150, staying: createStaying(1200, 0.02, [0.6, 0.3]) }, parts: [turret, bay] };
-  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, frenzied: false, marks: [0.65, 0.3], fuse: null });
+  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [0.65, 0.3], fuse: null });
   turret.alive = false;
   assert.equal(bossBar({ boss }).armored, false, 'bays still shut do not armour it');
   boss.phase = 2;

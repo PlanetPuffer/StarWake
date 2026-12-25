@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
+import { REACH } from '../src/gen/warships/ovarch.js';
 import { createRng } from '../src/core/rng.js';
-import { OVARCH_GROWN, OVARCH_SIZE, ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { OVARCH_GROWN, ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import {
   ARRIVE_TIME, CLOUD_DPS, FIN_NIP, BOSS_DELAY, BREATHER, EGG_CLUTCH, EGG_HATCH, EGG_MAX, EGG_SPORES, MAX_ENEMIES, POINTS, createSim,
@@ -21,16 +22,13 @@ const nose = (ship) => new Vector3(0, 0, -1).applyQuaternion(ship.flight.quatern
 
 // ---------- the plan ----------
 
-test('an ovarch plan: a swollen body with a maw before and a sac behind, four plates on its back and flanks, a gland under each', () => {
-  const designs = new Set();
-  for (let seed = 0; seed < 30; seed++) {
+test('an ovarch plan: a maw before and a sac under it, four plates on its back and flanks, a gland under each', () => {
+  for (let seed = 0; seed < 4; seed++) {
     const p = planShip(createRng(seed), 'ovarch');
-    designs.add(p.design);
-    assert.ok(p.radius >= 28 * OVARCH_SIZE && p.radius <= 32 * OVARCH_SIZE, `radius ${p.radius}`);
+    assert.equal(p.radius, REACH, 'one size, as it is drawn');
     assert.equal(p.guns.length, 1, 'one gun point: its maw');
     assert.ok(p.guns[0][2] < -p.radius * 0.5, 'the maw is at its front');
-    assert.ok(p.sac[2] > 0, 'the sac is behind');
-    assert.ok(p.parts.some((x) => x.swells), 'the sac swells');
+    assert.ok(p.sac[1] < 0, 'its bays are under it');
     assert.ok(p.boxes.length > 0, 'it is hit as boxes, not one sphere');
     const plates = p.mounts.filter((m) => m.kind === 'plate'), glands = p.mounts.filter((m) => m.kind === 'gland');
     assert.equal(p.mounts.length, 8);
@@ -47,7 +45,6 @@ test('an ovarch plan: a swollen body with a maw before and a sac behind, four pl
       assert.deepEqual(m.normal, plates[k].normal);
     });
   }
-  assert.deepEqual([...designs].sort(), ['slung', 'trailing']);
 });
 
 test("an ovarch's parts: its plates, then its glands, each kind sharing a design", () => {
@@ -108,7 +105,7 @@ test('an ovarch arrives with four plates and a gland under each; the glands are 
   assert.deepEqual(bossBar(sim).marks, [0.6, 0.3]);
   assert.equal(bossBar(sim).shield, 0, 'no shield');
   assert.equal(1 + plates.length + glands.length, 9, 'its draw cost: 9 ships');
-  assert.deepEqual([ROLE_STATS.ovarch.class, ROLE_STATS.ovarch.hull, ROLE_STATS.ovarch.shield, POINTS.ovarch], ['creature', 1500, 0, 3500]);
+  assert.deepEqual([ROLE_STATS.ovarch.class, ROLE_STATS.ovarch.hull, ROLE_STATS.ovarch.shield, POINTS.ovarch], ['creature', 1420, 0, 3500]);
   assert.deepEqual([ROLE_STATS.plate.class, ROLE_STATS.plate.hull, ROLE_STATS.plate.guard, POINTS.plate], ['armoured', 140, undefined, 150]);
   assert.deepEqual([ROLE_STATS.gland.class, ROLE_STATS.gland.hull, ROLE_STATS.gland.guard, POINTS.gland], ['creature', 120, true, 250]);
 });
@@ -138,7 +135,7 @@ test('whatever meets a covered gland first still lands on its plate (the plate s
   quiet(boss);
   const [plate, gland] = [plates[2], glands[2]];
   plate.radius = 0.01; // a shape no ovarch has: the gland now stands out past its plate
-  const deep = gland.flight.position.clone().addScaledVector(gland.mount.up, -0.9 * gland.radius); // under the gland, past its plate's centre
+  const deep = gland.flight.position.clone().addScaledVector(gland.mount.up, 0.5 * gland.radius); // out of the gland, past its plate's centre
   assert.ok(deep.distanceTo(gland.flight.position) < gland.radius && deep.distanceTo(plate.flight.position) > plate.radius, 'the blast meets the gland first');
   const [p0, g0] = [plate.dmg.hull, gland.dmg.hull];
   sim.ordnance.spawn({ kind: 'flak', pos: deep, vel: new Vector3(0, 0, -1), damage: 10, blast: 0.5, fuse: 0, life: 0.001, owner: 'player' });
@@ -447,24 +444,21 @@ test('the ovarch fight ends: a pilot that shoots its glands (through their plate
 
 // ---------- drawn ----------
 
-test('one dial sizes it: it stands with the carrier and the dreadnought, its plates and glands grow with it', () => {
+test('it stands as big as the old carrier at least, and no bigger than a dreadnought', () => {
   const mid = ([lo, hi]) => (lo + hi) / 2;
-  assert.ok(mid(ROLE_RADIUS.ovarch) >= 0.8 * 65.5, `${mid(ROLE_RADIUS.ovarch)} beside the 65.5 carrier it was sized to`); // (the carrier is a warship since)
-  assert.ok(mid(ROLE_RADIUS.ovarch) <= mid(ROLE_RADIUS.dreadnought), 'and is no bigger than a dreadnought');
-  assert.ok(Math.abs(mid(ROLE_RADIUS.ovarch) - 30 * OVARCH_SIZE) < 1e-9);
-  assert.ok(Math.abs(OVARCH_GROWN - 30 * (OVARCH_SIZE - 1)) < 1e-9);
+  assert.ok(mid(ROLE_RADIUS.ovarch) >= 65.5, `${mid(ROLE_RADIUS.ovarch)} beside the 65.5 carrier it was drawn to stand with`); // (the carrier is a great ship since)
+  assert.ok(mid(ROLE_RADIUS.ovarch) <= mid(ROLE_RADIUS.dreadnought));
   assert.ok(mid(ROLE_RADIUS.plate) > 1.4 * 7 && mid(ROLE_RADIUS.gland) > 1.4 * 3.8);
 });
 
-test('a bared gland stands out of its body and carapace: its light is there to be seen and hit', () => {
-  for (let seed = 1; seed <= 12; seed++) {
+test('a bared gland stands clear of the hull: a shot straight down onto it reaches it before any of the ship', () => {
+  for (let seed = 1; seed <= 4; seed++) {
     const { boss, glands } = ovarchArena({ seed });
-    const hull = boss.plan.parts.find((p) => p.kind === 'hull').size, carapace = Math.max(...boss.plan.parts.filter((p) => p.kind === 'carapace').map((p) => p.size[0])) / hull[0];
     for (const [k, g] of glands.entries()) {
       const m = boss.plan.mounts.filter((x) => x.kind === 'gland')[k];
-      const out = m.pos.map((v, i) => v + m.normal[i] * SEAT.gland * g.radius); // where it sits, about the boss's middle
-      const skin = Math.hypot(...out.map((v, i) => v / ((hull[i] / 2) * carapace)));
-      assert.ok(skin > 1.08, `seed ${seed}: it sits ${skin.toFixed(2)} of the way out of its carapace`);
+      const at = m.pos.map((v, i) => v + m.normal[i] * SEAT.gland * g.radius); // where it sits, about the boss's middle
+      const top = at.map((v, i) => v + m.normal[i] * g.radius * 0.8);
+      for (const [x, y, z, w, h, l] of boss.plan.boxes) assert.ok(!(Math.abs(top[0] - x) < w && Math.abs(top[1] - y) < h && Math.abs(top[2] - z) < l), `seed ${seed}: the hull swallows gland ${k}`);
     }
   }
 });
@@ -477,100 +471,6 @@ test('a bared gland is clear of the other plates: a standing neighbour does not 
       assert.ok(above(g, g.radius * 0.5).distanceTo(p.flight.position) > p.radius, `seed ${seed}: a neighbour plate covers it`);
     }
   }
-});
-
-test('its plan has the looks its attacks will light: a hinged maw, veins fed by each gland on the body and the sac, tendrils, a see-through sac', () => {
-  for (let seed = 0; seed < 8; seed++) {
-    const p = planShip(createRng(seed), 'ovarch');
-    assert.ok(p.hinge && p.parts.some((x) => x.hinged), 'a lower jaw on a hinge');
-    assert.ok(p.hinge[2] < -p.radius * 0.35, 'at its head');
-    for (let k = 0; k < 4; k++) {
-      assert.ok(p.parts.some((x) => x.feed === k && x.swells), `arc ${k} of the sac`);
-      assert.ok(p.parts.some((x) => x.feed === k && !x.swells), `gland ${k}'s duct`);
-    }
-    assert.ok(p.tendrils.length >= 2 && p.tendrils.every((_, k) => p.parts.some((x) => x.tendril === k)), 'tendrils that move');
-    assert.ok(p.parts.some((x) => x.material === 'membrane' && x.swells), 'a skin over its sac');
-  }
-});
-
-/** An ovarch drawn, as a run draws it. */
-// Enough of a 2D canvas for the engine glow texture (see actors.test.js); there is no WebGL in node.
-const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
-const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
-globalThis.document ??= { createElement: canvas, createElementNS: canvas };
-
-async function drawn(seed = 2) {
-  const { buildShipMesh } = await import('../src/render/ships.js');
-  const { pickPalette } = await import('../src/gen/palettes.js');
-  const plan = planShip(createRng(seed), 'ovarch');
-  return { plan, mesh: buildShipMesh(plan, pickPalette(createRng(seed), 'creature', 'ovarch')) };
-}
-/** Every mesh of `mesh` wearing material `name`, and that colour's brightness. */
-const wearing = (mesh, name) => {
-  const out = [];
-  mesh.traverse((o) => { if (o.material?.name === name) out.push(o); });
-  return out;
-};
-const light = (m) => m.material.color.r + m.material.color.g + m.material.color.b;
-
-test('drawn, each gland feeds its own veins (dark once it is dead), its sac skin is see-through and brightens as it swells, its jaw and tendrils move', async () => {
-  const { plan, mesh } = await drawn();
-  for (let k = 0; k < 4; k++) assert.equal(wearing(mesh, `feed${k}`).length, 2, 'its duct and its arc of the sac, one light');
-  mesh.userData.setFeed(0, 1);
-  mesh.userData.setFeed(1, 0);
-  assert.ok(light(wearing(mesh, 'feed0')[0]) > 5 * light(wearing(mesh, 'feed1')[0]), 'lit and dark');
-  const [skin] = wearing(mesh, 'membrane');
-  assert.ok(skin.material.transparent && !skin.material.depthWrite && skin.material.opacity < 0.7, 'see-through');
-  mesh.userData.setSwell(0);
-  const rest = skin.material.emissiveIntensity, core = light(wearing(mesh, 'sac')[0]);
-  mesh.userData.setSwell(1);
-  assert.ok(skin.material.emissiveIntensity > 2 * rest && light(wearing(mesh, 'sac')[0]) > 3 * core, 'it brightens');
-  const lid = mesh.getObjectByName('lid');
-  assert.deepEqual(lid.position.toArray(), plan.hinge);
-  const tendril = mesh.getObjectByName('tendril0');
-  assert.deepEqual(tendril.position.toArray(), plan.tendrils[0]);
-  mesh.userData.setSway(1);
-  const was = tendril.rotation.x;
-  mesh.userData.setSway(2);
-  assert.notEqual(tendril.rotation.x, was);
-  let meshes = 0;
-  mesh.traverse((o) => { if (o.isMesh) meshes++; });
-  assert.ok(meshes <= 28, `${meshes} draws for its body`);
-  mesh.userData.dispose();
-});
-
-test('its maw opens over the lob and the stream, and its look lights each gland it still has', async () => {
-  const { mawGape } = await import('../src/render/ships.js');
-  const ai = (over) => ({ ai: { lob: 9, stream: 0, spray: 9, ...over }, phase: 3, role: 'ovarch' });
-  assert.equal(mawGape(ai({})), 0);
-  assert.ok(mawGape(ai({ lob: ACID_LOB.tell / 2 })) > 0.4);
-  assert.equal(mawGape(ai({ stream: 1 })), 1);
-  assert.ok(mawGape(ai({ spray: ACID_TELL / 4 })) > 0.7);
-  assert.equal(mawGape({ ...ai({ spray: ACID_TELL / 4 }), phase: 1 }), 0, 'no stream in phase 1');
-});
-
-test('drawn, its sac and veins swell together on a glow of their own: SAC_TELL before a birth', async () => {
-  const { buildShipMesh, sacSwell } = await import('../src/render/ships.js');
-  const { pickPalette } = await import('../src/gen/palettes.js');
-  const plan = planShip(createRng(2), 'ovarch');
-  const mesh = buildShipMesh(plan, pickPalette(createRng(2), 'creature', 'ovarch'));
-  const sac = mesh.getObjectByName('sac');
-  assert.ok(sac.children.some((m) => m.material.name === 'membrane') && sac.children.some((m) => m.material.name === 'feed0'), 'its skin and veins swell with it');
-  assert.deepEqual(sac.position.toArray(), plan.sac, 'it swells about its own centre');
-  const sacGlow = sac.children.find((m) => m.material.name === 'sac').material;
-  const glow = mesh.children.find((m) => m.material?.name === 'glow').material;
-  mesh.userData.setGlow(0, 0);
-  mesh.userData.setSwell(1);
-  assert.ok(sac.scale.x > 1.1, 'swollen');
-  assert.ok(sacGlow.color.r + sacGlow.color.g + sacGlow.color.b > 0, 'its sac glows…');
-  assert.equal(glow.color.r + glow.color.g + glow.color.b, 0, '…and its maw does not');
-  mesh.userData.setSwell(0);
-  assert.equal(sac.scale.x, 1);
-  assert.equal(sacSwell({ ai: { brood: SAC_TELL + 1 } }), 0);
-  assert.ok(Math.abs(sacSwell({ ai: { brood: SAC_TELL / 2 } }) - 0.5) < 1e-9);
-  assert.equal(sacSwell({ ai: { brood: 0 } }), 1);
-  assert.equal(sacSwell({ ai: { brood: Infinity } }), 0);
-  mesh.userData.dispose();
 });
 
 test('its eggs draw instanced, glowing, apart from the flak shells, and lay no trail', async () => {
@@ -664,25 +564,6 @@ test('an egg hatches 100–170, and what it grew by, from where it was lobbed, t
   const far = 2 * OVARCH_GROWN; // its station and its vent both stand farther out than they did
   assert.ok(Math.min(...ds) >= 98 + far && Math.max(...ds) <= 171 + far, `hatching ${Math.min(...ds).toFixed(1)}–${Math.max(...ds).toFixed(1)} out`);
   assert.ok(Math.min(...ds) < 115 + far && Math.max(...ds) > 155 + far, 'over the whole span');
-});
-
-test('its hit boxes fill its drawn body: little of its skin stands more than 1 outside them', () => {
-  let worst = 0, over = 0, n = 0;
-  for (let seed = 0; seed < 6; seed++) {
-    const sim = arena({}, {}, seed);
-    const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'ovarch'));
-    const bulks = [boss.plan.parts.find((p) => p.kind === 'hull'), boss.plan.parts.find((p) => p.kind === 'sac')]; // its thorax and its sac
-    for (const bulk of bulks) for (let i = 0; i < 30; i++) for (let j = 0; j < 60; j++) {
-      const th = Math.acos(1 - (2 * (i + 0.5)) / 30), ph = (j / 60) * Math.PI * 2, [hx, hy, hz] = bulk.size.map((v) => v / 2);
-      const skin = new Vector3(hx * Math.sin(th) * Math.cos(ph), hy * Math.sin(th) * Math.sin(ph), hz * Math.cos(th)).add(new Vector3(...bulk.pos));
-      const gap = hullGap(boss, skin.applyQuaternion(boss.flight.quaternion).add(boss.flight.position));
-      worst = Math.max(worst, gap);
-      if (gap > 1) over++;
-      n++;
-    }
-  }
-  assert.ok(over / n < 0.1, `${Math.round((100 * over) / n)}% of its skin more than 1 outside`);
-  assert.ok(worst < 2.5, `as much as ${worst.toFixed(2)} outside`);
 });
 
 test('in phase 3 its first spray comes ACID_FIRST in, its maw lit for ACID_TELL first', () => {
@@ -1185,7 +1066,7 @@ test("a lob's burst splashes acid, with no flak burst's smoke", async () => {
 });
 
 test('drawn, its maw is lit before a lob and through a stream, as before a stream', async () => {
-  const { mawLit } = await import('../src/render/ships.js');
+  const { mawLit } = await import('../src/render/ovarchview.js');
   const ship = (phase, ai) => ({ role: 'ovarch', phase, ai: { spray: Infinity, lob: Infinity, stream: 0, ...ai } });
   assert.equal(mawLit(ship(1, { lob: ACID_LOB.tell - 0.1 })), true, 'before a lob');
   assert.equal(mawLit(ship(1, { lob: ACID_LOB.tell + 0.1 })), false);
@@ -1193,20 +1074,4 @@ test('drawn, its maw is lit before a lob and through a stream, as before a strea
   assert.equal(mawLit(ship(3, { spray: 5, stream: 1 })), true, 'through it');
   assert.equal(mawLit(ship(2, { spray: 0.5 })), true, 'phase 2 streams too');
   assert.equal(mawLit(ship(1, { spray: 0.5 })), false, 'only in the phases that stream');
-});
-
-test('a gland is not drawn while its plate covers it, so none of it shows through the plate, and is drawn once it is bared', async () => {
-  const THREE = await import('three');
-  const { createActors } = await import('../src/render/actors.js');
-  const { sim, plates, glands } = ovarchArena();
-  const actors = createActors(sim, new THREE.Group()), shown = () => (actors.sync(DT, 1, sim.time), glands.map((g) => actors.meshOf(g).visible));
-  assert.deepEqual(shown(), [false, false, false, false]);
-  plates[1].alive = false;
-  assert.deepEqual(shown(), [false, true, false, false]);
-});
-
-test('drawn, its egg clusters ride its sac as it swells', async () => {
-  const { plan } = await drawn();
-  const clutches = plan.parts.filter((p) => p.kind === 'clutch');
-  assert.ok(clutches.length > 0 && clutches.every((p) => p.swells), 'left on the hull, a swollen sac covers them');
 });

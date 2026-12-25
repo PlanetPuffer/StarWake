@@ -905,17 +905,17 @@ test('Fix all fixes everything at once', () => {
   assert.ok(states().every((s) => s.endsWith('Whole')));
 });
 
-test('an improvement is bought from the line under the ship, fills a bar and keeps the focus; the second waits for a war won', () => {
+test('an improvement is bought from the line under the ship, fills a bar and keeps the focus; the next wait for a war won', () => {
   const { q, all, states, told, credits } = openCapital({ credits: 16000, side: 'hegemony' }), bars = () => all('.cap-part')[2].querySelector('.cap-levels').children.map((b) => b.className);
   all('.cap-part')[2].click();
   assert.equal(told().textContent, 'EnginesIts guns, shields, bays and engines have a twentieth more hit points in a battle.Improve 5,000');
-  assert.deepEqual(bars(), ['', '']);
+  assert.deepEqual(bars(), ['', '', '']);
   q('.cap-buy').click();
-  assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '']]);
+  assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '', '']]);
   assert.equal(document.activeElement.dataset.part, 'engines', 'the focus is lost with the button');
   assert.equal(told().textContent, 'EnginesIt throws decoys that draw bombers off, twice a battle.Opens when you win a war for the Hegemony.Improve 10,000');
   assert.equal(q('.cap-buy').disabled, true);
-  const won = openCapital({ credits: 10000, levels: { engines: 1 }, won: 1 });
+  const won = openCapital({ credits: 10000, levels: { engines: 2 }, won: 1 });
   won.all('.cap-part')[2].click();
   won.q('.cap-buy').click();
   assert.deepEqual([won.credits(), won.states()[2], won.all('.cap-buy').length], [0, 'EnginesFinished', 0]);

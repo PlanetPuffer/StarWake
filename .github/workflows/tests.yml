@@ -1,14 +1,13 @@
 # The suite, split over runners (scripts/ci-suite.mjs). Timing tests (*perf.test.js) time the machine and stay local.
-# "all tests" is the one result that means all of it passed.
+# "all tests" is the one result that means all of it passed. It runs only when asked for, not at each push: finished PRs are
+# tested together as they land (scripts/land.sh), and `npm run test:queue -- --remote` starts it for a branch.
 name: tests
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: tests-${{ github.event.pull_request.number || github.ref }}
+  group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   shard:

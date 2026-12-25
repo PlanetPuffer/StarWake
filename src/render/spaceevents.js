@@ -231,7 +231,7 @@ function createFlare(sim, root, poseOf) {
     let k = 0;
     if (player.alive && player.dmg.shield <= 0 && burnsAt(e, player.flight.position)) trail(player, k++, e, time, OWN); // your hull, once the shield is gone
     for (const ships of [sim.enemies, sim.wing, sim.freighters]) {
-      for (const s of ships) if (k < BURNING && s.alive && !s.mount && burnsAt(e, s.flight.position)) trail(s, k++, e, time);
+      for (const s of ships) if (k < BURNING && s.alive && !s.mount && !s.hidden && burnsAt(e, s.flight.position)) trail(s, k++, e, time);
     }
     for (let i = k * LICKS; i < flames.length; i++) flames[i].visible = false;
   }

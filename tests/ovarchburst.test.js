@@ -220,13 +220,13 @@ test('a covered gland is marked from the start, a bare or dead one is not', asyn
   assert.equal(coveredGlands(sim).length, 0, 'far off, none');
 });
 
-test('drawn, its sac and jaws open as asked and close in their own time, not in a frame', async () => {
-  const { easeShut } = await import('../src/render/ships.js');
-  const shown = { at: 0, swell: 0, gape: 0, burst: 0 };
-  easeShut(shown, 1, 1, 1, 1);
-  assert.deepEqual([shown.swell, shown.gape, shown.burst], [1, 1, 1]);
-  easeShut(shown, 1 + DT, 0, 0, 0);
-  assert.ok(shown.gape > 0.9 && shown.swell > 0.9 && shown.burst > 0.9, `${shown.gape}`);
-  easeShut(shown, 3, 0, 0, 0);
-  assert.deepEqual([shown.swell, shown.gape, shown.burst], [0, 0, 0]);
+test('drawn, its doors and sacs open as asked and close in their own time, not in a frame', async () => {
+  const { easeShut } = await import('../src/render/ovarchview.js');
+  const shown = { at: 0, swell: 0, burst: 0 };
+  easeShut(shown, 1, 1, 1);
+  assert.deepEqual([shown.swell, shown.burst], [1, 1]);
+  easeShut(shown, 1 + DT, 0, 0);
+  assert.ok(shown.swell > 0.9 && shown.burst > 0.9, `${shown.swell}`);
+  easeShut(shown, 3, 0, 0);
+  assert.deepEqual([shown.swell, shown.burst], [0, 0]);
 });

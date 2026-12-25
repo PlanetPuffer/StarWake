@@ -15,10 +15,14 @@ when the way of working changes (edit it in a PR like any other file).
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
   log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
   fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
-- `npm run test:queue -- --remote`: **the full suite before hand-off.** GitHub runs all but the timing tests
-  (`.github/workflows/tests.yml`, about 10 minutes, on every push to a PR) for your pushed head, then the timing tests run
-  here in the queue; the same ten lines. Commit and push first. `--fresh` starts a new run instead of reading the one
-  there is. A branch cut before the workflow existed needs rebasing.
+- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 7 minutes) for your
+  pushed head, all but the timing tests, which then run here in the queue; the same ten lines. Commit and push first.
+  `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
+- `scripts/land.sh <n> [<n> ...]`: **every PR goes through the full suite here, on its way into main.** The coordinating session
+  runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
+  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs two
+  suites at a time, so one asked for early keeps finished work waiting. The split over GitHub's jobs is by
+  `scripts/test-times.json`; when the shards drift apart, refresh it (`scripts/ci-suite.mjs times`).
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
   machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
   (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
@@ -137,7 +141,7 @@ when the way of working changes (edit it in a PR like any other file).
   the raiders, common and odd, by every side that builds them, the wild animals and the boss drawn a part at a time (`ironmaw`), close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light; `--seen` measures instead how far each
   stands out at 300 and 600 off and how light its hull is (see that file).
-- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
+- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
@@ -193,6 +197,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/middlewords.mjs [--seeds n] [--scenes ordinary,boss,fleet,raid,planet] [--root <checkout>]`: how often
   and for how long there are words in the middle of the screen, by message, over seeded runs, for a change to what is
   said there (see that file).
+- `node tests/tools/wreckcount.mjs [--kinds squadron,battle] [--skies ...] [--sectors ...] [--sides ...] [--seeds n]`: the wrecks near a capital, by sky, and what its salvage tug brings home and earns of them
+- `node tests/tools/improvedwins.mjs [--branch b] [--seeds 1152] [--out file]`: how many more fleet battles a fully improved capital wins
+  than one as built, each side, against the owner's limit of 12 in 100, flown on GitHub, for a change to its improvements or to the fleet
+  battle (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
   [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
   [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt] [--levels '{"bays":2}']`: whole fleet battles flown by nobody or by the fleet war's three
@@ -215,11 +223,11 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
-- `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed]`: what a
+- `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `node tests/tools/groundfilm.mjs <out folder> --guns <role,role>`: ground defences as a player meets them, filmed in
-  the built game (needs ffmpeg), or with `--near` each close by at given seconds of its fight.
+  the built game (needs ffmpeg), `--slow` to see what they do, or with `--near` each close by at given seconds of its fight.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
@@ -253,7 +261,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
   band and perf limit changes, tests and the related ones run, what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its
-  refusals (see that file). Only on the owner's say to merge.
+  refusals (see that file). Only on the owner's say to merge. It tests nothing: `scripts/land.sh` does, and calls it.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
 
 ## Where the state lives (read these, not old chats)
@@ -271,7 +279,7 @@ when the way of working changes (edit it in a PR like any other file).
 
 - Designs with the owner, writes or commissions specs, dispatches builds, verifies their PRs, and merges only when
   the owner says so (squash), then pulls `main`, rebuilds, and removes the build's worktree and branch. Check with
-  `node scripts/check-pr.mjs <n>`, merge with `scripts/merge-pr.sh <n>`.
+  `node scripts/check-pr.mjs <n>`, merge with `scripts/land.sh <n>`.
 - One build agent per PR, each in its own git worktree cut from current `origin/main`, with its own browser port.
   Brief it with `docs/build-brief.md` filled in; never retell `docs/build-rules.md` in the brief.
 - Every brief says **DO NOT MERGE**: the agent opens its PR and stops.
@@ -331,7 +339,7 @@ when the way of working changes (edit it in a PR like any other file).
 
 Efficiency never buys a weaker result. Spend less by doing less redundant work, not by checking less.
 
-- **Correctness first:** test-first, the full suite before any PR, the difficulty bands held, and a fresh reviewer
+- **Correctness first:** test-first, the full suite before anything merges (`scripts/land.sh`), the difficulty bands held, and a fresh reviewer
   for every code PR (Sonnet on small, Opus on full). A cheaper model is fine for a small build; a skipped check is
   not.
 - **Frame rate:** the game must stay smooth. Anything that adds per-frame work (meshes, particles, shaders,
@@ -340,7 +348,7 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
   report. Reuse geometry and materials, pool short-lived objects, and avoid allocations in the frame loop.
 - **Verify, do not trust:** check a build's diff and test results before telling the owner it is done; say plainly
   what was not checked (a look in the browser, a feel).
-- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite per round (remote), no repeated
+- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite as it lands, no repeated
   re-reading of large files, no polling, tools reused from the repo, and the smallest tier that fits the work.
 
 ## Rules that never bend

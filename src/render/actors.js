@@ -11,7 +11,7 @@ import { beatOf } from './creature.js';
 import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
-import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
+import { bankLit, beaconColor, buildShipMesh, cloakOpacity, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { raidersAhead } from './raidersahead.js';
@@ -28,6 +28,7 @@ import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
 import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { mawOf } from '../sim/boss.js';
+import { REPAIR } from '../sim/groundcrew.js';
 import { hardness } from '../sim/staying.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -63,12 +64,19 @@ const MARKED_FLAK = new Set(['carrier', 'broadside']); // whose flak shells burs
 const WALL_SMOKE = 5; // a flak battery's bursts each leave a puff this big, that hangs a moment
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
-const MAW_GAPE = 0.6; // an ovarch's lower jaw drops this far (radians) as it gapes
 const HUSK_FROM = 0.35; // the Bloom's growth where a small ship died starts this share of its size, and swells to whole as it creeps
 const HUSK_ON_HULK = 1 / (HULK_FILL * HUSK_OVER); // on a hulk it starts as big as the hulk's chunk, so it shows over it from the first
 
 const SPIT_FILLS = 0.5, SPIT_WINDS = 0.6; // a spitter's sac fills over this after it spits, and slackens past this with no more
-const walks = new WeakMap(); // by crawler's mesh, where it last stood and how far it has gone
+const walks = new WeakMap(); // by the mesh of one that crawls or drives, where it last stood and how far it has gone
+/** Steps `mesh`'s legs, or runs its treads, over the ground it has covered. */
+function walkOn(mesh) {
+  const at = mesh.position, gone = walks.get(mesh) ?? { last: at.clone(), far: 0 };
+  gone.far += gone.last.distanceTo(at);
+  gone.last.copy(at);
+  walks.set(mesh, gone);
+  mesh.userData.setWalk(gone.far);
+}
 const HIVE_TELL = 1;   // a hive's pores swell over the last second before it sends a spore
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
@@ -206,20 +214,6 @@ const LOOKS = {
     ud.setTurn(ud.disc.angle);
     ud.setGlow(0.25 * zoneGlow(ship.well) + 0.05 * Math.sin(t * 3));
   },
-  ovarch(ship, mesh, t) { // its sac swells and glows before each birth and, acid green and bigger, before each burst, its jaws gape and its maw and eyes flare before each lob and stream, its veins light for each gland it still has, and its tendrils sway
-    const ud = mesh.userData, eased = ud.eased ?? (ud.eased = { at: t, gape: 0, swell: 0, burst: 0 });
-    const burst = easeShut(eased, t, sacSwell(ship), mawGape(ship), burstSwell(ship)).burst; // it opens as the sim says and closes in its own time
-    ud.setSwell(eased.swell, burst);
-    ud.setLid(-MAW_GAPE * eased.gape);
-    ud.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.12 + 0.05 * Math.sin(t * 1.8));
-    ud.setSway(t);
-    let k = 0; // its glands come in the order of the arcs they feed
-    for (const part of ship.parts) {
-      if (part.role !== 'gland') continue;
-      ud.setFeed(k, part.alive ? 0.7 + 0.3 * Math.sin(t * 2.4 + k * 1.6) : 0, burst);
-      k++;
-    }
-  },
   ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its jaws open and through its spit's tell; its rail and brow light through the charge and blaze through the lock
     const { dmg, ai } = ship, open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
     mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
@@ -243,10 +237,6 @@ const LOOKS = {
   gear(ship, mesh, t) { // its hub sparks while it is jammed
     mesh.userData.setGlow(ship.jam > 0 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.15);
   },
-  gland(ship, mesh, t) {
-    mesh.visible = !ship.mount.under?.alive; // covered, it is not drawn: its cap stands past its plate
-    mesh.userData.setGlow(0.35 + 0.25 * Math.sin(t * 4)); // a bared gland throbs
-  },
   mimic(ship, mesh, t) {
     if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
     else mesh.userData.setGlow(ship.ai.mode === 'lunge' ? 0.25 + 0.1 * Math.sin(t * 20) : 0.04 + 0.03 * Math.sin(t * 3), 0.12); // its core is big: a dim glow through the seams
@@ -269,11 +259,7 @@ const LOOKS = {
   },
   eggsac(ship, mesh, t) { LOOKS.hive(ship, mesh, t); }, // a hatching sac breathes and swells as a hive does
   crawler(ship, mesh) { // its legs step it over the ground it covers
-    const at = mesh.position, gone = walks.get(mesh) ?? { last: at.clone(), far: 0 };
-    gone.far += gone.last.distanceTo(at);
-    gone.last.copy(at);
-    walks.set(mesh, gone);
-    mesh.userData.setWalk(gone.far);
+    walkOn(mesh);
   },
   bay: heave, // a Hive-ark's sacs and bladders (a navy's bays and engines are still)
   engine: heave,
@@ -301,6 +287,17 @@ const LOOKS = {
   flakbattery(ship, mesh) {
     mesh.userData.setAct(ship.ai.cool); // its breeches open and its barrels glow till it is cold
     mesh.userData.setGlow(ship.ai.charge); // its mouths light pair by pair
+  },
+  rocketcarrier(ship, mesh) {
+    walkOn(mesh);
+    mesh.userData.setAct(ship.ai.up); // it settles, its spine lifts and its pods fan
+    mesh.userData.setGlow(ship.ai.charge);
+  },
+  repairrig(ship, mesh) {
+    const { open, spent, left } = ship.ai;
+    walkOn(mesh);
+    mesh.userData.setAct((open + spent) / 2); // its shell opens and its arms reach; then they fall
+    mesh.userData.setGlow(left / REPAIR.charges);
   },
   pointdef(ship, mesh) {
     const { track, timer } = ship.ai;
@@ -744,7 +741,7 @@ export function createActors(sim, root) {
         if (entry) entry.own.struck = sim.time;
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
-        else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
+        else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
         } else if (ev.shield && entry) effects.sparks(ev.pos, true, ev.effect); // under a capital's ring shield: its sleeve ripples (see capital.js)
@@ -769,6 +766,7 @@ export function createActors(sim, root) {
         else effects.breachHit(ev.pos);
         break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
+      case 'weld': effects.repairSparks(ev.pos); break; // at a repair rig's torches
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'frameBlow': ordnance.frameBlow(ev.pos, ev.out, ev.full, ev.rounds); break;
       case 'rocketLane': ordnance.rocketLane(ev.pos, ev.dir, ev.length, ev.width, ev.life); break;
@@ -821,7 +819,7 @@ export function createActors(sim, root) {
       case 'calledGone': effects.debris(ev.pos, 2); break; // a skimmer of yours scatters, a rider lets go
       case 'regrow': ordnance.acidBurst(ev.pos, 14); break; // your Regrow: a ring of the Bloom's green, flesh knitting over you
       case 'acidGout': effects.acidStream(ev.pos, ev.dir, ev.reach); effects.acid(ev.pos, ev.dir, ev.reach, SPIT_GOUT); break; // your acid spit, out to its reach in its cone
-      case 'burning': effects.acid(ev.pos, FUME_UP, ev.radius * 1.5, Math.PI, FUME_DROPS); break; // a ship your spit burns, fuming
+      case 'burning': if (!ships.get(ev.id)?.ship.hidden) effects.acid(ev.pos, FUME_UP, ev.radius * 1.5, Math.PI, FUME_DROPS); break; // a ship your spit burns, fuming
       case 'shedSkin': effects.debris(ev.pos, 4); break; // your Shed: the old skin torn away (the husk is drawn as the decoy: see decoy.js)
       case 'glint': effects.sparks(ev.pos, true); break; // a rail elite's slug comes next
       case 'empWind': { // an elite's EMP: its ring is drawn from the elite's wind (see eliteLook)
@@ -836,6 +834,7 @@ export function createActors(sim, root) {
       }
       case 'bossSeal': { // and its hull seals: its seams flare and a white flash runs over it
         const entry = ships.get(ev.id);
+        if (entry?.ship.hidden) break; // nothing gives away a boss that has hidden itself
         if (entry) entry.sealFlash = SEAL_FLASH;
         effects.arrivalFlash(ev.pos, ev.radius * SEAL_REACH);
         break;
@@ -909,7 +908,7 @@ export function createActors(sim, root) {
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
-        if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
+        if (ship.stun > 0 && !ship.hidden && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
@@ -951,7 +950,7 @@ export function createActors(sim, root) {
       flares.sync(sim.flares, dt, time);
       let n = 0;
       for (const e of sim.enemies) {
-        if (!e.alive || breachFactor(e.breach) === 1) continue;
+        if (!e.alive || e.hidden || breachFactor(e.breach) === 1) continue;
         const m = markOf(n++);
         m.pos.copy(poseOf(e).position);
         m.radius = e.radius;

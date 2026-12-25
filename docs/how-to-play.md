@@ -50,7 +50,12 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   **Storm Fort** (a ring that throws lightning: move off its gas once it holds
   still, pull its wires till they snap, go round its walls, and over or under
   its surge; its bubble weakens your fire from outside till its six great coils are
-  gone, or fly in under it, where all of it lands), and from sector 6
+  gone, or fly in under it, where all of it lands), from sector 5 the **Ghost** (a
+  fighter that dogfights you: shoot it as it flies past or ahead of you, but not
+  from right behind it, and when it is on your tail turn hard, slow down or boost;
+  every so often it goes dark, so watch for its grey wisps and shoot where they
+  lead, then get off its nose or into the gap as it strikes; shoot off its four
+  masts and it goes dark no more), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a
@@ -247,7 +252,7 @@ its rail and Lance reaching a third further) and the **Gunship** (slow, tough,
 no hit taking more than 20% of its hull), and once you have downed their boss
 the **Tender** (the carrier: support, its modules running longer and cutting
 each other's cooldowns, carrying four consumable kinds of 4), the **Nightjar**
-(the dreadnought: stealth, it goes dark by itself after 2 s without firing, with
+(the Ghost: stealth, it goes dark by itself after 2 s without firing, with
 no cloak module, and firing from the dark hits 50% harder for 3 s; the thin bar
 under its boost says whether it is dark, and why not), the **Mattock** (the leviathan: a heavy
 missile carrier with up to four secondaries, each holding one more charge) and the **Switchblade**
@@ -332,13 +337,14 @@ does the lot. Bays, defences and engines left broken start your next fleet battl
 mend one part for free after a run that clears two sectors, but not one hit in that run. A battle lost breaks all four, and
 the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
-Each part can also be improved, twice and for good, from the same tab: 5,000 credits, then 10,000 once you have won a war
-for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
-and a battle takes a third. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
-then two gun platforms stand by it and fire on enemies that come near. Engines: its guns, shields, bays and engines have a twentieth more hit points in a
-battle; then it throws decoys that draw bombers off, twice a battle. Your own shots stop on the plates and
+Each part can also be improved, three times and for good, from the same tab: 5,000 credits, then 10,000 twice more once you
+have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then later orders cost no more than the first,
+and a battle takes three; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
+then two gun platforms stand by it and fire on enemies that come near; then it throws flares that blow up missiles on their way in, four times a battle. Engines: its guns, shields, bays and engines have a twentieth more hit points in a
+battle; then it throws decoys that draw bombers off, twice a battle; then three small drones crawl over it and mend one small gun or bay a battle, back
+to half its hull. They can be shot, and are back at the next battle. Your own shots stop on the plates and
 platforms, and do them no harm. Decks: pilots shot down where it flies always live, and miss one run at most; then
-repair and rearm aboard cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
+repair and rearm aboard cost half; then a small tug brings wrecks near the ship home for credits. An improvement sleeps while its part is broken. Each navy's ship has its own.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line
@@ -416,7 +422,9 @@ and flares meet the missiles), radar dishes (from 4; while one stands, enemy
 groups arrive sooner and ground guns aim better, and the HUD shows `RADAR
 ACTIVE`), mine mortars (from 5), pop-up guns (from 5; sunk under armored lids till they rise to
 fire one shell, and best hit while up), beam towers (from 6; lights climb the mast as it charges;
-put the ground or a rock between you, or cross the line once it locks), point defense (from 7; it
+put the ground or a rock between you, or cross the line once it locks), rocket carriers (from 6; they drive about,
+stop, fan out three launchers and fire twelve rockets that fly straight: turn out of their lanes), repair rigs (from 5;
+one mends what you have hurt and left, five times in all, and a hit on what it mends stops it), point defense (from 7; it
 shoots down your missiles and mines) and flak batteries (from 7; rings show where a
 wall of shells will burst across your way: fly for the gap). Batteries and beam towers can also be
 required targets.
@@ -424,7 +432,7 @@ required targets.
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
-carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost (still being built), `K` destroy all
+carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector

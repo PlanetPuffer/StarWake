@@ -67,6 +67,27 @@ test('whole, every part stands and nothing burns; broken, its parts are gone and
   }
 });
 
+test('its tug and its drones are seen once bought, near the ship and clear of what else is out, and not while their part is broken', () => {
+  const counts = (design, levels, broken = []) => {
+    const view = createCapitalView({ design, broken, levels });
+    run(view, 0.1);
+    const out = (kind) => view.model.children.filter((o) => o.name.endsWith(` ${kind}`)), seen = [out('tug'), out('drone')];
+    for (const craft of seen.flat()) for (const o of [...out('plate'), ...out('platform')]) assert.ok(o.position.distanceTo(craft.position) > 90, `${design}: ${craft.name} is by ${o.name}`);
+    view.dispose();
+    return seen.map((list) => list.length);
+  };
+  for (const design of NAVY) {
+    assert.deepEqual(counts(design, { decks: 2, engines: 2 }), [0, 0], design);
+    assert.deepEqual(counts(design, { decks: 3, defences: 3 }), [1, 0]);
+    assert.deepEqual(counts(design, { engines: 3 }), [0, 3]);
+    assert.deepEqual(counts(design, { decks: 3, engines: 3 }, ['decks', 'engines']), [0, 0]);
+    const ship = { hull: hullOf(CAPITAL_PLANS[design]), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
+    const { tug, drones } = VIEWS[design].crew;
+    assert.ok(hullGap(ship, new THREE.Vector3(...tug)) > 25, `${design}: its tug is in its hull`);
+    for (const at of drones) assert.ok(Math.abs(hullGap(ship, new THREE.Vector3(...at))) < 3, `${design}: a drone at ${at} stands off its hull by ${hullGap(ship, new THREE.Vector3(...at)).toFixed(1)}`);
+  }
+});
+
 test('a part fixed stands again, its fire damped while its crew is at it, then out; the rest burn on', () => {
   const view = createCapitalView({ design: 'meridian', broken: ['bays', 'defences'] });
   run(view, 0.1);

@@ -177,9 +177,8 @@ export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLOR
 /** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
 const ROLE_PAINTS = Object.freeze({
   ironmaw: Object.freeze({ body: 0x3c4046, accent: 0x8a4526, dark: 0x16171a }),
-  // The ovarch's, lighter than a creature's so its body reads against dark space: plum flesh, wine limbs, horn
-  // carapace, and a rose skin on its sac.
-  ovarch: Object.freeze({ body: 0x70405c, accent: 0x8a4a52, horn: 0x756050, dark: 0x22141c, membrane: 0xa4586a }),
+  // What flies off the ovarch as it is hurt (its hull is drawn in gen/warships/ovarch.js): plum flesh and wine.
+  ovarch: Object.freeze({ body: 0x70405c, accent: 0x8a4a52, dark: 0x22141c }),
 });
 
 /**

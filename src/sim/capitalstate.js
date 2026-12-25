@@ -10,10 +10,10 @@ import { SIDE_IDS } from './sides.js';
 export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'decks']);
 /** What fixing one part costs, whichever it is. */
 export const FIX_PRICE = 800;
-/** What a part's first improvement costs, and its second, whichever part it is. */
-export const IMPROVE_PRICES = Object.freeze([5000, 10000]);
+/** What a part's first improvement costs, its second and its third, whichever part it is. */
+export const IMPROVE_PRICES = Object.freeze([5000, 10000, 10000]);
 /** The improvements each part is sold, one after the other, for good. */
-export const LEVELS_MOST = Object.freeze({ bays: 2, defences: 2, engines: 2, decks: 2 });
+export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, decks: 3 });
 /** A run must have cleared this many sectors for the crews to have had the time to mend a part. */
 export const MEND_SECTORS = 2;
 /** A battle breaks a part with this share or more of what it stands on down at its end… */
@@ -126,7 +126,8 @@ export function mended({ broken, hit }, cleared) {
  * whether ships taken aboard are ready as soon as hurried crews have them (`quick`), and pilots shot down where it flies
  * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); how many times its hit points as built
  * its parts have in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
- * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js); and what it shows of them (`improved`: the `levels`
+ * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js) and its small craft (`crew`: `flares`, `drones` and `tug`, see
+ * capitalcrew.js); whether you leave its bay on launch rails (`rails`, see the world's flingOut); and what it shows of them (`improved`: the `levels`
  * bought, and the parts of them that are `dark`).
  */
 export function capitalPerks({ broken, levels }) {
@@ -142,6 +143,8 @@ export function capitalPerks({ broken, levels }) {
     tough: at('engines') > 0 ? 1 + TOUGHER : 1,
     hulls: { bays: hull('bays'), defences: hull('defences'), engines: hull('engines') },
     guards: { plates: at('defences') > 0, platforms: at('defences') > 1, decoys: at('engines') > 1 },
+    crew: { flares: at('defences') > 2, drones: at('engines') > 2, tug: at('decks') > 2 },
+    rails: at('bays') > 2,
     improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
   };
 }
@@ -189,7 +192,7 @@ export function fixCapital(progress, part) {
 
 /**
  * The next improvement of `part` of the ship `progress`'s side flies: its `level` once bought, its `price`, and whether it
- * is still `locked` (a second opens with a war won for the side). Null for a broken part, one with no more, or no navy's.
+ * is still `locked` (a second and a third open with a war won for the side). Null for a broken part, one with no more, or no navy's.
  */
 export function nextLevel(progress, part) {
   const { side } = progress, { broken, levels } = shipIn(progress.capitals, side), level = (levels[part] ?? 0) + 1;

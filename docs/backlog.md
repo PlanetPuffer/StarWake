@@ -1991,7 +1991,6 @@ it), and add new deferred findings here in the PR that defers them.
 - **One creature brings the same waves at any stage**, and fed broods of more bring only a ship or two more: any more
   passes a ceiling in the bands.
 - Feeding was not measured in the Hive-ark's home sectors (their bands hold).
-- `scripts/test-times.json` has no times for the `broodbands-*` and `broodregrow-*` files yet, so GitHub shares them out as middling ones.
 
 ## Main batteries (branch `main-batteries`)
 
@@ -2220,3 +2219,8 @@ it), and add new deferred findings here in the PR that defers them.
 - `node tests/tools/modelcheck.mjs "defence"` finds drawing mistakes on seven of the older defences (26 in all) and two of the Bloom's (5): fire tubes
   and mouths turned inside out on the missile battery, the mortar and the bowl generator, and small gaps and cuts on the
   quad flak gun, beam tower, point defence and generators. The kit's `bore` (`groundparts.js` `solid`) mends the first kind.
+- A rocket carrier and a repair rig look where others stand as they choose a way, not where they are driving, so two whose
+  ways cross could pass through each other. No site deals both and none stood near another in 150 surfaces; look again
+  if sites ever hold two that drive (`src/sim/groundcrew.js` `fits`).
+- A flier can still come into being too low over steep ground, or diving, and hit it within half a second: on main, 1 of 64 fights as
+  `tests/surfacefight.test.js` flies them (rocky and desert, sector 7, nebula and wrecks, seeds 1 to 16; a strafer).
