@@ -44,17 +44,17 @@ function hood(k, z, half) {
 
 /** Where it drives and looks from: no cab, a sealed block to one side, `h` high, a slit in its slope; on a truck, a low step with its coolant drum beside it. */
 function front(k, z0, z1, h) {
-  const long = z1 - z0, mid = (z0 + z1) / 2;
+  const long = z1 - z0, brow = Math.min(z0 + 0.95, z1 - 0.45); // where its roof begins, over its slope
   slab(k, [[z0 + 0.1, 0.55], [z1, 0.55], [z1, 1.38], [z0 + 0.42, 1.38], [z0, 1.1]], -1.5, 1.5, { paint: 'patch', ends: ['patch', 'patch'] });
-  slab(k, [[z0 + 0.24, 1.3], [z1, 1.3], [z1, h], [z0 + 0.95, h], [z0 + 0.24, h - 0.4]], -1.5, 0.1);
-  block(k, [0.3, 0.06, long * 0.6], [-0.35, h, mid + long * 0.12], { paint: 'accent' });
+  slab(k, [[z0 + 0.24, 1.3], [z1, 1.3], [z1, h], [brow, h], [z0 + 0.24, h - 0.4]], -1.5, 0.1);
+  block(k, [0.3, 0.06, (z1 - brow) * 0.9], [-0.35, h, (brow + z1) / 2], { paint: 'accent' });
   if (long > 1.5) {
     pipe(k, [0.82, 1.68, z0 + 0.7], [0.82, 1.68, z1 - 0.25], 0.42, { n: 8, paint: 'metal', ends: [true, true], cap: 'dark' });
     for (const q of [0.3, 0.72]) block(k, [1.0, 0.8, 0.14], [0.82, 1.36, z0 + long * q + 0.15], { paint: 'dark' });
   }
   block(k, [0.95, 0.24, 0.12], [-0.72, h - 0.66, z0 + 0.22], { paint: 'dark' });
   block(k, [0.5, 0.08, 0.06], [-0.88, h - 0.58, z0 + 0.15], { paint: 'lamp' });
-  block(k, [0.26, 0.34, 0.26], [-1.2, h, z1 - 0.35], { paint: 'dark' });
+  block(k, [0.26, 0.34, 0.26], [-1.2, h, z1 - 0.25], { paint: 'dark' });
 }
 
 // ---------- what they carry ----------
@@ -84,7 +84,7 @@ function tank(k, y, z, r) {
   stand(k, [0, y, z], [0, 0, 0], () => {
     stack(k, LATITUDES.map((q) => [q * r, ngon(12, r * Math.sqrt(1 - q * q))]), { paint: (i) => (i === BELT ? 'accent' : i === 0 ? 'dark' : 'patch'), ends: ['dark', 'patch'] });
     const [low, high] = [-0.4 * r, -0.22 * r];
-    stack(k, [[low, r * 1.1], [low, r], [high, r], [high, r * 1.1], [low, r * 1.1]].map(([h, q]) => [h, ngon(12, q)]), { paint: 'metal', ends: [null, null] });
+    stack(k, [[low, r], [low, r * 1.1], [high, r * 1.1], [high, r]].map(([h, q]) => [h, ngon(12, q)]), { paint: 'metal', ends: [null, null] });
     const half = 0.17 * r, over = (n, q) => { const a = (n / 8 - 0.5) * 2.9; return [Math.sin(a) * r * q, Math.cos(a) * r * q]; };
     solid(k, Array.from({ length: 9 }, (_, n) => {
       const [[x0, y0], [x1, y1]] = [over(n, 0.97), over(n, 1.06)];
