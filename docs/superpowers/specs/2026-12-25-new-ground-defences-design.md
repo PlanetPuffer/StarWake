@@ -201,16 +201,16 @@ choose a number, was within 5 % on both:
 
 | Pilot | Damage a flight | Time to clear |
 |---|---|---|
-| Heeds no warning | -13, give or take 8 (-2 %) | -2 s, give or take 3 |
-| Heeds every warning | **-40, give or take 11 (-6 %)** | +1 s, give or take 3 |
+| Heeds no warning | -30 of 638, give or take 9 (-5 %) | +3 s, give or take 3 |
+| Heeds every warning | **-47 of 672, give or take 11 (-7 %)** | +3 s, give or take 4 |
 
 The second pilot's damage misses the aim, a little on the easy side. It turns out of the carrier's lanes; no scripted
-pilot dodges the homing missiles of the battery it stands in for. As many flights clear their sites (59 % against 58 %).
+pilot dodges the homing missiles of the battery it stands in for. As many flights clear their sites (559 of 960 against 564).
 At first it was easier (-6 % and -13 %): the rockets went from 150 a second and 9 damage to 190 and 14, so that one lane
 lands what a battery's salvo does. More would down whoever is caught in one.
 
 **The rig left alive.** 240 flights by pilots who never shoot at it and go for another target at every pass, with a rig for
-every radar against none: 5 to 8 s longer to clear (2 %, within the noise), and 99 cleared against 105.
+every radar against none: 3 s longer to clear, give or take 2 (1 %), and 104 cleared against 105.
 The scripted pilots finish what they start, so a rig begins about one repair in five flights, and one in a flight or
 two for pilots who do not. It is a small threat by the owner's own rule: only what is hurt and not destroyed.
 
@@ -223,8 +223,9 @@ They are drawn with their own parts: the shelf's track pod and folding arm are t
 
 **Not as first written.** Rockets burst on a hit, not within 5. The noses brighten together, not one after another. The rig
 goes to its patient at once and waits there, or it would come too late to mend anything; it looks within 200, not 150.
-None on ocean worlds. Both keep off cracks and steep banks: neither leaned past 31 degrees at 160 sites on rocky, ice,
-desert and lava ground. The price: 28 rigs of 100 there found no way to anything hurt near them.
+None on ocean worlds. Both keep off cracks and steep banks: neither leaned past about 32 degrees at 160 sites on rocky,
+ice, desert and lava ground. The price: 28 rigs of 100 there found no way to anything hurt near them, and 7 carriers of 49
+fought a minute from their first place.
 
 **Not checked:** flown by a person. The radar's calls for help are not in the measurement, which clears fliers away: a site
 whose radar is a rig calls none.
