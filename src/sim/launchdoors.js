@@ -140,7 +140,7 @@ export function stepDoors(doors, dt, { phase, facing, flying }) {
     return did;
   }
   doors.next -= dt;
-  if (doors.next <= 0) {
+  if (doors.next <= 0 && reload.age === null && frames.every((f) => f.age === null)) { // no wave over the last: it waits for every lid to be down
     const stands = doorsStand(doors), next = stands ? nextFrames(doors, facing) : [];
     next.forEach((i, n) => open(frames[i], next.length > 1 && n === 0)); // of two, one goes over the top
     if (!stands) open(reload);

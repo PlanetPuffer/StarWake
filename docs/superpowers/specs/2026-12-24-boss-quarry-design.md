@@ -22,7 +22,7 @@ its sights it shoots at them.
 
 - **You three times in four, a wingman one in four** *(Ruling)*, the wingman picked as a gun picks. The share never changes with
   how you fly, so no one way of fighting is rewarded or punished. The Carrier's flak alone goes for them one time in ten: its
-  fighters are on them already, and with more it shot down more than one a fight.
+  fighters are on them already, and with more it shot down more than one a fight; the Arsenal's waves one in eight (§2).
 - **A wingman whenever you are out of its reach or unseen**, where it used to wait for you.
 - **It comes on top of yours, not instead** *(Ruling)*: after an attack that went for a wingman in your place the boss rests one second,
   or as long as its next warning needs, and the time that attack took is made up from its rests after yours, at most half of each. The
@@ -62,7 +62,8 @@ to you: a wingman never stops what was coming at you. A piece of debris breaks o
 
 **The Arsenal.** A wave is one attack, from its klaxon to its last missile, so a klaxon has one meaning. Its doors go by their clock
 whoever is in reach: after a wave at a wingman in your place the next opens as the last lids shut (4.2 s, not 5.1 or 6), as no two
-waves may be open at once. Jammed open, a missile at a wingman goes beside yours, not instead. The lane is laid at a wingman off its bow
+waves may be open at once; so only one wave in eight *(Ruling)* is theirs, as with one in four an average pilot took 7% less. A wave or a torpedo keeps after a wingman who gets out of reach, and flies on straight if they are down. A lost
+hatch's turn goes by as it did, after a wingman's torpedo too. Jammed open, a missile at a wingman goes beside yours, not instead. The lane is laid at a wingman off its bow
 as at you. **The side it opens its doors on, and its roll, stay by where you are**: which side you see is what you play by. The klaxon
 sounds for every wave, as it tells you doors are open to be hit; `MISSILE` under your reticle counts only those after you, and a
 wingman's wave, torpedo and lane are a line in the comms (`MISSILES ON TALLOW`).
@@ -95,7 +96,7 @@ hull, one 380 to 520 off. **No boss fell to the wing, before or after.** Wingmen
 
 # 6. Measured
 
-`node tests/tools/bossquarry.mjs`, a wing of three regulars, sectors 5, 8 and 12, all eight bosses, 240 s at most (the two who sit it out:
+`node tests/tools/bossquarry.mjs`, a wing of three regulars, sectors 5, 8 and 12, all eight bosses but the Arsenal (below), 240 s at most (the two who sit it out:
 150 s). Today is main with the Dreadnought's long guns. 192 fights a cell for those who fight, 96 for those who sit it out.
 
 | | Boss falls in | Hull left | Mates lost a fight | Harm the wing takes | Harm you take a minute |
@@ -110,6 +111,17 @@ hull, one 380 to 520 off. **No boss fell to the wing, before or after.** Wingmen
 | new | never | 94% | 0.07 | 166 | 174 |
 
 (A fight the boss outlasts counts as 240 s.) Most of the mates lost are the Carrier's, 0.6 to 0.75 a fight against 0.2 to 0.3 today.
+
+**The Arsenal**, measured apart as it joined later (24 fights a cell, 12 for those who sit it out):
+
+| | Falls in | Mates lost a fight | Harm the wing takes | Harm you take a minute |
+|---|---|---|---|---|
+| Good pilot, today / new | 138 / 141 s | 0.00 / 0.00 | 140 / 388 | 748 / 738 |
+| Average pilot, today / new | 189 / 195 s | 0.00 / 0.13 | 221 / 517 | 811 / 835 |
+| Sitting back, today / new | never / never | 0.00 / 0.00 | 74 / 359 | 834 / 774 |
+| Sitting far off, today / new | never / never | 0.00 / 0.25 | 56 / 285 | 213 / 132 |
+
+Alone it is today's to the last bit, so its own limits stand as they were.
 
 **What comes at you.** Big attacks at you are not quite as many as today, as a debt still open when a stage or a fight ends goes unpaid: a
 minute, broadsides 3.7 to 3.3, lances 4.9 to 4.2, rail shots 4.1 to 3.7, the Leviathan's charges 6.9 to 6.4. In harm that is nothing for an
@@ -147,7 +159,7 @@ hurt), so it is kept beside it. The Guard answers your aim, not theirs: a squadr
 
 `tests/bossquarry.test.js`: the rule on its own; every boss alone draws, marks and says nothing new; with a squadron each boss goes for it
 and for you, a warning for a wingman names one and puts no card up, and they jink from it; a broadside's warning never changes hands and
-goes by its mark's distance; the Prism's next lance follows one at a wingman at once; each kind of shot strikes a wingman in its way, once, and goes on to you; a pilot who sits far off does not
+goes by its mark's distance; the Prism's next lance follows one at a wingman at once; every wave of an Arsenal sends all its missiles, at one ship; each kind of shot strikes a wingman in its way, once, and goes on to you; a pilot who sits far off does not
 win. The solo fights were compared with main step for step (`simtrace.mjs`, every boss): the same to the last bit.
 `node tests/tools/bossquarry.mjs` gives §6. Every boss time and difficulty test passes untouched.
 

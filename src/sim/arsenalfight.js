@@ -5,7 +5,7 @@
 // that file imports this one. The world calls `fireArsenal`, `blowFrame` and `torpedoTears`.
 import { Quaternion, Vector3 } from 'three';
 import { stageOf } from './boss.js';
-import { beatAfter, holdMark, markFor, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
+import { SHARE, beatAfter, holdMark, markFor, mateOf, restAfter, showsTill, spend } from './bossquarry.js';
 import { forwardOf, rightOf } from './flight.js';
 import { CAP, DOORS, EVERY, FRAMES, JAM_EVERY, MISSILE, RELOAD, SHUT, createDoors, gunSpeaks, gunsTogether, jammed, loseFrame, sideOf, sideToShow, stepDoors, waving } from './launchdoors.js';
 import { barrel, gunPoint, pivotOf } from './pivots.js';
@@ -84,24 +84,28 @@ function stepRoll(ship, sim, dt, facing) {
   return true;
 }
 
+/** This share of its waves go for a wingman, fewer than of any other attack (bossquarry.js SHARE): with one open at a time, theirs cannot all come on top of yours. */
+const WAVE_SHARE = 0.12;
+
 /** A test of a ship's flight: near enough to `ship` for a missile at `speed` for `life` seconds to get there. */
 const within = (ship, { speed, life }) => (f) => f.position.distanceTo(ship.flight.position) <= speed * life;
 
 /**
  * Its doors a step on (launchdoors.js), each wave for one ship from its klaxon to its last missile, and each missile of
- * the jammed doors for one: you, or a wingman (see bossquarry.js). It keeps `facing` you whomever a wave is for.
+ * the jammed doors (`jammed`, a mark of its own: they owe nothing for the waves before) for one: you, or a wingman (see
+ * bossquarry.js). It keeps `facing` you whomever a wave is for.
  */
 function stepWaves(ship, sim, dt, facing, seen) {
-  const { doors } = ship.ai, under = !jammed(doors) && waving(doors);
+  const { doors } = ship.ai, stuck = jammed(doors), under = !stuck && waving(doors);
   if (!under && ship.ai.marks?.doors?.held) spend(ship, 'doors');
-  markFor(ship, sim, 'doors', { seen, may: within(ship, MISSILE), held: under });
+  markFor(ship, sim, stuck ? 'jammed' : 'doors', { seen, may: within(ship, MISSILE), held: under, share: stuck ? SHARE : WAVE_SHARE });
   stepDoors(doors, dt, { phase: stageOf(ship), facing, flying: flyingOf(ship, sim) });
   for (const { type, frames } of doors.did) {
     if (type === 'klaxon') {
       const every = frames.length > 0 ? EVERY[doors.phase] : RELOAD.every;
       doors.next += beatAfter(ship, 'doors', every, sim.time, frames.length > 0 ? SHUT : RELOAD.shut) - every; // no two waves at once
       holdMark(ship, 'doors', sim.time);
-    } else if (type === 'launch' && jammed(doors)) doors.jam += beatAfter(ship, 'doors', JAM_EVERY, sim.time, 0, 0) - JAM_EVERY; // the world sends it at its mark, and spends it
+    } else if (type === 'launch' && jammed(doors)) doors.jam += beatAfter(ship, 'jammed', JAM_EVERY, sim.time, 0, 0) - JAM_EVERY; // the world sends it at its mark, and spends it
   }
 }
 
@@ -225,7 +229,7 @@ function sendRocket(ship, sim, n, { scale, kind, side }) {
  * it (`emit`; `forMate(attack)`: whose it is, for an event).
  */
 export function fireArsenal(ship, sim, to) {
-  const { emit, forMate, scale, kind, side } = to, prey = sentAt(ship, 'doors', to.prey), mouths = [];
+  const { emit, forMate, scale, kind, side } = to, by = jammed(ship.ai.doors) ? 'jammed' : 'doors', prey = sentAt(ship, by, to.prey), mouths = [];
   for (const ev of ship.ai.did) {
     if (ev.type === 'torpedo') sendTorpedo(ship, sim, ev.hatch, to);
     else if (ev.type === 'rocket') sendRocket(ship, sim, ev.n, to);
@@ -252,7 +256,7 @@ export function fireArsenal(ship, sim, to) {
     });
     if (spawned) mouths.push(mouth);
   }
-  if (jammed(ship.ai.doors) && mouths.length > 0) spend(ship, 'doors'); // each of the jammed doors' takes its own mark
+  if (by === 'jammed' && mouths.length > 0) spend(ship, by); // each of the jammed doors' takes its own mark
   if (mouths.length > 0) emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: mouths.length, homing: prey !== null, owner: 'enemy', friendly: false });
 }
 

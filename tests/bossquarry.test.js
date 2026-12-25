@@ -8,7 +8,8 @@ import { ACID_STREAM } from '../src/sim/ai.js';
 import { NEAR_REACH, WARN, broadsideWarns, shellLife } from '../src/sim/dreadnought.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { createRng } from '../src/core/rng.js';
-import { JAM_EVERY, OPENS, SHUT } from '../src/sim/launchdoors.js';
+import { TORPEDO } from '../src/sim/arsenalfight.js';
+import { DOORS, JAM_EVERY, OPENS, RELOAD, SHUT } from '../src/sim/launchdoors.js';
 import { dangerous, incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossFight } from './benchkit.js';
@@ -425,6 +426,56 @@ test('an Arsenal\'s wave is all for one ship, told as theirs, and the next comes
     } });
   }
   assert.ok(seen.yours > seen.theirs && seen.theirs > 0 && after > 0, JSON.stringify({ ...seen, after }));
+});
+
+test('no Arsenal wave opens over the last: each sends all its missiles, with one frame left, two at once or none', () => {
+  for (const [left, phase, most] of [[1, 1, DOORS], [6, 2, 2 * DOORS], [0, 1, RELOAD.rounds]]) {
+    const { sim, w, b } = oneMate('arsenal'), { doors } = b.ai, waves = [];
+    doors.frames.forEach((f, i) => { if (i >= left) f.gone = true; });
+    b.parts.forEach((p) => { if (p.role === 'frame' && p.mount.door >= left) p.alive = false; });
+    b.dmg.hull = [1, 0.59][phase - 1] * b.dmg.hullMax;
+    inPhase(b, phase);
+    sim.invincible = true;
+    for (let i = 0; i < 80 / DT; i++) {
+      sim.player.flight.position.copy(b.flight.position).add(new Vector3(300, 0, 0));
+      w.flight.position.copy(b.flight.position).add(new Vector3(300, 60, 0));
+      w.dmg.hull = w.dmg.hullMax;
+      sim.ordnance.forEachActive((o) => { if (o.life < 5) sim.ordnance.kill(o); }); // the cap is not what is tested
+      sim.step(DT, controls(sim));
+      for (const ev of doors.did) {
+        if (ev.type === 'klaxon') waves.push({ mate: mateOf(b, 'doors') !== null, sent: 0 });
+        else if (ev.type === 'launch') waves.at(-1).sent++;
+      }
+    }
+    waves.pop();
+    assert.ok(waves.some((v) => v.mate) && waves.some((v) => !v.mate));
+    for (const v of waves) assert.equal(v.sent, most, `${left} frames, phase ${phase}: ${waves.map((x) => `${x.sent}${x.mate ? 't' : 'y'}`).join(' ')}`);
+  }
+});
+
+test('an Arsenal\'s torpedo for a wingman goes after them, told in the comms alone, and yours follows at once', () => {
+  const { sim, w, b } = oneMate('arsenal'), sent = [];
+  inPhase(b, 2);
+  b.dmg.hull = 0.59 * b.dmg.hullMax;
+  sim.invincible = true;
+  for (let i = 0; i < 120 / DT; i++) {
+    sim.player.flight.position.copy(b.flight.position).add(new Vector3(300, 0, 0));
+    w.flight.position.copy(b.flight.position).add(new Vector3(300, 60, 0));
+    w.dmg.hull = w.dmg.hullMax;
+    sim.step(DT, controls(sim));
+    for (const ev of sim.drainEvents()) {
+      if (!ev.torpedo || ev.type !== 'missile') continue;
+      let last = null;
+      sim.ordnance.forEachActive((o) => { if (o.torpedo && (!last || o.life > last.life)) last = o; });
+      assert.equal(last.target, ev.mate ? w : sim.player);
+      const told = messageFor(ev, sim);
+      ev.mate ? assert.ok(!told.centre && /^TORPEDO ON /.test(told.news.text)) : assert.equal(told, null);
+      sent.push({ at: sim.time, mate: !!ev.mate });
+    }
+  }
+  const k = sent.findIndex((t, i) => t.mate && sent[i + 1]);
+  assert.ok(k >= 0 && sent.some((t) => !t.mate), JSON.stringify(sent));
+  assert.ok(sent[k + 1].at - sent[k].at < TORPEDO.tell + 0.1);
 });
 
 test('an Arsenal\'s jammed doors send one at a wingman beside yours, not instead', () => {
