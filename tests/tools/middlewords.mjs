@@ -85,7 +85,7 @@ function middle(sim, board) {
   if (board.centre) said.push(board.centre.head.replace(/^SECTOR \d+$/, 'SECTOR n'));
   for (const r of board.reticle ?? []) said.push(r.key === 'refused' ? 'ability refused' : r.key === 'shielded' ? 'SHIELDED (dome)' : r.text);
   if (hud.lockWarning(sim)) said.push('LOCK');
-  const missile = hud.missileWarning(hud.incomingMissiles(sim));
+  const missile = hud.missileWarning(hud.alarming(hud.incomingMissiles(sim)));
   if (missile) said.push(missile.split(/[ ×]/)[0]);
   if (hud.broadsideWarning(sim)) said.push('BROADSIDE');
   if (hud.tractorWarning(sim)) said.push('TRACTOR LOCK');
