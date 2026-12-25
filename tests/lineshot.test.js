@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { MAX_LINES, addLine, stepLines } from '../src/sim/lineshot.js';
 import { createSim } from '../src/sim/world.js';
+import { holdDebris } from '../src/sim/debris.js';
+import { createRng } from '../src/core/rng.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { lineShotLines } from '../src/render/lines.js';
 
@@ -13,13 +15,13 @@ const ship = { id: 9, alive: true };
 
 /** A world of one target: what it was hurt by, and whatever stops a line (`wall`: a distance along -z). */
 function range({ wall = Infinity } = {}) {
-  const you = { id: 1, alive: true, at: new Vector3(0, 0, -100) }, hits = [];
+  const you = { id: 1, alive: true, at: new Vector3(0, 0, -100) }, mates = [], hits = [];
   const io = {
-    player: you, wing: () => [], may: (w) => w.alive, at: (w) => w.at, radius: () => 3,
+    player: you, wing: () => mates, may: (w) => w.alive, at: (w) => w.at, radius: () => 3,
     stop: (from, to, out) => (-to.z > wall ? out.set(0, 0, -wall) : null),
     hurt: (w, damage) => hits.push({ w, damage }),
   };
-  return { you, hits, io };
+  return { you, mates, hits, io };
 }
 const run = (lines, io, seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) stepLines(lines, DT, io); };
 /** Aims at where the target is now, and notes how far ahead it was asked for. */
@@ -72,6 +74,15 @@ test('an instant shot hits as it fires, once', () => {
   assert.equal(lines.length, 0);
 });
 
+test('a wingman on it is hurt as you are, once', () => {
+  const { you, mates, hits, io } = range(), lines = [];
+  const mate = { id: 2, alive: true, at: new Vector3(0, 0, -300) };
+  mates.push(mate, { id: 3, alive: false, at: new Vector3(0, 0, -200) });
+  addLine(lines, { ship, spec, muzzle, dir: new Vector3(0, 0, -1) });
+  run(lines, io, 2);
+  assert.deepEqual(hits.map((h) => h.w), [you, mate]);
+});
+
 test('what stops it stops the line and the shot', () => {
   const { hits, io } = range({ wall: 60 }), lines = [];
   const shot = addLine(lines, { ship, spec, muzzle, dir: new Vector3(0, 0, -1) });
@@ -91,27 +102,46 @@ test('it goes with the ship that fires it, and only so many are in the air', () 
   assert.equal(lines.length, MAX_LINES);
 });
 
-test('in the world: it hurts you by the damage scale, and a rock between stops it', () => {
-  const sim = createSim({ seed: 3, environment: 'belt', bare: {}, loadout: mergeLoadout() });
-  const p = sim.player, gun = { id: 4242, alive: true, role: 'ovarch' };
-  const at = p.flight.position;
-  const fire = (from) => {
-    const before = p.dmg.shield + p.dmg.hull;
-    addLine(sim.lines, { ship: gun, spec: { ...spec, follow: 0, hold: 0.1 }, muzzle: (out) => out.copy(from), lead: (t, out) => out.copy(at) });
-    for (let i = 0; i < 30; i++) sim.step(DT, level(sim));
-    sim.lines.length = 0;
-    return before - (p.dmg.shield + p.dmg.hull);
+/** What `sim`'s player loses to one shot fired past `rock` at it (or with nothing between, `rock` null). */
+function lost(sim, from, { role = 'ovarch' } = {}) {
+  const p = sim.player, had = p.dmg.shield + p.dmg.hull, gun = { id: 4242, alive: true, role };
+  addLine(sim.lines, { ship: gun, spec: { ...spec, follow: 0, hold: 0 }, muzzle: (out) => out.copy(from), lead: (t, out) => out.copy(p.flight.position) });
+  sim.step(DT, level(sim));
+  sim.lines.length = 0;
+  return had - (p.dmg.shield + p.dmg.hull);
+}
+const world = (extra = { bare: {} }) => createSim({ seed: 3, environment: 'belt', loadout: mergeLoadout(), ...extra });
+
+test('in the world: it hurts you, a boss\'s by its damage scale', () => {
+  const sim = world(), base = spec.damage * sim.difficulty.damage;
+  const from = sim.player.flight.position.clone().add(new Vector3(0, 0, -200));
+  const plain = lost(sim, from, { role: 'gunboat' });
+  assert.ok(Math.abs(plain - base) < 1e-6, `${plain}, ${base}`);
+  sim.curve = 40; // deep enough that a boss hits harder than its sector
+  assert.ok(lost(sim, from) > plain);
+});
+
+test('in the world: a rock between stops it, and a boss\'s held orbs do not', () => {
+  const at = (sim) => {
+    const rock = sim.asteroids.find((a) => a.alive && a.radius > 10), p = sim.player.flight;
+    p.position.copy(rock.pos).add(new Vector3(0, 0, rock.radius + 30));
+    p.velocity.set(0, 0, 0);
+    return { rock, from: rock.pos.clone().add(new Vector3(0, 0, -rock.radius - 100)) };
   };
-  assert.ok(fire(at.clone().add(new Vector3(0, 0, -200))) > 0);
-  const rocky = createSim({ seed: 3, environment: 'belt', loadout: mergeLoadout() });
-  const rock = rocky.asteroids.find((a) => a.alive && a.radius > 10);
-  const q = rocky.player, before = () => q.dmg.shield + q.dmg.hull;
-  q.flight.position.copy(rock.pos).add(new Vector3(0, 0, rock.radius + 30));
-  q.flight.velocity.set(0, 0, 0);
-  const had = before();
-  addLine(rocky.lines, { ship: gun, spec: { ...spec, follow: 0, hold: 0 }, muzzle: (out) => out.copy(rock.pos).add(new Vector3(0, 0, -rock.radius - 100)), dir: new Vector3(0, 0, 1) });
-  rocky.step(DT, level(rocky));
-  assert.equal(before(), had);
+  const clear = world({}), there = at(clear);
+  there.rock.alive = false;
+  assert.ok(lost(clear, there.from) > 0, 'the shot reaches you with the rock gone');
+  const rocky = world({}), here = at(rocky);
+  assert.equal(lost(rocky, here.from), 0);
+
+  const orbed = world(), p = orbed.player.flight.position;
+  const host = { alive: true, radius: 10, flight: { position: p.clone().add(new Vector3(0, 0, -150)), quaternion: orbed.player.flight.quaternion.clone() } };
+  holdDebris(orbed.debris, host, { count: 1, size: [20, 20], hp: 500, orbit: [60, 60], tilt: 0, turn: 0, tell: 1, refill: 9 }, createRng(1));
+  const orb = orbed.debris.pieces.find((q) => q.alive);
+  const from = orb.pos.clone().multiplyScalar(2).sub(p); // the orb midway between the muzzle and you
+  orbed.step(DT, level(orbed)); // the grid takes it
+  assert.ok(orb.alive && orb.pos.distanceTo(from) < p.distanceTo(from), 'the orb is between');
+  assert.ok(lost(orbed, from) > 0);
 });
 
 test('drawn: a thin line while it follows, a brighter, thicker one held, and fired a beam as wide as it hurts', () => {

@@ -39,7 +39,10 @@ const _line = new Vector3(), _across = new Vector3(), _up = new Vector3();
 export function placeShot(aim, from, path, [across, up], gap, out) {
   _line.copy(aim).sub(from).normalize();
   _across.copy(path).addScaledVector(_line, -path.dot(_line));
-  if (_across.lengthSq() < 1e-6) _across.set(1, 0, 0).addScaledVector(_line, -_line.x);
+  if (_across.lengthSq() < 1e-6) { // no path across: any way square to the line, from an axis that cannot lie along it
+    if (Math.abs(_line.x) < 0.9) _across.set(1, 0, 0).addScaledVector(_line, -_line.x);
+    else _across.set(0, 0, 1).addScaledVector(_line, -_line.z);
+  }
   _across.normalize();
   _up.crossVectors(_across, _line);
   if (_up.y < 0) _up.negate();

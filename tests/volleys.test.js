@@ -42,6 +42,9 @@ test('a shot is placed in the plane square to the line from the muzzle, across a
   const from = new Vector3(), aim = new Vector3(0, 0, -300), path = new Vector3(20, 0, -50), out = new Vector3();
   placeShot(aim, from, path, [2, 1], 30, out);
   assert.deepEqual(out.toArray().map(Math.round), [60, 30, -300]);
+  const east = new Vector3(300, 0, 0); // and straight east of the muzzle, with no path at all
+  placeShot(east, from, new Vector3(), [1, 0], 30, out);
+  assert.ok(Math.abs(out.distanceTo(east) - 30) < 1e-9 && Math.abs(out.x - 300) < 1e-9, 'a shape never falls onto its middle');
   placeShot(aim, from, new Vector3(0, 0, -50), [1, 1], 30, out); // flying straight at it or away, there is no path across
   assert.ok(Math.abs(out.z + 300) < 1e-9 && Math.abs(out.distanceTo(aim) - 30 * Math.SQRT2) < 1e-9);
 });

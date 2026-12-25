@@ -5651,10 +5651,11 @@ export function createSim({
    * CURVE_TOP (see run.js bossGrowth). Every attack a boss or a part makes reads it; its fighters and every other ship
    * read the sector's alone. (A declaration, as kitDamage is.)
    */
+  const heldDebris = (a) => a.hold !== undefined; // a host's orbiting piece: its own line shots pass it
   /** What a line shot meets and whom it hurts (see lineshot.js): you, and a wingman as any boss's line of fire does. */
   const lineIo = {
     player, wing: () => sim.wing, may: (w) => (w === player ? w.alive : mayStrike(w)), at: (w) => w.flight.position, radius: (w) => shotRadius(w) * HIT_SCALE,
-    stop: (from, to, out) => hitsTerrain(from, to, out),
+    stop: (from, to, out) => hitsTerrain(from, to, out, heldDebris),
     hurt: (w, damage, at, way, ship) => hurt(w, damage * damageScale(ship), at, way, null, null, ship.id),
   };
 
@@ -10892,13 +10893,13 @@ export function createSim({
    * capital ship's hull (or a broken one's section) or the ground, written to `out`: what it met in the obstacle grid,
    * the capital or section, or BODY_OR_GROUND; null if none.
    */
-  function hitsTerrain(p0, p1, out) {
+  function hitsTerrain(p0, p1, out, passes = null) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
     let first = Infinity, met = null;
     for (const a of _near) {
-      if (!a.alive) continue;
+      if (!a.alive || passes?.(a)) continue;
       const t = segmentSphereHit(p0, p1, a.pos, a.radius);
       if (t !== null && t < first) { first = t; met = a; }
     }
