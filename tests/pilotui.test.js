@@ -9,7 +9,7 @@ import { mergeSummary } from '../src/sim/run.js';
 import { dossier, pilotTiles, rosterTiles, traitWords } from '../src/ui/pilotsmodel.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { HABITS, fullName } from '../src/sim/pilots.js';
-import { cardSaid, newsSaid } from './messagekit.js';
+import { newsSaid } from './messagekit.js';
 import { messageFor } from '../src/ui/messages.js';
 
 const progress = { ...startingProgress(3), side: 'compact' };
@@ -18,12 +18,11 @@ const theirs = progress.war.campaign.rosters.hegemony, mine = progress.war.campa
 test('the nameplate as a pilot warps in, a rival said so; their fall; your downing by name', () => {
   const ev = { type: 'pilotArrive', ship: 'gunship', tier: 'veteran', name: 'Aldrek Ashgrave', callsign: 'ANVIL', rival: false };
   assert.equal(newsSaid({ ...ev, rival: false }), 'ANVIL ARRIVES · VETERAN');
-  const hail = messageFor({ ...ev, rival: true, side: 'hegemony' }, { player: { side: 'compact' } }).centre;
-  assert.deepEqual([hail.over, hail.head, hail.under], ['RIVAL · VETERAN', 'ANVIL ★', 'GUNSHIP'], 'a rival hails from the centre, their ship in place of the sentence');
+  assert.equal(newsSaid({ ...ev, rival: true, side: 'hegemony' }), 'ANVIL ★ ARRIVES · RIVAL · VETERAN');
   assert.equal(newsSaid({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'brokeUp', by: 'you' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BROKE UP');
   assert.equal(newsSaid({ type: 'pilotDown', callsign: 'ANVIL', name: 'Aldrek Ashgrave', how: 'burned', by: 'other' }), 'ANVIL DOWN · ALDREK ASHGRAVE · BURNING');
-  assert.equal(cardSaid({ type: 'playerDestroyed', by: 'ANVIL' }), 'SHIP DESTROYED / by Anvil');
-  assert.equal(cardSaid({ type: 'playerDestroyed', by: null }), 'SHIP DESTROYED');
+  assert.equal(messageFor({ type: 'playerDestroyed', by: 'ANVIL' }, {}).centre.under, 'by Anvil');
+  assert.equal(messageFor({ type: 'playerDestroyed', by: null }, {}).centre.head, 'SHIP DESTROYED');
 });
 
 test("a pilot's kit line names their tier and callsign in an elite's place", () => {

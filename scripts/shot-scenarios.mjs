@@ -4155,6 +4155,36 @@ export const SCENARIOS = {
       ];
     },
   },
+  comms: {
+    describe: "where what happens is said (--side compact|hegemony; --sector 9): a sector's arrival, a boss arriving, a sector cleared, a fleet battle's opening, a raid's step and a missile coming",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 9), rival = side === 'compact' ? 'hegemony' : 'compact';
+      const open = { planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, territory: fillTerritory('rival1', side, rival) };
+      const at = (changes) => ({ call: JUMP(n, JSON.stringify({ ...open, ...changes }), 'true') });
+      const fly = (seconds) => ({ call: `(() => { for (let i = 0; i < ${seconds} * 60; i++) starwake.advance(1 / 60); return 'ok'; })()` });
+      const say = (events) => ({ call: INJECT(JSON.stringify(events)) });
+      return [
+        ...launchRun(side, n), ...invincible,
+        at({ boss: null, sectorSeed: SKIES.bright }), fly(1), { wait: 400 }, { shot: '1-arrival' },
+        QUIET(), at({ boss: 'dreadnought', sectorSeed: SKIES.dark }),
+        { call: BOSS_IN.replace('starwake.advance(6)', 'starwake.advance(1)') }, { wait: 400 }, { shot: '2-boss' },
+        QUIET(), at({ boss: null, sectorSeed: SKIES.dark }), QUIET(),
+        { call: `(() => { const sim = starwake.sim; for (let i = 0; i < 80 && !sim.gate; i++) { sim.skipWave(); sim.killAllEnemies(); starwake.advance(0.5); } return sim.gate ? 'cleared' : 'FAIL: no gate'; })()` }, { wait: 400 }, { shot: '3-clear' },
+        at({ boss: null, mix: { kind: 'battle', wing: 0 }, battle: { rival }, sectorSeed: SKIES.dark }),
+        { call: FLY_UNTIL(`sim.opening?.phase === 'bay'`) }, fly(0.5), { wait: 400 }, { shot: '4-fleet' },
+        QUIET(), at({ boss: null, capital: 'meridian', territory: { kind: 'rival', sides: [rival] }, sectorSeed: SKIES.dark }), QUIET(),
+        say([{ type: 'alarm', count: 7 }, { type: 'sectionShield' }]), { wait: 400 }, { shot: '5-raid' },
+        QUIET(), at({ boss: null, sectorSeed: SKIES.bright }), fly(10),
+        { call: `(() => {
+          const sim = starwake.sim, p = sim.player, V = p.flight.position.constructor;
+          const side = new V(0.75, 0.1, 0.55).applyQuaternion(p.flight.quaternion);
+          sim.ordnance.spawn({ kind: 'missile', pos: p.flight.position.clone().addScaledVector(side, 210), vel: side.clone().multiplyScalar(-150), damage: 1, life: 6, turnRate: 3, owner: 'enemy', target: p, targetId: p.id });
+          starwake.advance(1 / 60);
+          return document.querySelector('.missile-warn').textContent || 'FAIL: no missile';
+        })()` }, { shot: '6-missile' },
+      ];
+    },
+  },
   radio: {
     describe: 'your squadmates on the radio, as the sim has them talk: an escort (an ordinary fight) at its first two lines and a squadron sector at its first four; then the longest line',
     steps: ({ side, sector }) => {

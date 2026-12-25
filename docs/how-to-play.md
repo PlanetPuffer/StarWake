@@ -205,6 +205,13 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
   into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
   ship. Yours (the mine dropper) do the same to whoever is on your tail.
+- **The middle of the screen** is only for what is about to hit you or holds you
+  (under the sight: `LOCK`, `MISSILE`, `MINE`, `BROADSIDE`, a tractor or a leech
+  and how to shake it), a boss's great shot winding up, and your own death.
+  Everything else is said in the **comms**, over the radar at the bottom left: a
+  turning point (the sector, a clear, a boss inbound, a fleet's turns) as a larger
+  line, then the news, then your pilots' voices. What to do is always on the line
+  at the top left.
 - The **radar** at the bottom left shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),

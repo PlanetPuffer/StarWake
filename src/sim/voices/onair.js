@@ -198,15 +198,15 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
   }
 
   /** The turns of exchange `talk` still to come, each said in its time while its speaker is there; `first` waits longer. */
-  function follow(turns, talk, first) {
+  function follow(turns, talk) {
     const [turn, ...rest] = turns;
     if (!turn) return;
-    later(Math.max(turn.after, first), 1, () => {
+    later(turn.after, 1, () => {
       const by = turn.by, theirs = speakers.has(by.ship?.id);
       if (!(theirs ? here(by) : by.alive && by.pilot)) return true;
       const said = sim.radio.turn?.(turn, sim.time);
       if (said) emit({ type: 'callout', ...said, ...(theirs ? marks(by) : {}), talk: { id: talk, last: rest.length === 0 } });
-      follow(rest, talk, 0);
+      follow(rest, talk);
       return true;
     });
   }
@@ -233,7 +233,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (hailing) notes().hailedIn = sector();
     if (turns) {
       notes().exchangedIn = sector();
-      follow(turns, id, 0);
+      follow(turns, id);
     }
     return { exchange: Boolean(turns) };
   }

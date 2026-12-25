@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { raidMarks, sectionOf } from '../src/sim/capitalraid.js';
 import { layoutMarks, markLabel, markSide } from '../src/ui/hud.js';
-import { DANGER_MAX, HEAD_MAX, UNDER_MAX, messageFor } from '../src/ui/messages.js';
+import { HEAD_MAX, UNDER_MAX, messageFor } from '../src/ui/messages.js';
 import { breakPart, opener, partsOf, raidSector, watch } from './capitalkit.js';
 
 function arrived(holder = 'compact') {
@@ -107,20 +107,20 @@ test('a fleet battle\'s two-line NEXT mark stays on screen and off the hull bars
   }
 });
 
-test('the cards: the scramble with its count, a shield down, a section dark, each within a card\'s length', () => {
+test('the turning points: the scramble with its count, a shield down, a section dark, each within a line\'s length', () => {
   const { sim } = arrived();
-  const centre = (ev) => messageFor(ev, sim).centre;
-  const alarm = centre({ type: 'alarm', count: 7 });
+  const turn = (ev) => messageFor(ev, sim).turn;
+  const alarm = turn({ type: 'alarm', count: 7 });
   assert.equal(alarm.head, 'SCRAMBLE');
   assert.equal(alarm.under, 'seven fighters from its bays');
-  assert.equal(alarm.style, 'danger');
-  const shield = centre({ type: 'sectionShield' });
+  assert.equal(alarm.tone, 'bad');
+  const shield = turn({ type: 'sectionShield' });
   assert.equal(shield.head, 'SHIELD DOWN');
   assert.equal(shield.under, 'its guns answer to one node, under the ring');
-  assert.equal(centre({ type: 'sectionDark', name: 'THE CANYON', count: 1 }).head, 'CANYON DARK');
-  assert.equal(centre({ type: 'sectionDark', name: 'FORE SECTION', count: 2 }).under, 'two sections of three');
+  assert.equal(turn({ type: 'sectionDark', name: 'THE CANYON', count: 1 }).head, 'CANYON DARK');
+  assert.equal(turn({ type: 'sectionDark', name: 'FORE SECTION', count: 2 }).under, 'two sections of three');
   for (const m of [alarm, shield]) {
-    assert.ok(m.head.length <= (m.style === 'danger' ? DANGER_MAX : HEAD_MAX), m.head);
+    assert.ok(m.head.length <= HEAD_MAX, m.head);
     assert.ok(m.under.length <= UNDER_MAX, m.under);
   }
 });

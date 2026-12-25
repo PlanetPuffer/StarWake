@@ -179,7 +179,7 @@ test('an exchange: the turns about 1.8 s apart, then quiet; one a sector; one sh
   assert.deepEqual([talk[0].hail, talk[1].foe], [true, undefined]);
   assert.match(talk[2].text, /at the Varga Gulf/);
   const when = talk.map((c) => at[events.indexOf(c)]);
-  assert.ok(when[1] - when[0] >= 3.5 && when[2] - when[1] >= 1.7 && when[2] - when[1] < 2.2, when.join());
+  assert.ok(when[1] - when[0] >= 1.7 && when[2] - when[1] >= 1.7 && when[2] - when[1] < 2.2, when.join());
   assert.ok(events.every((c, i) => c.talk || at[i] < when[0] || at[i] >= when[2] + QUIET_AFTER - 0.1), 'nothing inside it, and quiet after');
   assert.equal(sim.radio.carried.exchangedIn, 5);
   const cut = flown(true).events.filter((c) => c.talk);

@@ -211,8 +211,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .chip-pips { font-size: 0.8em; color: var(--hull); }
 .foes .roster-card { --word: var(--mark); border-left: 0; border-right: 3px solid var(--mark); }
 
-/* The log (see ui/messages.js): what happened, standing on the left column over the roster without widening it. News
-   (short capitals, a coloured edge) over the pilots' voices (a side's mark and callsign: a friend's with a solid azure
+/* The log (see ui/messages.js): what happened, standing on the left column over the roster without widening it. A turning
+   point of the fight (a larger line) over the news (short capitals, a coloured edge) over the pilots' voices (a side's mark and callsign: a friend's with a solid azure
    edge, a foe's with a dashed red one), each line on the plate. */
 .log { position: absolute; left: 0; bottom: calc(100% + 6px); display: grid; gap: 0.35em; justify-items: start; width: min(21em, 42vw); } /* ends left of the fullest deck */
 .log-turns, .log-news, .log-voices { display: grid; gap: 0.2em; justify-items: start; width: 100%; }
@@ -494,9 +494,9 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .warn:empty { display: none; }
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
-/* The centre's card (see ui/messages.js): a chapter in white, a danger in red between two arrowheads, a rival's hail in
-   their mark, on the plate 15% down, under the bars and the goal (see .top), clear of your aim and between the enemy's cards and their like on the left. Where the window is too narrow for the log to
-   stand beside it, the log stands under it (hud.js measures). */
+/* The centre's card (see ui/messages.js): your death, or a great shot winding up, in red between two arrowheads, on the
+   plate 15% down, under the bars and the goal (see .top), clear of your aim and between the enemy's cards and their like
+   on the left. Where the window is too narrow for the log to stand beside it, the log stands under it (hud.js measures). */
 .flight-card { grid-area: 3 / 1 / 4 / 4; justify-self: center; z-index: 1; box-sizing: border-box; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: min(40em, 100vw - 32em); padding: 0.4em 1.4em; text-align: center; background: var(--plate); border-radius: 0.25em; pointer-events: none; }
 .flight-card-over { font: 600 0.78em var(--font-mono); letter-spacing: 0.08em; color: var(--mute); }
 .flight-card-over:empty, .flight-card-under:empty { display: none; }
