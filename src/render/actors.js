@@ -495,6 +495,7 @@ export function createActors(sim, root) {
     const change = stepDt > 0 ? (speed - entry.prevSpeed) / stepDt : 0;
     const target = stepDt > 0 ? flameLength(speed, change, ship.params) : steady;
     if (mesh.userData.kit) move(entry, stepDt, change, dt);
+    else mesh.userData.setFlight?.(flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params), dt); // a warship whose hull moves as it flies
     // Both ease, so a knock flashes neither the flame nor its glow.
     entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
     entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
@@ -920,7 +921,7 @@ export function createActors(sim, root) {
       thrusters.end();
       fins.update(ships.values());
       turrets.update(ships.values(), dt);
-      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil);
+      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position);
       stormlight.sync(sim, time, (1 - alpha) * stepDt, poseOf);
 
       const player = sim.player;
@@ -1004,6 +1005,8 @@ export function createActors(sim, root) {
       buildSlices(BUILD_MS);
       warships.ready();
     },
+    /** Where the stars are bent as seen from `eye` (backdrop.js), into `out`: whether they are. */
+    bends: warships.bends,
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
       for (const child of group.children) child.visible = child === p;
