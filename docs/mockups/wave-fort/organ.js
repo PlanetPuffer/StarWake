@@ -3,7 +3,7 @@
 // and a fang before it, and a drawn-out stern. Drawn here as parts; organ-rig.js moves them.
 import { skinned, slabOn, crystal, tank, antenna, lerp, v3 } from './common.js';
 import { armour, wing, PIVOT } from './parts.js';
-import { BAY, MOUNTS, BERTHS, HORNS, SHAPES, berthAt, rack, stood } from './organ-layout.js';
+import { BAY, MOUNTS, BERTHS, HORNS, SHAPES, JETS, NOZZLE, bankAt, berthAt, rack, stood } from './organ-layout.js';
 
 const { add, sub, mul } = v3;
 const mid = (list) => mul(list.reduce(add, [0, 0, 0]), 1 / list.length);
@@ -78,7 +78,6 @@ function hull(k) {
   });
   // The spine the crown's pipes lie along, falling away to the stern.
   faceted(k, [[[-6, 11, -1], [10, 11, -1], [8, 17, -1], [-3, 16, -1]], [[-5, 11, 9], [9, 11, 9], [6, 19.5, 9], [-1, 18.5, 9]], [[-2, 9, 19], [6, 9, 19], [4, 14, 19], [0, 14, 19]], [[0, 7, 26], [3, 7, 26], [2.6, 9, 26], [0.6, 9, 26]]], { salt: 9 });
-  antenna(k, [3, 17.5, 11], [4, 29, 14], { r: 0.3, wide: 2 });
 }
 
 /** A six-cornered section of a blade at x: from y0 to y1, sharp before and behind. */
@@ -125,19 +124,45 @@ function keel(k) {
   for (const s of [-1, 1]) for (let n = 0; n < 6; n++) k.box([0.2, 0.9, 0.9], [s * (X - 0.05), sill + 1.4, fore + 1.4 + n * 2.5], { paint: n % 2 ? 'vein' : 'soot', both: false, cut: 0 });
 }
 
-/** The stern: engines, and on the cheek's side tanks and a solar wing; the blade's side is left clean. */
+/** The stern: a drawn-out engine house with three great bells, and on the cheek's side tanks and a solar wing. */
 function stern(k) {
-  for (const [x, y, r] of [[1.5, 3, 3.2], [8.4, 0.6, 2.2], [-6.4, -1, 2.4]]) {
-    const z = x === 1.5 ? 28.6 : 24;
-    k.rod([x, y, z - 4], [x, y, z + 2.4], r * 0.75, { r1: r, seg: 8, paint: 'dark' });
-    for (const d of [0, 1.4]) k.rod([x, y, z + d], [x, y, z + d + 0.5], r * 1.1, { seg: 8, paint: 'metal' });
-    k.rod([x, y, z + 2.4], [x, y, z + 2.7], r * 0.7, { seg: 8, paint: 'lamp' });
+  const house = (z, w, y0, y1) => [[1.5 - w * 0.55, y0, z], [1.5 + w * 0.55, y0, z], [1.5 + w, (y0 + y1) / 2, z], [1.5 + w * 0.6, y1, z], [1.5 - w * 0.6, y1, z], [1.5 - w, (y0 + y1) / 2, z]];
+  faceted(k, [house(20, 9, -4, 11), house(30, 11.5, -4.5, 11), house(40, 9.5, -2.5, 9)], { salt: 120, stripe: (j, i) => i === 1 && (j === 2 || j === 5) });
+  for (const [x, y, z, r] of [[1.5, 3.2, 46, 4.2], [8.2, 2.4, 43.5, 2.4], [-5.2, 2.4, 43.5, 2.4]]) {
+    k.rod([x, y, 39], [x, y, z - r * 0.95], r * 0.72, { seg: 8, paint: 'metal' });
+    k.bell([x, y, z], r, r, { seg: 10, long: 1.0, both: false, still: true });
   }
   for (const [x, y] of [[-13.8, -7], [-15.8, -3]]) {
     tank(k, [x, y, 9], [x * 0.66, y * 0.7 + 1, 23], 1.8, 'body');
     for (const t of [0.2, 0.75]) k.rod([x * lerp(1, 0.66, t), lerp(y, y * 0.7 + 1, t), lerp(9, 23, t)], [x * 0.3, y * 0.3, lerp(9, 23, t)], 0.4, { seg: 4, paint: 'metal' });
   }
-  wing(k, [-13, 6, 17], [-21, 8, 24], [-1, 0, 0], 10, 7, 5);
+  wing(k, [-9, 7, 30], [-19, 10, 36], [-1, 0, 0], 10, 7, 5);
+}
+
+/** The ram: a long faceted beak run out forward under the horns, so it has a prow from the side. */
+function prow(k) {
+  const cut = (z, w, y0, y1) => [[0, y0, z], [w, (y0 + y1) / 2, z], [w * 0.55, y1, z], [-w * 0.55, y1, z], [-w, (y0 + y1) / 2, z]];
+  faceted(k, [cut(4, 5, -17, -8), cut(-10, 4, -18, -10.5), cut(-24, 2.4, -17.5, -12.5), cut(-38, 0.15, -15.2, -14.8)], { salt: 130, stripe: (j, i) => i === 1 && (j === 1 || j === 3) });
+  k.rod([0, -12.5, -24], [0, -14.8, -38], 0.45, { seg: 4, paint: 'accent' });
+}
+
+/** The command tower: raked, stepped, aft of the crown of horns, with its rows of lit ports and its mast. */
+function tower(k) {
+  const floor = (y, x0, x1, z0, z1) => [[x0, y, z0 + 2], [(x0 + x1) / 2, y, z0], [x1, y, z0 + 2], [x1, y, z1], [x0, y, z1]];
+  faceted(k, [floor(12, -5, 9, 7, 25), floor(21, -3.5, 7.5, 10, 25)], { salt: 140 });
+  faceted(k, [floor(21, -2.4, 6.4, 12, 22), floor(27.5, -1.4, 5.4, 15, 22.5)], { salt: 150, cell: 2.6 });
+  faceted(k, [floor(27.5, -3, 7, 14, 21), floor(30, -2.4, 6.4, 15, 21)], { salt: 160, cell: 2.4 });
+  for (let i = -2; i <= 2; i++) k.box([1.1, 0.55, 0.3], [2 + i * 1.6, 28.8, 14.6 + Math.abs(i) * 0.7], { paint: 'lamp', both: false, cut: 0 });
+  antenna(k, [3, 20, 24.5], [3.5, 31, 28], { r: 0.28, wide: 1.8 });
+}
+
+/** A bank of thrusters: a wedge housing set into the face, a row of the kit's engine bells out of it. */
+export function bank(k, { count }) {
+  const half = (count * NOZZLE.apart) / 2;
+  const frame = (z, w, h) => [[-w, -h * 0.5, z], [-w + 0.5, -h, z], [w - 0.5, -h, z], [w, -h * 0.5, z], [w, h * 0.5, z], [w - 0.5, h, z], [-w + 0.5, h, z], [-w, h * 0.5, z]];
+  skinned(k, [frame(-2.6, half + 1, 2.3), frame(0.4, half + 0.55, 1.75), frame(1.5, half + 0.2, 1.35)], (j, i) => (i ? 'dark' : j === 5 ? 'body' : 'patch'), ['dark', 'dark']);
+  k.box([count * NOZZLE.apart, 0.25, 0.9], [0, 1.72, -0.5], { paint: 'accent', both: false, cut: 0 });
+  for (let i = 0; i < count; i++) k.bell([(i - (count - 1) / 2) * NOZZLE.apart, 0, NOZZLE.out], NOZZLE.half, NOZZLE.half, { seg: 8, long: 1.0, both: false, still: true });
 }
 
 /** The pylon under a turret, from the face it stands on out to its ring. */
@@ -154,6 +179,9 @@ export function body(k) {
   cheeks(k);
   keel(k);
   stern(k);
+  prow(k);
+  tower(k);
+  for (const j of JETS) stood(k, bankAt(j), () => bank(k, j));
   for (const m of MOUNTS) pylon(k, m);
 }
 

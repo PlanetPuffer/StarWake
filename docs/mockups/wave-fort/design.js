@@ -5,7 +5,7 @@
 // The Organ's pictures: node docs/mockups/wave-fort/organ-pictures.mjs <out dir>    its film: .../organ-film.mjs <out dir>
 // The other two:        node docs/mockups/wave-fort/pictures.mjs <out dir>
 import { ORGAN } from './organ-parts.js';
-import { organFort, guard, lone } from './organ-rig.js';
+import { organFort, guard, lone, anvilJets, burst } from './organ-rig.js';
 import { UNIT, GUARD } from './organ-layout.js';
 import { blasts, radiusAt } from './organ-waves.js';
 import { hammerhead, BERTHS as HAMMER } from './hammerhead.js';
@@ -30,4 +30,4 @@ export const MODELS = [
   ]),
 ];
 
-if (typeof window !== 'undefined') window.waveFort = { ...sketch, organFort, guard, lone, UNIT, GUARD, blasts, radiusAt, FORTS: FORTS.map(({ id, unit, berths }) => ({ id, unit, berths })) };
+if (typeof window !== 'undefined') window.waveFort = { ...sketch, organFort, guard, lone, anvilJets, burst, UNIT, GUARD, blasts, radiusAt, FORTS: FORTS.map(({ id, unit, berths }) => ({ id, unit, berths })) };

@@ -13,11 +13,13 @@ export const PAINTS = {
 };
 /**
  * The same drawings in a side's paint, as the game's capital guards wear it (render/capitalguards.js): the side's colour
- * stands where the fort's green trim is, and its own light in the diamonds and slits.
+ * stands where the fort's green trim is, and its own light in the diamonds and slits. The Hegemony's and the Bloom's
+ * hulls are lifted a step from the game's own, which read too dark on parts this small.
  */
 export const SIDES = {
   compact: { ...PAINTS, body: 0xe2dbc8, patch: 0xb9b3a1, dark: 0x343a44, metal: 0x8b929b, accent: 0x2d7fd6, flesh: 0xe2dbc8, vein: 0x9fd8ff, lamp: 0x58c8ff, fire: 0x58c8ff },
-  hegemony: { ...PAINTS, body: 0x6d747d, patch: 0x51575f, dark: 0x26292e, metal: 0x80868d, accent: 0xf07818, flesh: 0x80868d, vein: 0xffc070, lamp: 0xff9a2a, fire: 0xff9a2a },
+  hegemony: { ...PAINTS, body: 0x99a1ad, patch: 0x868f9b, dark: 0x525964, metal: 0xa6adb6, accent: 0xf48a28, flesh: 0xa6adb6, vein: 0xffc070, lamp: 0xff9a2a, fire: 0xff9a2a },
+  bloom: { ...PAINTS, body: 0xa08ab0, patch: 0xb09cb8, dark: 0x5c4b68, metal: 0xaea7b8, accent: 0x69c278, flesh: 0xb09cb8, vein: 0x9cf060, lamp: 0x6ae820, fire: 0x6ae820 },
 };
 
 const sub = (a, b) => a.map((v, i) => v - b[i]);

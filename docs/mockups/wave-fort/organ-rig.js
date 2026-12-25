@@ -1,10 +1,43 @@
 // The Organ stood together from its parts and moved: horns shudder, berths shut, satellites fly to their stations, the
 // guns follow a mark, the keel opens and its guards ride the rails out.
 import * as THREE from 'three';
-import { HORNS, BERTHS, MOUNTS, SEAT, LEAF, SAT, SATGUN, BAY, STATIONS, UNIT, GUARD, hornAt, berthAt, mountAt, rack, kindAt } from './organ-layout.js';
-import { leafTurn } from './organ-parts.js';
+import { HORNS, BERTHS, MOUNTS, JETS, NOZZLE, SEAT, LEAF, SAT, SATGUN, BAY, STATIONS, UNIT, GUARD, hornAt, berthAt, mountAt, mouths, rack, kindAt } from './organ-layout.js';
+import { leafTurn, SAT_JETS } from './organ-parts.js';
+import { createThrusters } from '../../../src/render/thrusters.js';
 import { PIVOT } from './parts.js';
-import { RING } from './guards.js';
+import { RING, ANVIL_JETS } from './guards.js';
+
+/** A stream is this much of a thruster flame's width, and this much of its brightness: hard, thin and pale. */
+const SLIM = 0.3, PALE = 0.7;
+/**
+ * The game's manoeuvring thrusters drawn as streams, under \`parent\`, at most \`max\` in one draw: the same mesh, each
+ * flame drawn narrower and paler (the game's own would take a slenderness for this).
+ */
+function streams(parent, max) {
+  const thrusters = createThrusters(parent, max), { mesh } = thrusters;
+  const slim = new THREE.Matrix4().makeScale(SLIM, SLIM, 1), m = new THREE.Matrix4(), c = new THREE.Color();
+  return {
+    begin: thrusters.begin,
+    add: thrusters.add,
+    end() {
+      thrusters.end();
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m);
+        mesh.setMatrixAt(i, m.multiply(slim));
+        mesh.getColorAt(i, c);
+        mesh.setColorAt(i, c.multiplyScalar(PALE));
+      }
+    },
+  };
+}
+const levels = (list, level) => list.map(() => level);
+/** Every bank's jets, one stream a nozzle: a nozzle's is about ten of the fort's units long. */
+const BANK_JETS = JETS.map((j) => mouths(j).map((at) => ({ at, dir: j.n, size: NOZZLE.half * 3.6 })));
+const scaled = (list, by) => list.map((j) => ({ ...j, at: j.at.map((x) => x * by), size: j.size * by }));
+const SAT_STREAMS = SAT_JETS.map((j) => ({ ...j, size: j.size * 2.4 })), ANVIL_STREAMS = ANVIL_JETS.map((j) => ({ ...j, size: j.size * 2 }));
+const STILL = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
+/** How hard a burst lit \`since\` seconds ago still fires: at once, held a moment, gone inside a second. */
+export const burst = (since) => (since < 0 ? 0 : since < 0.22 ? 1 : Math.max(0, 1 - (since - 0.22) / 0.55));
 
 const Y = new THREE.Vector3(0, 1, 0), v = (p) => new THREE.Vector3(...p), ease = (a) => THREE.MathUtils.smootherstep(a, 0, 1), lerp = THREE.MathUtils.lerp;
 
@@ -64,7 +97,7 @@ export function guard(kind, parent, side = '') {
     }
   };
   ringing(0, 0);
-  return { kind, body, ringing, aim: (yaw) => { if (gun) gun.rotation.y = yaw; } };
+  return { kind, body, ringing, jets: 0, aim: (yaw) => { if (gun) gun.rotation.y = yaw; } };
 }
 
 /** One of the fort's turrets alone on a short stalk, turned and lifted. */
@@ -73,6 +106,14 @@ export function lone(yaw, lift) {
   starwake.gfx.scene.add(root);
   turret(root, new THREE.Matrix4(), root, { yaw, lift });
   return root;
+}
+
+/** The Anvil's jets for a guard stood alone on the stage, at \`level\`. */
+export function anvilJets(g, level = 1) {
+  const thrusters = streams(g.body, 8);
+  thrusters.begin();
+  thrusters.add(STILL, ANVIL_STREAMS, levels(ANVIL_STREAMS, level), 1, 0);
+  thrusters.end();
 }
 
 /**
@@ -89,6 +130,7 @@ export function organFort({ yaw = 0 } = {}) {
   root.quaternion.copy(turn).multiply(new THREE.Quaternion().setFromAxisAngle(Y, yaw));
   starwake.gfx.scene.add(root);
   part('organ body', root);
+  const thrusters = streams(root, 128);
 
   const horns = HORNS.map((h, i) => {
     const g = framed(root, hornAt(h));
@@ -135,7 +177,7 @@ export function organFort({ yaw = 0 } = {}) {
 
   const self = {
     root, guns, berths, horns, leaving: leaving.map((q) => q.g),
-    pose({ out = [], shut = [], bay = 0, rails: run = 0, drop = 0, fly = 0, glow = [], shake = [], t = 0 } = {}) {
+    pose({ out = [], shut = [], bay = 0, rails: run = 0, drop = 0, fly = 0, glow = [], shake = [], jets = [], satJets = [], t = 0 } = {}) {
       horns.forEach((h, i) => {
         const s = shake[i] ?? 0;
         h.g.position.copy(h.at).add(new THREE.Vector3(Math.sin(t * 71 + i), Math.cos(t * 87 + i * 2), Math.sin(t * 53 + i)).multiplyScalar(0.22 * s));
@@ -160,6 +202,12 @@ export function organFort({ yaw = 0 } = {}) {
         const [x, y, z] = rack(c, 0), quick = g.kind === 'fork', away = ease(quick ? Math.min(1, fly * 1.4) : fly);
         g.body.position.set(x * (1 + away * (quick ? 2.8 : 1.4)), y - ease(drop) * 6.5 - away * (quick ? 1 : 6), z - away * (quick ? 20 : 13));
       }
+      // The jets: each bank at its level, each flying satellite's two, and any Anvil's that is braking.
+      thrusters.begin();
+      BANK_JETS.forEach((list, i) => thrusters.add(STILL, list, levels(list, jets[i] ?? 0), i, t));
+      berths.forEach((b, i) => { if (satJets[i]) thrusters.add(b.sat, SAT_STREAMS, levels(SAT_STREAMS, satJets[i]), 20 + i, t); });
+      for (const { g } of leaving) if (g.jets) thrusters.add(g.body, scaled(ANVIL_STREAMS, GUARD / UNIT), levels(ANVIL_STREAMS, g.jets), 30, t);
+      thrusters.end();
     },
   };
   self.pose();

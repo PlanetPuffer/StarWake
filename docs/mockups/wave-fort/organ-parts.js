@@ -14,7 +14,15 @@ const v = new THREE.Vector3();
 const moved = (k, at, s, draw) => k.turned((p) => v.set(...p).multiplyScalar(s).add(new THREE.Vector3(...at)).toArray(), draw);
 
 /** A satellite in the fort's units, docked (`open` false) or flying. */
-const sat = (open) => (k) => moved(k, [0, 0, 0], SAT, () => satellite(k, open));
+const sat = (open) => (k) => moved(k, [0, 0, 0], SAT, () => {
+  satellite(k, open);
+  for (const s of [-1, 1]) {
+    k.rod([s * 1.4, -0.55, 2.2], [s * 1.75, -0.6, 2.25], 0.22, { seg: 6, paint: 'metal' });
+    k.rod([s * 1.7, -0.6, 2.25], [s * 2.05, -0.62, 2.3], 0.16, { r1: 0.28, seg: 6, paint: 'dark' });
+  }
+});
+/** Its two flank nozzles, in the fort's units, in its own frame. */
+export const SAT_JETS = [-1, 1].map((s) => ({ at: [s * 2.1 * SAT, -0.62 * SAT, 2.3 * SAT], dir: [s, 0, 0], size: 0.7 }));
 /** An Anvil with its belly turret. */
 export const anvilWhole = (k) => { anvil(k); moved(k, [0, -1.45, -0.5], 1, () => anvilGun(k)); };
 

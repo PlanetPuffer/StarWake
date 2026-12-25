@@ -59,21 +59,51 @@ export const SATGUN = { p: [0, 2.35, 2.2], n: [0, 1, 0], s: 0.42 };
  * enough that the whole fort lies under the plane it lifts from, so none can fire into it.
  */
 export const MOUNTS = [
-  { p: [13.3, 26.3, 1], n: [0.338, 0.941, 0], from: [11, 20, 1] },
-  { p: [-16.9, 17.7, 1], n: [-0.523, 0.852, 0], from: [-14, 13, 1] },
-  { p: [49.7, 12.7, 6], n: [0.944, 0.33, 0], from: [45, 11, 6] },
-  { p: [-41, -1.5, 6], n: [-0.995, 0.1, 0], from: [-36, -2, 6] },
-  { p: [10.8, -19.2, 9], n: [0.555, -0.832, 0], from: [8, -15, 9] },
-  { p: [-10.1, -21.5, 9], n: [-0.423, -0.906, 0], from: [-8, -17, 9] },
-  { p: [-2, -18.1, -14.6], n: [0, -0.41, -0.912], from: [-2, -16, -10] },
-  { p: [-2.1, 19, 21.5], n: [-0.137, 0.607, 0.783], from: [-1, 14, 15] },
-  { p: [2, -16.6, 20.3], n: [0, -0.514, 0.857], from: [2, -14, 16] },
-  { p: [26.5, -12.5, -8], n: [0.303, -0.505, -0.808], from: [25, -10, -4] },
-  { p: [-25.5, -15.5, -6], n: [-0.303, -0.505, -0.808], from: [-24, -13, -2] },
-  { p: [30.8, 7.5, -9.4], n: [0.354, 0.303, -0.885], from: [29, 6, -5] },
+  { p: [2, 35.5, 18], n: [0, 1, 0], from: [2, 30, 18] },
+  { p: [-25.6, 14.8, -3], n: [-0.692, 0.722, 0], from: [-22, 11, -3] },
+  { p: [53.7, 16.6, 8], n: [0.944, 0.33, 0], from: [49, 15, 8] },
+  { p: [-47, -1.5, 6], n: [-0.995, 0.1, 0], from: [-42, -2, 6] },
+  { p: [10.8, -21.2, 9], n: [0.555, -0.832, 0], from: [8, -17, 9] },
+  { p: [-12.1, -23.5, 9], n: [-0.423, -0.906, 0], from: [-10, -19, 9] },
+  { p: [0, -18.9, -22.7], n: [0, -0.989, -0.15], from: [0, -14, -22] },
+  { p: [-9.5, 0.8, 45.7], n: [-0.504, -0.432, 0.748], from: [-7, 3, 42] },
+  { p: [2, -18, 19], n: [0, -0.792, 0.61], from: [2, -14, 16] },
+  { p: [30.4, -8.9, -11.6], n: [0.67, -0.183, -0.719], from: [27, -8, -8] },
+  { p: [-29.1, -15.1, -11.3], n: [-0.62, -0.416, -0.665], from: [-26, -13, -8] },
+  { p: [33.3, 8, -10], n: [0.452, 0.406, -0.794], from: [31, 6, -6] },
   { p: [-23.5, 13.8, -8.8], n: [-0.307, 0.563, -0.767], from: [-22, 11, -5] },
 ].map((m) => ({ s: 1.45, ...m, n: new THREE.Vector3(...m.n).normalize().toArray() }));
 export const mountAt = (m) => M(m.p.map((v, i) => v - m.n[i] * PIVOT * m.s), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...m.n)), m.s);
+
+/** A thruster bank's mouths stand this far out from the face it is set in, and each is this wide (half). */
+export const NOZZLE = { out: 3.1, half: 0.95, apart: 2.3 };
+/**
+ * The banks of thrusters that hold the fort still: the face `p` each is set in, the way its jets leave `n`, how many
+ * nozzles stand in a row along it. Those canted aft answer a blast's shove.
+ */
+export const JETS = [
+  { at: 'blade', p: [33, 3.6, 13.2], n: [0.5, 0, 0.87], count: 3 },
+  { at: 'blade', p: [45, 10, 13.2], n: [0.5, 0, 0.87], count: 3 },
+  { at: 'cheek', p: [-29, -1.8, 12.2], n: [-0.5, 0, 0.87], count: 3 },
+  { at: 'cheek', p: [-38, -2.8, 11.2], n: [-0.5, 0, 0.87], count: 3 },
+  { at: 'shoulder', p: [14.5, 10.6, 14], n: [0.5, 0.6, 0.62], count: 2 },
+  { at: 'shoulder', p: [-12, 11, 14], n: [-0.5, 0.6, 0.62], count: 2 },
+  { at: 'quarter', p: [9.6, -3.4, 21], n: [0.68, -0.38, 0.63], count: 2 },
+  { at: 'quarter', p: [-8.4, -3, 21], n: [-0.68, -0.38, 0.63], count: 2 },
+  { at: 'keel', p: [10, -17, 6], n: [0.9, -0.1, 0.42], count: 3 },
+  { at: 'keel', p: [-10, -17, 6], n: [-0.9, -0.1, 0.42], count: 3 },
+  { at: 'keel', p: [9.6, -17.5, 14], n: [1, -0.1, 0], count: 2 },
+  { at: 'keel', p: [-9.6, -17.5, 14], n: [-1, -0.1, 0], count: 2 },
+  { at: 'tip', p: [51, 13.4, 11.4], n: [0.75, 0.66, 0], count: 2 },
+  { at: 'tip', p: [-43, -6.6, 8], n: [-1, 0, 0], count: 2 },
+].map((j) => ({ ...j, n: new THREE.Vector3(...j.n).normalize().toArray() }));
+/** A bank's frame: +z the way its jets leave, x along its row (level). */
+export const bankAt = (j) => {
+  const z = new THREE.Vector3(...j.n), x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+  return new THREE.Matrix4().makeBasis(x, y, z).setPosition(...j.p);
+};
+/** Where each nozzle of bank `j` lets its jet go, in the fort's units. */
+export const mouths = (j) => Array.from({ length: j.count }, (_, i) => new THREE.Vector3((i - (j.count - 1) / 2) * NOZZLE.apart, 0, NOZZLE.out).applyMatrix4(bankAt(j)).toArray());
 
 /** The bay in the keel: its half width, sill and roof, and its ends fore and aft. */
 export const BAY = { half: 6.8, sill: -22, roof: -14.5, fore: -1, aft: 14.6 };

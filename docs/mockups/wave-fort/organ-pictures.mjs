@@ -1,6 +1,5 @@
-// The Organ's pictures: the fort (organ2.jpg), its sound (organ-attacks.jpg), and its two guards and turrets
-// (organ-guards-1.jpg on).
-//   node docs/mockups/wave-fort/organ-pictures.mjs <out dir> [organ2|organ-attacks|organ-guards ...]
+// The Organ's pictures: the fort (organ3.jpg), its Anvil (anvil-1..3.jpg) and its sound (organ-attacks-*).
+//   node docs/mockups/wave-fort/organ-pictures.mjs <out dir> [organ3|anvil|organ-attacks ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStudio } from '../../../scripts/studio/open.mjs';
@@ -34,13 +33,35 @@ try {
   };
   const fort = (opts, pose, dir, fill = 1.03) => `const f = o.fort(${opts}); f.pose(${pose}); w.frame([f.root], ${dir}, ${fill}, aspect);`;
 
-  if (wanted('organ2')) await sheet('organ2', 'The Organ, less boxy', ['A bank of flared horns, a raked blade, a deep keel.'], [
-    [['From the front quarter', 1.5, fort('', '{}', '[0.45, 0.16, -1]')]],
-    [['From the side', 1.15, fort('{ yaw: Math.PI / 2 }', '{}', '[0, 0.1, -1]')], ['From behind', 1.15, fort('{ yaw: Math.PI }', '{}', '[-0.3, 0.24, -1]')]],
-    [['Keel open: 3 Forks and 2 Anvils leave', 1.5, `const f = o.fort(); f.pose({ bay: 1, rails: 1, drop: 1, fly: 0.08 }); const u = w.UNIT, at = (p) => p.map((x) => x * u); w.camera(at([17, -33, -13]), at([-0.5, -21.5, 3]), 40);`]],
-    [['Six satellites out, berths shut', 1.5, fort('', '{ out: [1, 1, 1, 1, 1, 1], shut: [1, 1, 1, 1, 1, 1] }', '[0.3, 0.16, -1]')]],
-    [['Your ship before the great horn', 1.5, `const you = [92, -34, -112]; const ship = o.ship(you, Math.PI - 0.7); const f = o.fort(); w.frame([ship, f.horns[0].g], [0.22, 0.12, -1], 1.12, aspect); return [['your ship', o.middle(ship), 90, 44]];`]],
-  ]);
+  if (wanted('organ3')) {
+    // As it fires: the aft-canted banks burst to hold it, the keel's puff to correct.
+    const holding = `const f = o.fort(); f.pose({ jets: [1, 1, 1, 1, 0.8, 0.8, 1, 1, 0.9, 0.9, 0, 0, 0, 0], glow: [1, 0.35], t: 0.3 }); w.frame([f.root], [0.12, 0.95, -0.3], 1.02, aspect);`;
+    await sheet('organ3', 'The Organ', ['A ram, a command tower, a long engine house; banks of jets to hold it.'], [
+      [['From the side', 1.6, fort('{ yaw: -Math.PI / 2 }', '{}', '[0, 0.06, -1]', 1.02)]],
+      [['Jets firing as a blast leaves: they hold it still', 1.6, holding]],
+      [['From the front quarter', 1.1, fort('', '{}', '[0.45, 0.16, -1]')], ['From behind', 1.1, fort('{ yaw: Math.PI }', '{}', '[-0.45, 0.3, -1]')]],
+    ]);
+  }
+
+  if (wanted('anvil')) {
+    const one = (yaw, roll = 0) => `const g = o.guard('anvil', [0, 0, 0], ${yaw}, 0, '', ${roll}); g.aim(0); w.frame([g.body], [0, 0.12, -1], 1.08, aspect);`;
+    await sheet('anvil', 'The Anvil, redrawn', ['A long wedge: tines forward, engines aft, flat under.'], [
+      [['From the front quarter', 1.25, one(-0.65)], ['From the side', 1.25, one(-Math.PI / 2)]],
+      [['From above', 1.25, one(-Math.PI / 2, 1.35)], ['From below', 1.25, one(-Math.PI / 2, -1.35)]],
+      [['Beside the Fork and your ship', 1.6, `const ship = o.ship([0, -1.5, 0], Math.PI - 0.6); const a = o.guard('anvil', [11.5, 0, 0], 0.95), b = o.guard('fork', [-10, 0, 0], -0.55); a.aim(-0.5); w.frame([a.body, ship, b.body], [0, 0.3, -1], 1.14, aspect); return [['Anvil', [11.5, 3, 0], 90], ['your ship', o.middle(ship), 110], ['Fork', [-10, 3.8, 0], 110]];`]],
+      [['Braking: its flank jets', 1.6, `const g = o.guard('anvil', [0, 0, 0], -0.75); w.anvilJets(g); w.frame([g.body], [0, 0.55, -1], 1.3, aspect);`]],
+    ]);
+    const trio = (kind, side) => `const g = o.guard('${kind}', [0, 0, 0], -0.75, 0, '${side}'); g.aim(0.4); w.frame([g.body], [0, 0.24, -1], 1.08, aspect);`;
+    const paints = (kind, name, aspect) => [[`${name}: Compact`, aspect, trio(kind, 'compact')], ['Hegemony', aspect, trio(kind, 'hegemony')], ['Bloom', aspect, trio(kind, 'bloom')]];
+    // Both as your seat's camera sees them that far off, and that picture enlarged.
+    const far = (d, zoom) => `const you = [0, 0, -${d}]; const a = o.guard('anvil', [6, 0, 0], -1.0), b = o.guard('fork', [-7, 0, 0], -0.4); w.camera([0, 3, -${d}], [0, 0, 0], ${zoom > 1 ? `2 * Math.atan(Math.tan((35 * Math.PI) / 180) / ${zoom}) * 180 / Math.PI` : 70});`;
+    await sheet('anvil-3', 'In each side\'s paint, and far off', [], [
+      paints('anvil', 'Anvil', 1),
+      paints('fork', 'Fork', 0.85),
+      [['300 off, as on screen', 1.25, far(300, 1)], ['the same, enlarged 8 times', 1.25, far(300, 8)]],
+      [['600 off, as on screen', 1.25, far(600, 1)], ['the same, enlarged 8 times', 1.25, far(600, 8)]],
+    ]);
+  }
 
   // The great horn's mouth; blasts leave it at where you are heading.
   const horns = `const mouth = [14, 3, -100], f = o.fort(); const lit = () => f.pose({ glow: [1, 0.35, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3], shake: [1], t: 0.08 });`;
@@ -61,28 +82,6 @@ try {
       [['1. Warning: the horns shudder (1 second)', 1.76, seat(0, 0, `lit(); return { hud: [['+', 0.5, 0.47, '#bfe6ff'], ['SOUND: MOVE', 0.5, 0.93, '#ffb36b']] };`)]],
       [['2. It comes at you: 4 seconds, turn now', 1.76, seat(-16, 0.32, `lit(); return { hud: [['+', 0.5, 0.47, '#bfe6ff'], ['SOUND: MOVE', 0.5, 0.93, '#ffb36b']], sound: [o.flight(mouth, aim, 0.78)] };`)]],
       [['3. It goes by beside you', 1.76, seat(-50, 0.3, `return { hud: [['+', 0.5, 0.47, '#bfe6ff']], sound: [o.flight(mouth, aim, 0.94)] };`)]],
-    ]);
-  }
-
-  if (wanted('organ-guards')) {
-    const one = (kind, yaw, pitch = 0) => `const g = o.guard('${kind}', [0, 0, 0], ${yaw}, ${pitch}); g.aim(0.5); w.frame([g.body], [0, 0.16, -1], 1.08, aspect);`;
-    const alone = (kind, title, aspect) => [
-      [[title, aspect, one(kind, -0.62)], ['from the side', aspect, one(kind, -Math.PI / 2)]],
-      [['from behind', aspect, one(kind, Math.PI - 0.3)], ['from below', aspect, one(kind, -0.35, 1.05)]],
-    ];
-    const pair = (side) => `const ship = o.ship([0, -1.5, 0], Math.PI - 0.5); const a = o.guard('fork', [-10, 0, 0], -0.55, 0, '${side}'), b = o.guard('anvil', [11, 0, 0], 0.55, 0, '${side}'); b.aim(-0.3); w.frame([a.body, ship, b.body], [0, 0.24, -1], 1.14, aspect); return [['Fork', [-10, 3.8, 0], 100], ['your ship', o.middle(ship), 110], ['Anvil', [11, 3, 0], 90]];`;
-    // The five just off the rails, stood clear before the keel so each is seen whole against the dark.
-    const leaving = `const f = o.fort(); f.pose({ bay: 1, rails: 1, drop: 1 }); f.leaving.forEach((g, i) => { g.body.position.set((i - 2) * 2.7, -44 + Math.abs(i - 2) * 0.9, -22 + Math.abs(i - 2) * 1.2); g.body.rotation.y = (i - 2) * -0.22 - 0.25; }); w.frame(f.leaving.map((g) => g.body), [0.1, -0.22, -1], 1.5, aspect);`;
-    const gun = (lift) => `const t = o.turret(0.75, ${lift}); w.frame([t], [0.25, 0.22, -1], 1.15, aspect);`;
-    await sheet('organ-guards', 'The two guards', ['They leave five at a time: 3 Forks, 2 Anvils. 25 aboard.'], [
-      ...alone('fork', 'THE FORK: light, quick', 0.9),
-      ...alone('anvil', 'THE ANVIL: heavy, slow', 1.15),
-      [['Side by side with your ship', 1.6, pair('')]],
-      [['Five leave the bay: Fork, Anvil, Fork, Anvil, Fork', 1.6, leaving]],
-      [['In Compact blue', 1.6, pair('compact')]],
-      [['In Hegemony orange', 1.6, pair('hegemony')]],
-      [['A blast passes: both ring and fire faster', 1.6, `const a = o.guard('fork', [7, 0.6, 0], -0.45), b = o.guard('anvil', [-6, -0.8, 0], 0.45); a.ringing(0.12, 1); b.ringing(0.31, 1); b.aim(-0.4); w.frame([a.body, b.body], [0, 0.18, -1], 1.22, aspect);`]],
-      [['Fort turret, level', 1.2, gun(0)], ['lifted nearly straight up', 1.2, gun(1.45)]],
     ]);
   }
 } finally { await studio.close(); }

@@ -71,34 +71,41 @@ export function fork(k) {
   for (const x of [-0.17, 0.17]) { k.rod([x, -2.8, -2.2], [x, -2.8, -4.2], 0.1, { seg: 6, paint: 'metal' }); k.rod([x, -2.8, -4.0], [x, -2.8, -4.35], 0.15, { seg: 6, paint: 'dark' }); }
 }
 
-/** A nine-cornered plan of the Anvil's hull at height y: a blunt horned prow, broad shoulders, a narrower stern. */
-const plan = (y, w, nose, tail) => [[-w * 0.22, y, -nose], [w * 0.22, y, -nose], [w * 0.66, y, -nose * 0.62], [w, y, -nose * 0.1], [w * 0.92, y, tail * 0.55], [w * 0.55, y, tail], [-w * 0.55, y, tail], [-w * 0.92, y, tail * 0.55], [-w, y, -nose * 0.1], [-w * 0.66, y, -nose * 0.62]];
+/** A section of the Anvil at z: flat under (`w` its half width there), chamfered up to a narrower deck `top` high. */
+const wedge = (z, w, top, deck = 0.45) => [[-w * 0.82, -1.1, z], [w * 0.82, -1.1, z], [w, -0.35, z], [w * deck, top, z], [-w * deck, top, z], [-w, -0.35, z]];
+/** Its hull, nose to stern: a blunt chisel forward, rising and broadening aft to the engines. */
+const HULL = [wedge(-8.4, 0.75, -0.25), wedge(-5.2, 1.75, 0.55), wedge(-1, 2.9, 1.35), wedge(3, 3.7, 2.0), wedge(5.4, 3.5, 1.85, 0.5)];
+/** Its flank nozzles: they fire as it brakes and slides. */
+export const ANVIL_JETS = [-1, 1].flatMap((s) => [{ at: [s * 2.85, -0.2, -2.6], dir: [s * 0.8, 0, -0.6], size: 0.6 }, { at: [s * 4.95, -0.2, 2.2], dir: [s, 0, 0], size: 0.65 }]);
 
-/** THE ANVIL: thick sloped armour, dead flat under, shoulders like blocks of plate, horns forward, a short sound fin. */
+/** THE ANVIL: a long, thick, flat-bottomed wedge: chisel nose with the Fork's two tines, engines aft, a raked sound fin. */
 export function anvil(k) {
-  shell(k, [plan(-1.1, 3.9, 4.2, 3.6), plan(0.0, 4.9, 5.5, 4.2), plan(1.1, 4.3, 4.3, 3.9), plan(2.0, 2.4, 2.4, 2.8)], { salt: 1, rise: 0.13, trim: (j, i) => i === 1 && j % 3 === 0 });
-  for (let j = 0; j < 10; j++) k.rod(plan(0.05, 5.0, 5.6, 4.3)[j], plan(0.05, 5.0, 5.6, 4.3)[(j + 1) % 10], 0.16, { seg: 4, paint: 'accent' });
+  shell(k, HULL, { salt: 1, rise: 0.13, trim: (j, i) => (j === 2 || j === 5) && i < 4 });
   for (const s of [-1, 1]) {
-    // A shoulder: a slab of extra plate hung out on two stubs.
-    const slab = (x, y0, y1, z0, z1) => [[s * x, y0, z0], [s * x, y1, z0 + 0.6], [s * x, y1, z1 - 0.4], [s * x, y0, z1]];
-    shell(k, [slab(4.9, -1.0, 1.0, -2.3, 2.7), slab(6.0, -0.7, 0.7, -1.7, 2.3)], { salt: 3, rise: 0.12 });
-    for (const z of [-1.1, 1.5]) k.rod([s * 4.2, 0.1, z], [s * 5.1, 0.1, z], 0.45, { seg: 6, paint: 'metal' });
-    // A horn forward off the prow: the anvil's beak.
-    shell(k, [[[s * 1.4, -0.7, -4.6], [s * 2.7, -0.4, -4.0], [s * 2.5, 0.5, -4.0], [s * 1.4, 0.4, -4.6]], [[s * 1.7, -0.35, -7.0], [s * 2.0, -0.3, -6.9], [s * 1.95, 0.0, -6.9], [s * 1.7, 0.0, -7.0]]], { salt: 5, rise: 0.06 });
-    k.rod([s * 1.55, 0.02, -4.6], [s * 1.72, 0.02, -6.95], 0.11, { seg: 4, paint: 'accent' });
-    nozzle(k, [s * 1.7, 0.2, 3.8], 0.75);
-    k.rod([s * 3.3, 0.9, 1.2], [s * 3.3, 0.9, 3.0], 0.34, { seg: 6, paint: 'flesh' });
-    for (const z of [1.6, 2.6]) k.rod([s * 3.3, 0.9, z], [s * 3.3, 0.9, z + 0.2], 0.4, { seg: 6, paint: 'dark' });
+    // A tine forward off the nose, the Fork's prong laid flat.
+    shell(k, [[[s * 0.75, -0.8, -6.4], [s * 1.7, -0.7, -5.4], [s * 1.55, 0.05, -5.4], [s * 0.75, 0.0, -6.4]], [[s * 1.05, -0.65, -9.3], [s * 1.3, -0.62, -9.2], [s * 1.28, -0.3, -9.2], [s * 1.05, -0.28, -9.3]]], { salt: 5, rise: 0.05 });
+    k.rod([s * 0.9, -0.05, -6.3], [s * 1.16, -0.3, -9.25], 0.11, { seg: 4, paint: 'accent' });
+    // A sponson along the after half: a long slab of armour, pointed forward, squared to the stern.
+    const slab = (z, x0, x1, y0, y1) => [[s * x0, y0, z], [s * x1, y0 * 0.6, z], [s * x1, y1 * 0.6, z], [s * x0, y1, z]];
+    shell(k, [slab(-1.6, 2.5, 2.9, -0.7, 0.3), slab(0.8, 3.0, 4.7, -0.9, 0.8), slab(5.8, 3.0, 4.9, -0.9, 0.8)], { salt: 3, rise: 0.11, trim: (j) => j === 2 });
+    // The flank nozzles' housings.
+    k.box([0.7, 0.8, 0.9], [s * 2.55, -0.2, -2.4], { paint: 'dark', both: false, cut: 0.1 });
+    k.box([0.6, 0.8, 1.0], [s * 4.6, -0.2, 2.2], { paint: 'dark', both: false, cut: 0.1 });
+    k.rod([s * 2.5, -0.2, -2.4], [s * 2.85, -0.2, -2.65], 0.3, { r1: 0.4, seg: 8, paint: 'metal' });
+    k.rod([s * 4.6, -0.2, 2.2], [s * 5.0, -0.2, 2.2], 0.3, { r1: 0.42, seg: 8, paint: 'metal' });
+    nozzle(k, [s * 1.85, 0.25, 5.2], 0.72);
+    k.rod([s * 2.3, 1.55, 0.6], [s * 2.5, 1.9, 4.6], 0.3, { seg: 6, paint: 'flesh' });
   }
-  // The eye slit across the prow.
-  k.box([1.7, 0.3, 0.3], [0, 0.55, -4.95], { paint: 'dark', both: false, cut: 0 });
-  k.box([1.3, 0.14, 0.12], [0, 0.55, -5.12], { paint: 'vein', both: false, cut: 0 });
-  // The sound fin: short and thick, the diamond on its front.
-  const fin = (x) => [[x, 1.9, -0.5], [x * 0.6, 3.9, 0.5], [x * 0.6, 4.1, 1.5], [x, 1.9, 2.6]];
+  nozzle(k, [0, 0.55, 5.3], 0.9);
+  // The eye slit across the nose.
+  k.box([1.3, 0.3, 0.3], [0, -0.15, -7.35], { paint: 'dark', both: false, cut: 0 });
+  k.box([1.0, 0.14, 0.14], [0, -0.1, -7.52], { paint: 'vein', both: false, cut: 0 });
+  // The sound fin: thick and raked aft, the diamond on its front.
+  const fin = (x) => [[x, 1.3, -0.4], [x * 0.5, 3.6, 2.9], [x * 0.5, 3.7, 4.4], [x, 1.6, 3.8]];
   shell(k, [fin(-0.45), fin(0.45)], { salt: 2, rise: 0.06 });
-  k.rod([0, 1.9, -0.5], [0, 4.0, 0.5], 0.2, { seg: 4, paint: 'accent' });
-  k.rod([0, 4.0, 0.5], [0, 4.15, 1.5], 0.2, { seg: 4, paint: 'accent' });
-  board(k, [0, 2.9, -0.55], 0.46);
+  k.rod([0, 1.3, -0.4], [0, 3.6, 2.9], 0.2, { seg: 4, paint: 'accent' });
+  k.rod([0, 3.6, 2.9], [0, 3.7, 4.4], 0.2, { seg: 4, paint: 'accent' });
+  board(k, [0, 2.45, 0.7], 0.4);
   // The ring its belly turret turns in.
   k.rod([0, -1.0, -0.5], [0, -1.45, -0.5], 1.85, { seg: 10, paint: 'metal' });
 }
@@ -117,8 +124,7 @@ export function anvilGun(k) {
 }
 
 const prong = (s) => [[[s * 1.45, 1.9, -0.85], [s * 2.25, 1.9, -0.25]], [[s * 2.25, 1.9, -0.25], [s * 2.0, 4.4, -0.55]], [[s * 2.0, 4.4, -0.55], [s * 1.18, 8.4, -1.3]], [[s * 1.3, 4.4, -0.95], [s * 1.18, 8.4, -1.3]]];
-const rim = plan(0.05, 5.0, 5.6, 4.3);
 export const RING = {
   fork: [prong(-1), prong(1)],
-  anvil: [[[[0, 1.9, -0.5], [0, 4.0, 0.5]], [[0, 4.0, 0.5], [0, 4.15, 1.5]], [[0, 4.15, 1.5], [0, 1.9, 2.6]]], rim.map((p, i) => [p, rim[(i + 1) % 10]])],
+  anvil: [[[[0, 1.3, -0.4], [0, 3.6, 2.9]], [[0, 3.6, 2.9], [0, 3.7, 4.4]]], [-1, 1].flatMap((s) => [[HULL[0][s < 0 ? 5 : 2], HULL[2][s < 0 ? 5 : 2]], [[s * 4.7, 0.5, 0.8], [s * 4.9, 0.5, 5.8]]])],
 };

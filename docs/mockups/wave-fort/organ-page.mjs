@@ -5,7 +5,7 @@ export const PAGE = `(() => {
   studio.stand(-0.2);
   w.stage([['your ship', {}]]);
   const stood = studio.put('your ship', { keep: true }).holder, turn = stood.quaternion.clone(), Turn = turn.constructor, Euler = stood.rotation.constructor;
-  const at = (holder, p, yaw, pitch = 0) => { holder.position.set(...p).applyQuaternion(turn); holder.quaternion.copy(turn).multiply(new Turn().setFromEuler(new Euler(pitch, yaw, 0, 'YXZ'))); };
+  const at = (holder, p, yaw, pitch = 0, roll = 0) => { holder.position.set(...p).applyQuaternion(turn); holder.quaternion.copy(turn).multiply(new Turn().setFromEuler(new Euler(pitch, yaw, roll, 'YXZ'))); };
   const made = [];
   const own = (o) => { o.userData.stood = true; made.push(o); return o; };
   window.organ = {
@@ -21,7 +21,7 @@ export const PAGE = `(() => {
       return v.set(...lo.map((x, j) => (x + hi[j]) / 2)).applyQuaternion(turn.clone().invert()).toArray();
     },
     fort(opts) { const f = w.organFort(opts); own(f.root); return f; },
-    guard(kind, p, yaw, pitch = 0, side = '') { const g = w.guard(kind, scene, side); own(g.body); at(g.body, p, yaw, pitch); g.body.scale.setScalar(w.GUARD); return g; },
+    guard(kind, p, yaw, pitch = 0, side = '', roll = 0) { const g = w.guard(kind, scene, side); own(g.body); at(g.body, p, yaw, pitch, roll); g.body.scale.setScalar(w.GUARD); return g; },
     /** A blast thrown from \`from\` at \`to\`, \`u\` of the way there: where it is, its way, and its size there (\`size\` of the horns'). */
     flight(from, to, u, size = 1) { const dir = to.map((x, i) => x - from[i]); return { at: from.map((x, i) => x + dir[i] * u), dir, r: size * w.radiusAt(Math.hypot(...dir) * u), phase: u * 7 }; },
     /** The camera in your seat, as the game's chase camera sits: behind and above your ship at \`p\`, its heading turned \`yaw\`. */
