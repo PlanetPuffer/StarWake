@@ -1,4 +1,4 @@
-// What the landmarks drawn with the ship kit are put together with (gen/relics.js, gen/relicsland.js): turns as plain
+// What the landmarks drawn with the ship kit are put together with (gen/relics.js and the files it names): turns as plain
 // arrays, and the rods, boxes and balls a shape is solid with, laid along it by hand in its own units.
 import { add, cross, normalize, scale } from './geom.js';
 
@@ -25,8 +25,25 @@ export function facing(z, up) {
   return [0, 1, 2].map((i) => [right[i], top[i], back[i]]);
 }
 
+// ---------- round things ----------
+
+/** `n` angles round a circle from `from`. */
+export const round = (n, from = 0) => Array.from({ length: n }, (_, i) => from + (i / n) * TAU);
+export const onRing = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+/** `keys` ([at, ...values], at rising) at `at`: straight between them. */
+export function between(keys, at) {
+  const i = Math.max(1, Math.min(keys.length - 1, keys.findIndex((k) => k[0] >= at))), [a, b] = [keys[i - 1], keys[i]], t = Math.min(1, Math.max(0, (at - a[0]) / (b[0] - a[0])));
+  return a.slice(1).map((v, k) => v + (b[k + 1] - v) * t);
+}
+/**
+ * The map that bends what is drawn straight along Z onto a line in the plane of Y and Z: `line(s)` is where it is `s` along it and
+ * which way it runs there, [y, z, dy, dz]. Up (Y) comes to stand square to the line, X stays.
+ */
+export const bent = (line) => ([x, y, s]) => { const [ly, lz, dy, dz] = line(s); return [x, ly + y * dz, lz - y * dy]; };
+
 // ---------- solids ----------
 
+export const ball = (at, r) => ({ ball: [at, r] });
 export const rod = (a, b, r0, r1 = r0) => ({ rod: [a, b, Math.max(THIN, r0), Math.max(THIN, r1)] });
 /** A box about `c`, `h` its half-sizes, turned by `turn` about its middle; `n` how many balls fill it each way (else as many as BALL asks). */
 export const box = (c, h, { turn = null, n = null } = {}) => ({ box: { c, h, turn, n } });

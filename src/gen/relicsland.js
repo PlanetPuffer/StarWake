@@ -5,12 +5,8 @@
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { createRng } from '../core/rng.js';
 import { add, cross, normalize, scale } from './geom.js';
-import { SINK, TAU, UNIT, about, both, box, euler, facing, layer, moved, over, rod, turned } from './relickit.js';
+import { SINK, TAU, UNIT, about, ball, both, box, euler, facing, layer, moved, onRing, over, rod, round, turned } from './relickit.js';
 
-const ball = (at, r) => ({ ball: [at, r] });
-/** `n` angles round a circle from `from`. */
-const round = (n, from = 0) => Array.from({ length: n }, (_, i) => from + (i / n) * TAU);
-const onRing = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
 /** The beams of a truss between two chords, each from an end to an end, `n` of them back and forth. */
 export const webOf = (a, b, n) => Array.from({ length: n }, (_, i) => {
   const at = ([p, q], t) => p.map((v, k) => v + (q[k] - v) * t), [from, to] = i % 2 ? [b, a] : [a, b];

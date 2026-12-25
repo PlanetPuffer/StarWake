@@ -3,9 +3,11 @@
 // of (round bars and balls, for a wreck a space hulk, or the shapes of gen/relics.js), the spheres it is solid with, and
 // the legs it rests on.
 import { createRng } from '../core/rng.js';
+import { CITY_BLOCK } from './city.js';
 import { CHAIN_COVER, add, chainSteps, dist, normalize, scale } from './geom.js';
 import { HULK_SPACING, hulkSpheres } from './hulks.js';
 import { RELICS } from './relics.js';
+import { ON_STREETS } from './relicscity.js';
 import { SURFACE } from './terrain.js';
 
 /**
@@ -13,14 +15,14 @@ import { SURFACE } from './terrain.js';
  * live one: whatever plans a live one looks at `sim.landmark.kind` first.
  */
 export const LANDMARKS = Object.freeze({
-  rocky: ['wreck', 'dish', 'digger'], ice: ['ribcage', 'icebound', 'drill'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig', 'foundry', 'dam'], ocean: ['platform', 'warship', 'needles'], city: ['arcology'], alien: ['swallowed'],
+  rocky: ['wreck', 'dish', 'digger'], ice: ['ribcage', 'icebound', 'drill'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig', 'foundry', 'dam'], ocean: ['platform', 'warship', 'needles'], city: ['arcology', 'bowl', 'split'], alien: ['swallowed', 'shell', 'stalk'],
 });
 const WET = new Set(['rig', 'platform', 'warship', 'needles', 'foundry', 'dam']); // these stand in the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
 export const SITE_GAP = 55;  // …and this past every circle a site keeps clear (see gen/sites.js), room to fly between…
 const EDGE = SURFACE.half - 100; // …and inside the arena
-const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds', and the rest's
+const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160], bowl: [130, 170] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds', and the rest's
 const SHOAL = 18;          // the depth of water a broken warship lies best in
 const CANDIDATES = 48;     // spots compared, the best that fits taken…
 const MAX_TRIES = 1000;    // …or if none does, more tried until one fits
@@ -71,6 +73,7 @@ function place(kind, terrain, seed, { start, sites, clear }) {
   const spot = () => {
     const angle = r.range(0, Math.PI * 2), d = r.range(RING[0], RING[1]), yaw = r.range(0, Math.PI * 2), build = r.int(0, 0x7fffffff);
     const x = start.x + Math.cos(angle) * d, z = start.z + Math.sin(angle) * d;
+    if (ON_STREETS[kind]) return onStreets(kind, terrain, start, { x, z, yaw, build });
     return (terrain.liquidAt(x, z) !== null) === wet ? assemble(kind, terrain, x, z, yaw, createRng(build)) : null;
   };
   const standsAt = (built) => { const landmark = built.finish(); return fits(landmark, start, sites, clear) ? landmark : null; };
@@ -86,6 +89,12 @@ function place(kind, terrain, seed, { start, sites, clear }) {
     if (landmark) return landmark;
   }
   return null;
+}
+
+/** As `assemble`, for one that keeps to a city's streets: moved to the crossing or the middle of the block nearest `x`, `z`, square to them; null where that is out of the ring. */
+function onStreets(kind, terrain, start, { x, z, yaw, build }) {
+  const half = ON_STREETS[kind] === 'block' ? CITY_BLOCK / 2 : 0, near = (v) => Math.round((v - half) / CITY_BLOCK) * CITY_BLOCK + half, [px, pz] = [near(x), near(z)], d = Math.hypot(px - start.x, pz - start.z);
+  return d < RING[0] || d > RING[1] ? null : assemble(kind, terrain, px, pz, (Math.round((yaw / Math.PI) * 2) * Math.PI) / 2, createRng(build));
 }
 
 /**
