@@ -16,7 +16,7 @@ const BOMBS = 4;
 const SPARKS = 4;       // …and the places marked for them
 const CLEAR = 45;
 const PAST = [14, 10];  // its billows stray this far out of it, level and up
-const STEPS = { high: 40, low: 16 };
+const STEPS = { high: 28, low: 14 }, WITHIN = 0.5; // looks along a ray, and the share of them it takes from inside, where a veil does the rest
 const BOMB = 2.3;       // a bomb's radius
 const FLIES = 0.6;      // a spark is this long on its way to its place
 const BLINK = 13;       // it and its bomb blink together: this much of a turn a second
@@ -65,7 +65,7 @@ void main() {
     float d = thick(p, fine);
     if (d > 0.01) {
       float c = 1.0 - exp(-d * stride * 0.17 * smoothstep(8.0, 46.0, t));
-      float shade = fine ? 0.55 * thick(p + uSun * 6.0, false) + 0.45 * thick(p + uSun * 15.0, false) : thick(p + uSun * 10.0, false);
+      float shade = thick(p + uSun * 10.0, false);
       lit += clear * c * (0.62 * (1.0 - shade) + 0.38 * clamp(0.5 + p.y / ${(SMOKE.radius * 1.5).toFixed(1)}, 0.0, 1.0));
       met += clear * c * t;
       clear *= 1.0 - c;
@@ -140,11 +140,11 @@ export function createSmokeView(sim, root, scene, effects) {
     box = new THREE.BoxGeometry(2, 2, 2);
     const shared = {
       uNoise: { value: stormNoise() }, uSun: { value: sunDirection(sim.terrain.plan) }, uHaze: { value: scene.fog.color.clone() },
-      uFog: { value: new THREE.Vector2() }, uSteps: { value: STEPS.high }, uFine: { value: 1 },
+      uFog: { value: new THREE.Vector2() }, uFine: { value: 1 },
     };
     for (let i = 0; i < CLOUDS; i++) {
       const own = { uAt: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uWay: { value: new THREE.Vector3(1, 0, 0) } };
-      for (const k of ['uOpen', 'uTear', 'uGone', 'uAge', 'uInside']) own[k] = { value: 0 };
+      for (const k of ['uOpen', 'uTear', 'uGone', 'uAge', 'uInside', 'uSteps']) own[k] = { value: 0 };
       const mesh = new THREE.Mesh(box, new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
       mesh.name = 'smokeCloud';
       mesh.frustumCulled = false; // its place is in its uniforms
@@ -244,7 +244,7 @@ export function createSmokeView(sim, root, scene, effects) {
       u.uGone.value = ease((0.7 - leftOf(c)) / 1.3);
       u.uInside.value = THREE.MathUtils.smoothstep(smokeDepth(c, eye.x, eye.y, eye.z), -0.1, 0.25) * (1 - u.uGone.value);
       u.uFog.value.set(scene.fog.near, scene.fog.far);
-      u.uSteps.value = quality === 'low' ? STEPS.low : STEPS.high;
+      u.uSteps.value = Math.round(STEPS[quality === 'low' ? 'low' : 'high'] * (1 - (1 - WITHIN) * u.uInside.value));
       u.uFine.value = quality === 'low' ? 0 : 1;
       // Where it sorts among what is see-through: at its near side, and never nearer than it covers, so your flames lie over it.
       _p.copy(c.pos).sub(eye);
