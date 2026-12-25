@@ -746,7 +746,7 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
       bands and doors read, and it still feels like the Hegemony's, heavier and darker than the Meridian.
 - [ ] The same in a nebula: past about 500 its gas still hides the ship (on purpose); is that right for a capital?
 - [ ] The bigger point-defence turrets and terrace batteries: easier to hit, and not too big for the hull.
-- [ ] A ringfort, a leviathan, a maelstrom and a dreadnought: their bigger turrets, pylons, nodes and broadside batteries
+- [ ] A leviathan, a maelstrom and a dreadnought: their bigger turrets, nodes and broadside batteries
       sit well on them, and the fights last about as long as before.
 
 ## High quality's cost (high-perf)
@@ -798,7 +798,7 @@ Stills: `npm run shot -- braced --gpu` (a carrier and an ovarch, soft, hardened,
       that you should turn on its parts or get into place, and does 5 s feel right?
 - [ ] With the sound on: the knock of a hit on a sealed hull against a plain hit's crunch, and the slam and low note as
       it seals.
-- [ ] A creature (leviathan or ovarch): its hide paling reads as the same thing. The ringfort, the maelstrom and the
+- [ ] A creature (leviathan or ovarch): its hide paling reads as the same thing. The Storm Fort, the maelstrom and the
       prism in motion: their seams glow without shimmering as they turn.
 - [ ] Break a vent or a bay while it is SEALED: panels tear off and the bar drops as the seal ends.
 - [ ] Encounters, Bosses, any boss: the Hull line reads well under Weaknesses.
@@ -1189,12 +1189,8 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
       enemy comes within 200 and opening again after it leaves (does that flap in a busy fight, against the shutters?).
       Land, launch and call a wingman home with the doors shut.
 
-## The ringfort's last phase and boss damage (boss offence PR 5)
+## Boss damage (boss offence PR 5)
 
-- [ ] The minefield in a real fight: do the pale, red-lamped mines read from station distance in every sector, and are the
-  faster blink and the arming sound enough to tell that one has woken behind you?
-- [ ] Whether its waking mines ever reach a pilot who circles at gun range.
-- [ ] The ringfort at a first meeting with its harder flak.
 - [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw's among them.
 
 ## The prism and the Ironmaw move
@@ -1344,8 +1340,8 @@ its states.
 - [ ] One that wakes behind you: do the arrow, `MINE` with its time and the red blip tell you what it is and where?
 - [ ] The courier's chase: is a mine every 8 seconds that comes for you more fun than one every 2.5 that lay still?
 - [ ] Fly the mine dropper with someone on your tail: is it worth a slot beside the seeker now?
-- [ ] Every enemy's mine is pale with red lamps now, not only the ringfort's: do they read against rocks and dark sky?
-- [ ] The double pip as one wakes, when several do at once in the ringfort's last phase: too much?
+- [ ] Every enemy's mine is pale with red lamps now: do they read against rocks and dark sky?
+- [ ] The double pip as one wakes, when several do at once: too much?
 
 ## Regrow, in the Hive-ark's maw
 
