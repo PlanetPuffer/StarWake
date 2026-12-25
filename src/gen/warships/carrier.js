@@ -427,9 +427,9 @@ function bay(k, rig, at, s, name) {
     for (const x of [-1.9, 1.9]) lamp(k, [0.16, 0.16, 0.05], [x, -H / 2 - 0.06, -0.66], { paint: 'vein' });
     // Its lamps, which light before it launches.
     rig.act(name, { when: 'whole' }, () => {
-      for (let i = 0; i < 8; i++) lamp(k, [0.22, 0.09, 0.1], [-2 + (i * 4) / 7, -H / 2 + 0.2, -0.54]);
-      for (const x of [-2.18, 2.18]) lamp(k, [0.08, H - 0.4, 0.08], [x, 0, -0.5]);
-      one(k, [W - 0.5, 0.36, 0.05], [0, H / 2 - 0.45, 0.34], { paint: 'lamp', cut: 0 });
+      // Small ones along the sill and two under the head: enough to tell, never enough to hide what is in the bay.
+      for (let i = 0; i < 8; i++) lamp(k, [0.1, 0.04, 0.06], [-2 + (i * 4) / 7, -H / 2 + 0.17, -0.54]);
+      for (const x of [-1.05, 1.05]) lamp(k, [0.3, 0.04, 0.05], [x, H / 2 - 0.2, 0.3]);
     });
     // Its shutters: seven slats that roll up as it opens, the lowest last; blown, they hang twisted.
     for (let i = 0; i < 7; i++) {
