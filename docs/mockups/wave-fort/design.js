@@ -7,7 +7,7 @@
 import { ORGAN } from './organ-parts.js';
 import { organFort, guard, lone } from './organ-rig.js';
 import { UNIT, GUARD } from './organ-layout.js';
-import { blasts, wake } from './organ-waves.js';
+import { blasts, radiusAt } from './organ-waves.js';
 import { hammerhead, BERTHS as HAMMER } from './hammerhead.js';
 import { citadel, BERTHS as CITADEL } from './citadel.js';
 import { satellite } from './satellite.js';
@@ -30,4 +30,4 @@ export const MODELS = [
   ]),
 ];
 
-if (typeof window !== 'undefined') window.waveFort = { ...sketch, organFort, guard, lone, UNIT, GUARD, blasts, wake, FORTS: FORTS.map(({ id, unit, berths }) => ({ id, unit, berths })) };
+if (typeof window !== 'undefined') window.waveFort = { ...sketch, organFort, guard, lone, UNIT, GUARD, blasts, radiusAt, FORTS: FORTS.map(({ id, unit, berths }) => ({ id, unit, berths })) };

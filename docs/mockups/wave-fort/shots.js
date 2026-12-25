@@ -54,17 +54,21 @@ function frame(names, from, fill = 1, aspect = 0, fov = 30) {
   camera(mid.clone().addScaledVector(back, away).toArray(), mid.toArray(), fov);
 }
 
-/** The picture now (its middle part, `aspect` wide to high, if given), marked: each of `marks` ([words, stage point, rise, circle]) written over its point. */
-function take(marks = [], aspect = 0) {
-  const canvas = starwake.gfx.renderer.domElement, wide = aspect ? Math.round(canvas.height * aspect) : canvas.width;
-  const c = Object.assign(document.createElement('canvas'), { width: wide, height: canvas.height }), g = c.getContext('2d');
-  g.drawImage(canvas, (wide - canvas.width) / 2, 0);
+/**
+ * The picture now (its middle part, `aspect` wide to high, if given), marked: each of `marks` ([words, stage point, rise,
+ * circle]) written over its point, and each of `hud` ([words, share across, share down, colour]) written on the glass.
+ */
+function take(marks = [], aspect = 0, hud = []) {
+  const canvas = starwake.gfx.renderer.domElement, over = aspect > canvas.width / canvas.height;
+  const wide = aspect && !over ? Math.round(canvas.height * aspect) : canvas.width, high = over ? Math.round(canvas.width / aspect) : canvas.height;
+  const c = Object.assign(document.createElement('canvas'), { width: wide, height: high }), g = c.getContext('2d'), left = (wide - canvas.width) / 2, top = (high - canvas.height) / 2;
+  g.drawImage(canvas, left, top);
   g.fillStyle = g.strokeStyle = '#fff';
   g.lineWidth = 3; g.textAlign = 'center';
   g.shadowColor = '#000'; g.shadowBlur = 8;
   g.font = `bold ${Math.round(c.width / 30)}px system-ui`;
   for (const [words, point, rise = 80, circle = 0] of marks) {
-    const p = at(point).project(starwake.gfx.camera), x = ((p.x + 1) / 2) * c.width, y = ((1 - p.y) / 2) * c.height;
+    const p = at(point).project(starwake.gfx.camera), x = ((p.x + 1) / 2) * canvas.width + left, y = ((1 - p.y) / 2) * canvas.height + top;
     const half = g.measureText(words).width / 2;
     g.fillText(words, Math.max(half + 8, Math.min(c.width - half - 8, x)), y - rise);
     if (circle) { g.beginPath(); g.arc(x, y, circle, 0, Math.PI * 2); g.stroke(); }
@@ -72,6 +76,7 @@ function take(marks = [], aspect = 0) {
     if (rise < 0) { g.moveTo(x, y - rise - g.measureText('M').width - 8); g.lineTo(x, y + 34); } else { g.moveTo(x, y - rise + 14); g.lineTo(x, y - (circle || 30)); }
     g.stroke();
   }
+  for (const [words, x, y, colour = '#fff'] of hud) { g.fillStyle = colour; g.fillText(words, x * c.width, y * c.height); }
   return c.toDataURL('image/png');
 }
 

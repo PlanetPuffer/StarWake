@@ -22,9 +22,13 @@ export const PAGE = `(() => {
     },
     fort(opts) { const f = w.organFort(opts); own(f.root); return f; },
     guard(kind, p, yaw, pitch = 0, side = '') { const g = w.guard(kind, scene, side); own(g.body); at(g.body, p, yaw, pitch); g.body.scale.setScalar(w.GUARD); return g; },
-    wake(a, b, wide) { own(w.wake(a, b, turn, wide)); },
-    /** Toward \`to\` from \`from\`: the point \`u\` of the way, and the way. */
-    flight(from, to, u) { return { at: from.map((x, i) => x + (to[i] - x) * u), dir: to.map((x, i) => x - from[i]) }; },
+    /** A blast thrown from \`from\` at \`to\`, \`u\` of the way there: where it is, its way, and its size there (\`size\` of the horns'). */
+    flight(from, to, u, size = 1) { const dir = to.map((x, i) => x - from[i]); return { at: from.map((x, i) => x + dir[i] * u), dir, r: size * w.radiusAt(Math.hypot(...dir) * u), phase: u * 7 }; },
+    /** The camera in your seat, as the game's chase camera sits: behind and above your ship at \`p\`, its heading turned \`yaw\`. */
+    seat(p, yaw) {
+      const way = [Math.sin(yaw), 0, Math.cos(yaw)].map((x) => -x);
+      w.camera([p[0] - way[0] * 11, p[1] + 3.2, p[2] - way[2] * 11], [p[0] + way[0] * 100, p[1] + 1.5, p[2] + way[2] * 100], 70);
+    },
     turret(yaw, lift) { const t = w.lone(yaw, lift); own(t); at(t, [0, 0, 0], 0); t.scale.setScalar(w.UNIT); return t; },
   };
 })()`;

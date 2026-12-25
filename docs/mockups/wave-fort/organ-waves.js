@@ -3,18 +3,24 @@
 import * as THREE from 'three';
 
 const VERT = 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-// vAt.x from the middle (0) to the rim (1), vAt.y round it.
-const FRAG = `uniform sampler2D screen; uniform vec2 size; uniform float strength; varying vec2 vAt;
+// vAt.x from the middle (0) to the edge (1), vAt.y round it. A front, not a hoop: densest and bending most in the middle,
+// faint bands running outward, one firm edge where it ends.
+const FRAG = `uniform sampler2D screen; uniform vec2 size; uniform float strength; uniform float phase; varying vec2 vAt;
 void main() {
   float r = vAt.x, a = vAt.y * 6.28318;
-  float rim = exp(-pow((r - 0.955) / 0.028, 2.0));
-  float ripple = exp(-pow((r - 0.70) / 0.022, 2.0)) * 0.42 + exp(-pow((r - 0.44) / 0.02, 2.0)) * 0.26;
-  float fill = 0.035 + 0.11 * r * r * r;
-  vec2 uv = gl_FragCoord.xy / size;
-  vec3 behind = texture2D(screen, uv + vec2(cos(a), sin(a)) * sin(r * 17.0) * 11.0 * r / size).rgb;
-  float mixIn = clamp((rim * 0.8 + ripple + fill) * strength, 0.0, 0.9);
-  gl_FragColor = vec4(mix(behind, vec3(0.80, 0.92, 0.95), mixIn), 1.0);
+  float fill = 0.42 - 0.17 * r * r;
+  float bands = pow(0.5 + 0.5 * cos((r * 4.0 - phase) * 6.28318), 5.0) * 0.13;
+  float edge = smoothstep(0.945, 0.965, r) * (1.0 - smoothstep(0.992, 1.0, r));
+  vec2 at = gl_FragCoord.xy;
+  vec2 shake = vec2(sin(at.y * 0.045 + r * 11.0 - phase * 6.28318), cos(at.x * 0.04 - r * 9.0 + phase * 6.28318)) * 8.0 * (1.0 - 0.75 * r);
+  vec2 push = vec2(cos(a), sin(a)) * sin((r * 4.0 - phase) * 6.28318) * 7.0 * min(1.0, r * 3.0);
+  vec3 behind = texture2D(screen, (at + shake + push) / size).rgb;
+  float mixIn = clamp(mix(fill + bands, 0.82, edge) * strength, 0.0, 0.9);
+  gl_FragColor = vec4(mix(behind, vec3(0.74, 0.86, 0.90), mixIn), 1.0);
 }`;
+
+/** A blast's radius once it has come `d` from the horns. */
+export const radiusAt = (d) => 8 + 0.04 * d;
 
 /** The cap of a blast: its middle at `at`, flying along `dir`, `r` across to the rim, its rim trailing. */
 function cap(at, dir, r) {
@@ -48,7 +54,7 @@ function overlay(canvas) {
   return (kept = { width: canvas.width, height: canvas.height, held, screen, target, under: quad(screen), over: quad(target.texture), flat: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) });
 }
 
-/** Lay `list` ([{ at, dir, r, strength }], in stage places, the stage turned by `turn`) over the frame as it stands. */
+/** Lay `list` ([{ at, dir, r, strength, phase }], in stage places, the stage turned by `turn`) over the frame as it stands. */
 export function blasts(list, turn) {
   if (!list.length) return;
   const { renderer, camera, scene } = starwake.gfx, canvas = renderer.domElement, o = overlay(canvas);
@@ -71,9 +77,9 @@ export function blasts(list, turn) {
   for (const [m, visible, write] of was.reverse()) { m.visible = visible; m.material.colorWrite = write; }
   const group = new THREE.Scene();
   group.quaternion.copy(turn);
-  for (const { at, dir, r, strength = 1 } of list) {
+  for (const { at, dir, r, strength = 1, phase = 0 } of list) {
     const mesh = new THREE.Mesh(cap(at, dir, r), new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { screen: { value: o.screen }, size: { value: new THREE.Vector2(canvas.width, canvas.height) }, strength: { value: strength } } }));
+      uniforms: { screen: { value: o.screen }, size: { value: new THREE.Vector2(canvas.width, canvas.height) }, strength: { value: strength }, phase: { value: phase } } }));
     mesh.frustumCulled = false;
     group.add(mesh);
   }
@@ -82,19 +88,4 @@ export function blasts(list, turn) {
   renderer.setRenderTarget(null);
   renderer.render(o.over, o.flat);
   renderer.autoClear = clear;
-}
-
-/** The wake of a boost: a thin pale streak from `a` to `b`, stage places, the stage turned by `turn`. */
-export function wake(a, b, turn, wide = 0.7) {
-  const from = new THREE.Vector3(...a).applyQuaternion(turn), to = new THREE.Vector3(...b).applyQuaternion(turn), d = to.clone().sub(from);
-  const group = new THREE.Group();
-  for (const [off, w, bright] of [[0, wide, 0.5], [1.7, wide * 0.45, 0.3], [-1.7, wide * 0.45, 0.3]]) {
-    const geo = new THREE.CylinderGeometry(w, w * 0.05, d.length(), 5);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: bright, depthWrite: false, blending: THREE.AdditiveBlending }));
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
-    mesh.position.copy(from).addScaledVector(d, 0.5).add(new THREE.Vector3(0, off, 0));
-    group.add(mesh);
-  }
-  starwake.gfx.scene.add(group);
-  return group;
 }
