@@ -390,3 +390,31 @@ Rock, ice and lava now draw one of three evenly, as the desert and the ocean do,
 | Dam | 5.8 / 5.9 | 1.3 / 1.4 |
 
 The limit is 12. Each is one draw (the dam two). Landing, timed by `tests/tools/planetload.mjs` on twelve planets of each kind on a busy machine: by landmark, the new ones' medians ran from 55 ms less than the old one's to 33 more, the most on any planet 77 more. Planets whose landmark had not changed moved by as much (80), so no difference can be told. An ocean with the needles landed about 100 ms sooner. No heat run was made.
+
+## Built: step 10, the last landmarks (city and alien)
+
+A city and an alien world now draw one of three evenly, which finishes the table in section 4: every planet has three. In 60 cities and 60 alien worlds of a run, domes and rails among them, every one had the landmark its seed drew.
+
+`src/gen/relicscity.js` and `src/gen/relicsalien.js` say where the four stand and what they are solid with, `src/gen/shipkit/relicscity.js` and `src/gen/shipkit/relicsalien.js` draw them. `world.js` did not change, and a planet that keeps its old landmark has it exactly where it was. `npm run shot -- landmarks --gpu` shows them (`KINDS=bowl,shell` for some). None of the four was drawn for the owner before; these are the rulings:
+
+- **The bowl** (city) stands over a crossing, on the corners of the four blocks round it, and the streets stop at its foot. It is 250 across and leans: its rim sweeps from 50 high in front to 120 behind, where a roof on fins goes round, 152 to 158 at its top. Seven tiers inside, a line of light under the edge of each. Its four gates are dark and shut, so there is no tunnel to fly. You can fly down into it.
+- **The split tower** (city) stands inside one block, off its avenues, 285 to 288 high. Two blades, one shorter, turn a little as they rise from one foot, and the cut between them opens to 48 wide: a ship flies through it, over and under three bridges. Its backs are ribbed. What is lit is the cut (two long lines up each face), the undersides of the bridges and a line round its foot.
+- **Both take their planet's colours**, as the arcology does, and neither has rows of lit windows.
+- **The shell** (alien) is a coil standing on its edge, sunk an eighth into the ground and leaning, 230 across and 160 to 205 high by the hill it is on. It has 22 sharp ribs a turn, broken bands of plum on bone, horns on its shoulders and a rolled lip. Along the back and the top its wall is gone: the ribs stand bare and the walls between its chambers show. You can fly between the ribs at the widest; its mouth is 44 deep and closed by a wall, a hollow and not a cave.
+- **The stalk** (alien) is ridged, sheathed in points at each joint, bent over and curled in at its tip, 244 to 258 high on six roots with two great leaves. Seven bells hang from it, six-lobed, the largest 56 across, each paler inside its throat. Nothing on it is lit.
+- **Grown, not built:** the two alien ones have fine uneven lines of growth where the others have hull panels, and no metal in them.
+- **The red light** that blinks on top of the arcology blinks on the two new city ones.
+- **Solids** hold the distances of the others: nothing drawn more than 4 units outside them, nothing solid more than 8 from what is drawn. The shell has 1,700 of them, the most of any landmark.
+
+**Placing them** takes 1 to 6 ms.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5, the same planets with the old landmark and the new one, other builds running, so read the differences only:
+
+| | High, old / new | Low, old / new |
+|---|---|---|
+| Bowl | 6.0 / 6.3 | 1.7 / 1.8 |
+| Split tower | 6.1 / 6.1 | 1.8 / 1.9 |
+| Shell | 5.6 / 5.8 | 1.3 / 1.4 |
+| Stalk | 5.4 / 5.6 | 1.2 / 1.3 |
+
+The limit is 12. Each is one draw of 8,500 to 19,000 triangles. Landing, timed by `tests/tools/planetload.mjs` on twelve planets of each kind: by landmark, the new ones' medians ran from 4 ms less than the old one's to 10 more, the most on any planet 80 more. No heat run was made.
