@@ -4,7 +4,7 @@ import './stage.js';
 import * as THREE from 'three';
 import { at, back, BUILD, faced, flames, keyed, mesh, PAINTS, paintFor, S, scene, SIZE, UNIT } from './stage.js';
 import { innerWalls, keep } from './star.js';
-import { coilFoot, COILS, coilStack, CROWN, dart, GUNS, HEAD, HEART, rod, scrap, SPEAR, spearDrum, speargun, speargunStand, spearWire, SPIRE, third } from './storm-fort.js';
+import { coilFoot, COILS, coilStack, cradle, CRADLES, CROWN, dart, GUNS, HEAD, HEART, HINGE, LIE, mast, rodBlock, scrap, SPEAR, spearDrum, speargun, speargunStand, spearWire, SPIRE, third } from './storm-fort.js';
 import { bubbleMesh, hazeMesh, lightMesh, lightning, lightningAlong, streamWay, YOURS } from './storm-fort-light.js';
 import { frame } from './parts.js';
 import { film } from './storm-fort-film.js';
@@ -15,7 +15,18 @@ PAINTS.storm = { ...PAINTS.star, body: c(0x7c7871), patch: c(0x605d58), dark: c(
 PAINTS['storm-hull'] = { ...PAINTS.storm, body: c(0x7c7871, 0.72), patch: c(0x605d58, 0.72), metal: c(0x6a6862, 0.72) };
 SIZE.storm = 1;
 const BUBBLE = 262, HAZE = 470;
-const v3 = (p) => new THREE.Vector3(...p), FOOT = keyed('coil foot', coilFoot), STACK = keyed('coil stack', coilStack), STAND = keyed('spear stand', speargunStand), SPEARGUN = keyed('spear gun', speargun), DRUM = keyed('spear drum', spearDrum), WOUND = keyed('spear wire', spearWire), DART = keyed('dart', dart);
+const v3 = (p) => new THREE.Vector3(...p), FOOT = keyed('coil foot', coilFoot), STACK = keyed('coil stack', coilStack), STAND = keyed('spear stand', speargunStand), SPEARGUN = keyed('spear gun', speargun), DRUM = keyed('spear drum', spearDrum), WOUND = keyed('spear wire', spearWire), DART = keyed('dart', dart), CRADLE = keyed('cradle', cradle), MAST = keyed('mast', mast), BLOCK = keyed('rod block', rodBlock);
+
+/** A rod: its block and its two masts, that `fold` from 0, both forward, to 1, one up and one down. */
+function rodUnit(material) {
+  const g = new THREE.Group(), masts = [1, -1].map((s) => { const m = mesh('storm', MAST, material); m.position.y = s * HINGE * UNIT; g.add(m); return m; });
+  g.add(mesh('storm', BLOCK, material));
+  const fold = (open) => masts.forEach((m, i) => { m.rotation.x = -Math.PI / 2 + ((i ? -1 : 1) * open * Math.PI) / 2; });
+  const horn = (m, y) => () => m.localToWorld(new THREE.Vector3(0, y * UNIT, 0));
+  g.userData = { fold, material, heads: [...[5.1, 3.2, 1.8].map((y) => horn(masts[0], y)), ...[1.8, 3.2, 5.1].map((y) => horn(masts[1], y))] };
+  fold(0);
+  return g;
+}
 
 BUILD.storm = () => {
   const group = new THREE.Group(), heart = new THREE.Group(), spin = new THREE.Group(), KEEP = keyed('keep', keep);
@@ -48,9 +59,16 @@ BUILD.storm = () => {
     const pay = (out) => { drum.rotation.x = -18 * out; wound.scale.set(1, 1 - 0.38 * out, 1 - 0.38 * out); };
     return { lay, pay, loaded, reel: () => lift.localToWorld(new THREE.Vector3(0, 0.55 * UNIT, -0.2 * UNIT)), muzzle: () => { lift.updateWorldMatrix(true, false); return lift.localToWorld(new THREE.Vector3(0, 0, -SPEAR.long * UNIT)); } };
   });
+  const cradles = CRADLES.map((s) => {
+    const g = stood(new THREE.Group(), s, 1), held = rodUnit(lit[s.third]);
+    held.position.set(0, LIE * UNIT, 1.0 * UNIT);
+    g.add(mesh('storm', CRADLE, lit[s.third]), held);
+    thirds[s.third].add(g);
+    return { held, drum: () => g.localToWorld(new THREE.Vector3(0, 0.55 * UNIT, 2.7 * UNIT)) };
+  });
   group.add(heart);
-  /** `turn` [ring, inner ring]; `charge` 0 to 1 in each bastion's third and the keep; `apart` how far it has come to pieces; `hurt` [third or 3, [x, y, z], r] burnt places; `lost` [coil, 0 to 3]: how far its stack has gone; `guns` [[gun, the place it looks at, loaded, how much of its wire is out]]. */
-  const set = ({ turn = [0, 0], charge = [0.2, 0.2, 0.2, 0.2], apart = 0, hurt = [], time = 0, lost = [], aim, guns: laid = [] }) => {
+  /** `turn` [ring, inner ring]; `charge` 0 to 1 in each bastion's third and the keep; `apart` how far it has come to pieces; `hurt` [third or 3, [x, y, z], r] burnt places; `lost` [coil, 0 to 3]: how far its stack has gone; `guns` [[gun, the place it looks at, loaded, how much of its wire is out]]; `fired` the cradles that stand empty. */
+  const set = ({ turn = [0, 0], charge = [0.2, 0.2, 0.2, 0.2], apart = 0, hurt = [], time = 0, lost = [], aim, guns: laid = [], fired = [] }) => {
     T.time = time;
     T.lost = lost;
     thirds.forEach((g, i) => {
@@ -70,16 +88,17 @@ BUILD.storm = () => {
       stack.position.set(-26 * off, 40 * off, 34 * off);
       stack.rotation.set(1.9 * off, 0.5 * off, 1.2 * off);
     });
+    cradles.forEach((c, i) => { c.held.visible = !fired.includes(i); });
     group.updateMatrixWorld(true);
     guns.forEach((g, i) => { const l = laid.find(([n]) => n === i); g.loaded.visible = l?.[2] ?? true; g.pay(l?.[3] ?? 0); g.lay(l?.[1] ? at(l[1]) : aim ?? group.localToWorld(v3(GUNS[i].p).multiplyScalar(UNIT * 1.4).applyEuler(new THREE.Euler(0, (GUNS[i].third * 2 * Math.PI) / 3 + turn[0], 0)))); });
     group.updateMatrixWorld(true);
   };
-  return { group, set, coils, crown, guns };
+  return { group, set, coils, crown, guns, cradles };
 };
 
 const T = { strokes: [], glows: [], lamps: [], time: 0, lost: [], light: null, bubble: null, haze: null, rods: [], scraps: [], darts: [] };
 /** Everything thrown put away for the next picture. */
-function calm() { T.strokes = []; T.glows = []; T.lamps = []; T.hazed = 0; for (const r of [...T.rods, ...T.scraps, ...T.darts]) r.visible = false; if (T.bubble) T.bubble.mesh.visible = false; }
+function calm() { T.strokes = []; T.glows = []; T.lamps = []; T.hazed = 0; for (const r of [...T.rods, ...T.scraps, ...T.darts]) if (r) r.visible = false; if (T.bubble) T.bubble.mesh.visible = false; }
 /** The place of the head of coil `i` (18 on the ring, then 6 above the keep's waist and 6 under it, then the spire), in the stage's. */
 const head = (i) => { const s = S.ships.storm, g = [...s.coils, ...s.crown][i]; return back(g.localToWorld(new THREE.Vector3(0, HEAD * UNIT, 0))); };
 /** Which great coil of the ring stands nearest `p`. */
@@ -91,14 +110,17 @@ const gone = (i) => T.lost.some(([n]) => n === i);
 const muzzle = (i) => back(S.ships.storm.guns[i].muzzle());
 /** Where its wire comes off its drum. */
 const reel = (i) => back(S.ships.storm.guns[i].reel());
+/** Where the cable of cradle `i` comes off its drum; and where its rod lies and which way it leaves, `turn` round the ring. */
+const drum = (i) => back(S.ships.storm.cradles[i].drum());
+const berth = (i, turn) => { const { p, n, ahead, third } = CRADLES[i], a = turn + (third * 2 * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a), r = ([x, y, z]) => [x * c + z * s, y, z * c - x * s]; return { p: r(p.map((v, k) => (v + n[k] * LIE - ahead[k]) * UNIT)), n: r(n), ahead: r(ahead) }; };
 const placed = (strokes) => strokes.map((s) => ({ ...s, line: s.line.map((p) => at(p.toArray())) }));
 const strike = (a, b, o) => T.strokes.push(...placed(lightning(a, b, o)));
 const along = (path, o) => T.strokes.push(...placed(lightningAlong(path, o)));
 const GAS = [0.55, 0.68, 0.9];
 /** A jet of gas along `path`: narrow where it leaves, `wide` where it ends, `light` how thick. */
 const gas = (path, { wide = 3, light = 0.5 } = {}) => T.strokes.push({ line: path.map(at), light, hue: GAS, gas: (u) => wide * (0.35 + 0.65 * u), along: (u) => Math.min(1, (1 - u) * 12) });
-/** A wire along `path`, bright metal; `pulse` a list of places along it (0 to 1) where the current stands. */
-const wire = (path, { light = 0.5, pulse = [] } = {}) => { const line = path.map(at); T.strokes.push({ line, wide: 0.09, light: light * 1.2, tail: 1, most: 1.3, hue: [0.8, 0.86, 1] }); if (pulse.length) T.strokes.push({ line, wide: 0.12, light: 1, tail: 1, most: 2.4, along: (u) => pulse.reduce((s, p) => s + Math.max(0, 1 - Math.abs(u - p) * 14), 0) }); };
+/** A wire along `path`, bright metal, `thick` for a cable; `pulse` a list of places along it (0 to 1) where the current stands, or `run`, how far along it the current has come. */
+const wire = (path, { light = 0.5, thick = 1, pulse = [], run = 0, hue = [0.8, 0.86, 1] } = {}) => { const line = path.map(at); if (run) { T.strokes.push({ line, wide: 0.13 * thick, light: 0.8, tail: 1, most: 1.5 * thick, along: (u) => (u > run ? 0 : 0.55 + (run < 1 ? 1.4 * Math.max(0, 1 - (run - u) * 9) : 0)) }); if (run < 1) glow(path[Math.floor(run * (path.length - 1))], 7, 0.9); } T.strokes.push({ line, wide: 0.09 * thick, light: light * 1.2, tail: 1, most: 1.3 * thick, hue }); if (pulse.length) T.strokes.push({ line, wide: 0.12, light: 1, tail: 1, most: 2.4, along: (u) => pulse.reduce((s, p) => s + Math.max(0, 1 - Math.abs(u - p) * 14), 0) }); };
 const puff = (p, r, light, seed, o = {}) => T.glows.push({ p: at(p), r, light, kind: 10 + (seed % 7), hue: GAS, ...o });
 const glow = (p, r, light, o = {}) => T.glows.push({ p: at(p), r, light, ...o });
 /** Light thrown on what is near, and into the haze: the strongest few of a picture count. */
@@ -133,16 +155,19 @@ function bubble({ time = 0, share = 1, burst = 0, hits = [], r = 1, tone = 0x5fd
 }
 const haze = (share = 1) => { T.hazed = share; };
 const pool = (list, i, make) => { if (!list[i]) { list[i] = make(); scene().add(list[i]); } list[i].visible = true; return list[i]; };
-/** Rods stood at `places`, each [x, y, z, tilt]. Returns their two heads. */
-function rods(places, charge = 1) {
-  return places.map(([x, y, z, tilt = 0, down = 0], i) => {
-    const m = pool(T.rods, i, () => mesh('storm', keyed('rod', rod), paintFor(1)));
-    m.material.userData.u.uWindow.value = down ? 0.02 : 0.1 + 0.8 * charge;
-    m.position.copy(at([x, y, z]));
-    m.quaternion.copy(faced(tilt)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(down, 0, down * 0.6 + tilt * 0.15)));
-    m.updateMatrixWorld(true);
-    return [51, 32, 18, -18, -32, -51].map((h) => back(m.localToWorld(new THREE.Vector3(0, h, 0))));
-  });
+/** Rod `i` of a wall, away from its cradle: its middle at `p`, its nose along `ahead`, `open` 0 (its masts folded forward) to 1 (stood up and down), its motors' `burn` and its nose jets' `brake`, `live` its charge, `down` how far it has tumbled. Returns its horns' places, the top one first, and its eye, where the cable is fast. */
+function rods(i, { p, ahead, open = 0, burn = 0, brake = 0, live = 0, down = 0 }) {
+  const g = pool(T.rods, i, () => rodUnit(paintFor(1))), F = v3(ahead).normalize().negate(), R = new THREE.Vector3(0, 1, 0).cross(F).normalize(), U = F.clone().cross(R);
+  g.userData.fold(open);
+  g.userData.material.userData.u.uWindow.value = down ? 0.02 : 0.06 + 0.9 * live;
+  g.position.copy(at(p));
+  g.quaternion.copy(S.turn).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(down, 0, down * 0.6)));
+  g.updateMatrixWorld(true);
+  const w = (x, y, z) => back(g.localToWorld(new THREE.Vector3(x, y, z).multiplyScalar(UNIT)));
+  for (const [x, y] of [[0, 0.98], [0.86, -0.5], [-0.86, -0.5]]) if (burn > 0.02) { const a = w(x, y, 1.35); T.strokes.push({ line: [at(a), at(w(x, y, 1.35 + 2.6 * burn))], wide: 1.1, light: 0.7 * burn, tail: 0, hue: [1, 0.72, 0.42], spread: 4 }); glow(a, 3.4, 0.9 * burn, { hue: [1, 0.72, 0.42] }); }
+  if (burn > 0.02) lamp(w(0, 0, 2), 40 * burn, 70);
+  if (brake > 0.02) for (const x of [0.5, -0.5]) for (const y of [0.4, -0.4]) T.strokes.push({ line: [at(w(x, y, -0.8)), at(w(x * 2.4, y * 2.4, -0.8 - 1.9 * brake))], wide: 0.7, light: 0.6 * brake, tail: 0, spread: 5 });
+  return { heads: g.userData.heads.map((h) => back(h())), eye: w(0, 0, 1.0) };
 }
 const mid = (a, b, u = 0.5) => a.map((v, i) => v + (b[i] - v) * u);
 /** Fence `i`, between two rods: the gas they breathe out between them, and lightning wandering through it, some of it from one height to another; its fine shape is new each `beat`, its strong and weak strands hold for a while. */
@@ -154,6 +179,8 @@ function fence(a, b, i0, beat, light = 1) {
     along([p, add3(mid(p, to, 0.33), [0, sag, (r(i + 20) - 0.5) * 12]), add3(mid(p, to, 0.68), [0, -sag * 0.6, (r(i + 30) - 0.5) * 12]), to], { seed: beat * 17 + i0 * 7 + i, rough: 0.17, fine: 1.8, forks: 5, wide: 0.1 + 0.26 * r(i + 3) ** 2, light: light * (0.3 + 0.7 * r(i + 5)), reach: 0.32, most: 2 });
   });
 }
+/** Sparks thrown from `p`. */
+const burst = (p, beat, light) => { for (let k = 0; k < 5; k++) strike(p, add3(p, [Math.sin(beat * 1.7 + k * 1.9) * 13, Math.cos(beat + k * 2.3) * 13, Math.sin(beat * 0.9 + k * 3.1) * 13]), { seed: beat * 7 + k, wide: 0.12, light: 0.9 * light, fine: 0.7, rough: 0.24, forks: 3 }); };
 const add3 = (a, b) => a.map((v, i) => v + b[i]);
 /** Dart `i` at `p`, its point along `way`. */
 function darts(i, p, way) {
@@ -273,4 +300,4 @@ function fly(ships, n = 1) {
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
 }
 
-window.stormfort = { calm, head, stump, nearest, muzzle, reel, strike, along, way: streamWay, gas, wire, puff, glow, lamp, bolt, onShip, crackle, bubble, haze, rods, fence, darts, knot, shock, surge, scraps, fly, put: (state, pos, yaw) => put('storm', state, pos, yaw), film: (t, n) => film(window.stormfort, t, n) };
+window.stormfort = { calm, head, stump, nearest, muzzle, reel, drum, berth, strike, along, way: streamWay, gas, wire, burst, puff, glow, lamp, bolt, onShip, crackle, bubble, haze, rods, fence, darts, knot, shock, surge, scraps, fly, put: (state, pos, yaw) => put('storm', state, pos, yaw), film: (t, n) => film(window.stormfort, t, n) };

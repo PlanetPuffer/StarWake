@@ -39,25 +39,43 @@ The Storm Fort below is that look with a new fight.
 
 ## 4. Storm Fort: it lays the way, then lightning runs down it
 
-Pictures: `storm-fort-2.jpg`; the fight in 50 seconds: `storm-fort-2.mp4`. The first round, with the inside and the walls
-close to: `storm-fort.jpg`, `storm-fort.mp4`.
+The newest, where a wall comes from and how often it reaches for you: `storm-fort-3.jpg`, `storm-fort-3.mp4` (25 seconds).
+The whole fight in 50 seconds, with the balls, a coil, the inside and the surge: `storm-fort-2.jpg`, `storm-fort-2.mp4`. The
+first round: `storm-fort.jpg`, `storm-fort.mp4`.
 
 **Lightning in space** needs something to run along, so the fort always lays that first: a wire, or charged gas it sprays
 out, the haze round it. See the way laid and you know where it will strike.
 
-Something reaches you outside every three to four seconds: spears, bolts and balls from the start, walls soon after, the surge
-once it is badly hurt. One in four goes for a squadmate.
+Something reaches for a ship outside every 2 to 2.5 seconds; one in four goes for a squadmate. When is in the timetable below.
 
 - **Spear guns**, at whoever is near or hurting it: a glint, a dart on a wire, a jolt, three seconds of shocks. You keep
   control. Sidestep, pull until the wire snaps, or shoot the gun.
 - **Bolt**, mostly you: a jet of gas follows you, holds still half a second, and lightning strikes down it. Move off it.
 - **Ball lightning** drifts after anyone. Shoot it, or it bursts in short arcs.
-- **Walls** of rods, before whoever hurts it most: go round, or shoot a rod.
+- **Walls**, ahead of whoever hurts it most. Four folded rods lie in cradles on each bastion. One after another they are
+  kicked off, light their motors and fly out ahead of you, strung on one cable from the fort. They brake, open like
+  jackknives, and the cable spreads into wires. Only then does current run out along it, rod by rod. Four seconds from the
+  first rod to a live wall, and it is dark until then. Go round, over or under it, or shoot: break a rod or the cable and
+  everything beyond the break is dead. The cradles stay empty until they are loaded again, 20 seconds.
 - **Surge ring**, everyone: the ring spins up and flings glowing gas off its rim, lightning in its front. Go over or under;
   behind the front it is harmless.
 
 **Coils break** from outside; each dims the bubble. **Inside**, shots do full, not half; arcs cross the lane, a pulse throws
 everyone out. Either way wins. **End**: the bubble bursts, the ring breaks in three.
+
+### When it does what
+
+Seconds into a round, which then starts again. "Mate" is a squadmate; the rest goes for whoever is near or hurting it, you
+first.
+
+| Hull left | Round | Spears | Bolts | Balls | Wall (live 4 s after) | Surge |
+|---|---|---|---|---|---|---|
+| All to 2/3 | 14 s | 0, 4.6 (mate), 9.2 | 2.4, 7, 11.6 | two at 5.5 | none | none |
+| 2/3 to 1/3 | 18 s | 0, 13.4, 15.6 (mate) | 2.4, 6.8 (mate), 9, 11.2, 17.8 | two at 14.5 | 4.6 | none |
+| Under 1/3 | 22 s | 0, 11.2, 13.4 (mate) | 2.2, 6.6 (mate), 8.8, 15.6 | two at 12.3 | 4.4 | 17.8 |
+
+Whatever the clock says: one dart in a ship at a time; no wall for a ship with a dart in it, nor while a surge is on its way;
+nothing else is thrown while the ring spins up for a surge. Broken guns and coils drop out, and the rest keep the beat.
 
 ### Size and colour
 

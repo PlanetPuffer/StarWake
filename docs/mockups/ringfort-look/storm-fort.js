@@ -173,29 +173,48 @@ export function third(k) {
   k.box([2.0, 1.9, 0.7], [0, 0, b - 0.2], { paint: 'patch', both: false, cut: 0.15 });
 }
 
-/** A rod it plants in space: an open lattice drawn to a point at each end, horned at six heights for the lightning to leap from, its motors and their fins about the middle. */
-export function rod(k) {
+/** The cradles the rods of its walls lie in, four to a bastion, along the shoulders of its point, over and under: the middle of each (`p`), the way off the hull (`n`), the way a rod leaves (`ahead`), the same way round the ring from every one. */
+export const CRADLES = [0, 1, 2].flatMap((third) => [1, -1].flatMap((up) => [1, -1].map((s) => {
+  const z = 4.4, out = 3.25, a = (s * z) / OUT, o = [-Math.sin(a), 0, -Math.cos(a)], l = [-Math.cos(a) * s, 0, Math.sin(a) * s], mix = (x, y, w) => o.map((v, i) => v * y + l[i] * w + (i === 1 ? x : 0));
+  const slope = Math.hypot(1, 0.5), n = mix(0.6 * up, 0.8, 0.36), k = Math.hypot(...n);
+  return { third, up, s, p: mix(2.45 * up, OUT + out, 0), n: n.map((v) => v / k), ahead: mix(0, (-0.5 * s) / slope, s / slope) };
+})));
+/** How high a rod lies over its cradle's foot, and how far its hinges are from its middle. */
+export const LIE = 1.05, HINGE = 0.42;
+/** A cradle, its rod to leave toward -z: a rail on two feet, a saddle at each end of it open at the top, and the drum its cable runs off. */
+export function cradle(k) {
+  k.box([0.5, 0.3, 5.0], [0, -0.05, -0.1], { paint: 'dark', both: false, cut: 0.06 });
+  for (const x of [1, -1]) k.box([0.16, 0.2, 5.3], [x * 0.3, 0.16, -0.2], { paint: 'metal', both: false, cut: 0.04 });
+  for (const z of [-2.2, 0.9]) {
+    k.box([1.9, 0.34, 0.5], [0, 0.05, z], { paint: 'body', both: false, cut: 0.06 });
+    for (const x of [1, -1]) { k.rod([x * 0.86, 0.1, z], [x * 1.0, 1.0, z], 0.2, { r1: 0.15, seg: 6, paint: 'patch' }); k.rod([x * 1.0, 1.0, z], [x * 0.78, 1.62, z], 0.15, { r1: 0.07, seg: 6, paint: 'metal' }); }
+  }
+  k.rod([-0.6, 0.55, 2.7], [0.6, 0.55, 2.7], 0.34, { seg: 12, paint: 'accent' });
+  for (const x of [1, -1]) { k.rod([x * 0.6, 0.55, 2.7], [x * 0.72, 0.55, 2.7], 0.62, { seg: 12, paint: 'patch' }); k.box([0.14, 0.7, 0.4], [x * 0.8, 0.25, 2.7], { paint: 'body', both: false, cut: 0.03 }); }
+}
+/** Half a rod's mast, from its hinge at 0 up +y: an open lattice drawn to a point, horned at three heights for the wires and the lightning. */
+export function mast(k) {
   upright(k, () => {
-    const leg = (i, z) => { const a = ((i % 3) * TAU) / 3, r = 0.16 + 0.42 * (1 - Math.abs(z) / 4.7) ** 1.2; return [Math.cos(a) * r, Math.sin(a) * r, z]; };
-    for (const s of [1, -1]) {
-      const rungs = [0.5, 1.2, 1.9, 2.6, 3.3, 4.0, 4.7];
-      for (let n = 0; n < rungs.length - 1; n++) for (let i = 0; i < 3; i++) {
-        k.rod(leg(i, s * rungs[n]), leg(i, s * rungs[n + 1]), 0.075, { seg: 5, paint: 'patch' });
-        k.rod(leg(i, s * rungs[n]), leg(i + 1, s * rungs[n + 1]), 0.04, { seg: 4, paint: 'metal' });
-      }
-      for (const z of [1.7, 3.1]) { k.rod([0, 0, s * (z - 0.09)], [0, 0, s * (z + 0.09)], 0.5 - z * 0.06, { seg: 8, paint: 'flesh' }); for (const x of [1, -1]) { k.rod([x * 0.2, 0, s * z], [x * 0.85, 0, s * (z + 0.1)], 0.09, { r1: 0.05, seg: 6, paint: 'accent' }); k.rod([x * 0.82, 0, s * (z + 0.1)], [x * 0.96, 0, s * (z + 0.12)], 0.09, { seg: 6, paint: 'vein' }); } }
-      k.rod([0, 0, s * 4.5], [0, 0, s * 4.72], 0.32, { seg: 8, paint: 'body' });
-      for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3 + 0.5, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.24, y * 0.24, s * 4.66], [x * 0.36, y * 0.36, s * 5.05], 0.06, { seg: 5, paint: 'metal' }); k.rod([x * 0.36, y * 0.36, s * 5.05], [x * 0.12, y * 0.12, s * 5.4], 0.05, { r1: 0.02, seg: 5, paint: 'metal' }); }
-      k.rod([0, 0, s * 4.72], [0, 0, s * 5.12], 0.13, { r1: 0.07, seg: 8, paint: 'vein' });
-    }
-    k.drum([0, 0], [[-0.85, 0.3, 0.3, 'dark'], [-0.6, 0.52, 0.52, 'body'], [0.6, 0.52, 0.52, 'dark'], [0.85, 0.3, 0.3, 'dark']], { seg: 6, both: false });
-    for (let i = 0; i < 3; i++) { // a motor on a swept fin, three ways
-      const a = (i * TAU) / 3 + 0.52, c = Math.cos(a), t = Math.sin(a), at = (r, w) => [[c * r - t * w, t * r + c * w], [c * 0.4 - t * w, t * 0.4 + c * w], [c * 0.4 + t * w, t * 0.4 - c * w], [c * r + t * w, t * r - c * w]];
-      loft(k, [[-0.75, at(0.95, 0.06)], [-0.1, at(1.0, 0.07)], [0.65, at(0.5, 0.07)]], { paint: () => 'patch' });
-      k.rod([c * 1.0, t * 1.0, -0.95], [c * 1.0, t * 1.0, 0.05], 0.17, { r1: 0.12, seg: 8, paint: 'body' });
-      k.rod([c * 1.0, t * 1.0, -1.08], [c * 1.0, t * 1.0, -0.94], 0.2, { seg: 8, paint: 'soot' });
-    }
+    const leg = (i, z) => { const a = ((i % 3) * TAU) / 3, r = 0.16 + 0.4 * (1 - Math.abs(z) / 4.7) ** 1.2; return [Math.cos(a) * r, Math.sin(a) * r, z]; }, rungs = [0.1, 1.0, 1.9, 2.6, 3.3, 4.0, 4.7];
+    for (let n = 0; n < rungs.length - 1; n++) for (let i = 0; i < 3; i++) { k.rod(leg(i, rungs[n]), leg(i, rungs[n + 1]), 0.075, { seg: 5, paint: 'patch' }); k.rod(leg(i, rungs[n]), leg(i + 1, rungs[n + 1]), 0.04, { seg: 4, paint: 'metal' }); }
+    k.rod([-0.42, 0, 0], [0.42, 0, 0], 0.2, { seg: 8, paint: 'metal' }); // the hinge
+    for (const z of [1.7, 3.1]) { k.rod([0, 0, z - 0.09], [0, 0, z + 0.09], 0.5 - z * 0.06, { seg: 8, paint: 'flesh' }); for (const x of [1, -1]) { k.rod([x * 0.2, 0, z], [x * 0.85, 0, z + 0.1], 0.09, { r1: 0.05, seg: 6, paint: 'accent' }); k.rod([x * 0.82, 0, z + 0.1], [x * 0.96, 0, z + 0.12], 0.09, { seg: 6, paint: 'vein' }); } }
+    k.rod([0, 0, 4.5], [0, 0, 4.72], 0.32, { seg: 8, paint: 'body' });
+    for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3 + 0.5, x = Math.cos(a), y = Math.sin(a); k.rod([x * 0.24, y * 0.24, 4.66], [x * 0.36, y * 0.36, 5.05], 0.06, { seg: 5, paint: 'metal' }); k.rod([x * 0.36, y * 0.36, 5.05], [x * 0.12, y * 0.12, 5.4], 0.05, { r1: 0.02, seg: 5, paint: 'metal' }); }
+    k.rod([0, 0, 4.72], [0, 0, 5.12], 0.13, { r1: 0.07, seg: 8, paint: 'vein' });
   });
+}
+/** A rod's middle, that carries both masts: a block with a cable's eye behind it, three motors that push it toward -z, small ones about its nose that brake it. */
+export function rodBlock(k) {
+  k.drum([0, 0], [[-0.62, 0.3, 0.42, 'dark'], [-0.4, 0.5, 0.62, 'body'], [0.55, 0.5, 0.62, 'dark'], [0.8, 0.3, 0.42, 'dark']], { ring: 'square', both: false });
+  for (const [x, y] of [[0, 0.98], [0.86, -0.5], [-0.86, -0.5]]) {
+    const l = Math.hypot(x, y), u = [x / l, y / l], at = (r, w) => [[u[0] * r - u[1] * w, u[1] * r + u[0] * w], [u[0] * 0.4 - u[1] * w, u[1] * 0.4 + u[0] * w], [u[0] * 0.4 + u[1] * w, u[1] * 0.4 - u[0] * w], [u[0] * r + u[1] * w, u[1] * r - u[0] * w]];
+    loft(k, [[-0.2, at(l * 0.55, 0.06)], [0.5, at(l, 0.07)], [1.0, at(l, 0.06)]], { paint: () => 'patch' });
+    k.rod([x, y, 0.3], [x, y, 1.15], 0.13, { r1: 0.18, seg: 8, paint: 'body' });
+    k.rod([x, y, 1.15], [x, y, 1.32], 0.2, { seg: 8, paint: 'soot' });
+  }
+  for (const [x, y] of [[0.42, 0.3], [-0.42, 0.3], [0.42, -0.3], [-0.42, -0.3]]) k.rod([x, y, -0.5], [x * 1.25, y * 1.25, -0.78], 0.09, { r1: 0.12, seg: 6, paint: 'soot' });
+  k.rod([0, 0, 0.8], [0, 0, 1.05], 0.14, { seg: 8, paint: 'accent' });
 }
 
 /** A piece of armour torn off, one of a few. */

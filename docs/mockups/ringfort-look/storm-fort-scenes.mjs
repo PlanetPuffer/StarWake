@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SKY = 5290, FPS = 24, LONG = 50, SUN = 5.4;
+const SKY = 5290, FPS = 24, LONG = 25, SUN = 5.4;
 /** An empty sector, the star `bearing` round from the bow, `mates` flying with you. */
 const empty = (p, bearing = 1.0, mates = 0) => p.evaluate(({ seed, bearing, mates }) => {
   starwake.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: mates ? { kind: 'squadron', wing: mates } : { kind: 'solo', wing: 0 }, sectorSeed: seed });
@@ -102,4 +102,7 @@ const film = async (p, save, out) => {
   for (let n = 0; n < LONG * FPS; n++) save(`film/${String(n).padStart(4, '0')}`, await p.evaluate(([t, n]) => fortlooks.snap(stormfort.film(t, n)), [n / FPS, n]));
 };
 
-export const STORM = { film, 'storm2-spear': spear, 'storm2-shock': shocked, 'storm2-balls': balls, 'storm2-coil': broken, 'storm2-surge': surge, 'storm2-haze': haze };
+/** Two moments of the film's first wall, drawn larger: strung out from the fort, and the current coming. */
+const moment = (name, t) => async (p, save) => { await empty(p, SUN, 2); save(name, await p.evaluate((t) => fortlooks.snap({ ...stormfort.film(t, Math.round(t * 24)), w: 1600, h: 1067 }), t)); };
+
+export const STORM = { film, 'storm3-string': moment('storm3-string', 10.62), 'storm3-live': moment('storm3-live', 13.02), 'storm2-spear': spear, 'storm2-shock': shocked, 'storm2-balls': balls, 'storm2-coil': broken, 'storm2-surge': surge, 'storm2-haze': haze };
