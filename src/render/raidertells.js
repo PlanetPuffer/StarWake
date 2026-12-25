@@ -1,6 +1,7 @@
 // What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js, oddraiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
-import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
+import { FORT_TELL, MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
+import { phaseOf } from '../sim/boss.js';
 
 const COMES = 0.8;     // a ship flying with no raider's mind (one of your wing) has its guns out this long after a shot (s)
 const RESTS = ROLE_STATS.sniper.lance.rest[0] - 0.1; // only a shot has a sniper wait this long or more (s), a frame of it gone
@@ -11,6 +12,7 @@ const LAND_TIME = 1.6; // …taking at least this long (s)
 const RING = [0.5, 3];  // a shield drone's ring turns this fast at rest, and while it wards another (radians a second)
 const COIL = [1, 9];    // a rogue pulse drone's coil: at rest, and as its pulse is due
 const CHEW = 0.18, CHEW_RATE = 9; // a scavenger's jaws work this far (a share of their gape) and this fast (radians a second) on what it has caught
+const ROLLER = [1.2, 5]; // the roller in an Ironmaw's mouth turns this fast at rest, and as its jaws open (radians a second)
 const TURNS_BEFORE = 1; // a courier's load turns to its next mine over this long before it can drop it (s)
 const share = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
@@ -75,6 +77,14 @@ const TELLS = {
   tetherarm(out, { ship }) { // the arms open as their ship takes aim with its tractor, and close on the pull
     const { ai } = ship.mount.host;
     out.act = ai.mode === 'aim' ? ai.charge : 0;
+  },
+  ringfort(out, { ship }) { // its belt's shutters part before each pulse and, in the phase that sows, each shell
+    const { pulse, timer } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
+    out.act = 1 - share(Math.min(pulse, sows ? timer : Infinity), 0, FORT_TELL);
+  },
+  ironmaw(out, { ship, own }, sim, since, dt) { // its jaws open before they slam
+    out.act = jawsOpen(ship.ai, ROLE_STATS.ironmaw.jaws);
+    out.spin = own.spun = (own.spun ?? 0) + (ROLLER[0] + (ROLLER[1] - ROLLER[0]) * out.act) * dt;
   },
   reaver(out, { ship }) { // its cutting arm reaches out as it strips a wreck
     const w = ship.ai.wreck, at = w?.alive && !w.stripped && !(ship.stun > 0) ? stripSpot(w, ship.flight.position) : null;

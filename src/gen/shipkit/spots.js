@@ -4,11 +4,12 @@ import { restState } from './motion.js';
 
 export const WOUNDS = 3; // a ship's, and no more
 const PLACES = 6;        // where a hull may be wounded, at most: each ship of it takes its own three of them
+const PAINTED = 2, BARE = 4; // the last of the kit's slots (kit.js SLOTS) that is paint, and that is a plate
 const APART = 1.3;       // how far apart a ship's wounds are, if they can be
 
-/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side (`fixed`: none on a moving part): `{ at, on }` each, its middle and the moving part it is on (-1 none). `unit`: how big the ship is to one of yours, so a small one's plates count as broad as they look. `anywhere`: any point of a plate, not its middle alone. */
+/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side (`fixed`: none on a moving part): `{ at, on }` each, its middle and the moving part it is on (-1 none). `unit`: how big the ship is to one of yours, so a small one's plates count as broad as they look. `anywhere`: any point of a plate, not its middle alone, and of bare metal on a ship with no paint. */
 export function spotsOn(geometry, rng, { count, faces, apart, clear = [], fixed = false, unit = 1, anywhere = false }) {
-  const { position: p, normal: n, slot, part } = geometry.attributes, open = [], out = [];
+  const { position: p, normal: n, slot, part } = geometry.attributes, out = [];
   const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), middle = (v) => [0, 1, 2].reduce((sum, i) => sum.add(a.fromBufferAttribute(p, v + i)), new THREE.Vector3()).divideScalar(3);
   const within = (v) => { // a point of a triangle, any as likely as another
     let s = rng.next(), t = rng.next();
@@ -16,12 +17,17 @@ export function spotsOn(geometry, rng, { count, faces, apart, clear = [], fixed 
     return new THREE.Vector3().fromBufferAttribute(p, v).multiplyScalar(1 - s - t).addScaledVector(a.fromBufferAttribute(p, v + 1), s).addScaledVector(a.fromBufferAttribute(p, v + 2), t);
   };
   const seated = (at) => clear.some(({ at: [x, , z], u }) => Math.hypot(Math.abs(at.x) - Math.abs(x), at.z - z) < 0.85 * u);
-  for (let v = 0; v < p.count; v += 3) {
-    if (slot.getX(v) > 2.5 || (fixed && part.getX(v) >= 0) || !faces(a.fromBufferAttribute(n, v)) || (!anywhere && seated(middle(v)))) continue;
-    const area = b.fromBufferAttribute(p, v + 1).sub(a.fromBufferAttribute(p, v)).cross(c.fromBufferAttribute(p, v + 2).sub(a)).length();
-    const grain = anywhere ? 10 : 1; // a hull of small plates has none broad enough for a whole one, but room for a point
-    for (let i = Math.min(20 * grain, Math.floor((area * 16 * grain) / unit ** 2)); i > 0; i--) open.push(v); // none on a sliver, such as a fin's edge
-  }
+  const open = [];
+  const gather = (last) => {
+    for (let v = 0; v < p.count; v += 3) {
+      if (slot.getX(v) > last + 0.5 || (fixed && part.getX(v) >= 0) || !faces(a.fromBufferAttribute(n, v)) || (!anywhere && seated(middle(v)))) continue;
+      const area = b.fromBufferAttribute(p, v + 1).sub(a.fromBufferAttribute(p, v)).cross(c.fromBufferAttribute(p, v + 2).sub(a)).length();
+      const grain = anywhere ? 10 : 1; // a hull of small plates has none broad enough for a whole one, but room for a point
+      for (let i = Math.min(20 * grain, Math.floor((area * 16 * grain) / unit ** 2)); i > 0; i--) open.push(v); // none on a sliver, such as a fin's edge
+    }
+  };
+  gather(PAINTED);
+  if (anywhere && open.length === 0) gather(BARE); // a part of bare metal, such as a boss's gear
   for (let tries = 0; out.length < count; tries++) {
     if (anywhere && (!open.length || tries > 1e4)) throw new Error('no plate clear of the seats to put it on');
     const v = rng.pick(open), at = anywhere ? within(v) : middle(v);

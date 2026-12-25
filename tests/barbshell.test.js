@@ -358,16 +358,16 @@ test('a barbshell is two valves, the upper one hinged at the back, over glowing 
   }
 });
 
-test('drawn, its lid swings open on the hinge: shut, opening through the tell, open after the volley', async () => {
+test('drawn, its upper valve swings open on the hinge: shut, opening through the tell, open after the volley', async () => {
   const { buildShipMesh, shellOpen } = await import('../src/render/ships.js');
   const { planShip } = await import('../src/gen/shipplan.js');
   const { pickPalette } = await import('../src/gen/palettes.js');
   const plan = planShip(createRng(2), 'barbshell');
   const mesh = buildShipMesh(plan, pickPalette(createRng(2), 'creature', 'barbshell'));
-  const lid = mesh.getObjectByName('lid');
-  assert.ok(lid && lid.children.length > 0, 'no lid');
+  const [shell] = mesh.children, { uShape } = shell.material.userData.creature;
+  assert.ok(shell.geometry.attributes.aShell.array.some((s) => s === 1), 'nothing on it hinges');
   mesh.userData.setLid(0.6);
-  assert.ok(Math.abs(lid.rotation.x - 0.6) < 1e-9);
+  assert.ok(Math.abs(uShape.value.y * 0.5 - 0.6) < 1e-9);
   const ship = (mode, timer) => ({ ai: { mode, timer } });
   assert.equal(shellOpen(ship('shut', 3)), 0);
   assert.equal(shellOpen(ship('open', 1)), 1);

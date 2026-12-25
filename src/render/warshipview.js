@@ -12,7 +12,7 @@ import { FALLS, piecePose } from '../sim/breakup.js';
 import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
 import { doorPose } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
-import { HARD_GLOW, SEAL_GLOW } from './ships.js';
+import { HARD_GLOW, SEAL_GLOW } from './tells.js';
 import { createWarship, makeShapes, shapeMade, wantShape } from './warship.js';
 
 /** Each warship boss's designs by form (1 where it has none), its holder's paints, and `worn`: its hull opens at these scars as it falls to these shares. */
