@@ -17,6 +17,7 @@ import {
   STRAFER_ORBIT, VEIL_EVERY, VEIL_TELL, PREY_ROLES, QUARRY_GUARD, QUARRY_ROLES, QUARRY_YOU, PREY_YOU, REAVER_ESCORTS, RIDER_YOU,
 } from '../src/sim/ai.js';
 import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
+import { FRAMES, TEAR } from '../src/sim/launchdoors.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
@@ -1554,8 +1555,10 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
     const broken = phases.find((p) => p.shatters)?.at ?? 0; // its shards take the rest of its hull, and never harden
     let parts = 0;
     for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role, null, null, 1, bossForm(role, s)?.fit), look).reduce((n, p) => n + soak(p.role, 1, kind, null, null, null, 1, staged[p.role]?.hull), 0) / looks;
-    const whole = shield / layerMul(kind, 'shield') + hull / mul, hard = ((1 - broken) * hull) / mul;
-    return { role, work: whole + parts, soft: whole + parts - hard, hull, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
+    // An Arsenal's frames each tear a share of its hull off as they blow, some loaded and some not.
+    const left = hull * (role === 'arsenal' ? 1 - (FRAMES * (TEAR.full + TEAR.empty)) / 2 : 1);
+    const whole = shield / layerMul(kind, 'shield') + left / mul, hard = ((1 - broken) * left) / mul;
+    return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };
 }
@@ -1564,7 +1567,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
  * Seconds boss `b` (one of bossSoak's `pool`) lasts at hull multiplier `tough` under `dps`: its soft work at the whole
  * of it, its hull at what steady fire takes off a hardened one (see staying.js: the free share, and past it `knee` over
  * `knee` and the excess), and its seals. Like the rest of the model it leaves out the armour its guards give and the
- * tears they leave, and every weapon but the gun.
+ * tears they leave (but an Arsenal's: see bossSoak), and every weapon but the gun.
  */
 export function bossSeconds(b, tough, dps) {
   const fire = dps / (b.hull * tough), past = Math.max(0, fire - b.free); // shares of its full hull a second

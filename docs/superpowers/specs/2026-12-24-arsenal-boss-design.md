@@ -236,6 +236,7 @@ A second run on a busy machine read 7.4 to 9.8 ms for the same scenes: the ship 
 | Sector 4 then | 75% | 17% | 8% |
 | Sector 8 then | 60% | 20% | 20% |
 
+- The Ghost is a big fighter since 2026-12-25 and is counted with the warships: same weight, same odds.
 - Ringfort and Ironmaw sit between: machines, but not ships.
 - The Swarm, when it comes, takes a warship's 3 *(Ruling)*. None is removed.
 - **How it is drawn** *(Ruling)*: one weighted draw where there is one plain draw now, so nothing else a sector draws shifts. Which boss a
@@ -365,8 +366,69 @@ Rulings:
 - Its guns bear 6° under their own decks, so one level with it is not out of all of them (but for a sliver close before its bow); each fires only
   from a barrel whose shot clears the ship's own hull. A cone of 0 or more, every other turret, is as it was.
 - With the frames gone, the deck guns' burst is 1.5 s, not 2: the reload hatch's next klaxon ends it, every time.
-- **Nothing on it bears on you astern and above** (within 45° of its stern; level with it, within 15°): the bridge stands before the one gun on its deck. Left as the
-  approved shape has it. It turns its side to you, so you are there only by keeping up with it.
+- Astern and above was out of every gun's reach: the bridge stands before the one gun on its deck. PR 4 closed it.
 - The Found line of a rare boss reads `The boss of a few of the sectors from N`; the usual ones, `some of the sectors`.
   The Arsenal has no page in the guide until it can be met.
 - A ship breaking in two parts as fast as the ends of one that breaks in three.
+
+## PR 4: its doors fight
+
+Its doors open and fire (`src/sim/arsenalfight.js`, stepping the rules of `launchdoors.js`): the klaxon, the ripple out
+of a frame, two frames under 60%, the jam under 30%, the reload hatch, the cap of 24, a frame blown with its tear, the
+bracket falling back to the hull, ribbon trails, and three edge arrows for its missiles. Still at weight 0: `Tab` + `M`.
+Waves come every 5.1 s; a ship sitting still 420 off is hit by all 24, one boosting across by none.
+
+**A fifth twin turret**, on a barbette behind the bridge, facing astern (the owner: "ensure the turrets cover"). With the
+others now dipping 14.5° below their decks, and these its own guns reaching 30° down (the Dreadnought's are as they were),
+no direction from 200 to 450 off is out of every gun's reach, which a test holds. The bridge's solid was trimmed so the
+new gun's muzzle stands clear of it. A missile's sides went from 12 to 11 to stay under 38,000 triangles.
+
+Rulings:
+- A missile shot down sets off the rest of its salvo within 9 (the spec's chain), by your bolts, a flare, a screen,
+  point defence or a cruiser's lamp alike. The EMP and discharges take what their rings reach.
+- Your own homing missile on a frame that shuts flies on and strikes the lid: a hit on the armoured hull.
+- A frame shut under your bracket drops it to the hull, where it stays while you still point at that frame.
+- The klaxon, the launches and the jam have no sounds or comms yet (PR 6).
+- Its ribbons are their own draw, so its missiles take no smoke from the explosions' pool.
+- High, 1728x1000 at 2x (`npm run gpuframe`, scenes `arsenal`, `arsenalquiet`): 5.1 ms with 24 missiles out, 5.3 without,
+  against the budget of 12.
+
+## PR 5: its later phases and its end
+
+Still at weight 0: `Tab` + `M`. All in `src/sim/arsenalfight.js`.
+
+- **The half roll**: as phase 2 comes it rolls belly up in 5 s, a fresh side to you; and whenever every frame on your side
+  is gone, early. No two within 12 s. It flies on inverted.
+- **Torpedoes**: from phase 2, one every 14 s, its hatches in turn (the lid lifts for 1.2 s first; a lost hatch's turn goes
+  by). 60 u/s, 30 damage, counted in the cap of 24. One bolt downs it, or a flare; within 70 of the hull that tears 3% off.
+- **The rocket lane**: for a player within 25° of dead ahead and 600, a red lane for 1.2 s, then 12 rockets down it in 1.5 s,
+  8 each; 6 with one box gone, none with both. Flares do nothing to them. No sooner than every 12 s.
+- **The bar**: `TORPEDOES LOADED`, `DOORS JAMMED OPEN`.
+- **Its end**: seven magazine blasts bow to stern over 2 s, then it breaks in two; what it had in flight loses you and flies on.
+- **Never unarmed**: with every part gone the reload hatch fires within 6 s.
+
+Rulings:
+- It rolls on entering phase 2 even with nothing broken, so the change is seen.
+- It does not swing further toward you as a frame opens (§5): on its legs its side is already to you, and its missiles
+  come round.
+- A torpedo the EMP, a discharge or your barrier takes tears nothing: those stop what reaches them, they do not shoot it.
+- A missile of a salvo that lands flashes small: eight at once washed the screen white.
+- A frame's own part blast is small (its blow is `frameBlow`'s).
+- Its rockets start at the lane's own start, ahead of its bow, and fly straight down it within half its width, so the
+  lane shown is the lane they take even as the ship flies on. The boxes light; each standing one sends six.
+- The roll owed for phase 2 is dropped if the side to you then has more frames than the other.
+
+
+## PR 6: a run meets it
+
+- Weight **1** in `BOSS_DRAW`, a third of a warship's, as PR 6 was ordered (the §10 table says 3, a warship's).
+- The guide's page and the Encounters list have it; the debug key still brings it in.
+- **Sounds** (§7): the klaxon and latches from the side that opens, the frame blowing (full or empty), a torpedo's throb,
+  the doors jamming, its end. A launch is heard as an enemy missile is, and the rocket lane's tell as a gun's.
+- **Comms**, once a fight: `DOORS OPENING · HIT THEM WHILE THEY'RE LOADED`.
+- **Numbers changed**: a frame's hull is **300**, up from 220: a ricochet gun took it at sector 4 in 27 s. The ten
+  upgraded loadouts now take 36 to 47 s at sector 4 and 36 to 53 at 12; a stock ship 81 at 4 (median of three).
+- **Fight bands** (`tests/arsenalfight.test.js`, sector 3, a minute a phase): one who never dodges loses 600 to 1280 hull;
+  an ace with no flares, who boosts across each wave as it closes and shoots it with the bar empty, loses 3 to 9. The
+  cap of eight a wave stands.
+- The difficulty model (`tests/curvekit.js`) takes a tear off its hull.

@@ -38,7 +38,7 @@ test('the sim has a part at each fitting that can be shot off, in their order, e
   const { parts } = standing(), { fittings } = ARSENAL;
   assert.deepEqual(parts.map((p) => p.role), fittings.filter((f) => !['reload', 'break'].includes(f.kind)).map((f) => f.kind));
   assert.deepEqual(parts.map((p) => p.role), fittings.slice(0, parts.length).map((f) => f.kind), 'first of all its fittings, as the picture reads them');
-  assert.deepEqual(['frame', 'hatch', 'rockets', 'turret'].map((k) => parts.filter((p) => p.role === k).length), [6, 2, 2, 4]);
+  assert.deepEqual(['frame', 'hatch', 'rockets', 'turret'].map((k) => parts.filter((p) => p.role === k).length), [6, 2, 2, 5]);
   parts.forEach((p, i) => assert.ok(p.flight.position.distanceTo(new V(...fittings[i].at)) < 6, `${fittings[i].name} is where its part is`));
   const frames = parts.filter((p) => p.role === 'frame');
   assert.deepEqual(frames.map((p) => p.mount.door), [0, 1, 2, 3, 4, 5]);

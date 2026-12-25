@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, CHARGE, emitAlong } from './effects.js';
 import { createJagArcs, hashNoise } from './jagarcs.js';
+import { createRibbons } from './ribbons.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
@@ -239,6 +240,8 @@ export function createOrdnanceView(scene, effects, max) {
   const carry = new Float32Array(max);
   const serials = new Uint32Array(max);
   let clock = 0;
+  const ribbons = createRibbons(scene, effects);
+  let laid = 0; // the sim's time as the ribbons were last laid
   const leaps = createJagArcs(scene, { name: 'leapArcs', max: MAX_LEAPS, strands: 3, pieces: 4, sway: 0.11, spread: LEAP_SPREAD, hold: LEAP_HOLD, fade: 3, edge: ARC_RIM, noise: hashNoise });
   // Each arc bolt's first strike, from the muzzle to where it ended: thinner and dimmer than a leap, straying less (it
   // is far longer), and held past the next shot so a held trigger reads as one stream and not a strobe.
@@ -398,6 +401,10 @@ export function createOrdnanceView(scene, effects, max) {
     shockwave(pos, radius) {
       ring(pos, radius, SHOCK_RING, 0.5);
     },
+    /** A frame of an Arsenal's launch doors blows up (see ribbons.js). */
+    frameBlow: ribbons.frameBlow,
+    rocketLane: ribbons.rocketLane,
+    laneOff: ribbons.laneOff,
     /** Place every live missile, shell, mine, egg, glob, blade and spore pod; missiles and shells lay their trails along where they flew. */
     sync(ordnance, time) {
       let nm = 0, ns = 0, nn = 0, nf = 0, ne = 0, ng = 0, nb = 0, np = 0;
@@ -450,9 +457,10 @@ export function createOrdnanceView(scene, effects, max) {
         follow(o);
         if (o.kind === 'missile') {
           missiles.setMatrixAt(nm, m);
-          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85), q, s.setScalar(1));
+          m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
-          carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);
+          if (o.ribbon) ribbons.follow(o);
+          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);
         } else {
           const charge = o.source === TURRET_SOURCE;
           shells.setColorAt(ns, charge ? CHARGE : FLAK);
@@ -461,6 +469,8 @@ export function createOrdnanceView(scene, effects, max) {
         }
         last[i].copy(o.pos);
       });
+      ribbons.update(Math.max(0, time - laid));
+      laid = time;
       for (const [mesh, n] of [[missiles, nm], [tails, nm], [shells, ns], [mines, nn], [enemyMines, nf], [eggs, ne], [globs, ng], [blades, nb], [pods, np]]) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;
@@ -502,6 +512,7 @@ export function createOrdnanceView(scene, effects, max) {
     dispose() {
       leaps.dispose();
       strikes.dispose();
+      ribbons.dispose();
       for (const mesh of [missiles, tails, shells, mines, enemyMines, eggs, globs, blades, pods]) {
         scene.remove(mesh);
         mesh.geometry.dispose();
