@@ -117,6 +117,9 @@ const STORM_FIRST = Object.freeze({
 /** …and what of its is on a wingman. */
 const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 
+/** A Ghost takes your tail: the first time in a fight, and after. */
+const ON_YOUR_SIX = 'ON YOUR SIX', SHAKE_IT = `${ON_YOUR_SIX} · TURN HARD, SLOW DOWN OR BOOST`;
+
 /** What a distress call says: as it comes, when its freighter jumps clear with its pay, and when it is lost. */
 export function distressText(ev) {
   if (ev.type === 'distress') return 'DISTRESS CALL · PROTECT THE FREIGHTER';
@@ -599,6 +602,7 @@ export function messageFor(ev, sim) {
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
+    case 'ghost': return ev.mate ? onMate(ev, sim, BOSS_NAMES.ghost) : { news: news('bad', ev.first ? SHAKE_IT : ON_YOUR_SIX, { key: ON_YOUR_SIX }) };
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return stageNote(ev.role, 1);
     case 'bossPhase': return stageNote(ev.role, ev.phase);
