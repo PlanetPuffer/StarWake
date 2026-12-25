@@ -49,7 +49,8 @@ What the ship gained with them, whichever is chosen:
 - **The furnace's five columns have the room they need:** 12.3 at the least, for 12 (`final/clear.mjs`; the sketch had 7).
 
 What moves: the two batteries that stood on the blades stand on the new front; the forward fire control is on its deck (on C at the back
-of the channel); the forward upper and the after upper pair of small guns move 1 to 3 kit units. Bays, engines, coolant, forge and keel stay.
+of the channel); the forward upper pair of small guns moves 19 to 36 world units,
+and the other batteries and small guns by 20 or so at most. Bays, engines, coolant, forge and keel stay.
 With A or B the gap between the blades is gone, which **What must be built and measured again** had set aside for one more upgrade: the
 broad lower step of A, or the forward deck of B, takes its place.
 
