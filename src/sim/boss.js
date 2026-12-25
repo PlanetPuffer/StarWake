@@ -81,9 +81,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
   ]),
   ironmaw: Object.freeze([
-    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 7, slam: Infinity, fire: 1, range: 380 }),
-    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 6, blade: 6, slam: Infinity, fire: 0.7, range: 380 }),
-    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
+    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 5, slam: Infinity, fire: 1, range: 380 }),
+    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 6, blade: 4.5, slam: Infinity, fire: 0.7, range: 380 }),
+    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 5, blade: 4, slam: 6, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
     Object.freeze({ at: 1, brood: 12, clutch: Infinity, acid: 5.0, burst: 14, fire: 1, range: 260 + OVARCH_GROWN }),
@@ -120,7 +120,7 @@ export const BOSS_FORMS = {
     dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
   ],
 };
-export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, frame: 0, stormcoil: 0, speargun: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, frame: 0, stormcoil: 0, speargun: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -306,13 +306,13 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'saw', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
- * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
- * a saw's or a gear's (its axis), a plate's, a gland's, a clamp's, a reflector's or a Reaver's scrap plate's top (+Y), or a hangar bay's, a vent's or a battery's face
- * (-Z), to face along the normal. A node rides `on` a body segment (its mount is in that part's frame); a body segment
- * (`coil`) lies `dist` back along the host's trail. A saw is turned `spin` about its axis past its rest, and
+ * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's
+ * or a gear's (its axis), a plate's, a gland's, a clamp's, a reflector's or a Reaver's scrap plate's top (+Y), or a hangar bay's, a vent's or a battery's face
+ * (-Z), to face along the normal, then `roll`ed about it (radians). A node rides `on` a body segment (its mount is in that part's frame); a body segment
+ * (`coil`) lies `dist` back along the host's trail. A saw ring is turned `spin` about its axis past its rest, and
  * the world turns it on in the way of `turn` (1 or -1; 0 holds it). A turret fires at a player
  * more than `cone` along its normal (the cosine of the widest angle off it: 0, its whole side of the hull; below 0, a
  * little under its deck too, and it fires past its hull, never through it: see ai.js turret). An ovarch's
@@ -344,11 +344,11 @@ export const MOST_FREE_PARTS = 3;
 /** Whether `host`'s act `act` is held: a gear of its that drives it is jammed (see the world's jamGear). */
 export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0 && p.mount.drives === act);
 
-export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false, section = null, shields = null, bay = null, doors = null, door = null, twin = null }) {
+export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, roll = 0, detach = false, section = null, shields = null, bay = null, doors = null, door = null, twin = null }) {
   const n = new Vector3(...normal);
   return {
     host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, door, twin, stage: null,
-    rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
+    rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n).multiply(_t.setFromAxisAngle(NOSE, roll)),
     up: new Vector3(), // the normal in the world, set by pin
   };
 }

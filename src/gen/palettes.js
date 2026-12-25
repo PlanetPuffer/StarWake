@@ -176,7 +176,7 @@ export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLOR
 
 /** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
 const ROLE_PAINTS = Object.freeze({
-  ironmaw: Object.freeze({ body: 0x3c4046, accent: 0x8a4526, dark: 0x16171a }),
+  ironmaw: Object.freeze({ body: 0x748cad, patch: 0x637999, accent: 0x73251a, dark: 0x43536d, metal: 0x879cba, soot: 0x11151c, rim: 0x39475a }),
   // What flies off the ovarch as it is hurt (its hull is drawn in gen/warships/ovarch.js): plum flesh and wine.
   ovarch: Object.freeze({ body: 0x70405c, accent: 0x8a4a52, dark: 0x22141c }),
 });
@@ -193,5 +193,5 @@ export const palettesOf = (faction, role) => PALETTES[faction].map((palette) => 
 function worn(paint, faction, role) {
   const palette = { ...paint, ...ROLE_PAINTS[role], ...FINISH[faction] };
   const type = typeColor(role);
-  return type ? { ...palette, glow: type.hex, rim: type.hex } : palette;
+  return type ? { ...palette, glow: type.hex, rim: ROLE_PAINTS[role]?.rim ?? type.hex } : palette;
 }

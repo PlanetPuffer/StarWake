@@ -72,6 +72,7 @@ import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
+import { BLADES } from './ironmawfight.js';
 import { attackAim, attackTurn, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
@@ -189,7 +190,7 @@ export const EVENT_TYPES = [
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst',
-  'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
+  'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'closeCall', 'wreckGunWakes',
@@ -247,7 +248,7 @@ export const POINTS = Object.freeze({
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, shard: 300,
-  ironmaw: 4500, capacitor: 200, pulser: 100,
+  ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
@@ -394,8 +395,6 @@ const RAID_STEP = 25;      // each stepped this much farther back for a clear sp
 const RAID_TRIES = 12;     // this many times at most
 const WING_WARN = 5;       // a beacon wing says it is breaking off this long before it goes
 const ENEMY_BOLT_LIFE = 2;
-const BLADE_LIVES = 4;    // a returning blade lives this many times its longest flight out (it is caught long before)
-const BLADE_LEADS = 4;    // it is thrown at where the player will be as it gets there, worked out in this many passes
 const HIT_SCALE = 0.9;      // bolts hit inside 90% of a ship's bounding radius
 const MAX_DEBRIS = 32;      // the pieces of debris every host holds and flings, at most, at once (see debris.js)
 const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
@@ -1593,9 +1592,9 @@ export function createSim({
     slam(ship, from, dir, spec) {
       slam(ship, from, dir, spec);
     },
-    /** Ship `ship` throws a returning blade of `spec`'s numbers now (see throwBlade). */
-    throwBlade(ship, spec) {
-      throwBlade(ship, spec);
+    /** Blade launcher `ship` throws a blade from its mouth now (see throwBlade). */
+    throwBlade(ship) {
+      throwBlade(ship);
     },
     /** Ship `ship` does its one-off act `act` now, as its controls would ask for it (see ACTS). */
     act(ship, act) {
@@ -5141,9 +5140,17 @@ export function createSim({
       const at = new Vector3(0, 0, z * boss.radius);
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }
+    if (boss.role === 'ironmaw') ironmawEnds(boss);
     for (const e of sim.enemies) if (e.role === 'stormrod') destroy(e, null);
     sim.boss = null;
     callout('bossDown', voices());
+  }
+
+  /** An Ironmaw's end: its rail fires wild, away from you and hurting nothing, and its furnace bursts out of its open bow. */
+  function ironmawEnds(boss) {
+    const from = gunPoint(boss, 0, new Vector3()), way = from.clone().sub(player.flight.position).normalize().addScaledVector(upOf(boss.flight.quaternion, _up), 0.8).normalize();
+    emit({ type: 'beam', from, to: from.clone().addScaledVector(way, RAIL.reach), owner: 'enemy', heavy: true });
+    emit({ type: 'explode', pos: mawOf(boss, new Vector3()), size: boss.radius * 0.25, id: -1, role: boss.role });
   }
 
   /**
@@ -5182,6 +5189,11 @@ export function createSim({
     if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share
       hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source, ROLE_STATS[ship.role].weak);
       return;
+    }
+    const passes = ship.mount && ROLE_STATS[ship.role]?.passes;
+    if (passes) { // a part that breaks, and passes its host a share besides (an Ironmaw's launcher)
+      hurt(ship.mount.host, amount * passes, hitPos, fromDir, by, kind, source);
+      if (!ship.alive) return;
     }
     const finisher = isFinisherPart(ship);
     if (ship.mount?.host.battle && by !== 'player' && (finisher || (!battle?.ships.get(source)?.bomber && !pilotShips.has(source) && !mateShips.has(source)))) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them; its finisher only you
@@ -7701,35 +7713,16 @@ export function createSim({
   }
 
   /**
-   * A returning blade (`spec` is a role's `blade`: see the Ironmaw's spec, Reusable parts) leaves `ship`, its thrower,
-   * at `spec.speed` turned `spec.bend` off its line to where the player will be as it gets there (BLADE_LEADS passes
-   * of a lead along its arc, along the turn its thrower, or its thrower's host, reads them flying: see ai.js readTurn and
-   * curveAhead; straight on with none), away from its host's middle (to its own right with no host, or
-   * one dead ahead), and flies out along an arc to that point, at most `spec.reach` of it, its path turning back across
-   * the line by twice its bend, so it meets the line again as its flight out ends; then it turns for its thrower at
-   * `spec.turn` radians a second and is caught there (see flyBlade). It lives BLADE_LIVES times its longest flight out.
+   * A blade leaves launcher `ship`'s mouth (`ai.from`) along its aim (`ai.dir`), straight (see ironmawfight.js BLADES):
+   * it does its damage for its reach, then tumbles on harmless as long as it fades.
    */
-  function throwBlade(ship, spec) {
-    const from = ship.flight.position, t = attackAim(ship, sim, 'blade'), arc = spec.bend / Math.sin(spec.bend); // an arc's length to its chord's
-    const turn = mateOf(ship, 'blade') ? sim.zero : (ship.mount?.host ?? ship).ai?.turn ?? sim.zero;
-    spend(ship, 'blade');
-    let out = 0;
-    for (let k = 0; k < BLADE_LEADS; k++) { // never under its radius out, so a player on top of it still gives it a flight
-      out = Math.min(spec.reach, Math.max(spec.radius, curveAhead(t.position, t.velocity, turn, out, _to).distanceTo(from)) * arc) / spec.speed;
-    }
-    const line = curveAhead(t.position, t.velocity, turn, out, _to).sub(from);
-    if (line.lengthSq() < 1e-9) forwardOf(ship.flight.quaternion, line);
-    line.normalize();
-    const side = _w.copy(from).sub((ship.mount?.host ?? ship).flight.position);
-    side.addScaledVector(line, -side.dot(line));
-    if (side.lengthSq() < 1e-6) rightOf(ship.flight.quaternion, side).addScaledVector(line, -side.dot(line));
-    side.normalize();
-    const vel = _dir.copy(line).multiplyScalar(Math.cos(spec.bend)).addScaledVector(side, Math.sin(spec.bend)).multiplyScalar(spec.speed);
+  function throwBlade(ship) {
+    const { speed, reach, fade, damage, radius } = BLADES, out = reach / speed;
     const thrown = sim.ordnance.spawn({
-      kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * damageScale(ship), fuse: spec.radius, life: (spec.reach / spec.speed) * BLADE_LIVES,
-      through: new Set(), turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
+      kind: 'blade', pos: ship.ai.from, vel: _dir.copy(ship.ai.dir).multiplyScalar(speed), damage: damage * damageScale(ship),
+      fuse: radius, life: out + fade, out, owner: 'enemy', source: ship.id,
     });
-    if (thrown) emit({ type: 'bladeThrow', id: ship.id, pos: from.clone(), dir: vel.clone().normalize() });
+    if (thrown) emit({ type: 'bladeThrow', id: ship.id, pos: ship.ai.from.clone(), dir: ship.ai.dir.clone() });
   }
 
   /** A boss's piece or blade, `radius` round, goes from `p0` to `p1` through each wingman it meets, hurting them `damage` once (`through`: those it has met): it was not stopped by them on its way to you. Whether `mark` was one. */
@@ -7747,31 +7740,34 @@ export function createSim({
   }
 
   /**
-   * A blade a step on (see throwBlade): one that passes within its fuse (its radius) of the player hurts them its damage, once
-   * a throw, and each wingman on the way until then; one on its way back that reaches its thrower (within its radius) is caught. Nothing stops it.
+   * A blade a step on (see throwBlade): it buries itself in the first rock, hulk or prop it meets, hurting it, or in the
+   * ground; the first ship of yours it passes within its radius takes its damage once, and it shatters. Shots don't stop it.
    */
   function flyBlade(o) {
-    if (o.damage > 0) throughWing(o.through, o.prev, o.pos, o.fuse, o.damage, o.source);
-    if (o.damage > 0 && player.alive) {
-      const t = shipHit(player, o.prev, o.pos, o.fuse, HIT_SCALE);
-      if (t !== null) {
-        const at = o.prev.clone().lerp(o.pos, t);
-        emit({ type: 'bladeHit', id: o.source, pos: at.clone() });
-        hurt(player, o.damage, at, o.prev.clone().sub(player.flight.position).normalize(), null, null, o.source);
-        o.damage = 0; // spent
-      }
+    if (!(o.damage > 0)) return; // spent: it tumbles on and harms nothing
+    const met = hitsTerrain(o.prev, o.pos, _v);
+    let first = met ? o.prev.distanceTo(_v) / Math.max(1e-9, o.prev.distanceTo(o.pos)) : Infinity, ship = null;
+    for (const s of [player, ...sim.wing]) {
+      if (s === player ? !player.alive : !mayStrike(s)) continue;
+      const t = shipHit(s, o.prev, o.pos, o.fuse, HIT_SCALE);
+      if (t !== null && t < first) { first = t; ship = s; }
     }
-    const home = o.target;
-    if (o.out > 0 || !home) return;
-    if (segmentSphereHit(o.prev, o.pos, home.flight.position, home.radius) === null) return;
-    emit({ type: 'bladeCaught', id: home.id, pos: o.pos.clone() });
+    if (first === Infinity) return;
+    const at = o.prev.clone().lerp(o.pos, first);
+    if (ship) {
+      emit({ type: 'bladeHit', id: o.source, pos: at.clone() });
+      hurt(ship, o.damage, at, o.prev.clone().sub(ship.flight.position).normalize(), null, null, o.source);
+    } else {
+      emit({ type: 'hit', targetId: null, pos: at.clone(), shield: false, effect: null });
+      if (met.pos) hitObstacle(met, o.damage, false, null, at);
+    }
     sim.ordnance.kill(o);
   }
 
   /**
    * Crusher jaws closing (`spec` is a role's `jaws`: see the Ironmaw's spec, Reusable parts) on the point `from` (a
-   * maw), facing `dir` (a unit vector): a player within `spec.reach` of it (past their radius) and within `spec.cone` of
-   * `dir` is shoved `spec.shove` out of the cone, square to its axis, and hurt `spec.damage` times the damage scale;
+   * maw), facing `dir` (a unit vector): you and every wingman within `spec.reach` of it (past their radius) and within
+   * `spec.cone` of `dir` are shoved `spec.shove` out of the cone, square to its axis, and hurt `spec.damage` times the damage scale;
    * every rock there is crushed (unscored). It emits `jawsSlam { id, pos, hit }` (`hit`: whether it caught the player).
    */
   function slam(ship, from, dir, spec) {
@@ -7783,12 +7779,15 @@ export function createSim({
     for (const a of asteroids) if (a.alive && inside(a.pos, a.radius)) shatter(a, false, false);
     const hit = player.alive && inside(player.flight.position, player.radius);
     emit({ type: 'jawsSlam', id: ship.id, pos: from.clone(), hit });
-    if (!hit) return;
-    const out = _w.addScaledVector(dir, -_w.dot(dir));
-    if (out.lengthSq() < 1e-6) rightOf(ship.flight.quaternion, out);
-    out.normalize();
-    player.flight.velocity.addScaledVector(out, spec.shove); // before the hurt (see the mimic's bite)
-    hurt(player, spec.damage * damageScale(ship), player.flight.position.clone(), out.clone().negate(), null, null, ship.id);
+    for (const s of [player, ...sim.wing]) {
+      if (s === player ? !hit : !(mayStrike(s) && inside(s.flight.position, s.radius))) continue;
+      const out = _w.copy(s.flight.position).sub(from);
+      out.addScaledVector(dir, -out.dot(dir));
+      if (out.lengthSq() < 1e-6) rightOf(ship.flight.quaternion, out);
+      out.normalize();
+      s.flight.velocity.addScaledVector(out, spec.shove); // before the hurt (see the mimic's bite)
+      hurt(s, spec.damage * damageScale(ship), s.flight.position.clone(), out.clone().negate(), null, null, ship.id);
+    }
   }
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
@@ -8132,7 +8131,13 @@ export function createSim({
       if (freeEnemies() + broods.reduce((n, b) => n + b.count, 0) < fieldMax) broods.push({ ship, role: ROLE_STATS[ship.role].sends, count: 1, sent: true });
     },
     pulse: (ship) => emitWave(ship, ROLE_STATS[ship.role].wave),
-    throw: (ship) => throwBlade(ship, ROLE_STATS[ship.role].blade),
+    bladeSpin: (ship) => { // a blade drops into a launcher's mouth and spins up; `first`: the fight's first for you, when the comms say what they are
+      const host = ship.mount.host.ai, mate = forMate(ship, 'blade'), first = !host.armed && !mate?.mate;
+      emit({ type: 'bladeSpin', id: ship.id, pos: ship.ai.from.clone(), ...(first && { first: true }), ...mate });
+      host.armed ||= first;
+    },
+    blade: throwBlade,
+    bowOpen: (ship) => emit({ type: 'bowOpen', id: ship.id, pos: mawOf(ship, new Vector3()) }), // an Ironmaw's bow parts: its intake pulls
     spew: (ship) => { // a shrapnel spit from its maw at the player's lead (along the turn it reads them flying, if it reads one), spending what it has chewed
       const spec = ROLE_STATS[ship.role].spew, t = attackAim(ship, sim, 'spew'), from = mawOf(ship, new Vector3());
       if (!leadCurve(from, t.position, _v.copy(t.velocity).sub(ship.flight.velocity), attackTurn(ship, sim, 'spew'), spec.speed, _to)) _to.copy(t.position);
@@ -8476,7 +8481,7 @@ export function createSim({
    * that it passes; any other's (a boss's, a pulse drone's) only you (`side` null). `hits`: whom it has hit.
    */
   function emitWave(ship, wave) {
-    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hits: [], kind: fireOf(ship), side: hunts(ship) ? ship.side : null, source: ship.id, scale: damageScale(ship) });
+    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hits: [], kind: fireOf(ship), side: hunts(ship) || ship.mount?.host.role === 'ironmaw' ? ship.side : null, source: ship.id, scale: damageScale(ship) });
     emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: wave.max, speed: wave.speed });
   }
 
@@ -8668,7 +8673,7 @@ export function createSim({
         placeZone(e.zone, e);
         sim.zones.push(e.zone);
       }
-      if (!e.well) continue;
+      if (!e.well || e.well.off) continue; // an Ironmaw's stands off while its bow is shut
       placeWell(e.well, e);
       const period = e.phase ? BOSS_PHASES[e.role]?.[e.phase - 1]?.period : undefined;
       if (stepWell(e.well, dt, period)) emit({ type: 'wellSurge', id: e.id, pos: e.well.center.clone() });

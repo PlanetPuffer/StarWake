@@ -32,6 +32,7 @@ let marks = null;
 /** The map the wear is made of, tiling, drawn a slice at a time the first time: r soft patches of dirt, g nicks, b broad breaking-up. Shared by every ship. */
 function* markSteps() {
   if (marks) return;
+  if (typeof document === 'undefined') { marks = new THREE.Texture(); return; } // with no page, as the tests of a build run, nothing is drawn
   const size = 512, c = document.createElement('canvas');
   c.width = c.height = size;
   const x = c.getContext('2d'), r = createRng(23);
