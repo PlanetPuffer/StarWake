@@ -6,28 +6,33 @@
 // are the world's, so a warship's wear, burns and panels are of one size whatever its kit's unit is.
 import * as THREE from 'three';
 import { SLOTS } from '../gen/shipkit/kit.js';
-import { createMoves, restState } from '../gen/shipkit/motion.js';
+import { createMoves, easeState, restState } from '../gen/shipkit/motion.js';
 import { HOW, WHEN } from '../gen/warships/fittings.js';
 import { flameMesh } from './kitflames.js';
 import { get, use } from './kitbuild.js';
 import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
+import { calm } from './playership.js';
+import { WORN_FRAGMENT, WORN_PASS, WORN_VERTEX, wearUniforms } from './worn.js';
 import { DIALS, HEARD, NEAR, SITES, SPREAD, pieceAt, thrownOf } from './warshipshape.js';
 
 const DEEP = 14;         // this far inside a wound none of the plate is left, however ragged its edge
 export const SWIFT = 1.9;       // a fitting's pieces each take 1 / SWIFT of its opening, and its lamps of its heating, those with a delay later
-const FIRE = 2;          // its fire is drawn this much bigger than a fallen gunboat's (wreckfire.js)
+const FIRE = 2;          // its fire is drawn this much bigger than a fallen gunboat's (wreckfire.js), a ship of a finer grain's less
 const RIM = 0x12161c;    // the light along its edge
 
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
-const FINISH = { body: [0.62, 0.1, 1, 1], accent: [0.6, 0.1, 1, 1], patch: [0.66, 0.12, 1, 1], dark: [0.55, 0.45, 0.7, 0.7], metal: [0.42, 0.6, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], flesh: [0.55, 0.05, 0.3, 0.6] };
+const FINISH = { body: [0.62, 0.1, 1, 1], accent: [0.6, 0.1, 1, 1], patch: [0.66, 0.12, 1, 1], dark: [0.55, 0.45, 0.7, 0.7], metal: [0.42, 0.6, 0.5, 0.4], mark: [0.7, 0.08, 0, 0], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], flesh: [0.55, 0.05, 0.3, 0.6] };
 const LIT = { fire: 1, lamp: 2, vein: 3, glass: -1 }; // what gives light of its own, by kind (vGlow): its engines, a fitting's lamps, its windows; and glass
 
 const VERTEX = `
 attribute float slot, lit; attribute vec3 edge;${MOVES}
 attribute vec4 act, way; attribute vec3 hinge; // what it does as its fitting works: whose, when it is there, how it moves, how late (of 100)
 attribute vec4 near, near2; // the places it could burn at, nearest first, -1 for none
+#ifdef WORN
+${WORN_VERTEX}
+#endif
 uniform vec4 uDial[${DIALS}]; // a fitting: open 0 to 1, how hot its lamps, the share of its rounds spent, 1 once it is gone
 uniform vec4 uWound[${SITES}]; uniform float uUnit;
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uGlow[${SLOTS.length}];
@@ -35,6 +40,9 @@ varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying
 void main() {
   int k = int(slot + 0.5);
   vPaint = uPaint[k]; vFinish = uFinish[k]; vGlow = uGlow[k]; vEdge = edge * uUnit; vLit = lit; vAt = position * uUnit; vHeat = 1.0;
+#ifdef WORN
+  ${WORN_PASS}
+#endif
   for (int i = 0; i < ${HEARD}; i++) vWound[i] = vec4(0.0);
   for (int i = 0, n = 0; i < ${NEAR} && n < ${HEARD}; i++) { int s = int(i < 4 ? near[i] : near2[i - 4]); if (s >= 0 && uWound[s].w > 0.0) vWound[n++] = uWound[s]; }
   vec3 movedAt = position, movedNormal = normal;
@@ -54,12 +62,33 @@ void main() {
   }
   if (part > -0.5) carry(movedAt, movedNormal);`;
 /** Each wound its triangle shows, by a number the compiler knows: a loop over them cost 3 to 4 ms of a close view, on a sound ship too. */
-const PAST = Array.from({ length: HEARD }, (_, i) => `if (vWound[${i}].w > 0.5) reach = min(reach, distance(vAt, vWound[${i}].xyz) - vWound[${i}].w);`).join(' ');
+const PAST = Array.from({ length: HEARD }, (_, i) => `if (vWound[${i}].w > 0.5) reach = min(reach, (distance(vAt, vWound[${i}].xyz) - vWound[${i}].w) * uGrain);`).join(' ');
 const FRAGMENT = `
-uniform float uFill, uFire, uWindow, uLamp, uTime; uniform vec3 uRim, uBrace;
+uniform float uFill, uFire, uWindow, uLamp, uTime, uGrain; uniform vec3 uRim, uBrace;
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat;
 ${WEAR_GLSL}
+#ifdef WORN
+${WORN_FRAGMENT}
+#endif
 void main() {`;
+
+/** A veil (`uVeil`): how far aft it has come (world units from the ship's middle), how much of what is under it is put out, how near you are. It takes the hull a panel at a time, a pale seam running with its edge… */
+const VEIL_HEAD = `
+uniform vec3 uVeil;
+float underVeil(vec3 at, out float seam) {
+  vec3 cell = floor(at / vec3(5.0, 4.0, 7.0));
+  float d = uVeil.x - (cell.z + 0.5) * 7.0 - hash3(cell + 3.0) * 15.0;
+  seam = exp(-abs(d - 1.0) * 0.3);
+  return smoothstep(0.0, 4.0, d);
+}`;
+/** …and under it only the edges show, a little of the star sliding over them, and more of it the nearer you are. */
+const VEIL = `
+      float seam, veil = underVeil(vAt, seam), rim = pow(max(0.0, 1.0 - facing), 3.0), glint = smoothstep(0.72, 0.8, noise3(vAt * vec3(0.06, 0.06, 0.02) + vec3(0.0, 0.0, uTime * 0.5)));
+      vec3 shade = vec3(0.50, 0.58, 0.72) * (rim * (0.26 + 0.5 * uVeil.z) + 0.035 * glint + 0.03 * uVeil.z) + vec3(0.15, 0.168, 0.255) * seam;
+      float thin = clamp(0.05 + 0.42 * rim + 0.25 * uVeil.z, 0.0, 0.6) * (1.0 - uVeil.y);
+      outgoingLight = mix(outgoingLight + vec3(0.11, 0.123, 0.187) * seam, shade / max(thin, 0.05), veil);
+      diffuseColor.a = mix(1.0, thin, veil);
+      #include <opaque_fragment>`;
 
 function patch(shader) {
   Object.assign(shader.uniforms, this.userData.u);
@@ -68,10 +97,17 @@ function patch(shader) {
     .replace('#include <begin_vertex>', 'vec3 transformed = movedAt;');
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', FRAGMENT)
     .replace('#include <map_fragment>', `
-      float worn = 0.0, burnt = 0.0, bare = 0.0, ember = 0.0, reach = 1e3; // how far past the nearest of its wounds it is
+      float worn = 0.0, burnt = 0.0, bare = 0.0, ember = 0.0, reach = 1e3; // how far past the nearest of its wounds it is, in a great warship's grain
+      vec3 spot = vAt * uGrain;
       ${PAST}
-      vec3 paint = vPaint * mix(vec3(1.0), texture2D(map, vMapUv).rgb, vFinish.z);
+      vec3 panel = texture2D(map, vMapUv).rgb, paint = vPaint * mix(vec3(1.0), panel, vFinish.z);
+      #ifdef WORN
+      vec3 wear = wearSample(vAt); // taken here, where every pixel takes it
+      #endif
       if (reach > -${DEEP}.0) { // where any plate is left; a noise costs, so none is worked out where nothing would show it
+        #ifdef WORN
+        if (vGlow < 0.5 && vGlow > -0.5) paint = hardUse(paint, vPaint, vAt, vEdge, panel.g, wear, vFinish.w); // worn.js
+        #else
         paint *= 1.0 - 0.14 * smoothstep(0.35, 0.8, noise3(vAt * vec3(0.05, 0.05, 0.012))) * vFinish.w; // long streaks of wear, run aft
         float side = min(vEdge.x, min(vEdge.y, vEdge.z));
         if (side < 0.42) { // rubbed along its edges
@@ -79,19 +115,20 @@ function patch(shader) {
           worn = vFinish.w * (1.0 - smoothstep(0.03, 0.08 + 0.34 * smoothstep(0.45, 0.78, rub), side));
           paint = mix(paint, mix(vPaint * 1.6 + 0.05, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, dot(vPaint, vec3(0.3, 0.6, 0.1)))), worn * 0.75);
         }
-        if (reach < ${SPREAD}.0) reach += noise3(vAt * 0.16) * 9.6 - 4.8; // a ragged edge, and finer where that could show
-        if (reach < 15.2 && reach > -8.7) reach += noise3(vAt * 0.55) * 6.4 - 3.2;
+        #endif
+        if (reach < ${SPREAD}.0) reach += noise3(spot * 0.16) * 9.6 - 4.8; // a ragged edge, and finer where that could show
+        if (reach < 15.2 && reach > -8.7) reach += noise3(spot * 0.55) * 6.4 - 3.2;
       }
       // Its wounds: soot spreads from where it was hurt, then the plate is gone and the frame shows, embers at the edge.
       if (reach < 12.0) {
         burnt = 1.0 - smoothstep(-2.0, 12.0, reach);
         bare = 1.0 - smoothstep(-5.0, -4.0, reach);
         paint = mix(paint, vec3(0.02, 0.018, 0.017), 0.88 * burnt);
-        vec3 rib = abs(fract(vAt * vec3(0.27, 0.27, 0.19)) - 0.5);
+        vec3 rib = abs(fract(spot * vec3(0.27, 0.27, 0.19)) - 0.5);
         float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z)), edge = 1.0 - smoothstep(0.0, 1.1, abs(reach + 4.4));
         paint = mix(paint, mix(vec3(0.008), vec3(0.13, 0.12, 0.115), frame), bare);
-        if (edge > 0.0) ember = edge * smoothstep(0.42, 0.7, noise3(vAt * 0.4));
-        if (bare * (1.0 - frame) > 0.0) ember += 0.16 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
+        if (edge > 0.0) ember = edge * smoothstep(0.42, 0.7, noise3(spot * 0.4));
+        if (bare * (1.0 - frame) > 0.0) ember += 0.16 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(spot * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
       }
       diffuseColor.rgb = vGlow > 0.5 ? vec3(0.0) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vFinish.x, 0.95, burnt);')
@@ -109,13 +146,25 @@ function patch(shader) {
         if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * (0.02 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)) * vFinish.z * (1.0 - bare); // as any boss's hull braces (ships.js rimPatch), its joints more than its wide plates
       }`)
     .replace('#include <aomap_fragment>', 'if (vGlow < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
+  if (this.userData.veiled) shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${VEIL_HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', VEIL);
 }
 
-function materialOf(u) {
-  const m = new THREE.MeshStandardMaterial({ map: panelMap() });
-  m.userData.u = u;
+function materialOf(u, veiled = false) {
+  const m = new THREE.MeshStandardMaterial({ map: panelMap(), transparent: veiled });
+  m.userData = { u, veiled };
+  if (u.uSoot) m.defines.WORN = '';
   m.onBeforeCompile = patch;
-  m.customProgramCacheKey = () => 'warship';
+  m.customProgramCacheKey = () => (veiled ? 'warship veiled' : 'warship');
+  return m;
+}
+/** Its depth alone, drawn before it, so a hull you see through shows its outside and not its inside. */
+function depthOf(u) {
+  const m = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader.replace('void main() {', VERTEX).replace('#include <begin_vertex>', 'vec3 transformed = movedAt;');
+  };
+  m.customProgramCacheKey = () => 'warship depth';
   return m;
 }
 
@@ -127,7 +176,8 @@ const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's 
  * `fittings` holds each fitting's state by name: `open` (0 to 1), `heat` (0 to 1: its lamps light in turn as it rises, one
  * with no delay at its full by about half), `spent` (the share of its rounds gone), a gun's `yaw`, `pitch` and `kick` (0 to
  * 1); set them and `pose()`. `hurt(name)`: that fitting is lost, or that scar of the hull opens, for good: its wreck stands
- * there and the plate round it burns. `update(dt)` each frame, once `object` stands where it is drawn; `fires` is what of
+ * there and the plate round it burns. One whose hull `flies` is stood by `fly(want, dt)`, how it is flying eased toward
+ * `want` (motion.js); one with a `veil` is drawn under it as `veil(aft, out, near)` says, with none once `aft` is null. `update(dt)` each frame, once `object` stands where it is drawn; `fires` is what of
  * it burns, as wreckfire.js reads it. A `piece` of it is for the caller to place in the world: its own `object`, about
  * `at`, a point of the ship. `throwOff(name)` hurts that fitting and gives what stood there; `breakUp()` takes a ship out of
  * the picture for the pieces its design falls into, in their order (warshipshape.js pieceAt), each keeping its wounds and its fires.
@@ -139,7 +189,8 @@ export function createWarship(design, { paints = {} } = {}) {
   const u = {
     ...moves.uniforms, uDial: { value: fours(DIALS) }, uWound: { value: fours(SITES) }, uUnit: { value: unit }, // a wound's place and reach, 0 for none
     uPaint: { value: SLOTS.map((s) => color(all[s] ?? all.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
-    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 },
+    uFill: { value: look.fill }, uFire: { value: 1.1 }, uWindow: { value: look.window }, uLamp: { value: look.lamp }, uRim: { value: color(RIM) }, uBrace: { value: new THREE.Color(0, 0, 0) }, uTime: { value: 0 }, uGrain: { value: look.grain ?? 1 },
+    ...(shape.soot && wearUniforms(shape.soot, look.worn)),
   };
   const object = new THREE.Group(), hull = new THREE.Mesh(shape.geometry, materialOf(u));
   const flame = flameMesh(shape.flames, paints.fire ?? look.flame.color, look.flame.radius / unit, look.flame.long / unit, moves);
@@ -147,6 +198,9 @@ export function createWarship(design, { paints = {} } = {}) {
   object.name = design.id;
   object.scale.setScalar(unit);
   object.add(hull, flame);
+  const veiled = design.veil ? [new THREE.Mesh(shape.geometry, depthOf(u)), new THREE.Mesh(shape.geometry, materialOf(Object.assign(u, { uVeil: { value: new THREE.Vector3() } }), true))] : [];
+  veiled.forEach((m, i) => { m.visible = false; m.renderOrder = 0.5 + 0.5 * i; });
+  if (veiled.length) { object.add(...veiled); flame.renderOrder = 2; } // after them, for its light to lie over what is seen through
 
   const fittings = Object.fromEntries(design.fittings.map((f) => [f.name, { open: 0, heat: 0, spent: 0, gone: false, yaw: f.yaw ?? 0, pitch: 0, kick: 0 }]));
   const state = { ...restState(), fittings }, dials = design.fittings.map((f) => fittings[f.name]);
@@ -156,15 +210,15 @@ export function createWarship(design, { paints = {} } = {}) {
   };
   pose();
 
-  const fires = [], stand = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(FIRE, FIRE, FIRE) }, wind = new THREE.Vector3();
+  const big = FIRE / Math.sqrt(look.grain ?? 1), fires = [], stand = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(big, big, big) }, wind = new THREE.Vector3();
   /** The fire of `wound`, standing up from now. */
   let pieces = null; // once it has broken up
   function burn({ at, out, r, long, smoke }, seed) {
-    const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
+    const foot = new THREE.Vector3(...at).divideScalar(big), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
     fires.push({
       mesh: pieces?.[pieceAt(design, at)].stand ?? stand, wind, age: 0, at,
-      tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / FIRE).addScaledVector(across, (b * r) / FIRE), out: way, long: (share * long) / FIRE, seed: (seed + i * 0.37) % 1 })),
-      trails: smoke ? [{ at: foot, long: smoke / FIRE, seed: (seed * 0.61 + 0.2) % 1 }] : [],
+      tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / big).addScaledVector(across, (b * r) / big), out: way, long: (share * long) / big, seed: (seed + i * 0.37) % 1 })),
+      trails: smoke ? [{ at: foot, long: smoke / big, seed: (seed * 0.61 + 0.2) % 1 }] : [],
     });
   }
 
@@ -181,6 +235,18 @@ export function createWarship(design, { paints = {} } = {}) {
   return {
     design, object, hull, flame, fittings, pose, fires,
     brace: u.uBrace.value, // the light in its seams as its hull braces
+    /** How it flies, for its hull to move by, over `dt`; and that as it stands, eased. */
+    fly(want, dt) { easeState(state, want, dt, calm()); },
+    flying: state,
+    /** Point `p` of what is drawn on its moving part `name` (world units, in its own frame), where that part has it, into `out`. */
+    stood: (p, name, out) => moves.carry(out.fromArray(p).divideScalar(unit), shape.parts.findIndex((q) => q.name === name)).multiplyScalar(unit),
+    /** Its veil: come this far `aft` (world units from its middle; null: lifted), `out` how much of the last of it is put out (0 to 1: nothing at all is drawn), `near` how much more shows, for you are close. */
+    veil(aft, out = 0, near = 0) {
+      const on = aft !== null;
+      hull.visible = !on;
+      for (const m of veiled) m.visible = on && out < 1;
+      if (on) u.uVeil.value.set(aft, out, near);
+    },
     throwOff(name) {
       const i = design.fittings.findIndex((f) => f.name === name), whole = u.uDial.value.map((d) => d.clone());
       const geometry = thrownOf(shape, name, i);
@@ -191,7 +257,7 @@ export function createWarship(design, { paints = {} } = {}) {
     },
     breakUp() {
       const names = design.fittings.map((f) => f.name);
-      hull.visible = flame.visible = false;
+      for (const m of [hull, flame, ...veiled]) m.visible = false;
       u.uFire.value = 0.03;
       pieces = shape.broken.map((geometry) => {
         const { center, radius } = geometry.boundingSphere;
@@ -206,6 +272,7 @@ export function createWarship(design, { paints = {} } = {}) {
       if (!wound) throw new Error(`the ${design.name} has no ${name} to lose`);
       if (u.uWound.value[i].w > 0) return;
       u.uWound.value[i].set(...wound.at, wound.r);
+      if (sites[i].rides) moves.hide(sites[i].rides);
       if (fittings[name]) { fittings[name].gone = true; pose(); }
       burn(wound, i * 0.23);
     },
@@ -226,8 +293,7 @@ export function createWarship(design, { paints = {} } = {}) {
       use(shape, -1);
       object.removeFromParent();
       for (const p of pieces ?? []) p.object.removeFromParent();
-      hull.material.dispose();
-      flame.material.dispose();
+      for (const m of [hull, flame, ...veiled]) m.material.dispose();
     },
   };
 }

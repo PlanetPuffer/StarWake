@@ -503,6 +503,8 @@ const FORT = (then) => `${STAGE(SKIES.blue, 1.0)} { const s = warships.put('stor
 const STORMED = (what, phase, n, eye) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, look = [0, 0, 0]; sim.invincible = true; b.ai.wait = Infinity; warships.hold([150, 40, -420], look, 20);
     const at = f.position.clone(), way = b.flight.position.clone().sub(at).setLength(20), fly = (k) => { for (let i = 0; i < k; i++) { f.position.copy(at); f.velocity.copy(way); starwake.advance(1 / 60); } };
     b.phase = ${phase}; Object.assign(b.ai, { phase: ${phase}, next: ${what}, wait: 0 }); fly(1); b.ai.wait = Infinity; fly(${n}); warships.view({ eye: ${eye}, look, fov: 62 }); }`;
+/** Page code: the Ghost met on the stage flying past in `mind`, filling the view from `eye`. */
+const GHOST = (mind, eye) => `${STAGE(SKIES.blue, 1.0)} warships.ghost(() => (${mind}), (t) => ({ at: [0, 0, -60 * t], turn: [0.1, 0.3, 0.5] }), 1.6, [44, 20, 40], [0, 0, 0]); warships.view({ eye: ${eye}, look: [0, 0, 0], fov: 62 });`;
 /** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the Dreadnought a run does, whole and at its worst, and the same view of nothing. */
 export const STAGED = {
   nothing: BROADSIDE(''),
@@ -514,6 +516,7 @@ export const STAGED = {
   arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
   arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),
   arsenalnear: `${BROADSIDE("{ const s = warships.put('arsenal'); for (const n of ['frame-1', 'frame-2', 'hatch-2', 'belt', 'stern', 'turret-3']) s.hurt(n); s.update(9); }")} ${NEAR}`, // it fills the screen, burning
+  cruisernear: `${STAGE(SKIES.blue, 1.0)} warships.cruiser('bombard'); warships.hold([900, 900, 900], [0, 900, 1900], 30); warships.view({ eye: [120, 45, -90], look: [15, 0, -20], fov: 46 });`, // a cruiser filling the view
   stormfort: FORT(''), // the Storm Fort, twice as wide, from far enough to see it whole…
   stormforthurt: FORT("for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound && f.kind !== 'break') s.hurt(f.name); s.update(9);"),
   stormfortfight: `${STAGE(SKIES.blue, 1.0)} { // …and as a run would meet it, with two bolts striking, two on their way, two darts in you and its balls in the air
@@ -530,6 +533,9 @@ export const STAGED = {
     for (let i = 0; i < 146; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); if (i === 90) b.ai.arcT = 0; starwake.advance(1 / 60); }
     warships.view({ eye: [-60, 130, -215], look: [20, 20, -60], fov: 65 }); }`,
   stormfortnear: `${FORT('')} warships.view({ eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });`, // …and from the lane inside it
+  ghost: GHOST("{ mode: 'hunt', t: 3 }", '[34, 16, 26]'), // the Ghost close enough to fill the view, its lines behind it…
+  ghostfading: GHOST("{ mode: 'fade', t: 0.55 }", '[34, 16, 26]'), // …its veil halfway down it…
+  ghostdark: GHOST("{ mode: 'dark', t: 2, kick: 0.2 }", '[34, 16, 26]'), // …and seen through in the dark
 };
 
 /** This checkout's dist/warships.html: the game with the stage of warshipstage.js in it, built afresh. */

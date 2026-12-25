@@ -157,9 +157,13 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   homing missiles from it, about every five seconds, two frames at once when it
   is hurt. Boost across them. Shoot a frame while it is open: blown up with
   missiles still in it, it tears a long piece off the ship's hull. A shut frame
-  cannot be locked. Its turrets fire between the waves. Hurt, it rolls over to
-  show a fresh side and looses slow torpedoes: shoot one while it is still by
-  the ship. Ahead of its bow a red lane warns of rockets: leave it.
+  cannot be locked. Its turrets fire between the waves. It makes long runs past
+  you and comes about to show its other side. Its missiles hunt you from either
+  side, over its hull if need be, and one you slip past comes round again.
+  Hurt, it looses slow torpedoes: shoot one while it is still by the ship.
+  Ahead of its bow a red lane warns of rockets: leave it. Its missiles are
+  marked, but named and sounded only when about to hit. Besides boosting,
+  shoot them, throw flares, cloak, or put a rock between you.
 - Kills score by type, times a **combo** that rises with each kill inside
   3 seconds, up to ×8; a boss and its parts pay about one hangar upgrade,
   with no combo, half of it as the sector clears. Clearing a sector pays a
@@ -420,8 +424,8 @@ required targets.
 
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` a
-carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort, `K` destroy all
+missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
+carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost (still being built), `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector

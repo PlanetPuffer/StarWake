@@ -55,6 +55,7 @@ export const KIT_DIALS = {
   spin: [0, 2 * Math.PI], time: [0, 6], charge: [0, 1], recoil: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], turretKick: [0, 1],
   walk: [0, 3], // a crawler's two steps (shipkit/bloomground.js)
 };
+const FLOWN = ['pitch', 'yaw', 'roll', 'boost', 'brake']; // those that move a warship that flies as a fighter does
 export const KIT_BASE = { ...Object.fromEntries(Object.keys(KIT_DIALS).map((d) => [d, 0])), speed: 0.5 };
 export function kitState(v) {
   const { turretYaw, turretPitch, turretKick, ...own } = v, one = { yaw: turretYaw, pitch: turretPitch, kick: turretKick, load: 0 };
@@ -167,7 +168,8 @@ function readJointed(model) {
 
 /**
  * A warship (gen/warships): its turrets are the kit's moving parts, and every other fitting is a piece that turns or
- * slides as its dial opens it and is there only while it stands, or only once it is gone.
+ * slides as its dial opens it and is there only while it stands, or only once it is gone. One whose hull `flies` is
+ * moved by how it is flown too.
  */
 function readWarship(model) {
   const design = model.warship, { k, empty } = watched(), rig = createRig(k, design.fittings.map((f) => f.name));
@@ -195,11 +197,11 @@ function readWarship(model) {
     b.carrier = i === 0 || b.act ? null : Math.max(0, bodies.findIndex((o) => o.kit === ride && !o.act));
   });
   const moves = createMoves(k.parts), q = new THREE.Quaternion(), v = new THREE.Vector3(), axis = new THREE.Vector3();
-  const travel = { open: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3] };
-  const whole = sweep(travel, { open: 0, turretYaw: 0, turretPitch: 0 });
+  const flown = design.flies ? FLOWN : [], travel = { open: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], ...Object.fromEntries(flown.map((d) => [d, KIT_DIALS[d]])) };
+  const whole = sweep(travel, Object.fromEntries(Object.keys(travel).map((d) => [d, 0])));
   const steps = [...whole, ...whole.filter((s) => s.values.open === 0).map(({ label, values }) => ({ label: `${label === 'at rest' ? '' : `${label}, `}its fittings shot off`, values: { ...values, gone: true } }))];
   const fittings = (values) => new Proxy({}, { get: () => ({ yaw: values.turretYaw, pitch: values.turretPitch, kick: 0 }) });
-  const set = (values) => moves.set({ ...restState(), fittings: fittings(values) });
+  const set = (values) => moves.set({ ...restState(), ...Object.fromEntries(flown.map((d) => [d, values[d]])), fittings: fittings(values) });
   const poses = steps.map(({ label, values }) => ({
     label,
     has: (body) => !body.act || body.act.when === WHEN.always || (body.act.when === WHEN.gone) === Boolean(values.gone),

@@ -77,7 +77,7 @@ the sector, as every boss's do.
 | Thickness | Middle hull 5.5 deep (it was 3.6), side hulls 4.0 (2.6), engine mouths 2.6 (1.6 and 1.8), wing roots 2.4 (1.0) |
 | Shape | Three slim, solid hulls on drooping wings, the side hulls reaching far forward, sky between them. From dead ahead, narrow, with some body to it. Low canopy, no bridge, no turrets |
 | Who flies it | Rogues, in one paint everywhere: slate, in plates of slightly different greys. No flag, no name |
-| Lights | Engines, gun mouths as they warm, two small lamps. Nothing else |
+| Lights | Engines and gun mouths as they warm. Nothing else: the hull the owner chose has no lamps |
 | First sector | 5, at the usual odds of a boss |
 
 **What the smaller size costs.** The short gun (Scatter) is the one to watch: flown the first way, only 40% of its shots landed on a ship 60 long.
@@ -456,10 +456,23 @@ What main has gained since this was first written, and each PR should use:
 | PR | What | Edits `world.js` |
 |---|---|---|
 | 1 | The hull of `docs/mockups/ghost-dogfight`, its moving pieces, the veil, its short lines, the wisps and the bending stars, with its name and pay | no |
-| 2 | **The dogfight**: hunt, pass, chase, overshoot, run, slips; nose guns; engines and nose as parts; how you are told | **yes**, a few lines; the rules in `src/sim/ghost.js` |
+| 2 | **The dogfight**: hunt, pass, chase, overshoot, run, slips; nose guns; engines and nose as parts; how you are told | **yes**, a few lines; the rules in `src/sim/ghostfight.js` |
 | 3 | The veil: fade, dark, strike, twelve shells, torpedoes, masts, forcing it out, and everything that would give it away put out (§6) | **yes** |
 | 4 | Tail gun, mines, flares, the three phases, its end | **yes** |
 | 5 | Its weight to 3: facts, sounds, comms, fight tests, the difficulty model. **In the same PR, the Nightjar's milestone** (§9), with `docs/how-to-play.md` and a check of how soon a player can get it | no |
 
 **The owner should fly PR 2 before the rest is built**: if being chased and turning the tables is not fun in plain sight, no veil will save it. Then PR 3, for the dark: too hard to find, or still too easy?
 For the release that carries it: a **minor** version. Its `world.js` PRs and the other bosses' go one at a time.
+
+# Built
+
+**PR 1, the hull** (25 December). Tab+S brings it in; no run draws it.
+
+- The ship is `src/gen/warships/ghost.js`: a warship design whose hull also moves by how it is flown (`flies`), with a `veil`. 4,800 triangles with its wrecks, one draw; 2 under the veil. Its drawing check is clean
+  over every pose, and it reads 38, 38 and 30 against the 35 and 27 asked.
+- How it flies reaches it through the same reading of a flight the player's ship uses (`flightWant`, `src/render/playership.js`).
+- Its veil, short lines, wisps and bent stars are `src/render/ghostview.js` and `src/render/exhaust.js`; the stars are bent in the sky's own shader (`src/render/backdrop.js`), which costs nothing measurable. A frame with it filling
+  the view is 5.2 ms on High, seen, fading or dark, against 5.5 for the empty sky.
+- What burns on it is already put out in the dark, which §6 asks of PR 3.
+- Its masts are the role `veilmast`: `mast` is a ground target's.
+- `src/sim/ghostfight.js` only shows it for now: it wheels round you, fades, goes dark and comes back, and fires nothing. PR 2 replaces that. The view already reads its nose guns, its tail gun and the last shot that landed on it; nothing sets those before PRs 2 to 4.
