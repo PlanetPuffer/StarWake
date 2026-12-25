@@ -4823,6 +4823,7 @@ export const SCENARIOS = {
       { call: BESIDE({ from: [-0.6, 0.6, 0.9], quiet: true }) }, { shot: 'stern' },
       { call: BESIDE({ from: [1, 0.1, -0.25], off: 330, until: 'broad.from < sim.time + 0.4', more: 0.1 }) }, { shot: 'broadside-told' },
       { call: BESIDE({ from: [1, 0.1, -0.25], off: 330, until: 'broad.from < sim.time - 0.6', more: 0.1 }) }, { shot: 'broadside' },
+      ...[1000, 1400].flatMap((off) => [{ call: BESIDE({ from: [1, 0.1, -0.25], off, until: 'broad.from < sim.time + 0.4', more: 0.1 }) }, { shot: `broadside-told-${off}` }]),
       { call: BESIDE({ from: [0.9, 0.5, 0.1], off: 330, first: TO_MARK(BOSS_PHASES.dreadnought[1].at), until: 'boss.phase === 2', more: 0.3 }) }, { shot: 'slabs-fall' },
       { call: BESIDE({ from: [0.7, 0.75, 0.2], off: 270, first: `sim.boss.ai.salvo = 2.5`, until: 'sim.ordnance.activeCount >= 3', more: 0.35 }) }, { shot: 'racks' },
       { call: BESIDE({ from: [0.6, 0.35, -1], off: 360, first: `boss.dmg.staying.seal = 0; ${TO_MARK(BOSS_PHASES.dreadnought[2].at)}`, until: 'boss.phase === 3', more: 1.2 }) }, { shot: 'bow-falls' },

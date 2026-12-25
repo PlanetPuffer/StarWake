@@ -5,9 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { BOSS_FORMS, BOSS_PHASES, shipGap } from '../src/sim/boss.js';
-import { BROADSIDE_FLAK, GAP, LOCK, SHELLS, WARN, broadsideWarns, gunWarning } from '../src/sim/dreadnought.js';
+import { BOSS_FORMS, BOSS_PHASES, hullOf, shipGap } from '../src/sim/boss.js';
+import { BROADSIDE_FLAK, GAP, LOCK, NEAR_REACH, REACH, SHELLS, WARN, broadsideWarns, gunWarning } from '../src/sim/dreadnought.js';
+import { dreadnoughtPlan } from '../src/gen/warships/dreadnought.js';
+import { scaledParams } from '../src/sim/flight.js';
+import { createPrimary, primaryShot } from '../src/sim/guns.js';
 import { barrel } from '../src/sim/pivots.js';
+import { PRIMARY_IDS, SECONDARY_IDS, statsFor } from '../src/sim/arsenal.js';
+import { SHIP_IDS, shipRecord, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { secondaryStats } from '../src/sim/weapons.js';
 import { bossGrowth } from '../src/sim/run.js';
 import { broadsideWarning } from '../src/ui/hud.js';
 import { DT, arena, controls, inPhase, landed } from './simkit.js';
@@ -21,10 +28,11 @@ const FIRST = 2; // seconds to its first warning
  * small turrets asleep. `step(way)` takes a step, the player flying as `way` says (a velocity, or the controls of a
  * pilot who flies it; none: held still), and gives its events. The player is mortal, with a deep hull.
  */
-function sideOn({ off = 400, phase = 1, fit = 1, seed = 5 } = {}) {
-  const sim = arena({}, {}, seed, fit === 1 ? {} : { sector: { number: BOSS_FORMS.dreadnought[fit - 1].from, boss: 'dreadnought' } });
+function sideOn({ off = 400, phase = 1, fit = 1, seed = 5, loadout = {} } = {}) {
+  const sim = arena(loadout, {}, seed, fit === 1 ? {} : { sector: { number: BOSS_FORMS.dreadnought[fit - 1].from, boss: 'dreadnought' } });
   for (const e of sim.enemies) e.alive = false;
-  const at = new Vector3(0, 0, -900), pose = new Quaternion(), f = sim.player.flight;
+  // From far off, about the arena's middle, so that you are inside it: past its edge your own ship turns back.
+  const at = off > NEAR_REACH ? new Vector3(-off / 2, 0, 0) : new Vector3(0, 0, -900), pose = new Quaternion(), f = sim.player.flight;
   const boss = landed(sim.spawnBoss(at, 'dreadnought'));
   inPhase(boss, phase);
   sim.invincible = false;
@@ -34,6 +42,7 @@ function sideOn({ off = 400, phase = 1, fit = 1, seed = 5 } = {}) {
   const step = (way = null) => {
     boss.ai.beam.timer = boss.ai.salvo = 1e9;
     for (const p of boss.parts) if (p.role === 'turret') p.stun = 1000;
+    if (off > NEAR_REACH) for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false; // no wave comes in over a long wait
     boss.flight.position.copy(at);
     boss.flight.velocity.set(0, 0, 0);
     boss.flight.quaternion.copy(pose);
@@ -49,7 +58,7 @@ function sideOn({ off = 400, phase = 1, fit = 1, seed = 5 } = {}) {
     return sim.drainEvents();
   };
   const guns = boss.parts.filter((p) => p.role === 'broadside' && p.mount.offset.x > 0);
-  return { sim, boss, step, guns, home };
+  return { sim, boss, step, guns, home, off };
 }
 
 /** Fly `seconds`; the shots of its great guns, `{ t, id }` each (its flak shell's with `flak`), and the hits the player took. */
@@ -170,8 +179,8 @@ test('a player who holds a course is hit by most of the shells; one who turns aw
 });
 
 test('its guns hold their fire at a player out of reach, off their arcs, or not seen; lost before the barrels stop, they start again', () => {
-  const far = sideOn({ off: 700 });
-  assert.equal(fly(far, 12).shots.length, 0, 'out of reach');
+  const far = sideOn({ off: REACH + 100 });
+  assert.equal(fly(far, 30).shots.length, 0, 'out of reach');
   const over = sideOn();
   over.home.copy(over.boss.flight.position).y += 350;
   over.sim.player.flight.position.copy(over.home);
@@ -179,7 +188,7 @@ test('its guns hold their fire at a player out of reach, off their arcs, or not 
   const lost = sideOn(), { sim, home } = lost, was = home.clone();
   untilWarned(lost);
   fly(lost, WARN - LOCK - 0.1);
-  home.x += 500;
+  home.x += REACH;
   assert.equal(fly(lost, 1).shots.length, 0);
   home.copy(was);
   const back = sim.time;
@@ -236,15 +245,16 @@ function turnAfter(world, side, { deg = 90, after = 0, boost = false } = {}) {
   world.sim.player.flight.position.z -= 60 * (FIRST + WARN);
   while (!world.boss.ai.broadsides.right.locked) world.step({ aimDir: nose, throttle: 1 });
   const stopped = world.sim.time, flak = [];
-  let hits = 0;
-  for (let i = 0; i < Math.round((LOCK + GAP * world.guns.length + 1.6) / DT); i++) {
+  let hits = 0, struck = 0;
+  for (let i = 0; i < Math.round((LOCK + GAP * world.guns.length + 1.6 + Math.max(0, world.off - NEAR_REACH) / boltSpeed) / DT); i++) {
     const turns = world.sim.time - stopped >= after;
     for (const e of world.step({ aimDir: turns ? to : nose, throttle: 1, boost: turns && boost })) {
       if (e.type === 'flakMark') flak.push(e);
+      if (e.type === 'playerHit') struck++;
       if (e.type === 'burst' && e.kind === 'flak' && shipGap(world.sim.player, e.pos, 0.9) < e.radius) hits++;
     }
   }
-  return { flak, hits };
+  return { flak, hits, struck };
 }
 
 test('the last shell of a broadside, the last standing gun\'s third, is a flak shell: one a broadside, marked where it bursts', () => {
@@ -318,4 +328,112 @@ test('a real turn or a boost made as the barrels stop gets clear of the flak she
       assert.equal(hits, 0, `form ${fit}, ${off} off${alone ? ', the bow gun alone' : ''}, ${how.deg}°${how.boost ? ' on boost' : ''} to ${side}`);
     }
   }
+});
+
+/** The farthest any shot of yours gets: every ship, fully upgraded, with each choice of its perks, firing each weapon at level 5 as it boosts after its shot. */
+function longestShot() {
+  let most = 0;
+  for (const id of SHIP_IDS) for (let picks = 0; picks < 8; picks++) {
+    const progress = { ...startingProgress(1), ship: id, mastery: { [id]: { points: 1000, perks: [0, 1, 2].map((k) => (picks & (1 << k) ? 'b' : 'a')) } } };
+    progress.fleet = { ...progress.fleet, [id]: structuredClone(shipRecord(progress, id)) };
+    for (const track of trackIds(id)) progress.fleet[id].tracks[track] = 5;
+    const ship = shipStats(progress, id), boost = scaledParams(TUNING_DEFAULTS, ship).boostSpeed * (ship.cloak?.boost ?? 1);
+    for (const gun of PRIMARY_IDS) {
+      const shot = primaryShot(createPrimary(gun, 5, { player: true }), TUNING_DEFAULTS, null, ship);
+      most = Math.max(most, (shot.speed + boost) * shot.life);
+    }
+    for (const id2 of SECONDARY_IDS) {
+      const st = secondaryStats(id2, 5, ship);
+      most = Math.max(most, st.range ?? 0, st.speed && st.life ? (st.speed + boost) * st.life : 0);
+    }
+  }
+  return most;
+}
+
+test('its guns reach as far as your longest shot can come from and still hit it', () => {
+  const hull = Math.max(...[1, 2, 3].map((fit) => hullOf(dreadnoughtPlan(fit)).reach)), from = longestShot() + hull;
+  assert.ok(from > 3000, `the rail driver's, at full boost: ${from.toFixed(0)}`);
+  assert.ok(REACH >= from, `${REACH} is short of ${from.toFixed(0)}`);
+});
+
+const FAR = [800, 1000, 1400, 2000, REACH - 50];
+
+test('they fire at a player as far off as that, its shells and its flak arriving, but not at one unseen', () => {
+  for (const off of FAR) {
+    const world = sideOn({ off }), { guns } = world;
+    const ids = new Set(guns.map((g) => g.id)), shots = [];
+    let near = Infinity, mark = null;
+    for (let i = 0; i < Math.round((FIRST * (off / NEAR_REACH) + WARN + GAP * guns.length + off / boltSpeed + 0.5) / DT); i++) {
+      for (const e of world.step()) {
+        if ((e.type === 'shot' || e.type === 'flakMark') && ids.has(e.id)) shots.push(e);
+        if (e.type === 'flakMark') mark = e.pos;
+      }
+      world.sim.projectiles.forEachActive((b) => { if (ids.has(b.source)) near = Math.min(near, b.pos.distanceTo(world.home)); });
+    }
+    assert.equal(shots.length, SHELLS * guns.length, `${off} off`);
+    assert.ok(mark.distanceTo(world.home) < 40, `${off} off: the flak is laid on you, ${mark.distanceTo(world.home).toFixed(0)} from you`);
+    assert.ok(near < 45, `${off} off: the nearest shell came ${near.toFixed(0)} from you`);
+    const hidden = sideOn({ off, loadout: { modules: [{ id: 'cloak', level: 1 }] } }), cloak = hidden.sim.player.modules.find((m) => m.id === 'cloak');
+    let fired = 0;
+    for (let i = 0; i < Math.round(20 / DT); i++) {
+      cloak.active = 100;
+      fired += hidden.step().filter((e) => e.type === 'shot' || e.type === 'flakMark').length;
+      assert.ok(!broadsideWarns(hidden.boss, hidden.sim.time), `${off} off, unseen: warned`);
+    }
+    assert.equal(fired, 0, `${off} off, unseen`);
+  }
+});
+
+/** Seconds from the first warning at `off` to the second. */
+function paceAt(off) {
+  const world = sideOn({ off }), { sim } = world;
+  untilWarned(world);
+  const first = sim.time;
+  fly(world, WARN + 0.1);
+  untilWarned(world);
+  return sim.time - first;
+}
+
+test('past NEAR_REACH broadsides come less often the farther off you are; up to it, as ever', () => {
+  const near = BOSS_FORMS.dreadnought[0].parts.broadside.every + BOSS_PHASES.dreadnought[0].reload;
+  assert.equal(NEAR_REACH, 650);
+  for (const [off, want] of [[300, near], [640, near], [1000, (near * 1000) / NEAR_REACH], [1400, (near * 1400) / NEAR_REACH], [2600, near * 4]]) {
+    const pace = paceAt(off);
+    assert.ok(Math.abs(pace - want) < 0.1, `${off} off: ${pace.toFixed(2)} s, not ${want.toFixed(2)}`);
+  }
+});
+
+test('coming in close again, you are not left the long rest of a broadside fired from far off', () => {
+  const world = sideOn({ off: 2600 }), { sim, home } = world;
+  untilWarned(world);
+  fly(world, WARN + 1.5);
+  home.x -= 2200;
+  const back = sim.time;
+  untilWarned(world);
+  assert.ok(sim.time - back < BOSS_FORMS.dreadnought[0].parts.broadside.every, `${(sim.time - back).toFixed(1)} s`);
+});
+
+test('from far off too, a turn or a boost made as the barrels stop is out of the way of every shell and the flak', () => {
+  for (const fit of [1, 3]) for (const off of [800, 1000, 1400, 2500]) for (const side of SIDES_OF) {
+    for (const how of [{ deg: 90 }, { deg: 90, boost: true }, { deg: 0, boost: true }]) {
+      const world = sideOn({ off, fit });
+      world.sim.player.flight.position.z -= 60 * FIRST * (off / NEAR_REACH - 1); // abeam as it fires, however long its first warning took
+      const { flak, hits, struck } = turnAfter(world, side, how);
+      const at = `form ${fit}, ${off} off, ${how.deg}°${how.boost ? ' on boost' : ''} to ${side}`;
+      assert.equal(flak.length, 1, at);
+      assert.equal(hits + struck, 0, at);
+    }
+  }
+});
+
+test('a rock between you stops its shells from far off too', () => {
+  const world = sideOn({ off: 1400 }), { sim, home } = world, rock = sim.asteroids[0];
+  rock.pos.copy(home).x -= 60;
+  rock.radius = 45;
+  rock.alive = true;
+  sim.obstacleGrid.clear();
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  let hits = 0;
+  for (let i = 0; i < Math.round(12 / DT); i++) hits += world.step().filter((e) => e.type === 'playerHit').length;
+  assert.equal(hits, 0);
 });
