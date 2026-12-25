@@ -18,7 +18,7 @@ const VERTEX = `attribute float aGlow; varying vec3 vN, vV; varying float vGlow;
 void main() { vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz; vGlow = aGlow; gl_Position = projectionMatrix * mv; }`;
 const FRAGMENT = `uniform vec3 uRim, uLit; varying vec3 vN, vV; varying float vGlow;
 void main() {
-  float off = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+  float off = 1.0 - clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
   vec3 rim = mix(uRim, uLit, vGlow);
   gl_FragColor = vec4(vec3(0.012, 0.008, 0.022) + rim * pow(off, 4.0 - 2.2 * vGlow), 1.0);
 }`;

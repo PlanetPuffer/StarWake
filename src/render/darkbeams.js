@@ -16,8 +16,9 @@ const FRAGMENT = `uniform float uTime; varying vec3 vN, vV, vP; varying vec2 vSh
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 void main() {
   float ndv = abs(dot(normalize(vN), normalize(vV)));
+  float edge = 1.0 - clamp(ndv, 0.0, 1.0);
   float core = smoothstep(0.3, 0.75, ndv);
-  vec3 rim = vec3(0.62, 0.36, 1.25) + vec3(0.55, 0.5, 0.6) * pow(1.0 - ndv, 3.0);
+  vec3 rim = vec3(0.62, 0.36, 1.25) + vec3(0.55, 0.5, 0.6) * pow(edge, 3.0);
   vec3 color = mix(rim, vec3(0.035, 0.012, 0.075), core);
   // Sparks running out along it, a few round it at any length.
   vec2 cell = vec2(floor(atan(vP.y, vP.x) * 2.2), floor(vP.z / 16.0 - uTime * 14.0));
