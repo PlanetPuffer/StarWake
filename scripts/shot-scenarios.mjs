@@ -5585,7 +5585,7 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and a flak battery's wall (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and the wall of a flak battery (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
       const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);

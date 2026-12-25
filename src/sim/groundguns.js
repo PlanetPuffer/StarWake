@@ -10,13 +10,13 @@ import { pivotPoint, reachLeft, turnPivot } from './pivots.js';
  * A pop-up gun rests sunk, its lids shut; with somebody in reach it rises, levels its barrel on where they will be,
  * holds it still for the last `lock` of its aim, fires one shell, stays up a while and sinks (seconds, all).
  */
-export const POPUP = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 3.5]), rise: 1, aim: 1, lock: 0.3, stay: 1.5, sink: 0.8, speed: 230, damage: 24, blast: 8, fuse: 4 });
+export const POPUP = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 3.5]), rise: 1, aim: 1, lock: 0.3, stay: 1.5, sink: 0.8, speed: 230, damage: 20, blast: 8, fuse: 4 });
 /**
  * A flak battery lights for `light` seconds, a ring showing where each of its ten shells will burst, fires, and they burst
  * `fly` later: a wall across its mark's way, where they will be by then. The wall is files of two, one over the other,
  * `rows` off its middle, `files` along it; `files` leaves one out to one side of straight ahead, whose rings are 40 apart.
  */
-export const FLAK_WALL = Object.freeze({ reach: 700, rest: Object.freeze([5, 8]), light: 1.2, fly: 0.5, damage: 16, blast: 14, rows: Object.freeze([-13.5, 13.5]), files: Object.freeze([-52, -26, 0, 68, 94]), cools: 2.5 });
+export const FLAK_WALL = Object.freeze({ reach: 700, rest: Object.freeze([5, 8]), light: 1.2, fly: 0.5, damage: 11, blast: 14, rows: Object.freeze([-13.5, 13.5]), files: Object.freeze([-52, -26, 0, 68, 94]), cools: 2.5 });
 export const WALL_SHELLS = FLAK_WALL.rows.length * FLAK_WALL.files.length;
 const BEARS = (10 * Math.PI) / 180; // a flak battery lights once its barrels are this near its mark
 const LOW = 7;        // no ring's middle is nearer the ground than this
