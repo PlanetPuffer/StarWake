@@ -5,6 +5,7 @@ import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { DEFENCE_PAINTS } from '../src/gen/palettes.js';
 import { createPivots, gunPoint } from '../src/sim/pivots.js';
+import { SLOTS } from '../src/gen/shipkit/kit.js';
 import { GROUND, groundOf } from '../src/gen/shipkit/ground.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -132,11 +133,17 @@ test("a planet site's buildings are drawn in its holder's paint and its nests in
     assert.equal(Boolean(meshes[i].material.isMeshStandardMaterial), !site.nest, `${site.kind}: drawn in the wrong paint`);
     assert.equal(Boolean(meshes[i].geometry.attributes.slot), !site.nest, `${site.kind}: drawn from the wrong shapes`);
   });
-  const built = meshes[sim.sites.findIndex((s) => !s.nest)].material.userData.u;
-  assert.equal(built.uPaint.value[0].getHex(), new THREE.Color(DEFENCE_PAINTS[sim.raiders].body).getHex());
-  const tank = sitesGeometry({ kind: 'tank', x: 0, y: 0, z: 0, yaw: 0 }).attributes.color, red = new THREE.Color(0xa8482a);
+  const i = sim.sites.findIndex((s) => !s.nest), { uPaint } = meshes[i].material.userData.u;
+  const paint = (slot) => uPaint.value[SLOTS.indexOf(slot)].getHex(), hex = (n) => new THREE.Color(n).getHex();
+  assert.equal(paint('body'), hex(DEFENCE_PAINTS[sim.raiders].body));
+  assert.equal(paint('mark'), hex(0xa8482a), 'the drums are not rust red');
+  const tank = sitesGeometry({ kind: 'tank', x: 0, y: 0, z: 0, yaw: 0 }).attributes.slot;
   let rust = 0;
-  for (let v = 0; v < tank.count; v++) if (Math.abs(tank.getX(v) - red.r) < 1e-4 && Math.abs(tank.getY(v) - red.g) < 1e-4) rust++;
-  assert.ok(rust > tank.count / 5, 'the drums are not rust red');
+  for (let v = 0; v < tank.count; v++) if (tank.getX(v) === SLOTS.indexOf('mark')) rust++;
+  assert.ok(rust > tank.count / 5, 'the drums do not wear it');
+  // (in the fog the ground under them wears, the kit's shader still there)
+  const shader = { uniforms: {}, vertexShader: 'void main() {\n#include <fog_pars_vertex>\n#include <fog_vertex>\n', fragmentShader: 'void main() {\n#include <fog_pars_fragment>\n#include <fog_fragment>\n' };
+  meshes[i].material.onBeforeCompile(shader);
+  assert.ok(!shader.vertexShader.includes('#include <fog_vertex>') && shader.fragmentShader.includes('vShare'), 'not the kit in radial fog');
   sites.dispose();
 });

@@ -1451,7 +1451,6 @@ const LOOK_SHADED = (pick, n, far, up) => LOOK(
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position, a = sim.terrain.plan.sunAzimuth; return { x: p.x - Math.sin(a) * ${far}, y: p.y + ${up}, z: p.z - Math.cos(a) * ${far} }; })()`,
   `(() => { const sim = starwake.sim, p = (${pick})[${n}].flight.position; return { x: p.x, y: p.y + 4, z: p.z }; })()`);
 
-/** The ground defences stood in a row on open ground (window.__row, by name), everything else gone. */
 /** The first standing structure of `kind`, seen from `out` times its near view. */
 const AT_BUILDING = (kind, out) => `(() => {
   const sw = starwake, s = sw.sim.structures.find((x) => x.alive && x.kind === '${kind}');
@@ -1464,6 +1463,7 @@ const AT_BUILDING = (kind, out) => `(() => {
   sw.view.redraw();
   return '${kind}';
 })()`;
+/** The ground defences stood in a row on open ground (window.__row, by name), everything else gone. */
 const DEFENCE_ROW = `(() => {
   const sim = starwake.sim;
   sim.invincible = true;

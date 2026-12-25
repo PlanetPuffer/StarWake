@@ -159,6 +159,13 @@ function worksMaterial(paints, rim) {
   u.uShare.value = shares(paints);
   u.uFire.value = 0.3;
   u.uLamp.value = 0.8;
+  // (and in the radial fog the ground under it wears, over the kit's own shader: a program of its own)
+  const paint = material.onBeforeCompile, fog = radialFog(new THREE.Material()).onBeforeCompile;
+  material.onBeforeCompile = function (shader) {
+    paint.call(this, shader);
+    fog(shader);
+  };
+  material.customProgramCacheKey = () => 'ship-kit-site';
   return material;
 }
 

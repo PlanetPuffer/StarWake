@@ -63,7 +63,7 @@ export function panelMap() {
 
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
-uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence gives off, slot by slot (groundlook.js); none on a ship
+uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence or a site's building gives off, slot by slot (groundlook.js); none on a ship
 varying float vShare;
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto; // a painted plate of the hull, which a marking's band covers
 void main() {
