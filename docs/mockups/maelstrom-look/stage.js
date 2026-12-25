@@ -18,7 +18,7 @@ const c = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 const COMMON = { glass: c(0x0a1118), soot: c(0x0b0c0f), flesh: c(0x888888), mark: c(0x888888), bar: c(0x888888), heat: c(0x3a4048) };
 /** Cool warship grey with rust on the clamps alone, violet-white where the field is, warm windows. Bone, plum and acid. */
 const PAINTS = {
-  maelstrom: { ...COMMON, body: c(0x99a1ac), patch: c(0x757d89), dark: c(0x3d4550), metal: c(0x6d747f), accent: c(0xa9541f), fire: c(0xff9a3c), lamp: c(0xffdfa0), vein: c(0xa884ff, 0.9) },
+  maelstrom: { ...COMMON, body: c(0xaab2bd), patch: c(0x8a93a1), dark: c(0x525b69), metal: c(0x858d99), accent: c(0xa9541f), fire: c(0xff9a3c), lamp: c(0xffdfa0), vein: c(0xa884ff, 0.9) },
   ovarch: { ...COMMON, body: c(0x847d74), patch: c(0x50394a), dark: c(0x291b28), metal: c(0x8b816f), accent: c(0x6d3b5c), fire: c(0x86e04a), lamp: c(0xb6f258), vein: c(0xd9786a) },
 };
 /** The whole ship's size beside its drawing: the Maelstrom about 235 long, the Ovarch today's 127 and its bow. */
@@ -38,8 +38,8 @@ function piece(ship, key, draw) {
   return made.get(id);
 }
 const hullMesh = (ship, key, draw, material) => { const m = new THREE.Mesh(piece(ship, key, draw).geo, material); m.frustumCulled = false; return m; };
-function paintFor(window = 1) {
-  const m = hullMaterial({ fill: 0.36, rim: 0x4a5a78, window });
+function paintFor(window = 1, fill = 0.36, rim = 0x4a5a78) {
+  const m = hullMaterial({ fill, rim, window });
   for (const w of m.userData.u.uWound.value) w.set(0, 0, 0, 0); // whole: no char anywhere (a new Vector4 has a w of 1)
   m.userData.u.uFire.value = 1.15;
   m.userData.u.uLamp.value = 0.62;
@@ -69,9 +69,15 @@ const ballMat = () => shader(uni(), `
   gl_FragColor = vec4(col, 1.0);`);
 /** The little light round it: just past its edge, gone a quarter of its radius out. */
 const haloMat = () => shader(uni(), `float a = pow(clamp(ndv / 0.62, 0.0, 1.0), 3.0); gl_FragColor = vec4(vec3(0.36, 0.22, 0.75) * a * (0.2 + 0.3 * uHot), 1.0);`, glowing({ side: THREE.BackSide }));
-const beamMat = (core) => shader(uni(0, {}), core
-  ? `float f = 0.75 + 0.5 * n3(vec3(vP.y * 0.09, vSeed, 0.0)); gl_FragColor = vec4(mix(vec3(0.55, 0.38, 1.0), vec3(0.95, 0.92, 1.0), ndv * ndv) * uAlpha * 0.8 * f, 1.0);`
-  : `gl_FragColor = vec4(vec3(0.34, 0.18, 0.85) * pow(ndv, 2.0) * 0.35 * uAlpha, 1.0);`, glowing());
+/** A beam: black through, a thin pale edge. The edge is by how far off its axis the eye's ray passes, so it stays thin
+ * even for a beam seen almost end on. */
+const beamMat = () => new THREE.ShaderMaterial({
+  vertexShader: `varying vec3 vN, vV, vA;
+void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vA = normalize(mat3(modelViewMatrix) * vec3(0.0, 1.0, 0.0)); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec3 vN, vV, vA;
+void main() { vec3 across = normalize(vV - vA * dot(vV, vA)); float e = 1.0 - smoothstep(0.3, 0.5, abs(dot(normalize(vN), across))); gl_FragColor = vec4(mix(vec3(0.0), vec3(0.6, 0.55, 0.78), e), 1.0); }`,
+  side: THREE.DoubleSide,
+});
 /** An egg: warm at its heart, plum at its skin, veined, something dark curled in it. `uHot` turns it acid. */
 const eggMat = () => shader(uni(), `
   vec3 p = vP * 0.34 + vSeed;
@@ -107,7 +113,7 @@ const rod = (from, to, r, mat) => {
 
 let lows = null;
 function maelstrom() {
-  const group = new THREE.Group(), material = paintFor(), B = M.BALL.z * UNIT, R = M.BALL.r * UNIT;
+  const group = new THREE.Group(), material = paintFor(1, 0.46, 0x6b7fa8), B = M.BALL.z * UNIT, R = M.BALL.r * UNIT;
   group.add(hullMesh('maelstrom', 'hull', M.hull, material));
   const flame = flameMesh(flamesOf(piece('maelstrom', 'hull', M.hull).engines), 0xffb46a, 150 / UNIT, 30 / UNIT, still);
   flame.scale.setScalar(UNIT);
@@ -133,7 +139,7 @@ function maelstrom() {
   light.position.set(0, 0, B);
   group.add(arcs, light);
   // The gun houses on their barbettes: each turns, and its barrels raise in it.
-  const floors = (lows ??= turretArcs(M.OPEN, M.LOOSE).map((a) => a.floor)); // worked out once: it is slow
+  const floors = (lows ??= turretArcs().map((a) => a.floor)); // worked out once: it is slow
   const guns = TURRETS.map((t) => {
     const [R, U, F] = basis(t).map((v) => new THREE.Vector3(...v)), stand = new THREE.Group(), yaw = new THREE.Group(), lift = new THREE.Group();
     stand.position.set(...t.p).multiplyScalar(UNIT);
@@ -145,9 +151,9 @@ function maelstrom() {
     group.add(stand);
     return { yaw, lift };
   });
-  const orbs = Array.from({ length: 6 }, () => {
+  const orbs = Array.from({ length: M.ORBS }, () => {
     const o = new THREE.Group();
-    o.add(orb(1, ball, [0, 0, 0]), orb(1.55, halo, [0, 0, 0]), orb(1.3, halo, [0, 0, 0]));
+    o.add(orb(1, ball, [0, 0, 0]), orb(1.45, halo, [0, 0, 0]));
     group.add(o);
     return o;
   });
@@ -168,6 +174,7 @@ function maelstrom() {
   group.add(you);
   const beams = new THREE.Group();
   group.add(beams);
+  const black = beamMat(), line = new THREE.MeshBasicMaterial({ color: 0x9a78ff });
   let tick = -1;
   const crackle = (live, t) => {
     const n = Math.floor(t * 9);
@@ -200,7 +207,7 @@ function maelstrom() {
     });
   };
   /** `open`: how far each arm is swung out; `dead`: whose clamp is broken; `beams`: the ways they go; `power` theirs (under 0.3: the dotted warning). */
-  const set = ({ open = [0, 0, 0], dead = [false, false, false], beams: ways = [], power = 1, time = 0, turrets = [], balls, wakes, shots = [], flyer }) => {
+  const set = ({ open = [0, 0, 0], dead = [false, false, false], beams: ways = [], thin = false, time = 0, turrets = [], balls, wakes, shots = [], flyer }) => {
     guns.forEach(({ yaw, lift }, k) => {
       const { az = 0, el = 0, kick = 0 } = turrets[k] ?? {};
       yaw.rotation.y = -az;
@@ -236,21 +243,16 @@ function maelstrom() {
       arm.dead.visible = dead[k];
     });
     ball.uniforms.uTime.value = halo.uniforms.uTime.value = time;
-    ball.uniforms.uHot.value = halo.uniforms.uHot.value = ways.length ? power : 0;
+    ball.uniforms.uHot.value = halo.uniforms.uHot.value = ways.length ? (thin ? 0.15 : 1) : 0;
     crackle(dead.map((d, k) => !d && open[k] < 0.2), time);
     beams.clear();
     for (const way of ways) {
-      const d = new THREE.Vector3(...way).normalize(), from = d.clone().multiplyScalar(R).add(new THREE.Vector3(0, 0, B)).toArray(), to = d.multiplyScalar(2400).add(new THREE.Vector3(0, 0, B)).toArray();
-      const core = beamMat(true), glow = beamMat(false);
-      core.uniforms.uAlpha.value = glow.uniforms.uAlpha.value = power;
-      const off = d.clone().normalize().multiplyScalar(R * 0.7).add(new THREE.Vector3(...from)).toArray();
-      const wide = ways.length > 3 ? 1 : 1.8; // three are heavy; nine leave room between them
-      const flare = beamMat(false);
-      flare.uniforms.uAlpha.value = power * 1.6;
-      beams.add(orb(5 + 4 * power, flare, from), rod(from, to, wide * (0.8 * power + 0.12), core), rod(off, to, wide * 2.2 * power, glow));
+      const d = new THREE.Vector3(...way).normalize(), mid = new THREE.Vector3(0, 0, B);
+      const from = d.clone().multiplyScalar(R * 0.98).add(mid).toArray(), to = d.multiplyScalar(1500 / SIZE.maelstrom).add(mid).toArray();
+      beams.add(rod(from, to, thin ? 0.3 : 7 / SIZE.maelstrom, thin ? line : black));
     }
   };
-  const triangles = piece('maelstrom', 'hull', M.hull).triangles + 3 * piece('maelstrom', 'arm', M.arm).triangles + 6 * (piece('maelstrom', 'house', house).triangles + piece('maelstrom', 'barrels', barrels).triangles) + 2 * (ROUND.index.count / 3) + 12 * (ORB.index.count / 3);
+  const triangles = piece('maelstrom', 'hull', M.hull).triangles + 3 * piece('maelstrom', 'arm', M.arm).triangles + 6 * (piece('maelstrom', 'house', house).triangles + piece('maelstrom', 'barrels', barrels).triangles) + 2 * (ROUND.index.count / 3) + 2 * M.ORBS * (ORB.index.count / 3);
   return { group, set, triangles, floors };
 }
 
@@ -261,13 +263,8 @@ function fighter(k) {
   for (const x of [-0.18, 0.18]) k.box([0.2, 0.2, 0.14], [x, 0, 0.88], { paint: 'fire', both: false, cut: 0.02 });
 }
 
-/** The six orbs on their round of the arms: two rings' worth of a tilted circle, wider than the arms stand open. */
-function circling(time) {
-  return Array.from({ length: 6 }, (_, i) => {
-    const a = (i / 6) * Math.PI * 2 + time * 0.55;
-    return [Math.sin(a) * 10.2, Math.cos(a) * 10.2, -6.4 + 3.4 * Math.sin(a * 2 + i), 0.72];
-  });
-}
+/** The nine orbs at rest on their round. */
+const circling = (time) => Array.from({ length: M.ORBS }, (_, i) => M.orbit(i, time));
 
 // ---------- the Ovarch ------------------------------------------------------------------------------------------------
 

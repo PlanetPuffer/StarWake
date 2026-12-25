@@ -9,7 +9,7 @@ export const HINGE = { out: 3.0, z: -0.9 };
 /** Where the arms stand round the axis, turned from the top: one up, two low. */
 export const ARMS = [0, (TAU * 2) / 3, (TAU * 4) / 3];
 /** How far each arm is swung out: nearly shut over the ball, wide as it fires, and one whose clamp is broken. */
-export const SHUT = 0, OPEN = 0.62, LOOSE = 1.15;
+export const SHUT = 0, OPEN = 0.8, LOOSE = 1.15;
 
 /** A flat-decked eight-sided section: deck, shoulder, side, under slope, keel; then the left's. */
 const ring = (w, t, b, deck = 0.46, keel = 0.4) => {
@@ -18,6 +18,10 @@ const ring = (w, t, b, deck = 0.46, keel = 0.4) => {
 };
 /** `draw` turned `a` round the ship's axis from the top (toward +x). */
 const round = (k, a, draw) => { const c = Math.cos(a), s = Math.sin(a); k.turned(([x, y, z]) => [x * c + y * s, y * c - x * s, z], draw); };
+/** Where black orb `i` of the nine circles at `t`: [x, y, z, radius], a tilted round among the prongs. */
+export const ORBS = 9;
+export const orbit = (i, t) => { const a = (i / ORBS) * TAU + t * 0.45; return [Math.sin(a) * 7.6, Math.cos(a) * 7.6, -6.4 + 3.2 * Math.sin(a * 2 + i * 0.7), 0.58]; };
+
 /** A casemate sunk in a belt: a dark port with a stubby gun looking out of it, and its hood. */
 function casemate(k, s, x, y, z) {
   k.box([0.14, 0.52, 0.92], [s * x, y, z], { paint: 'soot', both: false, cut: 0 });

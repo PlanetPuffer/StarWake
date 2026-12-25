@@ -3,8 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ORBS, OPEN, LOOSE, orbit } from './design.js';
 
-const SKY = 5290, OPEN = 0.62, LOOSE = 1.15;
+const SKY = 5290;
+/** The ship's drawing units to the world's, and the ball's middle in them. */
+const WORLD = 9, BALL = [0, 0, -6.6];
+const ease = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 /** An empty sector, the star `bearing` round from the bow. */
 const empty = (p, bearing) => p.evaluate(({ seed, bearing }) => {
   starwake.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seed });
@@ -16,17 +20,52 @@ const empty = (p, bearing) => p.evaluate(({ seed, bearing }) => {
 
 const shut = { open: [0, 0, 0], time: 1.3 }, open = { open: [OPEN, OPEN, OPEN], time: 2.1 };
 const loose = { open: [0.03, LOOSE, 0.03], dead: [false, true, false], time: 1.7 };
-const THREE_BEAMS = [[0.25, 1, -0.15], [-0.7, -0.85, 0.1], [0.05, 0.12, -1]];
-/** Nine, mostly across the pilot's view, none straight at them: round the clock, each leaning a little. */
-const NINE = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * Math.PI * 2 + 0.33; return [Math.sin(a), Math.cos(a), [0.22, 0.34, 0.28][i % 3]]; });
+/** Orbs coming back out of the ball as the arms close: `u` 0 (in the ball) to 1 (on their round). */
+const outward = (u, t) => Array.from({ length: ORBS }, (_, i) => passage(i, u, t));
+const returning = { open: [OPEN * 0.45, OPEN * 0.45, OPEN * 0.45], time: 2.4, balls: outward(0.62, 2.4), wakes: [1, 2, 3, 4, 5].map((n) => outward(0.62 - n * 0.045, 2.4)) };
+const sub3 = (a, b) => a.map((v, i) => v - b[i]), add3 = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), unit = (v) => v.map((c) => c / Math.hypot(...v));
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const RAD = Math.PI / 180;
+/**
+ * A volley as the design lays it (four bosses §4): round your lead point `you` (world units, the ship's frame), in the
+ * plane square to the line from the ball; 0 degrees opposite the door. `n` beams: up to six aimed (one on you, the rest
+ * 45 round, outside the door), the others wild, 70 to 220 off and never near the door, all within 60 degrees of the bow.
+ */
+export function volley(you, n, door, seed) {
+  let s = seed;
+  const rnd = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+  const centre = BALL.map((v) => v * WORLD), v = unit(sub3(you, centre)), e1 = unit(cross(v, [0, 1, 0])), e2 = cross(e1, v);
+  const at = (deg, r) => add3(add3(you, e1, Math.cos((deg + door) * RAD) * r), e2, Math.sin((deg + door) * RAD) * r);
+  const aimed = Math.min(6, n), ring = aimed === 3 ? [62, -62] : [0, 62, -62, 125, -125].slice(0, aimed - 1);
+  const points = [you, ...ring.map((a) => at(a, 45))];
+  while (points.length < n) {
+    const a = -180 + 360 * rnd(), p = at(a, 70 + 150 * rnd());
+    if (Math.abs(a) > 105) continue; // within 75 of the door's middle
+    if (-unit(sub3(p, centre))[2] < Math.cos(60 * RAD)) continue;
+    points.push(p);
+  }
+  return points.map((p) => unit(sub3(p, centre)));
+}
+/** The camera in the pictures from your seat and in the three-quarter ones, and the point the volley is laid round, ahead of it. */
+export const SEAT = [70, 130, -1000], LEAD = [16, 14, -330], QUARTER = [330, 165, -470], PAST = [175, 45, -290];
+/** A volley with no beam passing close by the camera at `eye`, where it would fill the picture: the first seed that has none. */
+export function seen(you, n, door, eye) {
+  const from = BALL.map((v) => v * WORLD), to = sub3(eye, from);
+  const by = (d) => { const t = Math.max(0, to.reduce((s, v, i) => s + v * d[i], 0)); return Math.hypot(...to.map((v, i) => v - d[i] * t)); };
+  for (let seed = 3; ; seed++) { const ways = volley(you, n, door + (seed - 3) * 17, seed); if (ways.every((d) => by(d) > (n > 6 ? 62 : 90)) || seed > 4000) return ways; }
+}
 const belly = { doors: 0, swell: 1, time: 1.4 };
 
 const SHOTS = {
   'm-shut': ['maelstrom', shut, 1.0, { eye: [255, 112, -350], look: [0, -4, -4], fov: 23.5 }],
-  'm-open': ['maelstrom', { ...open, beams: THREE_BEAMS }, 1.0, { eye: [300, 135, -420], look: [0, -4, -6], fov: 25 }],
+  'm-open': ['maelstrom', { ...open, beams: seen(PAST, 3, 250, QUARTER) }, 1.0, { eye: QUARTER, look: [0, -4, -40], fov: 30 }],
   'm-side': ['maelstrom', { ...shut, balls: [] }, 1.2, { eye: [700, 0, -5], look: [0, 0, -5], fov: 15.8 }],
   'm-behind': ['maelstrom', { ...shut, balls: [] }, -2.1, { eye: [-200, 235, 355], look: [0, -8, -6], fov: 21 }],
-  'm-head': ['maelstrom', { ...open, beams: NINE }, 0.55, { eye: [18, 52, -560], look: [0, 0, 0], fov: 34, w: 900, h: 1000 }],
+  'm-lines': ['maelstrom', { ...open, beams: seen(LEAD, 13, 40, SEAT), thin: true }, 0.55, { eye: SEAT, look: [0, 0, -40], fov: 20, w: 900, h: 1000 }],
+  'm-three': ['maelstrom', { ...open, beams: seen(LEAD, 3, 30, SEAT) }, 0.55, { eye: SEAT, look: [0, 0, -40], fov: 20, w: 900, h: 1000 }],
+  'm-six': ['maelstrom', { ...open, beams: seen(LEAD, 6, 200, SEAT) }, 0.55, { eye: SEAT, look: [0, 0, -40], fov: 20, w: 900, h: 1000 }],
+  'm-thirteen': ['maelstrom', { ...open, beams: seen(LEAD, 13, 40, SEAT) }, 0.55, { eye: SEAT, look: [0, 0, -40], fov: 20, w: 900, h: 1000 }],
+  'm-back': ['maelstrom', returning, 1.0, { eye: [255, 112, -350], look: [0, -4, -20], fov: 25 }],
   'm-front': ['maelstrom', shut, 0.55, { eye: [14, 36, -470], look: [0, 0, -40], fov: 22, w: 900, h: 900 }],
   'm-loose': ['maelstrom', loose, 1.1, { eye: [190, -5, -420], look: [0, -18, -10], fov: 25 }],
   'o-front': ['ovarch', belly, 1.0, { eye: [150, 52, -205], look: [0, -5, -4], fov: 20 }],
@@ -83,10 +122,7 @@ const outlines = async (p, save) => {
   }
 };
 
-const ease = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const DEG = Math.PI / 180, SHOTGAP = 0.55;
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** A shell's bright length on its way from `muzzle` to `to`, `age` seconds gone (units; 70 a second), or nothing. */
 function shell(muzzle, to, age) {
@@ -105,7 +141,7 @@ const closeup = (el) => async (p, save) => {
     bosslooks.you([0, 900, 900], [0, 900, 1900], 3);
     const { p: at, frame: [R, U, F] } = bosslooks.sight().turrets[2], k = 9;
     const world = (x, y, z) => [0, 1, 2].map((i) => (at[i] + R[i] * x + U[i] * y + F[i] * z) * k);
-    return { eye: world(-8.2, 6.4, -7.6), look: world(0, 2.15, -0.6), up: U, fov: 30, w: 900, h: 760 };
+    return { eye: world(-5.6, 9.4, -7.4), look: world(0, 1.9, -0.5), up: U, fov: 30, w: 900, h: 760 };
   }, el);
   save(`t-${Math.round(el / DEG)}`, await p.evaluate((v) => bosslooks.snap(v), camera));
 };
@@ -122,67 +158,71 @@ const broadside = async (p, save) => {
   save('t-broadside', await p.evaluate(() => bosslooks.snap({ eye: [70, 175, 330], look: [52, 8, 20], fov: 31, w: 1200, h: 900 })));
 };
 
-/** Where orb `i` circles at `t` (the ship's units: x, y, z, radius), as stage.js has it at rest. */
-const orbit = (i, t) => { const a = (i / 6) * Math.PI * 2 + t * 0.55; return [Math.sin(a) * 10.2, Math.cos(a) * 10.2, -6.4 + 3.4 * Math.sin(a * 2 + i), 0.72]; };
-/** Where it is in the film: two peel off toward you, then all are drawn into the ball through the gaps between the arms. */
+/** Orb `i` on its way between the ball and its round, `u` 0 to 1: straight out through a gap between the arms, then round to its place. */
+function passage(i, u, t) {
+  const [x, y, z, size] = orbit(i, t), gap = Math.PI / 3, to = Math.atan2(x, y), by = Math.round((to - gap) / (2 * gap)) * 2 * gap + gap;
+  const r = Math.hypot(x, y) * ease(u / 0.65), a = by + Math.atan2(Math.sin(to - by), Math.cos(to - by)) * ease((u - 0.55) / 0.45);
+  const at = [Math.sin(a) * r, Math.cos(a) * r, BALL[2] + (z - BALL[2]) * ease(u / 0.8), size * (0.5 + 0.5 * ease(u / 0.3))];
+  return Math.hypot(r, at[2] - BALL[2]) < 3.1 ? null : at; // still inside the ball
+}
+/** The film's times: orbs drawn in, arms open, two volleys (lines then beams), arms close and the orbs come out. */
+const F = { draw: 4.5, open: 6, lines: 7, beams: 8.4, again: 9.2, more: 10.6, close: 11.4, end: 14.5 };
+/** Where orb `i` is in the film: two come at you, all are drawn into the ball, all nine come back out. */
 function orbAt(i, t) {
-  let at = orbit(i, Math.min(t, 8));
-  const peel = { 1: 3.2, 4: 4.6 }[i];
-  if (peel) at = mix(at, [24 - i * 3, 16 - i * 2.5, -38, 0.95], ease((t - peel) / 3.2));
-  if (t <= 8) return at;
-  const gap = Math.PI / 3, was = Math.atan2(at[0], at[1]), to = Math.round((was - gap) / (2 * gap)) * 2 * gap + gap;
-  const a = was + (to - was) * ease((t - 8) / 0.6), r = Math.hypot(at[0], at[1]) * (1 - ease((t - 8.4) / 1.0));
-  const [, , z, size] = mix(at, [0, 0, -6.6, 0.3], ease((t - 8.3) / 1.1));
-  // Gone as it meets the ball's skin.
-  return Math.hypot(r, z + 6.6) < 3.1 ? null : [Math.sin(a) * r, Math.cos(a) * r, z, size];
+  if (t >= F.close) return passage(i, Math.min(1, (t - F.close) / 1.4), t);
+  if (t >= F.draw + 1.45) return null;
+  let at = orbit(i, t);
+  const peel = { 1: 1, 5: 2.4 }[i];
+  if (peel && t > peel) at = add3(at.slice(0, 3), sub3([25 - i * 2, 13 - i, -40], at.slice(0, 3)), ease((t - peel) / 2.6) * (1 - ease((t - F.draw) / 0.5))).concat(0.62);
+  if (t <= F.draw) return at;
+  return t < F.draw + 0.4 ? at : passage(i, 1 - (t - F.draw - 0.4) / 1.05, t);
 }
 /** The ship that flies along the starboard flank, over the top and down the other side. */
 const flyer = (t) => { const u = t / 8, a = -0.25 + 3.3 * ease(u * 0.9 + 0.05); return [Math.cos(a) * 19, Math.sin(a) * 17, -13 + 30 * u]; };
 
-/** Fourteen seconds from about your place: the turrets follow a ship round it; orbs circle and come; drawn back; arms open; beams. */
+/** One breath from about your place: the turrets follow a ship; orbs circle and come; drawn in; arms open; two volleys; the orbs come back. */
 const guard = async (p, save, out) => {
-  const dir = mkdtempSync(join(tmpdir(), 'guard-')), FPS = 20, SECS = 14;
+  const dir = mkdtempSync(join(tmpdir(), 'guard-')), FPS = 20, SECS = F.end;
   await empty(p, 1.0);
   await p.evaluate(() => { bosslooks.put('maelstrom', { time: 0 }); bosslooks.you([0, 900, 900], [0, 900, 1900], 3); });
   const floors = await p.evaluate(() => bosslooks.sight().floors);
   const guns = Array.from({ length: 6 }, () => ({ az: 0, el: 0.1, kick: 0 })), salvos = [];
+  const first = seen(PAST, 6, 40, QUARTER), second = seen(PAST, 13, 230, QUARTER);
   for (let f = 0; f < SECS * FPS; f++) {
-    const t = f / FPS, target = flyer(Math.min(t, 8.4)), tracking = t < 8.4;
+    const t = f / FPS, target = flyer(Math.min(t, 6.6) * 1.2), tracking = t < F.open || t > F.close + 0.8;
     const lays = await p.evaluate((target) => [0, 1, 2, 3, 4, 5].map((i) => bosslooks.lay(i, target)), target);
     guns.forEach((g, i) => {
-      const l = lays[i], want = tracking && l.bears ? l : { az: tracking ? l.az : 0, el: 0 };
+      const l = lays[i], want = l.bears ? l : { az: l.az, el: 0 };
       const turn = Math.atan2(Math.sin(want.az - g.az), Math.cos(want.az - g.az));
       g.az += Math.max(-2.6 / FPS, Math.min(2.6 / FPS, turn));
       g.el += Math.max(-1.9 / FPS, Math.min(1.9 / FPS, want.el - g.el));
       g.kick = Math.max(0, g.kick - 6 / FPS);
       const laid = l.bears && Math.abs(turn) < 0.12 && Math.abs(want.el - g.el) < 0.12;
-      if (t > 0.6 && t < 7.8 && laid && f % Math.round(SHOTGAP * FPS) === i * 2) { g.kick = 1; salvos.push(...l.muzzles.map((m) => ({ m, to: flyer(t + 0.3), t }))); }
+      if (t > 0.6 && t < F.open - 0.3 && laid && f % Math.round(SHOTGAP * FPS) === i * 2) { g.kick = 1; salvos.push(...l.muzzles.map((m) => ({ m, to: flyer(Math.min(t + 0.3, 6.6) * 1.2), t }))); }
     });
-    const o = ease((t - 9.5) / 1.1) * OPEN;
-    const count = t < 10.3 ? 0 : t < 11.8 ? 3 : t < 12.9 ? 6 : 9;
+    const o = OPEN * ease((t - F.open) / (F.lines - F.open)) * (1 - ease((t - F.close) / 1.0));
+    const ways = t >= F.lines && t < F.again ? first : t >= F.again && t < F.close ? second : [];
     const state = {
-      open: [o, o, o], time: t, power: t < 10.9 ? 0.14 : 1, turrets: guns,
-      beams: NINE.filter((_, i) => i % 3 === 0 || (count >= 6 && i % 3 === 1) || count === 9).slice(0, count),
-      balls: Array.from({ length: 6 }, (_, i) => orbAt(i, t)),
-      wakes: [1, 2, 3, 4, 5].map((n) => Array.from({ length: 6 }, (_, i) => orbAt(i, t - n * 0.09))),
+      open: [o, o, o], time: t, turrets: guns, beams: ways, thin: t < F.beams || (t >= F.again && t < F.more),
+      balls: Array.from({ length: ORBS }, (_, i) => orbAt(i, t)),
+      wakes: [1, 2, 3, 4, 5].map((n) => Array.from({ length: ORBS }, (_, i) => orbAt(i, t - n * 0.07))),
       shots: salvos.map((s) => shell(s.m, s.to, t - s.t)).filter(Boolean),
-      flyer: tracking ? { at: target, to: flyer(t + 0.1) } : null,
+      flyer: tracking && t < F.open ? { at: target, to: flyer(Math.min(t + 0.1, 6.6) * 1.2) } : null,
     };
     const url = await p.evaluate((state) => { bosslooks.put('maelstrom', state); return bosslooks.snap({ eye: [330, 165, -470], look: [0, 8, -18], fov: 30, w: 960, h: 720 }); }, state);
     writeFileSync(join(dir, `${String(f).padStart(4, '0')}.jpg`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
-    if ([50, 100, 150, 176, 215, 270].includes(f)) save(`g-${f}`, url);
+    if ([50, 104, 150, 172, 214, 238, 270].includes(f)) save(`g-${f}`, url);
   }
   encode(dir, FPS, join(out, 'turrets-and-orbs.mp4'));
 };
 
-/** The Maelstrom's eight seconds: shut; its arms open; three beams, six, nine; a clamp breaks and its arm hangs. */
+/** The Maelstrom's eight seconds: shut; its arms open; lines, three beams; lines, six; a clamp breaks and its arm hangs. */
 function mael(t) {
-  const o = ease((t - 0.8) / 1.3) * OPEN * (1 - ease((t - 5.4) / 0.6)), broke = t > 5.9;
-  const count = t < 1.7 || t > 5.3 ? 0 : t < 3.3 ? 3 : t < 4.6 ? 6 : 9;
-  const power = t < 2.3 ? 0.14 : 1; // thin warnings first
+  const o = ease((t - 0.8) / 1.0) * OPEN * (1 - ease((t - 5.9) / 0.7)), broke = t > 6.6;
+  const one = t >= 1.8 && t < 4.0, two = t >= 4.0 && t < 5.9;
   return {
-    open: [o, broke ? o + ease((t - 5.9) / 0.9) * LOOSE : o, o], dead: [false, broke, false], time: t, power,
-    beams: NINE.filter((_, i) => i % (9 / (count || 9)) === 0 || (count === 6 && i % 3 === 1)).slice(0, count),
+    open: [o, broke ? o + ease((t - 6.6) / 0.9) * LOOSE : o, o], dead: [false, broke, false], time: t,
+    thin: (one && t < 3.2) || (two && t < 5.1), beams: one ? seen(PAST, 3, 40, [320, 140, -470]) : two ? seen(PAST, 6, 220, [320, 140, -470]) : [],
   };
 }
 /** The Ovarch's seven: the bays breathing; the doors part and a shoal goes; the belly swells green and bursts. */

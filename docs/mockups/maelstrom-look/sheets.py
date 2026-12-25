@@ -33,8 +33,12 @@ def stack(path, rows):
 
 stack(f'{out}/maelstrom-look/maelstrom.jpg', [
     labelled('Maelstrom, arms closed', picture('m-shut')),
-    labelled('Arms open, three beams', picture('m-open')),
-    labelled('From your seat, nine beams', picture('m-head')),
+    labelled('Orbs drawn in, arms open: the lines first', picture('m-lines')),
+    labelled('Three beams, from your seat', picture('m-three')),
+    labelled('Six, when it is hurt', picture('m-six')),
+    labelled('Thirteen, near the end', picture('m-thirteen')),
+    labelled('Three beams, from off its bow', picture('m-open')),
+    labelled('Arms close: all nine orbs come back out', picture('m-back')),
     labelled('From the side', picture('m-side', (0, 90, 1200, 710))),
     labelled('From behind and above', picture('m-behind')),
     labelled('One clamp broken: its arm hangs', picture('m-loose')),

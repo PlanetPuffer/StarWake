@@ -33,7 +33,10 @@ export function house(k) {
       panel(k, C, 3, [z0, z1], [0.07, 0.93], { rise: 0.055, paint: 'patch' }); // the roof, out to the shoulder
       panel(k, C, 2, [z0, z1], [0.1, 0.9], { rise: 0.065, paint: z0 > 0.7 ? 'dark' : 'patch' }); // the sloped side
     }
-    k.box([0.05, 0.1, 2.0], [s * 0.645, 1.26, -0.2], { paint: 'dark', both: false, cut: 0 }); // the slot's lip
+    // The slot: black to its floor, between a pale lip up the face and back along the roof.
+    k.box([0.46, 0.04, 2.0], [s * GUN.x, 0.45, -0.3], { paint: 'soot', both: false, cut: 0 });
+    for (const x of [0.2, 0.67]) for (const [a, b] of [[[-1.4, 0.74], [-0.62, 1.43]], [[-0.62, 1.43], [0.68, 1.5]]]) k.rod([s * x, a[1], a[0]], [s * x, b[1], b[0]], 0.055, { seg: 6, paint: 'metal' });
+    k.box([0.5, 0.09, 0.12], [s * GUN.x, 1.48, 0.68], { paint: 'metal', both: false, cut: 0 });
   }
   // The spine between the slots, the roof behind them and the back with its door and rungs.
   const spine = (z, top) => [z, [[-0.2, 0.36], [0.2, 0.36], [0.2, top - 0.08], [0.1, top], [-0.1, top], [-0.2, top - 0.08]]];

@@ -7,14 +7,14 @@ import * as M from './design.js';
 
 const DEG = Math.PI / 180;
 export const STEP = 2; // degrees between the bearings of a floor
-const tris = (draw, matrix) => {
+export const tris = (draw, matrix) => {
   const k = createKit();
   draw(k);
   const p = k.finish().attributes.position.array, out = [];
   for (let i = 0; i < p.length; i += 9) out.push([0, 3, 6].map((d) => new THREE.Vector3(p[i + d], p[i + d + 1], p[i + d + 2]).applyMatrix4(matrix)));
   return out;
 };
-const armAt = (a, open, askew) => {
+export const armAt = (a, open, askew) => {
   const hinge = new THREE.Vector3(0, M.HINGE.out, M.HINGE.z);
   return new THREE.Matrix4().makeRotationZ(-a).multiply(new THREE.Matrix4().makeTranslation(hinge)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(open, 0, askew))).multiply(new THREE.Matrix4().makeTranslation(hinge.clone().negate()));
 };
@@ -33,7 +33,7 @@ const blocked = (near, from, to) => {
   return near.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit) && hit.distanceTo(from) <= far);
 };
 
-export function arcs(open = 0.62, loose = 1.15) {
+export function arcs(open = M.OPEN, loose = M.LOOSE) {
   const solid = [...tris(M.hull, new THREE.Matrix4()), ...M.ARMS.flatMap((a) => [[0, 0], [open / 2, 0], [open, 0], [loose, 0.34]].flatMap(([o, z]) => tris(M.arm, armAt(a, o, z))))];
   return TURRETS.map((t) => {
     const hub = at(t, 0, 0, 0, 0, 0), near = solid.filter((tri) => tri.some((v) => v.distanceTo(hub) < GUN.long + 1.6));
