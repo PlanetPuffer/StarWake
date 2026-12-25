@@ -242,10 +242,10 @@ test('a bay of a fallen section they mend, for that brings it back; a gun that g
 });
 
 /** `ours` alone, with its drones and nothing flown: `run(s)` steps them, `events` what they said. */
-function alone(side, sim = {}) {
+function alone(side, sim = {}, mends = Infinity) {
   const { ours } = quiet(side, {}), events = [];
   let id = 1e6;
-  const drones = createDrones(ours, { sim: { enemies: [], capitals: [ours], cruisers: [], projectiles: { forEachActive() {} }, ...sim }, emit: (e) => events.push(e), newId: () => id++, mends: Infinity });
+  const drones = createDrones(ours, { sim: { enemies: [], capitals: [ours], cruisers: [], projectiles: { forEachActive() {} }, ...sim }, emit: (e) => events.push(e), newId: () => id++, mends });
   return { ours, events, run: (s) => { for (let t = 0; t < s; t += DT) drones.step(DT); }, mended: () => events.filter((e) => e.type === 'dronesMended').map((e) => e.id) };
 }
 
@@ -280,6 +280,15 @@ test('a shell that lands beside them ends them, one far down the hull does not',
   run(1);
   assert.deepEqual(events.filter((e) => e.role === 'menddrone').map((e) => e.last), [false, false, true].slice(-events.filter((e) => e.role === 'menddrone').length));
   assert.ok(!ours.crew[0].alive);
+});
+
+test('shot on their way home, their work done, they are no loss to tell of', () => {
+  const foe = { volley: null }, { ours, events, run, mended } = alone('compact', { capitals: [foe] }, 1);
+  ours.parts.find((p) => p.role === 'pdturret').alive = false;
+  while (mended().length === 0) run(DT);
+  foe.volley = { foe: ours, shells: [{ state: 'done', to: ours.crew[0].flight.position.clone() }] };
+  run(DT);
+  assert.deepEqual(events.filter((e) => e.role === 'menddrone').map((e) => e.last), [false, false, false]);
 });
 
 test('they leave a gun whose fire control is down, for it would stand there dark, and mend one that would work', () => {
