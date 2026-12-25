@@ -5585,7 +5585,7 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and the wall of a flak battery, a rocket carrier's volley and a repair rig at work (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down, the wall of a flak battery, the volley of a rocket carrier and a repair rig at work (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
       const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
@@ -5599,8 +5599,8 @@ export const SCENARIOS = {
         ...series('rise', 'popup', [0.6, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5].map((seconds) => ({ seconds }))),
         ...series('wall', 'flakbattery', [0.1, 1.8, 0.4, 0.4, 0.4, 0.4, 0.6, 1].map((seconds, i) => ({ seconds, warn: i === 0 }))),
         ...series('volley', 'rocketcarrier', [0.1, 0.9, 0.5, 0.4, 0.5, 0.5, 0.7, 1.5].map((seconds) => ({ seconds }))),
-        RUN_JS("for (const n of ['generator-dish', 'radar']) { const { dmg } = window.__row[n]; dmg.hull = dmg.hullMax * 0.3; }"),
-        ...series('mend', 'repairrig', [1.5, 1.5, 1.5, 1, 1, 1, 1.5, 2].map((seconds) => ({ seconds }))),
+        RUN_JS('const { dmg } = window.__row.radar; dmg.hull = dmg.hullMax * 0.3'),
+        ...series('mend', 'repairrig', [1.5, 1.5, 1.5, 1, 1, 1, 1.5, 2].map((seconds) => ({ seconds, from: [1.2, 2.4, -2] }))),
       ];
     },
   },

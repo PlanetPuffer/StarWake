@@ -176,7 +176,7 @@ test('it has five repairs in all, then does nothing more', () => {
   assert.equal(share(patient), 0.4);
 });
 
-test('it mends nothing destroyed, no shield, nothing hit a moment ago, nothing barely scratched, no carrier, no rig and nothing alive', () => {
+test('it mends nothing destroyed, no shield, nothing barely scratched, no carrier, no rig and nothing alive', () => {
   const dead = mending();
   dead.patient.alive = false;
   dead.watch(8, dead.away);
@@ -188,11 +188,9 @@ test('it mends nothing destroyed, no shield, nothing hit a moment ago, nothing b
   const was = shield.patient.dmg.shield;
   shield.watch(1 / 60, shield.away);
   assert.ok(shield.patient.dmg.shield - was < 1);
-  for (const [name, change] of [['hit', (r) => { r.patient.hurtAt = r.sim.time; }], ['scratched', (r) => { r.patient.dmg.hull = r.patient.dmg.hullMax * 0.95; }]]) {
-    const r = mending();
-    r.watch(8, r.away, undefined, () => change(r));
-    assert.ok(flat(r.gun.flight.position, r.from) < 1, `it went to one ${name}`);
-  }
+  const scratched = mending({ share: 0.95 });
+  scratched.watch(8, scratched.away);
+  assert.ok(flat(scratched.gun.flight.position, scratched.from) < 1, 'it went to one barely scratched');
   for (const role of ['rocketcarrier', 'repairrig', 'hive']) {
     const r = mending({ role });
     r.watch(8, r.away);
@@ -203,6 +201,16 @@ test('it mends nothing destroyed, no shield, nothing hit a moment ago, nothing b
   assert.ok(flat(off.gun.flight.position, off.from) < 1, 'it left its own site');
 });
 
+test('it goes to one still under fire, and waits beside it, shut, till the fire has stopped a while', () => {
+  const { sim, gun, patient, from, away, watch } = mending({ share: 0.5 });
+  watch(10, away, undefined, () => { patient.hurtAt = sim.time; });
+  assert.ok(flat(gun.flight.position, from) > 30 && gun.flight.velocity.length() === 0, 'it is not beside it');
+  assert.ok(gun.ai.open === 0 && gun.ai.left === REPAIR.charges && share(patient) === 0.5);
+  let began = 0;
+  watch(6, away, undefined, () => { if (!began && gun.ai.mode === 'mend') began = sim.time; });
+  assert.ok(Math.abs(began - patient.hurtAt - REPAIR.calm - REPAIR.open) < 0.1, `${(began - patient.hurtAt).toFixed(2)} s`);
+});
+
 test('one hit on its patient ends a repair, and the charge is gone', () => {
   const { sim, gun, patient, away, watch } = mending({ share: 0.1 });
   let hit = false;
@@ -211,7 +219,7 @@ test('one hit on its patient ends a repair, and the charge is gone', () => {
       hit = true;
       sim.projectiles.spawn({ pos: patient.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -400, 0), damage: 1, owner: 'player', life: 1, radius: 0.6 });
     }
-    if (hit && sim.time - patient.hurtAt > 0.1 && sim.time - patient.hurtAt < 3.9) assert.notEqual(gun.ai.mode, 'mend');
+    if (hit && sim.time - patient.hurtAt > 0.1 && sim.time - patient.hurtAt < REPAIR.calm + REPAIR.open - 0.1) assert.notEqual(gun.ai.mode, 'mend');
   });
   assert.ok(hit);
   assert.ok(gun.ai.left < REPAIR.charges);

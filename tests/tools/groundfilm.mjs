@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { STAND_INS } from '../../src/gen/sites.js';
 import { SECTOR, builtPage, openGame, setScene } from './gamepage.mjs';
 
 const args = process.argv.slice(2), out = args[0] && !args[0].startsWith('--') ? resolve(args[0]) : null;
@@ -20,13 +21,17 @@ if (!out || !guns.length) throw new Error('usage: node tests/tools/groundfilm.mj
 mkdirSync(out, { recursive: true });
 const biome = opt('biome', 'rocky'), near = args.includes('--near'), RATE = 30;
 
-/** Page code: down to the first surface from `--seed` on whose sites hold `guns`, all else there gone, your ship 520 off; `film.fly(seconds)` flies it at them, `film.hold(k, seconds)` holds it off gun `k`. */
+/** Page code: down to the first surface from `--seed` on whose sites hold `guns` (a stand-in's kin taken for it where only that is there), all else there gone, your ship 520 off; `film.fly(seconds)` flies it at them, `film.hold(k, seconds)` holds it off gun `k`. */
 const STAGE = `
   const cast = [], find = (role) => sw.sim.enemies.find((e) => e.alive && e.grounded && e.role === role);
   for (let seed = ${Number(opt('seed', 1))}, end = seed + 60; !cast.length; seed++) {
     if (seed === end || !sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: seed * 7919 })) throw new Error('no such surface');
     for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
-    const roles = ${JSON.stringify(guns)}, first = find(roles[0]);
+    const roles = ${JSON.stringify(guns)}, kin = ${JSON.stringify(Object.fromEntries(Object.entries(STAND_INS).map(([role, s]) => [role, s.for])))}, first = find(roles[0]);
+    for (const role of first ? roles : []) if (!find(role)) {
+      const e = sw.sim.enemies.find((x) => x.alive && x.role === kin[role] && x.flight.position.distanceTo(first.flight.position) < 300);
+      if (e) { e.alive = false; sw.sim.spawnGround(role, e.flight.position.x, e.flight.position.z, 5, { objective: false, guard: true }); }
+    }
     const all = first && roles.map((role) => sw.sim.enemies.filter((e) => e.alive && e.grounded && e.role === role).sort((x, y) => x.flight.position.distanceTo(first.flight.position) - y.flight.position.distanceTo(first.flight.position))[0]);
     if (all?.every((e) => e && e.flight.position.distanceTo(first.flight.position) < 450)) cast.push(...all);
   }

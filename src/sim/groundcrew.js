@@ -14,15 +14,16 @@ export const DRIVE = Object.freeze({ speed: 22, gather: 30, turn: 1.9, level: 0.
 /**
  * A rocket carrier drives to another stand, `move` off its last and within `roam` of the first, then sets: it settles, lifts its spine
  * and fans its side pods over `set` seconds, fires a rocket `every` so often, turning after its mark, and packs up over
- * `stow`. The middle pod's four go where its mark will be; the others' go wide to either side (FAN).
+ * `stow`. The middle pod's four go where its mark will be, and land what a missile battery's salvo does on one who stays
+ * there; the others' go wide to either side (FAN).
  */
-export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4]), set: 1.1, every: 1 / 12, stow: 1, speed: 150, damage: 9, roam: 60, move: Object.freeze([20, 45]) });
+export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4]), set: 1.1, every: 1 / 12, stow: 1, speed: 190, damage: 14, roam: 60, move: Object.freeze([20, 45]) });
 /**
- * A repair rig mends what stands within `reach` of its first place and has lost over a tenth of its hull (`under`), once
- * nothing has hit it for `calm` seconds: it drives there, opens over `open`, and gives it `rate` of its hull a second for at most `most`, one of
- * its `charges` a time. A hit stops it, and the charge is spent.
+ * A repair rig goes at once to what stands within `reach` of its first place and has lost over a tenth of its hull
+ * (`under`), and waits beside it till nothing has hit it for `calm` seconds. Then it opens over `open` and gives it `rate`
+ * of its hull a second for at most `most`, one of its `charges` a time. A hit stops it, and the charge is spent.
  */
-export const REPAIR = Object.freeze({ reach: 150, under: 0.9, calm: 4, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.1 });
+export const REPAIR = Object.freeze({ reach: 150, under: 0.9, calm: 3, open: 1, rate: 0.2, most: 5, charges: 5, looks: 0.1 });
 
 const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
 const SPARKS = 4;       // sprays of sparks a second from a rig's torches
@@ -179,9 +180,9 @@ export function rocketOf(ship, from, way) {
 /** A repair rig's state: `open` how far it is open (0 shut to 1 at work), `patient` whom it mends or goes to, `left` its charges, `spent` how far it has fallen once they are gone, `looked` the ways it has looked at in vain. */
 export const rigState = (rng) => ({ mode: 'wait', timer: rng.range(0.5, 1.5), open: 0, patient: null, left: REPAIR.charges, spent: 0, looked: 0, home: null, drive: drives() });
 
-/** Whether a rig may mend `e`: a gun or a target of its side that stands still on its site's ground, hurt, and hit by nothing for a while. */
+/** Whether a rig may mend `e`: a gun or a target of its side that stands still on its site's ground, and is hurt. */
 const mendable = (ship, e, sim) => e.alive && e.grounded && e.class === 'structure' && !e.ai.drive && e.friendly === ship.friendly
-  && e.dmg.hull < e.dmg.hullMax * REPAIR.under && sim.time - e.hurtAt >= REPAIR.calm && flat(e, ship.ai.home.x, ship.ai.home.z) <= REPAIR.reach && onGround(e, sim.terrain);
+  && e.dmg.hull < e.dmg.hullMax * REPAIR.under && flat(e, ship.ai.home.x, ship.ai.home.z) <= REPAIR.reach && onGround(e, sim.terrain);
 
 export function repairrig(ship, sim, dt, helm) {
   const { ai } = ship, p = ship.flight.position, { patient } = ai;
@@ -203,13 +204,14 @@ export function repairrig(ship, sim, dt, helm) {
     }
     return helm.HOLD;
   }
-  if (!patient.alive || sim.time - patient.hurtAt < REPAIR.calm) { // hit again, or gone
+  const calm = sim.time - patient.hurtAt >= REPAIR.calm;
+  if (!patient.alive || (!calm && ai.mode === 'mend')) { // gone, or hit as it is mended
     giveUpRepair(ai);
     return helm.HOLD;
   }
   if (ai.mode === 'go') {
     if (!arrived(ai.drive)) return helm.HOLD;
-    ai.open = Math.min(1, ai.open + dt / REPAIR.open);
+    ai.open = calm ? Math.min(1, ai.open + dt / REPAIR.open) : Math.max(0, ai.open - dt / REPAIR.open);
     if (ai.open < 1) return helm.HOLD;
     ai.left--; // a charge goes in as its torches light
     Object.assign(ai, { mode: 'mend', timer: REPAIR.most });
