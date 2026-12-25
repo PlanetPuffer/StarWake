@@ -34,8 +34,8 @@ function shootAt(sim, from, at, damage) {
   return steps(sim, 12 * DT);
 }
 
-test('a maelstrom is 95–105 across its radius, bigger than every ship but the Ironmaw', () => {
-  const biggest = Math.max(...Object.entries(ROLE_RADIUS).filter(([role]) => role !== 'maelstrom' && role !== 'ironmaw').map(([, [, hi]]) => hi));
+test('a maelstrom is 95–105 across its radius, bigger than every ship but the Ironmaw and the warships', () => {
+  const biggest = Math.max(...Object.entries(ROLE_RADIUS).filter(([role]) => role !== 'maelstrom' && role !== 'ironmaw' && role !== 'dreadnought').map(([, [, hi]]) => hi));
   for (const seed of SEEDS) {
     const p = planShip(createRng(seed), 'maelstrom');
     assert.ok(p.radius >= 95 && p.radius <= 105, `seed ${seed}: ${p.radius}`);

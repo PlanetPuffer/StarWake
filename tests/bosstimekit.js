@@ -14,7 +14,8 @@ const FACING_OWN = { dreadnought: 0.35 }; // …sooner on a hull whose own gun d
 const FACED = 0.6;    // …until it is this near it…
 const FACED_OWN = { dreadnought: 0.5 }; // …or this near, on a hull whose slabs lean out over it
 const ROUND = 140;    // …flying round the hull this far off it…
-const ROUND_OWN = { dreadnought: 260 }; // …wider round one four times as long as it is across
+const ROUND_OWN = { dreadnought: 260 }; // …wider round one four times as long as it is across…
+const LONG = new Set(['dreadnought']); // …and off its nearest solid: off its middle, a hull so long would send the pilot aft
 const BREAK = 2.5;    // …this long; it then stays on its mark at least…
 const PRESS = 4;      // …this long, however near
 const STALE = 3;      // firing this long with nothing off its mark (a ringfort's rings in the way, or the hull a guard is behind), it breaks round too
@@ -133,11 +134,11 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
     && facing(part, f.position) < (coming ? FACED_OWN[boss.role] ?? FACED : FACING_OWN[boss.role] ?? FACING);
 
-  /** The way off `boss` at `from`, from the nearest of its solids (into `out`): off its middle, a hull far longer than it is wide would send the pilot aft. */
+  /** The way off `boss` at `from` (into `out`): from its middle, or a LONG one's nearest solid. */
   function offHull(boss, from, out) {
     out.copy(from).sub(boss.flight.position);
     let near = Infinity;
-    for (const s of boss.hull?.solids ?? []) {
+    if (LONG.has(boss.role)) for (const s of boss.hull.solids) {
       const d = B.solidContact(boss, s, from, _best, near);
       if (d < near) { near = d; out.copy(_best); }
     }

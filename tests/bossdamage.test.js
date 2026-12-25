@@ -27,9 +27,10 @@ test('the growth is 0.04 a sector on the 1.3 of sector 6, to 1.8 at sector 19, a
 function fight(role, phase, curve, ring, seconds = 40) {
   const sim = createSim({ seed: 3, environment: 'belt', bare: {}, loadout: mergeLoadout({}) });
   sim.difficulty = difficulty(8);
-  sim.curve = curve;
+  sim.curve = 8; // one form of it in both, whose guns are the same (boss.js BOSS_FORMS)…
   sim.invincible = false;
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -ring), role));
+  sim.curve = curve; // …and only its growth not
   const d = sim.player.dmg;
   d.hull = d.hullMax = 1e6;
   d.shield = d.shieldMax = 0; // every loss is the hit's whole damage
@@ -58,7 +59,7 @@ for (const role of BOSSES) {
   test(`a ${role}'s own attacks ${ROLE_STATS[role].grows === false ? 'do not grow' : 'grow'} past sector 6, in every phase, close and far`, () => {
     let lost = 0;
     for (const phase of [1, 2, 3]) {
-      for (const ring of [220, 320]) {
+      for (const ring of role === 'dreadnought' ? [300, 340] : [220, 320]) { // clear of its hull, whose touch is no attack of its own
         const a = fight(role, phase, 6, ring), b = fight(role, phase, 19, ring);
         assert.equal(b.losses.length, a.losses.length, `phase ${phase} at ${ring}: the same hits`);
         a.losses.forEach((x, k) => {
