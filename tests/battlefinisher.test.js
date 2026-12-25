@@ -215,7 +215,7 @@ test('the goal line, the line under it, the bars and the cards say it, one card 
   assert.equal(goal(), 'THE RING RUN · 0 OF 3');
   sim.finisher.run = null;
   assert.match(battleBars(sim).theirs.state, /^CORE (29|30)s$/);
-  const heads = events.map((e) => messageFor(e, sim)?.centre?.head).filter(Boolean);
+  const heads = events.map((e) => messageFor(e, sim)?.turn?.head).filter(Boolean);
   assert.deepEqual(heads.filter((h) => ['CORE EXPOSED', 'RINGS OVERLOAD'].includes(h)), ['RINGS OVERLOAD']);
   hold(sim, cap, [700, 300, 0], cap.core.left + 0.5);
   assert.equal(goal(), 'YOUR GUNS FINISH IT');
@@ -224,7 +224,7 @@ test('the goal line, the line under it, the bars and the cards say it, one card 
   const own = fallen('bastion', { mine: true });
   assert.equal(phaseLabel(own.sim, own.sim.battleStatus(), null), 'LEAVE BY THE WARP HOLE');
   assert.deepEqual(raidSteps(null, own.sim.finisher), []);
-  assert.ok(own.events.map((e) => messageFor(e, own.sim)?.centre?.head).includes('CORE EXPOSED'));
+  assert.ok(own.events.map((e) => messageFor(e, own.sim)?.turn?.head).includes('CORE EXPOSED'));
 });
 
 test("the view shows the lane and halos only on one yours to take, the arcs on any ship whose rings are going", () => {

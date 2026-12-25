@@ -21,7 +21,7 @@ import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { distressText, escortText } from '../src/ui/messages.js';
-import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
+import { arrivalSaid, turnSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
 const ESCORT = Object.freeze({ kind: 'escort', wing: 0 });
@@ -356,7 +356,7 @@ test('the messages: an escort arrives saying so (and its wing guarding it), an a
   assert.ok(winged.wing.length > 0, 'its wing is here as it arrives');
   for (const sim of [escortSim(), winged]) { // who guards it is the roster's
     const said = arrivalSaid(sim);
-    assert.match(said.card, /^SECTOR \d+ · .+ \/ ESCORT$/);
+    assert.match(said.turn, /^ESCORT \/ SECTOR \d+ · /);
     assert.deepEqual([said.goal, said.news], ['GET THE CONVOY THROUGH', []]);
   }
   assert.equal(newsSaid({ type: 'waveStart', index: 1, total: 4, from: 'left' }), 'ATTACK 2/4 · FROM THE LEFT');
@@ -372,7 +372,7 @@ test('the clear says how the escort went: won, with what it paid; lost, with wha
   const objective = (saved, deduction) => ({ kind: 'escort', saved, total: 3, won: saved > 0, deduction });
   const clear = (boss, o) => {
     const ev = { type: 'sectorClear', role: 'escort', bonus: 100, boss, flawless: false, objective: o };
-    return [cardSaid(ev), newsSaid(ev)];
+    return [turnSaid(ev), newsSaid(ev)];
   };
   assert.deepEqual(clear(400, objective(3, 0)), ['SECTOR CLEAR / +500', 'ESCORT WON · 3/3 THROUGH']);
   assert.deepEqual(clear(400, objective(2, 120)), ['SECTOR CLEAR / +500', 'ESCORT WON · 2/3 THROUGH · −120'], 'a partial result says its share of the deduction');
