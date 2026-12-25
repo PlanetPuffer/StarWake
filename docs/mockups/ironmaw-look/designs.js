@@ -1,19 +1,9 @@
-// Three redesigns of the Ironmaw, each a long warship whose whole bow opens (`s.act` 0 shut to 1 open):
+// Three redesigns of the Ironmaw (the owner chose the second, chosen.js), each a long warship whose whole bow opens (`s.act` 0 shut to 1 open):
 // split top and bottom, split left and right, and in three plates round a round throat. Drawn with the ship kit; a unit
 // is 10 of the world's, forward -z. The working parts are parts.js's, at places the sim's mounts could take.
-import { bridge, cell, disc, engine, gear, lamp, loft, louvres, panel, plating, quads, railgun, shear, socket, throat, vent, drive } from './parts.js';
+import { BOTH, bridge, cell, disc, drive, engine, gear, hullOf, innards, lamp, loft, louvres, panel, plating, quads, railgun, ring, shear, skin, socket, throat, vent } from './parts.js';
+import { version2 } from './chosen.js';
 
-/** A ten-cornered section: flat deck, a shoulder slope, a side, a slope to a flat keel. Edges: 0 deck, 1 shoulder, 2 side, 3 under slope, 4 keel, then the left's, 5 to 9. */
-const ring = (w, t, b, [deck, up, down, keel] = [0.5, 0.4, 0.4, 0.45]) => {
-  const r = [[deck * w, t], [w, up * t], [w, -down * b], [keel * w, -b]];
-  return [[0, t], ...r, [0, -b], ...[...r].reverse().map(([x, y]) => [-x, y])];
-};
-const hullOf = (k, stations, share, o) => loft(k, stations.map(([z, w, t, b]) => [z, ring(w, t, b, share)]), o);
-/** Which face of the right is the left's edge `j`, so both flanks are plated alike. */
-const BOTH = [[0, 9], [1, 8], [2, 7], [3, 6], [4, 5]];
-function skin(k, h, spans, { salt = 0, faces = [0, 1, 2, 3, 4], across = [1, 2, 2, 1, 1], ...o } = {}) {
-  for (const f of faces) for (const j of BOTH[f]) for (const [z0, z1] of spans) plating(k, h, j, [z0, z1], { across: across[f], salt: salt + f * 11, ...o });
-}
 /** Where a turned disc's lips hold it: a lip above and one under, over the disc's inner part. `x0..x1(z)` out, from y `y0` to `y1`. */
 function lips(k, side, zs, x0, y0, y1, paint = 'body') {
   for (const s of [1, -1]) {
@@ -26,25 +16,6 @@ function lips(k, side, zs, x0, y0, y1, paint = 'body') {
     for (let i = 1; i < zs.length - 1; i++) panel(k, h, 3, [zs[i][0] + 0.08, zs[i + 1]?.[0] - 0.08], [0.06, 0.94], { rise: 0.08, paint: i % 2 ? 'patch' : 'body' });
   }
 }
-/**
- * A jaw's inner face, `p(u, z)` a point on it: two long channels with the furnace's heat in them, running into the
- * throat, under heavy dark ribs.
- */
-function innards(k, p, out, [z0, z1], { n = 3, u0 = 0.06, u1 = 0.94 } = {}) {
-  const raise = (v, h) => v.map((c, i) => c + out[i] * h);
-  const slab = (a, b, c, d, h, paint) => {
-    const low = [p(a, c), p(b, c), p(b, d), p(a, d)], top = low.map((v) => raise(v, h));
-    quads(k, [top, ...[0, 1, 2, 3].map((i) => [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]])], paint);
-  };
-  const long = (z1 - z0) / (n * 2), at = (u) => u0 + (u1 - u0) * u;
-  for (let i = 0; i < n * 2; i++) {
-    const [c, d] = [z0 + i * long, z0 + (i + 1) * long];
-    for (const [a, b] of [[0.27, 0.32], [0.68, 0.73]]) slab(at(a), at(b), c, d, 0.04, 'vein'); // the channels
-    for (const [a, b, paint] of [[0, 0.25, 'dark'], [0.34, 0.66, 'patch'], [0.75, 1, 'dark']]) slab(at(a), at(b), c, d, 0.16, paint);
-  }
-  for (let i = 0; i < n; i++) { const z = z0 + ((i + 0.55) * (z1 - z0)) / n; slab(at(0), at(1), z, z + 0.34, 0.3, 'dark'); }
-}
-
 // ---------- 1: the bow splits top and bottom; long and knife-like ---------------------------------------------------
 
 export function version1(k) {
@@ -106,53 +77,6 @@ export function version1(k) {
   k.fin([[0, -2.4], [2.0, 0.6], [2.0, 1.7], [0, 1.5]], 0.26, [0, -2.3, 8.0], -Math.PI, { paint: 'patch', both: false });
   for (const s of [1, -1]) engine(k, [s * 1.05, -0.1, 12.2], 0.92);
   for (const z of [0.5, 4.5]) vent(k, [z < 2 ? 0.4 : -0.4, -2.68, z], { w: 1.2, l: 2 });
-}
-
-// ---------- 2: the bow splits left and right, a breaker's dock; broad and low ---------------------------------------
-
-export function version2(k) {
-  const SHARE = [0.64, 0.22, 0.32, 0.72], G = 0.07;
-  const H = hullOf(k, [[-3.6, 5.0, 1.45, 1.6], [1, 5.1, 1.8, 1.9], [7, 4.8, 1.8, 1.9], [11, 4.0, 1.35, 1.4]], SHARE, { paint: () => 'patch', ends: ['soot', 'dark'] });
-  skin(k, H, [[-3.5, 3.3], [3.45, 7.6], [7.75, 10.9]], { salt: 5, across: [3, 1, 1, 1, 3], long: 2.3 });
-  for (const j of BOTH[1]) panel(k, H, j, [6.4, 10.4], [0.66, 0.86], { rise: 0.12, paint: 'accent' });
-  throat(k, [0, 0, -3.6], 3.2, 1.15, { ring: 'slot' });
-
-  // The two blades: each a long wedge of armour with the dock's wall inside it.
-  for (const s of [1, -1]) {
-    k.move([s * 4.3, 0, -3.6], (st) => ({ turn: [0, -s * 0.2 * st.act, 0], slide: [s * 1.5 * st.act, 0, 0] }), () => {
-      const blade = (o, t, b) => [[G, t], [0.62 * o, t], [o, 0.22 * t], [o, -0.32 * b], [0.72 * o, -b], [G, -b]].map(([x, y]) => [s * x, y]);
-      const B = loft(k, [[-14, blade(0.5, 0.55, 0.6)], [-11.6, blade(2.5, 1.15, 1.25)], [-8, blade(4.1, 1.35, 1.5)], [-3.7, blade(5.0, 1.45, 1.6)]], { paint: (j) => (j === 5 ? 'soot' : 'patch') });
-      for (const [j, a] of [[0, 2], [1, 1], [2, 1], [3, 1], [4, 2]]) plating(k, B, j, [-13, -3.8], { across: a, salt: j + 60 + (s > 0 ? 0 : 1), long: 2.6 });
-      panel(k, B, 0, [-10.6, -5.2], [0.54, 0.66], { rise: 0.15, paint: 'soot' });
-      for (const y of [0.85, -0.95]) shear(k, [s * -0.12, y * 0.6, -13.7], [s * -0.12, y, -3.9], [0.3, 0.3], 2);
-      innards(k, (u, z) => { const k2 = Math.min(1, 0.5 + (z + 14) / 12); return [s * G, (u - 0.5) * 2.3 * k2, z]; }, [-s, 0, 0], [-12.4, -3.8], { n: 3 });
-    }, { far: true });
-  }
-  // The saws: in the shoulders, tipped a little toward what they cut, each in a slot between two armoured lips.
-  for (const s of [1, -1]) {
-    const tip = 0.22, c = Math.cos(tip), n = Math.sin(tip);
-    k.turned(([x, y, z]) => [x, y * c + (z - 0.3) * n, 0.3 + (z - 0.3) * c - y * n], () => {
-      disc(k, [s * 5.25, 0, 0.3], [0, 1, 0], 3.1);
-      lips(k, s, [[-2.9, 5.0, 0.6], [-1.5, 6.2, 1], [2.1, 6.2, 1], [4.0, 5.0, 0.6]], 3.9, 0.24, 1.15);
-      k.rod([s * 5.25, -1.2, 0.3], [s * 5.25, 1.2, 0.3], 0.55, { seg: 10, paint: 'dark' });
-      lamp(k, [0.06, 0.14, 0.6], [s * 6.24, 0.45, 0.3]);
-    });
-  }
-  // Gears on the shoulder slope; shock sockets on the deck's flanks and aft.
-  const up = (s) => [s * 0.6, 0.8, 0], shoulder = (s, z) => [s * 4.06, 1.22, z];
-  for (const s of [1, -1]) { gear(k, shoulder(s, 5.0), up(s)); socket(k, [s * 2.7, 1.72, -1.2], [0, 1, 0]); }
-  gear(k, shoulder(1, 7.9), up(1));
-  for (const s of [1, -1]) drive(k, [s * 4.3, 1.3, 4.3], [s * 4.3, 1.1, 2.6], 0.24);
-  socket(k, [0, 1.8, 8.6], [0, 1, 0]);
-  k.hull([[-3.2, 0.9, 0.35, 0.2, 0, 1.6], [-2.2, 1.7, 0.75, 0.2, 0, 1.6], [0.6, 1.7, 0.75, 0.2, 0, 1.6], [1.4, 1.0, 0.35, 0.2, 0, 1.6]], { section: 'belt', paint: 'body' });
-  railgun(k, [0, 2.3, -0.8], { long: 9 });
-  for (const z of [2.7, 4.6, 6.5]) for (const x of [1.3, -1.3]) cell(k, [x, 1.82, z]);
-  // The bridge stands to starboard, an island.
-  k.fin([[0, -1.9], [1.9, -0.6], [1.9, 1.5], [0, 2.1]], 0.9, [3.0, 1.5, 8.2], 0, { paint: 'patch', both: false });
-  bridge(k, [3.0, 3.3, 8.3], { s: 1.0 });
-  for (let i = 0; i < 6; i++) k.box([1.7, 0.16, 0.2], [-2.8, 1.82, 7.3 + i * 0.46], { paint: 'dark', both: false, cut: 0.03 });
-  for (const s of [1, -1]) for (const x of [1.0, 2.85]) engine(k, [s * x, -0.1, 11.6], 0.76);
-  for (const z of [0.5, 4.5]) vent(k, [z < 2 ? 1.6 : -1.6, -1.98, z], { w: 1.8, l: 2.2 });
 }
 
 // ---------- 3: the bow opens in three plates round a round throat; deep and tall ------------------------------------

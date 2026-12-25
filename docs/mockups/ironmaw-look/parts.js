@@ -166,7 +166,7 @@ export function vent(k, [x, y, z], { w = 1.6, l = 2 } = {}) {
  * A cutting disc: a thin plate with `teeth` fine teeth, round `c`, its axle along `axis`. Slits against the heat, a
  * clamping flange with its bolts, a lit hub. It turns by `spin`.
  */
-export function disc(k, c, axis, R, { teeth = 76, thick = 0.2, faces = [1, -1] } = {}) {
+export function disc(k, c, axis, R, { teeth = 76, thick = 0.2, faces = [1, -1], plate = 'patch', ring = 'dark' } = {}) {
   const shape = new THREE.Shape();
   for (let i = 0; i < teeth; i++) {
     const a = (i / teeth) * TAU, b = TAU / teeth;
@@ -179,10 +179,10 @@ export function disc(k, c, axis, R, { teeth = 76, thick = 0.2, faces = [1, -1] }
   const g = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false, curveSegments: 36 }).translate(0, 0, -thick / 2).applyQuaternion(q).translate(...c);
   k.other(g, 'metal');
   const n = norm(axis), at = (h) => add(c, n, h);
-  k.rod(at(-thick * 0.4), at(thick * 0.4), R * 0.862, { seg: 40, paint: 'patch' }); // the plate the toothed rim is set on
+  k.rod(at(-thick * 0.4), at(thick * 0.4), R * 0.862, { seg: 40, paint: plate }); // the plate the toothed rim is set on
   for (const s of faces) {
     const f = frame(at((s * thick) / 2), n.map((v) => v * s));
-    collar(k, f, R * 0.79, R * 0.815, 0, 0.02, 'dark', 36);
+    collar(k, f, R * 0.79, R * 0.815, 0, 0.02, ring, 36);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; const d = (r, da) => f.to(Math.cos(a + da) * r, Math.sin(a + da) * r, 0.03); quads(k, [[d(R * 0.6, -0.02), d(R * 0.93, 0.085), d(R * 0.93, 0.105), d(R * 0.6, 0.012)]], 'soot'); }
     puck(k, f, R * 0.22, 0, 0.16, 'dark', { seg: 8 });
     puck(k, f, R * 0.12, 0.16, 0.3, 'body', { seg: 8, r1: R * 0.1 });
@@ -267,4 +267,34 @@ export function shear(k, a, b, [w, tall], n = 6) {
     const p = [0, 1, 2].map((c) => lerp(a[c], b[c], (i + 0.04) / n)), q = [0, 1, 2].map((c) => lerp(a[c], b[c], (i + 0.96) / n));
     k.rod(p, q, Math.max(w, tall) / 2, { seg: 4, paint: 'patch' });
   }
+}
+
+/** A ten-cornered section: flat deck, a shoulder slope, a side, a slope to a flat keel. Edges: 0 deck, 1 shoulder, 2 side, 3 under slope, 4 keel, then the left's, 5 to 9. */
+export const ring = (w, t, b, [deck, up, down, keel] = [0.5, 0.4, 0.4, 0.45]) => {
+  const r = [[deck * w, t], [w, up * t], [w, -down * b], [keel * w, -b]];
+  return [[0, t], ...r, [0, -b], ...[...r].reverse().map(([x, y]) => [-x, y])];
+};
+export const hullOf = (k, stations, share, o) => loft(k, stations.map(([z, w, t, b]) => [z, ring(w, t, b, share)]), o);
+/** Which face of the right is the left's edge `j`, so both flanks are plated alike. */
+export const BOTH = [[0, 9], [1, 8], [2, 7], [3, 6], [4, 5]];
+export function skin(k, h, spans, { salt = 0, faces = [0, 1, 2, 3, 4], across = [1, 2, 2, 1, 1], ...o } = {}) {
+  for (const f of faces) for (const j of BOTH[f]) for (const [z0, z1] of spans) plating(k, h, j, [z0, z1], { across: across[f], salt: salt + f * 11, ...o });
+}
+/**
+ * A jaw's inner face, `p(u, z)` a point on it: two long channels with the furnace's heat in them, running into the
+ * throat, under heavy dark ribs.
+ */
+export function innards(k, p, out, [z0, z1], { n = 3, u0 = 0.06, u1 = 0.94 } = {}) {
+  const raise = (v, h) => v.map((c, i) => c + out[i] * h);
+  const slab = (a, b, c, d, h, paint) => {
+    const low = [p(a, c), p(b, c), p(b, d), p(a, d)], top = low.map((v) => raise(v, h));
+    quads(k, [top, ...[0, 1, 2, 3].map((i) => [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]])], paint);
+  };
+  const long = (z1 - z0) / (n * 2), at = (u) => u0 + (u1 - u0) * u;
+  for (let i = 0; i < n * 2; i++) {
+    const [c, d] = [z0 + i * long, z0 + (i + 1) * long];
+    for (const [a, b] of [[0.27, 0.32], [0.68, 0.73]]) slab(at(a), at(b), c, d, 0.04, 'vein'); // the channels
+    for (const [a, b, paint] of [[0, 0.25, 'dark'], [0.34, 0.66, 'patch'], [0.75, 1, 'dark']]) slab(at(a), at(b), c, d, 0.16, paint);
+  }
+  for (let i = 0; i < n; i++) { const z = z0 + ((i + 0.55) * (z1 - z0)) / n; slab(at(0), at(1), z, z + 0.34, 0.3, 'dark'); }
 }

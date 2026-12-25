@@ -45,3 +45,7 @@ today = labelled('Today', picture('head-today', (80, 90, 720, 720), 400), 36)
 stack('head-on', [labelled(f'Version {n}, from your seat', picture(f'head-v{n}', (80, 90, 720, 720))) for n in (1, 2, 3)] + [today])
 
 stack('beside-the-dreadnought', [labelled('Dreadnought, then 1, 2, 3', picture('sizes', (60, 0, 1100, 1480)))])
+
+# The chosen one's throw, step by step, close.
+STEPS = ['Docked: the saw on its arm', 'Arm out, spinning, letting go', 'Thrown: the arm is empty', 'Caught: the jaws close']
+stack('version-2-the-throw', [labelled(label, picture(f'arm-{i}', (60, 0, 880, 620))) for i, label in enumerate(STEPS)])
