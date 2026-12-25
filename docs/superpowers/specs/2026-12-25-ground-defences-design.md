@@ -84,3 +84,21 @@ the whole model.
   the plates; what a ship crashes on is unchanged.
 - The flak gun rides where it did, on the middle of the last vehicle's load: moving it would move its aim and its hit
   area.
+
+**The Bloom's creatures** (the fourth PR).
+
+- Ported to the kit: `shipkit/bloomground.js` over `shipkit/growparts.js`, stood, painted and lit as the defences are, in
+  the Bloom's own paint whoever holds the ground. The spore pod and bone spire are drawn with them, so a nest matches.
+  The kit's moving parts can now swell (`motion.js`, a pose's `size`).
+- The owner's three fixes. The egg sac's light burns over three times a hive's and its leaves stand further open. The
+  claws that lay on the ground as thin pale lines now arch up in knuckled, sinewed limbs that drive their tips in. Hit
+  shapes: a pod is two spheres and a spire a set fitted to its spine, spurs, claws and ribs (the old test holds both
+  ways, at its old limits); a spitter's middle is at its neck, so the sphere you hit covers its raised head. The other
+  creatures already stood inside the sphere they are hit by (a test now says so).
+- Changed from the drawings besides: the spire's claw tips rest on the ground instead of dipping under it, and a few
+  joints were closed where the drawing check (`tests/tools/modelcheck.mjs`) found pieces standing free.
+- Measured: `tests/tools/siteclear.mjs` (alien, rocky, ice, desert) gives the same figures as main, target for target.
+  `tests/tools/groundlanded.mjs`: the spitters and nests of your own ground take 10.1 a second off a Compact attacker and
+  9.4 off a Hegemony one (10.8 and 9.6 before), and draw 0.84 ships' worth off you (0.89); the model's constants (10, 8.9,
+  0.9) stand. A nest seen whole is 83 draw calls a frame (112 before).
+

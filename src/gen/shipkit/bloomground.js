@@ -274,9 +274,9 @@ const crawler = (humped) => (k) => {
 };
 
 /** How brightly a creature's brood light (`vein`), its acid (`lamp`) and its throat (`fire`) burn at `charge`, `time` on. */
-const hiveLights = (charge, time) => ({ vein: 0.66 + 0.16 * breathOf({ time }, 1.4) + 1.9 * ease(charge), lamp: 0.7, fire: 0.3 });
+const hiveLights = (charge, time, rest = 1) => ({ vein: (0.66 + 0.16 * breathOf({ time }, 1.4)) * rest + 1.9 * ease(charge), lamp: 0.7, fire: 0.3 });
 const crawlerLights = (charge, time) => ({ vein: 0.75 + 0.3 * Math.sin(time * 1.7), lamp: 0.9, fire: 0.3 });
-const SAC_GLOW = 3.2; // an egg sac's light burns this much over a hive's, to be noticed from afar
+const SAC_GLOW = 3.8; // an egg sac's light burns at rest this much over a hive's, to be noticed from afar
 const creature = (foot, reach, draw, lights, more = {}) => ({ foot, reach, rest: 0, guns: [], draw, lights, bloom: true, ...more });
 
 /**
@@ -290,7 +290,7 @@ export const CREATURES = Object.freeze({
   }, { rest: 0.66, hinge: [0, NECK, 0], guns: [[0, NECK, -1.95]] }),
   hive: creature(1.0, 3.3, hive, hiveLights),
   tallhive: creature(1.8, 5.408, tallhive, hiveLights),
-  eggsac: creature(0.6, 3.956, eggsac, (charge, time) => { const l = hiveLights(charge, time); return { ...l, vein: l.vein * SAC_GLOW }; }),
+  eggsac: creature(0.6, 3.956, eggsac, (charge, time) => hiveLights(charge, time, SAC_GLOW)),
   crawler: creature(0.8, 4.575, crawler(false), crawlerLights),
   laden: creature(0.8, 4.575, crawler(true), crawlerLights),
 });
