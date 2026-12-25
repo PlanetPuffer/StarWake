@@ -130,9 +130,15 @@ since each takes a moment more to deal with. A city's districts swap theirs the 
 
 ## Damage, by measurement
 
-A flak gun lands about 17 a minute on a scripted pilot in its reach. The new guns give more warning, so what they land
-turns on whether you heed it. Each gun's damage is set so that a pilot who heeds half its warnings takes what a flak gun
-lands: one who heeds none takes about twice that, one who heeds all about a third.
+The new guns give more warning than a flak gun, so what they land turns on whether you heed it. Their damage is set so
+that the mean of a pilot who heeds no warning and one who heeds them all is about what a flak gun lands. By
+`sitefight.mjs`, damage a minute within 700 of the gun:
+
+| | Heeds none | Heeds all | Mean |
+|---|---|---|---|
+| Flak gun | 16.4 | (gives no such warning) | 16.4 |
+| Pop-up gun | 24.3 | 3.5 | 13.9 |
+| Flak battery | 29.7 | 3.2 | 16.5 |
 
 ## Tests
 
@@ -151,3 +157,29 @@ lands: one who heeds none takes about twice that, one who heeds all about a thir
 3. Smoke gun and its cloud.
 
 ## Built
+
+### Build 1: the pop-up gun and the flak battery
+
+As above, in `src/sim/groundguns.js`, `src/gen/shipkit/groundguns.js` and `src/gen/sites.js` (`STAND_INS`).
+
+**Sites before and after.** 960 flights with the guns, two kinds of hands, sectors 5, 7, 9 and 12, three biomes, each set
+against the same flight with flak guns in their places (which lands 525 and clears in 283 s, on average). The aim, set
+before the last measurement and on surfaces not used to choose the numbers, was within 5 % on both:
+
+| Pilot | Damage a flight | Time to clear |
+|---|---|---|
+| Heeds no warning | +22, give or take 9 (+4 %) | +1 s, give or take 3 |
+| Heeds every warning | **+54, give or take 12 (+10 %)** | +12 s, give or take 3 (+4 %) |
+
+The second pilot's damage misses the aim. The new guns land less on it than the flak guns did (6 a flight against 20); the
+rest is missile batteries, which land 62 more. The likely reason, not proven: it drops everything to dodge, so it shoots
+less and stays longer near guns it does not dodge. As many flights clear their sites (58 % against 59 %).
+It was worse at first (+7 % and +11 %, and 20 s longer): the pop-up gun's rest went from 3 to 5 s, and both hulls came down.
+
+**Frame cost** (`gpuframe.mjs`, High / Low, ms): a wall of ten rings 5.9 / 1.4 before and after; a site 6.8 / 1.6 before,
+6.8 / 1.8 after; rocky ground 6.3 / 1.4 before, 6.4 / 1.4 after.
+
+**Not as first written.** No SHUT on the bracket: its lids turn most of a hit, not all. Flying straight on meets two of the
+ten shells. A battery waits while another's wall hangs near you.
+
+**Not checked:** flown by a person.
