@@ -167,6 +167,8 @@ export const FACTS = Object.freeze({
   eliteKill: ({ enemy }) => Boolean(enemy.kit),
   leechKind: roleIs('leech'),
   creature: ({ enemy }) => enemy.class === 'creature',
+  /** A Swarm, which is no one big ship. */
+  swarm: ({ enemy }) => enemy.role === 'droneswarm',
   /** A named rival, whom the call names (`foe`). */
   pilot: ({ enemy }) => Boolean(enemy.pilot),
   gone: ({ enemy }) => !enemy.alive,

@@ -5257,7 +5257,7 @@ export function createSim({
     if (boss.role === 'ironmaw') ironmawEnds(boss);
     for (const e of sim.enemies) if (e.role === 'stormrod' || e.onStrip?.host === boss) destroy(e, null); // what stands on its deck burns with it
     sim.boss = null;
-    callout('bossDown', voices());
+    callout('bossDown', voices(), { enemy: boss });
   }
 
   /** An Ironmaw's end: its rail fires wild, away from you and hurting nothing, and its furnace bursts out of its open bow. */

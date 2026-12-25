@@ -1577,7 +1577,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
 function soakOfBodies(role, s, kind) {
   const { into, at } = ROLE_STATS[role].bodies, { class: cls, hull, knee, free = FREE, marks } = ROLE_STATS[into];
   const mul = layerMul(kind, cls), soft = ROLE_STATS[role].swarm ? droneCount(s) * SWARM.hull : 0;
-  return { role, work: soft + (at.length * hull) / mul, soft, hull, share: at.length, mul, knee, free, dark: 0, seals: at.length * marks.length };
+  return { role, work: soft + (at.length * hull) / mul, soft, hull, share: at.length, mul, knee, free, dark: 0, seals: at.length * marks.length, apart: 0, ships: 1 };
 }
 
 /**
