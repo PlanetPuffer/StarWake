@@ -75,7 +75,7 @@ the sector, as every boss's do.
 | First sector | 5, at the usual odds of a boss |
 
 **What the smaller size costs.** The short gun (Scatter) is the one to watch: flown the first way, only 40% of its shots landed on a ship 60 long.
-That is won back in how it flies, not in size: it weaves less and runs slower ahead of you (40, not 50), passes 60 off you and not 80, takes your tail as soon as it
+That is won back in how it flies, not in size: it weaves less and runs slower ahead of you (40, not 50), aims to pass 60 off you and not 80, takes your tail as soon as it
 finds itself behind you, and its hit boxes stand half a unit outside its hull.
 
 | Shots that land while you can see it, average and good hands | 90 long, before | 62 long, now |
@@ -136,7 +136,7 @@ It slips aside when it sees your shots coming, but not in a burst, not for 3 s a
 |---|---|---|
 | **1. Hunting**, 100 to 60% | the whole round above, unhurried | |
 | **2. Mined wake**, 60 to 30% | it brakes in front of you to make **you** go past | mines behind it as it runs, and in the dark |
-| **3. No rest**, under 30% | it never runs: from a strike or an overshoot it comes straight back in, and turns harder | dark for 3 s at most, two bursts of twelve a strike, 0.9 s apart |
+| **3. No rest**, under 30% | it runs only just after it has gone past you, and from a strike comes straight back in, turning harder | dark for 3 s at most, two bursts of twelve a strike, 0.9 s apart |
 
 It fades as each phase ends while a mast stands, so the few seconds in which any boss's hull is sealed there are a chase. The bar says `MINED WAKE` and `VEIL FAILING`.
 
@@ -148,7 +148,7 @@ It fades as each phase ends while a mast stands, so the few seconds in which any
 Its guns follow you at a limited rate, so they mostly miss a ship that is turning hard.
 
 **How it ends.** After 4 s, or sooner: its boost runs out faster the harder you turn and when you boost, and while it chases it cannot fly slower than 64, so fly under 46 for 0.7 s and it runs on past. Whatever ends it, it goes
-**past you, close by, in plain sight, and soft for 2.5 s**. Being chased is the way to a good shot. In phases 1 and 2 it then runs ahead of you. It does not sit on your tail again
+**past you, close by, in plain sight, and soft for 2.5 s**. Being chased is the way to a good shot. It then runs ahead of you for about 4 s. It does not sit on your tail again
 for about 6 s, or a little less if the phase ended in the middle of a chase (measured: 4.2 s at the least, usually 10).
 
 **Each answer, measured**: 16 chases each at sector 8, starting 110 behind you, with you doing only this:
@@ -191,14 +191,14 @@ the first time and then no oftener than every 20 s.
 | **Twelve shells** at a strike, a round wall 52 across with thirteen places and one empty | each time it comes out of the dark; twice in phase 3 | 15 a shell | 1.2 s of glow and hum, the comms call the side | the gap, or off its nose. A different place is empty each time |
 | **Four torpedoes** | at every fade | 24 | they drop from its belly; the game's own `MISSILE` warning | shoot them, a flare, or turn across them |
 | **Tail gun**, 5 small shots | every 2.6 s (2.2, 1.8) | 5 a shot | a panel slides back and glows for 0.7 s | sit off to a side: it covers 35° round dead astern, to 330 |
-| **Mines in its wake**, from phase 2 | one every 0.9 s of a run, and of phase 2's dark; 7 at once | 18 a blast | small red lamps. A fresh one says it was just here | fly beside them; shoot them |
+| **Mines in its wake**, from phase 2 | one every 0.9 s of a run, and of phase 2's dark; 7 at once, none in phase 3's dark | 18 a blast | small red lamps. A fresh one says it was just here | fly beside them; shoot them |
 | **Flares** | four, at most every 9 s | none | | save the second missile, or fire when they are spent |
 
 - **How fast**: nose shots 330, shells 230, torpedoes 88, tail shots 300. A mine lasts 14 s, a torpedo 9.
 - **Nothing fires from the dark.** Only what it dropped before can hurt you there.
-- **It works round behind or beside you**, to the other side each time, and drops out wherever it has got to: 84 to 406 off (about 105 to 120 in the middle), and its shells left from 91 or more.
+- **It works round behind or beside you**, to the other side each time, and shows itself wherever it has got to: 84 to 406 off, usually 105 to 120. After the 1.2 s of warning it is 91 or more off as it fires its shells.
 - **It does not mean to ram.** On a way that would bring it within 60 of you it slides aside, 100 in the dark. Measured: three light touches in 24 flights of 90 s
-  against pilots who fight it, none in the dark; it usually passes 30 to 40 off, centre to centre. A light touch costs what brushing any ship does.
+  against pilots who fight it, none in the dark; 60 is what it aims for; you turn too, and it usually ends up passing 30 to 40 off, centre to centre. A light touch costs what brushing any ship does.
 - **No spot is safe and none is needed.** Far away, it comes to you or goes for a squadmate (§8).
 
 # 6. The dark, and its parts
@@ -206,7 +206,7 @@ the first time and then no oftener than every 20 s.
 The rule *(Ruling)*: **there is always something to shoot and somewhere to be; the dark is never longer than 6 s at a stretch nor two-fifths of the fight.**
 Measured: 6.0, 5.0 and 3.0 s at the longest by phase, 19 to 26% of a fight on average by weapon, 28% in the darkest one.
 
-- **No line, no arrow, no mark.** Its engines run cold and it coasts. Its lines while it can be seen are dim and gone in 1.3 s, so none leads to where it faded.
+- **No line, no arrow, no mark.** Its engines run cold and it coasts. Its lines while it can be seen are dim, last 1.3 s, and stop being laid half a second into the fade: what is left of them is gone 0.8 s into the dark and points the way it *was* flying, which its first kick has already changed.
 - **Five small signs, and you must look for them:**
 
 | Sign | What it is |
@@ -249,12 +249,12 @@ the film, was sure of none and 50 to 290 pixels off on a picture 1,280 wide; bot
 | Radar, and the arrow at the screen's edge | nothing |
 | A missile's lock, and missiles already flying | no lock; those in the air fly straight on |
 | Turrets, drones and squadmates | hold their fire. A squadmate does not turn toward it either |
-| Its bar | stays, name dimmed; no mark on any part. It still falls when you hit it, which is yours to know |
+| Its bar | stays, its name dimmed, its phase ticks as ever. It still falls when you hit it, which is yours to know |
 | Comms | never say where it is until the strike's warning |
 | A scanner pulse | one dashed ring where it was as the pulse passed, standing still for a second: a fair use of a module, not a leash |
 
-Most of this comes with the `hidden` flag that veiled ships already carry (no target, no lock, no arrow, no radar mark, and missiles in the air let go). **New for the Ghost**: its parts hide with it, its bar loses its marks, and a scan does not follow it,
-where today a scan marks a hidden ship for as long as it runs. The small green dots by the sight in the film's dark are the pilot's own shots, seen end on.
+Most of this comes with the `hidden` flag that veiled ships already carry (no target, no lock, no arrow, no radar mark, and missiles in the air let go). **New for the Ghost**: its parts hide with it, and a scan does not follow it,
+where today a scan gives a hidden ship its hollow radar mark, its arrow and its dashed ring for as long as it runs. The small green dots by the sight in the film's dark are the pilot's own shots, seen end on.
 
 **Its parts.** Shoot any, in any order, or none:
 
@@ -268,10 +268,19 @@ where today a scan marks a hidden ship for as long as it runs. The small green d
 Engines and tail gun are hit in a circle wider than they look, or a stock ship would spend its fight missing them. Each part also tears 2.5% off the hull. Broken parts stay broken and burning.
 
 **All four masts gone, it can never go dark again.** Each time it would have faded it turns in on you in plain sight instead, with the same 1.2 s of warning and the same shells.
-That also ends its torpedoes, and in phase 3 its mines. It is your reward for the masts.
+That also ends its torpedoes, and the mines it drops in phase 2's dark. It is your reward for the masts.
 
 **Every order wins.** Sector 8, going for one kind first, six tries each: upgraded 30 to 54 s. A stock ship, which may shoot at anything in 103 to 135 s, takes longer when it insists on a part:
-111 to 132 s masts first, and twelve tries each for the smallest, 110 to 191 s engines first and 100 to 193 s the tail gun; 116 to 170 s the nose. **Insisting can pass 150 s; it always won.**
+twelve tries each, middle first:
+
+| A stock ship goes first for | Middle | All twelve |
+|---|---|---|
+| Masts | 124 s | 95 to 161 |
+| Engines | 140 s | 110 to 191 |
+| Tail gun | 141 s | 100 to 193 |
+| Nose guns | 146 s | 116 to 170 |
+
+The limit of 150 s, which the game's test takes from the middle try, holds, **but only just for the nose, and single stubborn fights go past it**. Every one was won.
 
 **Its end**: the veil stutters on and off twice; one side hull tears loose; the engines cough out; a flash, and the rest flies apart.
 About 3 s, to be seen only: the sector clears at once, as today.
@@ -375,6 +384,26 @@ while soft.
 for depth while veiled, one for its lines. Not measured again; PR 1 does. **The bending stars are no pass over the screen** *(Ruling)*: the sky's own shader looks its stars up a little aside inside one small round patch, so
 nothing solid bends and nothing is drawn twice.
 
+**The numbers it was flown by**, for the build to start from (speeds a second, angles in radians, times in seconds, three figures by phase):
+
+| | |
+|---|---|
+| Flight | speed 68, boost 135, acceleration 42, turn 0.85, roll 1.8, velocity follows the nose at 1.6. A tank of 100: 30 a second to boost, 16 back, after 0.7 |
+| Hard turn | three times its turn for up to 1.4, costs 35, at most every 7, 6, 4.5; when you are over 1.0 off its nose and within 480 |
+| Phase 3 | turns 1.12 times as hard |
+| Hunt | flies at your speed, more when far, boosts when over 330 off; a pass starts 78 off. Behind you within 300 for 0.6, it takes your tail |
+| On your tail | held by a push of 255 a second a second, braking 32, top speed 145, no slower than 64. Drains 10 a second, up to 34 more as you turn or boost hard |
+| Nose guns | fire when you are within 0.3 of its nose; a shot each 0.09; they swing after you at 0.7 a second and 0.16 off the nose at most |
+| Slip aside | a push of 78 and a roll, costs 40; 0.9 long, about 5 between them. None for 3 after a hit of 3.5% of its hull |
+| Fades | first at about 9, then 13, 12, 8 after a strike |
+| Dark | speed 100, 55 after the last kick. A kick: 0.45 long, turns its way at 3.6 a second, changes its speed by 160 a second. Every 1.7 (a fifth either way), the last 1.7 before the end. Between them its way bends at 0.6 a second. No shorter than 3.2, 2.8, 1.8 while its masts stand |
+| Shells | a place each 13 apart, 2.6 round, laid at where you will be, no more than 0.5 off its nose |
+| Torpedoes | turn 0.7 a second |
+| Tail gun | a cone of 0.62; a shot each 0.12 |
+| Mines | the game's enemy mine (blast 18, wakes at 100, arms in 1) with 18 damage, a life of 14 |
+| Flares | when a missile of yours is within 190, and it has not just been hit hard |
+| Hit circles, at 62 long | nose 2.8, outer engines 5.1, middle engine 4.5, masts 2.3, tail gun 4.0 |
+
 # 10. Measured, and guessed
 
 **Measured**: everything given above as a number in seconds, hull or per cent, in a build that flew the whole fight: the chase and its answers, passes, slips, fades, the dark and forcing it out of it, masts, nose guns, shells,
@@ -388,11 +417,11 @@ something behind them; that being chased for an eighth of it is fun; that the ga
 
 # 11. Tests
 
-- `bosstime`: in its table at 8 and 12; its own test adds sector 5, and each kind of part first with a stock ship, which must win. All take the middle of several seeds.
+- `bosstime`: in its table at 8 and 12; its own test adds sector 5, and each kind of part first with a stock ship, whose middle try must be under 150 s and every try a win. All take the middle of several seeds.
 - **The chase**: never over 4 s; never two within 4 s; every one ends with it in front of you and soft; each row of §4's table within a quarter of its figure; a hard turn, a cut throttle and a boost each end it sooner than doing nothing.
 - **The share**: chased 10 to 15% of the fight, as the mean of five weapons and six seeds, for average hands and for good.
 - **It does not ram**: over six seeds its hull never touches a ship that flies straight, and at most once in ten minutes one that fights it.
-- **The dark**: over six seeds, never over 6, 5 and 3 s by phase, never over 40% of a fight; it can be hit in every second of it; nothing of its engines is lit but during a kick, each kick leaves one wisp, and no two are more than 2.5 s apart.
+- **The dark**: over six seeds, never over 6, 5 and 3 s by phase, never over 40% of a fight; it can be hit in every second of it; no engine line is laid from half a second into the fade, no engine is lit but during a kick, each kick leaves one wisp, and no two are more than 2.5 s apart.
 - **Nothing gives it away**: for every step of the dark, no target, lead, warm sight, bent shot, lock, homing missile, radar mark, edge arrow, part's mark, turret, drone or squadmate is on it (§6's table, a row each).
 - No gun of its fires while it is dark, fading, or in the first 1.2 s of a strike. Every burst follows its glow.
 - Twelve shells and one gap: a ship in the gap is not touched.
