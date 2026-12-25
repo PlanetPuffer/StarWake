@@ -29,8 +29,25 @@ export function guardBloom(bloom) {
   return bloom;
 }
 
+const TAILS = 1.6; // a blur reaches this many times as far as three's, so that it has all but died away at its end
+
 /**
- * three's bloom with its own last step left out: it blends its light over the buffer it read, which for the scene's
+ * A blur's weights, from its middle out, that spread light as far as three's own of `radius` texels do on the whole. Three's
+ * are a bell cut off at one sigma, where it still has two thirds of its height: done across and then down, that
+ * leaves a very bright light a square glow with an edge. These run on down to nothing.
+ */
+export function blurWeights(radius) {
+  let all = 0, spread = 0; // three's own, both sides
+  for (let i = 1 - radius; i < radius; i++) {
+    const w = Math.exp((-0.5 * i * i) / radius ** 2);
+    all += w;
+    spread += w * i * i;
+  }
+  return Array.from({ length: Math.ceil(radius * TAILS) }, (_, i) => Math.exp((-0.5 * i * i * all) / spread));
+}
+
+/**
+ * three's bloom, its blurs whole bells (see blurWeights), with its own last step left out: it blends its light over the buffer it read, which for the scene's
  * multisampled one means writing every sample again and resolving them all a second time. This one leaves the light in
  * `light` (single-sampled, half the frame's size) for the output to add as it reads the frame.
  */
@@ -38,6 +55,13 @@ class Bloom extends UnrealBloomPass {
   constructor(...args) {
     super(...args);
     for (const target of [this.renderTargetBright, ...this.renderTargetsHorizontal, ...this.renderTargetsVertical]) target.depthBuffer = false; // whole screens, nothing to hide
+  }
+
+  /** three's constructor makes its blurs with this, by this name; the shader divides by the weights' sum. */
+  getSeperableBlurMaterial(radius) {
+    const weights = blurWeights(radius), blur = super.getSeperableBlurMaterial(weights.length);
+    blur.uniforms.gaussianCoefficients.value = weights;
+    return blur;
   }
 
   get light() { return this.renderTargetsHorizontal[0].texture; }
