@@ -308,6 +308,7 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 | `enemy-looks-three` | The animals, the leviathan, the Ringfort and the Ironmaw redrawn |
 | `landmarks-three` | City and alien landmarks |
 | `arsenal-two` | The Arsenal's next part |
+| `ovarch-hull` | The four boss redesigns, PR 2: the Ovarch's hull (its new fight, PR 6, is next) |
 
 **To build next**: the Axe and the Talon (`capital-look`); each side's own capital upgrades; the Carrier's hull and fight; capital tab PR 4; cruisers PRs 3 and
 4; the rest of the Arsenal, then the Ghost and the Swarm; the walkers and the rest of the planets' plan; the story's

@@ -178,7 +178,9 @@ function pod(k, [x, y, z], [rx, ry, rz], paint) {
 function eggs(k) {
   for (const [z, size] of BAYS) for (const s of [1, -1]) {
     for (const [x, y, dz, r, sx, sy, sz] of [[1.16, -0.7, -0.22, 0.6, 0.8, 1.45, 0.6], [1.34, -0.95, 0.34, 0.44, 0.7, 1.6, 0.58], [1.06, -1.35, 0.1, 0.3, 0.8, 1.5, 0.8]]) {
-      pod(k, [s * x, y, z + dz], [r * size * sx, r * size * sy, r * size * sz], 'vein');
+      const [rx, ry, rz] = [sx, sy, sz].map((v) => r * size * v);
+      pod(k, [s * x, y, z + dz], [rx, ry, rz], 'flesh');
+      for (const [up, round] of [[0.34, 0.95], [-0.3, 0.97]]) pod(k, [s * x, y + up * ry, z + dz], [round * rx * 1.06, ry * 0.07, round * rz * 1.06], 'vein'); // the light in it shows through its seams
     }
   }
 }
@@ -209,6 +211,9 @@ function burst(k) {
 function maw(k) {
   for (const s of [1, -1]) quads(k, [[[s * 0.33, 0.05, -5.8], [s * 0.4, 0.05, -5.8], [s * 0.4, -0.08, -5.8], [s * 0.33, -0.08, -5.8]], [[s * 0.33, 0.05, -5.8], [s * 0.33, 0.05, -4.3], [s * 0.4, 0.05, -4.3], [s * 0.4, 0.05, -5.8]]], 'lamp');
   for (const s of [1, -1]) for (let z = -7.8; z < -5.9; z += 0.45) k.box([0.06, 0.08, 0.22], [s * (0.55 + (z + 7.8) * 0.02), 0.02, z], { paint: 'lamp', both: false, cut: 0 });
+  // Studs along the prongs' backs, and a collar round the throat's mouth.
+  for (const s of [1, -1]) for (let z = -7.6; z < -4.2; z += 0.5) k.box([0.12, 0.08, 0.26], [s * (0.78 + 0.085 * (z + 7.2)), 0.4 + 0.13 * (z + 7.2) + 0.02, z], { paint: 'lamp', both: false, cut: 0 });
+  k.drum([0, GUN[1]], [[-5.4, 0.36, 0.36, 'dark'], [-5.5, 0.34, 0.34, 'lamp'], [-5.5, 0.26, 0.26, 'lamp'], [-5.4, 0.24, 0.24, 'dark']], { seg: 10, both: false });
   k.drum([0, GUN[1]], [[-5.02, 0.2, 0.2, 'lamp'], [-5.06, 0.12, 0.12, 'lamp'], [-5.08, 0.001, 0.001, 'lamp']], { seg: 10, both: false });
 }
 
@@ -299,8 +304,8 @@ const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEa
 export const OVARCH = freeze({
   id: 'ovarch', name: 'Ovarch', unit: UNIT, length: 15.6 * UNIT, fittings: FITTINGS, scars: SCARS, cuts: CUT_AT.map((z) => z * UNIT), draw,
   look: { // grown bone plate over plum flesh, amber eggs, acid green where the acid is
-    paints: { body: 0x847d74, patch: 0x50394a, dark: 0x291b28, metal: 0x8b816f, accent: 0x6d3b5c, flesh: 0x8a4a52, soot: 0x0b0c0f, glass: 0x0a1118, vein: 0xd9786a, lamp: 0xb6f258, fire: 0x86e04a },
-    fill: 0.54, window: 0.8, lamp: 1.6, lines: 0.3, edges: 0.15, // grown plate shows little of a navy's panel lines, or its worn edges
+    paints: { body: 0x847d74, patch: 0x50394a, dark: 0x291b28, metal: 0x8b816f, accent: 0x6d3b5c, flesh: 0xa4584a, soot: 0x0b0c0f, glass: 0x0a1118, vein: 0xd9786a, lamp: 0xb6f258, fire: 0x86e04a },
+    fill: 0.6, window: 0.8, lamp: 0.95, lines: 0.3, edges: 0.15, // grown plate shows little of a navy's panel lines, or its worn edges
     flame: { color: 0x8fe060, long: 26, radius: 120, burn: 0.4 },
   },
 });

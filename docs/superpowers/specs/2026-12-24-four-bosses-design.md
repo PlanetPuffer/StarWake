@@ -590,3 +590,13 @@ the wear later. The Carrier's (`carrier-boss`): **no code**; it edits the same s
 
 Each PR carries its boss's words, sounds, guide entry and tests, and a `changes/<branch>.md` fragment. A hull PR may ship before its
 fight; the old fight must work on it.
+
+# Built (PR 2: the Ovarch's hull)
+
+- `src/gen/warships/ovarch.js`, `src/render/ovarchview.js`. One size, 73 from its middle to its prongs' tips (the
+  approved drawing's; the creature was 59 to 67), one paint, no worn metal.
+- The sac point is under it now, so its burst goes out from its belly and its brood leaves downward and aft.
+- Its belly doors part before a birth; its sacs stand out green before a burst; the studs along its prongs are the maw
+  lit. It breaks into three.
+- `ringwork.js` `panel` wound its two end faces inside out; fixed, which also shows them on the Storm Fort.
+

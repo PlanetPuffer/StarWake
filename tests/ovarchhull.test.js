@@ -2,6 +2,7 @@
 // shows on it (render/ovarchview.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { OVARCH, REACH, ovarchPlan } from '../src/gen/warships/ovarch.js';
 import { WHEN } from '../src/gen/warships/fittings.js';
 import { SEAT } from '../src/sim/boss.js';
@@ -12,6 +13,14 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { createRng } from '../src/core/rng.js';
 import { DIALS, SITES, shapeSteps } from '../src/render/warshipshape.js';
 import { poseOvarch } from '../src/render/ovarchview.js';
+import { createActors } from '../src/render/actors.js';
+import { pin, shipHit } from '../src/sim/boss.js';
+import { DT, arena, controls, landed } from './simkit.js';
+
+// Enough of a canvas for the textures the view draws (see actors.test.js); there is no WebGL in node.
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const shape = (() => { const it = shapeSteps(OVARCH); let r; while (!(r = it.next()).done); return r.value; })();
 const plan = ovarchPlan();
@@ -92,4 +101,51 @@ test('its doors part before a birth, its sacs stand out green before a burst, an
   host.ai.lob = 0;
   pose(9.1);
   assert.ok(fittings.maw.heat > 0.55);
+});
+
+test('what is hit is what is drawn: most shots at it from all round meet it within 7 of its drawing', () => {
+  const sim = arena();
+  const boss = landed(sim.spawnBoss(new THREE.Vector3(), 'ovarch'));
+  boss.flight.quaternion.identity();
+  for (const p of boss.parts) { p.arrival = 0; pin(p); }
+  const { act, position } = shape.geometry.attributes, at = [];
+  for (let v = 0; v < position.count; v += 3) if (act.getY(v) !== WHEN.gone) for (let i = v; i < v + 3; i++) at.push(position.getX(i) * OVARCH.unit, position.getY(i) * OVARCH.unit, position.getZ(i) * OVARCH.unit);
+  const solid = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  const mesh = new THREE.Mesh(solid, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rng = createRng(4), ray = new THREE.Raycaster();
+  let near = 0, all = 0;
+  for (let i = 0; i < 80; i++) {
+    const from = new THREE.Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).setLength(300), to = new THREE.Vector3(rng.range(-14, 14), rng.range(-16, 16), rng.range(-40, 50)), end = to.clone().sub(from).setLength(700).add(from);
+    ray.set(from, to.clone().sub(from).normalize());
+    const seen = ray.intersectObject(mesh)[0]?.distance, hits = [boss, ...boss.parts.filter((p) => !p.hidden)].map((t) => shipHit(t, from, end, 0, 0.9)).filter((t) => t !== null);
+    if (seen === undefined || hits.length === 0) continue;
+    all++;
+    if (Math.abs(700 * Math.min(...hits) - seen) < 7) near++;
+  }
+  assert.ok(all > 50 && near / all > 0.7, `${near} of ${all}`);
+});
+
+test('drawn in the sim, a plate shot off is thrown from it, and killed by your own shot it falls into its pieces', () => {
+  const sim = arena({}, {}, 5), group = new THREE.Group(), actors = createActors(sim, group);
+  const boss = landed(sim.spawnBoss(new THREE.Vector3(0, 0, -260), 'ovarch'));
+  const frames = (n) => { for (let i = 0; i < n; i++) { actors.beforeStep(); sim.step(DT, controls(sim)); actors.sync(DT, 1, sim.time); } };
+  const shoot = (target, out) => { // your own round, down onto it from `out` above
+    const from = target.flight.position.clone().add(out);
+    sim.projectiles.spawn({ pos: from, vel: out.clone().setLength(-800), damage: 1e7, owner: 'player', life: 1, radius: 0.6, pierce: 1 });
+    frames(12);
+  };
+  const named = (n) => { let c = 0; group.traverse((o) => { if (o.name === n) c++; }); return c; };
+  frames(3);
+  assert.equal(named('ovarch'), 2, 'its group and its hull');
+  const plate = boss.parts.find((p) => p.role === 'plate');
+  shoot(plate, plate.mount.up.clone().multiplyScalar(50));
+  assert.equal(plate.alive, false);
+  assert.ok(named('ovarch piece') > 0, 'the plate, thrown');
+  for (const p of boss.parts) p.alive = false;
+  boss.dmg.hull = 1;
+  boss.dmg.shield = 0;
+  shoot(boss, new THREE.Vector3(0, 80, 0));
+  assert.equal(boss.alive, false);
+  frames(Math.ceil(3 / DT));
+  assert.ok(named('ovarch piece') >= 3, `${named('ovarch piece')} pieces`);
+  actors.dispose();
 });
