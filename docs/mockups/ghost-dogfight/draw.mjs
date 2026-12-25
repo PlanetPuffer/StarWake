@@ -1,7 +1,7 @@
 // The pictures and the film of the Ghost as a fighter: node docs/mockups/ghost-dogfight/draw.mjs <out dir> [a scene's name, or part of one ... | film [every nth frame, as pictures [from to: seconds of the flight]]]
 // With no scene named it draws them all and stacks three into size.jpg. The film plays flight.json: one flight of the throwaway
 // build of the fight, 30 frames a second, recorded from the sim (that build is not kept: the spec has its numbers).
-// old-and-new.jpg is not drawn here: its left half is the first look B, 90 long, whose shapes went with this change (they are in #453).
+// Not drawn here: before-and-now.jpg, whose left half is the ship 62 long, and ghost-dogfight.mp4, the whole fight flown with it (its shapes and flight are in #459).
 // The real game in headless Chrome, as docs/mockups/arsenal-ghost/draw.mjs does it; `scenes.mjs` says what each picture is of.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
