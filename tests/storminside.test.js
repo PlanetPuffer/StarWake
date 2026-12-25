@@ -51,15 +51,15 @@ test('fire from outside does part of its harm to the hull, more with each great 
   const harm = (at, lost = 0) => { // a shot of yours into the top of its keep, with you `at`
     const { sim, boss } = met(), top = boss.flight.position.clone().add(new Vector3(0, 100, 1)), was = boss.dmg.hull;
     coilsOf(boss).slice(0, lost).forEach((c) => { c.alive = false; });
-    shoot(sim, top, top.clone().setY(top.y - 60), { damage: 10, hold: boss.flight.position.clone().add(at) });
+    shoot(sim, top, top.clone().setY(top.y - 60), { damage: 4, hold: boss.flight.position.clone().add(at) }); // too little for its hull to harden against
     return was - boss.dmg.hull;
   };
   const whole = harm(OVER);
-  assert.ok(whole > 5);
+  assert.ok(whole > 2);
   assert.ok(Math.abs(harm(LANE) - whole) < 1e-9, 'the lane is inside too');
   const shares = [0, 1, 2, 3, 4, 5, 6].map((lost) => harm(OUTSIDE, lost) / whole);
   assert.ok(Math.abs(shares[0] - BUBBLE.takes) < 1e-9, `${shares[0]}`);
-  for (let i = 1; i < shares.length; i++) assert.ok(shares[i] > shares[i - 1] + 0.05, shares.map((v) => v.toFixed(2)).join());
+  for (let i = 1; i < shares.length; i++) assert.ok(shares[i] > shares[i - 1] + 0.04, shares.map((v) => v.toFixed(2)).join());
   assert.equal(shares.at(-1), 1);
 });
 

@@ -333,7 +333,6 @@ export const SCENES = {
   shipsfar: PILOTS([1, 3, 6, 9, 7, 14, 0, 4], { far: 2.6 }), // the same, about as far off as they take their far version (playership.js FAR_UNDER)
   boost: SPACE('belt', 1, `{ const s = sw.sim, f = s.player.flight; f.throttle = 1; for (let k = 0; k < 60; k++) { f.boost = s.playerParams.boostMax; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); sw.advance(1 / 60); } if (!f.boosting) throw new Error('not boosting'); }`), // the Wayfarer's flame at its longest, the widest of any
   ovarch: BOSS('ovarch', 290),
-  ringfort: BOSS('ringfort', 200),
   ironmaw: BOSS('ironmaw', 260),
   leviathan: BOSS('leviathan', 130),
   ovarchnear: BOSS('ovarch', 130), // close by: its sac's see-through skin at its largest on screen
@@ -343,24 +342,6 @@ export const SCENES = {
     boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
     sw.advance(0.15);
   }`,
-  mines: SPACE('belt', 8, `{ // the ringfort's last phase, its minefield laid round it and at rest, from 330 off
-    if (!sw.jumpToSector(sw.run.sector, { boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: ${seedFor('belt', 4248)} })) throw new Error('jumpToSector refused');
-    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
-    s.invincible = true;
-    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -400).applyQuaternion(f.quaternion)), 'ringfort'), at = boss.flight.position.clone();
-    boss.ai.timer = 0;
-    for (let t = 0; t < 12; t++) {
-      boss.phase = 3; boss.dmg.hull = 0.25 * boss.dmg.hullMax; boss.ai.cannon = boss.ai.pulse = 99;
-      for (const p of boss.parts) p.stun = 2;
-      boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0);
-      f.position.copy(at).add(new V(0.25, 0.3, 1).normalize().multiplyScalar(330)); f.velocity.set(0, 0, 0);
-      sw.advance(1);
-    }
-    let out = 0;
-    s.ordnance.forEachActive((o) => { if (o.kind === 'mine') out++; });
-    if (out < 8) throw new Error('only ' + out + ' mines out');
-    ${FACE('f.position.clone()', 'at')}
-  }`),
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
@@ -464,6 +445,15 @@ export const SCENES = {
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
+  wall: SURFACE('ice', 0, `{ // four flak batteries and four pop-up guns at their dearest, two walls' rings before you (flak guns where a build has neither)
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor, put = (role, x, z) => { try { return s.spawnGround(role, x, z, 7, { objective: false }); } catch { return s.spawnGround('flak', x, z, 7, { objective: false }); } };
+    for (const e of s.enemies) e.alive = false;
+    for (let i = 0; i < 4; i++) { put('flakbattery', i * 50 - 75, -200); put('popup', i * 50 - 75, -140); }
+    for (let k = 0; k < 600 && !(s.enemies.filter((e) => e.alive && e.ai.charge > 0.5 && e.ai.laid).length > 1); k++) { f.position.set(0, s.terrain.surfaceAt(0, 0) + 70, 0); f.velocity.set(0, 0, -40); sw.advance(1 / 60); }
+    f.quaternion.identity();
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }`),
   site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
     const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
     const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);

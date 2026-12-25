@@ -11,7 +11,7 @@ export const FALLS = 2.5;  // it holds together this long…
 const SMALL = [[0.2, -0.5, 9], [0.9, 0.55, 10], [1.5, -0.15, 11], [2.1, 0.3, 12]]; // …blasts running along it: when, where (a share of its reach, aft) and how big…
 // …an Arsenal's are its magazines, going up one after another from bow to stern.
 const MAGAZINES = [[0.1, -0.7, 8], [0.4, -0.45, 9], [0.7, -0.2, 10], [1.0, 0, 9], [1.3, 0.2, 10], [1.6, 0.4, 9], [1.9, 0.6, 8]];
-const LARGE = 30;          // …and one this big at each break (its plan's `falls` instead: its small ones' places, `runs`, and its large ones', `at`)
+const LARGE = 30;          // …and one this big at each break (its plan's `falls` instead: its small ones' places, `runs`, and its large ones', `at`, and how big, `large`)
 const APART = 9;           // its pieces drift apart at this speed (u/s)…
 const SPIN = [0.05, 0.11]; // …turning this fast (radians a second)…
 const GOING = 1.2;         // …both over about this long as they part
@@ -76,6 +76,6 @@ export function stepFall(ship, fall, time, blast) {
   }
   if (since < FALLS) return true;
   const last = falls?.at ?? breaks.slice(1).map((b, n) => [0, 0, (breaks[n].center[2] + b.center[2]) / 2]);
-  for (const at of last) blast(point(at), LARGE);
+  for (const at of last) blast(point(at), falls?.large ?? LARGE);
   return false;
 }

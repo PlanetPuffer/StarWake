@@ -1,7 +1,6 @@
 // What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js, oddraiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
-import { FORT_TELL, MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
-import { phaseOf } from '../sim/boss.js';
+import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, jawsOpen, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
 
 const COMES = 0.8;     // a ship flying with no raider's mind (one of your wing) has its guns out this long after a shot (s)
 const RESTS = ROLE_STATS.sniper.lance.rest[0] - 0.1; // only a shot has a sniper wait this long or more (s), a frame of it gone
@@ -77,10 +76,6 @@ const TELLS = {
   tetherarm(out, { ship }) { // the arms open as their ship takes aim with its tractor, and close on the pull
     const { ai } = ship.mount.host;
     out.act = ai.mode === 'aim' ? ai.charge : 0;
-  },
-  ringfort(out, { ship }) { // its belt's shutters part before each pulse and, in the phase that sows, each shell
-    const { pulse, timer } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
-    out.act = 1 - share(Math.min(pulse, sows ? timer : Infinity), 0, FORT_TELL);
   },
   ironmaw(out, { ship, own }, sim, since, dt) { // its jaws open before they slam
     out.act = jawsOpen(ship.ai, ROLE_STATS.ironmaw.jaws);

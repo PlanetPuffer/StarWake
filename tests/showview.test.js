@@ -84,7 +84,7 @@ test("a flier's lead is kept in view, close enough to see it whole, from the ope
 });
 
 test("a boss is seen from the game's chase camera behind the stand-in, kept in its sights", () => {
-  for (const id of ['carrier', 'leviathan', 'ringfort']) {
+  for (const id of ['carrier', 'leviathan', 'stormfort']) {
     const view = createShowView(options(id));
     let checked = 0;
     play(view, 20, () => {

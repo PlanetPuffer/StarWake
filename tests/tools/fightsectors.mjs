@@ -1,7 +1,7 @@
 // What a boss's fight pilots (tests/fightkit.js) lose to it a minute, phase by phase, at sectors of your choosing:
 // the strafer who never dodges, the far one at 500 and the ace who reads every tell, each in a stock ship with a hull
 // that never runs out. For a change to a boss's attacks, at the sectors its spec names. Those pilots keep 400 and 500
-// off, so what waits closer in (a ringfort's mines, 100 to 170 out) never meets them: a pilot named `ring:150` circles
+// off, so what waits closer in never meets them: a pilot named `ring:150` circles
 // that far out, never dodging, and `ring:150:heed` boosts while a mine is after it.
 //
 //   node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,far,ace,ring:150] [--root <checkout>]

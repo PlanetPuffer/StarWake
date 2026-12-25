@@ -1,91 +1,9 @@
-// The Ringfort and the Ironmaw (docs/superpowers/specs/2026-12-23-enemy-looks-design.md), drawn with the ships' kit a
+// The Ironmaw (docs/superpowers/specs/2026-12-23-enemy-looks-design.md), drawn with the ships' kit a
 // part at a time: what the sim breaks off each is a ship of its own to it, pinned on its host's mount (sim/boss.js
 // `pin`), so each is drawn apart from its host, in its own frame: its top (+Y) faces out along the mount, or its front
 // (-Z) for a pulser and a vent. All in the world's units, at the sizes of DRAWN; how big each stands is `unitOf`'s, from
-// what the sim hits and turns (shipplan.js ringfortDesign, ironmawDesign). `state.act` is its tell (render/raidertells.js).
-import { ball } from './raiderparts.js';
-
+// what the sim hits and turns (shipplan.js ironmawDesign). `state.act` is its tell (render/raidertells.js).
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
-
-// ---------- the Ringfort ----------
-
-const FORT = 60, CANNON = 24.13, RING = 60, SECTIONS = 20; // its radius, its siege guns' height off its middle, a ring's radius and its plates
-const PYLON = 43.6;                                        // where a pylon's middle stands along its spoke
-
-/** The keep, in the round, its belt a lit furnace behind shutters that part before a pulse, a siege gun on its roof and another under it. */
-function ringfort(k) {
-  const keep = { ring: 'square', both: false, stand: [0, 0] };
-  k.drum([0, 0], [[-19.6, 8.4, 8.4, 'dark'], [-19.2, 9.4, 9.4, 'body'], [-15.6, 10.4, 10.4, 'accent'], [-14.6, 11.6, 11.6, 'body'], [-10.4, 16.4, 16.4, 'body'], [-5.6, 17.4, 17.4, 'dark'], [-4.8, 15.2, 15.2, 'soot'], [-2.6, 13.4, 13.4, 'lamp'], [2.6, 13.4, 13.4, 'soot'], [4.8, 15.2, 15.2, 'dark'], [5.6, 17.4, 17.4, 'body'], [10.4, 16.4, 16.4, 'body'], [14.6, 11.6, 11.6, 'accent'], [15.6, 10.4, 10.4, 'body'], [19.2, 9.4, 9.4, 'dark'], [19.6, 8.4, 8.4, 'dark'], [19.6, 0.001, 0.001]], keep);
-  for (const up of [1, -1]) k.move([0, 0, 0], (s) => ({ slide: [0, up * 3.9 * s.act, 0] }), () => k.drum([0, 0], up > 0 ? [[0.35, 14.4, 14.4, 'body'], [0.35, 15.9, 15.9, 'accent'], [1.1, 16.2, 16.2, 'body'], [4.7, 16.2, 16.2, 'dark'], [4.7, 14.4, 14.4]] : [[-4.7, 14.4, 14.4, 'dark'], [-4.7, 16.2, 16.2, 'body'], [-1.1, 16.2, 16.2, 'accent'], [-0.35, 15.9, 15.9, 'body'], [-0.35, 14.4, 14.4]], keep), { far: true });
-  for (const [x, z] of [[1, 1], [1, -1]]) for (const up of [1, -1]) { // buttresses down its corners
-    k.box([3.2, 11.5, 3.4], [x * 12.9, up * 10.2, z * 12.9], { rot: [0, (x * z * Math.PI) / 4, 0], paint: 'dark', cut: 0.6 });
-    k.box([1.4, 9, 6], [x * 12.2, up * 12.2, z * 12.2], { rot: [0, (x * z * Math.PI) / 4, 0], paint: 'body', cut: 0.4 });
-  }
-  k.detail(() => { for (const [dx, z] of [[4.6, 17], [-4.6, 17]]) for (const y of [7.6, -7.6]) { k.box([4.2, 1.5, 1.1], [dx, y, z], { both: false, paint: 'dark', cut: 0.2 }); k.box([4.2, 1.5, 1.1], [dx, y, -z], { both: false, paint: 'dark', cut: 0.2 }); k.box([1.1, 1.5, 4.2], [17, y, dx], { paint: 'dark', cut: 0.2 }); } });
-  for (const [n, up] of [[0, 1], [1, -1]]) { // its siege guns, a drum each sunk in the roof, the barrel out over its edge
-    const y = up * CANNON, t = (s) => s.turrets[n];
-    k.drum([0, 0], up > 0 ? [[19.2, 7.6, 7.6, 'dark'], [21.4, 6.6, 6.6, 'soot'], [21.4, 0.001, 0.001]] : [[-21.4, 0.001, 0.001, 'soot'], [-21.4, 6.6, 6.6, 'dark'], [-19.2, 7.6, 7.6]], { seg: 20, both: false, stand: [0, 0] });
-    k.move([0, y, 0], (s) => ({ turn: [0, up * t(s).yaw, 0] }), () => { // the lower one turns about its own up (sim/pivots.js)
-      const house = [[-3.4, 5.4, 'body'], [1.2, 5.2, 'accent'], [2.0, 4.9, 'body'], [4.0, 3.2, 'dark'], [4.4, 0.001]].map(([h, r, p]) => [up * h, r, r, p]);
-      k.drum([0, 0], up > 0 ? house : house.map((r, i) => [r[0], r[1], r[2], house[i - 1]?.[3]]).reverse(), { seg: 16, both: false, stand: [y, 0] });
-      k.box([4.2, 5.2, 6.4], [2.9, y, 0.6], { paint: 'body', cut: 0.8, nose: [0.7, 0.8] });
-      k.move([0, y, 0], (s) => ({ turn: [up * t(s).pitch, 0, 0], slide: [0, 0, 1.6 * t(s).kick] }), () => {
-        k.box([2.6, 3.4, 5], [0, y, -3.6], { both: false, paint: 'dark', cut: 0.5 });
-        k.drum([0, y], [[-14.9, 0.001, 0.001, 'soot'], [-14.9, 1.0, 1.0, 'soot'], [-15.4, 1.0, 1.0, 'soot'], [-15.4, 1.75, 1.75, 'dark'], [-13.4, 1.75, 1.75, 'metal'], [-13.3, 1.2, 1.2, 'metal'], [-8.6, 1.35, 1.35, 'accent'], [-7.8, 1.35, 1.35, 'dark'], [-5, 1.6, 1.6]], { seg: 14, both: false });
-        k.move([0, y, 0], (s) => ({ slide: [0, 0, -9.6 * t(s).load] }), () => k.drum([0, y], [[-3.6, 1.2, 1.2, 'lamp'], [-3.6, 2.1, 2.1, 'lamp'], [-2.2, 1.3, 1.3]], { seg: 10, both: false }), { far: true }); // a lit collar, out of sight in the house, that runs up the barrel as it is about to fire
-      }, { far: true });
-    }, { far: true });
-  }
-  for (const [deg, tip] of [[60, 40], [180, -40], [300, 40]]) { // a girder out to each pylon, and the foot it stands on
-    const a = deg * DEG, e = tip * DEG, n = [Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)], side = [Math.cos(a), 0, Math.sin(a)];
-    const on = (d, w = 0) => n.map((v, j) => v * d + side[j] * w);
-    for (const w of [-2.4, 2.4]) k.rod(on(15, w * 1.6), on(36, w * 0.5), 0.55, { paint: 'metal', seg: 5 });
-    k.detail(() => { for (let q = 0; q < 5; q++) { const f = (d, w) => on(d, w * (3.8 - (2.6 * (d - 15)) / 21)); k.rod(f(15 + q * 4.2, q % 2 ? 1 : -1), f(19.2 + q * 4.2, q % 2 ? -1 : 1), 0.3, { paint: 'metal', seg: 4 }); } });
-    k.rod(on(35), on(38), 3.6, { r1: 2.6, paint: 'dark', seg: 8 });
-    k.detail(() => k.rod(on(38), on(40.5), 1.6, { r1: 1.2, paint: 'dark', seg: 8 })); // into the pylon's base, whatever each one's size
-  }
-}
-
-/** A ring: two bare rails all the way round, and on three quarters of it armoured plates standing between them, lit; the quarter without them, round its own -Z, is the gap you fly through. */
-function ring(k) {
-  const H = 0.2 * RING, T = 0.045 * RING, chord = 2 * Math.sin(Math.PI / SECTIONS) * RING * 1.03;
-  const at = (a, d, y = 0) => [Math.sin(a) * d, y, -Math.cos(a) * d];
-  for (let i = 0; i < SECTIONS; i++) {
-    const a = (i * TAU) / SECTIONS, gap = Math.min(a, TAU - a) < Math.PI / 4, o = { both: false, rot: [0, -a, 0] };
-    for (const y of [-0.42, 0.42]) k.box([chord, 0.09 * H, T * 0.8], at(a, RING, y * H), { ...o, paint: gap ? 'metal' : 'dark', cut: 0 });
-    if (gap) { k.detail(() => k.rod(at(a - Math.PI / SECTIONS, RING, -0.4 * H), at(a + Math.PI / SECTIONS, RING, 0.4 * H), 0.03 * H, { seg: 4, paint: 'metal' })); continue; }
-    k.box([chord * 0.9, H * (i % 2 ? 0.98 : 0.74), T], at(a, RING), { ...o, paint: i % 5 === 2 ? 'patch' : 'body', cut: T * 0.3 }); // plates stand by turns, as a wall's do
-    k.box([chord * 0.5, H * 0.1, T * 0.3], at(a, RING + T * 0.56), { ...o, paint: 'lamp', cut: 0 });
-    k.detail(() => { if (i % 4 === 1) k.box([chord * 0.34, H * 1.04, T * 1.35], at(a, RING), { ...o, paint: 'accent', cut: T * 0.2 }); });
-  }
-  for (let j = 0; j < 4; j++) { // the housings its turrets stand in, sunk in the wall
-    const a = Math.PI / 4 + 1.5 * Math.PI * ((j + 0.5) / 4);
-    k.box([5.6, 5.2, 4.2], at(a, RING + 0.6, (j % 2 ? -1 : 1) * H * 0.25), { both: false, rot: [0, -a, 0], paint: 'dark', cut: 0.9 });
-  }
-}
-
-/** A ring's turret: a ball in a collar, twin barrels out of it. */
-function fortturret(k) {
-  const t = (s) => s.turrets[0], y = 0.55;
-  k.detail(() => k.drum([0, 0], [[-2.4, 2.5, 2.5, 'dark'], [-0.4, 2.7, 2.7, 'dark'], [0, 2.4, 2.4, 'dark'], [0, 0.001, 0.001]], { seg: 10, both: false, stand: [0, 0] }));
-  k.move([0, y, 0], (s) => ({ turn: [0, t(s).yaw, 0] }), () => {
-    ball(k, [0, y, 0], 2.2, 'body', { both: false, seg: 10 });
-    k.box([0.5, 0.3, 1.4], [0, y + 2.1, 0.2], { both: false, paint: 'lamp', cut: 0 });
-    k.move([0, y, 0], (s) => ({ turn: [t(s).pitch, 0, 0], slide: [0, 0, 0.6 * t(s).kick] }), () => { for (const x of [-0.7, 0.7]) k.rod([x, y, -1.4], [x, y, -3.6], 0.42, { paint: 'metal', seg: 5 }); }, { far: true });
-  }, { far: true });
-}
-
-/** A pylon: a lamp held in claws on the end of its spoke. */
-function pylon(k) {
-  const on = (d, r = 0, b = 0) => [Math.cos(b) * r, d - PYLON, Math.sin(b) * r];
-  k.rod(on(38), on(39.4), 2.8, { paint: 'accent', seg: 8 });
-  ball(k, on(42.6), 2.6, 'lamp', { both: false, seg: 12 });
-  for (let q = 0; q < 4; q++) {
-    const b = (q * TAU) / 4;
-    k.rod(on(38.5, 2.5, b), on(42, 4.2, b), 0.7, { paint: 'body', seg: 4 });
-    k.rod(on(42, 4.2, b), on(46.4, 1.7, b), 0.7, { r1: 0.2, paint: 'body', seg: 4 });
-  }
-}
 
 // ---------- the Ironmaw ----------
 
@@ -198,19 +116,17 @@ function mawvent(k) {
 }
 
 /** What draws each (raiders.js drawRaider). */
-export const BOSS_DRAW = { ringfort, ring, fortturret, pylon, ironmaw, saw, capacitor, pulser, gear, mawvent };
+export const BOSS_DRAW = { ironmaw, saw, capacitor, pulser, gear, mawvent };
 /** Each one's radius, as it is drawn. */
-export const DRAWN = Object.freeze({ ringfort: FORT, ring: 61.5, fortturret: 3.65, pylon: 5.6, ironmaw: 120, saw: 33.6, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9 });
+export const DRAWN = Object.freeze({ ironmaw: 120, saw: 33.6, capacitor: 6.5, pulser: 3.9, gear: 5.5, mawvent: 6.9 });
 /** The parts of each host that are drawn here under another name than their role's: other bosses carry them too, drawn as they were. */
-export const HOSTED = Object.freeze({ ringfort: { turret: 'fortturret' }, ironmaw: { vent: 'mawvent' } });
+export const HOSTED = Object.freeze({ ironmaw: { vent: 'mawvent' } });
 /** Where each one's gun mounts stand, in its plan's order. */
-export const BOSS_MOUNTS = { ringfort: [[0, CANNON, 0], [0, -CANNON, 0]], fortturret: [[0, 0.55, 0]], ironmaw: [[0, RAIL * U, 0]] };
-/** How many of the world's units one drawn unit of `plan` is: a host's by where its gun turns and a ring's by where its wall stands, whatever its look reaches to besides. */
+export const BOSS_MOUNTS = { ironmaw: [[0, RAIL * U, 0]] };
+/** How many of the world's units one drawn unit of `plan` is: a host's by where its gun turns, whatever its look reaches to besides. */
 const UNIT = {
-  ringfort: (plan) => plan.pivots[0].at[1] / CANNON,
-  ring: (plan) => Math.hypot(plan.boxes[0][0], plan.boxes[0][2]) / RING,
   ironmaw: (plan) => plan.pivots[0].at[1] / (RAIL * U),
 };
 export const unitOf = (role, plan) => UNIT[role]?.(plan) ?? plan.radius / DRAWN[role];
 /** What each boss is drawn from, itself first, so it is all built before it comes (render/kitbuild.js wantBoss). */
-export const BOSS_PARTS = Object.freeze({ ringfort: ['ringfort', 'ring', 'pylon', 'fortturret'], ironmaw: ['ironmaw', 'saw', 'capacitor', 'pulser', 'gear', 'mawvent'] });
+export const BOSS_PARTS = Object.freeze({ ironmaw: ['ironmaw', 'saw', 'capacitor', 'pulser', 'gear', 'mawvent'] });

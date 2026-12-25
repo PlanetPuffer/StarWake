@@ -8,7 +8,7 @@ import { BLOOM_FROM, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
-import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STRUCTURES } from '../gen/sites.js';
+import { GROUND_CREATURES, GUARD_FROM, LAYOUTS, NEST, STAND_INS, STRUCTURES } from '../gen/sites.js';
 import { CONVOY_FROM } from '../gen/convoys.js';
 import { ESCORT_REACH, ROLE_STATS, SHOAL_SIZE, SIDE_FLARES, WARD_FACTOR } from './ai.js';
 import { BOSS_PHASES } from './boss.js';
@@ -179,6 +179,14 @@ const ENTRIES = {
     name: 'Beam tower', description: 'A tall tower that tracks you with a thin aiming line, then fires a heavy beam along it.',
     tip: 'Put the ground, a rock or a building between you, or cross its line as the beam fires.',
   },
+  popup: {
+    name: 'Pop-up gun', description: 'Sunk under armoured lids that turn most of your fire. It rises to shoot one heavy shell, stands a moment, then sinks.',
+    tip: 'Hit it while it is up. Turn when its barrel stops following you.',
+  },
+  flakbattery: {
+    name: 'Flak battery', description: 'Ten barrels that throw a wall of bursts across your path. Rings show where, with a gap to one side of dead ahead.',
+    tip: 'Turn a little into the gap, or go over or under the rings. They do not move once they show.',
+  },
   mortar: {
     name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site, and fly after you once you come near.',
     tip: 'Its mouth flashes as each mine leaves it. Climb over the mines, shoot them before you pass, or boost away from one that wakes.',
@@ -251,17 +259,13 @@ const ENTRIES = {
     name: 'Leviathan', description: `A vast creature that weaves round you, its body trailing behind its head and glowing nodes riding it. It charges where you are going, and close by it stops, draws itself up with its jaws alight, then lunges down one straight line. It spits four big globs of acid that burst across your path, and trails acid behind its head. The acid clings: it burns on for ${CLING.time} seconds once you are out, and your shield does not refill while it does. Its body hurts to fly into. With its nodes gone it is in a frenzy and lunges twice in a row. Nearly broken, it coils round you between charges.`,
     tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. When it stops and its jaws light, turn square across its line and boost: it cannot turn with you. Save boost for that. Turn off the path of its globs, or shoot them far off, and stay out of its wake. Each node broken quickens it. When it starts to coil, break away early.`,
   },
-  ringfort: {
-    name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. A flak cannon in each cap of its core lobs shells that burst where you are heading. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster and its guns fire faster; nearly broken, the rings lock and its core sows big mines, shell after shell, that wake and fly after a ship that comes near.',
-    tip: 'A cannon muzzle glows before each shell: change course once the shell leaves and it bursts behind you. Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it. Do not linger among its mines: shoot them, boost away from one that wakes, or lead it into a rock.',
-  },
   stormfort: {
-    name: 'Storm Fort', description: 'A station that holds its ground: a great ring that is a dynamo, joined by three bridges to a keep in its middle, with storm coils standing on its three bastions and round the keep.',
-    tip: 'Its hull is armoured while one of its six great coils stands. The lane between its ring and its keep can be flown.',
+    name: 'Storm Fort', description: "A station that holds its ground: a ring that is a dynamo, three bridges, and a keep in its middle. Its spear guns fire darts on wires that shock you while one is in you. Its coils lay gas after you and send lightning down it, and let go slow balls of lightning. Hurt, it sends out rods that stand a live wall across your way. Nearly broken, its ring spins up and flings a surge out level with it. A bubble round it weakens what is fired from outside.",
+    tip: "Its hull can be hurt from anywhere, through the bubble too, and each great coil lost weakens the bubble; the sixth bursts it. Move off the gas once it holds still. Pull a wire till it snaps, or shoot its gun. Go round a wall, or shoot a rod: all beyond it goes dead. Go over or under the surge. Under the bubble your fire does its full damage. The lane between ring and keep can be flown too, but arcs cross it, and if you stay under the bubble long a pulse throws you out: boost clear as the keep's coils light up, or let it.",
   },
-  stormcoil: { name: 'Storm coil', description: 'One of a Storm Fort\'s six great coils, over and under each of its three bastions.' },
-  speargun: { name: 'Spear gun', description: "One of a Storm Fort's six, two to a bastion." },
-  stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Break one, and the wall beyond it goes dead." },
+  stormcoil: { name: 'Storm coil', description: "One of a Storm Fort's six great coils, over and under each of its three bastions. Its lightning leaves by them. Destroying one weakens the bubble, and the bolt it was laying never strikes." },
+  speargun: { name: 'Spear gun', description: "One of a Storm Fort's six, two to a bastion. Destroying one frees whoever is on its wire, and no more darts come from there." },
+  stormrod: { name: 'Storm rod', description: "One of the four that hold up a Storm Fort's wall. Destroying one makes the wall beyond it go dead." },
   ovarch: {
     name: 'Ovarch', description: 'A swollen, plated creature that hangs off you, turning slowly to keep its maw to you. Every few seconds it lobs a glob of acid at where you are heading, which bursts into a lingering acid cloud. Its egg sac swells and bursts into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sac swells far bigger, turning acid green, and bursts a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores and streams acid from its maw, sweeping the stream across your path; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',
     tip: 'When the sac turns green, boost straight away from it, get a rock between you, or fly through the gap a dead gland leaves: each gland feeds its own part of the ring, and the shell round the swelling sac shows the gaps. It is armoured while a gland stands, and each gland lies under a plate on its back or flanks: explosives crack the plates, kinetic tears the glands. When its maw glows, change course once the lob leaves, or shoot the lob down. Meet a shoal head-on as it bursts from the sac, and shoot eggs before they hatch. When the stream starts, turn square to its sweep and boost.',
@@ -307,9 +311,7 @@ const ENTRIES = {
   shard: { name: 'Prism shard', description: "One of the three pieces a prism shatters into, nearly broken. Each circles you sweeping a lance of its own; together they are the prism's hull, and when the last falls the prism is down. Left long enough, they fly together and fuse back into it." },
   reflector: { name: 'Mirror plate', description: "A mirror on one of the prism's front facets. It sends your bolts, pellets and slugs back along their line as enemy shots, taking a quarter of each itself; missiles and blasts hurt it in full. Breaking it bares that facet." },
   gland: { name: 'Gland', description: "Lies under one of the ovarch's plates, hidden until the plate breaks. Destroying it tears into the body." },
-  turret: { name: 'Turret', description: "A gun on the hull, or on a ringfort's ring. It fires at you while you are on its side of the ship, or before it on a ring." },
-  ring: { name: 'Ring', description: "One of the ringfort's turning rings. Nothing breaks it: it stops every shot, the lance too, and passes nothing on, though a blast's splash still reaches past it." },
-  pylon: { name: 'Shield pylon', description: "Keeps the ringfort's core shield refilling. Destroying it tears into the core." },
+  turret: { name: 'Turret', description: "A gun on the hull. It fires at you while you are on its side of the ship." },
   clamp: { name: 'Containment clamp', description: "Holds the maelstrom's captive core on one of its arcs. Destroying it tears into the hull." },
   hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. It is shut until the carrier's first stage is over. Destroying it tears into the hull." },
   pdturret: { name: 'Point-defence turret', description: "One of a capital ship's small guns. It fires its side's shells, which burst beside you, while you are on its side of the hull; it cannot fire low along the hull. It goes dark with its section's fire control." },
@@ -360,10 +362,10 @@ function statsOf(id) {
 }
 
 /**
- * The layers a hit meets, outermost first (the shield while it has one, then its class), with each kind's multiplier;
- * none for a part that takes no hurt (a `relay` of 0: a ringfort's ring).
+ * The layers a hit meets, outermost first (the shield while it has one, then its class), with each kind's
+ * multiplier.
  */
-const weaknessesOf = ({ shield, class: cls, relay }) => (relay === 0 ? [] : [...(shield > 0 ? ['shield'] : []), cls].map((layer) => ({ layer, hits: layerHits(layer) })));
+const weaknessesOf = ({ shield, class: cls }) => [...(shield > 0 ? ['shield'] : []), cls].map((layer) => ({ layer, hits: layerHits(layer) }));
 
 const sectorsWhere = (test) => Array.from({ length: LAST_SECTOR }, (_, i) => i + 1).filter(test);
 
@@ -387,7 +389,7 @@ const CONVOY_PLACES = {
 
 /**
  * Where a ground role or structure stands: as a surface's target (targetKinds; where creatures live, if only there),
- * on guard at the sites (GUARD_FROM), and in the sites' layouts; a biome's own creature (GROUND_CREATURES) where the role
+ * on guard at the sites (GUARD_FROM, STAND_INS), and in the sites' layouts; a biome's own creature (GROUND_CREATURES) where the role
  * it stands for would, on that biome.
  */
 function groundPlaces(id) {
@@ -404,6 +406,8 @@ function groundPlaces(id) {
     list.push({ from: target[0], text: anywhere ? 'Planet surfaces, as a target' : 'Planet surfaces where creatures live, as a target' });
   }
   if (Object.hasOwn(GUARD_FROM, id)) list.push({ from: Math.max(PLANET_FROM, GUARD_FROM[id]), text: 'Ground sites and nests, standing guard' });
+  const other = STAND_INS[id];
+  if (other) list.push({ from: Math.max(PLANET_FROM, other.from), text: `Ground sites, in place of a ${ENTRIES[other.for].name.toLowerCase()}` });
   if (id === 'generator') list.push({ from: PLANET_FROM, text: 'Shield networks, as their relays' });
   if (id === 'flak') list.push({ from: Math.max(PLANET_FROM, CONVOY_FROM), text: 'Convoys on planet surfaces, riding the last vehicle' });
   const convoy = CONVOY_PLACES[id];
@@ -552,7 +556,7 @@ function partsOf(id) {
 /** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */
 function stayingOf(id) {
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
-  const at = phases.filter((p) => !p.shatters).map((p) => `${p.at * 100}%`).join(' and again at ');
+  const at = phases.filter((p) => !p.shatters).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
     + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them.`
     + ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`;

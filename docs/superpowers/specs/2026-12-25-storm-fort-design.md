@@ -61,7 +61,7 @@ spears are over five apart. Where no wire can reach you, or with one still in yo
 - *(Ruling)* A wall leaves a way to see it and turn: its current waits, 2.5 s at most, while a ship is within 1.4 s of crossing it at the speed it flies. Every rod stands clear of the fort's hull. Four rods of 45 hull; a
   bastion's cradles take 20 s to fill, and with all three empty there is no wall.
 - *(Ruling)* In the lane its attacks are the arcs and the pulse, in place of the bolts, walls and balls. Under the bubble but over or under the ring, it is the round and the pulse.
-- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come two at once in every phase, and the bubble turns more aside: its share falls from 45% there to half of that at 640. Far off is no place to rest.
+- *(Ruling)* Past 480 from its middle, where it starts to drift after you, bolts come two at once in every phase, and the bubble turns more aside: its share falls from 72% there to two thirds of that at 640. Far off is no place to rest.
 - *(Ruling)* Its ring spinning up stops what is thrown outside; the arcs and the pulse go on, since the surge does not reach the lane.
 - *(Ruling)* The furnace swells for whoever it can see in the bubble: a cloak keeps it quiet. Out of the bubble it runs down as it ran up.
 
@@ -69,23 +69,25 @@ spears are over five apart. Where no wire can reach you, or with one still in yo
 
 No order, no weapon and no place is needed; each only makes it quicker.
 
-- **Outside, coils never**: shots through the bubble do 45% to its hull, evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
+- **Outside, coils never**: shots through the bubble do 72% to its hull (it was 45%; see Built, 5), evenly more with each coil lost, and always hurt. Where the ship that fired is decides it, wingmen too.
 - **Outside, coils first**: each coil lost weakens the bubble and quiets the bolts from its bastion; the last bursts it.
 - **Inside**: shots do full from the start, and the arcs are at you.
-- **Staying far off must not pay**: the bolts outreach every gun and come in twos there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all, for a stock ship and a fully upgraded one.
+- **Staying far off must not pay**: the bolts outreach every gun and come in twos there, and it drifts after you. *(Ruling)* Shooting from there still hurts it, as any way must, but it is the slowest of all for a stock ship, and slower than from closer outside for a fully upgraded one.
 - **Hanging back while the squad fights** must not win either: one in four is all they draw.
 
 # 4. What is said and heard
 
 *(Owner)* The middle of the screen is for what is about to kill you. *(Ruling)* The Storm Fort puts **nothing** there. The bar names its
-phases (`WALLS UP`, `RING SPINNING UP`); the comms say each thing once a fight, as it first happens:
+phases (`WALLS UP`, `RING SPINNING UP`); the comms say each thing once a fight, as it first happens to you, the first coil lost too:
 
-- Bolt: "It's laying gas. Lightning follows it."
-- Dart in you: "You're wired to it. Pull till it snaps, or shoot the gun."
-- Wall: "Rods out ahead of you. That'll be a wall."
-- Surge: "Its ring's spinning up. Go over it or under it."
-- Coil lost: "Coil down. Its bubble's weaker."
-- First time inside: "You're under its bubble. Full damage in here."
+- Bolt: `LAYING GAS · LIGHTNING FOLLOWS IT`
+- Dart in you: `WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN`
+- Wall: `RODS OUT AHEAD OF YOU · THAT'LL BE A WALL`
+- Surge: `ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT`
+- Coil lost: `COIL DOWN · ITS BUBBLE'S WEAKER`
+- First time inside: `UNDER ITS BUBBLE · FULL DAMAGE IN HERE`
+
+What is meant for a wingman is said as theirs, as for any boss.
 
 Sounds: a hiss as gas is laid and a crack as it strikes; the gun's glint, the dart and a wire's hum; a crackle that nears with a ball; a
 rod's kick, its motor and the wall's steady buzz; the ring's rising whine; a coil's fall; the bubble's burst.
@@ -175,3 +177,29 @@ Inside is quicker and costs more. In the lane the stock ship would have fallen i
 it never fell in four minutes at sectors 5, 8 and 12, with 94 to 96% of its hull left.
 What it takes off a pilot outside, a minute by phase, at sector 8: 67, 148, 192 dodging, 511, 732, 851 never dodging.
 A frame on High: 6.8 ms from the lane with an arc and the pulse, 6.6 in the fight, the Dreadnought's 6.7, the empty stage's 6.0.
+
+**5. The switch** (`storm-fort-switch`). A run meets it from sector 4 at the Ringfort's weight, 2, and it pays the Ringfort's pay; the Ringfort's plan, fight,
+drawing, sounds and words are gone. `src/audio/storm.js` has its sounds, `stormear.js` what is heard when: a hiss while gas is laid and a crack as lightning runs down
+it; a gun's rising ticks, then the dart's thump and the wire paying out, its thud into you, a zap at each shock, a twang as the wire snaps; the balls' pop, and a
+crackle that comes faster as one nears; the rods' four kicks and their brakes, the current running out along the wall, its hum when you are near; the ring's rising
+whine and the surge's boom; the furnace's swell and the pulse; a coil's groan as it falls and the bubble tearing. The guide has a page for it.
+*(Ruling)* Outside with a stock ship took too long, and far off it did not fall at all. So the bubble lets 72% through (it was 45%), falling to 65% of that by 640 out, and the hull is
+1,800 with `knee` 0.043 and `free` 0.004, a great coil 160. A fully upgraded ship takes 30 to 42 s at sectors 4 and 12; the stock ship 76 s of 150. The game also
+asks that the slowest of ten full loadouts takes at least 1.2 times the quickest: 1.30, 1.33 and 1.21 at sectors 4, 8 and 12, and the same on three seeds.
+The last blasts are smaller (`falls.large` 10): at worst 13% of the screen is white for one flash from 300 off, 10% over the ring, 13% in the lane.
+
+Mean seconds by the pilot of 4's table, over 16, 6 and 6 fights:
+
+| | Stock, sector 4 | Half upgraded, sector 8 | Fully upgraded, sector 12 |
+|---|---|---|---|
+| Coils first | 213 (173 to 243) | 119 | 94 |
+| Outside, never a coil | 278 (222 to 357) | 168 | 113 |
+| Under the bubble, over the ring | 193 (145 to 234) | 130 | 102 |
+| In the lane | 242 (160 to 363) | 168 | 130 |
+| Shooting from far off | 318 (239 to 361) | 182 | 119 |
+
+The hull was refilled so that each fight had an end; the stock ship would have fallen in 1, 7, 2, 12 and none of the 16. With three wingmen and you hanging back or
+far off, over three seeds at each of sectors 5, 8 and 12 it never fell in four minutes, with 72% (back) and 78% (far) of its hull left on average, and you would
+have died in 7 and 9 of 9. What it takes off a pilot outside, a minute by phase: always dodging 73, 131, 178 at sector 5, 71, 149, 201 at 8, 112, 152, 215 at 12; never dodging
+459, 657, 765, then 511, 732, 851, then 571, 816, 950.
+A frame on High: 6.1 ms from the lane with an arc and the pulse, 6.2 in the fight, 6.3 with a wall across the view, the Dreadnought's 6.0, the empty stage's 5.7.

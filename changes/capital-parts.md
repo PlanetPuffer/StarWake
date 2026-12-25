@@ -10,5 +10,5 @@
   side is a little lighter too, so it stays the lighter ship. Low quality has the lighter
   hull, the bronze and the light too.
 - **Small parts of capitals and bosses are bigger, so you can see and hit them.** A capital's point-defence turrets are
-  about 60% bigger and the Bastion's terrace batteries 25%; a ringfort's and a maelstrom's turrets 40%; a leviathan's
-  nodes and a ringfort's pylons 20 to 25%. They take as long to break as before.
+  about 60% bigger and the Bastion's terrace batteries 25%; a maelstrom's turrets 40%; a leviathan's
+  nodes 20%. They take as long to break as before.

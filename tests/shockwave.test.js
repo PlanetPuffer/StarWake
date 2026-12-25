@@ -97,10 +97,9 @@ test('a wave that does not discharge leaves a missile it passes', () => {
   assert.equal(m.active, true);
 });
 
-test('the jelly and the ringfort keep the jelly\'s shell: 110 at 70, 12, shoving 35, and no discharge', () => {
+test('the jelly\'s shell: 110 at 70, 12, shoving 35, and no discharge', () => {
   assert.deepEqual({ ...JELLY_WAVE }, { max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
   assert.equal(ROLE_STATS.jelly.wave, JELLY_WAVE);
-  assert.equal(ROLE_STATS.ringfort.wave, JELLY_WAVE);
 });
 
 test('a pulse clock runs while it may pulse and fires every `every`; held, it waits a tell off and glows only before a pulse it will send', () => {

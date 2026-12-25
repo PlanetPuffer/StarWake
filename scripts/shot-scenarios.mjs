@@ -1480,7 +1480,7 @@ const DEFENCE_ROW = `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   for (const e of sim.enemies) if (e.alive) e.alive = false;
   window.__row = {};
-  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish']].forEach(([name, role, design], i) => {
+  [['flak', 'flak', 'twin'], ['beamtower', 'beamtower', 'tower'], ['battery', 'battery', 'battery'], ['flak-quad', 'flak', 'quad'], ['mortar', 'mortar', 'mortar'], ['pointdef', 'pointdef', 'pointdef'], ['radar', 'radar', 'dish'], ['generator-pylon', 'generator', 'pylon'], ['generator-dish', 'generator', 'dish'], ['popup', 'popup', 'popup'], ['flakbattery', 'flakbattery', 'tenfold']].forEach(([name, role, design], i) => {
     for (let look = 1; look < 60; look++) {
       const e = sim.spawnGround(role, (i % 5) * 60 - 120, Math.floor(i / 5) * 70, look * 977, { objective: false });
       if (e.plan.design === design) { window.__row[name] = e; return; }
@@ -1623,7 +1623,7 @@ const DUEL = (seconds, dps, to = null) => `(() => {
     boss.stun = 1;
     boss.dmg.shield = 0;
     boss.flight.velocity.set(0, 0, 0);
-    for (const p of boss.parts) { p.stun = 1; if (['turret', 'broadside', 'hangar', 'vent', 'gland', 'node', 'pylon', 'clamp'].includes(p.role)) p.alive = false; }
+    for (const p of boss.parts) { p.stun = 1; if (['turret', 'broadside', 'hangar', 'vent', 'gland', 'node', 'clamp'].includes(p.role)) p.alive = false; }
     const at = boss.flight.position, eye = new V(0.75, 0.35, -0.8).normalize().multiplyScalar(boss.radius * 3.2).applyQuaternion(boss.flight.quaternion).add(at);
     f.position.copy(eye);
     f.velocity.set(0, 0, 0);
@@ -2633,49 +2633,6 @@ const MINE_AT = ({ ahead, seconds = 0.4, yours = false }) => `(() => {
   const mines = [];
   sim.ordnance.forEachActive((o) => mines.push(o.kind + (o.target ? ' awake ' : ' asleep ') + o.pos.distanceTo(f.position).toFixed(0) + ' off'));
   return mines.join() || 'FAIL: no mine';
-})()`;
-
-/**
- * `seconds` on, the ringfort held in its last phase with its guns quiet and you held still `off` out on its `from`
- * side, looking at it. The same core sows: `timer` 0 sows now. With `by`, you are held that far beyond one of its
- * resting mines instead, looking at it (the same spot from shot to shot of one `by`, so what moves is the mine).
- */
-const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null }) => `(() => {
-  const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
-  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  const at = (window.__pose ??= boss.flight.position.clone());
-  const eye = new V(...${JSON.stringify(from)}).normalize().multiplyScalar(${off}).add(at);
-  if (${timer} !== null) boss.ai.timer = ${timer};
-  let look = at;
-  if (${by} !== null) {
-    if (!window.__mine) {
-      const rest = [];
-      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id && o.vel.length() < 2) rest.push(o.pos.clone()); });
-      const side = eye.clone().sub(at).normalize(), out = (m) => m.clone().sub(at).normalize().dot(side);
-      window.__mine = rest.sort((a, b) => out(b) - out(a))[0];
-    }
-    if (window.__by !== ${by}) {
-      window.__by = ${by};
-      const across = window.__mine.clone().sub(at).cross(new V(0, 1, 0)).normalize(); // beside it, so it stands against the sky, not the fort
-      window.__stand = window.__mine.clone().addScaledVector(across, ${by});
-    }
-    eye.copy(window.__stand);
-    look = window.__mine.clone().add(new V(0, -7, 0)); // your own ship would hide it dead ahead
-  }
-  for (let left = ${seconds}; left > 1e-6; left -= 1) {
-    for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
-    boss.phase = 3; boss.dmg.hull = 0.25 * boss.dmg.hullMax; boss.ai.cannon = boss.ai.pulse = 99;
-    for (const p of boss.parts) p.stun = 1;
-    boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0);
-    f.position.copy(eye); f.velocity.set(0, 0, 0);
-    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, look, new V(0, 1, 0)));
-    sw.aim.reset(f.quaternion);
-    sw.advance(Math.min(1, left)); // one frame drawn a second at most: drawing every step is far too slow in a software browser
-  }
-  for (let k = 0; k < 90; k++) sw.advance(0); // the view's flashes and rings age a frame at a time: let the last second's go out
-  let mines = 0, woken = 0;
-  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) { mines++; if (o.target) woken++; } });
-  return mines + ' mines, ' + woken + ' woken';
 })()`;
 
 /**
@@ -4249,20 +4206,6 @@ export const SCENARIOS = {
     describe: "Regrow in the Hive-ark's maw: its panel with none fallen, one fallen, sold and short of credits, then the creature leaving between the teeth and flying, over a dark and a bright sky",
     steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_REGROW_SHOTS],
   },
-  minefield: {
-    describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one asleep 125 off, and one woken and coming in",
-    steps: ({ side, sector }) => [
-      ...launchRun(side, sector), ...invincible,
-      ...[['red', seedFor('belt', 4242)], ['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
-        { call: `(() => { delete window.__pose; delete window.__mine; delete window.__stand; delete window.__by; return '${sky}'; })()` },
-        { call: JUMP(Math.max(8, sector), JSON.stringify({ boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), `starwake.run.boss === 'ringfort'`) },
-        { call: BOSS_IN }, { settle: 3 },
-        { call: FIELD({ seconds: 3, off: 330, timer: 0 }) }, { call: FIELD({ seconds: 8, off: 330, timer: 0 }) }, { shot: `${sky}-field` },
-        { call: FIELD({ seconds: 0.2, off: 330, by: 125 }) }, { shot: `${sky}-asleep` },
-        { call: FIELD({ seconds: 0.2, off: 330, by: 62 }) }, { call: FIELD({ seconds: 0.5, off: 330, by: 62 }) }, { shot: `${sky}-woken` },
-      ]),
-    ],
-  },
   bay: {
     describe: "the bay panel aboard your capital: a squadron sector with the wing in every state, the crews hurried, every hurt ship called, and a fleet battle's (--sector 8, or later)",
     steps: BAY,
@@ -5586,9 +5529,9 @@ export const SCENARIOS = {
     },
   },
   defences: {
-    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you and a beam tower charging (BIOME=desert for another ground; sector 9 up)',
+    describe: 'every ground defence and built structure close by and at the distance you come in at, a battery through its salvo, a gun following you, a beam tower charging, a pop-up gun up and down and the wall of a flak battery (BIOME=desert for another ground; sector 9 up)',
     steps: ({ side, sector }) => {
-      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish'];
+      const names = ['flak', 'flak-quad', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator-pylon', 'generator-dish', 'popup', 'flakbattery'];
       const series = (shot, name, frames) => frames.flatMap((o, i) => [{ call: AT_DEFENCE(name, o) }, { shot: `${shot}-${i}` }]);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible, ...SURFACE(process.env.BIOME ?? 'rocky'), CALM, { settle: 1 }, { call: DEFENCE_ROW },
@@ -5597,6 +5540,8 @@ export const SCENARIOS = {
         ...series('follow', 'flak', [[-120, 40, -90], [-50, 70, -140], [40, 90, -130], [120, 60, -60], [130, 40, 50]].map((off) => ({ off, seconds: 0.9 }))),
         ...['tank', 'silo', 'mast', 'wall', 'bunker'].flatMap((kind) => [{ call: AT_BUILDING(kind, 1) }, { shot: `${kind}-close` }, { call: AT_BUILDING(kind, 4.5) }, { shot: `${kind}-far` }]),
         ...series('beam', 'beamtower', [0.1, 0.5, 0.4, 0.4, 0.4, 0.4].map((seconds, i) => ({ seconds, from: [1, 0.8, -1.7], warn: i === 0 }))),
+        ...series('rise', 'popup', [0.6, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5].map((seconds) => ({ seconds }))),
+        ...series('wall', 'flakbattery', [0.1, 1.8, 0.4, 0.4, 0.4, 0.4, 0.6, 1].map((seconds, i) => ({ seconds, warn: i === 0 }))),
       ];
     },
   },

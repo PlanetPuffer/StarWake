@@ -318,7 +318,7 @@ test('every other boss is guarded by the same parts from first to last, and armo
       boss.phase = phase;
       assert.deepEqual(guardsNow(boss), guards, `${role}, phase ${phase}`);
     }
-    if (role === 'ringfort') {
+    if (role === 'ironmaw') {
       boss.phase = 1;
       const was = boss.dmg.shield;
       hit(sim, boss, 20);
