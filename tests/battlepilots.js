@@ -2,7 +2,7 @@
 // the stick changes: `unaided` sits where the opening left it and does nothing; `strong` flies a level 4 ship, fires nine
 // tenths of the time it could and breaks what opens a section and the engines first; `average` a level 3 ship, half its
 // time on fighters and the rest on the nearest part it can hurt; `weak` a level 2 ship, firing four tenths of the time
-// at the nearest thing, shut or not. Each brings two regular mates, and meets the war's rival squadron (unaided: neither), really flies and really shoots, and
+// at the nearest thing, shut or not. The rival's cruiser is among the parts of the last two; `strong` never goes for it. Each brings two regular mates, and meets the war's rival squadron (unaided: neither), really flies and really shoots, and
 // has a hull that never falls. They are guesses at human hands: read the comparisons, not the numbers alone.
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
@@ -91,6 +91,7 @@ function pilotOf(hands, seed) {
       return best;
     };
     const parts = theirs?.core ? [] : (theirs?.parts ?? []).filter((p) => p.alive && !p.hidden), can = parts.filter(open);
+    if (hands !== 'strong' && !theirs?.core && theirs?.cruiser?.alive) for (const p of theirs.cruiser.vital) if (p.alive) { parts.push(p); can.push(p); }
     const ships = sim.enemies.filter((e) => e.alive && !e.mount && !e.friendly && !(e.arrival > 0));
     if (hands === 'strong') return near(can.filter((p) => opens(p) || p.role === ENGINE)) ?? near(can.filter((p) => p.role === NODE)) ?? near(can) ?? near(ships);
     if (hands === 'average') return (Math.floor(t / TURN_ABOUT) % 2 ? near(ships) ?? near(can) : near(can) ?? near(ships));
@@ -127,10 +128,11 @@ function pilotOf(hands, seed) {
     _rel.copy(target.flight.velocity).sub(f.velocity);
     const lead = _aim.copy(leadTarget(f.position, target.flight.position, _rel, shot.speed, _to) ?? target.flight.position).sub(f.position).normalize().clone();
     const nose = forwardOf(f.quaternion, new Vector3());
-    for (const c of sim.capitals) if (away <= 0 && shipGap(c, f.position, 1) < NEAR) away = BREAK;
+    const hulls = [...sim.capitals, ...sim.cruisers.filter((c) => !c.apart)];
+    for (const c of hulls) if (away <= 0 && shipGap(c, f.position, 1) < NEAR) away = BREAK;
     away -= DT;
     if (away > 0) {
-      const from = sim.capitals.reduce((a, b) => (shipGap(a, f.position, 1) < shipGap(b, f.position, 1) ? a : b));
+      const from = hulls.reduce((a, b) => (shipGap(a, f.position, 1) < shipGap(b, f.position, 1) ? a : b));
       return controls(sim, { aimDir: _to.copy(f.position).sub(from.flight.position).normalize().clone(), throttle: 1 });
     }
     if (!seen || dist > Math.min(reach, HOLD * 1.5 + target.radius)) { // fly to where it can shoot
@@ -168,10 +170,10 @@ function dodging(fly) {
   const near = new Vector3();
   return (sim) => {
     const f = sim.player.flight, flown = fly(sim);
-    warned = !sim.player.landing && !sim.opening && inLane(sim.capitals, f.position, sim.player.radius + 4) ? warned + DT : 0;
+    warned = !sim.player.landing && !sim.opening && inLane([...sim.capitals, ...sim.cruisers], f.position, sim.player.radius + 4) ? warned + DT : 0;
     if (warned < REACT) return flown;
     let best = Infinity;
-    for (const { volley } of sim.capitals) for (const s of volley?.shells ?? []) for (let i = 0; i <= 40; i++) {
+    for (const { volley } of [...sim.capitals, ...sim.cruisers]) for (const s of volley?.shells ?? []) for (let i = 0; i <= 40; i++) {
       const d = lanePoint(s, i / 40, _off).distanceToSquared(f.position);
       if (d < best) { best = d; near.copy(_off); lanePoint(s, Math.min(1, i / 40 + 0.02), _axis).sub(lanePoint(s, Math.max(0, i / 40 - 0.02), _side)).normalize(); }
     }

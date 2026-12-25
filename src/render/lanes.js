@@ -1,4 +1,4 @@
-// The lanes of a capital's broadside (see sim/broadside.js): each glows from muzzle to mark for the seconds before its
+// The lanes of a capital's broadside, and of a cruiser's great gun (see sim/broadside.js): each glows from muzzle to mark for the seconds before its
 // shell leaves, brightening as the time comes, and goes dark behind the shell as it passes. A lane is drawn as the two
 // edges of a tube LANE_RADIUS round the shell's path, so its width is where the shell hurts, with next to nothing
 // between them: what lies behind it shows through. Laid over the picture, not added to it, each bright edge between two
@@ -52,7 +52,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** The lanes of `sim`'s capitals under `root`: `sync(time, alpha)` each frame (`alpha` of the way from the sim's last step but one to its last); `shown` how many are lit. */
+/** The lanes of `sim`'s capitals and cruisers under `root`: `sync(time, alpha)` each frame (`alpha` of the way from the sim's last step but one to its last); `shown` how many are lit. */
 export function createLanes(sim, root) {
   const at = [], index = [];
   for (let k = 0; k <= PIECES; k++) at.push(-1, 0, k / PIECES, 1, 0, k / PIECES);
@@ -78,7 +78,7 @@ export function createLanes(sim, root) {
     get shown() { return geometry.instanceCount; },
     sync(time, alpha) {
       let n = 0;
-      for (const { volley: v } of sim.capitals) {
+      for (const list of [sim.cruisers, sim.capitals]) for (const { volley: v } of list) {
         if (!v) continue;
         const back = (1 - alpha) * v.step, t = v.t - back;
         for (const s of v.shells) {

@@ -288,3 +288,82 @@ drifting and turning slowly. The three pieces are three draws in the same shader
 **For build 2:** the shapes take about a quarter of a second to make the first time (on a busy machine), so make them with the sector and not in the fight (`finishSteps`
 does it in slices); `solids` follow the drawing to within 12 units, the masts apart; the pieces are pictures only and have no solids;
 the frame time in a battle is still the mockup's (§9), to be measured with them in one.
+
+## Build 2: in the fleet battle (`cruisers-two`, 2026-12-24)
+
+**Both fight.** Each comes with its capital and does §3's job from §4's place; the fleets go for them, and you can. `Tab+X` in flight starts
+a battle; `npm run shot -- cruisers-battle --gpu` takes both in station, at their jobs and breaking up.
+
+| File | What it holds |
+|---|---|
+| `src/sim/cruiser.js` | The rules: the place each holds, the lamps, the great gun, breaking up. `sim.cruisers`; a cruiser is a host of parts as a capital is, marked by `flagship` |
+| `src/render/cruiserfight.js` | What is drawn from it: the ships, the lamps' beams, the breech's glow and recoil, the jump out |
+| `fleetjobs.js`, `targeting.js`, `lanes.js`, `hud.js` | Breakers and raiders go for the enemy's cruiser first; your target is a part that counts before a small gun; its lane is drawn, and warned of, as a broadside's |
+| `tests/cruiser.test.js`, `tests/cruiserfight.test.js` | Each rule above, flown; and what is drawn |
+
+**As designed:** the numbers of §2, §3 and §4 but one, `YOUR_FIRE` at two fifths, 17 ships a side from the turning point.
+
+**The one number turned: the Bombard is a fifth tougher**, its breech 630 and its rams 310 (§2 has 525 and 260). As designed it fell to an average
+pilot in 21 to 24 seconds, the Vigil in 26 to 27, and a battle for the Compact was the easier: 67 of 96 won, against 48 for the Hegemony. The time
+to break it was not taken again: by its hull, about 25 to 29 seconds.
+
+**What differs, or was left open** *(Rulings)*:
+
+- **The lamps, the breech and the rams are parts of their own** in the sim (`lampgun`, `breech`, `recoilram`), so hits, marks and the
+  matchup tables know them; the small guns are the capitals' own turrets.
+- **A place over its capital, or under it** where a planet or the star leaves no room above: chosen once, as the battle opens.
+- **Its parts pay nothing yet**, and no comms line speaks of one: build 3's (§5). They score nothing either: a score
+  is what credits are made from. What each will be worth stands in `POINTS`.
+- **A battle over, the cruiser left lies still**: the way out opens at once, and a cruiser cannot steer round it. If you lost and stay on, the
+  rival's capital slowly leaves its cruiser behind.
+- **A ram broken delays the shot already waited for** by its 5 s, unless the breech is open.
+- **The pieces drift apart ever more slowly** and come to rest, so a long battle does not carry them through a capital.
+- **The debug key Tab+M is gone**, with `cruisershow.js`: the ships are in the battle.
+- **The scripted pilots of the tests** see the cruiser: the average and the weak one go for its parts as they come to them, the strong one
+  flies past it for the capital as before. All keep off its hull.
+- **With nobody flying, the Meridian now loses no part**: its Vigil burns what is fired at it, so nothing of it can be repaired in such a
+  battle. Flown, its defences still break: all of them in a battle lost, about two thirds in one won (all, before). `battlemends.test.js` asked for patches bought by either
+  navy's unaided capital; it asks for them now wherever something broke. Its limits are as they were.
+- **It takes your fire whole, its small guns too.** §2 has them shoot as their capitals'; they fall in one pass.
+
+**The balance** (`fleetwar`, sector 8, both navies together, no orders bought):
+
+| Pilot | Before | With both | Limit |
+|---|---|---|---|
+| Average | 61 of 96 (64%) | **110 of 192 (57%)** | 42 to 62% |
+| …for the Compact, for the Hegemony | 58%, 69% | 64%, 51% | held together |
+| Average, mean margin | +0.11 | +0.03 | |
+| Weak | 42 of 96 (44%) | **27 of 96 (28%)** | 20 to 40% |
+| Strong | 48 of 48 | 47 of 48 | 60 to 80% (100% accepted) |
+| Nobody flying, 24 battles each way, mean margin | +0.038, −0.027 | **0.000, −0.009** | 0.1 |
+| …past 0.15 | 1 | none (the most 0.10) | |
+| …length | 6.3 to 7.3 min | 6.6 to 7.3 min | 6 to 9 min |
+
+**With orders bought** (rank 3, sent to attack, 96 battles each; the elite, a veteran pilot and the bombers are the three best):
+
+| Pilot | Before | With both | Limit |
+|---|---|---|---|
+| Average, three orders | 84 to 89% | **78%** (75 of 96) | none set (62% without) |
+| Average, two: a veteran and the bombers, or the elite and the bombers | | 73%, 72% | |
+| Average, one: a veteran, or the bombers | | 66%, 68% | |
+| Weak, three orders | 52 to 61% | **43%** (41 of 96) | none set (40% without) |
+
+The rows of one and two orders were flown before the Bombard was made tougher, when three gave 79%.
+
+- **Orders still win battles**, a little less than they did: about seven in a hundred for each one bought. The smallest change that moves it is
+  **two orders a battle in place of three** (`ORDERS_MOST` in `bayorders.js`; a squadron sector sells two already;
+  bays improved twice then sell a third): 73%. One would be 66 to 68%. No number of orders is inside 62%.
+- Two gentler answers were tried on 48 battles each and hardly helped: the ships you buy taking places of your own fleet's (77%), and the rival
+  putting out one ship more for each of them (75%).
+
+**What it costs to run:**
+
+| | Before | With both | Limit |
+|---|---|---|---|
+| A frame on High, from the middle with all four ships in view | 5.8 ms | 5.8 ms | 12 ms |
+| …the fullest battle, and one with twelve wrecks burning | 5.7, 5.8 ms | 5.8, 5.8 ms | 12 ms |
+| Draws in the fullest battle | 337 | 394 | |
+| A step, against the busiest boss's: a battle, six seeds | 0.95 to 1.33 | 1.27 to 1.37 | 2.0 |
+| …the same with everything bought | 1.27 to 1.53 | 1.26 to 1.70 | 2.0 |
+
+`gpuframe`, 1728x1000 at 2x, the best of 12 to 30 rounds, other work running: `--scenes cruisers` is new. `stepcost`, on GitHub. 17 ships a side stay: 16 were not needed.
