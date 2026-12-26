@@ -50,7 +50,7 @@ function layBone(s, a, b, at) {
 /**
  * The walker of `beat` (gen/walkerpath.js planBeat) on `side`. `world`: `{ sim, emit, terrain, part(role, radius), id }`: `part` makes a
  * part's ship, `id` is its hull's, the thing in `sim.solidHulls` (`body`), `rng` its own; the rest are its attacks' and its pay's: see walkerattacks.js,
- * `pay(points, ship, by)` and `patch(at)`. `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
+ * `say()` that it is there, `pay(points, ship, by)` and `patch(at)`. `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
  * the plan's: { yaw, pitch }; `knees`, by leg, and `core` its parts. `mode`: at `work`, in a `fight`, or `dead`; `open` its core.
  */
 export function createWalker(world, beat, side) {
@@ -73,15 +73,18 @@ export function createWalker(world, beat, side) {
     knees: facts.targets.filter((t) => t.leg !== null).map((t) => world.part('walkerknee', t.radius)),
     core: null, attacks: null, step, has, takes, down, left,
     mode: 'work', get open() { return gait.broken >= KNEES_TO_OPEN; },
+    opensAt: 0, // how much is `left` as its core opens
     settled: false, // it lies where it fell
     kicked: -Infinity, // when its great gun last fired
   };
   const coreAt = facts.targets.find((t) => t.leg === null);
   w.core = world.part('walkercore', coreAt.radius);
-  w.attacks = createAttacks(w, world);
+  w.attacks = createAttacks(w, { ...world, now: () => sim.time });
   let least = 0, felt = 0; // how high its barrel must be held
   let away = 0, paid = 0, told = false, next = world.rng.range(...HORIZON.every);
   body.struck = (shot) => { if (shot.owner === 'player') wake(); }; // its hull hit
+  const each = w.knees[0].dmg.hullMax;
+  w.opensAt = w.core.dmg.hullMax / (w.core.dmg.hullMax + KNEES_TO_OPEN * each);
   stand();
 
   /** Its solids and its parts where its gait has it. */
@@ -190,7 +193,7 @@ export function createWalker(world, beat, side) {
 
   /** How much of it is left to get through, 1 to 0: its core and the knees that must go first, those most hurt. */
   function left() {
-    const whole = KNEES_TO_OPEN * w.knees[0].dmg.hullMax + w.core.dmg.hullMax, need = Math.max(0, KNEES_TO_OPEN - gait.broken);
+    const whole = KNEES_TO_OPEN * each + w.core.dmg.hullMax, need = Math.max(0, KNEES_TO_OPEN - gait.broken);
     let sum = Math.max(0, w.core.dmg.hull);
     const hulls = w.knees.filter((k) => k.alive).map((k) => k.dmg.hull).sort((a, b) => a - b);
     for (let i = 0; i < need; i++) sum += hulls[i] ?? 0;
@@ -202,7 +205,7 @@ export function createWalker(world, beat, side) {
     const p = sim.player;
     if (!told && sim.time > TOLD) {
       told = true;
-      world.tell('here', mid, null);
+      world.say();
     }
     if (world.seen() && p.flight.position.distanceTo(mid) < WAKES.near) return wake();
     if (gait.broken === 0) walk(dt);

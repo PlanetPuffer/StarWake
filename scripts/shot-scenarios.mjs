@@ -2081,6 +2081,33 @@ const BY_WALKER = (turn, far, up, high) => ({ call: `(() => {
   gfx.render();
   return sim.walker.id + ' on ' + sim.terrain.plan.biome;
 })()` });
+/** The great walker fought: `strike` done to it first (a list of knees to shoot out, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
+const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, w = sim.walker, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  if (!w) return 'FAIL: no walker';
+  w.takes(w.core, 'player');
+  const shoot = (part) => { // a shell of yours from just off it, enough for whatever is left of it
+    const at = part.flight.position, out = at.clone().sub(w.body.flight.position).setY(0).normalize().multiplyScalar(part.radius + 6).add(new V(0, part.radius * 0.7 + 4, 0)).add(at);
+    sim.projectiles.spawn({ pos: out, vel: at.clone().sub(out).normalize().multiplyScalar(300), damage: 1e5, owner: 'player', life: 0.3, radius: 0.6 });
+  };
+  for (const part of ${strike === 'core' ? '[w.core]' : `${JSON.stringify(strike)}.map((k) => w.knees[k])`}) if (part.alive) shoot(part);
+  let t = 0;
+  for (; t < ${wait}; t += 1 / 60) {
+    const { pos, yaw } = w.gait, foot = sim.terrain.surfaceAt(pos[0], pos[2]), a = yaw + (${turn} * Math.PI) / 180, x = pos[0] - Math.sin(a) * ${far}, z = pos[2] - Math.cos(a) * ${far};
+    for (const e of sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
+    p.dmg.hull = p.dmg.hullMax;
+    f.position.set(x, Math.max(foot + ${up}, sim.terrain.surfaceAt(x, z) + 12), z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(pos[0], foot + ${high}, pos[2]), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    const a2 = w.attacks;
+    if (t > 0.5 && ((a, w) => ${sees})(a2, w)) break;
+  }
+  sw.view.redraw();
+  gfx.render();
+  return t < ${wait} ? 'seen at ' + t.toFixed(1) : 'FAIL: never seen';
+})()` });
 /** Your ship held `far` from the landmark and `up` over the ground, `turn` degrees round it from the sun (`front`: from its own front), facing `high` up it. */
 const BY_LANDMARK = (turn, far, up, high, front = false) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, l = sim.landmark, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
@@ -6042,6 +6069,19 @@ export const SCENARIOS = {
         ...SURFACE(biome), { key: 'Tab+KeyW', until: `starwake.sim.walker?.id === '${id}'`, max: 4 }, CALM, { settle: 1 },
         ...[['afar', 40, 760, 130, 110], ['near', -35, 330, 120, 80], ['close', 25, 190, 60, 70], ['flank', 95, 240, 90, 70]].flatMap(([name, ...v]) => [BY_WALKER(...v), { shot: `${id}-${biome}-${name}` }]),
       ])),
+    ],
+  },
+  walkerfight: {
+    describe: 'the siege gun fighting: its line on you, its shot, its cone, its stamp, its missiles, knees out, its core open and its fire, and its fall (BIOMES as walker; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...SURFACE(process.env.BIOMES ?? 'desert'), { key: 'Tab+KeyW', until: "starwake.sim.walker?.id === 'siege'", max: 4 }, CALM, { settle: 1 },
+      ...[
+        ['line', [], 'a.lines[0] && a.lines[0].t < 1.2', 4, 420, 90, 90], ['stopped', [], 'a.still()', 4, 420, 90, 90], ['shot', [], 'starwake.sim.time - w.kicked < 0.12 && starwake.sim.time > w.kicked', 25, 330, 120, 80],
+        ['cone', [], 'a.lit.cone > 0.8', 8, 200, 80, 80], ['stamp', [], 'a.ring && a.ring.r > 60', 60, 118, 45, 60], ['hatches', [], 'a.lit.missiles > 0.8', 200, 130, 260, 80, 40],
+        ['knee', [0], 'w.gait.legs[0].fold > 0.9', 30, 260, 90, 60], ['open', [3, 4], 'w.open && w.gait.legs[4].fold >= 1 && w.attacks.lit.vents < 0', 150, 210, 110, 45], ['vent', [], 'a.vent', 150, 170, 80, 45, 60],
+        ['falling', 'core', 'w.gait.dying > 1.6', 40, 300, 110, 45], ['down', [], 'w.settled', 40, 300, 110, 30],
+      ].flatMap(([name, ...v]) => [WALKER_FIGHT(...v), { shot: name }]),
     ],
   },
   landmarks: {

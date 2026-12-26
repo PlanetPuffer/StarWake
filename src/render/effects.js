@@ -664,6 +664,28 @@ export function createEffects(scene) {
         smoke.spawn(p, way.x * v + off(4), way.y * v + 2 + off(4), way.z * v + off(4), SOOT, 5, 1.6, 2, 0, 1.9);
       }
     },
+    /** A gun `sz` big fires at `p` along `way`: a flash, a tongue of fire and the smoke it blows out before it. */
+    greatMuzzle(p, way, sz) {
+      light.spawn(p, 0, 0, 0, FIRE[1], sz * 1.2, 0.12, 0);
+      for (let i = 0; i < 14; i++) {
+        const v = sz * (0.6 + 0.5 * i);
+        light.spawn(p, way.x * v + off(sz * 0.7), way.y * v + off(sz * 0.7), way.z * v + off(sz * 0.7), FIRE[i % FIRE.length], sz * (0.9 - 0.045 * i), 0.3, 2.5);
+        if (i % 2) smoke.spawn(p, way.x * v * 0.6 + off(sz), way.y * v * 0.6 + off(sz) + 2, way.z * v * 0.6 + off(sz), SMOKES[i % SMOKES.length], sz * 0.6, 1.5, 1.6, 0, 1.8);
+      }
+    },
+    /** Dust of `color` thrown up at `p` and out along (`x`, `z`) at `speed`, `sz` big. */
+    dustUp(p, x, z, speed, sz, color) {
+      smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
+    },
+    /** Fire let out all round `p`, `reach` far in `seconds`: some of it, as one frame's share. */
+    ventFire(p, reach, seconds) {
+      const v = reach / seconds;
+      for (let i = 0; i < 9; i++) {
+        const z = Math.random() * 1.3 - 0.3, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - z * z));
+        light.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, i % 3 ? FIRE[i % FIRE.length] : HOT[0], 5 + Math.random() * 7, seconds, 0.4);
+        if (i % 3 === 0) smoke.spawn(p, r * Math.cos(a) * v * 0.7, z * v * 0.7 + 5, r * Math.sin(a) * v * 0.7, SMOKES[i % SMOKES.length], 9, 1.4, 1.2, 0, 1.8);
+      }
+    },
     /** A smoke bomb bursting: a dull flash and splinters, inside the first of its smoke. */
     smokeBurst(p) {
       light.spawn(p, 0, 0, 0, DULL_FLASH, 18, 0.35, 0);

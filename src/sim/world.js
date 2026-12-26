@@ -189,6 +189,7 @@ import {
 } from './landing.js';
 
 export const EVENT_TYPES = [
+  'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
@@ -594,6 +595,12 @@ const _pose = { x: 0, z: 0, y: 0, dx: 0, dz: 1, nx: 0, ny: 1, nz: 0 }, _poseFwd 
 /** A surface's required ground target is hit out to this share of its drawn radius, a little past its look (see spawnGround). */
 export const TARGET_HIT = 1.15;
 const STAND_SINK = 1;          // a district's stand's foot sits this far under the levelled ground, as a building's does
+/** What you are told on the radio soon after you arrive where one walks. */
+const WALKER_HERE = Object.freeze({
+  siege: "Siege walker on the ground here. Not our target. There's pay in it if you want it.",
+  keep: "Walking fort on the ground here. Not our target. There's pay in it if you want it.",
+  gantry: "Gantry walker on the ground here. Not our target. There's pay in it if you want it.",
+});
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
 const WALKER_CLEAR = 125;       // the props too big to step on keep this far off a great walker's beat
 const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
@@ -2540,6 +2547,7 @@ export function createSim({
       shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: SHELL_SIZE }),
       missile: (from, way, damage, who) => sim.ordnance.spawn({ ...shot({ damage }), kind: 'missile', pos: from, vel: _w.copy(way).multiplyScalar(ENEMY_MISSILE.speed), life: ENEMY_MISSILE.life, turnRate: ENEMY_MISSILE.turnRate, speed: ENEMY_MISSILE.speed, target: who, targetId: who.id }),
       ring: (at, radius, life) => emit({ type: 'flakMark', id: core().id, pos: at.clone(), radius, life }),
+      say: () => saySpace(WALKER_HERE[beat.id]),
       tell: (what, pos, who, more) => emit({ type: 'walker', id, what, pos: pos.clone(), ...more, ...(who && who !== player ? meantFor(who) : null) }),
       pay(points, ship, by) {
         sim.score += points;

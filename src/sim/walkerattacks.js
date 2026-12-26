@@ -41,7 +41,7 @@ const _from = new Vector3(), _way = new Vector3(), _to = new Vector3(), _at = [0
 
 /**
  * The attacks of walker `w`. `io` is the world's: `{ sim, seen(), ground(x, z), each(fn), radius(ship), spread(way, degrees, out), hurt(ship, damage, at, from), bolt(from, way, spec),
- * shell(from, way, spec, life), missile(from, way, damage, who), ring(at, radius, life), tell(what, pos, who, more) }`.
+ * shell(from, way, spec, life), missile(from, way, damage, who), ring(at, radius, life), tell(what, pos, who, more), now() }`: the sim's time.
  */
 export function createAttacks(w, io) {
   const { sim } = io, { plan, gait, core } = w, great = plan.guns.findIndex((g) => g.kind === 'great'), body = w.body.flight.position;
@@ -147,7 +147,8 @@ export function createAttacks(w, io) {
     if (l.t > 0) return;
     attacks.lines.length = 0;
     io.shell(l.from, _way, S, l.far / S.speed);
-    io.tell('fired', l.from, null, { gun: 'shell' });
+    w.kicked = io.now();
+    io.tell('fired', l.from, null, { gun: 'shell', way: _way.clone() });
     if (gait.broken >= S.twice && !l.second) {
       line(S.again, S.stops);
       attacks.lines[0].second = true;
@@ -169,7 +170,8 @@ export function createAttacks(w, io) {
     if (lit.cone < C.warn) return;
     mouth(great, 0);
     for (let i = 0; i < C.rounds; i++) io.bolt(_from, io.spread(_way, (C.spread * (i + 1)) / C.rounds, _to), C); // thickest at its middle
-    io.tell('fired', _from, null, { gun: 'cone' });
+    w.kicked = io.now();
+    io.tell('fired', _from, null, { gun: 'cone', way: _way.clone() });
     done('cone');
   }
 
@@ -207,7 +209,7 @@ export function createAttacks(w, io) {
         mouth(i, burst.left % 2);
         io.bolt(_from, io.spread(_way, G.spread, _to), G);
       }
-      io.tell('fired', _from, null, { gun: 'guns' });
+      io.tell('fired', _from, null, { gun: 'guns', way: _way.clone() });
       burst.left--;
       burst.next += G.every;
     }
@@ -273,7 +275,7 @@ export function createAttacks(w, io) {
         _way.set(m[1], m[4], m[7]);
         io.missile(_from.addScaledVector(_way, 6), _way, M.damage, who);
       }
-      io.tell('fired', _from, null, { gun: 'missiles' });
+      io.tell('fired', _from, null, { gun: 'missiles', way: _way.clone() });
     }
     done('missiles', 6);
   }

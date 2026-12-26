@@ -49,7 +49,7 @@ import { createBurstWalls } from './burstwall.js';
 import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
-import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
+import { abilityLines, createLines, lineShotLines, raiderLines, walkerLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
 import { createOrganRing } from './organring.js';
 import { createDarkBeams } from './darkbeams.js';
@@ -872,6 +872,12 @@ export function* buildActors(sim, root) {
       case 'domeBreak': domes?.broke(ev); break;
       case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
+      case 'walker': // a great walker's guns going off (walkerview.js draws the rest of it)
+        if (ev.what === 'horizon' || ev.gun === 'shell') effects.greatMuzzle(ev.pos, ev.way, 26);
+        else if (ev.gun === 'cone') effects.greatMuzzle(ev.pos, ev.way, 18);
+        else if (ev.what === 'fired') effects.muzzle(null, ev.pos, muzzleColor('enemy', 'pulse'));
+        else if (ev.what === 'knee') effects.explosion(ev.pos, 3.5);
+        break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
     }
@@ -999,6 +1005,7 @@ export function* buildActors(sim, root) {
       raiderLines(lines, sim, poseOf, time);
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
+      walkerLines(lines, sim.walker);
       lines.end();
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);

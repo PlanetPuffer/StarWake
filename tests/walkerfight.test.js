@@ -5,6 +5,7 @@ import { createSim } from '../src/sim/world.js';
 import { closedBy, hurtable } from '../src/sim/targeting.js';
 import { ATTACKS, QUICKER } from '../src/sim/walkerattacks.js';
 import { WAKES, walkerPay } from '../src/sim/walkerfight.js';
+import { bossBar } from '../src/ui/hud.js';
 import { lies } from '../src/gen/walkergait.js';
 import { kill } from './groundkit.js';
 import { DT, controls } from './simkit.js';
@@ -49,7 +50,7 @@ test('left alone it is at its work: it fires over the horizon, never at you, and
   sim.spawnTimer = Infinity;
   const side = by(sim, 700, Math.PI / 2, 300), at = () => side, shield = sim.player.dmg.shield, events = hold(sim, 60, at);
   assert.equal(sim.walker.mode, 'work');
-  assert.equal(told(events, 'here').length, 1);
+  assert.equal(events.filter((e) => e.type === 'callout' && e.what === 'space' && /^Siege walker/.test(e.text)).length, 1);
   assert.ok(told(events, 'horizon').length >= 2, 'it fires over the horizon');
   assert.ok(!events.some((e) => e.type === 'playerHit' || e.type === 'flakFire'));
   assert.equal(sim.player.dmg.shield, shield);
@@ -220,4 +221,29 @@ test('it goes for your wing too: some of its attacks with you there, and all of 
   const near = marks(true), off = marks(false);
   assert.ok(near.includes(true) && near.includes(false), JSON.stringify(near));
   assert.ok(off.length > 2 && !off.includes(false), JSON.stringify(off));
+});
+
+test('it has a bar while it is on you, which falls as you get through it, and none else', () => {
+  const sim = ground(), { walker: w } = sim, at = far(sim);
+  assert.equal(bossBar(sim), null);
+  w.takes(w.core, 'player');
+  assert.deepEqual([bossBar(sim).name, bossBar(sim).hull], ['SIEGE GUN', 1]);
+  for (const k of [3, 0, 5]) { strike(sim, w.knees[k], 1e5); hold(sim, 0.4, at); }
+  assert.ok(Math.abs(bossBar(sim).hull - bossBar(sim).marks[0]) < 1e-9, 'at its mark the core opens');
+  strike(sim, w.knees[1], 1e5);
+  hold(sim, 0.4, at);
+  assert.ok(Math.abs(bossBar(sim).hull - bossBar(sim).marks[0]) < 1e-9, 'a fourth knee is none of it');
+  strike(sim, w.core, 1e5);
+  hold(sim, 0.4, at);
+  assert.equal(bossBar(sim), null);
+});
+
+test('its guns say where they fire from and which way, for the picture and the sound', () => {
+  const sim = ground(), { walker: w } = sim, at = far(sim), events = [];
+  w.takes(w.core, 'player');
+  hold(sim, 14, at, (e) => events.push(...e));
+  const shots = events.filter((e) => e.type === 'walker' && e.what === 'fired');
+  assert.ok(shots.length > 0);
+  for (const e of shots) assert.ok(Math.abs(e.way.length() - 1) < 1e-6 && e.pos.isVector3, e.gun);
+  assert.ok(Number.isFinite(w.kicked), 'its barrel knows when it last fired');
 });

@@ -1,29 +1,78 @@
 // The planet's great walker drawn (sim/walkerfight.js): its body and legs as its gait stands them, its guns as they are aimed,
-// and what of it burns. Its knees and core, ships of the sim's, are parts of it and drawn by nothing else (warshipview.js onWarship).
-import { Vector3 } from 'three';
+// each attack's warning on it (lamps, shutters, hatches, its core going white) and what the attack throws up, its knees and
+// its core as they go, and what of it burns. Its knees and core, ships of the sim's, are parts of it and drawn by nothing else
+// (warshipview.js onWarship); its gun's red line is in lines.js with the others.
+import { Color, Vector3 } from 'three';
+import { FALL, GROAN } from '../gen/walkergait.js';
+import { ATTACKS } from '../sim/walkerattacks.js';
 import { createWalker } from './walker.js';
 import { createWreckFire } from './wreckfire.js';
 
 const NEAR = 420;  // nearer than this it is drawn whole
 const FIRES = 60;  // tongues and trails of it at once, at the most
+const OPENS = 2.2; // seconds its house takes to fall open
+const DUST = 12;   // puffs a frame (at 60) along its stamp's ring
 
-/** The walker of `sim` under `group`, lit by the sun at `sun`: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */
-export function createWalkerView(sim, group, sun) {
-  const it = sim.walker, walker = createWalker(it.id, { side: it.side }), { plan, body } = walker;
-  const fire = createWreckFire(group, FIRES, sun), at = new Vector3();
-  let near = null;
+const share = (lit, warn) => (lit < 0 ? 0 : Math.min(1, lit / warn));
+const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
+
+/** The walker of `sim` under `group`, lit by the sun at `sun`, `effects` the picture's: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */
+export function createWalkerView(sim, group, sun, effects) {
+  const it = sim.walker, walker = createWalker(it.id, { side: it.side }), { plan, body } = walker, { fittings: fit } = body;
+  const fire = createWreckFire(group, FIRES, sun), at = new Vector3(), { attacks } = it;
+  const great = plan.guns.findIndex((g) => g.kind === 'great');
+  const dust = new Color(sim.terrain.plan.ground[0]).lerp(new Color(0xffffff), 0.12); // the ground's own
+  let near = null, wrecked = false, shook = 0;
   group.add(walker.object);
   walker.object.name = 'walker';
+
+  /** What it throws up: its stamp's dust, its core's fire, the dust as it comes down (its guns' fire is drawn from their events: actors.js). */
+  function throwUp(dt) {
+    const { ring, vent } = attacks, { gait } = it;
+    if (ring) for (let i = 0; i < DUST * 60 * dt; i++) {
+      const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), x = ring.x + c * ring.r, z = ring.z + s * ring.r;
+      effects.dustUp(at.set(x, sim.terrain.surfaceAt(x, z) + 3 + Math.random() * 22, z), c, s, ATTACKS.stamp.speed * 0.5, 13, dust);
+    }
+    if (vent) effects.ventFire(it.core.flight.position, ATTACKS.vents.reach, ATTACKS.vents.lasts);
+    if (it.mode === 'dead' && !it.settled && gait.dying > GROAN + FALL * 0.7 && shook++ < 30) {
+      const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = plan.girth * (0.6 + Math.random()), x = gait.pos[0] + c * r, z = gait.pos[2] + s * r;
+      for (let i = 0; i < 4; i++) effects.dustUp(at.set(x, sim.terrain.surfaceAt(x, z) + 3, z), c, s, 40, 18, dust);
+    }
+  }
+
   return {
     walker,
     sync(dt, time, quality, eye) {
-      const { aim, gait } = it;
+      const { aim, gait } = it, { lit } = attacks, dead = it.mode === 'dead';
       for (let i = 0; i < plan.guns.length; i++) {
-        const fit = body.fittings[plan.guns[i].name];
-        fit.yaw = aim[i].yaw;
-        fit.pitch = aim[i].pitch;
-        fit.run = aim[i].run;
+        const f = fit[plan.guns[i].name];
+        f.yaw = aim[i].yaw;
+        f.pitch = aim[i].pitch;
+        f.run = aim[i].run;
+        if (i !== great && !dead) f.heat = toward(f.heat, attacks.pair.includes(i) ? 1 : 0, dt * 5);
       }
+      for (let i = 0; i < gait.legs.length; i++) if (gait.legs[i].broken && !walker.legs[i].fittings.knee.gone) walker.loseKnee(i);
+      if (!dead) {
+        if (great >= 0) {
+          const gun = fit[plan.guns[great].name], since = sim.time - it.kicked, line = attacks.lines[0];
+          gun.kick = since < 3 ? Math.min(1, since / 0.05) * Math.exp(-since * 2.2) : 0;
+          gun.heat = line ? 1 - Math.max(0, line.t) / (line.second ? ATTACKS.shell.again : ATTACKS.shell.warn) : share(lit.cone, ATTACKS.cone.warn);
+          fit.shutter.open = toward(fit.shutter.open, lit.cone >= 0 ? 1 : 0, dt * (lit.cone >= 0 ? 2.5 : 1));
+          fit.shutter.heat = share(lit.cone, ATTACKS.cone.warn);
+        }
+        for (let i = 0; i < plan.hatches.length; i++) {
+          const f = fit[`hatch-${i + 1}`];
+          f.open = toward(f.open, lit.missiles >= 0 ? 1 : 0, dt * 2.5);
+          f.heat = share(lit.missiles, ATTACKS.missiles.warn);
+        }
+        fit.house.open = toward(fit.house.open, it.open ? 1 : 0, dt / OPENS);
+        fit.core.heat = attacks.vent ? 1 : it.open ? 0.35 + 0.1 * Math.sin(time * 3) + 0.65 * share(lit.vents, ATTACKS.vents.warn) : 0.25;
+      } else if (!wrecked) {
+        wrecked = true;
+        walker.wreck();
+        effects.explosion(it.core.flight.position, 7);
+      }
+      throwUp(dt);
       body.pose();
       walker.follow(gait);
       const close = at.set(gait.pos[0], gait.pos[1], gait.pos[2]).distanceTo(eye) < NEAR;
