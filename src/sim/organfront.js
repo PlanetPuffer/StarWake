@@ -3,7 +3,7 @@
 // flight, whom it strikes, and the way out of it for whoever flies. organfight.js says when and at whom; render/organsound.js draws it.
 import { Vector3 } from 'three';
 
-export const SPEED = 150; // units a second: a great one's, and the least of any
+export const SPEED = 200; // units a second: a great one's, and the least of any
 /**
  * The two kinds: `mouth`, its radius as it leaves; `size` and `grows`, its radius once it has flown `d`, size + grows·d; `bite`,
  * what it takes. It is squeezed from the mouth's width to its own within SQUEEZE.

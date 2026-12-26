@@ -19,18 +19,18 @@ export const COMES = Object.freeze({ near: 12, far: 900, faster: 1.1 });
  * horns are silent for one nearer than `near`, and two at once for one farther than `pair`. A chord's satellites fly up to `fastest` to be there with it.
  * No two for one ship are due within `apart` of each other; one it cannot meet within `ahead` seconds is held.
  */
-export const SOUND = Object.freeze({ first: 3, tell: 1, every: [3, 6, 3.5], near: 250, reach: 1100, arc: (75 * Math.PI) / 180, pair: 600, fastest: 250, apart: 0.8, ahead: 10 });
+export const SOUND = Object.freeze({ first: 3, tell: 1, every: [5, 9, 7.5], near: 250, reach: 1100, arc: (75 * Math.PI) / 180, pair: 600, fastest: 330, apart: 0.8, ahead: 10 });
 /** Its satellites leave at this stage, or so long after it has arrived, whichever is first; each flies `flight` seconds from its berth to its station, straight out of its berth at first (so far `out`), and once clear turns its board to whom it is on, so fast (radians a second). */
 export const LEAVES = Object.freeze({ stage: 2, after: 50, flight: 3, out: 90, clear: 0.3, turns: 1.6 });
 /**
  * What they sing out there, one at a time in turn: one every `every` seconds with all six fit to, the slower the fewer are; at a ship from `near` to `reach`
  * off that satellite, on any side of it. It takes its spot `aims` into its shudder of SOUND.tell, or `soon` into it at one nearer than `close`, for whom there is less time to get clear.
  */
-export const LONE = Object.freeze({ every: 2, near: 100, reach: 800, aims: 0.5, soon: 0.2, close: 200 });
+export const LONE = Object.freeze({ every: 4.5, speed: 225, near: 100, reach: 800, aims: 0.5, soon: 0, close: 200 });
 /** Whose turn follows whose: from one side of it, then the other. */
 const ROUND = [0, 3, 1, 4, 2, 5];
 /** Its turrets fire a bolt in turn, one every so often by phase, or every `near` at a ship nearer the great horn's mouth than SOUND.near. */
-export const TURNS = Object.freeze({ every: [2, 1.6, 1.4], near: 0.8 });
+export const TURNS = Object.freeze({ every: [2, 1.7, 1.6], near: 0.8 });
 
 const UP = new Vector3(0, 1, 0);
 /** The great horn's mouth, in its own frame. */
@@ -78,8 +78,8 @@ const crowds = ({ fronts, song, solo }, who, due, own = null) => [...fronts, son
  * When sound at SPEED leaving `from` in `tell` seconds meets whoever is at `ahead(t, out)` then: seconds from now, `out` where, or null
  * within SOUND.ahead: by a scan and halving, as ai.js leadCurve.
  */
-function meets(from, ahead, out, tell = SOUND.tell) {
-  const short = (t) => ahead(t, out).distanceTo(from) - SPEED * (t - tell);
+function meets(from, ahead, out, tell = SOUND.tell, speed = SPEED) {
+  const short = (t) => ahead(t, out).distanceTo(from) - speed * (t - tell);
   let lo = tell, hi = lo;
   while (short(hi) > 0) {
     if (hi >= SOUND.ahead) return null;
@@ -197,7 +197,7 @@ function startLone(ship, sim, dt, seen, aheadOf) {
     const from = s.flight.position, may = (f) => { const d = f.position.distanceTo(from); return d >= LONE.near && d <= LONE.reach; };
     const who = markFor(ship, sim, 'lone', { seen, may });
     if (!who) continue;
-    const t = meets(_go.copy(from).addScaledVector(s.flight.velocity, SOUND.tell), aheadOf(who), _way);
+    const t = meets(_go.copy(from).addScaledVector(s.flight.velocity, SOUND.tell), aheadOf(who), _way, SOUND.tell, LONE.speed);
     if (t === null) continue;
     if (crowds(ai, who, sim.time + t)) { // it waits, and keeps its turn
       ai.behind += dt;
@@ -221,7 +221,7 @@ function stepLone(ship, sim, dt, aheadOf) {
   }
   solo.t += dt;
   if (!solo.spot && solo.t >= (from.distanceTo(who.flight.position) < LONE.close ? LONE.soon : LONE.aims) - SOUND.tell) {
-    const spot = new Vector3(), t = meets(_go.copy(from).addScaledVector(sat.flight.velocity, -solo.t), aheadOf(who), spot, -solo.t);
+    const spot = new Vector3(), t = meets(_go.copy(from).addScaledVector(sat.flight.velocity, -solo.t), aheadOf(who), spot, -solo.t, LONE.speed);
     if (t === null) { // they outrun it by now
       ai.solo = null;
       return;
@@ -234,7 +234,7 @@ function stepLone(ship, sim, dt, aheadOf) {
     ai.did.push({ what: 'aim', pos: from.clone(), who, sat: sat.id, left: -solo.t });
   }
   if (solo.t < 0) return;
-  ai.fronts.push(createFront({ kind: SMALL, from, spot: solo.spot, reach: LONE_REACH, who, time: sim.time, serial: solo.serial }));
+  ai.fronts.push(createFront({ kind: SMALL, from, spot: solo.spot, speed: LONE.speed, reach: LONE_REACH, who, time: sim.time, serial: solo.serial }));
   ai.did.push({ what: 'sing', pos: from.clone(), who, sat: sat.id });
   sat.ai.sounded = sim.time;
   ai.solo = null;

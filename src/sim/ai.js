@@ -327,7 +327,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 12, pitchRate: 0.1, yawRate: 0.2, rollRate: 0.2, alignRate: 0.5, climbMost: (25 * Math.PI) / 180 },
   },
   organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
-  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 2.5, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
+  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 5, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
   organbay: { class: 'structure', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS }, // the bay in its keel, open: a hit in it is a hit on the fort, and more
   // Its guards (organwave.js): the Fork, light and quick, flies as a strafer, both its guns together; the Anvil, heavy and
   // slow, as a gunboat, its belly turret throwing one great shell at a time, slow enough to turn out of the way of.
@@ -336,7 +336,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 100, minSpeed: 20, pitchRate: 1.9, yawRate: 1.8, rollRate: 2.4, alignRate: 2.5 },
   },
   anvil: {
-    class: 'armoured', hull: 90, shield: 30, fireInterval: 3, boltDamage: 8, boltRadius: 1.4, boltSpeed: 150, spread: 0.8,
+    class: 'armoured', hull: 90, shield: 30, fireInterval: 4, boltDamage: 8, boltRadius: 1.4, boltSpeed: 150, spread: 0.8,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
   },
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
@@ -690,8 +690,8 @@ const STRAFER_CRUISE = 55;   // a strafer's speed against a slow player…
 const STRAFER_MARGIN = 30;   // …otherwise this much faster than the player on an attack run
 const STRAFER_FIRE_CONE = (10 * Math.PI) / 180;
 export const STRAFER_BURST_TIME = 0.48; // four shots at the strafer fire interval
-/** How long each role that flies attack runs fires on one, and circles between them: a Fork's guns are slow, so it holds its runs longer. */
-const RUNS = Object.freeze({ strafer: Object.freeze({ burst: STRAFER_BURST_TIME, circles: STRAFER_ORBIT }), fork: Object.freeze({ burst: 3.1, circles: Object.freeze([1.5, 3]) }) });
+/** How long each role that flies attack runs fires on one, and circles between them: a Fork's guns are slow, so it holds its runs longer, and fires only with its nose this near its lead (`sure`). */
+const RUNS = Object.freeze({ strafer: Object.freeze({ burst: STRAFER_BURST_TIME, circles: STRAFER_ORBIT }), fork: Object.freeze({ burst: 3.1, circles: Object.freeze([1.5, 3]), sure: (2.5 * Math.PI) / 180 }) });
 const RAMMER_BOOST_CONE = (20 * Math.PI) / 180;
 const LOOKAHEAD = 2;
 const AVOID_MARGIN = 14;
@@ -1244,7 +1244,7 @@ function dart(ship, sim, dt) {
 }
 
 function strafer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), { burst, circles } = RUNS[ship.role];
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), { burst, circles, sure = Math.PI } = RUNS[ship.role];
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
   const params = ROLE_STATS[ship.role].flight;
@@ -1272,13 +1272,13 @@ function strafer(ship, sim, dt) {
   _rel.copy(t.velocity).sub(f.velocity);
   if (!leadTarget(f.position, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
   const dir = _aim.sub(f.position).normalize();
-  const aligned = forwardOf(f.quaternion, _fwd).angleTo(dir) < STRAFER_FIRE_CONE && dist < 300;
+  const off = forwardOf(f.quaternion, _fwd).angleTo(dir), aligned = off < STRAFER_FIRE_CONE && dist < 300;
   if (aligned || ai.burst > 0) ai.burst += dt;
   if (ai.burst >= burst || ai.timer <= 0 || dist < RUN_BREAK) {
     ai.mode = 'orbit';
     ai.timer = drawsOf(ship, sim).range(...circles);
   }
-  const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < burst;
+  const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < burst && off < sure;
   const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));
   return { ...steer(ship, sim, dir, 1.5), throttle, boost: false, fire: firing };
 }

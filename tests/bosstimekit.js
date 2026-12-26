@@ -29,6 +29,7 @@ const HOLD_MOST = 4;  // it lets a secondary go after holding it this long, read
 const DEEP = 1e7;     // its hull, so it never falls
 const HEARS = 0.35;   // one who gets out of an Organ's sound turns this long after it is heard…
 const STAYS = 0.3;    // …for this long at a time, and off its hull with them, whose turns out of the way would else carry them into it…
+const LEAVES = 8;     // …breaking away till it is clear, or this long: BREAK is no time for the slowest ship, which would else end up standing before its horns…
 const ROOM = 0.6;     // …breaking away from it at this share of the gap they hold
 const FLAT_OUT = 5;   // every track's and item's level, fully upgraded
 
@@ -177,7 +178,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
    * `first`: a role of its parts, shot off it before all else.
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
    * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `misses`: it does get out of an
-   * Organ's sound, but for this share of them it never notices (organkit.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t)` each step.
+   * Organ's sound, but for this share of them it never notices (organkit.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
    */
   function fight(role, name, opts) {
     // A mirrored shot carries your own damage, not the sector's, so its part of `share` is taken off the mirror.
@@ -229,7 +230,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
         mind.away = gap > clear && mind.stale === 0 ? 0 : mind.away - dt;
         if (mind.away <= 0) { mind.press = PRESS; mind.stale = 0; }
       } else if ((gap < near && mind.press <= 0) || mind.stale > STALE) {
-        mind.away = BREAK;
+        mind.away = misses === null ? BREAK : LEAVES;
         mind.side = -mind.side;
       }
       const away = mind.away > 0, fire = !away && onIt && (!boss.hidden || eye.sure) && range < reach + (target === boss ? target.radius : 0);
@@ -247,7 +248,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       });
       taken += Math.max(0, before - d.hull - d.shield);
       hitAt = landedOn(boss, sim.drainEvents());
-      watch?.(sim, boss, t);
+      watch?.(sim, boss, t, { out: !!out, away: !out && away, fires: fire && !come && !out });
       if (!me.alive) return { time: Infinity, taken, guarded, died: true };
       if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded, left: d.hull / d.hullMax };
     }
