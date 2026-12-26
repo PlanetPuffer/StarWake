@@ -1037,26 +1037,32 @@ The scripted pilots shoot most dropships down in the air, so they gain little by
 6.7, 6.7; the fight at its fullest, from over the strip 8.2, 8.3 and over the town 8.6, 8.3.
 The wall, the streets and the fight were read before the review's fixes; after them, on a busy machine, each was again the same as before within the noise.
 
-### PR 8: yard, school, Beacon (base-works), not yet merged
+### PR 8: yard, school, Beacon, the tower's armour (base-works)
 
 - **The yard steps at the gate**, so a visit shows what it mended; the sector you hold the base in counts as one. What a skipped attack
   breaks waits for the next. The cheapest goes first unless one is marked; a mark that cannot be mended yet waits. It mends armour too.
-- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator.
-- **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing. A dropship takes of their fire
-  what it takes of the base's guns': most once you have hit it, next to nothing till then.
-- **Balance, open:** with nobody fighting, everything built at sector 8 destroyed 71% of the force in five minutes (limit 55%). The
-  spec's levers at their floor (ships' fire 0.3, school 15%, Beacon 3) still gave 64%. What brings the mean down to 49% now is not in the spec's order, and `basebandsweak.test.js` still fails
-  (its two fights at sector 8: 62%): the
-  school's haste counts for nothing against what you have not hit (`baseFire`), and an enemy left alone at the tower does it twice the
-  harm (`ON_TOWER.alone` 3 to 6). The ships' fire, the school and
-  the Beacon stay as written. To be ruled on before the PR.
+- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It adds nothing against what you have not hit yourself
+  (`baseFire` over `haste`), so it makes your own fighting worth more, never the base's alone.
+- **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing: 1, 2, 3 by level, not 2, 3, 4. A dropship
+  takes of their fire what it takes of the base's guns': most once you have hit it, next to nothing till then.
+- **An enemy left alone at the tower** does it twice the harm it did (`ON_TOWER.alone` 3 to 6). At 3, with all the above, everything built destroyed 64% of
+  the force alone at sector 8; the limit is 55%. Their ships' fire at 0.3 of a wingman's gave 63%; no Beacon at all 55%, no school at all 61%: what they buy the base is time,
+  more than kills. At 4, 4.5 and 5 it was 60, 57 and 52%. So the works' own figures stayed.
+- **The armour**: plates round the blades' feet and a shield outside each at II; a second tier, a collar and four ribs at III. Never over the heart.
 
-| 24 fights each (seeds 5001 to 5024), everything built | Before | After |
+| 24 fights each (seeds 5001 to 5024) | The wider top | With the four works |
 |---|---|---|
-| Nobody fighting, sector 8: destroyed in 5 min, tower falls | 48%, 258 s | 49%, 242 s |
-| Nobody fighting, sector 12 | 32%, 253 s | 34%, 231 s |
-| Sitting in it, sectors 8 and 12: lost | 24 and 24 of 24 | 24 and 24 of 24 |
-| Average pilot, sectors 5, 8, 12: won | all | all |
-| The base's share there | 15, 20, 31% | 22, 28, 35% |
+| Nobody firing, everything built, sector 8: destroyed in 5 min; the tower falls at | 50%; 261 s | 44%; 236 s |
+| The same, sector 12 | 33%; 256 s | 31%; 230 s |
+| Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | FULLIDLE |
+| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | FULLAVG |
+| Average, usual base, sectors 5, 8, 12: won; the base's share | all; 5, 13, 27% | all; 5, 13, 27% |
+| The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.5, 1.9; 94, 83, 88% |
+| Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 23, 22 |
+
+(The usual bases have neither school nor Beacon, so only the last enemy at the tower can change them.)
 
 An attack defended leaves 910 to 1,050 credits more than one skipped with a yard at any level (420 to 1,280 without): `basepace.mjs`.
+
+**Frames** (`gpuframe`, High, ms, the best of 8, the wider top and now): over the wall 7.4, 7.4; View city 7.9, 7.9; in the streets 6.6, 6.6; over the drop 7.6, 7.7. The yard's
+scaffolding 7.8. The fight at its fullest with the Beacon's three ships 8.3 and 8.8 (8.3 and 8.3 on the wider top without them).

@@ -9,4 +9,5 @@
 ### Changed
 
 - With Homes broken, the build map says you can add no more defences till they are fixed, not "9 of 4".
+- Over ground, ships look for their way out of a dive less often while the air ahead is clear, which costs the game less.
 - An enemy left alone at Cairn's tower hurts it twice as much as before, so that a base with everything built still needs you.
