@@ -231,7 +231,7 @@ test("each of the ring's guns taps as it lights, half a second before its shot, 
   assert.ok(shots.length > 25, `${shots.length} shots`);
   assert.equal(t.named('droneShot').length, shots.length);
   for (const shot of shots) {
-    const told = of(t.sent, 'light').some((e) => Math.abs(shot.at - e.at - SWARM.guns.tell) < 3 * DT && e.pos.distanceTo(shot.pos) < 60);
+    const told = of(t.sent, 'light').some((e) => Math.abs(shot.at - e.at - SWARM.guns.tell) < 3 * DT && e.pos.distanceTo(shot.pos) < SWARM.top * SWARM.guns.tell); // no farther than it flies in that time
     assert.ok(told, `a shot at ${shot.at.toFixed(2)} was not told of`);
   }
   assert.ok(taps.some((h) => h.place.side < -0.5) && taps.some((h) => h.place.side > 0.5), 'round you');
@@ -249,7 +249,7 @@ test('a dive: its engines as the stream straightens, ahead of its missiles, and 
   const dives = t.named('streamDives'), drops = t.named('rackDrops');
   assert.equal(dives.length, 3);
   assert.equal(drops.length, of(t.sent, 'drop').length);
-  assert.ok(drops.length >= 4 && drops[0].at - dives[0].at >= SWARM.run.lead - 2 * DT, `${drops.length}`);
+  assert.ok(drops.length >= SWARM.stage.missiles[0] && drops[0].at - dives[0].at >= SWARM.run.lead - 2 * DT, `${drops.length}`);
 });
 
 test('a dive begun while it cannot see you is heard as soon as it can', () => {

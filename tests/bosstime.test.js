@@ -21,7 +21,7 @@ const GUARDS_FIRST = 8;
 /** The most a stock ship may take: at sector 1, and at a boss first met later; the leviathan's own. */
 const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { leviathan: 210 };
 /** Fights that turn on when a coil's pass comes round are the median of this many seeds; the rest, one. */
-const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3, droneswarm: 5 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, a Prism's three fly about, and the Swarm chooses its shapes: the middle of five, its design §10)
+const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3, droneswarm: 15 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, a Prism's three fly about, and the Swarm chooses its shapes as it goes: the middle of five still moves by up to eight seconds)
 /** The sectors a boss is measured at, where not its first and 12: the Swarm's design (§10) holds it at all three. */
 const AT = { droneswarm: [5, 8, 12] };
 

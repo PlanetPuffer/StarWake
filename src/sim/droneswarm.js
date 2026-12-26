@@ -14,7 +14,7 @@ import { LAUNCH, createLaunchShip } from './launchship.js';
 /** Every number of the fight. Damage is at sector 1's scale, times the boss's (world.js damageScale). */
 export const SWARM = Object.freeze({
   drones: [[5, 180], [8, 225], [12, 270]], // how many, by sector, evenly between
-  hull: 5.5, hit: 5.2,                      // a drone's hull (times the sector's) and how near a shot's line takes it
+  hull: 4, hit: 5.2,                        // a drone's hull (times the sector's) and how near a shot's line takes it
   cover: 34, few: 3,                       // with `few` or fewer drones within `cover` of a command drone, it stands in the open
   speed: 125, bareSpeed: 48,               // a command drone's, and once it stands bare
   share: 0.7,                              // of the boss bar, the command drones' part; the drones are the rest
