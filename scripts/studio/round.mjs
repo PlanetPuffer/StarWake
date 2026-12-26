@@ -173,7 +173,7 @@ async function main([file, out, flag]) {
       for (const s of scenes) {
         const long = lasts(s.poses);
         for (let k = 0; k < Math.round(long * FPS); k++) {
-          const { label, ...at } = moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), shot = { ...at, words: [s.title, ROUND.film ? label : s.label ?? ''] };
+          const { label, ...at } = moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), shot = { ...at, words: [s.title, ROUND.film?.[s.model] ? label : s.label ?? ''] };
           await writer.frame(bytes(await draw(shot, [1280, 720])));
         }
       }

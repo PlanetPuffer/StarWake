@@ -48,13 +48,13 @@ function build(model) {
   if (show?.kind === 'guard') return still(createGuard(show.side, show.id).object);
   if (model.warship) {
     const ship = createWarship(model.warship);
-    const sites = new Set([...model.warship.fittings, ...model.warship.scars].filter((f) => f.wound).map((f) => f.name));
+    const sites = new Set(model.warship.fittings.filter((f) => f.wound).map((f) => f.name));
     let hurt = new Set();
     // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
     const set = (state = {}) => {
       const { open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
-      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
       for (const name of hurt) if (!lost.has(name)) ship.mend(name);
+      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
       for (const name of lost) if (!hurt.has(name)) ship.hurt(name);
       hurt = lost;
       ship.pose();
@@ -138,7 +138,7 @@ function put(name, { state, spot = [0, 0, 0], yaw = 0, pitch = 0, keep = false }
   m.holder.quaternion.copy(turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')));
   if (!standing.includes(m)) standing.push(m);
   starwake.gfx.scene.add(m.holder);
-  burn(standing);
+  burn(standing, state?.time);
   return m;
 }
 
