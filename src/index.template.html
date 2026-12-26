@@ -741,7 +741,8 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm-broken .bm-do { margin-right: 10px; }
 .bm-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; }
 .bm-do { font: 600 14px var(--font-display); color: var(--ink); background: #232a3a; border: 1px solid transparent; padding: 8px 14px; cursor: pointer; }
-.bm-do small { font: inherit; opacity: 0.75; margin-left: 8px; }
+.bm-do small { font: inherit; opacity: 0.75; }
+.bm-do span + small { margin-left: 8px; }
 .bm-do.main, .bm-panel .bm-do.main { color: #17101a; background: var(--accent); }
 .bm-do.main[aria-disabled="true"], .bm-do[aria-disabled="true"] { color: var(--ink); background: #232a3a; opacity: 0.6; }
 .bm-do:hover:not([aria-disabled="true"]) { border-color: var(--ink); }

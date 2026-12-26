@@ -209,6 +209,14 @@ test('a broken thing is fixed with F or its button and salvaged only when asked 
   assert.equal(s.progress.base.spots.s3, undefined);
 });
 
+test('a fix that must wait says what for, once', () => {
+  const base = { ...mergeProgress(null, 7).base, walls: { 2: { level: 1, broken: true } } };
+  base.spots = { ...base.spots, w2: { id: 'fieldgun', level: 1, broken: true } };
+  const s = opened(5000, { base });
+  assert.match(s.text(), /Field gun\s*Fix Wall 2 first/);
+  assert.doesNotMatch(s.text(), /Fix\s+Fix Wall/);
+});
+
 test('mid-run the map only shows', () => {
   const s = opened(5000, { locked: true });
   s.clickOn(s.at('o1'));

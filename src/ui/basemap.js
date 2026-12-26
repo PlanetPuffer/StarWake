@@ -133,7 +133,8 @@ function actButton(parent, b, cls = '') {
   const e = make('button', `bm-do${cls ? ` ${cls}` : ''}${b.short ? ' short' : ''}`, parent);
   e.setAttribute('data-do', JSON.stringify(b.act));
   if (!b.ok) e.setAttribute('aria-disabled', 'true');
-  make('span', null, e, b.label);
+  const blocked = !b.ok && !b.short && b.why; // what stands in the way says it all: "Fix Wall 2 first", not "Fix Fix Wall 2 first"
+  if (!blocked) make('span', null, e, b.label);
   if (b.price || b.why) make('small', null, e, b.ok || b.short ? (b.asked ? `${b.price}?` : b.price) : b.why);
   if (b.short) e.title = b.why;
   return e;
