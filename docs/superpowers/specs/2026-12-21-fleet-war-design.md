@@ -656,7 +656,7 @@ closed part's hit goes to what keeps it closed (`keeperOf`), so it is that one w
 every spark shares: no draw more). The comms say `THEIR CREWS MEND DAMAGED PARTS` once a battle, as a part of the rival's first heals. No
 part of a capital has a health bar on the screen, so none rises.
 
-**What it does to who wins: nothing for a strong pilot, a little against the rest.** `fleetwar`, sector 8, two mates; battles won
+**It does not bring the strong pilot nearer 70%, at any speed tried.** `fleetwar`, sector 8, two mates; battles won
 (Compact / Hegemony), and the hull points a battle healed on the rival's capital:
 
 | Wait, a full hull in | strong, 48 a side | average | weak | healed on the rival's, average |
@@ -670,6 +670,19 @@ part of a capital has a health bar on the screen, so none rises.
 | 10 s, 8 min | | 44 / 54% | 28 / 30% | 376 / 203 |
 | **20 s, 8 min** (built) | | 47 / 55% | 27 / 28% | 269 / 166 |
 
-A strong pilot finishes what it starts: only 130 to 300 points heal on its rival's parts at any speed, and it still wins by 0.39 and 0.60 of a
-bar. The others spread their fire, the average pilot at the Bastion most of all, whose engines, fire control and coolant stand open. So
-the gentlest was taken. With 144 battles a cell chance alone moves a figure by 4 in 100, with 288 by 3.
+The built one again beside none, on fresh seeds (6001 on); then both lots together:
+
+| | strong | average | weak |
+|---|---|---|---|
+| battles a side | 96 | 480 | 144 |
+| no healing | 98 / 100% | 47 / 58% | 25 / 31% |
+| built | 97 / 100% | 48 / 54% | 22 / 35% |
+| together, no healing (768 and 432 a side) | | 48 / 56% | 28 / 31% |
+| together, built | | 47 / 54% | 26 / 31% |
+| asked | about 70% | 50 to 55% | about 30% |
+
+A strong pilot finishes what it starts: 90 to 300 points heal on its rival's parts, and it still wins by about 0.4 and 0.6 of a bar. The
+others spread their fire, the average pilot at the Bastion most, whose engines, fire control and coolant stand open; the faster settings
+seemed to cost it some 3 in 100. So the gentlest was taken, which moves no figure by more than chance. The average pilot for the Compact
+was a little under what is asked before this, and still is. Typically chance alone moves a figure by 4 in 100 at 144 battles, by 3 at 288
+and by 2 at 480.
