@@ -762,7 +762,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 | Measured, 40 fights a cell, seeds 5001 on (`tests/tools/basefight.mjs`) | 5 | 8 | 12 | Wanted |
 |---|---|---|---|---|
 | Won, usual base: weak / average, of 100 | 100 / 100 | 98 / 100 | 90 / 100 | 70, 70, 60 / 90 |
-| Broken, usual base: weak / average (skipped: 3.2, 4.4, 4.3) | 1.8 / 1.3 | 2.6 / 1.6 | 3.7 / 1.9 | 1.5 to 3 / 1 to 2 |
+| Broken in a won fight, usual base: weak / average (skipped: 3.2, 4.4, 4.3) | 1.8 / 1.3 | 2.6 / 1.6 | 3.2 / 1.9 | 1.5 to 3 / 1 to 2 |
 | The tower's hull at the end: weak / average | 95 / 95% | 79 / 81% | 68 / 81% | 50 to 85% |
 | Everything built, average: broken; the tower | 0.2; 100% | 0.5; 93% | 0.7; 89% | 0.5 to 1.5 |
 | The base's share of an average pilot's won fight: usual / everything | 7 / 14% | 10 / 24% | 27 / 30% | 15 to 30 / 30 to 50% |
@@ -772,7 +772,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 - **The stock ships**, a good pilot, each first gun, 40 fights a cell: 87 of 100 at sector 5 (the worst 63), 83 at 8 (the worst 60), a Mattock's
   scatter gun both times.
 - **Not held:** at sector 5 the tower ends at 95%: a second group there cost the stock ships 20 wins in 100. The base's share at 5 and 8 is
-  under 15%: two free guns and four more shoot at an average pilot's dropships for some eight seconds each.
+  under 15%, and with everything built under 30%.
 - **What more of a kind is worth**, three more at sector 8, two at 12 (one of the last two), 40 fights a row: things broken by a weak pilot, 2.6 at 8 and
   3.7 at 12 without, the tower 79 and 68%, won 98 and 90. Chance is about 0.4 of a thing, 4 of the tower's hundred, 5 of the wins.
 
