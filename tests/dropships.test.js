@@ -1,0 +1,94 @@
+// Dropships for any fight (src/sim/dropships.js), as the attack on your base flies them (src/sim/basefight.js): down to a
+// landing ground, what they carry set down there, and off again; shot down before that, nothing. The Bloom pilot's own
+// ground, where they first came, is held by tests/bloomground.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DT, controls } from './simkit.js';
+import { PILOTS, baseSim, baseWith } from './basefightkit.js';
+import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
+import { FLIERS_MOST, VEHICLES_MOST, drops } from '../src/sim/basefight.js';
+import { landingWaves } from '../src/sim/dropships.js';
+
+/** The attack flown for `seconds`, or till `until(sim)`; `each(sim)` after every step. No defence of yours fires. */
+function fly(sim, seconds, { until = () => false, each = () => {} } = {}) {
+  const events = [];
+  for (let i = 0; i < seconds / DT && !until(sim); i++) {
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+    each(sim);
+  }
+  return events;
+}
+const bare = (more = {}) => baseSim({ base: baseWith({}, { free: false }), ...more });
+
+test('one alone first, then two at a time', () => {
+  assert.deepEqual([1, 2, 3, 6, 8].map(landingWaves), [[1], [1, 1], [1, 2], [1, 2, 2, 1], [1, 2, 2, 2, 1]]);
+  assert.deepEqual([2, 4, 6, 8, 14, 30].map(drops), [2, 3, 4, 5, 8, 8]);
+});
+
+test("a dropship comes down on a landing ground, sets its three down and flies off as a raider, never over the town on its way in", () => {
+  for (const [side, by] of PILOTS) {
+    const sim = bare({ side, by }), { landings } = sim.baseFight;
+    const events = fly(sim, 60, { until: () => landings[0]?.phase === 'landed', each: () => {
+      for (const { ship, phase } of landings) if (phase === 'glide') { const p = ship.flight.position; assert.ok(Math.hypot(p.x, p.z) > wallAt(Math.atan2(p.z, p.x)), 'over the wall'); }
+    } });
+    const [k] = landings, p = k.ship.flight.position;
+    assert.equal(landings.length, 1);
+    assert.equal(events.filter((e) => e.type === 'dropship').length, 1);
+    assert.equal(k.ship.side, by);
+    assert.ok(!k.ship.friendly && !k.ship.landing);
+    assert.ok(LANDINGS.some(({ x, z }) => Math.hypot(p.x - x, p.z - z) < 60), 'over one of the landing grounds');
+    assert.deepEqual(k.squad.map((v) => [v.ship.alive, v.ship.side, v.ship.friendly, v.ship.fenced]), Array(3).fill([true, by, false, false]));
+  }
+});
+
+test('shot down with its load aboard, it sets nothing down; after that, its load drives on', () => {
+  const sim = bare(), { landings, vehicles } = sim.baseFight;
+  fly(sim, 40, { until: () => landings[0]?.phase === 'settle' });
+  landings[0].ship.alive = false;
+  fly(sim, 3);
+  assert.equal(landings[0].phase, 'down');
+  assert.equal(sim.baseFight.vehicles.length, 0);
+  fly(sim, 60, { until: () => landings.length > 1 && landings[1].out });
+  const out = landings.filter((k) => k.out).length;
+  assert.ok(out > 0);
+  for (const k of landings) k.ship.alive = false;
+  fly(sim, 1);
+  assert.equal(vehicles.length, out * 3);
+});
+
+test("the vehicles drive for the wall and stop before it", () => {
+  const sim = bare(), { landings } = sim.baseFight;
+  fly(sim, 60, { until: () => landings[0]?.out });
+  const { squad } = landings[0], were = squad.map((v) => v.ship.flight.position.clone());
+  fly(sim, 5);
+  for (const [i, v] of squad.entries()) assert.ok(v.ship.flight.position.distanceTo(were[i]) > 25, 'they drive');
+  fly(sim, 60);
+  for (const v of squad) {
+    const p = v.ship.flight.position, short = Math.hypot(p.x, p.z) - wallAt(Math.atan2(p.z, p.x));
+    assert.ok(short > 8 && short < 60, `${short.toFixed(0)} short of the wall`);
+    assert.ok(Math.abs(p.y - v.ship.plan.foot - sim.terrain.surfaceAt(p.x, p.z)) < 3, 'on the ground');
+  }
+});
+
+test('its fliers are the ones their navy has by the sector, eight at most beside the dropships, and a dropship with no room waits', () => {
+  for (const [side, by] of PILOTS.slice(0, 2)) {
+    let most = 0;
+    const sim = bare({ side, by, sector: 14 });
+    fly(sim, 260, { each: ({ baseFight: { fliers, vehicles } }) => {
+      most = Math.max(most, fliers.length);
+      assert.ok(fliers.length <= FLIERS_MOST && vehicles.length <= VEHICLES_MOST);
+      assert.ok(fliers.every((e) => e.side === by && !e.fenced));
+    } });
+    assert.ok(most >= FLIERS_MOST - 2, `${most} at once`);
+  }
+});
+
+test('the same seed, the same attack', () => {
+  const [a, b] = [0, 1].map(() => {
+    const sim = baseSim({ seed: 5 });
+    fly(sim, 70);
+    return JSON.stringify([sim.enemies.map((e) => [e.role, e.flight.position.toArray(), e.dmg.hull]), sim.baseFight.landings.map((k) => k.phase)]);
+  });
+  assert.equal(a, b);
+});

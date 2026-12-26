@@ -1449,12 +1449,12 @@ function debugSurface() {
 
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
- * yours; the base is a usual one, not yours. Nothing of it is kept, and N leaves it.
+ * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight() {
+function debugBaseFight(how = 'fight') {
   if (!sim.player.alive || !base) return;
   run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
-  const state = BASE_STATES.fight, options = sectorOptions(run), by = run.side === 'compact' ? 'hegemony' : 'compact';
+  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = run.side === 'compact' ? 'hegemony' : 'compact';
   visit = null;
   base.show(state);
   base.settle(FIGHT_START);
@@ -1997,6 +1997,8 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES. */
+  attackBase(how) { debugBaseFight(how); return Boolean(sim.baseFight); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
   /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */
