@@ -635,9 +635,10 @@ export function setDoors(group, shares) {
 
 /** The hull a broken ship's section of `spec` (one of its solids) is of, scorched, its middle `mid` (in the whole ship's frame) at the mesh's own. */
 function scorchedHulk({ piece, design }, quality, mid) {
-  return (design === 'bastion' ? bastionHulk : hulkPieces)(piece, quality).map((g) => {
+  const burnt = design === 'bastion'; // its own to char, end by end
+  return (burnt ? bastionHulk : hulkPieces)(piece, quality).map((g) => {
     const color = g.attributes.color;
-    for (let i = 0; i < color.array.length; i++) color.array[i] *= SECTION_SCORCH;
+    if (!burnt) for (let i = 0; i < color.array.length; i++) color.array[i] *= SECTION_SCORCH;
     return g.translate(-mid[0], -mid[1], -mid[2]);
   });
 }

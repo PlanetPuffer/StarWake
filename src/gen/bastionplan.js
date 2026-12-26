@@ -22,6 +22,16 @@ const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 export const PIECES = Object.freeze(['bow', 'fore', 'furnace', 'after', 'castle']);
 /** Which of them a point of the ship comes away with. */
 export const pieceAt = ([, y, z]) => (z > 85 && z < 352 && y > (z < 150 ? 124 : 116) ? 'castle' : z < -220 ? 'bow' : z < -63 ? 'fore' : z < 63 ? 'furnace' : 'after');
+/** How far the point `[x, y, z]` of `piece` is from where that tears off the ship. */
+export function fromTear(piece, [, y, z]) {
+  switch (piece) {
+    case 'bow': return Math.abs(z + 220);
+    case 'fore': return Math.min(Math.abs(z + 220), Math.abs(z + 63));
+    case 'furnace': return Math.min(Math.abs(z + 63), Math.abs(z - 63));
+    case 'castle': return Math.abs(y - 118);
+    default: return Math.min(Math.abs(z - 63), Math.hypot(Math.max(0, 85 - z, z - 352), Math.max(0, 118 - y))); // the castle stood on the after works
+  }
+}
 /** The section (0 fore works, 1 the canyon, 2 aft works) a part at `z` along it is in. */
 const sectionOf = (z) => (z < -WORKS ? 0 : z > WORKS ? 2 : 1);
 

@@ -659,6 +659,16 @@ const FINISHER_SHOTS = (design) => (design === 'meridian' ? [
   { call: ABOARD_AT([300, 140, 100], [0, 0, 0], 5) }, { shot: '7-wreck' },
 ]);
 
+/** The Bastion's death from its forge's end (sim/capitalbreak.js), standing off it. */
+const BASTION_DEATH = [
+  { call: ABOARD_AT([620, 260, -420], [0, 0, 0], 0.6, BREAK_FINISHER(0)) }, { shot: '1-blasts' },
+  { call: ABOARD_AT([620, 260, -420], [0, 0, 0], 2.4) }, { shot: '2-blasts' },
+  { call: ABOARD_AT([720, 260, -480], [0, 0, 0], 2.4) }, { shot: '3-split' },
+  { call: ABOARD_AT([720, 260, -480], [0, 20, 0], 3.6) }, { shot: '4-apart' },
+  { call: ABOARD_AT([780, 200, 60], [0, 20, 20], 0.2) }, { shot: '5-abeam' },
+  { call: ABOARD_AT([780, 280, -480], [0, 20, 0], 10.8) }, { shot: '6-later' },
+];
+
 /** Sector `n` entered through a jump trap, held by `slot`'s owner (null: open space, the rogues'), the fighters cleared. */
 const SNARED = (side, n, slot) => ({ call: JUMP(n, JSON.stringify({
   leg: 'trap', snared: true, boss: null, mix: { kind: 'solo', wing: 0 }, planet: false, capital: null, battle: null,
@@ -5538,6 +5548,10 @@ export const SCENARIOS = {
       ...ENEMY_CAPITAL(side),
       { call: SETTLE_STATE(THEIRS, 12, EXPOSE) }, ...STATE_SHOTS('falling', THEIRS, EXPOSE).slice(0, 4),
     ],
+  },
+  'bastion-death': {
+    describe: "a raid's Bastion from its forge broken to its pieces drifting off, from abeam and from its bow quarter, 0.6, 3, 5.4, 9 and 20 seconds on (--side compact)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...BASTION_DEATH],
   },
   'bastion-hull': {
     describe: "an enemy Bastion's lit and shaded flanks, 300, 600 and 900 off, in the open and in a nebula, and 300 off at low quality",

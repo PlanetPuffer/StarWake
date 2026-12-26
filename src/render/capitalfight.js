@@ -14,7 +14,9 @@ import { coreOf } from '../sim/capitalfight.js';
 import { inOneGo } from '../core/steps.js';
 import { piecesOf } from '../sim/capitalbreak.js';
 import { capitalSwatches, sectionMeshSteps } from './capital.js';
+import { fromTear } from '../gen/bastionplan.js';
 import { burntMaterial } from './burnt.js';
+import { createWreckFire } from './wreckfire.js';
 import { scatter } from './capitallife.js';
 import { MAX_LANES, createLanes } from './lanes.js';
 import { createPods } from './pods.js';
@@ -49,6 +51,9 @@ const SMOKE_SIZE = 9;
 /** Each section's fires: places on its solids, flames a second, seconds between something going up, and how big. */
 const FIRE_SPOTS = 24, FLAMES = 9, FLARE_EVERY = 1.6, FLARE_SIZE = [1.2, 2.6];
 const FIRE = new THREE.Color(2.2, 0.75, 0.16);
+/** A Bastion's piece burns where it tore: its fires' places are the nearest to there of this many times as many, and tongues of flame stand on some of them, the furnace's more and taller. */
+const SOUGHT = 8, TONGUES = 5, FURNACE_TONGUES = 11, TONGUE = [45, 90], TRAIL = 260;
+const WIND = new THREE.Vector3(0.2, 0.5, 0.8).normalize(); // the way its smoke streams, as a broken cruiser's
 const RENT = 14; // its plate's glowing rents, one to a few cells this wide
 
 const _z = new THREE.Vector3(0, 0, 1);
@@ -77,8 +82,8 @@ function shellGeometry() {
 
 const _corner = new THREE.Vector3();
 /** Places on the faces of `solids` (in their section's frame) its fires burn at, the same every time. */
-export function fireSpots(solids) {
-  return Array.from({ length: FIRE_SPOTS }, (_, i) => {
+export function fireSpots(solids, count = FIRE_SPOTS) {
+  return Array.from({ length: count }, (_, i) => {
     const s = solids[Math.floor(scatter(i + 3) * solids.length)], r = (k) => scatter(i * 7 + k) * 2 - 1;
     const p = new THREE.Vector3();
     if (s.type === 'ring') {
@@ -100,6 +105,22 @@ export function fireSpots(solids) {
     if (s.turn) p.applyQuaternion(s.turn);
     return p.add(new THREE.Vector3(...s.center));
   });
+}
+
+/** Where the section of `solids`, its middle `mid` on the ship, burns: a Bastion's piece at its torn ends, anything else all over. */
+function burns(solids, [x, y, z]) {
+  const { design, piece } = solids[0];
+  if (design !== 'bastion') return fireSpots(solids);
+  const far = new Map(fireSpots(solids, SOUGHT * FIRE_SPOTS).map((p) => [p, fromTear(piece, [p.x + x, p.y + y, p.z + z])]));
+  return [...far.keys()].sort((a, b) => far.get(a) - far.get(b)).slice(0, FIRE_SPOTS);
+}
+
+/** The tongues of flame and the smoke of a Bastion's piece burning at `spots` (see wreckfire.js), from `mesh`; null on any other section. */
+function blaze(solids, spots, mesh) {
+  if (solids[0].design !== 'bastion') return null;
+  const n = solids[0].piece === 'furnace' ? FURNACE_TONGUES : TONGUES, long = (i) => TONGUE[0] + (TONGUE[1] - TONGUE[0]) * scatter(i * 5 + 2);
+  const tongues = Array.from({ length: n }, (_, i) => ({ at: spots[(i * 2) % spots.length], out: spots[(i * 2) % spots.length].clone().normalize(), long: long(i) * (n > TONGUES ? 1.4 : 1), seed: scatter(i + 11) }));
+  return { mesh, wind: WIND, age: 0, tongues, trails: [{ at: tongues[0].at, long: TRAIL, seed: scatter(n) }] };
 }
 
 /**
@@ -129,6 +150,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   const hulls = capitalSwatches();
   const pods = createPods(sim, root);
   const lanes = createLanes(sim, root);
+  const blazes = createWreckFire(root, 2 * (4 * TONGUES + FURNACE_TONGUES + 5), new THREE.Vector3().fromArray(sim.plan?.star?.pos ?? [0, 1, 0])), alight = [];
   root.add(swatch, hulls.object);
 
   // Shells in flight, pooled: the sim's `shell` of `volley`, and how far `off` its lane it left from.
@@ -222,7 +244,8 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
             mesh.position.copy(s.position);
             mesh.quaternion.copy(s.quaternion);
             root.add(mesh);
-            sections.set(s.id, { mesh, section, carry: 0, spots: fireSpots(s.solids), flames: 0, flare: FLARE_EVERY * scatter(s.id), flared: 0 });
+            const spots = burns(s.solids, s.mid);
+            sections.set(s.id, { mesh, section, carry: 0, spots, blaze: blaze(s.solids, spots, mesh), flames: 0, flare: FLARE_EVERY * scatter(s.id), flared: 0 });
           }
           break;
         }
@@ -271,12 +294,17 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         ahead.get(cap.id).steps.next();
       }
       sectionMaterial.userData.time.value = time;
+      alight.length = 0;
       for (const d of sections.values()) {
         const { mesh, section, spots } = d;
         mesh.position.copy(section.flight.position);
         mesh.quaternion.copy(section.flight.quaternion);
         const size = Math.min(1, section.life / HULK_FADE);
         mesh.scale.setScalar(size);
+        if (d.blaze) {
+          d.blaze.age += dt;
+          alight.push(d.blaze);
+        }
         if (!effects.room()) continue;
         d.carry += SMOULDER * dt;
         for (; d.carry >= 1; d.carry--) effects.smoke(mesh.position, SMOKE_SIZE);
@@ -293,6 +321,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
           effects.explosion(_p.copy(at).applyQuaternion(mesh.quaternion).add(mesh.position), FLARE_SIZE[0] + Math.random() * (FLARE_SIZE[1] - FLARE_SIZE[0]));
         }
       }
+      blazes.sync(alight, time, quality);
     },
     dispose() {
       for (const id of [...sections.keys()]) dropSection(id);
@@ -301,6 +330,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
       root.remove(shells, swatch, hulls.object);
       hulls.dispose();
       pods.dispose();
+      blazes.dispose();
       lanes.dispose();
       shells.geometry.dispose();
       shells.dispose();

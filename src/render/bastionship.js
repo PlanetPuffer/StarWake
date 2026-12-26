@@ -1,7 +1,7 @@
 // The Bastion drawn (see gen/bastionplan.js): what capital.js draws of a design's own. Its hull is the ship kit's
 // (gen/capitals/bastion.js), made once at each quality, and painted into pieces for the capital's meshes: its plate, and what of it is lit. Show only.
 import * as THREE from 'three';
-import { BASTION, PIECES, pieceAt } from '../gen/bastionplan.js';
+import { BASTION, PIECES, fromTear, pieceAt } from '../gen/bastionplan.js';
 import { bastion } from '../gen/capitals/bastion.js';
 import { UNIT } from '../gen/capitals/loft.js';
 import { createKit } from '../gen/shipkit/kit.js';
@@ -50,10 +50,19 @@ const ofPlate = (slot) => LIT[slot] === undefined;
 /** A paint darkened in its corners, where no shader of the plate's own does it. */
 const shaded = (slot, lit) => _color.copy(PAINTS[slot]).multiplyScalar(0.45 + 0.55 * lit);
 
-/** What of it comes away as `piece`, its lights gone. */
+/** How bright the fire leaves its paint, where it tore and away from there: charred at its torn ends, still iron further in (over 1: a wreck gives off less of its own paint than the ship did, see burnt.js). */
+const CHARRED = [0.35, 1.7], CHAR_REACH = 120, BANDS = 1.1;
+/** The furnace burns yet: what glowed in it still does, this much over its paint. */
+const EMBERS = 7;
+/** What of it comes away as `piece`, burnt, its lights gone. */
 export function bastionHulk(piece, quality) {
-  const { geometry, pieces } = shapeOf(quality), own = PIECES.indexOf(piece);
-  return [pieceOf(geometry, UNIT, (slot, v) => pieces[v / 3] === own, (slot, lit) => (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)), false)];
+  const { geometry, pieces } = shapeOf(quality), { position } = geometry.attributes, own = PIECES.indexOf(piece), at = [0, 0, 0];
+  return [pieceOf(geometry, UNIT, (slot, v) => pieces[v / 3] === own, (slot, lit, v) => {
+    if (piece === 'furnace' && slot === 'heat') return _color.copy(PAINTS.heat).multiplyScalar(EMBERS);
+    if (slot === 'accent') return shaded(slot, lit).multiplyScalar(BANDS); // one strip of it lies on another: shaded along each, the two would flicker
+    for (let c = 0; c < 3; c++) at[c] = position.array[3 * v + c] * UNIT;
+    return (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)).multiplyScalar(THREE.MathUtils.lerp(...CHARRED, THREE.MathUtils.smoothstep(fromTear(piece, at), 0, CHAR_REACH)));
+  }, false)];
 }
 
 export const BASTION_DETAIL = {
