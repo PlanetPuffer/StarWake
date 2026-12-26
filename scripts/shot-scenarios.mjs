@@ -4986,6 +4986,15 @@ export const SCENARIOS = {
       ]),
     ],
   },
+  'starwake-dock': {
+    describe: "the Starwake in the dock: the ships to choose from before it is earned, then with it (Shift+W), chosen, its breath in the hangar, and the Shop's ships",
+    steps: () => [
+      { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 600 },
+      { click: '#dock-tab-loadout' }, { click: '.sheet-pick' }, { wait: 800 }, { shot: 'before' },
+      { key: 'Shift+KeyW' }, { click: '#dock-tab-shop' }, { click: '#dock-tab-loadout' }, { wait: 800 }, { shot: 'given' },
+      { click: '#dock-tab-shop' }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 800 }, { shot: 'shop' },
+    ],
+  },
   'loadout-ships': {
     describe: "choosing your ship in the Loadout: one, three and every ship owned, a side ship of a side you have left, the Shop's Ships page and its way back, and paused in a run (take it at --size 1280x720 and narrow)",
     steps: ({ sector }) => [
