@@ -18,11 +18,11 @@ const darts = (seed) => plansOf('dart', seed);
 const jets = (plan, dir, where = () => true) =>
   plan.thrusters.map((t, k) => ({ ...t, k })).filter((t) => t.dir.every((v, i) => near(v, dir[i])) && where(t.at));
 
-test('every design with engines plans thrusters, those without plan none, and the same plan always gets the same jets', () => {
+test('every design with engines plans thrusters, those without plan none but the Organ its own banks, and the same plan always gets the same jets', () => {
   for (const role of Object.keys(ROLE_RADIUS)) {
     for (const seed of SEEDS) for (const [k, plan] of plansOf(role, seed).entries()) {
       const at = `${role} (${plan.design}) seed ${seed}`;
-      const want = plan.engines.length === 0 ? 0 : plan.radius >= BIG_RADIUS ? 12 : 14;
+      const want = role === 'organ' ? 24 : plan.engines.length === 0 ? 0 : plan.radius >= BIG_RADIUS ? 12 : 14;
       assert.equal(plan.thrusters.length, want, `${at}: ${plan.thrusters.length} jets`);
       for (const t of plan.thrusters) {
         assert.ok(near(Math.hypot(...t.dir), 1), `${at}: a jet's exhaust is not a unit direction`);
