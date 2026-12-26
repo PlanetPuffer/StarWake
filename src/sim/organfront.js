@@ -119,3 +119,16 @@ export function wayOutOf(boss, ship, out) {
   out.normalize();
   return past;
 }
+/** Where the sound that has chosen `ship` is, into `out`: at its mouth as that shudders, or the front still on its way to them; null when there is none. */
+export function soundFor({ boss }, ship, out) {
+  if (boss?.role !== 'organ') return null;
+  const { song, fronts } = boss.ai, at = ship.flight.position;
+  let near = Infinity;
+  for (const f of fronts) {
+    const along = _way.copy(at).sub(f.from).dot(f.dir), left = along - f.flown;
+    if (f.who !== ship || left < 0 || left >= near) continue;
+    near = left;
+    out.copy(f.from).addScaledVector(f.dir, f.flown);
+  }
+  return near < Infinity ? out : song?.who === ship ? out.copy(song.from) : null;
+}

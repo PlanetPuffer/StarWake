@@ -36,7 +36,7 @@ export const createOrgan = () => ({
   song: null,         // the shudder: { t: 0 as it sounds, who, from: the mouth, spot, second: where they are, of two at once, great, many: a chord }
   fronts: [],         // see organfront.js
   serial: 0,          // …and which of them it is, for how it looks
-  sounded: -Infinity, // when its great horns last did: the fort gives, and its jets catch it
+  sounded: -Infinity, loud: false, // when it last did, and whether with its great horns: then the fort gives, and its jets catch it
   since: 0, turn: 0,  // seconds since a turret last fired; which is next
   told: new Set(),    // what it has done to you once already (the comms say what each is for, once)
   did: [],            // what it did since the world last asked: { what, pos, who, great }
@@ -85,7 +85,7 @@ function begin(ship, sim, seen, aheadOf) {
   const t = meets(_go.copy(from).addScaledVector(ship.flight.velocity, SOUND.tell), aheadOf(who), spot); // from where its mouth will be
   if (t === null || ai.fronts.some((f) => f.who === who && Math.abs(f.due - sim.time - t) < SOUND.apart)) return; // held
   ai.song = { t: -SOUND.tell, who, from, spot, second: off > SOUND.pair ? at.clone() : null, great, many: sats.length > 0, serial: ++ai.serial };
-  ai.did.push({ what: 'shudder', pos: from, who, great });
+  ai.did.push({ what: 'shudder', pos: from, who, great, many: sats.length > 0 });
   ai.wait = beatAfter(ship, 'blast', SOUND.every, sim.time, SOUND.tell);
   spend(ship, 'blast');
 }
@@ -114,7 +114,7 @@ function sound(ship, sim) {
   }
   if (great || many) {
     ai.did.push({ what: 'sound', pos: great ? mouth : sats[0].flight.position.clone(), who, great });
-    if (great) ai.sounded = time;
+    Object.assign(ai, { sounded: time, loud: great });
   }
   ai.song = null;
 }
@@ -169,7 +169,7 @@ export function organ(ship, sim, dt, { HOLD, ROLE_STATS, clearOf, curveAhead, re
  */
 export function stepSound(ship, dt, io) {
   const { ai } = ship;
-  for (const { what, pos, who, great } of ai.did) io.emit(what, pos, who, { great });
+  for (const { what, pos, who, ...more } of ai.did) io.emit(what, pos, who, more);
   ai.did.length = 0;
   for (let i = ai.fronts.length - 1; i >= 0; i--) {
     stepFront(ai.fronts[i], ship, dt, io);
