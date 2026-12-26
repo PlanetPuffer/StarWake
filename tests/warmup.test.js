@@ -284,3 +284,21 @@ test('the programs are asked whether they are ready only once the GPU has taken 
   assert.deepEqual([ready.now(), questions, fences], [false, 0, 2]);
   assert.deepEqual([ready.now(), questions], [true, 1]);
 });
+
+test('over the base the camera takes no wall for one till it has once been clear of them all, and then keeps out of every one', () => {
+  const gfx = stubGfx(), sim = createSim({ seed: 1 }), base = { object: new THREE.Group(), fog: null, view: { eye: [0, 0, 0], look: [0, 0, 1], fov: 60 }, update() {} };
+  const view = inOneGo(buildView(sim, gfx, base)), { position } = sim.player.flight;
+  let wall = Infinity; // how far behind the ship something stands
+  const far = () => { view.frame(1 / 60, 1, new THREE.Quaternion()); return gfx.camera.position.distanceTo(position); };
+  view.enter();
+  view.fly(true);
+  const open = far();
+  view.mind({ clear: (x, y, z) => Math.hypot(x - position.x, y - position.y, z - position.z) < wall });
+  wall = open * 0.6; // the deck it lifts from
+  assert.ok(Math.abs(far() - open) < open * 0.05, 'the deck drew it in');
+  wall = Infinity;
+  far();
+  wall = open * 0.6;
+  assert.ok(far() < open * 0.65, 'a wall it was over for once was no wall after');
+  view.dispose();
+});
