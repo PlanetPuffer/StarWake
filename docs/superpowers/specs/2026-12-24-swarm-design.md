@@ -550,20 +550,20 @@ Seconds it lasts (`tests/tools/bossfights.mjs`, middle of 25), before this PR an
 | 12 | after | 55 | 45 | 48 | 42 | 40 | 47 | 54 | 55 | 48 | 54 | 60 | 130 |
 
 Hull and shield the scripted pilot, who never dodges, loses in such a fight at sectors 5 / 8 / 12, with the stock ship: 2,500 / 4,003 /
-4,971 before, 854 / 1,067 / 1,384 after.
+4,971 before, 640 / 1,067 / 1,654 after.
 
 Hull and shield a minute on a pilot who never fires (`tests/tools/swarmfight.mjs minute --seeds 32`), with three, two and one command
 drones, and the worst phase of the deadliest other boss in the pool, by the same pilots (`--boss`):
 
 | Pilot | Sector 5 | Sector 8 | Sector 12 | The deadliest other, at 5 / 8 / 12 |
 |---|---|---|---|---|
-| Sitting still | 1027, 1268, 1661 | 1178, 1684, 1906 | 1424, 1833, 2047 | 1747 / 1942 / 2164, the leviathan |
-| Holding its course | 801, 791, 1067 | 863, 1063, 1232 | 902, 1295, 1255 | 1441 / 1603 / 1788, the leviathan |
-| Circling | 568, 736, 850 | 698, 851, 973 | 749, 1114, 1131 | 1836 / 2043 / 2280, the Arsenal |
-| Heeding | 27, 167, 101 | 48, 187, 156 | 85, 155, 197 | |
+| Sitting still | 1027, 1268, 1686 | 1178, 1684, 1925 | 1424, 1833, 2060 | 1747 / 1942 / 2164, the leviathan |
+| Holding its course | 801, 791, 1048 | 863, 1063, 1205 | 902, 1295, 1239 | 1441 / 1603 / 1788, the leviathan |
+| Circling | 568, 736, 853 | 698, 851, 993 | 749, 1114, 1138 | 1836 / 2043 / 2280, the Arsenal |
+| Heeding | 27, 167, 114 | 48, 187, 152 | 85, 155, 254 | |
 
-Each stage lands more than the one before on every pilot who does not dodge at sector 8, but for a hundredth to three hundredths on
-one who holds his course at 5 (the second) and 12 (the third).
+At sector 8 each stage lands more than the one before on every pilot who does not dodge. So it does at 5 and 12, but on one who holds
+his course: a hundredth less in the second stage at 5, and four hundredths less in the third at 12.
 
 In a squadron sector with a wing of three (`tests/tools/bossquarry.mjs`, 8 seeds at each of the three sectors):
 
@@ -571,5 +571,5 @@ In a squadron sector with a wing of three (`tests/tools/bossquarry.mjs`, 8 seeds
 |---|---|---|
 | Far off / just behind / idle, 4 minutes: fights won | 0, 0, 0 of 24 | 0, 0, 0 of 24 |
 | The same: its hull left | 80, 71, 71% | 100, 98, 99% |
-| Average hands, with the wing / alone | 116 s / 146 s | 87 s / 118 s |
-| Good hands, with the wing / alone | 94 s / 102 s | 77 s / 91 s |
+| Average hands, with the wing / alone | 116 s / 146 s | 86 s / 123 s |
+| Good hands, with the wing / alone | 94 s / 102 s | 77 s / 92 s |

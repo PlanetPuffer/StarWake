@@ -57,7 +57,7 @@ function stageNote(role, phase) {
 
 /**
  * What the comms say of a Swarm (its design, §8): as it arrives, at its first change of shape, at its first Defend, and
- * as each command drone falls but the last (SWARM DOWN says that): its drones come to ram, or (`twoLeft`, `oneLeft`) none is left to. Each has its own few ways of being said; one fight
+ * as each command drone falls but the last (SWARM DOWN says that): its drones come to ram, or (`twoLeft`, `oneLeft`) its own are all gone; the last command drone may still throw some, so `oneLeft` never says that none will. Each has its own few ways of being said; one fight
  * says the same of its way throughout (its boss's `look`), the next may not.
  */
 export const SWARM_SAYS = Object.freeze({
@@ -67,7 +67,7 @@ export const SWARM_SAYS = Object.freeze({
   two: ["THAT'S ONE · ITS DRONES ARE COMING TO RAM", 'ONE DOWN · ITS WHOLE WING IS DIVING IN', 'FIRST ONE GONE · DODGE, ITS DRONES WILL RAM'],
   twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
   one: ["THAT'S TWO · MORE COMING TO RAM · ONE LEFT", 'TWO DOWN · DODGE THEM, THEN FINISH THE LAST', 'ONE LEFT · NOW IT THROWS ITS OWN DRONES'],
-  oneLeft: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN, AND NONE LEFT TO RAM · ONE TO GO', 'ONE LEFT · FINISH IT'],
+  oneLeft: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN · ONE BIG ONE TO GO', 'ONE LEFT · FINISH IT'],
 });
 
 /** The Swarm's line `what` (see SWARM_SAYS), as this fight says it. */

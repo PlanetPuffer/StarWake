@@ -88,6 +88,7 @@ test('no drones are said to come when a command drone falls with none left', () 
   const said = (events) => events.filter((e) => e.type === 'swarm' && e.what === 'fell').map((e) => messageFor(e, t.sim).news.text);
   assert.ok(SWARM_SAYS.twoLeft.includes(said(t.down())[0]));
   assert.ok(SWARM_SAYS.oneLeft.includes(said(t.down())[0]));
+  assert.ok(SWARM_SAYS.oneLeft.every((l) => !/RAM|DRONES/.test(l)), 'the last one may yet throw its own');
 });
 
 test('a first Defend is said once', () => {
