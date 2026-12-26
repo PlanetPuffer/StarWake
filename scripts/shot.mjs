@@ -74,14 +74,14 @@ async function checkPng(page, png) {
 }
 
 /** Compose the shots (beside those of `before`, if given) into one labelled JPEG at `file`, drawn in a blank page. */
-async function writeSheet(browser, { shots, before, size, file }) {
+async function writeSheet(browser, { shots, before, size, file, says, columns, kb = SHEET.bytes / 1024 }) {
   const paired = before !== null;
   const b64 = (path) => (existsSync(path) ? readFileSync(path).toString('base64') : null);
   const pictures = shots.flatMap((shot) => {
     const name = basename(shot, '.png');
     return paired
       ? [{ label: `${name}: before`, data: b64(join(before, basename(shot))) }, { label: `${name}: after`, data: b64(shot) }]
-      : [{ label: name, data: b64(shot) }];
+      : [{ label: says.get(shot) ?? name, data: b64(shot) }];
   });
   const page = await browser.newPage();
   const jpeg = await page.evaluate(async ({ pictures, layout, tries, bytes, label }) => {
@@ -96,7 +96,10 @@ async function writeSheet(browser, { shots, before, size, file }) {
     for (let i = 0; i < pictures.length; i++) {
       const { x, y, w, h } = layout.cells[i];
       const { data, label: text } = pictures[i];
-      if (data) g.drawImage(await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), x, y, w, h);
+      if (data) { // whole, in the middle of its place: a part of the page has a shape of its own
+        const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), fit = Math.min(w / picture.width, h / picture.height);
+        g.drawImage(picture, x + (w - picture.width * fit) / 2, y + (h - picture.height * fit) / 2, picture.width * fit, picture.height * fit);
+      }
       g.fillStyle = '#fff';
       g.fillText(data ? text : `${text} (no such shot)`, x + 6, y - label / 2);
       g.fillStyle = '#888';
@@ -111,7 +114,7 @@ async function writeSheet(browser, { shots, before, size, file }) {
       if (data.length * 0.75 < bytes) return data;
     }
     return null;
-  }, { pictures, layout: sheetLayout(shots.length, size, paired), tries: sheetTries(), bytes: SHEET.bytes, label: SHEET.label });
+  }, { pictures, layout: sheetLayout(shots.length, size, paired, columns), tries: sheetTries(), bytes: kb * 1024, label: SHEET.label });
   await page.close();
   if (!jpeg) throw new Error('the contact sheet would not fit its size limit');
   writeFileSync(file, Buffer.from(jpeg, 'base64'));
@@ -138,10 +141,12 @@ async function doStep(page, step, ctx) {
   } else if (step.shot) {
     await page.waitForTimeout(150); // the DOM's own transitions
     const file = join(ctx.out, step.shot === ctx.scenario ? `${ctx.scenario}.png` : `${ctx.scenario}-${step.shot}.png`);
-    const png = await page.screenshot({ path: file });
+    const box = step.of ? await page.locator(step.of).first().boundingBox() : null;
+    const png = await page.screenshot({ path: file, ...(box && { clip: { x: box.x, y: box.y, width: box.width, height: step.tall ?? box.height } }) });
     const stats = await checkPng(page, png);
     if (stats.blank) throw new Error(`${file} is blank or black (mean ${stats.mean.toFixed(1)}, spread ${stats.spread.toFixed(1)}); WebGL did not draw`);
     ctx.shots.push(file);
+    if (step.say) ctx.says.set(file, step.say);
     console.log(`  ${file}`);
   } else throw new Error(`unknown step ${JSON.stringify(step)}`);
 }
@@ -219,7 +224,7 @@ async function main() {
     if (!gl) throw new Error('this Chrome has no WebGL headless; try --gpu, or set CHROME to another browser');
     console.log(`  WebGL: ${gl}`);
 
-    const ctx = { out, scenario: opts.scenario, shots: [] };
+    const ctx = { out, scenario: opts.scenario, shots: [], says: new Map() };
     const steps = scenario.steps({ side: opts.side, seed, sector: opts.sector });
     for (const step of steps) {
       try {
@@ -231,7 +236,7 @@ async function main() {
     if (problems.length) console.log(`  page messages: ${problems.slice(0, 3).join(' | ')}`);
     if (opts.sheet) {
       const file = join(out, `${opts.scenario}-sheet.jpg`);
-      await writeSheet(browser, { shots: ctx.shots, before, size: opts.size, file });
+      await writeSheet(browser, { shots: ctx.shots, before, size: opts.size, file, says: ctx.says, ...scenario.sheet });
       console.log(`  sheet: ${file}`);
     }
     console.log(`${ctx.shots.length} shot${ctx.shots.length === 1 ? '' : 's'} in ${out}`);

@@ -88,5 +88,7 @@ test('a contact sheet is at most 1600 wide, two to a row, or before beside after
   assert.equal(paired.cells.length, 4);
   assert.equal(paired.cells[0].y, paired.cells[1].y);
   assert.deepEqual([paired.cells[0].x, paired.cells[1].x], [0, 800]);
+  const wide = sheetLayout(7, size, false, 3);
+  assert.deepEqual([wide.width, wide.cells[2].x, wide.cells[3].x, wide.cells[6].y > wide.cells[5].y], [1599, 1066, 0, true]);
   assert.ok(sheetTries()[0].scale === 1 && sheetTries().at(-1).scale < 0.5);
 });

@@ -18,6 +18,8 @@ const FULL = {
 const hurt = (list, how) => Object.fromEntries(Object.entries(list).map(([key, thing]) => [key, { ...thing, ...(how[key] ?? {}) }]));
 const lotOf = (id) => LOTS[ORDER.indexOf(id)].id, broken = { broken: true };
 
+const worksAt = (level) => hurt(FULL.lots, Object.fromEntries(['builders', 'gunnery', 'beacon'].map((id) => [lotOf(id), { level }])));
+
 export const BASE_STATES = Object.freeze({
   start: FREE_START,
   middle: {
@@ -30,8 +32,8 @@ export const BASE_STATES = Object.freeze({
     lots: hurt(FULL.lots, { [lotOf('workshop')]: broken, [lotOf('homes')]: { broken: true, mending: true }, [lotOf('beacon')]: broken }),
   },
   yard3: { ...FULL, spots: {} },
-  // The tower in its armour, and what the Builders' yard mends next.
-  bare: { ...FULL, tower: {} }, armour2: { ...FULL, tower: { level: 2 } },
+  // Its yard, school and Beacon at level I with the tower bare, and all four at II (III is `full`); and what the yard mends next.
+  works1: { ...FULL, lots: worksAt(1), tower: {} }, works2: { ...FULL, lots: worksAt(2), tower: { level: 2 } },
   mending: {
     ...FULL, pads: 2, walls: hurt(FULL.walls, { 2: broken, 8: { ...broken, mending: true } }), spots: hurt(FULL.spots, { o1: broken, i2: { ...broken, mending: true } }),
     lots: hurt(FULL.lots, { [lotOf('workshop')]: { ...broken, mending: true }, [lotOf('beacon')]: broken }),

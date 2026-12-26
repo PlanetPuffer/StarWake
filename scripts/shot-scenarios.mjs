@@ -10,7 +10,9 @@
 //   { call: 'js' }                 run an expression in the page (`window.starwake` is the game's debug handle; await works)
 //   { settle: seconds }            run that much game time in fixed steps and draw one frame (loop paused: the same every run)
 //   { hover: selector }            move the mouse over the first match
-//   { shot: 'name' }               save a PNG, `<out>/<scenario>-<name>.png`
+//   { shot: 'name' }               save a PNG, `<out>/<scenario>-<name>.png`; `say`: its label on the sheet, in words; `of`: a selector, for that part of the page
+//                                  alone, or `tall` pixels of it from its top
+// A scenario's own `sheet`, `{ columns, kb }`: more than two shots to a row of its `--sheet`, a larger file (for a sheet the owner is shown).
 // `fail` in a `call`'s result string (a thrown error, or a returned string starting "FAIL") stops the run.
 
 import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
@@ -5026,13 +5028,31 @@ export const SCENARIOS = {
     },
   },
   baseworks: {
-    describe: "Cairn's tower bare and in its armour at II and III, from the strip, close and from out over the drop; then what its Builders' yard mends next in scaffolding: a building, a spot and a section of wall (--gpu)",
+    describe: "Cairn's Builders' yard, Gunnery school and Beacon and the tower's armour, for the owner (--gpu --fonts --sheet): each at its three levels close and from the seat, the Beacon's ships, what the yard mends in scaffolding, and the four in the shop",
+    sheet: { columns: 3, kb: 1150 },
     steps: ({ side }) => {
-      const bare = `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()`;
-      const seen = (state, from) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}` }];
+      const LEVELS = [['works1', 'I'], ['works2', 'II'], ['full', 'III']], NAMES = { builders: "Builders' yard", gunnery: 'Gunnery school', beacon: 'Beacon', tower: "The tower's armour" };
+      const hidden = (yes) => ({ call: `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id).style.display = ${yes ? "'none'" : "''"}; return 'ok'; })()` });
+      const seen = (state, from, say) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot: `${from}-${state}`, say }];
+      const flyTo = (at, to) => ({ call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, first = sw.sim.baseFight.ships.ships[0]?.flight.position; f.position.${to ? `set(${at})` : 'copy(first).add({ x: 30, y: 14, z: 30 })'}; f.velocity.set(0, 0, 0);
+        const to = ${to ? `new V(${to})` : 'first.clone().add({ x: 9, y: 3, z: -9 })'}; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      const fight = (state) => [{ call: `starwake.attackBase('${state}') ? 'ok' : 'FAIL'` }, { wait: 300 }, ...invincible];
+      const pick = (at) => ({ call: `(() => { const b = document.querySelector('.bm-at[data-at="${at}"]'); if (!b) return 'FAIL: no ${at}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const panel = (at, shot, say, tall = 250) => [pick(at), { wait: 100 }, { shot, say, of: '.bm-panel', tall }];
+      const own = (what) => ({ call: `(() => { const p = starwake.progress; p.credits = 60000; Object.assign(p.base, ${what}); return 'ok'; })()` });
       return [
-        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: bare },
-        ...['tower', 'strip', 'wide'].flatMap((from) => ['bare', 'armour2', 'full'].flatMap((state) => seen(state, from))), ...['wide', 'workshop', 'wall'].flatMap((from) => seen('mending', from)),
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        own(`{ lots: { l2: { id: 'homes', level: 2 } } }`),
+        hidden(true), ...Object.entries(NAMES).flatMap(([id, name]) => LEVELS.flatMap(([state, n]) => seen(state, id, id === 'tower' && n === 'I' ? 'The tower with no armour' : `${name}, level ${n}`))),
+        ...seen('mending', 'workshop', 'What the yard mends next: a building'), ...seen('mending', 'wall', 'and a section of the wall'), ...seen('mending', 'wide', 'and a gun, from far off'),
+        hidden(false), { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 },
+        ...panel('l3', 'shop', 'In the shop', 320),
+        own(`{ lots: { l2: { id: 'homes', level: 2 }, l9: { id: 'builders', level: 1 }, l1: { id: 'gunnery', level: 1 }, l7: { id: 'beacon', level: 1 } }, tower: { level: 2 } }`),
+        ...panel('l9', 'shop-yard', "The yard's page"), ...panel('l1', 'shop-school', "The school's"), ...panel('l7', 'shop-beacon', "The Beacon's"), ...panel('tower', 'shop-tower', "The tower's"),
+        ...launchFromDock(8), ...invincible,
+        ...LEVELS.flatMap(([state, n]) => [...fight(state), flyTo([-340, 310, 290], [-50, 268, 30]), { shot: `seat-${state}`, say: `From the seat, all four at ${n === 'I' ? 'I, no armour' : n}` }]),
+        FRAMES(600), { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); return starwake.sim.baseFight.ships.ships.length === 3 ? 'ok' : 'FAIL: none came'; })()` },
+        FRAMES(80), flyTo(), { shot: 'seat-ships', say: "One of the Beacon's three ships" },
       ];
     },
   },
@@ -5059,7 +5079,7 @@ export const SCENARIOS = {
     },
   },
   basebeacon: {
-    describe: 'the Beacon in an attack on a base with everything built (--gpu): its four ships coming in as the tower falls under half, the comms and the count by the tower\'s bar, and them at work',
+    describe: 'the Beacon in an attack on a base with everything built (--gpu): its three ships coming in as the tower falls under half, the comms and the count by the tower\'s bar, and them at work',
     steps: ({ side, sector }) => {
       const from = (at, to) => ({ call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; f.position.set(${at}); f.velocity.set(0, 0, 0);
         sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, ${to}, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
@@ -5068,7 +5088,7 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8), ...invincible,
         { call: `(() => starwake.attackBase('full') ? 'ok' : 'FAIL')()` }, { wait: 300 }, ...invincible, FRAMES(600), { shot: '1-before' },
         from([330, 420, 420], 'new V(0, 380, 0)'),
-        { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); return starwake.sim.baseFight.ships.ships.length === 4 ? 'ok' : 'FAIL: none came'; })()` },
+        { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); return starwake.sim.baseFight.ships.ships.length === 3 ? 'ok' : 'FAIL: none came'; })()` },
         from([330, 420, 420], ours), FRAMES(24), from([330, 420, 420], ours), { shot: '2-coming' }, FRAMES(70), from([330, 420, 420], ours), { shot: '3-here' }, FRAMES(180), from([330, 420, 420], ours), { shot: '4-at-work' },
         { call: `(() => { const sw = starwake, w = sw.sim.baseFight.ships.ships[0], f = sw.sim.player.flight; f.position.copy(w.flight.position).add({ x: 26, y: 9, z: 26 }); return 'ok'; })()` }, 
         { call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, w = sw.sim.baseFight.ships.ships[0]; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, w.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); f.velocity.copy(w.flight.velocity); sw.advance(1 / 60); return 'ok'; })()` }, { shot: '5-one-close' },

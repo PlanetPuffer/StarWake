@@ -190,12 +190,13 @@ export const SHEET = Object.freeze({ width: 1600, bytes: 300 * 1024, label: 28 }
 /**
  * Where each picture goes on a contact sheet of `count` shots of `size`: two to a row (one alone has the row), or, when
  * `paired`, one shot a row with before on the left and after on the right. Cells are `{x, y, w, h}` (the picture, its
- * label in the SHEET.label pixels above it), in order: before and after of each shot when paired.
+ * label in the SHEET.label pixels above it), in order: before and after of each shot when paired. `most`: more to a row,
+ * for a scenario that asks for it.
  */
-export function sheetLayout(count, size, paired = false) {
+export function sheetLayout(count, size, paired = false, most = 2) {
   const n = paired ? count * 2 : count;
-  const columns = n === 1 ? 1 : 2;
-  const w = columns === 1 ? Math.min(SHEET.width, size.width) : SHEET.width / columns;
+  const columns = n === 1 ? 1 : paired ? 2 : Math.min(n, most);
+  const w = columns === 1 ? Math.min(SHEET.width, size.width) : Math.floor(SHEET.width / columns);
   const h = Math.round((w * size.height) / size.width);
   const cells = Array.from({ length: n }, (_, i) => ({ x: (i % columns) * w, y: Math.floor(i / columns) * (h + SHEET.label) + SHEET.label, w, h }));
   return { width: w * columns, height: Math.ceil(n / columns) * (h + SHEET.label), cells };
