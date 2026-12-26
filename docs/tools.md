@@ -221,9 +221,11 @@ whole. Each tool's own header says more.
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
-- `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n]`: where a fleet battle's
-  result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down and what is
-  landed on it, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
+- `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
+  whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
+- `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's
+  result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down, what is
+  landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
   sha>`: what a fleet battle's step goes on (its dearest functions, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).

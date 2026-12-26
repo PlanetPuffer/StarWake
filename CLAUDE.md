@@ -65,7 +65,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
 - *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
 - *drawing*: `draw` (the studio), `samedrawing`, `mapshapes`, `mapfit`, `arsenal`, `grafterlook`, `shiphurt`, `raiderlooks`, `warshiplook`, `capitallook`, `picture-sheet`
-- *cost*: `drawcost`, `stepcost`, `jumpframes`, `jumpbreaks`
+- *cost*: `drawcost`, `stepcost`, `jumpframes`, `jumpbreaks`; *a test file or two on GitHub*: `testfiles`
 - *sound*: `soundcheck`, `soundrecord`, `soundlibrary`
 
 ## Where the state lives (read these, not old chats)
