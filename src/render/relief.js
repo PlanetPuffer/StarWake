@@ -143,7 +143,7 @@ vec3 shine(vec3 n, vec3 v) {
   back += directionalLights[0].color * (0.5 * pow(s, 60.0) + 0.12 * pow(s, 9.0));
 #endif
 #ifdef USE_FOG
-  back += fogColor * 0.7 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
+  back += fogColor * 0.7 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
 #endif
   return gloss * back;
 }
