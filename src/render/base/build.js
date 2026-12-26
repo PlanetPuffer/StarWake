@@ -3,7 +3,7 @@
 // bought. Each piece is drawn from the part of the base's state it shows, and from nothing else, so what is unchanged is kept
 // (see render/base.js).
 import { createRng } from '../../core/rng.js';
-import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
+import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { L, P, berth, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
@@ -17,8 +17,7 @@ const OWNED_MOST = Math.max(...FILL.map(({ from }) => from)) + 6;
 /** What of `state` (see render/base.js) each piece shows: the pieces' names, each with the part its shapes come from. */
 export function piecesOf(state) {
   const { lots, walls, spots, tower, pads } = state;
-  // Every level bought, the two guns given aside; past OWNED_MOST the town is as full as it gets.
-  const owned = Math.min(OWNED_MOST, [lots, walls, spots].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0));
+  const owned = Math.min(OWNED_MOST, grownBy(state)); // past OWNED_MOST the town is as full as it gets
   const homes = levelOf(Object.values(lots).find((l) => l.id === 'homes'));
   const stands = (zone) => SPOTS.filter((s) => s.zone === zone).map(({ id }) => spots[id] ?? null);
   // A bridge from the town reaches the wall where its section is whole and at level II or more.

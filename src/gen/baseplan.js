@@ -115,6 +115,8 @@ export const PADS = Object.freeze([[-98, 306], [6, 306], [-98, 332], [6, 332]]);
 /** What the town fills itself with between them, and from how many levels of building owned. */
 export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'greenhouse', 6], [123, 0.73, 'market', 3], [199.5, 0.72, 'garden', 4], [43.5, 0.86, 'houses', 0], [298.5, 0.78, 'houses', 7], [-9, 0.86, 'garden', 9], [224.5, 0.74, 'greenhouse', 11], [-35, 0.88, 'houses', 14], [249.5, 0.76, 'market', 17], [147.5, 0.88, 'houses', 20]]
   .map(([d, k, what, from]) => { const [x, z] = inYard(d, k); return Object.freeze({ x, z, yaw: Math.atan2(x, z), what, from }); }));
+/** Every level bought of what is owned in `state` (`{ lots, walls, spots }`), the two guns given aside: what the town grows by. */
+export const grownBy = ({ lots, walls, spots }) => [lots, walls, spots].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
 /** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */

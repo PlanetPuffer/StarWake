@@ -205,9 +205,9 @@ export const rigState = () => ({ mode: 'wait', timer: 1, open: 0, patient: null,
 
 const hurt = (e) => e.dmg.hull < e.dmg.hullMax * REPAIR.under;
 /** Whether `e` stands where rig `ship` can mend it: still, on its site's ground; one of yours also on your base's wall, and a carrier while it is not driving. */
-const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
-/** Whether a rig may mend `e`: a gun or a target of its side, hurt, with no other rig on it. */
-const mendable = (ship, e, sim) => e.alive && e.grounded && e.class === 'structure' && e.friendly === ship.friendly
+const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai?.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
+/** Whether a rig may mend `e`: a gun or a target of its side, on your base its wall and its buildings too but never the tower, hurt, with no other rig on it. */
+const mendable = (ship, e, sim) => e.alive && e.role !== 'tower' && e.grounded && e.class === 'structure' && e.friendly === ship.friendly
   && hurt(e) && flat(e, ship.ai.home.x, ship.ai.home.z) <= REPAIR.reach && inReach(ship, e, sim) && !sim.enemies.some((r) => r.alive && r.ai.patient === e);
 
 export function repairrig(ship, sim, dt, helm) {
@@ -263,7 +263,7 @@ const LANE_ROUND = [0, 0.6, -0.6, 1.2, -1.2, 2]; // and on your base by its lane
 /** Sends a rig to whom it may mend, the most hurt first, looking at one way to one of them each time it is asked. */
 function seekPatient(ship, sim) {
   const { ai } = ship, p = ship.flight.position;
-  const all = sim.enemies.filter((e) => mendable(ship, e, sim)).sort((a, b) => a.dmg.hull / a.dmg.hullMax - b.dmg.hull / b.dmg.hullMax);
+  const all = (ship.friendly ? sim.enemies.concat(sim.standing) : sim.enemies).filter((e) => mendable(ship, e, sim)).sort((a, b) => a.dmg.hull / a.dmg.hullMax - b.dmg.hull / b.dmg.hullMax);
   if (all.length === 0 || !onGround(ship, sim.terrain)) {
     ai.looked = 0;
     return;

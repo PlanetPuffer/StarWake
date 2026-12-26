@@ -3083,7 +3083,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
  * and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again.
  */
 export function pullUp(ship, sim, c, { params, goal, floats = false }) {
-  const f = ship.flight, terrain = sim.terrain;
+  const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain; // over your base, its houses and wall too (see basestands.js)
   const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
   const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
   const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
@@ -3143,7 +3143,7 @@ const _escC = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
  * the most over the surface.
  */
 function mustEscape(ship, sim, c, params, floats, throttle) {
-  const f = ship.flight, terrain = sim.terrain;
+  const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain;
   const now = f.position.y - terrain.surfaceAt(f.position.x, f.position.z) - ship.radius;
   forwardOf(f.quaternion, _escWay);
   upOf(f.quaternion, _escTry);

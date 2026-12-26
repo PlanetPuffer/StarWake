@@ -4,6 +4,7 @@
 import { createRng } from '../core/rng.js';
 import { LANDINGS, WAYS } from '../gen/baseplan.js';
 import { createBaseGuns } from './baseguns.js';
+import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { FLIER_GAP, WAVE_GAP } from './landingforce.js';
 import { extraGroup, roleMix } from './run.js';
@@ -29,7 +30,7 @@ export const DROPS_MOST = 8;
  */
 export function createBaseFight(world, { seed, sector, by, base, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z), guns = createBaseGuns(world, { base });
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], vehicles = [], landings = [], waves = landingWaves(drops(sector));
   let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, squads = 0;
 
@@ -63,10 +64,16 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
   const drop = (list, gone) => { for (let i = list.length - 1; i >= 0; i--) if (gone(list[i])) list.splice(i, 1); };
 
   return {
-    guns, fliers, landings,
+    guns, stands, fliers, landings,
+    /** What has broken in it, by its key in the save (see base.js), in turn. */
+    broken,
     /** The vehicles that still drive. */
     get vehicles() { return vehicles; },
     step(dt) {
+      for (const { at, kind } of stands.step()) { // a section of wall takes the gun on it down with it
+        const on = kind === 'wall' && guns.guns.find((g) => g.at === `w${at.slice(4)}`);
+        if (on) world.down(on.ship);
+      }
       guns.step(dt);
       if (quiet) return;
       drop(fliers, (e) => !e.alive);

@@ -9,6 +9,7 @@ import { hostile } from './sides.js';
 import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
 import { ROCKETS } from './groundcrew.js';
 import { gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { shipHit } from './boss.js';
 import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 
 /** What a defence's level (I, II, III) makes of its hull, and of its fire. */
@@ -27,16 +28,16 @@ export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45,
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
 
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
-/** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it. The rest have no foe of their own. */
+/** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
-  flak: { air: true, ground: false, reach: 650, up: OVERHEAD },
-  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach },
-  popup: { air: true, ground: true, reach: POPUP.reach },
+  flak: { air: true, ground: false, reach: 650, up: OVERHEAD, straight: true },
+  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true },
+  popup: { air: true, ground: true, reach: POPUP.reach, straight: true },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near },
   rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach },
   battery: { air: true, ground: false, reach: 600 },
-  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach },
-  beamtower: { air: true, ground: true, reach: 650 },
+  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true },
+  beamtower: { air: true, ground: true, reach: 650, straight: true },
 });
 /** What a gun is at while it stays on whom it is on. */
 const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);
@@ -60,10 +61,11 @@ export function foeOf(ship, sim) {
   const now = ship.ai.quarry, p = sim.player;
   if (now && mayTake(ship, now) && (HOLDS.has(ship.ai.mode) || (p.alive && p.target === now && sim.time - now.hurtAt <= YOURS_FOR))) return now;
   let best = null, bestD = Infinity;
+  const tower = GUNS[ship.role].straight ? sim.standing[0] : null;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
     const d = _rel.lengthSq();
-    if (d < bestD) [best, bestD] = [e, d];
+    if (d < bestD && !(tower && shipHit(tower, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
 }
@@ -131,11 +133,11 @@ export function fallTo(from, way, speed, to) {
  * The defences of `base` (as the save has it, sim/base.js) that stand whole, each at its spot, for `side`. `world`: `{ sim,
  * stand(role, x, y, z, yaw) (one of them made, its feet at that height), hull(ship, times) (its hull and shield grown so),
  * dome(ship, times) (a shield dome over it), growth (what the sector makes of their `hull` and `damage`: a wingman's half
- * rate, see wing.js wingGrowth) }`. `guns`, `[{ at, ship }]`, by their spot in the save; `broken`, the spots of
- * those lost in this fight.
+ * rate, see wing.js wingGrowth) }`. `guns`, `[{ at, ship }]`, by their spot in the save; the spots of those lost go
+ * onto `broken`.
  */
-export function createBaseGuns({ sim, stand, hull, dome, growth }, { base }) {
-  const guns = [], broken = [];
+export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broken }) {
+  const guns = [];
   for (const spot of SPOTS) {
     const thing = base.spots[spot.id], section = spot.zone === 'wall' ? base.walls[spot.id.slice(1)] : null;
     if (!thing || thing.broken || (spot.zone === 'wall' && (!section || section.broken))) continue;
@@ -150,7 +152,7 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base }) {
   /** The thing of yours nearest smoke gun `ship` that is being shelled and has no smoke over it. */
   function shelled(ship) {
     let best = null, bestD = SMOKE_FAR;
-    for (const e of sim.enemies) {
+    for (const list of [sim.enemies, sim.standing]) for (const e of list) {
       if (!e.friendly || !e.grounded || !e.alive || sim.time - e.hurtAt > SHELLED || inSmoke(sim.smoke, e.flight.position)) continue;
       const d = e.flight.position.distanceTo(ship.flight.position);
       if (d < bestD) [best, bestD] = [e, d];
@@ -159,7 +161,7 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base }) {
   }
 
   return {
-    guns, broken,
+    guns,
     step(dt) {
       for (let i = guns.length - 1; i >= 0; i--) if (!guns[i].ship.alive) broken.push(guns.splice(i, 1)[0].at);
       for (due = Math.min(guns.length, due + (guns.length * dt) / LOOK); due >= 1; due--) {

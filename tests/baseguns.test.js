@@ -159,7 +159,7 @@ test('a gun takes the nearest foe of its kind, but stays on the one you are shoo
 
 test('the guns look in turn, never all in one step', () => {
   const guns = Object.fromEntries(SPOTS.map((s) => [s.id, s.zone === 'outside' ? 'popup' : 'flak'])), sim = baseSim({ quiet: true, base: baseWith(guns, { free: false }) });
-  const all = sim.baseFight.guns.guns.map((g) => g.ship), foe = foeAt(sim, 'hegemony', true, 0, -150, 200);
+  const all = sim.baseFight.guns.guns.map((g) => g.ship), foe = foeAt(sim, 'hegemony', true, -50, 0, 300); // where the tower hides it from none
   assert.equal(all.length, SPOTS.length);
   let most = 0, had = 0;
   run(sim, [foe], 0.6, () => {
@@ -181,7 +181,7 @@ test('every defence can be broken, and is then gone from the fight', () => {
       sim.projectiles.spawn({ pos: ship.flight.position.clone().add(new Vector3(0, ship.radius + 6, 0)), vel: new Vector3(0, -420, 0), damage: 1e7, life: 1, radius: 0.6, owner: 'enemy', side: by, source: -1 });
       run(sim, [], 0.2);
       assert.equal(ship.alive, false, at);
-      assert.ok(sim.baseFight.guns.broken.includes(at));
+      assert.ok(sim.baseFight.broken.includes(at));
     }
     assert.equal(sim.baseFight.guns.guns.length, 0);
   }
