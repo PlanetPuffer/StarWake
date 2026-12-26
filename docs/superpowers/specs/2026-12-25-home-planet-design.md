@@ -997,11 +997,12 @@ pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `shi
   does not fire low ahead over its open jaw. The Compact's deck shot off before its load is out takes the load with it, paid as if destroyed (`spill`), and the dropship lifts and fights on.
   An engine or fan off slows it by a fifth (each) as it comes down, lifts and fights; coming down and lifting it hangs 0.16 rad low on that side, level on its legs (`limp`).
 - **Shot down** it breaks in its own three pieces (`cuts`), falls, and lies burning on the ground (`render/fallen.js`); its landing, and any wreck's fall to the ground, are heard.
-- **Why it turns**: at first each came in straight along its load's way, which is always from beyond the landing ground. There it was out of reach of the base's guns and of whoever stays by the base (mean 505
-  to 1,062 off the pilot, against 398 to 698), and half as many were shot down before they landed. A good pilot in a stock ship then won 72 of 100 at sector 5 where the old dropship gave 91; any side again
-  gives that back. How long the load is safe in the hold is worth nothing that shows (76 of 100 with it out at once).
-- **A frigate sent at the base** kept 300 to 450 off what it was after, and its shells reach 300: most were never dropped. It now keeps 150 to 250 off (`FRIGATE_BOMBS`). Alone, before the dropships, that moved
-  no figure (240 fights: 90 won of 100 for 89).
+- **Why it turns**: at first each came in straight along its load's way, which is always from beyond the landing ground: out of reach of the base's guns and of whoever stays by the base (mean 505 to 1,062
+  off the pilot, against 398 to 698), and half as many were shot down before they landed. A good pilot in a stock ship then won 72 of 100 at sector 5 where the old dropship gave 91 (120 fights each). From any
+  side again: 90.6, shot down 4.6 (480 fights; the old one 91 and 5). How long the load is safe in the hold is worth nothing there that shows (76 with it out at once).
+- **A frigate sent at the base** kept 300 to 450 off what it was after, and its shells reach 300: most were never dropped. It now keeps 150 to 250 off (`FRIGATE_BOMBS`). At sector 5, with the old dropship,
+  that moved no figure (240 fights: 90 won of 100 for 89); at 12 the base with its two free guns alone is a little harder to hold (33 of 100 for 39, 64 fights each: chance may be all of it).
+  That base at 12 was at 53 with the old dropship; no limit is set for it.
 
 ### The stalkers, the fourth vehicle: models only
 
