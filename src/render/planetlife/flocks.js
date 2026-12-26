@@ -24,7 +24,7 @@ const FLOCKS = {
   ocean: { draw: () => bird({ W: 8, back: 0xf4f6f8, belly: 0xffffff, tip: 0x3a4450, long: 0.4, broad: 0.15 }), flocks: 7, of: 52, ring: 80, high: [22, 110], speed: 25, down: 0.5, sea: true },
   desert: { draw: () => bird({ W: 13, back: 0x3a241a, belly: 0xe8d0a8, tip: 0x1a1210, long: 0.36, broad: 0.24 }), flocks: 6, of: 18, ring: 110, high: [120, 260], speed: 22, down: 0.35 },
   ice: { draw: () => bird({ W: 9, back: 0x1c2430, belly: 0xffffff, tip: 0x0c1018, long: 0.5 }), flocks: 7, of: 48, ring: 85, high: [40, 150], speed: 27, down: 0.6 },
-  lava: { draw: () => bird({ W: 15, back: 0x8a7468, belly: 0x2a1e1c, tip: 0xd8c0a8, long: 0.5, broad: 0.27, tail: 0.24 }), flocks: 6, of: 16, ring: 120, high: [80, 210], speed: 24, down: 0.3 },
+  lava: { draw: () => bird({ W: 15, back: 0xb09a8c, belly: 0x2a1e1c, tip: 0xe8d4bc, long: 0.5, broad: 0.27, tail: 0.24 }), flocks: 8, of: 18, ring: 110, high: [55, 150], speed: 24, down: 0.15 },
   city: { draw: () => bird({ W: 9, back: 0xe8ecf0, belly: 0xffffff, tip: 0x5a6470 }), flocks: 8, of: 60, ring: 75, high: [110, 230], speed: 24, down: 0 },
   alien: { draw: bell, flocks: 7, of: 14, ring: 150, high: [60, 200], speed: 3.5, down: 0, bells: true, size: [16, 46] },
 };

@@ -33,7 +33,7 @@ const FRAGMENT = /* glsl */ `
 uniform sampler2D uMap; uniform vec3 uLight, uDim; varying vec2 vUv; varying vec4 vTint; varying float vGlow, vUp;
 #include <fog_pars_fragment>
 void main() {
-  float a = texture2D(uMap, vUv).a; vec3 c = vTint.rgb * mix(uDim, uLight, clamp(0.5 + vUp * 1.1 + (a - 0.5) * 0.3, 0.0, 1.0));
+  float a = texture2D(uMap, vUv).a * (1.0 - smoothstep(0.32, 0.5, length(vUv - 0.5))); vec3 c = vTint.rgb * mix(uDim, uLight, clamp(0.5 + vUp * 1.1 + (a - 0.5) * 0.3, 0.0, 1.0));
   if (vGlow > 0.0) { float r = length(vUv - 0.5) * 2.0; a = 1.0 - smoothstep(0.0, 1.0, r); c = vTint.rgb * vGlow; }
   gl_FragColor = vec4(c, a * vTint.a); if (gl_FragColor.a < 0.004) discard;
   #include <tonemapping_fragment>

@@ -46,10 +46,10 @@ const SWEPT = [[0.16, 0.3, 0], [0.75, 0.75, -0.3], [1.15, 1.45, -0.1], [1.05, 2.
 const HERDS = {
   rocky: { draw: () => beast({ L: 11, H: 9, leg: 0.52, girth: 2.3, hump: 1.7, neck: 3.4, rise: 1.6, coat: 0x7d5c3e, belly: 0xd8c49c, face: 0x3a281e, rump: 0xf4ecd8, horns: SWEPT }), herds: 6, of: 38, wide: 46, walk: 1.4, run: 36, step: 9, size: [1.0, 1.5], rough: 44, dust: 0xb0a488 },
   ocean: null,
-  ice: { draw: () => beast({ L: 12, H: 9, leg: 0.42, girth: 3.0, hump: 2.2, neck: 2.4, rise: -0.2, coat: 0x4a3226, belly: 0x241a18, face: 0x1c1614, horns: CURLED, shag: 1.6 }), herds: 5, of: 44, line: 200, gap: 21, walk: 7, run: 30, step: 9, size: [1.0, 1.45], rough: 60, dust: 0xf4f8ff },
+  ice: { draw: () => beast({ L: 12, H: 9, leg: 0.42, girth: 3.0, hump: 2.2, neck: 2.4, rise: -0.2, coat: 0x86644a, belly: 0x3a2820, face: 0x2a1e1a, rump: 0xc8b8a4, horns: CURLED, shag: 1.6 }), herds: 5, of: 44, line: 200, gap: 21, walk: 7, run: 30, step: 9, size: [1.0, 1.45], rough: 60, dust: 0xf4f8ff },
   desert: { draw: () => beast({ L: 13, H: 17, leg: 0.66, girth: 2.5, hump: 0.6, neck: 5.5, rise: 9, coat: 0x8a4e30, belly: 0xe8cfa4, face: 0x5a3020, sail: 4.6 }), herds: 3, of: 24, line: 190, gap: 32, walk: 8, run: 26, step: 15, size: [1.1, 1.7], rough: 40, dust: 0xe4c08c },
   alien: { draw: giant, herds: 4, of: 2, line: 150, gap: 190, walk: 7, run: 9, step: 42, size: [5.0, 6.4], rough: 90, dust: 0x9a7ab0, big: true },
-  lava: { draw: () => beast({ L: 12, H: 6, leg: 0.4, girth: 2.4, hump: 0.4, neck: 2.6, rise: -0.4, coat: 0x8f8078, belly: 0x5c4a44, face: 0x3a2e2c, sail: 3.2 }), herds: 5, of: 26, wide: 50, walk: 1.2, run: 24, step: 8, size: [1.2, 1.8], rough: 50, dust: 0x6a5c58 },
+  lava: { draw: () => beast({ L: 12, H: 6, leg: 0.4, girth: 2.4, hump: 0.4, neck: 2.6, rise: -0.4, coat: 0xcabcae, belly: 0x7a6860, face: 0x4a3c38, rump: 0xe4d8cc, sail: 3.2 }), herds: 5, of: 26, wide: 50, walk: 1.2, run: 24, step: 8, size: [1.2, 1.8], rough: 50, dust: 0x6a5c58 },
 };
 const PLACE = (N) => /* glsl */ `
 attribute vec4 aSeat; attribute vec2 aWho; // where it stands in its herd, its turn, its size; which herd, its own luck

@@ -43,13 +43,13 @@ const flight = (words, biome, plan, { seconds = 7.5, seed = seedFor('belt', 4242
 const nearest = (list) => list.filter(Boolean).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
 const herd = (o) => () => by(nearest(life().herds.held.held), o);
 /** Up the valley to the highest fall in reach, and past it. */
-const toFall = () => { const f = life().falls.falls.slice().sort((a, b) => b.drop - a.drop)[0], at = (far, off, up) => [f.at[0] + f.dx * far - f.dz * off, f.at[2] + f.dz * far + f.dx * off, up]; flown([at(860, 30, 55), at(620, 55, 42), at(380, 72, 32), at(150, 88, 34), at(-40, 110, 50)], 8); };
+const toFall = () => { const f = life().falls.falls.slice().sort((a, b) => b.drop - a.drop)[0], at = (far, off, up) => [f.at[0] + f.dx * far - f.dz * off, f.at[2] + f.dz * far + f.dx * off, up]; flown([at(900, 25, 55), at(660, 52, 42), at(430, 68, 32), at(210, 84, 32), at(60, 100, 44)], 8); };
 export const SCENES = {
   ocean: flight('Ocean', 'ocean', () => by(nearest(life().folk.places), { ups: [95, 62, 34, 15, 13], share: 0.5, off: 85, long: 1150 }), { seconds: 8.5 }),
   rocky: flight('Rocky', 'rocky', toFall, { seconds: 8 }),
   desert: flight('Desert', 'desert', herd({ ups: [120, 90, 60, 80], share: 0.6, off: 150 })),
   ice: flight('Ice', 'ice', herd({ ups: [120, 80, 55, 80], share: 0.6, off: 150 })),
-  lava: flight('Lava', 'lava', herd({ ups: [120, 90, 60, 80], share: 0.6, off: 40 })),
+  lava: flight('Lava', 'lava', herd({ ups: [95, 70, 46, 62], share: 0.6, off: 30 })),
   alien: flight('Alien', 'alien', herd({ ups: [130, 80, 50, 70], share: 0.65, off: 130 })),
   city: flight('City', 'city', () => by({ x: 0, z: 0 }, { ups: [190, 170, 160, 180], share: 0.6 })),
 };

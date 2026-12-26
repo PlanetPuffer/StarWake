@@ -22,7 +22,7 @@ function swimmer({ L, girth, back, belly, fin, ridge = 1, plates = 0 }) {
 const KINDS = {
   ocean: { draw: () => swimmer({ L: 62, girth: 7.5, back: 0x22384a, belly: 0xe4ecec, fin: 0x16242f }), leaps: [[36, 42, 1.0], [2.6, 40, 0.8], [30, 38, 0.8], [3.2, 42, 0.9]], pods: 3, speed: 25, every: 4.2, far: [220, 620], throws: 0xf6fbff, spray: 1, deep: 14 },
   desert: { draw: () => swimmer({ L: 190, girth: 19, back: 0xa06a3e, belly: 0xe2c090, fin: 0x6a3c22, ridge: 1.7, plates: 11 }), leaps: [[34, 110, 1], [22, 120, 0.8]], pods: 1, speed: 38, every: 9, far: [480, 900], throws: 0xe2ba84, spray: 2.6 },
-  lava: { draw: () => swimmer({ L: 84, girth: 11, back: 0x3a302e, belly: 0xffa040, fin: 0x1c1616, ridge: 1.3, plates: 8 }), leaps: [[17, 46, 1], [13, 50, 0.8]], pods: 1, speed: 17, every: 6, far: [240, 700], throws: 0xffb060, spray: 1, deep: 4, glow: true },
+  lava: { draw: () => swimmer({ L: 84, girth: 11, back: 0x3a302e, belly: 0xffa040, fin: 0x1c1616, ridge: 1.3, plates: 8 }), leaps: [[17, 46, 1], [13, 50, 0.8]], pods: 1, speed: 17, every: 4.5, far: [240, 700], throws: 0xffb060, spray: 1, deep: 4, glow: true },
 };
 export function createBreach({ terrain, seed, shared, puffs }) {
   const kind = KINDS[terrain.plan.biome];

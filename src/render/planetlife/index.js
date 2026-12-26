@@ -34,7 +34,7 @@ function createVents({ terrain, seed, puffs }) {
   } };
 }
 
-/** Which parts to leave out, for pricing them one by one: a comma list in the build's page (see README). */
+/** Which parts to leave out, for pricing them one by one: a comma list in the build's page. */
 const without = (name) => (globalThis.__lifeOff ?? '').split(',').some((o) => o === name || o === 'all');
 
 /** `materials`: the ground's and the buildings'; `fill`: the light thrown into the shade; `tones`: the clouds' lit and shaded colours. */
