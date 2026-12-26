@@ -12,7 +12,7 @@
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { BASE_PLAN, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
+import { BASE_PLAN, DOME_REACH, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
@@ -38,7 +38,7 @@ export const ON_STRIP = Object.freeze({ position: Object.freeze([STAND_X, STANDS
 export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });
 
 const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
-const DOME_REACH = 96, WHOLE = 200; // units: a dome's radius; how near a standing ship is drawn whole
+const WHOLE = 200; // units: how near a standing ship is drawn whole
 const SHADOW = Object.freeze({ size: 4096, bias: -0.0016, radius: 1.6, half: 540, near: 300, far: 1700, off: 1000 });
 
 /** A ship far off: its hull, wings and fin in two dozen triangles. */

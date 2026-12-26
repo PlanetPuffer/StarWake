@@ -1,6 +1,6 @@
 // What the base is put together from: its paints, the cliffs, the fortress wall in its eight sections, the marked spots, the
 // tower's heart, and what is left of a thing that was broken.
-import { GATES, LEVEL, LOWER, STRIP, STRIP_DECK, WALL, baseNoise as f, brink, lowerBrink, topAt } from '../../gen/baseplan.js';
+import { BASTION, GATES, LEVEL, LOWER, STRIP, STRIP_DECK, WALL, WALL_TALL, baseNoise as f, brink, lowerBrink, spotHigh, topAt, wallHigh } from '../../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../../gen/palettes.js';
 import { KIND, TAU, createSoup, paint } from './soup.js';
 
@@ -105,7 +105,7 @@ function side(c, i, level, armed, gun, down) {
     return;
   }
   // Every level stands on the same foot; the first is lower and bare, the second has its shields and lit gallery, the third armour hung on its face.
-  const T = [0, 0.74, 0.9, 1][level], up = (v) => (v > 3 ? 3 + (v - 3) * T : v), walk = up(14.4), gate = GATES.includes(i), way = 17;
+  const T = WALL_TALL[level], up = (v) => wallHigh(level, v), walk = up(14.4), gate = GATES.includes(i), way = 17;
   const line = [[11, -12], [9.6, 3.2], [7.4, 4.4], [6.4, 9.2], [6.4, 11.4], [7.8, 12.4], [7.8, 14.8], [6.8, 16], [4.6, 16], [4.4, 14.4], [-2.6, 14.4], [-2.9, 9], [-8, 8.6], [-8.6, -12]].map(([u, v]) => [u, up(v)]);
   const skins = [P.rock, P.edge, P.rock, level > 1 ? P.dusk : P.patch, P.edge, P.white, level > 1 ? P.rose : P.edge, P.edge, P.fine, P.floor, P.fine, P.floor, P.rock];
   for (const [t0, t1] of gate ? [[0, long / 2 - way], [long / 2 + way, long]] : [[0, long]]) {
@@ -126,11 +126,11 @@ function side(c, i, level, armed, gun, down) {
     }
   }
   // The bastion on its first corner: eight sided, in two steps; the section's gun on its head, or a small watch turret.
-  const top = up(21.4), ring = armed ? 1 : 0.8;
+  const top = up(BASTION), ring = armed ? 1 : 0.8;
   s.lathe([a[0], LEVEL, a[1]], [[21, -14], [18.4, 4], [16.6, 5], [15.2, 13], [15.2, 15.4], [17.4, 17], [17.4, 20], [16, 21.4], [0.01, 21.4]].map(([r, v]) => [r * ring, up(v)]), (j) => [P.rock, P.edge, P.rock, level > 1 ? P.dusk : P.patch, P.edge, P.white, P.edge, P.floor][j], { seg: 8, turn: yaw });
   for (let k = 0; k < 8; k++) s.stand([a[0], LEVEL, a[1]], yaw + (k / 8) * TAU, () => { s.box([4, up(19) + 13, 4], [0, -13, 18.3 * ring], P.shell, { top: [0.7, 0.5], shift: [0, -1.6], cut: 0.6 }); if (level > 1 && k % 2) s.box([5, 2.1, 0.7], [0, up(17.5), 15.9 * ring], P.rose, { cut: 0.1 }); });
   if (down) return;
-  if (armed) spot(c, [a[0], LEVEL + top - 0.4, a[1]], 11.6, gun, Math.atan2(a[0], a[1]), { base: P.shell });
+  if (armed) spot(c, [a[0], spotHigh({ zone: 'wall' }, level), a[1]], 11.6, gun, Math.atan2(a[0], a[1]), { base: P.shell });
   else { s.lathe([a[0], LEVEL + top, a[1]], [[7.4, 0], [6.4, 4.4], [7.6, 5], [7.6, 6], [4.6, 8.6], [0.01, 9.2]], [P.windows, P.edge, P.rose, P.white, P.shell], { seg: 8, turn: yaw }); mast(c, [a[0], LEVEL + top + 9, a[1]], 9); }
   if (!gate) return;
   const m = at(long / 2); // two slab towers, a bridge over the way, its doors half drawn

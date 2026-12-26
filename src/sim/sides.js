@@ -134,11 +134,13 @@ export function standingText(points) {
   return `${RANK_TITLES[rank]} · ${points} standing${next}`;
 }
 
+/** The side of what fights for a pilot of no side and is no wingman of theirs (a gun of their base's): theirs, null, said so that it is not taken for a fenced ship's (see world.js firesFor). */
+export const UNALIGNED = 'unaligned';
 /**
  * Whether sides `a` and `b` fight: every side fights every other and never itself. The unaligned pilot's side is
  * null, so every NPC side fights them.
  */
-export const hostile = (a, b) => a !== b;
+export const hostile = (a, b) => a !== b && (a ?? UNALIGNED) !== (b ?? UNALIGNED);
 
 /** The class under your shield flying for `side` (see matchups.js): its own, or null unaligned (untyped, as before sides). */
 export const classFor = (side) => SIDES[side]?.class ?? null;

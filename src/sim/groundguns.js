@@ -33,8 +33,12 @@ const HOLDS_WAY = 5;  // slower than this a mark has no way of its own, and the 
 const UP = new Vector3(0, 1, 0);
 const _at = new Vector3(), _from = new Vector3(), _way = new Vector3(), _side = new Vector3(), _over = new Vector3();
 
+/** What the fire of a gun of yours goes up by for a mark on the ground, a share of the way there: over your wall, or as low as its barrel comes. */
+const OVER = 0.3;
+
 /** Whom `attack` of ground gun `ship`'s, that carries `reach`, is for (see markFor): nobody while a storm or smoke is over it. `mates`: whether it may be a wingman. */
 export function preyOf(ship, sim, helm, attack, reach, held, mates = true) {
+  if (ship.friendly) return ship.ai.quarry?.alive && helm.visible(sim, ship) ? ship.ai.quarry : null; // your base's: whom baseguns.js has it on
   const p = ship.flight.position;
   if (veiled(sim, p)) return null;
   const may = (f) => f.position.distanceTo(p) <= reach;
@@ -84,11 +88,13 @@ export function popup(ship, sim, dt, helm) {
   return { ...helm.HOLD, act: 'popShot' };
 }
 
-/** Turns a ground gun's barrel for `dt` to where its shot, fired in `wait` seconds at `speed`, meets ship's flight `t` flying on as it is. */
+/** Turns a ground gun's barrel for `dt` to where its shot, fired in `wait` seconds at `speed`, meets ship's flight `t` flying on as it is; up over it for a mark on the ground, whose shot falls (see baseguns.js fallTo). */
 export function layPivot(ship, t, wait, speed, dt, helm) {
   const from = pivotPoint(ship, 0, _from), soon = _at.copy(t.velocity).multiplyScalar(wait).add(t.position);
   if (!helm.leadTarget(from, soon, t.velocity, speed, _way)) _way.copy(soon);
-  turnPivot(ship, 0, _way.sub(from).normalize(), dt);
+  _way.sub(from);
+  if (ship.ai.quarry?.grounded) _way.y += _way.length() * OVER;
+  turnPivot(ship, 0, _way.normalize(), dt);
 }
 
 /** A pop-up gun loses its shot: it stands a moment and sinks. */

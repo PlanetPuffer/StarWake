@@ -12,6 +12,8 @@ export const SMOKE_TELL = 0.4;
 export const SMOKE = Object.freeze({ radius: 44, flat: 1.28, opens: 0.8, still: 7, windy: 3, fades: 0.6 });
 /** You are sent no other until this long after the last one meant for you is gone (seconds), whichever gun sends it; nor is your wing, which shares one. */
 export const SMOKE_REST = 12;
+/** Your base's own smoke, over what is being shelled there: one cloud at a time, and the next this soon after. */
+const RESTS = Object.freeze({ you: SMOKE_REST, wing: SMOKE_REST, base: 1 });
 
 const AHEAD = 1.5;        // it bursts this many seconds ahead of its mark…
 const NEAREST = 60;       // …and this far off at least…
@@ -31,11 +33,11 @@ const LONG = 1.5, THIN = [0.86, 0.34]; // drawn right out it is this much longer
 const UP = new Vector3(0, 1, 0);
 const _way = new Vector3(), _side = new Vector3(), _p = new Vector3(), _q = new Vector3(), _spot = new Vector3();
 
-/** A surface's smoke: its clouds, and the last sent for you (`you`) and for the wing (`wing`): where it is, and until when there is no other. */
-export const createSmoke = () => ({ clouds: [], sent: { you: { at: null, until: 0 }, wing: { at: null, until: 0 } } });
+/** A surface's smoke: its clouds, and the last sent for you (`you`), for the wing (`wing`) and by your base over itself (`base`): where it is, and until when there is no other. */
+export const createSmoke = () => ({ clouds: [], sent: { you: { at: null, until: 0 }, wing: { at: null, until: 0 }, base: { at: null, until: 0 } } });
 /** Whose a bomb for `mark` is: `you` or `wing`. */
 const whose = (sim, mark) => (mark === sim.player ? 'you' : 'wing');
-/** Whether a bomb may be sent for `by`: `you` or `wing`. */
+/** Whether a bomb may be sent for `by`: `you`, `wing` or `base`. */
 export const mayBeSent = (sim, by) => sim.time >= sim.smoke.sent[by].until;
 /** A bomb for `mark` is on its way to `at`; whose it is. */
 export function send(sim, mark, at) {
@@ -43,10 +45,12 @@ export function send(sim, mark, at) {
   hold(sim, by, at);
   return by;
 }
+/** One is on its way to `at` for `by`. */
+export const sendTo = (sim, by, at) => hold(sim, by, at.clone());
 function hold(sim, by, at) {
   const last = sim.smoke.sent[by];
   last.at = at;
-  last.until = sim.time + SMOKE_REST;
+  last.until = sim.time + RESTS[by];
 }
 
 /** Opens a cloud at `pos`, sent for `by` (see send). */
@@ -115,13 +119,13 @@ float smokeDepth(float px, float py, float pz) {
   return 1.0 - sqrt(qx * qx + qy * qy + qz * qz) / (${f(SMOKE.radius)} * uOpen);
 }`;
 
-/** Whether `p` is inside a cloud of `smoke` (none: no smoke there). */
-export function inSmoke(smoke, p) {
-  if (smoke) for (const c of smoke.clouds) if (c.left > 0 && smokeDepth(c, p.x, p.y, p.z) > 0) return true;
+/** Whether `p` is inside a cloud of `smoke` (none: no smoke there); `yours`: other than your base's own. */
+export function inSmoke(smoke, p, yours = false) {
+  if (smoke) for (const c of smoke.clouds) if (c.left > 0 && !(yours && c.by === 'base') && smokeDepth(c, p.x, p.y, p.z) > 0) return true;
   return false;
 }
-/** Whether `p` is where no enemy sees in or out: in a wall of dust, or in smoke. */
-export const veiled = (sim, p) => inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z) || inSmoke(sim.smoke, p);
+/** Whether `p` is where nobody sees in or out: in a wall of dust, or in smoke. `yours`: for what is on your side, whom your base's own smoke does not blind. */
+export const veiled = (sim, p, yours = false) => inStorm(sim.hazards, sim.terrain, p.x, p.y, p.z) || inSmoke(sim.smoke, p, yours);
 
 /**
  * Where a bomb that leaves `from` in SMOKE_TELL seconds bursts for `mark`, and how long it flies: `{ at, flies }`, on
@@ -152,7 +156,7 @@ export function smokeSpot(sim, mark, from, hand) {
   if (lift === undefined) return null;
   _spot.y += lift;
   if (mark !== sim.player && sim.player.alive && meets(sim.player.flight, SMOKE_TELL + flies)) return null;
-  for (const s of Object.values(sim.smoke.sent)) if (sim.time < s.until - SMOKE_REST + 2 * SMOKE_TELL && s.at.distanceTo(_spot) < APART) return null; // (its spark, its bomb or its cloud is there)
+  for (const [by, s] of Object.entries(sim.smoke.sent)) if (sim.time < s.until - RESTS[by] + 2 * SMOKE_TELL && s.at.distanceTo(_spot) < APART) return null; // (its spark, its bomb or its cloud is there)
   for (let k = 0.15; k < 1; k += 0.17) { // its own way there
     _p.copy(from).lerp(_spot, k).y += SMOKE_BOMB.lob * 4 * k * (1 - k);
     if (_p.y < terrain.surfaceAt(_p.x, _p.z) + 5) return null;

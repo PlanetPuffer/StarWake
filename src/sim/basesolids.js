@@ -1,7 +1,8 @@
 // What a ship flying over your base must keep clear of: its ground, and everything that stands there as it is drawn. The
 // drawn triangles are marked in a grid of small cells, grown by a ship's half width, so "may a ship be here" is one look-up and
 // a gap you can see through is a gap you can fly through.
-import { LEVEL, brink, topAt } from '../gen/baseplan.js';
+import { LEVEL } from '../gen/baseplan.js';
+import { layFloor } from './baseground.js';
 
 /** The grid: half its side round the tower and its height over the plateau, in units; a cell. */
 const HALF = 570, FOOT = LEVEL - 40, TOP = LEVEL + 264, CELL = 2.5;
@@ -9,8 +10,6 @@ const N = (2 * HALF) / CELL, H = Math.ceil((TOP - FOOT) / CELL);
 /** How near a ship's middle may come to what is drawn, beside it and over or under it, and to open ground: a ship is wide and flat. */
 export const CLEAR = 5, FLAT = 3, LOW = 4.5;
 const HILLS = 280; // over the highest ground in reach (270, out past the land): from there up none need be looked for
-const GROUND = 6; // units between the heights of the ground kept
-const M = (2 * HALF) / GROUND + 1;
 
 /** The cells too near one, as steps from it. */
 const GROWN = (() => {
@@ -25,7 +24,7 @@ const GROWN = (() => {
  * `clear(x, y, z)`, whether a ship's middle may be there, and `floor(x, z)`, the ground under it.
  */
 export function* buildSolids(terrain, pieces, posts = []) {
-  const full = new Uint32Array(Math.ceil((N * N * H) / 32)), heights = new Float32Array(M * M);
+  const full = new Uint32Array(Math.ceil((N * N * H) / 32));
   const at = (v) => Math.floor((v + HALF) / CELL), up = (y) => Math.floor((y - FOOT) / CELL);
   const has = (c) => ((full[c >>> 5] >>> (c & 31)) & 1) === 1, set = (c) => { full[c >>> 5] |= 1 << (c & 31); };
   const drawn = [];
@@ -57,17 +56,7 @@ export function* buildSolids(terrain, pieces, posts = []) {
     for (const [dx, dy, dz] of GROWN) if (y + dy >= 0 && y + dy < H) set(((y + dy) * N + z + dz) * N + x + dx);
     if (i % 6000 === 5999) yield;
   }
-  const onTop = (x, z) => Math.hypot(x, z) < brink(Math.atan2(z, x));
-  for (let j = 0; j < M; j++) {
-    for (let i = 0; i < M; i++) { const x = i * GROUND - HALF, z = j * GROUND - HALF; heights[j * M + i] = onTop(x, z) ? topAt(x, z) : terrain.surfaceAt(x, z); }
-    if (j % 12 === 11) yield;
-  }
-  function floor(x, z) {
-    const u = (x + HALF) / GROUND, v = (z + HALF) / GROUND, i = Math.floor(u), j = Math.floor(v);
-    if (i < 0 || j < 0 || i >= M - 1 || j >= M - 1) return terrain.surfaceAt(x, z);
-    const s = u - i, t = v - j, k = j * M + i;
-    return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + M] * (1 - s) + heights[k + M + 1] * s) * t;
-  }
+  const floor = yield* layFloor(terrain);
   return {
     floor,
     clear(x, y, z) {
