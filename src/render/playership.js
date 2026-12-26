@@ -28,6 +28,7 @@ const CORE_SPIN = 0.5;       // a shield generator's core goes round this fast (
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
 const unit = (v) => Math.min(1, Math.max(-1, v));
+const DAY = Object.freeze({ dark: 0, pale: 0 });
 const _q = new THREE.Quaternion(), _at = new THREE.Vector3(), _from = new THREE.Vector3();
 let lessMotion; // the player's own setting, asked for once
 export const calm = () => (lessMotion ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false }).matches;
@@ -74,6 +75,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   if (vehicle) Object.assign(state, DRIVEN());
   let firing = false, whirl = 0; // whether its flak guns are at it, and how fast their barrels go round
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
+  let night = DAY;
   const stocks = []; // by slot, the rounds its rack holds
   const lost = []; // the parts shot off it, by name
   const group = new THREE.Group(), model = new THREE.Group();
@@ -133,6 +135,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
     u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
+    u.uNight.value.set(night.dark, vehicle ? 0.85 * night.dark : night.pale); // on the ground there is no bright sky behind it, nor so much to stand out from
     u.uBrace.value = brace;
     v.pose(state, length, steady);
   }
@@ -299,6 +302,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setBrace(level, sealed = false, flash = 1) {
       brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
+    /** An enemy's, by night: `{ dark, pale }`, 0 to 1 each, how far its dark paint and, in the air, its pale are drawn as at midnight (kitship.js NIGHT). It is kept, and followed. */
+    setNight(to) { night = to; },
     setBeacon() {}, // (ships.js gives one that wears a beacon its own)
     /** Its drawn top over its origin, in the world's units (a defence's: its beacon stands over it). */
     get top() { return (variants[shown]?.built.top ?? 0) * scale; },

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
-import { isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
+import { holdHour, isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -708,7 +708,7 @@ export const IDS_APART = `(() => {
   Math.random = () => (new Error().stack.includes('generateUUID') ? (++id * 0.6180339887) % 1 : random());
 })()`;
 
-/** A page of the build in `file` at its title: `o` its `size` and `ratio`, and `scripts` run before the page's own. */
+/** A page of the build in `file` at its title: `o` its `size` and `ratio`, `scripts` run before the page's own, and the `hour` at your base (noon), which stands still unless the day `passes`. */
 export async function openPage(browser, file, o) {
   const context = await browser.newContext({ viewport: { width: o.size[0], height: o.size[1] }, deviceScaleFactor: o.ratio, serviceWorkers: 'block' });
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>${readFileSync(file, 'utf8')}</body></html>`;
@@ -719,6 +719,7 @@ export async function openPage(browser, file, o) {
     return url.hostname === 'cdn.jsdelivr.net' && existsSync(lib) ? route.fulfill({ path: lib, contentType: 'text/javascript' }) : route.abort();
   });
   await context.addInitScript(seededRandomSource(SEED));
+  await context.addInitScript(holdHour(o.hour ?? 12, o.passes));
   for (const script of o.scripts ?? []) await context.addInitScript(script);
   const tab = await context.newPage();
   tab.on('pageerror', (e) => console.log(`page error: ${e.message}`));

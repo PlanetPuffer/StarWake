@@ -1036,3 +1036,38 @@ The scripted pilots shoot most dropships down in the air, so they gain little by
 **Frames** (`gpuframe`, High, ms a frame, the best of 12 to 14 in turn, before and now): from out over the drop 7.5, 7.4; over the city 7.8, 7.7; at the wall 7.3, 7.4; in the streets
 6.7, 6.7; the fight at its fullest, from over the strip 8.2, 8.3 and over the town 8.6, 8.3.
 The wall, the streets and the fight were read before the review's fixes; after them, on a busy machine, each was again the same as before within the noise.
+
+### Day and night
+
+The owner, 26 December: "I do want day and night cycling the planet"; "is the solar system it's in, a consistent design? Just so we aren't randomizing that." Approved from a
+trial's film, with more daylight and enemies as easy to see by night as by day.
+
+- **One system** (`gen/homesystem.js`): Cairn goes round a ringed giant and keeps one face to it, so from the base the giant stands still, low in the north, and the sun and
+  stars go by. The sky over the base, its light, its shadows and the space over it read this file and nothing else. `spaceOver` lays out the giant and the sun as they stood
+  over the base when the ship left the strip. The attack in space is to call it too.
+- **A day is 12 minutes, 7 of them daylight** (`turnAt`): the sun keeps the path it had in the trial and goes along it at half its mean speed at noon, half as fast again at
+  midnight. *(Ruling: a path with a longer day was built and looked at first. To keep the noon it needs the sun only just under the northern horizon at midnight,
+  behind the giant, whose face is then black while the night is lit from its side. This way every hour's light is as it was approved.)* The stars go round with the sun.
+- **The hour** (`core/dayclock.js`) goes on while the game does, a run in space included, and stands still when it is paused or in the hangar, so the light never jumps and the
+  still hangar asks for no frame. View city, which draws anyway, lets it go on. A page opens at an hour off the computer's clock. Nothing the sim steps reads any of it
+  (tested).
+- **The light** (`render/base/hours.js`): by day the plan's own, to the number; then by how high the sun stands. Night is moonlight from the giant's side. All that is drawn in
+  the city's skin has its windows and lit rooms brighter by night with no line of its own (`LAMPS`): new buildings, scaffolds and piers too, if they use `L` and the kinds in `parts.js`. Lamps themselves are
+  no brighter by night, or the glow of the strip's lines hides your ship on them; the windows are, and more of them are lit. A smoke gun's cloud and the cloud you climb
+  into have the hour's light too (`base.smoke`, `base.cloud`).
+- **Shadows** (`render/base/daylight.js`) are drawn again whole each frame that the sun has moved. The picture's frame holds all of the top at every hour (tested): 5,376 by
+  3,072. For a few seconds after sunset and before sunrise nothing casts one.
+- **Enemies by night** (`kitship.js` `NIGHT`, told by `playership.js` `setNight`): a hull stood out less by night because what is round it is darker and its dark paint is not. So
+  its dark paint takes less light, its pale paint gives off a little of its own, and a faint moonlit line runs along the edges its plates meet in. *(Ruling: a light along
+  the edges alone was tried first in eight ways. Strong enough to count, it drew a wire frame on every hull; and brightening a dark ship brings it nearer the night
+  sky, not farther.)* It begins as the sun gets low, whose haze takes as much from a hull as the dark does. Only enemies have it, only here, and it costs no draw.
+- **The tools hold the hour**, at noon unless told, from before the page's first picture (`holdHour`): `--hour` in `shot` and `gpuframe`, `hour(h)` in a film. In `heat` the day goes by, from 10 or its `--hour`, and `gpuframe --passes` times one that does.
+- **For the other planets** (`planets-ground`): `createSurfaceWorld` has `day`, its colours to start from, and `paint(light)`, which puts an hour's light on its air, clouds and water;
+  `createDaylight` is what a moving sun's shadows need, once its frame (`SHADOW`, `SHADOW_MID`) is given and not the base's; `createHours(day)` works from any `day`, but its night
+  and dusk are Cairn's colours. An enemy there keeps its contrast if the world has `foes`.
+- **Measured** (High, the day going by, the machine busy with other builds; before to after, ms a frame at the best of 8): at noon `base` 6.3 to 6.8, `basewall` 7.2 to 7.8,
+  `basecity` 8.0 to 8.5, `basedrop` 7.8 to 8.4, `basefight` 7.8 to 8.3, `basefightover` 8.3 to 8.8; low sun the same within 0.1; at midnight, with no shadows to draw again,
+  within 0.4 either way. Low unchanged (1.5 to 3.0). No draw more. Noon's picture differs by 0.1 to 0.4 of 255. The idle title draws no frame, as before.
+  How far an enemy stands out at midnight, as a share of noon (`nightfoes`; in brackets without the light), at 100, 200 and 400 off: the Hegemony's fliers 93% (85), 103% (97),
+  150% (148), its vehicles 92% (78), 92% (76), 91% (77); the Compact's fliers 74% (64), 95% (83), 143% (134), its vehicles 118% (88), 124% (89), 133% (92). The Compact's
+  fliers at 100 are short of the 10% asked for: more light than this makes white hulls shine.

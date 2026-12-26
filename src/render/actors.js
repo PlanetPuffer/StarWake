@@ -1037,7 +1037,8 @@ export function* buildActors(sim, root) {
       domes?.update(dt, time);
       return events;
     },
-    draw(dt, camera, heightPx) {
+    /** `foes`: how an enemy is drawn to stand out in the light as it is, where the hour goes round (base.js); your side's ships are as they are. */
+    draw(dt, camera, heightPx, foes = null) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
       stormlight.draw(camera, heightPx);
@@ -1053,6 +1054,7 @@ export function* buildActors(sim, root) {
       bursts.draw(camera, heightPx);
       for (const entry of ships.values()) {
         entry.mesh.userData.lod?.(camera, heightPx);
+        if (foes && entry.ship !== p && !entry.ship.friendly && !entry.ship.wing) entry.mesh.userData.setNight?.(foes);
         if (!entry.coming) continue;
         entry.coming.userData.lod(camera, heightPx);
         if (!entry.coming.userData.version) continue;

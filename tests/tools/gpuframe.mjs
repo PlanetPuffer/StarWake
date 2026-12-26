@@ -4,6 +4,8 @@
 //
 //   --scenes a,b        only these (--list names them)            --quality high,low   the qualities (default both)
 //   --rounds N          rounds, interleaved (default 5)           --frames N           frames a round (default 6)
+//   --hour H            the hour at your base (default 12, noon), which stands still;   --passes   it goes on a sixtieth of a second a frame, its
+//                       light and shadows drawn anew for each, as in play (the CPU's part of that is in the reading, in every build alike)
 //   --draws             also print the draw calls of a frame, every pass of it counted
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's: drawn in turn, so a
@@ -28,7 +30,7 @@ import { IDS_APART, SCENES, STAGED, builtPage, openGame, setScene, stagePage } f
 
 function options(argv) {
   const stage = argv.includes('--stage'), scenes = stage ? STAGED : SCENES;
-  const o = { stage, code: scenes, scenes: Object.keys(scenes), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, scripts: [IDS_APART] };
+  const o = { stage, code: scenes, scenes: Object.keys(scenes), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, hour: 12, passes: false, scripts: [IDS_APART] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--list') { console.log(Object.keys(scenes).join('\n')); process.exit(0); }
@@ -38,6 +40,8 @@ function options(argv) {
     else if (flag === '--rounds') o.rounds = Number(value());
     else if (flag === '--frames') o.frames = Number(value());
     else if (flag === '--draws') o.draws = true;
+    else if (flag === '--hour') o.hour = Number(value());
+    else if (flag === '--passes') o.passes = true;
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--size') o.size = value().split('x').map(Number);
     else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
@@ -50,17 +54,19 @@ function options(argv) {
 }
 
 /** Milliseconds a frame as the tab's scene stands at `quality`: `frames` drawn back to back, the GPU waited for. */
-const time = (tab, quality, frames) => tab.evaluate(([quality, frames]) => {
+const time = (tab, quality, frames, passes) => tab.evaluate(([quality, frames, passes]) => {
   const { gfx, view } = starwake, gl = gfx.renderer.getContext(), pixel = new Uint8Array(4);
   if (gfx.quality !== quality) { gfx.setQuality(quality); view.redraw(); }
   const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   gfx.render();
   wait();
   const t = performance.now();
-  for (let i = 0; i < frames; i++) gfx.render();
+  for (let i = 0; i < frames; i++) {
+    if (passes) { starwake.day?.pass(1 / 60); view.redraw(); } else gfx.render();
+  }
   wait();
   return (performance.now() - t) / frames;
-}, [quality, frames]);
+}, [quality, frames, passes]);
 
 /** The draw calls of a frame as the tab's scene stands at `quality`. */
 const draws = (tab, quality) => tab.evaluate((quality) => {
@@ -131,12 +137,17 @@ if (o.shots) mkdirSync(o.shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 try {
   const tabs = [];
-  for (const [name, file] of o.html) tabs.push({ name, tab: await openGame(browser, file, o) });
+  for (const [name, file] of o.html) tabs.push({ name, tab: await openGame(browser, file, { ...o, passes: false }) });
   const columns = tabs.flatMap(({ name }) => o.quality.map((q) => (tabs.length > 1 ? `${name} ${q}` : q)));
   console.log(`ms a frame, best (median) of ${o.rounds}, ${o.size.join('x')} at ${o.ratio}x`);
   console.log(['scene'.padEnd(10), ...columns.map((c) => c.padStart(16))].join(''));
   for (const scene of o.scenes) {
-    for (const { tab } of tabs) await setScene(tab, o.code[scene]);
+    const day = (tab, passes) => tab.evaluate(([hour, passes]) => starwake.day?.set(hour, passes), [o.hour, passes]); // (none in a build from before it had a day)
+    for (const { tab } of tabs) {
+      await day(tab, false);
+      await setScene(tab, o.code[scene]);
+      await day(tab, o.passes);
+    }
     if (o.shots) {
       const urls = [];
       for (const { name, tab } of tabs) {
@@ -157,7 +168,7 @@ try {
     const times = new Map(columns.map((c) => [c, []]));
     for (let r = 0; r < o.rounds; r++) {
       let c = 0;
-      for (const { tab } of tabs) for (const q of o.quality) times.get(columns[c++]).push(await time(tab, q, o.frames));
+      for (const { tab } of tabs) for (const q of o.quality) times.get(columns[c++]).push(await time(tab, q, o.frames, o.passes));
     }
     const cell = (list) => { list.sort((a, b) => a - b); return `${list[0].toFixed(1)} (${list[list.length >> 1].toFixed(1)})`; };
     if (o.rounds > 0) console.log([scene.padEnd(10), ...columns.map((c) => cell(times.get(c)).padStart(16))].join(''));

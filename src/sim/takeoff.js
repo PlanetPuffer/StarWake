@@ -5,6 +5,7 @@
 // turns you aside or lifts you. Hands off, it goes by itself. Your ship's flight is stepped by this alone; main.js shows it and makes what comes next.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { STANDS, STAND_X, STRIP, STRIP_END } from '../gen/baseplan.js';
+import { HOME, RINGS, fromBase, sunAt } from '../gen/homesystem.js';
 import { ATMOSPHERE, forwardOf, stepAtmosphere, stepFlight, steerTo } from './flight.js';
 import { GLIDE_TIME, LAND_SPEED, bayCrossed, startGlide, stepGlide } from './landing.js';
 import { LIGHT } from './takeoffbeats.js';
@@ -42,12 +43,18 @@ export const stripBay = (radius) => ({ center: [STAND_X, STANDS - radius + 22, S
 /** The planet in the space over it, below and before you as you come out: its middle, its radius, and how near it you may fly. */
 export const BELOW = Object.freeze({ pos: Object.freeze([-700, -2250, -1300]), radius: 2000, near: 160 });
 
+const STAR_FAR = 16000, STAR_NEAR = Math.hypot(6000, 2300, 2600); // how far off the star is drawn there, as wide as at STAR_NEAR: well past the giant, so both planets show the same light
 /** The seed of that space, the same every time. */
 export const SPACE_OVER = 11;
-/** `sim` (world.js's, bare) with the planet your base stands on below it and nothing else. */
-export function spaceOver(sim) {
-  const planet = { type: 'ocean', pos: [...BELOW.pos], radius: BELOW.radius, colors: [0x2f5f86, 0x75803f, 0xf1e6da], axis: [0.2, 0.97, 0.1], rings: null, moon: false, ground: null };
-  sim.plan = { ...sim.plan, planets: [{ ...sim.plan.planets[0], ...planet }], wrecks: [], clouds: [], fog: null, star: { ...sim.plan.star, pos: [6000, 2300, -2600], color: 0xffdcb0 }, nebula: { colors: [0x1b2a6b, 0x9a5cff], density: 0.5 } };
+/**
+ * `sim` (world.js's, bare) with the system your base lies in about it, for the eye alone (gen/homesystem.js): its planet below, the giant
+ * that goes round with, and the sun where it stands at `hour`. Its own steps read none of it.
+ */
+export function spaceOver(sim, hour = 12) {
+  const { cairn, giant, star } = HOME, seen = (way, far) => fromBase(way, BELOW.pos).map((v) => v * far), of = sim.plan.planets[0];
+  const planet = { ...cairn, pos: [...BELOW.pos], radius: BELOW.radius, rings: null, moon: false, ground: null };
+  const ringed = { type: 'gas', pos: seen(giant.way, giant.far), radius: giant.far * Math.sin(giant.size), colors: giant.colors, axis: fromBase(RINGS, BELOW.pos), rings: true, moon: false, ground: null };
+  sim.plan = { ...sim.plan, planets: [{ ...of, ...planet }, { ...of, ...ringed }], wrecks: [], clouds: [], fog: null, star: { ...sim.plan.star, pos: seen(sunAt(hour), STAR_FAR), radius: (sim.plan.star.radius * STAR_FAR) / STAR_NEAR, color: star.color }, nebula: { colors: [0x1b2a6b, 0x9a5cff], density: 0.5 } };
   return sim;
 }
 

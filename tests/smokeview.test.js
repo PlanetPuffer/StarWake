@@ -162,3 +162,11 @@ test('a surface with no smoke gun makes nothing of it', () => {
   assert.equal(s.root.children.length, 1);
   s.view.dispose();
 });
+
+test('over your base the smoke is lit as its hour is: it keeps the light it was given', () => {
+  const { sim, root } = drawn({ gun: false }), light = { way: new THREE.Vector3(0, 1, 0), tone: new THREE.Color(0.3, 0.4, 0.6) };
+  const view = createSmokeView(sim, root, new THREE.Scene(), EFFECTS, light);
+  for (const step of view.ready()) void step;
+  const cloud = root.children.findLast((o) => o.name === 'smokeCloud'), { uSun, uTone } = cloud.material.uniforms;
+  assert.ok(uSun.value === light.way && uTone.value === light.tone);
+});

@@ -10,7 +10,7 @@ export const DEFAULT_PORT = 5290;
 export const SIDES = Object.freeze(['compact', 'hegemony', 'bloom']);
 const PORT_SEARCH = 100; // how many ports past the first are tried
 
-export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir]
+export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--hour H] [--out dir]
        [--port N] [--gpu] [--fonts] [--sheet] [--before dir]
        npm run shot -- --list`;
 
@@ -26,10 +26,10 @@ export const isOwnerPort = (port) => OWNER_PORTS.includes(port);
 
 /**
  * `argv` (the words after the script name) as options: `{ scenario, side, seed, sector, size: {width, height}, out,
- * port, gpu, fonts, list, sheet, before }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
+ * port, gpu, fonts, list, sheet, before, hour }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
  */
 export function parseArgs(argv) {
-  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, fonts: false, list: false, sheet: false, before: null };
+  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, fonts: false, list: false, sheet: false, before: null, hour: 12 };
   const list = [...argv];
   const value = (flag) => {
     const v = list.shift();
@@ -60,6 +60,10 @@ export function parseArgs(argv) {
         o.size = { width, height };
         break;
       }
+      case '--hour':
+        o.hour = Number(value(flag));
+        if (!(o.hour >= 0 && o.hour <= 24)) throw new Error('--hour must be from 0 to 24');
+        break;
       case '--out': o.out = value(flag); break;
       case '--port': {
         o.port = int(value(flag), '--port', 1024, 65535);
@@ -146,6 +150,12 @@ export function isStale(distFile, sources, mtimeOf = (p) => (statSync(p).isDirec
   const built = statSync(distFile).mtimeMs;
   return sources.some((s) => exists(s) && mtimeOf(s) > built);
 }
+
+/** Page code: the day at your base is at `hour`, from before the game draws its first picture, and stands still unless it `passes`. */
+export const holdHour = (hour, passes = false) => `Object.defineProperty(window, 'starwake', { configurable: true, set(game) {
+  Object.defineProperty(window, 'starwake', { value: game, writable: true, configurable: true, enumerable: true });
+  game.day?.set(${hour}, ${passes}); // (none in a build from before it had a day)
+} });`;
 
 /**
  * Source of a script that replaces `Math.random` with a seeded mulberry32 stream, and exposes `__shotReseed(seed)` to

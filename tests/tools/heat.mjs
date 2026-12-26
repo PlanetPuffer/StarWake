@@ -10,6 +10,7 @@
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's; one from before the
 //                       setting ignores --limit
+//   --hour H            the hour the day at your base goes on from (default 10)
 //   --sound             with the sound on (`page` has its thread), to a speaker that is only a timer
 //
 // Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down),
@@ -111,7 +112,7 @@ const SCREENS = {
 };
 
 function options(argv) {
-  const o = { scenes: ['space', 'battle', 'city', 'route', 'paused', 'title', 'shop', 'encounters'], quality: ['high'], limit: ['60'], hz: 120, rounds: 3, seconds: 4, ratio: 2, size: [1728, 1000], html: null, sound: false };
+  const o = { scenes: ['space', 'battle', 'city', 'route', 'paused', 'title', 'shop', 'encounters'], quality: ['high'], limit: ['60'], hz: 120, rounds: 3, seconds: 4, hour: 10, ratio: 2, size: [1728, 1000], html: null, sound: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--list') { console.log(Object.keys(SCREENS).join('\n')); process.exit(0); }
@@ -123,6 +124,7 @@ function options(argv) {
     else if (flag === '--seconds') o.seconds = Number(value());
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--size') o.size = value().split('x').map(Number);
+    else if (flag === '--hour') o.hour = Number(value());
     else if (flag === '--sound') o.sound = true;
     else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
     else throw new Error(`unknown option ${flag}`);
@@ -163,7 +165,7 @@ async function read(file, name, quality, limit, o) {
   try {
     const saved = { ...screen.saved, frameRate: limit, ...(o.sound && { volume: { music: 1, effects: 1, off: false }, muted: false }) }; // `muted`: a build from before the two volumes
     const scripts = [DISPLAY(o.hz), COUNT, `for (const [k, v] of Object.entries(${JSON.stringify(saved)})) localStorage.setItem('starwake:' + k, JSON.stringify(v));`];
-    const tab = await openPage(browser, file, { ...o, scripts });
+    const tab = await openPage(browser, file, { ...o, scripts, passes: true });
     await screen.open(tab);
     await tab.evaluate(`if (starwake.gfx.quality !== '${quality}') starwake.gfx.setQuality('${quality}'); ${screen.go}`);
     await tab.waitForTimeout(1500);

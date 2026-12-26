@@ -209,8 +209,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const sun = new THREE.DirectionalLight(sunColor, 1.7);
   sun.position.copy(sunDir).multiplyScalar(1000);
   root.add(sun, sun.target);
-  root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
-  root.add(new THREE.AmbientLight(0xffffff, 0.1));
+  const open = new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75), all = new THREE.AmbientLight(0xffffff, 0.1);
+  root.add(open, all);
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark, sim.landing?.fires);
   const ground = detail.material;
@@ -286,9 +286,10 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   if (war) root.add(war.mesh);
   if (water) liquid.renderOrder = -4; // see-through too, and under the war (-3), the clouds (-2) and all smoke (-1)
   const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)
+  let hourly = null; // the clouds' tones where the day passes (see `paint`)
   /** The clouds in the colours of the sky as it is now. */
   function paintClouds() {
-    const tones = cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
+    const tones = hourly ?? cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
     clouds.paint(tones);
     air.uHighTone.value.copy(tones.lit);
     // Never darker than the air outside: a cloud of smoke may hide the ground's targets, not blacken them.
@@ -305,6 +306,20 @@ export function createSurfaceWorld(sim, root, scene, bake) {
 
   return {
     sky, sun,
+    /** The colours of its air, open sky, sun and clouds as built, for the hours to start from (base/hours.js). */
+    get day() { return { horizon: horizon.clone(), zenith: zenith.clone(), sky: open.color.clone(), key: sunColor.clone(), clouds: cloudTones(plan.biome, { zenith, horizon }) }; },
+    /** In the light `l` of an hour ({ horizon, zenith, clouds, sun, key, up, sky, hemi, ambient }, see base/hours.js); how its sun shines on what stands there is the caller's (base/daylight.js). */
+    paint(l) {
+      hourly = l.clouds;
+      horizon.copy(l.horizon);
+      zenith.copy(l.zenith);
+      sunDir.copy(l.sun);
+      sunColor.copy(l.key).multiplyScalar(l.up);
+      open.color.copy(l.sky);
+      open.intensity = l.hemi;
+      all.intensity = l.ambient;
+      paintClouds();
+    },
     get look() { return look; },
     /** Every chunk in reach of (x, z) made at once: for a still view from there, after the camera was elsewhere. */
     settle(x, z) {
