@@ -635,15 +635,47 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   once they were loose (19 and 23 a minute). A slow ship spent half the fight getting out of a sound every two seconds and fired for 14% of it.
   Guards left alone piled up to eight and beat the Ironclad.
 - **What changed:** it sounds less often (5, 9 and 8 s by stage, a loose satellite each 5 s; 3, 6, 3.5 and 2 before) and its sound is quicker (200, a
-  satellite's 225; 150 before), the great bite is 6 (7), turret bolts fly at 340 (260) every 2.2 s in every stage, a satellite's cannon and an Anvil fire each
+  satellite's 225; 150 before), the great bite is 5 (7) and a satellite's 2 (4), turret bolts fly at 340 (260) every 2.2 s in every stage, a satellite's cannon and an Anvil fire each
   6 s (2.5 and 3), and the next guards come with one or none left (three).
-- **Damage a minute, sector 8, the fort held at each stage** (six seeds; hull in brackets):
+- **Your hull rings** (§2; `organfront.js` `RINGING`): each sound that catches you within 6 s of the last bites one bite deeper, to 2 bites in the first stage
+  and 6 in the others. It is how the fight tells one who does not heed it from one who misses a sound now and then. Without it, and with bites of 6 and 4,
+  never dodging cost little more hull than a Storm Fort in the first stage and two thirds as much in the others. With ringing to four times on those bites the
+  Shepherd won 49 fights of 60 at sector 8 and the Interceptor 50, so the single bites came down. You are told of it the first time it catches you, your hull
+  rings harder the deeper it bites, and your ship's sides shimmer while it lasts.
+- **Damage a minute, sector 8, the fort held at each stage** (six seeds; hull in brackets; the Storm Fort never dodged: 500 (294), 747 (577), 776 (578)):
 
   | Pilot | Before | After |
   |---|---|---|
-  | Never dodges | 804 (700), 945 (845), 1,104 (1,004) | 443 (318), 486 (362), 522 (406) |
-  | Never dodges, far off | 545, 714, 863 | 303 (99), 368 (164), 440 (255) |
-  | Heeds it all | 59 (29), 19 (0), 23 (0) | 90 (6), 85 (0), 136 (0) |
+  | Never dodges | 804 (700), 945 (845), 1,104 (1,004) | 497 (372), 769 (645), 805 (689) |
+  | Never dodges, far off | 545, 714, 863 | 351 (147), 582 (378), 687 (502) |
+  | Heeds it all | 59 (29), 19 (0), 23 (0) | 87 (3), 85 (0), 136 (0) |
+
+  Twelve other seeds: 492 (357), 764 (631), 802 (672).
+
+- **The ordinary pilot** (one sound in four never noticed, stock ships, own hull, no repair; won of 60, the middle fight's seconds, the hull left). The four
+  hardest, main's Organ against this one, the same pilot and the same fights:
+
+  | | Main, sector 6 | 8 | 12 | Now, sector 6 | 8 | 12 |
+  |---|---|---|---|---|---|---|
+  | Mattock | 60, 159 s, 76% | 59, 208 s, 59% | 59, 229 s, 54% | 60, 129 s, 85% | 59, 233 s, 68% | 60, 234 s, 62% |
+  | Shepherd | 59, 133 s, 47% | 52, 178 s, 37% | 46, 207 s, 24% | 60, 116 s, 76% | 56, 215 s, 54% | 52, 218 s, 40% |
+  | Ironclad | 58, 110 s, 76% | 56, 150 s, 61% | 56, 167 s, 48% | 59, 110 s, 85% | 59, 195 s, 68% | 57, 196 s, 61% |
+  | Interceptor | 60, 107 s, 64% | 58, 145 s, 54% | 52, 162 s, 40% | 60, 102 s, 76% | 57, 181 s, 54% | 56, 182 s, 47% |
+
+  Every ship, 60 fights it was not tuned on:
+
+  | | Sector 6 | 8 | 12 |
+  |---|---|---|---|
+  | Wayfarer | 60, 108 s, 84% | 58, 198 s, 64% | 59, 197 s, 66% |
+  | Interceptor | 60, 102 s, 74% | 56, 185 s, 50% | 54, 187 s, 47% |
+  | Gunship | 60, 107 s, 89% | 60, 185 s, 73% | 59, 186 s, 69% |
+  | Tender | 60, 115 s, 82% | 59, 212 s, 65% | 58, 214 s, 59% |
+  | Nightjar | 60, 103 s, 84% | 60, 168 s, 69% | 60, 171 s, 66% |
+  | Mattock | 60, 129 s, 86% | 60, 232 s, 66% | 58, 233 s, 58% |
+  | Shepherd | 60, 114 s, 73% | 58, 211 s, 39% | 55, 217 s, 43% |
+  | Ironclad | 60, 109 s, 83% | 59, 197 s, 68% | 58, 198 s, 63% |
+  | Grafter | 60, 121 s, 100% | 60, 224 s, 100% | 60, 227 s, 100% |
+  | Switchblade | 60, 102 s, 88% | 60, 175 s, 72% | 59, 178 s, 69% |
 
 - **The hull:** between its horns and beside its keel were pockets a ship could be pushed into and not leave (scripted pilots scraped there for minutes).
   They are filled; a test looks for any place against it with fewer than two ways straight out in 60.
@@ -651,3 +683,7 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   loose satellite 120 off or more, from both within 1.2 s, and with an Anvil's shell too.
 - **The test's own pilot changed:** `bosstimekit.js`'s hand, when it minds the Organ's sound, now breaks away from the hull until it is clear or for 8 s, not
   2.5 s. The old one left the slow Mattock parked before the horns.
+- **…and which sounds it misses** (`organkit.js`) is now chance, each its own. Before, they were spread so evenly that it never missed two in a row, which no
+  pilot does and ringing turns on. The figures above, main's too, are with this one; those of PRs 2 to 4 are not.
+- **What the figures a minute are:** of a hull that cannot run out. A stock Wayfarer, Shepherd, Interceptor or Mattock that never dodges falls in 15 to 20 s
+  at sector 8 and 16 to 23 s at 6 (ten fights each), still in the first stage.

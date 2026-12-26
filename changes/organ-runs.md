@@ -4,6 +4,9 @@
   past shields and bites the hull; its turrets fire one after another. Hurt, it lets six satellites go that sound at you from the sides. Nearly
   broken, its keel opens and guards come out five at a time. It comes up as often as the Storm Fort, and the guide has a page for it.
 
+- **Its sound rings your hull.** Caught once, you lose a little; caught again within six seconds, each bite is deeper than the last. Get clear of
+  the next few and it is quiet again. Your ship's sides shimmer for as long as it lasts.
+
 ### Changed
 
 - **The Organ's fight** (until now on a debug key only) is tuned: it sounds less often and its sound flies faster, so a pilot who heeds the
