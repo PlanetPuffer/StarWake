@@ -6,12 +6,20 @@ import { flyBattle } from './battlepilots.js';
 
 // Weak hands win three battles in ten: of eight they win none one time in seventeen, by luck alone, so what they win is
 // counted over the first WEAK seeds a side, where a share outside an eighth to a half is luck less than once in a hundred.
-const WEAK = 20;
+const WEAK = 20, IDLE = 10, SIDES = ['compact', 'hegemony'];
+const battles = (hands, n) => SIDES.flatMap((side) => Array.from({ length: n }, (_, i) => ({ side, seed: i + 1, ...flyBattle({ hands, side, seed: i + 1 }) })));
+const margin = (rs) => rs.reduce((sum, r) => sum + r.margin, 0) / rs.length, won = (rs) => rs.filter((r) => r.margin > 0).length;
+const weak = battles('weak', WEAK);
 
 test('weak hands win some of their battles and no more than half: an eighth to a half', (t) => {
-  const flown = ['compact', 'hegemony'].flatMap((side) => Array.from({ length: WEAK }, (_, i) => flyBattle({ hands: 'weak', side, seed: i + 1 }))), won = flown.filter((r) => r.margin > 0).length;
-  t.diagnostic(`weak won ${won} of ${flown.length}, margin ${(flown.reduce((sum, r) => sum + r.margin, 0) / flown.length).toFixed(3)}`);
-  t.diagnostic(`by side: ${['compact', 'hegemony'].map((side, k) => `${side} ${flown.slice(k * WEAK, (k + 1) * WEAK).filter((r) => r.margin > 0).length}`).join(', ')} of ${WEAK} each`);
-  for (const r of flown) assert.ok(r.over && r.length > 3 * 60, `in ${(r.length / 60).toFixed(1)} min`);
-  assert.ok(won >= flown.length / 8 && won <= flown.length / 2, `weak won ${won} of ${flown.length}`);
+  t.diagnostic(`weak won ${won(weak)} of ${weak.length}, margin ${margin(weak).toFixed(3)}`);
+  t.diagnostic(`by side: ${SIDES.map((side) => `${side} ${won(weak.filter((r) => r.side === side))}`).join(', ')} of ${WEAK} each`);
+  for (const r of weak) assert.ok(r.over && r.length > 3 * 60, `in ${(r.length / 60).toFixed(1)} min`);
+  assert.ok(won(weak) >= weak.length / 8 && won(weak) <= weak.length / 2, `weak won ${won(weak)} of ${weak.length}`);
+});
+
+test('weak hands win more than nobody at the stick of the same battles (the same mates, the same rival squadron)', (t) => {
+  const idle = battles('idle', IDLE), same = weak.filter((r) => r.seed <= IDLE);
+  t.diagnostic(`idle won ${won(idle)}, ${margin(idle).toFixed(3)}; weak ${won(same)}, ${margin(same).toFixed(3)}, of ${idle.length}`);
+  assert.ok(won(same) > won(idle) && margin(same) > margin(idle));
 });
