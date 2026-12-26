@@ -28,7 +28,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
-import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
+import { SCENES, builtPage, gpuMs, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 /** Page code: animation frames `hz` times a second, each stamped with its refresh; one that comes late waits for the next. */
 const DISPLAY = (hz) => `(() => {
@@ -129,19 +129,6 @@ function options(argv) {
   }
   for (const s of o.scenes) if (!SCREENS[s]) throw new Error(`no screen "${s}"; there are: ${Object.keys(SCREENS).join(', ')}`);
   return o;
-}
-
-/** The GPU time process `pid` has used so far, in ms, as the kernel counts it. */
-function gpuMs(pid) {
-  const out = spawnSync('ioreg', ['-c', 'AGXDeviceUserClient', '-r', '-w', '0', '-d', '1'], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
-  let ns = 0, found = false;
-  for (const client of out.split('+-o ')) {
-    if (!client.includes(`"pid ${pid},`)) continue;
-    found = true;
-    for (const [, n] of client.matchAll(/"accumulatedGPUTime"=(\d+)/g)) ns += Number(n);
-  }
-  if (!found) throw new Error('no GPU time for Chrome: this tool reads what macOS counts on an Apple GPU');
-  return ns / 1e6;
 }
 
 /** The watts the graphics chip draws over `seconds` (see gpuwatts.c, built the first time), NaN where it cannot be read. */

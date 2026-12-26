@@ -750,6 +750,19 @@ export async function openGame(browser, file, o) {
   return tab;
 }
 
+/** The GPU time process `pid` has used so far, in ms, as the kernel counts it. */
+export function gpuMs(pid) {
+  const out = spawnSync('ioreg', ['-c', 'AGXDeviceUserClient', '-r', '-w', '0', '-d', '1'], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+  let ns = 0, found = false;
+  for (const client of out.split('+-o ')) {
+    if (!client.includes(`"pid ${pid},`)) continue;
+    found = true;
+    for (const [, n] of client.matchAll(/"accumulatedGPUTime"=(\d+)/g)) ns += Number(n);
+  }
+  if (!found) throw new Error('no GPU time for Chrome: this tool reads what macOS counts on an Apple GPU');
+  return ns / 1e6;
+}
+
 /** The tab's run in the scene `code` sets up (one of SCENES), paused. */
 export const setScene = (tab, code) => tab.evaluate(`(() => {
   const sw = starwake;

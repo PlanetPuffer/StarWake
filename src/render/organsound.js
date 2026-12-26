@@ -6,7 +6,7 @@
 // bent (highframe.js); on Low nothing is.
 import * as THREE from 'three';
 import { BERTHS, HORNS, SAT, SHAPES, UNIT, hornAt } from '../gen/warships/organlayout.js';
-import { BEND } from './highframe.js';
+import { BEND, MARKS } from './highframe.js';
 import { calm as askedCalm } from './playership.js';
 import { LONE, SOUND } from '../sim/organfight.js';
 import { BULGE, GREAT, SMALL, SPEED, SQUEEZE } from '../sim/organfront.js';
@@ -234,6 +234,7 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
         way[k] = dir.x; way[k + 1] = dir.y; way[k + 2] = dir.z; way[k + 3] = left * clamp((order[i].reach - d) / FADES);
         size[k] = kind.mouth; size[k + 1] = kind.size; size[k + 2] = kind.grows; size[k + 3] = kind === GREAT ? GAP : SMALL_GAP;
       }
+      MARKS.kept = boss !== null || n > 0;
       BEND.uBend.value = n > 0 ? uniforms.uCalm.value : 0;
       BEND.uBendTime.value = uniforms.uTime.value;
       for (let i = 0; i < drawn.length; i++) {
@@ -260,6 +261,7 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
       }
     },
     dispose() {
+      MARKS.kept = false;
       BEND.uBend.value = 0;
       for (const m of [...drawn, fill]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
     },
