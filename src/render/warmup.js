@@ -64,6 +64,12 @@ export function createReadiness(gl, programs) {
   };
 }
 
+/** The programs asked for so far waited for, and then met one by one (see gfx.meet). */
+function* readied(gfx) {
+  while (!gfx.compiled() && !(yield WAIT));
+  while (gfx.meet()) yield;
+}
+
 /**
  * `view`, just built (see buildView), made ready in steps: a generator to run between another view's frames, that yields
  * WAIT while the GPU is still at work on its programs, and READY before what has to come last: the first draws of any it has
@@ -79,7 +85,7 @@ export function* warmUp(gfx, view) {
     yield sent >= AT_A_TIME ? WAIT : undefined;
     if (sent >= AT_A_TIME) sent = 0;
   }
-  while (!gfx.compiled() && !(yield WAIT));
+  yield* readied(gfx);
   const shown = parts.filter(shows), untried = shown.filter((part) => !gfx.tried(part));
   const draw = (some) => {
     for (const part of shown) part.visible = some.includes(part);
@@ -93,7 +99,7 @@ export function* warmUp(gfx, view) {
   }
   while (!(yield READY));
   gfx.compile(scene, gfx.camera); // what rides it joins this scene as it is seen: until now the other view drew with it, and would have waited for a new program of its
-  while (!gfx.compiled() && !(yield WAIT));
+  yield* readied(gfx);
   for (const part of untried) {
     draw([part]);
     yield;

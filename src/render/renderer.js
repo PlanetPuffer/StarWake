@@ -33,6 +33,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
 
   const bakes = createBakes(canvas, renderer); // after the renderer, whose own listener readies it for them
 
+  const met = new WeakSet(); // the programs asked what is asked of each once (see meet)
   const tried = new WeakSet(); // the programs a warming draw has drawn with
   /** The programs that what shows in `part` was last compiled to. */
   const programsOf = (part) => {
@@ -78,6 +79,14 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     },
     /** Whether the GPU has every program asked for so far, asked once a frame; one not ready yet would hold up the frame that draws with it. */
     compiled: readiness.now,
+    /** Ask one program not yet met what three asks at its first draw, its errors and its uniforms: a question each, and each waits for the GPU's process. False with none left. */
+    meet() {
+      const program = renderer.info.programs.find((p) => !met.has(p));
+      if (!program) return false;
+      met.add(program);
+      program.getUniforms();
+      return true;
+    },
     /** Whether every program `part` draws with, compiled, has been drawn with before (by `warm`). */
     tried: (part) => programsOf(part).every((p) => tried.has(p)),
     /**

@@ -102,42 +102,42 @@ const o = options(process.argv.slice(2));
 if (!o.html) o.html = [['now', o.why ? await namedPage() : builtPage()]];
 if (o.wreck) o.html.unshift(['with dead ships', await wreckedPage()]);
 const start = () => chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
+const page = { ...o, scripts: [RECORD] };
 let browser = await start();
 try {
-  for (const quality of o.quality) for (const [name, file] of o.html) {
-    console.log(`${name}, ${quality}: frames over ${o.late} ms, as length@ms since the ${o.launch ? 'click' : 'gate (in) or the card (out)'}`);
-    const page = { ...o, scripts: [RECORD] };
-    if (o.launch) {
-      for (let j = 0; j < o.jumps; j++) {
-        await browser.close(); // a browser keeps what it has compiled for its next page: each launch is the first of its own, as a player's is
-        browser = await start();
-        const tab = await openPage(browser, resolve(file), page);
-        if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
-        await toDock(tab);
-        await tab.waitForTimeout(600);
-        await taken(tab);
-        const profiled = o.why ? await profile(tab) : null;
-        const ways = ['hands off', 'low about', 'Boost held'].filter((w) => !o.way || w.startsWith(o.way)), way = ways[j % ways.length], before = await tab.evaluate(() => !('takeoff' in starwake)); // a build from before there was a take-off
-        const zero = await tab.evaluate(() => { const t = performance.now(); document.querySelector('.dock-launch').click(); return t; });
-        if (way === 'Boost held' && !before) await tab.keyboard.down('Space');
-        if (way === 'low about' && !before) {
-          await tab.waitForFunction(() => starwake.takeoff.phase === 'air');
-          await tab.mouse.move(900, 500);
-          for (let i = 0; i < 90; i++) { // round to the left, over the wall and the town, then up
-            await tab.evaluate(([i]) => starwake.aim.rotate(i < 60 ? -0.045 : 0, i < 12 ? 0.004 : i < 60 ? 0 : 0.03), [i]);
-            await tab.waitForTimeout(100);
-          }
+  if (o.launch) {
+    console.log(`frames over ${o.late} ms, as length@ms since the click`);
+    for (const quality of o.quality) for (let j = 0; j < o.jumps; j++) for (const [name, file] of o.html) { // the builds in turn: what else runs on this machine holds up each as much
+      await browser.close(); // a browser keeps what it has compiled for its next page: each launch is the first of its own, as a player's is
+      browser = await start();
+      const tab = await openPage(browser, resolve(file), page);
+      if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
+      await toDock(tab);
+      await tab.waitForTimeout(600);
+      await taken(tab);
+      const profiled = o.why ? await profile(tab) : null;
+      const ways = ['hands off', 'low about', 'Boost held'].filter((w) => !o.way || w.startsWith(o.way)), way = ways[j % ways.length], before = await tab.evaluate(() => !('takeoff' in starwake)); // a build from before there was a take-off
+      const zero = await tab.evaluate(() => { const t = performance.now(); document.querySelector('.dock-launch').click(); return t; });
+      if (way === 'Boost held' && !before) await tab.keyboard.down('Space');
+      if (way === 'low about' && !before) {
+        await tab.waitForFunction(() => starwake.takeoff.phase === 'air');
+        await tab.mouse.move(900, 500);
+        for (let i = 0; i < 90; i++) { // round to the left, over the wall and the town, then up
+          await tab.evaluate(([i]) => starwake.aim.rotate(i < 60 ? -0.045 : 0, i < 12 ? 0.004 : i < 60 ? 0 : 0.03), [i]);
+          await tab.waitForTimeout(100);
         }
-        if (before) await tab.waitForTimeout(2500);
-        else await tab.waitForFunction(() => starwake.mode === 'playing' && !starwake.jump.moving, null, { timeout: 90000 });
-        await tab.keyboard.up('Space');
-        const frames = lengths(await taken(tab), zero), heldBy = await profiled?.();
-        report(before ? `launch ${j + 1}` : `launch, ${way}`, frames, o.late);
-        for (const f of heldBy ? frames.filter((f) => f.ms > o.late) : []) console.log(`  ${f.ms.toFixed(0)}@${f.at.toFixed(0)}\n${heldBy(zero + f.at, zero + f.at + f.ms).join('\n')}`);
-        await tab.context().close();
       }
-      continue;
+      if (before) await tab.waitForTimeout(2500);
+      else await tab.waitForFunction(() => starwake.mode === 'playing' && !starwake.jump.moving, null, { timeout: 90000 });
+      await tab.keyboard.up('Space');
+      const frames = lengths(await taken(tab), zero).filter((f) => f.at + f.ms > 0), heldBy = await profiled?.();
+      report(`${name}, ${quality}: ${before ? 'launch' : way}`, frames, o.late);
+      for (const f of heldBy ? frames.filter((f) => f.ms > o.late) : []) console.log(`  ${f.ms.toFixed(0)}@${f.at.toFixed(0)}\n${heldBy(zero + f.at, zero + f.at + f.ms).join('\n')}`);
+      await tab.context().close();
     }
+  }
+  if (!o.launch) for (const quality of o.quality) for (const [name, file] of o.html) {
+    console.log(`${name}, ${quality}: frames over ${o.late} ms, as length@ms since the gate (in) or the card (out)`);
     const tab = await openPage(browser, resolve(file), page);
     await toDock(tab);
     await tab.evaluate((seed) => __shotReseed(seed), SEED); // the same run in every build, however many things each has made (three draws their ids from Math.random too)

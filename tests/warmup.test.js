@@ -21,6 +21,7 @@ function stubGfx() {
     ready: true, compiled: () => gfx.ready, asked: [], draws: [], drawnWith: new Set(), renders: 0,
     fresh: () => 0, // how many programs of its own a part needs
     compile(scene = gfx.scene, part = scene) { gfx.asked.push([scene, part]); return gfx.fresh(part); },
+    unmet: 0, meet: () => gfx.unmet > 0 && gfx.unmet-- > 0,
     tried: (part) => gfx.drawnWith.has(part),
     warm(scene, parts) {
       const seen = [];
@@ -113,6 +114,22 @@ test('what comes last can be taken a part at a time too, its programs waited for
   gfx.ready = true;
   while (!steps.next().done) assert.ok(gfx.draws.length <= shown.length);
   assert.deepEqual(gfx.draws.map((d) => d.parts), shown.map((part) => [part]));
+});
+
+test('every program is asked what three asks at its first draw before it draws, one a step, and once it is ready', () => {
+  const gfx = stubGfx(), { view } = stage(), steps = warmUp(gfx, view);
+  Object.assign(gfx, { ready: false, unmet: 5 });
+  while (steps.next().value !== WAIT);
+  assert.equal(gfx.unmet, 5, 'asked before it was ready: the question waits');
+  gfx.ready = true;
+  for (let left = 4; left >= 0; left--) {
+    assert.equal(steps.next().done, false);
+    assert.equal(gfx.unmet, left);
+    assert.equal(gfx.draws.length, 0);
+  }
+  while (steps.next().value !== READY);
+  gfx.unmet = 2; // what rides the camera, for this scene
+  while (!steps.next(true).done) if (gfx.draws.length) assert.equal(gfx.unmet, 0);
 });
 
 test('each noise a sector keeps is drawn in a frame of its own: the GPU has all of it to work out at once', () => {
