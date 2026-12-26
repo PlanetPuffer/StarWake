@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
 import { radialFog } from './fog.js';
+import { onPad, pavingMaterial } from './paving.js';
 import { BLOOM_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
 import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { FIT, WORKS } from '../gen/shipkit/works.js';
@@ -83,10 +84,10 @@ export function sitesGeometry({ kind, x, y, z, yaw }, paints = paintsFor(kind)) 
 
 /** Every one of `sites`' paving as one geometry, a disc on each pad; `ground` is the ground's low colour. */
 function pavingGeometry(sites, ground) {
-  const parts = sites.flatMap((site) => site.pads.map((pad) => paint(
+  const parts = sites.flatMap((site) => site.pads.map((pad) => onPad(paint(
     new THREE.CircleGeometry(pad.radius - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(pad.x, pad.level + PAD_LIFT, pad.z),
     new THREE.Color(PAVING[site.nest ? 'nest' : site.kind]).lerp(ground, PAD_BLEND),
-  )));
+  ), pad.x, pad.z, pad.radius - 2)));
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();
@@ -161,7 +162,7 @@ function worksMaterial(paints, rim) {
  */
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
-  const pavingMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  const laid = pavingMaterial(sim.terrain.plan.biome, sim.sites[0]?.nest ?? false);
   // A site is built or a nest, so one material draws its structures.
   const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
   const flesh = bloomPaints(), grown = worksMaterial(flesh, BLOOM_PAINT.rim), lights = grown.userData.u;
@@ -169,9 +170,12 @@ export function createSites(sim, root) {
   lights.uVein.value = NEST_VEIN / VEIN_UNIT;
   const paintsAt = (i) => (sim.sites[i].nest ? flesh : paints);
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
-  const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial) : null;
+  const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), laid) : null;
   const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paintsAt(i)), site.nest ? grown : built));
-  if (paving) paving.name = 'sitePaving';
+  if (paving) {
+    paving.name = 'sitePaving';
+    paving.renderOrder = -5; // see-through where the ground has taken it back: under the liquid (-4), the clouds and the smoke
+  }
   for (const m of meshes) m.name = 'siteStructures';
   if (paving) root.add(paving, ...meshes);
   const style = LINKS[sim.terrain.plan.biome] ?? LINKS.rocky, linkGeometry = linksGeometry(sim.sites, sim.terrain, style);
@@ -202,7 +206,7 @@ export function createSites(sim, root) {
         root.remove(mesh);
         mesh.geometry.dispose();
       }
-      pavingMaterial.dispose();
+      laid.dispose();
       built.dispose();
       grown.dispose();
       linkMaterial?.dispose();

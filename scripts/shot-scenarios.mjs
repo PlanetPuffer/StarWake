@@ -2082,6 +2082,31 @@ const BY_LANDMARK = (turn, far, up, high, front = false) => ({ call: `(() => {
   return l.kind + ' from ' + ${far};
 })()` });
 
+/** Your ship held `far` from the surface's fullest site (nearest the middle), `up` over the ground there, `turn` degrees round it from the sun, facing `high` over it. */
+const BY_SITE = (turn, far, up, high) => `(() => {
+  const sw = starwake, { sim, gfx } = sw, t = sim.terrain, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  const spots = sim.sites?.length ? sim.sites.map((s) => s.targets) : [[...sim.enemies].filter((e) => e.grounded).map((e) => e.flight.position)];
+  const [c] = spots.filter((s) => s.length).map((s) => ({ x: s.reduce((n, p) => n + p.x, 0) / s.length, z: s.reduce((n, p) => n + p.z, 0) / s.length })).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  const best = [0, 15, -15, 30, -30, 45, -45, 60, -60].map((more) => { // the way in the ground between hides least
+    const a = t.plan.sunAzimuth + ((${turn} + more) * Math.PI) / 180, x = c.x + Math.sin(a) * ${far}, z = c.z + Math.cos(a) * ${far}, y = t.surfaceAt(x, z), high = t.surfaceAt(c.x, c.z) + ${high};
+    let over = y + ${up};
+    for (let k = 0.05; k < 0.8; k += 0.05) over = Math.max(over, (t.surfaceAt(x + (c.x - x) * k, z + (c.z - z) * k) + 12 - high * k) / (1 - k));
+    return { x, z, y, over, lift: over - y - ${up} + Math.abs(more) * 0.2 };
+  }).sort((p, q) => p.lift - q.lift)[0];
+  const { x, z, over } = best, to = new V(c.x, t.surfaceAt(c.x, c.z) + ${high}, c.z);
+  for (let k = 0; k < 40; k++) {
+    for (const e of sim.enemies) if (e.alive && !e.grounded) e.alive = false;
+    f.position.set(x, over, z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  return Math.round(over - best.y) + ' up, ' + spots.length + ' sites';
+})()`;
+
 /**
  * Stored run summaries for the run-over screen, one per kind of run it has to lay out. Test data.
  */
@@ -6015,6 +6040,22 @@ export const SCENARIOS = {
       const only = process.env.VIEWS && process.env.VIEWS.split(',');
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
+    },
+  },
+  grounds: {
+    describe: 'every planet from the pilot\'s seat, the same places every run: out of the clouds, at fighting height, low, into the sun and by a target (GROUNDS=desert,ice for some, VIEWS=low,fight for some; add --gpu)',
+    steps: ({ side, sector }) => {
+      const only = process.env.GROUNDS?.split(',') ?? [...OPEN_BIOMES, 'city'], views = process.env.VIEWS?.split(',') ?? ['clouds', 'fight', 'low', 'sun', 'target'];
+      // By a site: degrees round it from the sun, how far off, how high over the ground, and how far over it to look.
+      const VIEW = { clouds: [150, 1000, 430, 20], fight: [130, 620, 190, 20], low: [100, 420, 24, 26], sun: [195, 420, 60, 40], target: [60, 170, 60, 6] };
+      return [
+        ...launchRun(side, Math.max(sector, 9)), ...invincible, HUD_OFF,
+        ...only.flatMap((biome) => [
+          { call: `starwake.jumpToSector(starwake.run.sector, { twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} }) ? 'ok' : 'FAIL: jumpToSector refused'` },
+          ...SURFACE(biome),
+          ...views.flatMap((name) => [{ call: BY_SITE(...VIEW[name]) }, HUD_OFF, { wait: 60 }, { shot: `${biome}-${name}` }]),
+        ]),
+      ];
     },
   },
   landmarks: {
