@@ -14,9 +14,17 @@ export function soundAsIs(cap) {
   for (const p of cap.parts) p.sound = p.dmg.hull;
 }
 
-/** `cap`'s parts a step of `dt` on, at sim time `now`. */
-export function healParts(cap, now, dt) {
+/**
+ * `cap`'s parts a step of `dt` on, at sim time `now`, while the capitals `fight`: each is `healing` or not, for the view.
+ * Returns one that is, or null.
+ */
+export function healParts(cap, now, dt, fight) {
+  let one = null;
   for (const p of cap.parts) {
-    if (p.dmg.hull < p.sound && now - p.hurtAt >= HEAL_WAIT && works(p)) p.dmg.hull = Math.min(p.sound, p.dmg.hull + HEAL_RATE * dt * p.dmg.hullMax);
+    p.healing = fight && p.dmg.hull < p.sound && now - p.hurtAt >= HEAL_WAIT && works(p);
+    if (!p.healing) continue;
+    p.dmg.hull = Math.min(p.sound, p.dmg.hull + HEAL_RATE * dt * p.dmg.hullMax);
+    one = p;
   }
+  return one;
 }

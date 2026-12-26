@@ -2533,6 +2533,19 @@ const READ_FIGHT = ({ side, sector }) => {
   ];
 };
 
+/** A part of the rival's capital in a fleet battle (an emitter, a battery) left at a third of its hull, seen near: just hurt, as it starts to heal, and twenty seconds on. */
+const PARTS_HEAL = ({ side, sector }) => {
+  const rival = side === 'compact' ? 'hegemony' : 'compact', hurt = `parts.find((p) => ['emitter', 'terracegun'].includes(p.role))`;
+  const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+  const near = { call: BEFORE_PART(hurt, 130) };
+  return [
+    ...launchRun(side, sector), ...invincible,
+    { call: JUMP(sector, changes, `true`) }, { call: FLY_UNTIL('sim.time > 0.4 && !sim.opening') }, near,
+    { call: `(() => { const { sim } = starwake, { parts } = sim.capitals.find((c) => c.side !== sim.ship.side), p = ${hurt}; p.dmg.hull = 0.33 * p.dmg.hullMax; p.hurtAt = sim.time - 6; return 'hurt'; })()` },
+    near, { shot: '1-hurt' }, QUIET(3), near, { shot: '2-healing' }, PASS(20), near, { shot: '3-later' },
+  ];
+};
+
 /** The rival's capital's core exposed by yours, its bar down, without waiting for the shell. */
 const CORE_OPEN = { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side !== starwake.sim.ship.side); cap.core ??= { left: 30, foe: starwake.sim.capitals.find((c) => c !== cap).id }; return 'core exposed'; })()` };
 
@@ -4515,6 +4528,10 @@ export const SCENARIOS = {
   'capital-repair': {
     describe: "repairs to your capital in a fleet battle (--side compact|hegemony): the panel's block put forward, stepped on and under way; a ring or a battery, a bay and an engine under repair from outside, done, and lost, over a dark and a bright sky",
     steps: CAPITAL_REPAIR,
+  },
+  'parts-heal': {
+    describe: "a damaged part of the rival's capital in a fleet battle: just hurt, as it starts to heal, and twenty seconds on (--side compact|hegemony)",
+    steps: PARTS_HEAL,
   },
   'capital-traffic': {
     describe: "your own capital's traffic (--side compact: the Meridian, hegemony: the Bastion): at rest a second and a half apart from 220 and 600, from 1,200 and in shade, each thing that moves close by, on watch, clearing off, at battle stations and at Low",
