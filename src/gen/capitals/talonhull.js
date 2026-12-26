@@ -115,7 +115,7 @@ export const ENGINES = { xs: [-6.2, 0, 6.2], y: 0, mouth: 45, radius: 2.35 };
 
 const SIDES = [1, -1];
 const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c], on = 0 }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], on })));
-const main = (name, s, x, z, rest, unit, off = 0.75) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot: 1.4 });
+const main = (name, s, x, z, rest, unit, off = 0.75) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot: 1.4, spare: 1.5 });
 /**
  * Its main batteries (as the Bastion's, bastionhull.js GUNS), one on the crown of each of its fore shells, a pair on the after one,
  * two under its keel. The fore one of those stands on the first shell under the hull, not at the drawing's (0, -8.4), where no

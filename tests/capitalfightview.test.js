@@ -53,8 +53,8 @@ test('a section is drawn from its own solids, as big as it collides, scorched', 
   const material = new THREE.MeshStandardMaterial({ vertexColors: true });
   const mesh = buildSectionMesh(solids, MERIDIAN.colors, material, 'low');
   assert.equal(mesh.material, material);
-  const box = new THREE.Box3().setFromObject(mesh), hull = hullOf({ solids: solids.filter((s) => s.part !== 'collar') }); // its small guns' feet went with them
-  for (const k of ['x', 'y', 'z']) for (const end of ['min', 'max']) assert.ok(Math.abs(box[end][k] - hull[end][k]) < 6, `drawn as it collides: its ${end} ${k} is ${(box[end][k] - hull[end][k]).toFixed(1)} off`); // as near as the ship's is (capitalview)
+  const box = new THREE.Box3().setFromObject(mesh), all = hullOf({ solids }), bare = hullOf({ solids: solids.filter((s) => s.part !== 'collar') }); // with its small guns' feet, and without
+  for (const k of ['x', 'y', 'z']) for (const [end, out] of [['min', -1], ['max', 1]]) assert.ok(out * (box[end][k] - all[end][k]) < 6 && out * (bare[end][k] - box[end][k]) < 6, `drawn as it collides: its ${end} ${k} at ${box[end][k].toFixed(1)}`); // as near as the ship's is (capitalview)
   const hull0 = new THREE.Color(MERIDIAN.colors.hull);
   for (const hex of colorsOf(mesh)) assert.ok(new THREE.Color(hex).getHSL({}).l < hull0.getHSL({}).l * 0.7, 'darkened by fire');
 });

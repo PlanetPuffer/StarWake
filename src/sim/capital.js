@@ -59,6 +59,7 @@ const _local = new Vector3();
 const _home = new Quaternion();
 const _was = new Vector3();
 const _wasTurn = new Quaternion();
+const _sum = new Vector3(); // hullAvoidance's
 const _ahead = new Vector3();
 const _off = new Vector3();
 const _near = []; // stepCapital's: the bodies it may come near this step
@@ -247,12 +248,17 @@ function offBody(cap, near, out) {
   return 1 - (1 - CAPITAL_SLOWEST) * close;
 }
 
+/** Pushes off a hull that lose this share of themselves to each other are at odds; what is lost counts this many times over along it, or a ship at speed turns too late. */
+const AT_ODDS = 0.3, ALONG_HULL = 3;
+
 /**
  * Push `out` away from capital ship `cap`'s hull along `ship`'s path over the next `lookahead` seconds, as the AI's
  * avoidance pushes off a rock: once the path comes within the ship's radius and `margin` (its reach) of a solid (the
  * gaps between its rings, and its hangar slots, are no solid), points along the path no more than a reach apart (at
  * most AVOID_MOST) each push across the path, away from a solid they are within a reach of, harder the nearer and the
- * sooner. Nothing while it is still jumping in.
+ * sooner. Where its path goes into the hull and they push against each other (a wall between two shelves, over it and under it)
+ * they would hold it straight on: what of them is lost so turns it along the hull instead, bow or stern as it is already bound. Nothing while it is still
+ * jumping in.
  */
 export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (arriving(cap)) return out;
@@ -268,6 +274,8 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (near === 0) return out; // nowhere near a solid: nothing to feel
   _dir.copy(vel).divideScalar(speed);
   const gaps = Math.min(AVOID_MOST - 1, Math.ceil((speed * lookahead) / reach));
+  let pushed = 0, least = reach; // all the pushes' strengths, whichever way, and the nearest its path comes
+  _sum.set(0, 0, 0);
   for (let k = 0; k <= gaps; k++) {
     const t = k / gaps;
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
@@ -279,11 +287,20 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
       if (_local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach
       const gap = solidOut(s, _local, _n, reach);
       if (gap >= reach) continue;
+      least = Math.min(least, gap);
       _n.applyQuaternion(cap.flight.quaternion);
       _n.addScaledVector(_dir, -_n.dot(_dir)); // across the path: head-on, a wall turns it aside rather than back
       if (_n.lengthSq() < 1e-6) upOf(ship.flight.quaternion, _n);
-      out.addScaledVector(_n.normalize(), (1.2 - t) * (1 - Math.max(gap, 0) / reach) * strength);
+      const push = (1.2 - t) * (1 - Math.max(gap, 0) / reach) * strength;
+      _sum.addScaledVector(_n.normalize(), push);
+      pushed += push;
     }
   }
-  return out;
+  const lost = pushed - _sum.length();
+  if (least < 0 && lost > AT_ODDS * pushed) {
+    forwardOf(cap.flight.quaternion, _n);
+    const way = _n.dot(_dir) < 0 ? -1 : 1;
+    if (_n.addScaledVector(_dir, -_n.dot(_dir)).lengthSq() > 1e-6) _sum.addScaledVector(_n.normalize(), way * ALONG_HULL * lost);
+  }
+  return out.add(_sum);
 }

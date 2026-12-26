@@ -221,14 +221,17 @@ test('a section attacked with no bay standing calls no card and no one', () => {
 });
 
 test("the guard's minelayer lays across the mouth of a bay", () => {
-  const { sim, cap } = arrived();
-  for (const s of [0, 1]) graze(sim, opener(cap, s));
-  const mouths = partsOf(cap, 'bay'), near = [];
-  watch(sim, 90, () => {
-    for (const e of fightersOf(sim, cap)) if (e.role !== 'minelayer') e.alive = false;
-    for (const ev of sim.drainEvents()) void ev;
-    const layer = fightersOf(sim, cap)[0];
-    if (layer?.ai.mode === 'lay') near.push(Math.min(...mouths.map((p) => mouthOf(cap, p).distanceTo(layer.flight.position))));
-  });
+  const near = [];
+  for (const seed of [2, 3, 4, 5]) { // one guard's flight is a matter of luck: a sixth of it by a mouth to half
+    const { sim, cap } = arrived(seed);
+    for (const s of [0, 1]) graze(sim, opener(cap, s));
+    const mouths = partsOf(cap, 'bay');
+    watch(sim, 90, () => {
+      for (const e of fightersOf(sim, cap)) if (e.role !== 'minelayer') e.alive = false;
+      for (const ev of sim.drainEvents()) void ev;
+      const layer = fightersOf(sim, cap)[0];
+      if (layer?.ai.mode === 'lay') near.push(Math.min(...mouths.map((p) => mouthOf(cap, p).distanceTo(layer.flight.position))));
+    });
+  }
   assert.ok(near.length > 0 && near.filter((d) => d < 140).length > near.length / 4, `${near.length} laying, nearest ${Math.min(...near).toFixed(0)}`);
 });

@@ -176,6 +176,24 @@ test('the avoidance the enemies and the wing steer by feels its solids, not a sp
   assert.equal(hullAvoidance(dart, cap, 2, 14, 4, new Vector3()).length(), 0, 'far off: nothing');
 });
 
+test('a dart bound straight for the wall between two shelves of a capital, or a bay in it, turns along the hull and never meets it', () => {
+  for (const design of ['meridian', 'bastion']) for (const z of [-184, -140, -91, -40, 0, 40, 91, 140, 179]) {
+    const sim = openSpace(arena()), cap = sim.warpCapital(AT, ALONG, design);
+    run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
+    const [, y] = cap.plan.bays[0].center, dart = sim.spawnEnemy('dart', at(cap, [440, y, z]));
+    dart.flight.velocity.set(-70, 0, 0);
+    dart.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(-1, 0, 0));
+    for (let i = 0; i < 8 / DT && dart.alive; i++) {
+      sim.player.flight.position.copy(at(cap, [-700, y, z])); // far beyond it
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      assert.ok(hullGap(cap, dart.flight.position) > dart.radius * 0.8 + 0.05, `${design}: a dart at z ${z} met the hull`);
+    }
+    assert.ok(dart.alive);
+  }
+});
+
 test('a dart flying at the player beyond it steers round its hull', () => {
   const { sim, cap } = withCapital();
   sim.player.flight.position.copy(at(cap, [-400, 0, -130]));

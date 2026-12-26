@@ -63,7 +63,7 @@ function trim(k, s, i) {
   for (let r = 1; r < n - 1; r++) { const [p, q] = [s.rows[r], s.rows[r + 1]].map((o) => lerp(o.O[2], o.O[3], 0.36)); ports(k, lerp(p, q, 0.04), lerp(p, q, 0.96), [1, 0, -0.1], { every: 0.46, on: s.dir > 0 ? 0.42 : 0.3, run: 7, off: 0.27, tall: 0.24, salt: 7 * i + r + s.dir }); }
   if (s.dir > 0) return;
   for (const d of [2.6, i === 2 ? 10 : 10.6, ...(i === 2 ? [16.6] : [])]) {
-    const [p, q, e] = s.face(d).map((v) => add(v, [0, -0.2, 0]));
+    const [p, q, e] = s.face(d).map((v) => add(v, [0, -0.08, 0]));
     beam(k, p, lerp(p, q, 0.97), [0, -1, 0], 0.7, 0.5, 'body', { both: true }); beam(k, q, lerp(q, e, 0.92), [0, -1, 0], 0.7, 0.5, 'body', { both: true });
   }
 }
@@ -216,7 +216,7 @@ function small(k) {
     const mid = -25.6, lean = (prowAt(mid + 1.5)[1] - prowAt(mid - 1.5)[1]) / 3, z0 = mid + s * 1.5; // its number, on the bow's flank, read from outside
     figures(k, [1, 7], [s * (prowAt(z0)[1] + 0.7), 1.35, z0], [-lean, 0, -s], [0, 1, 0], 1.5, 2.1);
   }
-  for (const s of UNDER) for (const t of [0.3, 0.7]) { const [a, b] = [s.rows[1].O[0], s.rows[2].O[0]], p = lerp(a, b, t); k.box([1.2, 0.6, 2.6], [0, p[1] - 0.2, p[2]], { paint: 'patch', both: false, cut: 0.15 }); }
+  for (const s of UNDER) for (const t of [0.3, 0.7]) { const [a, b] = [s.rows[1].O[0], s.rows[2].O[0]], p = lerp(a, b, t); k.box([1.2, 0.6, 2.6], [0, p[1] - 0.08, p[2]], { paint: 'patch', both: false, cut: 0.15 }); }
 }
 
 /**
