@@ -37,6 +37,9 @@ const FOUR = [card({ mix: { kind: 'battle', wing: 0 }, battle: { rival: 'hegemon
 const flownTo = (cards, more) => { const v = fly({ line: 18, ...more }); return { ...v, cards, on: 0, seed: v.seed }; };
 const mapBox = (parent, w, h, view, scale = 1) => { const box = el(`position:relative;width:${w * scale}px;height:${h * scale}px;overflow:hidden`, parent), inner = el(`position:absolute;width:${w}px;height:${h}px;transform-origin:0 0;transform:scale(${scale})`, box); return draw(inner, w, h, view); };
 
+/** The strip's lines by kind, as the game has them; one that had only its icon in colour has its words in it. */
+const LINES = { incursion: '#00d0b0', planet: '#ffb24a', boss: '#ff5a4a', attacker: '#ff5a4a', capital: '#ff5a4a', finale: '#c4a2ff', twist: '#c4a2ff', battle: '#c4a2ff', reward: '#6ff3ff', stake: '#6ff3ff', squadron: '#8fbcff', wing: '#8fbcff', objective: '#8fbcff', yourcapital: '#8fbcff' };
+
 /** The whole warp screen in a window `W` by `H`, as the page's rules would lay it out. */
 function screen(parent, W, H, view, label) {
   const box = el(`position:relative;width:${W}px;height:${H}px;overflow:hidden;background:url(tunnel.jpg) center / cover;outline:1px solid #2a3850`, parent), wide = W > 1100, slim = W <= 600;
@@ -47,7 +50,7 @@ function screen(parent, W, H, view, label) {
   const at = el(`position:absolute;left:${left}px;top:${y}px;width:${w}px;height:${h}px;overflow:hidden;outline:1px solid rgba(159,226,255,.32)`, box), got = draw(at, w, h, view);
   if (wide) { const shop = el(`position:absolute;left:${left + w + 16}px;top:${y}px;width:250px;padding:12px 14px;box-sizing:border-box;background:rgba(6,12,22,.82);outline:1px solid rgba(159,226,255,.32);display:grid;gap:8px;font:600 12px "Chakra Petch"`, box); for (const t of ['WARP SHOP', 'CREDITS 1,240', 'REPAIR KIT · 190', 'WING BEACON · 315', 'DECOY · 150', 'SCANNER PULSE · 150']) el(`padding:${t.includes(' · ') ? '11px 10px;outline:1px solid rgba(159,226,255,.32)' : '0'};letter-spacing:.1em`, shop, t); }
   const strip = el(`position:absolute;left:${left}px;top:${y + h + 10}px;width:${w}px;box-sizing:border-box;padding:10px 16px;background:rgba(6,12,22,.82);outline:1px solid rgba(159,226,255,.32);display:grid;grid-template-columns:repeat(${slim ? 1 : 2},1fr);gap:5px 20px;font:600 13px "Chakra Petch";letter-spacing:.12em`, box);
-  for (const l of cardLines(view.cards[view.on], 7, view.side !== null)) el(`color:${{ reward: '#6ff3ff', stake: '#6ff3ff', planet: '#ffb24a', incursion: '#00d0b0', battle: '#c4a2ff', twist: '#c4a2ff' }[l.kind] ?? '#e6edf7'}`, strip, l.text);
+  for (const l of cardLines(view.cards[view.on], 7, view.side !== null)) el(`color:${LINES[l.kind] ?? '#e6edf7'}`, strip, l.text);
   if (!slim) el(`${words}bottom:14px;font:500 11px "IBM Plex Mono";letter-spacing:.14em;color:#9fe2ff`, box, `CLICK A DESTINATION OR PRESS 1–${view.cards.length}`);
   el('position:absolute;left:0;top:0;padding:2px 8px;background:#fff;color:#000;font:600 15px sans-serif', box, label);
   return got;
@@ -77,14 +80,15 @@ window.maps = {
   },
   async sizes() {
     await fonts;
-    const body = page(2000);
+    const body = page(2030);
     body.style.cssText += ';display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start';
     const v = (more, cards) => { const r = fly({ line: 0, sectors: 6, ...more }); return { ...r, cards: cards ?? r.cards, on: 0 }; }, three = [FOUR[1], FOUR[2], FOUR[0]];
     screen(body, 1280, 720, v({ seed: 2, line: 18, w: 868, h: 488, sectors: 5 }, FOUR), '1280 × 720');
     screen(body, 375, 812, v({ seed: 2, line: 18, w: 343, h: 457, sectors: 5 }, FOUR), '375 × 812');
+    { const box = el('position:relative', body); mapBox(box, 343, 257, { ...fly({ seed: 6, line: 18, w: 343, h: 257, sectors: 1 }), cards: null, trail: null, from: 6 }); el('position:absolute;left:0;top:0;padding:2px 8px;background:#fff;color:#000;font:600 15px sans-serif', box, 'War tab, 375 wide'); }
     for (const [more, cards, label] of [
       [{ seed: 3, line: 99 }, three, 'The line at the rival\'s end'], [{ seed: 8, line: -99 }, [card({ ...squad('defence', 3) }), card({ ...squad('defence', 2), planet: true, biome: 'city', spaceWaves: 1 }), card({ capital: 'bastion' })], 'The line at your end'],
       [{ seed: 4, side: 'hegemony', line: 30 }, null, 'A Hegemony pilot'], [{ seed: 9, side: 'bloom', line: 20 }, [card({ territory: { kind: 'yours', sides: ['compact'] }, mix: { kind: 'squadron', role: 'defence', wing: 0 }, planet: true, biome: 'alien', spaceWaves: 1 }), card({ territory: { kind: 'border', sides: ['compact', 'hegemony'] }, environment: 'wrecks' })], 'A Bloom pilot'],
-    ]) { const box = el('position:relative', body); mapBox(box, 960, 540, { ...v(more, cards), met: more.side === 'hegemony' ? [{ back: -3, name: 'KILN' }] : [] }); el('position:absolute;left:0;top:0;padding:2px 10px;background:#fff;color:#000;font:600 18px sans-serif', box, label); }
+    ]) { const box = el('position:relative', body); mapBox(box, 960, 540, { ...v(more, cards), met: more.side === 'hegemony' ? [{ sector: 5, name: 'ANVIL' }, { sector: 6, name: 'KILN' }] : [] }); el('position:absolute;left:0;top:0;padding:2px 10px;background:#fff;color:#000;font:600 18px sans-serif', box, label); }
   },
 };

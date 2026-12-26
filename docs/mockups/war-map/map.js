@@ -71,7 +71,7 @@ const plate = (s, i, k, on, x, y, to) => {
   say(x + 44 * k, y + 41 * k, s.what, Math.max(11.5, 15 * k), KEY, { mono: true, weight: 500, anchor: 'start' }, to);
 };
 
-/** Whose ground a card is on (frontmapmodel.js zoneOf, as it is). */
+/** Whose ground a card is on: frontmapmodel.js zoneOf, with the zones named for the ground, and a Bloom pilot's own, a border of the two navies and a raid on the near side told apart. */
 export function zoneOf(card, { near, far, side }) {
   const t = card.territory, foe = t.sides[0];
   if (card.battle) return 'line';
@@ -152,7 +152,13 @@ export function draw(parent, w, h, v) {
   home(homes[0], LOOKS[v.near], A, SHORT[v.near]);
   home(homes[1], LOOKS[v.far], B, SHORT[v.far]);
   if (v.side === 'bloom') home(homes[2], 'spots', { world: ['#1f8a7c', '#125a55', '#8ff0dd'], word: '#8ff0dd' }, 'YOUR HIVE');
-  for (const m of v.met ?? []) { const [x, y] = flown.at(m.back); node('path', { d: `M${n1(x)} ${n1(y - 5 * k)}l${5 * k} ${5 * k}l${-5 * k} ${5 * k}l${-5 * k} ${-5 * k}Z`, fill: '#ff8074' }, svg); say(x, y + (y < 30 * k ? 20 : -11) * k, m.name, small, '#ff8074', { mono: true, weight: 500 }, svg); }
+  // The rivals met in a sector still shown, at its dot, or over you for the one you have just left: one mark, their names after it.
+  for (const n of new Set((v.met ?? []).map((m) => m.sector))) {
+    const here = v.met.filter((m) => m.sector === n), dot = n === v.trail.length - 1 ? { x: ux, y: uy - 30 * k } : n >= way.length - SHOWN - 1 ? way[n] : null;
+    if (!dot || chosen.some((c) => near(c, dot.x, dot.y, 0))) continue;
+    node('path', { d: `M${n1(dot.x)} ${n1(dot.y - 5 * k)}l${5 * k} ${5 * k}l${-5 * k} ${5 * k}l${-5 * k} ${-5 * k}Z`, fill: '#ff8074' }, svg);
+    say(dot.x, dot.y + (dot.y < 30 * k ? 20 : -11) * k, here.map((m) => m.name).join(', '), small, '#ff8074', { mono: true, weight: 500 }, svg);
+  }
 
   // You, and the choices over all.
   const you = SHAPES[v.ship ?? 'wayfarer'], size = 40 * k / 100;
