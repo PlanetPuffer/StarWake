@@ -402,7 +402,7 @@ A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 1
 - **The death is six pieces:** each coupling tears its shell loose, with the guns and all that is fitted on it; then the hull breaks into bow, middle and stern, the middle left where it was. In a battle its foe's last shells tear the shells off one a second, bow to stern. `tests/talondeath.test.js` follows it end to end, raid and battle; `npm run shot -- talon-death` and `talon-guns` show both parts.
 - **A torn shell tips up by its leading edge as it lifts and slides** (5 up, 6 along; it was 10 and 12, rolling). At the old speeds a shell drifted further than the room the warp gate is given, and could reach the way out.
 - **Its shells are drawn as soon as the finisher opens,** a step a frame, and where each piece burns is found then too. One torn loose cost a frame of 25 to 49 ms and now costs 5 to 8.
-- **The Bastion's guns, plan and death did not change.** Two small things of its drawing did: the strip over its bays stands 0.3 further out, and the parts of a breaking ship find their fires a frame early.
+- **The Bastion's guns, plan and death did not change.** Two small things of its drawing did: the hood over each bay stands 0.3 less far out, so that the strip on it no longer flickers, and the parts of a breaking ship find their fires a frame early.
 
 **Mended**
 
