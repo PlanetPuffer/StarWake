@@ -20,8 +20,8 @@ const GLOW = new THREE.Color(1, 0.77, 0.47), HEART = new THREE.Color(1, 0.95, 0.
  */
 const COLUMNS = [
   { ahead: 0, aside: 0, high: 4200, wide: 46, after: 0 },
-  { ahead: 7200, aside: -2400, high: 3400, wide: 85, after: 2.6 },
-  { ahead: 8800, aside: 3000, high: 3000, wide: 80, after: 4.4 },
+  { ahead: 7200, aside: -2400, high: 3400, wide: 125, after: 2.6 },
+  { ahead: 8800, aside: 4300, high: 3000, wide: 120, after: 4.4 },
 ];
 const RISE = 0.7, FLASH = 1.6; // seconds a column takes to reach its ends, and the flare round it to die down
 
@@ -111,5 +111,11 @@ export function createFirstBeacon(sim, root, gate) {
   beacon.stand(m.place.foot, m.route.dir);
   gate.stand(m.place.gate);
   root.add(beacon.object);
-  return { update(time) { beacon.set(litShare(m), m.fired, time); } };
+  let from = null; // when it fired, by the view's clock: the sim's stops as the gate opens, and the others answer after
+  return {
+    update(time) {
+      if (m.fired !== null) from ??= time - m.fired;
+      beacon.set(litShare(m), from === null ? null : time - from, time);
+    },
+  };
 }

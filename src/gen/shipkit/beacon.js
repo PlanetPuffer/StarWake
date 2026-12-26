@@ -119,7 +119,7 @@ export function drawTender(k) {
   for (const s of [1, -1]) { k.box([0.5, 0.5, 9.5], [s * 2.5, -6.1, 2.6], { paint: 'metal', both: false, cut: 0.12 }); for (const z of [-1.6, 3, 7.4]) k.rod([s * 2.5, -4.1, z], [s * 2.5, -6.1, z], 0.26, { paint: 'dark', seg: 6 }); }
   k.box([3.6, 1.9, 5.4], [0, -5.2, 5.2], { paint: 'accent', both: false, cut: 0.2 });
   k.detail(() => { for (const z of [3.6, 6.4]) k.box([3.8, 2.06, 0.3], [0, -5.2, z], { paint: 'dark', both: false, cut: 0.05 }); });
-  return { flame: 1.7, light: 0.12 };
+  return { flame: 1.7, light: 0.005 };
 }
 
 // ---------- the gate beacon ----------

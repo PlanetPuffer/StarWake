@@ -430,6 +430,27 @@ and is not in the log at all, whatever your rank. PRs 4, 5, 6 and 8 each raise i
   (`voices/facts.js`), outside `FACTS`, which is the squad's.
 - No rank part waits on anything now, so the "coming with" machinery is gone from `ranks.js` and the Shop.
 
+### PR 3, first half: the first beacon's sector
+
+The plan is `docs/superpowers/plans/2026-12-26-story-chapter-one.md`; the beacons at every gate, the road on the map, the lines
+and the gate key are its second half.
+
+- **An escort of one** (`sim/beacon.js`). The route is 2,100 long, a convoy's 2,800, since docking (4 s) and the reactor (30 s)
+  come after it: about two minutes in all. It is in open space whoever holds the front, so its attackers are always rogues,
+  and no wing comes with it *(Ruling: every pilot flies the same sector)*.
+- **The last attack** comes as the tender docks. As the beacon fires the rogues left jump away one by one, unpaid for, and 3 s
+  after it the gate opens where it stood dead *(Ruling: the moment is not to be spent hunting stragglers)*.
+- **The card** takes the place of another on every odd sector from 3 while the chapter waits: an objective's first, so no
+  draw is all objectives, then a plain sector's, a squadron's, a planet's, and a great battle's only where there is no other.
+  Nothing else drawn shifts.
+- **Winning is kept** the moment it fires: dying after loses nothing. **Losing it** takes nothing off your kill pay, as a lost
+  escort does; it pays as an escort of one when won. The war does not hear of it.
+- **How hard**: the tender is TENDER_TOUGH times an escort's freighter, set by `tests/tools/escorts.mjs`, which flies both for
+  every side.
+- **The look**: the tower is three blades wound round an open middle, not a drum with rings. The tender is named on its flank,
+  as its logbook says. Three draws while the beacon stands: tower, lights, and all three columns in one.
+- **Its sound** as it fires is a capital's departure, until the sound design gives it one.
+
 ### PR 7, step 1: the ship's model
 
 Drawn with the ship kit (`src/gen/shipkit/starwake.js`), so it is painted, hurt, wrecked and armed as every ship you fly is. Nothing

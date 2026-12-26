@@ -1,6 +1,6 @@
 // The story's first chapter: the tender on its way, its rogues, the beacon dead, its lights climbing, the column, the
 // beacons that answer and the gate. For a change to any of them (src/sim/beacon.js, src/render/gatebeacon.js).
-import { f, inShip, point, run, sector, sim, v } from '../kit.js';
+import { engage, f, inShip, point, run, sector, sim, v } from '../kit.js';
 
 const KIT = { primary: 'pulse', secondaries: ['seeker'], shield: 'standard' };
 let place, dir, across;
@@ -37,6 +37,7 @@ const steady = () => { whole(); clear(); };
 const berth = () => by(26, 0, -14);
 export const SCENES = {
   crossing: { words: 'An old tender, on its way to a dead beacon', seconds: 7, set: () => { cross(0.3); seat(1900, 0, 0); }, fly: steady, eye: (u) => sim.freighters[0].flight.position.clone().addScaledVector(dir, 34 - 30 * u).addScaledVector(across, 30).add(v(0, 11, 0)), at: () => sim.freighters[0].flight.position.clone(), rigid: true },
+  attack: { words: 'Rogues want it for scrap', seconds: 9, seat: true, set: () => { cross(0.02); run(16); whole(); seat(1500, 0, 30, sim.freighters[0].flight.position); f.position.copy(sim.freighters[0].flight.position).addScaledVector(dir, -70).addScaledVector(across, 30).add(v(0, 18, 0)); }, fly: () => { whole(); const e = sim.enemies.filter((x) => x.alive && !x.mount).sort((a, b) => a.flight.position.distanceTo(f.position) - b.flight.position.distanceTo(f.position))[0]; if (e) engage(e); } },
   dead: { words: 'The beacon has been dark for a very long time', seconds: 6, set: () => { cross(0.9); seat(600, -160, 20); }, fly: steady, eye: (u) => by(190 - 30 * u, 70, -4), at: () => by(0, 32, 4) },
   docks: { words: 'It docks', seconds: 6, set: () => { cross(0.985); seat(600, -160, 20); }, fly: steady, eye: (u) => berth().addScaledVector(across, 52 - 6 * u).addScaledVector(dir, -28).add(v(0, 14, 0)), at: berth },
   climbing: { words: 'The reactor starts, and lights climb the tower', seconds: 8, set: () => { lighting(0.2); seat(600, -160, 20); }, fly: () => { steady(); sim.mission.lit = Math.min(29, sim.mission.lit + 0.03); }, eye: () => by(118, 46, -16), at: () => by(0, 4, 4) },
