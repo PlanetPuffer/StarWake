@@ -14,13 +14,13 @@ import { SIZES } from './standins.js';
  * `flies` at least and rises `lob` a second of it. A flak track fires `burst` shells, `apart`, then rests.
  */
 export const VEHICLES = Object.freeze({
-  tank: { hull: 120, speed: 9, reach: 200, every: 2.5, damage: 20, shot: 220, light: { reach: 250, every: 0.8, damage: 2.5, shot: 260, spread: 1.6 } },
-  siegegun: { hull: 85, speed: 7, reach: 420, every: 8, damage: 55, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
-  flaktrack: { hull: 85, speed: 9, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 5, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
+  tank: { hull: 100, speed: 9, reach: 200, every: 2.5, damage: 32, shot: 220, light: { reach: 250, every: 0.8, damage: 2.5, shot: 260, spread: 1.6 } },
+  siegegun: { hull: 70, speed: 7, reach: 420, every: 8, damage: 80, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
+  flaktrack: { hull: 70, speed: 9, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 4.5, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
 });
 /** Squad `n`'s three: two tanks, and a siege gun or a flak track in turn. */
 export const squadOf = (n) => ['tank', 'tank', n % 2 ? 'flaktrack' : 'siegegun'];
-/** What squads make for, a third each, and what each turns to when there is none of it left or in reach. */
+/** What squads make for, a third each, and what each turns to when there is none of it left or in reach. A tank at the end of its way, by the tower, does as the first. */
 export const JOBS = Object.freeze([['tower', 'gun', 'building'], ['gun', 'building', 'tower'], ['building', 'gun', 'tower']]);
 const SHELLS = ['building', 'gun', 'tower']; // a siege gun's, whatever its squad's
 /** One hit by a gun of yours it can reach turns on it for this long (s; fleetjobs.js TURN_TIME). */
@@ -212,7 +212,8 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     const wall = v.kind === 'tank' && toWall(v) > 0 && toWall(v) < SHORT + 3 * AHEAD ? whole(v.lane) : null;
     if (wall && may(v, wall)) return { e: wall, kind: 'wall' };
     muzzle(v, _to);
-    for (const kind of v.job) {
+    const there = v.kind === 'tank' && !v.lane.points[v.next]; // at the tower's foot, whatever it came for
+    for (const kind of there ? JOBS[0] : v.job) {
       const near = [...(kind === 'gun' ? guns.guns.map((g) => g.ship) : sim.standing.filter((s) => s.stand.kind === kind))].map((e) => ({ e, d: shipGap(e, _to, 1) })).filter(({ d }) => d <= v.st.reach).sort((a, b) => a.d - b.d);
       const found = near.find(({ e }) => may(v, e));
       if (found) return { e: found.e, kind };
