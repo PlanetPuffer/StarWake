@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's and the overdrive's fins. */
-export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat'];
+/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's, the overdrive's fins, and the skin grown over the Starwake and the light that runs in it. */
+export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat', 'skin', 'fibre'];
 export const PARTS = 28; // the most moving parts a ship has
 export const DEEP = 4;   // the most parts that ride one on another, that one included: as far as render/kitmoves.js follows them
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
@@ -53,7 +53,7 @@ export function createKit({ fine = true } = {}) {
   let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
   let here = null; // where what is drawn now is put (see `place`)
   let hides = null; // what lies in something else, as `without` was told
-  let sides = 1; // the share of a round thing's sides drawn now (see `coarser`)
+  let sides = 1; // the share of a drum's sides drawn now (see `coarser`)
   let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
   const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
 
@@ -346,7 +346,7 @@ export function createKit({ fine = true } = {}) {
     draw();
     hides = out;
   }
-  /** `draw()` with what is round drawn with only `share` of its sides and its boxes' ends uncut: a small thing on a big ship. */
+  /** `draw()` drawn plainer, for a small thing on a big ship: its drums with `share` of their sides, its round hulls with half, its boxes' ends uncut. */
   function coarser(share, draw) {
     const out = sides;
     sides = share;

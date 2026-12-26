@@ -1,7 +1,7 @@
 // The Starwake (docs/superpowers/specs/2026-12-23-starwake-story-design.md, Part 5), drawn into the ship kit as ships.js
 // draws the rest: a machine with a skin grown over it. Its fifteen lapped plates are hull plates hinged at their front edge:
 // they lift in turn as it breathes (motion.js `breath`), and the wing's twelve stand open over its wounds (`tornR`,
-// `tornL`: how many on that wing) and shut as the hull mends. The paint `flesh` is its grown skin's (kitship.js paintsOf `grown`).
+// `tornL`: how many on that wing) and shut as the hull mends. What is grown is painted `skin`, and `fibre` where light runs in it.
 
 const ease = (t) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -81,13 +81,13 @@ function grow(k, at, { nu = 8, nv = 5, swell = 0.1, rise = 0.035, fibres = 5, li
   const [N, M] = k.fine ? [nu, nv] : [Math.ceil(nu / 2), 2];
   const over = (u, v) => rise + swell * Math.sin(Math.PI * v) * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * u));
   const rows = Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return [at(u, 0, -0.04), ...Array.from({ length: M + 1 }, (_, j) => at(u, j / M, over(u, j / M))), at(u, 1, -0.04)]; });
-  k.drape(rows, { paint: 'flesh', both, way });
+  k.drape(rows, { paint: 'skin', both, way });
   if (lit !== null) seam(k, Array.from({ length: N + 1 }, (_, i) => at(i / N, lit, rise)), 0.07, { end: 0.04, both, way });
   k.detail(() => {
     for (let f = 0; f < fibres; f++) {
       const v = (f + 0.75) / (fibres + 0.5), u0 = 0.05 + 0.12 * ((f * 7 + seed) % 5) / 4, u1 = 0.97 - 0.2 * ((f * 3 + seed) % 4) / 3, n = 5;
       const path = Array.from({ length: n + 1 }, (_, i) => { const u = mix(u0, u1, i / n), w = v + 0.035 * Math.sin(i * 1.7 + f * 2.1 + seed); return at(u, w, over(u, w) + 0.01); });
-      seam(k, path, 0.034, { end: 0.012, both, paint: 'vein', way, flat: true });
+      seam(k, path, 0.034, { end: 0.012, both, paint: 'fibre', way, flat: true });
     }
   });
 }
@@ -146,23 +146,23 @@ export function starwake(k) {
   // Its skin runs from the inner flank up on to its back, clear of what stands there, and parts round the tail fin.
   grow(k, (u, v, off) => can.at(mix(-0.7, 4.25, u), mix(mix(-3.1, -4.1, Math.sin(Math.PI * u)), mix(-2.7, -0.75, ease((u - 0.42) * 2.6)), v), off), { nu: 9, nv: 4, fibres: 4, lit: 1, way: [-0.7, 0.7, 0], seed: 4 });
   // The nozzle: fourteen plates hinged round the housing's end, and the fire set back in it.
-  const PLATES = k.fine ? 14 : 7, LONG = 0.78;
+  const PLATES = k.fine ? 14 : 7, LONG = 0.78, OPEN = 0.77; // how much wider its mouth stands boosting: each plate 26 degrees out, from 9 in
+  k.bell([ex, ey, ez + 0.4], r * 0.84, r * 0.84 * flat, { still: true, throat: true, depth: 0.56, seg: 16 }); // the fire, set back in it: the plates open round it
+  k.drum([ex, ey], [lip(ez - 0.02, 0.82, 'dark'), lip(ez + 0.4, 0.72, 'dark')], { seg: 16 });
   const nozzle = { turn: [0, 0, 0], flare: 0 };
   k.move([ex, ey, ez + 0.06], (s) => {
     nozzle.turn[0] = -0.1 * s.pitch;
     nozzle.turn[1] = 0.1 * s.yaw;
-    nozzle.flare = (0.34 * s.boost - 0.1 * s.brake) / LONG;
+    nozzle.flare = (OPEN * s.boost - 0.1 * s.brake) / LONG;
     return nozzle;
   }, () => {
-    k.bell([ex, ey, ez + 0.72], r * 0.84, r * 0.84 * flat, { still: true, throat: true, long: 0.95, depth: 0.8, seg: 16 });
-    k.drum([ex, ey], [[ez + 0.68, r * 0.68, r * 0.68 * flat, 'dark'], [ez + 0.72, r * 0.82, r * 0.82 * flat, 'dark']], { seg: 14 }); // the throat's rim, out to the plates round it
     for (let i = 0; i < PLATES; i++) {
       const a = (i / PLATES) * 2 * Math.PI, half = (Math.PI / PLATES) * 0.94, odd = i % 2, up = odd ? 0 : 0.02;
       const at = (t, w, z) => [ex + Math.sin(t) * w * r, ey + Math.cos(t) * w * r * flat, z];
       const row = (z, w, h) => [at(a - h, w + up, z), at(a + h, w + up, z), at(a + h, w - 0.06, z), at(a - h, w - 0.06, z), at(a - h, w + up, z)];
-      k.drape([row(ez, 0.94, half), row(ez + LONG, 0.83, half * 0.9)], { paint: odd ? 'dark' : 'patch', both: true, ends: [null, 'dark'] });
+      k.drape([row(ez, 0.94, half), row(ez + LONG, 0.8, half * 0.9)], { paint: odd ? 'dark' : 'patch', both: true, ends: [null, 'dark'] });
     }
-  }, { far: true });
+  });
 
   // The tails: each whole fin turns on its housing. They lean out far enough that from behind the primary stands clear inside them and the outer housing's rack outside.
   const root = [ex + 0.46, 0.42, 2.7], cant = 0.62, fin = [root[0], root[1], root[2] + 1.35];
@@ -173,7 +173,7 @@ export function starwake(k) {
   });
 
   // The flaps, along the wing's back edge from the engine to the tip: two leaves each, that turn as one or split to brake.
-  const near = [3.62, -0.1, 4.62], far = [6.95, -0.1, 4.95], span = Math.hypot(far[0] - near[0], far[2] - near[2]), axis = [(far[0] - near[0]) / span, 0, (far[2] - near[2]) / span];
+  const near = [3.84, -0.1, 4.64], far = [6.95, -0.1, 4.95], span = Math.hypot(far[0] - near[0], far[2] - near[2]), axis = [(far[0] - near[0]) / span, 0, (far[2] - near[2]) / span];
   k.rod([near[0], -0.1, near[2] + 0.06], [far[0], -0.1, far[2] + 0.06], 0.055, { paint: 'lamp', both: true, seg: 5 }); // lit inside, seen as they split
   for (const [way, section] of [[-1, LEAF], [1, UNDER]]) k.move(near, hinged(axis, (s) => 24 * deg * Math.max(-1, Math.min(1, -s.pitch - s.roll)) * (1 - s.brake) + way * 54 * deg * s.brake), () => k.wing([[near[0], -0.1, near[2], near[2] + 1.1, 0.2], [far[0], -0.1, far[2], far[2] + 0.85, 0.15]], { section, paint: 'patch' }));
 
@@ -182,7 +182,7 @@ export function starwake(k) {
   for (let i = 0; i < SIDE; i++) {
     const x0 = 3.58 + i * WIDE, at = (u, v, off) => { const x = x0 + u * (WIDE - 0.02), z = rowAt(x); return top(x, z + v * 1.02, off); };
     k.detail(() => k.drape([0, 1].map((u) => [at(u, 0.1, 0.012), at(u, 0.97, 0.012)]), { paint: 'soot', both: true, way: [0, 1, 0] }));
-    k.detail(() => { for (const u of [0.18, 0.5, 0.82]) seam(k, [0.4, 0.68, 0.95].map((v, n) => at(u + 0.06 * Math.sin(n * 2 + i + u * 9), v, 0.02)), 0.085, { both: true, paint: 'vein', flat: true }); });
+    k.detail(() => { for (const u of [0.18, 0.5, 0.82]) seam(k, [0.4, 0.68, 0.95].map((v, n) => at(u + 0.06 * Math.sin(n * 2 + i + u * 9), v, 0.02)), 0.085, { both: true, paint: 'fibre', flat: true }); });
     const a = at(0, 0, 0.03), b = at(1, 0, 0.03), l = Math.hypot(...b.map((v, c) => v - a[c])), hinge = b.map((v, c) => (a[c] - v) / l);
     k.move(a, hinged(hinge, (s) => Math.max(breathed(s.breath, SPINE + i), gaping(s.tornR, i))), () => tile(k, at, { both: true, lift: i % 2 ? 0.1 : 0.125 }));
   }
@@ -201,7 +201,6 @@ export function starwake(k) {
   k.box([0.3, 0.2, 0.06], [TIP, -0.1, 6.0], { paint: 'lamp', cut: 0 });
 
   return {
-    grown: true,
     band: { z: -2.5, len: 2.2 },
     bar: (n) => k.plate(body, [-1.05 + n * 0.17, -0.96 + n * 0.17], [-2.5, -1.95], { rise: 0.1, paint: 'bar' }),
     flame: 1.8, guns: [{ at: GUN, u: 1.12 }],

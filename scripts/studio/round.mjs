@@ -96,7 +96,7 @@ export function laidOut({ rows }) {
 }
 /** A finished model's scene `t` seconds in. */
 export function sceneAt({ keys, eye, look = [0, 0, 0], fov = 50, words, seconds, ...of }, t) {
-  const i = Math.max(0, keys.findLastIndex(([from]) => from <= t)), [from, a] = keys[i], [to, b] = keys[i + 1] ?? keys[i], u = to > from ? (t - from) / (to - from) : 0, state = { ...a, time: t };
+  const i = Math.max(0, keys.findLastIndex(([from]) => from <= t)), [from, a] = keys[i], [to, b] = keys[i + 1] ?? keys[i], u = to > from ? Math.max(0, (t - from) / (to - from)) : 0, state = { ...a, time: t };
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) state[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * u;
   return { things: stood({ ...of, state }), eye: eye[0].map((v, k) => v + (eye[1][k] - v) * (t / seconds)), look, fov, words };
 }
@@ -154,6 +154,7 @@ async function main([file, out, flag]) {
   if (!ROUND || !MODELS) throw new Error(`${file} must export MODELS and ROUND (see the header of scripts/studio/round.mjs)`);
   const title = basename(file).replace(/\.m?js$/, ''), dir = resolve(out), started = Date.now();
   mkdirSync(dir, { recursive: true });
+  if (flag && ROUND.rows && !ROUND.scenes) throw new Error(`${file} has rows but no scenes to film`);
   const cairn = ROUND.place === 'cairn';
   const studio = await openStudio(file, { size: [1280, 720], ratio: 2, extra: fileURLToPath(new URL('yard.js', import.meta.url)), dock: cairn });
   try {

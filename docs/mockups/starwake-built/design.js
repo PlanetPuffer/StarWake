@@ -18,10 +18,9 @@ const FIT = {
 };
 /** Your ship `id` fitted, in `palette`. */
 function ship(id, name, palette, more = {}) {
-  const spec = specOf(planShip(createRng(3), id, null, FIT[id])), grown = id === 'starwake';
+  const spec = specOf(planShip(createRng(3), id, null, FIT[id]));
   return {
-    name, palette, radius: ROLE_RADIUS[id][0], flame: 1.4,
-    ...(grown && { paints: { flesh: palette.accent, vein: palette.glow }, flame: 1.8 }),
+    name, palette, radius: ROLE_RADIUS[id][0], flame: id === 'starwake' ? 1.8 : 1.4,
     draw(k) {
       const made = DRAW[id](k, { turrets: spec.turrets, mounts: spec.mounts });
       arm(k, made, spec);
@@ -60,7 +59,7 @@ export const ROUND = {
     { height: 330, shots: [{ label: 'Beside the Gunship and the Wayfarer, at one scale', things: [{ model: 'starwake', at: [-7, 0, 0], yaw: -0.35 }, { model: 'gunship', at: [6.5, 0, 0], yaw: -0.35 }, { model: 'wayfarer', at: [13, 0, 0], yaw: -0.35 }], state: { speed: 0.5, burn: 3 }, eye: [0.5, 45, 100], look: [0.5, -0.9, 0], fov: 11 }] },
   ],
   scenes: [
-    { words: ['The Starwake', 'every motion it has'], model: 'starwake', seconds: 3.4, eye: [[-11, 5, -11], [-13, 6, 8]], fov: 46, keys: [[0, CRUISE], [3.4, CRUISE]] },
+    { words: ['The Starwake', 'every motion it has'], model: 'starwake', seconds: 3.4, eye: [[-13, 5, -12], [-16, 7, 10]], fov: 50, keys: [[0, CRUISE], [3.4, CRUISE]] },
     { words: ['Turn, climb and roll', 'its flaps and its two tails answer'], model: 'starwake', seconds: 5, eye: [BEHIND, [-3, 7, 16.5]], look: OVER, fov: 50, keys: [[0, CRUISE], [0.6, CRUISE], [0.9, { ...CRUISE, roll: 1, yaw: 1 }], [1.7, { ...CRUISE, roll: 1, yaw: 1 }], [2.1, { ...CRUISE, roll: -1, yaw: -1 }], [2.9, { ...CRUISE, roll: -1, yaw: -1 }], [3.3, { ...CRUISE, pitch: 1 }], [4.2, { ...CRUISE, pitch: 1 }], [4.5, CRUISE], [5, CRUISE]] },
     { words: ['Boost', 'the nozzles open, and its plates lift in turn: it breathes'], model: 'starwake', seconds: 5.6, eye: [[-6, 6.5, 13], [-4, 7, 13.5]], look: [-0.5, 0, 1.4], fov: 50, keys: [[0, CRUISE], [0.6, CRUISE], [0.9, { ...BOOST, breath: 0.27 }], [1.7, { ...BOOST, breath: 1 }], [3.4, { ...BOOST, breath: 1 }], [3.7, { ...CRUISE, breath: 1.27 }], [4.5, { ...CRUISE, breath: 2 }], [5.6, { ...CRUISE, breath: 2 }]] },
     { words: ['Brake', 'each flap splits in two, lit inside'], model: 'starwake', seconds: 3.4, eye: [[-7, 4.6, 13], [-8.5, 5, 12]], look: [-0.6, 0, 1.5], fov: 46, keys: [[0, CRUISE], [0.6, CRUISE], [0.8, { brake: 1, speed: 0.1, burn: 4 }], [2.4, { brake: 1, speed: 0.1, burn: 4 }], [2.7, CRUISE], [3.4, CRUISE]] },

@@ -30,7 +30,7 @@ export function breathAfter(breath, boosting, dt) {
 export function easeState(state, want, dt, calm = false) {
   for (const [k, time] of EASE) state[k] += ((want[k] ?? 0) * (calm && STICK.has(k) ? CALM : 1) - state[k]) * (1 - Math.exp(-dt / time));
   if (want.act > 0 && !calm) state.time += dt;
-  if (!calm) state.breath = breathAfter(state.breath, want.boost > 0.3, dt);
+  state.breath = breathAfter(state.breath, !calm && want.boost > 0.3, dt); // (one under way when less motion is asked for settles)
   state.kick = want.kick ?? 0;
   state.spin = want.spin ?? 0;
   if (want.turrets) state.turrets = want.turrets;

@@ -59,7 +59,7 @@ const DRESS_FINISH = { finish: 'clean', glare: 0.3 };
 
 /**
  * The Starwake's paint in each side's colours, and bare: there is one ship, so one paint a side. `body` and `patch` are its
- * plates, `accent` the skin grown over them (kitship.js paintsOf `grown`), `glow` its seams, fibres and engines.
+ * plates, `accent` the skin grown over them, `glow` its seams, fibres and engines.
  */
 const STARWAKE = {
   compact: { body: 0xe9e6dc, accent: 0x2a66b4, patch: 0x8f98a6, glow: 0xbfe6ff, dark: 0x22262d },

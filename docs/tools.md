@@ -112,7 +112,8 @@ whole. Each tool's own header says more.
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
-  poses; on Cairn, in space or on a planet. The design file is described in `scripts/studio/round.mjs`.
+  poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
+  `docs/mockups/starwake-built/design.js` does. The design file is described in `scripts/studio/round.mjs`.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a

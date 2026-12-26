@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
 import { createRng } from '../src/core/rng.js';
-import { wornPalette } from '../src/gen/palettes.js';
+import { starwakePalette } from '../src/gen/palettes.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { PRIMARIES, SECONDARIES } from '../src/gen/shipkit/arsenal.js';
 import { breathAfter, createMoves, easeState, restState } from '../src/gen/shipkit/motion.js';
@@ -41,7 +41,7 @@ const own = corners(bare);
 /** The moving part whose hinge is nearest `at`, of those `also` holds for. */
 const partAt = (at, also = () => true) => bare.parts.map((p, k) => [k, new V(...p.at).distanceTo(new V(...at))]).filter(([k]) => own.has(k) && also(k)).sort((a, b) => a[1] - b[1])[0][0];
 const moves = createMoves(bare.parts);
-const { uTurn, uSlide } = Object.fromEntries(Object.entries(moves.uniforms).map(([k, u]) => [k, u.value]));
+const { uTurn } = Object.fromEntries(Object.entries(moves.uniforms).map(([k, u]) => [k, u.value]));
 const turnOf = (k, state) => { moves.set({ ...restState(), ...state }); return 2 * Math.acos(Math.min(1, Math.abs(uTurn[k].w))) / DEG; };
 /** Where the furthest back corner of part `k` stands in `state`. */
 function lipOf(k, state) {
@@ -50,7 +50,7 @@ function lipOf(k, state) {
   return moves.carry(far.clone(), k);
 }
 
-const FLAPS = bare.parts.map((p, k) => k).filter((k) => own.has(k) && Math.abs(bare.parts[k].at[2] - 4.62) < 0.01 && Math.abs(bare.parts[k].at[0]) > 3);
+const FLAPS = bare.parts.map((p, k) => k).filter((k) => own.has(k) && Math.abs(bare.parts[k].at[2] - 4.64) < 0.01 && Math.abs(bare.parts[k].at[0]) > 3);
 const SPINE = bare.parts.map((p, k) => k).filter((k) => own.has(k) && bare.parts[k].at[0] === 0);
 const WING = (side) => bare.parts.map((p, k) => k).filter((k) => own.has(k) && Math.sign(bare.parts[k].at[0]) === side && Math.abs(bare.parts[k].at[0]) > 3.5 && Math.abs(bare.parts[k].at[2] - 3.5) < 0.35).sort((a, b) => Math.abs(bare.parts[a].at[0]) - Math.abs(bare.parts[b].at[0]));
 
@@ -87,9 +87,9 @@ test('its flaps, tails and nozzles go as far as the spec says', () => {
     assert.ok(Math.abs(turnOf(tail, { yaw: 1 }) - 17) < 0.1);
     assert.ok(lipOf(tail, { yaw: 1 }).x > lipOf(tail, {}).x, 'its back edge swings out to the right to turn right');
     const nozzle = partAt([s * 2.55, 0.02, 5.06]), wide = (state) => { moves.set({ ...restState(), ...state }); return Math.max(...own.get(nozzle).filter((p) => p.z > 5.7).map((p) => Math.abs(moves.carry(p.clone(), nozzle).x - s * 2.55))); };
-    const lean = (state) => Math.atan((wide(state) - 0.96 * 0.88) / 0.72) / DEG; // from the hinge to the lip
-    assert.ok(lean({}) < -5 && lean({}) > -12, `closed ${lean({})}`);
-    assert.ok(lean({ boost: 1 }) > 8, `open ${lean({ boost: 1 })}`);
+    const lean = (state) => Math.atan((wide(state) - 0.94 * 0.88) / 0.72) / DEG; // from the hinge to the lip
+    assert.ok(Math.abs(lean({}) + 9) < 2.5, `closed ${lean({})}`);
+    assert.ok(Math.abs(lean({ boost: 1 }) - 26) < 2.5, `open ${lean({ boost: 1 })}`);
   }
 });
 
@@ -122,6 +122,9 @@ test('a breath once begun runs all its way out and back, however short the boost
   const state = restState();
   for (let i = 0; i < 60; i++) easeState(state, { boost: 1 }, DT, true);
   assert.equal(state.breath, 0);
+  state.breath = 0.5;
+  for (let i = 0; i < 200; i++) easeState(state, { boost: 1 }, DT, true);
+  assert.equal(state.breath, 0, 'one under way settles, and stays shut');
 });
 
 test('its wing plates are the twelfths of its hull: opened on the side last hit, shut one by one as it mends', () => {
@@ -177,7 +180,6 @@ test('its plates, flaps, tails, vents and nozzles are stood without making anyth
     assert.equal(part.pose(state), a, `part ${k} keeps one pose`);
     assert.equal(part.pose(state).turn, a.turn);
   }
-  assert.equal(uSlide.length, 28);
 });
 
 test('hurt in the game, its plates open on the side it was hit and its wreck is cut as it stood', () => {
@@ -195,10 +197,16 @@ test('hurt in the game, its plates open on the side it was hit and its wreck is 
   for (let i = 0; i < 240; i++) draw();
   assert.ok(Math.abs(state.tornL - 3) < 0.05 && state.tornR < 0.05, `right ${state.tornR}, left ${state.tornL}`);
 
-  const whole = buildShipMesh(planned(), wornPalette(createRng(2), null));
-  whole.userData.setEngines(1);
-  assert.equal(whole.userData.wounds.length, 3);
-  const cut = cutMesh(whole, [{ seed: new V(), center: new V() }], 1)[0];
-  cut.computeBoundingBox();
-  assert.ok(cut.boundingBox.max.x - cut.boundingBox.min.x > 15);
+  // Its wreck, whole and in one piece: the highest thing over the left wing's plates, open and shut.
+  const over = (tornL) => {
+    const mesh = buildShipMesh(planned(), starwakePalette(null)), { userData } = mesh;
+    assert.equal(userData.wounds.length, 3);
+    for (let i = 0; i < 240; i++) userData.fly(DT, { ...restState(), tornL });
+    userData.setEngines(1);
+    const { position } = cutMesh(mesh, [{ seed: new V(), center: new V() }], 1)[0].attributes;
+    let top = -Infinity;
+    for (let i = 0; i < position.count; i++) if (position.getX(i) < -4.4 && position.getX(i) > -6.4 && position.getZ(i) > 4.1 && position.getZ(i) < 4.6) top = Math.max(top, position.getY(i));
+    return top;
+  };
+  assert.ok(over(6) > over(0) + 0.3, `${over(6)} open, ${over(0)} shut`);
 });
