@@ -23,6 +23,7 @@ export const CLOUDS = Object.freeze({
   desert: { kind: 'streak', count: 20, foot: [470, 680], wide: [1000, 1800], tall: 0.32, deep: 0.5, opacity: 0.95, high: 0.5 },
   lava: { kind: 'heap', count: 46, foot: [370, 520], wide: [480, 980], tall: 0.46, deep: 0.9, opacity: 0.93, high: 0.25 },
   ocean: { kind: 'heap', count: 40, foot: [350, 440], wide: [520, 1300], tall: 0.5, deep: 0.9, opacity: 0.97, high: 0.45 },
+  base: { kind: 'heap', count: 40, foot: [350, 440], wide: [520, 1300], tall: 0.5, deep: 0.9, opacity: 0.97, high: 0.45 },
   city: { kind: 'bank', count: 36, foot: [470, 640], wide: [900, 1600], tall: 0.34, deep: 0.66, opacity: 0.95, high: 0.3 },
   alien: { kind: 'veil', count: 26, foot: [380, 620], wide: [900, 1700], tall: 0.46, deep: 0.5, opacity: 1, high: 0.3 },
 });
@@ -39,6 +40,7 @@ const TONES = {
   desert: [0xf4e2c8, 0xb0947f],
   lava: [0x6a4a40, 0x2a1a16, 0xc8501c],
   ocean: [0xffffff, 0x8499b0],
+  base: [0xffffff, 0x8499b0],
 };
 const WHITE = new THREE.Color(0xffffff);
 const STREETS = new THREE.Color(0x6a4a50); // a city's lamps on the cloud over it, at dusk

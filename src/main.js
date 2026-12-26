@@ -15,6 +15,8 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { buildView, createView } from './render/view.js';
+import { FREE_START, ON_STRIP, STRIP_VIEW, createBase } from './render/base.js';
+import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { createJump } from './render/jump.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
@@ -228,9 +230,9 @@ function saveLoadouts() {
 /**
  * Put `next` on screen in place of the current sim, in the view made for it (`made`), or one made now. The tuning object
  * is shared, so panel changes carry over. The last view goes only once the next is there: what both draw with is then
- * compiled once.
+ * compiled once. `place`: where it stands, if not in its own sector (see showBackdrop).
  */
-function show(next, made = null) {
+function show(next, made = null, place = null) {
   const last = view;
   sim = next;
   timers = [];
@@ -238,16 +240,24 @@ function show(next, made = null) {
   aim.reset(sim.player.flight.quaternion);
   if (made) made.enter();
   else jump.stop(); // shown at once, whatever was under way
-  view = made ?? createView(sim, gfx);
+  view = made ?? createView(sim, gfx, place);
   last?.dispose();
+  if (!place) base?.rest();
   wasBoosting = false;
   audio.setMusic(sim.seed, sim.plan.environment);
 }
 
-/** A still sector behind the title and the hangar, with your ship in it: a new one, or sector `seed` again. */
-function showBackdrop(seed = randomSeed()) {
-  show(createSim({ seed, tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress) }));
-  frame(0, 1); // places the chase camera so the screen sits over the sector
+let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
+
+/** Your ship on your base's strip, behind the title and the hangar. */
+function showBackdrop(state = base?.state ?? FREE_START) {
+  base ??= createBase(gfx);
+  base.show(state);
+  const at = createSim({ seed: randomSeed(), tuning, loadout: armedLoadout(progress, flownLoadout()), ship: shipStats(progress) });
+  at.player.flight.position.set(...ON_STRIP.position);
+  at.player.flight.quaternion.setFromAxisAngle({ x: 0, y: 1, z: 0 }, ON_STRIP.yaw);
+  show(at, null, base);
+  frame(0, 1); // places the camera so the screen sits over the base
 }
 
 /**
@@ -885,7 +895,7 @@ function leaveRunOver(tab) {
 function takeSide(id) {
   progress = chooseSide(progress, id);
   saveProgress();
-  showBackdrop(sim.seed);
+  showBackdrop();
 }
 
 /**
@@ -1269,6 +1279,12 @@ function debugSpaceEvent() {
   if (sim.player.alive && !sim.callSpaceEvent()) hud.debug('NO SPACE EVENT HERE');
 }
 
+/** Debug: the base behind the dock at the next point of its life. */
+function debugBase() {
+  const names = ['start', 'middle', 'full', 'broken'], at = names.findIndex((n) => BASE_STATES[n] === base.state);
+  showBackdrop(BASE_STATES[names[(at + 1) % names.length]]);
+}
+
 function debugInvincible() {
   sim.invincible = !sim.invincible;
   hud.debug(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF');
@@ -1301,6 +1317,7 @@ const DEBUG_COMMANDS = {
   surface: debugSurface,
   look: () => view.nextLook(),
   credits: debugCredits,
+  base: debugBase,
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
@@ -1364,7 +1381,7 @@ const dock = createDock(document.getElementById('dock'), {
     saveProgress();
     saveLoadouts();
     dock.refresh(progress, loadouts);
-    showBackdrop(sim.seed); // a bought slot or level can change the hardware: the same sector, re-armed
+    showBackdrop(); // a bought slot or level can change the hardware
   },
   onChooseShip(id) {
     progress = chooseShip(progress, id);
@@ -1426,7 +1443,7 @@ const dock = createDock(document.getElementById('dock'), {
     else {
       loadouts = { ...loadouts, [progress.ship]: next };
       storage.set('loadouts', loadouts);
-      showBackdrop(sim.seed);
+      showBackdrop();
     }
   },
   onReset() {
@@ -1562,6 +1579,13 @@ window.starwake = {
   jump,
   /** Debug (the tools): a jump under way over at once, the sector it was off to on screen. */
   settleJump: () => held(() => jump.finish()),
+  /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
+  showBase(state, from = null) {
+    showBackdrop(BASE_STATES[state]);
+    base.view = BASE_VIEWS[from] ?? STRIP_VIEW;
+    frame(0, 1);
+    return true;
+  },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
   /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */

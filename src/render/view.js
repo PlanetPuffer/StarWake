@@ -45,6 +45,8 @@ import { createSmokeView } from './smoke.js';
 import { bakeStormNoise } from './storm.js';
 
 const BOOST_SMOOTH = 6;
+const LEAVE_TIME = 0.8; // seconds the camera takes from the base's still view to behind the ship as it leaves
+const smoothstep = (t) => t * t * (3 - 2 * t);
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
 
 /**
@@ -116,18 +118,26 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   };
 }
 
+/** Your `base` (see base.js) as a view's world: lent to its scene, and only taken out of it when the view goes. */
+function standIn(base, root, scene) {
+  root.add(base.object);
+  scene.fog = base.fog;
+  return { update: base.update, dispose() { root.remove(base.object); } };
+}
+
 /**
  * The view of `sim`, made in steps: a generator that yields between them and returns the view, with nothing compiled and
- * not yet on screen (see `enter`), so another can go on drawing meanwhile.
+ * not yet on screen (see `enter`), so another can go on drawing meanwhile. With your `base` (see base.js) the ship
+ * stands there, seen from the base's own still camera; the base outlives the view.
  */
-export function* buildView(sim, gfx) {
+export function* buildView(sim, gfx, base = null) {
   const { camera } = gfx;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = base ? standIn(base, root, scene) : sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
@@ -170,8 +180,21 @@ export function* buildView(sim, gfx) {
 
   const rig = createChaseRig();
   const closeRoll = createCloseRoll(), sight = new THREE.Vector3();
+  const still = new THREE.PerspectiveCamera(); // the base's own
   let boostT = 0;
   let time = 0;
+
+  let gone = 0; // seconds since you left the base
+  /** The base's still camera, or `t` (0 to 1) of the way from it to where the camera is. */
+  function stillCamera(t) {
+    const { eye, look, fov } = base.view, k = smoothstep(Math.min(1, t));
+    still.position.set(...eye);
+    still.lookAt(...look);
+    camera.position.lerpVectors(still.position, camera.position, k);
+    camera.quaternion.slerpQuaternions(still.quaternion, camera.quaternion, k);
+    camera.fov = fov + (camera.fov - fov) * k;
+    camera.updateProjectionMatrix();
+  }
 
   /** The events the actors leave to the view: the gate opening, and a pickup's sparks on the player's ship. */
   function handle(ev) {
@@ -224,7 +247,8 @@ export function* buildView(sim, gfx) {
         p.position.addScaledVector(heading, -jump.back);
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
-      updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      if (base) stillCamera(0);
+      else updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
       if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
       shakeCamera(camera, shake, time);
       const range = player.target?.alive && player.hasLead ? player.lead.distanceTo(player.flight.position) : CONVERGE_RANGE; // as the crosshair is placed (hud.js)
@@ -264,6 +288,7 @@ export function* buildView(sim, gfx) {
     mesh.userData.setEngines(FLAME.boost);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+    if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
       world.update(time, camera, gfx.quality, hazards?.dust);
@@ -380,9 +405,9 @@ export function* buildView(sim, gfx) {
   };
 }
 
-/** The view of `sim` made in one go, compiled and on screen. */
-export function createView(sim, gfx) {
-  const view = inOneGo(buildView(sim, gfx));
+/** The view of `sim` (at your `base`, if given: see buildView) made in one go, compiled and on screen. */
+export function createView(sim, gfx, base = null) {
+  const view = inOneGo(buildView(sim, gfx, base));
   view.enter();
   gfx.compile();
   return view;

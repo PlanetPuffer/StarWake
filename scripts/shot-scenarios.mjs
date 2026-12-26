@@ -4914,6 +4914,18 @@ export const SCENARIOS = {
     describe: 'the dock (the Shop) for the chosen side',
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
   },
+  base: {
+    describe: 'your base, Cairn: the dock over your ship on its strip; then the free start, a middle base, the full one and a broken one, from the strip, from out over the drop and from over the wall; and the nine buildings one by one at level III',
+    steps: ({ side }) => {
+      const bare = `(() => { document.querySelectorAll('body > *').forEach((e) => { if (!e.querySelector('canvas') && e.tagName !== 'CANVAS') e.style.visibility = 'hidden'; }); return 'ok'; })()`;
+      const seen = (state, from, shot = `${from}-${state}`) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }, { call: bare },
+        ...['start', 'middle', 'full', 'broken'].flatMap((state) => ['strip', 'wide', 'wall'].flatMap((from) => seen(state, from))),
+        ...['homes', 'hangar', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'medical'].flatMap((id) => seen('yard3', id, id)),
+      ];
+    },
+  },
   encounters: {
     describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' and the three buildings' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {

@@ -30,12 +30,12 @@ const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colou
 
 // Per biome where it differs from SURFACE.fog, where the fog starts: the alien world's thinner haze lets its stalk
 // groves show at distance. It closes where every biome's does, where the chunks end (VIEW).
-const FOG_NEAR = { alien: 800 };
+const FOG_NEAR = { alien: 800, base: 700 }, FOG_FAR = { base: 2150 }; // (from the base's height the valley shows far)
 /** The surface fog's [near, far] for `biome`. */
-export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], SURFACE.fog[1]];
+export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR[biome] ?? SURFACE.fog[1]];
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
-const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], city: [-20, 30], alien: [-34, 66] };
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66] };
 const LAVA = 0xff5a1a;
 
 /** The air inside a wall of dust (see storm.js): the fog's and the sky's colour at the horizon, and the sky's overhead. */
@@ -171,7 +171,8 @@ const SKY_FRAGMENT = /* glsl */ `
  * `dispose()` frees what it built. A city wears a palette (see palettes.js): `look` is the one it wears (null
  * elsewhere), its sky over the plan's in this view alone, and `nextLook()` (a debug key) redraws it in the next. A city
  * also has its life (see citylife.js): traffic, lights, searchlights and steam. Its clouds are drawn once on the GPU by
- * `bake` (gfx.bake, see renderer.js).
+ * `bake` (gfx.bake, see renderer.js). `sky` and `sun` are its dome and its sunlight, for a world that draws the one itself
+ * or has the other cast shadows (see base.js).
  */
 export function createSurfaceWorld(sim, root, scene, bake) {
   const { terrain } = sim;
@@ -213,7 +214,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark, sim.landing?.fires);
   const ground = detail.material;
   const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })), look ?? undefined);
-  const props = createProps(terrain, sim.seed, sim.clearings, sim.rails ?? undefined);
+  const props = plan.land ? null : createProps(terrain, sim.seed, sim.clearings, sim.rails ?? undefined); // a land planned by hand has nothing strewn on it
   // A ruins overlay's cluster (see gen/ruins.js): one mesh of prop shapes, drawn as the sim meets it, overgrown where the ground lives.
   const ruins = sim.ruins ? new THREE.Mesh(propsGeometry(sim.ruins.pieces, colors, { overgrown: OVERGROWN[terrain.plan.biome] }), ground) : null;
   if (ruins) root.add(ruins);
@@ -256,7 +257,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       const key = chunkKey(i, j);
       if (chunks.has(key)) continue;
       const meshes = [new THREE.Mesh(buildChunk(terrain, i, j, colors, cut), ground)];
-      const all = cut ? props.chunk(i, j).map(onDrawn) : props.chunk(i, j);
+      const strewn = props?.chunk(i, j) ?? [], all = cut ? strewn.map(onDrawn) : strewn;
       const drawn = propsGeometry(all.filter((p) => !BUILDING_SHAPES.has(p.shape)), colors);
       if (drawn) meshes.push(new THREE.Mesh(drawn, ground));
       const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)), look ? { look } : undefined);
@@ -302,6 +303,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   build(Infinity); // the ground in view is there from the first frame
 
   return {
+    sky, sun,
     get look() { return look; },
     nextLook() {
       if (!look) return null;
@@ -357,6 +359,11 @@ export function createSurfaceWorld(sim, root, scene, bake) {
         if (!water) liquid.material.color.setHex(LAVA).multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.3));
       }
     },
+    /** Frees the pictures of its sky, to be drawn again (by what `bake` was given) before it is seen again: all it holds on the GPU but what its objects do. */
+    rest() {
+      sheet.dispose();
+      highCloud.dispose();
+    },
     dispose() {
       for (const meshes of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
       chunks.clear();
@@ -366,8 +373,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       for (const f of forget) f();
       clouds.dispose();
       war?.dispose();
-      sheet.dispose();
-      highCloud.dispose();
+      this.rest();
       ground.dispose();
       buildingMaterial.dispose();
       scene.fog = null;

@@ -1,7 +1,7 @@
 // The ground on top of the base's mountain, painted once on the GPU into one picture: wild grass in drifts, heather, bare
 // stone, the worn landing grounds, the yard's laid ways, and the shade of all that stands there. And the mesh that wears it.
 import * as THREE from 'three';
-import { FILL, GATES, LANDINGS, LOTS, PADS, SPOTS, STRIP, WALL, brink, gateAt, topAt } from '../../gen/baseplan.js';
+import { FILL, GATES, LANDINGS, LEVEL, LOTS, PADS, SPOTS, STRIP, WALL, brink, gateAt, topAt } from '../../gen/baseplan.js';
 import { NOISE_GLSL } from '../glsl.js';
 import { GRID, HALF, LOOKS, REACH } from './shade.js';
 import { KIND, TAU } from './soup.js';
@@ -55,7 +55,7 @@ export function createGroundPicture(top) {
       c = mix(c, sqrt(${rgb(0xd6c7b4)}), 0.6 * laid);
       c = mix(c, sqrt(${rgb(0xa89a8b)}), way);
       c = mix(c, mix(sqrt(${rgb(0xcdbfad)}), sqrt(${rgb(0xbfb09f)}), joint), slab);
-      if (d < 560.0) c *= 1.0 - 0.686 * (1.0 - open(vec3(p.x, ${f1(200)} + (topAt(p) > 199.0 ? 0.5 : topAt(p) - 199.5), p.y)));
+      if (d < 560.0) c *= 1.0 - 0.686 * (1.0 - open(vec3(p.x, ${f1(LEVEL + 0.5)}, p.y)));
       gl_FragColor = vec4(c, 1.0);
     }`;
   return { map, fragment, uniforms: { uTop: { value: heights }, uEdge: { value: edge } }, heights, edge };
