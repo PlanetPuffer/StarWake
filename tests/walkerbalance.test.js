@@ -18,7 +18,7 @@ const share = (runs, what) => runs.filter((r) => r[what]).length / runs.length;
 
 for (const sector of [5, 8, 12]) {
   test(`sector ${sector}: it kills whoever never dodges, an average pilot wins hurt, a good one wins`, () => {
-    const never = share(flown('never', sector), 'died'), average = flown('average', sector), low = middle(average.filter((r) => r.won).map((r) => r.low)), good = share(flown('good', sector), 'won');
+    const never = share(flown('never', sector), 'died'), average = flown('average', sector, 2 * FIGHTS), low = middle(average.filter((r) => r.won).map((r) => r.low)), good = share(flown('good', sector), 'won');
     const said = `never dodges dies ${never}, average wins ${share(average, 'won')} (lowest ${low.toFixed(2)}), good wins ${good}`;
     assert.ok(never >= LIMITS.dies[sector], said);
     assert.ok(share(average, 'won') >= LIMITS.wins && share(average, 'won') <= LIMITS.most && low < LIMITS.low, said);
