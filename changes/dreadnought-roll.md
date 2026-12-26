@@ -1,0 +1,5 @@
+### Added
+
+- **The Dreadnought rolls its guns up at you.** From sector 4 on, once its armour is gone, it rolls slowly, up to 20 degrees, to bring the gun row
+  nearer you to bear as you fly over it for its missile racks, or under it. Jets along the edges of its gun decks fire as it goes. Keep moving, or break that
+  row's guns and it leaves it down. It is level again before it charges its beam.

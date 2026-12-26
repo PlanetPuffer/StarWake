@@ -353,7 +353,7 @@ export function dreadnoughtPlan(fit) {
     parts: [...BODY, ...SHUT].map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
     boxes: [...BODY, ...SHUT], bared: [...BODY, ...BARE], breaks: BREAKS,
     pivots: [{ at: guns[1], face: UP, up: [0, 0, 1], guns: guns.map((_, i) => i), yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0 }], // straight up out of its racks
-    thrusters: SIDES.flatMap((s) => JETS.along.flatMap((z) => SIDES.map((up) => ({ at: [s * JETS.x, JETS.y + (up * HOUSING[1]) / 2, z], dir: [0, up, 0], size: JETS.size, slim: JETS.slim, axis: 2 })))),
+    thrusters: SIDES.flatMap((s) => JETS.along.flatMap((z) => SIDES.map((up) => ({ at: [s * JETS.x, JETS.y + (up * HOUSING[1]) / 2, z], dir: [0, up, 0], size: JETS.size, slim: JETS.slim })))),
     engines: SIDES.flatMap((s) => [5.5, -17.5].map((y) => [s * 12.5, y, 200, 9.8])),
   };
 }

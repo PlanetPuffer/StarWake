@@ -361,7 +361,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 | 4 | **The Dreadnought's new hull**, parts, solids, course, lying side-on | no |
 | 5 | **The Dreadnought's fight**: rolling broadside and its shells, racks, the beam last | yes |
 | 6 | **Breaking**: wounds, slabs, deck and prow as falling pieces, the break-up | a little: it says what fell |
-| 7 | **From sector 4**: escorts, keel mines, the roll | yes, the escorts |
+| 7 | **From sector 4**: the roll *(escorts and keel mines are the Carrier's alone)* | no |
 
 - The bands of these two move in 3 and 5, with each fight; 2 and 4 keep today's fight, retuned to stay in today's band.
 - 1 before all. 2 and 3 can go beside 4, but 3 and 5 not at once.
@@ -513,7 +513,7 @@ picture costs next to nothing, and the Arsenal's near view went from 8.3 to 5.9.
 **Its coming**: its shape is built in the kit's queue as the other kit bosses' are, from the moment it is said to be on its way (`wantBoss`'s moment, 4 s ahead), what it breaks into with it, and is
 drawn once very small before it is met. At sector 1 and then 8, in two sessions, no frame came late between the warning and three seconds after it arrived, and its death sorts nothing out.
 
-**Left**: the roll (PR 7); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
+**Left**: the roll (PR 7, below); the mockup's code, which the Carrier's hull still needs and takes with it when it is built.
 
 ## The broadside's flak shell, and the leviathan's wake
 
@@ -625,3 +625,23 @@ word of 25 December on the craft standing on its deck.
   sector 4 by the hull's way round).
 - **Test pilot:** the one that turns off each flak ring now stops boosting 0.35 s before the burst: at 1.8 s between shells a
   pilot who boosts the whole ring has no boost for the next. The limit (no shell lands on it) is as it was.
+
+## PR 7: the Dreadnought's roll
+
+From sector 4 on, in its second stage, it rolls to bring the gun row nearer you to bear: up with you over it, down with you under it, at most 20° at
+4° a second, taken up and left off over a second. **Escorts and keel mines, on PR 7's line, are not built for it**: the owner did not approve escorts for this
+ship, and §6 gives it neither.
+
+- **It is the helm's roll** (`ROLL` and `ownRoll` in `sim/dreadnought.js`), so the one hull turns: its guns, racks, solids, wounds, what falls off it, its marks and its picture go with it.
+- *(My call)* **It rolls only as far as brings you well into that row's arc**: from 55° over the row or 25° under it (its guns lift 75° and dip 45°), and the whole 20° from 75° and 45°.
+  Level with you off its side, it does not hide its racks from you there. Cross 15 past its middle and it rolls the other way. A row with no gun left is not
+  brought up: breaking the row is a way in. One it cannot see it does not roll after.
+- *(My call)* **In its last stage it rolls level and stays level**, and its beam does not start to charge until it is. From all the way over that takes 6 s, and that stage begins with its hull sealed for 5.
+- **Before this it was not level**: like any ship it heels into its turns, up to 44° and at 11° a second, and flown round it turns nearly all the time. It still does in its first stage and at
+  sectors 1 to 3. From sector 4 its second and third stages now have the roll instead, so there it leans less than it did, but at you.
+- **Its jets**: a nozzle at four places along each gun deck's edge. Down one edge and up the other they fire as it rolls, and only then.
+- **The room over its deck stays upright** (`course.js` aboard), so a pilot over the racks is not taken to be in its way because it rolled.
+
+MEASURED
+
+**Left**: nothing of the Dreadnought's design.
