@@ -403,3 +403,52 @@ A shape flown, holding straight / heeding:
 
 How long it lasts, the middle of five fights: with the stock ship 128, 192 and 212 s at sectors 5, 8 and 12 (139, 210 and 281
 before this PR); half upgraded 50, 56 and 64 s.
+
+## PR 4: its look, its launch ship and its end
+
+Still from its debug key and Encounters page only. `npm run shot -- swarm-red|swarm-dark|swarm-bright --sheet` shows it.
+
+- **The machines** (`src/gen/warships/swarm.js`), drawn with the ship kit: the drone (about 1,000 triangles), the command
+  drone (3 times its size, a mast, an aerial ring and a white lantern) and the launch ship. Steel, one band of the
+  holder's paint, blue or orange.
+- **Their light** (`src/render/swarmlook.js`, `droneswarmview.js`): pale engines, brighter as they push; a drone about to
+  fire is the brightest thing on it, its engines burning as orange as its gun, so it reads from behind too; the drones
+  round the cage's way out burn white. One mesh for every hull and one for
+  every light.
+- **An order** runs outward through a command drone's drones as a white pulse. When it falls their lights go out in a
+  wave, they coast dark and break in pieces.
+- **The launch ship** (`src/sim/launchship.js`): jumps in side-on 350 to 400 ahead, empties its racks bow to stern, lifts
+  its three command drones off its back, and is gone 5.15 s after it arrives (6 s with its jump). Nothing hurts or marks
+  it, and nothing attacks until it has gone. Your shots stop on it, rocks it touches break, and drones already out can be
+  shot.
+- **The end:** the last command drone goes up as a boss does. The blast of one that falls while others live is
+  smaller, as it is amid drones and near you.
+- **A stream's missiles land in sparks**, as an Arsenal's do: a blast each washed the screen white.
+- **Radar and edge arrow:** a diamond, and an arrow when it is off screen, at the middle of the drones, though every
+  command drone is dark.
+
+*Rulings:* 1,000 triangles a drone, not 840: they cost under 0.6 ms in all and buy shapes that read close by.
+The launch ship comes a little further off than the 330 of §6, so that all of it is in view.
+
+**What is to be heard** (for PR 6) is one event, `swarm`, by its `what`, each with its `pos` and how long it `lasts`:
+
+| `what` | When | Also |
+|---|---|---|
+| `jumpIn` | The launch ship begins to jump in | |
+| `rack` | A rack begins to empty, three in all | `rack`: 0 the bow's, 1, 2 |
+| `jumpOut` | It begins to jump out | |
+| `lightsOut` | A command drone falls and the lights go out from it | `last`: true for the end of it |
+| `change` | The drones are ordered into another shape (from PR 2) | `shape`, `id`; no `lasts` |
+
+GPU milliseconds a frame, 270 drones, before and after this PR (`npm run gpuframe`, budget 12 on High):
+
+| Scene | High | Low |
+|---|---|---|
+| Its racks half empty | 5.2 → 5.8 | 1.0 → 1.6 |
+| The wall, firing | 5.2 → 5.6 | 1.0 → 1.3 |
+| The cage, 20 drones breaking up | 5.2 → 5.4 | 1.6 → 1.2 |
+| A Maelstrom, for comparison | 5.3 → 5.3 | 1.3 → 1.3 |
+
+A step costs 0.17 ms by `tests/droneswarmperf.test.js`, its limit 0.224.
+
+Left for later: the pool, pay, bands and comms lines (5); sounds (6).

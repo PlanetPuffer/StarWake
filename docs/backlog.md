@@ -2208,3 +2208,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A beam's fan (`src/sim/beam.js` `split`, `fan`) has no user but the Dreadnought, whose split is 1: it could be cut to one beam.
 - With a planet or a star between them the Guard may not reach the place it would cover from (it keeps off them), so there it covers less.
+
+## The Swarm's look (swarm-look)
+
+- The `bright` sky of `scripts/shot-scenarios.mjs` (`SKIES`) is no longer bright: the skies have changed since its seed was picked.
+- Seen end-on from 280 off, the spear is a small cross; its light, not its size, is what warns you.

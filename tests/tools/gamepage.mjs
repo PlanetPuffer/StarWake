@@ -121,6 +121,15 @@ const BOSS = (role, far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.f
     sw.advance(6);
     ${FACE(`boss.flight.position.clone().add(new V(${far}, ${far} * 0.15, 0).applyQuaternion(boss.flight.quaternion))`, 'boss.flight.position')} }`);
 
+/** Page code: the Swarm at its most, 270 drones, in `shape`, faced from where you stood as it began it, then `then` (`s` the sim, `w` the swarm, `hold(seconds)` with you still). */
+const SWARM = (shape, look, then) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, from = f.position.clone();
+    s.spawnBoss(from.clone().add(new V(0, 0, -340)), 'droneswarm');
+    const w = s.swarm, hold = (seconds) => { for (let t = 0; t < seconds; t += 1 / 60) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } };
+    s.invincible = true;
+    if ('${shape}') { do hold(0.1); while (w.launch); w.begin('${shape}'); while (w.act === 'form') hold(0.05); }
+    ${then}
+    ${FACE('from', look)} }`);
+
 /** Page code: your own capital's squadron sector with \`design\`, its waves shot down so it rests with its traffic out, from \`far\` off it. */
 const YOURS = (design, far) => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['${design === 'meridian' ? 'hegemony' : 'compact'}'] }, mix: { kind: 'squadron', role: 'defence', wing: 4, capital: '${design}' }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
@@ -375,6 +384,11 @@ export const SCENES = {
       sw.advance(0.55);
     }
   }`,
+  swarmracks: SWARM('', 'w.bound', 'hold(3.6);'), // the Swarm's launch ship with its racks half empty
+  swarmwall: SWARM('wall', 'w.at', 'hold(3);'), // its wall, its bolts in the air
+  swarmcage: SWARM('cage', 'w.at.clone().addScaledVector(w.gap, -50)', `hold(5.1); // its cage about to shut on you, every gun of it lit, and some twenty just shot
+    for (let i = 0, n = 0; i < w.N && n < 20; i += 5) if (w.state[i] === 1) { w.beam(new V(w.px[i], w.py[i], w.pz[i]), new V(w.px[i], w.py[i], w.pz[i] + 0.1), 1e4, s.player.id); n++; }
+    hold(0.12);`),
   prism: BOSS('prism', 420), // the three warships locked in one, all of them in view…
   prismnear: BOSS('prism', 190), // …from close by, a mirror's side of it filling the screen…
   prismapart: `${BOSS('prism', 420)} { // …and come apart, the three out of their berths and unfolded

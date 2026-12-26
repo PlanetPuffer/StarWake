@@ -368,7 +368,7 @@ export const ROLE_STATS = {
   droneswarm: {
     class: 'structure', big: true, hull: 1920, shield: 0, fireInterval: Infinity, knee: 0.038, free: 0.03, swarm: true,
     bodies: Object.freeze({ into: 'commanddrone', at: Object.freeze([[-90, 0, 0], [0, 40, 0], [90, 0, 0]].map(Object.freeze)) }),
-    arrives: Object.freeze({ near: 450, far: 600, room: 150 }),
+    arrives: Object.freeze({ near: 350, far: 400, room: 230 }), // near, for its launch ship (400 long) to fill the view
     flight: FLIGHT_DEFAULTS,
   },
   // A command drone: it hardens and seals as a boss does (a seal at half), and flies as its formation has it.

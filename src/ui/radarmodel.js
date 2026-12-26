@@ -9,7 +9,7 @@ import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { DOME_COLOR } from '../render/domes.js';
-import { bodily, riding } from '../sim/boss.js';
+import { bodily, riding, swarming } from '../sim/boss.js';
 import { goneDark } from '../sim/ghostfight.js';
 import { drifting } from '../sim/rescue.js';
 import { halfWidth, shows } from '../sim/spaceevents.js';
@@ -75,7 +75,7 @@ export function radarBlips(sim, me, incoming, out) {
   };
 
   const scanning = sim.scan > 0;
-  const boss = sim.boss?.alive && bodily(sim.boss) && (!sim.boss.hidden || (scanning && !goneDark(sim.boss))) ? sim.boss : null; // in several ships, they are its marks
+  const boss = sim.boss?.alive && (bodily(sim.boss) || swarming(sim)) && (!sim.boss.hidden || (scanning && !goneDark(sim.boss))) ? sim.boss : null; // in several ships, they are its marks; a Swarm's is the middle of its drones
   if (boss && !add(boss.flight.position, 'diamond', boss.palette.glow, true, boss.hidden)) return n;
   const courier = sim.courier?.alive ? sim.courier : null;
   if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
