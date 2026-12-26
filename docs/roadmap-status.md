@@ -351,8 +351,8 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 **To watch**
 
 - Fleet battles at sector 8, with both new capital ships (240 battles a figure, Compact / Hegemony): with no orders the average
-  scripted pilot wins @A@ (50 to 55% asked), the weak one @W@ (about 30%), the strong one @S@ (about 70%: over, as
-  it always was, and open with the owner), and nobody at the stick of the same battle @I@. With two orders 69 to 77% and 35 to 40%
+  scripted pilot wins 48 / 57% (50 to 55% asked), the weak one 26 / 30% (about 30%), the strong one 95 / 100% (about 70%: over, as
+  it always was, and open with the owner), and nobody at the stick of the same battle 2 / 0%. With two orders 69 to 77% and 35 to 40%
   (measured with the old ships). If battles feel easy in play, tune the battle, not the repairs.
 - A capital fully improved wins about 9 more battles in 100 (Compact) and 14 more (Hegemony). The owner accepted this:
   "Leave the upgrades as strong as they are."

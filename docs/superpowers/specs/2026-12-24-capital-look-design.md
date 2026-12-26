@@ -511,16 +511,19 @@ standing emitter of the ring over it, or the battery over its shut door. It hold
 rival's strikers, on either ship. The owner's rule is that cover slows and never stops. The hit that breaks the last emitter goes no
 further; one blast, or one slug that pierces, hurts a keeper once, whatever it keeps closed; a breach goes on the keeper too, an acid's
 burn does not. The shot now sparks as one that did harm, where it was the grey puff of one that did none. Half of the hit was tried first
-(120 battles, weak hands for the Hegemony 21%), then all of it (30%, the same battles).
+(120 battles, weak hands for the Hegemony 21%), then all of it (30%, the same battles); both before those mends.
 
-| Won of 240, fresh seeds 3001 to 3240 | Compact | Hegemony | Asked |
+| Won of 240, and the mean margin, fresh seeds 3001 to 3240 | Compact | Hegemony | Asked |
 |---|---|---|---|
-| weak | @WC@ | @WH@ | about 30% |
-| average | @AC@ | @AH@ | 50 to 55% |
-| strong | @SC@ | @SH@ | about 70% |
-| nobody at the stick (`idle`) | @IC@ | @IH@ | less than any pilot |
+| weak | 63 (26%), -0.171 | 71 (30%), -0.093 | about 30% |
+| average | 114 (48%), -0.031 | 136 (57%), +0.044 | 50 to 55% |
+| strong | 227 (95%), +0.412 | 240 (100%), +0.611 | about 70% |
+| nobody at the stick (`idle`) | 4 (2%), -0.310 | 0, -0.287 | less than any pilot |
 
-`improvedwins`, 384 battles, as built then fully improved: @IMP@.
+Weak and average hands are in the aim for either navy. (Flown before the last mend of the review, that a piercing shot meets a closed part
+once; no scripted pilot flies such a gun, though a mate or a rival may.)
+
+`improvedwins`, 384 battles, as built then fully improved: Compact 53.1 then 56.8%, Hegemony 55.2 then 65.9%, both within their limits (12 and 16 more in 100).
 
 **The strong pilot still wins nearly every battle**, as before this and with the old ships. With the least a hurt capital's guns fall to
 raised from 0.5 to 0.75 and 0.9 (`GUN_FLOOR`), 16 battles a side, it won 15 and 16 in both, by less (+0.31 / +0.52, then +0.25 / +0.45). The
