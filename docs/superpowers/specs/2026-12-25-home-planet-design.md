@@ -755,7 +755,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
 | A won fight's middle length, average, usual base | 148 s | 217 s | 286 s | 150 / 180 to 300 s |
 | Nobody fighting, everything built: destroyed in five minutes; the tower falls at | | 50%; 307 s | 36%; 312 s | 55%; 360 s |
 
-- **The stock ships**, a good pilot, each first gun: 88 of 100 at sector 5; at 8, before the last small cut of the dropships' hull, 79, the worst 58.
+- **The stock ships**, a good pilot, each first gun: 88 of 100 at sector 5 (the worst 44, a Mattock's scatter gun), 88 at 8 (the worst 60).
 - **Not held: the ceilings.** An average pilot in level III gear wins every fight. What a stock ship can win 80 times in 100, one with
   twice its fire always wins: the floors were kept.
 - **What three more of a kind are worth** to a weak pilot in a stock ship at sector 8 (69 to 72 of 100 without, 32 fights a row, so 8 either way): rocket
