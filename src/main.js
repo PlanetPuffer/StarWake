@@ -1296,6 +1296,7 @@ const city = createCityView(document.getElementById('cityview'), {
   whole: () => base.whole,
   onClose() {
     base.view = STRIP_VIEW;
+    base.settle(STRIP_VIEW.eye); // the dock draws it once and leaves it
     setMode('hangar');
     frame(0, 1);
     dock.setWatched(true);

@@ -97,8 +97,16 @@ test('from nowhere it can reach is it under the land, or in or near anything bui
       if (dx * dx + dy * dy + dz * dz < 40 * 40) assert.fail(`against something built ${how}: ${eye}`);
     }
   };
-  const orbit = createOrbit(STRIP_VIEW);
-  for (let t = 0; t < 3; t += 0.1) { orbit.update(0.1); if (t > 0.5) clear(orbit.view, 'on the way'); }
+  // On the way there, left alone or taken over: dragged or keyed any way, by much or little.
+  for (const by of [-4, -3, -2, -1, -0.3, 0, 0.3, 1, 2, 3, 4]) for (const up of [-1, 0, 1]) for (const factor of [0.3, 1, 3]) for (const when of [0, 0.5, 1.5]) {
+    const orbit = createOrbit(STRIP_VIEW);
+    for (let i = 0; i < 40; i++) {
+      orbit.update(0.1);
+      if (i === when * 10) { orbit.zoom(factor); orbit.turnBy(by, up); }
+      // (the first half second is still the strip's own view, down in its cutting)
+      if (i > 5) clear(orbit.view, `on the way, turned ${by}, ${up}, ${factor} at ${when}`);
+    }
+  }
   for (const rise of CITY.rise) for (const r of CITY.range) for (let a = 0; a < 72; a++) {
     const o = createOrbit(STRIP_VIEW, { calm: true });
     o.zoom(r / CITY.start.range);
@@ -147,6 +155,17 @@ test('input wakes it for as long as it is needed; a held arrow keeps it going', 
   key('ArrowLeft', 'up');
   pump(1);
   assert.equal(asked(), false);
+});
+
+test('dragged on every refresh it still keeps to the cap', () => {
+  const { city, root, drawn, pump } = screen({ calm: true });
+  city.open(STRIP_VIEW);
+  const send = (type, x) => root.listeners[type].forEach((fn) => fn({ type, clientX: x, clientY: 0, button: 0, pointerId: 1, target: root, preventDefault() {} }));
+  send('pointerdown', 0);
+  for (let i = 0; i < 60; i++) { send('pointermove', i); pump(1 / 60); } // the pacer measures the display
+  const before = drawn.length;
+  for (let i = 0; i < 120; i++) { send('pointermove', 100 + i); pump(1 / 60); }
+  assert.ok(drawn.length - before <= 62, `${drawn.length - before} frames in 2 s at a cap of 30`);
 });
 
 test('it draws on until the land in view is all there', () => {

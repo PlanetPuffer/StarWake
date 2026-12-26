@@ -27,11 +27,14 @@ export function createOrbit(from, { calm = false } = {}) {
 
   /** `up`, kept within the limits as far off as the camera is. */
   const risen = (up) => clamp(up, [CITY.rise[0], Math.min(CITY.rise[1], Math.asin(Math.min(1, CITY.high / range)))]);
-  /** Where the camera stands over the city, the way there left out. */
-  function over() {
-    const flat = Math.cos(rise) * range;
-    return [CITY.middle[0] + Math.cos(bearing) * flat, CITY.middle[1] + Math.sin(rise) * range, CITY.middle[2] + Math.sin(bearing) * flat];
+  /** Where a camera `range_` from the middle, at that bearing and rise, stands. */
+  function stands(bearing_, rise_, range_) {
+    const flat = Math.cos(rise_) * range_;
+    return [CITY.middle[0] + Math.cos(bearing_) * flat, CITY.middle[1] + Math.sin(rise_) * range_, CITY.middle[2] + Math.sin(bearing_) * flat];
   }
+  // Where it starts, seen from the middle: the way there goes round the city, never through it, wherever you pull it.
+  const off = from.eye.map((v, i) => v - CITY.middle[i]);
+  const begin = { bearing: Math.atan2(off[2], off[0]), rise: Math.asin(off[1] / Math.hypot(...off)), range: Math.hypot(...off) };
   /** You take over: no turn of its own. The way there goes on to wherever you have it by then. */
   const take = () => { turned = CITY.turn; };
 
@@ -40,7 +43,11 @@ export function createOrbit(from, { calm = false } = {}) {
     get moving() { return gone < CITY.way || turned < CITY.turn; },
     get view() {
       const k = smoothstep(Math.min(1, gone / CITY.way));
-      return { eye: mix(from.eye, over(), k), look: mix(from.look, CITY.middle, k), fov: from.fov + (CITY.fov - from.fov) * k };
+      const to = (a, b, by) => a + (b - a) * by;
+      // Up first and round after: low down and far round at once would be in among the walls.
+      // (at the very start the strip view's own numbers, not their way through the trigonometry)
+      const eye = k === 0 ? [...from.eye] : stands(to(begin.bearing, bearing, k * k), to(begin.rise, rise, k * (2 - k)), to(begin.range, range, k));
+      return { eye, look: mix(from.look, CITY.middle, k), fov: from.fov + (CITY.fov - from.fov) * k };
     },
     update(dt) {
       if (gone < CITY.way) gone += dt;

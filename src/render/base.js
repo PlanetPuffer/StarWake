@@ -187,6 +187,8 @@ export function createBase(gfx) {
     get state() { return shown; },
     /** Whether all the land in reach of the camera last given to `update` is there: it is made a little each frame. */
     get whole() { return world.whole; },
+    /** All the land in reach of a camera at `eye` made at once, for a view drawn once and left. */
+    settle(eye) { world.settle(eye[0], eye[2]); },
     show(state) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
       if (fresh) build(state);

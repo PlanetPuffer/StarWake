@@ -57,8 +57,7 @@ export function createCityView(root, { calm, rate, draw, whole, onClose }) {
   function rest() {
     cancelAnimationFrame(asked);
     asked = 0;
-    last = 0;
-    pacer.reset();
+    last = 0; // (the pacer keeps its own time: input straight after a frame waits for the cap too)
   }
   function close() {
     if (!orbit) return;
