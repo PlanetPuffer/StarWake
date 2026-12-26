@@ -56,7 +56,7 @@ rebuilt.
   bank that stops nothing. The look's twelve sides are shared out among the eight; its three gates are part of their section, shut
   in a fight: a way in is a section broken or not built. A wall stops vehicles and their flat shots; it never stops a ship or your
   fire.
-- **Three landing grounds** outside, each facing two or three sections, are kept bare. An enemy squad always comes from one of
+- **Three landing grounds** outside, 260 to 300 from the wall's line (125 to 135 till `cairn-wider`, §13), each facing two or three sections, are kept bare. An enemy squad always comes from one of
   these, so where you build matters.
 - Moving anything, whole or broken, to another free spot that takes it is free, at any time but in a fight.
 
@@ -579,9 +579,9 @@ raids, siege walkers landing (planet fights' §1), paint and gardens.
 
 ## 11. What must be drawn
 
-The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds:
+The plateau with **level ground (25 degrees at most) at least 290 deep past the wall on three sides** (180 till `cairn-wider`, §13) for the landing grounds:
 in the chosen look (`docs/mockups/home-look/`, its pictures `states.jpg`, `buildings.jpg`, `map.jpg`, `strip.jpg`) the wall runs
-217 to 306 out and the land reaches 495 to 526 there. `baseplan.js` takes its numbers from that folder's `places.js`;
+217 to 306 out and the land reached 495 to 526 there (672 to 688 now). `baseplan.js` takes its numbers from that folder's `places.js`;
 `land-check.mjs` prints them. To change in the build: the Medical bay's sign must be no cross (it is too near the Red Cross's,
 which the law keeps for them), and the start on the strip must show the drop beyond its end. Tower: whole, burning, falling,
 scaffolded, two armours. Wall section: bank, three levels, broken. Nine buildings at three levels, broken; scaffolding and small
@@ -984,3 +984,29 @@ Rulings:
 - **Cost**: 4,840 to 6,718 triangles near, 2,128 to 2,902 far. `gpuframe` on High at the fight's fullest: 7.3 ms from over the strip, 8.5 from over the town (main 7.4, 8.6). Seen from
   the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
   siege gun are at it).
+
+### The top wider: more room for the ground battle
+
+The owner, 26 December, after a film round Cairn: "A little small on the ground battle area."
+
+| | Before | Now |
+|---|---|---|
+| The top, as a circle of the same area; east to west; north to south | 953; 1,018; 922 | 1,184; 1,345; 1,086 |
+| From the tower to the brink, on the three sides an enemy lands on; by the strip | 508 to 526; 374 to 400 | 672 to 688; the same |
+| Ground outside the wall; of it on those three sides | 493,000; 366,000 | 881,000 (1.8 times); 745,000 (2 times) |
+| A landing ground's middle from the wall: east, north, west | 125, 134, 128 | 260, 304, 260 |
+| A tank's drive to the wall | 128 to 262 | 261 to 400 |
+
+Rulings:
+
+- **The brink stays close by the strip**, so all the new room lies where the enemy lands. The strip ends where it did (356 out), and with it the drop
+  before your ship, the roll, the bay a visit glides into and the view of both. A longer strip would have been a longer roll with less to see past it.
+- **Nothing that stands moved**: the town, the wall, the lots and all 26 spots. No gun spot was added outside.
+- **The hills near by stand back** from the wider lower table (none within 140 of its foot). Past 1,160 the land is as it was.
+- **Nothing grows within 32 of a way** outside the wall (a lane's 24 and half a vehicle): trees used to stand on them.
+- **No more is drawn**: as many trees as before (620), so thinner outside, and grass about as thick as it was, drawn only near you. The ground's picture is larger and as
+  fine; the shadow's frame is cut to the land as the sun sees it (5,120 by 3,072, not 4,096 square): as sharp, with fewer texels.
+- **The build map shows all of the land.** Its marks keep their size against the land, so they are a sixth smaller across the sheet and about a quarter on the screen.
+- **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first, one waits a little sooner beside another (`BESIDE` 13, not 11), and one
+  that turns to a gap joins that lane past whoever has dug in beside it, and no longer turns back first. With longer lanes two came abreast more often and
+  touched; they did on main too, on seeds its tests do not fly. Now none touch in 36 fights of four squads, looked at every step.
