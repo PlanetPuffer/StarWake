@@ -684,6 +684,15 @@ const BASTION_DEATH = [
   { call: ABOARD_AT([780, 280, -480], [0, 20, 0], 10.8) }, { shot: '6-later' },
 ];
 
+/** The Talon's death from its bright side, you off to its starboard: the seconds on, and which coupling breaks first (null: none). */
+const TALON_DEATH = () => [
+  { call: `(() => { window.__of = { talon: starwake.sim.finisher.cap }; return 'ok'; })()` },
+  ...[['0-open', 3, null, 640], ['1-shell', 5, 0, 640], ['2-shells', 5, 1, 640], ['3-blasts', 3, 2, 640], ['4-split', 4, null, 700], ['5-apart', 9, null, 800], ['6-later', 12, null, 800]].flatMap(([name, seconds, coupling, d]) => [
+    { call: ABOARD_AT([700, 300, 0], [0, 0, 0], seconds, coupling === null ? '' : BREAK_FINISHER(coupling)) }, HUD_OFF,
+    CRUISER_EYE('talon', [-0.8 * d, 0.38 * d, -0.62 * d], [0, 30, 0]), { shot: name },
+  ]),
+];
+
 /** Sector `n` entered through a jump trap, held by `slot`'s owner (null: open space, the rogues'), the fighters cleared. */
 const SNARED = (side, n, slot) => ({ call: JUMP(n, JSON.stringify({
   leg: 'trap', snared: true, boss: null, mix: { kind: 'solo', wing: 0 }, planet: false, capital: null, battle: null,
@@ -3314,7 +3323,7 @@ const PAIR = (design, { foe = true } = {}) => ({ call: `(() => {
 })()` });
 /** Where each design is looked at from (its own frame, its foe on +x for the Meridian, −x for the Bastion). */
 const BATTERY_VIEWS = {
-  meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]] },
+  meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]], raise: [[-150, 230, -520], [10, 110, -90]], above: [[520, 60, -760], [60, 260, -100]] },
   bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]], raise: [[60, 190, -480], [-20, 130, -200]], above: [[-520, 60, -760], [-60, 260, -100]] },
 };
 /** `frames` frames of a sixtieth (none but the last drawn: only where things then stand is looked at), your ship pinned at `view` of the first capital and looking along it. */
@@ -3368,17 +3377,17 @@ const BATTERY_SHOTS = (design, sky, quality = 'high') => {
 };
 
 /** The Bastion's guns after a rival `up` degrees over its deck: laid between shots, then its lanes lit. */
-const RAISED = (up) => [
-  PAIR('bastion'),
+const RAISED = (up, design = 'bastion') => [
+  PAIR(design),
   { call: `(() => {
     const [b, foe] = starwake.sim.capitals, a = ${up} * Math.PI / 180;
-    foe.flight.position.copy(b.flight.position).add({ x: -900 * Math.cos(a), y: 900 * Math.sin(a), z: 0 });
+    foe.flight.position.copy(b.flight.position).add({ x: ${design === 'bastion' ? -900 : 900} * Math.cos(a), y: 900 * Math.sin(a), z: 0 });
     return 'ok';
   })()` },
-  WATCH('bastion', 'raise', 780), { shot: `${up}-1-laid` },
+  WATCH(design, 'raise', 780), { shot: `${up}-1-laid` },
   { call: `(() => { starwake.sim.capitals[0].guns.reload = 2; return 'ok'; })()` },
-  WATCH('bastion', 'raise', 66), { shot: `${up}-2-lanes` },
-  WATCH('bastion', 'above', 2), { shot: `${up}-3-lanes-far` },
+  WATCH(design, 'raise', 66), { shot: `${up}-2-lanes` },
+  WATCH(design, 'above', 2), { shot: `${up}-3-lanes-far` },
 ];
 
 /**
@@ -5664,6 +5673,15 @@ export const SCENARIOS = {
     describe: "the Bastion's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
       { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap(RAISED)],
+  },
+  'talon-guns': {
+    describe: "the Meridian's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
+    steps: (o) => [...launchRun(o.side ?? 'hegemony', 1), ...invincible,
+      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap((up) => RAISED(up, 'meridian'))],
+  },
+  'talon-death': {
+    describe: "a raid's Meridian from its first coupling broken to its pieces drifting off: each shell tearing loose, the blasts, its hull breaking in three (--side hegemony)",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), { call: FINISHER_OPEN }, ...TALON_DEATH()],
   },
   'bastion-death': {
     describe: "a raid's Bastion from its forge broken to its pieces drifting off, from abeam and from its bow quarter, 0.6, 3, 5.4, 9 and 20 seconds on (--side compact)",
