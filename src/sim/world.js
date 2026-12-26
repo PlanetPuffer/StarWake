@@ -9782,7 +9782,7 @@ export function createSim({
   function collideBolts() {
     newFoes();
     _hostile.length = 0;
-    sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak' && o.kind !== 'blade') _hostile.push(o); }); // a blade is steel: shots don't stop it
+    sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.kind !== 'flak' && o.kind !== 'blade' && (!sim.baseFight || against(o.side))) _hostile.push(o); }); // a blade is steel: shots don't stop it; your base's own you do not shoot down
     _flung.length = 0;
     for (const p of debris.pieces) if (p.alive && p.mode === 'flung') _flung.push(p);
     sim.projectiles.forEachActive((b) => {

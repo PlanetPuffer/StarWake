@@ -118,6 +118,16 @@ test('point defence brings down the missiles, mines and shells fired at its part
   }
 });
 
+test("your bolts pass your base's own shells and missiles, and shoot theirs down", () => {
+  const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }) }), at = new Vector3(0, 500, 500);
+  const shot = (kind, side, x) => sim.ordnance.spawn({ kind, pos: at.clone().add(new Vector3(x, 0, 0)), vel: new Vector3(0.1, 0, 0), damage: 5, blast: 5, fuse: 1, life: 30, speed: 0.1, turnRate: 0, owner: 'enemy', side });
+  const all = [shot('missile', 'compact', 0), shot('shell', 'compact', 20), shot('missile', 'hegemony', 40)];
+  sim.player.flight.position.set(0, 500, 700);
+  for (const o of all) sim.projectiles.spawn({ pos: o.pos.clone().add(new Vector3(0, 0, 20)), vel: new Vector3(0, 0, -200), damage: 30, life: 1, radius: 0.6, owner: 'player' });
+  run(sim, [], 0.3);
+  assert.deepEqual(all.map((o) => o.active), [true, true, false]);
+});
+
 test('a smoke gun lays its cloud over what is being shelled: theirs lose it, your guns do not', () => {
   const sim = baseSim({ quiet: true, base: baseWith({ i4: 'smokegun', i5: 'battery' }, { free: false }) }), hurt = gunAt(sim, 'i5'), gun = gunAt(sim, 'i4');
   run(sim, [], 6);

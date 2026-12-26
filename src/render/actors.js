@@ -787,7 +787,7 @@ export function* buildActors(sim, root) {
       case 'flakWall': {
         const gun = sim.enemies.find((e) => e.id === ev.id), wall = gun?.ai.laid;
         const off = () => !wall.fired && (!gun.alive || gun.id !== ev.id || gun.ai.laid !== wall); // it died, or lost its shot, before it fired
-        if (wall) for (const mark of wall.marks) ordnance.wallMark(mark, ev.radius, ev.life, off);
+        if (wall && !ev.friendly) for (const mark of wall.marks) ordnance.wallMark(mark, ev.radius, ev.life, off);
         break;
       }
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
