@@ -165,7 +165,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     out.buttons = [fix, salvage];
     if (yardWork(base)) {
       const mark = button(progress, { do: 'mark', at: pick }, base.yard.next === pick ? 'Unmark' : 'Yard: mend next');
-      out.buttons.push({ ...mark, price: '' });
+      if (mark.ok) out.buttons.push({ ...mark, price: '' }); // (what stops it stops Fix too, and that says so)
     }
   } else if (t.level < 3 && (ON_SALE.includes(t.id))) {
     out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];

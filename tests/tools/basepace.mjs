@@ -5,8 +5,9 @@
 //
 // Prints, by kind of pilot and how far they get, one attack every how many sectors and the share of runs that see one; by base
 // (starting, usual, everything) and sector, what a skipped attack breaks and what fixing it costs, against the pay of defending;
-// and over ten runs with everything skipped and paid for at once, what is earned and what of it fixing takes. Half a minute.
-import { BASES, LENGTHS, PILOTS, pace, skippedAt } from '../basepacekit.js';
+// over ten runs with everything skipped and paid for at once, what is earned and what of it fixing takes; and, with no yard and one at each level,
+// what each attack comes to skipped and defended, the yard given till the next to mend what it can. A minute.
+import { BASES, LENGTHS, PILOTS, pace, skippedAt, withYard, worthOf } from '../basepacekit.js';
 
 const args = process.argv.slice(2), i = args.indexOf('--runs'), runs = i >= 0 ? Number(args[i + 1]) : 600;
 const line = (...cells) => console.log(cells.map((c, k) => String(c).padEnd(k ? 17 : 27)).join(''));
@@ -32,4 +33,12 @@ for (const [name, length] of [['start', LENGTHS.newer], ['usual', LENGTHS.newer]
   const cells = PILOTS.map((side) => pace({ side, base: BASES[name], length, runs, fix: true })), per = (f) => (10 * cells.reduce((n, c) => n + f(c), 0)) / (runs * cells.length);
   const fixing = per((c) => c.fixing), earned = per((c) => c.earned);
   line(`${name}, ${length.join(' to ')}`, per((c) => c.attacks).toFixed(1), per((c) => c.broken).toFixed(1), Math.round(fixing), Math.round(earned), `${((100 * fixing) / earned).toFixed(1)}%`);
+}
+
+console.log('\nAn attack, by the Builders\' yard: credits it leaves you, skipped and defended (won)');
+line('base, reaches, yard', 'broken', 'by the yard', 'skipped', 'broken', 'defended', 'going pays');
+for (const [name, length] of [['usual', LENGTHS.newer], ['usual', LENGTHS.ordinary], ['full', LENGTHS.ordinary]]) for (const yard of [0, 1, 2, 3]) {
+  const each = (go) => { const cells = PILOTS.map((side) => worthOf({ side, base: withYard(BASES[name], yard), length, runs, go })), sum = (k) => cells.reduce((n, c) => n + c[k], 0), n = sum('attacks'); return { broken: sum('broken') / n, yard: sum('yard') / n, worth: (sum('pay') - sum('fixing')) / n }; };
+  const skip = each(false), went = each(true);
+  line(`${name}, ${length.join(' to ')}, ${['none', 'I', 'II', 'III'][yard]}`, skip.broken.toFixed(1), skip.yard.toFixed(1), Math.round(skip.worth), went.broken.toFixed(1), Math.round(went.worth), Math.round(went.worth - skip.worth));
 }

@@ -151,7 +151,7 @@ test('on the screen: what is left at the top, and the run-over words', () => {
   assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(summary))).base, summary.base);
 });
 
-test('a hit on the tower is worth little while you fight whoever fired it, more from one you have not hit, and twelve times as much from one at the tower you have left alone', () => {
+test('a hit on the tower is worth little while you fight whoever fired it, more from one you have not hit, and the most from one at the tower you have left alone', () => {
   const { fought, unfought, after, alone } = ON_TOWER, at = (ship) => towerFire(ship, 100);
   assert.deepEqual([at(undefined), at({}), at({ spottedAt: 101 - after }), at({ atTower: 99 - after }), at({ atTower: 101 - after }), at({ atTower: 10, spottedAt: 101 - after }), at({ atTower: 10, spottedAt: 20 })], [unfought, unfought, fought, alone, fought, fought, alone]);
   const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), lost = (since) => {

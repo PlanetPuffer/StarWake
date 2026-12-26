@@ -932,3 +932,25 @@ everything built (reaching 4 to 10): 5% each.
 - **A button that must wait says only what for** (`Fix Wall 2 first`).
 
 Not built: the tower's two armours are bought and count, but are not drawn.
+
+### PR 8: yard, school, Beacon (base-works), not yet merged
+
+- **The yard steps at the gate**, so a visit shows what it mended; the sector you hold the base in counts as one. What a skipped attack
+  breaks waits for the next. The cheapest goes first unless one is marked; a mark that cannot be mended yet waits. It mends armour too.
+- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator.
+- **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing. A dropship takes of their fire
+  what it takes of the base's guns': most once you have hit it, next to nothing till then.
+- **Balance, open:** with nobody fighting, everything built at sector 8 destroyed 71% of the force in five minutes (limit 55%). The
+  spec's levers at their floor (ships' fire 0.3, school 15%, Beacon 3) still gave 64%. What holds it now is not in the spec's order: the
+  school's haste counts for nothing against what you have not hit (`baseFire`), and an enemy left alone at the tower does it twice the
+  harm (`ON_TOWER.alone` 3 to 6). The ships' fire, the school and the Beacon stay as written.
+
+| 24 fights each (seeds 5001 to 5024), everything built | Before | After |
+|---|---|---|
+| Nobody fighting, sector 8: destroyed in 5 min, tower falls | 48%, 258 s | 49%, 242 s |
+| Nobody fighting, sector 12 | 32%, 253 s | 34%, 231 s |
+| Sitting in it, sectors 8 and 12: lost | 24 and 24 of 24 | 24 and 24 of 24 |
+| Average pilot, sectors 5, 8, 12: won | all | all |
+| The base's share there | 15, 20, 31% | 22, 28, 35% |
+
+An attack defended leaves 910 to 1,050 credits more than one skipped with a yard at any level (420 to 1,280 without): `basepace.mjs`.

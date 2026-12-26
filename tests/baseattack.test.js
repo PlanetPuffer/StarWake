@@ -12,7 +12,7 @@ import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
 import { baseWith } from './basefightkit.js';
-import { BASES, LENGTHS, PILOTS, pace, skippedAt } from './basepacekit.js';
+import { BASES, LENGTHS, PILOTS, pace, skippedAt, withYard, worthOf } from './basepacekit.js';
 
 const NAVY = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact', null: 'hegemony' };
 const SIDES = ['compact', 'hegemony', 'bloom', null];
@@ -319,4 +319,13 @@ test('the yard counts sectors cleared, over runs, once each, and a visit counts 
   const next = on({ ...at(1, { base: quit }), ...PLAIN }); // another run
   assert.deepEqual([next.base.yard.cleared, broken(next.base), next.yardMended], [0, ['l2'], { at: 's1', thing: 'flak' }]);
   assert.equal(on(next).yardMended, null, 'told in one sector');
+});
+
+test('with a yard or without, going and winning leaves you better off than skipping', () => {
+  for (const yard of [0, 1, 3]) {
+    const worth = (go) => { const cells = PILOTS.map((side) => worthOf({ side, base: withYard(USUAL, yard), length: LENGTHS.ordinary, runs: 40, go })), sum = (k) => cells.reduce((n, c) => n + c[k], 0); return { each: (sum('pay') - sum('fixing')) / sum('attacks'), mended: sum('yard') }; };
+    const skipped = worth(false), went = worth(true);
+    assert.ok(went.each > skipped.each + 300, `yard ${yard}: ${Math.round(went.each)} going, ${Math.round(skipped.each)} skipping`);
+    assert.equal(skipped.mended > 0, yard > 0);
+  }
 });

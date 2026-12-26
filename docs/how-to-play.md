@@ -440,6 +440,11 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
 - **Homes** say how many defences you may have. The **Power station** allows beam towers and shield domes, the **Workshop** repair
   rigs and cheaper fixing, and the **Radar station** tells you more of an attack before it comes: how many, where they land, and at
   level III a sector sooner. **Armour** for the tower is bought on the tower itself.
+- The **Builders' yard** mends what is broken for nothing, one thing every 3, 2 or 1 sectors you clear, the cheapest first. `N` on
+  the build map marks what it mends next; the map says when, and it stands in scaffolding till then.
+- The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 2, 3 or 4 friendly ships, once an
+  attack, as the tower falls under half: they fight what flies, by themselves, and take no place in your wing.
+- **Broken buildings give nothing till they are mended.** With Homes broken you keep every defence, but can add none.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
   it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
   does not come, nor does anyone while nothing you bought is standing.

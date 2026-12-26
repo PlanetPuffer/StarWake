@@ -5036,6 +5036,45 @@ export const SCENARIOS = {
       ];
     },
   },
+  baseyard: {
+    describe: "the Builders' yard over three sectors (--gpu): the build map with Homes broken and what it mends next, another marked with N, then three sectors cleared and left through the warp map, the comms saying what it mended, and the map after",
+    steps: ({ side }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const sectorOn = (n) => [
+        { call: `(() => { starwake.sim.cleared = true; return starwake.warpToRoute() ? 'ok' : 'FAIL'; })()` }, { wait: 200 }, FRAMES(130),
+        tap('.route-dest'), { wait: 100 },
+        { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; const { yard, lots } = starwake.run.base; return 'ok, ' + yard.cleared + ' counted, the Beacon ' + (lots.l6.broken ? 'broken' : 'whole'); })()` },
+        ...(n === 3 ? [FRAMES(100), { shot: '3-told' }] : []),
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        { call: `(() => { const p = starwake.progress, gun = { id: 'fieldgun', level: 1 }, broken = true; p.credits = 260; Object.assign(p.base, {
+          lots: { l1: { id: 'homes', level: 2, broken }, l2: { id: 'builders', level: 1 }, l4: { id: 'gunnery', level: 1 }, l6: { id: 'beacon', level: 1, broken } }, walls: { 1: { level: 1, broken }, 2: { level: 2 }, 3: { level: 1 }, 8: { level: 1 } }, tower: { level: 3 },
+          spots: { ...p.base.spots, i2: { id: 'mortar', level: 1 }, i5: { id: 'battery', level: 2 }, w2: gun, w3: gun, o1: { id: 'popup', level: 2, broken }, o3: { id: 'mortar', level: 1 }, s2: { id: 'flak', level: 1 } } }); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: '1-map' }, tap('.bm-at[data-at="l6"]'),
+        { call: `(() => { document.querySelector('.bm-at[data-at="l6"]').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', bubbles: true })); return starwake.progress.base.yard.next === 'l6' ? 'ok' : 'FAIL: not marked'; })()` }, { wait: 100 }, { shot: '2-marked' },
+        ...launchFromDock(2), ...invincible, ...[1, 2, 3].flatMap(sectorOn),
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode; })()` }, { wait: 2600 }, { shot: '4-run-over' },
+      ];
+    },
+  },
+  basebeacon: {
+    describe: 'the Beacon in an attack on a base with everything built (--gpu): its four ships coming in as the tower falls under half, the comms and the count by the tower\'s bar, and them at work',
+    steps: ({ side, sector }) => {
+      const from = (at, to) => ({ call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; f.position.set(${at}); f.velocity.set(0, 0, 0);
+        sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, ${to}, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      const ours = 'sw.sim.baseFight.ships.ships.reduce((p, w) => p.add(w.flight.position), new V()).divideScalar(sw.sim.baseFight.ships.ships.length)';
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8), ...invincible,
+        { call: `(() => starwake.attackBase('full') ? 'ok' : 'FAIL')()` }, { wait: 300 }, ...invincible, FRAMES(600), { shot: '1-before' },
+        from([330, 420, 420], 'new V(0, 380, 0)'),
+        { call: `(() => { const { dmg } = starwake.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; starwake.advance(1 / 60); return starwake.sim.baseFight.ships.ships.length === 4 ? 'ok' : 'FAIL: none came'; })()` },
+        from([330, 420, 420], ours), FRAMES(24), from([330, 420, 420], ours), { shot: '2-coming' }, FRAMES(70), from([330, 420, 420], ours), { shot: '3-here' }, FRAMES(180), from([330, 420, 420], ours), { shot: '4-at-work' },
+        { call: `(() => { const sw = starwake, w = sw.sim.baseFight.ships.ships[0], f = sw.sim.player.flight; f.position.copy(w.flight.position).add({ x: 26, y: 9, z: 26 }); return 'ok'; })()` }, 
+        { call: `(() => { const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, w = sw.sim.baseFight.ships.ships[0]; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, w.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); f.velocity.copy(w.flight.velocity); sw.advance(1 / 60); return 'ok'; })()` }, { shot: '5-one-close' },
+      ];
+    },
+  },
   takeoff: {
     describe: 'the start of a run, over your whole base: rolling, off the strip, low over the wall, between the buildings, past the tower, from out over the drop, the clouds, space over the planet, and gathering the jump; the pause screen there; then hands off from the strip, with it broken; and four of them on Low',
     steps: ({ side }) => {
