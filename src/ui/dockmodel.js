@@ -2,6 +2,7 @@
 // mastery panel, how each slot is named,
 // where on your ship each open slot's hardware sits (so the Loadout tab's blueprint can pin a label to it), and the
 // Encounters tab's pages, tiles and kinds of damage.
+import { BASE_NAME } from '../sim/base.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { loadoutRows } from './loadout.js';
 import { ENCOUNTER_IDS } from '../sim/encounters.js';
@@ -25,6 +26,7 @@ export function dockTabs({ midRun }) {
     { id: 'shop', label: 'Shop', disabled: midRun },
     { id: 'loadout', label: 'Loadout', disabled: false },
     { id: 'capital', label: 'Capital', disabled: midRun },
+    { id: 'cairn', label: BASE_NAME, disabled: false },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
     { id: 'log', label: 'Log', disabled: false },

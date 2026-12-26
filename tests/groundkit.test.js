@@ -15,7 +15,7 @@ const { buildShipMesh } = await import('../src/render/ships.js');
 /** A plan of each defence's and each convoy vehicle's model, by its id. */
 const PLANS = (() => {
   const found = {};
-  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun']) {
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'fieldgun']) {
     for (let seed = 1; seed < 40; seed++) {
       const plan = planShip(createRng(seed), role);
       found[groundOf(plan)] ??= plan;

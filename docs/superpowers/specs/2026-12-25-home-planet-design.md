@@ -157,7 +157,8 @@ capital and about 19,000 to max a ship. The first things cost what one early sec
 **Broken things: one number, a quarter** *(Ruling; half of it for what broke as the tower fell, §6)*. Pay a quarter of all a
 broken thing costs (less the Workshop's share) and it is whole; or salvage it for a quarter of what you paid for it, and it is
 gone. A whole thing can be moved, not sold. What was only hurt is mended free once the fight is over. The first level of the
-two free guns counts as 300 when they are fixed; they are salvaged for nothing, wherever they were moved.
+two free guns counts as 300 when they are fixed; salvaged, they give a quarter of what improving them cost, and nothing for that
+first level, wherever they were moved.
 
 - A broken building: what stands keeps working, but nothing above what it still allows can be bought or fixed *(Owner)*. Homes
   broken allow the first four.
@@ -438,7 +439,7 @@ leaves. Hands off, the ship climbs by itself. Esc offers the way back to the han
 ```
 progress.base = {
   spots: { w3: { id: 'fieldgun', level: 2, broken: true }, … },   // 26 fixed spot ids; `free: true` on the two guns given,
-                                                                  // moved with them: salvaged for nothing
+                                                                  // moved with them: the first level salvaged for nothing
   lots:  { l1: { id: 'homes', level: 1 }, … },                    // l1 to l9
   walls: { 3: { level: 1, broken: 'fell' }, … },                  // true, or 'fell': stood till the tower fell, half the price (§6)
   ships: [ { ship: 'interceptor', level: 1, broken: true }, … ],  // 16 at most, in the order bought
@@ -639,3 +640,33 @@ Rulings:
 Measured at 1728 by 1000, ratio 2: `gpuframe`'s `basecity` (farthest and highest) 7.7 ms on High with the strip at 6.1 and
 the wall at 7.3, and 8.5 with the machine loaded, when the wall itself read 8.2. `heat`: turning 30 frames and about 280 ms of
 GPU a second (the shop: 30 and 60); at rest 0.
+
+### PR 3: the base in the hangar
+
+`sim/base.js` holds every price, limit and act (buy, improve, move, fix, `Fix all`, salvage, break, fall) and `mergeBase`;
+`ui/basemodel.js` and `ui/basemap.js` are the build map, on the dock's Cairn tab. What is bought stands in the scene behind the
+hangar and in View city, and the town grows. On sale: Homes, the wall, and the nine defences that need no other building.
+
+Rulings:
+
+- **A row is picked, then bought** (`Buy` under its line), as the approved picture and the Shop have it; §3's "a click buys" would
+  spend on a slip of the mouse. From the keys, up and down then Enter, as written.
+- **The town grows with every level bought**, defences and wall too, the two free guns aside. The greenery and houses that fill
+  it are a piece of the scene of their own, so a purchase redraws them and what was bought, nothing else.
+- **The field gun is drawn now** (`fieldgun` in `gen/shipkit/ground.js`), as it is on sale; what it does in a fight is PR 5's.
+- **The two free guns salvage for a quarter of what was paid to improve them**, their first level for nothing. Fixed, they cost by
+  their levels, the first as 300.
+- **The credits stand in the dock's foot alone**, not over the map as well; PR 4's map, which has no dock round it, needs them there.
+- **Spots and lots are drawn as small as the approved picture has them**, so that no two run into each other.
+- **Odd sums:** a price to fix is rounded up and salvage down, so no rounding ever pays.
+- **`Fix all` stops at the first thing the wallet cannot pay**, passing over what may not be mended (a gun on a broken section,
+  more defences than broken Homes allow). Its figure is the whole list's.
+- **The tower's armour breaks only as the tower falls**; `breakAt` leaves it.
+- **Not shown yet:** the count of ships (none are sold till PR 9) and `N` with the yard's mark (PR 8). The save keeps both.
+- **Mid-run the tab shows the base as saved**, with nothing to press.
+- Esc goes back a step at a time and then to the tab you came from.
+- **A section of wall is picked by its line or the small square on its longest side**, clear of its gun's spot.
+- **`Reset progress` takes what was built** with the credits; the take-offs taught stay.
+
+Measured at 1728 by 1000, ratio 2, High: `gpuframe`'s `base` 6.6 ms (main 6.6), `basecity` 10.1 (main 9.1, in turn, the machine
+busy). A purchase holds the page 40 to 80 ms, the Homes about 120, with nothing on screen moving.

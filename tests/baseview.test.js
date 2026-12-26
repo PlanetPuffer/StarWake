@@ -63,9 +63,9 @@ test('the town grows with what is owned, and its terraces are cut with the Homes
 
 test('each thing changes only the piece it is drawn in', () => {
   const was = piecesOf(FREE_START), changed = (state) => Object.keys(was).filter((k) => JSON.stringify(piecesOf(state)[k]) !== JSON.stringify(was[k]));
-  assert.deepEqual(changed({ ...FREE_START, walls: { 3: { level: 1 } } }), ['wall3']);
-  assert.deepEqual(changed({ ...FREE_START, lots: { l2: { id: 'radar', level: 1 } } }), ['yard']);
-  assert.deepEqual(changed({ ...FREE_START, spots: { ...FREE_START.spots, o4: { id: 'popup', level: 1 } } }), ['outside']);
+  assert.deepEqual(changed({ ...FREE_START, walls: { 3: { level: 1 } } }), ['fill', 'wall3'], 'and the town grows with it');
+  assert.deepEqual(changed({ ...FREE_START, lots: { l2: { id: 'radar', level: 1 } } }), ['yard', 'fill']);
+  assert.deepEqual(changed({ ...FREE_START, spots: { ...FREE_START.spots, o4: { id: 'popup', level: 1 } } }), ['fill', 'outside']);
   assert.deepEqual(changed({ ...FREE_START, tower: { hurt: true } }), ['tower']);
   for (const [name, state] of Object.entries(BASE_STATES)) for (const id of Object.keys(state.spots)) assert.ok(SPOTS.some((s) => s.id === id), `${name}: ${id}`);
 });
@@ -84,7 +84,7 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   assert.equal(gone.size, 0, 'none freed with the view that went');
   assert.equal(passes.length, asked, 'nothing painted again');
   base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
-  assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 1, 'one section of wall drawn again');
+  assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 3, 'one section of wall drawn again, and the town that grew (in its two quarters)');
   gfx.renderer.shadowMap.needsUpdate = false;
   lose();
   assert.equal(gfx.renderer.shadowMap.needsUpdate, true, 'its shadows too are drawn again after a lost context');
