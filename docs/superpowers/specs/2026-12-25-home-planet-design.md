@@ -932,3 +932,31 @@ everything built (reaching 4 to 10): 5% each.
 - **A button that must wait says only what for** (`Fix Wall 2 first`).
 
 Not built: the tower's two armours are bought and count, but are not drawn.
+
+### The attackers' vehicles, the flak gun on the ground, larger dropships
+
+The owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a fourth vehicle"; "Can we have the flak gun
+also shoot ground as well?"; "The drop ships look kinda bad too. Can we enhance it?" The stalker and the dropships' own new models are builds of
+their own: the stalker is drawn (`shipkit/stalkers.js`) and does not come yet; the dropship has its new size and still its old model.
+
+**Built.** Six models in the ship kit: the Hegemony's `shipkit/breakers.js` (tracks, a ram, big turrets), the Compact's `shipkit/lances.js` (they
+hover), their common parts in `vehicleparts.js`, all named in `vehicles.js`. Each is planned as big as it is drawn (`shipplan.js` `planVehicle`), its shots leave
+the mouths it is drawn with, and its guns turn: a tank's light gun rides its turret (`pivots.js` `on`).
+
+Rulings:
+
+- **They drive at their own size**: a lane ends short of the tower's foot; a siege gun holds where it has room to turn round; one waits longer beside
+  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 100 s
+  apart while the first lives.
+- **The flak gun** (`baseguns.js` `FLAK_GROUND`, `flakLow`): fliers and dropships first, even while you shoot a vehicle; with none in its reach, a vehicle
+  within 380. A shell every 1.2 s that does 8 to all within 14 of its burst, weaker against one tank than the field gun and worth something against three. It leaves
+  as steeply as it must to pass over the wall, from the yard or the strip. Its barrels come down to 11 degrees under level, on a mount of its own
+  (`planBaseFlak`): flak guns elsewhere, and the Bloom's spitters, are as they were. The flak battery and the missile battery stay for the air alone.
+- **An attack's dropship is 45 big** (`basefight.js` `DROPSHIP_RADIUS`; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
+  engines and its tail, not in a ball round it (`planAttackDropship`: a new model brings its own boxes and the length of its legs). Its hull is 2.1 times
+  one of those, not 1.75: twice as big, it is hit more. The three landing grounds are level for its length (`baseplan.js` `topAt`); its three
+  vehicles stand under it as it sets them down.
+- **Shot down, a vehicle lies where it was hit** (`fallen.js` `LIES`): the three largest pieces of its own hull, black, on the ground, burning and smoking for 26 s, so gone before
+  the next squad comes by. Scenery: nothing meets it. Hurt, it smokes and burns as ships do. A tank's gun is heard as a shell, a siege gun's as a mortar, a flak tank's as flak.
+- **All that comes is built in the jump** (`basefight.js` `brings`, `raidersahead.js`), so nothing is built mid-fight.
+
