@@ -19,7 +19,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * What a hit by a gun of your base's does to a dropship or a vehicle of the attack: this much of its damage, the one number for all of them
  * (their armour is made for it), so that the base alone never holds (the design's §4 limits: tests/basebands.test.js). A flier takes it whole.
  */
-export const BASE_FIRE = 0.07;
+export const BASE_FIRE = 0.03;
 /** A gun looks for a foe this often (s). */
 export const LOOK = 0.5;
 /** A gun stays on a foe you are shooting while it was hurt this lately (s). */
@@ -35,14 +35,14 @@ const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.mo
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
 /** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
-  flak: { air: true, ground: false, reach: 650, fire: 2, fliers: 0.35, up: OVERHEAD, straight: true },
-  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true },
-  popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 2, fliers: 0.35 },
-  mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near },
-  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 4 },
-  battery: { air: true, ground: false, reach: 600, fire: 2 },
-  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 2 },
-  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 4 },
+  flak: { air: true, ground: false, reach: 650, fire: 4, fliers: 0.35, up: OVERHEAD, straight: true },
+  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 2 },
+  popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 4, fliers: 0.35 },
+  mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 2 },
+  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 7 },
+  battery: { air: true, ground: false, reach: 600, fire: 3 },
+  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 4 },
+  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 7 },
 });
 /** What a gun is at while it stays on whom it is on. */
 const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);

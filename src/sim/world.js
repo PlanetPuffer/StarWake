@@ -50,7 +50,7 @@ import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
-import { DROPSHIP_HULL, DROPS_MOST, FIGHT_START, createBaseFight } from './basefight.js';
+import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPS_MOST, FIGHT_START, createBaseFight } from './basefight.js';
 import { STAND_IN } from './standins.js';
 import { BASE_FIRE, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
@@ -2276,6 +2276,7 @@ export function createSim({
       dropship(at, facing) {
         const e = addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') });
         grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_HULL);
+        e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return Object.assign(e, { ofLanding: true });
       },
       vehicle(hull, x, z, yaw) {
@@ -5953,7 +5954,7 @@ export function createSim({
   };
 
   function damageScale(ship) {
-    if (ship?.ai?.power) return ship.ai.power; // a gun of your base's (see baseguns.js)
+    if (ship?.ai?.power) return ship.ai.power; // a gun of your base's (see baseguns.js), or a dropship over it
     const role = (ship?.mount?.host ?? ship)?.role ?? '';
     return Object.hasOwn(BOSS_PHASES, role) ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
   }
