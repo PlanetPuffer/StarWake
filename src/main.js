@@ -619,6 +619,7 @@ function route(ev, cleared, arrivals) {
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': audio.dropship(); break;
+    case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you

@@ -19,11 +19,11 @@ export const SCENES = {
     fly: () => { if (k.ship.alive) engage(k.ship); }, eye: () => follow(20, 8), at: () => f.position.clone().lerp(k.ship.flight.position, 0.5),
   })),
   ...both('torn', (by) => ({
-    seconds: 5, cut: true, set: () => { land(by, 'glide'); until(() => k.t > 14, 40); shot = new Set(); },
+    seconds: 5, cut: true, set: () => { land(by, 'glide'); until(() => k.t > 14, 40); shot = {}; },
     fly: (u) => {
       const name = by === 'compact' ? (u > 0.5 ? 'deck' : u > 0.15 ? 'fan' : null) : u > 0.5 ? 'jaw' : u > 0.15 ? 'engine' : null;
-      if (!name || shot.has(name)) return;
-      shot.add(name);
+      if (!name || shot[name]) return;
+      shot[name] = true;
       const { at } = DROPSHIPS[by].targets[name], p = about(...at), side = about(at[0] * 2.4 || 0, at[1] - (at[0] ? 0 : 40), at[2] - (name === 'jaw' ? 60 : 0)), vel = p.clone().sub(side).setLength(900);
       k.ship.dmg.shield = 0;
       sim.projectiles.spawn({ pos: side, vel, damage: 0.42 * k.ship.dmg.hullMax, life: 0.3, radius: 1, owner: 'player' });
