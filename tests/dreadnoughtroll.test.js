@@ -1,0 +1,182 @@
+// The Dreadnought's roll (sim/dreadnought.js ROLL; the warship bosses design, §6): from sector 4 on, in its second stage,
+// it rolls slowly to bring the gun row nearer you to bear on you over it or under it, and is level again before its beam.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { BOSS_FORMS, shipGap, shipHit } from '../src/sim/boss.js';
+import { aboard } from '../src/sim/course.js';
+import { ROLL } from '../src/sim/dreadnought.js';
+import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
+import { rollLevels } from '../src/render/warshipview.js';
+import { DT, arena, controls, inPhase, landed } from './simkit.js';
+
+const DEG = 180 / Math.PI;
+const OVER = [45, 180, 0], UNDER = [60, -220, 0], ABEAM = [380, 40, 0]; // off its middle, as it would lie level: to its right, up, astern
+const leanOf = ({ flight: { quaternion: q } }) => Math.atan2(rightOf(q, new Vector3()).y, upOf(q, new Vector3()).y) * DEG;
+
+/** Where `[right, up, aft]` of `boss` is, were it level. */
+function levelAt(boss, [x, y, z]) {
+  const nose = forwardOf(boss.flight.quaternion, new Vector3()).setY(0).normalize();
+  return new Vector3(-nose.z, 0, nose.x).multiplyScalar(x).addScaledVector(nose, -z).setY(y).add(boss.flight.position);
+}
+
+/** A Dreadnought met at `sector`, in its stage `phase`, its beam and its racks quiet. `fly(seconds, at, watch)`: on, the player held `at` a place off it. */
+function fight({ sector = 4, phase = 2, seed = 5 } = {}) {
+  const sim = arena({}, {}, seed, { sector: { number: sector, boss: 'dreadnought' } });
+  for (const e of sim.enemies) e.alive = false;
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -900), 'dreadnought')), f = sim.player.flight;
+  inPhase(boss, phase);
+  const fly = (seconds, at, watch = () => {}) => {
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false;
+      boss.ai.salvo = 1e9;
+      f.position.copy(levelAt(boss, at));
+      f.velocity.copy(boss.flight.velocity);
+      sim.step(DT, controls(sim));
+      watch(sim.drainEvents(), i * DT);
+    }
+  };
+  return { sim, boss, fly };
+}
+
+test('from its second form on it rolls in its second stage, and at sectors 1 to 3 never', () => {
+  assert.deepEqual(BOSS_FORMS.dreadnought.map((f) => f.rolls), [false, true, true]);
+  for (const [sector, phase] of [[1, 2], [3, 2], [4, 1]]) {
+    const { boss, fly } = fight({ sector, phase });
+    fly(8, OVER);
+    assert.equal(boss.ai.roll.rate, 0, `sector ${sector}, stage ${phase}`);
+  }
+  const last = fight({ phase: 3 });
+  last.fly(8, OVER, () => assert.ok(Math.abs(leanOf(last.boss)) < 0.5, `${leanOf(last.boss).toFixed(1)}° in its last stage`));
+});
+
+test('with you over a gun row it brings that row up, 20° and no more, about 4° a second, easing in and out', () => {
+  for (const sector of [4, 8]) for (const s of [1, -1]) {
+    const { boss, fly } = fight({ sector }), leans = [leanOf(boss)];
+    fly(12, [s * OVER[0], OVER[1], 0], () => leans.push(leanOf(boss)));
+    const rates = leans.slice(1).map((l, i) => (l - leans[i]) / DT), jolt = Math.max(...rates.slice(1).map((r, i) => Math.abs(r - rates[i])));
+    const most = Math.max(...leans.map((l) => s * l)), said = `sector ${sector}, side ${s}`;
+    assert.ok(most > 18 && most < ROLL.most * DEG + 0.2, `${said}: it rolled ${most.toFixed(1)}°`);
+    assert.ok(Math.max(...rates.map(Math.abs)) < 4.5, `${said}: ${Math.max(...rates.map(Math.abs)).toFixed(1)}° a second`);
+    assert.ok(jolt < 0.3, `${said}: its rate jumped ${jolt.toFixed(2)}° a second in a step`);
+    assert.ok(s * leans.at(-1) > 18, `${said}: it stays over`);
+  }
+});
+
+test('with you under it that row comes down, off its side it lies level, and as you cross over it rolls the other way', () => {
+  const { boss, fly } = fight();
+  fly(10, UNDER);
+  assert.ok(leanOf(boss) < -18, `under: ${leanOf(boss).toFixed(1)}`);
+  fly(12, ABEAM);
+  assert.ok(Math.abs(leanOf(boss)) < 1.5, `abeam: ${leanOf(boss).toFixed(1)}`);
+  fly(10, OVER);
+  fly(5, [-ROLL.cross + 3, OVER[1], 0]);
+  assert.ok(leanOf(boss) > 15, `just past the middle it holds: ${leanOf(boss).toFixed(1)}`);
+  fly(14, [-OVER[0], OVER[1], 0]);
+  assert.ok(leanOf(boss) < -18, `crossed: ${leanOf(boss).toFixed(1)}`);
+});
+
+test('a row with no gun left is not brought up, and it does not roll after one it cannot see', () => {
+  const bare = fight();
+  for (const p of bare.boss.parts) if (p.role === 'broadside' && p.mount.offset.x > 0) p.alive = false;
+  bare.fly(8, OVER);
+  assert.ok(Math.abs(leanOf(bare.boss)) < 1.5, `no guns: ${leanOf(bare.boss).toFixed(1)}`);
+  const hid = fight();
+  hid.fly(8, OVER, () => { hid.sim.player.cloaked = true; });
+  assert.ok(Math.abs(leanOf(hid.boss)) < 1.5, `unseen: ${leanOf(hid.boss).toFixed(1)}`);
+});
+
+test('staying over a gun row is not safe: level, none of its great guns reaches you there, and rolled over they do', () => {
+  const { sim, boss, fly } = fight(), guns = boss.parts.filter((p) => p.role === 'broadside'), ids = new Set(guns.map((p) => p.id));
+  const bearing = () => guns.filter((p) => sim.player.flight.position.clone().sub(p.flight.position).normalize().dot(p.mount.up) > p.mount.cone).length;
+  fly(DT, OVER);
+  assert.equal(bearing(), 0, 'level');
+  let shells = 0;
+  fly(25, OVER, (events) => { shells += events.filter((e) => (e.type === 'shot' || e.type === 'flakMark') && ids.has(e.id)).length; });
+  assert.ok(bearing() >= 2, `${bearing()} bear`);
+  assert.ok(shells >= 12, `${shells} shells`);
+});
+
+test('all that is on it and all that is hit of it goes with it: each gun and rack where the hull has it, and the near edge of the deck met higher up', () => {
+  const { boss, fly } = fight();
+  fly(10, OVER);
+  assert.ok(leanOf(boss) > 18);
+  const q = boss.flight.quaternion;
+  for (const p of boss.parts.filter((x) => x.role === 'rack' || x.role === 'broadside')) {
+    const at = new Vector3(...p.mount.offset.toArray()).applyQuaternion(q).add(boss.flight.position);
+    assert.ok(p.flight.position.distanceTo(at) < p.radius, `${p.role} ${p.mount.order} is ${p.flight.position.distanceTo(at).toFixed(1)} off its place`);
+    assert.ok(p.mount.up.angleTo(p.mount.normal.clone().applyQuaternion(q)) < 1e-6);
+  }
+  const down = (s) => shipHit(boss, levelAt(boss, [s * 50, 200, 12]), levelAt(boss, [s * 50, -200, 12]), 0, 1);
+  assert.ok(down(1) < down(-1) - 0.05, 'the near edge of its gun deck is hit higher up than the far one');
+});
+
+test('it does nobody close alongside harm as it rolls: its deck comes up slowly, and nothing of it jumps', () => {
+  const { sim, boss, fly } = fight();
+  sim.invincible = false;
+  for (const p of boss.parts) p.stun = 1000;
+  let hurt = 0, near = Infinity;
+  const f = sim.player.flight;
+  fly(1, OVER);
+  f.position.copy(levelAt(boss, [70, 60, 0]));
+  f.velocity.copy(boss.flight.velocity);
+  for (let i = 0; i < 8 / DT; i++) {
+    const before = boss.parts[0].flight.position.clone().sub(boss.flight.position);
+    f.quaternion.copy(boss.flight.quaternion);
+    sim.step(DT, controls(sim));
+    hurt += sim.drainEvents().filter((e) => e.type === 'playerHit').length;
+    near = Math.min(near, shipGap(boss, f.position, 1));
+    assert.ok(boss.parts[0].flight.position.clone().sub(boss.flight.position).distanceTo(before) < 0.6, 'a gun moved over half a unit in a step');
+  }
+  assert.equal(hurt, 0);
+  assert.ok(near > 0);
+});
+
+test('its stage ending in mid roll jumps nothing, and its beam waits until it is level', () => {
+  const { boss, fly } = fight();
+  fly(10, OVER);
+  const from = leanOf(boss);
+  assert.ok(from > 18);
+  inPhase(boss, 3);
+  boss.ai.beam.timer = 0.5; // sooner than it ever is
+  let last = from, charged = null, step = 0;
+  fly(9, OVER, () => {
+    const now = leanOf(boss);
+    step = Math.max(step, Math.abs(now - last));
+    last = now;
+    if (charged === null && boss.ai.beam.mode !== 'idle') charged = now;
+  });
+  assert.ok(step < 0.08, `${step.toFixed(3)}° in a step`);
+  assert.ok(charged !== null && Math.abs(charged) < 1.5, `it charged at ${charged?.toFixed(1)}°`);
+  assert.ok(Math.abs(last) < 1.5, `level: ${last.toFixed(1)}`);
+});
+
+test('the room over its deck stays over it: one low over its racks is not in its way, rolled or not', () => {
+  const { boss, fly } = fight();
+  const deck = [60, 140, 230], at = [40, 130, 0];
+  assert.equal(aboard(boss, levelAt(boss, at), deck), true);
+  fly(10, at);
+  assert.ok(leanOf(boss) > 15);
+  assert.equal(aboard(boss, levelAt(boss, at), deck), true);
+});
+
+test('the same fight is the same step for step', () => {
+  const flown = () => {
+    const { boss, fly } = fight({ seed: 11 }), out = [];
+    fly(6, OVER);
+    fly(6, UNDER, () => out.push(...boss.flight.quaternion.toArray(), ...boss.parts[3].flight.position.toArray()));
+    return out;
+  };
+  assert.deepEqual(flown(), flown());
+});
+
+test('its jets show it: as its right side comes up those there blow down and the left\'s blow up, and with it still none does', () => {
+  const { boss, fly } = fight(), { thrusters } = boss.plan, out = [];
+  assert.equal(thrusters.length, 16);
+  assert.ok(rollLevels(boss, out).every((l) => l === 0), 'lit before it rolls');
+  fly(3, OVER);
+  rollLevels(boss, out);
+  thrusters.forEach(({ at, dir }, i) => assert.equal(out[i] > 0.9, (at[0] > 0) === (dir[1] < 0), `the jet at ${at}`));
+  fly(9, OVER);
+  assert.ok(rollLevels(boss, out).every((l) => l === 0), 'lit with it still, rolled over');
+});

@@ -20,7 +20,7 @@ import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
-import { createWarshipViews, isWarship, onWarship, warshipPart } from './warshipview.js';
+import { createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
 import { createStormLight } from './stormlight.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
@@ -506,7 +506,8 @@ export function* buildActors(sim, root) {
       return;
     }
     shipMotion(entry.prevQuat, f.quaternion, jets.prevVel, f.velocity, stepDt, _omega, _push);
-    if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets, ship.ai.loud ? sim.time - ship.ai.sounded : Infinity); // its banks steady it, look only
+    if (ship.role === 'dreadnought') rollLevels(ship, jets.targets); // its jets roll it, and do nothing in its turns
+    else if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets, ship.ai.loud ? sim.time - ship.ai.sounded : Infinity); // its banks steady it, look only
     else jetLevels(ship.plan.thrusters, ship.plan.radius, _omega, _push, jets.targets);
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
@@ -666,10 +667,10 @@ export function* buildActors(sim, root) {
     const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh(ship.side) : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
-      ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt and has no jets
+      ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: isWarship(ship) && ship.role !== 'organ' ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
+      jets: isWarship(ship) && !['organ', 'dreadnought'].includes(ship.role) ? null : jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**

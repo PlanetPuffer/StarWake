@@ -105,8 +105,8 @@ export const BOSS_PHASES = Object.freeze({
 const carrierForm = ({ from, fit, hull, knee, free, gun, bay, every, flak, mines = false, escort = null }) => ({ from, fit, hull, knee, free, flak, mines, escort, parts: {
   deckgun: { stage: 1, hull: gun, fire: every }, hangar: { stage: 2, hull: bay }, bridge: { stage: 3 },
 } });
-/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`. */
-const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) => ({ from, fit, hull: 1400, knee, free, parts: {
+/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`; one that `rolls` does so in its second stage (dreadnought.js). */
+const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small, rolls = false }) => ({ from, fit, hull: 1400, knee, free, rolls, parts: {
   slab: { stage: 1, hull: guard }, rack: { stage: 2, hull: guard }, core: { stage: 3 }, broadside: { damage: shell, every }, turret: { fire: small },
 } });
 /**
@@ -127,8 +127,8 @@ export const BOSS_FORMS = {
   ],
   dreadnought: [
     dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7 }),
-    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8 }),
-    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
+    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8, rolls: true }),
+    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1, rolls: true }),
   ],
   organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.02, free: 0.006, parts: {} }, { from: 8, fit: 1, hull: 4000, knee: 0.019, free: 0.003, parts: {} }, { from: 12, fit: 1, hull: 3600, knee: 0.018, free: 0.0035, parts: {} }], // one hull; no part of it is a guard
 };

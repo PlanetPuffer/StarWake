@@ -8,12 +8,13 @@
 // a slight or a late one does not. Its guns reach as far as any shot of yours can
 // come from: past NEAR_REACH they rest the longer between broadsides the farther off you are, and their shells are
 // longer on the way. Its racks throw missiles in its second
-// stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
+// stage, and its beam comes out in its last. From sector 4 on (its form `rolls`) it rolls in its second stage, to bring
+// the gun row nearer you to bear on you over it or under it (see ownRoll), and level again before its beam. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 // What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Quaternion, Vector3 } from 'three';
 import { phaseOf, stageOf } from './boss.js';
 import { BEHIND, aboard, inWay, roomAlong } from './course.js';
-import { forwardOf } from './flight.js';
+import { forwardOf, rightOf, upOf } from './flight.js';
 import { markFor, mateOf, restAfter, spend } from './bossquarry.js';
 import { ON_AIM, gunPoint, reaches, turnPivot } from './pivots.js';
 
@@ -38,7 +39,16 @@ const SALVO_REACH = 680;       // …at a player this close…
 const SOON = 5;        // it lies side-on to where the player will be this long from now, so it does not hang end-on to one who flies round it faster than it turns
 const NEAR = 330;      // farther off than this, and in reach, it turns its side to the player
 
-const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
+const DEG = Math.PI / 180;
+/**
+ * Its roll: at most `most`, no faster than `rate` a second, which it takes up and leaves off at `ease` a second each
+ * second. The row nearer you comes up with you more than `over` over it, and goes down with you more than `under` under
+ * it, by as much as you are past that: well inside its guns' arcs, 75° up and 45° down. It is the other row's turn once
+ * you are `cross` past the middle to its side. Its beam waits until it is `level`.
+ */
+export const ROLL = Object.freeze({ most: 20 * DEG, rate: 4 * DEG, ease: 4 * DEG, over: 55 * DEG, under: 25 * DEG, cross: 15, level: 1 * DEG });
+
+const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _axis = new Vector3(), _inv = new Quaternion();
 
 /** One side's guns: how long they rest before they warn again (`rest`: seconds with you within NEAR_REACH, more beyond), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), the `from` of the broadside whose flak shell is away (`flak`), and how the player flew as they were last laid, at time `at`; `turn` and `seen`: see ai.js readTurn; `on`: the wingman it was laid on (null: the player). */
 const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, flak: null, at: 0, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null, on: null });
@@ -185,7 +195,8 @@ export function dreadnought(ship, sim, dt, helm) {
       ship.ai.warned = yours ? null : mate; // whose the warning that starts now is: yours, if either side's is
     }
   }
-  const charging = beamOut(phase) && helm.lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase, helm);
+  if (beamOut(phase) && Math.abs(ship.ai.roll.lean) > ROLL.level) ship.ai.beam.timer = Math.max(ship.ai.beam.timer, 2 * dt); // level first
+  const charging = beamOut(phase) && helm.lance(ship, sim, dt, phase), c = ownRoll(ship, sim, dt, sail(ship, sim, dt, phase, helm), helm);
   if (!Number.isFinite(phase.salvo)) spend(ship, 'racks'); // a salvo its last stage cut short
   const tells = charging && !(warns && !ship.ai.warned && mateOf(ship, 'lance')); // a warning of yours is never lost to a wingman's
   if (charging || warns) return { ...c, act: tells ? 'charge' : 'warn' };
@@ -194,6 +205,37 @@ export function dreadnought(ship, sim, dt, helm) {
 
 /** Whether its beam is out: in its last stage alone. */
 const beamOut = (phase) => Number.isFinite(phase.cooldown);
+
+/** Its roll's state: which row it last brought to bear (`side`: 1 its right, -1 its left), how fast it rolls (`rate`, radians a second, + its right side coming up) and how far over it is (`lean`; 0 while its helm banks it into its turns, as any ship's does). */
+export const createRoll = () => ({ side: 0, rate: 0, lean: 0 });
+
+/**
+ * Its helm's controls `c`, its roll its own from its second stage on in a form that `rolls`: over to bring the row
+ * nearer you to bear (see rollFor), and level in its last stage, for its beam. Only its helm's roll is changed, so all
+ * that is on its hull, or is hit of it, goes with it.
+ */
+function ownRoll(ship, sim, dt, c, { ROLE_STATS, target, visible }) {
+  const { roll } = ship.ai, stage = stageOf(ship), q = ship.flight.quaternion, { flight } = ROLE_STATS.dreadnought;
+  if (!ship.form?.rolls || stage < 2) return c;
+  roll.lean = Math.atan2(rightOf(q, _to).y, upOf(q, _to).y);
+  const left = (stage === 2 && visible(sim, ship) ? rollFor(ship, target(sim).position) : 0) - roll.lean;
+  const wants = Math.sign(left) * Math.min(ROLL.rate, Math.sqrt(2 * ROLL.ease * Math.abs(left)), Math.abs(left) / dt); // no faster than it can leave off in what is left
+  roll.rate += Math.max(-ROLL.ease * dt, Math.min(ROLL.ease * dt, wants - roll.rate));
+  const climb = forwardOf(q, _nose).y, round = (Math.sin(roll.lean) * c.pitch * flight.pitchRate - Math.cos(roll.lean) * c.yaw * flight.yawRate) / Math.sqrt(Math.max(0.1, 1 - climb * climb)); // how fast it comes about, which with its nose up or down would roll it too
+  return { ...c, roll: (climb * round - roll.rate) / flight.rollRate };
+}
+
+/** How far over (+ its right side up) `ship` rolls for one at `at`: see ROLL. Not at all with no gun left in the row nearer them. */
+function rollFor(ship, at) {
+  const { roll } = ship.ai, nose = forwardOf(ship.flight.quaternion, _nose), off = _to.copy(at).sub(ship.flight.position);
+  const right = _axis.set(-nose.z, 0, nose.x).normalize(), x = off.dot(right), y = off.dot(right.cross(nose)); // as it would lie level
+  if (roll.side === 0 || roll.side * x < -ROLL.cross) roll.side = x < 0 ? -1 : 1;
+  const gun = ship.parts.find((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * roll.side > 0);
+  if (!gun) return 0;
+  const over = Math.atan2(y - gun.mount.offset.y, roll.side * (x - gun.mount.offset.x)); // from straight out of that row, + up
+  const past = over > 0 ? Math.max(0, over - ROLL.over) : Math.min(0, over + ROLL.under);
+  return roll.side * Math.max(-ROLL.most, Math.min(ROLL.most, past));
+}
 
 /**
  * The way it flies this step: its course's legs (see course.js). Its hull sealed, or its beam not out and the player

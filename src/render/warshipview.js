@@ -18,7 +18,7 @@ import { MAELSTROM } from '../gen/warships/maelstrom.js';
 import { PRISM, PRISM_SHIPS } from '../gen/warships/prism.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
-import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
+import { RACK_TELL, ROLL, gunWarning } from '../sim/dreadnought.js';
 import { hatchOpen } from '../sim/arsenalfight.js';
 import { BOSS_PHASES, bossForm, isShut, phaseOf } from '../sim/boss.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
@@ -90,6 +90,14 @@ export function aimed(fitting, { yaw, pitch }, state) {
   const over = fitting.kind === 'turret' && fitting.normal[1] < 0 ? -1 : 1;
   state.yaw = (fitting.kind === 'gun' ? fitting.yaw : 0) + over * yaw;
   state.pitch = over * pitch;
+}
+
+const ROLLS = 0.15; // a Dreadnought's jets light from this share of its fastest roll
+/** How hard each of Dreadnought `ship`'s roll jets fires, 0 to 1, into `out`: those that turn it the way it is rolling, down one edge of its gun decks and up the other. */
+export function rollLevels({ ai: { roll }, plan: { thrusters } }, out) {
+  const level = Math.max(0, Math.abs(roll.rate) / ROLL.rate - ROLLS) / (1 - ROLLS);
+  thrusters.forEach(({ at, dir }, i) => { out[i] = at[0] * dir[1] * roll.rate < 0 ? Math.min(1, level) : 0; });
+  return out;
 }
 
 const TURN_BURN = 0.6;  // a ship coming about burns its engines this much longer
