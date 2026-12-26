@@ -35,7 +35,7 @@ export function createSky(horizon, sunDir, most) {
         vec2 p = vec2(atan(d.x, -d.z), asin(clamp(d.y, -1.0, 1.0)));
         float high = smoothstep(0.42, 0.75, fbm(vec2(p.x * 2.2 + p.y * 5.0, p.y * 17.0))) * smoothstep(0.05, 0.3, up);
         c = mix(c, vec3(0.6, 0.55, 0.64), high * 0.5);
-        float thick = p.y < 0.62 ? tower(p) : 0.0; // none stands higher
+        float thick = p.y < 0.63 ? tower(p) : 0.0; // none stands higher
         if (thick > 0.0) {
           float shade = clamp(0.5 + 1.5 * (thick - tower(p + vec2(-0.022, 0.02))) + 1.3 * p.y, 0.0, 1.0);
           float lump = fbm(vec2(p.x * 24.0, p.y * 36.0));

@@ -13,6 +13,7 @@ import { bossSoak } from './curvekit.js';
 import { DT, arena, controls, landed, openDoors, openSpace, run } from './simkit.js';
 
 const STAGED = { carrier: ['deckgun', 'hangar'], dreadnought: ['slab', 'rack'] };
+const ONE_HULL = ['organ']; // a boss with a form for how deep it is met, though none of its parts is a guard
 const FORWARD = new Vector3(0, 0, -1);
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
@@ -65,7 +66,7 @@ const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a},
 test('a boss flies the last of its forms from its sector or before; one without any has none', () => {
   const forms = { carrier: [{ from: 1, hull: 1 }, { from: 4, hull: 2 }, { from: 8, hull: 3 }] };
   assert.deepEqual([0, 1, 3, 4, 7, 8, 40].map((s) => bossForm('carrier', s, forms).hull), [1, 1, 1, 2, 2, 3, 3]);
-  for (const role of Object.keys(BOSS_PHASES)) assert.equal(bossForm(role, 5) !== null, role in STAGED, role);
+  for (const role of Object.keys(BOSS_PHASES)) assert.equal(bossForm(role, 5) !== null, role in STAGED || ONE_HULL.includes(role), role);
   for (const [role, forms] of Object.entries(BOSS_FORMS)) {
     assert.equal(forms[0].from, 1, role);
     for (const key of ['hull', 'knee', 'free']) assert.equal(ROLE_STATS[role][key], undefined, `${role}'s ${key} is its form's alone`);
@@ -312,7 +313,7 @@ test('every other boss is guarded by the same parts from first to last, and armo
     if (role in STAGED) continue;
     const { sim, boss } = staged(role), guards = boss.parts.filter((p) => ROLE_STATS[p.role].guard);
     openDoors(boss);
-    assert.equal(boss.form, undefined, role);
+    if (!ONE_HULL.includes(role)) assert.equal(boss.form, undefined, role);
     assert.ok(boss.parts.every((p) => !isShut(p)), role);
     for (const phase of [1, 2, 3]) {
       boss.phase = phase;

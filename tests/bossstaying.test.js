@@ -87,7 +87,7 @@ test('while it is sealed its parts can still be hurt, and a guard lost then tear
 });
 
 test("all a boss's guards together (its first stage's, in a fight in stages) tear 12% of its hull off it, none of it past a mark", () => {
-  for (const role of BOSSES.filter((r) => !['prism', 'arsenal', 'ghost', 'droneswarm'].includes(r))) { // an Arsenal's frames tear their own (arsenalwaves.test.js), a Ghost's parts guard nothing, and a Swarm's command drones are its hull
+  for (const role of BOSSES.filter((r) => !['prism', 'arsenal', 'ghost', 'droneswarm', 'organ'].includes(r))) { // an Arsenal's frames tear their own (arsenalwaves.test.js), a Ghost's and an Organ's parts guard nothing, and a Swarm's command drones are its hull
     const { sim, boss, wait, guards } = stage(role);
     assert.ok(guards.length > 0, role);
     wait(DT);

@@ -5,6 +5,7 @@
 import { part } from '../parts.js';
 import { CLAMP } from './maelstrom.js';
 import { GUN as MAEL_GUN, GUN_UNIT, HOUSE, PITCH } from './maelstromgun.js';
+import { organGun } from './organ.js';
 import { GLAND_R, PLATE_R } from './ovarch.js';
 import { MIRROR_R, mirrorSolids } from './prism.js';
 
@@ -85,7 +86,7 @@ export const gunHouse = () => {
   });
 };
 
-/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js), and its walls' rods fly off it (sim/stormwall.js); the Ghost's lie where ghost.js has them, each about as big as the circle it is hit in; the core is the heart of the beam, bare once the prow has fallen away. */
+/** What each kind of part is planned as, by its role. A slab faces out of the ship's side; a rack's top is up; the Arsenal's launch doors, hatches and rocket boxes lie in its plates (arsenal.js); the Storm Fort's coils and spear guns stand off its ring (stormfort.js), and its walls' rods fly off it (sim/stormwall.js); an Organ's turrets are organ.js's; the Ghost's lie where ghost.js has them, each about as big as the circle it is hit in; the core is the heart of the beam, bare once the prow has fallen away. */
 export const WARSHIP_PARTS = Object.freeze({
   // An Ovarch's plate and the gland under it (ovarch.js), each hit in the ball of its radius.
   plate: () => plan('plate', PLATE_R, [part('case', 'box', [16, 5, 16], [0, 0, 0])]),
@@ -104,6 +105,7 @@ export const WARSHIP_PARTS = Object.freeze({
   rockets: cased('rockets', 12, TUBES),
   stormcoil: cased('stormcoil', COIL.radius, COIL.half, -COIL.down),
   speargun: spearGun,
+  organgun: organGun,
   stormrod: cased('stormrod', 53, ROD),
   nose: cased('nose', 10, [9, 7, 9]), drive: cased('drive', 10, [8.5, 8.5, 6]), veilmast: cased('veilmast', 10, [2.6, 9, 9]), tailgun: cased('tailgun', 10, [8, 6, 9]),
   core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),
