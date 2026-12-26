@@ -2,7 +2,7 @@
 // the bosses are: worn metal, soot at their mouths. Each main battery is a fitting that turns and lifts, each pair of the Talon's shutters one that opens.
 import { UNIT } from '../shapes.js';
 import { axe, batteries as hegemonyGuns, parts as hegemonyParts } from './axe.js';
-import { batteries as compactGuns, NOSES, glows, pieceOf, shutters, talon } from './talon.js';
+import { batteries as compactGuns, glows, parts as compactParts, pieceOf, shutters, talon } from './talon.js';
 
 const worlds = (p) => p.map((v) => v * UNIT);
 const fittingsOf = (guns) => guns.map(({ name, at, up, u, rest }) => ({ name, kind: 'gun', at: worlds(at), normal: up, size: u * UNIT, yaw: 0, rest }));
@@ -18,13 +18,13 @@ const COMPACT = {
 };
 
 export const DESIGNS = {
-  ...Object.fromEntries(Object.entries(NOSES).map(([nose, parts]) => [`talon-${nose}`, {
-    id: `talon-${nose}`, name: 'Talon', unit: UNIT, length: 900, fittings: [...fittingsOf(compactGuns), ...shutters.map((f) => ({ ...f, at: worlds(f.at), size: f.size * UNIT }))], scars: [], parts, side: 'compact',
+  talon: {
+    id: 'talon', name: 'Talon', unit: UNIT, length: 900, fittings: [...fittingsOf(compactGuns), ...shutters.map((f) => ({ ...f, at: worlds(f.at), size: f.size * UNIT }))], scars: [], parts: compactParts, side: 'compact',
     soot: [{ at: [81, 0, -138], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }, { at: [81, 0, 137], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }],
     // Where it breaks: the bow, the middle and the stern, and each of the three shells over them, with what stands on it.
     cuts: [-135, 135], pieces: 6, pieceOf, glows,
-    draw: (k, rig) => talon(k, rig, nose), look: COMPACT,
-  }])),
+    draw: talon, look: COMPACT,
+  },
   axe: {
     id: 'axe', name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(hegemonyGuns), scars: [], parts: hegemonyParts, side: 'hegemony',
     soot: [{ at: [49, 184, 143], r: 26, dark: 0.7 }, { at: [49, 178, 150], r: 20, along: [0, -0.5, 1], long: 160, dark: 0.75 }, { at: [150, -24, -196], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }, { at: [150, -24, 200], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }],

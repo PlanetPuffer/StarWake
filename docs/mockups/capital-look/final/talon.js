@@ -168,31 +168,7 @@ function shutter(k, rig, { q, n, axis, down }, i) {
 
 // --- The bow ---------------------------------------------------------------------------------------------------------
 
-/** [z, half width, up, down] from its face aft: broad and upright, its brow raked back up toward the shells. */
-const BOW = [[-45, 4.6, 2.3, 3.9], [-42.8, 6.4, 3.4, 4.8], [-37, 7.2, 4.6, 5.3], [-29, 7.8, 5.4, 5.7], [-21.9, 8.0, 5.6, 5.8]];
-const bowAt = (z) => { let i = 0; while (i < BOW.length - 2 && z > BOW[i + 1][0]) i++; const [a, b] = [BOW[i], BOW[i + 1]], t = (z - a[0]) / (b[0] - a[0]); return a.map((v, c) => mix(v, b[c], t)); };
-/** Half its outline at `z`, `d` proud, ridge to keel; its courses' edges run forward to the ridge as the shells' do, by `lead`. */
-function bowRing(z, d, lead = 0) {
-  const [, w, t, b] = bowAt(z), W = w + d;
-  return [[0, t + d], [W * 0.5, t + d], [W, t * 0.4], [W, -b * 0.44], [W * 0.5, -b - d], [0, -b - d]].map(([x, y]) => [x, y, z - lead * (1 - x / W)]);
-}
-function bow(k) {
-  // Its face: one slab of armour, standing off the hull on a dark collar.
-  const face = bowRing(-45, 0), grow = (n, z) => face.map(([x, y]) => [x * n, y * n, z]), plain = { plates: false }, lid = (j) => (j === 5 ? null : { plates: false, ground: 'patch' });
-  body(k, [grow(0.93, -45), grow(1, -44.6), grow(1, -44)], { both: true, salt: 90, ends: [{ along: [1, 0, 0], size: [5, 2], rise: 0.16, dress: 0, other: 0, edge: 0.05 }, { plates: false, ground: 'patch' }], on: (a, j) => lid(j) });
-  body(k, [grow(0.84, -44.1), grow(0.84, -43)], { both: true, ends: [null, null], on: (a, j) => (j === 5 ? null : plain) });
-  for (const [x, y] of [[2.0, 1.5], [3.7, 0.3], [3.7, -1.2], [2.0, -3.0]]) k.rod([x, y, -45.24], [x, y, -44.7], 0.2, { seg: 6, paint: 'metal', both: true });
-  // Behind it three courses, each lapping the one ahead.
-  body(k, [grow(0.98, -43.5), bowRing(-41.8, 0), bowRing(-35, 0, 1.6)], { both: true, salt: 93, ends: [plain, null], on: (a, j) => (j === 5 ? null : { dress: a ? 0.3 : 0 }) });
-  body(k, [bowRing(-36.6, 0.34, 1.6), bowRing(-28, 0.34, 2.4)], { both: true, salt: 97, ends: [plain, null], on: (a, j) => (j === 5 ? null : { dress: j === 2 ? 0 : 0.34 }) });
-  body(k, [bowRing(-29, 0.68, 2.4), bowRing(-21.9, 0.68, 2.0)], { both: true, salt: 105, ends: [plain, plain], on: (a, j) => (j === 5 ? null : {}) });
-  // Its stem: a rib up the face and back over the brow; and a strip of ports down each flank.
-  const stem = [[-4.1, -45.05], [2.5, -45.05], [3.5, -42.9], [4.75, -37.2], [5.5, -33]];
-  for (let i = 0; i < 4; i++) beam(k, [0, stem[i][0], stem[i][1]], [0, stem[i + 1][0], stem[i + 1][1]], i ? [0, 1, 0] : [0, 0, -1], 0.8, 0.5, 'patch');
-  const [a, b] = [-41, -37.6].map((z) => [bowAt(z)[1] + 0.1, -1.1, z]);
-  beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.14], { every: 0.4, on: 0.8, run: 4, off: 0.27, tall: 0.26 });
-}
-/** The other bow, a raked prow: the shells' faces carried forward, its deck running down and its keel up to a short upright stem. [z, half width, up, down] */
+/** A raked prow: the shells' faces carried forward, its deck running down and its keel up to a short upright stem. [z, half width, up, down] */
 const PROW = [[-44.4, 1.4, 2.8, 3.5], [-40.6, 4.3, 3.6, 4.3], [-36, 6.6, 4.5, 5.1], [-30, 7.6, 5.3, 5.7], [-21.9, 8.0, 5.6, 5.8]];
 const prowAt = (z) => { let i = 0; while (i < PROW.length - 2 && z > PROW[i + 1][0]) i++; const [a, b] = [PROW[i], PROW[i + 1]], t = Math.max(0, (z - a[0]) / (b[0] - a[0])); return a.map((v, c) => mix(v, b[c], t)); };
 /** Half its outline, ridge to keel, `d` proud, its flank at `z` and its ridge `lead` ahead of that, its keel `foot` behind. */
@@ -213,7 +189,6 @@ function prow(k) {
   beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.2], { every: 0.4, on: 0.8, run: 4, off: 0.27, tall: 0.26 });
 }
 const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j + 1], 0.4); };
-const bowGun = (z, j, d) => { const [a, b] = [bowRing(z, d, 0)[j], bowRing(z, d, 0)[j + 1]]; return lerp(a, b, 0.4); };
 
 // --- What stands on it -------------------------------------------------------------------------------------------------
 
@@ -224,9 +199,9 @@ export const shutters = OVER.map((s, i) => ({ name: `shutters-${i + 1}`, kind: '
 const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return at('pdturret', add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.5), [1, 0, 0], 0.15), [1, 0, 0]); };
 const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O]; return at('pdturret', lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), unit([0.6, -1, 0])); };
 /** The places its functions need (gen/capitalplan.js). */
-const partsWith = (fore) => [
+export const parts = [
   ...both([
-    ...fore, lipGun(OVER[0], 0.3),
+    at('pdturret', add(prowGun(-27.9, 1, 0.2), [0.7, 0.8, 0], 0.3), unit([0.75, 1, 0])), at('pdturret', add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), unit([0.75, -1, 0])), lipGun(OVER[0], 0.3),
     lipGun(OVER[1], 0.12), lipGun(OVER[1], 0.9), belly(UNDER[1], 0.45), lipGun(OVER[2], 0.12), lipGun(OVER[2], 0.9), belly(UNDER[2], 0.72),
   ]),
   ...BAYS.flatMap((z) => SIDES.map((s) => at('bay', [s * (MOUTH - 3.2), 0, z], [s, 0, 0]))),
@@ -234,7 +209,6 @@ const partsWith = (fore) => [
   ...both(OVER.map((s) => { const { pos, normal } = seat(s); return at('emitter', pos, normal); })),
   at('firenode', [0, 7.9, -27.3], [0, 1, 0]), at('firenode', crown(UNDER[1], 6, 0), [0, -1, 0]), at('firenode', [0, 16.4, 25.2], [0, 1, 0]),
 ];
-export const NOSES = { cap: partsWith([at('pdturret', add(bowGun(-32.4, 1, 0.34), [0.7, 0.8, 0], 0.3), unit([0.75, 1, 0])), at('pdturret', add(bowGun(-32.4, 3, 0.34), [0.4, -0.8, 0], 0.3), unit([0.75, -1, 0]))]), prow: partsWith([at('pdturret', add(prowGun(-27.9, 1, 0.2), [0.7, 0.8, 0], 0.3), unit([0.75, 1, 0])), at('pdturret', add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), unit([0.75, -1, 0]))]) };
 
 // --- The hull ----------------------------------------------------------------------------------------------------------
 
@@ -311,27 +285,26 @@ function stern(k) {
   for (const y of [2.9, -3.5]) brick(k, [0.24, 0.24, 0.3], [12.4, y, 41.1], 'lamp', true);
 }
 /** The small things that give it its size: rails along the shells' crowns, tubs, lockers, lamps at its edges, its number. */
-function small(k, nose) {
+function small(k) {
   for (const s of SIDES) {
     for (const [i, a, b] of [[0, -23, -12.4], [1, -4.6, 6.6], [2, 11.6, 26]]) rail(k, Array.from({ length: 4 }, (_, j) => { const z = mix(a, b, j / 3), x = [4.1, 5.1, 6.3][i]; return add(crown(OVER[i], z, s * x), [0, 0.2, 0]); }), { every: 2.4 });
     for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.3, 0]), [0, 1, 0], -s);
     for (const [i, z, x, l] of [[0, -21.5, 2.3, 1.4], [1, 4.9, 2.4, 1.0], [1, -6.6, 2.6, 1.1], [2, 9.6, 3.6, 1.2], [2, 24.0, 5.0, 1.5]]) { const p = add(crown(OVER[i], z, s * x), [0, 0.35, 0]); beam(k, add(p, [0, 0, -l / 2]), add(p, [0, 0, l / 2]), [0, 1, 0], 0.9, 0.6, 'patch'); }
     for (const sh of [...OVER, ...UNDER]) { const p = sh.rows.at(-1).O; brick(k, [0.2, 0.22, 0.4], [s * (p[3][0] + 0.02), p[3][1] + sh.dir * 0.3, p[3][2] - 0.5], 'lamp'); }
-    const [wide, mid, off] = nose === 'cap' ? [bowAt, -32.4, 0.62] : [prowAt, -25.6, 0.7], lean = (wide(mid + 1.5)[1] - wide(mid - 1.5)[1]) / 3, z0 = mid + s * 1.5; // its number, on the bow's flank, read from outside
-    figures(k, [1, 7], [s * (wide(z0)[1] + off), 1.35, z0], [-lean, 0, -s], [0, 1, 0], 1.5, 2.1);
+    const mid = -25.6, lean = (prowAt(mid + 1.5)[1] - prowAt(mid - 1.5)[1]) / 3, z0 = mid + s * 1.5; // its number, on the bow's flank, read from outside
+    figures(k, [1, 7], [s * (prowAt(z0)[1] + 0.7), 1.35, z0], [-lean, 0, -s], [0, 1, 0], 1.5, 2.1);
   }
   for (const s of UNDER) for (const t of [0.3, 0.7]) { const [a, b] = [s.rows[1].O[0], s.rows[2].O[0]], p = lerp(a, b, t); k.box([1.2, 0.6, 2.6], [0, p[1] - 0.2, p[2]], { paint: 'patch', both: false, cut: 0.15 }); }
 }
 
 /** The whole ship, a section at a time. */
-export function* talon(k, rig, nose = 'cap') {
-  const parts = NOSES[nose];
+export function* talon(k, rig) {
   hull(k);
-  (nose === 'cap' ? bow : prow)(k);
+  prow(k);
   yield;
   for (let i = 0; i < 3; i++) { mantle(k, rig, OVER[i], i); yield; mantle(k, rig, UNDER[i], i); yield; }
   bridge(k);
-  small(k, nose);
+  small(k);
   yield;
   for (const g of batteries) { mainBattery(k, 'compact', g); yield; }
   for (const p of parts) {

@@ -31,22 +31,16 @@ export const SHEETS = {
   ] },
 };
 Object.assign(SHEETS, {
-  'talon-final': three('talon-prow', 'TALON'),
-  'talon-stern-and-noses': { cols: 1, size: [1600, 700], cells: [
-    at('below', 'talon-prow', 'THE STERN: FROM BELOW AND BEHIND', { fov: 34 }),
-    at('below', 'talon-prow', 'THE STERN: STRAIGHT BEHIND', { eye: [0, 40, 1150], look: [0, 20, 300], fov: 30, me: [-420, -60, 700], to: [-300, 0, 0], bearing: -2.6 }),
-    at('quarter', 'talon-cap', 'NOSE A: BOLTED CAP', { eye: [520, 190, -760], look: [0, 25, -170], fov: 32 }), at('quarter', 'talon-prow', 'NOSE B: RAKED PROW', { eye: [520, 190, -760], look: [0, 25, -170], fov: 32 }),
-  ] },
-  'talon-noses': { cols: 2, cells: [['cap', 'A. BOLTED CAP'], ['prow', 'B. RAKED PROW']].map(([n, w]) => at('quarter', `talon-${n}`, `${w}: FRONT`, { eye: [520, 190, -760], look: [0, 10, -170], fov: 38 })).concat([['cap', 'A. BOLTED CAP'], ['prow', 'B. RAKED PROW']].map(([n, w]) => at('side', `talon-${n}`, `${w}: SIDE`))) },
+  'talon-final': three('talon', 'TALON'),
   'talon-guns-raised': { cols: 1, cells: [
-    at('quarter', 'talon-prow', 'GUNS RAISED, SHUTTERS OPEN', { eye: [430, 250, -470], look: [10, 70, -40], fov: 50, me: [300, 130, -400], to: [0, 130, 100], lift: UP, open: 1 }),
-    at('quarter', 'talon-prow', 'A SHUTTER ON ITS RAMS, THE SHIELD EMITTER UNDER IT', { eye: [315, 105, -110], look: [85, 80, 22], fov: 44, me: [215, 60, -20], to: [215, 60, 400], lift: UP, open: 1 }),
+    at('quarter', 'talon', 'GUNS RAISED, SHUTTERS OPEN', { eye: [430, 250, -470], look: [10, 70, -40], fov: 50, me: [300, 130, -400], to: [0, 130, 100], lift: UP, open: 1 }),
+    at('quarter', 'talon', 'A SHUTTER ON ITS RAMS, THE SHIELD EMITTER UNDER IT', { eye: [315, 105, -110], look: [85, 80, 22], fov: 44, me: [215, 60, -20], to: [215, 60, 400], lift: UP, open: 1 }),
   ] },
   'talon-breaking-up': { cols: 1, cells: [
-    at('quarter', 'talon-prow', 'BREAK A COUPLING AND ITS SHELL TEARS LOOSE', { eye: [640, 250, -520], look: [20, 70, -10], fov: 46, me: [260, 10, -160], to: [230, 5, 300], dying: {
+    at('quarter', 'talon', 'BREAK A COUPLING AND ITS SHELL TEARS LOOSE', { eye: [640, 250, -520], look: [20, 70, -10], fov: 46, me: [260, 10, -160], to: [230, 5, 300], dying: {
       off: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [40, 105, 55], [0, 0, 0]], turn: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0.24, 0.14, -0.34], [0, 0, 0]],
       tongues: [[70, 45, -30, 130], [60, 45, 40, 140], [-60, 45, 10, 120], [20, 45, 0, 150]], trails: [[30, 60, 0, 240]], blasts: [[90, 45, -20, 4]] } }),
-    at('quarter', 'talon-prow', 'THEN THE HULL BREAKS IN THREE', { eye: [700, 260, -760], look: [10, 50, -40], fov: 48, me: [350, 30, -640], to: [600, 60, -900], dying: {
+    at('quarter', 'talon', 'THEN THE HULL BREAKS IN THREE', { eye: [700, 260, -760], look: [10, 50, -40], fov: 48, me: [350, 30, -640], to: [600, 60, -900], dying: {
       off: [[-10, -40, -130], [0, -20, 0], [10, -30, 110], [30, 95, -150], [-45, 150, 25], [70, 100, 130]], turn: [[0.14, 0.12, 0.1], [-0.05, -0.08, -0.14], [0.08, 0.1, 0.16], [-0.24, 0.16, -0.3], [0.2, -0.2, 0.36], [0.16, 0.26, -0.28]],
       tongues: [[0, 0, -270, 170], [30, 0, -230, 140], [0, -10, -130, 190], [30, 0, 120, 180], [0, -20, 140, 190], [20, 0, 240, 180], [-20, 0, 260, 150], [0, 110, 0, 130]], trails: [[0, 0, -250, 380], [0, 0, 130, 400], [0, 0, 250, 380]], blasts: [[30, 10, -190, 4], [0, 10, 190, 4]] } }),
   ] },
@@ -54,11 +48,11 @@ Object.assign(SHEETS, {
 /** The two capitals at one scale: side-on, one over the other, and bow-on side by side; from so far off that near and far are the same size. */
 const flat = (eye, wide, tall, ships, tags, label) => ({ label, ships, eye, look: [0, 0, 0], near: 8200, fov: (2 * Math.atan(tall / 2 / 9000) * 180) / Math.PI, bearing: 0.7, me: [0, 9000, 0], to: [0, 9000, -400], size: [1200, Math.round((1200 * tall) / wide)], tags: tags.map(([words, a, u]) => [words, 0.5 + a / wide, 0.5 - u / tall]) });
 SHEETS['both-capitals'] = { cols: 1, cells: [
-  flat([9000, 0, 0], 1080, 1090, [['talon-prow', [0, 270, 0]], ['axe', [0, -270, 0]]], [['TALON', 0, 45], ['HEGEMONY SHIP', 0, -515]], 'BOTH AT ONE SCALE: FROM THE SIDE'),
-  flat([0, 0, -9000], 1080, 650, [['talon-prow', [260, -10, 0]], ['axe', [-260, -40, 0]]], [['TALON', -260, -295], ['HEGEMONY SHIP', 260, -295]], 'FROM THE FRONT'),
+  flat([9000, 0, 0], 1080, 1090, [['talon', [0, 270, 0]], ['axe', [0, -270, 0]]], [['TALON', 0, 45], ['HEGEMONY SHIP', 0, -515]], 'BOTH AT ONE SCALE: FROM THE SIDE'),
+  flat([0, 0, -9000], 1080, 650, [['talon', [260, -10, 0]], ['axe', [-260, -40, 0]]], [['TALON', -260, -295], ['HEGEMONY SHIP', 260, -295]], 'FROM THE FRONT'),
 ] };
 /** Every big ship side-on at one scale, bow to the right: from so far off that near and far are the same size. `[name, words, along, up, where its words go (under its middle)]` */
-const [TALL, WIDE, FAR] = [1720, 1590, 9000], ROW = [['talon-prow', 'TALON, 900 LONG', -305, 560, -290], ['axe', 'AXE, 900 LONG', -305, -10, -275], ['hiveark', 'HIVE-ARK, 880 LONG', -305, -560, -225], ['stormfort', 'STORM FORT', 505, 650, -175], ['dreadnought', 'DREADNOUGHT', 505, 330, -135], ['carrier', 'CARRIER', 505, 40, -150], ['maelstrom', 'MAELSTROM', 505, -240, -125]], YOU = [395, -545], CLOSE = 40;
+const [TALL, WIDE, FAR] = [1720, 1590, 9000], ROW = [['talon', 'TALON, 900 LONG', -305, 560, -290], ['axe', 'AXE, 900 LONG', -305, -10, -275], ['hiveark', 'HIVE-ARK, 880 LONG', -305, -560, -225], ['stormfort', 'STORM FORT', 505, 650, -175], ['dreadnought', 'DREADNOUGHT', 505, 330, -135], ['carrier', 'CARRIER', 505, 40, -150], ['maelstrom', 'MAELSTROM', 505, -240, -125]], YOU = [395, -545], CLOSE = 40;
 SHEETS['line-up'] = { cols: 1, size: [1200, Math.round((1200 * TALL) / WIDE)], cells: [{
   label: 'ALL AT ONE SCALE', ships: ROW.map(([name, , along, up]) => [name, [0, up, -along]]), near: FAR - 800, eye: [FAR, 0, 0], look: [0, 0, 0], fov: (2 * Math.atan(TALL / 2 / FAR) * 180) / Math.PI, bearing: 0.9, me: [0, YOU[1], -YOU[0]], to: [0, YOU[1], -YOU[0] - 400],
   tags: [...ROW.map(([, words, along, up, under]) => [words, along, up + under]), ['YOUR FIGHTER', 505, -700], [`(and ${CLOSE} times larger)`, 505, -745]].map(([words, a, u]) => [words, 0.5 + a / WIDE, 0.5 - u / TALL]), ring: [0.5 + YOU[0] / WIDE, 0.5 - YOU[1] / TALL], inset: { eye: [FAR, YOU[1], -YOU[0]], look: [0, YOU[1], -YOU[0]], near: FAR - 800, fov: (2 * Math.atan(TALL / 2 / FAR / CLOSE) * 180) / Math.PI, at: [0.5 + 575 / WIDE, 0.5 - YOU[1] / TALL] },

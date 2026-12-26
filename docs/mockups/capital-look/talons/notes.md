@@ -1,7 +1,6 @@
 # Four other shapes for the Compact's capital: rough models
 
-*(Owner, 2026-12-25)* "Yeah let's do B." **B, armour mantles, was chosen** and finished as the Talon (`../final/talon.js`). `four-side-by-side.jpg` and
-`four-side-and-below.jpg` are the record of the choice; what drew the other three is in git (786a6fd3).
+*(Owner, 2026-12-25)* "Yeah let's do B." **B, armour mantles, was chosen** and finished as the Talon (`../final/talon.js`). `four-side-by-side.jpg` is the record of the choice; what drew the other three is in git (786a6fd3).
 
 | | Idea | Room on the finisher's run (at least 16 is asked) |
 |---|---|---|

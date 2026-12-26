@@ -210,7 +210,7 @@ What each spec has on main, and what it still has to build. Spec names are witho
 | `organ` | the design | all five PRs |
 | `ground-defences` | the ground guns #455, buildings #458, five new defences #473, #483, #493; the convoys redrawn #463; the Bloom's creatures #470 | |
 | `capital-tab` | #391, #410; leaving a losing battle is a loss #413; two paid orders #429, #437; defences and engines #441; rails, flares, drones and tug #480 | your old ship met in battle, the rival's scars, the Hive-ark's page |
-| `capital-look` | the design: both shapes decided, the Compact one being finished (#432, #506) | both ships, losing nothing today's do |
+| `capital-look` | the design: both ships decided and drawn (#432, #506) | both ships, losing nothing today's do |
 | `cruisers` | plans and looks #406; in the fleet battle #421 | `NEXT`, map mark, comms, pay and sounds; the Trawler; a rival's boss-less last wave |
 | `planet-fights` | new clouds and signs of war #405; landmarks #415, #426, #434, #439; the city in more detail #440 | the walkers, the surface tool, the grazer, warden and airfield, the diving warship, sky fortress, gas giant and forest |
 | `ship-looks` | all steps #377, #393, #402, #427 | |
@@ -293,7 +293,9 @@ private in a commit, a PR or a doc.
 | The Swarm has stages, and rams you | "upon each command drone that breaks, the drones under its command will attempt to come suicide onto the ship?" | being built |
 | The Organ, and it is a harder boss | "don't worry too much about lost health, this is supposed to be a harder boss" | `organ-design` |
 | The Hegemony's new capital: no twin blades; the stepped bow | "Yeah let's do A" | `capital-look-design` |
-| The Compact's new capital: three armour mantles lapping down the hull, in place of the blades and the pointed nose | "Yeah let's do B" | being drawn to the finish (`talon-redesign`) |
+| The Compact's new capital: three armour mantles lapping down the hull, in place of the blades and the pointed nose | "Yeah let's do B" | `capital-look-design` |
+| The Talon is solid from behind | "I don't like how hollow it looks from the back" | `capital-look-design` |
+| The Talon's nose: the raked prow | "I like B for the nose" | `capital-look-design` |
 
 **Bosses and capital ships** (the owner, 2026-12-24)
 
@@ -322,8 +324,8 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 **Next, on the owner's yes of 25 December** ("Sure yeah. Do those"), in this order
 
 1. The Organ (`2026-12-25-organ-design.md`), after the Swarm.
-2. The two new capital ships (`2026-12-24-capital-look-design.md`), after the Organ. The Hegemony's is decided: front A,
-   the stepped bow. The Compact's shape is chosen (armour mantles) and is being finished on the branch `talon-redesign`. Everything today's capitals do carries over, the enemy capital's death too.
+2. The two new capital ships (`2026-12-24-capital-look-design.md`), after the Organ. Both are decided: the
+   Hegemony's with the stepped bow, the Compact's Talon with armour mantles and a raked prow. Everything today's capitals do carries over, the enemy capital's death too.
 
 **Not approved to build.** Each needs a new yes.
 
