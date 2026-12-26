@@ -78,6 +78,18 @@ test('the comms: as it arrives, at its first change, its first Defend, and as tw
   t.sim.drainEvents();
 });
 
+test('no drones are said to come when a command drone falls with none left', () => {
+  const t = fight(), { swarm } = t.sim;
+  while (swarm.launch) t.step();
+  for (let k = 0; k < 400 && swarm.alive > 0; k++) {
+    const i = swarm.nearestDrone(t.sim.player.flight.position);
+    swarm.blast(new Vector3(swarm.px[i], swarm.py[i], swarm.pz[i]), 30, 1000, t.sim.player.id);
+  }
+  const said = (events) => events.filter((e) => e.type === 'swarm' && e.what === 'fell').map((e) => messageFor(e, t.sim).news.text);
+  assert.ok(SWARM_SAYS.twoLeft.includes(said(t.down())[0]));
+  assert.ok(SWARM_SAYS.oneLeft.includes(said(t.down())[0]));
+});
+
 test('a first Defend is said once', () => {
   const t = fight();
   const from = t.events.length;

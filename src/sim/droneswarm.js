@@ -124,8 +124,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   };
   /** A shape in flight, of the wings in `wings`: what it is, its clock, its middle and frame, and whom it is for (`attack`, the shared rule's name for it). */
   const formation = (attack) => ({
-    attack, wings: [], shape: 'arrive', last: null, // what it flew last
-    act: 'form', t: 0, over: LAUNCH.gone, guarded: null, mark: null, called: -Infinity, // when it was last told to change
+    attack, wings: [], shape: 'arrive', act: 'form', t: 0, over: LAUNCH.gone, guarded: null, mark: null, called: -Infinity, // when it was last told to change
     at: new Vector3(), way: new Vector3(0, 0, 1), right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0),
     drift: new Vector3(), markPos: new Vector3(), markVel: new Vector3(), beat: 0, phase: 0, litX: 0, litY: 0,
     gap: new Vector3(0, 0, -1), gapRight: new Vector3(), gapUp: new Vector3(), radius: 0, // the cage's way out and its size
@@ -139,6 +138,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   const forms = [s, s.second], formOf = [s, s, s];
   let bumped = 0, rocksIn = 0, ramIn = 0, queued = 0, burstOf = S.ram.size;
   const rocks = [], kIn = [0, 0, 0], weights = new Float64Array(SHAPES.length);
+  const flew = [null, null, null]; // what each wing flew last, but a Defend
   s.formOf = formOf; // the shape each wing flies
   const bursts = []; // lit, not yet diving: `{ t, drones, mate }`
   s.pair = false;
@@ -251,20 +251,20 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   };
 
   /**
-   * What `F` flies next: never what it flew last, the one it has used least and that suits what its mark is doing. Never what
+   * What `F` flies next: never what a wing of it flew last, the one it has used least and that suits what its mark is doing. Never what
    * flies beside it, and the cage, which takes all three wings, never beside anything. A wing too thin for a wall or a
    * spear has only the guns and the run: with the other one flown beside it, it flies its own again.
    */
   function choose(F) {
     const pace = F.markVel.length() / sim.playerParams.maxSpeed, far = F.markPos.distanceTo(s.bound) > 420, slow = pace < 0.7;
-    const has = strength(F), beside = s.pair ? (F === s ? s.second : s).shape : null;
+    const flown = (shape) => F.wings.some((w) => flew[w] === shape), has = strength(F), beside = s.pair ? (F === s ? s.second : s).shape : null;
     weights[0] = has >= S.wallNeeds ? 1.1 + (pace > 0.8 ? 0.8 : 0) + (far ? 1 : 0) : 0;
     weights[1] = 1 + (pace < 0.8 ? 0.5 : 0);
     weights[2] = 1 + (far ? 0.6 : 0);
-    weights[3] = has >= S.spear.needs && F.last !== 'cage' ? 0.9 + (slow ? 1 : 0) : 0;
-    weights[4] = has >= S.cage.needs && living === 3 && F.last !== 'spear' && player.alive ? 0.9 + (slow ? 0.8 : 0) : 0;
+    weights[3] = has >= S.spear.needs && !flown('cage') ? 0.9 + (slow ? 1 : 0) : 0;
+    weights[4] = has >= S.cage.needs && living === 3 && !flown('spear') && player.alive ? 0.9 + (slow ? 0.8 : 0) : 0;
     let sum = 0;
-    for (let i = 0; i < SHAPES.length; i++) sum += weights[i] = SHAPES[i] === F.last || SHAPES[i] === beside ? 0 : weights[i] / (1 + 1.5 * s.used[SHAPES[i]]);
+    for (let i = 0; i < SHAPES.length; i++) sum += weights[i] = flown(SHAPES[i]) || SHAPES[i] === beside ? 0 : weights[i] / (1 + 1.5 * s.used[SHAPES[i]]);
     let x = rng.next() * sum;
     for (let i = 0; i < SHAPES.length; i++) if (weights[i] > 0 && (x -= weights[i]) <= 0) return SHAPES[i];
     return beside === 'guns' ? 'run' : 'guns';
@@ -334,7 +334,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     }
     if (shape !== 'defend') {
       s.used[shape]++;
-      F.last = shape;
+      for (const w of F.wings) flew[w] = shape;
     }
     F.shape = shape;
     F.act = 'form';
@@ -402,7 +402,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     const wings = livingWings();
     if (!shape && wings.length === 2 && queued === 0 && bursts.length === 0) {
       s.pair = true;
-      s.second.last = s.last;
+      s.second.shape = 'loose'; // nothing flies beside the first yet
       take(s, [wings[0]]);
       take(s.second, [wings[1]]);
       beginForm(s);
@@ -1237,7 +1237,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
       adrift(i, late + rng.range(S.drift.last[0], S.drift.last[1])); // they go out slowly, to be watched
       news[i] = late;
     }
-    if (living) say('fell', c.pos, { left: living });
+    if (living) say('fell', c.pos, { left: living, rams: queued > 0 });
     else say('lightsOut', c.pos, { lasts: wave, last: !s.done });
     due = 0;
     ramIn = S.ram.first;

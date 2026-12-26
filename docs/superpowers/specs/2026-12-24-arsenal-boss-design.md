@@ -179,7 +179,7 @@ The klaxon and the clanks come from the ship, so your ears tell you which side o
 
 # 8. Pay
 
-By the ladder of `2026-11-25-boss-pay-design.md`, weight **5/14**: between the Leviathan and the Ringfort, by its toughness. Sector 4:
+By the ladder of `2026-11-25-boss-pay-design.md`, weight **5/14** *(5/16 since the Swarm joined the ladder: 431 credits)*: between the Leviathan and the Ringfort, by its toughness. Sector 4:
 436 credits. Weights are redrawn if the new Carrier and Dreadnought move on that ladder *(Ruling)*.
 
 # 9. How long it lasts, how hard it is, what it costs

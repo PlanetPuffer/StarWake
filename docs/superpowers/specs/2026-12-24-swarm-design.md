@@ -220,7 +220,7 @@ No insect buzz anywhere.
 - **Your side's fire** asks the formation first, with its own small grid. Squadmates aim at a lit command drone, else at the middle of
   the mass, and their hits tear it the same way.
 - **Enemy fire** is ordinary bolts and missiles from the sim's own pools, so flares, shields and everything that eats a bolt work.
-- **Rocks** part the drones, which slide round them; a drone never dies on a rock.
+- **Rocks** part the drones, which slide round them; a drone never dies on a rock, but one coming to ram does.
 - **Also**: its name, its comms lines, its messages, its Encounters page, a debug key.
 - **Drawn** as one instanced mesh for the drones and one for the wreck, 840 triangles a drone as drawn here, no shadows and no real lights.
 
@@ -520,8 +520,8 @@ The Swarm is drawn from sector 5 (`BOSS_DRAW` 2, between the warships' 3 and the
 
 - **Numbers moved** to hold the owner's limits, no limit or band loosened: a command drone's hull 640 to 350 and knee .038 to
   .033; a drone's hull 12 to 4 (a stock ship then tears a hole at every hit, and its fight is no longer than the limit).
-- **What it lands** is thinner, so that no stage lands more than the deadliest other boss (below): 13 shots a round of the guns
-  with three command drones, 8 with two and 17 with one (22, 6, 12) at 6 a bolt (7); 3, 3 and 6 missiles a stream (4, 2, 3) at 23
+- **What it lands** is thinner, so that no stage lands more than the deadliest other boss (below): 12 shots a round of the guns
+  with three command drones, 8 with two and about 19 with one (22, 6, 12) at 6 a bolt (7); 3, 3 and 6 missiles a stream (4, 2, 3) at 23
   (20); a cage bolt 3 (4); a ramming drone 4 (10), and one you fly into 4 (5); the last command drone throws 6 of its own at a
   change (10). No warning, speed or number of drones moved.
 - **Your squad** goes for its command drones only while you fight the Swarm yourself: a tenth or more of its late harm is yours
@@ -535,7 +535,7 @@ The Swarm is drawn from sector 5 (`BOSS_DRAW` 2, between the warships' 3 and the
 - **Pay:** 4/8 on the ladder, now in eighths: 450, 800 and 1,267 credits at sectors 5, 8 and 12, as before. Half with the clear, a third of the rest with each command drone
   (`POINTS.droneswarm` 0). The last one's fall is the Swarm defeated, and no kill, points or combo of its own.
 - **Comms** (`ui/messages.js` `SWARM_SAYS`): §8's lines and two other ways of saying each; a fight keeps to one way. As the first two
-  command drones fall they say that their drones come to ram; SWARM DOWN says the last. Nothing of it is in the middle of the screen.
+  command drones fall they say that their drones come to ram, or that none is left to; SWARM DOWN says the last. Nothing of it is in the middle of the screen.
 - **Sounds:** heard in a run's boss stage at every stage of it (`tests/swarmheard.test.js`).
 
 Seconds it lasts (`tests/tools/bossfights.mjs`, middle of 25), before this PR and after:
@@ -543,11 +543,11 @@ Seconds it lasts (`tests/tools/bossfights.mjs`, middle of 25), before this PR an
 | Sector | | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half | Stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 5 | before | 57 | 46 | 52 | 44 | 42 | 49 | 54 | 56 | 43 | 52 | 61 | 143 |
-| 5 | after | 48 | 42 | 43 | 36 | 37 | 40 | 47 | 48 | 43 | 46 | 54 | 92 |
+| 5 | after | 47 | 42 | 43 | 36 | 37 | 40 | 47 | 48 | 43 | 46 | 53 | 92 |
 | 8 | before | 67 | 49 | 58 | 51 | 47 | 53 | 65 | 64 | 49 | 62 | 66 | 195 |
-| 8 | after | 51 | 42 | 46 | 38 | 39 | 42 | 49 | 49 | 47 | 50 | 57 | 112 |
+| 8 | after | 51 | 42 | 45 | 39 | 39 | 42 | 49 | 49 | 46 | 49 | 57 | 112 |
 | 12 | before | 75 | 51 | 65 | 57 | 54 | 62 | 69 | 69 | 55 | 69 | 79 | 238 |
-| 12 | after | 56 | 45 | 48 | 42 | 40 | 47 | 55 | 54 | 48 | 54 | 59 | 131 |
+| 12 | after | 55 | 45 | 48 | 42 | 40 | 47 | 54 | 55 | 48 | 54 | 60 | 130 |
 
 Hull and shield the scripted pilot, who never dodges, loses in such a fight at sectors 5 / 8 / 12, with the stock ship: 2,500 / 4,003 /
 4,971 before, 854 / 1,067 / 1,384 after.

@@ -226,12 +226,16 @@ test('no warning of what will not come: every whine has its crack and every tap 
 test("each of the ring's guns taps as it lights, half a second before its shot, from its own side of you", () => {
   const t = met();
   t.begin('guns');
-  t.step(6);
+  const at = new Map(); // the drone each came from
+  for (let k = 0, n = 0; k < 6 / DT; k++) {
+    t.step(DT);
+    for (; n < t.sent.length; n++) if (['light', 'shot'].includes(t.sent[n].what)) at.set(t.sent[n], t.swarm.nearestDrone(t.sent[n].pos));
+  }
   const taps = t.named('droneTap'), shots = of(t.sent, 'shot');
   assert.ok(shots.length > 25, `${shots.length} shots`);
   assert.equal(t.named('droneShot').length, shots.length);
   for (const shot of shots) {
-    const told = of(t.sent, 'light').some((e) => Math.abs(shot.at - e.at - SWARM.guns.tell) < 3 * DT && e.pos.distanceTo(shot.pos) < SWARM.top * SWARM.guns.tell); // no farther than it flies in that time
+    const told = of(t.sent, 'light').some((e) => Math.abs(shot.at - e.at - SWARM.guns.tell) < 3 * DT && at.get(e) === at.get(shot));
     assert.ok(told, `a shot at ${shot.at.toFixed(2)} was not told of`);
   }
   assert.ok(taps.some((h) => h.place.side < -0.5) && taps.some((h) => h.place.side > 0.5), 'round you');
@@ -532,8 +536,8 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   sim.invincible = true;
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   assert.equal(sim.swarm.N, 270);
-  const HEARD = ['change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut'];
-  for (let i = 0; i < 60 / DT; i++) {
+  const HEARD = ['burst', 'ram', 'fell', 'change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut'];
+  for (let i = 0; i < 100 / DT; i++) {
     const c = controls(sim);
     sim.step(DT, { ...c, fire: true });
     fake.clock().currentTime = sim.time;

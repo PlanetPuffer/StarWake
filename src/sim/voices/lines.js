@@ -1341,7 +1341,7 @@ export const LINES = Object.freeze({
     ],
     shaky: [
       'No. No, thank you.',
-      "Oh no. That's huge.",
+      needs('!swarm', "Oh no. That's huge."),
     ],
     choir: [
       wry('That wants a whole chorus.'),

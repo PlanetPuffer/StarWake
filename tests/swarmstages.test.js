@@ -314,24 +314,37 @@ test('rammers wait while nobody can be seen, and come when you are', () => {
   assert.equal(ramming(s), 0, 'none left hanging');
 });
 
-test('a wing never flies again what it flew last, while it has drones for another', () => {
-  for (const down of [null, 2]) {
-    const { swarm: s, events, fell, run } = stage();
-    if (down !== null) {
-      fell(down);
-      run(14);
-      events.length = 0;
+test('a wing never flies again what it flew last, while it has drones for another: past a Defend, and past another wing\'s fall', () => {
+  let picks = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { swarm: s, fell, step, run } = stage({ seed }), was = [null, null, null], called = [-1, -1, -1];
+    const watch = (seconds) => {
+      for (let t = 0; t < seconds; t += DT) {
+        step();
+        for (const { w, ship } of s.commands) {
+          const F = s.formOf[w];
+          if (!ship.alive || F.shape === 'loose' || F.shape === 'defend' || F.called === called[w]) continue;
+          called[w] = F.called;
+          if (s.flying(w) >= SWARM.wallNeeds) {
+            assert.notEqual(F.shape, was[w], `seed ${seed}, wing ${w}`);
+            picks++;
+          }
+          was[w] = F.shape;
+        }
+      }
+    };
+    watch(30);
+    fell(2);
+    for (let k = 0; k < 4; k++) {
+      watch(15);
+      s.begin('defend', s.commands[k % 2]);
     }
-    const was = new Map();
-    run(90);
-    for (const e of of(events, 'change')) {
-      if (down === null) assert.notEqual(e.shape, was.get(0));
-      else assert.notEqual(e.shape, was.get(e.id));
-      was.set(down === null ? 0 : e.id, e.shape);
-    }
-    assert.ok(s.flying(0) >= SWARM.wallNeeds);
-    assert.ok(was.size > 0);
+    watch(15);
+    fell(seed % 2);
+    watch(20);
+    run(1);
   }
+  assert.ok(picks > 60, `${picks}`);
 });
 
 test('a thinned Swarm still never flies the same shape twice at once', () => {
