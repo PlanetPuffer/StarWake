@@ -7,9 +7,9 @@ import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { DEFENCES, ZONES } from '../src/sim/base.js';
 import { DOME_REACH, SPOTS } from '../src/gen/baseplan.js';
-import { REPAIR } from '../src/sim/groundcrew.js';
+import { BASE_REPAIR, REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
-import { BASE_FIRE, GUNS, LEVEL_FIRE, LEVEL_HULL, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
+import { BASE_FIRE, GUNS, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
 
 /** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
 const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
@@ -360,4 +360,35 @@ test("your guns hit a dropship or a vehicle hardest for a while after you have h
   assert.ok(Math.abs(lost(flier, guns) - whole) < 1e-6);
   run(sim, [], SPOTTED_FOR + 0.5);
   assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE) < 1e-6);
+});
+
+test('your repair rig mends the tower from its foot, a part of its hull a charge, hit or not, once nothing is worse hurt or it is under half', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i7: 'repairrig', i6: 'battery' }, { free: false }) }), rig = gunAt(sim, 'i7'), gun = gunAt(sim, 'i6'), { tower } = sim.baseFight.stands;
+  const left = () => tower.dmg.hull / tower.dmg.hullMax, hurt = (e, to) => { e.dmg.hull = e.dmg.hullMax * to; };
+  hurt(tower, 0.8);
+  hurt(gun, 0.6);
+  for (let t = 0; t < 15 && !rig.ai.patient; t += 0.1) run(sim, [], 0.1);
+  assert.equal(rig.ai.patient, gun, 'the worst hurt first');
+  hurt(tower, 0.45);
+  hurt(gun, 0.2);
+  run(sim, [], 50, () => { if (rig.ai.mode === 'mend' && rig.ai.patient === tower) tower.hurtAt = sim.time; });
+  assert.ok(rig.ai.left <= 1 && left() > 0.65 && left() <= 0.45 + 5 * BASE_REPAIR.tower + 0.005, `${rig.ai.left} left, the tower at ${left()}`);
+  Object.assign(rig.ai, { left: 5, mode: 'wait', timer: 0, looked: 0, patient: null });
+  rig.ai.drive.way.length = 0;
+  gun.dmg.hull = gun.dmg.hullMax;
+  hurt(tower, 0.89);
+  run(sim, [], 40);
+  assert.ok(left() > 0.96 && left() <= 1 && rig.ai.left === 4, `${left()}`);
+});
+
+test('a siege mortar shells a squad where the most of it stands, and hurts all of it though you have hit none', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i4: 'mortar' }, { free: false }) }), mortar = gunAt(sim, 'i4'); // the tower stands between: it goes over
+  const lone = foeAt(sim, 'hegemony', false, 300, 110), squad = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }).map(({ ship }) => hold(ship));
+  lone.ship.ofLanding = true;
+  assert.ok(lone.at.distanceTo(mortar.flight.position) < squad[0].flight.position.distanceTo(mortar.flight.position), 'the lone one is nearer');
+  const held = [lone, ...squad.map((ship) => ({ ship, at: ship.flight.position.clone() }))];
+  run(sim, held, 14);
+  const lost = squad.map((e) => 1e6 - e.dmg.hull);
+  assert.ok(lost.every((l) => l > SIEGE.damage * SIEGE.share), `each of the squad: ${lost.map(Math.round)}`);
+  assert.equal(lone.ship.dmg.hull, 1e6);
 });

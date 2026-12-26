@@ -5419,7 +5419,7 @@ export function createSim({
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     if (ship.stand?.kind === 'tower') amount *= towerFire(sim.enemies.find((e) => e.id === source), sim.time);
     if (sim.baseFight && by === 'player') ship.spottedAt = sim.time;
-    else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
+    else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time, sim.enemies.find((e) => e.id === source)); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
@@ -10993,7 +10993,7 @@ export function createSim({
 
   /** A siege mortar of your base's lobs its shell (see baseguns.js): over every ship, onto the ground where its mark will be. */
   function lobSiege(ship) {
-    const from = muzzle(ship, 0, new Vector3()), at = new Vector3(), flies = siegeSpot(ship, from, at), high = SIEGE.lob * flies, vel = at.sub(from).divideScalar(flies);
+    const from = muzzle(ship, 0, new Vector3()), at = new Vector3(), { flies, high } = siegeSpot(ship, from, at, sim.baseFight.stands.tower), vel = at.sub(from).divideScalar(flies);
     vel.y += (4 * high) / flies;
     if (!sim.ordnance.spawn({
       kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: SIEGE.damage * damageScale(ship), blast: SIEGE.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship),
