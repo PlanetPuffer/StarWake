@@ -27,11 +27,12 @@ import { createMist, createSky } from './base/sky.js';
 import { createSoup, paint } from './base/soup.js';
 import { buildShipMesh } from './ships.js';
 import { inOneGo } from '../core/steps.js';
+import { newBase, sceneOf } from '../sim/base.js';
 import { buildSolids } from '../sim/basesolids.js';
 import { createSurfaceWorld, sunDirection } from './surface.js';
 
 /** The base as every pilot starts with it: the tower, the strip, a few houses and two flak guns by the strip. */
-export const FREE_START = Object.freeze({ lots: {}, walls: {}, spots: { s1: { id: 'flak', level: 1 }, s3: { id: 'flak', level: 1 } }, tower: {}, pads: 0 });
+export const FREE_START = Object.freeze(sceneOf(newBase()));
 /** Your ship on the strip, nose to the drop; and the still view of it, over its shoulder: the strip's end, the drop past it and the cloud below. */
 export const ON_STRIP = Object.freeze({ position: Object.freeze([285, STANDS, STRIP.z]), yaw: -Math.PI / 2 });
 export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });

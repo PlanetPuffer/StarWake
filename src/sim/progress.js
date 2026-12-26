@@ -459,8 +459,9 @@ export function mergeProgress(saved, shipSeed) {
   }
   const fleet = mergeFleet(src);
   const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed, war = mergeWar(src.war, seed);
+  const { base, paidBack } = mergeBase(src.base); // a thing that can stand nowhere is paid back
   const merged = {
-    credits: cleanAmount(src.credits),
+    credits: cleanAmount(cleanAmount(src.credits) + paidBack),
     best: cleanAmount(src.best),
     shipSeed: seed,
     ship: Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
@@ -475,7 +476,7 @@ export function mergeProgress(saved, shipSeed) {
     elites: mergeElites(src.elites),
     sideDefeats: mergeSideDefeats(src.sideDefeats),
     battlesWon: mergeSideCounts(src.battlesWon, SIM_SIDES),
-    base: mergeBase(src.base),
+    base,
     heard: mergeHeard(src.heard),
     voyage: mergeVoyage(src.voyage),
     capitals: mergeCapitals(src.capitals),
