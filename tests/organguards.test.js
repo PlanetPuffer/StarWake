@@ -3,6 +3,7 @@
 // fort; the bay as a better mark; and all of it as it is drawn, in the racks and in the air.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Session } from 'node:inspector/promises';
 import * as THREE from 'three';
 import { BAY, UNIT, rack } from '../src/gen/warships/organlayout.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -18,6 +19,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { createActors } = await import('../src/render/actors.js');
+const { createOrganRing } = await import('../src/render/organring.js');
 
 const is = (what) => (e) => e.type === 'organ' && e.what === what;
 /** An Organ in open space, at rest, its horns at you: silent and its turrets gone, unless `loud`; `me` from its middle, held there. `drawn`: in the game's own scene. */
@@ -223,6 +225,12 @@ test('its racks are drawn once its doors part, a row gone with each wave; a guar
   on(DT);
   const ring = scene.getObjectByName('organ ring');
   assert.ok(ring.visible && ring.count > 10);
+  for (let i = 0; i < ring.count; i++) {
+    const bar = new THREE.Matrix4(), at = new THREE.Vector3(), size = new THREE.Vector3();
+    ring.getMatrixAt(i, bar);
+    bar.decompose(at, new THREE.Quaternion(), size);
+    assert.ok(at.distanceTo(mesh().position) < 10 && size.y > 0.3 && size.y < 10 && size.x < 0.1, `a bar at its edge: ${at.distanceTo(mesh().position)}, ${size.toArray()}`);
+  }
   g.ai.rings = 0;
   on(DT);
   assert.ok(!ring.visible);
@@ -234,6 +242,22 @@ test('its racks are drawn once its doors part, a row gone with each wave; a guar
   on(9);
   assert.ok(!racks()?.visible, 'gone with it');
   assert.equal(sim.enemies.filter((e) => e.alive && (e.role === 'fork' || e.role === 'anvil')).length, 0);
+});
+
+test('ringing makes nothing but a few loose numbers a frame: eight guards, ten thousand frames, what is swept up counted too', async () => {
+  const ring = createOrganRing(new THREE.Group(), { calm: () => false }), poseOf = (g) => g.flight;
+  const guards = Array.from({ length: 8 }, (_, i) => ({ alive: true, role: i % 2 ? 'fork' : 'anvil', ai: { rings: 3.3 }, flight: { position: V(i * 10.3, -5.1, 2.2), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.3, 0.2, 0.1)) } }));
+  const sim = { boss: { role: 'organ', ai: { bay: { guards } } } }, session = new Session();
+  let time = 0.5;
+  const draw = () => ring.sync(sim, (time += DT), poseOf);
+  for (let i = 0; i < 5000; i++) draw();
+  session.connect();
+  await session.post('HeapProfiler.startSampling', { samplingInterval: 1024, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+  for (let i = 0; i < 10000; i++) draw();
+  const { profile } = await session.post('HeapProfiler.stopSampling');
+  session.disconnect();
+  const made = (n) => n.children.reduce((a, c) => a + made(c), n.selfSize), under = (n) => (n.callFrame.functionName === 'sync' ? made(n) : n.children.reduce((a, c) => a + under(c), 0));
+  assert.ok(under(profile.head) / 10000 < 300, `${under(profile.head) / 10000} bytes a frame`);
 });
 
 function near(a, b, within, what = '') { assert.ok(Math.abs(a - b) <= within, `${what} ${a} is not ${b}`); }
