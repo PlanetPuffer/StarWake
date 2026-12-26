@@ -6,7 +6,7 @@ import { radialFog } from './fog.js';
 import { RELIEF_MAPS } from './relief.js';
 
 /** How much of its paving each ground has taken back, and how light its plates are: dark on ice, or a pale gun is lost there. */
-const WORN = Object.freeze({ rocky: [0.4, 1.3], ice: [0.36, 0.95], desert: [0.5, 1.3], lava: [0.35, 1.2], ocean: [0.4, 1.3], alien: [0.45, 1.2], city: [0.12, 1.3] });
+const WORN = Object.freeze({ rocky: [0.4, 1.3], ice: [0.3, 1.06], desert: [0.5, 1.3], lava: [0.35, 1.2], ocean: [0.4, 1.3], alien: [0.45, 1.2], city: [0.12, 1.3] });
 
 /** `geometry` (a pad's disc round (x, z), out to `radius`) told where on its pad each corner is, and whether a `nest` lies on it: what pavingMaterial reads. */
 export function onPad(geometry, x, z, radius, nest) {
