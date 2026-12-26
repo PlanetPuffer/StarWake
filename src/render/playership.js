@@ -133,7 +133,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
     u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
-    u.uNight.value.set(night.dark, vehicle ? night.dark : night.pale); // on the ground there is no bright sky behind it
+    u.uNight.value.set(night.dark, vehicle ? 0.85 * night.dark : night.pale); // on the ground there is no bright sky behind it, nor so much to stand out from
     u.uBrace.value = brace;
     v.pose(state, length, steady);
   }

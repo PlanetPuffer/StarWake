@@ -88,7 +88,7 @@ void main() {
  * paint, how much goes; how much of its pale paint it gives off; and a faint `line` of moonlight along the edges its plates meet in,
  * `wide` (kit units), the most where they turn away, gone where it would be thinner than a pixel. More of any and it looks lit, or drawn.
  */
-const NIGHT = { dark: '0.8', pale: '0.25', line: '0.2', wide: '0.01', moon: '0.6, 0.75, 1.0' };
+const NIGHT = { dark: '0.8', pale: '0.3', line: '0.2', wide: '0.01', moon: '0.6, 0.75, 1.0' };
 const FRAGMENT = `
 varying float vShare;
 uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein, uMottle; uniform vec2 uNight; uniform vec3 uRim, uBrace, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}];
