@@ -220,6 +220,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
+- `node tests/tools/pieces.mjs duel|sector [--roles gunboat,frigate] [--hands average,good] [--sectors 4,8,12] [--seeds n] [--from n] [--aim middle,gun,engine] [--shares 0.7]`:
+  what the pieces shot off a gunboat and a missile frigate (sim/pieces.js) do to a fight: the same fights with them and without,
+  time, hull lost and pieces off a ship, for a change to a piece's share or what losing it does (see that file).
 - `node tests/tools/wingfire.mjs [--guns a,b] [--tier elite|rookie|regular|veteran] [--seeds n]`: what a wing lands by
   the gun it carries, paired fight by fight against the roster guns, for a gun that joins the wingmen's kits (see that
   file).
