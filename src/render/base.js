@@ -86,12 +86,12 @@ export function createBase(gfx) {
   }
 
   // The land, its sky, its cloud and its green: the same for every state.
-  const sim = { terrain, seed: BASE_PLAN.seed, plan: { star: { color: 0xffdcb0 } }, stands: [], objective: null, player: { flight: { position: new THREE.Vector3(0, LEVEL, 0) } } };
+  const sim = { terrain, seed: BASE_PLAN.seed, plan: { star: { color: 0xffdcb0 } }, stands: [], objective: null, player: { flight: { position: new THREE.Vector3(...STRIP_VIEW.eye) } } }; // the land in view from there is made at once
   const bakes = new Set(); // the surface's own pictures, drawn again after a rest
   const world = createSurfaceWorld(sim, object, air, (d) => { bakes.add(d); const forget = gfx.bake(d); return () => { bakes.delete(d); forget(); }; });
   object.remove(world.sky); // (its colours still light its clouds)
   const sunDir = sunDirection(BASE_PLAN), horizon = air.fog.color.clone();
-  const noise = createNoise(), sky = createSky(horizon, sunDir), picture = createGroundPicture(shade.map), earth = groundShape(), plants = createPlants(terrain), light = glowTexture();
+  const noise = createNoise(), sky = createSky(horizon, sunDir, gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), earth = groundShape(), plants = createPlants(terrain), light = glowTexture();
   pass(noise);
   pass(sky);
   const ground = pass(picture);
@@ -175,7 +175,11 @@ export function createBase(gfx) {
     if (state.shields) for (const { id, x, z } of SPOTS) if (state.spots[id]?.id === 'generator' && !state.spots[id].broken) works.add(createDome([x, LEVEL, z], DOME_REACH));
   }
 
-  const again = gfx.bake((renderer) => { if (awake) for (const p of passes) draw(renderer, p); }); // the canvas's context lost and back
+  const again = gfx.bake((renderer) => { // the canvas's context lost and back
+    if (!awake) return;
+    for (const p of passes) draw(renderer, p);
+    renderer.shadowMap.needsUpdate = true;
+  });
 
   return {
     object, view: STRIP_VIEW, // another of its views may be set here (base/showing.js)

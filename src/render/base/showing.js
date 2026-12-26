@@ -8,10 +8,9 @@ const lots = (levels) => Object.fromEntries(LOTS.flatMap(({ id }, i) => (levels[
 const walls = (levels) => Object.fromEntries(levels.flatMap((level, i) => (level ? [[i + 1, { level }]] : [])));
 const zone = (letter, ids) => Object.fromEntries(ids.flatMap((id, i) => (id ? [[`${letter}${i + 1}`, { id, level: 1 }]] : [])));
 const spots = (inside, wall, outside, strip) => ({ ...zone('i', inside), ...zone('w', wall), ...zone('o', outside), ...zone('s', strip) });
-const every = (level) => lots(Object.fromEntries(ORDER.map((id) => [id, level])));
 
 const FULL = {
-  lots: every(3), walls: walls([3, 3, 3, 3, 3, 3, 3, 3]), tower: {}, pads: 4,
+  lots: lots(Object.fromEntries(ORDER.map((id) => [id, 3]))), walls: walls([3, 3, 3, 3, 3, 3, 3, 3]), tower: {}, pads: 4,
   spots: spots(['generator', 'flakbattery', 'mortar', 'battery', 'smokegun', 'mortar', 'repairrig', 'battery'], ['beamtower', 'flak', 'pointdef', 'beamtower', 'flak', 'pointdef', 'flak', 'beamtower'], ['popup', 'rocketcarrier', 'mortar', 'popup', 'rocketcarrier', 'repairrig'], ['flak', 'pointdef', 'flak', 'popup']),
 };
 const hurt = (list, how) => Object.fromEntries(Object.entries(list).map(([key, thing]) => [key, { ...thing, ...(how[key] ?? {}) }]));
@@ -28,7 +27,6 @@ export const BASE_STATES = Object.freeze({
     ...FULL, pads: 2, dark: 0.72, tower: { hurt: true }, walls: hurt(FULL.walls, { 2: broken, 8: broken }), spots: hurt(FULL.spots, { s3: broken, o1: broken, i2: broken }),
     lots: hurt(FULL.lots, { [lotOf('workshop')]: broken, [lotOf('homes')]: { broken: true, mending: true }, [lotOf('beacon')]: broken }),
   },
-  yard1: { ...FULL, lots: every(1), spots: {} },
   yard3: { ...FULL, spots: {} },
 });
 

@@ -555,14 +555,15 @@ sections (1 to 8), the strip, three landing grounds and eight vehicles' ways. `r
 as §8's save, plus how it is seen (`pads`, `dark`, `shields`, a lot's `mending`, `tower.hurt`): `show(state)` redraws only the
 pieces that changed, `rest()` frees the GPU in a run. The approved look's code is in `render/base/`. Behind the title and the
 hangar your ship stands on the strip over the free start. Shift+B in the dock steps through the free start, a middle base, the
-full one and a broken one; `npm run shot -- base --gpu` takes them all (its sky is too large for software drawing);
-`gpuframe` has `base` and `basewall`.
+full one and a broken one; `npm run shot -- base --gpu` takes them all (drawn by
+software it works too, slowly);`gpuframe` has `base` and `basewall`.
 
 Rulings:
 
 - **The Medical bay's sign is a capsule**, half pink, half grey, on its roof. No cross.
 - **Your ship stands near the strip's end** (70 short of it), seen by a still camera over its shoulder, so the drop and the cloud
-  show. As you launch the camera swings behind the ship. Where the take-off starts is PR 2's to choose.
+  show. As you launch the camera swings toward behind the ship while the light takes the screen, and holds still with less
+  motion chosen. Where the take-off starts is PR 2's to choose.
 - **Section 1 of the wall has no way to it:** the strip's cutting lies before it. The other seven are each reached from the landing
   ground they face, section 4 from two.
 - **Two things that fill the town moved a little** (the market, one group of houses): they stood in a lot's corner.
@@ -572,4 +573,7 @@ Rulings:
 - **Every spot, lot and pad shows from the start**, as the approved picture has it.
 - A gun's level shows no difference yet, nor does the tower's armour: neither has been drawn.
 
-Measured (owner's class of laptop, 1728 by 1000, ratio 2, other builds running): see the PR.
+Measured at 1728 by 1000, ratio 2, with other builds running: the full base takes 6.2 ms a frame on High from the strip, 7.3 over
+the wall and up to 8.0 from out over the drop (Low 1.5 and 2.4); broken it costs no more. The page is ready about 0.7 s later
+than before; coming back from a run takes about 0.15 s more. The title still draws nothing while it waits, and a run holds
+none of the base on the GPU.

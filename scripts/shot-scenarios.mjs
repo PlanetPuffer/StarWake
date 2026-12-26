@@ -4917,7 +4917,7 @@ export const SCENARIOS = {
   base: {
     describe: 'your base, Cairn: the dock over your ship on its strip; then the free start, a middle base, the full one and a broken one, from the strip, from out over the drop and from over the wall; and the nine buildings one by one at level III',
     steps: ({ side }) => {
-      const bare = `(() => { document.querySelectorAll('body > *').forEach((e) => { if (!e.querySelector('canvas') && e.tagName !== 'CANVAS') e.style.visibility = 'hidden'; }); return 'ok'; })()`;
+      const bare = `(() => { for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()`;
       const seen = (state, from, shot = `${from}-${state}`) => [{ call: `starwake.showBase('${state}', '${from}') && 'ok'` }, { wait: 300 }, { call: `(() => { starwake.view.redraw(); return 'ok'; })()` }, { shot }];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }, { call: bare },

@@ -45,7 +45,7 @@ import { createSmokeView } from './smoke.js';
 import { bakeStormNoise } from './storm.js';
 
 const BOOST_SMOOTH = 6;
-const LEAVE_TIME = 0.8; // seconds the camera takes from the base's still view to behind the ship as it leaves
+const LEAVE_TIME = 0.4; // seconds the camera takes from the base's still view to behind the ship as it leaves, within the launch's own (jumpbeats.js); not at all with less motion
 const smoothstep = (t) => t * t * (3 - 2 * t);
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
 
@@ -121,6 +121,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
 /** Your `base` (see base.js) as a view's world: lent to its scene, and only taken out of it when the view goes. */
 function standIn(base, root, scene) {
   root.add(base.object);
+  base.object.visible = true; // a view that left through the tunnel hid what was in it (warpFrame)
   scene.fog = base.fog;
   return { update: base.update, dispose() { root.remove(base.object); } };
 }
@@ -288,7 +289,7 @@ export function* buildView(sim, gfx, base = null) {
     mesh.userData.setEngines(FLAME.boost);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
-    if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
+    if (base) stillCamera(jump.calm ? 0 : (gone += Math.min(dt, 1 / 30)) / LEAVE_TIME);
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
       world.update(time, camera, gfx.quality, hazards?.dust);

@@ -10,8 +10,8 @@ const HASH = /* glsl */ `
 /** How the baked sky lies in its picture: round by angle, up from just under the horizon, finest there. */
 const LOW = -0.12, SPAN = 1.7, BEND = 1.7;
 /** The sky from the plateau, drawn once into a picture: towers of cloud along the horizon, thin high cloud, and the ringed neighbour the planet goes round with. */
-export function createSky(horizon, sunDir) {
-  const map = new THREE.WebGLRenderTarget(8192, 1536, { depthBuffer: false });
+export function createSky(horizon, sunDir, most) {
+  const map = new THREE.WebGLRenderTarget(Math.min(8192, most), 1536, { depthBuffer: false });
   const fragment = /* glsl */ `
       uniform vec3 uHorizon, uMoon;
       ${HASH}
@@ -21,13 +21,13 @@ export function createSky(horizon, sunDir) {
         return smoothstep(-0.03, 0.06, top * (0.35 + 1.05 * puff) - p.y) * smoothstep(-0.01, 0.035, p.y);
       }
       void main() {
-        float turn = (vAt.x - 0.5) * 6.2831853, rise = ${LOW} + ${SPAN} * pow(vAt.y, ${BEND}); vec3 d = vec3(sin(turn) * cos(rise), sin(rise), -cos(turn) * cos(rise)); float up = max(d.y, 0.0);
+        float turn = (vAt.x - 0.5) * 6.2831853, rise = ${LOW} + ${SPAN} * pow(max(vAt.y, 0.0), ${BEND}); vec3 d = vec3(sin(turn) * cos(rise), sin(rise), -cos(turn) * cos(rise)); float up = max(d.y, 0.0);
         vec3 c = mix(uHorizon, vec3(0.15, 0.24, 0.54), 1.0 - exp(-up * 9.0));
         c = mix(c, vec3(0.04, 0.09, 0.32), smoothstep(0.12, 0.75, up));
         vec3 r = normalize(cross(uMoon, vec3(0.0, 1.0, 0.0))), t = cross(r, uMoon); vec2 q = vec2(dot(d, r), dot(d, t)); // the neighbour
         if (dot(d, uMoon) > 0.0) {
-          float R = 0.075, l = length(q); vec2 e = mat2(0.94, 0.34, -0.34, 0.94) * q; float ring = length(e * vec2(1.0, 4.6)), band = smoothstep(0.1, 0.104, ring) * smoothstep(0.158, 0.152, ring) * (0.55 + 0.45 * sin(ring * 420.0));
-          float face = smoothstep(R, R - 0.0015, l), lit = smoothstep(-0.25, 0.9, dot(vec3(q / R, sqrt(max(0.0, 1.0 - l * l / (R * R)))), normalize(vec3(-0.75, 0.35, 0.5))));
+          float R = 0.075, l = length(q); vec2 e = mat2(0.94, 0.34, -0.34, 0.94) * q; float ring = length(e * vec2(1.0, 4.6)), band = smoothstep(0.1, 0.104, ring) * (1.0 - smoothstep(0.152, 0.158, ring)) * (0.55 + 0.45 * sin(ring * 420.0));
+          float face = 1.0 - smoothstep(R - 0.0015, R, l), lit = smoothstep(-0.25, 0.9, dot(vec3(q / R, sqrt(max(0.0, 1.0 - l * l / (R * R)))), normalize(vec3(-0.75, 0.35, 0.5))));
           float clear = 0.7 * smoothstep(0.0, 0.1, d.y);
           c = mix(c, c * 0.72 + vec3(0.62, 0.5, 0.5) * lit * (0.85 + 0.15 * sin(e.y * 190.0 + 3.0 * vn(e * 40.0))), face * clear);
           c = mix(c, c + vec3(0.42, 0.34, 0.36), band * (1.0 - face * step(0.0, e.y)) * clear);
@@ -35,7 +35,7 @@ export function createSky(horizon, sunDir) {
         vec2 p = vec2(atan(d.x, -d.z), asin(clamp(d.y, -1.0, 1.0)));
         float high = smoothstep(0.42, 0.75, fbm(vec2(p.x * 2.2 + p.y * 5.0, p.y * 17.0))) * smoothstep(0.05, 0.3, up);
         c = mix(c, vec3(0.6, 0.55, 0.64), high * 0.5);
-        float thick = tower(p);
+        float thick = p.y < 0.62 ? tower(p) : 0.0; // none stands higher
         if (thick > 0.0) {
           float shade = clamp(0.5 + 1.5 * (thick - tower(p + vec2(-0.022, 0.02))) + 1.3 * p.y, 0.0, 1.0);
           float lump = fbm(vec2(p.x * 24.0, p.y * 36.0));
@@ -52,7 +52,7 @@ export function createSky(horizon, sunDir) {
       uniform sampler2D uSky; uniform vec3 uSun; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir); float s = max(dot(d, uSun), 0.0);
-        vec3 c = textureLod(uSky, vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, pow(clamp((asin(d.y) - ${LOW}) / ${SPAN}, 0.0, 1.0), ${1 / BEND})), 0.0).rgb;
+        vec3 c = textureLod(uSky, vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, pow(clamp((asin(clamp(d.y, -1.0, 1.0)) - ${LOW}) / ${SPAN}, 0.0, 1.0), ${1 / BEND})), 0.0).rgb;
         gl_FragColor = vec4(c * c + vec3(1.0, 0.85, 0.66) * (pow(s, 900.0) * 3.0 + pow(s, 10.0) * 0.16), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

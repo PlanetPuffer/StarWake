@@ -21,9 +21,9 @@ const drawn = (state, name) => drawPiece(name, piecesOf(state)[name], bare);
 const sound = (site) => site.s.pos.length > 0 && [site.s, site.glow, site.vines].every((s) => s.pos.every(Number.isFinite));
 /** The page's renderer as far as the base asks of it. */
 function stubGfx() {
-  const passes = [];
-  const renderer = { shadowMap: {}, target: null, domElement: { height: 800 }, getRenderTarget() { return this.target; }, setRenderTarget(t) { this.target = t; }, render() { passes.push(this.target); } };
-  return { gfx: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), quality: 'high', renderer, bake(draw) { draw(renderer); return () => {}; }, compile() {}, render() {} }, passes };
+  const passes = [], baked = new Set();
+  const renderer = { capabilities: { maxTextureSize: 4096 }, shadowMap: {}, target: null, domElement: { height: 800 }, getRenderTarget() { return this.target; }, setRenderTarget(t) { this.target = t; }, render() { passes.push(this.target); } };
+  return { gfx: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), quality: 'high', renderer, bake(draw) { baked.add(draw); draw(renderer); return () => baked.delete(draw); }, compile() {}, render() {} }, passes, lose() { for (const draw of baked) draw(renderer); } };
 }
 /** The geometries under `object`, and those of them freed from now on. */
 const shapes = (object) => { const all = new Set(); object.traverse((o) => { if (o.geometry) all.add(o.geometry); }); return all; };
@@ -70,8 +70,8 @@ test('each thing changes only the piece it is drawn in', () => {
 });
 
 test('a purchase or another ship in the hangar makes no terrain and keeps the land; a run frees it', () => {
-  const { gfx, passes } = stubGfx(), base = createBase(gfx), once = passes.length; // the clouds' own pictures (skybake.js)
-  const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); return createView(sim, gfx, base); };
+  const { gfx, passes, lose } = stubGfx(), base = createBase(gfx), once = passes.length; // the clouds' own pictures (skybake.js)
+  const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); const view = createView(sim, gfx, base); view.frame(0, 1, sim.player.flight.quaternion); return view; };
   base.show(FREE_START);
   assert.equal(passes.length, once + 3, "and the base's noise, sky and ground");
   const first = hangar(), land = base.object.children.slice(), gone = freed(base.object), asked = passes.length;
@@ -84,9 +84,15 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   assert.equal(passes.length, asked, 'nothing painted again');
   base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
   assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 1, 'one section of wall drawn again');
+  gfx.renderer.shadowMap.needsUpdate = false;
+  lose();
+  assert.equal(gfx.renderer.shadowMap.needsUpdate, true, 'its shadows too are drawn again after a lost context');
   second.dispose();
   const kept = freed(base.object), all = shapes(base.object);
+  const pictures = new Set(passes.filter(Boolean)), away = new Set();
+  for (const map of pictures) map.addEventListener('dispose', () => away.add(map));
   base.rest();
+  for (const map of passes.slice(once, once + 3)) assert.ok(away.has(map), 'and so are its pictures');
   assert.equal(kept.size, all.size, 'in a run, all of it is off the GPU');
   const before = passes.length;
   base.show(base.state);

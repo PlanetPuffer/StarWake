@@ -28,9 +28,10 @@ const SKY_RADIUS = 6000;
 const IN_CLOUD = [40, 620]; // the fog's near and far in the middle of a cloud: a ship two hundred off still shows
 const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colours, so a bright haze stays under the bloom
 
-// Per biome where it differs from SURFACE.fog, where the fog starts: the alien world's thinner haze lets its stalk
-// groves show at distance. It closes where every biome's does, where the chunks end (VIEW).
-const FOG_NEAR = { alien: 800, base: 700 }, FOG_FAR = { base: 2150 }; // (from the base's height the valley shows far)
+// Per biome where it differs from SURFACE.fog: the alien world's thinner haze lets its stalk groves show at distance, though it
+// closes where every biome's does, where the chunks end (VIEW). From the base's height the valley shows far: its closes a little
+// past them, all but shut where they end.
+const FOG_NEAR = { alien: 800, base: 700 }, FOG_FAR = { base: 2150 };
 /** The surface fog's [near, far] for `biome`. */
 export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR[biome] ?? SURFACE.fog[1]];
 
