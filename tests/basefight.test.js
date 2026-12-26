@@ -280,6 +280,19 @@ test('once it is won nothing of your base breaks any more, and no raider goes fo
   assert.ok(f.fliers.every((e) => !e.raids));
 });
 
+test('a frigate sent at your base comes near enough to drop its shells, as the others do, and drops them all', () => {
+  let came = 0;
+  for (let seed = 1; came < 2 && seed < 40; seed++) {
+    const sim = baseSim({ sector: 8, seed, base: BASE_STATES.fight }), f = sim.baseFight, frigates = new Set();
+    fly(sim, 6, { each: () => { for (const e of f.fliers) if (e.raid && e.role === 'frigate') { frigates.add(e); e.dmg.hull = e.dmg.hullMax = 1e6; } } });
+    if (!frigates.size) continue;
+    came++;
+    fly(sim, 110, { until: () => [...frigates].every((e) => !e.raid), each: () => { f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; } });
+    for (const e of frigates) assert.equal(e.raid, null, `seed ${seed}: ${e.raid?.left} shells still aboard after 110 s`);
+  }
+  assert.equal(came, 2);
+});
+
 test('the raiders of one group drop its load between them, and no shell more', () => {
   for (const sector of [8, 12]) {
     const sim = baseSim({ sector, base: BASE_STATES.fight }), f = sim.baseFight, job = new Map(), dropped = new Map();

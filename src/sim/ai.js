@@ -496,7 +496,8 @@ export const LAY_TIME = 4;     // it lays for this long, a mine every MINE_GAP
 export const MINE_GAP = 0.9;
 export const RUN_UP = 8;       // at most this long flying to the start of a pass
 export const FRIGATE_RELOAD = Object.freeze([5, 7]); // seconds between a frigate's launches
-const FRIGATE_NEAR = 300, FRIGATE_FAR = 450, FRIGATE_REACH = 600;
+const FRIGATE_KEEPS = Object.freeze([300, 450]), FRIGATE_REACH = 600;
+const FRIGATE_BOMBS = Object.freeze([150, 250]); // one sent at your base keeps this near what it goes for, inside what its shells reach (see basefight.js RAIDS)
 const WARD_GAP = 40;           // it sits this far beyond the ally it shelters, away from the player
 const DRONE_ALONE = 300;       // with no allies it keeps this far from the player
 const AEGIS_GAP = 60;          // an Aegis sits this far beyond the ally it shelters, its ward over them…
@@ -1516,14 +1517,14 @@ function courier(ship, sim, dt) {
   return { ...c, act: 'mine' };
 }
 
-/** A frigate keeps between FRIGATE_NEAR and FRIGATE_FAR of its quarry, circling, and launches missiles on a reload (`act`: `launch`). */
+/** A frigate keeps FRIGATE_KEEPS off its quarry, circling, and launches missiles on a reload (`act`: `launch`). */
 function frigate(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
   const params = ROLE_STATS.frigate.flight;
   _b.copy(f.position).sub(t.position);
   const dist = Math.max(_b.length(), 1e-6);
   _b.divideScalar(dist); // from its quarry toward the frigate
-  const inOut = dist > FRIGATE_FAR ? -1 : dist < FRIGATE_NEAR ? 1 : 0;
+  const [near, far] = t === ship.raids?.flight ? FRIGATE_BOMBS : FRIGATE_KEEPS, inOut = dist > far ? -1 : dist < near ? 1 : 0;
   _desired.crossVectors(ai.axis, _b);
   if (_desired.lengthSq() < 1e-6) _desired.crossVectors(_a.set(0, 1, 0), _b);
   _desired.normalize().addScaledVector(_b, inOut * 1.5);
