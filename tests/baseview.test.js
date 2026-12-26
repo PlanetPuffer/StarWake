@@ -74,7 +74,9 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length; // the clouds' own pictures (skybake.js)
   const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); const view = createView(sim, gfx, base); view.frame(0, 1, sim.player.flight.quaternion); return view; };
   base.show(FREE_START);
-  assert.equal(passes.length, once + 3, "and the base's noise, sky and ground");
+  const own = new Set(passes.slice(once));
+  assert.equal(own.size, 3, "and the base's noise, sky and ground, each a strip at a time");
+  for (const map of own) assert.equal(map.scissorTest, false, 'and whole again after');
   const first = hangar(), land = base.object.children.slice(), gone = freed(base.object), asked = passes.length;
   base.show(FREE_START);
   const second = hangar();
@@ -93,11 +95,11 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   const pictures = new Set(passes.filter(Boolean)), away = new Set();
   for (const map of pictures) map.addEventListener('dispose', () => away.add(map));
   base.rest();
-  for (const map of passes.slice(once, once + 3)) assert.ok(away.has(map), 'and so are its pictures');
+  for (const map of own) assert.ok(away.has(map), 'and so are its pictures');
   assert.equal(kept.size, all.size, 'in a run, all of it is off the GPU');
   const before = passes.length;
   base.show(base.state);
-  assert.equal(passes.length - before, once + 3, 'and its pictures are painted again after');
+  assert.equal(new Set(passes.slice(before).filter(Boolean)).size, new Set(passes.slice(0, once).filter(Boolean)).size + 3, 'and its pictures are painted again after');
   base.dispose();
 });
 

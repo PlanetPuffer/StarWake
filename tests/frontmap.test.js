@@ -80,9 +80,9 @@ test("a destination's accessible name begins with its key and the words its butt
   assert.match(destinationLabel(card(0, { kind: 'yours', sides: ['compact'] }, { mix: { kind: 'squadron', role: 'defence', wing: 0 } }), 9, 0, hive), /in your own ground$/);
 });
 
-test('the route\'s keys: 1 to 4 on the digit row and the numpad, each the card at that place', () => {
-  assert.deepEqual(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad4'].map(routeKey), [0, 1, 2, 3, 0, 3]);
-  assert.deepEqual(['Digit5', 'Digit0', 'KeyA', 'Space'].map(routeKey), [-1, -1, -1, -1]);
+test('the route\'s keys: 1 to 5 on the digit row and the numpad, each the card at that place', () => {
+  assert.deepEqual(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Numpad1', 'Numpad5'].map(routeKey), [0, 1, 2, 3, 4, 0, 4]);
+  assert.deepEqual(['Digit6', 'Digit0', 'KeyA', 'Space'].map(routeKey), [-1, -1, -1, -1]);
 });
 
 test('a rival pilot is known by the sector you last met them in, kept across warps', () => {

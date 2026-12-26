@@ -10,7 +10,7 @@ installDom();
 installPen();
 
 const { createRouteScreen } = await import('../src/ui/route.js');
-const { ROUTE_DELAY } = await import('../src/ui/routemodel.js');
+const { AGAIN_DELAY, ROUTE_DELAY } = await import('../src/ui/routemodel.js');
 
 const OPEN = { kind: 'open', sides: ['rogue'] };
 const card = (index, over = {}) => ({ index, sectorSeed: 1, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: null, territory: OPEN, mix: { kind: 'solo' }, ...over });
@@ -27,11 +27,11 @@ const all = (root, cls) => root.querySelectorAll(`.${cls}`);
 /** The screen shown with `cards` and `reasons` (`{ [id]: reason }`), open for a choice, what it bought and chose, and the ways handed over. */
 function shown(cards, reasons, map = MAP) {
   const root = new FakeElement('div');
-  const bought = [], chosen = [], ways = [];
-  const screen = createRouteScreen(root, { onChoose: (c, way) => { chosen.push(c.index); ways.push(way); }, onBuy: (id) => bought.push(id), onRefused: () => bought.push('refused') });
+  const bought = [], chosen = [], ways = [], visits = [];
+  const screen = createRouteScreen(root, { onChoose: (c, way) => { chosen.push(c.index); ways.push(way); }, onBuy: (id) => bought.push(id), onVisit: () => visits.push('base'), onRefused: () => bought.push('refused') });
   screen.show(cards, 3, shop(reasons), map, 'wayfarer');
   screen.update(ROUTE_DELAY);
-  return { root, screen, bought, chosen, ways, offers: all(root, 'route-offer'), dests: all(root, 'route-dest') };
+  return { root, screen, bought, chosen, ways, visits, offers: all(root, 'route-offer'), dests: all(root, 'route-dest') };
 }
 
 test("a destination's card is drawn under the map as it is hovered or focused, every kind of line in its words", () => {
@@ -50,10 +50,10 @@ test('the destinations are real buttons on the map in card order, each named wit
   const defence = { territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 3 } };
   const cards = [card(0, { territory: { kind: 'rival', sides: ['hegemony'] } }), card(1, defence), card(2), card(3, { territory: { kind: 'rival', sides: ['hegemony'] }, capital: 'meridian' })];
   const { root, dests } = shown(cards, {});
-  assert.equal(dests.length, 4);
+  assert.equal(dests.length, 5, 'the cards, and your base after them');
   assert.ok(dests.every((b) => b.tagName === 'BUTTON' && b.type === 'button'));
-  assert.deepEqual(dests.map((b) => all(b, 'route-key')[0].textContent), ['1', '2', '3', '4'], 'in the keys\' order, wherever they sit');
-  assert.deepEqual(dests.map((b) => [all(b, 'route-dest-kind')[0].textContent, all(b, 'route-dest-what')[0].textContent].join(', ')), ['Boss, Carrier', 'Defence, Carrier', 'Boss, Carrier', 'Raid, Meridian Carrier']);
+  assert.deepEqual(dests.map((b) => all(b, 'route-key')[0].textContent), ['1', '2', '3', '4', '5'], 'in the keys\' order, wherever they sit');
+  assert.deepEqual(dests.map((b) => [all(b, 'route-dest-kind')[0].textContent, all(b, 'route-dest-what')[0].textContent].join(', ')), ['Boss, Carrier', 'Defence, Carrier', 'Boss, Carrier', 'Raid, Meridian Carrier', 'Cairn, Your base']);
   assert.match(dests[1].getAttribute('aria-label'), /^2 Defence, Carrier: YOUR SPACE · SQUADRON · DEFENCE · HEGEMONY ATTACKS · 3 WINGMEN · NEBULA · BOSS · .* · behind your line$/);
   for (const [i, b] of dests.entries()) assert.ok(b.getAttribute('aria-label').startsWith(`${i + 1} ${all(b, 'route-dest-kind')[0].textContent}, ${all(b, 'route-dest-what')[0].textContent}: `), 'the name begins with the words shown');
   const map = all(root, 'war-map')[0];
@@ -62,7 +62,7 @@ test('the destinations are real buttons on the map in card order, each named wit
   assert.match(all(root, 'sr-only')[0].textContent, /^Front map of Ostrel Narrows.* Your Compact ground is on the left, the Hegemony's on the right\./, '…with a sentence in its place');
   const left = (b) => Number.parseFloat(b.style.left);
   assert.ok(left(dests[1]) < left(dests[0]), 'a defence left of rival space');
-  assert.deepEqual(all(root, 'route-hint').map((e) => e.textContent), ['CLICK A DESTINATION OR PRESS 1–4']);
+  assert.deepEqual(all(root, 'route-hint').map((e) => e.textContent), ['CLICK A DESTINATION OR PRESS 1–5']);
 });
 
 test('each button lies over its choice, wide enough for its name, none over another', () => {
@@ -73,7 +73,24 @@ test('each button lies over its choice, wide enough for its name, none over anot
     assert.ok(Number.parseFloat(all(dests[i], 'route-plate')[0].style.width) <= w);
     for (const [a, b, c, d] of boxes.slice(0, i)) assert.ok(x >= a + c || a >= x + w || y >= b + d || b >= y + h, 'over another');
   }
-  assert.deepEqual(dests.map((b) => b.dataset.incursion), [undefined, undefined, ''], "the Bloom's is marked");
+  assert.deepEqual(dests.map((b) => b.dataset.incursion), [undefined, undefined, '', undefined], "the Bloom's is marked");
+});
+
+test('your base is on the map after the cards: picked, it is a visit and no card; the same is up again after it', () => {
+  const cards = [card(0), card(1)], { root, screen, visits, chosen, dests } = shown(cards, {});
+  assert.match(dests[2].getAttribute('aria-label'), /^3 Cairn, Your base: YOUR BASE · BUILD, FIX, MEND THE HULL · THEN BACK TO THESE CHOICES · in open space/);
+  assert.equal(Number.parseFloat(dests[2].style.top) < 60, true, 'in the strip along the top');
+  screen.choose(2);
+  screen.choose(0);
+  assert.deepEqual([visits, chosen], [['base'], []], 'and nothing else can be picked as you leave for it');
+  const at = (list) => list.map((b) => [b.getAttribute('aria-label'), b.style.left, b.style.top]);
+  const was = at(dests);
+  screen.hide();
+  screen.show(cards, 3, shop({}), MAP, 'wayfarer', true);
+  assert.deepEqual(at(all(root, 'route-dest')), was);
+  screen.update(AGAIN_DELAY);
+  screen.choose(1);
+  assert.deepEqual(chosen, [1], 'open sooner than out of a sector');
 });
 
 test("a choice hands over the way with its own place on it, by click or key: open space at the top, the Bloom at the foot", () => {

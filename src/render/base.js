@@ -50,6 +50,7 @@ function plainShip() {
   return s.coloured(0.5);
 }
 
+const BAND = 1.6e6;
 const HIDES = -1; // drawn before the land under it, which it hides
 /** When a piece at the base is drawn: the nearest first, so what it hides costs nothing. */
 const order = ({ geometry: { boundingSphere: { center, radius } } }, { position }) => HIDES - 1 / (1 + Math.max(0, position.distanceTo(center) - radius));
@@ -85,6 +86,18 @@ export function* buildBase(gfx) {
     renderer.setRenderTarget(map);
     renderer.render(quad, gfx.camera);
     renderer.setRenderTarget(was);
+  }
+  /** The same a strip of BAND pixels at a time, in steps: the sky alone is twelve million of them, too many for the GPU in one frame. */
+  function* drawing(renderer, pass) {
+    const { map } = pass, { generateMipmaps } = map.texture, bands = Math.ceil((map.width * map.height) / BAND), wide = Math.ceil(map.width / bands);
+    map.scissorTest = true;
+    for (let i = 0; i < bands; i++) {
+      map.scissor.set(i * wide, 0, wide, map.height);
+      map.texture.generateMipmaps = generateMipmaps && i === bands - 1;
+      draw(renderer, pass);
+      yield;
+    }
+    map.scissorTest = false;
   }
   /** `made` ({ map, fragment, uniforms }) drawn now, and again whenever it is lost. */
   function pass({ map, fragment, uniforms = {} }) {
@@ -217,7 +230,7 @@ export function* buildBase(gfx) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
       if (fresh) yield* build(state);
       if (rested) for (const d of bakes) { d(renderer); yield; }
-      if (!awake) for (const p of passes) { draw(renderer, p); yield; }
+      if (!awake) for (const p of passes) yield* drawing(renderer, p);
       else if (fresh) draw(renderer, ground);
       if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
       awake = true;

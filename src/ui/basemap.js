@@ -157,7 +157,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     root.replaceChildren();
     const head = make('div', 'bm-top', root);
     if (visit) { // the dock says both in its own places
-      make('h2', null, head, BASE_NAME);
+      make('h2', 'bm-name', head, BASE_NAME);
       make('b', 'bm-credits', make('span', null, head, 'Credits'), scoreText(progress.credits));
     }
     make('b', null, make('span', null, head, 'Defences'), top.defences);
