@@ -31,8 +31,8 @@ function hegemony(b) {
   move([0, DECK, 0], (s) => ({ slide: [0, raised(s), 0] }), () => {
     box([40.6, 1.4, 23], [0, DECK - 0.7, -1.4], { paint: 'dark', cut: 0.3 }); for (const x of [6.7, 20]) bl([0.7, 0.7, 20], [x, DECK + 0.3, -1.4], { paint: 'accent' });
     for (const z of [-12.7, 9.9]) box([40.6, 0.6, 0.8], [0, DECK - 0.2, z], { paint: 'lamp', cut: 0 }); detail(() => { for (const x of [0, 13.4]) for (let z = -10; z < 8; z += 3) bl([9.6, 0.14, 0.7], [x, DECK + 0.05, z], { paint: 'metal' }); });
-    for (const z of [-10, 6]) for (const x of [6.8, 19]) { b.rod([x, DECK, z], [x, 23, z], 0.42, { paint: 'metal', both: true, seg: 5 }); box([1.8, 2.4, 1.8], [x, DECK + 1, z], { paint: 'patch' }); }
-    move([0, DECK - 0.4, -12.8], (s) => ({ turn: [1.45 * (1 - ease(dials(s).open, 0.8, 1)), 0, 0] }), () => { for (const x of [0, 13.4]) { const put = (q) => beam(b, [[q, DECK - 0.4, -12.8], [q, 0.2, -19]], [[11.6, 0.8], [11, 0.4]], { paint: 'patch', side: [1, 0, 0] }); if (x) pair((s) => put(s * x)); else put(0); } });
+    for (const z of [-10, 6]) for (const x of [6.8, 19]) { b.rod([x, DECK, z], [x, 24.4, z], 0.42, { paint: 'metal', both: true, seg: 5 }); box([1.8, 2.4, 1.8], [x, DECK + 1, z], { paint: 'patch' }); }
+    move([0, DECK - 0.4, -12.8], (s) => ({ turn: [0.2 * (1 - ease(dials(s).open, 0.8, 1)), 0, 0] }), () => { for (const x of [0, 13.4]) { const put = (q) => beam(b, [[q, DECK - 0.4, -12.8], [q, 0.2, -19]], [[11.6, 0.8], [11, 0.4]], { paint: 'patch', side: [1, 0, 0] }); if (x) pair((s) => put(s * x)); else put(0); } });
   });
 }
 

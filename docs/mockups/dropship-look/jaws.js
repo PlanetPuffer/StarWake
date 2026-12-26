@@ -33,7 +33,7 @@ function hegemony(b) {
     b.plate(h, [-31.2, -29.8], [-2, 2], { rise: 0.7, paint: 'accent' });
     pair((s) => slab(b, [[Z - 0.8, 15], [Z - 0.8, 9.6], [-27, 9.2], [-39.4, 10], [-40.6, 12.4], [-36, 15]], s * 8.8, s * 13.2, { paint: 'body', ends: ['patch', 'patch'] }));
     box([20, 1.2, 1.2], [0, 16.4, -39.6], { paint: 'lamp', rot: [0.75, 0, 0] });
-    box([24, 2.2, 1.6], [0, 11.6, -41], { paint: 'accent', cut: 0.4 }); pair((s) => { for (const x of [3.2, 9]) lug(b, [s * x, 10.6, -40.6], [4, 3.6, 2.2], -1); for (const z of [-36, -30.6, -25.2]) lug(b, [s * 11.2, 9.8, z], [3, 2.6, 3.6], -1); });
+    box([24, 2.2, 1.6], [0, 11.6, -41], { paint: 'accent', cut: 0.4 }); pair((s) => { for (const x of [3.2, 9]) lug(b, [s * x, 10.8, -40.4], [4.6, 2, 2.2], -1); for (const z of [-36, -30.6, -25.2]) lug(b, [s * 11.2, 9.8, z], [3.2, 1.8, 4], -1); });
     bl([13, 0.5, 1.2], [0, 13.0, -27], { paint: 'lamp', both: false }); bl([1.4, 5, 10], [14.4, 12.4, -28], { paint: 'patch', cut: 0.4 });
     rod([14, 18, Z - 1.6], [16.8, 18, Z - 1.6], 2.6, { paint: 'accent', both: true, seg: 8 });
   });

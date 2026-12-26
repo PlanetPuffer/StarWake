@@ -4,7 +4,10 @@
 //   1 Claws: a high spine, its load held outside in great arms that become its legs.
 //   2 Jaws:  one armoured hull that is all hold; the nose opens and a ramp comes down.
 //   3 Rafts: two hulls with an open deck between them, winched to the ground.
-// Pictures: draw.mjs; film: film.mjs; the check: node tests/tools/modelcheck.mjs --from docs/mockups/dropship-look/design.js
+// The builder's pick: Jaws for the Hegemony, Claws for the Compact, so that the two navies are told apart by outline alone.
+// They are 69 to 89 long (today's 39): three of the vehicles in a row are some 55 long, their barrels in. Rough still: few
+// panels and no wear, no marks for where each may be shot off, the Hegemony's engines graze its arms' elbows as they tilt.
+// Pictures: draw.mjs (dropships.jpg); film: film.mjs; the check: node tests/tools/modelcheck.mjs --from docs/mockups/dropship-look/design.js
 // Its load (cargo/) is the second round of vehicles, copied from branch vehicle-look: D the Hegemony's, E the Compact's.
 import { HANG, claw } from './claws.js';
 import { FLOOR, jaw } from './jaws.js';

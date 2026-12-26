@@ -23,16 +23,16 @@ export function bigTurret(b, [x, y, z], n, u = 1) {
       b.box([2.2 * u, 0.9 * u, 2.4 * u], [x, y + 3.2 * u, z + 1.4 * u], { paint: 'patch', both });
     }
     b.bl([2.0 * u, 0.3 * u, 0.2 * u], [x, y + (c ? 2.35 : 2.2) * u, z - (c ? 1.5 : 2.72) * u], { paint: 'lamp', both });
-    move([x, y + 1.4 * u, z - 1.6 * u], (s) => ({ turn: [s.turrets[n].pitch, 0, 0], slide: [0, 0, 1.6 * u * s.turrets[n].kick] }), () => mine((s) => {
+    move([x, y + 1.4 * u, z - 1.6 * u], (s) => ({ turn: [s.turrets[n].pitch, 0, 0], slide: [0, 0, 1.6 * u * s.turrets[n].kick] }), (id) => { b.parts[id].gun = { n, at: [x, y + 1.4 * u, z - 10.6 * u], u }; mine((s) => {
       for (const q of [-1.45, 1.45]) {
         const X = s * x + q * u, Y = y + 1.4 * u, m = z - 10.4 * u, e = z - 1.8 * u;
         if (c) { barrel([X, Y], m, e, [[0, 0.5 * u, 'accent'], [0.1, 0.62 * u, 'accent'], [0.2, 0.42 * u, 'metal'], [0.45, 0.42 * u, 'dark'], [0.46, 0.66 * u, 'vein'], [0.56, 0.66 * u, 'dark'], [0.57, 0.46 * u, 'dark'], [1, 0.8 * u, 'dark']], 0.3 * u, { both: false, glow: 'vein' }); }
         else { barrel([X, Y], m, e, [[0, 0.85 * u, 'accent'], [0.14, 0.85 * u, 'dark'], [0.15, 0.55 * u, 'heat'], [0.24, 0.55 * u, 'metal'], [0.5, 0.6 * u, 'body'], [0.51, 0.95 * u, 'body'], [1, 1.0 * u, 'dark']], 0.42 * u, { both: false, ring: 'square', glow: 'vein' }); }
       }
       b.bl([4.4 * u, 0.9 * u, 1.2 * u], [s * x, y + 1.4 * u, z - 2.2 * u], { paint: 'dark', both: false });
-    }));
+    }); });
+    detail(() => b.rod([x + 1.2 * u, y + 1.6 * u, z + 2.2 * u], [x + 1.6 * u, y + 6 * u, z + 3.4 * u], 0.09, { paint: 'metal', seg: 4, both }));
   });
-  detail(() => b.rod([x + 1.8 * u, y + 2 * u, z + 2.8 * u], [x + 2.2 * u, y + 6 * u, z + 4 * u], 0.09, { paint: 'metal', seg: 4, both }));
 }
 
 /** A ducted fan, the Compact's way of lifting: a ring of radius `r` and depth `d` about `at` on the hinge at x `hx`, its blades turning, a fire in its hub. */
@@ -59,7 +59,7 @@ export function block(b, [x, y, z], [w, h, l], hx, bells, { name = 'aft' } = {})
     vent([w * 0.62, h * 0.6], [x, y, f - 0.1], { slats: 5, deep: 1.2 });
     for (const q of [-1, 1]) b.bl([w * 0.16, h * 0.7, l * 0.3], [x + q * w * 0.52, y, z - l * 0.06], { paint: 'dark' });
     vent([l * 0.16, h * 0.4], [x + w / 2 + 0.42, y, z + l * 0.03], { rot: [0, -Math.PI / 2, 0], slats: 4, deep: 0.3 });
-    for (const [dx, dy, bw, bh] of bells) b.bell([x + dx, y + dy, e + Math.min(bw, bh) * 0.5], bw, bh, { ring: 'square', still: true, both: true });
+    for (const [dx, dy, bw, bh] of bells) b.bell([x + dx, y + dy, e + Math.min(bw, bh) * 0.25], bw, bh, { ring: 'square', still: true, both: true });
     b.hose([[x - w * 0.3, y + h * 0.56, f + l * 0.2], [x - w * 0.3, y + h * 0.62, z], [x - w * 0.2, y + h * 0.5, e - l * 0.12]], 0.35, { paint: 'metal' });
     return m;
   }, { far: true, name });

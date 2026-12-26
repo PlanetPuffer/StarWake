@@ -1,5 +1,5 @@
 // The dropships' page: the game with its base, Cairn, on screen, and the new dropships with their loads, and today's, over its ground
-// with their weapons at work, under the base's own sun and its shadows. `yard.shot` draws one moment, `yard.outline` a flat outline.
+// with their weapons at work, under the base's own sun and its shadows. `yard.shot` draws one moment.
 import '../../../src/main.js';
 import * as THREE from 'three';
 import { createRng } from '../../../src/core/rng.js';
@@ -68,7 +68,7 @@ function effect({ kind = 'glow', at, to, size = 1, tone = 0xffffff, power = 1, t
 let shown = null, sun = null, was = null;
 /**
  * One moment: `things` ({ id, name: a model's or `gunboat hegemony`, at: [x, z], yaw, up, tilt: [x, z], scale, pose: what `stand` takes;
- * or `seen`: [right, up, ahead] of the eye; or `ride`: { on: a thing's id given before it, at: [x, y, z] in it, yaw }), `words` ([title, line]) written at its foot, `fx` (see effect; `on`: its `at` and `to` are places on thing `id`, on its moving part `part` where one is named), from `eye` to `look`.
+ * or `seen`: [right, up, ahead] of the eye; or `ride`: { on: a thing's id given before it, at: [x, y, z] in it, yaw, pitch }), `words` ([title, line]) written at its foot, `fx` (see effect; `on`: its `at` and `to` are places on thing `id`, on its moving part `part` where one is named), from `eye` to `look`.
  */
 function shot({ things, fx = [], eye, look, fov = 50, state = 'middle', shade = null, part = null, quality = 0.92, sunny = null, words = null }, [width, height]) {
   const { gfx } = starwake;
@@ -82,7 +82,7 @@ function shot({ things, fx = [], eye, look, fov = 50, state = 'middle', shade = 
     if (!kept.has(key)) { const o = kind.length === 2 ? flier(...kind) : vehicle(name); o.userData.size = o.scale.x; kept.set(key, o); stood.add(o); }
     const o = kept.get(key); o.visible = true; o.userData.stand(pose);
     o.rotation.set(tilt[0], yaw, tilt[1], 'YXZ'); o.scale.setScalar(o.userData.size * scale);
-    if (seen) o.position.set(seen[0], seen[1], -seen[2]).applyMatrix4(camera.matrixWorld); else if (ride) { const s = by[ride.on]; o.position.set(...ride.at).applyMatrix4(s.matrixWorld); o.quaternion.multiplyQuaternions(s.quaternion, new THREE.Quaternion().setFromAxisAngle(up, ride.yaw ?? 0)); } else o.position.set(at[0], set ?? topAt(at[0], at[1]) + high, at[1]);
+    if (seen) o.position.set(seen[0], seen[1], -seen[2]).applyMatrix4(camera.matrixWorld); else if (ride) { const s = by[ride.on]; o.position.set(...ride.at).applyMatrix4(s.matrixWorld); o.quaternion.multiplyQuaternions(s.quaternion, new THREE.Quaternion().setFromEuler(new THREE.Euler(ride.pitch ?? 0, ride.yaw ?? 0, 0, 'YXZ'))); } else o.position.set(at[0], set ?? topAt(at[0], at[1]) + high, at[1]);
     o.updateMatrixWorld(true); by[id ?? i] = o;
   });
   for (const k of Object.keys(used)) { used[k] = 0; for (const m of pool[k]) m.visible = false; }
@@ -102,19 +102,4 @@ function shot({ things, fx = [], eye, look, fov = 50, state = 'middle', shade = 
   return c.toDataURL('image/jpeg', quality);
 }
 
-/** The outline of a model alone, black on pale, `from` 'above' or 'side', `scale` pixels a unit, at its true relative size. */
-function outline(name, from, [width, height], scale, pose = {}) {
-  const o = vehicle(name), { renderer } = starwake.gfx, scene = new THREE.Scene().add(o); o.userData.stand(pose);
-  const cam = new THREE.OrthographicCamera(-width / 2 / scale, width / 2 / scale, height / 2 / scale, -height / 2 / scale, 0.1, 200);
-  if (from === 'above') { cam.position.set(0, 60, 0); cam.up.set(1, 0, 0); cam.lookAt(0, 0, 0); } else { cam.position.set(-60, height / 2 / scale - 1, 0); cam.lookAt(0, height / 2 / scale - 1, 0); }
-  const target = new THREE.WebGLRenderTarget(width, height, { samples: 4 }), px = new Uint8Array(width * height * 4), [tone, had, clear, alpha] = [renderer.toneMapping, renderer.getRenderTarget(), renderer.getClearColor(new THREE.Color()), renderer.getClearAlpha()];
-  renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, cam);
-  renderer.readRenderTargetPixels(target, 0, 0, width, height, px);
-  renderer.setRenderTarget(had); renderer.setClearColor(clear, alpha); renderer.toneMapping = tone; target.dispose();
-  const c = Object.assign(document.createElement('canvas'), { width, height }), g = c.getContext('2d'), d = g.createImageData(width, height);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const a = px[((height - 1 - y) * width + x) * 4 + 3] / 255, i = (y * width + x) * 4; [[26, 233], [32, 236], [48, 242]].forEach(([dark, pale], n) => { d.data[i + n] = pale + (dark - pale) * a; }); d.data[i + 3] = 255; }
-  g.putImageData(d, 0, 0);
-  return c.toDataURL('image/png');
-}
-
-window.yard = { shot, outline, height: (x, z) => topAt(x, z), names: () => MODELS.map((m) => m.name) };
+window.yard = { shot, height: (x, z) => topAt(x, z), names: () => MODELS.map((m) => m.name) };
