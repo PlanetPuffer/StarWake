@@ -62,8 +62,11 @@ export const POINTS = Object.freeze(both([
   [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[12.6, -1.2, -0.6], [1, 0, 0]], // …the third pair on the middle claws
   [[10.03, -6.77, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
 ]));
-/** Its terrace batteries, each over a pair of its bays. */
-export const TERRACES = Object.freeze(both([[[12.6, 4.6, -15.8], [0, 1, 0]], [[12.6, 5.0, 16.4], [0, 1, 0]]]));
+/**
+ * Its terrace batteries, each over a pair of its bays, leaning out: of its guns they are what a bombing run from abeam goes for first (see
+ * sim/fleetjobs.js partFor), and what a repair in a battle mends; a small gun is not.
+ */
+export const TERRACES = Object.freeze(both([[[12.6, 4.6, -15.8], [0.18, 1, 0]], [[12.6, 5.0, 16.4], [0.18, 1, 0]]]));
 /** Its fire control, a section's each: the fore works' low on the face of its chin, under the overhang of its bow, so that a pilot must go down round the bow for it (nearer, the ship falls too fast: see the spec's "Built"). */
 export const NODES = Object.freeze([{ at: [0, -7, -43.08], up: [0, -0.42, -0.91] }, { at: [0, -16.8, 2], up: [0, -1, 0] }, { at: [-6.6, 10.4, 21.5], up: [0, 1, 0] }]);
 /** Its two coolant stacks, in the cleft at opposite ends, each facing across it and up: hit from in it or over it, not from beside the ship. */
