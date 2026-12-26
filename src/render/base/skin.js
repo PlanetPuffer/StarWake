@@ -77,7 +77,7 @@ const SKIN = /* glsl */ `
     if (k == 10.0) { diffuseColor.rgb = vec3(0.0); totalEmissiveRadiance = vInk; } // a lamp: no brighter by night, or the glow of the strip hides the ship on it
   }`;
 
-/** How far the city's lamps and windows are lit, 0 by day to 1 by night: one for all it wears. */
+/** How far the city's windows and lit rooms are up, 0 by day to 1 by night: one for all it wears. */
 export const LAMPS = { value: 0 };
 
 /** Its light, with the shadow looked up only where the sun could reach: what faces away from it is dark whatever stands there. */

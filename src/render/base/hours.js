@@ -1,5 +1,5 @@
 // The light over the base at each hour: the sun's and the moonlight's way, colour and power, the sky's colours, the clouds', how far the
-// stars and the lamps are out, how an enemy is drawn to stand out in it. By day it is the plan's own to the number; night is moonlight, never
+// stars are out and the windows lit, how an enemy is drawn to stand out in it. By day it is the plan's own to the number; night is moonlight, never
 // darkness: a pilot sees as far in it.
 import * as THREE from 'three';
 import { HOME, sunAt, turnAt } from '../../gen/homesystem.js';

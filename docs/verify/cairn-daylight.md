@@ -8,3 +8,4 @@
       do they look lit by the moon, not outlined?
 - [ ] The hangar left open: nothing moves. View city: the day goes by while the city turns.
 - [ ] The shadows' edges creep as the sun moves: look at the tower's shadow on the ground from low down, at 8 or 16 o'clock.
+- [ ] Launch at night (`starwake.day.set(0)` in the dock first): your ship shows on the lit strip, and the cloud you climb into is dark, not white.

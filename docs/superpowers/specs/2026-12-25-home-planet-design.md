@@ -1052,7 +1052,7 @@ trial's film, with more daylight and enemies as easy to see by night as by day.
   still hangar asks for no frame. View city, which draws anyway, lets it go on. A page opens at an hour off the computer's clock. Nothing the sim steps reads any of it
   (tested).
 - **The light** (`render/base/hours.js`): by day the plan's own, to the number; then by how high the sun stands. Night is moonlight from the giant's side. All that is drawn in
-  the city's skin has its lamps and windows lit by the hour with no line of its own (`LAMPS`): new buildings, scaffolds and piers too, if they use `L` and the kinds in `parts.js`. Lamps themselves are
+  the city's skin has its windows and lit rooms brighter by night with no line of its own (`LAMPS`): new buildings, scaffolds and piers too, if they use `L` and the kinds in `parts.js`. Lamps themselves are
   no brighter by night, or the glow of the strip's lines hides your ship on them; the windows are, and more of them are lit. A smoke gun's cloud and the cloud you climb
   into have the hour's light too (`base.smoke`, `base.cloud`).
 - **Shadows** (`render/base/daylight.js`) are drawn again whole each frame that the sun has moved. The picture's frame holds all of the top at every hour (tested): 5,376 by
