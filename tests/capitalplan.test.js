@@ -37,14 +37,41 @@ test('it is solid down its length, and steps up over its bow, its waist and its 
   assert.ok(waist[1] > bow[1] + 15 && stern[1] > waist[1] + 15, `${bow[1]}, ${waist[1]}, ${stern[1]} wide`);
 });
 
-test('every solid is of one of its pieces, and each shell comes away whole: its plates, its shutters and its lips', () => {
+test('every solid is of one of its pieces, and each shell comes away whole: its plates, its wells and its lips', () => {
   for (const s of MERIDIAN.solids) assert.ok(PIECES.includes(s.piece), `${s.part} at ${s.center}`);
   assert.deepEqual(MERIDIAN.shells.map((s) => s.piece), ['shell1', 'shell2', 'shell3']);
   for (const { piece, coupling } of MERIDIAN.shells) {
     const own = MERIDIAN.solids.filter((s) => s.piece === piece);
-    assert.ok(own.filter((s) => s.part === 'shutter').length === 2, `${piece}'s shutters`);
+    for (const { pos } of MERIDIAN.partMounts.filter((m) => m.kind === 'emitter' && Math.abs(m.pos[2] - coupling.pos[2]) < 90)) assert.ok(own.some((s) => solidGap(hullOf({ solids: [s] }).solids[0], new Vector3(...pos)) < 4), `${piece}'s emitter at ${pos} stands on it`);
     assert.equal(pieceAt(coupling.pos), piece, 'its coupling hangs on it');
   }
+});
+
+test('no crevice of its hull holds a ship: wherever one fits against it there are three ways straight out at the least', () => {
+  const ROOM = 2.3, STEP = 5, CELL = 40, near = new Map(), p = new Vector3(), at = new Vector3(), { solids, min, max } = hull; // 2.3: a ship's reach against a hull
+  /** How far off the hull `q` is, no more than 12: of the solids near its cell alone. */
+  const gap = (q) => {
+    const c = q.toArray().map((v) => Math.round(v / CELL)), key = c.join();
+    if (!near.has(key)) { const mid = new Vector3(...c).multiplyScalar(CELL); near.set(key, solids.filter((s) => solidGap(s, mid) < 12 + CELL * 0.87)); }
+    return near.get(key).reduce((g, s) => Math.min(g, solidGap(s, q)), 12);
+  };
+  const ways = Array.from({ length: 60 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 60, a = i * 2.39996, r = Math.sqrt(1 - y * y); return new Vector3(r * Math.cos(a), y, r * Math.sin(a)); });
+  const caught = [];
+  let fit = 0;
+  for (let x = 0; x <= max.x + 10; x += STEP) for (let y = min.y - 10; y <= max.y + 10; y += STEP) for (let z = min.z - 10; z <= max.z + 10; z += STEP) { // its other flank is the same
+    const room = gap(p.set(x, y, z));
+    if (room < ROOM || room > 9) continue;
+    fit++;
+    let out = 0;
+    for (const way of ways) {
+      let clear = true;
+      for (let d = 4; clear && d <= 60; d += 4) clear = gap(at.copy(p).addScaledVector(way, d)) >= ROOM;
+      if (clear && ++out > 2) break;
+    }
+    if (out < 3) caught.push(p.toArray().map(Math.round));
+  }
+  assert.ok(fit > 20000, `${fit} places against it`);
+  assert.ok(caught.length === 0, `${caught.length}: ${caught.slice(0, 40).join(' | ')}`);
 });
 
 test('each slot under its shells\' lips is one to fly down from bow to stern, on both flanks', () => {

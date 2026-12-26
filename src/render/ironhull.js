@@ -56,7 +56,8 @@ export function asPlate(g) {
 
 /**
  * The triangles of kit geometry `g` whose paint `takes(slot, corner)`, `unit` of the world's lengths to its one, as a piece of
- * the hull's mesh painted by `paint(slot, lit, corner)` (a colour); `plate`: with what the plate's shader reads.
+ * the hull's mesh painted by `paint(slot, lit, corner)` (a colour); `plate`: with what the plate's shader reads. Its
+ * `userData.from` holds the corner of `g` each of its corners was.
  */
 export function pieceOf(g, unit, takes, paint, plate) {
   const { position, normal, slot, lit } = g.attributes, at = [];
@@ -70,6 +71,7 @@ export function pieceOf(g, unit, takes, paint, plate) {
     at.forEach((v, i) => { for (let c = 0; c < size; c++) array[i * size + c] = from[v * size + c] * k; });
     out.setAttribute(name, new THREE.BufferAttribute(array, size, ironNormalized(name)));
   }
+  out.userData.from = at;
   out.setIndex(at.map((_, i) => i)); // as a capital's other pieces are, to merge with them
   return out;
 }

@@ -36,7 +36,7 @@ import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flam
 import { flameGeometry, flameMaterial } from './ships.js';
 import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
 import { shielded, works } from '../sim/capitalraid.js';
-import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
+import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, fights, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
 import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, poseSolid } from './batteries.js';
 import { mainGuns } from '../sim/mainguns.js';
@@ -220,7 +220,7 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
 /**
  * A capital ship's mesh from its plan at `quality` ('high' or 'low'), in its plan's colours: its `hull`, its `lights`,
  * its `windows`, its `bays`' insides (not drawn from far off) and its `lamps`, a draw each (see capitallife.js), its
- * `flames` (see setFlames), and one more, `doors`, for a plan with bay doors (posed shut, see setDoors); `userData`
+ * `flames` (see setFlames), and one more, `doors`, for a plan with bay doors (posed shut, see setDoors), or `shutters` (see setShutters); `userData`
  * counts its `windows` and gun `mounts` drawn and holds the `uniforms` its life is drawn with. Without `pd`,
  * it carries its parts (see sim/capitalraid.js): its point-defence and terrace mounts are left bare, live turrets drawn
  * apart there, and its bays hold no craft. `improved` says what of it is (`{ levels, dark }`: see capitallook.js), in
@@ -271,11 +271,16 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   yield;
   for (const g of [...hullPieces, ...nearGuns, ...farGuns]) if (worn) asIron(g); else plain(g);
   for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
-  for (const g of hullPieces) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+  const lids = detail.lids?.(quality) ?? null;
+  if (lids) aGun((worn ? asIron : plain)(lids.plate) ?? lids.plate, 0);
+  for (const g of lids ? [...hullPieces, lids.plate] : hullPieces) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   const group = new THREE.Group();
   group.name = 'capital';
   const paintwork = hullMaterial(plan.fill, plan.design, uniforms);
   const hull = hullMesh(farGuns, hullPieces, nearGuns, worn ? ironMaterial(paintwork, detail.soot()) : paintwork);
+  const shutters = lids ? shutterMesh(lids, hull.material) : null;
+  const tears = plan.shells ? (mesh, geometries) => { mesh.userData.pieces = piecesOf(geometries, detail); } : () => {}; // which of its pieces each triangle is of (see stripPiece)
+  tears(hull, [...farGuns, ...hullPieces, ...nearGuns]);
   yield;
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
@@ -289,10 +294,12 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   for (const g of glows) g.setAttribute('aKeep', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.keep ? 1 : 0), 1));
   const lights = new THREE.Mesh(mergeGeometries(glows), sectionLit(glow, uniforms));
   lights.name = 'lights';
+  tears(lights, glows);
   yield;
   const panes = buildWindows(plan, ship);
   const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
   windows.name = 'windows';
+  if (plan.shells) windows.userData.pieces = panesOf(panes.geometry, detail);
   windows.renderOrder = -2; // after all that is solid, before any smoke (-1, see effects.js) or glow, which lie over it
   yield;
   // Without parts, what moves round it rides in the same mesh (see capitaltraffic.js), posed far from where it is built.
@@ -311,10 +318,11 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   }
   const doors = plan.doors.length ? doorMesh(plan, uniforms, worn) : null;
   if (doors) group.add(doors);
+  if (shutters) group.add(shutters);
   const flames = flameMesh(plan);
   flames.userData.specs = plan.engines;
   group.add(flames);
-  group.userData = { windows: panes.windows, mounts: plan.mounts.length, uniforms, lights: glow, doors, flames, lit: lights, added };
+  group.userData = { windows: panes.windows, mounts: plan.mounts.length, uniforms, lights: glow, doors, shutters, flames, lit: lights, added };
   setDark(group, improved?.dark ?? []);
   if (doors) setDoors(group, plan.doors.map(() => 0));
   setFlames(group, FLAME.top, ship.hull.reach); // at its cruise until the view reads its speed
@@ -387,6 +395,31 @@ export function setDoors(group, shares) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
+/** What draws back over a hull for a fight (`lids`: platedship.js), a draw of its own in the hull's `material`, shut (see setShutters). */
+function shutterMesh({ plate, raised, open }, material) {
+  const mesh = new THREE.Mesh(plate, material), shut = plate.attributes.position.array.slice();
+  mesh.name = 'shutters';
+  mesh.userData = { pieces: plate.userData.pieces, shut, raised, open, share: 0 };
+  plate.setAttribute('position', new THREE.BufferAttribute(open, 3));
+  plate.computeBoundingSphere(); // wherever it is drawn: it runs along its hull, and that is in sight or not with it
+  plate.boundingSphere.radius *= 1.1;
+  plate.setAttribute('position', new THREE.BufferAttribute(shut.slice(), 3).setUsage(THREE.DynamicDrawUsage));
+  return mesh;
+}
+/** A shutter is this long opening, or shutting (seconds). */
+export const SHUTTER_TIME = 2.5;
+/** This share of a shutter's opening it spends rising off its well, before it runs. */
+const RISES = 0.25;
+/** Pose a capital mesh's shutters `share` open (0 shut to 1): up on their rams, then forward along the hull. Nothing is written while they stand. */
+export function setShutters(group, share) {
+  const mesh = group.userData.shutters;
+  if (!mesh || mesh.userData.share === share) return;
+  const { shut, raised, open } = mesh.userData, { position } = mesh.geometry.attributes, up = THREE.MathUtils.smoothstep(share, 0, RISES), on = THREE.MathUtils.smoothstep(share, RISES, 1);
+  mesh.userData.share = share;
+  for (let i = 0; i < shut.length; i++) position.array[i] = shut[i] + (raised[i] - shut[i]) * up + (open[i] - raised[i]) * on;
+  position.needsUpdate = true;
+}
+
 /** The hull a broken ship's section of `spec` (one of its solids) is of, scorched, its middle `mid` (in the whole ship's frame) at the mesh's own. */
 function scorchedHulk({ piece, design }, quality, mid) {
   const burnt = DETAIL[design]?.hulk; // a navy's is its own to char, end by end
@@ -430,31 +463,39 @@ export function* sectionMeshSteps(solids, colors, material, quality = 'high', la
   return mesh;
 }
 
+/** The piece (its place in `detail.pieces`) each triangle of `geometries` comes away with, in the order they are merged: as its drawing told, or whole by where it stands (`userData.at`, or its middle). */
+function piecesOf(geometries, { pieces, pieceAt }) {
+  return Uint8Array.from(geometries.flatMap((g) => {
+    if (g.userData.pieces) return [...g.userData.pieces];
+    if (!g.userData.at) g.computeBoundingBox();
+    const at = g.userData.at ?? g.boundingBox.getCenter(new THREE.Vector3());
+    return new Array((g.index ? g.index.count : g.attributes.position.count) / 3).fill(pieces.indexOf(pieceAt(at.toArray())));
+  }));
+}
+/** The same of windows' strips `g`, two triangles to each: whole, by a strip's middle. */
+function panesOf(g, { pieces, pieceAt }) {
+  const { position } = g.attributes, out = new Uint8Array(g.index.count / 3);
+  for (let t = 0; t < out.length; t += 2) out.fill(pieces.indexOf(pieceAt([0, 1, 2].map((c) => [0, 1, 2, 3, 4, 5].reduce((sum, k) => sum + position.getComponent(g.index.getX(3 * t + k), c) / 6, 0)))), t, t + 2);
+  return out;
+}
+
 /**
  * Take piece `piece` out of the capital mesh `group` of `plan` (it has torn loose: see sim/finisher.js, and its section is drawn
  * in its place, see capitalfight.js): every triangle of its own drawn to nothing, and its lamps put out.
  */
 export function stripPiece(group, plan, piece) {
-  const { pieceAt } = DETAIL[plan.design], mid = [0, 0, 0];
+  const { pieces, pieceAt } = DETAIL[plan.design], own = pieces.indexOf(piece);
   group.traverse((mesh) => {
     if (mesh.name === 'lamps') {
       const { position, aSize } = mesh.geometry.attributes;
       for (let v = 0; v < position.count; v++) if (pieceAt([position.getX(v), position.getY(v), position.getZ(v)]) === piece) aSize.setX(v, 0);
       aSize.needsUpdate = true;
-      return;
     }
-    if (!mesh.isMesh || mesh.isInstancedMesh || mesh.name === 'sleeve') return; // its flames, doors and shield are no piece's
-    const { geometry } = mesh, position = geometry.attributes.position, index = geometry.index;
-    const count = index ? index.count : position.count, of = (k) => (index ? index.getX(k) : k);
-    for (let t = 0; t + 2 < count; t += 3) {
-      const corners = [of(t), of(t + 1), of(t + 2)];
-      for (let c = 0; c < 3; c++) mid[c] = corners.reduce((sum, v) => sum + position.getComponent(v, c) / 3, 0);
-      if (pieceAt(mid) !== piece) continue;
-      if (index) for (let k = 1; k < 3; k++) index.setX(t + k, corners[0]);
-      else for (let k = 1; k < 3; k++) position.setXYZ(t + k, position.getX(t), position.getY(t), position.getZ(t));
-    }
-    if (index) index.needsUpdate = true;
-    else position.needsUpdate = true;
+    const of = mesh.userData.pieces; // none: its flames, its shield, its bays' insides are no piece's
+    if (!of) return;
+    const { index } = mesh.geometry;
+    of.forEach((p, t) => { if (p === own) for (let k = 1; k < 3; k++) index.setX(3 * t + k, index.getX(3 * t)); });
+    index.needsUpdate = true;
   });
 }
 
@@ -508,7 +549,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     yield;
     lays.set(cap.id, { plan: cap.plan, pose: mesh.userData.uniforms.uGunPose.value });
     drawn.set(cap.id, {
-      shield, breath, iris,
+      shield, breath, iris, fights: false,
       cap, mesh, life, guns,
       small: atRest || cap.parts ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
       beacons: atRest || !cap.parts || cap.plan.living ? null : createBeacons(cap, mesh.getObjectByName('lamps'), LAMP.beacon), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
@@ -569,6 +610,8 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         const { cap, mesh } = d;
         if (!cap.alive) continue;
         d.life.step(sim, time, quality, pulse);
+        d.fights = !atRest && fights(cap, sim, d.life.state, d.fights);
+        setShutters(mesh, THREE.MathUtils.clamp((mesh.userData.shutters?.userData.share ?? 0) + (d.fights ? dt : -dt) / SHUTTER_TIME, 0, 1));
         d.guns?.step(sim, dt);
         d.small?.step(sim, dt);
         d.beacons?.step();

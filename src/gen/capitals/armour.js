@@ -122,12 +122,3 @@ export function ports(k, a, b, out, { every = 0.42, on = 0.5, run = 6, salt = 0,
   }
   f.into(k);
 }
-/** A solid panel whose outer face is the flat quad `q` (wound anticlockwise from outside), `thick`: plated outside (`outer`), ribbed within. */
-export function panel(k, q, thick, { salt = 0, ribs = 4, ...outer } = {}) {
-  const n = unit(cross(sub(q[1], q[0]), sub(q[3], q[0]))), low = q.map((p) => add(p, n, -thick)), f = faces(k);
-  lay(f, q, { salt, ...outer });
-  f.face([...low].reverse(), 'dark');
-  q.forEach((p, i) => { const j = (i + 1) % 4; f.face([low[i], low[j], q[j], p], 'patch'); });
-  f.into(k);
-  for (let i = 0; i < ribs; i++) { const t = (i + 0.5) / ribs; beam(k, add(lerp(low[0], low[1], t), n, -0.12), add(lerp(low[3], low[2], t), n, -0.12), n, 0.4, 0.3, 'patch'); }
-}

@@ -8,7 +8,7 @@ import { PD_CONE, basis, box, freeze } from './capitalkit.js';
 import { add, mirror } from './capitals/armour.js';
 import { baysOf, cyl, gunSolids, mainMount, mount, pointMount, unit, world } from './capitals/fit.js';
 import { UNIT, blockRound, flankAt, loftSolids, parted } from './capitals/loft.js';
-import { BAYS, EMITTERS, ENGINES, FLANK, GUNS, HOOD, LANE, LEAD, NODES, OVER, PLINTH, POINTS, PROW, RUNS, STERN, UNDER, WELL, coreRing, coreStations, opening, plinthRing, shutterOf, sternRing, sternWall } from './capitals/talonhull.js';
+import { BAYS, EMITTERS, ENGINES, FLANK, GUNS, HOOD, LANE, LEAD, NODES, OVER, PLINTH, POINTS, PROW, RUNS, STERN, UNDER, WELL, coreRing, coreStations, leavesOf, opening, plinthRing, sternRing, sternWall } from './capitals/talonhull.js';
 
 const LENGTH = 900;
 const CUTS = [-135, 135]; // where its hull breaks, and where its sections meet
@@ -69,24 +69,25 @@ const partMounts = [
 const PLATE = 2.4; // how thick its plate lies on a face
 const proud = (n) => (Math.abs(n[2]) > 0.9 || Math.abs(n[0]) > 1 - 1e-6 ? 0 : PLATE);
 const halves = (make) => [make((p) => p), make(mirror)].flat();
-/** The solids of shell `i` over the hull: a layer of three plates a flank each stretch of it, down to the hull it lies on, an emitter's well let into its shoulder, and the shutter up over that. */
+/**
+ * The solids of shell `i` over the hull: a layer of three plates a flank each stretch of it, down to the hull it lies on, and an emitter's
+ * well let into its shoulder. Its shutter is solid as it lies drawn back, in the plate under it, whether it is or not: shut, it is no
+ * more than a lid over a hollow, and nothing fights over one.
+ */
 function shellSolids(s, i) {
-  const more = { part: 'shell', piece: SHELLS[i] }, { n } = opening(s), long = s.rows.at(-1).O[3][2];
-  const under = s.rows.map((r) => coreRing(s, long - r.O[3][2]));
+  const more = { part: 'shell', piece: SHELLS[i] }, { whole, q, low, n } = opening(s), long = s.rows.at(-1).O[3][2];
+  const under = s.rows.map((r) => coreRing(s, long - r.O[3][2])), stack = leavesOf(s).at(-1), lid = stack.open.map((p) => add(p, stack.up, 0.1));
   return halves((flank) => {
     const out = [];
     for (let r = 0; r < s.rows.length - 1; r++) for (let j = 0; j < 3; j++) {
       const face = [[r, j], [r, j + 1], [r + 1, j], [r + 1, j + 1]], floor = r === 1 && j === 1; // …this one is its shoulder's: as low as its well's floor
       const top = face.map(([a, b]) => (floor ? add(s.rows[a].O[b], n, -WELL) : s.rows[a].O[b]));
-      out.push(blockRound([...top, ...face.map(([a, b]) => under[a][b])].map(flank), more, floor ? undefined : proud));
+      out.push(blockRound([...top, ...(r === 0 && j === 1 ? lid : []), ...face.map(([a, b]) => under[a][b])].map(flank), more, floor ? undefined : proud));
     }
-    const { whole, q } = opening(s);
-    for (let e = 0; e < 4; e++) { // the frame of plate round the well
+    for (let e = 0; e < 4; e++) { // the frame of plate round the well, its wall leaning down to the floor
       const f = (e + 1) % 4;
-      out.push(blockRound([whole[e], whole[f], q[e], q[f]].flatMap((p) => [e === 0 ? 0.9 : 0.6, -WELL].map((h) => flank(add(p, n, h)))), more));
+      out.push(blockRound([...[whole[e], whole[f]].flatMap((p) => [add(p, n, 0.24), add(p, n, -WELL)]), add(q[e], n, 0.24), add(q[f], n, 0.24), low[e], low[f]].map(flank), more));
     }
-    const { face, out: way } = shutterOf(s);
-    out.push(blockRound(face.flatMap((p) => [0.4, -0.7].map((h) => flank(add(p, way, h)))), { part: 'shutter', piece: SHELLS[i] }));
     return out;
   });
 }
@@ -136,7 +137,7 @@ function bridgeSolids() {
     ...halves((flank) => blockRound([[2.2, 18, 20], [2.6, 18, 20], [2.2, 18, 20.6], [2.6, 18, 20.6], [2.45, 20.7, 21.4], [2.75, 20.7, 21.4], [2.45, 20.7, 21.8], [2.75, 20.7, 21.8]].map(flank), own('bridge'))), // its two whips
     { ...box('bridge', [0, 187, 171], [26, 9, 11]), piece: SHELLS[2] }, // its dish
     blockRound([[1.5, 17.5, G0], [1.5, 15.8, 13.2], [2.9, 17.5, 13.7], [3, 15.8, 14.7], [2.9, 17.5, G1], [3, 15.8, G1]].flatMap((p) => [p, mirror(p)]), own('bridge')),
-    { ...box('mast', [0, 204, 208], [5, 22, 13]), ...own('mast') },
+    { ...box('mast', [0, 193.5, 208], [5, 32.5, 13]), ...own('mast') }, // down to the plinth, into the notch of the hood's after edge
   ];
 }
 

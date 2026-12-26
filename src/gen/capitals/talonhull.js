@@ -2,7 +2,7 @@
 // three shells of armour, their fellows under the hull, its raked prow, and the places its parts and guns stand, in the ship
 // kit's units (loft.js UNIT of the world's to one), for its plan (../talonplan.js) to put solids to and for its drawing
 // (talon.js) to draw. A slim keeled hull with a gallery of bays down each flank; each shell wider than the one ahead, lapping
-// the next, and filled by the hull it lies on; in each shoulder a shutter up on its rams over a shield emitter. Forward -z, up +y.
+// the next, and filled by the hull it lies on; in each shoulder a shield emitter in a well, under a shutter that draws back forward. Forward -z, up +y.
 import { add, cross, dot, lerp, sub, unit } from './armour.js';
 import { UNIT } from './loft.js';
 import { mix } from './works.js';
@@ -41,20 +41,36 @@ export const UNDER = [
   shell([[14, 11.8, 11.0], [19.5, 14.2, 13.2], [35, 15.8, 14.0]], -1, 4.3),
 ];
 
-/** How deep an emitter's well is let into its shell. */
+/** How deep an emitter's well is let into its shell; its walls lean out as they rise, so that nothing that comes into it is held there. */
 export const WELL = 1.3;
-/** The opening in a shell's shoulder: its corners (upper fore, upper aft, lower aft, lower fore), its way out `n`, along its hinge `axis`, down its face `down`, its middle. */
+/** The opening in a shell's shoulder: its corners `q` (upper fore, upper aft, lower aft, lower fore), its floor's `low`, its way out `n`, along it `axis`, down its face `down`, its middle. */
 export function opening(s) {
   const [a, b] = [s.rows[1].O, s.rows[2].O], g = (r, u) => lerp(r[1], r[2], u), [A, B, C, D] = [g(a, 0), g(b, 0), g(b, 1), g(a, 1)], t = 0.09, r = 0.055;
-  const q = [[r, t], [1 - r, t], [1 - r, 1 - t], [r, 1 - t]].map(([u, v]) => lerp(lerp(A, B, u), lerp(D, C, u), v)), n = unit(cross(sub(q[1], q[0]), sub(q[3], q[0]))), axis = unit(sub(q[1], q[0]));
-  return { whole: [A, B, C, D], q, n, axis, down: unit(cross(n, axis)), mid: q.reduce((p, v) => add(p, v, 0.25), [0, 0, 0]) };
+  const q = [[r, t], [1 - r, t], [1 - r, 1 - t], [r, 1 - t]].map(([u, v]) => lerp(lerp(A, B, u), lerp(D, C, u), v)), n = unit(cross(sub(q[1], q[0]), sub(q[3], q[0]))), axis = unit(sub(q[1], q[0])), down = unit(cross(n, axis));
+  const low = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v], e) => add(add(add(q[e], axis, u * WELL), down, v * WELL), n, -WELL));
+  return { whole: [A, B, C, D], q, low, n, axis, down, mid: q.reduce((p, v) => add(p, v, 0.25), [0, 0, 0]) };
 }
 const seat = (s) => { const { mid, n } = opening(s); return { at: add(mid, n, -WELL + 0.25), up: n }; };
+
+/** A shutter over each well: its `count` leaves, each `thick`; how far off the plate they lie drawn back, and from one to the next. */
+export const LEAVES = { count: 3, thick: 0.2, seat: 0.4, pitch: 0.32 };
+/**
+ * The leaves of shell `s`'s starboard shutter: each its corners `shut` (as opening's), flush in the shoulder, `raised` on its rams, and
+ * `open`, run forward and stacked on the shell's first stretch, which every one of them clears; there nothing stands over the well,
+ * and no gun's line is cut.
+ */
+export function leavesOf(s) {
+  const { q, n } = opening(s), [a, b] = [s.rows[0].O, s.rows[1].O], bed = [a[1], b[1], b[2], a[2]], way = unit(cross(sub(bed[2], bed[0]), sub(bed[3], bed[1]))), up = dot(way, n) < 0 ? way.map((v) => -v) : way;
+  const top = Math.max(...bed.map((p) => dot(p, up))), flat = bed.map((p) => add(p, up, top - dot(p, up))), on = (c, u, v) => lerp(lerp(c[0], c[1], u), lerp(c[3], c[2], u), v);
+  const { count, seat: rest, pitch } = LEAVES, long = Math.hypot(...sub(q[1], q[0])) / count, share = long / Math.hypot(...sub(flat[1], flat[0])), end = 1.06;
+  return Array.from({ length: count }, (_, i) => {
+    const gap = 0.06 / long / count, u = [i / count + gap, (i + 1) / count - gap], h = rest + i * pitch, at = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const shut = at.map(([x, y]) => add(on(q, u[x], y ? 0.985 : 0.015), n, -0.02));
+    return { n, up, shut, raised: shut.map((p) => add(p, n, h)), open: at.map(([x, y]) => add(on(flat, end - share + x * share, y ? 0.95 : 0.05), up, h)) };
+  });
+}
 /** A point of shell `s`'s crown, `x` out from its ridge, at `z`. */
 export const crown = (s, z, x) => [x, s.at(z, x), z];
-/** How far a shutter stands open (radians). */
-export const OPEN = 1;
-
 /** A raked prow: the shells' faces carried forward, its deck running down and its keel up to a short upright stem. [z, half width, up, down] */
 export const PROW = [[-44.4, 1.4, 2.8, 3.5], [-40.6, 4.3, 3.6, 4.3], [-36, 6.6, 4.5, 5.1], [-30, 7.6, 5.3, 5.7], [-21.9, 8.0, 5.6, 5.8]];
 export const prowAt = (z) => { let i = 0; while (i < PROW.length - 2 && z > PROW[i + 1][0]) i++; const [a, b] = [PROW[i], PROW[i + 1]], t = Math.max(0, (z - a[0]) / (b[0] - a[0])); return a.map((v, c) => mix(v, b[c], t)); };
@@ -73,7 +89,7 @@ export function coreRing(s, d) {
   return [[0, I[0][1] - dir * CORE, I[0][2]], [I[1][0] - 0.3, I[1][1] - dir * CORE, I[1][2]], [w - 1.9, dir * (s.lip + 1.0), Z(w - 1.9)], [w - 1.9, dir * (s.lip + 0.45), Z(w - 1.9)], [7.9, dir * y0, Z(7.9)], [0, dir * y0, Z(0)]];
 }
 /** The stations of that hull, each its distance ahead of the shell's after edge. */
-export const coreStations = ({ long }, i) => [long - (i ? 0.8 : 3.4), long - 5.2, ...(i === 2 ? [long * 0.42, 1] : [0.8])];
+export const coreStations = ({ long }, i) => [long - (i ? 0.8 : 2.2), long - 5.2, ...(i === 2 ? [long * 0.42, 1] : [0.8])];
 
 /** Its stern: an armoured block from shell to shell, `[z, half width, top, bottom]`, its corners cut; and the raked walls from it up, and down, to the shells' edges. */
 export const STERN = [[22.6, 8.0, 3.0, -3.0], [28.6, 13.6, 4.3, -5.0], [38.4, 14.6, 4.3, -5.0], [41.0, 13.4, 3.7, -4.3]];
@@ -86,7 +102,7 @@ export function sternWall(s) {
   return { top, low, on: (x, t, h) => add([x, mix(top[0][1], low[0][1], t), mix(top[0][2], low[0][2], t)], n, h) };
 }
 /** The bridge's plinth: [z, half width, roof]. */
-export const PLINTH = [[8.4, 1.7, 13.2], [12.6, 2.9, 15.9], [22.4, 3.3, 16.1], [27.6, 2.6, 16.1], [28.6, 2.2, 15.4]];
+export const PLINTH = [[8.4, 1.7, 13.2], [12.6, 2.9, 15.9], [22.4, 3.3, 16.1], [26.4, 2.6, 16.1], [27.3, 2.2, 15.4]];
 export const plinthRing = ([z, w, y]) => [[0, y], [w * 0.62, y], [w, y - 1.0], [w * 1.16, 11.2], [0, 11.2]].map(([X, Y]) => [X, Y, z + (Y - y) * -0.3]);
 
 /** The hull behind the gallery's walls and between its bays: how far out it goes, and where its bays, the gallery's middle and its ends are not. */
@@ -98,8 +114,8 @@ export const BAYS = { zs: [-18.4, -9.1, 9.1, 17.9], y: 0, mouth: 8.1, tall: 3.6,
 export const ENGINES = { xs: [-6.2, 0, 6.2], y: 0, mouth: 45, radius: 2.35 };
 
 const SIDES = [1, -1];
-const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c] }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
-const main = (name, s, x, z, rest, unit) => ({ name, at: [x, s.at(z, x) + s.dir * 0.75, z], up: [0, s.dir, 0], unit, rest, foot: 1.4 });
+const both = (list) => list.flatMap(({ at: [x, y, z], up: [a, b, c], on = 0 }) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c], on })));
+const main = (name, s, x, z, rest, unit, off = 0.75) => ({ name, at: [x, s.at(z, x) + s.dir * off, z], up: [0, s.dir, 0], unit, rest, foot: 1.4 });
 /**
  * Its main batteries (as the Bastion's, bastionhull.js GUNS), one on the crown of each of its fore shells, a pair on the after one,
  * two under its keel. The fore one of those stands on the first shell under the hull, not at the drawing's (0, -8.4), where no
@@ -107,8 +123,8 @@ const main = (name, s, x, z, rest, unit) => ({ name, at: [x, s.at(z, x) + s.dir 
  */
 export const GUNS = [
   main('main-fore', OVER[0], 0, -15.5, 0, 2.05), main('main-waist', OVER[1], 0, 0.4, 0, 2.05),
-  main('main-keel-1', UNDER[0], 0, -16.4, 0, 2.05), main('main-keel-2', UNDER[2], 0, 21.6, Math.PI, 2.05),
-  ...SIDES.map((s) => main(`main-aft-${s > 0 ? 'starboard' : 'port'}`, OVER[2], s * 4.0, 29.2, Math.PI, 1.7)),
+  main('main-keel-1', UNDER[0], 0, -16.4, 0, 2.05), main('main-keel-2', UNDER[2], 0, 21.6, Math.PI, 2.05, 1.15),
+  ...SIDES.map((s) => main(`main-aft-${s > 0 ? 'starboard' : 'port'}`, OVER[2], s * 5.8, 29.2, Math.PI, 1.72)),
 ];
 
 const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j + 1], 0.4); };
@@ -116,9 +132,9 @@ const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j +
  * A small gun on a shell's lip or its fellow's belly, `t` of the way along: leaning down, so that one going for the emitters
  * above does not have every lip's guns on it, and standing so far off the plate that its shots start clear of it.
  */
-const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.56), up: unit([1, -2, 0]) }; };
+const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.56), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1 }; };
 const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O], up = unit([0.6, -1, 0]); return { at: add(lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), up, 0.3), up }; };
-/** Its small guns, six a section: on the prow, the shells' lips and their fellows' bellies. */
+/** Its small guns (`on`: the shell it stands on, from 1, or 0), six a section: on the prow, the shells' lips and their fellows' bellies. */
 export const POINTS = both([
   { at: add(prowGun(-30.5, 1, 0.2), [0.7, 0.8, 0], 0.3), up: unit([0.75, 1, 0]) }, { at: add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), up: unit([0.75, -1, 0]) }, lipGun(OVER[0], 0.3),
   lipGun(OVER[1], 0.12), lipGun(OVER[1], 0.9), belly(UNDER[1], 0.45), lipGun(OVER[2], 0.12), lipGun(OVER[2], 0.9), belly(UNDER[2], 0.72),
@@ -127,12 +143,6 @@ export const POINTS = both([
 export const EMITTERS = OVER.map((s) => both([seat(s)]));
 /** Its fire control, a section's each. */
 export const NODES = [{ at: [0, 7.9, -27.3], up: [0, 1, 0] }, { at: crown(UNDER[1], 6, 0), up: [0, -1, 0] }, { at: [0, 16.4, 25.2], up: [0, 1, 0] }];
-/** The shutter of shell `s` up on its rams, to starboard: the corners of its outer face, and the way that looks. */
-export function shutterOf(s) {
-  const { q, n, axis, down } = opening(s), c = Math.cos(OPEN), e = Math.sin(OPEN), way = add(down.map((v) => v * c), n, e);
-  return { face: q.map((p) => { const v = sub(p, q[0]); return add(add(q[0], axis, dot(v, axis)), way, dot(v, down)); }), out: add(n.map((v) => v * c), down, -e) };
-}
-
 /** The couplings its finisher breaks, one under the starboard lip of each shell, at these places along it. */
 const COUPLED = [-17.5, 5.5, 27];
 /** Each shell's run for the finisher: its `coupling`, and its `edge`, the way the arcs crawl: along the starboard lip, up over the hull along the after edge and down to port. */

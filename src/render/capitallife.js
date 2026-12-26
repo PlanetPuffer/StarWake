@@ -716,6 +716,15 @@ export function capitalState(cap, sim, memory) {
   return time - memory.near < REST_AFTER ? 'watch' : 'rest';
 }
 
+/**
+ * Whether `cap` is in a fight, its shutters drawn back off its emitters: from when a foe first comes to it, or it is raided, until it
+ * is at rest and no rival capital is left (`was`: whether it was a moment ago). One without its parts has nothing under them to hit.
+ */
+export function fights(cap, sim, state, was) {
+  if (!cap.parts || cap.arrival > 0) return false;
+  return state !== 'rest' || (was && sim.capitals.some((c) => c !== cap && c.alive && c.side !== cap.side));
+}
+
 /** Whether `cap` is damaged (over its state): its bar under DAMAGED_BAR, or DAMAGED_PARTS of its parts down. */
 export function damaged(cap) {
   if (cap.hullBar && cap.hullBar.hp < DAMAGED_BAR * cap.hullBar.max) return true;

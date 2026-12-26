@@ -1,10 +1,10 @@
 // The Talon as it is drawn (its shells and places: talonhull.js), a section at a time, into the ship kit: its gallery of bays, its
-// raked prow, the three shells of armour and the hull they lie on, the shutters up over its emitters, the bridge and its solid
-// stern. Its main batteries, its small guns, its emitters and what is in its bays are the capital's to draw (render/capitalguns.js,
+// raked prow, the three shells of armour and the hull they lie on, the wells in their shoulders, the bridge and its solid
+// stern; and apart from it the shutters over the wells, which move. Its main batteries, its small guns, its emitters and what is in its bays are the capital's to draw (render/capitalguns.js,
 // render/capitallife.js); here are what they stand on. In the ship kit's units.
 import { hash } from '../warships/fittings.js';
-import { add, beam, body, cross, dot, faces, lay, lerp, mirror, panel, ports, sub, unit } from './armour.js';
-import { BAYS, ENGINES, HOOD, OPEN, OVER, PLINTH, POINTS, STERN, UNDER, WELL, coreRing, coreStations, crown, opening, plinthRing, prowAt, prowRing, sternRing, sternWall } from './talonhull.js';
+import { add, beam, body, cross, dot, faces, lay, lerp, mirror, ports, sub, unit } from './armour.js';
+import { BAYS, ENGINES, HOOD, LEAVES, OVER, PLINTH, POINTS, STERN, UNDER, WELL, coreRing, coreStations, crown, leavesOf, opening, plinthRing, prowAt, prowRing, sternRing, sternWall } from './talonhull.js';
 import { SIDES, bay, brick, collar, dish, figures, lattice, mix, rail, slabs, soup, spot, tinyGun } from './works.js';
 
 const MOUTH = BAYS.mouth, inBay = (z, w = 2.01) => BAYS.zs.some((b) => Math.abs(z - b) < w);
@@ -12,10 +12,10 @@ const facing = (q, out) => (dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), out) < 
 
 // --- The shells ------------------------------------------------------------------------------------------------------
 
-/** Shell `s`, the `i`th from the bow: plate outside, frames and stringers within, a thick edge fore and aft, and over the hull its shutters. */
+/** Shell `s`, the `i`th from the bow: plate outside, frames and stringers within, a thick edge fore and aft, and over the hull its wells. */
 function mantle(k, s, i) {
   const { rows, dir } = s, last = rows.length - 2, over = dir > 0, f = faces(k), W = over ? opening(s) : null;
-  const low = W?.q.map((p) => add(p, W.n, -WELL)), axis = (q) => { const c = lerp(lerp(q[0], q[1], 0.5), lerp(q[2], q[3], 0.5), 0.5); return sub(c, [0, dir * 3, c[2]]); };
+  const low = W?.low, axis = (q) => { const c = lerp(lerp(q[0], q[1], 0.5), lerp(q[2], q[3], 0.5), 0.5); return sub(c, [0, dir * 3, c[2]]); };
   rows.slice(0, -1).forEach((a, r) => {
     const b = rows[r + 1];
     for (let j = 0; j < 3; j++) {
@@ -40,12 +40,11 @@ function mantle(k, s, i) {
     W.q.forEach((p, e) => { const n = (e + 1) % 4, c = lerp(p, W.q[n], 0.5); f.face(facing([p, W.q[n], low[n], low[e]], sub(W.mid, c)), 'patch'); });
     lay(f, facing(low, W.n), { size: [2.4, 1.3], rise: 0.1, paint: 'patch', ground: 'dark', dress: 0, other: 0 });
   }
-  const own = createSides(); f.into(own); own.into(k);
+  const own = createSides(); f.into(own);
   core(k, s, i);
-  trim(k, s, i);
-  const next = (over ? OVER : UNDER)[i + 1];
-  if (next) gap(k, s, next);
-  if (over) shutter(k, W, i);
+  const next = (over ? OVER : UNDER)[i + 1], skin = () => { own.into(k); trim(k, s, i); if (over) well(k, s, W); };
+  if (over) k.tag(i + 1, skin); else skin();
+  if (next && over) k.tag(i + 2, () => gap(k, s, next)); else if (next) gap(k, s, next); // (it lies on the next)
 }
 /** Stands in for the kit to `faces().into`: keeps what it is given and puts it down on both flanks. */
 function createSides() {
@@ -78,30 +77,23 @@ function core(k, s, i) {
   for (const [a, b] of last ? [[0.06, 0.46], [0.56, 0.94]] : []) { const [I1, I2] = [s.back(0.3)[1], s.back(0.3)[2]]; beam(k, add(lerp(I1, I2, a), [0, -0.14 * dir, 0]), add(lerp(I1, I2, b), [0, -0.14 * dir, 0]), [0, 0, 1], 0.34, 0.34, 'lamp', { both: true }); }
 }
 
-/** A shutter's rams, across from its hinge and down from its face: the foot `F` on the floor of its well, the head `U` under the shutter; `turn` how far each swings as the shutter goes up. */
-const RAM = (() => { const F = [1.2, -1.2], U = [3.4, -0.4], way = (a) => [U[0] * Math.cos(a) - U[1] * Math.sin(a) - F[0], U[0] * Math.sin(a) + U[1] * Math.cos(a) - F[1]], [shut, open] = [way(0), way(OPEN)]; return { F, U, along: shut.map((v) => v / Math.hypot(...shut)), turn: Math.atan2(open[1], open[0]) - Math.atan2(shut[1], shut[0]) }; })();
-/** `draw()` turned `by` radians about `axis` through `hinge`. */
-function swung(k, hinge, axis, by, draw) {
-  const u = unit(axis), c = Math.cos(by), s = Math.sin(by);
-  k.turned((p) => { const v = sub(p, hinge), x = cross(u, v), a = dot(u, v) * (1 - c); return v.map((w, n) => hinge[n] + w * c + x[n] * s + u[n] * a); }, draw);
+/** What works a shutter: a ram in each corner of its well, and the rails its leaves run forward on. */
+function well(k, s, { q, low, n, down }) {
+  q.forEach((p, e) => { const foot = add(lerp(low[e], low[(e + 2) % 4], 0.07), n, 0.05); k.rod(foot, add(foot, n, 0.5), 0.17, { seg: 6, paint: 'metal', both: true }); k.rod(add(foot, n, 0.5), add(foot, n, WELL - 0.42), 0.1, { seg: 6, paint: 'body', both: true }); });
+  const [{ open, up }] = leavesOf(s);
+  for (const t of [0.1, 0.9]) beam(k, add(lerp(open[0], open[3], t), up, -LEAVES.thick - 0.08), add(lerp(open[1], open[2], t), up, -LEAVES.thick - 0.08), up, 0.3, 0.16, 'metal', { both: true });
+  for (const e of [0, 2]) { const [a, b] = [q[e], q[e + 1]], m = e ? -1 : 1; beam(k, add(add(a, down, m * 0.12), n, -0.36), add(add(b, down, m * 0.12), n, -0.36), n, 0.24, 0.16, 'metal', { both: true }); } // (and along the well's lips)
 }
-/** A shutter, up: a slab hung on barrels along its upper edge, ribbed within, two rams that hold it up, and the catches it drops on. */
-function shutter(k, { q, n, axis, down }, i) {
-  const len = Math.hypot(...sub(q[1], q[0])), wide = Math.hypot(...sub(q[3], q[0])), up = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v], e) => add(add(add(q[e], axis, u * 0.07), down, v * 0.07), n, 0.06)), { F, U, along, turn } = RAM;
-  for (const side of SIDES) {
-    const m = side > 0 ? (p) => p : mirror, A = side > 0 ? axis : [axis[0], -axis[1], -axis[2]], Q = (side > 0 ? up : [up[1], up[0], up[3], up[2]]).map(m), on = (t, x, h) => m(add(add(add(up[0], axis, t * len), down, x), n, h)), act = (hinge, by, draw) => swung(k, hinge, A, by, draw);
-    const pin = (t, x, h, r, l, paint) => k.rod(on(t - l / len, x, h), on(t + l / len, x, h), r, { seg: 7, paint });
-    act(m(up[0]), OPEN, () => {
-      panel(k, Q, 0.42, { salt: 71 + i, size: [5, 2.3], along: axis, dress: 0.4, ribs: 6 });
-      for (const t of [0.12, 0.5, 0.86]) pin(t, 0, 0.05, 0.24, 0.6, 'metal');
-      for (const t of [0.24, 0.74]) { k.rod(on(t, ...U), on(t, U[0] - along[0] * 2.15, U[1] - along[1] * 2.15), 0.17, { seg: 7, paint: 'metal' }); pin(t, U[0], U[1], 0.3, 0.3, 'dark'); }
-    });
-    for (const t of [0.24, 0.74]) {
-      act(on(t, ...F), turn, () => k.rod(on(t, ...F), on(t, F[0] + along[0] * 2.1, F[1] + along[1] * 2.1), 0.32, { seg: 8, paint: 'body' }));
-      pin(t, ...F, 0.36, 0.42, 'dark');
-      k.rod(on(t, wide - 0.35, -1.25), on(t, wide - 0.35, -0.5), 0.2, { seg: 6, paint: 'metal' });
-    }
-  }
+/** The shutters over the wells, shut, leaf by leaf (talonhull.js leavesOf); drawn apart, for they move, each tagged with its number from 1: shell by shell, leaf by leaf, starboard and then port. */
+export function shutters(k) {
+  let leaf = 0;
+  for (const s of OVER) for (const { shut, n } of leavesOf(s)) for (const m of [(p) => p, mirror]) k.tag(++leaf, () => {
+    const f = faces(k), out = m(n), q = facing(shut.map(m), out), low = q.map((p) => add(p, out, -LEAVES.thick));
+    lay(f, q, { salt: 71, size: [5, 2.6], along: sub(m(shut[1]), m(shut[0])), rise: 0.1, dress: 0.3, other: 0, edge: 0.05 });
+    f.face([...low].reverse(), 'dark');
+    q.forEach((p, i) => { const j = (i + 1) % 4; f.face([low[i], low[j], q[j], p], 'patch'); });
+    f.into(k);
+  });
 }
 
 // --- The bow ---------------------------------------------------------------------------------------------------------
@@ -185,7 +177,7 @@ function bridge(k) {
   for (const z of [16.4, 19.4, 22.2]) brick(k, [0.34, 2.0, 0.5], [2.3, 17.2, z], 'patch', true); // the posts it stands on
   lattice(k, [0, 18.2, 19.6], 4.4, { rake: 0.55, r: 0.15 });
   dish(k, [1.5, 18.2, 17.4], 0.62, { yaw: 0.5, pitch: 0.35 });
-  for (const s of SIDES) { k.rod([s * 2.4, 18.1, 20.2], [s * 2.6, 20.6, 21.6], 0.07, { seg: 4, paint: 'metal' }); rail(k, [[s * 1.9, 16.1, 22.9], [s * 1.6, 16.1, 27.4]], { every: 1.1 }); }
+  for (const s of SIDES) { k.rod([s * 2.4, 18.1, 20.2], [s * 2.6, 20.6, 21.6], 0.07, { seg: 4, paint: 'metal' }); rail(k, [[s * 1.9, 16.1, 22.9], [s * 1.6, 16.1, 26.2]], { every: 1.1 }); }
 }
 
 /** An engine whose mouth is `r` across its half at [x, 0, 45], set into the block in a deep collar: armoured petals round it, a blue ring, its bell within. */
@@ -218,26 +210,29 @@ function stern(k) {
 /** The small things that give it its size: rails along the shells' crowns, tubs, lockers, lamps at its edges, its number. */
 function small(k) {
   for (const s of SIDES) {
-    for (const [i, a, b] of [[0, -23, -12.4], [1, -4.6, 6.6], [2, 11.6, 26]]) rail(k, Array.from({ length: 4 }, (_, j) => { const z = mix(a, b, j / 3), x = [4.1, 5.1, 6.3][i]; return add(crown(OVER[i], z, s * x), [0, 0.2, 0]); }), { every: 2.4 });
-    for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.3, 0]), [0, 1, 0], -s, 0.32);
-    for (const [i, z, x, l] of [[0, -21.5, 2.3, 1.4], [1, 4.9, 2.4, 1.0], [1, -6.6, 2.6, 1.1], [2, 9.6, 3.6, 1.2], [2, 24.0, 5.0, 1.5]]) { const p = add(crown(OVER[i], z, s * x), [0, 0.25, 0]); beam(k, add(p, [0, 0, -l / 2]), add(p, [0, 0, l / 2]), [0, 1, 0], 0.9, 0.6, 'patch'); }
-    for (const sh of [...OVER, ...UNDER]) { const p = sh.rows.at(-1).O; brick(k, [0.2, 0.22, 0.4], [s * (p[3][0] + 0.02), p[3][1] + sh.dir * 0.3, p[3][2] - 0.5], 'lamp'); }
+    for (const [i, a, b] of [[0, -23, -12.4], [1, -4.6, 6.6], [2, 11.6, 26]]) k.tag(i + 1, () => rail(k, Array.from({ length: 4 }, (_, j) => { const z = mix(a, b, j / 3), x = [4.1, 5.1, 6.3][i]; return add(crown(OVER[i], z, s * x), [0, 0.2, 0]); }), { every: 2.4 }));
+    for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) k.tag(i + 1, () => tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.3, 0]), [0, 1, 0], -s, 0.32));
+    for (const [i, z, x, l] of [[0, -21.5, 2.3, 1.4], [1, 4.9, 2.4, 1.0], [1, -6.6, 2.6, 1.1], [2, 9.6, 3.6, 1.2], [2, 24.0, 5.0, 1.5]]) { const p = add(crown(OVER[i], z, s * x), [0, 0.25, 0]); k.tag(i + 1, () => beam(k, add(p, [0, 0, -l / 2]), add(p, [0, 0, l / 2]), [0, 1, 0], 0.9, 0.6, 'patch')); }
+    for (const sh of [...OVER, ...UNDER]) { const p = sh.rows.at(-1).O; k.tag(OVER.indexOf(sh) + 1, () => brick(k, [0.2, 0.22, 0.4], [s * (p[3][0] + 0.02), p[3][1] + sh.dir * 0.3, p[3][2] - 0.5], 'lamp')); }
     const mid = -25.6, lean = (prowAt(mid + 1.5)[1] - prowAt(mid - 1.5)[1]) / 3, z0 = mid + s * 1.5; // its number, on the bow's flank, read from outside
     figures(k, [1, 7], [s * (prowAt(z0)[1] + 0.7), 1.35, z0], [-lean, 0, -s], [0, 1, 0], 1.5, 2.1);
   }
   for (const s of UNDER) for (const t of [0.3, 0.7]) { const [a, b] = [s.rows[1].O[0], s.rows[2].O[0]], p = lerp(a, b, t); k.box([1.2, 0.6, 2.6], [0, p[1] - 0.2, p[2]], { paint: 'patch', both: false, cut: 0.15 }); }
 }
 
-/** The whole ship, a section at a time, with nothing on its places but what they stand on: its guns and its parts are drawn apart. */
+/**
+ * The whole ship, a section at a time, with nothing on its places but what they stand on: its guns and its parts are drawn apart.
+ * What comes away with a shell of its finisher's is tagged with that shell's number (kit.js `tag`: 1 to 3, bow to stern); the rest is hull.
+ */
 export function* talon(k) {
   hull(k);
   prow(k);
   yield;
   for (let i = 0; i < 3; i++) { mantle(k, OVER[i], i); yield; mantle(k, UNDER[i], i); yield; }
-  bridge(k);
+  k.tag(3, () => bridge(k));
   k.detail(() => small(k)); // its rails, tiny guns and boxes, its number too
   yield;
-  for (const { at, up } of POINTS) collar(k, at, up, 0.5);
+  for (const { at, up, on } of POINTS) k.tag(on, () => collar(k, at, up, 0.5));
   yield;
   for (const x of ENGINES.xs) engine(k, x, ENGINES.radius);
   stern(k);

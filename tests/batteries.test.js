@@ -116,7 +116,7 @@ test('a battery in a fallen section droops and never fires; a beaten rival has t
     assert.deepEqual(uniforms.uGunPose.value[i].toArray().slice(2), [SLACK, 1], `${m.name} slack and dark`);
   });
   const fires = () => layBroadside(a, b).shells.map((s) => mains[s.gun]);
-  assert.ok(fires().length === 3 && fires().every((m) => m.pivot.z > -135), 'none of them fires');
+  assert.ok(fires().length === mains.filter((m) => m.pivot.z > -135).length && fires().every((m) => m.pivot.z > -135), 'none of them fires');
   b.hullBar.hp = 0; // its core exposed: the last shells are theirs (see finisher.js)
   lay(guns, sim, 20);
   mains.forEach((m, i) => { if (m.pivot.z > -135) assert.ok(Math.abs(guns.guns[i].yaw) > 60 * DEG); });

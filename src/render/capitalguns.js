@@ -108,9 +108,9 @@ function coded(piece, code) {
   return piece;
 }
 
-/** The guns of `mounts` (each `{ pieces, foot, up, fwd, house, barrels }`, the last two their codes), stood and coded, to merge. */
+/** The guns of `mounts` (each `{ pieces, foot, up, fwd, house, barrels }`, the last two their codes), stood and coded, to merge; each tells where it stands (`userData.at`). */
 export const gunPieces = (mounts) => mounts.flatMap(({ pieces, foot, up, fwd, house, barrels }) => [[pieces.ring, 0], [pieces.house, house], [pieces.barrels, barrels]]
-  .filter(([piece]) => piece).map(([piece, code]) => coded(stood(piece, foot, up, fwd), code)));
+  .filter(([piece]) => piece).map(([piece, code]) => { const g = coded(stood(piece, foot, up, fwd), code); g.userData = { at: foot }; return g; }));
 
 /** How high battery `gun`'s barrels hinge over its foot. */
 const riseOf = (gun) => (gun.unit ? batteryFit(gun.unit).rise : BEHIND_PIVOT);
