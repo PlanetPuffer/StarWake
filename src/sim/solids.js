@@ -26,7 +26,7 @@ export function makeSolid(spec) {
   if (spec.type === 'box') s = { ...base, half: new Vector3(...spec.half) };
   else if (spec.type === 'cylinder') s = { ...base, inner: 0, outer: spec.radius, half: spec.half };
   else if (spec.type === 'ring') s = { ...base, inner: spec.inner, outer: spec.outer, half: spec.half };
-  else if (spec.type === 'hull') s = { ...base, planes: squared(spec), corners: spec.corners };
+  else if (spec.type === 'hull') s = { ...base, planes: squared(spec), corners: spec.corners, edges: edgesOf(spec) };
   else throw new Error(`no solid of type ${spec.type}`);
   s.extent = solidExtent(s);
   return s;
@@ -44,6 +44,15 @@ function squared({ planes, corners }) {
   return Float64Array.from(all.flat());
 }
 
+/** The edges of the hull `spec`, six numbers each (an end, and the way to the other): two corners on two faces both. */
+function edgesOf({ planes, corners }) {
+  const on = corners.map((p) => new Set(planes.flatMap(([a, b, c, d], i) => (Math.abs(a * p[0] + b * p[1] + c * p[2] - d) < 1e-4 ? [i] : [])))), out = [];
+  corners.forEach((p, i) => corners.slice(i + 1).forEach((q, j) => {
+    if ([...on[i]].filter((f) => on[i + 1 + j].has(f)).length > 1) out.push(...p, q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+  }));
+  return Float64Array.from(out);
+}
+
 /** How far a solid's farthest point is from its centre. */
 export const solidExtent = (s) => (s.type === 'box' ? s.half.length() : s.type === 'hull' ? Math.max(...s.corners.map((p) => hypot3(...p))) : hypot2(s.outer, s.half));
 
@@ -55,6 +64,30 @@ function faceOut({ planes }, o) {
     if (d > most) [face, most] = [i, d];
   }
   return face;
+}
+
+/** How far `o`, in its frame, is out of hull `s` (in it, how far from its nearest face, negative): off a face, or off an edge. */
+function hullGapAt({ planes, edges }, o) {
+  let most = -Infinity;
+  for (let i = 0; i < planes.length; i += 4) {
+    const d = planes[i] * o.x + planes[i + 1] * o.y + planes[i + 2] * o.z - planes[i + 3];
+    most = Math.max(most, d);
+    if (d > 0 && within(planes, o.x - planes[i] * d, o.y - planes[i + 1] * d, o.z - planes[i + 2] * d)) return d;
+  }
+  if (most <= 0) return most;
+  let least = Infinity;
+  for (let i = 0; i < edges.length; i += 6) {
+    const x = o.x - edges[i], y = o.y - edges[i + 1], z = o.z - edges[i + 2], u = edges[i + 3], v = edges[i + 4], w = edges[i + 5];
+    const t = Math.min(1, Math.max(0, (x * u + y * v + z * w) / (u * u + v * v + w * w)));
+    least = Math.min(least, (x - t * u) ** 2 + (y - t * v) ** 2 + (z - t * w) ** 2);
+  }
+  return Math.sqrt(least);
+}
+
+/** Whether a point is in (or on) the block of `planes`. */
+function within(planes, x, y, z) {
+  for (let i = 0; i < planes.length; i += 4) if (planes[i] * x + planes[i + 1] * y + planes[i + 2] * z > planes[i + 3] + 1e-6) return false;
+  return true;
 }
 
 /** Host point `p` in the solid's own frame, from its centre and unturned (into `out`). */
@@ -72,12 +105,7 @@ function ownGap(s, o) {
     const qx = Math.abs(o.x) - s.half.x, qy = Math.abs(o.y) - s.half.y, qz = Math.abs(o.z) - s.half.z;
     return hypot3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
   }
-  if (s.type === 'hull') { // past an edge, how far it is out of the nearer face: a little less than it is from the edge
-    const { planes } = s;
-    let most = -Infinity;
-    for (let i = 0; i < planes.length; i += 4) most = Math.max(most, planes[i] * o.x + planes[i + 1] * o.y + planes[i + 2] * o.z - planes[i + 3]);
-    return most;
-  }
+  if (s.type === 'hull') return hullGapAt(s, o);
   // A round solid's distances past its outer face (or its hole's: a cylinder has none) and its caps.
   const rho = hypot2(o.x, o.y), r = s.inner > 0 ? Math.max(s.inner - rho, rho - s.outer) : rho - s.outer, z = Math.abs(o.z) - s.half;
   return hypot2(Math.max(r, 0), Math.max(z, 0)) + Math.min(Math.max(r, z), 0);

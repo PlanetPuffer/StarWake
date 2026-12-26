@@ -36,7 +36,7 @@ export const OUT_TIME = 5;
 const FROM = 0.15;         // from this share of the way out
 
 /** Where its launchers of decoys stand on each design, a pair at each of `zs` on the roof `y` high (drawn by render/capitallook.js). */
-export const LAUNCHERS = Object.freeze({ meridian: { x: 38, y: 50, zs: [-34, 34] }, bastion: { x: 40, y: 64, zs: [-62, 58] } });
+export const LAUNCHERS = Object.freeze({ meridian: { x: 38, ys: [50, 50], zs: [-34, 34] }, bastion: { x: 26, ys: [97, 113.5], zs: [-74, 77] } });
 /** It throws decoys this many times a battle, so many at once… */
 export const DECOY_THROWS = 2;
 export const DECOYS = 3;
@@ -164,7 +164,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
   function throwDecoys(raider) {
     toLocal(cap, raider.flight.position, _a);
     const s = Math.sign(_a.x) || 1, way = new Vector3(s, 0.25, Math.max(-0.7, Math.min(0.7, _a.z / Math.max(1, Math.abs(_a.x))))).normalize();
-    const { x, y, zs } = LAUNCHERS[cap.design], mouth = (i, into) => hullPoint(cap, _a.set(s * (x + 24), y + 14, zs[i % zs.length]), into);
+    const { x, ys, zs } = LAUNCHERS[cap.design], mouth = (i, into) => hullPoint(cap, _a.set(s * (x + 24), ys[i % zs.length] + 14, zs[i % zs.length]), into);
     for (let i = 0; i < DECOYS; i++) {
       const g = { id: newId(), kind: 'decoy', alive: true, left: DECOY_TIME, radius: DECOY_SIZE, flight: pose() }, turned = (i - (DECOYS - 1) / 2) * FAN;
       const dir = way.clone().applyAxisAngle(UP, turned).applyQuaternion(cap.flight.quaternion);

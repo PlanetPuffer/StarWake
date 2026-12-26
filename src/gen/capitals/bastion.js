@@ -5,7 +5,7 @@
 import { hash } from '../warships/fittings.js';
 import { bow } from './bastionbow.js';
 import { BAYS, CLAWS, COOLANT, ENGINES, FORGE, HULL, NODES, POINTS, SECTION, STACKS, TERRACES, casemateKeys } from './bastionhull.js';
-import { SIDES, bay, bolts, brick, clutter, collar, curve, dish, fireNode, frames, lattice, mix, pipes, rail, slabs, soup, strap, tinyGun, trench } from './works.js';
+import { SIDES, bay, bolts, brick, clutter, collar, curve, dish, frames, lattice, mix, pipes, rail, slabs, soup, strap, tinyGun, trench } from './works.js';
 
 const inBay = (z, w = 2.01) => BAYS.zs.some((b) => Math.abs(z - b) < w);
 
@@ -67,7 +67,7 @@ function cleft(k) {
   slabs(k, M, [-6.2, 6.2], 3, [2.1, 2.9], { rise: 0.3, salt: 4, dress: false });
   for (const e of [-1, 1]) for (const s of SIDES) for (let i = 0; i < 4; i++) { // the walls: louvres, the fire behind them
     const y = 2.7 + i * 1.2, w = 5.2 - i * 0.7;
-    q.facing([0, 0, -e], [s * 1.4, y, e * 6.28], [s * w, y, e * 6.28], [s * w, y + 0.5, e * 6.28], [s * 1.4, y + 0.5, e * 6.28], 'heat');
+    q.facing([0, 0, -e], [s * 1.4, y, e * 6.24], [s * w, y, e * 6.24], [s * w, y + 0.5, e * 6.24], [s * 1.4, y + 0.5, e * 6.24], 'heat');
     k.box([w - 1.2, 0.3, 0.5], [s * (w + 1.4) / 2, y + 0.72, e * 6.14], { paint: 'dark', both: false, rot: [e * 0.5, 0, 0], cut: 0 });
   }
   q.into(k);
@@ -86,10 +86,9 @@ function cleft(k) {
   k.drum([0, 0], [[1.0, r * 1.6, r * 1.6, 'dark'], [y - 0.9, r * 1.34, r * 1.34, 'dark'], [y - 0.7, r * 1.06, r * 1.06, 'heat'], [y - 0.35, r * 1.06, r * 1.06, 'heat'], [y - 0.3, r * 1.3, r * 1.3, 'patch'], [y + 0.5, r * 1.26, r * 1.26, 'dark'], [y + 0.75, r * 1.1, r * 1.1, 'dark'], [y + 0.4, r * 0.92, r * 0.92, 'heat'], [y - 0.1, r * 0.8, r * 0.8, 'heat'], [y - 0.1, 0.02, 0.02, 'heat']], { stand: [0, 0], seg: 18, both: false });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.39, c = Math.cos(a), s = Math.sin(a); k.rod([c * r * 1.36, 1.8, s * r * 1.36], [c * r * 1.3, y + 0.55, s * r * 1.3], 0.24, { seg: 5, paint: i % 2 ? 'dark' : 'body' }); }
 }
-/** A coolant stack; not `whole`, as far as the part of a raid's ship that stands on it. */
-function coolant(k, [x, y, z], whole) {
-  k.drum([x, 0], [[-3.0, 0.94, 0.94, 'dark'], [-1.1, 0.94, 0.94, 'patch'], [-0.95, 0.7, 0.7, 'metal'], ...(whole ? [[0.8, 0.7, 0.7, 'metal'], [0.9, 0.94, 0.94, 'body'], [1.2, 0.9, 0.9, 'dark'], [1.4, 0.6, 0.6, 'lamp'], [1.45, 0.02, 0.02, 'lamp']] : [[-0.3, 0.7, 0.7, 'dark'], [-0.3, 0.02, 0.02, 'dark']])].map(([h, ...r]) => [y + h, ...r]), { stand: [0, z], seg: 12, both: false });
-  if (whole) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; k.rod([x + Math.cos(a) * 0.84, y - 1.1, z + Math.sin(a) * 0.84], [x + Math.cos(a) * 0.84, y + 1.0, z + Math.sin(a) * 0.84], 0.11, { seg: 4, paint: 'dark' }); }
+/** The socket a coolant stack stands in, its pipes coming up to it. */
+function coolant(k, [x, y, z]) {
+  k.drum([x, 0], [[-3.0, 0.94, 0.94, 'dark'], [-1.1, 0.94, 0.94, 'patch'], [-0.95, 0.7, 0.7, 'metal'], [-0.3, 0.7, 0.7, 'dark'], [-0.3, 0.02, 0.02, 'dark']].map(([h, ...r]) => [y + h, ...r]), { stand: [0, z], seg: 12, both: false });
 }
 
 /** The castle: three raked tiers buttressed at their corners, a bridge under a brow, its director and mast. */
@@ -156,11 +155,8 @@ function casemate(k, [x, y, z]) {
   for (const [a, b] of [[z - 6, z - 2.9], [z + 2.9, z + 5.2]]) for (const e of [1, -1]) k.plate(C, [a, b], e > 0 ? [1.1, 2.9] : [-2.9, -1.1], { rise: 0.26, paint: 'body' });
 }
 
-/**
- * The whole ship, a section at a time. `bare`: with nothing on its places but what they stand on, for a ship whose parts are
- * drawn apart (a raid's); else its fire control and its coolant stacks are of its hull.
- */
-export function* bastion(k, bare) {
+/** The whole ship, a section at a time, with nothing on its places but what they stand on: its guns and its parts are drawn apart. */
+export function* bastion(k) {
   yield* hull(k);
   shelves(k);
   yield;
@@ -178,6 +174,6 @@ export function* bastion(k, bare) {
   yield;
   for (const { at, up } of POINTS) collar(k, at, up, 0.84);
   for (const { at } of TERRACES) casemate(k, at);
-  for (const { at } of COOLANT) coolant(k, at, !bare);
-  if (!bare) for (const { at, up } of NODES) fireNode(k, at, up, { heavy: true });
+  for (const { at } of COOLANT) coolant(k, at);
+  for (const { at, up } of NODES) collar(k, at, up, 0.7);
 }

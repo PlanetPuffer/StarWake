@@ -123,3 +123,24 @@ test('a solid carries its extent, and no point is nearer to it than its distance
     }
   }
 });
+
+test('a hull, a block of flat faces: its distance off a face, an edge and a corner and in it, the way out, a segment entering it, its bounds', () => {
+  // A wedge along z: its floor at y 0, 6 wide, its two slopes meeting 4 up.
+  const n = 5, planes = [[0, -1, 0, 0], [4 / n, 3 / n, 0, 12 / n], [-4 / n, 3 / n, 0, 12 / n], [0, 0, 1, 10], [0, 0, -1, 10]];
+  const corners = [10, -10].flatMap((z) => [[3, 0, z], [-3, 0, z], [0, 4, z]]), wedge = makeSolid({ type: 'hull', center: [100, 0, 0], planes, corners });
+  near(wedge.extent, Math.hypot(4, 10));
+  near(solidGap(wedge, v(100, -7, 2)), 7); // under its floor
+  near(solidGap(wedge, v(100, 9, 0)), 5); // over its ridge: from the edge, not the 3 it is out of a slope
+  near(solidGap(wedge, v(106, -4, 13)), Math.hypot(3, 4, 3)); // off a corner
+  near(solidGap(wedge, v(100, 1, 0)), -1); // in it, its floor the nearest
+  const out = new Vector3();
+  near(solidOut(wedge, v(100, 0.5, 0), out), -0.5);
+  nearVec(out, v(0, -1, 0));
+  near(solidEntry(wedge, v(100, -10, 0), v(100, 10, 0), 0), 0.5);
+  near(solidEntry(wedge, v(100, -10, 0), v(100, 10, 0), 1), 0.45);
+  assert.equal(solidEntry(wedge, v(90, 4.5, 0), v(110, 4.5, 0), 0), null, 'over its ridge');
+  const min = v(1, 1, 1).multiplyScalar(Infinity), max = min.clone().negate();
+  solidBounds(wedge, min, max);
+  nearVec(min, v(97, 0, -10));
+  nearVec(max, v(103, 4, 10));
+});

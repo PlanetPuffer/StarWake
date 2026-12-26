@@ -1,6 +1,6 @@
 // What a navy's capital ship shows of its improvements (docs/superpowers/specs/2026-12-23-capital-tab-design.md, §4 and
 // §9): lit landing decks and crane walls at its bays, armour over its engines and its bays, launchers of decoys on its back,
-// racks of flares on its flanks, a lit ward along it and two gantries over it. They are pieces of the ship's own meshes (see capital.js capitalMeshSteps),
+// racks of flares on its flanks, a lit ward along it and gantries over it. They are pieces of the ship's own meshes (see capital.js capitalMeshSteps),
 // so they add no draw; and nothing solid, as its small guns are: each keeps clear of the way in and out of a bay, which a
 // ship flies through. What its defences put out round it is drawn apart (see capitalguards.js).
 // Plain data in the ship's own frame, its nose along -Z; `color` names one of the plan's.
@@ -22,9 +22,9 @@ const landingDeck = (design) => (s, x, y, z) => ({
   hull: [box('trim', [s * (x + 22), y - 25, z], [22, 2.5, 22]), box('panel', [s * (x + 10), y - 33, z], [10, 6, 3])],
   lit: [...[-1, 1].map((end) => box(DECK_LAMP[design], [s * (x + 22), y - 22.2, z + end * 19], [20, 0.4, 0.6])), box(DECK_LAMP[design], [s * (x + 44.2), y - 25, z], [0.5, 0.8, 20])],
 });
-/** …and a wall across that deck's after end, its crane's arm out over the mouth. */
-const craneWall = (design) => (s, x, y, z) => ({
-  hull: [box('hull', [s * (x + 21), y - 2, z + 25], [20, 24, 3]), box('trim', [s * (x + 24), y + 25, z + 3], [4, 3, 25]), box('stripe', [s * (x + 24), y + 25, z - 23], [5, 4, 2])],
+/** …and a wall across that deck's after end, `tall` over the mouth's middle, its crane's arm out over the mouth at `arm`. */
+const craneWall = (design, tall = 22, arm = 25) => (s, x, y, z) => ({
+  hull: [box('hull', [s * (x + 21), y + (tall - 26) / 2, z + 25], [20, (tall + 26) / 2, 3]), box('trim', [s * (x + 24), y + arm, z + 3], [4, 0.12 * arm, 25]), box('stripe', [s * (x + 24), y + arm, z - 23], [5, 0.16 * arm, 2])],
   lit: [box(DECK_LAMP[design], [s * (x + 21), y + 12, z + 21.8], [16, 0.8, 0.4])],
 });
 /** The launch rails run this far out of a mouth, a small lamp at each of these along them (they run in turn as you launch: see capitalcrew.js). */
@@ -42,6 +42,8 @@ const atBays = (make, x, y, zs) => zs.flatMap((z) => pair((s) => make(s, x, y, z
 
 /** A plate of armour over a bay's mouth `(x, y, z)`, `s` its side. */
 const bayPlate = (s, x, y, z) => ({ hull: [box('trim', [s * (x + 2.5), y + 28, z], [2.5, 7, 23])], lit: [] });
+/** …or, where a shelf stands out over the mouth, a slab of it on the shelf's deck, `x` out and `y` up. */
+const deckPlate = (s, x, y, z) => ({ hull: [box('trim', [s * x, y + 1, z], [16, 2.5, 19])], lit: [] });
 /** Slabs of armour on the flanks, back and belly of an engine block `[hx, hy, hz]` round `(y, z)`, a lamp along each flank's. */
 const engineArmour = (y, z, [hx, hy, hz]) => pair((s) => ({
   hull: [
@@ -50,6 +52,11 @@ const engineArmour = (y, z, [hx, hy, hz]) => pair((s) => ({
   ],
   lit: [box('stripe', [s * (hx + 9.7), y, z], [0.4, 0.9, hz - 3])],
 }));
+/** The same under the quarters its engines are flared out into and on their roofs, `y0` and `y1` high, a lamp along each. */
+const quarterArmour = (x, y0, y1, zs) => zs.flatMap((z) => pair((s) => ({
+  hull: [box('hull', [s * x, y0 - 3, z], [17, 4, 17]), box('hull', [s * (x - 13), y1 + 1.5, z], [8, 2.5, 17])],
+  lit: [box('stripe', [s * (x + 17.3), y0 - 3, z], [0.4, 0.9, 15])],
+})));
 /** A launcher of decoys on the roof at `(x, y, z)`, `s` its side: a squat box, four tubes out of its outer face, a lamp along its top. */
 const launcher = (s, x, y, z) => ({
   hull: [
@@ -64,7 +71,7 @@ const flareRack = (s, x, y, z) => ({
   lit: [box('stripe', [s * (x + 6.2), y, z], [0.3, 0.4, 11])],
 });
 /** Those of `design`, where the sim throws them from: of decoys, and of flares. */
-const launchers = (design) => { const { x, y, zs } = LAUNCHERS[design]; return atBays(launcher, x, y, zs); };
+const launchers = (design) => { const { x, ys, zs } = LAUNCHERS[design]; return zs.flatMap((z, i) => pair((s) => launcher(s, x, ys[i], z))); };
 const racks = (design) => { const { x, y, zs } = FLARE_RACKS[design]; return atBays(flareRack, x, y, zs); };
 
 /** A gallery's panes, one from the next. */
@@ -83,6 +90,15 @@ const gantry = (design, z, x, foot, top) => ({
   lit: [box(WARM[design], [0, top - 4.3, z], [x - 6, 0.5, 1.5])],
 });
 
+/** A gantry over the deck of a shelf at `z`, its legs `x0` and `x1` out: its load, and lamps under its beam. */
+const deckGantry = (design, z, x0, x1, foot, top) => pair((s) => ({
+  hull: [
+    box('trim', [s * (x0 + x1) / 2, top, z], [(x1 - x0) / 2 + 4, 3, 5]), ...[x0, x1].map((x) => box('trim', [s * x, (foot + top) / 2, z], [3, (top - foot) / 2, 4])),
+    box('gun', [s * (x0 + 16), top - 5, z], [1, 4, 1]), box('stripe', [s * (x0 + 16), top - 13, z], [5, 5, 4]),
+  ],
+  lit: [box(WARM[design], [s * (x0 + x1) / 2, top - 3.3, z], [(x1 - x0) / 2 - 5, 0.5, 1.2])],
+}));
+
 /** Each design's pieces, by part and level: lists of `{ hull, lit }`. */
 const LOOKS = Object.freeze({
   meridian: {
@@ -94,13 +110,13 @@ const LOOKS = Object.freeze({
       [gantry('meridian', -120, 52, 49, 92), gantry('meridian', 120, 52, 49, 92)],
     ],
   },
-  bastion: {
-    bays: [landingDeck, craneWall, rails].map((make) => atBays(make('bastion'), 194, -24, [-205, -135, 135, 205])),
+  bastion: { // round its shelves: decks and crane walls under them, armour and gantries on them
+    bays: [landingDeck('bastion'), craneWall('bastion', 20, 20.5), rails('bastion')].map((make) => atBays(make, 147, -24, [-196, -124, 128, 200])),
     defences: [[], [], racks('bastion')],
-    engines: [[...atBays(bayPlate, 194, -24, [-205, -135, 135, 205]), ...engineArmour(-20, 378, [115, 45, 44])], launchers('bastion')],
+    engines: [[...atBays(deckPlate, 168, 26, [-196, -124, 128, 200]), ...quarterArmour(152, -56, 20, [306, 352])], launchers('bastion')],
     decks: [
-      [[-160, 62], [175, 95]].flatMap(([z, half]) => pair((s) => gallery('bastion', s, 63, 92, z, half))),
-      [gantry('bastion', -85, 76, 63, 146), gantry('bastion', 172, 76, 63, 146)],
+      [...pair((s) => gallery('bastion', s, 61, 85, -200, 36)), ...pair((s) => gallery('bastion', s, 58, 85, -86, 18)), ...pair((s) => gallery('bastion', s, 82, 88, 190, 60))],
+      [...deckGantry('bastion', -222, 142, 180, 24, 62), ...deckGantry('bastion', 228, 142, 180, 25, 63)],
     ],
   },
 });

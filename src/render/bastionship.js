@@ -1,6 +1,5 @@
 // The Bastion drawn (see gen/bastionplan.js): what capital.js draws of a design's own. Its hull is the ship kit's
-// (gen/capitals/bastion.js), made once at each quality, bare for a raid's ship and with its fire control and coolant stacks for
-// one without its parts, and painted into pieces for the capital's meshes: its plate, and what of it is lit. Show only.
+// (gen/capitals/bastion.js), made once at each quality, and painted into pieces for the capital's meshes: its plate, and what of it is lit. Show only.
 import * as THREE from 'three';
 import { BASTION, pieceAt } from '../gen/bastionplan.js';
 import { bastion } from '../gen/capitals/bastion.js';
@@ -19,21 +18,21 @@ const SOOT = [
 const LIT = Object.freeze({ vein: 0.36, lamp: 0.5, fire: 0.5, heat: 0.42 });
 const WHITE = new THREE.Color(1, 1, 1), _color = new THREE.Color();
 
-const drawn = new Map(), keyOf = (quality, bare) => `${quality !== 'low'} ${bare}`;
+const drawn = new Map(); // by whether it is fine
 /** Draw it at `quality`, if it is not drawn yet, in steps (see core/steps.js): its geometry, and at High its soot. */
-function* prepare(quality, bare) {
-  const key = keyOf(quality, bare), fine = quality !== 'low';
-  if (drawn.has(key)) return;
+function* prepare(quality) {
+  const fine = quality !== 'low';
+  if (drawn.has(fine)) return;
   const k = createKit({ fine });
-  yield* bastion(k, bare);
+  yield* bastion(k);
   yield;
   const geometry = yield* k.finishSteps();
   const soot = fine ? yield* wearSteps(geometry, { sources: SOOT, engines: k.engines, unit: UNIT }) : null;
-  drawn.set(key, { geometry, soot });
+  drawn.set(fine, { geometry, soot });
 }
-function shapeOf(quality, bare) {
-  inOneGo(prepare(quality, bare));
-  return drawn.get(keyOf(quality, bare));
+function shapeOf(quality) {
+  inOneGo(prepare(quality));
+  return drawn.get(quality !== 'low');
 }
 
 const PAINTS = ironPaints(BASTION);
@@ -43,7 +42,7 @@ const shaded = (slot, lit) => _color.copy(PAINTS[slot]).multiplyScalar(0.45 + 0.
 
 /** What of it comes away as `piece`, its lights gone. */
 export function bastionHulk(piece, quality) {
-  const { geometry } = shapeOf(quality, true), { position } = geometry.attributes, mid = [0, 0, 0];
+  const { geometry } = shapeOf(quality), { position } = geometry.attributes, mid = [0, 0, 0];
   const of = (v) => { for (let c = 0; c < 3; c++) mid[c] = (UNIT * (position.array[3 * v + c] + position.array[3 * v + 3 + c] + position.array[3 * v + 6 + c])) / 3; return pieceAt(mid) === piece; };
   return [pieceOf(geometry, UNIT, (slot, v) => of(v), (slot, lit) => (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)), false)];
 }
@@ -52,14 +51,14 @@ export const BASTION_DETAIL = {
   prepare,
   markings: () => [], // its number and its orange are its plates' own
   /** Its plate, with what the worn plate's shader reads at High; at Low painted as it is lit. */
-  structure: (plan, quality, sides, colors, bare) => {
-    const { geometry, soot } = shapeOf(quality, bare);
+  structure: (plan, quality, sides, colors) => {
+    const { geometry, soot } = shapeOf(quality);
     return [pieceOf(geometry, UNIT, ofPlate, soot ? (slot) => PAINTS[slot] : shaded, Boolean(soot))];
   },
-  soot: (bare) => shapeOf('high', bare).soot,
+  soot: () => shapeOf('high').soot,
   /** What of it is lit; the furnace and what burns behind its louvres stay alight for a finisher (`userData.keep`). */
-  lights(plan, sides, c, bare) {
-    const { geometry } = shapeOf(sides > 24 ? 'high' : 'low', bare), { position } = geometry.attributes, inCleft = (v) => Math.abs(position.getZ(v)) < 6.5;
+  lights(plan, sides, c) {
+    const { geometry } = shapeOf(sides > 24 ? 'high' : 'low'), { position } = geometry.attributes, inCleft = (v) => Math.abs(position.getZ(v)) < 6.5;
     const lit = (takes) => {
       const g = pieceOf(geometry, UNIT, takes, (slot, hot) => _color.copy(PAINTS[slot]).lerp(WHITE, slot === 'fire' ? 0.5 * hot * hot : 0).multiplyScalar(LIT[slot] * (slot === 'fire' ? 0.04 + 0.96 * hot * hot : 1)), false);
       return g;

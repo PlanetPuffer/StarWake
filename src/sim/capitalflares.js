@@ -8,7 +8,7 @@ import { segmentSphereHit } from './collision.js';
 import { hostile } from './sides.js';
 
 /** Where its racks stand on each design, one at each of `zs` on both flanks (drawn by render/capitallook.js). */
-export const FLARE_RACKS = Object.freeze({ meridian: { x: 80, y: 30, zs: [-330, 312] }, bastion: { x: 130, y: -4, zs: [-45, 45] } });
+export const FLARE_RACKS = Object.freeze({ meridian: { x: 80, y: 30, zs: [-330, 312] }, bastion: { x: 126.5, y: 0, zs: [-48, 42] } });
 /** It throws them this many times a battle, so many at once… */
 export const FLARE_THROWS = 4;
 export const FLARES = 6;

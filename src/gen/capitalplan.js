@@ -177,3 +177,5 @@ export const MERIDIAN = freeze({
 
 /** Every capital ship's plan by its design. */
 export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN, bastion: BASTION, hiveark: HIVE });
+export { BASTION };
+export { DEAD_CONE, PD_SIZE, basis } from './capitalkit.js';

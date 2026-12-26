@@ -26,7 +26,7 @@ export const HULL = Object.freeze({
   castle: [[15.6, 3.4, 0.6, 1.4, 0, 11.4], [19.4, 6.0, 4.6, 1.6, 0, 11.4], [31.6, 6.2, 4.8, 1.6, 0, 11.4], [35.0, 4.6, 2.2, 1.6, 0, 11.0]],
   tower: [[19.2, 2.2, 0.5, 0.6, 0, 16.0], [21.8, 4.1, 3.4, 0.6, 0, 16.0], [30.0, 4.2, 3.6, 0.6, 0, 16.0], [32.4, 3.0, 1.6, 0.6, 0, 15.8]],
   top: [[21.6, 1.8, 0.4, 0.5, 0, 19.4], [23.0, 2.9, 1.6, 0.5, 0, 19.4], [28.4, 2.9, 1.8, 0.5, 0, 19.4], [30.0, 2.0, 0.9, 0.5, 0, 19.4]],
-  bow: [[-44.6, 9.0, 0.3, 1.7, 0, -2.5], [-41.0, 12.6, 3.6, 4.8, 0, -1.4], [-34, 15.0, 3.8, 5.8, 0, -1.4], [-21.9, 18.2, 4.0, 6.2, 0, -1.4]],
+  bow: [[-45, 9.0, 0.3, 1.7, 0, -2.5], [-41.0, 12.6, 3.6, 4.8, 0, -1.4], [-34, 15.0, 3.8, 5.8, 0, -1.4], [-21.9, 18.2, 4.0, 6.2, 0, -1.4]],
   bowMiddle: [[-37.6, 8.4, 0.2, 1.4, 0, 2.6], [-34.4, 11.4, 3.2, 1.4, 0, 2.6], [-21.9, 14.0, 3.4, 1.4, 0, 2.6]],
   bowTop: [[-29.4, 5.2, 0.6, 1.2, 0, 5.8], [-26.8, 7.6, 2.9, 1.2, 0, 5.8], [-21.9, 9.0, 3.1, 1.2, 0, 5.8]],
   chin: [[-43.4, 7.2, 1.4, 0.6, 0, -5.0], [-40.6, 9.0, 1.4, 6.6, 0, -5.0], [-36, 9.6, 1.4, 10.0, 0, -5.0], [-27, 8.6, 1.4, 10.4, 0, -5.0], [-18, 4.4, 1.4, 9.0, 0, -5.2], [-12, 3.0, 1.4, 8.6, 0, -5.2]],
@@ -45,7 +45,7 @@ export const STACKS = Object.freeze({ xs: [-4.9, 4.9], y: 11, z: 11, high: 7.4, 
 export const ENGINES = Object.freeze({ xs: [-7.8, -2.6, 2.6, 7.8], y: -2, mouth: 45, radius: 1.8 });
 
 const SIDES = [1, -1];
-const pair = (name, [x, y, z], [a, b, c], unit, rest, foot) => SIDES.map((s) => ({ name: `${name}-${s > 0 ? 'starboard' : 'port'}`, at: [s * x, y, z], up: [s * a, b, c], unit, rest: s * rest, foot }));
+const pair = (name, [x, y, z], [a, b, c], unit, rest, foot) => SIDES.map((s) => ({ name: `${name}-${s > 0 ? 'starboard' : 'port'}`, at: [s * x, y, z], up: [s * a + 0, b, c], unit, rest: s * rest, foot }));
 /** Its main batteries: `at` its foot, `up`, its `unit` (works.js batteryFit), the way it rests (radians round from the bow, to port), and how deep its barbette is, in its units. */
 export const GUNS = Object.freeze([
   { name: 'main-fore-1', at: [0, 10.0, -23.4], up: [0, 1, 0], unit: 1.8, rest: 0, foot: 1.4 },
@@ -55,16 +55,16 @@ export const GUNS = Object.freeze([
   ...pair('main-prong', [6.9, 6.7, -32.0], [0, 1, 0], 1.45, 0, 1.2),
   ...pair('main-keel', [8.6, -8.7, -8.2], [0.2, -1, 0], 1.6, 0, 0.9),
 ]);
-const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a, b, c] })));
+const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
 /** Its small guns, four a section. */
 export const POINTS = Object.freeze(both([
-  [[10.4, 6.6, -23.6], [0.5, 1, 0]], [[8.8, 6.3, 26.6], [0.7, 1, 0]], [[11.2, 3.6, 0], [0, 1, 0]],
-  [[10.6, -7.9, -20], [0.5, -1, 0]], [[11.0, -7.6, 20], [0.5, -1, 0]], [[8.6, -8.0, 0], [0, -1, 0]],
+  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.11, 6.74, 26.6], [0.7, 1, 0]], [[11.89, 3.61, -0.6], [0.956, 0.294, 0]], // …the third pair on the middle claws
+  [[10.05, -6.8, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.6, -7.52, 0], [0, -1, 0]],
 ]));
 /** Its terrace batteries, each over a pair of its bays. */
 export const TERRACES = Object.freeze(both([[[12.6, 4.6, -15.8], [0, 1, 0]], [[12.6, 5.0, 16.4], [0, 1, 0]]]));
 /** Its fire control, a section's each. */
-export const NODES = Object.freeze([{ at: [0, 3.1, -39.4], up: [0, 1, -0.5] }, { at: [0, -17.2, 2], up: [0, -1, 0] }, { at: [-6.6, 9.6, 21.5], up: [0, 1, 0] }]);
+export const NODES = Object.freeze([{ at: [0, 2.55, -39.13], up: [0, 1, -0.5] }, { at: [0, -16.8, 2], up: [0, -1, 0] }, { at: [-6.6, 10.4, 21.5], up: [0, 1, 0] }]);
 /** Its two coolant stacks, in the cleft at opposite ends. */
 export const COOLANT = Object.freeze([{ at: [-6.2, 4.4, -4.6], up: [0, 1, 0] }, { at: [6.2, 4.4, 4.6], up: [0, 1, 0] }]);
 /** The stations of the casemate under a terrace battery at `[x, y, z]`, to starboard. */

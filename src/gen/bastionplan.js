@@ -74,15 +74,16 @@ function gunSolids(m) {
   return [
     cyl('barbette', at((-m.foot * m.unit) / 2), ring, (m.foot * m.unit) / 2, basis(m.aim, m.up), {}),
     cyl('turret', at(top / 2), house, top / 2, basis(m.aim, m.up), own),
-    { ...box('barrels', at(rise, long / 2), [aside + 0.15 * m.unit, 0.15 * m.unit, long / 2], along), ...own, aside },
+    { ...box('barrels', at(rise, long / 2), [aside + 0.22 * m.unit, 0.22 * m.unit, long / 2], along), ...own, aside },
   ];
 }
 
 const bayEnds = BAYS.zs.flatMap((z) => [z - BAYS.long / 2, z + BAYS.long / 2]);
+const DECK = [4.5, 5, 2.5, 2.5, 2.5]; // the shelves', their rails and lockers on them
 /** Each of its hulls as solids: how thick its armour lies on it by its section's faces, and how it is parted. */
 const HULLS = [
   ['fore', 'iron', { proud: [2, 6.5, 3, 4, 5, 2], cuts: bayEnds, split: roundBays }], ['aft', 'iron', { proud: [2, 6.5, 3, 4, 5, 2], cuts: bayEnds, split: roundBays }],
-  ['shelfFore', 'shelf', { proud: 2.5, both: true }], ['shelfAft', 'shelf', { proud: 2.5, both: true }], ['quarter', 'quarter', { proud: 3.5, both: true }],
+  ['shelfFore', 'shelf', { proud: DECK, both: true }], ['shelfAft', 'shelf', { proud: DECK, both: true }], ['quarter', 'quarter', { proud: [5, 5, 3.5, 3.5, 3.5], both: true }],
   ['cleft', 'block', { proud: 2 }], ['castle', 'castle', { proud: [2, 3.5, 4, 0] }], ['tower', 'castle', { proud: [2, 3, 4, 0] }], ['top', 'castle', { proud: [2, 2, 2, 0] }],
   ['bow', 'step', { proud: [3, 4, 4, 4, 2] }], ['bowMiddle', 'step', { proud: [3, 4, 4, 4, 2] }], ['bowTop', 'step', { proud: [3, 4, 4, 4, 2] }],
   ['chin', 'chin', { proud: [0, 4.5, 4.5, 3] }], ['keel', 'keel', { proud: [0, 3, 4, 1] }],
@@ -97,20 +98,22 @@ function stackBlock(x, from, to, w, l) {
 
 function solids() {
   const out = HULLS.flatMap(([name, section, how]) => loftSolids(HULL[name], SECTION[section], { ...how, part: name, piece: pieceAt }));
-  for (const t of TERRACES.filter(({ at }) => at[0] > 0)) out.push(...loftSolids(casemateKeys(t.at), [[0, 1], [0.8, 1], [1, -0.02], [1.06, -1], [0, -1]], { proud: 3, both: true, part: 'casemate', piece: pieceAt }));
+  for (const t of TERRACES.filter(({ at }) => at[0] > 0)) out.push(...loftSolids(casemateKeys(t.at), [[0, 1], [0.8, 1], [1, -0.02], [1.06, -1], [0, -1]], { proud: [0, 3, 3, 3], both: true, part: 'casemate', piece: pieceAt }));
   // The claws, a box to each plate of one.
   for (const z of CLAWS.zs) for (const s of [1, -1]) for (let i = 0; i < CLAWS.way.length - 1; i++) {
     const [a, b] = [CLAWS.way[i], CLAWS.way[i + 1]].map(([x, y]) => [s * x * UNIT, y * UNIT]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), way = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, 0];
     out.push(box('claw', [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z * UNIT], [[8.5, 7, 5][i], l / 2 + 1, [9, 8, 7][i]], basis(way, [0, 0, 1])));
   }
+  for (const s of [1, -1]) out.push(box('claw', [s * 109, 32, 0], [4, 4, 64])); // the shaft they turn on
   const { foot, crown, radius } = FORGE, { high, wide } = STACKS;
   out.push(cyl('forge', [0, (UNIT * (foot + crown)) / 2, 0], UNIT * radius, (UNIT * (crown - foot)) / 2, basis([0, 0, 1], [0, 1, 0]), {}));
   for (const x of STACKS.xs) out.push(stackBlock(x, -20, 0.43 * UNIT * high, 1.5 * UNIT * wide, 1.7 * UNIT * wide), stackBlock(x, 0.43 * UNIT * high, UNIT * high, 1.18 * UNIT * wide, 1.33 * UNIT * wide));
-  for (const { at: [x, y, z] } of COOLANT) out.push(cyl('coolant', world([x, y - 1.6, z]), 9.4, 14, basis([0, 0, 1], [0, 1, 0]), {}));
+  for (const { at: [x, y, z] } of COOLANT) out.push(cyl('coolant', world([x, y - 1.6, z]), 9.4, 16, basis([0, 0, 1], [0, 1, 0]), {}));
   out.push(
     box('engine', [0, -20, 401], [113, 37, 29]), ...ENGINES.xs.map((x) => cyl('nozzle', world([x, ENGINES.y, 44.2]), 21, 8, null, {})), box('engine', [0, 41, 412], [74, 24, 9]), // …and the furnace's draught over them
     box('step', [0, 92, -134], [40, 9, 40]),                                     // what the second battery stands on
-    box('bridge', [0, 214, 242], [48, 11, 20]), box('director', [0, 232, 254], [38, 12, 9]), box('mast', [0, 266, 284], [3, 42, 8]),
+    box('keel', [0, -162, 64], [7.5, 6, 150]), box('top', [0, 202, 305], [26, 13, 9]), box('castle', [-26, 145, 340], [9, 9, 9]), // its shoe; its vents and dishes
+    box('bridge', [0, 211, 242], [49, 15, 20]), box('director', [0, 232, 254], [38, 12, 9]), box('mast', [0, 266, 284], [3, 42, 8]),
   );
   for (const m of mains) out.push(...gunSolids(m));
   return out.map((s) => ({ design: 'bastion', piece: pieceAt(s.center), ...s }));
@@ -159,7 +162,7 @@ export const BASTION = freeze({
   strobes: [[0, 2, -447], [0, 306, 287], [0, 66, 420]],
   colors: {
     hull: 0x848485, stripe: 0xb85c1c, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x575b60,
-    gun: 0x575b60, panel: 0x303338, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
+    gun: 0x7a7d80, panel: 0x2c2f33, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
     forge: 0xff7a26, door: 0x6c6f73,
   },
   // Its plates' paints, by the ship kit's names: iron, and its orange kept to a few bands.

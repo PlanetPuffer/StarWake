@@ -488,7 +488,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
   const skin = quadBatch(), uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {});
-  if (detail.prepare) yield* detail.prepare(quality, !pd);
+  if (detail.prepare) yield* detail.prepare(quality);
   // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.
   const own = Boolean(plan.living || plan.drawn); // its hull is its own to draw, not its solids'
   const plates = high && !own ? plating(plan, ship, skin, colors) : 0;
@@ -508,12 +508,12 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   yield;
   hullPieces.push(
     ...detail.markings(plan, sides, skin, colors),
-    ...detail.structure(plan, quality, sides, colors, !pd),
+    ...detail.structure(plan, quality, sides, colors),
     ...pieces.hull.map((p) => lookPiece(p, colors)),
     skin.geometry(),
   );
   yield;
-  const soot = plan.paints && high ? detail.soot(!pd) : null; // its plate worn as the bosses' (see ironhull.js)
+  const soot = plan.paints && high ? detail.soot() : null; // its plate worn as the bosses' (see ironhull.js)
   for (const g of [...hullPieces, ...nearGuns, ...farGuns]) if (soot) asIron(g); else plain(g);
   for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
   for (const g of hullPieces) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
@@ -523,7 +523,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const hull = hullMesh(farGuns, hullPieces, nearGuns, soot ? ironMaterial(paintwork, soot) : paintwork);
   yield;
   const glow = lightsMaterial();
-  const glows = [...detail.lights(plan, sides, colors, !pd), ...(bare?.lights ?? [])], added = [];
+  const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
   let at = glows.reduce((n, g) => n + g.attributes.color.array.length, 0); // where each of what is added lies in the merged colours
   for (const p of pieces.lit) {
     const g = lookPiece(p, colors);
