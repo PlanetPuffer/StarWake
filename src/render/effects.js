@@ -145,7 +145,7 @@ const HOT = FIRE.slice(0, 2);
 const EMBERS = FIRE.slice(1);
 const SMOKES = [SMOKE];
 const SHARDS = [SHARD];
-const DUSTS = [DUST];
+const DUSTS = [DUST], BLOWN = new THREE.Color(0.62, 0.56, 0.46), _puff = new THREE.Vector3();
 const arcColors = [null]; // arcSpark's and bounceSpark's: a burst picks from a list
 const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
@@ -647,6 +647,14 @@ export function createEffects(scene) {
         burst(light, p, 18, 40, STRONG, 1.0, 0.4, 2.5);
       } else burst(light, p, 6, 25, HOT, 0.6, 0.3, 2.5);
       burst(smoke, p, 3, 4, DUSTS, 1.4, 0.9, 1.5, 0, 1.5);
+    },
+    /** Dust blown out low over the ground from under a ship `radius` across that comes down on it or lifts off, `near` 0 to 1. */
+    downwash(p, radius, near) {
+      const a = Math.random() * Math.PI * 2, out = 16 + 20 * near;
+      for (let k = 0; k < 3; k++) {
+        const x = Math.cos(a + k * 2.1), z = Math.sin(a + k * 2.1);
+        smoke.spawn(_puff.set(p.x + x * radius, p.y, p.z + z * radius), x * out, 3, z * out, BLOWN, radius * (0.35 + 0.35 * near) * (0.7 + Math.random() * 0.6), 1.3, 1.1, 0, 1.6);
+      }
     },
     /** One puff of trail smoke that spreads as it lingers. */
     smoke(p, sz) {

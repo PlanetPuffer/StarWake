@@ -939,7 +939,7 @@ export function* buildActors(sim, root) {
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
-        if (ship.lander) landerLook.update(entry, dt);
+        if (ship.lander) landerLook.update(entry, dt, sim.terrain?.surfaceAt ?? null, effects);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);

@@ -5,6 +5,8 @@ import { DROPSHIPS, STAGES } from '../gen/shipkit/dropships.js';
 import { ease } from '../gen/shipkit/vehicleparts.js';
 import { buildShipMesh } from './ships.js';
 
+const WASH = { from: 32, every: 0.09, wide: 0.7 }; // this near the ground its engines blow dust from under it, a puff of three so often, over this much of its radius
+const _at = new THREE.Vector3();
 const FAN = [9, 15]; // radians a second its fans turn, flying and as they lift it
 
 /** What `entry`'s dropship shows of itself over `dt` (raidertells.js), into `out`. */
@@ -27,12 +29,17 @@ function loadUp({ side, cargo }) {
 }
 
 export const landerLook = {
-  /** `entry`'s dropship this frame, `dt` on. */
-  update(entry, dt) {
-    const { ship: { lander }, mesh, own } = entry, { hold, targets } = DROPSHIPS[lander.side];
+  /** `entry`'s dropship this frame, `dt` on, over `ground(x, z)`. */
+  update(entry, dt, ground, effects) {
+    const { ship, ship: { lander }, mesh, own } = entry, { hold, targets } = DROPSHIPS[lander.side];
     if (own.shed !== lander.off.size) {
       own.shed = lander.off.size;
       mesh.userData.shed([...lander.off].flatMap((name) => targets[name].takes));
+    }
+    const p = ship.flight.position, low = ground ? ground(p.x, p.z) : -Infinity, over = p.y - ship.plan.foot - low;
+    if (over > 0.5 && over < WASH.from && (own.wash = (own.wash ?? 0) - dt) <= 0) {
+      own.wash = WASH.every;
+      effects.downwash(_at.set(p.x, low + 4, p.z), ship.radius * WASH.wide, 1 - over / WASH.from);
     }
     if (lander.cargo && !own.load) mesh.add(own.load = loadUp(lander));
     if (!own.load) return;
