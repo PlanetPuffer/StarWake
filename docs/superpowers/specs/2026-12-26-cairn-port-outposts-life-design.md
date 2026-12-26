@@ -55,10 +55,12 @@ Checked against its `gen/baseplan.js`:
 - **How far.** 1,020 to 1,144 at Boost's 150 is the 7 s that was told, but a stock ship's Boost lasts 2.5 s: from the tower it is **about 10 s**, from the
   side's landing ground 4 to 7. It is far enough to be a choice and near enough to make. No figure changes for it.
 - **Everything on the cliff is placed by `brink()`**, as the drawings do; the outposts by `OUTPOSTS` and `land`, never by a number typed twice.
-- **What must know of them:** the raiders' height over what stands (`basestands.js` `createTops` reaches 345: the port's roof is 382 out, so the grid goes to 480;
-  an outpost is a disc of 100 at its top and 16 more, 40 from level III); a dropship's glide, which calls no way `clear` within 140 of an outpost;
-  the grid of the ground (`baseground.js`, 840 out): four patches 240 across, not a wider grid, laid only for outposts that stand; what a ship keeps
-  clear of in the take-off (`basesolids.js`, 720 out: the port is inside it, the outposts get a small grid each).
+- **What must know of them:**
+  - the raiders' height over what stands (`basestands.js` `createTops`, a grid 345 out): the port reaches 462 to 605 from the tower by level, so the grid goes to 622.5; an outpost is no part of it but a disc of 100 at
+    its top and 16 more, 40 from level III. Stands are all placed at `LEVEL` today: one gets a height of its own (`y`), as the outposts' tops are 170, 230 and 250;
+  - a dropship's glide, which calls no way `clear` within 140 of an outpost;
+  - the grid of the ground (`baseground.js`, 840 out): four patches 240 across, not a wider grid, laid only for outposts that stand;
+  - what a ship keeps clear of in the take-off (`basesolids.js`): it drops all under 160, and the port hangs down to 79. The port gets a grid of its own, from 60 up, and each outpost a small one.
 - **The take-off's edge moves out** *(Ruling)*: the ship begins to come round at 1,300, not 900, and is brought round at 1,700, not 1,500, or nobody could fly round what they
   bought. Known already: it can weave between two hills some 1,190 out at -40 degrees (`docs/backlog.md`); not to be made worse, measured by `takeoff.test.js`.
 
@@ -72,19 +74,19 @@ Checked against its `gen/baseplan.js`:
 | II | two bays | 1,800 | 25 | 450 |
 | III | three bays, a harbour tower, **the first pier** with two pads | 4,000 | 50 | 1,000 |
 | IV | two floors, **a pier each side** | 6,000 | 75 | 1,500 |
-| V | **the great arch** and its hauler, **four piers**, six pads and more cranes | 9,000 | 100 | 2,250 |
+| V | **the great arch** and its hauler, **four piers**, eight pads, more cranes | 9,000 | 100 | 2,250 |
 
 - **It pays for a sector cleared**, in space, on a planet, a boss, a battle or an attack held; nothing for one you lose, for a visit, for the take-off or for time.
-- **When, exactly:** once, at the gate (`run.js` `atWarp`, the one place that is asked once: `warped`), by the port as it is then: after a base fight, with
-  what broke in it broken; before an attack skipped at that warp is settled. It adds to `run.portPay`; `earnings` reads that and nothing else as `fromPort`, so
-  the wallet can spend it at that warp. **Trap:** counted live from `run.base` in `earnings`, a port improved on the next visit would pay for sectors
-  already flown. A run that ends in a cleared sector goes through `atWarp` as well, so it is paid.
+- **When, exactly:** once, as a cleared sector is left, by the port as it then is. Two places leave one: `atWarp`, and `endRun` for a run that ends before its gate (closed or shot down after the clear). Both go through **one new
+  function**, in this order: the fight over the base settled (`baseSettled`), the port paid, the yard a sector on (`yardWorked`). So a port hit in that fight pays a level less, one the yard mends at that gate pays whole from
+  the next, and an attack skipped at that warp (settled after) has not touched it. What it pays adds to `run.portPay`; `earnings` gives that as `fromPort` and `net` adds it, so the wallet can spend it at that warp.
+  **Trap:** counted live from `run.base`, a port improved on the next visit would pay for sectors already flown.
 - **It takes no lot, no spot and no limit**, and needs no other building.
 - **Can it be hit?** *(Ruling)* Yes, but only from the air: a part of the base that nobody could touch would be the one thing not worth guarding. It is one more thing for
   the raids that go for a *building* (`RAIDS.jobs`), which take the nearest. Vehicles do not aim at it (no way leads to the
   cliff, and a siege gun would shell what it cannot see), nor dropships, and the cruiser (PR 10) breaks it only as "one thing", like any other. Its hull is a building's by level:
   400, 500, 600, 750, 900. In a skipped attack it is one thing inside the wall (a chance of 1, not 3).
-- **Broken, it pays what the level under it pays**: a V pays 75, a I nothing. *(Ruling.)* Under the base's older rule, a quarter of all a thing cost, a V would ask
+- **Broken, it pays what the level under it pays**: a V pays 75, a I nothing. *(Ruling.)* Broken already, it is not gone for and not drawn: nothing more of it can break. It stays solid. Under the base's older rule, a quarter of all a thing cost, a V would ask
   5,400, all it earns in 54 sectors, and pay nothing meanwhile.
 - **Under attack its ships are gone**: from the first alarm none comes in, the cranes stand, its lamps stay lit. That is also what keeps the fight's frame.
 
@@ -99,7 +101,7 @@ Checked against its `gen/baseplan.js`:
 | V | 360 | 60 (90) | 216 (36 runs) | 8.3% |
 
 - **No money machine.** At its best it adds 600 to a run of 7,200. In sector 1 alone, which banks about 560, 100 is much; but leaving to do it again
-  earns less a minute than going on (sector 4 banks 1,700). Damage costs it under a sixth of what it earns.
+  earns less a minute than going on (sector 4 alone banks 1,500). Skipped attacks cost a III about a tenth of what it earns, a V less; what fought ones cost is `basepace.mjs`'s to say, and must stay under a quarter.
 - **Plainly: IV and V are poor deals as money.** Whoever buys the whole port in the first three runs owns the rest of the base (541,700) after 72 runs, not 75.
   They are bought for the look, and to have done it. That fits "tiny amt of passive income". Should they pay sooner, the owner could set IV to 5,000 and V to 7,000 (200 and
   280 sectors); **not done, and not advised.**
@@ -117,15 +119,16 @@ Checked against its `gen/baseplan.js`:
 
 - **Changed from the drawing** *(Owner: air guns only)*: level IV's rocket carrier (it hits the ground) and point defence go; a second flak battery takes the carrier's stand.
 - **Sees its side sooner:** west, north and east say it 15 s before a dropship starts down to their landing ground (`LANDING IN THE WEST`), and its ground is marked on the radar;
-  today you hear as it starts, 20 s from the ground. South has no landing ground: it says 10 s before a raid on the base comes what it is for (`RAIDERS FOR THE TOWER`).
-- **The shield:** fly along its strip, within 45 of the deck and 30 of its line, and your shield is full, at any speed, once an attack for each outpost.
+  today you hear as it starts, 20 s from the ground. It is said as the lot's wait passes 15 s and there is room for its vehicles; with no room then, it is told as today: **nothing it says ever moves when a lot comes**.
+  South has no landing ground: as the wait for a lot's raids on the base passes 10 s it says what the first is for (`RAIDERS FOR THE TOWER`; the second comes with it, unsaid).
+- **The shield:** come within 45 over its strip's deck, 30 of its line and 62 of its middle along it, for a moment, at any speed and heading, and your shield is full: once an attack for each outpost.
   With a full shield nothing is used. No key, no message before: its strip lamps run in a chain while it is to be had, and stand still after. It never mends the hull. It
-  is a reason to go out there, paid for in time: 20 s away is most of the 25 after which a tank left at the tower does three times its harm.
-- **Its guns** are the base's own (`baseguns.js`, level I, the fire of `baseFire`: next to nothing on a dropship you have not hit, 0.65 once you have). The Gunnery school and the
-  26 defences have no part in it: they are no defences, and take none of the 26.
+  is a reason to go out there, paid for in time: 20 s away is most of the 25 after which a tank left alone at the tower hits it as hard as anything can (`ON_TOWER.alone`, 6 against 0.25 while you fight it).
+- **Its guns** are the base's own (`baseguns.js`, level I, the fire of `baseFire`: next to nothing on a dropship you have not hit, 0.65 once you have). The Gunnery school has no part in them, and they take none of the 26 places.
+  **They are not targets and have no hull**: they stand on a list of their own, not in `guns.guns`, which raids and vehicles choose from. They go when their level breaks.
 - **Its ships:** an Interceptor at III, as one of the base's at level I; an Interceptor and a Gunship at IV, as at level II. On the base's roster (`baseships.js`), `BASE_SHIP_FIRE` theirs too, with `keeps` made a
   place: `{ x, z, r }`, the tower and 500 for every third of the base's, the outpost and **650** for these. That takes in its own landing ground and stops 370 short of the
-  tower at the nearest. No foe there: they circle over it. No Hangar place, no Medical bay, no going home hurt: one shot down is there again after the fight, for nothing.
+  tower at the nearest. No foe there: they circle over it. No Hangar place, no Medical bay, no going home hurt: one shot down is there again after the fight, for nothing. One in the air as its level breaks flies on.
 - **At most 4 up over all of them** *(Owner)*, beside the base's eight and the Beacon's three. They rise as the first dropship starts down: one from each outpost that has
   any, nearest first to where that dropship lands, then the second ones, till four fly. As one falls the next that waits goes up.
 - **In space** (PR 10, and the space part of both) outposts have no part: none is hit, none sends ships. What one has used on the ground stays used.
@@ -133,31 +136,39 @@ Checked against its `gen/baseplan.js`:
 **What comes for them** *(Owner: a few raiders split off for one, never dropships)*
 
 - **One attack in two** goes for an outpost too, for **one** of them. It is on the card: `fight.posts`, null or the four sides in an order, from a fork of its own (`fork('outposts')`: no
-  other draw moves). The first in that order that stands is the one. A Radar station II says which.
+  other draw moves). The first in that order that is **whole** is the one: one with a broken level is passed over (nothing more of it
+  can break), and with none whole none is gone for. A Radar station II says which, under what is known on the build map: `They will go for the west outpost.`
 - **In the fight:** with the second lot of dropships one group of raiders, drawn as a raid's (`raidMix`), comes in 900 beyond the outpost and goes for it. It takes the place of one of the groups that
   come *for you* *(Ruling: how strong an attack is never goes by what you have built, base §4; and the raids on the base all still come, so the base alone is relieved of nothing)*.
+  **Trap:** in `sendFliers` it is that ordinary group that makes the next raids due: this one must do so in its stead.
   You are told as it sets out and have about 20 s: `RAIDERS GOING FOR THE WEST OUTPOST`; the outpost is pinned to the radar's rim till it is over.
-- It drops 6 to 11 shells between them, drawn, as a raid's own; an outpost stands **9 hits and breaks on the 10th**, whatever its level or the sector (its hull is 9.5 of those shells' damage at that sector). A shot brings a shell down.
-  Then its raiders fight as the others do. It is said how it went: `WEST OUTPOST HOLDS`, or `WEST OUTPOST HIT · LEVEL III BROKEN`.
-- Only the one they go for can be hurt, only once, and only by them: no stray shot breaks another. Losing it changes nothing about winning.
+- It drops 7 to 11 shells between them, each number as likely, as a raid's own; an outpost stands **9 hits and breaks on the 10th**, whatever its level or the sector (its hull is 9.5 of those shells' damage at that sector). A shot brings a shell down.
+  If every one lands, that is 4 raids in 10. Then its raiders fight as the others do. It is said how it went: `WEST OUTPOST HOLDS`, or `WEST OUTPOST HIT · LEVEL III BROKEN`.
+- Only the one they go for can be hurt, only once, and only by their shells: every other shot stops on an outpost and does nothing (`struck` asks whose it is). Losing it changes nothing about winning.
 - **Never forced:** staying at the tower is right as often as going. **Limits, to be measured:** with nobody going there it breaks in 4, 3, 2 and 1 raids of 10 at levels I to IV
-  (within 1 of 10); with an average pilot who goes, in at most half of those. If they miss, the number of shells is moved first, then the guns' hull.
-- **Broken:** its top level lies burnt and dark, what is under it works on. A broken I is nothing till it is fixed.
+  (within 1 of 10); with an average pilot who goes, in at most half of those. If they miss, the number of shells is moved first, then the hits an outpost stands.
+- **Broken:** its top level lies burnt and dark, what is under it works on; all of it stays solid, the wreck too. A broken I is nothing till it is fixed.
+- **Left before it is settled** (shot down, run ended, page closed; `settle`): still to come or under way, it breaks by the chances below. Won meanwhile, it holds: nothing breaks after a win. If the tower falls, its level is marked
+  `fell` with all the rest.
 
 **Skipped** (base §5): the same draw. If the card goes for one, it breaks with the chances above (`POST_BREAKS`, 0.4, 0.3, 0.2, 0.1), from the attack's own fork, over and above the
 things counted. An outpost adds its level less one to the guard `G`. What it does to base §5's rule, that mending costs on average no more than
 going would have paid:
 
-| On average | Broken (without outposts) | Mending it: the base, the outpost, both | Without outposts | Pay |
-|---|---|---|---|---|
-| Usual base, one outpost at II, sector 8 | 3.3 (3.4) | 970, 240, **1,210** | 1,000 | 1,350 |
-| the same, sector 12 | 5.4 (5.6) | 1,620, 240, **1,860** | 1,670 | 2,150 |
-| Usual, two at III, sector 12 | 4.9 (5.6) | 1,480, 280, **1,760** | 1,670 | 2,150 |
-| Everything, four at IV, sector 8 | 0.95 (1.1) | 1,050, 210, **1,260** | 1,190 | 1,350 |
-| the same, sector 12 | 1.65 (1.9) | 1,850, 210, **2,060** | 2,090 | 2,150 |
+| Mending on average: base and outposts | None | One at I | One at II | One at III | One at IV | Four at IV | Pay |
+|---|---|---|---|---|---|---|---|
+| Usual base, sector 8 | 1,000 | 1,200 | 1,210 | 1,210 | 1,140 | 940 | 1,350 |
+| Usual, sector 12 | 1,670 | 1,870 | 1,860 | 1,850 | 1,760 | 1,440 | 2,150 |
+| Everything, sector 8, no defending ships yet | 1,190 | **1,365** | **1,390** | **1,410** | **1,360** | 1,260 | 1,350 |
+| the same, sector 12 | 2,090 | **2,265** | **2,280** | **2,290** | **2,230** | 2,060 | 2,150 |
+| Everything with its ships (base PR 9), sector 8 | 990 | 1,170 | 1,190 | 1,220 | 1,170 | 1,100 | 1,350 |
+| the same, sector 12 | 1,750 | 1,920 | 1,940 | 1,960 | 1,910 | 1,790 | 2,150 |
 
-It holds everywhere. **On a bad day it does not:** a level IV hit costs 6,000 (4,200 with the Workshop at III), two or three attacks' pay. That is one attack in twenty; the yard mends it for nothing.
-*(If every attack went for one, it would hold nowhere above level II: hence one in two.)*
+The port, one more thing that may break, adds 10 to 50. **The rule holds once the defending ships are in, and not before**: a full base without them is at 97% of the pay already. So the outposts wait for PR 9. (Its rows are worked out, with the ships'
+guard at 6 and 18 and nothing for their own mending: `basepace.mjs` must confirm them.)
+
+**On a bad day it does not hold:** a level IV hit costs 6,000 (4,200 with the Workshop at III), two or three attacks' pay. That is one attack in twenty; the yard mends it for nothing.
+*(Were every attack to go for one, the outposts' share would double, and with a full base the rule be broken again: hence one in two.)*
 
 **What they are worth, plainly:** as fire they are a bad deal, by design. Level IV asks 24,000 for a flak battery and a ship that cost 3,000 in the base. What is worth its price is level I, a full shield in every attack
 for 5,000; II to IV mostly guard that. *(Owner: "They should be pretty expensive.")* All four at IV, 204,000, are 28 runs of six; with the port the whole of Cairn is **767,300**, about 100
@@ -177,8 +188,8 @@ runs, where it was 75. If that reads as too long, 5,000, 7,000, 10,000, 14,000 (
 | Trade ships, cranes and carts of the port, by level | 3, 6, 14, 28, 39 | `port.js` |
 | An outpost's planes, to and from Cairn; its own crew by its shed | 2 or 3; 3 to 6 | `outpost.js` |
 
-- Nothing of it is solid, is a target or is heard as a fight's. You fly through it; birds make way. Trade ships keep to bearings 52 to 142 degrees, out over the drop: never across the strip's end
-  or a visit's way in (0 degrees).
+- **Nothing that moves is solid**, is a target or is heard as a fight's: you fly through it; birds make way. What stands is: the lift's bridge, masts and depot and the water's spout are a piece of `build.js`, and solid by that.
+- Trade ships come and go on bearings 52 to 78 and **120 to 150** degrees, out over the drop: never across the strip's end or a visit's way in (0 degrees). The drawing's 108 to 142 led over the south outpost.
 - **It moves only in frames that are drawn anyway.** The hangar's picture behind the dock stays still, as now, and View city still stops after 60 s
   (`heat`: at rest 0 frames). Nothing here may ask for a frame.
 - **Seen where it stands:** View city today circles the town and sees no cliff. It gets a row of names at its foot, `City`, `Port`, `West` …, those you have (click, or
@@ -190,9 +201,9 @@ runs, where it was 75. If that reads as too long, 5,000, 7,000, 10,000, 14,000 (
 | Mood | When | What is seen |
 |---|---|---|
 | calm | else | all of the table above |
-| alarm | an attack is on, till its last dropship is down | no trade ships, shuttles, carts, lift or birds; the crew is gone; **12 sirens** on masts, amber, their beams turning for the first 20 s and again while the tower is under half, else their lamps blink; searchlights by night |
+| alarm | an attack is on, till it is won or lost (the fight's `over`) | no trade ships, shuttles, carts, lift or birds; the crew is gone; **12 sirens** on masts, amber, their beams turning for the first 20 s and again while the tower is under half, else their lamps blink; searchlights by night |
 | hurt | anything is broken | as calm; a fire crew with its cart and hose at the two dearest broken things, scaffolding as now; windows dark there |
-| won | an attack was flown and won: for 3 sectors flown after (`feast`, §6) | lamps along the strip, a crowd of 160 there; fireworks for 20 s as the fight is won, and in View city |
+| won | an attack was flown and won: for the 3 sectors after (`feast`, §6) | lamps along the strip, a crowd of 160 there; fireworks for 20 s as the fight is won, and in View city |
 
 Hurt and won may hold together: crews at the holes, a crowd on the strip. Amber, never red: red is the enemy's and a warning's.
 
@@ -202,7 +213,7 @@ Hurt and won may hold together: crews at the holes, a crowd on the strip. Amber,
 progress.base = { …,
   port:  { level: 3, broken: true } or null,      // broken: true or 'fell'; its top level alone
   posts: { west: { level: 2 }, … },               // 'west', 'north', 'east', 'south'
-  feast: 0,                                       // sectors the city still celebrates, 3 at most
+  feast: 0,                                       // sectors the city still celebrates: 4 as the fight is won, the same gate takes the first
 }
 ```
 
@@ -211,6 +222,7 @@ progress.base = { …,
 - **Keys** in `sim/base.js`: `port`, `postwest` to `postsouth`; `placeOf` gives `port` and `post`. `standsAt(t)`, its level or one less when broken, is what
   pays, guards, shoots and shows. `fixPrice` takes the top level's price for these two kinds, all levels' for the rest. `Fix all`: they come with "the rest from the cheapest", after the walls; the yard,
   `breakAt`, `fall` and `mark` take them as anything else. `worthTaking` counts one with a level still standing. `grownBy` counts the port's levels, not the outposts'.
+  `quieter` takes one off `feast` too, also with `quiet` at 0, where it returns early now. `sceneOf` hands on `port`, `posts` and `feast`: a fight's hits are drawn from it (`view.js` `drawBroken`).
 - **The run** adds `portPay`; `endRun`'s summary `fromPort`, repaired by `mergeSummary` as the other figures; the run-over screen a line `Trade port` under `Sectors`, only when it is not 0. `Cairn` stays what was spent.
 - **On the build map:** the port at the brink; the outposts, off the sheet, as four marks at its edge on their true bearings with a short arrow out (the map does not
   shrink for them). Both are picked, by mouse or arrows, like any place.
@@ -219,9 +231,10 @@ progress.base = { …,
 |---|---|
 | Trade port | `Pays for every sector you clear.` `Level III: pays 50 a sector, and the first pier.` Bought: `Pays 25 a sector.` Broken: `Level III broken. Pays 25 till fixed.` |
 | West outpost | `HITS AIR` from II. `Looks after its own side.` `Level I: tells of landings sooner. Fly along its strip once an attack: full shield.` `Level II: two flak guns.` `Level III: a flak battery and a ship of its own.` `Level IV: a second battery and a second, better ship.` Broken: `Level III broken. Works as level II.` |
+| Only I on sale (PR D) | no button, no line of what the next level adds: `POSTS_SOLD`, 1 till PR E, beside `ON_SALE`, which knows no levels |
 | What stops it | as now: `Short 250`; on a broken one the button is `Fix`, and `Improve` is not there |
 
-- **The comms** (news lines, none in the middle; the same few words as the fight's own): `LANDING IN THE WEST`, `RAIDERS FOR THE TOWER` (`A GUN`, `A BUILDING`), `RAIDERS GOING FOR THE WEST OUTPOST`, `WEST OUTPOST HOLDS`,
+- **The comms** (news lines, none in the middle; the same few words as the fight's own): `LANDING IN THE WEST`, `RAIDERS FOR THE TOWER` (or `FOR A GUN`, `FOR A BUILDING`), `RAIDERS GOING FOR THE WEST OUTPOST`, `WEST OUTPOST HOLDS`,
   `WEST OUTPOST HIT · LEVEL III BROKEN`, `PORT HIT · PAYS 50 TILL FIXED`, `SHIELD FULL`. Skipped, they count among the broken: `Cairn held off the Compact. 3 broken.` The first
   sector after buying the port says nothing: the run-over screen does.
 - **Sounds, all there already:** the `siren` once as an attack begins, not in a loop; `pickup` for the shield; `liftOff`, softer, as an outpost's ships rise; the raids' shells and blasts; a dull flak burst for a firework. The port, the lift and the water are silent *(Ruling: the city has no sound of its own yet; a hum for all of Cairn would be its own small job)*. Each new event has its line in `audio/silent.js` or a sound.
@@ -229,7 +242,8 @@ progress.base = { …,
 
 ## 7. The limits
 
-**What binds first.** With nobody fighting, everything built, sector 8, the base may destroy **55%** of the force; it stands at about 53%, and that limit is never loosened. The force is dropships and
+**What binds first.** With nobody fighting, everything built, sector 8, the base may destroy **55%** of the force, and that limit is never loosened. It stood at 53% with the wider top; with the school and the Beacon
+(`base-works`, still being settled) at 49 to 53%. Read it again when that is on main: what is left then is all there is. The force is dropships and
 vehicles; fliers do not count. So the outposts are made to add nothing there by themselves: their fire on a dropship you have not hit is the base's own 0.05, no raid on the base is taken away, and nothing of theirs comes over the town.
 
 | Limit, at sectors 5, 8 and 12 (`basefight.mjs --posts 0,1,4 --post-level 1..4`, `npm run remote`) | |
@@ -241,11 +255,11 @@ vehicles; fliers do not count. So the outposts are made to add nothing there by 
 | A won fight's middle length | within 5% of the same without |
 | The full shield, a pilot who takes every one: wins | no limit above (base §13, PR 6); the tower still ends under 95% |
 
-**What gives way first, of the outposts' own figures, in this order:** 1. their fire on a dropship you have not hit, 0.05 to 0; 2. how far their ships go, 650 to 450 (then they stay off the landing grounds); 3. ships up at once, 4 to
+**What gives way first, of the outposts' own figures, in this order:** 1. their fire on a dropship you have not hit, 0.05 to 0; 2. how far off their ships take a foe, 650 to 450 (then they stay off the landing grounds); 3. ships up at once, 4 to
 3 to 2; 4. one gun fewer at IV. Never the base's own guns, school or Beacon, and never the 55%. If all four are spent, stop and report.
 
-**The step** (`baseperf.test.js`, no dearer than a full fleet battle): four outposts at IV would be 16 more guns and 4 more ships. A gun looks for a foe one a step, so 42 awake would each look too seldom. So **an outpost sleeps**:
-its guns take no step till an enemy flies within 750 of it, asked once a second for each. Two awake at once is what the test must hold.
+**The step** (`baseperf.test.js`, no dearer than a full fleet battle): four outposts at IV would be 16 more guns and 4 more ships. To save that, **an outpost sleeps**: its guns take no step till an enemy flies within 750 of it, asked once a
+second for each. Two landings and a raid wake three, fliers may wake the fourth: the test holds all four awake, and what sleep saves is over and above.
 
 **The frame** (High, 1728 by 1000, ratio 2, `gpuframe`, best of 12 in turn with and without): base §9's limits stay, `base` 8 ms and `basefight` 10.5. The wider top read 7.7 over the city and 8.3 to 8.5 in the fight, so there is **little room
 over the city**, and day and night wants part of it. Read again when that is in; then:
@@ -262,7 +276,7 @@ over the city**, and day and night wants part of it. Read again when that is in;
 - That is 10 draws at most where the drawings had 51 (42 of them outposts' guns and ships). Their whole cost was 0.4 ms on a busy machine; what is asked for here is **0.5 at most, together**.
 - Movers cast no shadow. The port casts one, and its cliff must lie inside the shadow's frame (cut to the land at present: `render/base.js` `SHADOW`). Low: no birds or spray, half the movers.
 - If 8 ms will not hold: fewer birds, then spray, half the shuttles, the port's second floor of crates; never the ships in and out, which are what was asked for.
-- A purchase makes one mesh and the movers' picture, a part of a frame at a time (`base.showing`). Nothing is made in a fight.
+- A purchase makes one mesh and the movers' picture, a part of a frame at a time (`base.showing`). In a fight nothing is made but the one piece a hit changes, as the base's own are now.
 
 ## 8. What could go wrong
 
@@ -289,18 +303,20 @@ Each full tier, as base §12 has it: a fragment, `docs/verify/` lines, a fresh r
 | PR | What, and files | Tests and tools | Drawn, shown |
 |---|---|---|---|
 | **A. The city moves** | `render/base/movers.js`, `craft.js`, `life.js` (what moves, by mood: calm and hurt), `cliff.js` (lift, water), glows and birds; `CLIFF` angles (port, lift, waterfall) in `gen/baseplan.js`; `render/base.js` `update`; the moods' other two left for C | `baselife.test.js`: ways end where they should on the ground as it is, none crosses the strip's end or a visit's way, the shader's place equals the page's within 0.5, at most 5 draws, none made by `update`; `gpuframe` `basecity` and `basedrop` in turn with main; `heat`: hangar at rest 0; `takeoff.test.js` | shot `baselife` by day and night; a 40 s film |
-| **B. The trade port** | `sim/base.js` (`port`, `standsAt`, prices, `fixPrice`, merge), `run.js` (`portPay` in `atWarp`, `earnings`, `endRun`, `mergeSummary`), `baseattack.js` (one of what a skipped attack breaks), `basestands.js` (its hull and solids; the grid to 480), `basefight.js` (a building for the raids, not for vehicles), `ui/basemodel.js`, `basemap.js`, `summarymodel.js`, `messages.js`; `render/base/port.js`, its movers; View city's row of names | `port.test.js`: paid once a cleared sector, at the level then, none lost, visited or idle, improved on a visit pays from the next, broken pays the level under; `base.test.js`: every price, no way to gain by any order of buying, breaking, falling, fixing and reloading; old saves; `baseattack.test.js`: same draws, base §5's table still within the pay; `basestands.test.js` on the port; `basebands*` unchanged; `gpuframe` | the five levels and one broken, on the map too |
-| **C. The city reacts** | `life.js` `moodOf`, alarm and won; `feast` in `base.js` (set in `run.js` `baseSettled` on a fight won, one less in `quieter`); sirens, beams, crowd, fireworks | `baselife.test.js`: each mood from its state, never two of beams, searchlights and fireworks, all of calm gone in a fight; `gpuframe` `basefight` with an alarm; `baseperf` | shots of the four moods, by day and night |
-| **D. Outposts, level I** | `OUTPOSTS` and the four hills in `gen/baseplan.js`; `base.js` `posts`; `baseattack.js` (`fight.posts`, `POST_BREAKS`, `G`); `sim/baseposts.js` (new: which is gone for, its raid, told sooner, the shield, how it ended), called by `basefight.js`; `takeoff.js` edge, `basesolids.js`, `baseground.js` patches; map, words; `render/base/outpost.js`. On sale: level I alone | `baseplan.test.js`: §2's table, level to 8 over a IV, foot 140 clear; `baseposts.test.js`: one of two attacks, one outpost, never a dropship, its group taken from yours and every raid on the base still sent, a loss changes neither win nor length, the shield once and only when short, a second leg; `baseattack.test.js`: every older draw to the last bit, §4's table; `takeoff.test.js`; `basefight.mjs --posts`; `basepace` | the four hills bare and built; one hit; the way there from the seat |
-| **E. Outposts, levels II to IV** | `baseguns.js` (guns that stand elsewhere, asleep and awake), `baseships.js` (`keeps` a place, four up), `baseposts.js`, joined and single guns in `render/base/outpost.js`; `basemodel.js`; all four on sale | §7's table by `npm run remote`, all of it; `baseships.test.js`: never past four, none within 370 of the tower, the next goes up; `baseguns.test.js`: only at what flies, asleep takes no step; `baseperf` with two awake; `gpuframe` `basefight` with one awake | levels II to IV, each hit; the fight at one, seen from the seat |
+| **B. The trade port** | `sim/base.js` (`port`, `standsAt`, prices, `fixPrice`, merge), `run.js` (`portPay` in `atWarp`, `earnings`, `endRun`, `mergeSummary`), `baseattack.js` (one of what a skipped attack breaks), `basestands.js` (its hull and solids; the grid to 480), `basefight.js` (a building for the raids, not for vehicles), `ui/basemodel.js`, `basemap.js`, `summarymodel.js`, `messages.js`; `world.js` (what stands and is struck), `audio/silent.js`; `sceneOf`, `piecesOf` in `render/base/build.js`, `render/base/port.js`, its movers, `basesolids.js`; `ui/cityview.js` and `render/base/orbit.js` (the row of names) | `port.test.js`: paid once a cleared sector, at the level then, none lost, visited or idle, improved on a visit pays from the next, broken pays the level under; `base.test.js`: every price, no way to gain by any order of buying, breaking, falling, fixing and reloading; old saves; `baseattack.test.js`: same draws, base §5's table still within the pay; `basestands.test.js` on the port; `basebands*` unchanged; `gpuframe` | the five levels and one broken, on the map too |
+| **C. The city reacts** | `life.js` `moodOf`, alarm and won; `feast` in `base.js` and its `sceneOf` (set in `run.js` `baseSettled` on a fight won, one less in `quieter`); sirens, beams, crowd, fireworks | `baselife.test.js`: each mood from its state, never two of beams, searchlights and fireworks, all of calm gone in a fight; `gpuframe` `basefight` with an alarm; `baseperf` | shots of the four moods, by day and night |
+| **D. Outposts, level I** | `OUTPOSTS` and the four hills in `gen/baseplan.js`; `base.js` `posts`; `baseattack.js` (`fight.posts`, `POST_BREAKS`, `G`); `sim/baseposts.js` (new: which is gone for, its raid, told sooner, the shield, how it ended), called by `basefight.js`; `world.js` (`fly` takes a place; stands of another height), `ui/radarmodel.js`, `radar.js` (the pin, the marked ground), `messages.js`, `audio/silent.js`; `takeoff.js` edge, `basesolids.js`, `baseground.js` patches; map, words; `render/base/outpost.js`. On sale: level I alone | `baseplan.test.js`: §2's table, level to 8 over a IV, foot 140 clear; `baseposts.test.js`: one of two attacks, one outpost, never a dropship, its group taken from yours and every raid on the base still sent, a loss changes neither win nor length, the shield once and only when short, a second leg; `baseattack.test.js`: every older draw to the last bit, §4's table; `takeoff.test.js`; `basefight.mjs --posts`; `basepace` | the four hills bare and built; one hit; the way there from the seat |
+| **E. Outposts, levels II to IV** | `baseguns.js` (guns that stand elsewhere, asleep and awake), `baseships.js` (`keeps` a place, four up), `baseposts.js`, joined and single guns in `render/base/outpost.js`; `basemodel.js`; all four on sale | §7's table by `npm run remote`, all of it; `baseships.test.js`: never past four, none takes a foe over 650 from its outpost, the next goes up; `baseguns.test.js`: only at what flies, asleep takes no step; `baseperf` with four awake; `gpuframe` `basefight` with one awake | levels II to IV, each hit; the fight at one, seen from the seat |
 
 | May run beside | Must wait |
 |---|---|
 | **A** beside `stalker-models` and base PRs 9 and 10 | for `cairn-daylight` (both change `render/base.js`, its skin and its lamps' figure) |
-| **B** beside `stalker-models` and 10; beside 9 with care (both add to `base.js` and `basemodel.js`, in other places: the second to land merges) | for A |
-| **C** beside 9, 10, D | for A and B |
-| **D** beside `stalker-models`, 9 with care, C | for B; **not beside 11** (both change the card, `basefight.js` and what crosses between legs): whichever starts first, the other after it |
-| **E** beside C and `stalker-models` | for D and for **9** (the roster and eight up); not beside 10, which changes `baseships.js` |
+| **B** beside `stalker-models`; beside 9 and 10 with care | for A |
+| **C** beside `stalker-models`, 9, 10 and D | for A and B |
+| **D** beside `stalker-models` and C; beside 10 with care | for B, and **for 9** (§4's rule on mending); not beside 11 |
+| **E** beside C and `stalker-models` | for D and 9; not beside 10 or 11 (all change `baseships.js`) |
 
-Order: **A, B, C and D side by side, E.** With 9, 10 and 11 in one other line: 9 beside A and B, 10 beside C and D, 11 after both, then E.
+*With care:* both add to `base.js`, `baseattack.js`, `basemodel.js` or `world.js` in other places; the second to land merges. 11 and D both change the card, `basefight.js` and what crosses between legs.
+
+Order: **A beside 9; B; C and D beside 10; E; then 11**, which so carries the outposts between its legs once. If 11 is ready before D is begun, it goes first, and D takes on that test.
 A and C make a patch version's worth each, B, D and E a minor one.
