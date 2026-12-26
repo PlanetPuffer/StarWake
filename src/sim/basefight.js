@@ -21,8 +21,8 @@ export const VEHICLES_MOST = 12;
 const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
-/** They are armoured for an attack: this many times the hull and shield of one of those. */
-export const DROPSHIP_HULL = 1.75;
+/** They are armoured for an attack, the more as they are easier to hit: this many times the hull and shield of one of those. */
+export const DROPSHIP_HULL = 2.1;
 /** …and are this big: each has three vehicles in its hold. */
 export const DROPSHIP_RADIUS = 45;
 /** You come out of the clouds here: past the drop, the town before you. */
