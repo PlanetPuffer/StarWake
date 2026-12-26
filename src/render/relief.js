@@ -17,7 +17,8 @@ uint mixed(uvec3 v) {
   v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   return v.z;
 }
-float chance(ivec2 cell, int n, int salt) { ivec2 c = (cell % n + n) % n; return float(mixed(uvec3(c, salt * 131 + n)) >> 8u) / 16777216.0; }
+// (a cell is never more than two past the edge, and % of a negative number is undefined)
+float chance(ivec2 cell, int n, int salt) { ivec2 c = (cell + n) % n; return float(mixed(uvec3(c, salt * 131 + n)) >> 8u) / 16777216.0; }
 // Slopes over an n by n lattice, eased between them (no squares show), about 0.5.
 float lattice(vec2 uv, int n) {
   vec2 x = uv * float(n), f = fract(x), e = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);

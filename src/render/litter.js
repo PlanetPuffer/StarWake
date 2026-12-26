@@ -8,7 +8,8 @@ import { radialFog } from './fog.js';
 import { FILL_GLSL, RELIEF } from './relief.js';
 
 const CELL = 48;    // a cell's side, in units
-const A_FRAME = 8;  // the cells of a kind strewn in a frame at most: a ship at full Boost crosses fewer
+const A_FRAME = 8;  // the cells of a kind strewn in a frame at most: a ship at full Boost crosses fewer…
+const AT_FIRST = 40; // …and before the first: those nearest, the rest being strewn before you are down among them
 const LEAF = 0.02, STONE = 0.2; // how deep a plant and a stone sit, by their size
 export const TALLEST = 8; // nothing of it stands higher than this, in units: it hides nothing that shoots
 
@@ -68,22 +69,23 @@ function litterMaterial({ plant, reach }, fill) {
   const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, side: plant ? THREE.DoubleSide : THREE.FrontSide })), fogged = material.onBeforeCompile;
   material.onBeforeCompile = (shader) => {
     fogged(shader);
-    shader.uniforms.uFill = { value: fill };
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n\ttransformed *= 1.0 - smoothstep(${(reach * 0.72).toFixed(1)}, ${reach.toFixed(1)}, distance(instanceMatrix[3].xyz, cameraPosition));`);
+    Object.assign(shader.uniforms, { uFill: { value: fill }, uReach: { value: reach } });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uReach;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed *= 1.0 - smoothstep(0.72 * uReach, uReach, distance(instanceMatrix[3].xyz, cameraPosition));');
     let f = shader.fragmentShader.replace('void main() {', `uniform float uFill;\n${FILL_GLSL}\nvoid main() {`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += skyFill(diffuseColor.rgb, uFill);');
     if (plant) f = f.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); // both sides of a leaf are lit as the ground is
     shader.fragmentShader = f;
   };
-  material.customProgramCacheKey = () => `litter ${plant} ${reach}`;
+  material.customProgramCacheKey = () => `litter ${plant}`;
   return material;
 }
 
-/** The litter of `terrain` by `seed`: none in a city. `cut` is a road's cutting (convoy.js), kept clear, or null. */
-export function createLitter(terrain, seed, cut = null) {
+/** The litter of `terrain` by `seed`: none in a city. Kept off its pads, the `clear` places ([{ x, z, r }]) and a road's cutting (`cut`, see convoy.js, or null). */
+export function createLitter(terrain, seed, clear = [], cut = null) {
   const { plan, pads } = terrain, group = new THREE.Group(), floor = (plan.liquid?.level ?? -Infinity) + 0.6;
   const n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), m = new THREE.Matrix4(), c = new THREE.Color();
-  const bare = (x, z, y) => pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2) || (cut !== null && cut(x, z, y) < y - 0.02);
+  const bare = (x, z, y) => pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2) || clear.some((p) => Math.hypot(x - p.x, z - p.z) < p.r) || (cut !== null && cut(x, z, y) < y - 0.02);
   group.name = 'litter';
   const kinds = (LITTER[plan.biome] ?? []).map((k, id) => {
     const side = 2 * Math.ceil(k.reach / CELL) + 1, cells = side * side, mesh = new THREE.InstancedMesh(k.shape(), litterMaterial(k, RELIEF[plan.biome].fill), cells * k.tries);
@@ -136,6 +138,14 @@ export function createLitter(terrain, seed, cut = null) {
   }
   return {
     group,
+    /** The ground nearest `eye` strewn before the first frame, and every kind left showing, near enough to be seen or not: the view's warm-up (warmup.js) draws only what shows. */
+    begin(eye) {
+      this.update(eye, AT_FIRST);
+      for (const { mesh } of kinds) {
+        mesh.visible = true;
+        mesh.count ||= 1; // one of no size, where nothing lies
+      }
+    },
     /** The ground round the camera at `eye` strewn, nearest first, at most `limit` cells of a kind; from higher than a kind is seen, none. */
     update(eye, limit = A_FRAME) {
       const over = eye.y - terrain.heightAt(eye.x, eye.z);

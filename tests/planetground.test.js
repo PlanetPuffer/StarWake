@@ -7,7 +7,8 @@ import { BIOMES, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { createSim } from '../src/sim/world.js';
 import { groundDetail } from '../src/render/grounddetail.js';
 import { LITTER, TALLEST, createLitter } from '../src/render/litter.js';
-import { RELIEF, reliefUniforms } from '../src/render/relief.js';
+import { createBakes } from '../src/render/cubebake.js';
+import { RELIEF, RELIEF_MAPS, reliefUniforms } from '../src/render/relief.js';
 import { createSites } from '../src/render/sites.js';
 import { createSurfaceWorld } from '../src/render/surface.js';
 import { CONVOYS, convoyKind } from '../src/gen/convoys.js';
@@ -106,11 +107,50 @@ test('the ground is strewn a few cells a frame as you fly on, and not at all fro
 });
 
 test("a convoy's road is kept clear of it", () => {
-  const { terrain, seed, convoy } = convoyRun('ice'), road = convoy.plan.points[Math.floor(convoy.plan.points.length / 2)], cut = roadCutting(convoy.plan, terrain), litter = createLitter(terrain, seed, cut), bare = createLitter(terrain, seed);
+  const { terrain, seed, convoy } = convoyRun('ice'), road = convoy.plan.points[Math.floor(convoy.plan.points.length / 2)], cut = roadCutting(convoy.plan, terrain), litter = createLitter(terrain, seed, [], cut), bare = createLitter(terrain, seed);
   const on = (l) => lying(l).filter((t) => { const y = terrain.heightAt(t.x, t.z); return cut(t.x, t.z, y) < y - 0.03; }).length;
   for (const l of [litter, bare]) l.update(over(terrain, road.x, road.z), Infinity);
   assert.ok(on(bare) > 0, 'no road here to keep clear');
   assert.equal(on(litter), 0, 'something lies in the cutting');
+});
+
+test("a vent's glow and a buried creature are never covered", () => {
+  let places = 0;
+  for (const biome of ['lava', 'rocky', 'desert']) for (const seed of [1, 2]) {
+    const sim = landed(biome, seed), root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), () => () => {}), group = root.children.find((o) => o.name === 'litter');
+    const camera = new THREE.PerspectiveCamera();
+    const spots = [...(sim.hazards?.vents ?? []).slice(0, 3).map((v) => ({ x: v.x, z: v.z, r: 12 })), ...sim.enemies.filter((e) => e.role === 'mimic').slice(0, 3).map((e) => ({ x: e.flight.position.x, z: e.flight.position.z, r: e.radius }))];
+    for (const s of spots) {
+      camera.position.copy(over(sim.terrain, s.x, s.z));
+      for (let k = 0; k < 6; k++) world.update(1, camera, 'high');
+      for (const t of lying({ group })) assert.ok(Math.hypot(t.x - s.x, t.z - s.z) > s.r + t.size, `${biome} ${seed}: one ${t.size.toFixed(1)} across lies on it`);
+      places++;
+    }
+    world.dispose();
+  }
+  assert.ok(places >= 6, `${places} vents and creatures`);
+});
+
+test('its pictures are drawn again after a lost context, on the second planet as on the first', () => {
+  let restore, drawn = 0;
+  const renderer = { getRenderTarget: () => null, setRenderTarget: (t) => { if (t?.texture === RELIEF_MAPS.soft) drawn++; }, render() {} };
+  const bakes = createBakes({ addEventListener: (_, f) => { restore = f; } }, renderer), land = (biome) => createSurfaceWorld(landed(biome), new THREE.Group(), new THREE.Scene(), bakes.add);
+  const first = land('rocky'), second = land('ice'); // the next view is made before the last is let go
+  first.dispose();
+  drawn = 0;
+  restore();
+  assert.equal(drawn, 1);
+  second.dispose();
+});
+
+test('every kind shows for the warm-up, however high you start: none is first drawn in flight', () => {
+  for (const biome of WILD) {
+    const sim = landed(biome), litter = createLitter(sim.terrain, sim.seed);
+    litter.begin(over(sim.terrain, 0, 0, 900));
+    assert.ok(litter.group.children.every((m) => m.visible && m.count > 0), biome);
+    assert.ok(new Set(litter.group.children.map((m) => m.material.customProgramCacheKey())).size <= 2, `${biome}: a program for each kind`);
+    litter.dispose();
+  }
 });
 
 test('Low has nothing loose on its ground', () => {

@@ -12,6 +12,7 @@ import { arriving } from '../sim/hyperspace.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { advanceAccumulator } from '../platform/loop.js';
 import { createActors } from './actors.js';
+import { bakeRelief } from './relief.js';
 import { createCapitals } from './capital.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
@@ -151,9 +152,10 @@ function reachOf(members, n, at) {
  * Show `options` (stageShow's: `{ id, variant, phase, pilot, ship, loadout, tuning }`) on screen: `{ scene, camera, show,
  * frame(dt, width, height), dispose() }`. `frame` steps the show (`dt` seconds since the last frame) and places the
  * camera for a canvas `width` × `height` device pixels, ready to render; `show` is the show staged now.
- * `compile(scene, camera)` readies the shaders of what is staged, each time it is (the renderer's, from the preview).
+ * `compile(scene, camera)` readies the shaders of what is staged, each time it is, and `bake(draw)`
+ * draws a picture it reads (the renderer's, from the preview).
  */
-export function createShowView({ compile = () => {}, ...options }) {
+export function createShowView({ compile = () => {}, bake = () => {}, ...options }) {
   const scene = new THREE.Scene();
   const lights = previewLights();
   scene.add(...lights);
@@ -163,7 +165,7 @@ export function createShowView({ compile = () => {}, ...options }) {
   scene.add(swatches.object, kit, gun);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 4000);
 
-  let stage = null;
+  let stage = null, baked = false;
   let ground = null; // the patch under a ground entry: the same terrain every time it comes round, so built once
   let acc = 0;
 
@@ -187,6 +189,7 @@ export function createShowView({ compile = () => {}, ...options }) {
     const show = stageShow(options);
     const root = new THREE.Group();
     scene.add(root);
+    if (show.sim.terrain && !baked) { bake(bakeRelief); baked = true; } // a site's paving reads it (paving.js)
     const actors = createActors(show.sim, root);
     const capitals = createCapitals(show.sim, root, actors.effects, { atRest: true }); // a capital ship is drawn by its own view, not the actors'; shown at rest
     const smoke = show.sim.enemies.some((e) => e.role === 'smokegun') ? createSmokeView(show.sim, root, scene, actors.effects) : null;

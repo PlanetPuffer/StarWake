@@ -21,8 +21,8 @@ test('every biome has a detail entry, and only the parts its ground has', () => 
   for (const b of BIOMES) for (const part of ['strata', 'ripples', 'snow', 'shore', 'sea', 'crust', 'streets', 'growth']) assert.ok(part in GROUND_DETAIL[b], `${b} lacks ${part}`);
   for (const b of BIOMES) {
     const d = GROUND_DETAIL[b];
-    assert.ok(d.grain > 0 && d.grain <= 0.4, b);
-    assert.ok(d.patch.scale >= 50 && d.patch.strength > 0 && d.patch.strength <= 1, b);
+    if (b === 'city') assert.ok(d.grain > 0 && d.grain <= 0.4 && d.patch.scale >= 50); // the wild grounds': relief.js's pictures
+    assert.ok(d.patch.strength > 0 && d.patch.strength <= 1, b);
     assert.ok(d.patch.shade.every((k) => k > 0.5 && k < 1.5), b);
   }
 });

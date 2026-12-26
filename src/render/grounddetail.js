@@ -12,8 +12,8 @@ import { RELIEF, RELIEF_LOOK, RELIEF_PARS, reliefUniforms } from './relief.js';
 import { STREET_WEAR, streetUniforms } from './streetwear.js';
 
 /**
- * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
- * the ground's colour, how far), and the parts its ground has, each null where it has none: strata (band spacing,
+ * Per biome: grain (± brightness) and the scale of its colour patches in units (a wild ground takes both from relief.js's
+ * pictures instead), the shade the patches turn toward as a multiplier of the ground's colour and how far, and the parts its ground has, each null where it has none: strata (band spacing,
  * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
  * strength), shore (band over the liquid, darkening), sea (the seabed's colour just under the water and deep under
  * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow, its light's colour, how far over
@@ -24,27 +24,27 @@ import { STREET_WEAR, streetUniforms } from './streetwear.js';
  */
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
-    grain: 0.3, patch: { scale: 150, shade: [0.75, 0.68, 0.6], strength: 0.8 },
+    patch: { shade: [0.75, 0.68, 0.6], strength: 0.8 },
     strata: null, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, sea: null, crust: null, streets: null,
     growth: { color: [0.3, 0.42, 0.16], strength: 0.8 },
   },
   ice: {
-    grain: 0.25, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.8 },
+    patch: { shade: [0.9, 0.95, 1.08], strength: 0.8 },
     strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, sea: null, crust: null, streets: null,
     growth: null,
   },
   desert: {
-    grain: 0.25, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.8 },
+    patch: { shade: [1.06, 0.9, 0.8], strength: 0.8 },
     strata: null, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null, streets: null,
     growth: null,
   },
   lava: {
-    grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
+    patch: { shade: [0.8, 0.75, 0.75], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.042, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,
     growth: null,
   },
   ocean: {
-    grain: 0.25, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.8 },
+    patch: { shade: [0.85, 0.95, 0.8], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 },
     sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null, streets: null,
     growth: { color: [0.24, 0.46, 0.18], strength: 0.8 },
@@ -64,7 +64,7 @@ export const GROUND_DETAIL = Object.freeze({
   // Living ground: soft folds on its faces, and faint aqua veins running through it in stretches, the growths on it
   // among them: thin lines that breathe slowly, an accent on the violet and green, never bright enough to bloom.
   alien: {
-    grain: 0.2, patch: { scale: 130, shade: [1.12, 0.85, 1.1], strength: 0.8 },
+    patch: { shade: [1.12, 0.85, 1.1], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: null, sea: null,
     crust: { scale: 56, width: 0.015, glow: 0.35, color: [0.22, 1, 0.82], reach: null, pulse: 0.35, gaps: 0.5 }, streets: null,
     growth: null,
@@ -94,8 +94,8 @@ export function detailUniforms(terrain, landmark) {
   if (plots.length > PLOTS) throw new Error(`${plots.length} plots for the streets to stop at, past PLOTS`);
   return {
     uFine: { value: 1 },
-    uGrain: { value: d.grain },
-    uPatch: { value: new THREE.Vector3(d.patch.scale, d.patch.strength, 0) },
+    uGrain: { value: d.grain ?? 0 },
+    uPatch: { value: new THREE.Vector3(d.patch.scale ?? 1, d.patch.strength, 0) },
     uPatchShade: { value: new THREE.Color(...d.patch.shade) },
     uStrata: { value: new THREE.Vector2(strata?.spacing ?? 1, strata?.contrast ?? 0) },
     uRipple: { value: new THREE.Vector4(Math.cos(plan.wind), Math.sin(plan.wind), ripples?.spacing ?? 1, ripples?.strength ?? 0) },
@@ -370,8 +370,8 @@ function patch(source, anchor, text) {
 
 /**
  * `material` (a MeshLambertMaterial) with the ground's detail for `terrain` (and its `landmark`, see detailUniforms),
- * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples)
- * off at 'low' by uniform, with no recompile, `setTime` moves the foam and the veins' pulse, and `setDusk` lights a
+ * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the
+ * ripples, a wild ground's roughness and shine, a street's wear) off at 'low' by uniform, with no recompile, `setTime` moves the foam and the veins' pulse, and `setDusk` lights a
  * city's street lamps. `fires`, on a Bloom pilot's own ground alone, are the burners' (see sim/landingforce.js):
  * `burn()` draws them as they stand.
  */

@@ -20,6 +20,7 @@ import { roadCutting } from './convoy.js';
 import { NOISE_GLSL } from './glsl.js';
 import { bakeRelief } from './relief.js';
 import { createLitter } from './litter.js';
+import { SPOT_CLEAR } from '../sim/world.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
@@ -191,7 +192,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   scene.fog = new THREE.Fog(horizon, fogNear, fogFar);
 
   const sheet = createCloudSheet(CLOUDS[plan.biome].kind), highCloud = createHighCloud();
-  const forget = [bake(sheet.bake), bake(highCloud.bake), ...(plan.land ? [] : [bake(bakeRelief)])]; // a land planned by hand has its own ground (base.js)
+  const forget = [bake(sheet.bake), bake(highCloud.bake), ...(plan.land ? [] : [bake((renderer) => bakeRelief(renderer))])]; // a land planned by hand has its own ground (base.js)
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(SKY_RADIUS, 32, 16),
     new THREE.ShaderMaterial({
@@ -235,7 +236,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     const y = terrain.heightAt(p.x, p.z);
     return { ...p, y: p.y + cut(p.x, p.z, y) - y };
   };
-  const litter = plan.land ? null : createLitter(terrain, sim.seed, cut);
+  // Off the small clearings: a vent's, a buried creature's, where a craft lands. A site's wide one is kept off by its pads.
+  const litter = plan.land ? null : createLitter(terrain, sim.seed, sim.clearings.filter((c) => c.r <= SPOT_CLEAR), cut);
   if (litter) root.add(litter.group);
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
   let wanted = [];
@@ -305,7 +307,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
 
   const start = sim.player.flight.position;
   want(start.x, start.z);
-  litter?.update(start, Infinity);
+  litter?.begin(start);
   build(Infinity); // the ground in view is there from the first frame
 
   return {
