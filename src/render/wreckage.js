@@ -27,6 +27,7 @@ const SCORCH = 0.55;               // a machine's chunk's colours, darkened by f
 const ICHOR_LIFE = 1.4;            // a creature's chunk bleeds ichor in place of smoke, each puff lasting this long (s)
 const CHARRED = 0.3;               // …more, one that lies burnt out on the ground (a vehicle's)…
 const SCORCH_SPREAD = [0.7, 1.1];  // …and varied per triangle
+const STRIKES = 0.2;               // the blast as one that fell strikes the ground, of its size: it is seen to lie there, not hidden in a flash as wide as it is
 
 const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
 
@@ -192,7 +193,7 @@ export function createWreckage(group, effects, sun, warships) {
     },
     update(dt, ground, capitals = [], quality = 'high') {
       fallen.update(dt, capitals, quality, ground);
-      for (const { pos, size } of fallen.struck) { effects.explosion(pos, size * 0.4); effects.debris(pos, size * 0.6); }
+      for (const { pos, size } of fallen.struck) { effects.explosion(pos, size * STRIKES); effects.debris(pos, size * 0.6); }
       for (let i = visual.length - 1; i >= 0; i--) {
         const c = visual[i];
         c.life -= dt;
