@@ -7,12 +7,14 @@
 // 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
 // look at that before filming. `--only`: those scenes. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
+//
+// A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
+// scene and what it waited for (scripts/chrome.mjs).
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
-import { chromeArgs, findChrome } from '../shot-lib.mjs';
+import { LIMIT, keeper, lost, within } from '../chrome.mjs';
 import { builtPage, openGame } from '../../tests/tools/gamepage.mjs';
 import { FPS, join as joinFilm, rateFor, reel } from './encode.mjs';
 import { address, writeSheet } from './sheet.mjs';
@@ -56,37 +58,57 @@ async function main(argv) {
   const code = await script(file, opts), html = opts.html ? resolve(opts.html) : builtPage();
   mkdirSync(dir, { recursive: true });
 
-  const parts = only.map((id, i) => join(dir, `.${title}-${i}.mp4`)), pictures = only.map(() => []), failed = [], queue = only.map((_, i) => i), browsers = [];
-  async function camera() {
-    const browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
-    browsers.push(browser);
+  const parts = only.map((id, i) => join(dir, `.${title}-${i}.mp4`)), pictures = only.map(() => []), failed = [], queue = only.map((_, i) => i), writers = new Set();
+  const open = async (browser) => {
     const tab = await openGame(browser, html, { size: [1280, 720], ratio: 1 });
     await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
     await tab.addScriptTag({ content: code });
-    const shot = () => tab.screenshot({ type: 'jpeg', quality: 93 });
-    while (queue.length) {
-      const i = queue.shift(), id = only[i], frames = Math.round(scenes[id].seconds * FPS);
-      const steps = (from, to) => tab.evaluate(([id, from, to, frames]) => film.steps(id, from, to, frames), [id, from, to, frames]);
-      try {
-        await tab.evaluate((id) => film.start(id), id);
-        if (stills) {
-          let done = 0;
-          for (const share of [0.1, 0.5, 0.92]) { const to = Math.round(frames * share) + 1; await steps(done, to); done = to; pictures[i].push(await shot()); }
-        } else {
-          const writer = reel(parts[i], rateFor(seconds));
-          for (let k = 0; k < frames; k++) { await steps(k, k + 1); await writer.frame(await shot()); }
-          await writer.end();
-        }
-      } catch (error) {
-        if (!stills) throw error;
-        failed.push(`${id}: ${error.message.split('\n')[0]}`);
+    return tab;
+  };
+  /** Scene `i` from its start, on `tab`. */
+  async function shoot(tab, i) {
+    const id = only[i], frames = Math.round(scenes[id].seconds * FPS);
+    const steps = (from, to) => tab.evaluate(([id, from, to, frames]) => film.steps(id, from, to, frames), [id, from, to, frames]);
+    const shot = async (from, to) => { await steps(from, to); return tab.screenshot({ type: 'jpeg', quality: 93 }); };
+    await within(LIMIT.set, 'the scene to be set up', tab.evaluate((id) => film.start(id), id));
+    if (stills) {
+      let done = 0;
+      pictures[i].length = 0;
+      for (const share of [0.1, 0.5, 0.92]) { // (many frames to a step here)
+        const to = Math.round(frames * share) + 1;
+        pictures[i].push(await within(LIMIT.frame + (to - done) / 10, 'a still', shot(done, to)));
+        done = to;
       }
+    } else {
+      const writer = reel(parts[i], rateFor(seconds));
+      writers.add(writer);
+      try {
+        for (let k = 0; k < frames; k++) await writer.frame(await within(LIMIT.frame, 'a frame', shot(k, k + 1)));
+        await writer.end();
+      } catch (error) { writer.abort(); throw error; } finally { writers.delete(writer); }
     }
   }
+  // Two browsers side by side, each taking the next scene when it is through with one.
+  const cameras = Array.from({ length: Math.min(2, only.length) }, () => keeper(open));
+  async function roll(camera) {
+    while (queue.length) {
+      const i = queue.shift();
+      await camera.use(`scene ${only[i]}`, async (tab, browser) => {
+        try {
+          await shoot(tab, i);
+        } catch (error) {
+          if (!stills || lost(error, browser)) throw error;
+          failed.push(`${only[i]}: ${error.message.split('\n')[0]}`);
+        }
+      });
+    }
+  }
+  const clear = () => { for (const writer of writers) writer.abort(); for (const part of parts) rmSync(part, { force: true }); };
+  process.once('exit', clear); // (interrupted: `finally` does not run)
   try {
-    // Two browsers side by side; when one fails the other takes no more scenes, and both are waited for and shut.
-    const cameras = Array.from({ length: Math.min(2, only.length) }, () => camera().catch((error) => { queue.length = 0; throw error; }));
-    const broke = (await Promise.allSettled(cameras)).find((c) => c.status === 'rejected');
+    // When one camera fails for good the other takes no more scenes, and both are waited for and shut.
+    const rolled = cameras.map((camera) => roll(camera).catch((error) => { queue.length = 0; throw error; }));
+    const broke = (await Promise.allSettled(rolled)).find((c) => c.status === 'rejected');
     if (broke) throw broke.reason;
     const took = () => `${Math.round((Date.now() - started) / 1000)} s`;
     if (stills) {
@@ -95,7 +117,7 @@ async function main(argv) {
         const y = row * (H + HEAD) + HEAD;
         return [{ x: 0, y, w: 0, h: 0, title: `${id} (${scenes[id].seconds} s)` }, ...pictures[row].map((jpeg, i) => ({ x: i * (W + GAP), y, w: W, h: H, url: address(jpeg) }))];
       });
-      await writeSheet(browsers[0], sheet, [3 * W + 2 * GAP, only.length * (H + HEAD)], cells);
+      await cameras[0].use('the sheet of stills', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [3 * W + 2 * GAP, only.length * (H + HEAD)], cells)));
       for (const line of failed) console.log(`FAILED ${line}`);
       console.log(`${sheet}  (${only.length} scene${only.length > 1 ? 's' : ''}, ${seconds} s of film, took ${took()})`);
       if (failed.length) process.exitCode = 1;
@@ -104,8 +126,9 @@ async function main(argv) {
       console.log(`${seconds.toFixed(1)} s, ${megabytes.toFixed(1)} MB, took ${took()}\n${film}\n${sheet}`);
     }
   } finally {
-    await Promise.allSettled(browsers.map((b) => b.close()));
-    for (const part of parts) rmSync(part, { force: true });
+    await Promise.allSettled(cameras.map((camera) => camera.end()));
+    process.off('exit', clear);
+    clear();
   }
 }
 
