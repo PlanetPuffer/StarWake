@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
+import { CAPITAL_ARRIVAL, CAPITAL_SPEED, CAPITAL_TURN_BACK } from '../src/sim/capital.js';
 import { CORE_WINDOW } from '../src/sim/capitalfight.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { forwardOf, scaledParams } from '../src/sim/flight.js';
@@ -304,6 +304,20 @@ test('launching flings you out of the bay facing away from the hull, protected f
   shoot(sim);
   run(sim, 0.2, () => controls(sim));
   assert.ok(health(sim) < h2, 'and hit again once the guard is over');
+});
+
+test('a capital turning as it crawls takes you in at whatever speed you come: its turn never steps a mouth past you', () => {
+  const missed = [];
+  for (const bay of [0, 1]) for (let speed = 8; speed <= 20; speed += 1) { // a mouth on either flank, one coming and one going as it turns
+    const sim = quiet(), cap = sim.warpCapital(new Vector3(0, 0, CAPITAL_TURN_BACK / 2 - sim.plan.arena), ALONG); // nose out, near the edge: it turns for the middle
+    run(sim, CAPITAL_ARRIVAL + 10, () => controls(sim));
+    approach(sim, cap, speed, { bay, out: 6 });
+    const was = cap.flight.quaternion.clone();
+    flyIn(sim, 2);
+    assert.ok(was.angleTo(cap.flight.quaternion) > 0.02, 'it turns');
+    if (!sim.player.landing) missed.push(`bay ${bay} at ${speed}`);
+  }
+  assert.deepEqual(missed, []);
 });
 
 test('the sector is not cleared while you are aboard: its boss\'s clear waits for your launch', () => {

@@ -9,8 +9,7 @@ import { ironPaints, pieceOf } from './ironhull.js';
 import { wearSteps } from './worn.js';
 
 const WHITE = new THREE.Color(1, 1, 1), _color = new THREE.Color();
-/** How bright the fire leaves its paint, where it tore and away from there: charred at its torn ends, still iron further in (over 1: a wreck gives off less of its own paint than the ship did, see burnt.js). */
-const CHARRED = [0.35, 1.7], CHAR_REACH = 120, BANDS = 1.1;
+const CHAR_REACH = 120, BANDS = 1.1;
 /** What burns in a wreck yet glows this much over its paint. */
 const EMBERS = 7;
 
@@ -19,12 +18,14 @@ const EMBERS = 7;
  * paints give light, and how bright (its lights' mesh brightens all in it, see capital.js GLOW_BOOST). `pieces` (names),
  * `pieceAt(point)`, `fromTear(piece, point)`: what it breaks into, by the plan. `burns(slot, z)`: which of what is lit, `z` along
  * it in the kit's units, stays alight for its finisher and in its wreck. `lamps`: where its marker lamps stand.
- * `tags`: which of `pieces` a triangle the drawing tagged comes away with, by its tag from 1 (`pieceAt` says of the others).
+ * `charred`: how bright the fire leaves its paint, where it tore and away from there: charred at its torn ends, still its own metal
+ * further in (over 1 for a dark one: a wreck gives off less of its own paint than the ship did, see burnt.js).
+ * `tags`: which of `pieces` a triangle the drawing tagged comes away with, by its tag from 1; `bare(point)` says of the others.
  * `lids`: what of it draws back for a fight, or none: its `draw(kit)`, each lid of it tagged from 1 and shut, the `piece(tag)` it is
  * of, and where a point `p` of it is `raised(tag, p)` and then `open(tag, p)`, in the kit's units.
  * Returns what capital.js DETAIL holds of a design, and `hulk(piece, quality)`: what comes away as `piece`, burnt, its lights gone.
  */
-export function platedShip({ plan, draw, soot: sources, lit: LIT, pieces: PIECES, pieceAt, fromTear, burns = () => false, lamps, tags = [], lids = null }) {
+export function platedShip({ plan, draw, soot: sources, lit: LIT, pieces: PIECES, pieceAt, fromTear, burns = () => false, lamps, charred, tags = [], bare = pieceAt, lids = null }) {
   /** Which of its PIECES each triangle of `geometry` comes away with: as it was tagged, else by where its middle is. */
   function piecesIn({ attributes: { position: { array }, round } }) {
     const mid = [0, 0, 0];
@@ -32,7 +33,7 @@ export function platedShip({ plan, draw, soot: sources, lit: LIT, pieces: PIECES
       const tag = round.getX(3 * t);
       if (tag) return PIECES.indexOf(tags[tag - 1]);
       for (let c = 0; c < 3; c++) mid[c] = (UNIT * (array[9 * t + c] + array[9 * t + 3 + c] + array[9 * t + 6 + c])) / 3;
-      return PIECES.indexOf(pieceAt(mid));
+      return PIECES.indexOf(bare(mid));
     });
   }
 
@@ -110,7 +111,7 @@ export function platedShip({ plan, draw, soot: sources, lit: LIT, pieces: PIECES
         if (burns(slot, at[2])) return _color.copy(PAINTS[slot]).multiplyScalar(EMBERS);
         if (slot === 'accent') return shaded(slot, lit).multiplyScalar(BANDS); // one strip of it lies on another: shaded along each, the two would flicker
         for (let c = 0; c < 3; c++) at[c] *= UNIT;
-        return (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)).multiplyScalar(THREE.MathUtils.lerp(...CHARRED, THREE.MathUtils.smoothstep(fromTear(piece, at), 0, CHAR_REACH)));
+        return (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)).multiplyScalar(THREE.MathUtils.lerp(...charred, THREE.MathUtils.smoothstep(fromTear(piece, at), 0, CHAR_REACH)));
       };
       const out = [pieceOf(geometry, UNIT, (slot, v) => pieces[v / 3] === own, burnt(position.array), false)];
       if (over) { // its lids, drawn back as they were

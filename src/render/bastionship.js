@@ -4,7 +4,7 @@ import { bastion } from '../gen/capitals/bastion.js';
 import { platedShip } from './platedship.js';
 
 export const BASTION_DETAIL = platedShip({
-  plan: BASTION, draw: bastion, pieces: PIECES, pieceAt, fromTear,
+  plan: BASTION, draw: bastion, pieces: PIECES, pieceAt, fromTear, charred: [0.35, 1.7],
   soot: [ // at its stacks' mouths and its bays'
     { at: [49, 184, 143], r: 26, dark: 0.7 }, { at: [49, 178, 150], r: 20, along: [0, -0.5, 1], long: 160, dark: 0.75 },
     { at: [150, -24, -196], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }, { at: [150, -24, 200], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 },

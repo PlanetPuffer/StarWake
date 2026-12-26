@@ -22,9 +22,9 @@ const meshesOf = (group) => {
 const HIGH = buildCapitalMesh(MERIDIAN, 'high');
 const LOW = buildCapitalMesh(MERIDIAN, 'low');
 
-test('the Meridian carrier is drawn as its hull, its lights, its windows, its bays and one draw of lamps, the size of its hull', () => {
+test('the Meridian carrier is drawn as its hull, its shutters, its lights, its windows, its bays and one draw of lamps, the size of its hull', () => {
   const meshes = meshesOf(HIGH);
-  assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'windows', 'bays']);
+  assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'windows', 'bays', 'shutters']);
   assert.ok(HIGH.getObjectByName('lamps').isPoints, 'its lamps one draw of points');
   const box = meshesOf(HIGH).reduce((b, m) => b.expandByObject(m), new THREE.Box3()), hull = hullOf(MERIDIAN);
   assert.ok(Math.abs(box.max.z - box.min.z - 900) < 1.5, `drawn ${box.max.z - box.min.z} long`);

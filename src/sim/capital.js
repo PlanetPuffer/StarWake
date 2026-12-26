@@ -97,6 +97,7 @@ export function createCapital(id, plan, position, quaternion, side = plan.side) 
     holding: false,  // its finisher open (see finisher.js): it holds still
     fall: null,      // in a fight between two, that finisher, from its core exposed till it breaks up (see the world's stepCapitals)
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
+    before: { flight: { position: position.clone(), quaternion: quaternion.clone() } }, // …as its last step found it (see the world's boardBay)
     arrival: CAPITAL_ARRIVAL,
     grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
   };
@@ -177,6 +178,8 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
   const before = near.length ? bodyClearance(cap.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity; // only ever a floor up to KEEP
   _was.copy(f.position);
   _wasTurn.copy(f.quaternion);
+  cap.before.flight.position.copy(_was);
+  cap.before.flight.quaternion.copy(_wasTurn);
   if (cap.holding) return;
   if (cap.crippled) { // dead in space: its way slows away, and it rolls over about its length
     f.velocity.multiplyScalar(Math.exp(-DRIFT_DRAG * dt));

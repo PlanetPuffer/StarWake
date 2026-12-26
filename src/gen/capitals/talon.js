@@ -77,12 +77,11 @@ function core(k, s, i) {
   for (const [a, b] of last ? [[0.06, 0.46], [0.56, 0.94]] : []) { const [I1, I2] = [s.back(0.3)[1], s.back(0.3)[2]]; beam(k, add(lerp(I1, I2, a), [0, -0.14 * dir, 0]), add(lerp(I1, I2, b), [0, -0.14 * dir, 0]), [0, 0, 1], 0.34, 0.34, 'lamp', { both: true }); }
 }
 
-/** What works a shutter: a ram in each corner of its well, and the rails its leaves run forward on. */
-function well(k, s, { q, low, n, down }) {
-  q.forEach((p, e) => { const foot = add(lerp(low[e], low[(e + 2) % 4], 0.07), n, 0.05); k.rod(foot, add(foot, n, 0.5), 0.17, { seg: 6, paint: 'metal', both: true }); k.rod(add(foot, n, 0.5), add(foot, n, WELL - 0.42), 0.1, { seg: 6, paint: 'body', both: true }); });
+/** What works a shutter: a ram in each corner of its well, and on the plate ahead the rails its leaves run onto. */
+function well(k, s, { q, low, n }) {
+  q.forEach((p, e) => { const foot = add(lerp(low[e], low[(e + 2) % 4], 0.07), n, 0.05); k.rod(foot, add(foot, n, 0.4), 0.17, { seg: 6, paint: 'metal', both: true }); k.rod(add(foot, n, 0.4), add(foot, n, 0.56), 0.1, { seg: 6, paint: 'body', both: true }); });
   const [{ open, up }] = leavesOf(s);
   for (const t of [0.1, 0.9]) beam(k, add(lerp(open[0], open[3], t), up, -LEAVES.thick - 0.08), add(lerp(open[1], open[2], t), up, -LEAVES.thick - 0.08), up, 0.3, 0.16, 'metal', { both: true });
-  for (const e of [0, 2]) { const [a, b] = [q[e], q[e + 1]], m = e ? -1 : 1; beam(k, add(add(a, down, m * 0.12), n, -0.36), add(add(b, down, m * 0.12), n, -0.36), n, 0.24, 0.16, 'metal', { both: true }); } // (and along the well's lips)
 }
 /** The shutters over the wells, shut, leaf by leaf (talonhull.js leavesOf); drawn apart, for they move, each tagged with its number from 1: shell by shell, leaf by leaf, starboard and then port. */
 export function shutters(k) {

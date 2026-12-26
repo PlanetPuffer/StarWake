@@ -276,7 +276,7 @@ test('its sections are solid as drawn: a ship in one is pushed out, a bolt stops
   const { sim } = finished();
   run(sim, BREAKUP_TIME + 0.1, () => controls(sim));
   const s = sim.capitalWrecks.reduce((a, b) => (b.hull.reach > a.hull.reach ? b : a));
-  const solid = s.solids.find((x) => x.type === 'box');
+  const deep = (x) => hullGap(s, at(s, x.center)), solid = s.solids.reduce((a, b) => (deep(b) > deep(a) ? b : a)); // the one whose middle lies nearest the open: its spine is walled in by the rest
   const inside = at(s, solid.center);
   sim.player.flight.position.copy(inside);
   sim.player.flight.velocity.set(0, 0, 0);

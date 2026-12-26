@@ -1,5 +1,5 @@
 // The Meridian drawn (see gen/talonplan.js), as platedship.js draws a navy's ship.
-import { MERIDIAN, PIECES, fromTear, pieceAt } from '../gen/talonplan.js';
+import { MERIDIAN, PIECES, fromTear, hullAt, pieceAt } from '../gen/talonplan.js';
 import { add, dot, lerp, mirror, sub } from '../gen/capitals/armour.js';
 import { shutters, talon } from '../gen/capitals/talon.js';
 import { LEAVES, OVER, leavesOf } from '../gen/capitals/talonhull.js';
@@ -18,7 +18,8 @@ function moved(way, tag, p) {
 
 export const MERIDIAN_DETAIL = platedShip({
   plan: MERIDIAN, draw: talon, pieces: PIECES, pieceAt, fromTear,
-  tags: SHELLS, lids: { draw: shutters, piece: (tag) => SHELLS[Math.floor((tag - 1) / (2 * LEAVES.count))], raised: (tag, p) => moved('raised', tag, p), open: (tag, p) => moved('open', tag, p) },
+  charred: [0.2, 0.6], // its ivory burns down to smoke grey
+  tags: SHELLS, bare: hullAt, lids: { draw: shutters, piece: (tag) => SHELLS[Math.floor((tag - 1) / (2 * LEAVES.count))], raised: (tag, p) => moved('raised', tag, p), open: (tag, p) => moved('open', tag, p) },
   soot: [{ at: [81, 0, -138], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }, { at: [81, 0, 137], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }], // aft of its bays
   lit: { vein: 0.36, lamp: 0.5, heat: 0.42 }, // its ports, the light in the steps of its shells, its engines' throats
   lamps: [[0, 30, -451], [0, -38, -450], [-119, 36, -44], [119, 36, -44], [-150, 36, 146], [150, 36, 146], [-187, 36, 364], [187, 36, 364], [0, 226, 232]], // at its stem, its shells' after corners and its mast's top

@@ -9261,7 +9261,7 @@ export function createSim({
 
   /**
    * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step (by
-   * you and the capital's own way, both: one under way toward you would else step its mouth past you),
+   * you and the capital's own way and turn, all three: one under way or turning toward you would else step its mouth past you),
    * anywhere in its opening and within its capture cone (straightIn), starts the glide, under LAND_SPEED against the
    * capital; over it the bay refuses you, said once (the deck then turns you away unhurt, see softBay). The stick is the
    * game's from here, a lock or charge is let go unfired, a latched leech or rider is scraped off, and the sector counts the
@@ -9272,7 +9272,7 @@ export function createSim({
     for (const cap of sim.capitals) {
       if (!takesIn(cap, sim.ship.side)) continue;
       const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
-      _was.copy(_prevPos).addScaledVector(cap.flight.velocity, dt); // where you were, beside where the capital has got to
+      hullPoint(cap, toLocal(cap.before, _prevPos, _was), _was); // where you were, beside where the capital has got to and turned to
       const bay = bayCrossed(cap, docksOf(cap.plan), _was, f, rel, player.radius * COLLIDE_SCALE, (b, i) => bayOpen(cap, i)); // its parts looked through last
       if (!bay) continue;
       if (rel.length() > LAND_SPEED) {

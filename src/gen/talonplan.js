@@ -18,7 +18,9 @@ const SHELLS = PIECES.slice(3);
 /** The section (0 fore, 1 midship, 2 aft) a part at `z` along it is in: its emitters' shield covers it. */
 const sectionOf = (z) => (z < CUTS[0] ? 0 : z < CUTS[1] ? 1 : 2);
 
-/** Which of its PIECES a point of the ship comes away with. */
+/** Which of its PIECES a point of its hull under the shells comes away with. */
+export const hullAt = ([, , z]) => PIECES[sectionOf(z)];
+/** Which of its PIECES a point of the ship comes away with, whatever is there. */
 export function pieceAt([X, Y, Z]) {
   const [x, y, z] = [Math.abs(X) / UNIT, Y / UNIT, Z / UNIT], hull = PIECES[sectionOf(Z)];
   if (y < 3) return hull;
@@ -192,7 +194,7 @@ export const MERIDIAN = freeze({
   coreGlow: [110, 155, 110], // how far its glow reaches: past its back, and out through its open gallery // its core, exposed when its hull bar is down (see sim/capitalfight.js)
   strobes: [[0, 0, -453], [0, 228, 222], [0, -50, 418]],
   colors: {
-    hull: 0xebe5d3, stripe: 0x2a6fc8, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
+    hull: 0xf0e9d8, stripe: 0x2a6fc8, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
     gun: 0x9a968c, panel: 0x5d5a52, window: 0xfff4d8, port: 0xff4636, starboard: 0x3cff78, marker: 0xffe2a0,
   },
   paints: { body: 0xf0e9d8, accent: 0x2a6fc8, patch: 0xb3b4b4, dark: 0x3d4654, metal: 0x9aa2aa, mark: 0x2a6fc8, glass: 0x0a1118, soot: 0x07080a, vein: 0xffd9a0, lamp: 0x58c8ff, heat: 0x3aa0ff, fire: 0x9fd8ff },

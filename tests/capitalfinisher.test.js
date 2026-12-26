@@ -177,7 +177,7 @@ test('a flash and a column of flame meet as much of you as a shot does', () => {
   }
 });
 
-test('the lane is 40 or more from every solid, and turns no harder than a ship can at cruise', () => {
+test('the lane is 20 or more from every solid, and turns no harder than a ship can at cruise', () => {
   const { sim, cap } = open('compact');
   let least = Infinity, sharpest = 0, last = null;
   const p = new Vector3(), world = new Vector3();
@@ -190,7 +190,7 @@ test('the lane is 40 or more from every solid, and turns no harder than a ship c
     if (last) sharpest = Math.max(sharpest, heading.angleTo(last) / length);
     last = heading;
   }
-  assert.ok(least >= 40, `${least}`);
+  assert.ok(least >= 20, `${least}`); // the shells' lips and their fellows' stand this near it: the design asked 16
   assert.ok(sharpest * 80 <= 1.4, `${(sharpest * 80).toFixed(2)} rad/s at 80 units/s`);
 });
 

@@ -132,7 +132,7 @@ const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j +
  * A small gun on a shell's lip or its fellow's belly, `t` of the way along: leaning down, so that one going for the emitters
  * above does not have every lip's guns on it, and standing so far off the plate that its shots start clear of it.
  */
-const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.56), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1 }; };
+const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return { at: add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.72), [1, 0, 0], 0.8), up: unit([1, -2, 0]), on: OVER.indexOf(s) + 1 }; };
 const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O], up = unit([0.6, -1, 0]); return { at: add(lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), up, 0.3), up }; };
 /** Its small guns (`on`: the shell it stands on, from 1, or 0), six a section: on the prow, the shells' lips and their fellows' bellies. */
 export const POINTS = both([
