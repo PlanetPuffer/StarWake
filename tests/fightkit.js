@@ -681,7 +681,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
       if (ev.type === 'acidMark' && ev.id === boss.id) tally.lobs++;
       if (ev.type === 'debrisFling' && ev.id === boss.id) tally.flung++;
       if (ev.type === 'debrisStrike' && ev.id === boss.id) struck++;
-      if (ev.type === 'organ' && !ev.mate && ev.what === 'sound') tally.sounds++;
+      if (ev.type === 'organ' && !ev.mate && (ev.what === 'sound' || ev.what === 'sing')) tally.sounds++;
       if (ev.type === 'organ' && !ev.mate && ev.what === 'bite') { if (!ev.again) tally.sounded++; rung++; tally.bitten += ev.took; }
       if (ev.type === 'maelstrom' && ev.what === 'volley') { tally.volleys++; volley = false; }
       if (ev.type === 'spew' && ev.id === boss.id) tally.spits++;

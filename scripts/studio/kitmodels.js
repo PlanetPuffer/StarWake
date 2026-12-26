@@ -124,7 +124,7 @@ const ALL = [
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
   { name: 'organ', warship: ORGAN, show: { kind: 'warship', id: 'organ' } },
-  { name: 'organ satellites', warship: ORGAN_SATS },
+  { name: 'organ satellites', warship: ORGAN_SATS, allow: [1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'loose', part: `sat-${n}`, why: 'six that fly apart, in one drawing' })) },
   { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
   { name: 'maelstrom', warship: MAELSTROM, show: { kind: 'warship', id: 'maelstrom' }, allow: [
     ...[1, 2, 3].map((n) => ({ kind: 'loose', part: `clamp-${n} (wrecked)`, why: 'torn plate flung out of its wound' })),

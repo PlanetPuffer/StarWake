@@ -311,7 +311,7 @@ export function createWarshipViews(group) {
     },
     /** Where the stars are bent, seen from `eye`, by a ship that hides (backdrop.js `bend`): into `out`, and whether they are. */
     bends(eye, out) {
-      for (const v of views.values()) if (v.more?.bends(v, eye, out)) return true;
+      for (const v of views.values()) if (v.more?.bends?.(v, eye, out)) return true;
       return false;
     },
     dispose() {

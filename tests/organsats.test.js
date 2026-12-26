@@ -31,6 +31,7 @@ function met({ me = [0, 0, -500] } = {}) {
     sim.step(DT, controls(sim, { throttle: -1 }));
     actors.sync(DT, 1, sim.time);
     actors.draw(DT, camera, 800);
+    assert.ok(!actors.bends(camera.position, new THREE.Vector4()), 'nor does it hide: the stars behind it are as they were');
   };
   const run = (seconds) => { for (let t = 0; t < seconds; t += DT) frame(); };
   frame();

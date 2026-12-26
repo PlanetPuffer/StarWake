@@ -83,23 +83,31 @@ void main() {
   float edge = smoothstep(0.945, 0.965, r) * (1.0 - smoothstep(0.992, 1.0, r));
   gl_FragColor = laid(clamp((mix(fill + bands, 0.82, edge) + 0.5 * (1.0 - vSee)) * vFade, 0.0, 0.92));
 }`;
+const DRAWN_IN = 0.45; // how full a loose satellite's mouth is as it takes its spot: at once all of it, then
+const RING = { from: 3.4, to: 1.25 }; // the ring that closes on it, by the width of its board
 // A mouth filling with sound: a pale skin across it that swells out, shudders and draws rings in to its middle.
 // position: across it, in the fort's frame, or its satellite's; aSkin: from its middle (0) to its rim (1), which mouth, and how far it swells.
 // uAt, uTurn: where each satellite stands in the fort's frame, the first of them the fort's own.
-const FILL_VERT = `attribute vec3 aSkin; attribute vec3 aOut; uniform vec3 uAt[${1 + BERTHS.length}]; uniform vec4 uTurn[${1 + BERTHS.length}]; uniform float uCharge[${HORNS.length + BERTHS.length}]; uniform float uTime; uniform float uCalm; varying float vIn; varying float vCharge;
+// Loose ones, uLoose, must be told from one another across the whole fight: theirs fills far thicker, and a ring as wide as three
+// of them closes on it (aSkin.x from 2, its inner edge, to 3) till it has its spot.
+const FILL_VERT = `attribute vec3 aSkin; attribute vec3 aOut; uniform vec3 uAt[${1 + BERTHS.length}]; uniform vec4 uTurn[${1 + BERTHS.length}]; uniform float uCharge[${HORNS.length + BERTHS.length}]; uniform float uTime; uniform float uCalm; uniform float uLoose; varying float vIn; varying float vCharge; varying float vLone;
 void main() {
   vIn = aSkin.x;
+  vLone = uLoose * step(${HORNS.length - 0.5}, aSkin.y);
   vCharge = uCharge[int(aSkin.y + 0.5)];
   float shake = uCalm * vCharge * sin(uTime * 90.0 + position.x + position.y);
   vec3 p = position + aOut * (aSkin.z * vCharge * (1.0 - vIn * vIn) + 1.7 * shake * (1.0 - vIn));
+  if (vIn > 1.5) p = vec3(position.xy * mix(${RING.from.toFixed(1)}, ${RING.to.toFixed(1)}, smoothstep(0.0, ${DRAWN_IN}, vCharge)) * (vIn > 2.5 ? 1.0 : 1.0 - 0.1 * vLone), position.z) * step(0.01, vCharge * vLone);
   int on = int(max(0.0, aSkin.y - ${HORNS.length - 1}.0) + 0.5);
   p += 2.0 * cross(uTurn[on].xyz, cross(uTurn[on].xyz, p) + uTurn[on].w * p) + uAt[on];
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
-const FILL = `varying float vIn; varying float vCharge; uniform float uTime; ${LAID}
+const FILL = `varying float vIn; varying float vCharge; varying float vLone; uniform float uTime; ${LAID}
 void main() {
   float rings = pow(clamp(0.5 + 0.5 * cos((vIn * 3.0 + uTime * 5.0) * 6.28318), 0.0, 1.0), 4.0);
-  gl_FragColor = laid(clamp(vCharge * (0.2 + 0.3 * rings), 0.0, 1.0));
+  float thin = vCharge * (0.2 + 0.3 * rings), aimed = smoothstep(${DRAWN_IN}, 1.0, vCharge);
+  if (vIn > 1.5) gl_FragColor = laid(0.35 + 0.6 * aimed);
+  else gl_FragColor = laid(clamp(mix(thin, mix(1.5 * thin, 0.8 + 0.15 * rings, aimed), vLone), 0.0, 1.0));
 }`;
 const TONED = (fragment) => `${fragment.slice(0, fragment.lastIndexOf('}'))}  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}`;
 
@@ -136,6 +144,16 @@ function skins() {
   HORNS.forEach((h, n) => add(n, hornAt(h), SHAPES[h.shape].map(([x, y]) => [x * 0.475 * h.w, y * 0.475 * h.h]), 0.2, 0.22 * Math.min(h.w, h.h)));
   const board = [[0, 3.1], [2.75, 0.2], [0, -2.5], [-2.75, 0.2]].map(([x, y]) => [x * SAT, y * SAT]);
   BERTHS.forEach((_, n) => add(HORNS.length + n, new THREE.Matrix4(), board, -1.1 * SAT, 1.6 * SAT));
+  BERTHS.forEach((_, n) => { // and the ring round each
+    const first = pos.length / 3, ROUND = 32;
+    for (let j = 0; j <= ROUND; j++) for (const edge of [2, 3]) {
+      const a = (j / ROUND) * Math.PI * 2;
+      pos.push(Math.cos(a) * 3 * SAT * UNIT, Math.sin(a) * 3 * SAT * UNIT, -1.1 * SAT * UNIT);
+      skin.push(edge, HORNS.length + n, 0);
+      outs.push(0, 0, -1);
+    }
+    for (let j = 0; j < ROUND; j++) { const a = first + 2 * j; index.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+  });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geometry.setAttribute('aSkin', new THREE.Float32BufferAttribute(skin, 3));
@@ -151,7 +169,6 @@ const clamp = (x) => Math.min(1, Math.max(0, x));
 export function swelling({ song, sounded }, time) {
   return song ? clamp(1 + song.t / SOUND.tell) ** 0.7 : clamp(1 - (time - sounded) / 0.3);
 }
-const DRAWN_IN = 0.45; // how full a loose satellite's mouth is as it takes its spot: at once all of it, then
 /** How full loose satellite `sat`'s own mouth is: filling as it looks for its spot, full from the moment it has it, empty soon after it has sung. */
 function lone({ solo }, sat, time) {
   if (solo?.sat !== sat) return clamp(1 - (time - sat.ai.sounded) / 0.3);
@@ -170,7 +187,7 @@ export function charges(ship, time, out) {
 export function createOrganSound(scene, { calm = askedCalm } = {}) {
   const attribute = () => new THREE.InstancedBufferAttribute(new Float32Array(4 * MOST), 4).setUsage(THREE.DynamicDrawUsage);
   const shared = { aFrom: attribute(), aDir: attribute(), aKind: attribute() };
-  const uniforms = { uTime: { value: 0 }, uCalm: { value: 1 }, uCharge: { value: new Float32Array(HORNS.length + BERTHS.length) }, uAt: { value: Array.from({ length: 1 + BERTHS.length }, () => new THREE.Vector3()) }, uTurn: { value: Array.from({ length: 1 + BERTHS.length }, () => new THREE.Quaternion()) } };
+  const uniforms = { uTime: { value: 0 }, uCalm: { value: 1 }, uLoose: { value: 0 }, uCharge: { value: new Float32Array(HORNS.length + BERTHS.length) }, uAt: { value: Array.from({ length: 1 + BERTHS.length }, () => new THREE.Vector3()) }, uTurn: { value: Array.from({ length: 1 + BERTHS.length }, () => new THREE.Quaternion()) } };
   const mesh = (name, geometry, vertexShader, fragmentShader, side, renderOrder, more) => {
     const m = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: TONED(fragmentShader), side, transparent: true, depthWrite: false, ...LEAVES_ALPHA, ...more }));
     Object.assign(m, { name, frustumCulled: false, visible: false, renderOrder });
@@ -222,7 +239,10 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
       }
       if (n > 0) aFrom.needsUpdate = aDir.needsUpdate = aKind.needsUpdate = true;
       const pose = boss?.alive ? poseOf(boss) : null;
-      if (pose) charges(boss, now, uniforms.uCharge.value);
+      if (pose) {
+        charges(boss, now, uniforms.uCharge.value);
+        uniforms.uLoose.value = boss.ai.left ? 1 : 0;
+      }
       fill.visible = pose !== null && filling(uniforms.uCharge.value);
       if (fill.visible) {
         fill.position.copy(pose.position);

@@ -19,6 +19,7 @@ export function poseOrgan(fittings, _, host, time) {
 }
 
 const DOORS = Object.freeze({ from: 0.42, shut: 0.9 }), PANELS = 0.9; // a berth's doors start to shut as its satellite is this far out (its `ai.out`), and are shut in so many seconds; its panels take this long to swing out
+const DARK = 0.12;      // a loose satellite's lamps glow so much till it is about to sing, so that the one that is stands out
 const TREMBLES = 0.09;  // a satellite about to sing shakes this far either way (the fort's units)
 const FLIES = 1, HOLDS = 0.25; // how long its engines burn on its way, and at its station
 const _turn = new Quaternion(), _back = new Quaternion(), _at = new Vector3(), _axis = new Vector3();
@@ -66,7 +67,7 @@ export function createOrganSats(_, fort, paints) {
           _at.sub(_axis).applyQuaternion(_back.copy(_turn).invert());
           slide[0] = _at.x + shake * Math.sin(time * 79 + i); slide[1] = _at.y + shake * Math.cos(time * 91 + i); slide[2] = _at.z + shake * Math.sin(time * 61);
           turnVector(_turn, turn);
-          mine.heat = REST + (1 - REST) * level;
+          mine.heat = out > 0 ? DARK + (1 - DARK) * level : REST + (1 - REST) * level;
           mine.yaw = state.yaw; mine.pitch = state.pitch; mine.kick = state.kick;
           flying ||= out > 0 && out < 1;
         }

@@ -10,8 +10,8 @@ const _way = new Vector3();
  * sounds they never notice, others by `seed`. `mind`: the pilot's, kept between steps.
  */
 export function offTheSound(sim, boss, mind, dt, { hears, stays = null, misses = 0, seed = 0 }) {
-  const { song, fronts } = boss.ai, noticed = (s) => ((s.serial + seed / 2) * 0.618034) % 1 >= misses;
-  const left = wayOutOf({ ai: { song: song && noticed(song) ? song : null, fronts: fronts.filter(noticed) } }, sim.player, _way);
+  const { song, solo, fronts } = boss.ai, noticed = (s) => ((s.serial + seed / 2) * 0.618034) % 1 >= misses;
+  const left = wayOutOf({ ai: { song: song && noticed(song) ? song : null, solo: solo && noticed(solo) ? solo : null, fronts: fronts.filter(noticed) } }, sim.player, _way);
   mind.heard = left > 0 ? (mind.heard ?? 0) + dt : sim.time < mind.until ? mind.heard : 0;
   if (left > 0 && mind.heard >= hears) Object.assign(mind, { jink: _way.clone(), until: sim.time + (stays ?? left) });
   return sim.time < (mind.until ?? -Infinity) ? mind.jink.clone() : null;

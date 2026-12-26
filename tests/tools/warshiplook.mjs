@@ -1,5 +1,5 @@
 // The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
-//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organsound] [organfilm] [--of prism,lancer]
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organsound] [organloose] [organfilm] [--of prism,lancer]
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
 // with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `ghost` the Ghost from in front and behind, fading, in the dark, striking and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
@@ -7,7 +7,8 @@
 // maw lit, a plate off and hurt. `maelstrom` the Maelstrom as a run meets it, from three sides, beside your ship, hurt
 // and ending. `prism` the Prism locked from three sides, charged and hurt, and each of its three ships
 // alone, the Lancer unfolded. `organ` the Organ in both sides' paint from in front, beside and above, close on a turret lifted, hurt, and
-// as it falls to your own shot; `organsound` its horns filling, a chord leaving and on its way, close by and from your seat, and its jets answering, from in front; `organfilm` a film of it as a run would meet it, turning after you, its turrets on you, its side jets firing, and its fall. All but the films with none named; `--of` whose tones, the Arsenal's with none given. What a
+// as it falls to your own shot; `organsound` its horns filling, a chord leaving and on its way, close by and from your seat, and its jets answering, from in front; `organloose` a berth open
+// and shut, a satellite on its way, the six out, and one taking its aim close by and from your seat; `organfilm` a film of it as a run would meet it, turning after you, its turrets on you, its side jets firing, and its fall. All but the films with none named; `--of` whose tones, the Arsenal's with none given. What a
 // frame of one costs: `npm run gpuframe -- --stage`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -19,7 +20,7 @@ import { SKIES, STAGE, openGame, setScene, stagePage } from './gamepage.mjs';
 
 const RATE = 30, SECONDS = 11;
 const { values: { of }, positionals: [out, ...asked] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'arsenal' } } });
-if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organsound] [organfilm]');
+if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organsound] [organloose] [organfilm]');
 const want = (name) => (asked.length ? asked.includes(name) : !name.endsWith('film'));
 mkdirSync(out, { recursive: true });
 
@@ -257,6 +258,35 @@ try {
     await hold(60);
     await until(1.6);
     await save('organ-sound-chord-blue', { eye: [430, 190, -620], look: [0, 0, -230], fov: 50 });
+  }
+  if (want('organloose')) {
+    const at = [0, 0, -560], hold = (n) => tab.evaluate(([at, n]) => warships.hold(at, [0, 0, 0], n), [at, n]), phase = (n) => tab.evaluate((n) => { starwake.sim.boss.phase = n; }, n);
+    /** The camera `off` satellite `i` of the fort, in the fort's own frame, looking at it (`i` null: at the one that sings). */
+    const by = (i, off, fov, on = [0, 0, 0]) => tab.evaluate(([i, off, fov, on]) => {
+      const b = starwake.sim.boss, s = i === null ? b.ai.solo.sat : b.parts.filter((p) => p.role === 'organsat')[i], back = warships.S.turn.clone().invert(), V = warships.THREE.Vector3;
+      const to = (p) => new V(...p).applyQuaternion(b.flight.quaternion).add(s.flight.position).applyQuaternion(back).toArray();
+      return { eye: to(off), look: to(on), fov };
+    }, [i, off, fov, on]);
+    /** On till a satellite's shudder is at `t` (-1 as it starts, 0 as it sings). */
+    const shudder = (t) => tab.evaluate(([at, t]) => { const { ai } = starwake.sim.boss; for (let n = 0; n < 900 && !(ai.solo && ai.solo.t >= t && ai.solo.t < t + 0.1); n++) warships.hold(at, [0, 0, 0], 1); }, [at, t]);
+    await meet(0.9);
+    await hold(60);
+    const berth = await by(1, [60, 60, -210], 40);
+    await save('organ-loose-docked', berth);
+    await phase(2);
+    await hold(66);
+    await save('organ-loose-leaving', await by(1, [70, 45, -110], 45));
+    await hold(130);
+    await save('organ-loose-shut', berth);
+    await save('organ-loose-six', { eye: [330, 190, -760], look: [0, 10, -60], fov: 52 });
+    await shudder(-0.55);
+    await save('organ-loose-seeks', await by(null, [55, 30, -95], 40));
+    await shudder(-0.3);
+    await save('organ-loose-aims', await by(null, [55, 30, -95], 40));
+    await save('organ-loose-seat', { eye: [0, 5, -575], look: [0, 0, 0], fov: 75 });
+    await shudder(-0.02);
+    await hold(30);
+    await save('organ-loose-sings', { eye: [180, 90, -700], look: [0, 0, -150], fov: 60 });
   }
   if (want('organfilm')) {
     await meet(0.9);
