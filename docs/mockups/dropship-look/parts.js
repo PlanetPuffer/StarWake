@@ -35,10 +35,10 @@ export function bigTurret(b, [x, y, z], n, u = 1) {
   });
 }
 
-/** A ducted fan, the Compact's way of lifting: a ring of radius `r` and depth `d` about `at` on the hinge at x `hx`, its blades turning, a fire in its hub. */
-export function fan(b, [x, y, z], r, d, hx, { name = 'aft' } = {}) {
+/** A ducted fan, the Compact's way of lifting: a ring of radius `r` and depth `d` about `at` on the hinge at x `hx`, its blades turning, a fire in its hub; `back`: how far it stays tilted down when it flies. */
+export function fan(b, [x, y, z], r, d, hx, { name = 'aft', back = 0 } = {}) {
   const { move, pair } = b, t = r * 0.14;
-  move([hx, y, z], (s) => ({ turn: [(Math.PI / 2) * dials(s).tilt - 0.1 * s.pitch, 0, 0] }), () => {
+  move([hx, y, z], (s) => ({ turn: [(Math.PI / 2) * mix(back, 1, dials(s).tilt) - 0.1 * s.pitch, 0, 0] }), () => {
     b.drum([x, y], [[z - d * 0.5, r - t * 0.6, r - t * 0.6, 'accent'], [z - d * 0.42, r, r, 'body'], [z + d * 0.1, r, r, 'patch'], [z + d * 0.24, r * 0.985, r * 0.985, 'body'], [z + d * 0.5, r * 0.88, r * 0.88, 'dark'], [z + d * 0.5, r * 0.8, r * 0.8, 'vein'], [z + d * 0.3, r - t * 1.3, r - t * 1.3, 'dark'], [z - d * 0.4, r - t * 1.1, r - t * 1.1, 'accent'], [z - d * 0.5, r - t * 0.6, r - t * 0.6, 'accent']], { seg: 26 });
     b.hull([[z - d * 0.62, 0.05, 0.05, 0.05, x, y], [z - d * 0.42, r * 0.2, r * 0.2, r * 0.2, x, y], [z + d * 0.3, r * 0.3, r * 0.3, r * 0.3, x, y]], { section: 'round', smooth: true, steps: 3, both: true, paint: (q) => (q < z - d * 0.45 ? 'accent' : 'body'), cuts: [z - d * 0.45] });
     b.bell([x, y, z + d * 0.72], r * 0.3, r * 0.3, { seg: 14, still: true, both: true });
