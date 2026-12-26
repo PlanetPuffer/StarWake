@@ -187,6 +187,8 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   let away = 0, safe = null, flown = 0, mark = null, marked = 0;
   const held = path && { at: new V(), turn: sw.sim.player.flight.quaternion.clone() }; // where its frame last was, to watch its end from
   const going = new V(), mind = {};
+  let shown = null;
+  const from = sw.sim.time;
   const { step } = sw.sim;
   sw.sim.step = function (dt, controls) {
     const me = f(), at = me.position;
@@ -219,11 +221,24 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, on.flight.position, up)), 2.2 * dt);
       controls.throttle = 0;
       controls.fire = sw.sim.time % 3 < 2;
+    } else if (close && sw.sim.time - from >= close[0] && sw.sim.time - from < close[1] && boss?.alive) { // held close by a guard that rings, kept to while it does
+      const guards = boss.ai.bay.guards.filter((g) => g.alive && !g.mount);
+      if (!(shown?.alive && shown.ai.rings > 0)) shown = guards.find((g) => g.ai.rings > 2) ?? (shown?.alive ? shown : guards[0]);
+      if (shown) {
+        const to = shown.flight.position, away = to.clone().sub(boss.flight.position).setLength(-13).add(to); // the fort behind you, space behind it
+        away.y += 2;
+        at.lerp(away, 0.15);
+        me.velocity.copy(shown.flight.velocity);
+        sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, to.clone().add(new V(0, -4, 0)), new V(0, 1, 0))), 4 * dt); // above your sights
+      }
+      controls.throttle = 0;
+      controls.fire = false;
+      return step.call(this, dt, controls);
     } else if (organ && boss?.alive) { // in toward it from 620 off, the nose on it, then round and out again; out of its sound's way as a pilot turns, but for one sound in four
       const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
       // The fort, or (a cue's `sw.on`) a satellite or a guard of it, kept to till it is down.
       if (!sw.on) mark = null;
-      else if (!mark?.alive) [mark, away] = [(sw.on === 'sat' ? boss.parts.filter((p) => p.role === 'organsat') : boss.ai.bay.guards.filter((g) => !g.mount)).filter((p) => p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null, 0];
+      else if (!mark?.alive || mark.flight.position.distanceTo(boss.flight.position) > 560) [mark, away] = [(sw.on === 'sat' ? boss.parts.filter((p) => p.role === 'organsat') : boss.ai.bay.guards.filter((g) => !g.mount && g.flight.position.distanceTo(boss.flight.position) < 500)).filter((p) => p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null, 0];
       const to = (mark ?? boss).flight.position.clone(), toward = to.addScaledVector(mark ? mark.flight.velocity : new V(), to.distanceTo(at) / 420).sub(at), off = toward.length(), up = new V(0, 1, 0);
       toward.divideScalar(off);
       if (off < (!mark ? 330 : sw.on === 'sat' ? 170 : 60)) away = 1;
@@ -347,13 +362,6 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   /** The same moment seen from before its boss, its whole face in view; or from under its bow, where an Organ's bay is. */
   const seenFromInFront = () => seenFrom(onBoss(210, 130, -640), onBoss(0, 0, -60), 58);
   const seenFromUnder = () => seenFrom(onBoss(55, -215, -105), onBoss(0, -95, 40), 50);
-  /** Close by a guard that rings, kept to while it does. */
-  let shown = null;
-  const seenByARinger = () => {
-    const guards = sw.sim.boss?.ai.bay.guards ?? [];
-    if (!(shown?.alive && shown.ai.rings > 0)) shown = guards.find((g) => g.alive && !g.mount && g.ai.rings > 3) ?? (shown?.alive ? shown : guards.find((g) => g.alive && !g.mount));
-    if (shown) seenFrom(shown.flight.position.clone().add(new V(9, 5, -17).applyQuaternion(shown.flight.quaternion)), shown.flight.position, 50);
-  };
   const due = cues.map(([at, code]) => [at * 60, new Function('sw', 'strike', 'boss', 'ours', 'theirs', code)]);
   const frame = async (n) => {
     while (due.length && due[0][0] <= n) {
@@ -365,7 +373,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     if (opens || captions) wordsDue(n / 60);
     const now = (span) => span && n >= 60 * span[0] && n < 60 * span[1];
     if (now(under) && sw.sim.boss) seenFromUnder();
-    if (now(close) && sw.sim.boss) seenByARinger();
+    if (now(close) && shown) seenFrom(sw.gfx.camera.position.clone(), shown.flight.position, 26); // drawn close on it
     if (now(side) && (sw.sim.boss || stood)) (side[2] === 'front' ? seenFromInFront : seenFromTheSide)();
     if (film && n % (60 / film) === 0) await filmFrame();
   };
