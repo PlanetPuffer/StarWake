@@ -466,6 +466,20 @@ test('the hit that breaks the last emitter of a ring stops there: what it kept c
   assert.deepEqual(hits.map((e) => [e.shield, e.effect]), [[true, null]]);
 });
 
+test('a shot that goes on through what it hits meets a closed part once, though it broke what kept it closed', () => {
+  for (const spare of [0, 1]) {
+    const sim = quiet({ side: 'hegemony', rival: 'compact' }), { theirs } = capitalsOf(sim), part = theirs.parts.find((p) => p.role === 'pdturret' && shielded(p)), up = part.mount.up;
+    const ring = theirs.parts.filter((p) => p.role === 'emitter' && p.mount.shields === part.mount.section), first = keeperOf(part), kept = ring.filter((p) => p !== first).slice(0, spare);
+    for (const p of ring) if (p !== first && !kept.includes(p)) breakPart(sim, p);
+    Object.assign(first.dmg, { shield: 0, hull: 1, regenTimer: Infinity });
+    const left = () => [part, ...kept].map((p) => p.dmg.hull + p.dmg.shield), whole = left();
+    sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(up, part.radius + 4), vel: up.clone().multiplyScalar(-400).add(part.flight.velocity), damage: 50, owner: 'player', life: 1, radius: 0.6, pierce: 3, source: sim.player.id, side: sim.ship.side });
+    fly(sim, 5 * DT);
+    assert.equal(first.alive, false);
+    assert.deepEqual(left(), whole, `${spare} more emitters`);
+  }
+});
+
 test('one blast over a battery and the bays it keeps shut hurts the battery once', () => {
   const took = (shut) => {
     const sim = quiet({ side: 'compact', rank: 3, loadout: mergeLoadout({ abilities: { compact: { id: 'arcburst', level: 1 } } }) }), { theirs } = capitalsOf(sim), battery = theirs.parts.find((p) => p.role === 'terracegun');

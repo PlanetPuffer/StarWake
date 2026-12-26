@@ -5370,9 +5370,10 @@ export function createSim({
     }
     const keeper = keeperIn(ship);
     if (keeper) { // closed, what keeps it so takes the hit
-      const was = layersOf(keeper), shield = shielded(ship);
+      const was = layersOf(keeper), ringed = shielded(ship);
       hurt(keeper, amount, null, fromDir, by, kind, source);
-      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield, effect: layersOf(keeper) < was ? null : 'weak' });
+      const worn = layersOf(keeper) < was;
+      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: ringed && worn, effect: worn ? null : 'weak' });
       return;
     }
     if (ship.role === 'clamp') amount *= clampTakes(ship);
@@ -9789,7 +9790,7 @@ export function createSim({
   let _bolt = null, _boltStop = Infinity, _hitN = 0;
   /** A bolt meets `ship` at `t`: kept in order, nearest first, if before what stops it and not a body it has hit. */
   const metBolt = (ship, t) => {
-    if (t >= _boltStop || _bolt.hits.includes(oneBody(ship).id)) return false;
+    if (t >= _boltStop || hasMet(_bolt, ship)) return false;
     let i = _hitN++;
     for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
     _hitTs[i] = t; _hitShips[i] = ship;
@@ -9852,7 +9853,7 @@ export function createSim({
         const ship = _hitShips[i];
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
         _w.copy(b.prev).sub(ship.flight.position).normalize();
-        if (b.hits.includes(oneBody(ship).id)) continue; // a nearer part of this body took the hit
+        if (hasMet(b, ship)) continue; // a nearer part of this body took the hit
         const mirror = b.owner === 'enemy' ? null : ROLE_STATS[ship.role]?.reflect;
         if (mirror && b.vel.dot(_face.set(0, 1, 0).applyQuaternion(ship.flight.quaternion)) < 0) { // met on its face: turned back the way it came (see reflect.js), the mirror taking its share
           _at.copy(_v);
@@ -9876,10 +9877,10 @@ export function createSim({
           _hitShips.fill(null, 0, n);
           return;
         }
-        b.hits.push(oneBody(ship).id);
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
         const burnt = shutInto(ship), was = yours ? layersOf(burnt) : 0, met = oneBody(ship), leapt = b.leaps ? layersOf(met) : 0;
+        b.hits.push(ship.id, met.id);
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
@@ -11087,7 +11088,9 @@ export function createSim({
    * standing or not (a slug that breaks a plate does not go on into the gland it bares).
    */
   const oneBody = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : e.mount?.under ?? keeperIn(e) ?? e);
-  const passes = createPasses(sim, { fireStop, oneBody, unhit });
+  /** Whether `shot` has hit `e` or its body already: both, as a part whose keeper that shot broke is a body of its own from then. */
+  const hasMet = (shot, e) => Boolean(shot.hits) && (shot.hits.includes(e.id) || shot.hits.includes(oneBody(e).id));
+  const passes = createPasses(sim, { fireStop, hasMet, unhit });
   const arcLeap = createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit });
   const ricochet = createRicochet(sim, { foesFor, passes, emit });
 
@@ -11316,12 +11319,12 @@ export function createSim({
     if (goesOff(o, _v)) return true;
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone(), ...(o.salvo && { salvo: true }) });
     sim.ordnance.kill(o);
-    const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain, body = bodyOf(e); // its own hit lands first, unboosted by its breach
-    if (chain) stripShield(body);
+    const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain, keeper = keeperIn(e); // its own hit lands first, unboosted by its breach
+    if (chain) stripShield(bodyOf(e));
     hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
     if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
-    breachTarget(body, factor, time, at); // a segment's hit breaches its head
-    if (chain) chainBreach(body, chain);
+    breachTarget(keeper ?? bodyOf(e), factor, time, at); // a segment's hit breaches its head, a closed part's what kept it so
+    if (chain) chainBreach(keeper ?? bodyOf(e), chain);
     return true;
   };
 

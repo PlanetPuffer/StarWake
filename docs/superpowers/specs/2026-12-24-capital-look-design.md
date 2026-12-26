@@ -508,8 +508,10 @@ bays lie under its rings.
 
 **A hit on a battle capital's closed part lands on what keeps it closed** (`capitalraid.js` `keeperOf`, the world's `hurt`): the nearest
 standing emitter of the ring over it, or the battery over its shut door. It holds for you, your mates, both fleets' heavy ships and the
-rival's strikers, on either ship. The owner's rule is that cover slows and never stops. Half of the hit was tried first (weak hands for the
-Hegemony 21%), then all of it (30%, the same battles).
+rival's strikers, on either ship. The owner's rule is that cover slows and never stops. The hit that breaks the last emitter goes no
+further; one blast, or one slug that pierces, hurts a keeper once, whatever it keeps closed; a breach goes on the keeper too, an acid's
+burn does not. The shot now sparks as one that did harm, where it was the grey puff of one that did none. Half of the hit was tried first
+(120 battles, weak hands for the Hegemony 21%), then all of it (30%, the same battles).
 
 | Won of 240, fresh seeds 3001 to 3240 | Compact | Hegemony | Asked |
 |---|---|---|---|
@@ -553,5 +555,5 @@ where they should already. Shut beyond that, and always in the dock's picture. T
 - **The strong pilot's share** (above).
 - **The late frame as a shell tears early in a fleet battle** (24 to 35 ms): read, not measured again (the machine was busy with other
   work) and not mended. The torn shell is made ahead a step a frame, but nothing sends its buffers to the GPU before the frame it tears in.
-  The next thing to try is to draw it once, hidden, as it is made.
+  The next thing to try is to draw it once, unseen, as it is made.
 - **A raid keeps its old rule**: a hit on a closed part there does nothing. The same rule in both would be easier to learn, but would move the raids' bands.
