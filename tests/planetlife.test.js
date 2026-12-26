@@ -1,0 +1,208 @@
+// The life on the planets (src/render/planetlife): that herds and flocks keep to the ground they can stand on and clear of all that is solid, whatever
+// you do over them; that they are few and small, far from the targets and in nobody's warning colours; and that Low has none of it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { BIOMES } from '../src/gen/terrain.js';
+import { createSim } from '../src/sim/world.js';
+import { checkModel } from '../scripts/studio/check.js';
+import { CONVOYS, convoyKind } from '../src/gen/convoys.js';
+import { roadCutting } from '../src/render/convoy.js';
+import { radialFog } from '../src/render/fog.js';
+import { FLIERS, GRAZERS } from '../src/render/planetlife/beasts.js';
+import { FLOCKS, flockReach } from '../src/render/planetlife/flocks.js';
+import { GROUND_LIFE } from '../src/render/planetlife/groundlife.js';
+import { HERDS } from '../src/render/planetlife/herds.js';
+import { createPlanetLife } from '../src/render/planetlife/index.js';
+import { surveyLand } from '../src/render/planetlife/land.js';
+import { inRun } from './simkit.js';
+
+globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) };
+const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
+const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
+
+/** The life over `sim`, flown round by `fly(x, y, z, vx, vz, seconds)`. */
+function alive(sim, { cut = null, stones = null, ground = [], quality = 'high' } = {}) {
+  const root = new THREE.Group(), sun = { way: new THREE.Vector3(0.6, 0.6, 0.2).normalize(), color: new THREE.Color(1, 1, 1) };
+  const life = createPlanetLife(sim, root, { ground, sun, clouds: { lit: new THREE.Color(1, 1, 1), shade: new THREE.Color(0.5, 0.5, 0.5) }, stones, cut });
+  const ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
+  let time = 0;
+  const fly = (x, y, z, vx = 0, vz = 0, seconds = 1 / 60, dt = 1 / 60) => { ship.velocity.set(vx, 0, vz); for (let t = 0; t < seconds; t += dt) { ship.position.set(x + vx * t, y, z + vz * t); time += dt; life.update(time, ship, quality); } };
+  fly(0, 5000, 0, 0, 0, 12);
+  return { life, root, sun, fly, herds: () => life.parts.find((p) => p.herds)?.herds.filter(Boolean) ?? [], flocks: () => life.parts.find((p) => p.flocks).flocks.filter(Boolean) };
+}
+/** What stands within `far` of (x, z) in the sim. */
+const solids = (sim, x, z, far) => sim.obstacleGrid.query(new THREE.Vector3(x, sim.terrain.heightAt(x, z), z), far, []);
+
+for (const biome of GRAZED) {
+  test(`${biome}: a herd run at from every side never leaves ground it can stand on, nor goes through anything`, () => {
+    let seen = 0;
+    for (const seed of SEEDS) {
+      const sim = landed(biome, seed), { terrain } = sim, { herds, fly } = alive(sim), level = terrain.plan.liquid?.level ?? -Infinity;
+      for (const herd of herds()) {
+        const { mid } = herd.land, near = solids(sim, mid.x, mid.z, 400);
+        const check = (doing) => { for (const b of herd.beasts) for (const along of [-0.5, 0, 0.5]) { // tail, middle, nose
+          const x = b.x + Math.cos(b.dir) * b.long * along, z = b.z + Math.sin(b.dir) * b.long * along, y = herd.land.heightAt(x, z), say = `${seed} ${doing}`;
+          assert.ok(y > level, `${say}: in the ${terrain.plan.liquid?.kind}`);
+          assert.ok(Math.abs(y - herd.land.heightAt(b.x, b.z)) <= Math.abs(along) * b.long * HERDS[biome].steep * 1.5 + 0.01, `${say}: up a wall or in a hole`);
+          for (const { pos, radius } of near) assert.ok(Math.hypot(pos.x - x, pos.z - z) > radius || pos.y - radius > y + b.long, `${say}: through what is solid`);
+          for (const p of terrain.pads) assert.ok(Math.hypot(p.x - x, p.z - z) > p.radius, `${say}: on a target's ground`);
+          seen++;
+        } };
+        for (let k = 0; k < 30; k++) { fly(mid.x, mid.y + 900, mid.z, 0, 0, 1); check('grazing'); }
+        for (let side = 0; side < 8; side++) {
+          const a = (side / 8) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+          for (let d = -260; d < 260; d += 9) { fly(mid.x + c * d, mid.y + 35, mid.z + s * d, c * 90, s * 90, 0.1); check(`run at from side ${side}`); }
+        }
+        const { beasts } = herd; // and none through another for long
+        let on = 0;
+        for (const p of beasts) for (const q of beasts) if (p !== q && Math.hypot(p.x - q.x, p.z - q.z) < 0.25 * p.long) on++;
+        assert.ok(on <= 2, `${seed}: ${on} in one another`);
+      }
+    }
+    assert.ok(seen > 5000, `${biome}: herds were met (${seen})`);
+  });
+}
+
+test('a herd is drawn standing on the ground as it is drawn, and runs from you', () => {
+  const sim = landed('rocky', 7919), { herds, fly, root } = alive(sim), herd = herds()[0], { mid } = herd.land, before = herd.beasts.map((b) => ({ x: b.x, z: b.z }));
+  fly(mid.x - 150, mid.y + 40, mid.z, 90, 0, 3);
+  const ran = herd.beasts.map((b, i) => Math.hypot(b.x - before[i].x, b.z - before[i].z));
+  assert.ok(ran.reduce((s, v) => s + v, 0) / ran.length > 25, `they ran ${ran.map(Math.round)}`);
+  assert.ok(new Set(herd.beasts.map((b) => Math.sign(b.z - mid.z))).size === 2, 'to either side');
+  const at = root.getObjectByName('herds').children[0].geometry.attributes.aAt.array;
+  for (let i = 0; i < 12; i++) assert.ok(Math.abs(at[i * 4 + 1] - herd.land.heightAt(at[i * 4], at[i * 4 + 2])) < 1, 'on the ground');
+});
+
+test('a beast goes round a loose stone', () => {
+  const sim = landed('rocky', 7919), stones = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.Material(), 1), m = new THREE.Matrix4(), { herds, fly } = alive(sim, { stones }), herd = herds()[0], { mid } = herd.land;
+  const open = Array.from({ length: 24 }, (_, k) => [mid.x + 34 * Math.cos(k * 0.26), mid.z + 34 * Math.sin(k * 0.26)]).find(([x, z]) => herd.beasts.every((b) => Math.hypot(b.x - x, b.z - z) > 12));
+  stones.setMatrixAt(0, m.makeScale(6, 6, 6).setPosition(open[0], mid.y, open[1]));
+  fly(mid.x, mid.y + 900, mid.z, 0, 0, 1);
+  for (let k = 0; k < 60; k++) { const a = k; fly(mid.x - Math.cos(a) * 60, mid.y + 30, mid.z - Math.sin(a) * 60, Math.cos(a) * 60, Math.sin(a) * 60, 0.5); for (const b of herd.beasts) assert.ok(Math.hypot(b.x - open[0], b.z - open[1]) > 6, 'through a stone'); }
+});
+
+for (const biome of BIOMES) {
+  test(`${biome}: flocks clear the land and all that stands on it, and those that sit do so where a beast could`, () => {
+    let sat = 0;
+    for (const seed of SEEDS) {
+      const sim = landed(biome, seed), { terrain } = sim, { flocks, fly } = alive(sim), level = terrain.plan.liquid?.level ?? -Infinity, out = [0, 0, 0], hang = FLOCKS[biome].bells ? 1.5 : 0;
+      assert.ok(flocks().length > 0, `${seed}: none`);
+      for (const flock of flocks()) {
+        const { mid } = flock, near = solids(sim, mid.x, mid.z, 260), far = { x: mid.x, y: 5000, z: mid.z };
+        if (flock.down) sat++;
+        for (const ship of [far, { x: mid.x - 60, y: mid.y + 40, z: mid.z }, { x: mid.x, y: flock.alt + 5, z: mid.z + 20 }]) for (let k = 0; k < 40; k++) {
+          fly(ship.x, ship.y, ship.z, 0, 0, 0.25, 1 / 20);
+          for (let n = 0; n < flock.birds.length; n++) {
+            const [x, y, z] = flock.at(n, k * 0.7, ship, out), low = y - hang * flock.birds[n].wide;
+            assert.ok(low > Math.max(level, terrain.heightAt(x, z)) - 0.5, `${seed}: in the ground (${(low - terrain.heightAt(x, z)).toFixed(1)}, up ${flock.up(n)})`);
+            for (const { pos, radius } of near) assert.ok(Math.hypot(pos.x - x, pos.y - y, pos.z - z) > radius, `${seed}: through what is solid`);
+          }
+        }
+      }
+    }
+    assert.ok(FLOCKS[biome].down < 0.3 || sat > 0, 'some sit');
+  });
+}
+
+test('they are few and small: near you at once a few dozen, a beast no longer than your ship is wide, a bird no wider than half of it', () => {
+  for (const [biome, k] of Object.entries(HERDS)) {
+    assert.ok(k.herds <= 3 && k.herds * k.of <= 36, biome);
+    if (biome !== 'alien') assert.ok(k.long[0] >= 6 && k.long[1] <= 10, biome);
+    const box = GRAZERS[biome]().boundingBox;
+    assert.ok(biome !== 'alien' || (box.max.y / (box.max.z - box.min.z)) * k.long[1] < 60, 'a giant half as high as it was');
+  }
+  for (const [biome, k] of Object.entries(FLOCKS)) assert.ok(k.flocks <= 3 && k.of <= 18 && (k.bells || (k.wide[0] >= 3 && k.wide[1] <= 5)), biome);
+});
+
+test('the same places from the same seed, and none near a target or on what is kept clear', () => {
+  for (const biome of BIOMES) {
+    const places = (seed) => { const sim = landed(biome, seed), a = alive(sim); return { sim, herds: a.herds().map((h) => h.land.mid), flocks: a.flocks().map((f) => f.mid) }; };
+    const one = places(7919), two = places(7919);
+    assert.deepEqual([one.herds, one.flocks], [two.herds, two.flocks], biome);
+    for (const m of one.herds) {
+      for (const p of one.sim.terrain.pads) assert.ok(Math.hypot(p.x - m.x, p.z - m.z) >= p.radius + 200, `${biome}: a herd by a target`);
+      for (const c of one.sim.clearings) assert.ok(Math.hypot(c.x - m.x, c.z - m.z) > c.r, `${biome}: a herd on a clearing`);
+    }
+    for (const m of one.flocks) for (const p of one.sim.terrain.pads) assert.ok(Math.hypot(p.x - m.x, p.z - m.z) >= p.radius + 100, `${biome}: a flock by a target`);
+  }
+});
+
+test('no herd crosses a convoy\'s road', () => {
+  let met = 0;
+  for (let seed = 1; seed < 400 && met < 3; seed++) {
+    if (!convoyKind(seed, 9, 'desert')) continue;
+    const sim = inRun('desert', 9, seed);
+    if (!sim.convoy) continue;
+    met++;
+    const cut = roadCutting(sim.convoy.plan, sim.terrain), { herds, fly } = alive(sim, { cut });
+    for (const herd of herds()) for (let side = 0; side < 6; side++) {
+      const { mid } = herd.land, c = Math.cos(side), s = Math.sin(side);
+      for (let d = -200; d < 200; d += 10) { fly(mid.x + c * d, mid.y + 30, mid.z + s * d, c * 80, s * 80, 0.1); for (const b of herd.beasts) { const y = sim.terrain.heightAt(b.x, b.z); assert.ok(cut(b.x, b.z, y) >= y - 0.02, `${seed}: on the road`); } }
+    }
+  }
+  assert.ok(Object.keys(CONVOYS).length && met === 3);
+});
+
+test('open ground is what is joined: a level floor walled round is open, the floor past its wall is not', () => {
+  const terrain = { plan: { liquid: null }, heightAt: (x) => (x > 60 && x < 90 ? 40 : 0) }, steps = surveyLand(terrain, 0, 0, { half: 200, keep: 12 });
+  let step;
+  do step = steps.next(); while (!step.done);
+  const land = step.value;
+  assert.ok(land.openAt(land.mid.x, land.mid.z) && !land.openAt(70, 0) && !land.openAt(140, 0));
+  assert.ok(land.roomAt(-60, 0) > land.roomAt(40, 0));
+});
+
+test('nothing of it on Low: nothing made, no height read, the ground told to do without; and all of it once High is asked for', () => {
+  const sim = landed('rocky', 7919), root = new THREE.Group(), ground = radialFog(new THREE.MeshLambertMaterial()), { heightAt } = sim.terrain;
+  let reads = 0;
+  sim.terrain.heightAt = (x, z) => { reads++; return heightAt(x, z); };
+  const life = createPlanetLife(sim, root, { ground: [ground], sun: { way: new THREE.Vector3(0, 1, 0), color: new THREE.Color(1, 1, 1) }, clouds: { lit: new THREE.Color(), shade: new THREE.Color() }, stones: null, cut: null });
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader }, ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
+  ground.onBeforeCompile(shader);
+  for (let t = 0; t < 2; t += 0.1) life.update(t, ship, 'low');
+  assert.equal(root.children.length + reads + (life.parts?.length ?? 0), 0);
+  assert.equal(shader.uniforms.uLifeOn.value, 0);
+  for (let t = 2; t < 9; t += 1 / 60) { const from = reads; life.update(t, ship, 'high'); assert.ok(reads - from < 160, `${reads - from} heights in a frame`); }
+  assert.equal(shader.uniforms.uLifeOn.value, 1);
+  assert.ok(root.children.some((o) => o.visible) && root.children.length <= 4, 'the herds and their shadows, a flock, the trails, dust');
+  const was = reads;
+  life.update(9.1, ship, 'low');
+  assert.ok(root.children.every((o) => !o.visible) && reads === was);
+});
+
+test('all it made is freed on leaving', () => {
+  for (const biome of BIOMES) {
+    const { life, root } = alive(landed(biome, 7919)), left = new Set();
+    root.traverse((o) => { for (const thing of [o.geometry, o.material]) if (thing) { left.add(thing); thing.addEventListener('dispose', () => left.delete(thing)); } });
+    assert.ok(left.size > 2);
+    life.dispose();
+    assert.deepEqual([left.size, root.children.length], [0, 0], biome);
+  }
+});
+
+test('it is lit by the scene and nothing else: no light of its own but an alien\'s, and no shadow without a sun', () => {
+  const { sun, fly, root } = alive(landed('ice', 7919)), shade = root.getObjectByName('herds').children[1].material;
+  assert.ok(shade.opacity > 0.3);
+  sun.color.multiplyScalar(0);
+  fly(0, 5000, 0);
+  assert.equal(shade.opacity, 0);
+  assert.deepEqual(Object.keys(GROUND_LIFE).sort(), [...BIOMES].sort());
+});
+
+test('no beast or bird wears a foe\'s red or amber', () => {
+  const hsl = {}, c = new THREE.Color();
+  for (const [name, draw] of [...Object.entries(GRAZERS), ...Object.entries(FLIERS)]) {
+    const a = draw().attributes.color.array;
+    for (let i = 0; i < a.length; i += 3) { c.setRGB(a[i], a[i + 1], a[i + 2]).getHSL(hsl, THREE.SRGBColorSpace); assert.ok(!((hsl.h < 0.14 || hsl.h > 0.94) && hsl.s > 0.62 && hsl.l > 0.32), `${name} ${c.getHexString()}`); }
+  }
+});
+
+test('every body is sound: only wings and sails are skins with no thickness', () => {
+  for (const [name, draw] of [...Object.entries(GRAZERS), ...Object.entries(FLIERS)]) {
+    const g = draw(), plain = new THREE.BufferGeometry().setAttribute('position', g.attributes.position.clone()).setIndex([...g.index.array]).scale(20, 20, 20), found = checkModel({ name, draw: (k) => k.other(plain, 'body') }).findings;
+    assert.deepEqual(found.filter((f) => !/no thickness/.test(f.what ?? f.text ?? JSON.stringify(f))), [], name);
+  }
+});
+
+test('a flock\'s reach is what it is surveyed for', () => { for (const k of Object.values(FLOCKS)) assert.ok(flockReach(k) < 140); });

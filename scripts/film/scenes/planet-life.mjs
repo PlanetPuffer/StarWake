@@ -1,7 +1,7 @@
 // The planets' life: each flown low over its herd, or its flocks, as a pilot would; a herd run to a cliff and to a lava edge; one in a real fight.
 //
 //   npm run film -- planet-life <out> [--stills] [--only rocky,lava] [--seed 4242]
-import { f, planet, ride, sim, sw, tail, ahead, v } from '../kit.js';
+import { engage, f, planet, ride, sim, sw, tail, ahead, v } from '../kit.js';
 
 const N = 160, SPEED = 95;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -57,27 +57,75 @@ const settle = (seconds) => { for (let t = 0; t < seconds; t += 0.05) { quiet();
 function over(words, biome, plan, { seconds = 5, up = 5, seed = 4242, back = 15 } = {}) {
   return {
     words, seconds, rigid: true, fov: 68,
-    set() { planet(biome, { sectorSeed: seed }); f.position.set(0, 850, 0); settle(4); plan(seconds); for (let k = 0; k < 20; k++) { quiet(); ride(way, 0); sw.advance(0.05); } },
+    set() {
+      for (let k = 0; ; k++) { // the first planet from `seed` on that has what is asked for
+        planet(biome, { sectorSeed: seed + k });
+        f.position.set(0, 850, 0);
+        settle(4);
+        try { plan(seconds); break; } catch (e) { if (k > 20) throw e; }
+      }
+      for (let k = 0; k < 20; k++) { quiet(); ride(way, 0); sw.advance(0.05); }
+    },
     fly(u) { quiet(); ride(way, u * seconds); },
     eye: () => tail(back, up), at: () => ahead(60),
   };
 }
 const herd = (o) => (seconds) => past(middle(herds()[0]), { seconds, ...o });
-const flock = (o) => (seconds) => { const a = drawn('flocks').geometry.attributes.aAt.array, i = [...a.keys()].find((k) => k % 4 === 3 && a[k] > 0) - 3; past({ x: a[i], z: a[i + 2] }, { seconds, ...o }); };
-/** Low behind the herd by such an edge, driving it there. */
-const drive = (edge, o) => (seconds) => { const { a, m } = toEdge(edge); line(m, a, { seconds, speed: 45, share: 0.55, ...o }); };
-const cliff = (x, z, y) => Math.abs(sim.terrain.heightAt(x, z) - y) > 45, lava = (x, z) => sim.terrain.heightAt(x, z) < sim.terrain.plan.liquid.level;
+/** Level with the lowest flock, and through it. */
+const flock = (o) => (seconds) => {
+  const a = drawn('flocks').geometry.attributes.aAt.array, n = a.length / 12, all = [0, 1, 2].filter((i) => a[i * n * 4 + 3] > 0).map((i) => { const m = [0, 0, 0]; for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) m[c] += a[(i * n + k) * 4 + c] / n; return { x: m[0], y: m[1], z: m[2] }; }).map((m) => ({ ...m, over: m.y - top(m.x, m.z) }));
+  const m = all.sort((p, q) => p.over - q.over)[0];
+  past(m, { seconds, up: Math.max(16, m.over - 5), ...o });
+};
+/** The planet's own fight, over a herd: your ship by itself at whoever is nearest, from the pilot's seat. */
+function battle(words, biome, { seconds = 9, seed, n = 9 }) {
+  let foe = null;
+  const nearest = () => sim.enemies.filter((e) => e.alive && !e.grounded).sort((p, q) => p.flight.position.distanceTo(f.position) - q.flight.position.distanceTo(f.position))[0];
+  return {
+    words, seconds, seat: true,
+    set() {
+      planet(biome, { sectorSeed: seed, n });
+      f.position.set(0, 850, 0);
+      for (let t = 0; t < 4; t += 0.05) { f.position.set(0, 850, 0); f.velocity.set(0, 0, 0); sw.advance(0.05); }
+      const m = middle(herds()[0]);
+      const foes = sim.enemies.filter((e) => e.alive && !e.grounded).slice(0, 5); // (the fight comes to the herd)
+      foes.forEach((e, k) => e.flight.position.set(m.x + 60 * (k - 2), sim.terrain.heightAt(m.x, m.z) + 60 + 18 * k, m.z + 40 * (k % 3)));
+      line(m, 0.6, { seconds: 6, up: 60, share: 0.75 });
+      ride(way, 0);
+      sw.advance(1 / 60);
+    },
+    fly() { if (!foe?.alive) foe = nearest(); if (foe) engage(foe); f.position.y = Math.max(f.position.y, top(f.position.x, f.position.z) + 18); },
+  };
+}
+/** The herd nearest such an edge run to it by your ship coming up behind it, seen from beside its way. */
+function driven(words, biome, edge, { seconds = 6, seed }) {
+  let from, which, to;
+  const now = () => { const m = middle(herds()[which]); return v(m.x, sim.terrain.heightAt(m.x, m.z) + 3, m.z); };
+  const scene = over(words, biome, () => {
+    const { a, m } = toEdge(edge), all = herds().map((h) => { const c = middle(h); return Math.hypot(c.x - m.x, c.z - m.z); });
+    which = all.indexOf(Math.min(...all));
+    line(m, a, { seconds, speed: 62, share: 0.55, up: 34, off: 22 });
+    const c = Math.cos(a - 0.5), s = Math.sin(a - 0.5), x = m.x - c * 62, z = m.z - s * 62;
+    from = v(x, Math.max(top(x, z) + 14, sim.terrain.heightAt(m.x, m.z) + 24), z);
+    to = null;
+  }, { seconds, seed });
+  return { ...scene, eye: () => from.clone().add(v(0, 0, 0)), at: () => { const n = now(); to = to ? to.lerp(n, 0.06) : n; return to.clone(); } };
+}
+const hole = (x, z, y) => sim.terrain.heightAt(x, z) < y - 25, cliff = (x, z, y) => Math.abs(sim.terrain.heightAt(x, z) - y) > 45, lava = (x, z) => sim.terrain.heightAt(x, z) < sim.terrain.plan.liquid.level;
 
 export const SCENES = (options) => {
   const seed = Number(options.seed ?? 4242);
   return {
     rocky: over('Rocky', 'rocky', herd({ up: 34, off: 25, share: 0.6 }), { seed }),
-    cliff: over('A herd comes to a cliff', 'rocky', drive(cliff, { up: 42 }), { seed, seconds: 6, up: 8 }),
-    lava: over('A herd comes to the lava', 'lava', drive(lava, { up: 42 }), { seed, seconds: 6, up: 8 }),
+    cliff: driven('A herd comes to a cliff', 'rocky', cliff, { seed }),
+    lava: driven('A herd comes to the lava', 'lava', lava, { seed }),
+    holes: driven('A line comes to a hole', 'ice', hole, { seed }),
     ice: over('Ice', 'ice', herd({ up: 36, off: 30, share: 0.6 }), { seed }),
     desert: over('Desert', 'desert', herd({ up: 34, off: 30, share: 0.6 }), { seed }),
     alien: over('Alien', 'alien', herd({ up: 40, off: 70, share: 0.75 }), { seed }),
-    ocean: over('Ocean', 'ocean', flock({ up: 30, share: 0.7 }), { seed }),
-    city: over('City', 'city', flock({ up: 60, share: 0.7 }), { seed }),
+    ocean: over('Ocean', 'ocean', flock({ share: 0.7 }), { seed }),
+    city: over('City', 'city', flock({ share: 0.7 }), { seed }),
+    fight: battle('In a fight', 'rocky', { seed }),
+    dunes: battle('In a fight', 'desert', { seed }),
   };
 };

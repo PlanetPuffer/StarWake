@@ -22,7 +22,7 @@ function distances(blocked, n) {
 
 /**
  * The land `half` each way round (x, z), a generator that yields after every height it reads. `bars`: [{ x, z, r }] that nothing
- * may stand in; `cut`: a road's cutting (convoy.js), or null; `steep`: the slope that is a wall; `dry`: how far over the liquid it has to be; `keep`: how near to any of it
+ * may stand in (`from`: only where the ground is that high: what hangs over it is walked under); `cut`: a road's cutting (convoy.js), or null; `steep`: the slope that is a wall; `dry`: how far over the liquid it has to be; `keep`: how near to any of it
  * the middle of an animal may come. Open is only what is joined to the roomiest place near (x, z), which it calls `mid`.
  */
 export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep = 0.5, dry = 2, keep = 12 }) {
@@ -42,7 +42,7 @@ export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep 
   }
   for (const bar of [...bars, ...roads]) {
     const lo = (v, from) => Math.max(0, Math.ceil((v - bar.r - from) / CELL)), hi = (v, from) => Math.min(n - 1, Math.floor((v + bar.r - from) / CELL));
-    for (let b = lo(bar.z, z0); b <= hi(bar.z, z0); b++) for (let a = lo(bar.x, x0); a <= hi(bar.x, x0); a++) if (Math.hypot(x0 + a * CELL - bar.x, z0 + b * CELL - bar.z) < bar.r) blocked[b * n + a] = 1;
+    for (let b = lo(bar.z, z0); b <= hi(bar.z, z0); b++) for (let a = lo(bar.x, x0); a <= hi(bar.x, x0); a++) if (Math.hypot(x0 + a * CELL - bar.x, z0 + b * CELL - bar.z) < bar.r && !(bar.from > heights[b * n + a])) blocked[b * n + a] = 1;
   }
   const clear = distances(blocked, n), open = new Uint8Array(n * n), near = Math.max(1, Math.round((n - 1) / 4)), centre = (n - 1) / 2;
   let mid = centre * n + centre;

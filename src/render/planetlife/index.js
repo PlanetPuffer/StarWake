@@ -28,8 +28,8 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, cut }
   const at = new THREE.Vector3(), solidsNear = (x, z, far) => { found.length = 0; sim.obstacleGrid.query(at.set(x, terrain.heightAt(x, z), z), far, found); return found; };
   /** Where nothing may stand within `far` of (x, z), for what stands `tall`: the targets' ground, what is kept clear for something, and all that is solid down there. */
   function barsNear(x, z, far, tall) {
-    const bars = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + 20 })), ...sim.clearings], solids = solidsNear(x, z, far);
-    for (const { pos, radius } of solids) if (pos.y - radius < terrain.heightAt(pos.x, pos.z) + tall) bars.push({ x: pos.x, z: pos.z, r: radius * 1.15 + 2 }); // (drawn a little rougher than it is met)
+    const bars = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + 20 })), ...sim.clearings];
+    for (const { pos, radius } of solidsNear(x, z, far)) bars.push({ x: pos.x, z: pos.z, r: radius * 1.15 + 2, from: pos.y - radius - tall }); // (drawn a little rougher than it is met)
     return bars.filter((b) => Math.hypot(b.x - x, b.z - z) < far + b.r);
   }
   /** The tops of all that is solid there, [x, z, y] each, over all it covers. */

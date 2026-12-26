@@ -8,7 +8,7 @@ import { crowd, living } from './living.js';
 /** Per planet: flocks near you, of how many; how wide a bird is; its ring; how high over all that stands under it, least and most; its speed; `down`: the share of flocks that sit until you come, where there is open ground. */
 export const FLOCKS = Object.freeze({
   rocky: { flocks: 3, of: 16, wide: [3, 4.6], ring: 45, high: [25, 90], speed: 20, down: 0.6 },
-  ocean: { flocks: 3, of: 18, wide: [3, 4.6], ring: 45, high: [18, 70], speed: 20, down: 0.5 },
+  ocean: { flocks: 3, of: 18, wide: [3, 4.6], ring: 45, high: [18, 70], speed: 20, down: 0 },
   desert: { flocks: 3, of: 7, wide: [4, 5], ring: 60, high: [50, 120], speed: 16, down: 0.35 },
   ice: { flocks: 3, of: 16, wide: [3, 4.8], ring: 45, high: [25, 90], speed: 21, down: 0.6 },
   lava: { flocks: 3, of: 7, wide: [4, 5], ring: 60, high: [35, 90], speed: 17, down: 0.15 },
@@ -36,7 +36,7 @@ export function createFlock(land, tops, kind, rng) {
   for (const [x, z, y] of tops) if (Math.hypot(x - mid.x, z - mid.z) < reach + 12) top = Math.max(top, y);
   const alt = top + rng.range(...kind.high) + (kind.bells ? kind.wide[1] * 1.6 : LOOSE);
   // It sits only on open ground, and where the way up is clear too.
-  const down = rng.next() < kind.down && land.openAt(mid.x, mid.z) && land.roomAt(mid.x, mid.z) > SIT + BURST - land.keep + 6
+  const down = rng.next() < kind.down && land.openAt(mid.x, mid.z) && land.roomAt(mid.x, mid.z) > SIT - land.keep + 4
     && tops.every(([x, z, y]) => { const d = Math.max(0, Math.hypot(x - mid.x, z - mid.z) - SIT - BURST - 8); return d > reach || y + 6 < mid.y + (alt - mid.y) * Math.sqrt(d / reach) || (d === 0 && y < mid.y + 5); });
   const flock = {
     mid, alt, top, down, birds, lift: down ? 0 : 1, rate: 0, fear: 0,
@@ -71,15 +71,15 @@ const BELLS = /* glsl */ `float luck = aHow.w, pulse = sin(uLifeTime * (1.1 + 0.
   local.xz += limb.z * 0.16 * vec2(sin(uLifeTime * 0.9 + limb.z * 3.0 + luck * 20.0), cos(uLifeTime * 0.7 + limb.z * 2.5 + luck * 9.0)); vec3 objectNormal = normal; vec3 transformed = aAt.xyz + local * aAt.w;`;
 
 export function createFlocks({ terrain, seed, shared, fill, barsNear, topsNear }) {
-  const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + 20) / 10) * 10;
+  const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + 20) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
   const material = living(shared, { name: kind.bells ? 'bells' : 'birds', fill, place: kind.bells ? BELLS : WINGS, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.2;' : '' });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'flocks';
   mesh.frustumCulled = false; // they are all round you
   const homes = createHomes(terrain, seed, 'flock', {
-    cell: 560, off: OFF, round: 30, tries: 6, likely: (x, z, y, rough) => rough,
+    cell: 560, off: OFF, round: 30, tries: 8, likely: (x, z, y, rough) => rough,
     *settle({ x, z, rng }) {
-      const land = yield* surveyLand(terrain, x, z, { half, bars: barsNear(x, z, half * Math.SQRT2, 12), steep: 0.45, dry: 1.5, keep: 10 }), tops = topsNear(x, z, half * Math.SQRT2), level = terrain.plan.liquid?.level ?? -Infinity;
+      const land = yield* surveyLand(terrain, x, z, { half, bars: barsNear(x, z, half * Math.SQRT2, 12), steep: 0.45, dry: 1.5, keep: 10 }), tops = topsNear(x, z, half * Math.SQRT2);
       for (let k = 0; k < land.heights.length; k++) tops.push([land.x0 + (k % land.n) * 10, land.z0 + Math.floor(k / land.n) * 10, Math.max(level, land.heights[k])]);
       const flock = createFlock(land, tops, kind, rng);
       return { x: land.mid.x, z: land.mid.z, flock };
