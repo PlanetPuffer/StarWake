@@ -284,7 +284,7 @@ The Bastion's plan, drawing and solids are one set of stations (`src/gen/capital
 - **The cover did not change.** `coverlanded` read 1.57 a second landed where the old ship read 0.80, with the same guns seeing as much. Its pilot has no hand on the throttle and drifts into the ship: the old box threw it 900 clear, the new cleft holds it by the guns, and the fight with it. Braked (`--still`) the two land the same. The difficulty model's `COVER_LANDED` (0.78) was measured with the drifting pilot and is left as it was.
 - **Lightness.** Middle L* of the half over the backdrop: 47 to 53 on its lit sides, 32 on its shaded side (it was 26; the Arsenal reads 32 and the Dreadnought 19). It gives off 0.49 of its own paint for that, so its shaded side is now the lighter of the two capitals': a test that held it darker than the Meridian went, as the approved picture is a light ship.
 - **Barrels are 45 to 68 long** (they were 60 and up): longer ones would cross the claws.
-- **The step.** 173 solids are tested in boxes in halves of halves, and a shot's foes in boxes, so a battle tests fewer of both than before the new ship.
+- **The step.** 173 solids are tested in boxes in halves of halves, and a shot's foes in boxes, so a battle tests fewer of both than before the new ship; its step still costs more (below).
 
 | Gate | Old ship | Now |
 |---|---|---|
@@ -296,4 +296,4 @@ The Bastion's plan, drawing and solids are one set of stations (`src/gen/capital
 | Weak hands, both sides | 37 of 120, margin -0.144 | 66 of 240, margin -0.147 |
 | Cover landed a second, pilot braked (24 seeds) | 1.36 | 1.32 |
 
-Two seeded battle tests are red and wait for a ruling: `battlemodel.test.js` (the sample of eight) and `battlesim.test.js` (the turning point). See the plan, `docs/superpowers/plans/2026-12-25-bastion-hull.md`.
+Four seeded battle test files are red and wait for a ruling, and a bought-out battle's step costs more than it did: see the plan, `docs/superpowers/plans/2026-12-25-bastion-hull.md`.
