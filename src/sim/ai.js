@@ -33,6 +33,7 @@ import { createCourse, roomAlong, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
+import { createOrgan, organ } from './organfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
@@ -315,6 +316,15 @@ export const ROLE_STATS = {
   stormcoil: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   speargun: { class: 'structure', big: true, hull: 80, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   stormrod: { class: 'structure', moored: true, hull: 45, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // one of its walls', which flies as the wall has it (stormwall.js)
+  // The Organ: a fort that is a bank of horns, which holds its ground, its face to you, and comes after you when you are
+  // far off (organfight.js); its hull and knee are its form's (boss.js BOSS_FORMS), and its turrets guard nothing.
+  organ: {
+    class: 'structure', big: true, shield: 0, fireInterval: Infinity,
+    holds: true, // its engines hold it against the bodies' pull
+    arrives: Object.freeze({ near: 800, far: 950, room: 360 }), // the whole of it in view
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 12, pitchRate: 0.1, yawRate: 0.2, rollRate: 0.2, alignRate: 0.5, climbMost: (25 * Math.PI) / 180 },
+  },
+  organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
   // veil masts can be shot off it, and guard nothing.
   ghost: {
@@ -1988,6 +1998,12 @@ function turret(ship, sim, dt) {
   return cone >= 0 || clearOf(ship, host) ? FIRE : HOLD;
 }
 
+/** An Organ's turret turns and lifts after whom a turret would, and holds its fire. */
+function organgun(ship, sim, dt) {
+  turret(ship, sim, dt);
+  return HOLD;
+}
+
 export const GRAZE = 0.5; // a line of fire passes its own hull this much clear: the ship moves a little between the look and the shot
 
 /** Whether a gun of `ship`'s, as its barrels lie, fires clear of `host`'s hull: the turn goes to the next one that does. */
@@ -2820,6 +2836,7 @@ function roleState(role, rng) {
   if (role === 'arsenal') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), ...createArsenal() };
   if (role === 'ghost') return createGhost();
   if (role === 'stormfort') return createStormfort();
+  if (role === 'organ') return createOrgan();
   if (role === 'leviathan') {
     return {
       axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,
@@ -2872,6 +2889,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
+  organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun,
   droneswarm: () => HOLD, commanddrone: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,

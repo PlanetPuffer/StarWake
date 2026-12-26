@@ -1,12 +1,13 @@
 // The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
-//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [--of prism,lancer]
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organfilm] [--of prism,lancer]
 // `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
 // with frames blown out, `fort` the Storm Fort from outside, over it, inside and hurt, `ghost` the Ghost from in front and behind, fading, in the dark, striking and hurt, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
 // its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
 // docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). `ovarch` the Ovarch from three sides, about to burst, its
 // maw lit, a plate off and hurt. `maelstrom` the Maelstrom as a run meets it, from three sides, beside your ship, hurt
 // and ending. `prism` the Prism locked from three sides, charged and hurt, and each of its three ships
-// alone, the Lancer unfolded. All but the film with none named; `--of` whose tones, the Arsenal's with none given. What a
+// alone, the Lancer unfolded. `organ` the Organ in both sides' paint from in front, beside and above, close on a turret lifted, hurt, and
+// as it falls to your own shot; `organfilm` a film of it as a run would meet it, turning after you, its turrets on you, its side jets firing, and its fall. All but the films with none named; `--of` whose tones, the Arsenal's with none given. What a
 // frame of one costs: `npm run gpuframe -- --stage`.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -18,8 +19,8 @@ import { SKIES, STAGE, openGame, setScene, stagePage } from './gamepage.mjs';
 
 const RATE = 30, SECONDS = 11;
 const { values: { of }, positionals: [out, ...asked] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'arsenal' } } });
-if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism]');
-const want = (name) => (asked.length ? asked.includes(name) : name !== 'film');
+if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [fort] [ghost] [film] [tones] [ovarch] [maelstrom] [prism] [organ] [organfilm]');
+const want = (name) => (asked.length ? asked.includes(name) : !name.endsWith('film'));
 mkdirSync(out, { recursive: true });
 
 const bytes = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
@@ -202,6 +203,64 @@ try {
       await save(`maelstrom-${name}`, from);
     }
   }
+  // The Organ met as a run would meet it, killed by your own shot from in front.
+  const meet = async (bearing) => { await stage('rose', bearing); await tab.evaluate(() => { warships.boss('organ'); starwake.sim.invincible = true; }); };
+  const fell = () => tab.evaluate(() => {
+    const { sim } = starwake, b = sim.boss, way = sim.player.flight.position.clone().sub(b.flight.position).normalize();
+    b.dmg.hull = 1;
+    Object.assign(b.dmg.staying, { marks: [], seal: 0 });
+    sim.projectiles.spawn({ pos: b.flight.position.clone().addScaledVector(way, 340), vel: way.multiplyScalar(-900), damage: 1e6, owner: 'player', life: 1, radius: 2 });
+  });
+  if (want('organ')) {
+    for (const side of ['compact', 'hegemony']) for (const [name, bearing, from] of [
+      ['front', 0.9, { eye: [120, 60, -760], look: [15, 0, 0], fov: 42 }], ['side', 1.6, { eye: [760, 90, -60], look: [0, 0, 10], fov: 42 }],
+      ['above', 0.9, { eye: [260, 620, -360], look: [15, 0, 10], fov: 42 }], ['turret', 0.9, { eye: [-80, 236, -10], look: [11, 200, 101], fov: 40 }],
+    ]) {
+      await stage('rose', bearing);
+      await tab.evaluate((side) => {
+        const ship = warships.put('organ', 0, warships.PAINTS.organ[side]), named = (s) => ship.design.fittings.filter((f) => f.name.startsWith(s)).map((f) => f.name);
+        warships.set(['horns', ...named('sat-')], { heat: 0.4 });
+        warships.set(named('gun-'), { yaw: 0.5, pitch: 0.75 });
+        warships.hold([0, 0, -1400], [0, 0, 0], 20);
+      }, side);
+      await save(`organ-${side}-${name}`, from);
+    }
+    await meet(0.9);
+    const from = { eye: [260, 130, -720], look: [15, 0, 0], fov: 46 }, held = (n) => tab.evaluate((n) => warships.hold([0, 0, -700], [0, 0, 0], n), n);
+    await held(30);
+    await tab.evaluate(() => { const { dmg } = starwake.sim.boss; dmg.hull = 0.3 * dmg.hullMax; });
+    await held(150);
+    await save('organ-hurt', from);
+    await fell();
+    for (const [i, n] of [60, 60, 45, 90].entries()) { await held(n); await save(`organ-ending-${i + 1}`, from); }
+  }
+  if (want('organfilm')) {
+    await meet(0.9);
+    const ease = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, LONG = 27, FALLS_AT = 19;
+    const film = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(RATE), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'organ.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const done = new Promise((ok, no) => film.on('exit', (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())));
+    for (let f = 0; f < LONG * RATE; f++) {
+      const t = f / RATE, round = 2.2 * ease(t, 3, 12) - 1.1 * ease(t, 12, 19), me = [Math.sin(round) * 540, 60 + 300 * ease(t, 11, 16) - 240 * ease(t, 16, 19), -Math.cos(round) * 540];
+      if (f === FALLS_AT * RATE) await fell();
+      const from = t < 4 ? { eye: [420 - 40 * t, 160, -700], look: [10, 0, 0], fov: 46 } // whole
+        : t < 11 ? { eye: [t < 7.5 ? -330 : 280, 250 + 6 * t, 520], look: [0, 0, 0], fov: 50 } // from behind, one side and then the other: it turns after you, its banks firing
+          : t < 17 ? 'turret' // over the shoulder of its tower turret, on you
+            : { eye: [480, 200, -640], look: [0, -10, 0], fov: 52 }; // and it falls
+      const url = await tab.evaluate(([me, from, dt]) => {
+        const w = warships, b = starwake.sim.boss;
+        w.hold(me, [0, 0, 0], 1, dt);
+        if (from === 'turret' && b) { // rides with the fort: behind and over gun-1, looking the way its barrels do
+          const back = w.S.turn.clone().invert(), of = (p) => new w.THREE.Vector3(...p).applyQuaternion(b.flight.quaternion).applyQuaternion(back).toArray();
+          from = { eye: of([-190, 225, 215]), look: of([-60, 165, 105]), fov: 50 };
+        }
+        return w.snap(from);
+      }, [me, from, 1 / RATE]);
+      if (!film.stdin.write(bytes(url))) await new Promise((ok) => film.stdin.once('drain', ok));
+    }
+    film.stdin.end();
+    await done;
+    console.log('organ.mp4');
+  }
   if (want('film')) {
     await stage('rose', 1.0);
     await tab.evaluate(() => { warships.put('arsenal'); warships.hold([104, 38, -90], [14, 6, -8], 10); });
@@ -229,7 +288,7 @@ try {
   }
   if (want('tones')) for (const id of of.split(',')) for (const sky of ['rose', 'blue', 'dark']) {
     const all = [];
-    for (const [eye, bearing] of [[[190, 60, -170], 0.9], [[250, 30, 0], 1.1], [[-190, 60, 170], -2.5], [[-60, -110, -190], 0.9]]) {
+    for (const [eye, bearing] of [[[190, 60, -170], 0.9], [[250, 30, 0], 1.1], [[-190, 60, 170], -2.5], [[-60, -110, -190], 0.9]].map(([e, b]) => [id === 'organ' ? e.map((v) => v * 3) : e, b])) { // the Organ is three times as big
       await stage(sky, bearing);
       all.push(...await tab.evaluate(async ([id, eye]) => {
         const w = warships, from = { eye, look: [0, 0, 0], fov: 45 }, read = async (url) => { const b = await createImageBitmap(await (await fetch(url)).blob()), g = new OffscreenCanvas(b.width, b.height).getContext('2d'); g.drawImage(b, 0, 0); return g.getImageData(0, 0, b.width, b.height).data; };
