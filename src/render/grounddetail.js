@@ -8,10 +8,12 @@ import { AVENUE, CITY_BLOCK } from '../gen/city.js';
 import { MAX_CITY_RELAYS, MAX_DISTRICTS } from '../gen/districts.js';
 import { GROWTH } from '../gen/overlays.js';
 import { landings } from '../sim/landingforce.js';
+import { RELIEF, RELIEF_LOOK, RELIEF_PARS, reliefUniforms } from './relief.js';
+import { STREET_WEAR, streetUniforms } from './streetwear.js';
 
 /**
- * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
- * the ground's colour, how far), and the parts its ground has, each null where it has none: strata (band spacing,
+ * Per biome: grain (± brightness) and the scale of its colour patches in units (a wild ground takes both from relief.js's
+ * pictures instead), the shade the patches turn toward as a multiplier of the ground's colour and how far, and the parts its ground has, each null where it has none: strata (band spacing,
  * contrast) on steep faces, ripples (spacing, strength) on level ground, snow (its line above the mean ground,
  * strength), shore (band over the liquid, darkening), sea (the seabed's colour just under the water and deep under
  * it, that depth, the foam's strength at the waterline), crust (crack scale, width, glow, its light's colour, how far over
@@ -22,27 +24,27 @@ import { landings } from '../sim/landingforce.js';
  */
 export const GROUND_DETAIL = Object.freeze({
   rocky: {
-    grain: 0.3, patch: { scale: 150, shade: [0.75, 0.68, 0.6], strength: 0.8 },
-    strata: { spacing: 16, contrast: 0.25 }, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, sea: null, crust: null, streets: null,
+    patch: { shade: [0.75, 0.68, 0.6], strength: 0.8 },
+    strata: null, ripples: null, snow: { above: 200, strength: 0.85 }, shore: null, sea: null, crust: null, streets: null,
     growth: { color: [0.3, 0.42, 0.16], strength: 0.8 },
   },
   ice: {
-    grain: 0.25, patch: { scale: 180, shade: [0.9, 0.95, 1.08], strength: 0.8 },
+    patch: { shade: [0.9, 0.95, 1.08], strength: 0.8 },
     strata: null, ripples: null, snow: { above: 20, strength: 0.6 }, shore: null, sea: null, crust: null, streets: null,
     growth: null,
   },
   desert: {
-    grain: 0.25, patch: { scale: 160, shade: [1.06, 0.9, 0.8], strength: 0.8 },
-    strata: { spacing: 6, contrast: 0.3 }, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null, streets: null,
+    patch: { shade: [1.06, 0.9, 0.8], strength: 0.8 },
+    strata: null, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null, streets: null,
     growth: null,
   },
   lava: {
-    grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
-    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,
+    patch: { shade: [0.8, 0.75, 0.75], strength: 0.8 },
+    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.042, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,
     growth: null,
   },
   ocean: {
-    grain: 0.25, patch: { scale: 150, shade: [0.85, 0.95, 0.8], strength: 0.8 },
+    patch: { shade: [0.85, 0.95, 0.8], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: { band: 6, darken: 0.35 },
     sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null, streets: null,
     growth: { color: [0.24, 0.46, 0.18], strength: 0.8 },
@@ -62,8 +64,8 @@ export const GROUND_DETAIL = Object.freeze({
   // Living ground: soft folds on its faces, and faint aqua veins running through it in stretches, the growths on it
   // among them: thin lines that breathe slowly, an accent on the violet and green, never bright enough to bloom.
   alien: {
-    grain: 0.2, patch: { scale: 130, shade: [1.12, 0.85, 1.1], strength: 0.8 },
-    strata: { spacing: 9, contrast: 0.18 }, ripples: null, snow: null, shore: null, sea: null,
+    patch: { shade: [1.12, 0.85, 1.1], strength: 0.8 },
+    strata: null, ripples: null, snow: null, shore: null, sea: null,
     crust: { scale: 56, width: 0.015, glow: 0.35, color: [0.22, 1, 0.82], reach: null, pulse: 0.35, gaps: 0.5 }, streets: null,
     growth: null,
   },
@@ -92,8 +94,8 @@ export function detailUniforms(terrain, landmark) {
   if (plots.length > PLOTS) throw new Error(`${plots.length} plots for the streets to stop at, past PLOTS`);
   return {
     uFine: { value: 1 },
-    uGrain: { value: d.grain },
-    uPatch: { value: new THREE.Vector3(d.patch.scale, d.patch.strength, 0) },
+    uGrain: { value: d.grain ?? 0 },
+    uPatch: { value: new THREE.Vector3(d.patch.scale ?? 1, d.patch.strength, 0) },
     uPatchShade: { value: new THREE.Color(...d.patch.shade) },
     uStrata: { value: new THREE.Vector2(strata?.spacing ?? 1, strata?.contrast ?? 0) },
     uRipple: { value: new THREE.Vector4(Math.cos(plan.wind), Math.sin(plan.wind), ripples?.spacing ?? 1, ripples?.strength ?? 0) },
@@ -206,6 +208,16 @@ float fade(float period) {
   return 1.0 - smoothstep(0.25, 0.5, footprint / period);
 }
 
+#ifdef WORN
+${RELIEF_LOOK}
+#endif
+#ifdef WILD
+${RELIEF_PARS}
+#endif
+#ifdef STREETS
+${STREET_WEAR}
+#endif
+
 // How overgrown the point p is, as growthAt (overlays.js) has it: full inside the core of the region's lobed edge,
 // fading out to it.
 float growthMask(vec2 p) {
@@ -245,7 +257,14 @@ vec3 cityLot(vec3 col, vec2 id, vec2 q) {
 // The ground's colour base at world point p with normal n, with its detail.
 vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   footprint = length(fwidth(p)); // taken before any branch: derivatives inside one are undefined
+#ifdef WORN
+  alongX = dFdx(p); alongY = dFdy(p);
+#endif
+#ifdef WILD
+  vec3 col = relief(base, p, n);
+#else
   vec3 col = mix(base, base * uPatchShade, uPatch.y * smoothstep(0.35, 0.65, dnoise(p / uPatch.x)));
+#endif
   float steep = smoothstep(0.3, 0.5, 1.0 - n.y);
   if (uStrata.y > 0.0 && steep > 0.0) {
     float band = sin(p.y * 6.2832 / uStrata.x + dnoise(p * 0.02) * 6.0);
@@ -281,6 +300,10 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     col = mix(col, col * 0.4, crack);
     // Lit near the liquid out to its reach, and breathing in slow waves through the ground where it pulses (only
     // there is the breath's noise worked out: lava's cracks do not pulse).
+#ifdef WILD
+    // Where the cracks net the ground a crust breaks up on them, close by.
+    if (uCrustGaps == 0.0 && uFine > 0.5 && footprint < 1.5) crack *= mix(0.25 + 1.5 * smoothstep(0.35, 0.62, LOOK(uRockMap, p, xz, 7.0).b), 1.0, smoothstep(0.3, 1.5, footprint));
+#endif
     float breath = 1.0;
     if (uCrustPulse > 0.0) breath += uCrustPulse * sin(uTime * 1.7 + dnoise(p * 0.02) * 6.2832);
     crackGlow = uCrustLight.rgb * uCrust.z * crack * breath * (1.0 - smoothstep(uCrust.w, uCrust.w + uCrustLight.w, p.y));
@@ -303,12 +326,18 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
     vec2 near = step(vec2(uStreet.y * 0.5 + 2.0), off) * step(off, vec2(uStreet.y * 0.5 + 9.0));
     float zebra = max(near.y * road.x * step(0.5, fract(p.x / 5.0)), near.x * road.y * step(0.5, fract(p.z / 5.0)));
     col = mix(col, vec3(0.55, 0.55, 0.56), zebra * (1.0 - open) * fade(5.0));
+#ifdef STREETS
+    if (uFine > 0.5) col = streetWear(col, p, off, road, open);
+#endif
     if (uDusk > 0.0) {
       // A warm pool under each lamp: both edges of every avenue, along it where the city's lights stand them.
       vec2 edgeOff = off - (uStreet.y * 0.5 - 2.0), alongOff = mod(p.zx - 20.0 + 0.5 * uLampEvery, uLampEvery) - 0.5 * uLampEvery;
       vec2 pool = 1.0 - smoothstep(vec2(0.0), vec2(15.0), sqrt(edgeOff * edgeOff + alongOff * alongOff));
       float lit = max(pool.x, pool.y);
       crackGlow += vec3(0.085, 0.058, 0.028) * uDusk * lit * lit * (1.0 - open) * fade(30.0) * step(max(abs(p.x), abs(p.z)), 1780.0);
+#ifdef STREETS
+      crackGlow *= 1.0 + 1.6 * wet; // the lamps in the standing rain
+#endif
     }
   }
   if (uGrowth.w > 0.0) {
@@ -324,9 +353,12 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
       col = mix(col, green, uGrowth.w * grown * max(moss, vines) * dry);
     }
   }
+#ifndef WILD
   float grain = (dnoise(p / 12.0) - 0.5) * fade(12.0);
   if (uFine > 0.5) grain += (dnoise(p / 2.0) - 0.5) * fade(2.0);
-  return col * (1.0 + uGrain * grain);
+  col *= 1.0 + uGrain * grain;
+#endif
+  return col;
 }
 `;
 
@@ -338,13 +370,17 @@ function patch(source, anchor, text) {
 
 /**
  * `material` (a MeshLambertMaterial) with the ground's detail for `terrain` (and its `landmark`, see detailUniforms),
- * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples)
- * off at 'low' by uniform, with no recompile, `setTime` moves the foam and the veins' pulse, and `setDusk` lights a
+ * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the
+ * ripples, a wild ground's roughness and shine, a street's wear) off at 'low' by uniform, with no recompile, `setTime` moves the foam and the veins' pulse, and `setDusk` lights a
  * city's street lamps. `fires`, on a Bloom pilot's own ground alone, are the burners' (see sim/landingforce.js):
  * `burn()` draws them as they stand.
  */
 export function groundDetail(material, terrain, landmark, fires = null) {
-  const uniforms = detailUniforms(terrain, landmark);
+  const { plan } = terrain, uniforms = detailUniforms(terrain, landmark), worn = RELIEF[plan.biome] ? 'WILD' : GROUND_DETAIL[plan.biome].streets ? 'STREETS' : null;
+  if (worn) {
+    Object.assign(uniforms, worn === 'WILD' ? reliefUniforms(plan) : streetUniforms());
+    material.defines = { ...material.defines, WORN: '', [worn]: '' };
+  }
   if (fires) uniforms.uScorch = { value: Array.from({ length: SCORCHES }, () => new THREE.Vector4()) };
   const before = material.onBeforeCompile;
   // three keys a program on onBeforeCompile's source, and this wrapper's source is the same whatever it wraps: key on
@@ -362,6 +398,11 @@ groundDetail${fires ? ' that burns' : ''}`;
     f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));'
       + (fires ? '\n\tdiffuseColor.rgb = scorched(diffuseColor.rgb, vDetailPos);' : ''));
     f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
+    if (worn) f = patch(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	if (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);
+	// Most on the faces, which are what stands in the shade: the level always has the sun, and targets stand out from it.
+	totalEmissiveRadiance += skyFill(diffuseColor.rgb, uFill * (1.1 - 0.35 * vDetailNormal.y));
+	if (uFine > 0.5 && gloss > 0.0) totalEmissiveRadiance += shine(normal, normalize(vViewPosition));`);
     shader.fragmentShader = f;
   };
   return {

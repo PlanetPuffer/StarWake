@@ -197,9 +197,9 @@ function blankPreview(canvas) {
 }
 
 /**
- * The preview: `show(plan, palette)` sets the ship; `play(make)` a show in its place (`make(compile)` stages it: `{
+ * The preview: `show(plan, palette)` sets the ship; `play(make)` a show in its place (`make(compile, bake)` stages it: `{
  * scene, camera, frame(dt, width, height), dispose() }`, see show.js, calling `compile(scene, camera)` to ready its
- * shaders whenever it stages; the preview draws its scene through its camera, frames it each animation frame with the
+ * shaders whenever it stages, and `bake(draw)` to have `draw(renderer)` draw a picture it reads; the preview draws its scene through its camera, frames it each animation frame with the
  * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
  * back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn (a show has its own camera);
  * `resize(w, h)` its size in CSS pixels (none: not shown); `start()` / `stop()` its animation frames (a ship's
@@ -228,7 +228,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   scene.add(pivot);
 
   let build = null, radius = 0, view = 'turn', model = null; // build(view) makes the ship to show
-  let make = null, playing = null; // make(compile) stages the show to play, in place of a ship
+  let make = null, playing = null; // make(compile, bake) stages the show to play, in place of a ship
   let width = 0, height = 0;
   let running = false, frameId = 0, last = 0;
   const pacer = createPacer();
@@ -254,7 +254,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   /** The show, moved on `dt` seconds and framed for the canvas as it is now. */
   const play = (dt) => playing.frame(dt, canvas.width, canvas.height);
   /** A show's shaders, readied as it stages, so its first shot or blast stalls no frame. */
-  const compile = (s, c) => renderer.compile(s, c);
+  const compile = (s, c) => renderer.compile(s, c), bake = (draw) => draw(renderer);
 
   function rebuild() {
     if (model) {
@@ -266,7 +266,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
     playing = null;
     if (context.lost) return;
     if (make) {
-      playing = make(compile);
+      playing = make(compile, bake);
       if (width) play(0);
     } else if (build) {
       model = build(view);
