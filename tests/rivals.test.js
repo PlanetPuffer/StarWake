@@ -12,7 +12,7 @@ import { SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { GUARD_TIME, pickQuarry } from '../src/sim/ai.js';
-import { DODGE, DODGE_STYLE, createDodge, dodgeControls } from '../src/sim/wing.js';
+import { DODGE, DODGE_GREEN, DODGE_STYLE, createDodge, createFlying, dodgeControls } from '../src/sim/wing.js';
 import { RIVAL_FLOOR, RIVAL_SECONDS, RIVAL_SEEDS, RIVAL_THREAT } from './curvekit.js';
 import { TIER_TRAIT, duel, rivalOf } from './rivalkit.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -110,6 +110,22 @@ test('aggression: a pushy rival turns back in sooner after a dodge', () => {
   assert.ok(Math.abs(length(timid) / length(pushy) - timid.e.flying.fly.press / pushy.e.flying.fly.press) < 1e-6);
 });
 
+test('a rookie in a duel (DODGE_GREEN) breaks at once with you on them, their attack run dropped, and runs on longer', () => {
+  const usual = lined(T(0.45)), green = lined(T(0.45));
+  green.e.flying = createFlying(green.e.pilot, rivalFlying, 1, DODGE_GREEN);
+  const a = untilDodge(usual.sim, usual.e, { fire: true }), b = untilDodge(green.sim, green.e, { fire: true });
+  assert.ok(Math.abs(b - DODGE_GREEN.react * green.e.flying.fly.react) <= 2 * DT, `no longer on an attack run: ${b}`);
+  assert.ok(b < 0.5 * a, `${b} against ${a}`);
+  assert.ok(green.e.flying.dodge.left > usual.e.flying.dodge.left);
+  const wide = lined(T(0.45)), within = (DODGE_GREEN.cone + DODGE.cone) / 2;
+  wide.e.flying = createFlying(wide.e.pilot, rivalFlying, 1, DODGE_GREEN);
+  for (let i = 0; i < 180; i++) {
+    Object.assign(wide.sim.player, { target: wide.e, leadAngle: within });
+    dodgeControls(wide.e, wide.sim, { pitch: 0, yaw: 0, roll: 0, throttle: 1, boost: false, fire: false, aim: null }, DT);
+  }
+  assert.equal(wide.e.flying.dodge.n, 0, 'they never notice you near them, only on them');
+});
+
 test('a hit lines them up too', () => {
   const { sim, e } = lined(T(0.5));
   sim.player.target = null;
@@ -154,7 +170,7 @@ test('a dodge is the same for the same seed', () => {
     }
   }
   assert.deepEqual(a.e.flight.position.toArray(), b.e.flight.position.toArray());
-  assert.deepEqual(createDodge(), { lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, by: -1, pace: 1 });
+  assert.deepEqual(createDodge(), { lined: 0, left: 0, rest: 0, sign: 1, n: 0, t: 0, by: -1, pace: 1, ways: DODGE });
 });
 
 test("the floor's seeds fly every one of the six ships", () => {

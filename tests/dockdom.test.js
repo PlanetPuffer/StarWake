@@ -368,7 +368,7 @@ test('the War tab: a rail of its pages; the Front: the front map at full size, t
     const map = root.querySelector('.war-map');
     assert.ok(map, 'the map is drawn');
     assert.equal(map.querySelector('svg').getAttribute('aria-hidden'), 'true');
-    assert.match(map.querySelector('.front-summary').textContent, /^Front map of /);
+    assert.match(map.querySelector('.sr-only').textContent, /^Front map of /);
     assert.equal(root.querySelector('.dock-pane').hidden, true, 'the map takes the whole width: no preview pane');
     assert.match(root.querySelector('.war-standing').textContent, /^Campaign 1 · 0 runs · line at the middle$/);
     const pages = root.querySelectorAll('.war-page');
@@ -388,20 +388,11 @@ test('the War tab: a rail of its pages; the Front: the front map at full size, t
   }
 });
 
-test("the War tab's line slides from where it stood once an opening: a redraw keeps where it stood but does not replay it", () => {
-  const root = new FakeElement('aside');
-  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
-  const fresh = { ...startingProgress(1), side: 'compact' };
-  const progress = { ...fresh, war: { ...fresh.war, campaign: { ...fresh.war.campaign, line: 12, runs: 2, path: [5, 12] } } };
-  const open = () => dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'war' });
-  open();
-  assert.ok(root.querySelector('.front-line').classList.contains('moved'));
-  root.querySelectorAll('.war-pilot')[0].click();
-  assert.equal(root.querySelector('.front-line').classList.contains('moved'), false, 'replayed on a redraw');
-  assert.ok(root.querySelector('.front-was'), 'where it stood is still marked');
-  dock.close();
-  open();
-  assert.ok(root.querySelector('.front-line').classList.contains('moved'), 'a new opening shows it again');
+test("the War tab's map marks where the line stood before the last run, still, and shows the ship you fly", () => {
+  const { root } = openDock({ side: 'compact', tab: 'war', more: (({ war }) => ({ war: { ...war, campaign: { ...war.campaign, line: 12, runs: 2, path: [5, 12] } } }))(startingProgress(1)) });
+  assert.ok(root.querySelector('.war-map-was'), 'where it stood is marked');
+  assert.equal(root.querySelector('.war-map').querySelectorAll('.war-map-you').length, 1);
+  assert.equal(root.querySelector('.front-line'), null, 'nothing on it slides');
 });
 
 test('the Shop has no War card and no side cards: the war lives in its own tab, the sides in the head', () => {

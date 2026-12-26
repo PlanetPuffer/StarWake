@@ -3,7 +3,7 @@
 import { cardLines } from '../../../src/ui/routemodel.js';
 import { BOSS_DRAW } from '../../../src/sim/run.js';
 import { choose, draw, drawShip, node, picture, say } from './map.js';
-import { land } from './place.js';
+import { land } from '../../../src/ui/mapplaces.js';
 import { symbolOf } from './symbols.js';
 import { fly } from './flown.js';
 
@@ -27,7 +27,7 @@ function symbols(parent, cards, across, width, { side = 'compact', high = 118, o
   const w = width / across, rows = Math.ceil(cards.length / across), h = high + (one ? 44 : 74), svg = node('svg', { width, height: rows * h, style: 'display:block' }, parent);
   cards.forEach((c, i) => {
     const s = symbolOf(c, side), x = (i % across + 0.5) * w, y = Math.floor(i / across) * h, k = Math.min(1.5, (w - 20) / s.w, (high - 14) / s.h);
-    picture(s, x, y + high / 2 + 4, k, svg, side);
+    picture(s, x, y + high / 2 + 4, k, svg);
     if (!one) say(x, y + high + 26, s.kind, 28, '#ffffff', {}, svg);
     say(x, y + high + (one ? 24 : 52), s.what, one ? 25 : 21, one ? '#ffffff' : '#9fe2ff', one ? {} : { mono: true, weight: 500 }, svg);
   });
@@ -56,7 +56,24 @@ function screen(parent, W, H, view, label) {
   return got;
 }
 
+/** Placing measured on `runs` runs of 12 warps for a pilot of `side`, the line at `line` from that side, on a map `w` by `h`, with a fifth thing in open space if `five`: how many warps have full-size pictures, the smallest, how many fell to two by two or have two choices over each other, the milliseconds, and how many of the last three sectors' dots show. */
+async function measure({ side, line, w, h, runs = 60, five = false }) {
+  await fonts;
+  const out = { warps: 0, full: 0, least: 1, grid: 0, over: 0, ms: 0, worst: 0, dots: 0 }, box = el(`position:relative;width:${w}px;height:${h}px`, document.body);
+  let late = 0;
+  for (let seed = 1; seed <= runs; seed++) for (const { got, ms, ...v } of fly({ seed, side, line, w, h, sectors: 13, perks: seed % 2, more: five ? [card({ territory: OPEN, planet: true, biome: 'ocean', spaceWaves: 1 })] : [] }).states.slice(0, -1)) {
+    const small = Math.min(...got.map((c) => c.small));
+    out.warps += 1; out.full += small === 1; out.least = Math.min(out.least, small); out.ms += ms; out.worst = Math.max(out.worst, ms);
+    out.grid += got.some((c) => c.nofit);
+    out.over += got.some((a, i) => got.slice(0, i).some((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 10 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 8));
+    if (seed <= 15 && v.trail.length > 4) { late += 1; box.replaceChildren(); draw(box, w, h, { ...v, on: 0 }); out.dots += box.querySelectorAll('.flown').length; }
+  }
+  box.remove();
+  return { ...out, full: Math.round((100 * out.full) / out.warps), ms: +(out.ms / out.warps).toFixed(1), worst: Math.round(out.worst), dots: +(out.dots / late).toFixed(2) };
+}
+
 window.maps = {
+  measure,
   fly, choose, land, symbolOf, draw, fonts, drawShip,
   /** Any views `[{ w, h, view }]`, `across` to a row. */
   async show(views, across = 1) {
@@ -77,6 +94,15 @@ window.maps = {
     symbols(body, BOSSES, 6, W, { one: true });
     title('The War tab in the hangar');
     mapBox(body, 960, 430, { ...fly({ seed: 6, line: 18, sectors: 1 }), cards: null, trail: null, from: 6 }, W / 960);
+  },
+  /** A Hegemony pilot's map: choosing, and the War tab. */
+  async hegemony() {
+    await fonts;
+    const W = 1400, body = page(W), title = (t) => el('height:62px;line-height:62px;padding-left:20px;font-size:36px;font-weight:600', body, t), foe = { kind: 'rival', sides: ['compact'] };
+    title('A Hegemony pilot choosing a route');
+    mapBox(body, 960, 540, flownTo([card({ mix: { kind: 'battle', wing: 0 }, battle: { rival: 'compact' }, territory: foe }), card({ ...squad('attack', 3), territory: foe }), card({ boss: 'carrier', territory: foe }), card({ planet: true, biome: 'alien', territory: BLOOM, spaceWaves: 2 })], { seed: 3, side: 'hegemony', sectors: 6 }), W / 960);
+    title('Their War tab');
+    mapBox(body, 960, 430, { ...fly({ seed: 6, side: 'hegemony', line: 18, sectors: 1 }), cards: null, trail: null, from: -6 }, W / 960);
   },
   async sizes() {
     await fonts;

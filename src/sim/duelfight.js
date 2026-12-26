@@ -3,7 +3,7 @@
 // rivalsquad.js), answering a mate's call, and the end. It reads the sim and writes `sim.duel` and its own orders on
 // your mates; the world (world.js) does what moves or pays, through `world`.
 import { Vector3 } from 'three';
-import { DUEL, DUEL_NERVE, judge } from './duel.js';
+import { DUEL, DUEL_NERVE, DUEL_NERVE_GREEN, judge } from './duel.js';
 import { SQUAD, createSide, fallingBack, gain, lose, recall, recover, rout, stepNerve } from './squad.js';
 import { rallyPoint } from './rivalsquad.js';
 import { forwardOf } from './flight.js';
@@ -51,7 +51,7 @@ export function createDuelFight(sim, world, { mates, theirs }) {
     const at = ahead.clone().multiplyScalar(DUEL.range).add(f.position);
     if (at.length() > world.arena - EDGE) at.setLength(world.arena - EDGE);
     state.squad = world.spawnFlight(theirs, at, world.facing(at, f.position));
-    state.theirs = state.squad.side = createSide(state.squad.ships.map((e) => e.id), DUEL_NERVE); // a duel holds by its own rules
+    state.theirs = state.squad.side = createSide(state.squad.ships.map((e) => e.id), theirs.at(-1).tier === 'rookie' ? DUEL_NERVE_GREEN : DUEL_NERVE); // a duel holds by its own rules; the last is never the leader, who may fly a tier up
     state.ours = createSide(mates.map((m) => m.id).filter((id) => shipOf(id)), DUEL_NERVE);
     sim.phase = 'duel';
     openWayOut();

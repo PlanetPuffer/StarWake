@@ -9,7 +9,7 @@ import { TIERS } from './pilots.js';
 export const SQUAD = Object.freeze({
   pickers: 2,     // go for one of yours at once…
   focus: 12,      // …for this long before they choose again
-  onYou: 2,       // never more than this many come for you
+  onYou: 2,       // never more than this many come for you (a duel's rookies: one, see duel.js)
   swap: 4,        // one held off you that you hit takes a place on you, this often at most
   cover: 6,       // a cover lasts this long
   pullAt: 0.25,   // a pilot under this share of their hull pulls out…
@@ -165,7 +165,7 @@ export function stepSide(side, view, dt) {
   const onYou = places(side, fit.filter((m) => !bound.includes(m)), view.you, covering);
   for (const m of fit) {
     if (bound.includes(m)) out.orders.set(m.id, { quarry: m.sworn });
-    else if (m.id === covering) out.orders.set(m.id, { quarry: side.cover.chaser });
+    else if (m.id === covering && (side.cover.chaser !== view.you.id || onYou.has(m.id))) out.orders.set(m.id, { quarry: side.cover.chaser });
     else if (side.drawn.has(m.id) && onYou.has(m.id) && view.you.seen) out.orders.set(m.id, { quarry: view.you.id });
     else if (side.pickers.includes(m.id)) out.orders.set(m.id, { quarry: side.focus });
     else out.orders.set(m.id, onYou.has(m.id) ? {} : { spare: true });
@@ -219,24 +219,27 @@ function focus(side, fit, yours, covering, you, bound) {
 }
 
 /**
- * Who of the `fit` may come for you (SQUAD.onYou at most, never one picking on a mate): one sworn to you, who never
- * gives up their place, a cover whose chaser you are,
- * those you have hit off a mate, then those who had a place, then the hunters and the nearest you. One held off that you hit takes the place of the
- * one longest on you, every SQUAD.swap at most.
+ * Who of the `fit` may come for you (the side's rules' `onYou` at most, never one picking on a mate): one sworn to you,
+ * who never gives up their place, a cover whose chaser you are, those you have hit off a mate (never in place of
+ * another such), then those who had a place, then the hunters and the nearest you. One held off that you hit takes the
+ * place of the one longest on you, every SQUAD.swap at most, and counts as hit off a mate if that one did, so it is
+ * not taken back.
  */
 function places(side, fit, you, covering) {
   const free = fit.filter((m) => !side.pickers.includes(m.id) && (m.id !== covering || side.cover.chaser === you.id));
   for (const id of side.onYou.keys()) if (!free.some((m) => m.id === id)) side.onYou.delete(id);
   const take = (m) => side.onYou.set(m.id, side.t);
   const sworn = free.filter((m) => m.sworn === you.id), keeps = (id) => id === covering || sworn.some((m) => m.id === id);
-  /** Room for one more on you, the longest there but those who keep their place giving way; false with none. */
-  const make = () => {
-    if (side.onYou.size < SQUAD.onYou) return true;
-    const [first] = [...side.onYou].filter(([id]) => !keeps(id)).sort((a, b) => a[1] - b[1]);
-    return first !== undefined && side.onYou.delete(first[0]);
+  /** Room for one more on you, the longest there giving way, but for those who keep their place or are `held`: their id, true if there was room, false with none. */
+  const make = (held = () => false) => {
+    if (side.onYou.size < side.rules.onYou) return true;
+    const [first] = [...side.onYou].filter(([id]) => !keeps(id) && !held(id)).sort((a, b) => a[1] - b[1]);
+    if (!first) return false;
+    side.onYou.delete(first[0]);
+    return first[0];
   };
-  for (const m of [...sworn, ...free.filter((x) => x.id === covering || side.drawn.has(x.id))]) if (!side.onYou.has(m.id) && make()) take(m);
-  while (side.onYou.size < SQUAD.onYou) {
+  for (const m of [...sworn, ...free.filter((x) => x.id === covering || side.drawn.has(x.id))]) if (!side.onYou.has(m.id) && make((id) => !keeps(m.id) && side.drawn.has(id)) !== false) take(m);
+  while (side.onYou.size < side.rules.onYou) {
     const rest = free.filter((m) => !side.onYou.has(m.id));
     const hunters = rest.filter((m) => m.hunter);
     const next = nearest(hunters.length > 0 ? hunters : rest, you);
@@ -244,9 +247,13 @@ function places(side, fit, you, covering) {
     take(next);
   }
   const hit = free.find((m) => m.hitByYou && !side.onYou.has(m.id));
-  if (hit && side.t >= side.swapAt && make()) {
-    take(hit);
-    side.swapAt = side.t + SQUAD.swap;
+  if (hit && side.t >= side.swapAt) {
+    const gave = make();
+    if (gave !== false) {
+      if (side.drawn.delete(gave)) side.drawn.add(hit.id);
+      take(hit);
+      side.swapAt = side.t + SQUAD.swap;
+    }
   }
   return side.onYou;
 }

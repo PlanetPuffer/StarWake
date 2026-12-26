@@ -3,14 +3,15 @@
 import { test } from 'node:test';
 import { Vector3 } from 'three';
 import assert from 'node:assert/strict';
-import { DUEL, DUEL_NERVE } from '../src/sim/duel.js';
+import { DUEL, DUEL_NERVE, DUEL_NERVE_GREEN } from '../src/sim/duel.js';
 import { rivalToughness } from '../src/sim/squadron.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { SQUAD } from '../src/sim/squad.js';
+import { DODGE, DODGE_GREEN } from '../src/sim/wing.js';
 import { duelSim, fightDuel } from './duelkit.js';
 import { RIVAL_ON_MATE } from '../src/sim/world.js';
 import { BANK } from '../src/sim/radio.js';
-import { DT, controls } from './simkit.js';
+import { DT, arena, controls } from './simkit.js';
 
 /** `sim` stepped for `seconds`, or till `until`, its events collected, you untouched unless it says. */
 function run(sim, seconds, until = () => false) {
@@ -220,6 +221,19 @@ test("a rival's hull and shield in a duel are their tier's, once, and your mates
       assert.ok(Math.abs(e.dmg.hullMax - t.hull * DUEL.tough[e.pilot.tier]) < 1e-6, `${tier} rival`);
     }
   }
+});
+
+test('a rookie in a duel dodges as one (DODGE_GREEN); any other tier, a rookie outside a duel and your mates as ever', () => {
+  const { sim } = arrived({ tier: 'rookie' });
+  assert.ok(rivals(sim).length === 5 && rivals(sim).every((e) => e.flying.dodge.ways === DODGE_GREEN));
+  assert.ok(mates(sim).every((w) => w.flying.dodge.ways === DODGE), 'your mates');
+  assert.equal(sim.duel.theirs.rules, DUEL_NERVE_GREEN);
+  assert.equal(sim.duel.ours.rules, DUEL_NERVE);
+  assert.equal(arrived({ tier: 'rookie', number: 10 }).sim.duel.theirs.rules, DUEL_NERVE_GREEN, 'their leader a tier up');
+  assert.ok(rivals(arrived({ tier: 'regular' }).sim).every((e) => e.flying.dodge.ways === DODGE), 'regulars');
+  const out = arena(), e = out.spawnRival(rivals(sim)[0].pilot, new Vector3(0, 0, -400));
+  assert.equal(e.pilot.tier, 'rookie');
+  assert.equal(e.flying.dodge.ways, DODGE, 'outside a duel');
 });
 
 test("a rival's fire does DUEL.fire of its harm on your side in a duel, on you and on your mates", () => {

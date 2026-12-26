@@ -1,15 +1,16 @@
-// node docs/mockups/war-map/trace.mjs [name ...]: traces the game's ships (trace.js) in headless Chrome into shapes.js;
-// with names, those alone, the rest kept. `--views <out.html> [name ...]` writes each from every view to choose from instead.
+// node scripts/mapshapes.mjs [name ...]: traces the game's own ships (mapshapes-page.js) in headless Chrome, on the GPU, into
+// src/ui/mapshapes.js, the war map's flat shapes; with names, those alone, the rest kept. Run it after a boss, a capital, a ship
+// you fly or a raider is added or redrawn. `--views <out.html> [name ...]` writes each from every view to choose from instead.
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
-import { chromeArgs, findChrome } from '../../../scripts/shot-lib.mjs';
+import { chromeArgs, findChrome } from './shot-lib.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url)), file = join(here, 'shapes.js');
+const here = dirname(fileURLToPath(import.meta.url)), file = join(here, '../src/ui/mapshapes.js');
 const args = process.argv.slice(2), views = args[0] === '--views' ? args.splice(0, 2)[1] : null;
-const { outputFiles: [{ text }] } = await build({ entryPoints: [join(here, 'trace.js')], bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error' });
+const { outputFiles: [{ text }] } = await build({ entryPoints: [join(here, 'mapshapes-page.js')], bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error' });
 const browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
 try {
   const page = await browser.newPage();
@@ -28,8 +29,10 @@ try {
     writeFileSync(views, html);
   } else {
     const shapes = existsSync(file) && args.length ? { ...(await import(pathToFileURL(file))).SHAPES } : {};
-    for (const name of names) shapes[name] = (await one(name)) ?? shapes[name];
-    writeFileSync(file, `// Traced by trace.mjs from the game's own models: never edit by hand. Each 100 wide and \`h\` high, its bow to the right.\nexport const SHAPES = {\n${Object.entries(shapes).map(([n, s]) => `  '${n}': ${JSON.stringify(s)},`).join('\n')}\n};\n`);
+    const failed = [];
+    for (const name of names) { const s = await one(name); if (s) shapes[name] = s; else failed.push(name); }
+    if (failed.length) throw new Error(`nothing written: no shape for ${failed.join(', ')}`);
+    writeFileSync(file, `// Traced by scripts/mapshapes.mjs from the game's own models: never edit by hand. The war map's ships (warmap.js), each 100 wide and \`h\` high, its bow to the right.\nexport const SHAPES = {\n${Object.entries(shapes).map(([n, s]) => `  '${n}': ${JSON.stringify(s)},`).join('\n')}\n};\n`);
     console.log(Object.entries(shapes).map(([n, s]) => `${n} ${((s.body.length + s.lit.length) / 1024).toFixed(1)}k`).join(', '));
   }
 } finally { await browser.close(); }

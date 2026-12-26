@@ -1,10 +1,12 @@
 # The war map: flat, calm, read in two seconds
 
-Designed 2026-12-25. It redraws the front map of `2026-11-28-war-design.md` §4 on the warp screen and in the hangar's War tab.
+Designed 2026-12-25. It redraws the front map of `2026-11-26-war-campaign-design.md` §4 on the warp screen and in the hangar's War tab.
 Pictures and a working drawing to copy from: `docs/mockups/war-map/` (`sheet.jpg` everything, `sizes.jpg` the screens, both line
-ends and the other sides, `sketches.jpg` the earlier sketches). *(Owner)* said by the owner; *(Ruling)* settled here.
+ends and the other sides, `hegemony.jpg` a Hegemony pilot's map, `sketches.jpg` the earlier sketches). *(Owner)* said by the owner; *(Ruling)* settled here.
 
-*(Owner)* Of the first drawing: "way too detailed", "Too realistic maybe". Of this one: "I like A1".
+*(Owner)* Of the first drawing: "way too detailed", "Too realistic maybe". Of this one: "I like A1". Of its first ruling, that
+yours is always on the left and blue: "I don't want my side to always be left and blue on the map. If we go for the other side, it
+should be the other way around. It should still be the color of the side. And yes trail show last 3 sector."
 
 ## 1. What must not change
 
@@ -15,14 +17,18 @@ on it moves.
 
 ## 2. The ground
 
-- **Yours is on the left and blue, whichever side you fly for** *(Ruling)*. The rival is on the right: the Hegemony bronze, the
-  Compact a cold grey. A Bloom pilot and one of no side see the Compact grey on the left, the Hegemony bronze on the right. The
-  Compact's home is a banded world, the Hegemony's a ringed one. The grounds are flat, a shade lighter along the line; the line
-  is one white curve.
+- **The map is a place, the same for every pilot** *(Owner)*. The Compact's ground is on the left and blue, the Hegemony's on the
+  right and bronze, their homes where they are: the Compact's a banded world, the Hegemony's a ringed one. A Hegemony pilot's
+  home, ground and ship are on the right, and they look and attack to the left. A Bloom pilot and one of no side see the same two
+  grounds in the same two colours. The grounds are flat, a shade lighter along the line; the line is one white curve. Only the
+  map is so: the HUD's own friend and foe colours in flight stay.
+- **The line stands where it stands in the galaxy** (`lineOn`): a gain for the Hegemony moves it left. The figure in the words by
+  the map (the warp screen's caption, the War tab's "line +18 of 100") stays from the pilot's own point of view, as it reads
+  today, a plus being your gain; for a Bloom pilot and one of no side, the Compact's.
 - **Open space** is a dark strip along the top, **the Bloom** green ground along the foot. A Bloom pilot's ground is deeper,
   with YOUR HIVE on it. A choice on either makes its edge swell softly under it, never a box.
 - The line moves 0.18 of the width either way of the middle on a map 900 wide and more, down to 0.08 at 340 (`middle`), so that
-  the smaller ground still holds its choices at −100 and +100.
+  the smaller ground still holds its choices at either end.
 - **Room for the home planet.** The owner wants a home planet later, on neither side, that can be picked between any two
   sectors. The open-space strip can hold that one fixed, named place beside the route's choices, five things to pick in all.
   Build nothing for it.
@@ -38,7 +44,7 @@ on it moves.
 | Duel | `mix.duel` | the two wings, as many as fly | 3 against 3 |
 | Escort, Defend, Intercept | the objective | three freighters, your station, the courier | Three freighters, Your station, Courier |
 | Attack | squadron, attack | your wing breaking over a piece of the front line | as a sector's |
-| Defence | squadron, defence | your wing abreast before a world of yours | as a sector's |
+| Defence | squadron, defence | your wing abreast before a world of your side's | as a sector's |
 | Incursion | the Bloom's space | as a sector's | as a sector's |
 | Landing | a planet | as a sector's | as a sector's |
 | Boss | a boss | as a sector's | as a sector's |
@@ -47,10 +53,12 @@ on it moves.
 
 A sector's picture is its world (seven flat discs, one mark each) with its boss before it, or its holder's raiders (the Bloom's
 are creatures). Its second line is the world, the boss, both ("Desert · Dreadnought"), or the environment. So no kind hides a
-boss. A ship has the two tones of whoever holds the sector. Your own are blue; the Leviathan, the Ovarch and the Hive-ark are
-always green.
+boss. **A ship has its own side's two tones, whoever looks at it** *(Owner)*: the Compact's blue, the Hegemony's bronze, the
+Bloom's green, the rogues' yellow; the Leviathan, the Ovarch and the Hive-ark are always green, and "You" is white. So a
+Hegemony pilot's wing, freighters, station and capital are bronze and their enemies blue. The Compact's ships fly to the right
+and the Hegemony's to the left, as their grounds lie: a Hegemony pilot's pictures are the Compact pilot's turned about.
 
-**Ships are traced, never drawn by hand.** `scripts/mapshapes.mjs` stands the game's own models in headless Chrome and writes
+**Ships are traced, never drawn by hand.** `scripts/mapshapes.mjs` (its page: `scripts/mapshapes-page.js`) stands the game's own models in headless Chrome and writes
 `src/ui/mapshapes.js`: a body and a light tone, 1 to 4 KB each, 72 KB in all. Every boss of `BOSS_DRAW` and capital of `RAIDED`
 is taken by itself. Its table `BEST` says how each is best told:
 
@@ -76,21 +84,23 @@ again, and a line in `BEST` only if its side does not tell it.
 - **Six named places a front**, from the campaign's seed (`placesOf`): the front's own near the middle, the rest from `PLACES`.
   They stay put for the campaign and take the colour of the ground they are on, so they change hands as the line moves. A place
   gives way to a choice.
-- **A choice stands on its own ground**: a battle or a border of the two sides on the line, a raid deep in the rival's, an
+- **A choice stands on its own ground**: a battle or a border of the two sides on the line, a raid deep in its holder's, an
   incursion on the Bloom's, a border with the Bloom astride its edge. `spotsFor` tries every order on a 12 px grid and takes the
-  cheapest: a step of a fifth of the width on from you, bearing always to one hand (the run's seed says which), no sharp turn,
-  not over your way or a home.
+  cheapest: a step of a fifth of the width on from you, at first towards the rival's ground (to the left for a Hegemony pilot),
+  bearing always to one hand (the run's seed says which), no sharp turn, not over your way or a home.
 - **The zones** are named for the ground: `yours` (today's `behind`), `line` (`battle`), and `attack`, `rival`, `raid`, `open`,
   `bloom`, `border` as now. Three things differ from today's `zoneOf`, which PR 2 replaces with the mockup's (`map.js`): a Bloom
   pilot's own space is `bloom`; a border of the two navies is `line`; a raid on the near navy (a Bloom or unaligned pilot's) is
   `yours`. It needs the pilot's `side`, which `routeMapView` hands on. `whereWords` follows: such a border is "on the line", a
-  Bloom pilot's own space "in your own ground"; all else says what it says today.
+  Bloom pilot's own space "in your own ground"; all else says what it says today (it speaks of your line and across it, never of
+  left and right). `zoneOf` stays in the pilot's own terms; which hand a zone lies on is a second fact (`leftOf` in `map.js`).
+  The sentence, `mapSummary`, says "on the left" and "on the right" as the grounds now lie.
 - **Least distances**, names included: 26 px between two choices, 13 px between a choice and you. Where that cannot be had,
   `choose` relaxes in this order: half of it; pictures at 0.8; closer still, and names a third over the line; pictures at 0.6;
   names further over; pictures at 0.4. If even that fails, two by two over the map: every choice can always be picked.
 - **You stand in the middle half of the height.** From a sector outside it, your ship stands a tenth of the width on, at that
   half's edge.
-- **Your way**: the last three dots before you, one a sector, and a line on to you; in a run's first warps, from your home (of
+- **Your way** *(Owner: "trail show last 3 sector")*: the last three dots before you, one a sector, and a line on to you; in a run's first warps, from your home (of
   no side: from open space). A dot in open space or the Bloom lies in the middle of its strip. The line stops 10 px short of a
   choice. A leg mostly under choices is left out, and the way always begins at a dot or a home, never from nowhere.
 - **Rivals met**: a red diamond with their callsigns, over your ship for the sector you have just left, at its dot for an
@@ -101,10 +111,19 @@ again, and a line in `BEST` only if its side does not tell it.
 - `main.js` keeps the way in memory beside `sightings`, as shares of the map (`markOf`: 0 or 1 down for the two strips), so it
   holds at any size.
 
-Measured on 60 runs of 12 real route draws, for the four kinds of pilot, the line at 0 and near both ends: at 960 by 540, 84 to
-100 warps in 100 have full-size pictures; at 560 by 360, 78 to 97; at 343 by 457, 53 to 88. About 1 in 100 at the most come down to
-0.4, and two by two was never needed. Placing takes 3 ms on average. With a fifth thing in open space every case still fits; the
-worst single warp took 118 ms.
+Measured on 60 runs of 12 real route draws (`node docs/mockups/war-map/shoot.mjs measure`), for the four kinds of pilot, the
+line at 0 and at 95 either way, no two choices over each other in any:
+
+| Map | Full-size pictures, of 100 warps | A Compact pilot (line 0, +95, −95) | A Hegemony pilot | Smallest | Worst warp |
+|---|---|---|---|---|---|
+| 960 by 540 | 82 to 100 | 100, 87, 94 | 99, 82, 96 | 0.4 | 15 ms |
+| 560 by 360 | 78 to 97 | 97, 78, 92 | 96, 78, 91 | 0.4 | 18 ms |
+| 343 by 457 | 58 to 91 | 87, 63, 73 | 84, 58, 73 | 0.4 | 17 ms |
+
+One warp in 25,920 fell to two by two (a Bloom pilot, 560 by 360, the line at −95). With a fifth thing in open space every case still fits, at 44 to 99 in 100, the worst
+taking 88 ms here (118 ms in an earlier measure). A warp takes 1 to 2 ms on average. **PR 2 gives the search a cap, so that no
+warp takes more than about 15 ms** *(the coordinating session)*. All three dots of the way do not always show: 1.9 to 2.8 of them on average, since
+one under a choice is left out. PR 2 should raise that: the owner wants the last three.
 
 ## 5. The screens
 
@@ -124,7 +143,7 @@ worst single warp took 118 ms.
 ## 6. The PRs, in order
 
 **PR 1: the map, on the War tab.** Full tier; nothing of the sim.
-- New: `scripts/mapshapes.mjs` and the page it runs (the mockup's `trace.mjs`, `trace.js`); `src/ui/mapshapes.js`, written by
+- New: `scripts/mapshapes.mjs` and the page it runs (the mockup's `trace.mjs`, `trace.js`, moved); `src/ui/mapshapes.js`, written by
   it; `src/ui/mapplaces.js`, pure (`place.js`: `land`, `placesOf`, homes); `src/ui/warmap.js`, the drawing (`map.js`).
   `campaign.js` exports `PLACES`.
 - `dock.js` draws the War tab with it and loses `warSlid`; `frontmap.js` loses its sliding line and `.front-was`, with their CSS
@@ -142,7 +161,7 @@ worst single warp took 118 ms.
   key. The `.route-icon` rules go, and the test of a squadron's lines in `tests/route.test.js` looks at the words' colour.
   `main.js` keeps the way (cleared in `launch()`; the first sector's mark from placing it alone). `sightings` holds the number
   of the sector instead of a spot.
-- Deleted with their tests: `frontmap.js` (its `mapTitle` moves to `warmap.js`), and `placeCards`, `spotOf`, `basis`,
+- Deleted with their tests: `frontmap.js`, `mapSummary`'s `left` (always the Compact then), and `placeCards`, `spotOf`, `basis`,
   `sectorSpot`, `lineX`, `pendingLine`, `destinationTag` and the map's constants of `frontmapmodel.js`. That file keeps `zoneOf`
   (§4), `mapSides`, `whereWords`, `destinationLabel`, `routeKey`, `mapSummary`, `sightingsAfter`, `pilotMarks` (who, not where),
   `routeMapView`, `warTabView`.
@@ -159,10 +178,28 @@ Each writes `changes/<branch>.md` and `docs/verify/<slug>.md`. Together they mak
 
 ## 7. What could go wrong
 
-- **A hitch as the map comes up.** Placing can pass 100 ms where the choices barely fit. If `jumpframes.mjs` shows it, look at
-  fewer spots; never at fewer choices.
+- **A hitch as the map comes up.** Placing can pass 100 ms where the choices barely fit. PR 2 caps the search at about 15 ms by
+  looking at fewer spots, never at fewer choices, and checks it with `jumpframes.mjs`.
 - **Shapes fall behind the models.** The test knows that a shape is there, not that it is current.
 - **The fonts are not in yet** when names are measured: draw again once, on `document.fonts.ready`.
 - **The phone** is the tightest: some warps there go down to 0.6, a rare one to 0.4. Names stay at full size and never cover
   each other.
 - **Colour alone** must not say whose ground it is: the homes' names and the accessible names say it too.
+
+## Built
+
+**PR 1, the War tab (branch `war-map-tab`).** `src/ui/warmap.js` draws it, `src/ui/mapplaces.js` says where things stand,
+`src/ui/mapshapes.js` holds the traced ships, written by `scripts/mapshapes.mjs`. Look: `npm run shot -- warmap`, all four kinds of pilot.
+Rulings made while building:
+
+- The owner's change to §2 to §4 (above) went into the spec and the mockup first. The mockup draws from the game's own
+  `mapplaces.js` and `mapshapes.js`; its copies are gone.
+- "You" is the ship you fly, beside your home on the side of the rival's ground, its bow to it. A pilot of no side has no home,
+  so is not on the War tab's map.
+- A front's place whose name would touch the line, or the dashed one, steps aside on its own ground, and one
+  that would meet a shore steps off it. One that would then lie over a home, you or another place is left out, the front's own
+  last of all: at 960 by 430 four or more of the six show, at 343 by 257 three or more. On a very low map (a phone on its side) fewer do.
+- The hive stands a little higher on a low map, so that its name is on it.
+- `mapSummary` takes the side on the left as a word of its own (`left`), since the warp screen's old map still has yours there. PR 2 drops it.
+- `mapTitle` moved to `warmap.js` now, not in PR 2: only the War tab has it. `lights` and `cracks`, marks of landings alone, wait for PR 2.
+- The map no longer writes `LINE +18` beside the line: the words under it have the figure.

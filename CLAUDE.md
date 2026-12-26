@@ -128,6 +128,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/samedrawing.mjs <other checkout>`: whether every kit model is drawn exactly as there (every triangle,
   paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
+- `node scripts/mapshapes.mjs [name ...] [--views <out.html> [name ...]]`: traces the game's ships into the war map's flat shapes
+  (`src/ui/mapshapes.js`). **Run it after adding or redrawing a boss, a capital, a player ship or a raider** (see that file); `npm run shot -- warmap` shows the map.
+- `node docs/mockups/war-map/shoot.mjs measure [WxH ...] [--five]`: how the war map's choices fit, for the four kinds of pilot, for a change to
+  how they are placed (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
   new or changed model here** instead of writing a stage in a mockup folder: a sheet a model (the standard views, its
   poses, beside your ship) and films, by the game's own renderer, sky, light and ground, with the drawing check, lightness,

@@ -1,15 +1,15 @@
 // The war map as it will be: two grounds, one line, open space at the top, the Bloom at the foot, where you have been, where
 // you are and the ways on. Drawn once into an SVG; nothing on it moves.
-import { SHAPES } from './shapes.js';
+import { SHAPES } from '../../../src/ui/mapshapes.js';
 import { TONES, WORLDS, symbolOf } from './symbols.js';
-import { HOMES, land, SHOWN, placesOf, shoreOf, spotsFor, wayOver } from './place.js';
+import { LEFT, homesOn, land, placesOf } from '../../../src/ui/mapplaces.js';
+import { SHOWN, shoreOf, spotsFor, wayOver } from './place.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#e6edf7', KEY = '#9fe2ff';
 /** A ground's two shades, off the line and along it, its home's world and its names' colour, by whose it is. */
 const GROUNDS = {
-  yours: { far: '#0f2542', near: '#143052', world: ['#3a70bb', '#254f8c', '#6a9bdb'], place: ['#4a6c99', '#2c4568', '#6d8fbd'], word: '#8fbcff', small: '#7f9cc4' },
-  compact: { far: '#262b35', near: '#323844', world: ['#8d99ae', '#667187', '#c3ccdc'], place: ['#666f80', '#474e5c', '#8a94a6'], word: '#d3dbe9', small: '#97a1b3' },
+  compact: { far: '#0f2542', near: '#143052', world: ['#3a70bb', '#254f8c', '#6a9bdb'], place: ['#4a6c99', '#2c4568', '#6d8fbd'], word: '#8fbcff', small: '#7f9cc4' },
   hegemony: { far: '#2b1e20', near: '#38272a', world: ['#9c6552', '#6d4538', '#bd8b78'], place: ['#80594e', '#533a35', '#a17768'], word: '#e0a68f', small: '#a98577' },
 };
 const LOOKS = { compact: 'sea', hegemony: 'ring' };
@@ -54,11 +54,11 @@ export function drawShip({ ship, tone, x, y, w, h, back, dark }, to) {
   node('path', { d: s.body, fill: body }, g);
   if (!dark) node('path', { d: s.lit, fill: lit }, g); // one on a light deck is its dark tone alone
 }
-/** A symbol's picture (symbols.js) about (x, y), `k` times its size, your side's own ships in blue. */
-export function picture(symbol, x, y, k, to, side) {
+/** A symbol's picture (symbols.js) about (x, y), `k` times its size. */
+export function picture(symbol, x, y, k, to) {
   const g = node('g', { transform: `translate(${n1(x)} ${n1(y)}) scale(${k})` }, to);
   for (const p of symbol.pieces) if (p.stroke) node('path', { d: `M${p.x + 5} ${-p.stroke / 2}C${p.x + 9} ${-p.stroke / 6} ${p.x - 9} ${p.stroke / 6} ${p.x - 5} ${p.stroke / 2}`, fill: 'none', stroke: INK, 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
-  else if (p.world) { const [base, shade, look, mark] = WORLDS[p.world]; world(p.x, p.y, p.r, look, [base, shade, mark], g); } else drawShip(p.tone === side ? { ...p, tone: side === 'bloom' ? 'bloom' : 'yours' } : p, g);
+  else if (p.world) { const [base, shade, look, mark] = WORLDS[p.world]; world(p.x, p.y, p.r, look, [base, shade, mark], g); } else drawShip(p, g);
 }
 
 /** A choice's name: its key, its kind and what it is, its left top corner at (x, y). */
@@ -83,8 +83,11 @@ export function zoneOf(card, { near, far, side }) {
   return foe === 'bloom' ? 'bloom' : foe === near ? 'yours' : card.mix?.role === 'attack' ? 'attack' : 'rival';
 }
 
-/** The homes on a map `w` wide for a pilot of `side`, as shares: the near one, the far one and a Bloom pilot's own, their names clear of its edges. */
-export const homesOn = (w, k, side) => [HOMES.near, HOMES.far, ...(side === 'bloom' ? [HOMES.bloom] : [])].map(([x, y]) => { const least = (58 * k) / w; return [Math.max(least, Math.min(1 - least, x)), y]; });
+/** The way from the pilot's own ground to the rival's, for whoever's is `near`: 1 to the right, -1 to the left. */
+export const aheadOf = (near) => (near === LEFT ? 1 : -1);
+
+/** Whether card `card` in `zone` lies on the Compact's ground: a raid and a border on their holder's, all else on the near side's or across. */
+const leftOf = (card, zone, near) => (zone === 'border' || zone === 'raid' ? card.territory.sides[0] : zone === 'yours' ? near : near === LEFT ? 'hegemony' : LEFT) === LEFT;
 
 /** The choices of `cards` on land `L`, sized and placed: at full size and well apart if they fit, else closer, then their pictures smaller, then their names over the line. */
 export function choose(cards, L, v) {
@@ -92,22 +95,22 @@ export function choose(cards, L, v) {
   for (const [small, over, apart] of [[1, 0, 1], [1, 0, 0.5], [0.8, 0, 0.5], [0.8, 0.35, 0], [0.6, 0.35, 0], [0.6, 0.8, 0], [0.4, 1, -1]]) {
     const list = cards.map((card) => {
       const s = symbolOf(card, v.side), nameW = Math.max(long(`600 ${22 * k}px ${DISPLAY}`, s.kind), long(`500 ${Math.max(11.5, 15 * k)}px ${MONO}`, s.what)) + 56 * k, p = k * small;
-      return { ...s, card, nameW, p, zone: zoneOf(card, sides), home: card.territory.sides[0] === v.near, w: Math.max(nameW, s.w * p) + 10, h: s.h * p + 60 * k + 8, up: 30 * k };
+      return { ...s, card, nameW, p, zone: zoneOf(card, sides), left: leftOf(card, zoneOf(card, sides), v.near), w: Math.max(nameW, s.w * p) + 10, h: s.h * p + 60 * k + 8, up: 30 * k };
     });
-    const spots = spotsFor(list, L, { ...v, over, apart });
+    const spots = spotsFor(list, L, { ...v, ahead: aheadOf(v.near), homes: Object.values(homesOn(L, v.side)), over, apart });
     if (spots) return list.map((s, i) => ({ ...s, ...spots[i], small }));
-    if (apart < 0) return list.map((s, i) => ({ ...s, small, x: ((i % 2 ? 0.75 : 0.25)) * L.w, y: ((Math.floor(i / 2) + 0.5) / Math.ceil(list.length / 2)) * L.h })); // nothing fits: two by two, so that all can still be picked
+    if (apart < 0) return list.map((s, i) => ({ ...s, small, nofit: true, x: ((i % 2 ? 0.75 : 0.25)) * L.w, y: ((Math.floor(i / 2) + 0.5) / Math.ceil(list.length / 2)) * L.h })); // nothing fits: two by two, so that all can still be picked
   }
 }
 
 /**
- * The map `v` into `parent`, `w` by `h`: `{ side, near, far, line, from, seed, front, trail, run, cards, on, ship }` (`trail`
+ * The map `v` into `parent`, `w` by `h`: `{ side, near, far, line, from (both as on the map: lineOn), seed, front, trail, run, cards, on, ship }` (`trail`
  * the spots of the sectors flown as shares, the last where you are; none on the War tab, whose `from` is where the line stood).
  */
 export function draw(parent, w, h, v) {
   const svg = node('svg', { viewBox: `0 0 ${w} ${h}`, width: w, height: h, style: 'position:absolute;inset:0;display:block' }, parent), L = land(w, h, v.line, v.side), { k, front } = L;
-  const mine = v.near === v.side, A = GROUNDS[mine ? 'yours' : v.near], B = GROUNDS[v.far], homes = homesOn(w, k, v.side);
-  const chosen = v.cards ? choose(v.cards, L, { ...v, homes }) : [];
+  const A = GROUNDS.compact, B = GROUNDS.hegemony, homes = homesOn(L, v.side), ahead = aheadOf(v.near);
+  const chosen = v.cards ? choose(v.cards, L, v) : [];
   const down = Array.from({ length: 61 }, (_, i) => (i / 60) * h), wide = Array.from({ length: 121 }, (_, i) => (i / 120) * w), foot = shoreOf('bloom', L.foot, chosen, L), top = shoreOf('open', L.top, chosen, L);
 
   // The grounds, each a shade lighter along the line; the line; open space and the Bloom over its two ends.
@@ -120,9 +123,9 @@ export function draw(parent, w, h, v) {
   band(top, 0, '#070b14', '#3a475e'); band(foot, h, '#0a3a36', '#1c8f80');
 
   // Quiet things: open space's and the Bloom's names, where there is room; the places; the homes; the way you came.
-  const taken = [...chosen, ...homes.map(([x, y]) => ({ x: x * w, y: y * h + 12 * k, w: 110 * k, h: 90 * k }))], free = (x, y, a, b) => taken.every((c) => Math.abs(c.x - x) > (c.w + a) / 2 + 4 || Math.abs(c.y - y) > (c.h + b) / 2 + 2);
-  const way = v.trail?.length ? wayOver(v.trail, L) : null, flown = (way ?? []).slice(-SHOWN - 1).map(({ x, y }) => [x, y]);
-  const [ux, uy] = way ? flown.at(-1) : ((at) => [at[0] * w + 76 * k, at[1] * h - 4])(homes[v.side === 'bloom' ? 2 : 0]);
+  const taken = [...chosen, ...Object.values(homes).map(({ x, y }) => ({ x, y: y + 12 * k, w: 110 * k, h: 90 * k }))], free = (x, y, a, b) => taken.every((c) => Math.abs(c.x - x) > (c.w + a) / 2 + 4 || Math.abs(c.y - y) > (c.h + b) / 2 + 2);
+  const way = v.trail?.length ? wayOver(v.trail, L, ahead) : null, flown = (way ?? []).slice(-SHOWN - 1).map(({ x, y }) => [x, y]);
+  const [ux, uy] = way ? flown.at(-1) : ((at) => [at.x + 76 * k * ahead, at.y - 4])(homes[v.side] ?? homes.compact);
   const spot = (y, a) => [0.5, 0.3, 0.7, 0.18, 0.82].map((x) => x * w).find((x) => free(x, y, a, 16) && flown.every(([p, q]) => Math.abs(p - x) > a / 2 + 10 || Math.abs(q - y) > 24 * k)), small = Math.max(10.5, 14 * k);
   const ox = spot(20 * k, 130 * k), bx = spot(h - 20 * k, 110 * k);
   if (ox) say(ox, 25 * k, 'OPEN SPACE', small, '#7f8ca6', { gap: 0.14 }, svg);
@@ -136,7 +139,7 @@ export function draw(parent, w, h, v) {
     say(x, y + r + 16 * k, p.name, small, G.small, { mono: true, weight: 500 }, svg);
   }
   const near = (c, x, y, r) => Math.abs(c.x - x) < c.w / 2 + r && Math.abs(c.y - y) < c.h / 2 + r;
-  const home = ([x, y], look, G, name) => { if (chosen.some((c) => near(c, x * w, y * h, 27 * k))) return; world(x * w, y * h, 25 * k, look, G.world, svg); say(x * w, y * h + 49 * k, name, Math.max(11.5, 17 * k), G.word, { gap: 0.08 }, svg); };
+  const home = ({ x, y }, look, G, name) => { if (chosen.some((c) => near(c, x, y, 27 * k))) return; world(x, y, 25 * k, look, G.world, svg); say(x, y + 49 * k, name, Math.max(11.5, 17 * k), G.word, { gap: 0.08 }, svg); };
   if (flown.length > 1) { // it stops short of a choice
     const id = `way${clips++}`, mask = node('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: w, height: h }, svg), g = node('g', { mask: `url(#${id})` }, svg), gap = 10 * k;
     node('rect', { width: w, height: h, fill: '#fff' }, mask);
@@ -147,11 +150,11 @@ export function draw(parent, w, h, v) {
     for (let i = 0; i < kept.length; i++) if (!kept[i - 1] && hid(flown[i])) kept[i] = false;
     for (let i = kept.length - 2; i >= 0; i--) if (!kept[i + 1] && hid(flown[i + 1])) kept[i] = false;
     for (const d of kept) if (d) node('path', { d, fill: 'none', stroke: INK, 'stroke-width': 1.5, opacity: 0.4 }, g);
-    flown.slice(0, -1).forEach(([x, y], i) => { if (i >= first && (kept[i - 1] || kept[i])) node('circle', { cx: n1(x), cy: n1(y), r: 4 * k, fill: '#a9b9cf' }, g); });
+    flown.slice(0, -1).forEach(([x, y], i) => { if (i >= first && (kept[i - 1] || kept[i])) node('circle', { class: 'flown', cx: n1(x), cy: n1(y), r: 4 * k, fill: '#a9b9cf' }, g); });
   }
-  home(homes[0], LOOKS[v.near], A, SHORT[v.near]);
-  home(homes[1], LOOKS[v.far], B, SHORT[v.far]);
-  if (v.side === 'bloom') home(homes[2], 'spots', { world: ['#1f8a7c', '#125a55', '#8ff0dd'], word: '#8ff0dd' }, 'YOUR HIVE');
+  home(homes.compact, LOOKS.compact, A, SHORT.compact);
+  home(homes.hegemony, LOOKS.hegemony, B, SHORT.hegemony);
+  if (v.side === 'bloom') home(homes.bloom, 'spots', { world: ['#1f8a7c', '#125a55', '#8ff0dd'], word: '#8ff0dd' }, 'YOUR HIVE');
   // The rivals met in a sector still shown, at its dot, or over you for the one you have just left: one mark, their names after it.
   for (const n of new Set((v.met ?? []).map((m) => m.sector))) {
     const here = v.met.filter((m) => m.sector === n), dot = n === v.trail.length - 1 ? { x: ux, y: uy - 30 * k } : n >= way.length - SHOWN - 1 ? way[n] : null;
@@ -162,10 +165,10 @@ export function draw(parent, w, h, v) {
 
   // You, and the choices over all.
   const you = SHAPES[v.ship ?? 'wayfarer'], size = 40 * k / 100;
-  if (way || v.side) { drawShip({ ship: v.ship ?? 'wayfarer', tone: 'you', x: ux, y: uy, w: you.w * size, h: you.h * size }, svg); say(ux, uy + 38 * k, 'You', Math.max(12, 16 * k), '#ffffff', {}, svg); }
+  if (way || v.side) { drawShip({ ship: v.ship ?? 'wayfarer', tone: 'you', x: ux, y: uy, w: you.w * size, h: you.h * size, back: ahead < 0 }, svg); say(ux, uy + 38 * k, 'You', Math.max(12, 16 * k), '#ffffff', {}, svg); }
   chosen.forEach((c, i) => {
     const g = node('g', {}, svg);
-    picture(c, c.x, c.y - c.h / 2 + 4 + (c.pieces.length ? (c.h - 60 * k - 8) / 2 : 0), c.p, g, v.side);
+    picture(c, c.x, c.y - c.h / 2 + 4 + (c.pieces.length ? (c.h - 60 * k - 8) / 2 : 0), c.p, g);
     plate(c, i, k, i === v.on, c.x - c.nameW / 2, c.y + c.h / 2 - 54 * k, g);
   });
   return { chosen, L };

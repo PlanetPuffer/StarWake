@@ -4937,6 +4937,17 @@ export const SCENARIOS = {
       ];
     },
   },
+  warmap: {
+    describe: "the War tab's map for the four kinds of pilot, the Compact having gained 12 to stand at +18 (--size 390x844 for a phone)",
+    steps: () => [
+      { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 600 },
+      { call: `(() => { Object.assign(starwake.progress.war.campaign, { line: 18, runs: 4, path: [-4, 9, 6, 18] }); return 'ok'; })()` },
+      ...['compact', 'hegemony', 'bloom', null].flatMap((side) => [
+        { call: `(() => { starwake.progress.side = ${JSON.stringify(side)}; return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="shop"]' }, { click: '.dock-tab[data-tab="war"]' }, { wait: 700 }, { shot: side ?? 'none' },
+      ]),
+    ],
+  },
   memory: {
     describe: "what pilots remember, in their dossier: the War tab's front page (a rival) and squadron page (one of yours)",
     steps: ({ side }) => [

@@ -1,7 +1,6 @@
-// The front map's drawing (see frontmapmodel.js): one SVG from the model, the same on the warp screen and the hangar's
-// War tab. Each ground in its side's mark (yours the ally blue, the rival's its own: sidemarks.js),
-// the flanks in the rogues' and the Bloom's, a faint grid as the radar's rings, the line solid where it stands (sliding
-// in from where it stood when the view says), the shift pending dashed, and the named pilots' marks: a rival as the
+// The front map's drawing (see frontmapmodel.js): one SVG from the model, on the warp screen (the hangar's
+// War tab has warmap.js). Each ground in its side's mark (yours the ally blue, the rival's its own: sidemarks.js),
+// the flanks in the rogues' and the Bloom's, a faint grid as the radar's rings, the line solid where it stands, the shift pending dashed, and the named pilots' marks: a rival as the
 // HUD's dashed red diamond, your side's recovering pilots in the ally colour. The SVG is decoration to assistive tech:
 // a sentence (mapSummary) says what it shows. A warp's destinations are real buttons laid over it (route.js).
 import { SIDE_MARKS, markKey } from './sidemarks.js';
@@ -34,14 +33,12 @@ const colour = (side, near) => SIDE_MARKS[markKey(side, near)].css;
 const at = (n) => (n === 0 ? '0' : signedText(n));
 
 /**
- * The map of `view` (see frontmapmodel.js: routeMapView, warTabView) into `parent`, as
- * `<div class="front-map">` holding its SVG and its summary sentence; `cls` adds a class (its size). A line that moved
- * (the view's `from`) slides in from where it stood unless `slide` is false (a redraw of a map already shown), and the
- * mark of where it stood stays either way. Returns the box, for destination buttons to be laid over it (positions in
+ * The map of `view` (see frontmapmodel.js: routeMapView) into `parent`, as
+ * `<div class="front-map">` holding its SVG and its summary sentence. Returns the box, for destination buttons to be laid over it (positions in
  * percent of it).
  */
-export function drawFrontMap(parent, view, cls = '', { slide = true } = {}) {
-  const box = el('div', `front-map${cls ? ` ${cls}` : ''}`, parent);
+export function drawFrontMap(parent, view) {
+  const box = el('div', 'front-map', parent);
   const svg = node('svg', { class: 'front-svg', viewBox: `0 0 ${MAP_W} ${MAP_H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' }, box);
   const L = lineX(view.line);
   const near = colour(view.near, view.aligned ? view.near : null), far = colour(view.far, view.aligned ? view.near : null);
@@ -69,10 +66,7 @@ export function drawFrontMap(parent, view, cls = '', { slide = true } = {}) {
     const toRight = P > MAP_W - EDGE ? false : P < EDGE ? true : P > L; // on the side away from the line, unless that runs off the map
     label(toRight ? P + 1 : P - 1, MAP_H - FLANK - 1.5, toRight ? 'start' : 'end', `${signedText(view.pending)} PENDING`, 'front-label front-pending-label');
   }
-  const moved = view.from !== null && view.from !== undefined && view.from !== view.line;
-  if (moved) node('line', { class: 'front-was', x1: lineX(view.from), y1: FLANK, x2: lineX(view.from), y2: MAP_H - FLANK }, svg);
-  const line = node('g', { class: moved && slide ? 'front-line moved' : 'front-line' }, svg);
-  if (moved && slide) line.setAttribute('style', `--from: ${lineX(view.from) - L}px`); // it slides in from where it stood (the page's front-move)
+  const line = node('g', { class: 'front-line' }, svg);
   node('line', { x1: L, y1: 0, x2: L, y2: MAP_H }, line);
   const right = L > MAP_W - EDGE; // near the rival's edge its label goes on the line's left
   node('text', { class: 'front-label front-line-label', x: right ? L - 1 : L + 1, y: FLANK + 9, 'text-anchor': right ? 'end' : 'start' }, line, `LINE ${at(view.line)}`);
@@ -87,6 +81,3 @@ export function drawFrontMap(parent, view, cls = '', { slide = true } = {}) {
   el('p', 'sr-only front-summary', box, mapSummary(view));
   return box;
 }
-
-/** The map's caption on the War tab: the front's name. */
-export const mapTitle = (view) => `FRONT · ${view.name.toUpperCase()}`;

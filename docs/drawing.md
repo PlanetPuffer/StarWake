@@ -41,6 +41,11 @@ the films with their flicker figures. A model with `ground: 0` is stood on a pla
 not measured: the rule is the space designs'. `node tests/tools/modelcheck.mjs --from <design.js>` runs the check alone. Fix
 what it finds, or declare what is meant with `allow` and why. Look at the sheet yourself before the owner does.
 
+## After a redraw: the war map
+The war map shows a flat drawing of every boss, capital, player ship and raider, traced from its model. Whoever adds or redraws
+one runs `node scripts/mapshapes.mjs <name>` (it writes `src/ui/mapshapes.js`) and looks at it with `--views <out.html> <name>`; one its side does not
+tell gets a line in `BEST` (`scripts/mapshapes-page.js`). A test holds that a shape is there, not that it is current.
+
 ## The owner's rules
 **Look**
 - Nothing basic or old-fashioned: the ground's machines should look as detailed as the new turrets, not too earthy,

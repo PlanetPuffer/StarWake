@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { SQUAD, createSide, gain, leaderOf, lose, offsetOf, stepSide } from '../src/sim/squad.js';
+import { DUEL_NERVE, DUEL_NERVE_GREEN } from '../src/sim/duel.js';
 
 const DT = 1 / 60;
 const at = (x, z = 0) => new Vector3(x, 0, z);
@@ -67,6 +68,57 @@ test('never more than two on you, whoever they are; the rest are kept off you', 
     assert.equal([...out.orders.values()].filter((o) => o.spare).length, n - 2);
     assert.equal(out.focus, null);
   }
+});
+
+test('a side of rookies in a duel comes for you one at a time, two still on a mate, one sworn to you before any', () => {
+  const side = createSide(ids(4), DUEL_NERVE_GREEN);
+  const out = run(side, view(ids(4).map((i) => member(i)), [mate(20), mate(21)]), 1);
+  assert.equal(onYou(out).length, 1);
+  assert.equal(on(out, 20).length, 2);
+  const sworn = run(createSide(ids(4), DUEL_NERVE_GREEN), view(ids(4).map((i) => member(i, i === 3 ? { sworn: 1000 } : {})), [mate(20)]), 1);
+  assert.deepEqual(onYou(sworn), [3]);
+  assert.equal(onYou(run(createSide(ids(5), DUEL_NERVE), view(ids(5).map((i) => member(i)), [mate(20)]), 1)).length, SQUAD.onYou, 'any other tier two');
+});
+
+test('with one place on you, the last you hit has it, no more often than SWAP, and keeps it', () => {
+  const side = createSide(ids(4), DUEL_NERVE_GREEN), members = ids(4).map((i) => member(i)), yours = [mate(20)], v = view(members, yours);
+  const comes = (o) => [...o.orders].filter(([, x]) => (!x.quarry && !x.spare) || x.quarry === 1000).map(([id]) => id);
+  const [a, b] = on(run(side, v, 1), 20);
+  const hit = (id) => {
+    for (const m of members) m.hitByYou = m.id === id;
+    stepSide(side, v, DT);
+    for (const m of members) m.hitByYou = false;
+    return comes(run(side, v, 0.5));
+  };
+  assert.deepEqual(hit(a), [a], 'drawn off the mate');
+  assert.deepEqual(hit(b), [b], 'the last you hit');
+  assert.deepEqual(hit(a), [b], 'not again so soon');
+  run(side, v, SQUAD.swap);
+  assert.deepEqual(hit(a), [a]);
+});
+
+test('a third one hit, two drawn off a mate on you, takes the place of the one longest there and keeps it', () => {
+  const side = createSide(ids(5)), members = ids(5).map((i) => member(i)), v = view(members, [mate(20)]);
+  const comes = (o) => [...o.orders].filter(([, x]) => (!x.quarry && !x.spare) || x.quarry === 1000).map(([id]) => id).sort();
+  const pickers = on(run(side, v, 1), 20);
+  for (const m of members) m.hitByYou = pickers.includes(m.id);
+  assert.deepEqual(comes(stepSide(side, v, DT)), pickers.toSorted());
+  const third = members.find((m) => !pickers.includes(m.id));
+  for (const m of members) m.hitByYou = m === third;
+  stepSide(side, v, DT);
+  third.hitByYou = false;
+  const after = comes(run(side, v, 1));
+  assert.equal(after.length, 2);
+  assert.ok(after.includes(third.id), 'not taken back');
+});
+
+test('with one place on you and one sworn to you in it, a cover whose chaser you are does not make it two', () => {
+  const side = createSide(ids(4), DUEL_NERVE_GREEN), members = ids(4).map((i) => member(i, i === 1 ? { sworn: 1000, stubborn: true } : {})), v = view(members, [mate(20)]);
+  run(side, v, 1);
+  Object.assign(members[3], { hull: 0.1, chaser: 1000 });
+  const out = stepSide(side, v, DT);
+  assert.deepEqual(out.fell, [4]);
+  assert.deepEqual([...out.orders].filter(([, o]) => o.quarry === 1000 || (!o.quarry && !o.spare && !o.back)).map(([id]) => id), [1]);
 });
 
 test('one held off that you hit takes the place of the one longest on you, no more often than SWAP', () => {
