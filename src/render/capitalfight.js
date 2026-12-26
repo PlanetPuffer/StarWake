@@ -73,6 +73,7 @@ function shellGeometry() {
   return mergeGeometries([head, tail]);
 }
 
+const _corner = new THREE.Vector3();
 /** Places on the faces of `solids` (in their section's frame) its fires burn at, the same every time. */
 function fireSpots(solids) {
   return Array.from({ length: FIRE_SPOTS }, (_, i) => {
@@ -85,7 +86,10 @@ function fireSpots(solids) {
       const a = scatter(i * 7 + 1) * Math.PI * 2;
       p.set(Math.cos(a) * s.radius, Math.sin(a) * s.radius, r(3) * s.half);
     }
-    else {
+    else if (s.type === 'hull') { // on one of its corners' faces, between three of them
+      const at = (k) => s.corners[Math.floor(scatter(i * 7 + k) * s.corners.length)];
+      for (const k of [1, 2, 3]) p.addScaledVector(_corner.fromArray(at(k)), 1 / 3);
+    } else {
       const face = i % 3;
       p.set(r(1) * s.half[0], r(2) * s.half[1], r(3) * s.half[2]);
       p.setComponent(face, (scatter(i * 7 + 4) < 0.5 ? -1 : 1) * s.half[face]);

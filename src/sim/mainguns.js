@@ -23,8 +23,8 @@ const _a = new Vector3();
 const _b = new Vector3();
 const _side = new Vector3();
 
-/** The barrels lie this far either side of a battery's middle line. */
-const SPREAD = [0, -7, 7];
+/** A battery's outer barrels lie this far either side of its middle line, unless its solid says otherwise (`aside`). */
+const ASIDE = 7;
 
 /** The barrel's way at `yaw` (positive toward its right) and `elev` (up off its deck), in the ship's frame, into `out`. */
 export function barrelWay(gun, yaw, elev, out) {
@@ -37,7 +37,7 @@ const plans = new WeakMap();
 
 /**
  * The main batteries of `plan`, read off its solids once: each its `name`, `pivot` (where its barrels turn), `up`, `fwd`
- * (its rest aim), `right`, barrel `length`, the arc its barrels can swing through from rest without fouling the ship
+ * (its rest aim), `right`, barrel `length`, its outer barrels `aside`, the `unit` it is drawn to and how deep its `foot` is (none: the common one), the arc its barrels can swing through from rest without fouling the ship
  * (`min` to `max`, yaw), `clear`, at each STEP of yaw whether its line of fire misses its own ship, and the `section` of
  * the ship it stands in.
  */
@@ -50,13 +50,13 @@ export function mainGuns(plan) {
     const up = new Vector3(...m.up), fwd = new Vector3(...m.aim);
     const gun = {
       name: m.name, up, fwd, right: new Vector3().crossVectors(fwd, up),
-      pivot: new Vector3(...barrels.center).addScaledVector(fwd, -barrels.half[2]), length: 2 * barrels.half[2],
+      pivot: new Vector3(...barrels.center).addScaledVector(fwd, -barrels.half[2]), length: 2 * barrels.half[2], aside: barrels.aside ?? ASIDE, unit: m.unit, foot: m.foot,
       min: -Math.PI, max: Math.PI, clear: new Array(STEPS),
     };
     // Its own housing is no obstacle: the barrels turn in it. Nor are any barrels, which turn too.
     const others = { flight: frame, hull: hullOf({ solids: plan.solids.filter((s) => s.part !== 'barrels' && !(s.part === 'turret' && s.mount === m.name)) }) };
     // Whether any of its barrels' lines, `from` to `to` along them, comes within `pad` of the ship.
-    const meets = (yaw, elev, from, to, pad) => SPREAD.some((aside) => {
+    const meets = (yaw, elev, from, to, pad) => [0, -gun.aside, gun.aside].some((aside) => {
       barrelWay(gun, yaw, elev, _v);
       barrelWay(gun, yaw + Math.PI / 2, 0, _side);
       _a.copy(gun.pivot).addScaledVector(_side, aside).addScaledVector(_v, from);

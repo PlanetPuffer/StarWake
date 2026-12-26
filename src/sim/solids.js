@@ -1,5 +1,6 @@
 // The simple solids a compound hull is made of (see boss.js hullOf): a box, a cylinder (round its own z) and a ring
-// (an annulus round its own z: a cylinder with a hole down its axis). Each sits at `center` in its host's frame,
+// (an annulus round its own z: a cylinder with a hole down its axis), and a hull (a convex block of flat faces, for a
+// sloped ship: see gen/capitals/loft.js). Each sits at `center` in its host's frame,
 // perhaps turned by `turn`; every point and segment here is in the host's frame. A cylinder is a ring with no hole.
 // Pure: no state but scratch vectors.
 import { Matrix4, Vector3 } from 'three';
@@ -13,7 +14,8 @@ const _m = new Matrix4();
 
 /**
  * A solid from its spec: `{ type: 'box', center, half: [hx, hy, hz] }`, `{ type: 'cylinder', center, radius, half }`
- * or `{ type: 'ring', center, inner, outer, half }` (`half` its half-length along its z), each with an optional `turn`
+ * or `{ type: 'ring', center, inner, outer, half }` (`half` its half-length along its z), or `{ type: 'hull', center,
+ * planes: [[nx, ny, nz, d]], corners: [[x, y, z]] }` about its centre (inside where n . p <= d), each with an optional `turn`
  * (a Quaternion, or null). It carries its `extent` (see solidExtent), so a point farther than that from its centre
  * is known to be outside it without measuring.
  */
@@ -24,13 +26,36 @@ export function makeSolid(spec) {
   if (spec.type === 'box') s = { ...base, half: new Vector3(...spec.half) };
   else if (spec.type === 'cylinder') s = { ...base, inner: 0, outer: spec.radius, half: spec.half };
   else if (spec.type === 'ring') s = { ...base, inner: spec.inner, outer: spec.outer, half: spec.half };
+  else if (spec.type === 'hull') s = { ...base, planes: squared(spec), corners: spec.corners };
   else throw new Error(`no solid of type ${spec.type}`);
   s.extent = solidExtent(s);
   return s;
 }
 
+/**
+ * The faces of the hull `spec`, four numbers each, and one square across each axis at its furthest corner where it has none:
+ * they cut nothing off it, but keep it, grown by a pad, within its bounds grown by as much, however sharp its corners.
+ */
+function squared({ planes, corners }) {
+  const all = planes.map((p) => [...p]);
+  for (let c = 0; c < 3; c++) for (const way of [1, -1]) {
+    if (!planes.some((p) => p[c] * way > 1 - 1e-9)) all.push([0, 1, 2].map((k) => (k === c ? way : 0)).concat(Math.max(...corners.map((p) => p[c] * way))));
+  }
+  return Float64Array.from(all.flat());
+}
+
 /** How far a solid's farthest point is from its centre. */
-export const solidExtent = (s) => (s.type === 'box' ? s.half.length() : hypot2(s.outer, s.half));
+export const solidExtent = (s) => (s.type === 'box' ? s.half.length() : s.type === 'hull' ? Math.max(...s.corners.map((p) => hypot3(...p))) : hypot2(s.outer, s.half));
+
+/** Which face of hull `s` point `o`, in its frame, is furthest out of (or least in), as where its numbers start. */
+function faceOut({ planes }, o) {
+  let face = 0, most = -Infinity;
+  for (let i = 0; i < planes.length; i += 4) {
+    const d = planes[i] * o.x + planes[i + 1] * o.y + planes[i + 2] * o.z - planes[i + 3];
+    if (d > most) [face, most] = [i, d];
+  }
+  return face;
+}
 
 /** Host point `p` in the solid's own frame, from its centre and unturned (into `out`). */
 function own(s, p, out) {
@@ -46,6 +71,12 @@ function ownGap(s, o) {
   if (s.type === 'box') {
     const qx = Math.abs(o.x) - s.half.x, qy = Math.abs(o.y) - s.half.y, qz = Math.abs(o.z) - s.half.z;
     return hypot3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
+  }
+  if (s.type === 'hull') { // past an edge, how far it is out of the nearer face: a little less than it is from the edge
+    const { planes } = s;
+    let most = -Infinity;
+    for (let i = 0; i < planes.length; i += 4) most = Math.max(most, planes[i] * o.x + planes[i + 1] * o.y + planes[i + 2] * o.z - planes[i + 3]);
+    return most;
   }
   // A round solid's distances past its outer face (or its hole's: a cylinder has none) and its caps.
   const rho = hypot2(o.x, o.y), r = s.inner > 0 ? Math.max(s.inner - rho, rho - s.outer) : rho - s.outer, z = Math.abs(o.z) - s.half;
@@ -68,7 +99,8 @@ export function solidOut(s, p, normal) {
       for (const k of AXES) if (Math.abs(o[k]) - h[k] > Math.abs(o[axis]) - h[axis]) axis = k;
       normal.set(0, 0, 0)[axis] = o[axis] < 0 ? -1 : 1;
     }
-  } else {
+  } else if (s.type === 'hull') normal.fromArray(s.planes, faceOut(s, o));
+  else {
     const rho = hypot2(o.x, o.y);
     const radial = rho > 1e-9 ? _b.set(o.x / rho, o.y / rho, 0) : _b.set(1, 0, 0);
     const out = rho - s.outer, inn = s.inner > 0 ? s.inner - rho : -Infinity, cap = Math.abs(o.z) - s.half;
@@ -91,6 +123,20 @@ export function solidEntry(s, a, b, pad) {
   if (s.type === 'box') {
     const hx = s.half.x + pad, hy = s.half.y + pad, hz = s.half.z + pad;
     return slabs(p.x, p.y, p.z, q.x, q.y, q.z, -hx, -hy, -hz, hx, hy, hz);
+  }
+  if (s.type === 'hull') {
+    const { planes } = s;
+    let t0 = 0, t1 = 1;
+    for (let i = 0; i < planes.length; i += 4) {
+      const from = planes[i] * p.x + planes[i + 1] * p.y + planes[i + 2] * p.z - planes[i + 3] - pad;
+      const along = planes[i] * (q.x - p.x) + planes[i + 1] * (q.y - p.y) + planes[i + 2] * (q.z - p.z);
+      if (Math.abs(along) < 1e-12) {
+        if (from > 0) return null;
+      } else if (along < 0) t0 = Math.max(t0, -from / along);
+      else t1 = Math.min(t1, -from / along);
+      if (t0 > t1) return null;
+    }
+    return t0;
   }
   // Between its caps…
   let t0 = 0, t1 = 1;
@@ -162,6 +208,16 @@ function slabs(px, py, pz, qx, qy, qz, lx, ly, lz, hx, hy, hz) {
 
 /** Grow the host-frame box `min`–`max` to hold the solid. */
 export function solidBounds(s, min, max) {
+  if (s.type === 'hull') {
+    for (const p of s.corners) {
+      _p.fromArray(p);
+      if (s.turn) _p.applyQuaternion(s.turn);
+      _p.add(s.center);
+      min.min(_p);
+      max.max(_p);
+    }
+    return;
+  }
   const hx = s.type === 'box' ? s.half.x : s.outer, hy = s.type === 'box' ? s.half.y : s.outer, hz = s.type === 'box' ? s.half.z : s.half;
   for (let i = 0; i < 8; i++) {
     _p.set(i & 1 ? hx : -hx, i & 2 ? hy : -hy, i & 4 ? hz : -hz);
