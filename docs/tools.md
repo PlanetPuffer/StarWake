@@ -107,7 +107,7 @@ whole. Each tool's own header says more.
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
-  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-tour`, `ground-guns`; what a scene may use is
+  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-day`, `cairn-tour`, `ground-guns`; what a scene may use is
   `scripts/film/kit.js`). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
@@ -223,6 +223,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`.
+- `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
+  stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with
   captions: the way in, dropships on two sides, your guns, a raid, the wall, a tank at the tower, the win, the fall.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
