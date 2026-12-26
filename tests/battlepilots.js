@@ -254,7 +254,8 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders); its repairs (see FIXES) are bought from
  * then on, each as soon as it can be had and the crews are free; `mended` and `lost`, how many were done and stopped.
- * `bars` is both hull bars, yours first, a share of a full one, every BARS_EVERY.
+ * `called` is when each capital called its extra wave (s, null: it did not) and `pierced` what that took off the other's bar
+ * (extrawave.js); `bars` is both hull bars, yours first, a share of a full one, every BARS_EVERY.
  * `shells` is how many of the capitals' broadsides struck you and `taken` all you took, shield and hull; `dodge`: you fly
  * out of their lanes (see dodging). `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
  */
@@ -268,7 +269,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
   const away = new Set(); // the orders that got a ship out
   let shells = 0, taken = 0;
   const called = { ours: null, theirs: null }; // when each capital called its extra wave (s), and what that took off the other's bar
-  const pierced = { ours: 0, theirs: 0 };
+  const pierced = { ours: 0, theirs: 0 }, barWas = { ours: 0, theirs: 0 };
   const bars = []; // both bars' shares, yours first, every BARS_EVERY
   const healed = { ours: {}, theirs: {} }, stood = new Map(); // the hull points healed of each capital's parts, by role (a repair's are not); each part's hull a step ago
   const down = { ours: 0, theirs: 0 }; // named pilots shot down: your mates, the rival's squadron
@@ -303,7 +304,12 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     each?.(sim, t, events);
     shells += events.filter((e) => e.type === 'shellStrike').length;
     for (const { type } of events) if (type === 'wingDown' || type === 'pilotDown') down[type === 'wingDown' ? 'ours' : 'theirs']++;
-    for (const e of events) if (e.type === 'extraWave') called[e.capital === caps.ours.id ? 'ours' : 'theirs'] = t; else if (e.type === 'pierced') pierced[e.id === caps.ours.id ? 'theirs' : 'ours'] += e.amount;
+    for (const e of events) if (e.type === 'extraWave') called[e.capital === caps.ours.id ? 'ours' : 'theirs'] = t;
+    for (const who of ['ours', 'theirs']) { // what a bar lost to no broadside, its foe's extra wave took
+      const { hullBar: bar, id } = caps[who], fell = barWas[who] - bar.hp - events.reduce((n, e) => n + (e.type === 'broadsideHit' && e.id === id ? e.damage : 0), 0);
+      if (fell > 1e-6 && bar.hp > 0) pierced[who === 'ours' ? 'theirs' : 'ours'] += fell;
+      barWas[who] = bar.hp;
+    }
     if (t >= bars.length * BARS_EVERY) bars.push([caps.ours, caps.theirs].map((c) => Math.max(0, c.hullBar.hp / c.hullBar.max)));
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
