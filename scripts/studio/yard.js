@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { topAt } from '../../src/gen/baseplan.js';
 
 const X = 420, Z = -10, shown = new Set();
-let cairn = null, sun = null, was = null;
+let cairn = null, sun = null, was = null, lamp = null;
 
 /** Cairn's landing ground, east of the town, in the dock: places are [x, up, z] from it. */
 function onCairn() {
@@ -20,18 +20,19 @@ const stage = () => cairn ?? { at: window.studio.at, turn: window.studio.turn, y
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
 
 /**
- * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale, state, on: the index of the one it rides in, `at` then
+ * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, roll, scale, state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `near` ([x, z], half): the sun's shadows drawn fine about there.
+ * `fill`: a lamp this bright over the camera's shoulder, for the sides the star leaves dark (the game has none).
  */
-function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null }, [w, h]) {
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, fill = 0 }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
   for (const m of shown) gfx.scene.remove(m.holder);
   shown.clear();
   for (const t of things) {
     const n = used.get(t.name) ?? 0;
     used.set(t.name, n + 1);
-    const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, 0, 'YXZ'));
+    const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, t.roll ?? 0, 'YXZ'));
     m.set(t.state);
     m.holder.scale.setScalar(t.scale ?? 1);
     if (t.on === undefined) { m.holder.position.copy(place.at(t.at)); m.holder.quaternion.copy(place.turn).multiply(own); }
@@ -49,6 +50,10 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   }
   const cam = gfx.camera;
   cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  if (fill || lamp) {
+    if (!lamp) gfx.scene.add((lamp = new THREE.DirectionalLight(0xfff4e6, 0)), lamp.target);
+    lamp.intensity = fill; lamp.target.position.copy(place.at(look)); lamp.position.copy(cam.position).add(new THREE.Vector3(-0.35, 0.3, 0).applyQuaternion(cam.quaternion).multiplyScalar(cam.position.distanceTo(lamp.target.position)));
+  }
   starwake.view.redraw();
   gfx.render();
   const c = (shot.c ??= document.createElement('canvas')); c.width = w; c.height = h;

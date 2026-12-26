@@ -11,7 +11,8 @@ import { wornPalette, pickPalette } from '../../src/gen/palettes.js';
 import { pickSidePalette } from '../../src/gen/sidepaints.js';
 import { createKit } from '../../src/gen/shipkit/kit.js';
 import { buildShipMesh } from '../../src/render/ships.js';
-import { assembleKitShip, paintsOf } from '../../src/render/kitship.js';
+import { assembleKitShip, hurtHull, paintsOf } from '../../src/render/kitship.js';
+import { WOUNDS } from '../../src/gen/shipkit/spots.js';
 import { flamesOf } from '../../src/render/kitflames.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
@@ -23,12 +24,12 @@ const turn = new THREE.Quaternion(), ground = new THREE.Vector3(), built = new M
 const at = (p) => new THREE.Vector3(...p).applyQuaternion(turn).add(ground);
 
 /** A drawing of the kit's alone, painted as `model` says (a side's `palette`, the Compact's if none, and over it any slot's colour in `paints`). */
-function drawn(model, draw) {
+function drawn(model, draw, wounds) {
   const k = createKit();
   draw(k);
   const palette = model.palette ?? wornPalette(createRng(3), 'compact');
   const paints = { ...paintsOf(palette), ...Object.fromEntries(Object.entries(model.paints ?? {}).map(([slot, hex]) => [slot, new THREE.Color(hex)])) };
-  const ship = assembleKitShip({ geometry: k.finish(), flames: k.engines.length ? flamesOf(k.engines) : null, parts: k.parts }, { palette, paints, radius: model.radius ?? 36, flame: model.flame ?? 13 });
+  const ship = assembleKitShip({ geometry: k.finish(), flames: k.engines.length ? flamesOf(k.engines) : null, parts: k.parts }, { palette, paints, radius: model.radius ?? 36, flame: model.flame ?? 13, ...(wounds && { wounds: Array.from({ length: WOUNDS }, (_, i) => new THREE.Vector3(...wounds[i % wounds.length])) }) });
   for (const flame of ship.object.children.slice(1)) flame.userData.fire = true; // no part of the model's size or counts
   return ship;
 }
@@ -59,15 +60,31 @@ function build(model) {
       const stood = new THREE.Group(), hinge = new THREE.Group();
       if (piece.at) stood.position.fromArray(piece.at);
       if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
-      hinge.add(drawn(model, piece.draw).object);
+      if (piece.flip) stood.scale.x = -1;
+      if (piece.object) {
+        hinge.add(piece.object());
+        hinge.traverse((o) => { o.userData.fire = true; }); // no part of the model's size or counts
+      } else {
+        const ship = (hinge.userData.ship = drawn(model, piece.draw, piece.wounds));
+        ship.hull.material.userData.u.uUnit.value = model.wound ?? 1;
+        hinge.add(ship.object);
+      }
       stood.add(hinge);
       hinges[key] = hinge;
     }
     for (const [key, piece] of Object.entries(model.pieces)) (piece.on ? hinges[piece.on] : object).add(hinges[key].parent);
     const rest = Object.values(hinges).map((o) => [o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
     const set = (state = {}) => {
-      for (const [o, p, q, s] of rest) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
-      model.pose({ ...model.base, ...state }, hinges);
+      const v = { ...KIT_BASE, ...model.base, ...state }, moved = { ...v, ...kitState(v) };
+      for (const [o, p, q, s] of rest) {
+        o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); o.visible = true;
+        const { ship } = o.userData;
+        if (!ship) continue;
+        ship.pose(moved, v.burn ?? 0, true);
+        hurtHull(ship.hull.material.userData.u, 3 * v.hurt);
+        ship.hull.material.userData.u.uHeat.value = v.heat ?? 0;
+      }
+      model.pose(v, hinges);
     };
     set();
     return { object, set };
@@ -79,7 +96,7 @@ function build(model) {
 
 /**
  * The model named `name`: `{ holder, set, radius, size, triangles, draws }`, built once. `holder`'s middle is the model's
- * (for one that stands on the ground, the ground under its middle), in the world's units (`unit` of them to one of its drawing's).
+ * (for one that stands on the ground, the ground under its middle; with `origin`, where it was drawn from), in the world's units (`unit` of them to one of its drawing's).
  * Another `key` builds it again, to stand it twice in one picture.
  */
 function made(name, key = name) {
@@ -101,6 +118,7 @@ function made(name, key = name) {
     draws++;
   });
   const middle = box.getCenter(new THREE.Vector3());
+  if (model.origin) middle.set(0, 0, 0);
   if (model.ground !== undefined) middle.y = model.ground * (model.unit ?? 1);
   scaled.position.sub(middle);
   const size = box.getSize(new THREE.Vector3());

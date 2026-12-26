@@ -2,7 +2,7 @@
 // scale, each from the pilot's seat) and, with `--film`, a film of each moving through its poses. By the game's own
 // renderer, on the GPU, no port used and no save touched.
 //
-//   npm run round -- <design file> <out folder> [--film]
+//   npm run round -- <design file> <out folder> [--film | --stills]
 //
 // Writes `<design>.jpg` (1400 wide, under 1.2 MB) and `<design>.mp4` (needs ffmpeg). Look at each model first with
 // draw.mjs and run modelcheck on it; this is the picture that is sent.
@@ -18,6 +18,15 @@
 //     choices: [{ title: '1. Claws: ...', models: [{ model: 'claw hegemony ship', label: 'Hegemony' }] }],
 //     beside: [{ model: "today's dropship", label: 'Hegemony' }], // stands in the row of its label, first
 //   };
+//
+// A design with pictures of its own (an attack drawn, a big ship from far off, a thing broken) names them instead, or after
+// its `choices`; `shot` is what yard.js `shot` takes (places in the world's units), or makes one of the models' sizes:
+//
+//     sky: ['blue', 1.0],       // in space: gamepage.mjs SKIES, and where the star lies
+//     pictures: [{ title: 'Near', tall: 400, cells: [{ says: 'From the front', wide: 2, shot: { things, eye, look, fov } }] }],
+//     scenes: [{ name: 'a pass', seconds: 9, shot: (t, sizes) => ({ things, eye, look, fov, words: ['A. The Ray', 'It passes'] }) }],
+//
+// The film is then of the `scenes`; `--stills` draws three pictures of each on one sheet, to look at before filming.
 import { mkdirSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -72,18 +81,19 @@ export function seated(models, sizes, name, pose, yaw, seat) {
 
 /** The sheet's cells, each with the shot it wants, and its height. */
 export function layout({ ROUND, MODELS }, sizes, yaw) {
-  const { choices, beside = [], seat = 300 } = ROUND, labels = [...new Set(choices.flatMap((c) => c.models.map((m) => m.label)))];
+  const { choices = [], beside = [], seat = 300, pictures = [] } = ROUND, labels = [...new Set(choices.flatMap((c) => c.models.map((m) => m.label)))];
   const posesOf = (name) => ROUND.poses ?? Object.entries(MODELS.find((m) => m.name === name).poses ?? { '': {} }).map(([label, state]) => ({ label, state }));
-  const across = (n) => Math.floor((WIDTH - GAP * (n - 1)) / n), models = choices.flatMap((c) => c.models);
-  const poses = Math.max(...models.map((m) => posesOf(m.model).length)), large = Math.round(across(poses) * 0.4), strip = 200, small = Math.round(across(choices.length) * 0.56);
+  const across = (n) => Math.floor((WIDTH - GAP * (n - 1)) / Math.max(1, n)), models = choices.flatMap((c) => c.models);
+  const poses = Math.max(1, ...models.map((m) => posesOf(m.model).length)), large = Math.round(across(poses) * 0.4), strip = 200, small = Math.round(across(choices.length) * 0.56);
   // A sheet no taller than twice its width: every picture flattened alike where it would be.
-  const heads = (choices.length + 2) * HEAD, pictures = models.length * large + labels.length * strip + labels.length * small;
-  const rows = models.length + 2 * labels.length, k = Math.min(1, (2 * WIDTH - heads - rows * GAP) / pictures);
+  const heads = (choices.length + (choices.length && 2) + pictures.filter((p) => p.title).length) * HEAD, tall = models.length * large + labels.length * strip + labels.length * small + pictures.reduce((sum, p) => sum + p.tall, 0);
+  const rows = models.length + 2 * labels.length + pictures.length, k = Math.min(1, (2 * WIDTH - heads - rows * GAP) / tall);
   const cells = [];
   let y = 0;
   const line = (title, height, list) => {
     if (title) y += HEAD;
-    list.forEach((cell, i) => cells.push({ y, h: Math.floor(height * k), x: i * ((cell.w ?? 0) + GAP), ...(i === 0 && title && { title }), ...cell }));
+    let x = 0;
+    list.forEach((cell, i) => { cells.push({ y, h: Math.floor(height * k), x, ...(i === 0 && title && { title }), ...cell }); x += (cell.w ?? 0) + GAP; });
     y += Math.floor(height * k) + GAP;
   };
   for (const choice of choices) {
@@ -103,6 +113,10 @@ export function layout({ ROUND, MODELS }, sizes, yaw) {
     const pose = { ...posesOf(m.model)[0], state: { ...posesOf(m.model)[0].state, ...DRIVE } };
     return { w: across(choices.length), says: [choices.length > 1 ? n + 1 : '', label].filter(Boolean).join(', '), shot: seated(MODELS, sizes, m.model, pose, yaw, seat) };
   })));
+  for (const { title, tall: height, cells: own } of pictures) {
+    const share = (WIDTH - GAP * (own.length - 1)) / own.reduce((sum, c) => sum + (c.wide ?? 1), 0);
+    line(title, height, own.map(({ says, wide = 1, shot }) => ({ w: Math.floor(share * wide), says, shot: typeof shot === 'function' ? shot(sizes) : shot })));
+  }
   return { cells, height: y };
 }
 
@@ -118,7 +132,7 @@ export function moment(models, sizes, name, poses, yaw, t, seconds) {
 export const lasts = (poses) => poses.length * 1.4 + (poses.length - 1) * 2.2 + 0.6;
 
 async function main([file, out, flag]) {
-  if (!out || (flag && flag !== '--film')) throw new Error('usage: npm run round -- <design file> <out folder> [--film]');
+  if (!out || (flag && flag !== '--film' && flag !== '--stills')) throw new Error('usage: npm run round -- <design file> <out folder> [--film | --stills]');
   const design = await import(pathToFileURL(resolve(file)).href), { ROUND, MODELS } = design;
   if (!ROUND || !MODELS) throw new Error(`${file} must export MODELS and ROUND (see the header of scripts/studio/round.mjs)`);
   const title = basename(file).replace(/\.m?js$/, ''), dir = resolve(out), started = Date.now();
@@ -130,7 +144,7 @@ async function main([file, out, flag]) {
     const { tab } = studio;
     await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
     if (cairn) { await tab.waitForFunction(() => starwake.landWhole, null, { timeout: 90000 }); await tab.evaluate(() => yard.onCairn()); }
-    else if (ROUND.place === 'space') await studio.sky('blue', 1.0);
+    else if (ROUND.place === 'space') await studio.sky(...(ROUND.sky ?? ['blue', 1.0]));
     else await studio.ground(ROUND.place);
     return tab;
   });
@@ -138,27 +152,33 @@ async function main([file, out, flag]) {
   const clear = () => { writer?.abort(); if (part) rmSync(part, { force: true }); };
   process.once('exit', clear); // (interrupted: `finally` does not run)
   try {
-    const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model)])];
+    const names = [...new Set([...(ROUND.choices ?? []).flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...(ROUND.pictures || ROUND.scenes ? MODELS.map((m) => m.name) : [])])];
     const [yaw, sizes] = await camera.use('the models', (tab) => within(LIMIT.set, 'the models to be measured',
       tab.evaluate((names) => [yard.yaw(), Object.fromEntries(names.map((n) => [n, yard.size(n)]))], names)));
     const draw = (shot, size) => camera.use(shot.things[0].name, (tab) => within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size])));
 
-    const { cells, height } = layout(design, sizes, yaw), sheet = join(dir, `${title}.jpg`);
-    for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
-    const size = await camera.use('the sheet', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [WIDTH, height], cells.map(({ shot, ...cell }) => cell), MOST)));
-    console.log(`${sheet}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
+    const own = (ROUND.scenes ?? []).map((s) => ({ ...s, at: (t) => s.shot(t, sizes) }));
+    const write = async (file, cells, height) => {
+      for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
+      const size = await camera.use('the sheet', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, file, [WIDTH, height], cells.map(({ shot, ...cell }) => cell), MOST)));
+      console.log(`${file}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
+    };
+    if (flag === '--stills') {
+      const w = Math.floor((WIDTH - 2 * GAP) / 3), h = Math.round((w * 9) / 16);
+      await write(join(dir, `${title}-stills.jpg`), own.flatMap((s, row) => [0.12, 0.5, 0.88].map((share, i) => ({ x: i * (w + GAP), y: HEAD + row * (h + HEAD), w, h, ...(i === 0 && { title: `${s.name} (${s.seconds} s)` }), shot: s.at(s.seconds * share) }))), own.length * (h + HEAD));
+      return;
+    }
+    const { cells, height } = layout(design, sizes, yaw);
+    if (cells.length) await write(join(dir, `${title}.jpg`), cells, height);
 
     if (flag) {
-      const scenes = ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: ROUND.poses ?? Object.entries(MODELS.find((x) => x.name === m.model).poses ?? { '': {} }).map(([label, state]) => ({ label, state })) })));
-      const seconds = scenes.reduce((sum, s) => sum + lasts(s.poses), 0);
+      const scenes = own.length ? own : ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: ROUND.poses ?? Object.entries(MODELS.find((x) => x.name === m.model).poses ?? { '': {} }).map(([label, state]) => ({ label, state })) })))
+        .map((s) => ({ seconds: lasts(s.poses), at: (t) => ({ ...moment(MODELS, sizes, s.model, s.poses, yaw, t, lasts(s.poses)), words: [s.title, s.label ?? ''] }) }));
+      const seconds = scenes.reduce((sum, s) => sum + s.seconds, 0);
       part = join(dir, `.${title}.mp4`);
       writer = reel(part, rateFor(seconds));
       for (const s of scenes) {
-        const long = lasts(s.poses);
-        for (let k = 0; k < Math.round(long * FPS); k++) {
-          const shot = { ...moment(MODELS, sizes, s.model, s.poses, yaw, k / FPS, long), words: [s.title, s.label ?? ''] };
-          await writer.frame(bytes(await draw(shot, [1280, 720])));
-        }
+        for (let k = 0; k < Math.round(s.seconds * FPS); k++) await writer.frame(bytes(await draw(s.at(k / FPS), [1280, 720])));
       }
       await writer.end();
       const film = join(dir, `${title}.mp4`), { megabytes, sheet: frames } = joinFilm([part], film, seconds);

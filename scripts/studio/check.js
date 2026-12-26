@@ -10,7 +10,11 @@
 //   { name, draw: (k) => {…}, travel?: { dial: [from, to] }, allow? }
 // or jointed, pieces hung on each other and posed by the drawing (the way the mockups draw machines):
 //   { name, pieces: { key: { draw, at?, on?, stood? } }, pose(state, parts), travel: { dial: [from, to] }, base?: state, allow? }
-// The first piece with no `on` is the body everything else hangs from.
+// The first piece with no `on` is the body everything else hangs from. `flip` a piece drawn mirrored, `object()` one that is no
+// drawing of the kit's but a THREE.Object3D (a shot, a glow: not checked, not counted). In the studio a piece's own
+// `k.move` parts are posed too (not checked), `burn`, `heat` and `hurt` (0 to 1, at a piece's
+// `wounds`, `model.wound` a unit of them) are the state's, a hinge may be hidden
+// (`visible`), and `userData.ship` is the piece as kitship.js puts it together.
 //
 // `ground`, the height of the ground for what stands on it: all that reaches down to it is held by it.
 //
@@ -132,7 +136,9 @@ function readKit(model) {
 /** A jointed model: pieces in a tree, posed by `model.pose(state, parts)` as the mockups' rigs are. */
 function readJointed(model) {
   const root = new THREE.Group(), parts = {}, bodies = [], empty = [];
-  for (const [key, piece] of Object.entries(model.pieces)) {
+  const drawings = Object.entries(model.pieces).filter(([, piece]) => piece.draw);
+  for (const [key, piece] of Object.entries(model.pieces)) if (piece.object) parts[key] = new THREE.Group();
+  for (const [key, piece] of drawings) {
     const { k, empty: none } = watched();
     piece.draw(k);
     empty.push(...none.map((shape) => `${shape} of ${key}`));
@@ -140,6 +146,7 @@ function readJointed(model) {
     const stood = new THREE.Group(), hinge = new THREE.Group();
     if (piece.at) stood.position.fromArray(piece.at);
     if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
+    if (piece.flip) stood.scale.x = -1;
     stood.add(hinge);
     parts[key] = hinge;
     bodies.push({ name: key, on: piece.on ?? null, hinge, ...pickTris(k.finish({ shade: false }), () => true) });
