@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
 import { MAX_CITY_RELAYS, MAX_DISTRICTS } from '../gen/districts.js';
 import { GROWTH } from '../gen/overlays.js';
+import { RELIEF, RELIEF_PARS, reliefUniforms } from './relief.js';
 import { landings } from '../sim/landingforce.js';
 
 /**
@@ -38,7 +39,7 @@ export const GROUND_DETAIL = Object.freeze({
   },
   lava: {
     grain: 0.3, patch: { scale: 120, shade: [0.8, 0.75, 0.75], strength: 0.8 },
-    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.06, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,
+    strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.042, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,
     growth: null,
   },
   ocean: {
@@ -95,7 +96,7 @@ export function detailUniforms(terrain, landmark) {
     uGrain: { value: d.grain },
     uPatch: { value: new THREE.Vector3(d.patch.scale, d.patch.strength, 0) },
     uPatchShade: { value: new THREE.Color(...d.patch.shade) },
-    uStrata: { value: new THREE.Vector2(strata?.spacing ?? 1, strata?.contrast ?? 0) },
+    uStrata: { value: new THREE.Vector2(strata?.spacing ?? 1, RELIEF[plan.biome] ? 0 : strata?.contrast ?? 0) },
     uRipple: { value: new THREE.Vector4(Math.cos(plan.wind), Math.sin(plan.wind), ripples?.spacing ?? 1, ripples?.strength ?? 0) },
     uSnow: { value: new THREE.Vector2(terrain.mean + (snow?.above ?? 0), snow?.strength ?? 0) },
     uShore: { value: new THREE.Vector3(plan.liquid?.level ?? 0, shore ? shore.band : 1, shore ? shore.darken : 0) },
@@ -345,22 +346,26 @@ function patch(source, anchor, text) {
  */
 export function groundDetail(material, terrain, landmark, fires = null) {
   const uniforms = detailUniforms(terrain, landmark);
+  const rough = RELIEF[terrain.plan.biome] !== null;
+  if (rough) Object.assign(uniforms, reliefUniforms(terrain));
   if (fires) uniforms.uScorch = { value: Array.from({ length: SCORCHES }, () => new THREE.Vector4()) };
   const before = material.onBeforeCompile;
   // three keys a program on onBeforeCompile's source, and this wrapper's source is the same whatever it wraps: key on
   // the wrapped patch's own key too, so two materials wrapping different patches never share a program.
   const beforeKey = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${beforeKey}
-groundDetail${fires ? ' that burns' : ''}`;
+groundDetail${fires ? ' that burns' : ''}${rough ? ' rough' : ''}`;
   material.onBeforeCompile = (shader, renderer) => {
     before?.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     let v = patch(shader.vertexShader, 'void main() {', `${DETAIL_VERTEX_PARS}\nvoid main() {`);
     v = patch(v, '#include <project_vertex>', `#include <project_vertex>\n${DETAIL_VERTEX}`);
     shader.vertexShader = v;
-    let f = patch(shader.fragmentShader, 'void main() {', `${DETAIL_FRAGMENT_PARS}${fires ? SCORCH_FRAGMENT_PARS : ''}\nvoid main() {`);
+    let f = patch(shader.fragmentShader, 'void main() {', `${rough ? DETAIL_FRAGMENT_PARS.replace('// The ground\'s colour base', `${RELIEF_PARS}\n// The ground\'s colour base`).replace('  float steep = smoothstep(0.3', '  if (uFine > 0.5) col = relief(col, p, n);\n  float steep = smoothstep(0.3') : DETAIL_FRAGMENT_PARS}${fires ? SCORCH_FRAGMENT_PARS : ''}\nvoid main() {`);
     f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));'
       + (fires ? '\n\tdiffuseColor.rgb = scorched(diffuseColor.rgb, vDetailPos);' : ''));
+    if (rough) f = f.replace('    float breath = 1.0;', '    if (uCrustGaps == 0.0) crack *= mix(0.25 + 1.5 * smoothstep(0.35, 0.62, texture2D(uRockMap, p.xz / 7.0).b), 1.0, smoothstep(0.3, 1.5, footprint));\n    float breath = 1.0;');
+    if (rough) f = patch(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize(normal - mat3(viewMatrix) * bump);\n\ttotalEmissiveRadiance += diffuseColor.rgb * uFill * (0.65 + 0.35 * vDetailNormal.y) + shine(vDetailPos, normalize(normalize(vDetailNormal) - bump));');
     f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
     shader.fragmentShader = f;
   };

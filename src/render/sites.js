@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
 import { radialFog } from './fog.js';
+import { reliefMaps } from './relief.js';
 import { BLOOM_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
 import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { FIT, WORKS } from '../gen/shipkit/works.js';
@@ -81,12 +82,41 @@ export function sitesGeometry({ kind, x, y, z, yaw }, paints = paintsFor(kind)) 
   return g.setAttribute('color', new THREE.BufferAttribute(colour, 3));
 }
 
+/** The paving laid in plates, each of its own tone, a painted ring round it, worn in the middle, and the ground blown in over its edge. */
+function wearPaving(material, nest) {
+  const fogged = material.onBeforeCompile;
+  material.transparent = true;
+  material.depthWrite = false;
+  material.onBeforeCompile = (shader) => {
+    fogged(shader);
+    shader.uniforms.uSoftMap = { value: reliefMaps().soft };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pad; varying vec3 vPad; varying vec2 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPad = pad; vOn = position.xz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSoftMap; varying vec3 vPad; varying vec2 vOn;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        float d = length(vPad.xy), w = max(length(fwidth(vPad.xy)), 0.02), far = 1.0 - smoothstep(0.6, 3.0, w), out_ = vPad.z - d;
+        float dirt = texture2D(uSoftMap, vOn / 47.0).b, grit = texture2D(uSoftMap, vOn / 11.0).b;
+        ${nest ? 'diffuseColor.rgb *= 0.7 + 0.9 * dirt * grit * 1.6;' : `
+        vec2 q = vPad.xy / 9.0, f = abs(fract(q) - 0.5), id = floor(q);
+        float tone = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+        diffuseColor.rgb *= 1.75 * (0.86 + 0.26 * tone * far) * (0.7 + 0.6 * dirt);
+        diffuseColor.rgb *= 1.0 - 0.55 * far * smoothstep(0.5 - (0.22 + w) / 9.0, 0.5 - 0.1 / 9.0, max(f.x, f.y));
+        float ring = 1.0 - smoothstep(0.7, 0.7 + w, abs(out_ - vPad.z * 0.13));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.52, 0.3), 0.75 * ring * step(0.34, grit));`}
+        diffuseColor.a = smoothstep(0.0, 0.9, out_ - vPad.z * 0.16 * smoothstep(0.36, 0.72, dirt * 0.7 + grit * 0.3) - 0.3);
+      }`);
+  };
+  material.customProgramCacheKey = () => `paving ${nest}`;
+}
+
 /** Every one of `sites`' paving as one geometry, a disc on each pad; `ground` is the ground's low colour. */
 function pavingGeometry(sites, ground) {
-  const parts = sites.flatMap((site) => site.pads.map((pad) => paint(
-    new THREE.CircleGeometry(pad.radius - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(pad.x, pad.level + PAD_LIFT, pad.z),
-    new THREE.Color(PAVING[site.nest ? 'nest' : site.kind]).lerp(ground, PAD_BLEND),
-  )));
+  const parts = sites.flatMap((site) => site.pads.map((pad) => {
+    const R = pad.radius - 2, g = paint(new THREE.RingGeometry(0, R, PAD_SIDES * 2, 3).rotateX(-Math.PI / 2).translate(pad.x, pad.level + PAD_LIFT, pad.z), new THREE.Color(PAVING[site.nest ? 'nest' : site.kind]).lerp(ground, PAD_BLEND));
+    const p = g.attributes.position, at = new Float32Array(p.count * 3); // from the pad's middle, and its radius
+    for (let i = 0; i < p.count; i++) at.set([p.getX(i) - pad.x, p.getZ(i) - pad.z, R], i * 3);
+    return g.setAttribute('pad', new THREE.BufferAttribute(at, 3));
+  }));
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();
@@ -162,6 +192,7 @@ function worksMaterial(paints, rim) {
 export function createSites(sim, root) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
   const pavingMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  wearPaving(pavingMaterial, sim.sites[0]?.nest ?? false);
   // A site is built or a nest, so one material draws its structures.
   const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
   const flesh = bloomPaints(), grown = worksMaterial(flesh, BLOOM_PAINT.rim), lights = grown.userData.u;
@@ -174,6 +205,8 @@ export function createSites(sim, root) {
   if (paving) paving.name = 'sitePaving';
   for (const m of meshes) m.name = 'siteStructures';
   if (paving) root.add(paving, ...meshes);
+  if (paving) paving.receiveShadow = true;
+  for (const m of meshes) m.castShadow = m.receiveShadow = true;
   const style = LINKS[sim.terrain.plan.biome] ?? LINKS.rocky, linkGeometry = linksGeometry(sim.sites, sim.terrain, style);
   const linkMaterial = linkGeometry && radialFog(style.glow
     ? new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
