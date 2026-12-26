@@ -611,6 +611,8 @@ gone from `jump.js`. Three sounds: the engines lighting, the lift, the cloud. Ru
   most. An empty picture of that size takes 5.4.
 - **Late frames** (`jumpframes --launch`): on a quiet machine none hands off or low over the city; Boost held, now and then one or
   a few as it goes.
+- **Heat:** a second of it low round the tower takes the GPU 512 ms at 60 frames, a planet's city 508.
+- **The dome was burnt out on Low:** its light was turned into the screen's colours before it was added. High looks as it did.
 - **What you have not built is not there:** until PR 3 that is the free start, the tower, the town and empty pads.
 
 ### View city
