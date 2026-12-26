@@ -82,8 +82,3 @@ export function person(c, limb, coat, hat = null) {
 export const COATS = [P.edge, P.rose, TRADES[0].flat, TRADES[1].flat, TRADES[2].flat, P.shell, P.steel];
 /** A harbour crane of the builders' kind, a freight box on its hook. */
 export const crane = (c, h, reach, k) => jib(c, [0, 0, 0], h, reach, 0, { drop: h * 0.45, load: () => crate(c, [0, -3.4, 0], [4.4, 3.2, 7], k) });
-/** A gantry over a pier of half width `w`: two legs, a beam, a box in its grip. */
-export function gantry(c, w, h, k) {
-  const { s } = c; for (const e of [-1, 1]) { for (const z of [-3.4, 3.4]) s.rod([e * w, 0, z], [e * w, h, z * 0.6], 0.55, P.rose, 0.45, 4); s.box([1.6, 1.2, 10], [e * w, 0, 0], P.steel, { cut: 0.2 }); s.rod([e * w, h * 0.5, -2.7], [e * w, h * 0.5, 2.7], 0.3, P.rose, 0.3, 4); }
-  s.box([2 * w + 14, 1.8, 2.2], [3, h, 1.8], P.rose); s.box([2 * w + 14, 1.8, 2.2], [3, h, -1.8], P.rose); s.box([3.6, 2.4, 5.4], [w * 0.2, h + 1.6, 0], P.edge, { cut: 0.4 }); for (const z of [-2, 2]) s.rod([w * 0.2, h, z], [w * 0.2, h * 0.62, z], 0.12, P.dark, 0.12, 3); crate(c, [w * 0.2, h * 0.62 - 3.2, 0], [4, 3.2, 7], k); s.box([0.7, 0.7, 0.7], [w + 9.6, h + 1.9, 0], LIT.warm);
-}

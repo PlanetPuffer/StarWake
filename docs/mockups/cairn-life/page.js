@@ -11,12 +11,12 @@ import { createSite } from '../../../src/render/base/parts.js';
 import { burn, createNoise, skinMaterial } from '../../../src/render/base/skin.js';
 import { createSmoke } from '../../../src/render/base/smoke.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
-import { fireworks, flock, glows, hoses, searchlights } from './air.js';
+import { fireworks, flock, glows, hoses, searchlights, warnings } from './air.js';
 import { lift, spout, water } from './cliff.js';
 import { createMovers, lampSkin, movingSkin } from './movers.js';
 import { SITES, outpost } from './outpost.js';
 import { port, world } from './port.js';
-import { carts, crew, crowd, mending, shuttles, walkers } from './town.js';
+import { SIRENS, carts, crew, crowd, mending, shuttles, sirens } from './town.js';
 
 const { gfx } = starwake, root = new THREE.Group(), PAINT = DEFENCE_PAINTS.base, SHIP = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
 const same = { uTime: { value: 0 }, uWays: { value: null }, uLamp: { value: 0.62 } }, shut = { value: 0 };
@@ -30,19 +30,19 @@ const shipOf = (id) => { const o = buildShipMesh(planShip(createRng(3), id), SHI
 /** The base's own window light, dimmed behind shutters by `shut`. */
 function shutters(o) { const { material: m } = o; if (!m?.customProgramCacheKey || m.userData.shuts || !String(m.customProgramCacheKey()).startsWith('base')) return; const was = m.onBeforeCompile; m.userData.shuts = true; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.uniforms.uShut = shut; s.fragmentShader = `uniform float uShut;\n${s.fragmentShader.replace('lit * pane *', '(1.0 - uShut) * lit * pane *').replace('c * glass *', '(1.0 - 0.9 * uShut) * c * glass *')}`; }; const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${key} shuts`; m.needsUpdate = true; }
 
-/** `what`: { state (BASE_STATES), way 'A' | 'B' | null, level, posts: [[site, level, more]], town, people, birds, react: 'coming' | 'after' | 'won', only: a site alone }. */
+/** `what`: { state (BASE_STATES), level (the port's, 0 for none), posts: [[site, level, more]], town, birds, react: 'coming' | 'after' | 'won', only: a site alone }. */
 function stage(what = {}) {
   const key = JSON.stringify(what); if (key === stood) return; stood = key;
-  const { state = 'full', way = 'A', level = 5, posts = [['west', 4], ['north', 2], ['east', 3], ['south', 1]], town = true, people = town, cliffs = true, birds = true, react = null } = what;
+  const { state = 'full', level = 5, posts = [['west', 4], ['north', 2], ['east', 3], ['south', 1]], town = true, cliffs = true, birds = true, react = null } = what;
   starwake.showBase(state, 'wide'); if (root.parent !== gfx.scene) gfx.scene.add(root);
   root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); root.clear(); moving = [];
   const c = { ...createSite(), lamps: [] }, far = posts.map(() => ({ ...createSite(), lamps: [] })), m = createMovers(), calm = react !== 'coming' && react !== 'after';
-  if (way) { const quiet = calm ? m : createMovers(); port(c, quiet, way, level); }
+  if (level) { const quiet = calm ? m : createMovers(); port(c, quiet, level); }
   if (cliffs) { lift(c, m); spout(c); }
   posts.forEach(([site, lv, more], i) => outpost(far[i], m, site, lv, { salt: i, ...more }));
-  if (town && calm) { shuttles(m, { port: Boolean(way) }); carts(m); } if (people && calm) walkers(m, { n: people === true ? 220 : people }); towed = town && calm ? crew(c, m) : null;
+  if (town && calm) { shuttles(m, { port: level > 0 }); carts(m); } towed = town && calm ? crew(c, m) : null;
   const broken = react === 'after' ? mending(c, m, [[LOTS[5].x, LOTS[5].z, 30], [LOTS[6].x, LOTS[6].z, 26], [LOTS[2].x, LOTS[2].z, 32], [SPOTS[1].x, SPOTS[1].z, 18], [150, 200, -26]]) : null; if (react === 'won') crowd(c, m);
-  if (react === 'coming') for (const [x, z] of [[-60, 218], [95, 216], [205, 184], [266, 112], [292, -50], [-205, 178], [-292, 70], [60, 120], [-70, 110], [120, 20]]) c.lamps.push([x, 236, z, 34, [1, 0.5, 0.08], 0.9], [x, 236, z, 13, [1, 0.5, 0.08], 0]);
+  if (react === 'coming') sirens(c);
   const skin = lampSkin(skinMaterial(noiseMap()), same);
   for (const site of [c, ...far]) { site.s.join(site.vines); site.s.join(site.glow); if (!site.s.pos.length) continue; const o = new THREE.Mesh(site.s.finish(0.5), skin); o.castShadow = o.receiveShadow = true; o.name = site === c ? 'port and cliff' : 'outpost'; if (site.burns.length) burn(o.geometry, site.burns); root.add(o);
     if (site.smoke.length) root.add(createSmoke(site.smoke, new THREE.Vector3(-0.1, 0.6, 0.8).normalize(), noiseMap()));
@@ -50,7 +50,7 @@ function stage(what = {}) {
     for (const { id, at, yaw } of site.ships) { const s = shipOf(id); s.position.set(at[0], at[1] + 1.5, at[2]); s.rotation.y = yaw + Math.PI; root.add(s); } }
   if (m.list.length) root.add(m.finish(movingSkin(skinMaterial(noiseMap()), same), same)); movers = m;
   const add = (o) => { moving.push(o); root.add(o); return o; };
-  const lamps = [c, ...far].flatMap((s) => s.lamps); if (lamps.length) add(glows(lamps)); if (cliffs) add(water(noiseMap())); if (birds) add(flock([-60, 176, 470], 95)); if (react === 'coming') add(searchlights()); if (broken) add(hoses(broken));
+  const lamps = [c, ...far].flatMap((s) => s.lamps); if (lamps.length) add(glows(lamps)); if (cliffs) add(water(noiseMap())); if (birds) add(flock([-60, 176, 470], 95)); if (react === 'coming') { add(searchlights()); add(warnings(SIRENS)); } if (broken) add(hoses(broken));
   if (react === 'won') add(fireworks([[-150, 330, 130], [70, 372, 60], [-300, 300, 210], [-60, 330, 230], [140, 366, -40], [-250, 330, 60], [20, 384, 150], [-380, 320, 300]]));
   if (towed) { towed.ship = shipOf('interceptor'); root.add(towed.ship); }
   wings = []; root.traverse((o) => { o.userData.of && wings.push(o); });

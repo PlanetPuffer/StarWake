@@ -2,7 +2,7 @@
 //   node docs/mockups/cairn-life/open.mjs && npm run film -- docs/mockups/cairn-life/film-scenes.mjs <out> --html dist/cairn-life.html [--stills]
 import { v } from '../../../scripts/film/kit.js';
 
-const POSTS = [['west', 4], ['north', 2], ['east', 3], ['south', 4]], CITY = { way: 'B', level: 5, posts: POSTS }, ease = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+const POSTS = [['west', 4], ['north', 2], ['east', 3], ['south', 4]], CITY = { level: 5, posts: POSTS }, ease = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 const lerp = (a, b, t) => v(...a.map((q, i) => q + (b[i] - q) * t));
 let ship = null;
 /** A scene: `what` stood, from `time` on; `way(t)` your ship's place at `t` seconds, if it flies. */
@@ -28,7 +28,7 @@ export const SCENES = () => {
   const inward = route([[-560, 372, 1420], [-330, 346, 1130], [-130, 312, 900], [60, 252, 700], [250, 214, 560], [420, 240, 380], [560, 270, 120]], 130), birds = route([[-420, 214, 640], [-250, 196, 560], [-110, 180, 486], [30, 186, 520], [190, 215, 640]], 90), low = route([[330, 236, -190], [268, 224, -120], [246, 221, -20], [236, 222, 80], [170, 226, 160], [70, 232, 176], [-60, 236, 184], [-170, 238, 140], [-250, 246, 30]], 80);
   return {
     arrive: scene({ words: 'Flying in, past the port', seconds: 8.6, time: 20, way: inward, eye: chase(17, 5), at: beyond(60, -6), fov: 66 }),
-    portb: scene({ words: 'The port, B: a harbour in the rock', seconds: 7.4, time: 30, near: [[80, 190, 460], 280], eye: (t) => lerp([-60, 212, 640], [190, 196, 690], ease(t / 7.4)), at: (t) => lerp([100, 172, 440], [84, 172, 440], t / 7.4), fov: 52 }),
+    portb: scene({ words: 'The new port: a harbour in the rock, and piers', seconds: 7.4, time: 30, near: [[80, 190, 460], 280], eye: (t) => lerp([-60, 212, 640], [190, 196, 690], ease(t / 7.4)), at: (t) => lerp([100, 172, 440], [84, 172, 440], t / 7.4), fov: 52 }),
     porta: scene({ words: 'The port, A: piers over the drop', seconds: 7.4, what: { ...CITY, way: 'A' }, time: 30, near: [[80, 190, 460], 280], eye: (t) => lerp([360, 270, 600], [60, 262, 760], ease(t / 7.4)), at: () => v(76, 190, 455), fov: 52 }),
     birds: scene({ words: 'The lift, the falls, and birds that scatter', seconds: 6.6, time: 52, near: [[-110, 150, 400], 200], way: birds, eye: chase(15, 4), at: beyond(50, -5), fov: 62 }),
     outpost: scene({ words: 'An outpost and its small planes', seconds: 6.6, time: 43.6, near: [[-222, 252, 1004], 140], eye: (t) => lerp([-150, 286, 1110], [-250, 284, 1120], t / 6.6), at: () => v(-215, 254, 1000), fov: 52 }),

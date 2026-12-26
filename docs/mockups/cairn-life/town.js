@@ -1,4 +1,4 @@
-// The city's own movement: shuttles between the terraces, carts with lamps and people on the ways, a crew round a ship by the strip,
+// The city's own movement: shuttles between the terraces, carts with lamps on the ways, a crew round a ship by the strip,
 // a tug towing another out; and what an attack changes.
 import { LEVEL, LOTS, PADS, STRIP, STRIP_DECK, WALL, topAt } from '../../../src/gen/baseplan.js';
 import { P, berth, hash, within } from '../../../src/render/base/parts.js';
@@ -23,15 +23,14 @@ export function carts(m, { n = 14 } = {}) {
   const out = round(way(1.9), { size: 1.15 }), back = round(way(-1.9).reverse(), { size: 1.15 });
   for (let i = 0; i < n; i++) m.add(`cart ${i % 6}`, i % 2 ? out : back, { period: 230, phase: (i + 0.6 * hash(i, 3)) / n });
 }
-/** People on foot, in twos and threes by the way inside the wall, and before the lots. */
-export function walkers(m, { n = 110 } = {}) {
-  people(m);
-  for (let i = 0; i < n; i++) {
-    let a, b;
-    if (i % 3 < 2) { const e = Math.floor(hash(i >> 1, 1) * WALL.length), [p, q] = [WALL[e], WALL[(e + 1) % WALL.length]], t = 0.1 + 0.6 * hash(i >> 1, 2), k = 0.905 - 0.028 - 0.012 * hash(i, 4), d = 0.14 + 0.1 * hash(i, 5); a = [mix(p[0], q[0], t) * k, mix(p[1], q[1], t) * k]; b = [mix(p[0], q[0], t + d) * k, mix(p[1], q[1], t + d) * k]; }
-    else { const l = LOTS[i % LOTS.length], turn = l.yaw + (hash(i, 6) - 0.5) * 1.6; a = [l.x + Math.sin(turn) * 27, l.z + Math.cos(turn) * 27]; b = [l.x + Math.sin(turn + 0.9) * 31, l.z + Math.cos(turn + 0.9) * 31]; }
-    const s = 1.2 * (i % 2), long = Math.hypot(b[0] - a[0], b[1] - a[1]), T = Math.max(26, long * 1.7), A = top(a[0] + s, a[1] + s), B = top(b[0] + s, b[1] + s);
-    m.add(`walker ${i % 6}`, road([[...A, 0], [...B, 0.42], [...B, 0.5], [...A, 0.92], [...A, 1]], { level: true }), { period: T, phase: hash(i >> 1, 7), step: 9 });
+/** Where the sirens stand: round the wall, by the strip and in the town. */
+export const SIRENS = [[-60, 218], [95, 216], [205, 184], [266, 112], [292, -50], [-205, 178], [-292, 70], [60, 120], [-70, 110], [120, 20], [-120, 20], [10, -120]].map(([x, z]) => [x, topAt(x, z) + 34, z]);
+/** Attack coming: a mast at each with four horns, its amber lamp, and a flash that lights all about it (air.js has the turning beams). */
+export function sirens(c) {
+  for (const [x, y, z] of SIRENS) {
+    c.s.rod([x, topAt(x, z) - 1, z], [x, y, z], 1.1, P.edge, 0.6, 6); c.s.lathe([x, y, z], [[2, -1], [2.6, 0], [2, 0.6], [1.5, 0.7], [1.5, 3.4], [2.2, 3.6], [0.01, 4.8]], [P.rose, P.edge, P.edge, LIT.amber, P.edge, P.rose], { seg: 10 });
+    within(c, [x, y - 5, z], 0, () => { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) c.s.rod([a * 0.8, 0, b * 0.8], [a * 4, 0.7, b * 4], 0.4, P.edge, 1.5, 8); });
+    c.lamps.push([x, y + 2, z, 90, [1, 0.42, 0.05], 0.9], [x, y + 2, z, 22, [1, 0.62, 0.2], 0]);
   }
 }
 /** The crew round the ship on the second pad, its gear about it; a tug taking another ship out to the strip. Which mover the towed ship is. */

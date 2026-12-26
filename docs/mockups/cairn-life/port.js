@@ -1,10 +1,11 @@
-// The trade port on Cairn's south cliff, five levels of it, two ways: A, piers standing out over the drop; B, a harbour cut into the
-// cliff's face. Placed by the brink, so it goes with the plateau. Local frame: x along the cliff, y over the top's level, z out.
+// The trade port on Cairn's south cliff, five levels of it: a harbour cut into the cliff's face, and from level 3 curved piers with
+// round landing pads and cranes, out over the drop on either side of it and lower, so that its arches still read from afar.
+// Placed by the brink, so it goes with the plateau. Local frame: x along the cliff, y over the top's level, z out.
 import { LEVEL, brink } from '../../../src/gen/baseplan.js';
 import { P, hang, hash, litter, mast, within } from '../../../src/render/base/parts.js';
 import { SECTION, TAU } from '../../../src/render/base/soup.js';
-import { LIT, crate, crane, gantry, hauler, skiff, trader } from './craft.js';
-import { call, ease, mix } from './movers.js';
+import { LIT, cart, crate, crane, hauler, skiff, trader } from './craft.js';
+import { call, ease, mix, round } from './movers.js';
 
 const DEG = Math.PI / 180;
 export const PORT_AT = 77 * DEG, YAW = Math.PI / 2 - PORT_AT, OUT = brink(PORT_AT), ORIGIN = [Math.cos(PORT_AT) * OUT, LEVEL, Math.sin(PORT_AT) * OUT];
@@ -18,9 +19,9 @@ export function lampAt(c, at, tone = LIT.warm, size = 7, blink = 0) { c.glow.box
 export const post = (c, [x, y, z], h = 5, tone = LIT.warm) => { c.s.rod([x, y, z], [x, y + h, z], 0.22, P.edge, 0.14, 4); lampAt(c, [x, y + h, z], tone, 8); };
 export const ring = (c, [x, y, z], r) => { c.s.lathe([x, y + 0.08, z], [[r * 0.86, 0], [r, 0]], P.rose, { seg: 28 }); c.s.lathe([x, y + 0.08, z], [[r * 0.3, 0], [r * 0.4, 0]], P.edge, { seg: 16 }); };
 
-/** A pier along `line(t)` ([x, z]), `half(t)` across, on a keel `deep(t)` under it, railed and lamped, white with a rose kerb. */
+/** A pier along `line(t)` ([x, z, y]), `half(t)` across, on a keel `deep(t)` under it, railed and lamped, white with a rose kerb. */
 function pier(c, line, half, deep, { steps = 14, lamps = 5 } = {}) {
-  const row = (t) => { const [x, z] = line(t), [p, q] = [line(Math.max(0, t - 0.01)), line(Math.min(1, t + 0.01))], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l, w = half(t), d = deep(t); return [[w + 2.6, -1.8], [w + 2.4, 1.1], [w + 0.6, 1.3], [w, 0], [-w, 0], [-w - 0.6, 1.3], [-w - 2.4, 1.1], [-w - 2.6, -1.8], [-w * 0.72, -d * 0.55], [-w * 0.2, -d], [w * 0.2, -d], [w * 0.72, -d * 0.55], [w + 2.6, -1.8]].map(([u, v]) => [x + nx * u, v, z + nz * u]); };
+  const row = (t) => { const [x, z, y] = line(t), [p, q] = [line(Math.max(0, t - 0.01)), line(Math.min(1, t + 0.01))], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l, w = half(t), d = deep(t); return [[w + 2.6, -1.8], [w + 2.4, 1.1], [w + 0.6, 1.3], [w, 0], [-w, 0], [-w - 0.6, 1.3], [-w - 2.4, 1.1], [-w - 2.6, -1.8], [-w * 0.72, -d * 0.55], [-w * 0.2, -d], [w * 0.2, -d], [w * 0.72, -d * 0.55], [w + 2.6, -1.8]].map(([u, v]) => [x + nx * u, y + v, z + nz * u]); };
   const skins = [P.shell, P.edge, P.rose, P.floor, P.rose, P.edge, P.shell, P.shell, P.shell, P.dim, P.shell, P.shell], rows = Array.from({ length: steps + 1 }, (_, i) => row(i / steps));
   for (let i = 0; i < steps; i++) for (let j = 0; j < 12; j++) c.s.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j], skins[j]);
   c.s.fan(rows[steps].slice(0, 12), P.rose);
@@ -58,18 +59,6 @@ export function tower(c, at, h, R) {
 /** Freight stacked on a quay: `n` along, up to `high` up. */
 const stacks = (c, at, n, high, salt) => within(c, at, 0, () => { for (let i = 0; i < n; i++) for (let q = 0; q < 2; q++) for (let v = 0; v < 1 + Math.floor(high * hash(i + q * 5, salt)); v++) crate(c, [i * 5.2, v * 3.3, q * 8], [4.4, 3.2, 7], Math.floor(hash(i * 3 + q * 7 + v, salt + 2) * 10)); });
 
-/** The quay along the brink: a carved shelf from x0 to x1, `out` past the edge, on corbels. */
-function quay(c, x0, x1, out, back = 16) {
-  const n = Math.max(3, Math.round((x1 - x0) / 11)), at = (i) => { const t = i / n, x = mix(x0, x1, t), end = Math.min(1, Math.min(t, 1 - t) * n * 0.5); return [x, rim(x) + out * (0.45 + 0.55 * end)]; };
-  for (let i = 0; i < n; i++) {
-    const [[a, p], [b, q]] = [at(i), at(i + 1)], [r, t] = [rim(a) - back, rim(b) - back];
-    c.s.quad([a, 0.6, r], [b, 0.6, t], [b, 0.6, q], [a, 0.6, p], P.stone);
-    for (const [y0, y1, o0, o1, skin] of [[0.6, 1.9, 0, 0.2, P.edge], [1.9, 1.9, 0.2, 1.8, P.edge], [1.9, -0.4, 1.8, 1.8, P.rose], [-0.4, -5.5, 1.8, 1.2, P.shell], [-5.5, -15, 1.2, -9, P.shell], [-15, -34, -9, -out, P.rock]]) c.s.quad([a, y0, p + o0], [b, y0, q + o0], [b, y1, q + o1], [a, y1, p + o1], skin);
-    if (i) { c.s.box([1.6, 15, 3], [a, -16, p - 4.4], P.edge, { top: [1, 2.6], shift: [0, 2] }); if (i % 2) post(c, [a, 1.9, p + 1], 4); }
-    if (i % 3 === 1) hang(c, [a, -5.4, p + 1.2], [b, -5.4, q + 1.2], 9, 0.5);
-  }
-  for (const [x, i] of [[x0, 0], [x1, n]]) { const [, p] = at(i), r = rim(x) - back; c.s.fan([[x, 0.6, r], [x, 1.9, p], [x, -5.5, p + 1], [x, -34, rim(x) - 2], [x, -3, r]], P.rock); }
-}
 /** A round landing on a short neck from the pier's side at (x, z) `root`. Where a ship lies on it. */
 function pad(c, [x, y, z], r, [rx, rz]) {
   c.s.lathe([x, y, z], [[r * 0.3, -r * 0.42], [r * 0.8, -r * 0.24], [r + 0.8, -1.8], [r + 1, 0.7], [r, 0.9], [r - 0.3, 0], [0.01, 0]], [P.shell, P.shell, P.edge, P.rose, P.edge, P.floor], { seg: 20 }); ring(c, [x, y, z], r * 0.62);
@@ -77,51 +66,28 @@ function pad(c, [x, y, z], r, [rx, rz]) {
   for (let k = 0; k < 4; k++) { const a = (k * TAU) / 4 + 0.78; lampAt(c, [x + Math.cos(a) * r, y + 0.9, z + Math.sin(a) * r], LIT.white, 5); }
   return [x, y + 0.4, z];
 }
-/** A crane on the quay, swinging between ship and stack; and a gantry running along the middle pier. */
+/** A crane on the quay, swinging between ship and stack. */
 function swing(m, at, h, reach, i, turn) {
   const name = `crane ${Math.round(h)} ${Math.round(reach)} ${i % 4}`; m.shape(name, (c) => crane(c, h, reach, i));
   m.add(name, (u) => ({ at: world(at), yaw: YAW + 0.2 + turn * 0.4 + 1.1 * (ease((u - 0.1) / 0.25) - ease((u - 0.6) / 0.25)) }), { period: 26 + 5 * (i % 3), phase: i * 0.31 });
 }
-function rails(m, w, h, z0, z1, i) { const name = `gantry ${w} ${h} ${i}`; m.shape(name, (c) => gantry(c, w, h, i + 1)); m.add(name, (u) => ({ at: world([0, 0.2, mix(z0, z1, ease((u - 0.1) / 0.32) - ease((u - 0.6) / 0.32))]), yaw: YAW }), { period: 38 + i * 7, phase: i * 0.4 }); }
 
-// ---------- A: the piers ----------
-function piers(c, m, lv) {
-  const of = (list) => list[lv - 1], wide = of([26, 44, 62, 78, 92]), out = lv === 1 ? 30 : 24, berths = [], add = (name, at, yaw) => berths.push({ name, at, yaw }), Z = rim(0), base = (x) => rim(x) + out - 4;
-  quay(c, -wide, wide, out);
-  if (lv === 1) { ring(c, [9, 0.6, Z + 15], 9); add('skiff', [9, 0.8, Z + 15], 0.5); hall(c, [-15, 0.6, rim(-15) - 4], [15, 9, 14], 0, { ribs: 2 }); stacks(c, [-24, 0.6, Z + 12], 2, 1.4, 3); }
-  const long = of([0, 62, 86, 112, 150]), half = of([0, 6, 7, 8, 11]); // the middle pier: longer and broader at each level
-  if (lv > 1) {
-    pier(c, (t) => [0, base(0) - 6 + t * long], (t) => half * (1 - 0.32 * ease((t - 0.8) / 0.2)), (t) => 5 + (9 + lv * 2.6) * (1 - t) ** 0.8, { steps: 8 + lv * 2, lamps: 2 + lv });
-    for (const e of [-1, 1]) strut(c, [e * 3, -7, base(0) + long * 0.42], [e * 13, -54, rim(e * 13) + 27], 1.4 + lv * 0.25);
-    of([[], [0.62], [0.42, 0.86], [0.36, 0.66], [0.3]]).forEach((t, i) => { for (const e of i % 2 && lv === 3 ? [-1] : [-1, 1]) { const z = base(0) + t * long; add('skiff', pad(c, [e * (half + 13), 0, z], 10, [e * half, z]), e * 1.57 + 3.14); } });
-    hall(c, [-27, 0.6, rim(-27) - 3], [22, 13, 20], 0, { salt: 1 }); stacks(c, [14, 0.6, rim(20) + 6], 2 + lv, 0.8 + lv * 0.5, 5);
-  }
-  if (lv === 3) add('trader', pad(c, [24, 0, base(0) + long * 0.7], 16, [half, base(0) + long * 0.7]), 0.1);
-  // Arms either side, swept out and in like a harbour's two moles.
-  const far = lv === 5, reach = far ? 118 : 84;
-  for (const e of of([[], [], [-1], [-1, 1], [-1, 1]])) {
-    const x0 = e * (far ? 66 : 54), line = (t) => [x0 + e * (22 * Math.sin(t * 2.4) - (far ? 6 : 0) * t), base(x0) - 6 + t * reach];
-    pier(c, line, (t) => 6 - 2 * t * t, (t) => 4 + 13 * (1 - t), { steps: 14, lamps: 4 }); strut(c, [line(0.4)[0], -6, line(0.4)[1]], [x0, -52, rim(x0) + 26], 1.8);
-    for (const t of far ? [0.5, 0.92] : [0.8]) { const [x, z] = line(t); add('trader', pad(c, [x + e * 21, 0, z], 16, [x + e * 3, z]), e * 0.25); }
-  }
-  if (far) { // the great berth across the pier's head, in a cradle; and a gate of two horns over its root
-    const z = base(0) + long + 8, r = base(0);
-    for (const e of [-1, 1]) {
-      c.s.sweep((t) => ({ x: e * (6 + 40 * t), y: 0.5 - Math.sin(t * 1.57), z, nx: 0, nz: 1 }), [[8, -3], [8.6, 0], [7, 1.4], [-7, 1.4], [-8.6, 0], [-8, -3], [0, -9], [8, -3]], [P.edge, P.rose, P.floor, P.rose, P.edge, P.shell, P.shell], { steps: 8, ends: P.rose });
-      for (const x of [16, 32, 44]) for (const q of [-1, 1]) { c.s.box([3, 7, 2], [e * x, 0, z + q * 11.5], P.edge, { cut: 0.4, top: [0.7, 0.6] }); c.s.box([3.4, 0.8, 2.4], [e * x, 7, z + q * 11.5], P.rose); post(c, [e * x, 7.6, z + q * 11.5], 2, LIT.white); }
-      strut(c, [e * 24, -5, z], [e * 9, -13, z - 46], 2.2);
-      c.s.hull([[r + 2, 3.4, 9, e * 20, 9], [r + 22, 3, 8, e * 19, 14], [r + 24, 3.1, 7.6, e * 18.6, 15], [r + 44, 1, 1.6, e * 14.5, 31]], (v, j) => (v > r + 22 && v < r + 24 ? P.rose : j === 1 || j === 7 ? P.windows : P.shell), { section: SECTION.belt, ends: [P.shell, P.edge] }); lampAt(c, [e * 14.5, 32, r + 44], LIT.warm, 12, 1);
-    }
-    add('hauler', [0, 2.2, z], Math.PI / 2);
-    hall(c, [66, 0.6, rim(66) - 5], [32, 22, 24], 0, { ribs: 4, salt: 5 }); stacks(c, [38, 0.6, rim(50) + 9], 5, 2.8, 12);
-  }
-  if (lv >= 3) { tower(c, [far ? 34 : 38, 0.6, rim(38) - 6], of([0, 0, 38, 56, 82]), of([0, 0, 4.2, 5, 6])); for (let g = 0; g < lv - 2; g++) rails(m, half + 1.6, 13 + lv, base(0) + long * (0.02 + g * 0.3), base(0) + long * (far ? 0.2 + g * 0.3 : 0.34 + 0.36 * g), g); }
-  if (lv >= 4) { hall(c, [-52, 0.6, rim(-52) - 5], [30, 19, 24], 0, { ribs: 4, salt: 2 }); stacks(c, [-40, 0.6, rim(-40) + 9], 5, 2.6, 8); }
-  of([[[-14, 14]], [[-13, 13], [26, 12]], [[-16, 12], [50, 12], [-44, 14]], [[-16, 14], [52, 14], [-66, 14], [22, 16]], [[-18, 14], [24, 16], [-54, 14], [54, 14], [-84, 10]]]).forEach(([x, o], i) => swing(m, [x, 0.6, rim(x) + o - 2], 17 + 3 * lv + 4 * (i % 2), 18 + 2.4 * lv, i, i * 1.7));
+/**
+ * A pier from the harbour's outer rock on side `e`: out sideways from [x0, y0, z0], round and forward `reach` over the drop, `wide` to the
+ * side, down to y1; `pads`: [share, kind] landings on its outer side, `cranes`: shares, each on a round stand on its inner side; a light at its head.
+ */
+function arm(c, m, { e, x0, y0, y1, z0, wide, reach, half = 6, pads = [], cranes = [], carts: n = 0, i = 0 }) {
+  const berths = [], line = (t) => [x0 + e * wide * Math.sin(t * 1.75), z0 + reach * (1 - Math.cos(t * 1.75)) / 1.178, mix(y0, y1, ease(t * 1.12))], pt = (t, d = 0, up = 0) => { const [x, z, y] = line(t); return [x + e * d, y + up, z]; };
+  pier(c, line, (t) => half * (1 - 0.25 * t), (t) => 4 + half * 2.1 * (1 - t) ** 0.8, { steps: 18, lamps: 6 });
+  for (const t of reach > 90 ? [0.45, 0.74] : [0.55]) strut(c, pt(t, 0, -6), [x0 + e * 5, y1 - 26 - 40 * t, z0 + 26], 1.2 + half * 0.1);
+  for (const [t, name] of pads) { const r = name === 'skiff' ? 10 : 16, [x, z, y] = line(t); berths.push({ name, at: pad(c, [x + e * (half + r - 1.5), y, z], r, [x + e * half * 0.6, z]), yaw: name === 'skiff' ? e * 1.57 + 3.14 : e * 0.25 }); }
+  cranes.forEach((t, k) => { const [x, z, y] = line(t), at = [x - e * (half + 5), y, z]; pad(c, at, 6.4, [x - e * half * 0.6, z]); swing(m, [at[0], y + 0.4, at[2]], 20 + 3 * (k % 2) + half, 24 + half, i * 2 + k, e * 1.1); });
+  within(c, pt(1, 0, 0), 0, () => { const { s } = c; s.lathe([0, 0, 0], [[half * 0.9, -9], [half * 1.35, -2], [half * 1.35, 1], [half * 0.5, 2.2], [half * 0.34, 11], [half * 0.62, 12], [half * 0.62, 13], [half * 0.44, 13.2], [half * 0.44, 16], [half * 0.6, 16.3], [half * 0.56, 17], [half * 0.1, 17.3], [half * 0.05, 25], [0.01, 25.1]], [P.shell, P.edge, P.floor, P.shell, P.rose, P.edge, P.edge, P.cool, P.rose, P.edge, P.shell, P.edge, P.edge], { seg: 12 }); lampAt(c, [0, 15, 0], LIT.white, 20, 0.35); });
+  for (let k = 0; k < n; k++) { const w = half * 0.45, go = Array.from({ length: 15 }, (_, j) => 0.02 + j * 0.064), pts = [...go.map((t) => world(pt(t, w, 0.35))), ...go.toReversed().map((t) => world(pt(t, -w, 0.35)))]; m.shape(`cart ${k % 6}`, (d) => cart(d, k % 6)); m.add(`cart ${k % 6}`, round(pts, { size: 1.05 }), { period: 70 + reach * 0.2, phase: (k + 0.4 * hash(k, i)) / n }); }
   return berths;
 }
 
-// ---------- B: the harbour in the rock ----------
+// ---------- the harbour in the rock ----------
 const LEAN = 0.1; // how much the face leans out going down
 /** A bay cut in the rock: a wall cell [x0, x1, y0, y1] with an arch in it, a lit dock behind it and a lip before it. Where a ship lies. */
 function bay(c, [x0, x1, y0, y1], Z, deep, { lip = 14, great = false, salt = 0 } = {}) {
@@ -172,18 +138,27 @@ function harbour(c, m, lv) {
   if (lv === 4) { hall(c, [-72, deck, Z - 27], [30, 18, 24], 0, { ribs: 4, salt: 1 }); hall(c, [20, deck, Z - 27], [26, 15, 22], 0, { salt: 4 }); stacks(c, [-46, deck, Z - 26], 6, 2.6, 5); tower(c, [54, deck, Z - 24], 56, 5); }
   if (lv === 5) { for (const e of [-1, 1]) { hall(c, [e * 74, deck, Z - 27], [34, 21, 26], 0, { ribs: 4, salt: e + 3 }); stacks(c, [e * 112 - 10, deck, Z - 26], 4, 2.6, e + 9); } tower(c, [0, deck + 10, Z - 26], 84, 6.4); }
   of([[13], [-6, 34], [-24, 30, -64], [-48, 4, 66, -88], [-94, -50, 50, 94]]).forEach((x, i) => swing(m, [x, deck, Z - 6], 16 + 2 * lv + 3 * (i % 2), 20 + 2 * lv, i, i % 2 ? -0.4 : 0.4));
+  // The piers, on its outer sides and down from the terrace: one at level 3, two at 4, two great ones and two low ones at 5.
+  const side = (e, more) => berths.push(...arm(c, m, { e, x0: (e < 0 ? x0 : x1) - e * 4, y0: deck, z0: Z - 22, i: e < 0 ? 0 : 1, ...more }));
+  if (lv === 3) side(-1, { y1: -22, wide: 34, reach: 74, half: 5, pads: [[0.6, 'skiff'], [0.95, 'trader']], cranes: [0.76], carts: 3 });
+  if (lv === 4) for (const e of [-1, 1]) side(e, { y1: -30, wide: 38, reach: 88, half: 5.6, pads: [[0.56, 'skiff'], [0.92, 'trader']], cranes: [0.76], carts: 4 });
+  if (lv === 5) for (const e of [-1, 1]) {
+    side(e, { y1: -36, wide: 46, reach: 124, half: 7.4, pads: [[0.52, 'trader'], [0.96, 'trader']], cranes: [0.64, 0.86], carts: 6 });
+    side(e, { y0: -66, y1: -72, z0: Z - 8, wide: 30, reach: 54, half: 4.4, pads: [[0.55, 'skiff'], [0.98, 'skiff']], i: 2 + e });
+  }
   return berths;
 }
 
-/** The port in site `c` and its movers in `m`: way 'A' or 'B', level 1 to 5. Its berths, in the port's frame. */
-export function port(c, m, way, level) {
-  let berths; within(c, ORIGIN, YAW, () => { berths = (way === 'A' ? piers : harbour)(c, m, level); });
+/** The port in site `c` and its movers in `m`, level 1 to 5. Its berths, in the port's frame. */
+export function port(c, m, level) {
+  let berths; within(c, ORIGIN, YAW, () => { berths = harbour(c, m, level); });
   for (let k = 0; k < 3; k++) { m.shape(`skiff ${k}`, (d) => skiff(d, k)); m.shape(`trader ${k}`, (d) => trader(d, k)); }
   if (level === 5) m.shape('hauler', hauler);
   const far = (deg, r, y) => [Math.cos(deg * DEG) * r, y, Math.sin(deg * DEG) * r]; let n = 0;
+  const PAD = { skiff: { calls: 1, stay: 0.56, period: 88 }, trader: { calls: 1, stay: 0.62, period: 118 } }; // on a pier they stand a good while
   const HOW = { skiff: { calls: 2, stay: 0.2, out: 40, over: 14, period: 64 }, trader: { calls: 1, stay: 0.4, out: 62, over: 14, period: 84 }, hauler: { calls: 1, stay: 0.42, out: 150, over: 60, period: 150 } };
   berths.forEach((b, i) => {
-    const { calls, stay, out, over, period } = HOW[b.name], [x, y, z] = b.at, great = b.name === 'hauler';
+    const { calls, stay, out, over, period } = { ...HOW[b.name], ...(b.mouth ? {} : PAD[b.name]) }, [x, y, z] = b.at, great = b.name === 'hauler';
     // By a mouth a ship comes straight in and backs out; on a pier it comes down from over it.
     const into = world(b.mouth ? [x, y + 5, z + out] : [x, y + 24, z + over]), yaw = b.mouth ? YAW + Math.PI : YAW + b.yaw;
     for (let k = 0; k < calls; k++, n++) {

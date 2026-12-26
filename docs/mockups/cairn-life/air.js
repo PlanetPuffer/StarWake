@@ -34,6 +34,15 @@ export function searchlights() {
     vertexShader: 'attribute vec2 look; attribute vec3 foot; uniform float uTime; varying float vUp, vRim; void main() { float a = atan(foot.z, foot.x) + 0.6 * sin(uTime * 0.31 + look.y * 1.7), l = 0.5 + 0.28 * sin(uTime * 0.23 + look.y); vec3 d = normalize(vec3(cos(a) * l, 1.0, sin(a) * l)), s = normalize(cross(d, vec3(0.0, 0.0, 1.0))), u = cross(s, d); float r = mix(1.6, 26.0, look.x); vec3 n = s * position.x + u * position.z, p = foot + d * 430.0 * look.x + n * r; vec4 v = viewMatrix * vec4(p, 1.0); vUp = look.x; vRim = abs(dot(normalize((viewMatrix * vec4(n, 0.0)).xyz), normalize(v.xyz))); gl_Position = projectionMatrix * v; }',
     fragmentShader: `varying float vUp, vRim; void main() { gl_FragColor = vec4(vec3(0.62, 0.7, 0.82) * 0.3 * pow(vRim, 2.0) * pow(1.0 - vUp, 1.5), 1.0); ${OUT} }` })), 'searchlights', 9);
 }
+/** The sirens' turning lights at `places`: two amber beams each, level, sweeping round together over the roofs. */
+export function warnings(places, { long = 150, every = 2.6 } = {}) {
+  const pos = [], ray = []; places.forEach(([x, y, z], i) => { for (const e of [0, Math.PI]) for (const flat of [0, 1]) for (const [u, w] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) { pos.push(x, y + 2, z); ray.push(u, w, flat, e + i * 0.35); } });
+  const g = new THREE.BufferGeometry().setAttribute('position', floats(pos, 3)).setAttribute('ray', floats(ray, 4));
+  return still(new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 } },
+    vertexShader: `attribute vec4 ray; uniform float uTime; varying vec2 vRay; void main() { float a = ray.w + uTime * ${(Math.PI * 2 / every).toFixed(3)}, far = ray.x * ${long.toFixed(1)}, w = ray.y * (1.6 + far * 0.13); vec3 d = vec3(sin(a), 0.0, cos(a)), s = ray.z > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(d.z, 0.0, -d.x);
+      vRay = ray.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + d * far + s * w, 1.0); }`,
+    fragmentShader: `varying vec2 vRay; void main() { gl_FragColor = vec4(vec3(1.0, 0.45, 0.06) * 0.85 * pow(max(0.0, 1.0 - abs(vRay.y)), 1.6) * pow(max(0.0, 1.0 - vRay.x), 1.3), 1.0); ${OUT} }` })), 'warnings', 9);
+}
 /** Fireworks over `places` ([x, y, z]), one after another, for ever. */
 export function fireworks(places, each = 190) {
   const r = createRng(3), pos = [], way = [], tone = [], TONES = [[1.6, 0.62, 1.0], [1.6, 1.1, 0.5], [1.3, 1.25, 1.1], [0.5, 1.2, 0.95], [0.95, 0.75, 1.5]];
