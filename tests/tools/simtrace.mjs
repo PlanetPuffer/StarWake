@@ -164,6 +164,7 @@ add('fleet battle, everything bought', (k, seed) => { // as tests/fleetperf.test
 // The Shepherd with none of its perks: the pack at home, on what you fire at and shot down.
 for (const wing of [0, 3]) for (const number of [4, 12]) add(`shepherd ${number} wing ${wing}`, (k, seed) => k.hands.squadronSim({ hull: 'shepherd', number, wing, level: 3, seed }));
 for (const side of ['compact', 'hegemony']) add(`your squadron ${side}`, (k, seed) => k.bench.yourSquadron({ seed, side }));
+for (const side of ['compact', 'hegemony']) add(`your squadron ${side}, its boss`, (k, seed) => k.bench.yourSquadron({ seed, side, boss: true }));
 
 // Ships sent out from your capital's bay (bayorders.js), in a squadron defence and a fleet battle, and the fight after.
 for (const side of ['compact', 'hegemony']) {

@@ -1,6 +1,6 @@
 // A smoke gun's shots on screen (src/render/smoke.js): the cloud is drawn in the shape that hides you, and the spark, the
 // bomb and the cloud each come and go with what they show. Node has no WebGL, so the shape is checked by running the
-// shader's own function as JavaScript; the look is `node tests/tools/groundfilm.mjs <folder> --guns smokegun`.
+// shader's own function as JavaScript; the look is `npm run film -- ground-guns <folder> --guns smokegun`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
