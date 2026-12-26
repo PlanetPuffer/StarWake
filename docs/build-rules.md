@@ -42,7 +42,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before you hand over.
 - Process (full tier): write a short implementation plan to `docs/superpowers/plans/` first, then build test-first (each test seen failing before the code that passes it), continuously. Targeted tests while building; the full suite runs as the PR lands. The harness bands (tests/curve*.js) must hold; if one cannot hold within the spec's shapes, prefer tuning a number the spec leaves to the builder over loosening a band, and record it. Never loosen a band the owner set without saying so prominently in your report.
 - Tools: if you write a script or check and use it more than once, commit it (`scripts/` or `tests/tools/`, with a
-  header comment) and add it to `CLAUDE.md`'s Commands. If you hit a rule that is missing or wrong in `CLAUDE.md` or
+  header comment) and add it to `docs/tools.md` and its name to the index in `CLAUDE.md`. If you hit a rule that is missing or wrong in `CLAUDE.md` or
   here, fix it in your PR and say so in your report.
 - Performance: anything adding per-frame work (meshes, particles, shaders, post-processing, per-ship AI) must keep
   the perf tests green; for a large change run `npm run bench` and put the numbers in the PR. Never raise a perf
