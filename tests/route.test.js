@@ -1,33 +1,13 @@
-// The route screen's page (route.js) on a minimal stand-in DOM: what it builds for the cards and the warp shop's
+// The route screen's page (route.js) on a stand-in DOM (domkit.js): what it builds for the cards and the warp shop's
 // strip, and how an offer that can't be bought is shown and refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { FakeElement, installDom } from './domkit.js';
+import { installPen } from './warmapkit.js';
 
-/** Just enough of an element for route.js: children, text, attributes, data, style properties and listeners. */
-class FakeElement {
-  constructor(tag) {
-    this.tag = tag;
-    this.children = [];
-    this.attributes = {};
-    this.dataset = {};
-    this.listeners = {};
-    this.className = '';
-    this.textContent = '';
-    this.hidden = false;
-    this.disabled = false;
-    this.style = { setProperty() {} };
-  }
-  appendChild(child) { this.children.push(child); return child; }
-  replaceChildren(...children) { this.children = children; }
-  setAttribute(name, value) { this.attributes[name] = String(value); }
-  getAttribute(name) { return this.attributes[name] ?? null; }
-  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
-  dispatch(type, event = {}) { for (const fn of this.listeners[type] ?? []) fn({ preventDefault() { event.prevented = true; }, ...event }); return event; }
-  /** Every element under this one with class `cls`, in page order. */
-  all(cls) { return this.children.flatMap((c) => [...(c.className === cls ? [c] : []), ...c.all(cls)]); }
-}
-globalThis.document = { createElement: (tag) => new FakeElement(tag), createElementNS: (_ns, tag) => new FakeElement(tag) };
+installDom();
+installPen();
 
 const { createRouteScreen } = await import('../src/ui/route.js');
 const { ROUTE_DELAY } = await import('../src/ui/routemodel.js');
@@ -40,29 +20,30 @@ const shop = (reasons) => ({
 });
 
 /** A front map's view (see frontmapmodel.js routeMapView). */
-const MAP = { name: 'Ostrel Narrows', campaign: 1, run: 2, near: 'compact', far: 'hegemony', aligned: true, line: 10, pending: 7, marks: [], caption: 'WAR · OSTREL NARROWS' };
+const MAP = { name: 'Ostrel Narrows', seed: 3, runSeed: 5, from: null, side: 'compact', way: [[0.6, 0.4]], leaving: null, campaign: 1, run: 2, near: 'compact', far: 'hegemony', aligned: true, line: 10, pending: 7, marks: [], caption: 'WAR · OSTREL NARROWS' };
 
-/** The screen shown with `cards` and `reasons` (`{ [id]: reason }`), open for a choice, what it bought and chose. */
+/** Every element under `root` with class `cls`. */
+const all = (root, cls) => root.querySelectorAll(`.${cls}`);
+/** The screen shown with `cards` and `reasons` (`{ [id]: reason }`), open for a choice, what it bought and chose, and the ways handed over. */
 function shown(cards, reasons, map = MAP) {
   const root = new FakeElement('div');
-  const bought = [], chosen = [];
-  const screen = createRouteScreen(root, { onChoose: (c) => chosen.push(c.index), onBuy: (id) => bought.push(id), onRefused: () => bought.push('refused') });
-  screen.show(cards, 3, shop(reasons), map);
+  const bought = [], chosen = [], ways = [];
+  const screen = createRouteScreen(root, { onChoose: (c, way) => { chosen.push(c.index); ways.push(way); }, onBuy: (id) => bought.push(id), onRefused: () => bought.push('refused') });
+  screen.show(cards, 3, shop(reasons), map, 'wayfarer');
   screen.update(ROUTE_DELAY);
-  return { root, screen, bought, chosen, offers: root.all('route-offer'), dests: root.all('route-dest') };
+  return { root, screen, bought, chosen, ways, offers: all(root, 'route-offer'), dests: all(root, 'route-dest') };
 }
 
-test("a destination's card is drawn under the map as it is hovered or focused, every kind of line with its icon", () => {
+test("a destination's card is drawn under the map as it is hovered or focused, every kind of line in its words", () => {
   const defence = { territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 3 } };
   const { root, dests } = shown([card(0, defence), card(1, { twist: 'ion', planet: true, biome: 'ocean' })], {});
-  assert.deepEqual(root.all('route-line'), [], 'none until one is pointed at');
-  assert.equal(root.all('route-detail')[0].getAttribute('aria-hidden'), 'true', 'its button already says it all');
+  assert.deepEqual(all(root, 'route-line'), [], 'none until one is pointed at');
+  assert.equal(all(root, 'route-detail')[0].getAttribute('aria-hidden'), 'true', 'its button already says it all');
   dests[0].dispatch('focus');
-  assert.deepEqual(root.all('route-line').map((l) => l.dataset.kind), ['squadron', 'attacker', 'environment', 'boss']);
+  assert.deepEqual(all(root, 'route-line').map((l) => l.dataset.kind), ['squadron', 'attacker', 'environment', 'boss']);
   dests[1].dispatch('pointerenter');
-  const lines = root.all('route-line');
-  assert.deepEqual(lines.map((l) => l.dataset.kind), ['territory', 'environment', 'planet', 'boss', 'twist', 'reward']);
-  for (const l of lines) assert.equal(l.children[0].tag, 'svg', `${l.dataset.kind} has its icon`);
+  assert.deepEqual(all(root, 'route-line').map((l) => l.dataset.kind), ['territory', 'environment', 'planet', 'boss', 'twist', 'reward']);
+  assert.ok(dests[1].classList.contains('read') && !dests[0].classList.contains('read'), 'the one it is of is marked');
 });
 
 test('the destinations are real buttons on the map in card order, each named with its whole card and where it sits', () => {
@@ -70,26 +51,63 @@ test('the destinations are real buttons on the map in card order, each named wit
   const cards = [card(0, { territory: { kind: 'rival', sides: ['hegemony'] } }), card(1, defence), card(2), card(3, { territory: { kind: 'rival', sides: ['hegemony'] }, capital: 'meridian' })];
   const { root, dests } = shown(cards, {});
   assert.equal(dests.length, 4);
-  assert.ok(dests.every((b) => b.tag === 'button' && b.type === 'button'));
-  assert.deepEqual(dests.map((b) => b.children[0].textContent), ['1', '2', '3', '4'], 'in the keys\' order, wherever they sit');
-  assert.deepEqual(dests.map((b) => b.dataset.zone), ['rival', 'behind', 'open', 'raid']);
-  assert.match(dests[1].getAttribute('aria-label'), /^2 DEFENCE · BOSS: YOUR SPACE · SQUADRON · DEFENCE · HEGEMONY ATTACKS · 3 WINGMEN · NEBULA · BOSS · .* · behind your line$/);
-  const map = root.all('front-map')[0];
+  assert.ok(dests.every((b) => b.tagName === 'BUTTON' && b.type === 'button'));
+  assert.deepEqual(dests.map((b) => all(b, 'route-key')[0].textContent), ['1', '2', '3', '4'], 'in the keys\' order, wherever they sit');
+  assert.deepEqual(dests.map((b) => [all(b, 'route-dest-kind')[0].textContent, all(b, 'route-dest-what')[0].textContent].join(', ')), ['Boss, Carrier', 'Defence, Carrier', 'Boss, Carrier', 'Raid, Meridian Carrier']);
+  assert.match(dests[1].getAttribute('aria-label'), /^2 Defence, Carrier: YOUR SPACE · SQUADRON · DEFENCE · HEGEMONY ATTACKS · 3 WINGMEN · NEBULA · BOSS · .* · behind your line$/);
+  for (const [i, b] of dests.entries()) assert.ok(b.getAttribute('aria-label').startsWith(`${i + 1} ${all(b, 'route-dest-kind')[0].textContent}, ${all(b, 'route-dest-what')[0].textContent}: `), 'the name begins with the words shown');
+  const map = all(root, 'war-map')[0];
   assert.ok(dests.every((b) => map.children.includes(b)), 'laid over the map');
-  assert.equal(map.children[0].getAttribute('aria-hidden'), 'true', 'the drawing is decoration to assistive tech…');
-  assert.match(root.all('sr-only front-summary')[0].textContent, /^Front map of Ostrel Narrows/, '…with a sentence in its place');
-  assert.ok(Number.parseFloat(dests[1].style.left) < Number.parseFloat(dests[0].style.left), 'a defence left of rival space');
-  assert.deepEqual(root.all('route-hint').map((e) => e.textContent), ['CLICK A DESTINATION OR PRESS 1–4']);
+  assert.equal(map.querySelector('svg').getAttribute('aria-hidden'), 'true', 'the drawing is decoration to assistive tech…');
+  assert.match(all(root, 'sr-only')[0].textContent, /^Front map of Ostrel Narrows.* Your Compact ground is on the left, the Hegemony's on the right\./, '…with a sentence in its place');
+  const left = (b) => Number.parseFloat(b.style.left);
+  assert.ok(left(dests[1]) < left(dests[0]), 'a defence left of rival space');
+  assert.deepEqual(all(root, 'route-hint').map((e) => e.textContent), ['CLICK A DESTINATION OR PRESS 1–4']);
 });
 
-test('a boss card\'s destination carries the boss mark beside its tag; a boss-less one none', () => {
-  const { dests } = shown([card(0), card(1, { boss: null })], {});
-  const icons = (b) => b.children.filter((c) => c.tag === 'svg');
-  assert.equal(icons(dests[0]).length, 1, 'the boss icon');
-  assert.equal(icons(dests[0])[0].getAttribute('class'), 'route-icon route-dest-boss');
-  assert.equal(dests[0].all('route-dest-tag')[0].textContent, 'OPEN · BOSS');
-  assert.equal(icons(dests[1]).length, 0);
-  assert.equal(dests[1].all('route-dest-tag')[0].textContent, 'OPEN');
+test('each button lies over its choice, wide enough for its name, none over another', () => {
+  const { dests } = shown([card(0), card(1, { capital: 'meridian', territory: { kind: 'rival', sides: ['hegemony'] } }), card(2, { territory: { kind: 'rival', sides: ['bloom'] } })], {});
+  const boxes = dests.map((b) => ['left', 'top', 'width', 'height'].map((k) => Number.parseFloat(b.style[k])));
+  for (const [i, [x, y, w, h]] of boxes.entries()) {
+    assert.ok(x >= 0 && y >= 0 && x + w <= 400 && y + h <= 300, String(boxes[i]));
+    assert.ok(Number.parseFloat(all(dests[i], 'route-plate')[0].style.width) <= w);
+    for (const [a, b, c, d] of boxes.slice(0, i)) assert.ok(x >= a + c || a >= x + w || y >= b + d || b >= y + h, 'over another');
+  }
+  assert.deepEqual(dests.map((b) => b.dataset.incursion), [undefined, undefined, ''], "the Bloom's is marked");
+});
+
+test("a choice hands over the way with its own place on it, by click or key: open space at the top, the Bloom at the foot", () => {
+  const cards = [card(0), card(1, { territory: { kind: 'rival', sides: ['bloom'] } }), card(2, { territory: { kind: 'rival', sides: ['hegemony'] } })];
+  for (const [i, down] of [[0, (y) => y === 0], [1, (y) => y === 1], [2, (y) => y > 0 && y < 1]]) for (const pick of [(s) => s.dests[i].dispatch('click'), (s) => s.screen.choose(i)]) {
+    const s = shown(cards, {});
+    pick(s);
+    const [way] = s.ways;
+    assert.equal(way.length, 2);
+    assert.deepEqual(way[0], MAP.way[0]);
+    assert.ok(way[1][0] > 0 && way[1][0] < 1 && down(way[1][1]), String(way[1]));
+  }
+  const first = shown(cards, {}, { ...MAP, way: [], leaving: card(0, { territory: { kind: 'rival', sides: ['hegemony'] } }) });
+  first.dests[0].dispatch('click');
+  assert.equal(first.ways[0].length, 2, "as a run's first sector is left, its place comes too");
+});
+
+test('the map drawn again at another size takes its buttons along: the same ones, where the choices now are, and what a choice hands over', () => {
+  let resized = null;
+  const Observer = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { constructor(fn) { resized = fn; } observe() {} disconnect() {} };
+  const s = shown([card(0, { territory: { kind: 'rival', sides: ['hegemony'] } }), card(1)], {}), map = all(s.root, 'war-map')[0];
+  globalThis.ResizeObserver = Observer;
+  const places = () => s.dests.map((b) => `${b.style.left} ${b.style.top}`), before = places();
+  s.dests[0].focus();
+  Object.assign(map, { clientWidth: 900, clientHeight: 506 });
+  resized();
+  assert.deepEqual(all(s.root, 'route-dest'), s.dests, 'the same buttons');
+  assert.equal(document.activeElement, s.dests[0], 'the focus kept');
+  assert.equal(map.querySelectorAll('svg').length, 1);
+  for (const [i, at] of places().entries()) assert.notEqual(at, before[i]);
+  s.dests[0].dispatch('click');
+  const [, mark] = s.ways[0], b = s.dests[0].style, middle = Number.parseFloat(b.left) + Number.parseFloat(b.width) / 2;
+  assert.ok(Math.abs(mark[0] - middle / 900) < 1e-6, 'its place on the map as it now is');
 });
 
 test('a destination is chosen in one input, as a card was: one click, or one key (choose)', () => {
@@ -113,7 +131,7 @@ test('a touch has no hover: the first tap on a destination shows its card, a sec
   };
   tap(dests[1]);
   assert.deepEqual(chosen, [], 'chosen unread');
-  assert.equal(root.all('route-key').at(-1)?.textContent, '2', 'its card shows');
+  assert.ok(all(root, 'route-line').length > 0 && dests[1].classList.contains('read'), 'its card shows');
   tap(dests[0]);
   assert.deepEqual(chosen, [], 'another one read first');
   tap(dests[0]);
@@ -126,15 +144,13 @@ test('a touch has no hover: the first tap on a destination shows its card, a sec
 
 test("the page styles a squadron's lines: its own in the ally colour, a defence's attacker in danger, an attack's wing as allies", () => {
   const html = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
-  /** The colour variable the rule for `.route-line[data-kind="kind"]` (then `sel`) sets, if there is one. */
-  const rule = (kind, sel = '') => {
-    const at = html.indexOf(`.route-line[data-kind="${kind}"]${sel} {`);
-    return at < 0 ? undefined : /var\(--([a-z-]+)\)/.exec(html.slice(at, html.indexOf('}', at)))?.[1];
-  };
+  /** The colour variable of the rule for a `.route-line` of `kind`'s words. */
+  const rule = (kind) => new RegExp(`\\.route-line\\[data-kind="${kind}"\\][^{}]*\\{ color: var\\(--([a-z-]+)\\)`).exec(html)?.[1];
   assert.equal(rule('squadron'), 'ally');
-  assert.equal(rule('squadron', ' .route-icon'), 'ally');
-  assert.equal(rule('attacker', ' .route-icon'), 'danger');
-  assert.equal(rule('wing', ' .route-icon'), 'ally');
+  assert.equal(rule('attacker'), 'danger');
+  assert.equal(rule('wing'), 'ally');
+  assert.equal(rule('boss'), 'danger');
+  assert.equal(rule('finale'), 'boost');
   assert.ok(!html.includes('data-kind="front"'), 'no rule left for the old front line kind');
 });
 
@@ -158,14 +174,14 @@ test('a click on a refused offer buys nothing and says so; the offer bought last
 
 test('a held Enter on an offer buys once: its repeats are stopped', () => {
   const { offers } = shown([card(0), card(1)], { repairkit: null });
-  assert.equal(offers[0].dispatch('keydown', { repeat: true }).prevented, true);
-  assert.equal(offers[0].dispatch('keydown', { repeat: false }).prevented, undefined);
+  assert.equal(offers[0].dispatch('keydown', { repeat: true }), false, 'prevented');
+  assert.equal(offers[0].dispatch('keydown', { repeat: false }), true);
 });
 
 // The war (the war design, §4): the front's caption under the title, and the shop beside the map.
 test("the front's caption shows under the title, the warp shop beside the map", () => {
   const { root } = shown([card(0), card(1)], { repairkit: null });
-  assert.deepEqual(root.all('route-war').map((e) => e.textContent), ['WAR · OSTREL NARROWS']);
-  const body = root.all('route-body')[0];
+  assert.deepEqual(all(root, 'route-war').map((e) => e.textContent), ['WAR · OSTREL NARROWS']);
+  const body = all(root, 'route-body')[0];
   assert.deepEqual(body.children.map((c) => c.className), ['route-front', 'route-shop']);
 });
