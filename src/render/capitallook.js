@@ -102,7 +102,7 @@ const deckGantry = (design, z, x0, x1, foot, top) => pair((s) => ({
 /** Each design's pieces, by part and level: lists of `{ hull, lit }`. */
 const LOOKS = Object.freeze({
   meridian: {
-    bays: [landingDeck('meridian'), craneWall('meridian', 18, 24), rails('meridian')].map((make) => atBays(make, 81, -1.4, [-184, -91, 91, 179])),
+    bays: [landingDeck('meridian'), craneWall('meridian', 21.2, 24), rails('meridian')].map((make) => atBays(make, 81, -1.4, [-184, -91, 91, 179])),
     defences: [[], [], racks('meridian')],
     engines: [[...[-184, -91, 91, 179].flatMap((z) => pair((s) => browPlate(s, browAt(z)[0], 44.5, z))), ...[312, 356].flatMap((z) => pair((s) => sternPlate(s, 146, -4, z)))], launchers('meridian')],
     decks: [
@@ -123,13 +123,14 @@ const LOOKS = Object.freeze({
 
 /**
  * What `levels` (`{ [part]: 1 to 3 }`: capitalstate.js) show on the ship of `design`, each `of` its part: `hull` and `lit`,
- * its solid-looking pieces and its lights (`{ of, color, at, half }`, a box's three half-sizes).
+ * its solid-looking pieces and its lights (`{ of, color, at, half, on }`, a box's three half-sizes, and where what it is fitted to
+ * stands: its first box's middle, by which all of it comes away with one piece of a ship that breaks up).
  */
 export function lookOf(design, levels) {
   const out = { hull: [], lit: [] };
   for (const [of, looks] of Object.entries(LOOKS[design] ?? {})) {
     for (const piece of looks.slice(0, levels[of] ?? 0).flat(2)) {
-      for (const kind of Object.keys(out)) out[kind].push(...piece[kind].map((p) => ({ of, ...p })));
+      for (const kind of Object.keys(out)) out[kind].push(...piece[kind].map((p) => ({ of, ...p, on: piece.hull[0].at })));
     }
   }
   return out;

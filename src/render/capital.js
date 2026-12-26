@@ -229,7 +229,11 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
 export const buildCapitalMesh = (plan, quality, pd, improved) => inOneGo(capitalMeshSteps(plan, quality, pd, improved));
 
 /** An improvement's piece (see capitallook.js), painted. */
-const lookPiece = ({ color, at, half }, colors) => paint(block(...half), colors[color] ?? color).translate(...at);
+function lookPiece({ color, at, half, on }, colors) {
+  const g = paint(block(...half), colors[color] ?? color).translate(...at);
+  g.userData.at = new THREE.Vector3(...on);
+  return g;
+}
 
 /** An unlit light keeps this share of its colour. */
 const UNLIT = 0.05;

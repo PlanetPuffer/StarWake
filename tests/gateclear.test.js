@@ -83,7 +83,13 @@ test("as your capital goes down, a warp hole with the room the world asks of it 
   const ways = [];
   for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) ways.push(new Vector3(x, y, z).normalize());
   for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
-    const sim = battleSector({ side, rival });
+    let met = 0;
+    for (const seed of [1, 2, 3]) met += downed(side, rival, seed);
+    assert.ok(met, `${side}: with no room for the drift it would be reached`);
+  }
+  /** A battle of `seed` with `side`'s capital down, its wreck never at a spot with the room asked: whether it came to one without the room for its drift. */
+  function downed(side, rival, seed) {
+    const sim = battleSector({ side, rival, seed });
     launched(sim);
     fly(sim, 12);
     const { ours, theirs } = capitalsOf(sim);
@@ -99,7 +105,10 @@ test("as your capital goes down, a warp hole with the room the world asks of it 
     });
     const drift = capitalDrift(ours), allowed = spots(drift + GATE_RADIUS + GATE_CLEAR), close = spots(GATE_RADIUS + GATE_CLEAR); // as world.js gateRoom asks, with the drift and without
     let nearest = Infinity, met = false;
+    const you = sim.player.flight, still = you.position.clone();
     for (let i = 0; i < Math.round((CORE_WINDOW + 3 + BREAKUP_TIME + HULK_LIFE.capital) / DT); i++) {
+      you.position.copy(still); // where you were, so that you do not drift out through the way that opens
+      you.velocity.set(0, 0, 0);
       sim.step(DT, controls(sim));
       sim.drainEvents();
       if (i % 15) continue;
@@ -109,8 +118,8 @@ test("as your capital goes down, a warp hole with the room the world asks of it 
         met ||= close.some((p) => hullGap(x, p) < 0);
       }
     }
-    assert.ok(nearest >= 0, `${ours.design}: it came ${(-nearest).toFixed(0)} past the hole's middle, ${drift.toFixed(0)} allowed`);
-    assert.ok(met, `${ours.design}: with no room for the drift it would be reached`);
+    assert.ok(nearest >= 0, `${ours.design} ${seed}: it came ${(-nearest).toFixed(0)} past the hole's middle, ${drift.toFixed(0)} allowed`);
+    return met;
   }
 });
 
