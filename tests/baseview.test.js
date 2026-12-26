@@ -129,3 +129,23 @@ test("the picture lost while the base's own are being painted, or the painting l
   assert.ok(own.length > 0);
   for (const t of own) assert.equal(painted.filter((p) => p.t === t).at(-1).mips, true, 'its smaller copies are made with its last strip');
 });
+
+test('a purchase stood in steps and overtaken by the next, or by a run, is whole all the same', () => {
+  const walled = { ...FREE_START, walls: { 2: { level: 1 } } }, more = { ...walled, walls: { 2: { level: 1 }, 5: { level: 2 } } };
+  const meshes = (base) => { let n = 0; base.object.traverse((o) => { if (o.isMesh) n++; }); return n; };
+  const fresh = (state) => { const base = inOneGo(buildBase(stubGfx().gfx)); base.show(state); return meshes(base); };
+  for (const finish of [(base) => base.show(more), (base) => { base.finish(); base.show(more); }]) {
+    const base = inOneGo(buildBase(stubGfx().gfx));
+    base.show(FREE_START);
+    const steps = base.showing(walled);
+    steps.next(); // its old section of wall is gone and the new not yet there
+    finish(base);
+    assert.equal(meshes(base), fresh(more));
+    assert.ok(steps.next().done, 'the steps overtaken have nothing left to do');
+  }
+  const base = inOneGo(buildBase(stubGfx().gfx));
+  base.show(FREE_START);
+  base.showing(walled).next();
+  base.rest();
+  assert.equal(base.state, walled);
+});

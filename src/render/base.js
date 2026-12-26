@@ -28,6 +28,7 @@ import { createSoup, paint } from './base/soup.js';
 import { buildShipMesh } from './ships.js';
 import { inOneGo } from '../core/steps.js';
 import { newBase, sceneOf } from '../sim/base.js';
+import { sinkRim } from './base/parts.js';
 import { buildSolids } from '../sim/basesolids.js';
 import { createSurfaceWorld, sunDirection } from './surface.js';
 
@@ -71,7 +72,8 @@ function glowTexture() {
 
 /**
  * The base, made for good, in steps (a generator, for the page to go on between them): `object` and `fog` for the view's scene,
- * `view` its still camera ({ eye, look, fov }). `show(state)` draws it as `state` has it, `showing(state)` the same in steps;
+ * `view` its still camera ({ eye, look, fov }). `show(state)` draws it as `state` has it, `showing(state)` the same in steps (the next
+ * one, `finish()` or `rest()` runs to its end what is left of them);
  * `update(time, camera, quality)` each frame; `solids()` makes, in steps, what a ship must keep clear of as it stands; `rest()`
  * frees all it holds on the GPU, to be drawn there again by the next `show`.
  */
@@ -154,6 +156,7 @@ export function* buildBase(gfx) {
       site.s.join(site.glow);
       changed.push([name, site.s]);
       pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [] });
+      sinkRim(site);
       yield;
     }
     // What stands there now, seen from above: the shade it throws on its own walls, and on the ground.
@@ -195,6 +198,7 @@ export function* buildBase(gfx) {
       gun.position.set(x, y + (GROUND[id].foot * plan.radius) / GROUND[id].reach, z);
       gun.rotation.y = yaw + Math.PI;
       works.add(gun);
+      yield;
     }
     ships = all('ships').map(({ id, at, yaw }) => {
       const near = buildShipMesh(planShip(createRng(3), id), SHIP_PAINT), far = new THREE.Mesh(farShape, farPaint);
@@ -214,6 +218,25 @@ export function* buildBase(gfx) {
     renderer.shadowMap.needsUpdate = true;
   });
 
+  let under = null; // the steps of the last `showing`, which may not have been run to their end
+  /** What is under way, finished now: half drawn, a piece has lost its old triangles and not yet its new. */
+  const finish = () => { if (under) inOneGo(under); };
+  function* stand(state) {
+    const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
+    if (fresh) yield* build(state);
+    if (rested) for (const d of bakes) { d(renderer); yield; }
+    if (!awake) {
+      painting = true;
+      for (const p of passes) yield* drawing(renderer, p);
+      painting = false;
+    }
+    else if (fresh) draw(renderer, ground);
+    if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
+    awake = true;
+    rested = false;
+    shown = state;
+  }
+
   return {
     object, view: STRIP_VIEW, // another of its views may be set here (base/showing.js)
     get fog() { return air.fog; },
@@ -225,21 +248,12 @@ export function* buildBase(gfx) {
     /** The same in steps. */
     settling: (eye) => world.settling(eye[0], eye[2]),
     show(state) { inOneGo(this.showing(state)); },
-    *showing(state) {
-      const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
-      if (fresh) yield* build(state);
-      if (rested) for (const d of bakes) { d(renderer); yield; }
-      if (!awake) {
-        painting = true;
-        for (const p of passes) yield* drawing(renderer, p);
-        painting = false;
-      }
-      else if (fresh) draw(renderer, ground);
-      if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
-      awake = true;
-      rested = false;
-      shown = state;
+    showing(state) {
+      finish();
+      under = stand(state);
+      return under;
     },
+    finish,
     solids: () => buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])])),
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
@@ -250,6 +264,7 @@ export function* buildBase(gfx) {
       world.update(time, camera, quality);
     },
     rest() {
+      finish();
       if (!awake) return;
       awake = false;
       rested = true;

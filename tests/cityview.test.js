@@ -202,3 +202,15 @@ test('Back, Escape and V return, once each, and nothing more is drawn', () => {
     assert.equal(city.isOpen, false);
   }
 });
+
+test('come near, it looks at the ring the defences stand on, on your side of the tower, and turns along it', () => {
+  const orbit = createOrbit(STRIP_VIEW, { calm: true });
+  assert.deepEqual(orbit.view.look, [...CITY.middle], 'far off it goes round the middle');
+  orbit.zoom(1e-5);
+  const out = ({ look }) => Math.hypot(look[0] - CITY.middle[0], look[2] - CITY.middle[2]);
+  assert.ok(Math.abs(out(orbit.view) - CITY.near.out) < 1e-6);
+  assert.ok(range(orbit.view) < 130, 'no nearer than before');
+  const was = orbit.view;
+  orbit.turnBy(1, 0);
+  assert.ok(Math.hypot(orbit.view.look[0] - was.look[0], orbit.view.look[2] - was.look[2]) > 150, 'it does not go along the ring');
+});
