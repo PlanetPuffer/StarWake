@@ -42,17 +42,18 @@ export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'sie
 }
 
 const PAST = 420, ABOUT = 125, AWAY = 900;
-/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its sector's. */
-export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, ...with_ }) {
+/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called. */
+export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, ...with_ }) {
   const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
   const sim = walkerGround({ seed, sector, level: levelIn(who, sector), ...with_ });
   if (!sim) return null;
   if (hits) sim.walker.hits = hits;
+  if (wing) sim.callWing();
   const w = sim.walker, p = sim.player, f = p.flight, rng = createRng(seed).fork(`walker ${who} ${go}`), phase = [0, 1, 2, 3].map(() => rng.range(0, 6.28));
   const start = w.body.flight.position, all = p.dmg.hullMax + p.dmg.shieldMax, by = {};
   // In from where its fight begins, facing it.
   f.position.copy(start).addScaledVector(new Vector3(rng.range(-1, 1), 0, rng.range(-1, 1)).normalize(), 700);
-  f.position.y = sim.terrain.surfaceAt(f.position.x, f.position.z) + 140;
+  for (let k = 0; k <= 10; k++) f.position.y = Math.max(f.position.y, sim.terrain.surfaceAt(f.position.x + (start.x - f.position.x) * k * 0.05, f.position.z + (start.z - f.position.z) * k * 0.05) + 140); // over whatever stands on the way
   const want = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), flee = new Vector3();
   const aim = want.copy(start).sub(f.position).normalize().clone();
   f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim);
@@ -102,9 +103,9 @@ export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 
     }
     if (turn?.till <= sim.time) turn = null;
     if (turn) want.copy(turn.way);
-    let height = Infinity;
-    for (const t of [0, 0.4, 0.8, 1.3, 1.9, 2.7]) height = Math.min(height, f.position.y + f.velocity.y * t - sim.terrain.surfaceAt(f.position.x + f.velocity.x * t, f.position.z + f.velocity.z * t));
-    if (height < 45) want.setY(Math.max(want.y, height < 18 ? 1.8 : 0.6)).normalize();
+    let height = Infinity; // they see the ground and its cliffs coming
+    for (let t = 0; t < 4; t += 0.25) height = Math.min(height, f.position.y + f.velocity.y * t - sim.terrain.surfaceAt(f.position.x + f.velocity.x * t, f.position.z + f.velocity.z * t));
+    if (height < 45) want.setY(Math.max(want.y, height < 18 ? 1.8 : 0.7)).normalize();
     for (const t of [0.35, 0.7, 1.1, 1.5]) { // nor into it
       if (hullGap(w.body, rel.copy(f.position).addScaledVector(f.velocity, t)) > 14) continue;
       want.copy(rel).sub(start).setY(0).normalize().setY(0.8).normalize();
