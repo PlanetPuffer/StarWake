@@ -15,7 +15,7 @@ import { FLOCKS, flockReach } from '../src/render/planetlife/flocks.js';
 import { GROUND_LIFE, groundLife } from '../src/render/planetlife/groundlife.js';
 import { HERDS } from '../src/render/planetlife/herds.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
-import { surveyLand } from '../src/render/planetlife/land.js';
+import { REST, surveyLand } from '../src/render/planetlife/land.js';
 import { inRun } from './simkit.js';
 
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
@@ -287,4 +287,10 @@ test('a new home is made a little a frame: never more than one chunk of the land
     for (let k = 0; k < 900; k++) { asked = 0; fly(-700 + k * 1.6, sim.terrain.mean + 90, 200); most = Math.max(most, asked); all += asked; }
     assert.ok(all > 4 && most === 1, `${biome}: ${most} at once of ${all}`);
   }
+});
+
+test('surveying a home rests between its long steps, once its heights are read', () => {
+  const sim = landed('rocky', 7919), steps = [...surveyLand(sim.terrain, 0, 0, { half: 100 })];
+  assert.equal(steps.length, 21 * 21 + 3);
+  assert.ok(steps.every((s, i) => (s === REST) === (i >= 21 * 21)));
 });

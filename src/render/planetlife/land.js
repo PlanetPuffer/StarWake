@@ -7,8 +7,8 @@ export const CELL = 10; // the drawn ground's own corners stand this far apart (
 const DIAGONAL = Math.SQRT2 * CELL, ROAD = 16; // …and nothing stands this near where it is cut away for a road
 
 const MOVED = 6;    // you have to fly this far before the homes near you are looked over again…
-export const REST = Infinity; // what a step of a home's making yields when it was a long one: no more of it this frame
 const SOUGHT = 350; // …and homes are looked for this much farther out than they are shown
+export const REST = Infinity; // what a step of a home's making yields when it was a long one: no more of it this frame
 
 /** How far each point of an `n` by `n` grid is from the nearest that `blocked` marks, in units. */
 function distances(blocked, n) {
