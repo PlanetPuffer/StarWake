@@ -47,6 +47,13 @@ export const GROUND_DETAIL = Object.freeze({
     sea: { shallow: [0.25, 0.75, 0.72], deep: [0.05, 0.22, 0.38], depth: 18, foam: 0.8 }, crust: null, streets: null,
     growth: { color: [0.24, 0.46, 0.18], strength: 0.8 },
   },
+  // The land round your own base (gen/baseplan.js): bedded cliffs over a clear river.
+  base: {
+    grain: 0.2, patch: { scale: 130, shade: [0.78, 0.9, 0.7], strength: 0.75 },
+    strata: { spacing: 24, contrast: 0.12 }, ripples: null, snow: null, shore: { band: 6, darken: 0.35 },
+    sea: { shallow: [0.5, 0.78, 0.74], deep: [0.1, 0.24, 0.42], depth: 22, foam: 0.8 }, crust: null, streets: null,
+    growth: null,
+  },
   city: {
     grain: 0.15, patch: { scale: 200, shade: [0.92, 0.92, 0.96], strength: 0.5 },
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: null, streets: { block: CITY_BLOCK, width: AVENUE },

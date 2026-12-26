@@ -129,7 +129,8 @@ function padGrid(pads) {
 
 /**
  * The heightfield for a plan (see planSurface): heights, the surface over them, normals, the liquid, the ceiling.
- * The height is the biome's noise, the plan's overlay laid over it, then the pads: each of `pads` ({ x, z, radius,
+ * The height is the biome's noise, the plan's overlay laid over it (or a fixed plan's own `land(x, z)`, of its own `mean`: see
+ * gen/baseplan.js; no biome is ever drawn as one), then the pads: each of `pads` ({ x, z, radius,
  * rim, level }, kept as `pads`) levels the ground: flat at `level` out to `radius`, blending back to the ground over
  * the `rim` past it.
  */
@@ -178,7 +179,7 @@ export function createTerrain(plan, pads = []) {
     },
   };
 
-  const shape = plan.overlay ? overlaid(plan.overlay, SHAPES[plan.biome]) : SHAPES[plan.biome];
+  const shape = plan.land ?? (plan.overlay ? overlaid(plan.overlay, SHAPES[plan.biome]) : SHAPES[plan.biome]);
   const padsAt = pads.length === 0 ? null : padGrid(pads);
   const heightAt = !padsAt ? shape : (x, z) => {
     let h = shape(x, z);
@@ -190,7 +191,7 @@ export function createTerrain(plan, pads = []) {
   };
   const { liquid } = plan;
   const liquidAt = (x, z) => (liquid && liquid.level > heightAt(x, z) ? liquid : null);
-  const mean = BIOME[plan.biome].mean;
+  const mean = plan.mean ?? BIOME[plan.biome].mean;
   return {
     plan,
     pads,
