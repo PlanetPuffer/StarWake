@@ -2,6 +2,7 @@
 // scenery, the last twelve of them, nothing solid; everywhere else a wreck is as it was.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LANDINGS } from '../src/gen/baseplan.js';
 import { Box3, Group, Vector3 } from 'three';
 
 // Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
@@ -136,7 +137,7 @@ test("an attacker's vehicle is left burning where it was shot, down on the groun
     const draw = (s) => { for (let t = 0; t < s; t += 1 / 30) actors.sync(1 / 30, 1, (time += 1 / 30)); };
     draw(1 / 30);
     while (pending() > 0) buildSlices(100);
-    sim.baseFight.driven.setDown('east', { x: 412, z: -8 });
+    sim.baseFight.driven.setDown('east', LANDINGS[0]);
     draw(1 / 30);
     assert.equal(pending(), 0, 'nothing is built as they come');
     for (const { ship } of [...sim.baseFight.vehicles]) {

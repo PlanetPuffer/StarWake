@@ -8,7 +8,7 @@ import { SIDES } from '../sim/sides.js';
 import { scoreText } from './figures.js';
 
 /** The part of the land the map shows: [x, z, across, down]. */
-export const VIEW = Object.freeze([-565, -412, 1130, 806]);
+export const VIEW = Object.freeze([-685, -699, 1370, 1110]);
 
 /** Each thing's name and what it does, in a line. */
 export const THINGS = Object.freeze({
