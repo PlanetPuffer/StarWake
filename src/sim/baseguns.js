@@ -20,7 +20,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * (their armour is made for it), so that the base alone never holds; and this much for SPOTTED_FOR seconds after you hit it: they
  * lay on what you shoot, so the base does its part beside you and little without you (the design's §4 limits: tests/basebands.test.js). A flier takes it whole.
  */
-export const BASE_FIRE = 0.07;
+export const BASE_FIRE = 0.06;
 export const SPOTTED_FIRE = 0.65;
 export const SPOTTED_FOR = 8;
 export const baseFire = (e, now) => (now - e.spottedAt <= SPOTTED_FOR ? SPOTTED_FIRE : BASE_FIRE); // (never hit by you: `spottedAt` undefined, and no time is near it)

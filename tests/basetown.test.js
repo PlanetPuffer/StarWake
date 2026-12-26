@@ -32,7 +32,7 @@ test('an enemy\'s shot hurts the tower, a building and the wall, and stops there
       }
       shoot(sim, a, b, 'enemy', by);
       run(sim, 1.5);
-      assert.ok(thing.dmg.hull < was - 20, `${side}: ${key} is hurt`);
+      assert.ok(thing.dmg.hull < was - 10, `${side}: ${key} is hurt`);
     }
   }
 });

@@ -14,8 +14,8 @@ import { SIZES } from './standins.js';
  * `flies` at least and rises `lob` a second of it. A flak track fires `burst` shells, `apart`, then rests.
  */
 export const VEHICLES = Object.freeze({
-  tank: { hull: 150, speed: 9, reach: 200, every: 2.5, damage: 24, shot: 220, light: { reach: 250, every: 0.8, damage: 3, shot: 260, spread: 1.6 } },
-  siegegun: { hull: 110, speed: 7, reach: 420, every: 8, damage: 60, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
+  tank: { hull: 150, speed: 9, reach: 200, every: 2.5, damage: 30, shot: 220, light: { reach: 250, every: 0.8, damage: 3.5, shot: 260, spread: 1.6 } },
+  siegegun: { hull: 110, speed: 7, reach: 420, every: 5, damage: 80, blast: 20, lit: 2, shot: 95, flies: 2.6, lob: 26 },
   flaktrack: { hull: 110, speed: 9, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
 });
 /** Squad `n`'s three: two tanks, and a siege gun or a flak track in turn. */

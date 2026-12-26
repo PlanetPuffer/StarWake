@@ -27,7 +27,7 @@ export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
 const FLIERS_EVERY = [20, 30];          // s between two groups of fliers: the dropships and what they set down are the fight
 const WAVE_GAP = 100;                  // s between two lots of dropships…
-const REST = 48;                       // …or this long after the last of the lot before is gone, if that is sooner
+const REST = 46;                       // …or this long after the last of the lot before is gone, if that is sooner
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
@@ -39,7 +39,6 @@ const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling
 export const ON_TOWER = Object.freeze({ fought: 0.25, after: 25, alone: 3 });
 export const towerFire = (ship, now) => (now - Math.max(ship?.atTower ?? Infinity, ship?.spottedAt ?? -Infinity) > ON_TOWER.after ? ON_TOWER.alone : ON_TOWER.fought);
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
-const SPREAD = 34; // units: two landings on one ground stand this far either side of its middle
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
 export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 4 + Math.floor((s - 4) / 2)));
@@ -73,10 +72,11 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
     ship.bound = new Vector3(...PRESS);
   }
 
+  /** The next lot, each dropship to a landing ground of its own: you cannot be at both, so your guns have work of theirs. */
   function sendWave() {
-    const n = waves[wave++], on = rng.pick(LANDINGS), long = Math.hypot(on.x, on.z);
-    for (let i = 0; i < n; i++) {
-      const aside = n > 1 ? (i - 0.5) * 2 * SPREAD : 0, k = { ...createLanding({ x: on.x - (on.z / long) * aside, z: on.z + (on.x / long) * aside }), on, squad: null };
+    const on = [...LANDINGS];
+    for (let n = waves[wave++]; n > 0; n--) {
+      const [at] = on.splice(rng.int(0, on.length - 1), 1), k = { ...createLanding({ x: at.x, z: at.z }), on: at, squad: null };
       landings.push(k);
       ships.send(k);
     }

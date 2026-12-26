@@ -152,6 +152,8 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** `n` fights of each of `sectors` by `hands` for `base` (one, or by sector). */
 export const flown = (hands, base, sectors, n, more = {}) => sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => flyBaseFight({ hands, sector, seed: 101 + i, base: typeof base === 'function' ? base(sector) : base, ...more })));
+/** The middle length of those won of fights `all` (s). */
+export const lengthOf = (all) => all.filter((r) => r.won).map((r) => r.seconds).sort((a, b) => a - b)[Math.floor(all.filter((r) => r.won).length / 2)];
 /** The mean of `of` over fights `all`; and that held to a limit, every fight told where it is not. */
 export const share = (all, of) => mean(all.map((r) => Number(of(r))));
 const lines = (all) => all.map((r) => `${r.won ? 'won' : r.died ? `shot down by ${r.killer}` : 'fell'} ${Math.round(r.seconds)} s, yours ${r.yours.toFixed(2)}, base ${r.base.toFixed(2)}, broken ${r.broken.length}`).join('\n');

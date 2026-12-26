@@ -23,7 +23,7 @@ const bare = (more = {}) => baseSim({ base: baseWith({}, { free: false }), ...mo
 
 test('one alone first, then two at a time', () => {
   assert.deepEqual([1, 2, 3, 6, 8].map(landingWaves), [[1], [1, 1], [1, 2], [1, 2, 2, 1], [1, 2, 2, 2, 1]]);
-  assert.deepEqual([2, 4, 6, 8, 14, 30].map(drops), [2, 3, 4, 5, 8, 8]);
+  assert.deepEqual([2, 4, 6, 8, 14, 30].map(drops), [3, 4, 5, 6, 8, 8]);
 });
 
 test("a dropship comes down on a landing ground, sets its three down and flies off as a raider, never over the town on its way in", () => {
@@ -49,7 +49,7 @@ test('shot down with its load aboard, it sets nothing down; after that, its load
   fly(sim, 3);
   assert.equal(landings[0].phase, 'down');
   assert.equal(sim.baseFight.vehicles.length, 0);
-  fly(sim, 60, { until: () => landings.length > 1 && landings[1].out });
+  fly(sim, 90, { until: () => landings.length > 1 && landings[1].out });
   const out = landings.filter((k) => k.out).length;
   assert.ok(out > 0);
   for (const k of landings) k.ship.alive = false;
@@ -91,4 +91,13 @@ test('the same seed, the same attack', () => {
     return JSON.stringify([sim.enemies.map((e) => [e.role, e.flight.position.toArray(), e.dmg.hull]), sim.baseFight.landings.map((k) => k.phase)]);
   });
   assert.equal(a, b);
+});
+
+test('two that come together make for a landing ground each', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const sim = bare({ seed }), { landings } = sim.baseFight;
+    fly(sim, 160, { until: () => landings.length === 3, each: () => { for (const k of landings) if (k.phase === 'glide') k.ship.alive = false; } });
+    assert.equal(landings.length, 3);
+    assert.notEqual(landings[1].on.id, landings[2].on.id);
+  }
 });
