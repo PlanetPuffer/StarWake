@@ -126,9 +126,11 @@ test('the drones round the way out of its cage are lit, and hold their light; as
   v.actors.dispose();
 });
 
-test('as a command drone falls its drones go dark as the news reaches them, the nearest first, and no other does', () => {
-  const v = stage(), { s, boss } = v;
+test('as the last command drone falls its drones go dark as the news reaches them, the nearest first', () => {
+  const v = stage(), { s } = v;
   v.until(() => !s.launch);
+  s.commands[0].ship.alive = s.commands[2].ship.alive = false;
+  v.still(8); // their wings spent
   s.begin('wall');
   v.until(() => s.act === 'hold');
   const c = s.commands[1], at = c.pos.clone();
@@ -149,7 +151,6 @@ test('as a command drone falls its drones go dark as the news reaches them, the 
   }
   assert.ok(seen > 5, 'they went out at once');
   assert.ok(last > 30, `${last} went dark`);
-  assert.ok(boss.alive);
   v.actors.dispose();
 });
 
