@@ -19,7 +19,7 @@ import { buildShipMesh } from '../src/render/ships.js';
 import { BOSS_DRAW } from '../src/sim/run.js';
 import { RAIDED } from '../src/sim/capitalraid.js';
 import { encounterVariants } from '../src/sim/encountervariants.js';
-import { BASE_SHIP, SHIP_IDS } from '../src/sim/progress.js';
+import { BASE_SHIP, FLOWN_IDS } from '../src/sim/progress.js';
 import { stageShow } from '../src/sim/show.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -96,7 +96,7 @@ const STATIONS = { compact: QUARTER, hegemony: SIDE };
 export const SHAPES = {
   ...Object.fromEntries(Object.keys(BOSS_DRAW).filter((id) => id !== 'droneswarm').map((id) => [id, { make: () => boss(id, BEST[id]?.flown), ...BEST[id] }])),
   ...Object.fromEntries(Object.values(RAIDED).map((id) => [id, { make: () => capital(id), ...BEST[id] }])),
-  ...Object.fromEntries(SHIP_IDS.map((id) => [id, { make: () => mesh(planShip(createRng(3), id)), view: ABOVE }])),
+  ...Object.fromEntries(FLOWN_IDS.map((id) => [id, { make: () => mesh(planShip(createRng(3), id)), view: ABOVE }])),
   ...Object.fromEntries(['compact', 'hegemony', 'rogue'].flatMap((side) => [
     [`raider-${side}`, { make: () => raider('strafer', side), view: ABOVE }],
     [`courier-${side}`, { make: () => raider('courier', side), view: ABOVE }],

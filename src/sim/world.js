@@ -38,6 +38,7 @@ import { gravityAt } from './gravity.js';
 import { createWell, placeWell, pullOfWells, wellDrag } from './wells.js';
 import { createDebris, dropHold, fling, holdDebris, inBall, stepDebris } from './debris.js';
 import { clampTakes, stepMaelstrom } from './maelstromfight.js';
+import { inTrail, mendIn, newTrail, stepTrail } from './trail.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
@@ -174,7 +175,7 @@ import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batterie
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
-import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
+import { NO_AIR, asking, killsOf, aboutRival, noticed } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
@@ -191,7 +192,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
@@ -1078,7 +1079,7 @@ export function createSim({
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   const allyRng = createRng(seed).fork('bloom abilities'); // what a Bloom ability brings: its looks, AI and a rider's spot, so it shifts no other draw
   const allies = new Set(); // the ids of the ships a Bloom ability brought to fight for you (see bring), and of a ship your rider holds
-  const fallen = []; // with Wake fitted, the ships that died lately that it might raise: { ship, as, hulk, pos, quaternion, t } (see noteFallen)
+  const fallen = []; // with Raise fitted, the ships that died lately that it might raise: { ship, as, hulk, pos, quaternion, t } (see noteFallen)
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
   // The field a wave's creatures come from: none for a pilot of the Bloom, whose creatures they are (see run.js planWaves).
@@ -1188,6 +1189,7 @@ export function createSim({
     lines: [], // the line shots in the air (see lineshot.js)
     cloud: createCloud(), // a leviathan's acid wake (see cloud.js)
     spores: createCloud(MAX_SPORES), // your spore pods' clouds (see stepSpores)
+    trail: null, // the Starwake's wake (see trail.js); null behind any other ship
     smoke: terrain ? createSmoke() : null, // a surface's smoke guns' clouds (see smoke.js)
     wells: [], // the gravity wells pulling this step (see stepWells and wells.js)…
     wellOf: new Map(), // …and each well's carrier by its id and its parts' ids
@@ -2576,7 +2578,7 @@ export function createSim({
     const hullMax = tuning.playerHull * ship.hull, flesh = hullMax * ship.flesh; // the Bloom's refit grows flesh over it (see sides.js)
     player.dmg = createDamageable({
       hull: hullMax, shield: s.capacity, regenDelay: s.regenDelay + ship.shieldDelay,
-      regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1), hitCap: ship.hitCap, flesh, fleshRate: flesh * BLOOM_HEAL,
+      regenRate: s.regenRate * (twist === 'ion' ? ION_REGEN : 1), hitCap: ship.hitCap, flesh, fleshRate: flesh * BLOOM_HEAL, mend: ship.mend,
     });
     player.regenRate = player.dmg.regenRate; // with no module running (see stepModules: Steady supply)
     if (hull !== null) player.dmg.hull = Math.min(hull, player.dmg.hullMax);
@@ -2591,6 +2593,8 @@ export function createSim({
     player.cloaked = false;
     player.dark = ship.cloak && createDark(ship.cloak);
     player.wings = ship.wings && createWings(ship.wings);
+    sim.trail = ship.trail ? sim.trail ?? newTrail() : null;
+    player.radius = ship.hit ?? player.plan.radius; // what shots, rocks and pickups meet of it: a broad ship says its own
     player.hitRadius = ship.wings && player.radius * wingsMul(player.wings, 'size');
   }
 
@@ -2635,6 +2639,27 @@ export function createSim({
     player.smoked = player.alive && inSmoke(sim.smoke, player.flight.position);
     if (player.smoked) shakeMissiles(player);
     for (const w of sim.wing) if (w.alive && inSmoke(sim.smoke, w.flight.position)) shakeMissiles(w);
+  }
+
+  /**
+   * The Starwake's wake `dt` on: your wing, your side's fighters and a freighter you guard mend in it (never you, a capital
+   * nor a station), and a missile after you that crosses it loses you and flies on straight.
+   */
+  function stepWake(dt) {
+    const { trail, time } = sim;
+    stepTrail(trail, player.alive && !player.landing ? player.flight : null, time, dt);
+    const mend = (s) => {
+      if (!s.alive || !inTrail(trail, s.flight.position, shotRadius(s), time) || !mendIn(trail, s, time, dt)) return;
+      emit({ type: 'trailMend', id: s.id, pos: s.flight.position.clone() });
+    };
+    for (const w of sim.wing) mend(w);
+    for (const f of sim.freighters) mend(f);
+    for (const e of sim.enemies) if (e.friendly && !e.mount && !e.grounded && !e.hull) mend(e);
+    sim.ordnance.forEachActive((o) => {
+      if (o.kind !== 'missile' || o.owner !== 'enemy' || o.target !== player || !inTrail(trail, o.pos, SHOOT_REACH.missile, time)) return;
+      [o.target, o.targetId] = [null, -1];
+      emit({ type: 'trailShake', pos: o.pos.clone() });
+    });
   }
 
   /** A module started or stopped; the cloak also says so on its own, for the cues that only care about it. */
@@ -3189,7 +3214,7 @@ export function createSim({
   /**
    * Why the side ability can't start now (null when it can): a tractor clamp with nothing it can take (see
    * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING); a Rider
-   * with nothing a rider could take (see riderRefusal); a Wake with no fresh wreck in reach (`'none'`, see wreckFor);
+   * with nothing a rider could take (see riderRefusal); a Raise with no fresh wreck in reach (`'none'`, see wreckFor);
    * a Shoal with no fight left (`'phase'`); Regrow with nothing to knit (`'whole'`, see regrowRefusal).
    */
   function abilityRefusal(a, t) {
@@ -3300,7 +3325,7 @@ export function createSim({
     emit({ type: 'riderLaunch', id: r.id, host: host.id, from, to: host.flight.position.clone() });
   }
 
-  /** The wreck a Wake would raise now (see abilities.js wreckFor), or null; the stale ones are forgotten. */
+  /** The wreck a Raise would raise now (see abilities.js wreckFor), or null; the stale ones are forgotten. */
   function wreckNear(a) {
     const { recent } = a.stats;
     for (let i = fallen.length - 1; i >= 0; i--) if (sim.time - fallen[i].t > recent + 1e-9) fallen.splice(i, 1);
@@ -3308,7 +3333,7 @@ export function createSim({
   }
 
   /**
-   * Dead `ship` (its wreck `wreck`) is kept for a Wake to raise, while one is fitted: what it would rise as (wake.js
+   * Dead `ship` (its wreck `wreck`) is kept for a Raise to raise, while one is fitted: what it would rise as (wake.js
    * wakeAs: never a creature, a boss or part, a fenced or ground ship, or one that woke already), where it died, its
    * largest hulk and when.
    */
@@ -3322,7 +3347,7 @@ export function createSim({
   }
 
   /**
-   * A Wake raises fallen `f`: it rises at once where it died, a fusion of its host on your side in its own hull
+   * A Raise raises fallen `f`: it rises at once where it died, a fusion of its host on your side in its own hull
    * overgrown again (its paint too, but a wingman's), at the ability's `hull` share of its fused toughness, `woken` (it
    * never rises again), its hulk gone with it. No pilot, kit or elite comes back.
    */
@@ -6296,7 +6321,7 @@ export function createSim({
    */
   function callout(what, from, about = {}) {
     const heard = from.filter((w) => w.alive && w.mate && !w.mate.reserve && w.pilot && w.side === player.side);
-    const line = heard.length > 0 ? sim.radio.say({ what, from: heard, ...about, is: asking({ sim, air, ...about }) }, sim.time) : null;
+    const line = heard.length > 0 ? noticed(sim, sim.radio.say({ what, from: heard, ...about, is: asking({ sim, air, ...about }) }, sim.time)) : null;
     if (line) emit({ type: 'callout', ...line });
     return line;
   }
@@ -9424,7 +9449,7 @@ export function createSim({
     sim.loadout = loadout;
     refreshPlayerParams(false);
     const look = playerLook(next, loadout);
-    Object.assign(player, { plan: look.plan, palette: look.palette, radius: look.plan.radius, pivots: createPivots(look.plan), hull: hullOf(look.plan) });
+    Object.assign(player, { plan: look.plan, palette: look.palette, pivots: createPivots(look.plan), hull: hullOf(look.plan) });
     armLoadout(hull, slot);
     player.consumables = copyCarry(consumables);
     const at = player.consumables.findIndex((c) => c.id === kind);
@@ -9454,6 +9479,7 @@ export function createSim({
     if (ability?.active > 0 && loadout.abilities?.[ship.side]?.id !== ability.id) endAbility();
     armAboard(ship, loadout, consumables, dmg.hull);
     player.dmg.shield = Math.min(player.dmg.shield, dmg.shield);
+    player.dmg.mendWait = dmg.mendWait;
     player.secondaries = player.secondaries.map((s) => fittedBefore(secondaries, s) ?? Object.assign(s, { charges: 0 }));
     player.modules = player.modules.map((m) => fittedBefore(modules, m) ?? Object.assign(m, { cooldown: m.stats.cooldown }));
     const a = player.ability;
@@ -11597,6 +11623,7 @@ export function createSim({
     if (sim.hazards) for (const ev of stepHazards(sim.hazards, terrain, hazardRng, dt, player.alive ? player.flight.position : null)) emit(ev);
     player.stormed = stormy(player.flight.position);
     if (sim.smoke) stepClouds(dt);
+    if (sim.trail) stepWake(dt);
     const ridden = hostsOf(sim.enemies, 'leech'); // a ship a leech rides (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned (a rider's host is limp, then the Bloom's)
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);

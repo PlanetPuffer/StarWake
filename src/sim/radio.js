@@ -58,6 +58,8 @@ const SMALL = Object.freeze({ small: true });
  */
 export const CALLS = Object.freeze({
   arrive: call(1, 0.7, SMALL),
+  mending: call(2, 1), // a mate whose hull closes up in the Starwake's wake
+  capitalSees: call(2, 1), // your capital ship, as the Starwake comes (onair.js)
   relaunch: call(1, 1, SMALL),
   wave: call(1, 0.5, SMALL),
   kill: call(1, 1 / 8, SMALL),
@@ -135,7 +137,7 @@ const fill = (text, named) => text.replace(/\{(\w+)\}/g, (_, k, at) => {
 /** The calls whose words may be quoted on the run-over screen: what a mate who came home said of a thing done. */
 const QUOTED = new Set(['clear', 'bossDown', 'rival', 'count', 'streak', 'spree']);
 /** What the radio keeps over a run beside what was said and who has spoken (see createRadio's `notes`). */
-const NOTES = Object.freeze(['warded', 'hailedIn', 'exchangedIn', 'tauntedIn', 'rankedIn', 'lastSaid', 'quotes', 'word']);
+const NOTES = Object.freeze(['warded', 'hailedIn', 'exchangedIn', 'tauntedIn', 'rankedIn', 'noticedIn', 'lastSaid', 'quotes', 'word']);
 
 /** A callsign as a name said on the radio: KITE as Kite. */
 export const nameOf = (callsign) => callsign.charAt(0) + callsign.slice(1).toLowerCase();

@@ -59,10 +59,10 @@ function heaviest(design, fine) {
   return [guns.reduce((x, y) => (y[0] > x[0] ? y : x))[1], pick(0, [])[1]];
 }
 /** How far across the ship a drawn gun is from the sim's line, at the middle of its size (the spec's "Shots"). */
-const OFF_LINE = { wayfarer: 0.5, ironclad: 0.75, interceptor: 0.75, gunship: 0.45, tendership: 1.65, nightjar: 0.25, mattock: 0.95, shepherd: 0.55, grafter: 0.75, switchblade: 0.05 };
+const OFF_LINE = { wayfarer: 0.5, ironclad: 0.75, interceptor: 0.75, gunship: 0.45, tendership: 1.65, nightjar: 0.25, mattock: 0.95, shepherd: 0.55, grafter: 0.75, switchblade: 0.05, starwake: 0.05 };
 
 test('a plan says what a kit ship carries, and only a kit ship’s does', () => {
-  assert.deepEqual([...KIT_DESIGNS].sort(), [...SHIP_IDS].sort(), 'every ship you can fly is one');
+  assert.deepEqual([...KIT_DESIGNS].sort(), [...SHIP_IDS, 'starwake'].sort(), 'every ship you can fly is one, and the Starwake, which no shop sells');
   const p = plan('wayfarer', loadout('rail', ['mines', null], { shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, null] }));
   assert.deepEqual(p.fitted, { primary: 'rail', secondaries: [item('mines'), null], shield: 'bulwark', modules: ['drone', null], turrets: 2 });
   assert.deepEqual(plan('wayfarer').fitted, { primary: 'pulse', secondaries: [], shield: null, modules: [], turrets: 2 });

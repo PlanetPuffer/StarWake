@@ -38,7 +38,7 @@ import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, clockText, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
-  masteryPanel, pinLayout, shipChoices, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
+  masteryPanel, pinLayout, shipChoices, shipSheet, shopView, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { capitalTab } from './capitalmodel.js';
 import { createBaseMap } from './basemap.js';
@@ -323,7 +323,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   function drawFoot() {
     foot.replaceChildren();
     const wallet = el('div', 'dock-wallet', foot);
-    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)]]) {
+    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)], ...(progress.bestGiven > 0 ? [['Best in the Starwake', scoreText(progress.bestGiven)]] : [])]) {
       const item = el('span', 'dock-stat', wallet);
       el('span', 'dock-stat-label', item, label);
       el('span', 'dock-stat-value', item, value);
@@ -1482,7 +1482,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       }
       case 'ship':
         if (d.id === flown) break;
-        viewed = d.id; // the Shop views the ship you fly
+        viewed = shopView(d.id); // the Shop views the ship you fly
         onChooseShip(d.id);
         break;
       case 'slot':
@@ -1640,7 +1640,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       seen = recordSeen();
       loadouts = l;
       flown = ship;
-      viewed = ship;
+      viewed = shopView(ship);
       draft = armedLoadout(p, l[ship] ?? null, ship);
       midRun = m;
       aboard = a;

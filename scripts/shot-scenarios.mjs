@@ -4986,6 +4986,43 @@ export const SCENARIOS = {
       ]),
     ],
   },
+  'starwake-dock': {
+    describe: "the Starwake in the dock: the ships to choose from before it is earned, then with it (Shift+W), chosen, its breath in the hangar, and the Shop's ships",
+    steps: () => [
+      { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 600 },
+      { click: '#dock-tab-loadout' }, { click: '.sheet-pick' }, { wait: 800 }, { shot: 'before' },
+      { key: 'Shift+KeyW' }, { click: '#dock-tab-shop' }, { click: '#dock-tab-loadout' }, { wait: 800 }, { shot: 'given' },
+      { click: '#dock-tab-shop' }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 800 }, { shot: 'shop' },
+    ],
+  },
+  'starwake-strip': {
+    describe: 'the Starwake on the strip of your whole base, rolling and just off it, and off it on Low',
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { key: 'Shift+KeyW' }, { call: `starwake.showBase('full') && 'ok'` },
+      { call: `(() => { document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'ok'; })()` },
+      FRAMES(20), { shot: '1-strip' }, FRAMES(130), { shot: '2-rolling' },
+      { call: `(() => { const sw = starwake; for (let i = 0; i < 1500 && sw.takeoff?.phase !== 'air'; i++) sw.advance(1 / 60); return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: still ' + sw.takeoff?.phase; })()` },
+      FRAMES(70), { shot: '3-off' },
+      { call: `starwake.gfx.setQuality('low') ?? 'ok'` }, FRAMES(10), { shot: '4-off-low' },
+    ],
+  },
+  'starwake-bay': {
+    describe: 'the Starwake in flight, landing in a bay of your own capital and aboard it, High and Low',
+    steps: ({ side, sector }) => {
+      const rival = side === 'compact' ? 'hegemony' : 'compact', n = Math.max(sector, 8);
+      const home = JSON.stringify({ territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing: 4, capital: side === 'compact' ? 'meridian' : 'bastion' }, planet: false, twist: null, capital: null, battle: null });
+      return [
+        ...launchRun(side, n), ...invincible, { key: 'Tab+KeyW' },
+        ...['high', 'low'].flatMap((quality) => [
+          { call: JUMP(n, home, `Boolean(starwake.sim.home)`) }, { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+          { call: FLY_UNTIL(`sim.phase === 'wave' && sim.home.cap && !sim.home.cap.arriving`) }, { shot: `${quality}-1-flight` },
+          { call: LAND.replace("if (starwake.mode === 'aboard')", "if (sim.player.landing)").replace("return 'aboard'", "return 'crossing'") }, FRAMES(40), { shot: `${quality}-2-gliding` },
+          { call: LAND }, { wait: 500 }, { shot: `${quality}-3-aboard` },
+          { call: `(() => { document.querySelector('#landing-bay [data-act="launch"]').click(); starwake.advance(0.1); return starwake.mode; })()` },
+        ]),
+      ];
+    },
+  },
   'loadout-ships': {
     describe: "choosing your ship in the Loadout: one, three and every ship owned, a side ship of a side you have left, the Shop's Ships page and its way back, and paused in a run (take it at --size 1280x720 and narrow)",
     steps: ({ sector }) => [

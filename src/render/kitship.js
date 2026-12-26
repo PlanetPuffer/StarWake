@@ -14,7 +14,7 @@ import { WORN_FRAGMENT, WORN_PASS, WORN_VERTEX, wearUniforms } from './worn.js';
 export { spotsOn, woundsOf } from '../gen/shipkit/spots.js';
 
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
-const FINISH = { body: [0.64, 0.05, 1, 1], accent: [0.58, 0.08, 1, 1], patch: [0.68, 0.08, 1, 1], dark: [0.55, 0.45, 0.6, 0.8], metal: [0.5, 0.5, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], fire: [1, 0, 0, 0], lamp: [1, 0, 0, 0], flesh: [0.42, 0, 0, 0], vein: [1, 0, 0, 0], mark: [0.58, 0.08, 1, 1], bar: [0.68, 0.08, 0, 0], heat: [0.55, 0.45, 0.6, 0.8] };
+const FINISH = { body: [0.64, 0.05, 1, 1], accent: [0.58, 0.08, 1, 1], patch: [0.68, 0.08, 1, 1], dark: [0.55, 0.45, 0.6, 0.8], metal: [0.5, 0.5, 0.5, 0.4], glass: [0.12, 0.2, 0, 0], soot: [0.9, 0, 0, 0], fire: [1, 0, 0, 0], lamp: [1, 0, 0, 0], flesh: [0.42, 0, 0, 0], vein: [1, 0, 0, 0], mark: [0.58, 0.08, 1, 1], bar: [0.68, 0.08, 0, 0], heat: [0.55, 0.45, 0.6, 0.8], skin: [0.42, 0, 0, 0], fibre: [1, 0, 0, 0] };
 
 /** The body, accent and patch of `palette` on a ship painted mostly in the side's dark: the paint's own `night`, or one darkened from it. */
 function nightPaint(palette, c) {
@@ -27,7 +27,7 @@ function nightPaint(palette, c) {
 export function paintsOf(palette, { night = false } = {}) {
   const c = (hex) => new THREE.Color(hex), dark = c(palette.dark).lerp(c(0x59616c), 0.3), engine = c(palette.engine ?? palette.glow);
   const { body, accent, patch } = night ? nightPaint(palette, c) : { body: c(palette.body), accent: c(palette.accent), patch: c(palette.patch) };
-  return { body, accent, patch, dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4), mark: c(palette.mark ?? palette.accent), bar: c(BAR_PAINT), heat: dark.clone().multiplyScalar(0.8) };
+  return { body, accent, patch, dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4), skin: accent, fibre: engine, mark: c(palette.mark ?? palette.accent), bar: c(BAR_PAINT), heat: dark.clone().multiplyScalar(0.8) };
 }
 
 let panels = null;
@@ -74,13 +74,13 @@ void main() {
   int k = int(slot + 0.5);
   vPaint = uPaint[k]; vFinish = uFinish[k]; vShare = uShare[k]; vEdge = edge; vLit = lit; vAt = position;
   vDress = k <= ${SLOTS.indexOf('patch')} && part < -0.5 ? 1.0 : 0.0;
-  vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
+  vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} || k == ${SLOTS.indexOf('fibre')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
 #ifdef WORN
   ${WORN_PASS}
 #endif
-  vTough = abs(round) > 0.5 || k == ${SLOTS.indexOf('flesh')} ? 1.0 : 0.0;
+  vTough = abs(round) > 0.5 || k == ${SLOTS.indexOf('flesh')} || k == ${SLOTS.indexOf('skin')} ? 1.0 : 0.0;
   vInto = transpose(mat3(modelViewMatrix)) * (modelViewMatrix * vec4(movedAt, 1.0)).xyz; // the way the eye looks through it, in the ship's own axes
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `

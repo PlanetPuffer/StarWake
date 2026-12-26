@@ -17,7 +17,7 @@ import { statsFor } from './arsenal.js';
 import { affords, pay, spendable, warpPrice } from './warpshop.js';
 import { copyCarry } from './consumables.js';
 import { darkReady } from './dark.js';
-import { SHIPS, SHIP_IDS, armedLoadout, flyable, shipStats } from './progress.js';
+import { FLOWN_IDS, GIVEN_SHIP, SHIPS, armedLoadout, flyable, shipStats } from './progress.js';
 import { works } from './capitalraid.js';
 import { repairName } from './battlerepairs.js';
 
@@ -285,7 +285,7 @@ export function swapAboard(run, sim, progress, id) {
     took[kind] = (took[kind] ?? 0) + count;
     return { id: kind, count };
   });
-  return { ok: true, run: { ...pay(run, price), ship: id, took }, ship, loadout, consumables };
+  return { ok: true, run: { ...pay(run, price), ship: id, given: run.given || id === GIVEN_SHIP, took }, ship, loadout, consumables };
 }
 
 /** A price as its place in the bay shows it. */
@@ -405,7 +405,7 @@ export function bayModel(run, sim, progress) {
     rearm: rearmJob(rearmPrice(sim), price, fullyArmed),
     timeLeft: bayLeft(sim),
     maw: Boolean((sim.player.landing?.cap ?? sim.home?.cap)?.plan.maw), // the Hive-ark's maw, which the panel names as it is
-    ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
+    ships: FLOWN_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
     send: sendModel(run, sim, progress),
     mend: mendModel(run, sim, progress),

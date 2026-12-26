@@ -318,7 +318,7 @@ export const ITEMS = {
     l5: { duration: 9, cooldown: 34, reach: 600 },
   },
   wakewreck: {
-    kind: 'ability', side: 'bloom', rank: 1, name: 'Wake',
+    kind: 'ability', side: 'bloom', rank: 1, name: 'Raise',
     blurb: 'The nearest fresh wreck rises, overgrown, and fights for you for a while before it falls apart: a fighting ship that died near you in the last moments.',
     base: { recent: 20 },
     l1: { duration: 10, cooldown: 45, reach: 500, hull: 0.5 },

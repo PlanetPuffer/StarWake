@@ -6,7 +6,7 @@ import { bossStats } from '../src/sim/stages.js';
 import { BOSS_PHASES, isShut } from '../src/sim/boss.js';
 import { BOSS_CLEAR_SHARE, BOSS_WEIGHT, bossPay } from '../src/sim/bosspay.js';
 import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
-import { PRICES, SHIPS } from '../src/sim/progress.js';
+import { PRICES, SHIP_IDS } from '../src/sim/progress.js';
 import { bossPool } from '../src/sim/run.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, POINTS, createSim } from '../src/sim/world.js';
 import { DT, controls, landed, openDoors, run } from './simkit.js';
@@ -81,7 +81,7 @@ test('bosses are at most about 30% of a clearing 5-sector run\'s credits (at ×1
 test('a whole ship (every track, slot and unlock) is two to four good runs, at the economy\'s own combo assumption', () => {
   for (const combo of SPEC_COMBO) {
     const good = runCredits(5, { combo }).total; // a good run clears five sectors (the top of the mid-game's 3–5)
-    for (const id of Object.keys(SHIPS)) {
+    for (const id of SHIP_IDS) {
       const runs = shipMaxCost(id) / good;
       assert.ok(runs >= 2 && runs <= 4, `${id} at ×${combo}: ${runs.toFixed(2)} runs of ${Math.round(good)}`);
     }

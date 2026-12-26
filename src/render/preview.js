@@ -13,6 +13,8 @@ import { createPacer } from '../platform/loop.js';
 
 export const FOV = 30;       // degrees, vertical
 const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
+/** Milliseconds between a Starwake's breaths, turning in the hangar. */
+const BREATH_EVERY = 10000;
 export const TURN_SPEED = 0.35; // rad/s
 const BLUEPRINT = 0x9fe2ff;  // the HUD's cyan
 const EDGE_ANGLE = 30;       // degrees between faces before an edge is drawn
@@ -231,6 +233,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   let make = null, playing = null; // make(compile) stages the show to play, in place of a ship
   let width = 0, height = 0;
   let running = false, frameId = 0, last = 0;
+  let breathed = 0; // the breaths begun, one each BREATH_EVERY
   const pacer = createPacer();
 
   function frame() {
@@ -282,7 +285,12 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (playing && !context.lost && width) play(dt);
-    else if (view === 'turn') pivot.rotation.y += TURN_SPEED * dt;
+    else if (view === 'turn') {
+      pivot.rotation.y += TURN_SPEED * dt;
+      const breaths = Math.floor(now / BREATH_EVERY);
+      model?.userData.breathe?.(dt, breaths > breathed);
+      breathed = breaths;
+    }
     draw();
   }
 

@@ -19,7 +19,7 @@ export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp', 'lau
  * seconds since it was marked, the shells sent and where each lands), which outlives the press, the ships an aegis
  * bubble covers (`warded`), the ids of the ships a ram prow has struck (`struck`), where a siege lock holds the
  * ship (`anchor`) with whether the throttle and boost were held on the last step (`moving`, see freshMove), and the
- * ships a Bloom ability brought to fight for you (`brought`: a Rider's rider, a Wake's risen wreck, a Shoal's skimmers).
+ * ships a Bloom ability brought to fight for you (`brought`: a Rider's rider, a Raise's risen wreck, a Shoal's skimmers).
  */
 export const createAbility = (id, level) => ({
   ...createModule(id, level, ABILITY_SLOT), held: null, strike: null, warded: null, struck: null, anchor: null, moving: null, brought: null,
@@ -164,14 +164,14 @@ export function riderRefusal(a, target, distance, ridden = false) {
 }
 
 /**
- * The roles a Wake may raise: the plain gunships, which fight whatever their quarry is (ai.js QUARRY_ROLES). The rest
+ * The roles a Raise may raise: the plain gunships, which fight whatever their quarry is (ai.js QUARRY_ROLES). The rest
  * are built round you (a sniper, a minelayer), or would turn their mechanics on you while they had no quarry (a
  * frigate's missiles, a rammer's charge at a decoy).
  */
 export const RAISES = new Set(['dart', 'strafer', 'gunboat']);
 
 /**
- * The wreck a Wake raises: of `fallen` (each `{ as: { role, host }, pos, t }`, a ship that died at `pos` at time `t` and
+ * The wreck a Raise raises: of `fallen` (each `{ as: { role, host }, pos, t }`, a ship that died at `pos` at time `t` and
  * what it would rise as, see wake.js wakeAs), the nearest to `at` within the ability's `reach` that died within its
  * `recent` seconds of `now`, of a role it may raise (RAISES); null with none.
  */

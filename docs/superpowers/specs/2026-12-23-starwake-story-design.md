@@ -429,3 +429,57 @@ and is not in the log at all, whatever your rank. PRs 4, 5, 6 and 8 each raise i
 - Only hails: no other call speaks of your rank. No callsign is said: your pilot has none. The fact is `rankKnown`
   (`voices/facts.js`), outside `FACTS`, which is the squad's.
 - No rank part waits on anything now, so the "coming with" machinery is gone from `ranks.js` and the Shop.
+
+### PR 7, step 1: the ship's model
+
+Drawn with the ship kit (`src/gen/shipkit/starwake.js`), so it is painted, hurt, wrecked and armed as every ship you fly is. Nothing
+in the game reaches it yet: its numbers, the healing hull, the wake, its place in the saves and its debug key are step 2. See it with
+`npm run round -- docs/mockups/starwake-built/design.js <out folder> [--film]`.
+
+*(Rulings)*
+
+- **Today's kit draws it.** Its smooth hulls, thick wings and laps were enough; `kit.js` gained only `drape` (a skin over rows of
+  points: the grown skin and the closed plates), `coarser` (a small weapon on a big ship drawn plainer), a bell's `throat` and two
+  paints, `skin` and `fibre`.
+- **Its size is the drawing's, unit for unit**, and it is always the same size: `ROLE_RADIUS.starwake` is 9.8, what holds every part
+  however it stands. That is not its hit size, which step 2 sets to 4.5.
+- **Its tails lean out further than in the picture** (36 degrees, not 21) and stand wider: from the game's own camera the old ones hid
+  both primary guns.
+- **Its paints are the approved picture's**, one a side and one bare (`starwakePalette`), the Hegemony's and the Bloom's a little lighter.
+- **The breath** (`motion.js` `breath`) always runs its whole way out and back, 1.1 s each, held while the boost lasts. With less motion
+  asked for it does not start.
+- **The wounds** (`openPlates`): a twelfth of the hull a plate, opened on the side last hit from the middle of that wing outward, then on
+  the other wing; mended, the wing with more of them open shuts one first.
+- **The guns kick as far as on every ship** (`arsenal.js`), not the 0.6 of the table: that is the weapons' own, which `ship-looks` settled.
+- **Not done:** light that runs along a lip as its plate shuts (each lip is lit all the time; the ship has no moving part left to spend
+  on it), and the breath in the hangar, which belongs with the dock in step 2.
+
+It is the only ship at the kit's limit of 28 moving parts, with a docked drone: one more on it needs that limit looked at first.
+
+### PR 7, step 2: it flies
+
+Its numbers are `SHIPS.starwake` (`progress.js`), its healing `mend` (`damage.js`), its wake `src/sim/trail.js` and `src/render/trail.js`,
+its chord `setChord` (`audio.js`), its lines `src/sim/voices/starwake.js`. The flag the story will set is `progress.voyage.ship`
+(`giveShip`, `voyage.js`). Tab+W flies it, Shift+W gives it in the dock.
+
+*(Rulings)*
+
+- **How strong it is, compared like for like.** Everything bought and guns at their best, against a Wayfarer of the same side with the
+  same, it is worth 2.28 (Compact 2.26, Hegemony 2.27, Bloom 2.27), inside the 2.0 to 2.6 asked for; the Gunship is worth 1.81, the
+  others 0.91 to 1.17. With the shop's first guns alone the same sum reads about 3, for its guns are then most of the difference.
+- **Its numbers:** speed 1.38, turn 1.62, boost 1.48, hull 3.2, shield 1.8, fire rate 1.16, range 1.2, damage 1.39; hit size 4.5.
+- **It is no ship to buy.** `SHIP_IDS` stays the ten sold; `FLOWN_IDS` adds it. The shop shows the Wayfarer while you fly it.
+- **Its best is its own** (`bestGiven`), so no score of it stands over another ship's.
+- **The war gets the ceiling.** Six cleared rival sectors a run already end a war in five runs, and a run may clear many more. So a run
+  in it pushes the line forward by 30 at most (`GIVEN_PUSH`), five runs at the least, and the run-over screen says so. Your side's
+  pilots push within the 30, not on top: in the war's own model (`tests/warkit.js`, the best of players reaching sector 12 to 24, 60
+  wars) their push on top made most wars four runs and some three; within it 57 take five and 3 take six. The same player in any
+  other ship takes two to four, and is not held.
+- **The radio** speaks of it once in a sector and twice in a run at most: a rival's line and a mate's take the place of a hail or an
+  arrival line, and the calls of a mended mate and of a capital ship are asked for again till the air is free. An unnamed pilot says nothing.
+- **The Bloom grows nothing on it**, and its jets are sized as a ship of its hit size, not of its bounds.
+- **What it costs to draw** (`npm run gpuframe -- --scenes starwake,starwakefight,raiders`): 6.6 ms on High with the wake at its longest
+  across the view and 7.4 in a full fight, where the same fight in the Wayfarer is 5.8 to 7.7; 1.5 to 1.8 on Low. The budget is 12.
+- **A missile is lost only where it meets the light.** One that crosses it right behind you flies on straight and may still hit; turn,
+  so that it crosses further back.
+- **What its moving parts allocate** (2.3 KB a frame) is the code all kit ships share, every part's `move`: in `docs/backlog.md`.

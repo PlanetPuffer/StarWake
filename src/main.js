@@ -33,14 +33,14 @@ import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
-import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { voyageFor } from './sim/voyage.js';
+import { giveShip, voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
@@ -56,7 +56,7 @@ import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
-import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
+import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
@@ -198,8 +198,6 @@ let leaving = false; // a loaded save is about to reload the page: nothing may w
 
 /** The game as it stands in storage, as a save named `name`. */
 const currentSave = (name) => buildSave(name, readAll(backing, 'starwake'));
-/** A game with nothing banked yet is not worth an autosave (a fresh port must not overwrite a good one). */
-const worthSaving = (keys) => (keys.progress?.best ?? 0) > 0 || (keys.progress?.credits ?? 0) > 0;
 
 /** Write the Autosave: after each run, and (sendBeacon) when the page closes with progress this page made. */
 function autosave(beacon = false) {
@@ -741,6 +739,7 @@ function frame(dt, alpha, interval = null) {
   wasBoosting = boosting;
   const { cover } = jump.look; // the tunnel shuts your engines and the wind out with the sector
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
+  audio.setChord(p.alive && sim.trail && cover < 0.5 ? speedShare(p.flight.velocity.length(), sim.playerParams) : null, boosting);
   audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
@@ -1310,6 +1309,7 @@ function dockAtBase() {
   releaseControls();
   loop.setPaused(true);
   audio.setEngine(0, false);
+  audio.setChord(null);
   audio.setWind(0);
   hud.clear();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1689,6 +1689,24 @@ function debugCredits() {
   else hud.debug(`+${scoreText(CHEAT_CREDITS)} CREDITS`);
 }
 
+/** Debug: the Starwake yours, as the end of the story will give it, and flown; again, not yours: in the dock between runs, or in flight with this sector built again. */
+function debugGiven() {
+  if (mode !== 'hangar' && !sim.player.alive) return;
+  const { ship: had, ...voyage } = progress.voyage;
+  progress = chooseShip({ ...progress, ship: 'wayfarer', voyage: had ? voyage : giveShip(voyage) }, GIVEN_SHIP);
+  saveProgress();
+  saveLoadouts();
+  if (mode === 'hangar') {
+    dock.refresh(progress, loadouts);
+    showBackdrop();
+    return;
+  }
+  const { ship } = progress;
+  run = restartSector({ ...run, ship, given: run.given || !had, hull: null, loadouts: { ...run.loadouts, [ship]: run.loadouts[ship] ?? loadouts[ship] } }, {});
+  buildSector();
+  hud.debug(had ? 'THE WAYFARER' : 'THE STARWAKE');
+}
+
 /** Debug: a beacon wing called, spending no beacon; its use or refusal shows as a carried one's does. */
 function debugBeacon(how) {
   if (sim.player.alive) sim.callBeacon(how);
@@ -1772,6 +1790,7 @@ const DEBUG_COMMANDS = {
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,
+  given: debugGiven,
   base: debugBase,
   fill: debugFill,
   beacon: debugBeacon,

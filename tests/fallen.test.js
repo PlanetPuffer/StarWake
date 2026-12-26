@@ -115,7 +115,7 @@ test('the last twelve stay: the oldest shrinks away as another falls', () => {
   assert.ok(!named(root, 'fallen').includes(first));
 });
 
-test('one a capital flies into goes; one your Wake raises goes with it', () => {
+test('one a capital flies into goes; one your Raise raises goes with it', () => {
   const b = drawn(), { sim, root, actors, draw } = b;
   fell(b, 'gunboat', new Vector3(0, 900, 300));
   const e = fell(b, 'gunboat', new Vector3(300, 900, 300));

@@ -107,13 +107,15 @@ whole. Each tool's own header says more.
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
-  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-tour`, `ground-guns`; what a scene may use is
-  `scripts/film/kit.js`). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
+  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-tour`, `ground-guns`, `starwake`; what a scene may use is
+  `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
+  way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
   (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
-  poses; on Cairn, in space or on a planet. The design file is described in `scripts/studio/round.mjs`.
+  poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
+  `docs/mockups/starwake-built/design.js` does. The design file is described in `scripts/studio/round.mjs`.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a

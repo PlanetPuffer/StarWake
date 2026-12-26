@@ -7,7 +7,7 @@ import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
+import { GIVEN_SHIP, SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts, addSideCounts } from './encounters.js';
@@ -823,6 +823,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
   return entering({
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
+    given: ship === GIVEN_SHIP, // the Starwake has flown in it, so its score is for a best of its own (see endRun)
     brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
     rack: ship === 'grafter' ? NONE : null, // the guns a Grafter has stolen this run, as it wears them (see rack.js), or null while none has flown
     seeds: NONE, // the kinds of the seed pods collected, hatched as the run banks
@@ -1423,7 +1424,7 @@ function masteryLine(mastery, ship, gained) {
 
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
- * earned); the best score rises when it is beaten; what the run defeated is added to the record; the
+ * earned); the best score rises when it is beaten (a run the Starwake flew in has a best of its own, `bestGiven`); what the run defeated is added to the record; the
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the recordings it opened are kept (voyage.js); each sector's
  * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery); and the side it was launched for gains as much standing as all its ships (masteryGained: the
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
@@ -1440,8 +1441,7 @@ export function endRun(flown, sim, progress) {
   const e = earnings(run, sim);
   const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
   const credits = net(e) + war.pay.credits;
-  const newBest = score > progress.best;
-  const best = newBest ? score : progress.best;
+  const ownBest = run.given ? 'bestGiven' : 'best', was = progress[ownBest] ?? 0, newBest = score > was, best = Math.max(score, was);
   const gains = Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
   const mastery = gains.reduce((m, [ship, gain]) => addMastery(m, ship, gain), progress.mastery);
   const stood = standingGained(run, sim) + war.pay.standing;
@@ -1451,7 +1451,7 @@ export function endRun(flown, sim, progress) {
   return {
     run: { ...run, over: true },
     progress: {
-      ...progress, credits: progress.credits + credits + pods.paid, best, war: war.war,
+      ...progress, credits: progress.credits + credits + pods.paid, [ownBest]: best, war: war.war,
       // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
       brood: pods.brood,
       base: run.base ? { ...run.base, starts: progress.base.starts } : progress.base, // the take-offs flown are the save's alone
@@ -1468,7 +1468,7 @@ export function endRun(flown, sim, progress) {
       standing,
     },
     summary: {
-      score, best, was: progress.best, newBest, sector: run.sector, sectorsCleared,
+      score, best, was, newBest, ...(run.given && { given: true }), sector: run.sector, sectorsCleared,
       kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
@@ -1558,7 +1558,7 @@ export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
   const n = (k) => cleanAmount(saved[k]);
   return {
-    score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
+    score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
     fromRescues: n('fromRescues'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'),

@@ -27,8 +27,13 @@ const ENDS = Array.from({ length: 256 }, (_, i) => {
 export function flameReach(engines, parts, { flame, radius, scale, halo = WIDEST_HALO, back = 0 }) {
   const long = flame * LONGEST * flameStretch(radius);
   const most = parts.map((p) => {
-    const poses = ENDS.map((s) => p.pose(s));
-    return { slide: Math.max(...poses.map(({ slide }) => Math.hypot(...(slide ?? [0])))), flare: Math.max(...poses.map(({ flare = 0 }) => flare)) };
+    let far = 0, wide = -Infinity;
+    for (const s of ENDS) { // each pose read before the next is asked for: a part may keep one object for them all
+      const { slide, flare = 0 } = p.pose(s);
+      far = Math.max(far, Math.hypot(...(slide ?? [0])));
+      wide = Math.max(wide, flare);
+    }
+    return { slide: far, flare: wide };
   });
   /** As far from the middle as a point can come that is up to `wide` off the line through `from`, and `along` it, on part `on`. */
   const carried = (on, from, wide, along) => {

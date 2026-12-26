@@ -2,7 +2,7 @@
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { DRIVEN, createMoves, easeState, restState } from '../gen/shipkit/motion.js';
+import { DRIVEN, breathAfter, createMoves, easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
 import { assembleKitShip, hurtHull, paintsOf, shipMaterial } from './kitship.js';
 import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
@@ -205,6 +205,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       easeState(state, asked, dt, calm());
       state.act = asked.wings ?? state.act;
       state.turrets = turrets; // stood by setPivot and setPivotGlow
+    },
+    /** Standing in the hangar for `dt`, a new breath `begun` or not: only a Starwake breathes (motion.js `breath`). */
+    breathe(dt, begun) {
+      state.breath = breathAfter(state.breath, begun && !calm(), dt);
     },
     /** Its recoil (0 to 1, a share of a gun's full kick) and, while `firing`, its barrels' turn over `dt`. */
     recoil(share_, firing, dt) {

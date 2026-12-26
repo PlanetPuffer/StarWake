@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's and the overdrive's fins. */
-export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat'];
+/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's, the overdrive's fins, and the skin grown over the Starwake and the light that runs in it. */
+export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat', 'skin', 'fibre'];
 export const PARTS = 28; // the most moving parts a ship has
 export const DEEP = 4;   // the most parts that ride one on another, that one included: as far as render/kitmoves.js follows them
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
@@ -53,6 +53,7 @@ export function createKit({ fine = true } = {}) {
   let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
   let here = null; // where what is drawn now is put (see `place`)
   let hides = null; // what lies in something else, as `without` was told
+  let sides = 1; // the share of a drum's sides drawn now (see `coarser`)
   let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
   const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
 
@@ -99,7 +100,7 @@ export function createKit({ fine = true } = {}) {
    * colours of its flat front and back (null: open). Returns `{ at(z, station, off), z0, z1, n }`.
    */
   function hull(keys, { section = 'block', smooth = false, paint = 'body', cuts = [], ends, steps = 7, both = false, rot = null, pivot = [0, 0, 0] } = {}) {
-    const half = Array.isArray(section) ? section : section === 'round' && !fine ? SECTIONS.round.filter((_, i) => i % 2 === 0) : SECTIONS[section], n = half.length - 1;
+    const half = Array.isArray(section) ? section : section === 'round' && (!fine || sides < 1) ? SECTIONS.round.filter((_, i) => i % (fine || sides === 1 ? 2 : 4) === 0) : SECTIONS[section], n = half.length - 1;
     const name = typeof paint === 'function' ? paint : () => paint;
     const [e0, e1] = ends ?? [name(keys[0][0], 0.5), name(keys.at(-1)[0], 0.5)];
     const point = (z, s, off = 0) => {
@@ -160,7 +161,7 @@ export function createKit({ fine = true } = {}) {
   function box([w, h, l], [x, y, z], { paint = 'body', nose = [1, 1], tail = [1, 1], cut = Math.min(w, h, l) * 0.16, rot = null, both = x > 0, section = 'block', drop = [0, 0], cuts, ends } = {}) {
     const c = Math.min(cut, l * 0.3), [a, b] = [-l / 2, l / 2], k = (t) => [nose[0] + (tail[0] - nose[0]) * t, nose[1] + (tail[1] - nose[1]) * t, drop[0] + (drop[1] - drop[0]) * t];
     const row = (zz, t, inset) => { const [kw, kh, dy] = k(t); const hw = Math.max(0.004, (w * kw) / 2 - inset), hh = Math.max(0.004, (h * kh) / 2 - inset); return [z + zz, hw, hh, hh, x, y + dy]; };
-    return hull(fine ? [row(a, 0, c), row(a + c, c / l, 0), row(b - c, 1 - c / l, 0), row(b, 1, c)] : [row(a, 0, 0), row(b, 1, 0)], { section, paint, both, rot, pivot: [x, y, z], cuts, ends });
+    return hull(fine && sides === 1 ? [row(a, 0, c), row(a + c, c / l, 0), row(b - c, 1 - c / l, 0), row(b, 1, c)] : [row(a, 0, 0), row(b, 1, 0)], { section, paint, both, rot, pivot: [x, y, z], cuts, ends });
   }
 
   /**
@@ -207,7 +208,7 @@ export function createKit({ fine = true } = {}) {
   };
   /** A shape turned about Z at [x, y]: `profile` rows [z, half width, half height, paint of the band that follows, heat]. Its outside is where z rises along the profile, its inside where it falls. `stand` [y, z]: upright there instead, its profile's z its height. */
   function drum([x, y], profile, { ring = 'round', seg = 20, both = x > 0, stand = null } = {}) {
-    const n = fine ? seg : Math.max(6, Math.round(seg * 0.45)), o = RINGS[ring](n);
+    const n = fine ? Math.max(Math.min(seg, 6), Math.round(seg * sides)) : Math.max(sides < 1 ? 4 : 6, Math.round(seg * 0.45 * sides)), o = RINGS[ring](n);
     o.push(o[0]);
     const rows = profile.map(([z, w, h]) => o.map(([a, b]) => [x + a * w, y + b * h, z])), list = [];
     for (let i = 0; i < rows.length - 1; i++) {
@@ -221,12 +222,13 @@ export function createKit({ fine = true } = {}) {
   /**
    * An engine's bell whose mouth is at `z`: a collar, petals drawn in to a lip, and a throat you look down with its fire
    * at the bottom. `w`, `h` its half width and height; `ring` its shape. Its flame leaves from just inside the lip.
-   * `still`: it neither leans nor opens, so it is no moving part (a warship's).
+   * `still`: it neither leans nor opens, so it is no moving part (a warship's). `throat`: that alone, for a ship with a
+   * nozzle of its own to put round it.
    */
-  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16, still = false } = {}) {
+  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16, still = false, throat = false } = {}) {
     const m = Math.min(w, h), l = m * long, lip = ring === 'round' ? 0.86 : 0.9, wall = m * 0.12;
     const at = (zz, k, paint, hot) => [zz, w * k, h * k, paint, hot], inn = (zz, k, paint, hot) => [zz, Math.max(0.001, w * k - wall), Math.max(0.001, h * k - wall), paint, hot];
-    drum([x, y], [at(z - l * 1.25, 0.8, collar), at(z - l * 1.25, 1.04, collar), at(z - l * 0.78, 1.04, collar), at(z - l * 0.72, 0.9, collar)], { ring, seg, both });
+    if (!throat) drum([x, y], [at(z - l * 1.25, 0.8, collar), at(z - l * 1.25, 1.04, collar), at(z - l * 0.78, 1.04, collar), at(z - l * 0.72, 0.9, collar)], { ring, seg, both });
     // In its collar the bell leans against the turn, and its petals open as it boosts and close on the brake, by the same
     // share of its mouth at whatever size it is put down.
     const reach = here ? l * Math.abs(here([0, 0, 1])[2] - here([0, 0, 0])[2]) : l;
@@ -238,7 +240,7 @@ export function createKit({ fine = true } = {}) {
         engines.push([...mid, half(0, w * lip - wall), half(1, h * lip - wall), side > 0 || here ? k : twin(k)]); // placed, both mouths are one part's (see `put`)
       }
       drum([x, y], [
-        at(z - l * 0.85, 0.97, petals), at(z, lip, 'dark'),
+        ...(throat ? [] : [at(z - l * 0.85, 0.97, petals), at(z, lip, 'dark')]),
         inn(z, lip, 'soot'), inn(z - m * depth * 0.45, lip * 1.02, 'fire', 0.03), inn(z - m * depth, lip * 0.98, 'fire', 0.3), inn(z - m * depth * 1.02, lip * 0.6, 'fire', 0.75), [z - m * depth * 1.02, 0.001, 0.001, 'fire', 1],
       ], { ring, seg, both });
       // The flame holder: a dark plug in the throat with vanes out to its wall, so the fire is seen past something.
@@ -257,6 +259,17 @@ export function createKit({ fine = true } = {}) {
     const ring = (c, rr) => Array.from({ length: n + 1 }, (_, i) => { const t = (2 * Math.PI * i) / n; return [0, 1, 2].map((k) => c[k] + rr * (Math.cos(t) * u[k] + Math.sin(t) * v[k])); });
     const rows = [ring(a, r), ring(b, r1)], list = skin(rows, rows.map((q, i) => q.map((_, j) => [j * 0.1, i])), () => paint);
     put(list, both, undefined, ends ? [...cap(rows[0], paint), ...cap(rows[1], paint)] : []);
+  }
+
+  /**
+   * A skin over `rows` of points, each as long as the next, in paint `paint(row, column)` (or one name): a shape of a
+   * drawing's own. Closed on itself, it faces out; an open one faces `way` ([x, y, z]). `ends`: the paint of its first
+   * and last rows' flat ends, if they have any.
+   */
+  function drape(rows, { paint = 'body', both = false, way = null, ends = [null, null] } = {}) {
+    const name = typeof paint === 'function' ? paint : () => paint, list = skin(rows, rows.map((r, i) => r.map((p, j) => (way ? [p[0], p[2]] : [j * 0.3, i * 0.3]))), name);
+    const faces = way ? list.reduce((s, [a, b, c]) => { const n = cross(sub(b, a), sub(c, a)); return s + n[0] * way[0] + n[1] * way[1] + n[2] * way[2]; }, 0) : 0;
+    put(list, both, undefined, [...(ends[0] ? cap(rows[0], ends[0]) : []), ...(ends[1] ? cap(rows.at(-1), ends[1]) : [])], Math.sign(faces));
   }
 
   /** Any other geometry in one paint: the game's own parts (a shield's and a module's, gen/hardware.js). */
@@ -333,6 +346,13 @@ export function createKit({ fine = true } = {}) {
     draw();
     hides = out;
   }
+  /** `draw()` drawn plainer, for a small thing on a big ship: its drums with `share` of their sides, its round hulls with half, its boxes' ends uncut. */
+  function coarser(share, draw) {
+    const out = sides;
+    sides = share;
+    draw();
+    sides = out;
+  }
   /** `draw()` with all it puts down carrying number `n` (from 1; 0 is none) in the geometry's `round`, for whoever draws the hull to read (gen/warships/fittings.js). */
   function tag(n, draw) {
     const over = round;
@@ -384,8 +404,8 @@ export function createKit({ fine = true } = {}) {
   /** `draw()` only on the fine ship: what is too small to see from far off. */
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
-  const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, turned, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, drape, other }).map(([name, draw]) => [name, piece(draw)]));
+  return { fine, ...pieces, place, turned, coarser, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

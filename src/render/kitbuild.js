@@ -232,7 +232,7 @@ function* buildFitted(spec, fine) {
 const RAIDER_FLAME = 0.35;  // a raider's engines' drawn size, a share of its radius
 const RAIDER_LIGHT = 5;     // far off all its mouths' glow together is this strong for its size, whatever its bells are…
 const RAIDER_REACH = 1.12; // …and it never reaches past its hit sphere by more than this, however its parts stand, but…
-const REACHES = { buzzsaw: 1.2, launcher: 1.3 }; // …a buzzsaw's guard stands round a saw as wide as it is, and a launcher runs out on its arm
+const REACHES = { buzzsaw: 1.2, launcher: 1.32 }; // …a buzzsaw's guard stands round a saw as wide as it is, and a launcher runs out on its arm
 const LUMP = 0.4, LUMPS = 4; // the Bloom's growth on it: a lump's unit in its radii (your ships are about 2.5 to 4 units, their lumps' unit 1), and how many
 
 /** `spec`'s raider (raiderSpec), as `build` gives it. */

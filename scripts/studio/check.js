@@ -34,7 +34,7 @@ const ROUND = { spin: 16, time: 16, walk: 16 }; // and more for those that go ro
 
 // ---------- reading a model ----------
 
-const KIT_PIECES = ['hull', 'plate', 'wing', 'box', 'channel', 'sheet', 'fin', 'drum', 'bell', 'rod', 'other'];
+const KIT_PIECES = ['hull', 'plate', 'wing', 'box', 'channel', 'sheet', 'fin', 'drum', 'bell', 'rod', 'drape', 'other'];
 /** A kit that notes every shape it was asked for that drew nothing. */
 function watched(o) {
   const k = createKit(o), empty = [];

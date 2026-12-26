@@ -7,6 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { LINE_END } from '../campaign.js';
 import { forwardOf } from '../flight.js';
 import { deedWith, remembers } from '../memory.js';
+import { STARWAKE_WORDS } from './starwake.js';
 
 /** A ship this near another is right beside it. */
 const BESIDE = 400;
@@ -66,6 +67,19 @@ const atFront = (air) => (air.line ?? 0) / LINE_END;
 /** The kills mate `w` has: those on their record at launch, the run's since, and this sector's. */
 export const killsOf = (sim, air, w) => (w.mate.kills ?? 0) + (air.met[w.mate.id]?.kills ?? 0) + sim.pilotLog[w.mate.id].kills;
 
+/** Your ship, the Starwake, is spoken of this many times in a run at most, and once in a sector (the story design, Part 5). */
+export const NOTICES = 2;
+/** Whether it may be spoken of now: you fly it, and enough has not been said of it. */
+export function mayNotice(sim) {
+  const said = sim.radio.notes?.noticedIn ?? [];
+  return Boolean(sim.trail) && said.length < NOTICES && !said.includes(sim.sector ?? 0);
+}
+/** What was said, `line` (its words, or null), counted if it spoke of the Starwake. */
+export function noticed(sim, line) {
+  if (line && STARWAKE_WORDS.has(line.text)) (sim.radio.notes.noticedIn ??= []).push(sim.sector ?? 0);
+  return line;
+}
+
 /** Whether your rank is one rivals speak of (ranks.js: Grand Marshal of the side you fly for), for onair.js. */
 export const rankKnown = (sim) => sim.ship.perks?.known === true;
 
@@ -79,6 +93,7 @@ export const aboutRival = (pilot) => ({
 });
 
 export const FACTS = Object.freeze({
+  starwake: ({ sim }) => mayNotice(sim), // you fly the Starwake, and it may be spoken of
   // The sector
   ion: ({ sim }) => sim.twist === 'ion',
   ambush: ({ sim }) => sim.twist === 'ambush',
