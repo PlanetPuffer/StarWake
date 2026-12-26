@@ -64,7 +64,7 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
       for (const g of v.guns) {
         const muzzle = gunPoint(ship, g, new THREE.Vector3());
         const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
-        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's and a Hegemony siege gun's) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
+        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact siegegun': 0.95, 'compact tank': 1.05 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, and between a Compact tank's two rails) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
       }
     }
   }
