@@ -17,12 +17,12 @@ const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 export function lay(k, at, corners, { rise = 0.12, sink = 0.15, nu = 3, nv = 3, paint = 'body', edge = 'patch', cut = 0.06 } = {}) {
   const [A, B, C, D] = corners, uv = (s, t) => [0, 1].map((i) => lerp(lerp(A[i], B[i], s), lerp(D[i], C[i], s), t)), pull = (s) => lerp(cut, 1 - cut, s);
   const grid = (off, f) => Array.from({ length: nv + 1 }, (_, j) => Array.from({ length: nu + 1 }, (_, i) => at(...uv(f(i / nu), f(j / nv)), off)));
-  const top = grid(rise, pull), foot = grid(-sink, (s) => s), high = [], rim = [], mid = mean(top.flat());
+  const top = grid(rise, pull), foot = grid(-sink, (s) => s), high = [], rim = [], rise1 = grid(rise + 1, pull);
   const put = (list, q, out) => { const n = cross(sub(q[2], q[0]), sub(q[3], q[1])); list.push(dot(n, out) >= 0 ? q : [q[3], q[2], q[1], q[0]]); };
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = [top[j][i], top[j][i + 1], top[j + 1][i + 1], top[j + 1][i]]; put(high, q, sub(mean(q), mean([foot[j][i], foot[j + 1][i + 1]]))); }
-  const side = (a, b, c, d) => { const q = [a, b, d, c]; put(rim, q, sub(mean(q), mid)); };
-  for (let i = 0; i < nu; i++) for (const j of [0, nv]) side(top[j][i], top[j][i + 1], foot[j][i], foot[j][i + 1]);
-  for (let j = 0; j < nv; j++) for (const i of [0, nu]) side(top[j][i], top[j + 1][i], foot[j][i], foot[j + 1][i]);
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = [top[j][i], top[j][i + 1], top[j + 1][i + 1], top[j + 1][i]]; put(high, q, sub(mean([rise1[j][i], rise1[j + 1][i + 1]]), mean([top[j][i], top[j + 1][i + 1]]))); }
+  const side = (a, b, c, d, within) => put(rim, [a, b, d, c], sub(mean([a, b]), mean(within))); // out from the plate's next row in
+  for (let i = 0; i < nu; i++) for (const j of [0, nv]) side(top[j][i], top[j][i + 1], foot[j][i], foot[j][i + 1], [top[j ? nv - 1 : 1][i], top[j ? nv - 1 : 1][i + 1]]);
+  for (let j = 0; j < nv; j++) for (const i of [0, nu]) side(top[j][i], top[j + 1][i], foot[j][i], foot[j + 1][i], [top[j][i ? nu - 1 : 1], top[j + 1][i ? nu - 1 : 1]]);
   faces(k, high, paint);
   faces(k, rim, edge);
 }
