@@ -158,7 +158,7 @@ test('its fire control and its coolant are in plain sight, and in a gun\'s: each
 
 // A repair in a battle mends no small gun, and with nothing else broken none is sold, a patch neither (see sim/battlerepairs.js): so what a
 // bombing run goes for first must be a gun one mends. It goes for the nearest gun that faces it, or fire-control node (sim/fleetjobs.js partFor).
-test('a bombing run on its way in from the other capital, on either flank, goes for a terrace battery first, not a small gun', () => {
+test('a bombing run on its way in from the other capital, on either flank of its fore half, goes for a terrace battery first, not a small gun', () => {
   const sim = battleSector({ side: 'hegemony', rival: 'compact' });
   fly(sim, CAPITAL_ARRIVAL + 0.5);
   const { ours } = capitalsOf(sim), first = (...from) => partFor('bomb', ours, hullPoint(ours, new Vector3(...from), new Vector3()), () => true).role;

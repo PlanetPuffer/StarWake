@@ -11,7 +11,7 @@ import { ironAttributes, ironNormalized, ironPaints } from './ironhull.js';
 
 const BEHIND_PIVOT = 9;       // a main battery's barrels hinge this far over its foot (capitalplan.js gunSolids)…
 const MAIN = 15, SQUAT = { compact: 0.8, hegemony: 0.74 }; // …it is drawn at MAIN times the family's measures, its height this share of that (the Compact's low house filling its hit drum)…
-const REACH = 70, APART = 7;  // …its muzzles this far ahead and its outer barrels this far either side (mainguns.js SPREAD)
+const REACH = 70, APART = 7;  // …its muzzles this far ahead and its outer barrels this far either side (mainguns.js ASIDE)
 const DEEP = 0.7;             // …and its house this share of its length, so it stays by its hit drum
 const MUZZLE = 1.185;         // a mount's muzzles are this many times its size ahead of it
 const HIGHEST = 6;            // no mount stands higher over its hull than this, as none did: nothing is drawn far off a ship's solids
