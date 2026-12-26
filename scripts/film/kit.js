@@ -203,6 +203,7 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
+      words.style.bottom = c.seat ? '130px' : '40px'; // over the pilot's own instruments
       document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
       c.set();
       sw.loop.setPaused(true);
