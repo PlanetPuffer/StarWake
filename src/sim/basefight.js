@@ -21,13 +21,13 @@ const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack: this many times the hull and shield of one of those. */
-export const DROPSHIP_HULL = 2.1;
+export const DROPSHIP_HULL = 1.9;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
 const FLIERS_EVERY = [20, 30];          // s between two groups of fliers: the dropships and what they set down are the fight
 const WAVE_GAP = 100;                  // s between two lots of dropships…
-const REST = 46;                       // …or this long after the last of the lot before is gone, if that is sooner
+const REST = 48;                       // …or this long after the last of the lot before is gone, if that is sooner
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at

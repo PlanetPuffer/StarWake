@@ -4,7 +4,7 @@
 import { BASE_PLAN, SPOTS, brink, drivable, topAt } from '../gen/baseplan.js';
 import { createTerrain } from '../gen/terrain.js';
 
-const HALF = 570, CELL = 6; // the grid's half side round the tower, and the units between the heights kept
+const HALF = 840, CELL = 6; // the grid's half side round the tower, as far out as most who attack it fly, and the units between the heights kept
 const M = (2 * HALF) / CELL + 1, EPS = 4;
 
 /** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them). */

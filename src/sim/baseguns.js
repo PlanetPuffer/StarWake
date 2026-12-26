@@ -20,7 +20,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * (their armour is made for it), so that the base alone never holds; and this much for SPOTTED_FOR seconds after you hit it: they
  * lay on what you shoot, so the base does its part beside you and little without you (the design's §4 limits: tests/basebands.test.js). A flier takes it whole.
  */
-export const BASE_FIRE = 0.06;
+export const BASE_FIRE = 0.05;
 export const SPOTTED_FIRE = 0.65;
 export const SPOTTED_FOR = 8;
 export const baseFire = (e, now) => (now - e.spottedAt <= SPOTTED_FOR ? SPOTTED_FIRE : BASE_FIRE); // (never hit by you: `spottedAt` undefined, and no time is near it)
@@ -40,10 +40,10 @@ const OVERHEAD = Math.cos((70 * Math.PI) / 180);
 /** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
   flak: { air: true, ground: false, reach: 650, fire: 8, fliers: 0.35, up: OVERHEAD, straight: true },
-  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 6 },
-  popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 8, fliers: 0.35 },
+  fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 11 },
+  popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 12, fliers: 0.35 },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 6 },
-  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 6 },
+  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 14 },
   battery: { air: true, ground: false, reach: 600, fire: 3 },
   flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 3 },
   beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 2 },
