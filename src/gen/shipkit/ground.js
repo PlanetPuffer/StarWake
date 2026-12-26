@@ -434,7 +434,7 @@ export const GROUND = Object.freeze({
   ...CREATURES,
   flak: { foot: 0.9, reach: 2.32, rest: 38 * DEG, hinge: [0, FLAK_Y, 0], guns: [[-0.3, FLAK_Y, -2.55], [0.3, FLAK_Y, -2.55]], draw: (k) => turret(k, flakBase, flakHouse, flakTwin, [0, FLAK_Y, 0], lifting(0.3)) },
   quad: { foot: 0.9, reach: 2.32, rest: 38 * DEG, hinge: [0, FLAK_Y, 0], guns: [-0.71, 0.71].flatMap((x) => [-0.165, 0.165].map((y) => [x, FLAK_Y + y, -1.95])), draw: (k) => turret(k, quadBase, quadHouse, flakQuad, [0, FLAK_Y, 0], lifting(0.3)) },
-  fieldgun: { foot: 0.8, reach: 3.9, rest: 8 * DEG, hinge: [0, FIELD_Y, 0], guns: [[0, FIELD_Y, -3.6]], draw: (k) => turret(k, fieldBase, fieldCarriage, fieldGun, [0, FIELD_Y, 0], lifting(0.3)) },
+  fieldgun: { foot: 0.8, reach: 4.1, rest: 8 * DEG, hinge: [0, FIELD_Y, 0], guns: [[0, FIELD_Y, -3.6]], draw: (k) => turret(k, fieldBase, fieldCarriage, fieldGun, [0, FIELD_Y, 0], lifting(0.3)) },
   battery: { foot: 0.9, reach: 2.666, rest: 34 * DEG, hinge: [0, BAT_Y, 0.05], guns: TUBES.map((x) => [x, BAT_Y, -1.65]),
     draw: (k) => turret(k, batteryBase, batteryHouse, (kit) => {
       batteryTubes(kit);
