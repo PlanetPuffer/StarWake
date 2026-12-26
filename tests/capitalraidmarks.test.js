@@ -39,12 +39,12 @@ test('the mark moves to the next step, and a crippled one has none', () => {
   assert.deepEqual(marks(sim, cap), bays.map(() => ['bay', 0]));
 });
 
-test('a hidden part says where it is: the Bastion fore node at the bow, its canyon one underneath', () => {
+test('a hidden part says where it is: the Bastion fore node at the bow, its canyon one underneath, its after one at the stern', () => {
   const { cap } = arrived('hegemony');
   const node = (s) => partsOf(cap, 'firenode').find((p) => sectionOf(p) === s);
   assert.equal(markSide(node(0)), 'AT THE BOW');
   assert.equal(markSide(node(1)), 'UNDERNEATH');
-  assert.equal(markSide(node(2)), 'ON TOP');
+  assert.equal(markSide(node(2)), 'AT THE STERN');
 });
 
 test('a label says what it is and how far, with its section before you engage', () => {

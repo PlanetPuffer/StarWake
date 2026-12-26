@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { MAX_WING, createFlying, eliteCount } from '../src/sim/wing.js';
 import { createSim } from '../src/sim/world.js';
-import { hullPoint } from '../src/sim/boss.js';
+import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { STANDING_RANKS } from '../src/sim/sides.js';
 import { REPAIR_TIME, RETREAT_AT } from '../src/sim/capitalraid.js';
@@ -298,13 +298,19 @@ test("a General's capital holds an extra squad aboard, launching an ally in plac
 
 test('a capital is clear of enemies with none of a hostile side, alive and here, within STATION_RANGE of its hull', () => {
   const sim = sector('hegemony');
-  const [cap] = sim.capitals, far = mouthOf(cap, 0, 5000), near = mouthOf(cap, 0, STATION_RANGE - 5);
+  const [cap] = sim.capitals, far = mouthOf(cap, 0, 5000);
+  const off = (gap) => { // out from a bay's mouth to `gap` off its hull: its shelf stands out over the mouth
+    let out = 0;
+    while (hullGap(cap, mouthOf(cap, 0, out)) < gap) out++;
+    return mouthOf(cap, 0, out);
+  };
+  const near = off(STATION_RANGE - 5);
   const ship = (at, more = {}) => ({ alive: true, arrival: 0, side: 'compact', flight: { position: at }, ...more });
   const clear = (e) => clearOfEnemies(cap, { enemies: [e], wing: [], player: sim.player });
   sim.player.flight.position.copy(near);
   assert.equal(clear(ship(far)), true, 'you beside it are no enemy of it');
   assert.equal(clear(ship(near)), false);
-  assert.equal(clear(ship(mouthOf(cap, 0, STATION_RANGE + 5))), true);
+  assert.equal(clear(ship(off(STATION_RANGE + 5))), true);
   for (const more of [{ alive: false }, { arrival: 1 }, { mount: {} }, { side: 'hegemony' }]) assert.equal(clear(ship(near, more)), true, JSON.stringify(more));
   assert.equal(clearOfEnemies(cap, { enemies: [], wing: [ship(near)], player: sim.player }), false, 'one of your wing turned against you is one');
 });
