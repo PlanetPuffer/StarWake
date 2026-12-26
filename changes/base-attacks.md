@@ -6,4 +6,5 @@
 - **What a fight breaks stays broken** until you fix it. If the tower falls while you fight there, the run is over and everything is broken,
   still yours, and put back at half the usual price. They leave you alone for six sectors after any attack.
 - **On sale at the base:** the Power station, the Workshop, the Radar station, armour for the tower, the shield dome, the beam tower and the repair rig.
+- **Each defence says what it hits**, ground, air or both, where you buy it and on its panel.
 - **How to play** has a section on your base.

@@ -8,3 +8,4 @@ Quicker: in the console, `starwake.anger('hegemony')` (a navy not yours), then t
 - Skip one. Is the line in the comms in the next sector seen, and is what broke easy to find in the Cairn tab?
 - With the tower under half its hull, pause: does `Leave now and the tower falls` read as a warning?
 - Do attacks come too often, or too seldom, over a few runs?
+- In the Cairn tab, pick an empty spot: is `HITS GROUND` / `HITS AIR` and its little mark readable at a glance?

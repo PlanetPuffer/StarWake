@@ -924,4 +924,11 @@ Measured with `tests/tools/basepace.mjs`, 600 runs a cell:
 Ten runs with every attack skipped and paid for at once: 2,750 of 55,900 earned with a usual base (clearing 2 to 7), 4,350 of 86,400 with
 everything built (reaching 4 to 10): 5% each.
 
+- **Each defence says what it hits** (the owner, 26 December: "it needs to be clear what it shoots (ground or air or both)"): beside its name in
+  the list and on its panel, `HITS GROUND`, `HITS AIR`, `HITS GROUND AND AIR` with a small vehicle or ship, or `STOPS SHELLS AND MISSILES`, read from
+  the guns' own table (`basemodel.js` `hitsOf`), so a gun that changes says so by itself. The dome, the smoke gun and the rig carry none.
+- **Broken tower armour gives nothing** till fixed: the tower stands at its bare 3,000.
+- **A skipped attack is told once**, out of a jump trap where one is on the way.
+- **A button that must wait says only what for** (`Fix Wall 2 first`).
+
 Not built: the tower's two armours are bought and count, but are not drawn.
