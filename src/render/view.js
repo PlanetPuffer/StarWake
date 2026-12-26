@@ -137,7 +137,7 @@ function standIn(base, root, scene) {
   root.add(base.object);
   base.object.visible = true; // a view that left through the tunnel hid what was in it (warpFrame)
   scene.fog = base.fog;
-  return { update: base.update, get edge() { return base.edge; }, dispose() { root.remove(base.object); } };
+  return { update: base.update, foes: base.foes, dispose() { root.remove(base.object); } };
 }
 
 /**
@@ -303,7 +303,7 @@ export function* buildView(sim, gfx, base = null) {
     pickups.sync(sim.pickups, time);
     lostPods.sync(sim.pods, time);
     decoy.sync(sim.decoy, time);
-    actors.draw(dt, camera, gfx.renderer.domElement.height, world.edge);
+    actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
     if (sim.baseFight) {
       drawBroken();

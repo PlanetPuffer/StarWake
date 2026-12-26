@@ -152,3 +152,25 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
     assert.equal(base.state, walled);
   }
 });
+
+test('the light and its shadows go with the hour, and while that stands still nothing is drawn again', () => {
+  const { gfx } = stubGfx(), clock = createDayClock(), base = inOneGo(buildBase(gfx, clock)), camera = new THREE.PerspectiveCamera(), { shadowMap } = gfx.renderer;
+  const drawn = (hour) => { clock.set(hour); shadowMap.needsUpdate = false; base.update(0, camera, 'high'); return shadowMap.needsUpdate; };
+  const sun = () => { let light; base.object.traverse((o) => { if (o.isDirectionalLight) light = o; }); return light; };
+  base.show(FREE_START);
+  assert.equal(drawn(12), true, 'what casts was just made');
+  const noon = [sun().intensity, base.fog.color.getHex()];
+  assert.equal(drawn(12), false, 'the hangar: the hour stands still');
+  assert.equal(drawn(12.002), true, 'a frame later in play');
+  assert.equal(drawn(0), true);
+  assert.ok(sun().intensity < noon[0] / 2 && sun().intensity > 0 && base.fog.color.getHex() !== noon[1], 'moonlight');
+  assert.deepEqual(base.foes, { dark: 1, pale: 1 });
+  assert.equal(drawn(0.5), false, 'the moonlight stands still');
+  base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
+  assert.equal(drawn(0.5), true, 'something new casts a shadow');
+  base.topple(0.3);
+  assert.equal(drawn(0.5), true, 'and the tower as it falls');
+  assert.equal(drawn(12), true);
+  assert.deepEqual([sun().intensity, base.fog.color.getHex()], noon, 'and noon is as it was');
+  assert.deepEqual(base.foes, { dark: 0, pale: 0 });
+});

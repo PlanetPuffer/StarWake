@@ -73,12 +73,12 @@ test("by day the light is the plan's own, by night it is never dark, and it goes
   for (const c of ['horizon', 'zenith', 'sky', 'key']) same(noon[c], day[c]);
   for (const c of ['lit', 'shade', 'under']) same(noon.clouds[c], day.clouds[c]);
   same(noon.smoke, new Color(1, 1, 1));
-  assert.ok(noon.power === 1.7 && noon.hemi === 0.75 && noon.lamps === 0 && noon.stars === 0 && noon.edge === 0);
+  assert.ok(noon.power === 1.7 && noon.hemi === 0.75 && noon.lamps === 0 && noon.stars === 0 && noon.foes.dark === 0 && noon.foes.pale === 0);
   const night = hours.at(0);
-  assert.ok(night.lamps === 1 && night.stars === 1 && night.edge === 1 && night.up === 0);
+  assert.ok(night.lamps === 1 && night.stars === 1 && night.foes.dark === 1 && night.foes.pale === 1 && night.up === 0);
   let last = null;
   for (let h = 0; h <= 24; h += 0.01) { // 0.3 s of the game
-    const l = hours.at(h), now = [l.power, l.hemi, l.lamps, l.stars, l.edge, ...l.horizon.toArray(), ...l.top.toArray(), ...l.clouds.lit.toArray()], way = l.way.clone();
+    const l = hours.at(h), now = [l.power, l.hemi, l.lamps, l.stars, l.foes.dark, l.foes.pale, ...l.horizon.toArray(), ...l.top.toArray(), ...l.clouds.lit.toArray()], way = l.way.clone();
     assert.ok(l.hemi + l.power > 0.6, `dark at ${h}`);
     if (last) { now.forEach((v, i) => assert.ok(Math.abs(v - last.now[i]) < 0.03, `jumps at ${h}: ${i}`)); if (way.distanceTo(last.way) > 0.01) assert.ok(l.power < 0.02, `the light turns at ${h} while it is out`); }
     last = { now, way };

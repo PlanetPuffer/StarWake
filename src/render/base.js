@@ -130,8 +130,8 @@ export function* buildBase(gfx, clock) {
   yield;
 
   // The light goes with the hour (base/hours.js), and the shadows (base/daylight.js).
-  const hours = createHours(world.day), daylight = createDaylight(world.sun), smokeLight = { way: new THREE.Vector3(), tone: new THREE.Color() };
-  let cast = false, lit = null, edge = 0; // whether what casts a shadow has changed; the hour as last painted; what light an enemy's edge needs in it
+  const hours = createHours(world.day), { foes } = hours.at(12), daylight = createDaylight(world.sun), smokeLight = { way: new THREE.Vector3(), tone: new THREE.Color() };
+  let cast = false, lit = null; // whether what casts a shadow has changed; the hour as last painted
   /** All of it in the light of now, for the frame about to be drawn. */
   function relight() {
     const { hour } = clock, l = hours.at(hour);
@@ -139,7 +139,6 @@ export function* buildBase(gfx, clock) {
     cast = false;
     if (lit !== null && Math.abs(hour - lit) < 0.004) return; // a sixteenth of a degree: nothing to see
     lit = hour;
-    edge = l.edge;
     world.paint(l);
     sky.paint(l, hour);
     mist.paint(l);
@@ -292,8 +291,8 @@ export function* buildBase(gfx, clock) {
       relight();
       world.update(time, camera, quality);
     },
-    /** How much light an enemy's edge needs to be seen as well as at noon, 0 to 1 (see playership.js). */
-    get edge() { return edge; },
+    /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
+    foes,
     rest() {
       finish();
       if (!awake) return;
