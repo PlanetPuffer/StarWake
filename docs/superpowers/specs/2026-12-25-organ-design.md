@@ -612,7 +612,7 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
 - **Where it differs from the text above:**
   - A guard is drawn as any raider is, not one instanced draw a kind: that scene and the perf tests hold.
   - A guard flying is over the ≈2,500 triangles asked.
-  - The gun or the fang before the bay stands where the middle rail's guard would fly, so it leaves to one side and then the other, wave about.
+  - The fang before the bay stands where the middle rail's guard would fly, so it leaves to one side and then the other, wave about.
   - A Fork holds its attack runs longer than a strafer: its guns are slow.
-  - An Anvil glints half a second before each shell, and ticks; the fort says so. Ringing shortens the glint too.
+  - An Anvil glints half a second before each shell, and ticks; the fort says so. Ringing does not cut that half second short.
   - A Fork's bolts land little. Left to PR 5, with the tuning.
