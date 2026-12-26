@@ -160,6 +160,7 @@ function* buildSwarm({ swarm }) {
   return { users: 0, geometry, flames: null, parts: [] };
 }
 
+const FULL_TURN = 1.75; // an attacker's vehicle's sweep, whose long gun goes all the way round
 const SWEEP = 1.5;  // its guns, lids and jaws reach past where they are drawn as they turn and lift: its sphere allows that much
 
 /** `spec`'s defence (ground.js), as `build` gives it: no engines, its shots leaving where its plan says. */
@@ -176,7 +177,7 @@ function* buildGround({ ground }, fine) {
   const geometry = yield* k.finishSteps();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  geometry.boundingSphere.radius *= SWEEP;
+  geometry.boundingSphere.radius *= GROUND[ground].vehicle ? FULL_TURN : SWEEP;
   // What burns, burns as bright in a mouth as on a roof: it is not shaded as paint is.
   const { slot, lit } = geometry.attributes;
   for (let v = 0; v < slot.count; v++) if (slot.getX(v) === FIRE) lit.setX(v, WARNING_LIT);

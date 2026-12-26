@@ -470,6 +470,7 @@ export const ROLE_STATS = {
   radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, and the alien world's crawling sac.
   // The world drives each along its road (see sim/convoys.js); none fires (a flak gun rides the last).
+  vehicle: CONVOY_STATS, // an attacker's on your base's ground (see vehicles.js)
   truck: CONVOY_STATS,
   railcar: CONVOY_STATS,
   crawler: { ...CONVOY_STATS, class: 'creature', creature: true },
@@ -2979,7 +2980,7 @@ const BEHAVIOURS = {
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),
-  truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
+  vehicle: () => HOLD, truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);
     return HOLD;

@@ -5,8 +5,8 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
-import { OVARCH_GROWN, ROLE_RADIUS, planShip, planStation } from '../gen/shipplan.js';
-import { DEFENCE_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
+import { OVARCH_GROWN, ROLE_RADIUS, planShip, planStation, planVehicle } from '../gen/shipplan.js';
+import { DEFENCE_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { growthPlan, overgrow } from '../gen/fusion.js';
@@ -51,7 +51,6 @@ import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './match
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPS_MOST, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
-import { STAND_IN } from './standins.js';
 import { SIEGE, baseFire, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
@@ -254,6 +253,7 @@ export const POINTS = Object.freeze({
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
+  vehicle: 300, // an attacker's on your base's ground
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 0, anvil: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
@@ -1565,9 +1565,9 @@ export function createSim({
      * (the radar) is a `caller`, hit out to TARGET_HIT as a target is (and marked: a beacon and a HUD marker of its
      * own). On a `floor` (a district's stand's top) it stands upright at that height. `paint`, its palette in place of
      * its look's (a convoy's, see placeConvoy). `yaw`, the way it faces in place of its look's. `side`, whose it is, not
-     * fenced off from the other sides: one of the Bloom's on its own pilot's ground, your base's guns. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
+     * fenced off from the other sides: one of the Bloom's on its own pilot's ground, your base's guns. `body`, its plan in place of its look's. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, guard = false, floor = null, paint = null, yaw = null, side = null } = {}) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, guard = false, floor = null, paint = null, yaw = null, side = null, body = null } = {}) {
       if (!terrain) return null;
       const up = floor === null ? terrain.normalAt(x, z, new Vector3()) : UP.clone(); // upright on a stand's flat top
       const heading = new Quaternion().setFromAxisAngle(up, yaw ?? (look / 0x100000000) * Math.PI * 2)
@@ -1577,7 +1577,7 @@ export function createSim({
       const caller = guard && ROLE_STATS[role].calls === true;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
       const colours = paint ?? (role === 'truck' || role === 'railcar' ? convoyPaint(raiders, terrain.plan.biome) : Object.hasOwn(GROUND, role) ? { ...DEFENCE_PAINTS[raiders] } : null); // a defence and a convoy's vehicle wear their holder's
-      const e = addEnemy(role, at, heading, look, { fenced: side === null, side: side ?? undefined, grow, paint: colours }); // a ground site fights only you, but one of a side whoever is against it
+      const e = addEnemy(role, at, heading, look, { fenced: side === null, side: side ?? undefined, grow, body, paint: colours }); // a ground site fights only you, but one of a side whoever is against it
       if (required || caller) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
@@ -2242,17 +2242,17 @@ export function createSim({
       if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship) })) return;
       emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind: voiceOf(ship), pos: from.clone(), dir: dir.clone() });
     };
-    /** The way from `from` to where `mark` will be, `spread` degrees off at most. */
-    const lead = (from, mark, { shot, spread }) => {
-      if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, way)) way.copy(mark.flight.position);
-      return spreadDirection(way.sub(from).normalize(), spread, draws, way);
-    };
+    const spread = (dir, st) => spreadDirection(dir, st.spread, draws, way); // `st.spread` degrees off at most
     return {
+      /** The way from `from` to where `mark` will be, into `out`. */
+      lead(from, mark, { shot }, out) {
+        if (!leadTarget(from, mark.flight.position, mark.flight.velocity, shot, out)) out.copy(mark.flight.position);
+        return out.sub(from).normalize();
+      },
       shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2),
-      light: (ship, from, mark, st) => bolt(ship, from, lead(from, mark, st), st, BOLT_RADIUS),
-      flak(ship, from, mark, st) {
-        lead(from, mark, st);
-        sendFlak(ship, from, way, { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
+      light: (ship, from, dir, st) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS),
+      flak(ship, from, dir, st) {
+        sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
       },
       /** A siege gun's shell, over everything, down at `at` in `flies` seconds; the ring it bursts in is drawn as it comes. A shot brings it down. */
       lob(ship, from, at, flies, st) {
@@ -2282,8 +2282,8 @@ export function createSim({
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return theirs(Object.assign(e, { ofLanding: true }));
       },
-      vehicle(hull, x, z, yaw) {
-        const e = sim.spawnGround(STAND_IN, x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
+      vehicle(kind, hull, x, z, yaw) {
+        const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, body: planVehicle(looks, by, kind), paint: { ...VEHICLE_PAINTS[by] } });
         grown(e, hull * sim.difficulty.hull, 0);
         return theirs(Object.assign(e, { ofLanding: true }));
       },

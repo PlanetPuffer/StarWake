@@ -4,6 +4,7 @@ import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
+import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
 import { CREATURES, NESTLINGS } from '../../src/gen/shipkit/bloomground.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
@@ -103,6 +104,18 @@ const GUNS = [['pd', 'pdturret'], ['heavy', 'terracegun']].flatMap(([kind, role]
 /** By defence, how far its guns are ever laid, where that is less than the check would try. */
 const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] }, anvil: { turretPitch: [-1.4, 0.12] } };
 
+/** What passes into another part on purpose in an attacker's vehicle. */
+const into = (part, over, why) => ({ kind: 'cuts', part: `moving part ${part}`, into: over && `moving part ${over}`, why });
+const RECOIL = 'the gun runs back into its housing as it fires';
+const RUNS_IN = {
+  'hegemony tank': [into('11 (hinge 0, 4.9, -4)', '9 (hinge 0, 3.62, 0.5)', RECOIL), into('11 (hinge 0, 4.9, -4)', '10 (hinge 0, 4.9, -2.4)', RECOIL)],
+  'hegemony siegegun': [into('14 (hinge 0, 5, -4)', '13 (hinge 0, 5, 3.6)', RECOIL)],
+  'hegemony flaktank': ['10 (hinge 1.55, 5.95, 3.1)', '11 (hinge -1.55, 5.95, 3.1)'].map((n) => ({ part: `moving part ${n}`, why: 'a shell between two links of its belt, held by the rails at either side of it' })),
+  'compact siegegun': [{ kind: 'cuts', part: 'moving part 4 (hinge 0, 4, 4.6)', into: 'the hull', why: 'the breech sinks into the well between its cheeks as the barrel rises' }],
+  'compact flaktank': [into('2 (hinge 0, 5.1, 1.6)', '0 (hinge 0, 3.2, 1.6)', 'the tail of each wing dips past the turret as the barrels rise')],
+};
+const STILL = { turretYaw: [0, 0], turretPitch: [0, 0] };
+
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
   { ...yours('wayfarer', FITTED), name: 'wayfarer with a shield and modules' },
@@ -119,8 +132,11 @@ const ALL = [
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
-  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
+  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
+  ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, side }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
+    travel: { turretYaw: kind === 'siegegun' ? [0, 0] : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),
+  ...[['packed', { tuck: [0, 1] }], ['low', { low: [0, 1] }]].map(([name, dial]) => ({ name: `attacker hegemony stalker ${name}`, draw: ATTACKERS['hegemony stalker'].draw, ground: 0, travel: { ...STILL, ...dial } })),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
