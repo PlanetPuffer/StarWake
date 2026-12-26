@@ -1708,7 +1708,7 @@ const GUNS = { gunboat: gunboatGuns, anvil: anvilGuns, dropship: (ship, sim, dt)
  * turning under it takes nothing off its aim. A stunned ship, or one still jumping in, turns nothing and holds fire.
  */
 export function aiGuns(ship, sim, dt) {
-  if (ship.dock) return false; // a fighter making for its bay holds its fire
+  if (ship.dock || ship.ai?.ride < Infinity) return false; // a fighter making for its bay holds its fire, and a guard on its rail
   const guns = GUNS[ship.role];
   if (!guns) return null;
   return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);

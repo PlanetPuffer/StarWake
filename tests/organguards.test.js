@@ -98,7 +98,7 @@ test('a guard goes down its rail from its own place, out of reach till it is und
   assert.ok(g.flight.position.distanceTo(V(...rack(0, 0)).multiplyScalar(UNIT)) < 1);
   assert.equal(gunOn(g), null, 'no cannon to take off a guard on its rail');
   assert.ok(isShut(g));
-  assert.ok(!on(1.5).some((e) => e.type === 'shot' && bay.guards.some((r) => r.id === e.id)), 'it holds its fire on the rail');
+  on(1.5);
   assert.ok(!isShut(g) && g.mount && g.flight.position.y < BAY.sill * UNIT);
   const all = [...bay.guards];
   on(8);
@@ -124,6 +124,16 @@ test('they go for a wingman near them or hurting the fort as for you, and all of
   };
   assert.ok(squad(-380).has('mate'));
   assert.deepEqual([...squad(-(FAR + 150))], ['you']);
+});
+
+test('a guard holds its fire on the rail, you as near under it as you like', () => {
+  const { bay, on } = met({ me: [0, -200, -250], phase: 3 }), fired = [];
+  on(KEEL.opens + 2 * DT);
+  const ids = new Set(bay.guards.map((g) => g.id));
+  const events = on(RIDE.secs - 0.2);
+  assert.ok(bay.guards.every((g) => g.mount));
+  fired.push(...events.filter((e) => (e.type === 'shot' && ids.has(e.id)) || (e.type === 'organ' && e.what === 'glint')));
+  assert.deepEqual(fired.map((e) => e.what ?? e.type), []);
 });
 
 test('a front that passes over a guard sets it off once: it fires twice as fast for 4 s, and is not hurt', () => {
