@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { TRAIL, slotOf } from '../sim/trail.js';
 
 const NEAR = 6;     // it is gone this near your eye, so flying back through it never fills the screen
+const DEEP = 1.9; // how much deeper its colour is than the ship's lamps'
 const RECORD = 8;   // numbers a point: the left band's place and when it was laid, the right's and whether it is cut off from the one before
 const MOST = TRAIL.points + 1; // the kept points, and the ship's own slots now
 const [OPENS, WIDE] = TRAIL.opens;
@@ -41,12 +42,12 @@ varying float vAge, vSide, vNear;
 void main() {
   float x = abs(vSide), fade = vNear * pow(max(0.0, 1.0 - vAge), 1.3) * smoothstep(0.0, 0.012, vAge);
   if (uThin > 0.5) {
-    gl_FragColor = vec4(uLight * (1.1 * fade * (1.0 - x * x)), 0.0);
+    gl_FragColor = vec4(uLight * (0.8 * fade * (1.0 - x * x)), 0.0);
     return;
   }
   float strand = (x - 0.4) / mix(0.2, 0.1, vAge), haze = 1.0 - smoothstep(0.35, 0.95, x);
   float lip = smoothstep(0.55, 0.8, x) * (1.0 - smoothstep(0.85, 1.0, x));
-  gl_FragColor = vec4(uLight * fade * (1.15 * exp(-strand * strand) + 0.2 * haze), fade * (0.32 * lip + 0.1 * haze));
+  gl_FragColor = vec4(uLight * fade * (0.85 * exp(-strand * strand) + 0.16 * haze), fade * (0.32 * lip + 0.1 * haze));
 }`;
 
 const _tip = new THREE.Vector3();
@@ -117,6 +118,7 @@ export function createTrailView(group) {
       material.uniforms.uTime.value = now;
       material.uniforms.uThin.value = quality === 'low' ? 1 : 0;
       light.set(player.palette.glow);
+      light.setRGB(light.r ** DEEP, light.g ** DEEP, light.b ** DEEP); // lamps are nearly white: a band of it is the side's colour
     },
     hide() { mesh.visible = false; },
     dispose() {

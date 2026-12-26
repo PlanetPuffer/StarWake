@@ -1079,7 +1079,7 @@ export function createSim({
   const fighterRng = createRng(seed).fork('side fighters'); // a called Needle's or Talon's look, so a call shifts no wing draw
   const allyRng = createRng(seed).fork('bloom abilities'); // what a Bloom ability brings: its looks, AI and a rider's spot, so it shifts no other draw
   const allies = new Set(); // the ids of the ships a Bloom ability brought to fight for you (see bring), and of a ship your rider holds
-  const fallen = []; // with Wake fitted, the ships that died lately that it might raise: { ship, as, hulk, pos, quaternion, t } (see noteFallen)
+  const fallen = []; // with Raise fitted, the ships that died lately that it might raise: { ship, as, hulk, pos, quaternion, t } (see noteFallen)
   // A distress call comes only to a sector's space, never to a planet's legs: it never crosses one. A space sector's
   // (see distress.js) is planned whole from its own stream, so it shifts no other draw.
   // The field a wave's creatures come from: none for a pilot of the Bloom, whose creatures they are (see run.js planWaves).
@@ -3213,7 +3213,7 @@ export function createSim({
   /**
    * Why the side ability can't start now (null when it can): a tractor clamp with nothing it can take (see
    * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING); a Rider
-   * with nothing a rider could take (see riderRefusal); a Wake with no fresh wreck in reach (`'none'`, see wreckFor);
+   * with nothing a rider could take (see riderRefusal); a Raise with no fresh wreck in reach (`'none'`, see wreckFor);
    * a Shoal with no fight left (`'phase'`); Regrow with nothing to knit (`'whole'`, see regrowRefusal).
    */
   function abilityRefusal(a, t) {
@@ -3324,7 +3324,7 @@ export function createSim({
     emit({ type: 'riderLaunch', id: r.id, host: host.id, from, to: host.flight.position.clone() });
   }
 
-  /** The wreck a Wake would raise now (see abilities.js wreckFor), or null; the stale ones are forgotten. */
+  /** The wreck a Raise would raise now (see abilities.js wreckFor), or null; the stale ones are forgotten. */
   function wreckNear(a) {
     const { recent } = a.stats;
     for (let i = fallen.length - 1; i >= 0; i--) if (sim.time - fallen[i].t > recent + 1e-9) fallen.splice(i, 1);
@@ -3332,7 +3332,7 @@ export function createSim({
   }
 
   /**
-   * Dead `ship` (its wreck `wreck`) is kept for a Wake to raise, while one is fitted: what it would rise as (wake.js
+   * Dead `ship` (its wreck `wreck`) is kept for a Raise to raise, while one is fitted: what it would rise as (wake.js
    * wakeAs: never a creature, a boss or part, a fenced or ground ship, or one that woke already), where it died, its
    * largest hulk and when.
    */
@@ -3346,7 +3346,7 @@ export function createSim({
   }
 
   /**
-   * A Wake raises fallen `f`: it rises at once where it died, a fusion of its host on your side in its own hull
+   * A Raise raises fallen `f`: it rises at once where it died, a fusion of its host on your side in its own hull
    * overgrown again (its paint too, but a wingman's), at the ability's `hull` share of its fused toughness, `woken` (it
    * never rises again), its hulk gone with it. No pilot, kit or elite comes back.
    */

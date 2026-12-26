@@ -1124,7 +1124,7 @@ test("armedCost plans a pilot's own waves: a Bloom pilot's (no creatures, its ed
   assert.equal(pilot(5).side, null);
 });
 
-test("the model takes the Bloom's: a Rider silences a ship and turns its fire on the field, a Wake adds a ship's fire, a Shoal its skimmers' acid", () => {
+test("the model takes the Bloom's: a Rider silences a ship and turns its fire on the field, a Raise adds a ship's fire, a Shoal its skimmers' acid", () => {
   const field = { size: 8, dealt: 12, shots: 0.5, ordnance: 0.1, damage: 1.3 }, kinds = pilot(5, 1, 'bloom').kinds;
   const rider = abilityOf('launchrider', 5), wake = abilityOf('wakewreck', 5), shoal = abilityOf('callshoal', 5);
   const r = abilityEffect(rider, 'energy', kinds, field);

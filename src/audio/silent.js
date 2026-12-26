@@ -89,6 +89,7 @@ export const SILENT_SOUNDS = Object.freeze({
 });
 
 const MUSIC = 'the music takes its step or ends on it (conductor.js)', FILL = 'the drums fill to the bar line (conductor.js)';
+const WAKE = "seen: the Starwake's wake sounds as one held chord, whatever it does (audio.js setChord)";
 const ASKED = 'what asked for it is heard (its ability, sounded as it starts)';
 const SPOKEN = 'the radio and the HUD say it';
 const SHOWN = 'seen, and said on the HUD';
@@ -106,6 +107,7 @@ export const QUIET = Object.freeze({
   playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
+  trailMend: WAKE, trailShake: WAKE,
   lampBurn: CRUISERS, cruiserCharge: CRUISERS, shotSpoiled: CRUISERS, cruiserDown: CRUISERS, cruiserOut: CRUISERS,
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
   calledGone: 'what your ability brought scatters or lets go: it jumps nowhere', shoalRun: "a shoal turning in on its prey, seen; it jumps nowhere",

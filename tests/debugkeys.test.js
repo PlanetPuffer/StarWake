@@ -56,7 +56,7 @@ test('the list names each chord by Tab and its keys', () => {
     assert.equal(label.startsWith('Tab+'), tab === true, label);
     for (const code of [codes[0], codes.at(-1)]) assert.ok(label.includes(keyLabel(code)), `${label}: ${code}`);
   });
-  assert.deepEqual(DEBUG_KEYS.filter((row) => row.join().includes('Shift')).map(([label]) => label), ['Tab+W', 'Shift+W', 'Tab+C', 'Shift+B'], 'only the dock keeps a Shift key');
+  assert.deepEqual(DEBUG_KEYS.filter((row) => row.join().includes('Shift')).map(([label]) => label), ['Tab+C', 'Shift+B', 'Shift+W'], 'only the dock keeps a Shift key');
 });
 
 test('main.js does every command the table names', () => {

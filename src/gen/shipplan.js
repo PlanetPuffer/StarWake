@@ -772,7 +772,8 @@ function starwakeDesign() {
   ];
   const engine = nacelle(parts, [2.55, 0.02, 1.9], 0.84, 7.6, { material: 'dark' }), [x, y, z] = STARWAKE_GUN;
   return {
-    design: 'starwake', parts, engines: pair(...engine), reach: ROLE_RADIUS.starwake[0],
+    design: 'starwake', jetsFor: 4.5, parts, // its jets those of a fighter of this size: it is broad, not a big ship
+    engines: pair(...engine), reach: ROLE_RADIUS.starwake[0],
     hardpoints: {
       guns: [{ at: [x, y, z + 1.1], len: 1.1, r: 0.09, rings: 2 }], unit: 2,
       secondary: [
@@ -2049,7 +2050,7 @@ export const planWarshipPart = (rng, kind, radius, design = WARSHIP_PARTS[kind])
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, sweep, maw, pivots, launchers, hatches, lifted, warship, bared, bareAt, breaks, falls, size, solids, apart, strip, thrusters, jetsFor } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2085,7 +2086,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(lifted && { lifted }),
     engines: engines.map(([x, y, z, nozzle]) => [x * s, y * s, z * s, nozzle * s]),
     // A design's own side jets (an Organ's), or an engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
-    thrusters: thrusters ? thrusters.map((t) => ({ ...t, at: scale3(t.at, s), size: t.size * s })) : engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],
+    thrusters: thrusters ? thrusters.map((t) => ({ ...t, at: scale3(t.at, s), size: t.size * s })) : engines.length > 0 ? planThrusters(sized.map(scale), jetsFor ?? radius) : [],
     guns: guns.map((g) => scale3(g, s)),
     ...(sweep && { swept: guns.map(([x, y, z]) => scale3([x + Math.sign(x) * sweep[0], y + sweep[1], z + sweep[2]], s)) }), // where its folded wings have them
     ...(boxes && { boxes: boxes.map(boxed) }),

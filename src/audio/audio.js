@@ -423,7 +423,7 @@ function buildSound(ctx, every) {
     setChord(speed, boosting) {
       if (speed === null && !chord) return;
       chord ??= makeChord();
-      chord.gain(speed === null ? 0 : CHORD.level * (0.55 + 0.45 * speed), 0.4);
+      chord.gain(speed === null ? 0 : CHORD.level * (0.55 + 0.45 * speed), 0.35);
       chord.bright(CHORD.shut * (CHORD.open / CHORD.shut) ** (speed === null ? 0 : 0.75 * speed + (boosting ? 0.25 : 0)), 0.5);
     },
     /** The wind's strength, 0 (none) to 1 (full boost in atmosphere); see ambient.js windOn. */

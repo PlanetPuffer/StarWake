@@ -321,7 +321,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   assert.deepEqual(run, {
     seed: 42, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false, squadronsCleared: 0, incursionStanding: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, spaceWaves: null, leg: 'space', carry: null,
-    sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, snared: false, deadShip: false, afterEvent: false, lastTrap: 0, lastDuel: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
+    sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, given: false, battle: null, lastBattle: 0, snared: false, deadShip: false, afterEvent: false, lastTrap: 0, lastDuel: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, base: null, wrath: null, warped: false, attack: null, fight: null, held: null, attacksHeld: 0, baseSpent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
@@ -333,7 +333,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
     ...run, sector: 2, curveLag: 0, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 60, slot: 1,
-    sectorSeed: card.sectorSeed, boss: card.boss, bossless: card.boss ? 0 : 1, planet: false, spaceWaves: null, route: [1], lastPlanet: 0, twist: card.twist, capital: card.capital, capitalRaids: 0, mix: card.mix, territory: card.territory, arena: 1600, sectorScore: 1200,
+    sectorSeed: card.sectorSeed, boss: card.boss, bossless: card.boss ? 0 : 1, planet: false, spaceWaves: null, route: [1], lastPlanet: 0, twist: card.twist, capital: card.capital, capitalRaids: 0, given: false, mix: card.mix, territory: card.territory, arena: 1600, sectorScore: 1200,
     squadronsCleared: 0, // sector 1 is solo
     mastery: { wayfarer: 1 }, // the sector cleared, flown in the Wayfarer
     war: { ...run.war, rivalCleared: run.territory.kind === 'rival' ? 1 : 0, borderCleared: run.territory.kind === 'border' ? 1 : 0 },

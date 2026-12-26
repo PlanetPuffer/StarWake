@@ -498,7 +498,7 @@ export function* buildActors(sim, root) {
     }
     shipMotion(entry.prevQuat, f.quaternion, jets.prevVel, f.velocity, stepDt, _omega, _push);
     if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets, ship.ai.loud ? sim.time - ship.ai.sounded : Infinity); // its banks steady it, look only
-    else jetLevels(ship.plan.thrusters, ship.plan.radius, _omega, _push, jets.targets);
+    else jetLevels(ship.plan.thrusters, ship.radius, _omega, _push, jets.targets);
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
   }
@@ -774,7 +774,7 @@ export function* buildActors(sim, root) {
         if (ev.by === 'player') stormlight.struck(sim, ev.pos); // a boss's hull
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
         else if (ev.shield && entry && !entry.ship.hidden && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
-          effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
+          effects.shieldFlash(entry.mesh, entry.ship.plan.radius, toLocal(entry.ship.flight, ev.pos));
           effects.sparks(ev.pos, true, ev.effect);
         } else if (ev.shield && entry) effects.sparks(ev.pos, true, ev.effect); // under a capital's ring shield: its sleeve ripples (see capital.js)
         else effects.hullHit(ev.pos, ev.effect);
@@ -849,7 +849,7 @@ export function* buildActors(sim, root) {
       case 'screenShot': ordnance.beam(ev.from, ev.to, 'wing'); break; // a Needle shoots one down, in the ally colour
       case 'siegeLock': ordnance.shockwave(ev.pos, 20); break; // locked down
       case 'riderLaunch': ordnance.beam(ev.from, ev.to, 'wing'); effects.debris(ev.to, 3); break; // your rider leaps onto its ship, in the ally colour
-      case 'wreckRaised': wreckage.raise(ev.of); effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Wake: a wreck tears free, risen for you
+      case 'wreckRaised': wreckage.raise(ev.of); effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Raise: a wreck tears free, risen for you
       case 'shoalCall': effects.debris(ev.pos, 5); break; // your Shoal bursts from your hull
       case 'calledGone': effects.debris(ev.pos, 2); break; // a skimmer of yours scatters, a rider lets go
       case 'regrow': ordnance.acidBurst(ev.pos, 14); break; // your Regrow: a ring of the Bloom's green, flesh knitting over you
