@@ -451,4 +451,41 @@ GPU milliseconds a frame, 270 drones, before and after this PR (`npm run gpufram
 
 A step costs 0.17 ms by `tests/droneswarmperf.test.js`, its limit 0.224.
 
-Left for later: the pool, pay, bands and comms lines (5); sounds (6).
+Left for later: the pool, pay, bands and comms lines (5).
+
+## PR 6: its sounds
+
+Every row of §8's table, in `src/audio/swarm.js`, heard by `src/audio/swarmear.js` from the sim's `swarm` events and from how the
+drones stand each frame. Heard from its debug key only until it is in runs; the
+Encounters page is silent, as for every boss.
+
+- **One hum**, whatever the number: pieces of a second or so, each begun where the last one is in its wave (a
+  bend ends in step too), so that they never cancel as they cross. As
+  loud as the nearest drone is near; its low note goes with the drones left, its upper line more slowly, so it thins.
+- **It settles on a note for each shape** *(Ruling)*: the wall, the spear and the cage on its own, the guns 1.19 times that, the run 0.89, Defend 1.33.
+- **Each warning is as long as what it warns of, and none is given of what the shape will not last to do:** the wall's whine ends on the crack; a gun's tap is half a second before
+  its bolt; the dive is heard 0.4 s before its first missile; after the spear's fall there is half a second of nothing.
+- **A warning meant for you is never fainter than 0.3 near**, wherever it is; one meant for a squadmate is only as loud as it is near.
+- **Held sounds stop with what makes them:** the hum, the roar and the cage run on at most one piece (1.3 s), and after the last command
+  drone only the wind-down begins (and the launch ship's jump out, if it is still there).
+
+Different from the table *(Rulings)*:
+
+- The guns' dry tap is the gun **lighting**, not firing, so it is a warning; the bolt itself is a small soft shot after it.
+- Added: a clang when the cage shuts on you, and a hit when the spear or a drone you fly into strikes you.
+- The hum gives way to the spear's roar and to the cage's own closing hum, and takes over as they let go.
+- Drones that break up by themselves after the end are silent.
+
+Left as it was *(not this PR's)*: the wall, the guns and Defend still light a last few guns that the end of the shape cuts off
+before they fire. They are no longer heard; the light itself is for the sim to stop.
+
+**The launch ship and the falls**, from PR 4's events: its jump in, a run of clacks as long as each rack takes to empty, and two locks
+shot home before it jumps out. The ordinary boss arrival is not heard over it. The hum comes up as the drones leave their cells. A command
+drone's fall (`lightsOut`) is a short sag of the hum; the last one's is the long wind-down.
+
+**For the drones that will ram you** (built elsewhere, not in the game yet) the ear already answers `burst` (`pos`, `mate`): engines
+coughing alight over 0.8 s, low and rough where the missile warning is high and clean; and `ram` (`pos`, `struck`, `mate`): a burst going
+by, or striking. At most one tell in 0.4 s and one pass in 0.35 s, however many come.
+
+Measured with `soundcheck.mjs`: the Swarm's fight at its busiest, over the boss's music and a squadron's guns, costs the
+audio thread 2.5 of its yardsticks (at most 3.5).
