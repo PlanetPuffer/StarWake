@@ -154,24 +154,23 @@ const FLAK = { gun: [0, 6.3, 0.9], out: 2.75, round: 0.88, tip: -6.6, barrels: 7
 function flaktank(k) {
   const b = bench(k), { box, bl, barrel, move, hull, vent, row, rod, detail, drum } = b, [, y, Z] = FLAK.gun, X = FLAK.out;
   body(b);
-  drum([0, 0], [[3.3, 2.6, 2.6, 'dark'], [3.75, 2.5, 2.5, 'metal'], [3.8, 2.2, 2.2, 'soot'], [3.8, 0.001, 0.001, 'soot']], { seg: 18, both: false, stand: [0, Z] });
+  drum([0, 0], [[3.3, 2.6, 2.6, 'dark'], [3.75, 2.5, 2.5, 'metal'], [3.8, 2.2, 2.2, 'soot'], [3.8, 0.001, 0.001, 'soot']], { seg: 14, both: false, stand: [0, Z] });
   row([0.5, 3.6, -3.0], [1.1, 3.6, -3.0], 2, [0.42, 0.2, 0.3], 'lamp');
   move([0, 3.7, Z], yaws(0), () => {
     hull([[-1.5, 0.9, 1.4, 1.0, 0, 4.7], [-0.4, 1.3, 2.4, 1.0, 0, 4.7], [2.2, 1.3, 2.4, 1.0, 0, 4.7], [3.4, 1.1, 1.0, 1.0, 0, 4.7]], { section: 'block', steps: 2, ends: ['dark', 'dark'] });
-    box([1.7, 0.36, 2.0], [0, 7.2, 0.8], { both: false, paint: 'accent', cut: 0.12 });
-    vent([1.0, 1.3], [0, 5.0, -1.52], { slats: 5 });
+    bl([1.7, 0.36, 2.0], [0, 7.2, 0.8], { both: false, paint: 'accent' });
+    vent([1.0, 1.3], [0, 5.0, -1.52], { slats: 3 });
     // The hopper behind, its shells going over and down into each gun.
     box([4.6, 2.2, 2.3], [0, 4.95, 4.6], { both: false, cut: 0.25, paint: 'patch', nose: [0.9, 0.95] }); bl([3.4, 0.2, 1.4], [0, 6.12, 4.6], { both: false });
     vent([1.0, 0.8], [1.35, 5.0, 5.78], { rot: [0, Math.PI, 0], slats: 3 }); bl([1.1, 0.5, 2.36], [1.65, 5.9, 4.6], { paint: 'accent', cut: 0.1 });
-    belt(b, [1.55, 5.95, 3.1], 1.45, 0.62, 0.05, Math.PI - 0.35, 8);
+    belt(b, [1.55, 5.95, 3.1], 1.45, 0.62, 0.05, Math.PI - 0.35, 7);
     move(FLAK.gun, lifts(0), () => {
-      rod([1.0, y, Z], [X - 0.6, y, Z], 0.62, { both: true, seg: 10, paint: 'metal' });
-      box([2.9, 2.8, 2.5], [X, y, 0.85], { cut: 0.5, tail: [0.8, 0.8] }); box([3.0, 0.5, 1.2], [X, y + 0.95, 0.8], { paint: 'accent', cut: 0.1 }); vent([1.1, 1.1], [X + 1.47, y - 0.2, 0.9], { rot: [0, -Math.PI / 2, 0], slats: 4 });
-      bl([0.5, 0.7, 1.3], [1.45, y + 0.75, 1.4]);
+      rod([1.0, y, Z], [X - 0.6, y, Z], 0.62, { both: true, seg: 8, paint: 'metal' });
+      box([2.9, 2.8, 2.5], [X, y, 0.85], { cut: 0.5, tail: [0.8, 0.8] }); box([3.0, 0.5, 1.2], [X, y + 0.95, 0.8], { paint: 'accent', cut: 0.1 }); vent([1.1, 1.1], [X + 1.47, y - 0.2, 0.9], { rot: [0, -Math.PI / 2, 0], slats: 3 });
       move([X, y, 0], posed((turn, _, s) => { turn[2] = s.spin; }), () => { // seven barrels round one
-        rod([X, y, 0.0], [X, y, -5.6], 0.34, { both: true, seg: 8, paint: 'dark' }); rod([X, y, -5.5], [X, y, -5.9], 0.34, { both: true, r1: 0.1, seg: 8, paint: 'lamp' });
-        for (let i = 0; i < FLAK.barrels; i++) { const a = (i / FLAK.barrels) * TAU; barrel([X + Math.sin(a) * FLAK.round, y + Math.cos(a) * FLAK.round], FLAK.tip, -0.1, [[0, 0.29, 'accent'], [0.14, 0.29, 'accent'], [0.16, 0.2, 'heat'], [1, 0.25, 'metal']], 0.15, { seg: 6, deep: 0.4, both: true }); }
-        for (const q of [-4.9, -2.2]) drum([X, y], [[q, 0.3, 0.3, 'body'], [q, 1.24, 1.24, 'body'], [q + 0.42, 1.24, 1.24, 'dark'], [q + 0.42, 0.3, 0.3, 'dark']], { seg: 12, both: true });
+        rod([X, y, 0.0], [X, y, -5.6], 0.34, { both: true, seg: 6, paint: 'dark' }); rod([X, y, -5.5], [X, y, -5.9], 0.34, { both: true, r1: 0.1, seg: 6, paint: 'lamp' });
+        for (let i = 0; i < FLAK.barrels; i++) { const a = (i / FLAK.barrels) * TAU; barrel([X + Math.sin(a) * FLAK.round, y + Math.cos(a) * FLAK.round], FLAK.tip, -0.1, [[0, 0.3, 'accent'], [0.15, 0.27, 'accent'], [1, 0.22, 'metal']], 0.15, { seg: 5, deep: 0.4, both: true }); }
+        for (const q of [-4.9, -2.2]) drum([X, y], [[q, 0.3, 0.3, 'body'], [q, 1.24, 1.24, 'body'], [q + 0.42, 1.24, 1.24, 'dark'], [q + 0.42, 0.3, 0.3, 'dark']], { seg: 10, both: true });
       });
     });
     dish(b, [0, 8.7, 2.5], 1.35, 2.0);

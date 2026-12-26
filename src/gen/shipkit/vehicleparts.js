@@ -84,8 +84,8 @@ export function dish(b, [x, y, z], r, foot) {
 /** Shells on a belt that runs over an arch from behind, down into the gun: middle [x, y, z], `r` round, `w` wide, in a side view from `a0` to `a1` (0 straight back, a quarter turn up); it moves on by one shell as `feed` grows by 1. */
 export function belt(b, [x, y, z], r, w, a0, a1, n) {
   const step = (a1 - a0) / n, at = (a, q) => [y + Math.sin(a) * q, z + Math.cos(a) * q];
-  for (const q of [r - 0.34, r + 0.34]) for (let i = 0; i < 5; i++) {
-    const [ya, za] = at(a0 + ((a1 - a0) * i) / 5, q), [yb, zb] = at(a0 + ((a1 - a0) * (i + 1)) / 5, q);
+  for (const q of [r - 0.34, r + 0.34]) for (let i = 0; i < 3; i++) {
+    const [ya, za] = at(a0 + ((a1 - a0) * i) / 3, q), [yb, zb] = at(a0 + ((a1 - a0) * (i + 1)) / 3, q);
     for (const e of [-1, 1]) b.hose([[x + (e * (w + 0.12)) / 2, ya, za], [x + (e * (w + 0.12)) / 2, yb, zb]], 0.07, { n: 4, both: true });
   }
   b.detail(() => b.move([x, y, z], posed((turn, _, s) => { turn[0] = -step * (s.feed % 1); }), () => {

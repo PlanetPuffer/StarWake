@@ -110,7 +110,6 @@ const RECOIL = 'the gun runs back into its housing as it fires';
 const RUNS_IN = {
   'hegemony tank': [into('11 (hinge 0, 4.9, -4)', '9 (hinge 0, 3.62, 0.5)', RECOIL), into('11 (hinge 0, 4.9, -4)', '10 (hinge 0, 4.9, -2.4)', RECOIL)],
   'hegemony siegegun': [into('14 (hinge 0, 5, -4)', '13 (hinge 0, 5, 3.6)', RECOIL)],
-  'hegemony flaktank': ['10 (hinge 1.55, 5.95, 3.1)', '11 (hinge -1.55, 5.95, 3.1)'].map((n) => ({ part: `moving part ${n}`, why: 'a shell between two links of its belt, held by the rails at either side of it' })),
   'compact siegegun': [{ kind: 'cuts', part: 'moving part 4 (hinge 0, 4, 4.6)', into: 'the hull', why: 'the breech sinks into the well between its cheeks as the barrel rises' }],
   'compact flaktank': [into('2 (hinge 0, 5.1, 1.6)', '0 (hinge 0, 3.2, 1.6)', 'the tail of each wing dips past the turret as the barrels rise')],
 };
