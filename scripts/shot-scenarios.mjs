@@ -5682,11 +5682,12 @@ export const SCENARIOS = {
     ],
   },
   jump: {
-    describe: 'the jump between sectors frame by frame: the launch from the dock, through a gate into the tunnel, then out to a dark sector, a bright one, a planet, and a bright one on Low (stills: the motion is not in them)',
+    describe: 'the jump between sectors frame by frame: Boost held on the strip, through a gate into the tunnel, then out to a dark sector, a bright one, a planet, and a bright one on Low (stills: the motion is not in them)',
     steps: ({ side }) => [
       { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
-      { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'ok'; })()` },
-      ...JUMP_STRIP('launch', [2, 9, 16, 21, 25, 29, 32, 36, 42, 50, 62, 80]),
+      { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); return 'ok'; })()` },
+      ...JUMP_STRIP('launch', [10, 30, 50, 65, 75, 85, 110, 150, 190, 215, 240, 280]),
+      { call: `(() => { window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); starwake.settleJump(); return starwake.mode === 'playing' ? 'ok' : 'FAIL: ' + starwake.mode; })()` },
       ...invincible,
       { call: THROUGH_GATE },
       { call: `(() => { document.getElementById('route').style.visibility = 'hidden'; return 'ok'; })()` }, // the cards come later: their fade runs by the clock on the wall
