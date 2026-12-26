@@ -42,6 +42,10 @@ export const berthAt = (b) => M(b.at, turned(b.yaw));
 /** In a berth's frame: the satellite's seat and the hinge of each door leaf. */
 export const SEAT = [0, -0.45, -0.7];
 export const LEAF = { x: 4.7, z: 0.25 };
+/** Where each satellite stands once it has flown out, in the berths' order. */
+export const STATIONS = [[38, -20, -34], [56, 6, -26], [50, 30, -16], [-36, 24, -30], [-40, -24, -28], [-54, 2, -20]];
+/** A satellite's own cannon, in the satellite's drawing: its foot, held out on an arm beside its sounding board and before it, so that it is out of the berth's mouth while the satellite lies there; and its size beside a turret's of the fort. */
+export const SATGUN = { at: [2.5, 1.5, -1], s: 0.42 };
 
 /** A turret's trunnions over its foot, in its own units, and how far ahead of them its muzzles are and how far over and under. */
 export const PIVOT = 1.9, MUZZLE = { ahead: 4.55, apart: 0.5 };
