@@ -22,8 +22,8 @@ const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
 const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
 
 /** The life over `sim`, flown round by `fly(x, y, z, vx, vz, seconds)`. */
-function alive(sim, { cut = null, stones = null, props = null, ground = [], quality = 'high', at = [0, 0] } = {}) {
-  const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, 1.7);
+function alive(sim, { cut = null, stones = null, props = null, ground = [], quality = 'high', at = [0, 0], strength = 1.7 } = {}) {
+  const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, strength);
   sun.position.set(600, 600, 200);
   const life = createPlanetLife(sim, root, { ground, sun, clouds: { lit: new THREE.Color(1, 1, 1), shade: new THREE.Color(0.5, 0.5, 0.5) }, stones, props, cut });
   const ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() };
@@ -199,6 +199,15 @@ test('it is lit by the scene and nothing else: no light of its own but an alien\
   fly(0, 5000, 0);
   assert.equal(shade.opacity, 0);
   assert.deepEqual(Object.keys(GROUND_LIFE).sort(), [...BIOMES].sort());
+});
+
+test('shadows first made by a dim sun are as faint as those a dim sun fades to, and dark at noon', () => {
+  const made = alive(landed('ice', 7919), { strength: 0.17 }), shade = made.root.getObjectByName('herds').children[1].material, dim = shade.opacity;
+  assert.ok(dim > 0 && dim < 0.06, `${dim}`);
+  made.sun.intensity = 1.7;
+  made.fly(0, 5000, 0);
+  assert.ok(shade.opacity > 0.3);
+  assert.equal(alive(landed('ice', 7919), { strength: 0 }).root.getObjectByName('herds').children[1].material.opacity, 0);
 });
 
 test('no beast or bird wears a foe\'s red or amber', () => {

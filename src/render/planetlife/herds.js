@@ -23,6 +23,7 @@ const SEEN = { reach: 800, fade: 140 }, SEEN_GIANT = { reach: 1300, fade: 260 };
 const OFF = 200;     // …and a home is at least this far from every target's ground (index.js)
 const HALF = 240;    // and has this much land each way
 const ROCKS = 0.33;  // the stones near a herd are looked for anew this often, in seconds
+const NOON = 1.7; // the sun's strength at noon, as surface.js makes it
 const SHADE = 0.5, LEAN = 2.4; // how dark its shadow is at noon, and how long at most, by its height
 
 /** A beast's own walk: how far a leg swings and lifts, how far it nods to graze, by its length. */
@@ -77,13 +78,13 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
   }, (i) => { herds[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); if (puffs) puffs.off(i); });
   const runs = (b) => b.speed > kind.run * 0.45;
   let stoneTurn = 0, since = 0;
-  const way = new THREE.Vector3(), shine = () => Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity, full = shine();
-  /** Which way what stands under the sun throws its shadow now, and how dark beside the light it began in. */
+  const way = new THREE.Vector3(), shine = () => Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity;
+  /** Which way what stands under the sun throws its shadow now, and how dark beside noon's. */
   function shadows() {
     way.subVectors(sun.position, sun.target.position).normalize();
     const flat = Math.hypot(way.x, way.z) || 1, lean = Math.min(LEAN, flat / Math.max(0.05, way.y));
     lay.value.set((-way.x / flat) * lean, (-way.z / flat) * lean);
-    dark.opacity = SHADE * Math.min(1, shine() / full);
+    dark.opacity = SHADE * Math.min(1, shine() / NOON);
   }
   function draw(herd, i) {
     const { land } = herd;

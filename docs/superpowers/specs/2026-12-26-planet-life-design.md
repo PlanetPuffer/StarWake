@@ -59,3 +59,8 @@ where it comes into reach, 800 off (giants 1,300), and grows to its own over the
 **Rulings.** The giants and bells are in this build though the trial's plan named them in its last: they are that world's herd and flock, and it has no others. The ocean has no
 herd: its islands are too small, and its birds do not sit, for the same reason. A caravan is a line that follows its first beast's own path, so that it needs no ring of open ground.
 The high trails are a third fainter than the trial's and their heads do not shine: in a fight a bright line in the sky is somebody's shot. Where a foe flies within 220 of a flock it is gone until 5 seconds after.
+
+**What it costs** (GPU milliseconds a frame on High, the ground's branch, then this one; best of 5 at a load of 9 to 12; the budget is 12): rocky 6.1, 6.4; ice 6.3, 6.6; desert 6.7, 7.0;
+lava 6.0, 6.1; ocean 7.3, 7.6; city 7.5, 7.8; alien 6.3, 6.7. One to five draws more. Low is level, with the same draws. The processor walks it all in about 0.1 ms a frame.
+
+**How many are met.** Of the homes in reach, 1.1 to 1.4 herds are shown on the average (0.6 on the lava, 2.4 giants) and 1.6 flocks: long stretches are empty, as asked.
