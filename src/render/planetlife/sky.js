@@ -16,7 +16,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 uniform float uSolid; uniform sampler2D uSlow; uniform vec3 uLit; varying vec2 vRow; varying float vFar;
 void main() {
-  float g = texture2D(uSlow, vec2(vRow.x * 3.0, vRow.y * 0.12)).g, soft = max(0.0, 1.0 - pow(abs(vRow.y), 1.5));
+  float g = texture2D(uSlow, vec2(vRow.x * 3.0, vRow.y * 0.12)).g, soft = max(0.0, 1.0 - pow(clamp(abs(vRow.y), 0.0, 1.0), 1.5));
   gl_FragColor = vec4(uLit * 1.05, uSolid * soft * mix(1.0, smoothstep(0.2, 0.7, g), vRow.x) * pow(max(1.0 - vRow.x, 0.0), 0.9) * (1.0 - smoothstep(3200.0, 5200.0, vFar)));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
