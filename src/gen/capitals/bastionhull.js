@@ -63,7 +63,7 @@ const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) =>
  */
 export const POINTS = Object.freeze(both([
   [[10.1, 6.01, -23.6], [0.35, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[11.3, -5.3, -0.6], [0, -1, 0]], // …the third pair hangs under the middle claws' roots
-  [[10.03, -6.77, -20], [0.25, -1, 0]], [[10.53, -6.66, 20], [0.25, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
+  [[10.03, -6.77, -20], [0.35, -1, 0]], [[10.53, -6.66, 20], [0.35, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
 ]));
 /**
  * Its terrace batteries, each over a pair of its bays, leaning out: of its guns they are what a bombing run from abeam goes for first (see
