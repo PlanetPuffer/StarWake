@@ -138,15 +138,19 @@ test('each command drone calls the rest round it once, at half its hull', () => 
   }
 });
 
-test('the news of a fall runs outward, and a drone breaks up only after it', () => {
+test('the news of the last fall runs outward, and a drone breaks up only after it', () => {
   const t = stage(), { swarm, bodies } = t;
   t.run(1);
+  shoot(t, bodies[1]);
+  shoot(t, bodies[2]);
+  t.run(12); // their wings spent
   const [c] = swarm.commands, mine = Array.from({ length: swarm.N }, (_, i) => i).filter((i) => swarm.wing[i] === c.w && swarm.state[i] === 1), at = c.pos.clone();
   const far = new Map(mine.map((i) => [i, Math.hypot(swarm.px[i] - at.x, swarm.py[i] - at.y, swarm.pz[i] - at.z)]));
   shoot(t, bodies[0]);
+  t.sim.projectiles.forEachActive((b) => t.sim.projectiles.kill(b)); // no last bolt of yours takes one before its time
   const [near, last] = [mine.reduce((a, b) => (far.get(a) < far.get(b) ? a : b)), mine.reduce((a, b) => (far.get(a) > far.get(b) ? a : b))];
   assert.ok(swarm.news[near] < swarm.news[last]);
-  for (let k = 0; k < 6 / DT; k++) {
+  for (let k = 0; k < 10 / DT; k++) {
     const was = mine.filter((i) => swarm.state[i] === 2);
     t.step();
     for (const i of was) if (swarm.state[i] === 0) assert.ok(swarm.news[i] <= 0, 'its lights were out first');
@@ -392,8 +396,8 @@ test('it says what is to be heard, where and for how long: its launch ship in, e
   assert.ok(Math.abs(racks[2].at + racks[2].lasts - LAUNCH.last) < 0.1);
   heard.length = 0;
   for (const b of bodies) shoot(t, b, listen);
-  assert.deepEqual(heard.map((e) => [e.what, e.last]), [['lightsOut', false], ['lightsOut', false], ['lightsOut', true]]);
-  assert.ok(heard[0].lasts > 0.1 && heard.every((e) => e.pos.distanceTo(sim.player.flight.position) < 1500));
+  assert.deepEqual(heard.filter((e) => !['burst', 'ram', 'fell', 'bump'].includes(e.what)).map((e) => [e.what, e.last]), [['lightsOut', true]], 'only the last fall puts lights out: the others set their wings on you');
+  assert.ok(heard.find((e) => e.what === 'lightsOut').lasts > 0.1 && heard.every((e) => e.pos.distanceTo(sim.player.flight.position) < 1500));
 });
 
 test('the launch ship is no enemy: nothing marks or hurts it, and your shots stop on it', () => {

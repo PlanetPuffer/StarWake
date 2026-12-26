@@ -1,6 +1,6 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
 // flame), flak shells (hot tracers), mines (horned balls: yours dark with lit tips, an enemy's pale with red lamps, either trailing a flame as it hunts), an ovarch's eggs, a leviathan's
-// acid globs and returning blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
+// acid globs and thrown blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

@@ -1,6 +1,6 @@
 # Roadmap status
 
-Where the build-out stands, so a fresh session can pick it up from the repository alone. Updated 2026-12-24. The
+Where the build-out stands, so a fresh session can pick it up from the repository alone. Updated 2026-12-25. The
 designs are in `docs/superpowers/specs/` (each with a Built section per merged PR), deferred findings and the owner's
 open questions in `docs/backlog.md`, the owner's feature picks in `docs/feature-ideas.md`, and the rules every build
 follows in `docs/build-rules.md`.
@@ -182,7 +182,7 @@ Legend: **merged** (with PR number), **open** (a PR not yet merged), **building*
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | merged #351 |
 | PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | merged #337, with energy batteries (the owner's word, 2026-12-23) |
-| The Bloom's side ship, the Grafter (it steals guns): `2026-12-23-bloom-ship-design.md`, two PRs | PR 1 merged #399; PR 2 (perks, a fourth gun, guns off big ships) open #428 |
+| The Bloom's side ship, the Grafter (it steals guns): `2026-12-23-bloom-ship-design.md`, two PRs | PR 1 merged #399; PR 2 (perks, a fourth gun, guns off big ships) merged #428 |
 
 ### The ships you fly, redrawn (`2026-12-23-ship-looks-design.md`)
 
@@ -193,36 +193,41 @@ Legend: **merged** (with PR number), **open** (a PR not yet merged), **building*
 | Step 4: the other six ships, and the Hegemony in orange | merged #402 |
 | Steps 5 and 6: damage in steps, and the far version's size measured | merged #427; not timed on a phone |
 
-### The designs of 23 and 24 December
+### The designs of 23 to 25 December
 
 What each spec has on main, and what it still has to build. Spec names are without their date and `-design.md`.
+"Not approved" work is listed under Next.
 
-| Spec | On main | Being built or open | Still to build |
-|---|---|---|---|
-| `capital-tab` | damage that stays #391; bays, engines and decks improved #410; leaving a losing battle counts as a loss #413 | two paid orders, not three, open #429; defences and engines (`capital-defences`); the third steps (`capital-crew`) | your old ship met in battle, the rival's scars, the Hive-ark's page; each side's own upgrades |
-| `capital-look` | the shapes chosen: the Talon and the Axe | | both ships, in four PRs, losing nothing today's do |
-| `cruisers` | plans and looks #406; in the fleet battle #421 | | `NEXT`, map mark, comms, pay and sounds; the Trawler; later, a rival's boss-less last wave |
-| `warship-bosses` | design #392 | guards by stage, open #408 (held until the Dreadnought's attacks are in); the Dreadnought's hull and fight (`dreadnought-hull`) | the Carrier's hull and fight; breaking; from sector 4 |
-| `arsenal-boss` | design #388; how often each boss comes #403; its hull #417 (in no run) | the next part (`arsenal-two`) | met from the debug keys with name and pay, doors and waves, phases 2 and 3, into runs |
-| `ghost-boss` | design #388, made a dogfight #453; look B, no line in the dark, and the Nightjar's unlock #459; 54 long and thicker, 2026-12-25 | | all five PRs |
-| `swarm` | design #390 | | all six PRs |
-| `planet-fights` | design #383; new clouds and signs of war #405; landmarks #415, #426 | city and alien landmarks (`landmarks-three`) | the walkers, the surface tool, the grazer, warden and airfield, the diving warship, sky fortress, gas giant and forest |
-| `ship-looks` | design #367, #376; kit and weapons #377; hulls #393, #402; damage in steps #427 | | |
-| worn metal (no spec) | the owner's yes, 2026-12-25 | built in `worn-metal`: the Dreadnought, the Arsenal, the cruisers (`src/render/worn.js`) | the Carrier, the Talon and the Axe ask for it (`look.worn`) as they are built; not fighters, today's capitals, the Storm Fort or ground guns |
-| `enemy-looks` | design #375; common fighters #419; the odd ones #422 | animals, leviathan, Ringfort and Ironmaw (`enemy-looks-three`) | pieces shot off the gunboat and frigate |
-| `bloom-ship` (the Grafter) | design #360; the ship #399 | perks and guns off big ships, open #428 | |
-| `switchblade` | design #373 | both parts, open #425 | |
-| `dead-ship` | #386, #401, #409; guns, crates, in about half of runs #423 | | |
-| `space-events` | design #370; close calls #389; solar flare #397; comet #416 | | |
-| `starwake-story` | design #358; recordings and log #412; rank 10's words #404 | | chapters 1 to 5, the Starwake itself and the radio's words for it |
-| `sound` | mix #368; weapons #382; dock, arrivals and music #400; raids, duels, weather #424 | | |
-| `hud-redesign` | design #369; the deck #396; arrows #398; top and left #414; tidy-ups #420 | | |
-| `fleet-war` | repairs #372; lanes and wrecks #363 (all six builds in) | | |
-| `lighter-battles` | the step #378; the frame #394 | | the HUD's share, only if a heat run shows it |
-| `jump-trap`, `ark-look`, `brood-shop`, `main-batteries` | #380, #379, #359, #338 | | |
+| Spec | On main | Still to build |
+|---|---|---|
+| `four-bosses` | the Ovarch #485, #489; the Ironmaw #491; the Maelstrom #496, #500; the Prism #497, #498, #502; line shots #481 | |
+| `boss-quarry` | bosses fight the whole squadron #452 | |
+| `warship-bosses` | guards by stage and the Dreadnought #431, its long guns #447; the Carrier's hull #494 and fight #501 | the roll (PR 7) |
+| `arsenal-boss` | hull #417, #435; fight #442, #443, #446; new course #471; as common as the warships #492 | |
+| `ghost-boss` | hull #477, dogfight #479, the rest and into runs #487 (it unlocks the Nightjar) | |
+| `storm-fort` | all five PRs #457 to #472, in the Ringfort's place | |
+| `swarm` | many bodies #498; formation and guns #499; the attacks #503; look, launch ship and end #505; sounds #504 (debug key only: Tab+=) | the stages, then into runs (see Next) |
+| `organ` | the design | all five PRs |
+| `ground-defences` | the ground guns #455, buildings #458, five new defences #473, #483, #493; the convoys redrawn #463; the Bloom's creatures #470 | |
+| `capital-tab` | #391, #410; leaving a losing battle is a loss #413; two paid orders #429, #437; defences and engines #441; rails, flares, drones and tug #480 | your old ship met in battle, the rival's scars, the Hive-ark's page |
+| `capital-look` | the design: both ships decided and drawn (#432, #506, #508) | both ships, losing nothing today's do |
+| `cruisers` | plans and looks #406; in the fleet battle #421 | `NEXT`, map mark, comms, pay and sounds; the Trawler; a rival's boss-less last wave |
+| `planet-fights` | new clouds and signs of war #405; landmarks #415, #426, #434, #439; the city in more detail #440 | the walkers, the surface tool, the grazer, warden and airfield, the diving warship, sky fortress, gas giant and forest |
+| `ship-looks` | all steps #377, #393, #402, #427 | |
+| `enemy-looks` | #419, #422, #433 | pieces shot off the gunboat and frigate |
+| `bloom-ship` (the Grafter), `switchblade` | #399, #428; #425 | |
+| `dead-ship` | #386, #401, #409, #423 | |
+| `space-events` | #389, #397, #416 | |
+| `starwake-story` | recordings and log #412; rank 10's words #404 | chapters 1 to 5, the Starwake itself and the radio's words for it |
+| `sound` | #368, #382, #400, #424 | |
+| `hud-redesign` | #369, #396, #398, #414, #420; a quieter centre #454 | |
+| `fleet-war`, `lighter-battles` | #363, #372; #378, #394 | the HUD's share, only if a heat run shows it |
+| `jump-trap`, `ark-look`, `brood-shop`, `main-batteries` | #380, #379, #359, #338 | |
 
-The Hive-ark is in every Bloom sector without a planet from sector 8 (#418). Also in: mines that hunt #365, the smooth jump
-#364, a checklist file for each PR #407.
+Also in, with no spec of its own: worn metal on the big ships #478 (not fighters, today's capitals, the Storm Fort or
+ground guns; the new capital ships ask for it with `look.worn`); one gun family on the big ships #461; shared tools for
+new ships and a model check #456, #462, #466; the Hive-ark in every Bloom sector without a planet from sector 8 #418;
+mines that hunt #365; the smooth jump #364.
 
 ## Next
 
@@ -277,6 +282,21 @@ private in a commit, a PR or a doc.
 | Leaving a fleet battle you are losing counts as a loss | yes, in the same answer | #413 |
 | The Hegemony's paint on the eight ships | "I want it to look more orange than brown for the colors" | #402 |
 
+**Decided by the owner on 2026-12-25**
+
+| What | The owner's word | Where |
+|---|---|---|
+| Every fight and enemy: any order, weapon or ship can win; bosses fight the whole squadron | "we don't want to force the user into a specific way or path of doing things" | `four-bosses`, `boss-quarry` |
+| Turrets are not for every new enemy | "we don't need to abuse and have every new enemy have the turret lol. I do like the design" | |
+| The middle of the screen is for deadly warnings only | "It should fall in the comms if it's not super deadly" | #454 |
+| The capital's upgrades stay as strong as built | "Leave the upgrades as strong as they are." | #480 |
+| The Swarm has stages, and rams you | "upon each command drone that breaks, the drones under its command will attempt to come suicide onto the ship?" | being built |
+| The Organ, and it is a harder boss | "don't worry too much about lost health, this is supposed to be a harder boss" | `organ-design` |
+| The Hegemony's new capital: no twin blades; the stepped bow | "Yeah let's do A" | `capital-look-design` |
+| The Compact's new capital: three armour mantles lapping down the hull, in place of the blades and the pointed nose | "Yeah let's do B" | `capital-look-design` |
+| The Talon is solid from behind | "I don't like how hollow it looks from the back" | `capital-look-design` |
+| The Talon's nose: the raked prow | "I like B for the nose" | `capital-look-design` |
+
 **Bosses and capital ships** (the owner, 2026-12-24)
 
 - **Bosses are warships and war machines.** "I like the carrier and dreadnoughts, only that they were too weak and simple. But they work
@@ -296,51 +316,51 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade"): one rule for every mine
 (`src/sim/minehunt.js`, #365).
 
-**Being built or open** (24 December, evening)
+**Building**
 
-| Branch | What |
-|---|---|
-| `two-orders` (#429) | Two paid orders a fleet battle |
-| `grafter-two` (#428) | The Grafter's second PR |
-| `switchblade-two` (#425) | The Switchblade |
-| `boss-stages` (#408) | Warship bosses PR 1, **held open**: it leaves the Dreadnought quiet after its first stage until its new attacks are in |
-| `dreadnought-hull` | The Dreadnought's hull and fight (warship bosses PRs 4 and 5) |
-| `capital-defences`, `capital-crew` | The capital's defences and engines; then launch rails, flares, repair drones and the salvage tug |
-| `enemy-looks-three` | The animals, the leviathan, the Ringfort and the Ironmaw redrawn |
-| `landmarks-three` | City and alien landmarks |
-| `arsenal-two` | The Arsenal's next part |
-| `ovarch-hull` | The four boss redesigns, PR 2: the Ovarch's hull (its new fight, PR 6, is next) |
-| `ovarch-fight` | The four boss redesigns, PR 6: the Ovarch's new fight (stacked on PRs 1 and 2) |
+1. The Swarm's stages: three, and a fallen command drone's wing comes to ram in lit bursts.
+2. Then the Swarm into the runs (its pool, pay and bands).
 
-**To build next**: the Axe and the Talon (`capital-look`); each side's own capital upgrades; the Carrier's hull and fight; capital tab PR 4; cruisers PRs 3 and
-4; the rest of the Arsenal, then the Ghost and the Swarm; the walkers and the rest of the planets' plan; the story's
-chapters; pieces shot off enemies; the square glow round big blasts (`docs/backlog.md`).
+**Next, on the owner's yes of 25 December** ("Sure yeah. Do those"), in this order
+
+1. The Organ (`2026-12-25-organ-design.md`), after the Swarm.
+2. The two new capital ships (`2026-12-24-capital-look-design.md`), after the Organ. Both are decided: the
+   Hegemony's with the stepped bow, the Compact's Talon with armour mantles and a raked prow. Everything today's capitals do carries over, the enemy capital's death too.
+
+**Not approved to build.** Each needs a new yes.
+
+- Each side's own capital upgrades. Designed: Compact Shelter and Pull-back, Hegemony Bolt-on armour and Foundry,
+  Bloom Veil and Old codes.
+- The old capital met in battle, and the Hive-ark's page (capital tab).
+- The rest of the cruisers, and the Bloom's cruiser.
+- The walkers; the planet ships and the airfield; the diving warship and sky fortress; the gas giant and forest.
+- The story's chapters and the Starwake.
+- Pieces shot off enemies, and the drawing flaws the model check lists.
 
 **Waiting for the owner**
 
-- *Orders' prices* (#429): bought orders were to cost at least half of what a battle pays; with two, the cheapest pair
-  with the bombers is 0.52 at sector 8 and 0.35 at sector 16. No price was changed.
 - *Your own capital's shells* hurt you in their lanes (as now).
 
 **To watch**
 
-- Fleet battles at sector 8 with no orders (#421): average scripted pilot 57% won (42 to 62% asked), weak 28% (20 to
-  40%), strong 47 of 48 (60 to 80%). With two orders (#429, open) average 69 to 77%, weak 35 to 40%. If battles feel
-  easy in play, tune the battle, not the repairs.
+- Fleet battles at sector 8: with no orders the average scripted pilot wins 57% (42 to 62% asked), the weak one 28% (20
+  to 40%), the strong one 47 of 48 (60 to 80%); with two orders 69 to 77% and 35 to 40% (measured before the
+  capital's upgrades). If battles feel easy in play, tune the battle, not the repairs.
+- A capital fully improved wins about 9 more battles in 100 (Compact) and 14 more (Hegemony). The owner accepted this:
+  "Leave the upgrades as strong as they are."
 - The war's pace for weak play is thin, and so are the squadron bands: a change to a squadron sector measures them again.
 - Past sector 6 ordinary enemies hit no harder (`difficulty().damage` holds at 1.3); only bosses keep growing.
 
-**Not checked by anyone**: most of what merged on 23 and 24 December has not been flown by hand (each PR's list is in
-`docs/verify/`); the sounds of #424 have not been listened to; Safari and Firefox; a real 2K or 120 Hz screen.
+**Not checked by anyone**: most of what merged from 23 to 25 December has not been flown by hand (each PR's list is in
+`docs/verify/`); Safari and Firefox; a real 2K or 120 Hz screen.
 
-Not specced: tougher rookies in a duel (a good pilot wins 96% against them). The maelstrom stays near unwinnable for a
-pilot who dodges half its fire (the owner, 2026-12-23: "ok to be hard").
+Not specced: tougher rookies in a duel (a good pilot wins 96% against them).
 
 ## Open with the owner
 
 The coordinating session's pick first where there is one.
 
-- *The Ghost*: nothing to choose. Fly its PR 2 (is being chased by it fun?), then its PR 3 (is it too hard to find in the dark, or still too easy?).
+- *The Ghost (#487)*: fly it. Is being chased fun, and is it too hard or too easy to find in the dark.
 - *Incursions (#346, merged)*: accepted with the coordinating session: the step out of one is not
   held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
   Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is
@@ -368,10 +388,6 @@ The coordinating session's pick first where there is one.
 - *The Shepherd (#330)*: with average hands its drones out-damage your own gun in a squadron duel (58%), and it clears most
   waves, squadron sectors and duels sooner than the Wayfarer, though the model rates them even: judge by playing. Should
   a drone's hits count towards helping a mate.
-- *The ringfort (#328)*: its flak does nearly twice the damage at every sector, the first meeting too.
-- *The ovarch's attacks (#321)*: a fully upgraded pilot who never dodges wins 21 of 24 at sector 8 and 15 of 24 at 12, for all
-  before: right for a boss (the pick); should it have the leviathan's ceiling of 900 hull a minute; is the sound
-  warning enough when you face away.
 - *Capital traffic (#322)*: are the craft too small (from 600 they read by their lights); its heat was measured on a busy
   machine only.
 - *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
@@ -389,8 +405,6 @@ The coordinating session's pick first where there is one.
 - *The raid's look (#303)*: is a dead Meridian section too dark close by; a dead Bastion section, subtle from far then, burns since #306.
 - *Damage and death (#306)*: are the escape pods (short amber streaks) ever taken for enemy fire; is a breach's torn edge,
   a little drawn within 50, good enough.
-- *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
-  and 809 before): right? Its path is still near a circle.
 - *The leviathan (#304)*: a pilot who circles and never dodges loses 168, 502 and 800 hull a minute by phase (22, 55
   and 131 before), one who sits still about 1,050: right? One who dodges loses none.
 - *The squadron duel (#299, lengthened in PR #323 after the owner, 2026-12-22: "a squadron duel gets finished way too
@@ -413,13 +427,6 @@ New from the session of 2026-12-08 to 2026-12-11 (none blocks the queue):
 
 - **Rival duels have a long tail** (#239): 5 of 48 regular and 13 of 48 veteran duels ran past 60 s in the measure.
   For the owner to feel in play; the targets (about 12, 18 and 25 to 30 s) were "lets try that for now".
-- **Boss offence, three readings to confirm** (its spec's "For the owner"): the carrier's side flares strike ships
-  within 250 of its hull; the ringfort's "faster" mines arrive sooner and then creep toward a ship that lingers;
-  working the ovarch's glands also kills it sooner. And the new per-boss fight bands (150 a minute averaged, 60 in
-  every phase, the ace at most 15) are the owner's to set.
-- **Boss damage past sector 6** (boss offence "Built: PR 5"): the Ironmaw's is on (`prism-ironmaw`); the
-  maelstrom is near unwinnable for a pilot who dodges half, growth or not; to decide, whether the other bosses get the
-  leviathan's 900-a-minute ceiling.
 - **The city train's rust paint is still dark on a wet street** (#237): brighter, or as it is?
 - **The escape's cost** (#237) is each vehicle's share of the surface bonus; one number if the owner wants it
   harsher or gentler.
@@ -482,7 +489,8 @@ A first-run introduction (parked by the owner); a difficulty setting (parked); h
 
 ## Debug keys worth knowing
 
-Tab+H warps in your side's capital, the Meridian or the Bastion (fly into a bay to land). Tab+X rebuilds the
+Tab+M, Tab+T, Tab+S and Tab+= bring in the Arsenal, the Storm Fort, the Ghost and the Swarm. Tab+H warps in your
+side's capital, the Meridian or the Bastion (fly into a bay to land). Tab+X rebuilds the
 sector as a full fleet battle against your first rival (flying for a side). Tab+Z rebuilds the sector as a capital
 raid (J cripples it). O rebuilds the sector at battle size. Y cycles the sector's territory. The tuning panel lists the
 rest (`src/input/debugkeys.js`). In the dock between runs Shift+C gives credits; in flight Shift is the brake.

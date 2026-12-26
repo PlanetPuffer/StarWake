@@ -818,6 +818,8 @@ export function createSim({
   /** What the Swarm's formation needs of the world (see droneswarm.js). */
   const swarmIo = {
     rocks: asteroids,
+    get hulks() { return hulks; },
+    get wrecks() { return wreckHulks; },
     damageScale: (boss) => damageScale(boss),
     harm: (id, amount) => { if (sim.wing.length > 0 && sim.boss === sim.swarm.boss) noteHarm(sim.boss, id, amount, sim.time); },
     hurt: (ship, amount, dir) => hurt(ship, amount, null, dir, null),

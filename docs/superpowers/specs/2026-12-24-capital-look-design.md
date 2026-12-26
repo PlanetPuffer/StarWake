@@ -1,162 +1,276 @@
 # New shapes for the Meridian and the Bastion
 
-Designed 2026-12-24. Design only: nothing in the game changes in this PR. Builds on `2026-11-26-capital-ships-design.md`,
-`2026-12-21-living-capitals-design.md` and `2026-12-23-capital-tab-design.md`. Pictures and film: `docs/mockups/capital-look/`.
+Designed 2026-12-24, brought up to date 2026-12-25. Design only: nothing in the game changes in this PR. Builds on
+`2026-11-26-capital-ships-design.md`, `2026-12-21-living-capitals-design.md`, `2026-12-23-capital-tab-design.md` and
+`2026-12-23-main-batteries-design.md`. Pictures: `docs/mockups/capital-look/final/`
+(drawn by the files beside them; `../talons/` records the choice of the Compact ship's shape).
 Marks: *(Owner)* said by the owner; *(Proposal)* for the owner to like or not; *(Ruling)* a detail settled here.
 
-*(Owner)* "For the details on the capital ships of hegemony and compact, it doesn't look as good as the bloom one (since it's
-designed later). Can we improve on it?" And then: **"The shapes are very... basic? Like it's a cylinder with rings, and blocks
-on blocks if you know what I mean."**
+*(Owner)* "The shapes are very... basic? Like it's a cylinder with rings, and blocks on blocks if you know what I mean." So the
+outline is the fault, and both navies' capitals get a new one. All stay 900 long.
 
-So the outline is the fault, and better plating on today's outline was dropped. Every shape was first judged as a plain black
-outline (`outlines.jpg`); one that could be called "a cylinder with something" or "blocks" was thrown away.
+| Ship | State |
+|---|---|
+| **Hegemony: the Axe**, in place of the Bastion | **Decided.** Front A, with the orange. Ready to build |
+| **Compact: the Talon**, in place of the Meridian | **Decided.** Armour mantles, a solid stern, the raked prow. Ready to build |
 
-# Decided *(Owner, 2026-12-24)*
+*(Owner, 2026-12-25)* "And just to confirm, everything that we've done so far, the capital ship
+upgrades, hanger, main battery, guided step by step attack, are going to be carried over into the new design?" and "As well as the finish
+of the ship too, like when the enemy capital is dying". **Yes, all of it:** see **What must not be lost**, which holds for both ships.
 
-**The Meridian becomes the Talon and the Bastion the Axe**, the Axe with slimmer, sharper blades: from the side its prow as drawn
-reads a little like a fish's tail. "Ensure that with the new design the previous functionalities aren't lost." That is a rule of this
-build, and what it covers is listed under **What must not be lost**. The Lyre and the Anvil are not built.
+Not built, for the record: the **Lyre** (a Compact hull parted into two horns) and the **Anvil** (a Hegemony battle deck on a cut-through waist),
+passed over on 24 December; the Axe's twin **blades** ("Very weird to have in space"); its fronts **B**, a ram of lapped shells, and **C**, a split bow
+(`fronts-side-by-side.jpg`); and for the Compact, wing decks, a high gun deck and outriggers (`../talons/four-side-by-side.jpg`).
 
-Three times a reviewer was shown unnamed pictures and told nothing (they were AI agents, not players). The last,
-before the final touches, put the Talon first of five, the Axe second, the Lyre third, the Anvil fourth and the Hive-ark last,
-and chose the Talon and the Axe of each pair.
+# The Hegemony ship *(decided)*
+
+`axe.jpg`, `axe-guns-raised.jpg`, `axe-breaking-up.jpg`; drawn by `final/axe.js` with its bow in `final/bow.js`.
+
+- **The bow** is the castle's own slopes brought down in three broad steps, a battery on each of the upper two and a pair between, over a
+  deep chin that runs back into the keel. Nothing on it reads as a hand weapon.
+- **Behind it** the armour rises to a castle with two stacks. A cleft across its back holds the furnace, under claws. The keel is deep.
+- **Orange**, "more orange than brown": a band on the bow, one round the castle, the frames of its eight bays, the stacks' rims, the engines
+  and the guns' roofs. The bay frames also show a pilot from far off where to land.
+- **Bulk in place of length:** 389 across, 510 high to the masthead, 896 long.
+- **Drawn by the bosses' own renderer** (`src/render/warship.js`), so its worn metal is theirs.
+- **Nine main batteries**, as today, each on a deep mount with slots in its roof so that the barrels lift to 75 degrees.
+
+Where things stand (world units, forward is minus z), and how far that is from today's Bastion (`moves.mjs`). **Every part keeps its number, kind, hull points
+and section.**
+
+| | Places | From today's |
+|---|---|---|
+| Main batteries, 9 | fore 0, 100, -234 and 0, 113, -134; bow pair ±69, 67, -320; aft 0, 105, 372; shoulders ±97, 77, 326; keel ±86, -87, -82 | the same nine by name |
+| Terrace batteries, 4 | ±126, 46, -158 and ±126, 50, 164 | 57 to 58 |
+| Small guns, 12 | four a section | 17 to 72, turned 35° at most |
+| Bays, 8 | x ±115 (mouth at 147), y -24, z -196, -124, 128, 200 | 47 to 48 |
+| Fire control, 3 | 0, 31, -394; 0, -172, 20; -66, 96, 215 | 65 to 107, turned up to 63° |
+| Coolant, 2 | ±62, 44, ∓46 | 10; they face up, where today's face across the cleft |
+| Engines, 4; the forge at 0, 30, 0 | as today | 0 |
+
+The forge's five columns of flame need 12 clear round their middles and have 12.3 to 14. The way out of each bay is clear for 80 units, as wide
+as its opening; a parked craft has 9.4 round it.
+
+# The Compact ship *(decided)*
+
+`talon-final.jpg`, `talon-guns-raised.jpg`, `talon-breaking-up.jpg`; both ships together in `both-capitals.jpg` and `line-up.jpg`; drawn by `final/talon.js`.
+
+*(Owner, 2026-12-25)* "Yeah let's do B" (armour mantles), "I don't like how hollow it looks from the back", and "I like B for the nose" (the raked prow).
+
+- **A slim keeled hull** with a gallery of four bays down each flank and an open machinery deck between them.
+- **Three shells of armour** lap down it, one to a section, each wider than the one ahead, each with a fellow under the hull, and light in the step
+  under each lip. The bridge is a small shell of its own on the after one. A blue band runs down each.
+- **In each shoulder a shutter** lifts on its rams off a shield emitter.
+- **The nose is a raked prow:** the shells' faces carried forward, deck running down and keel running up to a short upright stem.
+- **Solid from behind:** the hull fills the shells, and the stern is one armoured block from shell to shell with three engines sunk in it and a lit gallery.
+- **902 long, 388 across,** 395 high.
+- **Drawn by the bosses' own renderer**, as the Axe is.
+
+Where things stand (world units, forward is minus z), and how far that is from today's Meridian (`moves.mjs`). Every part keeps its number, kind
+and section.
+
+| | Places | From today's |
+|---|---|---|
+| Main batteries, 6 | fore 0, 99, -155; waist 0, 122, 4; keel 0, -7, -84 and 0, -144, 216; aft pair ±40, 153, 292 | |
+| Small guns, 18 | six a section, on the shells' lips and bellies and the prow | 57 to 227, some turned 90° |
+| Bays, 8 | x ±49 (mouth at 81), y 0, z -184, -91, 91, 179 | 5 at most |
+| Emitters, 6 | two a section, under the shutters | 124 to 184, turned up to 65° |
+| Fire control, 3 | 0, 79, -273; 0, -121, 60; 0, 164, 252 | 29 to 115 |
+| Engines, 3 | ±62 and 0, 0, 450 | 2 at most |
+
+The finisher's run down a flank, between the shells' lips, has 22 clear (16 asked). The gun platforms have 91. The way straight out of each of the
+8 bays is clear, with 21 at the least. The drawing has 74,533 triangles, 467 under the limit for a warship: anything added has to take something away.
 
 # The main batteries aim up *(Owner, 2026-12-25)*
 
-*(Owner)* "They need to be able to aim up in the design. But since we are redesigning the capital ship later, it doesn't
-matter rn right?" Today's lift 14 degrees at most (`2026-12-23-main-batteries-design.md`), and stay so until these ships
-are built. On the Talon and the Axe it is a requirement:
+*(Owner)* "They need to be able to aim up in the design." The pictures show it, and **the fight must do it too**. Three things in today's code
+keep the barrels down, and a drawing alone changes none of them:
 
-- their main batteries lift high, to about 75 degrees;
-- each mount has room behind its breech for that;
-- the mounts are placed so that above, below and both sides are covered;
-- the lit lanes that warn of a broadside follow the raised barrels.
+- `src/sim/mainguns.js` lifts a battery 14 degrees at most (`MOST_UP`);
+- each battery's clear arc is read off the hull at one lift only (`LOFT`, 9 degrees), so it has to be read at each of several;
+- `src/render/batteries.js` lifts barrels at 5 degrees a second, so 75 degrees takes 15 seconds against a broadside every 6. Barrels are to follow
+  their target up between shots, at a rate to be set from the fight.
 
-The guns themselves are the turret family's heavy one (`src/gen/shipkit/guns.js`), which knows no hull.
-
-# The shapes *(Proposal)*
-
-| | What it is | For | Against |
-|---|---|---|---|
-| **Talon** | A long blade of a hull with a sharp bow. Three great scythes grow out of its stern and sweep forward to free points, two over its shoulders and one under its keel | Kin to the Vigil, whose fins sweep the same way. Its bays stay where they are. It keeps a run round the hull for its finisher | Its emitters and many of its small guns move far |
-| **Lyre** | A hull that parts into two long horns sweeping up like a galley's prow, a tower between them, a crescent keel | Like nothing else in the game | Reads more as a galley than a warship. The ring run has no place on it, so it needs a new finisher |
-| **Axe** | Two axe blades for a split prow, sloped armour rising to a castle, a deep keel, and a cleft across its back with the furnace burning under claws | One heavy mass. Its parts move least. The forge finisher is as it is | The great blades are its plainest part |
-| **Anvil** | A broad battle deck drawn into a horn, its bays cut in the flank, on a waist cut through so the furnace shows, on a spreading foot | A dreadnought at sight | Two hulls joined by struts. Three of the forge's five columns of flame would touch it |
-
-All four are as long as today's (900) and are drawn with the ship kit the raiders, cruisers and bosses use. Few windows, no red
-but fire and wounds. In the pictures a hurt ship shows its frames through burnt holes, with fire and smoke.
-
-# What moves
-
-`node docs/mockups/capital-look/moves.mjs` prints this from the drawings: how far each kind of part goes from today's place, in
-world units. **Every part keeps its number, kind, hull points and section.**
-
-| | Talon | Lyre | Axe | Anvil |
-|---|---|---|---|---|
-| Point defence | 39 to 297 | 17 to 221 | 9 to 72 | 54 to 117 |
-| Bays | 1 to 5 | 27 to 74 | 47 to 48 | 73 to 74 |
-| Engines | 0 to 2 | 0 to 2 | 0 | 0 |
-| Shield emitters | 138 to 190 | 36 to 92 | none | none |
-| Fire nodes | 24 to 48 | 40 to 108 | 24 to 90 | 31 to 111 |
-| Terrace batteries | none | none | 56 to 57 | 111 to 112 |
-| Coolant | none | none | 10 | 5 |
-| Most a small gun turns | 180° | 135° | 35° | 17° |
-
-The Hive-ark's parts moved by 34 to 122 and its raid times held. The Talon's guns and emitters go further than that, some of its
-guns face the other way and its emitters tilt by 48°, so its cover and raid times are **not** to be taken as safe until they are measured.
+The lit lanes follow the raised barrels. Number, damage and rate stay. The drawing check swings each battery about 90 degrees either way, from 11 below level to 75
+up; none touches the hull or another. A full turn is not checked.
 
 # What must not be lost *(Owner)*
 
-All that today's two ships do, the new ones do. The build ends with this table filled in, each row with its test passing on **both** new
-ships and one picture or film of it. A test may be changed where it names a place that has moved, never so that it asks for less.
-A row that cannot be kept goes to the owner before anything merges.
+*(Owner)* "Ensure that with the new design the previous functionalities aren't lost." The build ends with this table filled in: each row with its tests passing on the new ship, and one picture or film
+of it. A test may be changed where it names a place that has moved, never so that it asks for less. A row that cannot be kept goes to the owner before
+anything merges. **Gap** marks what no test guards today: the build writes one.
+
+## The raid
 
 | What the ship does today | Guarded by (`tests/`) |
 |---|---|
-| Every part, its number, kind, hull points and section; the three sections and what breaks with each | `capitalparts`, `capitalsections`, `capitalplan` |
-| Crippling it, part by part; the raid, its times and its marks | `capitalcripple`, `capitalraidhud`, `curve` |
-| Both finishers: a run past three couplings (Compact) and the forge (Hegemony), in raids and in fleet battles | `capitalfinisher`, `battlefinisher` |
-| Its fighters coming out to defend it, bay by bay | `capitalscramble`, `capitalfighters` |
-| Two working bays you can land in, the glide in, the launch out, the minute aboard | `landing`, `landingtimer` |
-| Repair, refit and changing ship aboard | `landingrefit`, `landingswap` |
-| Paid orders: fighters, the elite and the bombers lifting off its deck | `bayorders`, `baylayout` |
-| The rescue shuttle and the pod it brings home | `rescue` |
-| Bay doors: the Bastion's armoured ones, shut and broken open | `capitaldoors` |
-| Its main guns, small guns and broadside, with the lit lanes that warn of it | `capitalfight`, `broadside`, `broadsidelanes` |
-| Its shield and the emitters that hold it up | `capital`, `capitalparts` |
-| Repairs you buy in a battle, and the crews at work on them | `battlemends`, `battlerepairs` |
-| Damage that stays from one battle to the next | `capitalrun`, `capitalstate` |
-| Every upgrade, those in the game and those of `capital-defences` and `capital-crew`: what each does and how it shows | `capitalimproved`, `capitallook`, and those branches' own tests |
-| Its life: traffic, lamps, crews, steam, the parked craft | `capitallife`, `capitaltraffic` |
-| How it is hurt, burns, breaks in three and falls | `capitaldamage`, `battlefall` |
-| Its place in every sector that has one: squadron sectors, raids, fleet battles, clear of rocks and planets | `yourcapitalsim`, `capitalbodies` |
-| Its picture in the dock, with its parts to pick | `capitalpicture`, `capitalmodel` |
-| The cruisers that keep station beside it | `cruiserfight` |
+| Every part, its number, kind, hull points and section | `capitalparts`, `capitalplan` |
+| **The steps, in order, section by section:** shield, batteries, coolant, fire control, bay (`STEPS`, `src/sim/capitalraid.js`). The Compact ship has shield, fire control, bay; the Hegemony batteries, coolant, fire control, bay; a section has only the steps whose parts it holds | `capitalraidhud`, `capitalsections` |
+| **The steps on the screen:** one mark for each section until you engage; then all of the step in hand in your section, the next lit as it is done; the goal line with its ticks. The marks fit on the ship and do not hide each other | `capitalraidmarks`, `capitalraidlayout`, `capitalraidcards` |
+| Sections can fall in any order, and thirteen things break on either ship | `capitalsections` |
+| A fallen section goes dark, slows the ship by a third and rolls it 90° to show a fresh side | `capitalsections` |
+| Fighters come out bay by bay: 25 in all, 8 at most at a time; the patrol, the alarms, the launch flare. They do not wait at the bay you came from | `capitalscramble`, `capitalfighters` |
+| A fighter badly hurt flies back into a bay, is repaired aboard and comes out whole | `capitalfighters` |
+| Crippling it, part by part | `capitalcripple` |
+| The shield and the emitters that hold it up (Compact) | `capital`, `capitalparts` |
+| Armoured doors, shut, jammed and broken open (Hegemony) | `capitaldoors` |
+| Raid times and damage taken, in their bands | `curve`, with `raid.mjs` and `raidband.mjs` |
 
-Two things do change, and are named here so that neither is a surprise: the Compact finisher is a run past three scythes in place of
-three rings, and its small guns stand elsewhere. Each keeps its difficulty bands.
+## The fleet battle
+
+| What the ship does today | Guarded by |
+|---|---|
+| **The `NEXT` mark:** the nearest section's step, or an engine if nearer; it stays until another is 600 nearer, and goes when the core is open or the ship crippled. The line under it says what breaking that part gives | `battlenext`, `battlehud`, `capitalraidmarks` |
+| **Main batteries:** 6 Compact, 9 Hegemony; a broadside of 100 every 6 seconds within 1,500, holding at 900; lanes lit 2 seconds; four flank places that fire when no battery bears; each a solid turret | `batteries`, `broadside`, `broadsidelanes`, `capitalfight`, `capitalpartslook` |
+| The same guns, damage and rate **with the lift to 75°** | **Gap:** no test asks for more than 14° |
+| Batteries with nothing to fire at lie on the nearest enemy, never on you | `batteries` |
+| Your squadron covered by its small guns, 250 out | `yourcapital`, `yourcapitalsim`, `curvesquad-compact-capital`, `curvesquad-hegemony-capital`; bolts landed only by the tool `coverlanded.mjs` (**gap**) |
+| Repairs you buy in a battle, and the crews at work | `battlemends`, `battlerepairs` |
+| The battle can open from your bay | `battle`, `landingtimer` |
+| The jump in, long and drawn out, its batteries already swinging; the jump away | `capitalview`, `capitalfinisher`, `batteries` |
+| It steers clear of planets and rocks | `capitalbodies` |
+| Its hull is cover, and can be flown into | `capitalplan`, `capitaldamage` |
+| A Grafter can tear guns off it | `graftergiants` |
+| The cruisers that keep station by it | `cruiserfight` |
+
+## Aboard
+
+| What the ship does today | Guarded by |
+|---|---|
+| Two working bays: the glide in, a minute aboard, the launch out | `landing`, `landingtimer`, `baydom` |
+| **Hurt wingmen called home** (under 70% hull), landing by themselves in its bays | `callhome` |
+| **Prices of landing:** hurry, repair, rearm, ship swap, pilots, shuttle; each up 8% a sector and half again a visit | `landingprice` |
+| Repair, refit, changing ship | `landingrefit`, `landingswap` |
+| Orders paid for: fighters, the elite, bombers off its deck | `bayorders`, `baylayout` |
+| The rescue shuttle and the pod it brings home | `rescue` |
+
+## The capital tab
+
+| What it does today | Guarded by |
+|---|---|
+| **Four kinds of upgrade** (bays, defences, engines, decks), **three levels each**, at 5,000, 10,000 and 10,000; the second and third after a war won for that side; a fix at 800 | `capitalstate`, `capitaltablayout` |
+| **What a player has bought stays bought, with no save changed.** The save holds side and part, never the hull's name, so a new hull needs no migration: `capitals.hegemony` and `capitals.compact` keep their keys | `capitalstate`; **gap:** a save from before, opened with the new ship |
+| Damage that stays from one battle to the next (a part breaks with half of it down, the decks under a quarter of the bar); parts that start broken; crews that mend one a run | `capitalrun`, `capitalhurt`, `capitalstate` |
+| Its picture in the dock, with parts to pick, their labels, its wounds, the tug and the drones: places written by hand (`VIEWS`, `src/render/capitalview.js`) | `capitalpicture`, `capitalmodel`, `capitaltablayout` |
+
+**Every upgrade, and where it stands.** Tests: `capitallook`, `capitalimproved`, `capitalguard`, `capitalcrew`, `capitalpicture`. Places on the Axe were tried against its drawn plates.
+
+| Kind, level | What you buy | On the Axe | On the Compact ship |
+|---|---|---|---|
+| Bays 1 | Quick crews: ready in 4 seconds. Lit landing decks | Under the bays; seated up to 10 further out or lower, clear of the sill | Lower lip of the bays |
+| Bays 2 | One order price and a third order. Crane walls | A shorter wall, its arm 4 to 8 below the bay's middle: today's arm runs into the armoured shelf | Beside the bays |
+| Bays 3 | Launch at full speed. Two lit rails, 80 long | Off the sill, up to 10 further out | Off the bay you use |
+| Defences 1 | Two shield plates | Where they are: 82 to 98 clear | Clear of the hull |
+| Defences 2 | Two gun platforms | Where they are, ±245, 118, 0: 82 clear | Where they are: 91 clear |
+| Defences 3 | Flares. Racks on the flanks | About ±125, 0, ±45 | On the flanks |
+| Engines 1 | A twentieth more hull. Plate over bays and engines | On the edge of the shelf over the bays, which already stands there, and on the engine quarters at about ±190, -30 to 0, 300 to 390 | Over bays and engines |
+| Engines 2 | Decoys. Four launchers on the back | ±22 to 30, on the roof at z -78 and at z 80 | On the back |
+| Engines 3 | Three repair drones | Their ways over the hull traced again, round the raised guns | The same |
+| Decks 1 | The ward: pilots always live. Lit galleries | Ledges at ±76, 83, z 120 to 320, and ±55, 80 to 90, z -260 to -80 | On the upper decks |
+| Decks 2 | Repair and rearm at half. Two gantries | **To be settled:** today's places meet the second battery's swing and the castle. On the shoulders, clear of every gun raised to 75° | Clear of the guns |
+| Decks 3 | The salvage tug, from a bay | Its bay and its way out | The same |
+
+**Room for the four not built yet.** Compact: Shelter (your shield recharges faster near the ship) wants a place for a field's lamps; Pull-back (once a
+battle, drawn into its bay) uses the bays. Hegemony: Bolt-on armour (plates put on your ship as you leave) wants racks by the bays; the Foundry (one free item each
+landing) stands at the mouth of the furnace. Nothing else is put there.
+
+## Its life
+
+| What it does today | Guarded by |
+|---|---|
+| Trams, cranes, crews, steam, shuttle and barges, on ways clear of the hull (many written by hand in `capitaltraffic.js`) | `capitallife`, `capitaltraffic` |
+| Lamps, bay light, engine glow, and each going out with its section | `capitallife`, `capital` |
+| Wounds, frames showing, fire and smoke where it is hit | `capitaldamage` |
+| Its page and its card in Encounters | `capitalraidcards`, `capitallife` |
+| The music of its fight and its end | `conductor` |
+| Its cost: the frame, its depth, no hitch as it loads or breaks | `capitalperf`, `capitaldepth`, `gpuframe.mjs` |
+
+## Its death, moment by moment
+
+**The proof of this part is a film of each ship's whole death,** raid and battle, from the third section's fall to the last piece gone, beside one of today's. A
+picture is not enough. **Gap:** no test follows a death from end to end.
+
+**In a raid:**
+
+| When | What happens today, and stays | On the Axe | On the Talon |
+|---|---|---|---|
+| The third section falls | The win is paid at once. Guns go silent, engines cold, lamps out, doors hang open; power dies slice by slice over 6 seconds, with surges. Six escape pods leave its flanks, 1.3 seconds apart. It holds still | Hatches found again on its flanks | The same |
+| The way in opens | Only the prize lights up: neither navy's hull swings open. A clock runs to its jump, 10 seconds longer for each broken engine. Leave it and it jumps away; nothing paid is lost | 60 seconds. The forge shows in its cleft, with fires round it, under the claws | 75 seconds. A coupling lights on each of the three upper shells, joined by a lane of light |
+| The finisher | A quarter more pay for taking it | Fly in among the columns: each glows 1 second and burns 2, every 5. Only fire from within 180 harms the forge | Break three couplings in one run, within 30 seconds of the first. A flash crosses every 4 seconds after a second's glow; it hurts little and shoves. Miss one and all light again |
+| Pieces torn loose | | None before the end | Each broken coupling tears its shell loose with the guns on it, sliding and turning |
+| The way out | Ten blasts in 4.5 seconds, the first the greatest, start at the end of the ship farthest from you and run along the hull after you, stopping 40 short: there is always a way out ahead. Pods stream from both flanks. Lights die from the core outward within 3 seconds | The forge burns on through it. The way out is up between the stacks and the forward guns, or out along the cleft | Out along the way you were flying |
+| It breaks, at 5 seconds | It splits into up to six pieces, at places drawn by lot. They drift off at 6 units a second, slowing, turn slowly, burn at their torn ends with smoke and small blasts, and are solid. After 40 seconds they shrink away | **Five pieces, at its joints** (`axe-breaking-up.jpg`), below | **Six pieces** (`talon-breaking-up.jpg`), below: a shell torn loose already is not made twice |
+
+**Where the Axe is cut** *(Ruling)*, in world units:
+
+1. **the stepped bow** with its chin, ahead of -220: the first battery, the bow pair, the forward fire control;
+2. **the fore works,** -220 to -63: four bays, two terrace batteries, the second battery, the keel pair;
+3. **the furnace,** -63 to 63: its floor, its claws, the keel under it. It burns brightest;
+4. **the after works,** behind 63: the other four bays, two terrace batteries, the aft and shoulder batteries, the engines;
+5. **the castle** with its stacks, above 116 or so from z 85 to 352. It lifts off the after works and rolls away on its own.
+
+**Where the Talon is cut** *(Ruling)*: the hull into **bow, middle and stern** at z -135 and 135, and the **three upper shells**, each with what
+stands on it. The bridge goes with the after shell; the under shells stay with the hull.
+
+The sim already splits a ship by its solids' `piece` names (`splitCapital`, `src/sim/capitalbreak.js`), as the Hive-ark's are; the places by lot are not kept for the Axe. The drawing is to be cut along the same
+lines, since today only the Hive-ark's pieces are drawn so, and made in slices before the break so that the frame does not catch.
+
+**In a fleet battle:** at no hull left the core opens for 30 seconds, glowing, and both capitals' guns fall silent. Lights die from the core outward over 28 seconds and pods stream. The
+finisher is there to take, for a bonus and with no clock but the core's. If you leave it, the other side's guns end it in the last 5 seconds: the couplings one a second from
+bow to stern, or four shells into the forge; the blasts run bow to stern, or outward from the forge. Your own capital dies the same way, and whoever is aboard is thrown out.
+
+Guarded by `capitalcripple`, `capitalfinisher`, `capitalfinisherview`, `battlefinisher`, `battlefall`, `capitaldamage`.
 
 # What must be built and measured again
 
-- **Solids.** Both plans' solids are redrawn from the new shapes (`src/gen/capitalplan.js`): what you see is what you hit, and
-  every gap can be flown. Curved scythes want a chain of short turned boxes; the Hive-ark's plan is the pattern.
-- **Raid times, damage taken, small guns' cover:** `raid.mjs`, `raidband.mjs` and `tests/curve.test.js`. No band is loosened: a
-  gun's place gives way first.
-- **The Talon's finisher.** Today's way through three rings runs into the new hull. *(Proposal)* A coupling stands on the inner
-  face of each scythe, and the run is three quarters of a turn round the forward hull inside all three. The clearest way tried (120 from the
-  axis, 300 to 180 ahead of the middle) keeps 16 units from every plate; today's ship and lane are to be compared with
-  `finisher.mjs`. Everything that reads `plan.rings` changes with it: `src/sim/finisher.js` and, under `src/render/`,
-  `finisher.js`, `capital.js`, `capitallife.js` and `capitaltraffic.js`. A scythe tears loose as a ring does now. Rings go from the plan:
-  nothing is kept that only pretends to be one. What the player is told of rings changes too (`src/ui/messages.js`, `src/sim/encounterfacts.js`).
-- **The Axe's finisher.** The forge stays. Its five columns of flame reach 12 round their middles, and four of them have less than
-  that: 7 at x 71 and -71, 10 at two more, at the foot. The cleft is widened by about 5 there.
-- **The shield.** Today's sleeve is measured on the rings and written in `src/render/shield.js`; the only other kind, a plan's `veil`, is
-  drawn as the Hive-ark's green membrane. So a plan is to name its field's size and spans, and its tint apart from them.
-- **Bays:** landing, launching, doors, the scramble and the traffic lanes, from the plan's new mouths. A straight way in down
-  the middle of a drawn bay keeps 7 to 9 units clear as far as 16 inside, where a parked craft stands: it moves aside in a bay you use.
-- **Capital upgrades.** Those already in the game (landing decks, crane walls, extra engines, galleries, gantries: `LOOKS` in
-  `src/render/capitallook.js`) stand at places written for today's hulls, and all of them are placed and drawn again. So are those on
-  `capital-defences` and `capital-crew`: the decoy launchers and flare racks have places written by design; the drones and the tug use the bays, but their ways round the hull must be checked; plates and gun
-  platforms are to be stood clear of the new hulls. **Room for one more upgrade of each side's own:** the inner faces of the Talon's
-  scythes, and the gap between the Axe's blades. Neither is spent here.
-- **The dock's picture of your capital,** its pods and its clickable parts.
+- **Solids** (`src/gen/capitalplan.js`): what you see is what you hit, and every gap can be flown. The Hive-ark's plan is the pattern.
+- **The Compact finisher.** Today's reads `MERIDIAN.rings`: three rings, one in each section, crossed in order along the ship. The lane, the flashes, a missed coupling and the
+  tearing loose all come from that, in `src/sim/finisher.js` and, under `src/render/`, `finisher.js`, `capital.js`, `capitallife.js` and `capitaltraffic.js` (the trams
+  run on the rings). The Talon's three shells stand in order from bow to stern, so the run keeps its order. The plan names the shells, their couplings and the lane past them,
+  and that code reads those names. Nothing is kept that only pretends to be a ring. Words change too: `src/ui/hud.js` ("THE RING RUN"), `src/ui/messages.js`,
+  `src/sim/encounterfacts.js`.
+- **The shield.** Its size and spans are written for the rings in `src/render/shield.js`. A plan names its own.
+- **Raid times, damage taken, small guns' cover.** No band is loosened: a gun's place gives way first.
+- **Upgrades, traffic, pods, the dock's picture:** every hand-written place in `capitallook.js`, `capitalguard.js`, `capitalflares.js`, `capitaltraffic.js` and `capitalview.js`.
 
 # Cost
 
-`node docs/mockups/capital-look/cost.mjs 7`, on an M2 Pro, High, 1728x1000 at ratio 2, the capital alone filling the view, the machine
-shared with other work. Best frame of seven rounds, with each one's median:
+`final/cost.mjs`, five rounds, on an M2 Pro, High, 1728x1000 at ratio 2, the ship alone filling the view, the machine shared with other work:
 
 | | Best | Median | Triangles in the frame |
 |---|---|---|---|
-| Empty sector | 5.9 ms | 6.8 ms | 61k |
-| Meridian today | 5.8 ms | 6.4 ms | 92k |
-| Bastion today | 5.9 ms | 6.3 ms | 93k |
-| Hive-ark | 5.8 ms | 6.5 ms | 181k |
-| Talon | 6.5 ms | 6.8 ms | 112k |
-| Lyre | 6.6 ms | 6.7 ms | 119k |
-| Axe | 6.4 ms | 6.6 ms | 105k |
-| Anvil | 6.4 ms | 6.8 ms | 107k |
+| Empty sector | 5.9 ms | | |
+| Bastion today | 5.9 ms | | |
+| Meridian today | 5.5 ms | | |
+| Hive-ark | 5.9 ms | | |
+| Dreadnought | 6.5 ms | 6.8 ms | |
+| **Axe** | 6.7 ms | 6.9 ms | 148k |
 
-So a new ship filling the view costs under 1 ms more than today's. **The limit (12 ms with a battle in view) is not measured**, and the
-mockup leaves out the life, doors and shield, so its true cost is higher. The build measures it with `gpuframe.mjs`. Before the paint's
-torn edge (a broken section's, not shown in these pictures) was taken out, the same ships measured about 1 ms more, on a busy machine:
-the build puts it only on the pieces of a ship that has broken.
-One ship takes 0.2 to 0.25 s to draw and light in one go: the build makes it in slices behind the jump, as the Hive-ark is.
+The Talon, measured in a later run: **7.6 ms median against 6.9 for today's Meridian.**
+
+So the Axe filling the view costs about 0.8 ms more than today's Bastion, and has 90k triangles of its own. **The limit, 12 ms with a battle in view, is not measured,** and the mockup has no life, doors or shield: the build
+measures it with `gpuframe.mjs`. It is made in slices behind the jump, as the Hive-ark is.
 
 # The build, in PRs *(Proposal)*
 
-1. **The Axe, plan and look together:** solids, parts' places, the drawing in slices, wounds, sections dying, doors, life, upgrades' places.
-   Gate: raid times and the forge's figures inside their bands, the frame limit, loading no longer than now. It goes first
-   because its parts move least and its finisher stays.
-2. **The Talon's plan and finisher:** solids, parts, the run round the scythes, the veil, today's look standing in only on the branch.
-3. **The Talon's look,** on the same branch, so that no version has a ship you can see and not hit. 2 and 3 merge together.
-4. **Leftovers:** the dock's picture, the messages' words, the old ships' code deleted.
+The upgrades it must carry (plates, platforms, decoys, rails, flares, drones, tug) are all on main.
 
-Build after `capital-defences` and `capital-crew` have merged: they change the same files. For whoever cuts the release: a **minor**
-version, since both ships and one finisher change and no save does.
+1. **The Axe: plan and look together.** Solids, parts, the drawing in slices, wounds, doors, life, all twelve upgrades, the forge. Gate: raid times and the forge's figures in their bands, the frame limit, loading no longer than now.
+2. **The Axe's death and its guns.** The five pieces, the film of its whole death, and the lift to 75 degrees with its lanes; the lift is in the shared code, so the Meridian's batteries stay as they are until the Talon replaces it.
+   1 and 2 merge together: no version has a ship that dies along lines it does not have.
+3. **The Talon: plan and finisher:** the shells by name, the run past them, the shield.
+4. **The Talon: look, death and guns.** Merges with 3.
+5. **Leftovers:** the dock's picture, the words, the old ships' code deleted.
+
+For whoever cuts the release: a **minor** version. Both ships and one finisher change; no save does.
 
 # Not verified
 
-- Whether the finishers are fair to fly, and whether raid times hold: nothing here was flown in the sim.
+- Nothing here was flown in the sim: whether the finishers are fair, and whether raid times and cover hold.
 - A battle's frame time, and any machine but one M2 Pro.
-- The slimmer blades of the Axe: not drawn yet. The build shows the owner a picture of them before it goes further.
+- A main battery turned right round, and the rate its barrels should lift at.
+- The Axe's gantries have no place yet; the other upgrades' places were tried with boxes, not drawn.
+- `axe-breaking-up.jpg` and `talon-breaking-up.jpg` are posed: their pieces were set by hand, their blasts are not the sim's.
+- The Talon: raid times and damage taken with its moved guns and emitters, which are further off than the Hive-ark's (34 to 122).
+- The Talon's couplings have no places yet, and when its shutters open in a fight is not settled.
+- The Talon's upgrades have not been tried against its plates, beyond the room round the gun platforms.

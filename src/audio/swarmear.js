@@ -34,6 +34,7 @@ export function createSwarmEar(audio, heard) {
     rack: (ev) => audio.rackEmpties(ev.lasts, heard(ev.pos, YOURS)),
     jumpOut: (ev) => audio.launchShipOut(heard(ev.pos, YOURS)),
     lightsOut: (ev) => audio.swarmStops(ev.last, heard(ev.pos, YOURS)),
+    fell: (ev) => audio.swarmStops(false, heard(ev.pos, YOURS)), // a command drone down: the hum sags
     change(ev) {
       if (ev.shape === 'defend') audio.swarmRallies(heard(ev.pos, YOURS));
       else audio.swarmOrders(heard(was?.commands.find((c) => c.ship.id === ev.id)?.pos ?? ev.pos, YOURS)); // from the one that gives it
@@ -45,7 +46,7 @@ export function createSwarmEar(audio, heard) {
     dive: (ev) => audio.streamDives(warned(ev)),
     drop: (ev) => audio.rackDrops(heard(ev.pos)),
     gore: (ev) => { if (ev.mate === undefined) audio.hitYou(false); },
-    burst: (ev) => audio.burstLights(warned(ev)), // a fallen command drone's drones, about to ram: built elsewhere, not sent yet
+    burst: (ev) => audio.burstLights(warned(ev)), // a fallen command drone's drones, about to ram you or a wingman
     ram: (ev) => audio.burstDives(ev.struck, heard(ev.pos)),
     shut: (ev) => audio.cageShuts(heard(ev.pos)),
     bump: () => audio.hitYou(false, { level: 0.5 }),

@@ -184,12 +184,12 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
 
   /** Where drone `i` of `s` should look, into `to`: down its flight if it flies fast, else where its shape has its gun. */
   function facing(s, i, speed) {
-    const { shape } = s;
+    const F = s.formOf[s.wing[i]], shape = s.state[i] === 4 ? 'ram' : F.shape; // one come to ram turns its nose on you
     up.copy(UP);
     if (speed > FAST) dir.set(s.vx[i], s.vy[i], s.vz[i]);
-    else if (shape === 'wall' || shape === 'spear') { dir.copy(s.way); up.copy(s.up); }
-    else if (shape === 'cage') dir.copy(s.at).sub(at);
-    else if (shape === 'defend') dir.copy(at).sub(s.at);
+    else if (shape === 'wall' || shape === 'spear') { dir.copy(F.way); up.copy(F.up); }
+    else if (shape === 'cage') dir.copy(F.at).sub(at);
+    else if (shape === 'defend') dir.copy(at).sub(F.at);
     else if (shape === 'loose' || shape === 'gone') return false; // as it is
     else dir.copy(sim.player.flight.position).sub(at);
     if (dir.lengthSq() < 1e-6) return false;
@@ -199,16 +199,24 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
     return true;
   }
 
+  /** How long since wing `w` was told to change, Infinity once that is done. */
+  function ordered(s, w, behind) {
+    const F = s.formOf[w];
+    return F.act === 'form' && F.shape !== 'loose' ? s.time - behind - F.called : Infinity;
+  }
+
   /** The white light over drone `i` at `at`: an order on its way out, the cage's way out. */
-  function signal(s, i, since) {
+  function signal(s, i, behind) {
+    if (s.state[i] === 4 || !s.commands[s.wing[i]].ship.alive) return 0; // no order reaches a fallen command drone's: its engines' light stands
+    const F = s.formOf[s.wing[i]], since = ordered(s, s.wing[i], behind);
     let level = 0;
     if (since < 3) {
       const c = s.commands[s.wing[i]], d = Math.abs(at.distanceTo(c.pos) - since * ORDER);
       if (d < BAND) level = (1 - d / BAND) * (1 - since / 3);
     }
-    if (s.shape === 'cage') {
-      dir.copy(at).sub(s.at).normalize();
-      const off = Math.acos(clamp((dir.dot(s.gap) + 1) / 2) * 2 - 1), past = off - SWARM.cage.gap;
+    if (F.shape === 'cage') {
+      dir.copy(at).sub(F.at).normalize();
+      const off = Math.acos(clamp((dir.dot(F.gap) + 1) / 2) * 2 - 1), past = off - SWARM.cage.gap;
       if (past > -0.1 && past < LIP[1]) level = Math.max(level, 0.85);
       else {
         const run = Math.PI - ((s.time * CHASE) % 1) * (Math.PI - SWARM.cage.gap);
@@ -230,7 +238,7 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
   }
 
   /** Whether the swarm shown is over, but pieces of it are still in the sky. */
-  const breaking = () => Boolean(shown?.spent) && (wrecks.some((w) => w.age < WRECK_LIFE) || set.was.some((state) => state === 1 || state === 2));
+  const breaking = () => Boolean(shown?.spent) && (wrecks.some((w) => w.age < WRECK_LIFE) || set.was.some((state) => state === 1 || state === 2 || state === 4));
 
   return {
     want(role, side) {
@@ -281,12 +289,12 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
       if (!s) return;
 
       let n = 0, blasts = 0;
-      const since = s.act === 'form' && s.shape !== 'loose' ? s.time - behind - s.called : Infinity, e = 1 - Math.exp(-TURN * dt), { array: light } = set.light, { array: broken } = set.broken;
+      const e = 1 - Math.exp(-TURN * dt), { array: light } = set.light, { array: broken } = set.broken;
       for (let i = 0; i < s.N; i++) {
         const state = s.state[i], was = set.was[i], k = 4 * i;
         set.was[i] = state;
         if (state === 0) {
-          if (was === 1 || was === 2) breakUp(s, i, blasts++ < BLASTS);
+          if (was === 1 || was === 2 || was === 4) breakUp(s, i, blasts++ < BLASTS);
           continue;
         }
         at.set(s.ox[i] + (s.px[i] - s.ox[i]) * alpha, s.oy[i] + (s.py[i] - s.oy[i]) * alpha, s.oz[i] + (s.pz[i] - s.oz[i]) * alpha);
@@ -309,8 +317,9 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
           }
         } else {
           if (facing(s, i, speed)) q.slerp(to, e);
-          white = signal(s, i, since);
-          if (s.shape === 'spear' && s.act === 'hold' && speed > SWARM.top) fly = 1.5;
+          white = signal(s, i, behind);
+          const F = s.formOf[s.wing[i]];
+          if (s.state[i] === 4 ? s.dive[i] > 0 : F.shape === 'spear' && F.act === 'hold' && speed > SWARM.top) fly = 1.5;
         }
         set.turn[k] = q.x; set.turn[k + 1] = q.y; set.turn[k + 2] = q.z; set.turn[k + 3] = q.w;
         set.hulls.setMatrixAt(n, m.compose(at, q, size));
@@ -334,8 +343,10 @@ export function createDroneSwarmView(sim, group, effects, { meshOf = () => null,
         x.boundingSphere.radius = far;
       }
       for (const a of [set.hulls.instanceMatrix, set.light, set.broken]) a.needsUpdate = true;
-      const flare = since < 1 ? 1 - since : 0;
-      for (const c of s.commands) meshOf(c.ship)?.userData.look(dt, c.rides ? 0.1 : clamp(c.vel.length() / SWARM.speed), flare, pixel);
+      for (const c of s.commands) {
+        const since = ordered(s, c.w, behind);
+        meshOf(c.ship)?.userData.look(dt, c.rides ? 0.1 : clamp(c.vel.length() / SWARM.speed), since < 1 ? 1 - since : 0, pixel);
+      }
     },
     draw(camera, height) {
       pixel = pixelAt(camera, height);
