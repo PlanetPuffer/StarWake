@@ -142,7 +142,11 @@ for (const plan of [MERIDIAN, BASTION]) for (const quality of ['high', 'low']) {
 
 test("a broken capital's sections, whatever solids each holds, have no two faces in the same plane that differ", () => {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true }), box = (s) => hullOf({ solids: [s] });
-  for (const plan of [MERIDIAN, BASTION]) {
+  for (const piece of new Set(BASTION.solids.map((s) => s.piece))) { // the Bastion comes apart as whole pieces of its own hull
+    const solids = BASTION.solids.filter((s) => s.piece === piece), found = fighting(new THREE.Group().add(buildSectionMesh(solids, BASTION.colors, material, 'low')), { ...BASTION, solids }, depthStep(2 * BASTION.length));
+    assert.equal(found.length, 0, `the Bastion's ${piece}: ${report(found)}`);
+  }
+  for (const plan of [MERIDIAN]) {
     const need = depthStep(2 * plan.length), solids = plan.solids;
     for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) { // each two that touch, alone in a section
       const a = box(solids[i]), b = box(solids[j]);

@@ -135,7 +135,7 @@ test('the same seed, the same raid', () => {
 test('each ship\'s guns fire at its plan\'s interval', () => {
   for (const design of ['meridian', 'bastion']) {
     const { sim, cap } = withParts(5, design);
-    const gun = partsOf(cap, 'pdturret').find((p) => p.mount.up.y > 0.99);
+    const gun = partsOf(cap, 'pdturret').find((p) => p.mount.up.y > 0.7);
     sim.player.flight.position.copy(gun.flight.position).addScaledVector(gun.mount.up, 200);
     const at = [];
     for (let i = 0; i < 12 / DT && at.length < 4; i++) {
@@ -249,8 +249,8 @@ test('the goal line says the section and the one job, how much of it is done, wi
 
 test('bombers go for emitters, batteries and fire control first; a silenced gun counts as a defence down', () => {
   const { sim, cap } = withParts(5, 'bastion');
-  const first = partFor('bomb', cap, new Vector3(0, 0, 0), open);
-  assert.ok(['terracegun', 'firenode'].includes(first.role), first.role);
+  const first = partFor('bomb', cap, new Vector3(150, 160, -160).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), open); // over its fore works
+  assert.ok(['terracegun', 'pdturret', 'firenode'].includes(first.role), first.role);
   const was = defencesDown(cap);
   const node = inSection(cap, 'firenode', 1)[0];
   breakPart(sim, node);

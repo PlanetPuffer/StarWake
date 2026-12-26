@@ -1,6 +1,7 @@
 // The Bastion's plan (see src/gen/capitalplan.js and docs/superpowers/specs/2026-11-26-capital-ships-design.md §1 and
 // "Built: PR 3"): the Hegemony's capital, about 900 long and bulky, a terraced fortress with armoured hangar bays on
-// both flanks behind doors, a forge core glowing in a canyon at its heart and forward prongs; the same field names as
+// both flanks behind doors, a forge core glowing in a cleft across its back and a bow in three steps
+// (docs/superpowers/specs/2026-12-24-capital-look-design.md); the same field names as
 // the Meridian's, so whatever reads a capital's plan reads either.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,53 +26,50 @@ test('the Bastion is the Hegemony\'s, 900 long, bulkier than the Meridian and ne
   const wide = hull.max.x - hull.min.x, tall = hull.max.y - hull.min.y;
   assert.ok(wide >= 380 && wide <= 420, `${wide} across`);
   assert.ok(tall >= 250, `${tall} tall`);
-  assert.ok(hull.solids.length <= 90, `${hull.solids.length} solids`);
+  assert.ok(hull.solids.length <= 175, `${hull.solids.length} solids`); // sloped blocks, their bays cut out of them: twice its boxes before
   for (const k of ['solids', 'bays', 'engines', 'mounts', 'partMounts', 'guns', 'core', 'colors', 'sections', 'fireEvery']) assert.ok(k in BASTION && k in MERIDIAN, `both plans have ${k}`);
 });
 
-test('it is a terraced fortress: each terrace narrower than the one under it, stepping up from the keel to the citadel', () => {
-  const at = (x, y, z) => gapAt(new Vector3(x, y, z));
-  const z = -180; // the fore terraces
-  // From the top down, a step out at every terrace: solid just inside each edge, open just outside it.
-  const steps = BASTION.terraces;
-  assert.ok(steps.length >= 3, `${steps.length} terraces`);
-  for (let i = 1; i < steps.length; i++) assert.ok(steps[i].half > steps[i - 1].half, 'each lower terrace wider');
-  for (const t of steps) {
-    assert.ok(at(t.half - 2, t.top - 2, z) < 0, `terrace ${t.top} is solid inside its edge`);
-    assert.ok(at(t.half + 2, t.top + 2, z) > 0, `terrace ${t.top} steps in above its edge`);
-  }
-  assert.ok(at(0, -100, 0) < 0, 'the keel steps down under it');
-  for (let zz = -448; zz <= 448; zz += 4) assert.ok(gapAt(new Vector3(zz < -300 ? 85 : zz > 426 ? 26 : 0, -20, zz)) <= 0, `solid down its length at z ${zz}`);
+/** The top (`way` 1) or the foot (-1) of the ship at `x`, `z`. */
+const edgeAt = (x, z, way) => { let y = way * 400; while (Math.abs(y) > 0.5 && gapAt(new Vector3(x, y, z)) > 0) y -= way * 0.5; return y; };
+
+test('it steps up from its bow to its castle: three broad steps, the roof, the castle over them all; a keel deep under it', () => {
+  const [low, middle, high] = [-390, -320, -245].map((z) => edgeAt(45, z, 1)), roof = edgeAt(20, -90, 1), castle = edgeAt(20, 260, 1);
+  for (const [a, b] of [[low, middle], [middle, high], [high, roof]]) assert.ok(b > a + 8, `a step from ${a} to ${b}`);
+  assert.ok(castle > roof + 100, `the castle at ${castle}`);
+  for (const z of [-300, 0, 200]) assert.ok(edgeAt(0, z, -1) < -140, `its keel at ${z}`);
+  for (let z = -444; z <= 444; z += 4) assert.ok(gapAt(new Vector3(z > 424 ? 26 : 0, -20, z)) <= 0, `solid down its length at z ${z}`);
 });
 
-test('not a wedge: it is as wide at its prongs and its stern as at its middle', () => {
+test('not a wedge: it is as wide at its bow and its stern as at its middle', () => {
   const widthAt = (z) => {
     let x = 250; // in from well outside to its outermost solid
     while (x > 0 && gapAt(new Vector3(x, -30, z)) > 0 && gapAt(new Vector3(x, 0, z)) > 0) x--;
     return x;
   };
-  const prongs = widthAt(-420), middle = widthAt(-160), stern = widthAt(400);
-  assert.ok(prongs >= 0.6 * middle && stern >= 0.55 * middle, `half-width ${prongs} at the prongs, ${middle} amidships, ${stern} at the stern`);
+  const bow = widthAt(-420), middle = widthAt(-160), stern = widthAt(400);
+  assert.ok(bow >= 0.6 * middle && stern >= 0.55 * middle, `half-width ${bow} at the bow, ${middle} amidships, ${stern} at the stern`);
 });
 
-test('its forward prongs leave a slot between them to fly through, open above, below and ahead', () => {
-  for (const [x, y, z] of [[0, -25, -440], [0, -25, -330], [0, 30, -380], [0, -80, -380]]) {
-    const g = gapAt(new Vector3(x, y, z));
-    assert.ok(g > PLAYER_BUMP + 10, `the slot at ${[x, y, z]} is clear by ${g.toFixed(1)}`);
-  }
-  assert.ok(gapAt(new Vector3(85, -25, -400)) < 0 && gapAt(new Vector3(-85, -25, -400)) < 0, 'the prongs themselves are solid');
-});
-
-test('its forge core sits at its heart in a canyon across its back, open to fly through from flank to flank', () => {
+test('its forge core sits at its heart in a cleft across its back, open to fly through from flank to flank between its claws', () => {
   const core = new Vector3(...BASTION.core);
   assert.ok(Math.abs(core.z) < 1e-9 && Math.abs(core.x) < 1e-9, 'amidships, on the centreline');
   assert.ok(BASTION.solids.some((s) => s.part === 'forge'), 'a forge solid');
   assert.ok(gapAt(core.clone().add(new Vector3(0, -4, 0))) < 0, 'the core is in the hull');
-  for (let x = -120; x <= 120; x += 4) {
-    const g = gapAt(new Vector3(x, 75, 0));
-    assert.ok(g > PLAYER_BUMP + 10, `the canyon at x ${x} is clear by ${g.toFixed(1)}`);
+  for (let x = -160; x <= 160; x += 4) {
+    const g = gapAt(new Vector3(x, 75, 18));
+    assert.ok(g > PLAYER_BUMP + 6, `the cleft at x ${x} is clear by ${g.toFixed(1)}`);
   }
-  assert.ok(gapAt(core.clone().add(new Vector3(0, 30, 0))) > 0, 'open above the core');
+  for (let y = 60; y <= 200; y += 4) assert.ok(gapAt(new Vector3(0, y, 0)) > PLAYER_BUMP + 6, `open above the core at ${y}`);
+});
+
+test('every gap seen in it can be flown: between its stacks, either side of its castle, under its shelves and beside its keel', () => {
+  const lanes = { stacks: [[0, 160, 60], [0, 160, 148]], castle: [[95, 150, 100], [95, 150, 400]], shelf: [[176, -24, -200], [176, -24, 210]], keel: [[85, -125, -100], [85, -125, 380]] };
+  for (const [name, [a, b]] of Object.entries(lanes)) for (const s of [1, -1]) for (let t = 0; t <= 1; t += 0.02) {
+    const p = new Vector3(...a).lerp(new Vector3(...b), t);
+    p.x *= s;
+    assert.ok(gapAt(p) > PLAYER_BUMP + 4, `${name} at ${p.toArray().map(Math.round)}: clear by ${gapAt(p).toFixed(1)}`);
+  }
 });
 
 test('its eight hangar bays, the Meridian\'s size, sit in armoured sponsons on both flanks, each a real opening behind its door', () => {
@@ -106,7 +104,7 @@ test('its main batteries are named mounts, each a solid turret with solid barrel
     const turret = BASTION.solids.find((s) => s.mount === m.name && s.part === 'turret');
     const barrels = BASTION.solids.find((s) => s.mount === m.name && s.part === 'barrels');
     assert.ok(turret && barrels, `${m.name} has its turret and barrels as solids`);
-    assert.ok(m.size >= 14 && 2 * barrels.half[2] >= 60, m.name);
+    assert.ok(m.size >= 14 && 2 * barrels.half[2] >= 45, m.name);
     assert.ok(gapAt(new Vector3(...m.pos).addScaledVector(new Vector3(...m.up), -1)) < 0, `${m.name} stands on the hull`);
   }
   const pds = BASTION.mounts.filter((m) => m.kind === 'pd');

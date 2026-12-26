@@ -48,7 +48,7 @@ const SIDES = [1, -1];
 const pair = (name, [x, y, z], [a, b, c], unit, rest, foot) => SIDES.map((s) => ({ name: `${name}-${s > 0 ? 'starboard' : 'port'}`, at: [s * x, y, z], up: [s * a + 0, b, c], unit, rest: s * rest, foot }));
 /** Its main batteries: `at` its foot, `up`, its `unit` (works.js batteryFit), the way it rests (radians round from the bow, to port), and how deep its barbette is, in its units. */
 export const GUNS = Object.freeze([
-  { name: 'main-fore-1', at: [0, 10.0, -23.4], up: [0, 1, 0], unit: 1.8, rest: 0, foot: 1.4 },
+  { name: 'main-fore-1', at: [0, 10.0, -23.8], up: [0, 1, 0], unit: 1.8, rest: 0, foot: 1.4 },
   { name: 'main-fore-2', at: [0, 11.3, -13.4], up: [0, 1, 0], unit: 1.95, rest: 0, foot: 1.4 },
   { name: 'main-aft', at: [0, 10.5, 37.2], up: [0, 1, 0], unit: 1.65, rest: Math.PI, foot: 1.7 },
   ...pair('main-shoulder', [9.7, 7.7, 32.6], [0.34, 1, 0], 1.3, -1.25, 1.5),
@@ -58,13 +58,13 @@ export const GUNS = Object.freeze([
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
 /** Its small guns, four a section. */
 export const POINTS = Object.freeze(both([
-  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.11, 6.74, 26.6], [0.7, 1, 0]], [[11.89, 3.61, -0.6], [0.956, 0.294, 0]], // …the third pair on the middle claws
-  [[10.05, -6.8, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.6, -7.52, 0], [0, -1, 0]],
+  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.73, 26.6], [0.7, 1, 0]], [[11.89, 3.61, -0.6], [0.956, 0.294, 0]], // …the third pair on the middle claws
+  [[10.03, -6.77, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.6, -7.48, 0], [0, -1, 0]],
 ]));
 /** Its terrace batteries, each over a pair of its bays. */
 export const TERRACES = Object.freeze(both([[[12.6, 4.6, -15.8], [0, 1, 0]], [[12.6, 5.0, 16.4], [0, 1, 0]]]));
 /** Its fire control, a section's each. */
-export const NODES = Object.freeze([{ at: [0, 2.55, -39.13], up: [0, 1, -0.5] }, { at: [0, -16.8, 2], up: [0, -1, 0] }, { at: [-6.6, 10.4, 21.5], up: [0, 1, 0] }]);
+export const NODES = Object.freeze([{ at: [0, 0.69, -42.78], up: [0, 0.7, -0.75] }, { at: [0, -16.8, 2], up: [0, -1, 0] }, { at: [-6.6, 10.4, 21.5], up: [0, 1, 0] }]);
 /** Its two coolant stacks, in the cleft at opposite ends. */
 export const COOLANT = Object.freeze([{ at: [-6.2, 4.4, -4.6], up: [0, 1, 0] }, { at: [6.2, 4.4, 4.6], up: [0, 1, 0] }]);
 /** The stations of the casemate under a terrace battery at `[x, y, z]`, to starboard. */

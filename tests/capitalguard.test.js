@@ -295,7 +295,7 @@ test('in a squadron sector they are out from the start, a plate off each flank, 
     assert.deepEqual(of(cap, 'plate').map((g) => Math.sign(toLocal(cap, g.flight.position, new Vector3()).x)), [1, -1]);
     let clear = 0, lost = 0; // of what its cover guns see 200 off, clear of its own hull
     for (const { pos, up } of sim.home.cover) {
-      const from = hullPoint(cap, pos, new Vector3());
+      const from = hullPoint(cap, pos, new Vector3()).addScaledVector(up.clone().applyQuaternion(cap.flight.quaternion), 4); // its muzzle
       for (let i = 0; i < 400; i++) { // even over the sphere
         const y = 1 - (2 * i + 1) / 400, a = i * 2.399963, way = new Vector3(Math.sqrt(1 - y * y) * Math.cos(a), y, Math.sqrt(1 - y * y) * Math.sin(a));
         if (way.dot(up) < 0.2) continue;

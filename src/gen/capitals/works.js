@@ -110,11 +110,11 @@ export function bay(k, side, { x, y, z, h, l, deep }, { frame = 'patch' } = {}) 
   q.facing([side, 0, 0], [b, y0, z0], [b, y0, z1], [b, y1, z1], [b, y1, z0], 'dark');
   for (const [e, w] of [[z0, 1], [z1, -1]]) for (const [f, g, paint] of [[y0, y0 + h * 0.34, 'patch'], [y0 + h * 0.34, y0 + h * 0.42, 'accent'], [y0 + h * 0.42, y1, 'metal']]) q.facing([0, 0, w], [m, f, e], [m, g, e], [b, g, e], [b, f, e], paint);
   q.into(k);
-  const F = 0.62, out = 0.35, set = 0.05; // its frame's inner faces a little behind the walls', which end at it
+  const F = 0.62, out = 0.33, set = 0.05; // its frame's inner faces a little behind the walls', which end at it
   for (const e of [-1, 1]) k.box([out + 0.7, h + 2 * F, F], [X(0.35 - out / 2), y, z + e * (l / 2 + F / 2 + set)], { paint: frame, both: false, cut: 0.1 });
   k.box([out + 0.9, F, l + 2 * F], [X(0.3 - out / 2), y1 + F / 2 + set, z], { paint: frame, both: false, cut: 0.1 });
-  k.box([out + 0.6, F * 0.8, l + 2 * F + 0.3], [X(0.3 - out / 2), y0 - F * 0.4 - set, z], { paint: 'patch', both: false, cut: 0.1 });
-  brick(k, [0.1, 0.14, l - 0.2], [X(-out - 0.05), y1 + F * 0.5, z], 'accent');
+  k.box([out + 0.6, F * 0.8, l + 2 * F + 0.3], [X(0.3 - out / 2), y0 - F * 0.4 - set, z], { paint: 'patch', both: false, cut: 0.18 });
+  brick(k, [0.1, 0.14, l - 0.2], [X(-out - 0.12), y1 + F * 0.5, z], 'accent');
   for (const e of [-1, 1]) brick(k, [0.12, 0.2, 0.2], [X(-out - 0.12), y0 - F * 0.3, z + e * (l / 2)], 'lamp');
 }
 /**
@@ -160,7 +160,7 @@ export function dish(k, [x, y, z], r, { yaw = 0, pitch = 0.5 } = {}) {
   const c = Math.cos(yaw), n = Math.sin(yaw), at = ([a, b, d]) => { const [b1, d1] = [b * Math.cos(pitch) - d * Math.sin(pitch), b * Math.sin(pitch) + d * Math.cos(pitch)]; return [x + a * c + d1 * n, y + b1 + r * 0.8, z - a * n + d1 * c]; };
   k.rod([x, y, z], [x, y + r * 0.85, z], r * 0.16, { seg: 6, paint: 'metal' });
   k.rod(at([0, 0, 0]), at([0, 0, -r * 0.4]), r * 0.35, { r1: r, seg: 14, paint: 'body' });
-  k.rod(at([0, 0, -r * 0.39]), at([0, 0, -r * 0.42]), r * 0.92, { seg: 14, paint: 'dark' });
+  k.rod(at([0, 0, -r * 0.39]), at([0, 0, -r * 0.46]), r * 0.92, { seg: 14, paint: 'dark' });
   k.rod(at([0, 0, -r * 0.4]), at([0, 0, -r]), r * 0.06, { seg: 4, paint: 'metal' });
 }
 /** Bolt heads on `h`: `n` along station line from [z0, s0] to [z1, s1], `off` proud. */
@@ -200,7 +200,7 @@ const XS = [-0.56, 0, 0.56], TALL = 0.4, LONG = 3.5;
  * A main battery of unit `u` as its plan stands it: its barrels' middles `aside` either way, the hinge they lift about
  * `rise` over its foot, `long` from there to their muzzles, its barbette `ring` wide, its house `house`, its roof `top` over it.
  */
-export const batteryFit = (u) => ({ aside: XS[2] * u, rise: TALL * u, long: LONG * u, ring: 1.66 * u, house: 1.4 * u, top: 1.2 * u });
+export const batteryFit = (u) => ({ aside: XS[2] * u, rise: TALL * u, long: LONG * u, ring: 1.66 * u, house: 1.52 * u, top: 1.2 * u });
 /** Kit `k` with its guns' orange kept to the strips on their roofs: their muzzles and sleeves in steel. */
 const sober = (k) => ({ ...k, box: (size, at, o = {}) => k.box(size, at, o.paint === 'accent' && at[2] < -0.9 ? { ...o, paint: at[2] < -1.6 ? 'dark' : 'patch' } : o) });
 /**
@@ -227,5 +227,5 @@ export function mainBattery(k, side, foot) {
 }
 /** The collar a small gun stands in on a slope, about its foot, its unit 1. */
 export function collar(k, at, up, u) {
-  stand(k, at, up, 0, u, () => k.drum([0, 0], [[-0.9, 1.7, 1.7, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 12, both: false }));
+  stand(k, at, up, 0, u, () => k.drum([0, 0], [[-0.9, 1.7, 1.7, 'patch'], [-0.1, 1.45, 1.45, 'body'], [-0.02, 1.35, 1.35, 'dark'], [-0.02, 0.02, 0.02, 'dark']], { stand: [0, 0], seg: 8, both: false }));
 }

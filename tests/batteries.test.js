@@ -213,6 +213,12 @@ test('barrels never jump: fired again, dying or repaired, they move from where t
   assert.equal(uniforms.uGunPose.value[0].z, 0);
 });
 
-test('every main battery rests aimed at the nose, as the shader that poses it takes it to', () => {
-  for (const plan of PLANS) for (const g of mainGuns(plan)) assert.deepEqual(g.fwd.toArray(), [0, 0, -1], g.name);
+test('every main battery rests level on its deck, and the shader that poses it is told which way', () => {
+  for (const plan of PLANS) {
+    const guns = mainGuns(plan), { uGunFwd } = mountUniforms(plan);
+    guns.forEach((g, i) => {
+      assert.ok(Math.abs(g.fwd.dot(g.up)) < 1e-9 && Math.abs(g.fwd.length() - 1) < 1e-9, g.name);
+      assert.deepEqual(uGunFwd.value[i].toArray(), g.fwd.toArray(), g.name);
+    });
+  }
 });

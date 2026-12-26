@@ -173,12 +173,12 @@ function bastionItems(plan) {
     items.push(on('barge', 0, route([[s * 230, 165, s * 40], [0, 110, 0], [0, 58, 0]], 7, { dwell: 3, away: 6, leaves: true }), share));
   }
   // Gantry cranes crawling along the shelves and the engine quarters' roofs.
-  for (const [s, x, y, from, to, share] of [[1, 167, 26.6, -184, -104, 0], [-1, 167, 27.6, 104, 180, 0.3], [1, 151, 21, 290, 372, 0.6], [-1, 151, 21, 290, 372, 0.45]]) {
+  for (const [s, x, y, from, to, share] of [[1, 171, 26.6, -184, -104, 0], [-1, 171, 27.6, 104, 180, 0.3], [1, 151, 21, 290, 372, 0.6], [-1, 151, 21, 290, 372, 0.45]]) {
     items.push(on('crane', s, route([[s * x, y, from], [s * x, y, to]], 2.5, { dwell: 5, away: 5 }), share, true, { mirror: s })); // its trolley outboard, clear of the turrets
   }
   items.push(
-    crew([148, 26.6, -92], [0, 1, 0]), crew([-148, 27.6, 92], [0, 1, 0]), crew([24, 99.3, -88], [0, 1, 0]),
-    crew([-24, 115.7, 96], [0, 1, 0]), crew([134, -57.3, 330], [0, -1, 0]), crew([-134, -57.3, 330], [0, -1, 0]),
+    crew([148, 26.6, -92], [0, 1, 0]), crew([-148, 27.6, 92], [0, 1, 0]), crew([24, 100.5, -88], [0, 1, 0]),
+    crew([-24, 116.9, 96], [0, 1, 0]), crew([134, -57.3, 330], [0, -1, 0]), crew([-134, -57.3, 330], [0, -1, 0]),
   );
   items.push(shuttle(plan, 6, 8, 0.2, true), shuttle(plan, 3, 8, 0.7, true));
   return items;

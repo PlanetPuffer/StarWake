@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hullGap, nearHull } from '../sim/boss.js';
 import { works } from '../sim/capitalraid.js';
-import { solidGap, solidOut } from '../sim/solids.js';
+import { solidGap } from '../sim/solids.js';
 import { STATION_RANGE, threatens } from '../sim/yourcapital.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
 import { mountUniforms } from './batteries.js';
@@ -264,8 +264,7 @@ function clearOfSolids(solids, gap) {
  * Where each design's windows are: a few groups where people would be (its bridge or citadel, over its bays' mouths, a
  * crew deck here and there), the rest of its plate bare. `flat(x, y, z, nx, nz, length, rows)` is a group on an upright
  * face at (x, y, z) facing (nx, 0, nz); `arc(z, facing, radius, angle, length, rows)` one bent round a ring's side.
- * `slope(side, y, z, length, rows)` is one on the hull's
- * flank wherever it stands there, leaning as it does. The bridge's and the bays' groups carry the alarm (`alarm`).
+ *  The bridge's and the bays' groups carry the alarm (`alarm`).
  */
 const WINDOWS = Object.freeze({
   meridian(plan, flat, arc) {
@@ -287,12 +286,9 @@ const WINDOWS = Object.freeze({
 
   hiveark() {}, // its few windows are drawn in its hull (see hiveship.js)
 
-  bastion(plan, flat, arc, slope) {
-    flat(0, 214, 222, 0, -1, 76, 1, true); // its bridge
-    for (const b of plan.bays) slope(b.open[0], 11, b.center[2], 34, 1, true); // on the edge of the shelf over each bay
-    for (const side of [1, -1]) {
-      for (const [y, z, length, rows] of [[150, 262, 64, 2], [186, 262, 48, 1], [-20, -270, 46, 2], [-22, -86, 24, 2], [-24, 164, 22, 2], [-26, 336, 52, 2]]) slope(side, y, z, length, rows);
-    }
+  bastion(plan, flat) { // few, and its ports are its plates' own (gen/capitals/bastion.js)
+    flat(0, 213.5, 227, 0, -1, 48, 1, true); // its bridge
+    for (const { open: [s], center: [, , z] } of plan.bays) flat(s * 189.4, 11, z - 6, s, 0, 30, 1, true); // on the edge of the shelf over each bay
   },
 });
 
@@ -371,23 +367,7 @@ function layWindows(plan, ship) {
       lay(long, 1.2, 4, (s, out) => radial(at(s), out).multiplyScalar(r).setZ(z + facing * proud), () => normal, (s) => radial(at(s), upV), false);
     }
   };
-  const { solids } = ship.hull, out = new THREE.Vector3(), foot = new THREE.Vector3();
-  const slope = (side, y, z, length, rows, alarm = false) => {
-    foot.set(side * 400, y, z); // walked in to the hull
-    let on = null;
-    for (let left = Infinity; left > 0.05;) {
-      left = Infinity;
-      for (const s of solids) { const gap = solidGap(s, foot); if (gap < left) [left, on] = [gap, s]; }
-      foot.x -= side * left;
-    }
-    solidOut(on, foot, out);
-    const n = new THREE.Vector3(out.x, out.y, 0).normalize(), u = new THREE.Vector3(-n.y * side, Math.abs(n.x), 0), across = new THREE.Vector3().crossVectors(u, n), at = foot.clone();
-    for (let j = 0; j < rows; j++) {
-      const [over, long] = shape(j, rows, length);
-      lay(long, 0.8, Infinity, (s, o) => o.copy(at).addScaledVector(u, over).addScaledVector(across, s - long / 2).addScaledVector(n, proud), () => n, () => u, alarm && j === 0);
-    }
-  };
-  WINDOWS[plan.design](plan, flat, arc, slope);
+  WINDOWS[plan.design](plan, flat, arc);
   return { geometry: batch.geometry(), windows: batch.windows };
 }
 
