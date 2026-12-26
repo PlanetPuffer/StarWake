@@ -49,14 +49,18 @@ export function updateChaseCamera(camera, rig, position, aimQuaternion, dt, boos
 
 const NEAREST = 0.4; // of its way behind you, the nearest the camera comes in for what stands there
 
-/** Draw the placed camera in toward the ship at `position` as far as something stands between them (`clear`, see sim/basesolids.js), at once, and let it back out slowly. */
-export function drawIn(camera, rig, position, clear, dt) {
-  let free = 1;
+/** How much of the way from the ship at `position` back to the placed camera nothing stands in (`clear`, see sim/basesolids.js): 1, all of it. */
+export function openBehind(camera, position, clear) {
   for (let k = 0.2; k < 1.05; k += 0.1) {
     _t.lerpVectors(position, camera.position, k);
-    if (!clear(_t.x, _t.y, _t.z)) { free = Math.max(NEAREST, k - 0.1); break; }
+    if (!clear(_t.x, _t.y, _t.z)) return Math.max(NEAREST, k - 0.1);
   }
-  rig.arm = Math.min(free, 1 - (1 - (rig.arm ?? 1)) * Math.exp(-EASE_OUT * dt));
+  return 1;
+}
+
+/** Draw the placed camera in toward the ship at `position` as far as something stands between them (`clear`, as above), at once, and let it back out slowly. */
+export function drawIn(camera, rig, position, clear, dt) {
+  rig.arm = Math.min(openBehind(camera, position, clear), 1 - (1 - (rig.arm ?? 1)) * Math.exp(-EASE_OUT * dt));
   camera.position.lerpVectors(position, camera.position, rig.arm);
 }
 

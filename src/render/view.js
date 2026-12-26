@@ -30,7 +30,7 @@ import { createCruiserFight } from './cruiserfight.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
-import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
+import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, openBehind, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
@@ -195,7 +195,8 @@ export function* buildView(sim, gfx, base = null) {
   let boostT = 0;
   let time = 0;
 
-  let solids = null; // what the camera keeps out of over the base (basesolids.js), once it is known
+  let solids = null; // what the camera keeps out of over the base (basesolids.js), once it is known…
+  let aloft = false; // …and whether the ship has been clear of it all, the camera too
   let gone = null; // seconds since the ship was set flying from the base, or null while it stands
   /** The base's still camera, or `t` (0 to 1) of the way from it to where the camera is. */
   function stillCamera(t) {
@@ -260,7 +261,8 @@ export function* buildView(sim, gfx, base = null) {
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
       updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
-      if (solids?.clear(p.position.x, p.position.y, p.position.z)) drawIn(camera, rig, p.position, solids.clear, dt); // not on its wheels: the deck is no wall behind it
+      if (solids && !aloft) aloft = openBehind(camera, p.position, solids.clear) === 1; // till it is well off the strip the deck is no wall behind it
+      if (aloft) drawIn(camera, rig, p.position, solids.clear, dt);
       if (base && (gone === null || gone < LEAVE_TIME)) stillCamera(gone === null ? 0 : (gone += dt) / LEAVE_TIME);
       if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
       shakeCamera(camera, shake, time);

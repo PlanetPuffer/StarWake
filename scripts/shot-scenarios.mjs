@@ -4962,7 +4962,7 @@ export const SCENARIOS = {
     },
   },
   takeoff: {
-    describe: 'the start of a run, over your whole base: rolling, off the strip, low over the wall, between the buildings, past the tower, from out over the drop, the clouds, space over the planet, and gathering the jump; the pause screen there; then hands off from the strip, and with it broken',
+    describe: 'the start of a run, over your whole base: rolling, off the strip, low over the wall, between the buildings, past the tower, from out over the drop, the clouds, space over the planet, and gathering the jump; the pause screen there; then hands off from the strip, with it broken; and four of them on Low',
     steps: ({ side }) => {
       const off = (state) => [
         { call: `starwake.showBase('${state}') && 'ok'` },
@@ -4990,6 +4990,8 @@ export const SCENARIOS = {
         until('sw.takeoff?.gathered > 0.7'), { shot: '13-gathering' }, { call: `(() => { window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { shot: '14-paused' },
         { call: `(() => { document.getElementById('btn-endrun').click(); return starwake.mode; })()` }, { shot: '15-back' },
         ...off('broken'), FRAMES(60), { shot: '16-hurt' }, phase('air'), ...[2, 5, 8].flatMap((n, i) => [FRAMES(i ? 180 : 120), { shot: `17-hands-off-${n}` }]),
+        { call: `(() => { window.dispatchEvent(new Event('blur')); document.getElementById('btn-endrun').click(); return starwake.mode; })()` }, QUALITY('low'), ...off('full'), phase('air'), FRAMES(70),
+        from([330, 250, 150], [120, 232, -20]), { shot: '18-low-wall' }, from([190, 226, 60], [150, 226, -110], 50), { shot: '18-low-between' }, from([40, 300, 190], [-26, 325, -60], 60), { shot: '18-low-tower' }, from([560, 300, 430], [0, 250, 60], 60), { shot: '18-low-drop' },
       ];
     },
   },
