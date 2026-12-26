@@ -2,6 +2,7 @@
 // them, and broadside.js, whose shells leave their muzzles): each one's arc, read off its ship's hull, and its aim. Pure.
 import { Quaternion, Vector3 } from 'three';
 import { hullOf, shipHit } from './boss.js';
+import { solidExtent } from './solids.js';
 
 const DEG = Math.PI / 180;
 export const READY = 2 * DEG;      // trained on a rival, between broadsides
@@ -53,8 +54,9 @@ export function mainGuns(plan) {
       pivot: new Vector3(...barrels.center).addScaledVector(fwd, -barrels.half[2]), length: 2 * barrels.half[2], aside: barrels.aside ?? ASIDE, unit: m.unit, foot: m.foot,
       min: -Math.PI, max: Math.PI, clear: new Array(STEPS),
     };
-    // Its own housing is no obstacle: the barrels turn in it. Nor are any barrels, which turn too.
-    const others = { flight: frame, hull: hullOf({ solids: plan.solids.filter((s) => s.part !== 'barrels' && !(s.part === 'turret' && s.mount === m.name)) }) };
+    // Its own housing is no obstacle: the barrels turn in it. Nor are any barrels, which turn too, nor what lies wholly under their level, which they never point below.
+    const under = (s) => (s.type === 'hull' ? Math.max(...s.corners.map((p) => _a.fromArray(p).dot(up))) : solidExtent(s.type === 'box' ? { type: 'box', half: _a.fromArray(s.half) } : { outer: s.outer ?? s.radius, half: s.half })) + _b.fromArray(s.center).sub(gun.pivot).dot(up) < -2 * BARREL;
+    const others = { flight: frame, hull: hullOf({ solids: plan.solids.filter((s) => s.part !== 'barrels' && !(s.part === 'turret' && s.mount === m.name) && !under(s)) }) };
     // Whether any of its barrels' lines, `from` to `to` along them, comes within `pad` of the ship.
     const meets = (yaw, elev, from, to, pad) => [0, -gun.aside, gun.aside].some((aside) => {
       barrelWay(gun, yaw, elev, _v);

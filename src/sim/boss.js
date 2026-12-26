@@ -295,7 +295,7 @@ export function toLocal(ship, p, out) {
 export function hullGap(ship, p) {
   toLocal(ship, p, _v);
   let gap = Infinity;
-  for (const s of ship.hull.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v));
+  for (const s of ship.hull.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v, gap));
   return gap;
 }
 
@@ -313,12 +313,13 @@ export function nearHull(ship, p, pad) {
 /**
  * How far `p` is outside one of a ship's hull solids (negative inside), with the way out of it at `p`, in the world,
  * into `normal`: straight away from the solid outside it, out through its nearest face inside it (see solids.js).
- * Infinity, unmeasured and `normal` untouched, when its extent puts it `within` or farther from `p`.
+ * Infinity, unmeasured and `normal` untouched, when its extent, or the face `p` is furthest out of, puts it `within` or farther from `p`.
  */
 export function solidContact(ship, solid, p, normal, within = Infinity) {
   toLocal(ship, p, _v);
   if (_v.distanceTo(solid.center) - solid.extent >= within) return Infinity;
-  const gap = solidOut(solid, _v, normal);
+  const gap = solidOut(solid, _v, normal, within);
+  if (gap === Infinity) return gap;
   normal.applyQuaternion(ship.flight.quaternion);
   return gap;
 }

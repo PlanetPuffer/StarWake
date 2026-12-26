@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { BASTION } from '../src/gen/capitalplan.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut } from '../src/sim/solids.js';
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -143,4 +145,18 @@ test('a hull, a block of flat faces: its distance off a face, an edge and a corn
   solidBounds(wedge, min, max);
   nearVec(min, v(97, 0, -10));
   nearVec(max, v(103, 4, 10));
+});
+
+test('a sloped block a point is known to be too far from is told so, and is otherwise measured the same', () => {
+  const rng = createRng(5).fork('blocks'), p = new Vector3(), n = new Vector3(), m = new Vector3();
+  let skipped = 0;
+  for (const spec of BASTION.solids.filter((s) => s.type === 'hull').slice(0, 40)) {
+    const s = makeSolid(spec);
+    for (let i = 0; i < 200; i++) {
+      p.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(2 * s.extent).add(s.center);
+      const gap = solidOut(s, p, n), most = rng.range(1, 60), near = solidOut(s, p, m.set(0, 0, 0), most);
+      if (near === Infinity) { skipped++; assert.ok(gap >= most - 1e-9 && m.length() === 0, `${gap} off, ${most} asked`); } else assert.ok(Math.abs(near - gap) < 1e-9 && m.distanceTo(n) < 1e-9);
+    }
+  }
+  assert.ok(skipped > 100, `${skipped} left unmeasured`);
 });

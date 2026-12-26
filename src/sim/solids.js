@@ -66,15 +66,16 @@ function faceOut({ planes }, o) {
   return face;
 }
 
-/** How far `o`, in its frame, is out of hull `s` (in it, how far from its nearest face, negative): off a face, or off an edge. */
-function hullGapAt({ planes, edges }, o) {
-  let most = -Infinity;
-  for (let i = 0; i < planes.length; i += 4) {
-    const d = planes[i] * o.x + planes[i + 1] * o.y + planes[i + 2] * o.z - planes[i + 3];
-    most = Math.max(most, d);
-    if (d > 0 && within(planes, o.x - planes[i] * d, o.y - planes[i + 1] * d, o.z - planes[i + 2] * d)) return d;
-  }
-  if (most <= 0) return most;
+/**
+ * How far `o`, in its frame, is out of hull `s` (in it, how far from its nearest face, negative): off a face, or off an
+ * edge. The face it is furthest out of is the only one it can be straight over, and it is no nearer than that: Infinity,
+ * its edges unmeasured, where that is `most` or farther.
+ */
+function hullGapAt(s, o, most) {
+  const { planes, edges } = s, face = faceOut(s, o), d = planes[face] * o.x + planes[face + 1] * o.y + planes[face + 2] * o.z - planes[face + 3];
+  if (d <= 0) return d;
+  if (d >= most) return Infinity;
+  if (within(planes, o.x - planes[face] * d, o.y - planes[face + 1] * d, o.z - planes[face + 2] * d)) return d;
   let least = Infinity;
   for (let i = 0; i < edges.length; i += 6) {
     const x = o.x - edges[i], y = o.y - edges[i + 1], z = o.z - edges[i + 2], u = edges[i + 3], v = edges[i + 4], w = edges[i + 5];
@@ -96,16 +97,16 @@ function own(s, p, out) {
   return s.inv ? out.applyQuaternion(s.inv) : out;
 }
 
-/** How far host point `p` is outside the solid (negative inside). */
-export const solidGap = (s, p) => ownGap(s, own(s, p, _p));
+/** How far host point `p` is outside the solid (negative inside); a hull's may be Infinity where it is `most` or farther. */
+export const solidGap = (s, p, most = Infinity) => ownGap(s, own(s, p, _p), most);
 
 /** solidGap of a point `o` already in the solid's own frame. */
-function ownGap(s, o) {
+function ownGap(s, o, most = Infinity) {
   if (s.type === 'box') {
     const qx = Math.abs(o.x) - s.half.x, qy = Math.abs(o.y) - s.half.y, qz = Math.abs(o.z) - s.half.z;
     return hypot3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
   }
-  if (s.type === 'hull') return hullGapAt(s, o);
+  if (s.type === 'hull') return hullGapAt(s, o, most);
   // A round solid's distances past its outer face (or its hole's: a cylinder has none) and its caps.
   const rho = hypot2(o.x, o.y), r = s.inner > 0 ? Math.max(s.inner - rho, rho - s.outer) : rho - s.outer, z = Math.abs(o.z) - s.half;
   return hypot2(Math.max(r, 0), Math.max(z, 0)) + Math.min(Math.max(r, z), 0);
@@ -114,10 +115,12 @@ function ownGap(s, o) {
 /**
  * How far host point `p` is outside the solid (negative inside), with the way out of it at `p`, in the host's frame,
  * into `normal`: straight away from the solid outside it, out through its nearest face inside it (a ring's hole is a
- * face, its inner one, pointing to its axis; a cylinder's axis is none).
+ * face, its inner one, pointing to its axis; a cylinder's axis is none). A hull `most` or farther from it may be
+ * Infinity, `normal` untouched.
  */
-export function solidOut(s, p, normal) {
-  const o = own(s, p, _a), gap = ownGap(s, o);
+export function solidOut(s, p, normal, most = Infinity) {
+  const o = own(s, p, _a), gap = ownGap(s, o, most);
+  if (gap === Infinity) return gap;
   if (s.type === 'box') {
     const h = s.half;
     if (gap > 0) {
