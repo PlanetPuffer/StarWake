@@ -109,7 +109,7 @@ const capitalOf = (planned, over = {}) => ({
   ...over,
 });
 const view = (cap) => {
-  const root = new Group(), capitals = createCapitals({ capitals: [cap], enemies: [], wing: [], player: { alive: false }, time: 0 }, root, { arrivalStreak: () => 0, arrivalFlash() {} });
+  const root = new Group(), capitals = createCapitals({ capitals: [cap], enemies: [], wing: [], player: { alive: false, flight: { position: new Vector3() } }, time: 0 }, root, { arrivalStreak: () => 0, arrivalFlash() {} });
   capitals.sync(1, 'low', 0);
   return { capitals, flames: flamesOfCapital(root), root };
 };
