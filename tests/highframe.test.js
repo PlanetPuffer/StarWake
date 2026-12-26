@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BEND, blurWeights, createHighFrame } from '../src/render/highframe.js';
+import { BEND, MARKS, blurWeights, createHighFrame } from '../src/render/highframe.js';
 
 /** A renderer that only writes down what is drawn into what. */
 function recorder() {
@@ -42,8 +42,31 @@ test('the output comes last, on the canvas, from the resolved frame and the bloo
   assert.equal(last.material.uniforms.tDiffuse.value, frame.target.texture);
   assert.equal(last.material.uniforms.tLight.value, draws.at(-2).target.texture, 'not the light the bloom drew last');
   const fs = last.material.fragmentShader;
-  const read = fs.indexOf('texture2D( tDiffuse'), light = fs.indexOf('light.rgb * light.a'), tone = fs.indexOf('ACESFilmicToneMapping( gl_FragColor');
+  const read = fs.indexOf('texture2D( tDiffuse'), light = fs.indexOf('texture2D( tLight, vUv ).rgb * uLight'), tone = fs.indexOf('ACESFilmicToneMapping( gl_FragColor');
   assert.ok(read > 0 && light > read && tone > light, 'the light is not added before the tone mapping');
+});
+
+test('its buffers hold 4 bytes a pixel, and the scene\'s an alpha only while a front of sound may mark it: made anew then, once', () => {
+  const { frame, scene, draws } = drawn(), { target } = frame;
+  const small = (t) => t.texture.internalFormat === 'R11F_G11F_B10F' && t.texture.format === THREE.RGBFormat && t.texture.type === THREE.HalfFloatType;
+  for (const t of new Set(draws.map((d) => d.target).filter(Boolean))) assert.ok(small(t), t.texture.name);
+  let made = 0;
+  target.addEventListener('dispose', () => made++);
+  const draw = () => frame.render(recorder(), scene, new THREE.PerspectiveCamera());
+  draw();
+  assert.equal(made, 0);
+  MARKS.kept = true;
+  draw();
+  draw();
+  assert.deepEqual([made, target.texture.format, target.texture.internalFormat], [1, THREE.RGBAFormat, null]);
+  MARKS.kept = false;
+  draw();
+  assert.ok(made === 2 && small(target));
+});
+
+test('the light is added as strongly as three\'s own composite weighs it', () => {
+  const { uniforms } = drawn().draws.at(-1).material;
+  assert.ok(Math.abs(uniforms.uLight.value - 0.85 * 3) < 1e-9, 'its strength, and its five blurs weighed 3 together');
 });
 
 test('a front of sound bends what is seen through it as the frame goes out, by what it took from the alpha; the canvas has none of that', () => {
