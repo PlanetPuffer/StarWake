@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { blurWeights, createHighFrame } from '../src/render/highframe.js';
+import { BEND, blurWeights, createHighFrame } from '../src/render/highframe.js';
 
 /** A renderer that only writes down what is drawn into what. */
 function recorder() {
@@ -44,6 +44,14 @@ test('the output comes last, on the canvas, from the resolved frame and the bloo
   const fs = last.material.fragmentShader;
   const read = fs.indexOf('texture2D( tDiffuse'), light = fs.indexOf('light.rgb * light.a'), tone = fs.indexOf('ACESFilmicToneMapping( gl_FragColor');
   assert.ok(read > 0 && light > read && tone > light, 'the light is not added before the tone mapping');
+});
+
+test('a front of sound bends what is seen through it as the frame goes out, by what it took from the alpha; the canvas has none of that', () => {
+  const { uniforms, fragmentShader } = drawn().draws.at(-1).material;
+  assert.equal(uniforms.uBend, BEND.uBend, 'told by organsound.js');
+  assert.equal(BEND.uBend.value, 0, 'and not at all without one');
+  assert.match(fragmentShader, /if \(uBend > 0\.5\)[^}]*texture2D\(tDiffuse, vUv\)\.a/);
+  assert.match(fragmentShader, /gl_FragColor = vec4\(texture2D\( tDiffuse, at \)\.rgb, 1\.0\)/);
 });
 
 test('its wide blurs die away before they end, so a very bright light has no square glow, and spread light as far as three\'s own', () => {

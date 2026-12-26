@@ -2,9 +2,11 @@
 // thin, pale, see-through front, bulging the way it flies, that bends what is behind it; behind it a few fading ripples and
 // a faint shaken column back to the mouth that drove it. It leaves as wide as that mouth and is squeezed into the front.
 // Only the front hurts (sim/organfront.js). Every front there is, is three draws, each shape made once and flown in the shader;
-// and the mouths fill with sound before it leaves, one draw more. On Low nothing is bent.
+// and the mouths fill with sound before it leaves, one draw more. On High what is seen through a front is
+// bent (highframe.js); on Low nothing is.
 import * as THREE from 'three';
 import { BERTHS, HORNS, SAT, SEAT, SHAPES, UNIT, berthAt, hornAt } from '../gen/warships/organlayout.js';
+import { BEND } from './highframe.js';
 import { SOUND } from '../sim/organfight.js';
 import { BULGE, GREAT, REACH, SMALL, SPEED, SQUEEZE } from '../sim/organfront.js';
 
@@ -36,7 +38,9 @@ void main() {
   vec3 out1 = cos(a) * u + sin(a) * v;
   vAt = vec2(k, position.y);
   vFade = aDir.w * (n > 0.5 ? 0.42 * (1.0 - (n - 1.0) / 6.0) : 1.0);
-  place(aFrom.xyz + aDir.xyz * (d - r * ${deep} * k * k) + out1 * r * k, aDir.xyz + out1 * ${(2).toFixed(1)} * ${deep} * k);
+  vec3 at = aFrom.xyz + aDir.xyz * (d - r * ${deep} * k * k) + out1 * r * k;
+  vFade *= 0.35 + 0.65 * smoothstep(10.0, 90.0, distance(at, cameraPosition)); // going by, it does not white the screen out
+  place(at, aDir.xyz + out1 * ${(2).toFixed(1)} * ${deep} * k);
 }`;
 // position: x along it from the mouth (0) to the front (1), y round it.
 const COLUMN_VERT = `${FLOWN}
@@ -68,19 +72,15 @@ void main() {
   gl_FragColor = laid(clamp(vFade * pow(clamp(vSee, 0.0, 1.0), 1.6) * run, 0.0, 1.0));
 }`;
 // The front, not a hoop: densest and bending most in the middle, faint bands running outward, one firm edge where it ends;
-// thicker where it is seen slantwise, so it is the brightest thing in its train from the side as well.
-const FRONT = `${VARYINGS} ${LAID} uniform float uBend; uniform sampler2D tBehind; uniform vec2 uSize; uniform float uTime; uniform float uCalm;
+// thicker where it is seen slantwise, so it is the brightest thing in its train from the side as well. What it hides of the frame's
+// alpha is how much highframe.js bends what is seen through it there.
+const FRONT = `${VARYINGS} ${LAID} uniform float uTime;
 void main() {
-  float r = vAt.x, a = vAt.y * 6.28318, phase = uTime * 3.0;
+  float r = vAt.x, phase = uTime * 3.0;
   float fill = 0.42 - 0.17 * r * r;
   float bands = pow(clamp(0.5 + 0.5 * cos((r * 4.0 - phase) * 6.28318), 0.0, 1.0), 5.0) * 0.13;
   float edge = smoothstep(0.945, 0.965, r) * (1.0 - smoothstep(0.992, 1.0, r));
-  vec4 light = laid(clamp((mix(fill + bands, 0.82, edge) + 0.5 * (1.0 - vSee)) * vFade, 0.0, 0.92));
-  vec2 at = gl_FragCoord.xy;
-  vec2 shake = vec2(sin(at.y * 0.045 + r * 11.0 - phase * 6.28318), cos(at.x * 0.04 - r * 9.0 + phase * 6.28318)) * 8.0 * (1.0 - 0.75 * r);
-  vec2 push = vec2(cos(a), sin(a)) * sin((r * 4.0 - phase) * 6.28318) * 7.0 * min(1.0, r * 3.0);
-  vec3 behind = texture2D(tBehind, (at + (shake + push) * vFade * uCalm) / uSize).rgb;
-  gl_FragColor = uBend > 0.5 ? vec4(mix(behind, light.rgb, light.a), 1.0) : light;
+  gl_FragColor = laid(clamp((mix(fill + bands, 0.82, edge) + 0.5 * (1.0 - vSee)) * vFade, 0.0, 0.92));
 }`;
 // A mouth filling with sound: a pale skin across it that swells out, shudders and draws rings in to its middle.
 // position: across it, in its horn's frame at rest; aSkin: from its middle (0) to its rim (1), which mouth, and how far it swells.
@@ -140,6 +140,8 @@ function skins() {
   return geometry;
 }
 
+/** Laid over what is there, whose alpha is left as it is, for the fronts alone to take from. */
+const LEAVES_ALPHA = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 const clamp = (x) => Math.min(1, Math.max(0, x));
 /** How full an Organ's mouths are of sound at `time`, 0 to 1: filling as they shudder, empty soon after they sound. */
 export function swelling({ song, sounded }, time) {
@@ -160,10 +162,9 @@ const lessMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 export function createOrganSound(scene, { calm = () => lessMotion?.matches === true } = {}) {
   const attribute = () => new THREE.InstancedBufferAttribute(new Float32Array(4 * MOST), 4).setUsage(THREE.DynamicDrawUsage);
   const shared = { aFrom: attribute(), aDir: attribute(), aKind: attribute() };
-  const behind = createBehind();
-  const uniforms = { uTime: { value: 0 }, uCalm: { value: 1 }, uBend: behind.on, tBehind: { value: behind.texture }, uSize: behind.size, uCharge: { value: new Float32Array(HORNS.length + BERTHS.length) } };
-  const mesh = (name, geometry, vertexShader, fragmentShader, side, renderOrder) => {
-    const m = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: TONED(fragmentShader), side, transparent: true, depthWrite: false }));
+  const uniforms = { uTime: { value: 0 }, uCalm: { value: 1 }, uCharge: { value: new Float32Array(HORNS.length + BERTHS.length) } };
+  const mesh = (name, geometry, vertexShader, fragmentShader, side, renderOrder, more) => {
+    const m = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: TONED(fragmentShader), side, transparent: true, depthWrite: false, ...LEAVES_ALPHA, ...more }));
     Object.assign(m, { name, frustumCulled: false, visible: false, renderOrder });
     scene.add(m);
     return m;
@@ -171,10 +172,9 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
   const drawn = [ // in the order they are laid, over everything else there is
     mesh('organ column', grid(40, 16, [0], shared), COLUMN_VERT, COLUMN, THREE.FrontSide, 50),
     mesh('organ ripples', grid(5, 24, Array.from({ length: RIPPLES }, (_, i) => RIPPLES - i), shared), CAP('0.95'), RIPPLE, THREE.DoubleSide, 51),
-    mesh('organ fronts', grid(10, 40, [0], shared), CAP(BULGE.toFixed(2)), FRONT, THREE.DoubleSide, 52),
+    mesh('organ fronts', grid(10, 40, [0], shared), CAP(BULGE.toFixed(2)), FRONT, THREE.DoubleSide, 52, { blendDstAlpha: THREE.OneMinusSrcAlphaFactor }),
   ];
   const fill = mesh('organ mouths', skins(), FILL_VERT, FILL, THREE.DoubleSide, 49);
-  drawn[0].onBeforeRender = (renderer) => behind.take(renderer);
 
   let fronts = [], fort = null, gone = 0; // those last seen, and when their fort fell: they fly on a moment as they fade
   const order = [], _at = new THREE.Vector3();
@@ -208,6 +208,8 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
         aDir.setXYZW(i, f.dir.x, f.dir.y, f.dir.z, left * clamp((REACH - flown) / FADES));
         aKind.setXYZW(i, kind.mouth, kind.size, kind.grows, kind === GREAT ? GAP : GAP * Math.max(0.55, SMALL.grows / GREAT.grows));
       }
+      BEND.uBend.value = n > 0 ? uniforms.uCalm.value : 0;
+      BEND.uBendTime.value = uniforms.uTime.value;
       for (const m of drawn) {
         m.visible = n > 0;
         m.geometry.instanceCount = n;
@@ -222,32 +224,8 @@ export function createOrganSound(scene, { calm = () => lessMotion?.matches === t
       }
     },
     dispose() {
-      behind.dispose();
+      BEND.uBend.value = 0;
       for (const m of [...drawn, fill]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
     },
-  };
-}
-
-/** What is behind the fronts, for them to bend: on High, the frame as it stands when they come to be drawn, resolved once into a picture of its own while the frame goes on. `on`: whether this frame has one. */
-function createBehind() {
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false });
-  const on = { value: 0 }, size = { value: new THREE.Vector2(1, 1) };
-  return {
-    texture: target.texture, on, size,
-    take(renderer) {
-      const from = renderer.getRenderTarget(), drawing = from && renderer.properties.get(from).__webglMultisampledFramebuffer;
-      on.value = drawing && from.texture.type === THREE.HalfFloatType ? 1 : 0;
-      if (!on.value) return;
-      const { width, height } = from, gl = renderer.getContext(), { state } = renderer;
-      if (target.width !== width || target.height !== height) target.setSize(width, height);
-      size.value.set(width, height);
-      renderer.initRenderTarget(target);
-      state.bindFramebuffer(gl.READ_FRAMEBUFFER, drawing);
-      state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, renderer.properties.get(target).__webglFramebuffer);
-      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      state.bindFramebuffer(gl.FRAMEBUFFER, drawing);
-    },
-    dispose() { target.dispose(); },
   };
 }

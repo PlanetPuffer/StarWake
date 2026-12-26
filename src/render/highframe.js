@@ -101,15 +101,25 @@ export function createBloom() {
 }
 
 const OUTPUT_READ = 'gl_FragColor = texture2D( tDiffuse, vUv );';
+/** While `uBend` is 1, what is seen through a front of sound (organsound.js) is bent: `uBendTime`, its seconds. */
+export const BEND = { uBend: { value: 0 }, uBendTime: { value: 0 } };
+// The scene's alpha is 1 but where a front has taken from it, as much as it covers there: the thin of it bends, its firm edge
+// does not. Read as the frame is put on the screen, it costs next to nothing; the frame copied half drawn cost 7 ms.
+const BENT_READ = `vec2 at = vUv;
+			if (uBend > 0.5) {
+				float over = 1.0 - clamp(texture2D(tDiffuse, vUv).a, 0.0, 1.0);
+				at += 0.0095 * over * (1.0 - smoothstep(0.5, 0.75, over)) * vec2(sin(vUv.y * 90.0 - uBendTime * 19.0), cos(vUv.x * 140.0 + uBendTime * 19.0));
+			}
+			gl_FragColor = vec4(texture2D( tDiffuse, at ).rgb, 1.0);`; // the canvas is laid on the page by its alpha
 // Weighted by its alpha, as the additive blend this replaces was: the bloom's alpha is its mips' weights summed, not 1.
 const ADD_LIGHT = 'vec4 light = texture2D( tLight, vUv );\n\t\t\tgl_FragColor.rgb += light.rgb * light.a;';
 
-/** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads. */
+/** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
 function createOutput(light) {
   const output = new OutputPass();
-  output.uniforms.tLight = { value: light };
-  output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${OUTPUT_READ}\n\t\t\t${ADD_LIGHT}`, 'output')
-    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;');
+  Object.assign(output.uniforms, { tLight: { value: light }, ...BEND });
+  output.material.fragmentShader = patch(output.material.fragmentShader, OUTPUT_READ, `${BENT_READ}\n\t\t\t${ADD_LIGHT}`, 'output')
+    .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n\t\tuniform sampler2D tLight;\n\t\tuniform float uBend;\n\t\tuniform float uBendTime;');
   output.renderToScreen = true;
   return output;
 }

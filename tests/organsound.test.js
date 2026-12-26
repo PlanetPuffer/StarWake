@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { HORNS } from '../src/gen/warships/organlayout.js';
 import { bankLevels, rockOrgan, shoved } from '../src/render/organview.js';
+import { BEND } from '../src/render/highframe.js';
 import { charges, createOrganSound, swelling } from '../src/render/organsound.js';
 import { GREAT, wideAt } from '../src/sim/organfront.js';
 import { DT, arena, controls, landed, openSpace, run } from './simkit.js';
@@ -37,6 +38,7 @@ test('a chord is three draws, each front where the sim has it, on High and on Lo
   draw(0.01);
   const n = boss.ai.fronts.length, { aFrom, aDir, aKind } = view.drawn[2].geometry.attributes;
   assert.ok(view.drawn.every((m) => m.visible && m.geometry.instanceCount === n));
+  assert.deepEqual([...view.drawn, view.fill].map((m) => m.material.blendDstAlpha === THREE.OneFactor), [true, true, false, true], 'only the fronts bend');
   const great = boss.ai.fronts.find((f) => f.kind === GREAT);
   let i = 0;
   while (aKind.getY(i) !== GREAT.size) i++;
@@ -68,8 +70,10 @@ test('its fort gone, what is in the air flies on as it fades, and is put away', 
   sim.time += 0.2;
   draw();
   assert.ok(view.drawn[2].visible && aFrom.getW(0) > flown + 20 && aDir.getW(0) < 0.7 * strong);
+  assert.equal(BEND.uBend.value, 1);
   sim.time += 0.3;
   draw();
+  assert.equal(BEND.uBend.value, 0, 'and nothing is bent any more');
   assert.ok(!view.drawn.some((m) => m.visible) && !view.fill.visible);
 });
 
@@ -82,7 +86,7 @@ test('it shudders, gives and is caught; with less motion asked for it does neith
   const { boss, view, on } = met(true);
   while (!boss.ai.fronts.length) on(DT);
   on(DT);
-  assert.equal(view.drawn[2].material.uniforms.uCalm.value, 0);
+  assert.deepEqual([view.drawn[2].material.uniforms.uCalm.value, BEND.uBend.value], [0, 0]);
   const jets = bankLevels(0, 1, new Float32Array(24), 0.45);
   assert.ok(jets.every((l) => l > 0.9), `all its banks answer: ${jets}`);
 });
