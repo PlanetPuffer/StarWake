@@ -52,6 +52,7 @@ export function createKit({ fine = true } = {}) {
   const engines = [], parts = [];
   let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
   let here = null; // where what is drawn now is put (see `place`)
+  let even = false, grain = 1; // whether that keeps its two sides each other's mirror image, and how big its paint is laid on (see `measured`)
   let hides = null; // what lies in something else, as `without` was told
   let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
   const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
@@ -60,7 +61,7 @@ export function createKit({ fine = true } = {}) {
     if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
     const p = here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c];
     if (hides?.(p.slice(0, 3), p.slice(3, 6), p.slice(6))) return;
-    tris.push({ p, uv, slot: slotOf(slot), hot, part, round });
+    tris.push({ p, uv: grain === 1 ? uv : uv.map((v) => v * grain), slot: slotOf(slot), hot, part, round });
   };
   /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both`. */
   const put = (list, both, map = (p) => p, ends = [], wound = 0) => {
@@ -71,7 +72,7 @@ export function createKit({ fine = true } = {}) {
     for (const [a, b, c, slot, uv, hot] of [...faced, ...ends.map((t) => (out(t) < 0 ? turned(t) : t))]) {
       const [A, B, C] = [map(a), map(b), map(c)];
       tri(A, B, C, slot, uv, hot);
-      if (both) { const m = ([x, y, z]) => [-x, y, z]; tri(m(A), m(C), m(B), slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]], here ? on : twin(on)); }
+      if (both) { const m = ([x, y, z]) => [-x, y, z]; tri(m(A), m(C), m(B), slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]], here && !even ? on : twin(on)); }
     }
   };
   /** Quads between `rows` of points; `paint(i, j)` names each one's colour (null: a hole). */
@@ -235,7 +236,7 @@ export function createKit({ fine = true } = {}) {
       for (const side of both ? [1, -1] : [1]) {
         const mouth = [side * x, y, z - m * depth * 0.3], to = here ?? ((p) => p), mid = to(mouth);
         const half = (axis, size) => Math.abs(to(mouth.map((v, i) => (i === axis ? v + size : v)))[axis] - mid[axis]);
-        engines.push([...mid, half(0, w * lip - wall), half(1, h * lip - wall), side > 0 || here ? k : twin(k)]); // placed, both mouths are one part's (see `put`)
+        engines.push([...mid, half(0, w * lip - wall), half(1, h * lip - wall), side > 0 || (here && !even) ? k : twin(k)]); // placed, both mouths are one part's (see `put`)
       }
       drum([x, y], [
         at(z - l * 0.85, 0.97, petals), at(z, lip, 'dark'),
@@ -312,18 +313,27 @@ export function createKit({ fine = true } = {}) {
 
   /** `draw()` with its origin put at `at`, its unit `u` long ([x, y, z]: a length for each axis, to press it flat), and stood on its head if `dir` is -1 (hung under a hull). */
   function place(at, u, draw, dir = 1) {
-    const out = here, [ux, uy, uz] = Array.isArray(u) ? u : [u, u, u];
+    const out = here, was = even, [ux, uy, uz] = Array.isArray(u) ? u : [u, u, u];
+    even = false;
     here = ([x, y, z]) => { const p = [at[0] + dir * x * ux, at[1] + dir * y * uy, at[2] + z * uz]; return out ? out(p) : p; };
     draw();
-    here = out;
+    [here, even] = [out, was];
   }
 
   /** `draw()` with every point it puts down taken through `map`, a turn and a shift: a piece drawn one way and stood another. What moves in it moves about the ship's axes still, and its two sides as one. */
   function turned(map, draw) {
-    const out = here;
+    const out = here, was = even;
+    even = false;
     here = (p) => (out ? out(map(p)) : map(p));
     draw();
-    here = out;
+    [here, even] = [out, was];
+  }
+  /** `draw()`, a whole ship, in measures of its own: `unit` of them to one of the kit's, and `lift` of them the height the kit's own 0 is at. Its two sides stay each other's mirror image. */
+  function measured(unit, lift, draw) {
+    here = ([x, y, z]) => [x / unit, (y - lift) / unit, z / unit];
+    [even, grain] = [true, 1 / unit];
+    draw();
+    [here, even, grain] = [null, false, 1];
   }
 
   /** `draw()` less every triangle that `hidden(a, b, c)`, its corners as they are put down, says lies out of sight in something else. */
@@ -385,7 +395,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, turned, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, turned, measured, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

@@ -193,3 +193,9 @@ function worn(paint, faction, role) {
   const type = typeColor(role);
   return type ? { ...palette, glow: type.hex, rim: ROLE_PAINTS[role]?.rim ?? type.hex } : palette;
 }
+
+/** What each navy paints its dropships (shipkit/dropships.js): greys, and the Compact's ivory, light enough for their shapes to show over grass and against a dark sky. */
+export const DROPSHIP_PAINTS = Object.freeze({
+  hegemony: Object.freeze({ body: 0xadafb2, accent: 0xea7426, patch: 0x868b94, dark: 0x535963, glow: 0xffa030, engine: 0xffa030, rim: null }),
+  compact: Object.freeze({ body: 0xe9e5da, accent: 0x1f5fb8, patch: 0xa6abb2, dark: 0x565e6b, glow: 0x3a9cf0, engine: 0x3a9cf0, rim: null }),
+});
