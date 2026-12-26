@@ -471,3 +471,48 @@ good / average / weak mean wins):
 - §5 (`warkit.js`): both sides at least 5.5 of 8 fit after 10 and 30 runs, under four fit in 0% of yours and at most
   10.9% of theirs, deaths a run at most 0.17 and 0.26. **The closest is a strong pilot's rivals, 5.52 fit after 30
   against a floor of 5.5.** A rival's dropped mine carries its owner in a duel, so the dial holds for it. The war's pace is unchanged.
+
+## Built: tougher rookies (branch `tough-rookies`)
+
+The owner, 25 December: "Yes for tougher rookies in squadron duels". A good pilot won 96% of them.
+
+**The cause: a good hand's sights, not hull or fire.** In a rookie duel you do four to five times the damage your three
+mates do (a good hand 23 a second in all, an average one 10). It comes in bursts: a good hand's guns take a rookie's
+whole hull and shield in about two seconds of steady aim. A pilot starts to dodge after half a second in your sights,
+and on an attack run about a quarter of a second later again, so many rookies were shot down before they had turned. An
+average hand's aim wanders off by itself in that time, so the dodge hardly touched them: with no dodging after their first loss a good hand's
+duel took half as long (147 to about 70 s), an average one's about as long as before. So when a rookie breaks parts the
+hands, where hull and fire do not.
+
+**What rookies do now**, in a duel only (regulars, veterans, and rookies anywhere else are unchanged):
+- **They are jumpy** (`DODGE_GREEN`, `wing.js`): settle your nose on one (within 2.5 degrees of the lead, not 4) and they
+  break in about 0.15 s, not 0.5, dropping an attack run with it.
+- **They run on too long**: twice as long as another pilot, holding a line across yours with their guns silent (a jinker
+  weaves instead, still shooting; a hunter corkscrews). *That is the opening*: follow the break and take them as it ends,
+  before they may break again, or point at whoever is on your mate to make them let go.
+- **They only see your nose.** A hit does not make them break, so shots from your squadron, or yours from off their
+  lead, land on a rookie who flies on.
+- **One at a time dares come for you** (`DUEL_NERVE_GREEN`, `duel.js`), not two; the others go for your mates.
+
+Measured, 288 duels a figure (rookies after: 576, half on fresh seeds, which read 80, 44 and 20%):
+
+| Pilot, against rookies | Won | Middle duel | To the limit | You died | Theirs shot down |
+|---|---|---|---|---|---|
+| Good | 96 → **79%** | 152 → 265 s | 24 → 50% | 0 → 2% | 2.8 → 2.1 |
+| Average | 52 → 43% | 270 → 270 s | 76 → 77% | 3 → 5% | 0.9 → 0.7 |
+| Weak | 22 → 21% | 270 → 270 s | 85 → 85% | 7 → 7% | 0.2 → 0.2 |
+
+Regulars and veterans read the same to the last duel. Over the four rosters: good 77 → 73%, average 46 → 44%, weak 27 →
+27%. `tests/duelratesgood.test.js` now also holds a good hand to at most 90% against rookies (75% on its seeds).
+
+**Where it falls short**
+- **An average pilot wins about eight in a hundred fewer.** Every way tried moved the two together, about a point for
+  two of the good hand's. The gentler choice is `DUEL.tough.rookie` 2.0 in place of 2.2: good 83%, average 47%, weak 23%.
+- A good pilot's rookie duel is longer, and half of them run to the time limit.
+
+**Tried and dropped** (96 to 288 duels each)
+- After a loss, all of them on one of your mates, or hanging on that mate's tail: a good hand still won 95 to 98%. A
+  rookie lands under one point of damage a second on a mate who mends twelve.
+- Falling back behind the others when hurt fast: 94% with no shield back; with it, 67%, but an average hand 9%.
+- The quick break set off by hits too: as good a hand's figure, but an average hand reaches the limit in 94% of duels.
+- The quick break with two on you: an average hand died in 13% of duels, not 3%. Hence one at a time.
