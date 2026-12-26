@@ -37,7 +37,7 @@ function* hull(k) {
   for (const [h, a, b] of [[F, -21, -7], [A, 7, 38]]) { trench(k, h, [a, b], 5.5, { salt: 31, big: 0.7, lights: 0, every: 1.5 }); pipes(k, h, a, b, [5.3], { r: 0.26, off: 0.2 }); }
   yield;
   // The great ribs at the cleft's two lips, and one abaft the bays; the only bands of orange on the hull.
-  for (const [h, z, w] of [[F, -7.1, 1.0], [A, 7.1, 1.0], [A, 24.2, 0.8]]) { k.plate(h, [z - w / 2, z + w / 2], [0.92, 4.0], { rise: 0.95, both: true, paint: 'body' }); bolts(k, h, [z, 1.1], [z, 1.95], 4, 0.98, { size: 0.3 }); }
+  for (const [h, z, w] of [[F, -7.1, 1.0], [A, 7.1, 1.0], [A, 24.2, 0.8]]) { k.plate(h, [z - w / 2, z + w / 2], [0.92, 4.0], { rise: 0.95, both: true, paint: 'body' }); bolts(k, h, [z, 1.1], [z, 1.95], 3, 0.98, { size: 0.3 }); }
   k.plate(A, [24.0, 24.4], [1.04, 1.96], { rise: 1.03, both: true, paint: 'accent' });
   for (const s of SIDES) for (const z of BAYS.zs) bay(k, s, { x: BAYS.mouth + 0.05, y: BAYS.y, z, h: BAYS.tall, l: BAYS.long, deep: BAYS.deep }, { frame: 'accent' });
   for (const s of SIDES) for (const z of BAYS.zs) k.box([1.2, 1.8, 4.3], [s * 14.35, -5.3, z], { paint: 'patch', both: false, cut: 0.2 }); // what its door's lower half slides into
