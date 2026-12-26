@@ -816,7 +816,7 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
   to the rest (`SPOTTED_FIRE`, `BASE_FIRE`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
-- **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, three
+- **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
   times from a tank at its foot or a dropship over it left alone for 25 s. **Shown**: 15 s before that the comms say `TANK AT THE TOWER · DRIVE IT OFF`
   (or `DROPSHIP`), and it pulses in a ring on the radar till you hit it. The radar over your base wears each side's mark, your guns in your colour.
 - **Your repair rig mends the tower too** *(Ruling of the coordinating session: §2 said never)*: a repair gives it 8% of its hull over 5 s, hit or not,
@@ -941,9 +941,11 @@ Not built: the tower's two armours are bought and count, but are not drawn.
 - **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing. A dropship takes of their fire
   what it takes of the base's guns': most once you have hit it, next to nothing till then.
 - **Balance, open:** with nobody fighting, everything built at sector 8 destroyed 71% of the force in five minutes (limit 55%). The
-  spec's levers at their floor (ships' fire 0.3, school 15%, Beacon 3) still gave 64%. What holds it now is not in the spec's order: the
+  spec's levers at their floor (ships' fire 0.3, school 15%, Beacon 3) still gave 64%. What brings the mean down to 49% now is not in the spec's order, and `basebandsweak.test.js` still fails
+  (its two fights at sector 8: 62%): the
   school's haste counts for nothing against what you have not hit (`baseFire`), and an enemy left alone at the tower does it twice the
-  harm (`ON_TOWER.alone` 3 to 6). The ships' fire, the school and the Beacon stay as written.
+  harm (`ON_TOWER.alone` 3 to 6). The ships' fire, the school and
+  the Beacon stay as written. To be ruled on before the PR.
 
 | 24 fights each (seeds 5001 to 5024), everything built | Before | After |
 |---|---|---|
