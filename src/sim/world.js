@@ -60,7 +60,7 @@ import { GROUND } from '../gen/shipkit/ground.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
 import { BEACON_ROUTE, TENDER_TOUGH, beaconMission, clearOfBeacon, createBeacon, planBeacon, LIGHT_TIME } from './beacon.js';
-import { ATTACK_FLANK, BESIDE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
+import { ATTACK_FLANK, BESIDE, CONVOY_SIZE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
 import {
   BESIDE as BY_STATION, DEFEND_TIME, STATION_HULL, STATION_REGEN, STATION_REGEN_DELAY, STATION_ROOM, STATION_SHIELD, STATION_STEPS, TURRET_DAMAGE, TURRET_EVERY, TURRET_REACH,
   STATION_FLIGHT, planDefend, stationHealth, stationSaved,

@@ -14,6 +14,8 @@ import { BEACON_MIX, BEACON_ROOM, BEACON_ROUTE, DOCK_TIME, LIGHT_TIME, planBeaco
 import { createRng } from '../src/core/rng.js';
 import { OBJECTIVES, isObjective, objectiveCard } from '../src/sim/objectives.js';
 import { SPECIAL_KINDS } from '../src/sim/sectormix.js';
+import { pilot } from './curvekit.js';
+import { flyEscort } from './escortkit.js';
 import { DT, controls } from './simkit.js';
 
 const SIDES = [null, 'compact', 'hegemony', 'bloom'];
@@ -179,4 +181,14 @@ test('what its card, its goal, its status line and its row in the roster say', (
   assert.deepEqual(rosterRows(sim).map((r) => r.callsign), ['TENDER']);
   fly(sim, (s) => s.mission.lit > 1);
   assert.match(phaseLabel(sim), /^GUARD THE TENDER · REACTOR \d+%$/);
+});
+
+test('it is won about as an escort is, for every side: lost with you idle, won with a stand-in who defends at half the model\'s damage', (t) => {
+  for (const side of SIDES) {
+    const runs = [4, 8, 12].flatMap((number) => [1, 2].map((seed) => ({ number, seed, side }))), won = (pilotOf) => runs.filter((r) => flyEscort(beaconSim(r), pilotOf(r)) > 0).length;
+    const idle = won(() => null), defended = won((r) => pilot(r.number <= 4 ? 3 : 5, 1, side ?? undefined));
+    t.diagnostic(`${side ?? 'no side'}: won ${idle} of ${runs.length} idle, ${defended} defended`);
+    assert.ok(idle <= 1, `idle, it won ${idle}`);
+    assert.ok(defended >= runs.length - 1, `defended, it won ${defended}`);
+  }
 });

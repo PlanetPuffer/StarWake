@@ -95,8 +95,8 @@ export function drawTender(k) {
   // The stern: a spine through the cage to a block, one great bell and two small, their struts.
   const b = k.hull([[7.6, 2.6, 2.3, 2.3], [8.8, 3.6, 3, 3], [11.6, 3.7, 3.1, 3.1], [12.7, 2.9, 2.5, 2.5]], { section: 'block', cuts: [9.5, 10], paint: (z) => (z > 9.5 && z < 10 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
   k.detail(() => { k.plate(b, [10.3, 11.5], [0.1, 0.9], { rise: 0.12, paint: 'dark', both: true }); k.plate(b, [8.9, 9.4], [0.1, 3], { rise: 0.1, paint: 'patch', both: true }); });
-  engine(k, [0, 0, 15.6], 2.1, 2.1, 12, { both: false });
-  engine(k, [3.1, -1.1, 14.4], 1.1, 1.1, 11.8);
+  engine(k, [0, 0, 14.9], 1.6, 1.6, 12, { both: false });
+  engine(k, [2.9, -1.1, 14], 0.8, 0.8, 11.8);
   k.detail(() => k.turned(([x, y, z]) => [0.6 - y, 2.9 + x, 9.6 + z], () => capacitorBank(k, { x: 0, y: 0, z: 0.2, d: 0.6 })));
   // The radiators: two broad blades swept back and up from the block, ribbed, a warm edge.
   for (const s of [1, -1]) {

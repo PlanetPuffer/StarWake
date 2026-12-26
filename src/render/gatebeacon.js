@@ -20,8 +20,8 @@ const GLOW = new THREE.Color(1, 0.77, 0.47), HEART = new THREE.Color(1, 0.95, 0.
  */
 const COLUMNS = [
   { ahead: 0, aside: 0, high: 4200, wide: 46, after: 0 },
-  { ahead: 7200, aside: -2400, high: 3400, wide: 150, after: 2.6 },
-  { ahead: 11500, aside: 3300, high: 3600, wide: 210, after: 4.4 },
+  { ahead: 7200, aside: -2400, high: 3400, wide: 85, after: 2.6 },
+  { ahead: 8800, aside: 3000, high: 3000, wide: 80, after: 4.4 },
 ];
 const RISE = 0.7, FLASH = 1.6; // seconds a column takes to reach its ends, and the flare round it to die down
 

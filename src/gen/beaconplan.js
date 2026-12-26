@@ -17,5 +17,5 @@ export function beaconTenderDesign() {
     part('core', 'chamfer', [10, 9.6, 10.4], [0, 0, 3]), part('tank', 'chamfer', [3.5, 3.5, 10], [6.85, -1.5, 2.4], { mirror: true, material: 'patch' }),
     part('engine', 'chamfer', [7.4, 6.2, 5.2], [0, 0, 10.2], { material: 'dark' }),
   ];
-  return { design: 'beacon-tender', parts, engines: [[0, 0, 15.6, 2.1], [3.1, -1.1, 14.4, 1.1], [-3.1, -1.1, 14.4, 1.1]], guns: [], reach: TENDER_REACH };
+  return { design: 'beacon-tender', parts, engines: [[0, 0, 14.9, 1.6], [2.9, -1.1, 14, 0.8], [-2.9, -1.1, 14, 0.8]], guns: [], reach: TENDER_REACH };
 }
