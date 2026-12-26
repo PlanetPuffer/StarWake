@@ -14,7 +14,8 @@ import { coreOf } from '../sim/capitalfight.js';
 import { inOneGo } from '../core/steps.js';
 import { piecesOf } from '../sim/capitalbreak.js';
 import { capitalSwatches, sectionMeshSteps } from './capital.js';
-import { fromTear } from '../gen/bastionplan.js';
+import { fromTear as bastionTear } from '../gen/bastionplan.js';
+import { fromTear as meridianTear } from '../gen/talonplan.js';
 import { burntMaterial } from './burnt.js';
 import { createWreckFire } from './wreckfire.js';
 import { scatter } from './capitallife.js';
@@ -107,17 +108,20 @@ export function fireSpots(solids, count = FIRE_SPOTS) {
   });
 }
 
-/** Where the section of `solids`, its middle `mid` on the ship, burns: a Bastion's piece at its torn ends, anything else all over. */
+/** How far a point of a navy's piece is from where it tore, by design; a living ship's burns all over. */
+const TEARS = { meridian: meridianTear, bastion: bastionTear };
+/** Where the section of `solids`, its middle `mid` on the ship, burns: a navy's piece at its torn ends, a living ship's all over. */
 function burns(solids, [x, y, z]) {
   const { design, piece } = solids[0];
-  if (design !== 'bastion') return fireSpots(solids);
+  const fromTear = TEARS[design];
+  if (!fromTear) return fireSpots(solids);
   const far = new Map(fireSpots(solids, SOUGHT * FIRE_SPOTS).map((p) => [p, fromTear(piece, [p.x + x, p.y + y, p.z + z])]));
   return [...far.keys()].sort((a, b) => far.get(a) - far.get(b)).slice(0, FIRE_SPOTS);
 }
 
-/** The tongues of flame and the smoke of a Bastion's piece burning at `spots` (see wreckfire.js), from `mesh`; null on any other section. */
+/** The tongues of flame and the smoke of a navy's piece burning at `spots` (see wreckfire.js), from `mesh`; null on any other section. */
 function blaze(solids, spots, mesh) {
-  if (solids[0].design !== 'bastion') return null;
+  if (!TEARS[solids[0].design]) return null;
   const n = solids[0].piece === 'furnace' ? FURNACE_TONGUES : TONGUES, long = (i) => TONGUE[0] + (TONGUE[1] - TONGUE[0]) * scatter(i * 5 + 2);
   const tongues = Array.from({ length: n }, (_, i) => ({ at: spots[(i * 2) % spots.length], out: spots[(i * 2) % spots.length].clone().normalize(), long: long(i) * (n > TONGUES ? 1.4 : 1), seed: scatter(i + 11) }));
   return { mesh, wind: WIND, age: 0, tongues, trails: [{ at: tongues[0].at, long: TRAIL, seed: scatter(n) }] };
@@ -231,7 +235,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         }
         case 'capitalDown': effects.explosion(ev.pos, 14); break;
         case 'capitalBlast': effects.explosion(ev.pos, ev.size * BLAST_SCALE); break;
-        case 'capitalBreak': case 'ringTorn': {
+        case 'capitalBreak': case 'shellTorn': {
           if (ev.type === 'capitalBreak') dropCore(ev.id);
           const made = ev.type === 'capitalBreak' ? ahead.get(ev.id) : null;
           if (made) inOneGo(made.steps); // what was not made in time

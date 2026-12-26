@@ -1,5 +1,5 @@
 // The capital raid's finishers flown in the sim by a scripted pilot (the capital raid design, §4), for every player
-// ship: seconds from the finisher opening to the ship finished, the passes (ring run) or dives (forge) it took, the
+// ship: seconds from the finisher opening to the ship finished, the passes (shell run) or dives (forge) it took, the
 // damage taken (the rings or columns, and in all, with the raid's fighters still about), how near a solid the ring
 // run's lane comes and the pilot flew, and whether the pilot flew on ahead of the blasts at cruise.
 //
@@ -11,7 +11,7 @@
 // capital's guns finished first, CORE_WINDOW on.
 // `stock` is the ship and its starting gun unupgraded at sector 8, `stock15` the same at sector 15, `maxed` every track
 // at 5 at sector 8. `--boost` flies the run boosting. The pilot starts off the flank where the last section fell. On
-// the ring run it flies to the lane's nearer end and along it, turning on each coupling ahead of it to fire; on the
+// the shell run it flies to the lane's nearer end and along it, turning on each coupling ahead of it to fire; on the
 // forge it dives from the canyon's side, fires from within reach with a clear line, breaks off near and dives again;
 // it never dodges anything. Its aim wanders 1.2 degrees. A person differs: compare the lines with each other. A
 // cell is the middle of the seeds; "no" means the ship jumped (or your guns finished it) first.
@@ -103,29 +103,29 @@ function fly(design, ship, load, seed, boosting) {
   if (!fin) throw new Error('no finisher');
   const out = { time: Infinity, passes: 0, taken: 0, hazard: 0, gap: Infinity, ahead: null };
   const goal = new Vector3(), spot = new Vector3(), local = new Vector3();
-  // ring run: fly to the nearer end of the lane, then along it
+  // shell run: fly to the nearer end of the lane, then along it
   let dir = 0, lane = 'approach', phase = 'out', t = 0;
   const hurtAt = () => d.hull + d.shield;
   let i = 0;
   for (; t < LIMIT; t += DT) {
     toLocal(cap, f.position, local);
     let fire = false, throttle = 1, boost = false;
-    if (fin.kind === 'rings') {
+    if (fin.kind === 'shells') {
       if (dir === 0) dir = local.z > 0 ? -1 : 1; // the way it flies along the ship
       if (lane === 'approach') {
-        lanePoint(-dir * 600, _b);
+        lanePoint(cap.plan, -dir * 600, _b);
         hullPoint(cap, _b, spot);
         toward(spot, goal);
         boost = f.position.distanceTo(spot) > 250;
         if (f.position.distanceTo(spot) < 70) { lane = 'run'; out.passes++; }
       } else {
         const at = local.z * dir;
-        lanePoint(dir * Math.min(LANE_END + 100, at + 60), _b);
+        lanePoint(cap.plan, dir * Math.min(LANE_END + 100, at + 60), _b);
         hullPoint(cap, _b, spot);
         toward(spot, goal);
         boost = boosting;
         // turn on the next standing coupling ahead, in range and not too close to fly past
-        const next = fin.parts.filter((p, i) => p.alive && cap.plan.rings[i].z * dir > at + 40).sort((a, b) => dir * (a.mount.offset.z - b.mount.offset.z))[0];
+        const next = fin.parts.filter((p, i) => p.alive && cap.plan.shells[i].coupling.pos[2] * dir > at + 40).sort((a, b) => dir * (a.mount.offset.z - b.mount.offset.z))[0];
         if (next) {
           const range = next.flight.position.distanceTo(f.position);
           if (range < Math.min(reach, 300)) {
@@ -164,7 +164,7 @@ function fly(design, ship, load, seed, boosting) {
     const events = step(goal, { fire, throttle, boost });
     const lost = Math.max(0, before - hurtAt());
     out.taken += lost;
-    if (events.some((e) => e.type === 'ringFlash') || (fin.kind !== 'rings' && lost)) out.hazard += lost;
+    if (events.some((e) => e.type === 'shellFlash') || (fin.kind !== 'shells' && lost)) out.hazard += lost;
     if (lane === 'run') out.gap = Math.min(out.gap, hullGap(cap, f.position));
     if (cap.finishedBy === 'player') { out.time = t; break; }
     if (cap.finishedBy || events.some((e) => e.type === 'capitalJumpOut')) return out;
@@ -173,7 +173,7 @@ function fly(design, ship, load, seed, boosting) {
   // flying on at cruise: does a blast's place along the ship ever pass you while you are still near the hull?
   const { blasts } = cap.breakup, first = blasts[0].local.z, last = blasts.at(-1).local.z, from = Math.sign(first - last) || 1, end = spot;
   out.ahead = true;
-  if (fin.kind === 'rings') world(0, -115, -from * 2000, end);
+  if (fin.kind === 'shells') world(0, -115, -from * 2000, end);
   else if (fin.kind === 'maw') world(local.x >= 0 ? 600 : -600, 300, -2000, end); // on out past the bow
   else world(local.x >= 0 ? 1500 : -1500, 500, -from * 300, end);
   for (let s = 0; s < BREAKUP_TIME - 0.05 && cap.alive; s += DT) {
@@ -192,7 +192,7 @@ if (designs.includes('meridian')) {
   const cap = createCapital(1, MERIDIAN, new Vector3(), new Quaternion());
   let least = Infinity;
   const p = new Vector3();
-  for (let z = -LANE_END; z <= LANE_END; z += 2) least = Math.min(least, hullGap(cap, lanePoint(z, p)));
+  for (let z = -LANE_END; z <= LANE_END; z += 2) least = Math.min(least, hullGap(cap, lanePoint(cap.plan, z, p)));
   console.log(`the lane's least distance to a solid: ${least.toFixed(1)}`);
 }
 console.log('design    ship        loadout  seconds  passes  taken (rings or columns)  flown nearest a solid  ahead of the blasts');

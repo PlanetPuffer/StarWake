@@ -6,6 +6,7 @@
 // Plain data in the ship's own frame, its nose along -Z; `color` names one of the plan's.
 import { LAUNCHERS } from '../sim/capitalguard.js';
 import { FLARE_RACKS } from '../sim/capitalflares.js';
+import { backAt, browAt } from '../gen/capitals/talonhull.js';
 
 /** Glass lit from inside, by design: the ward and the gantries' lamps. */
 const WARM = Object.freeze({ meridian: 0xa8946a, bastion: 0xa07c48 });
@@ -46,19 +47,12 @@ const rails = (design) => (s, x, y, z) => ({
 /** Both for every bay of a flank whose mouths are at `x` and `y`, at each of `zs`. */
 const atBays = (make, x, y, zs) => zs.flatMap((z) => pair((s) => make(s, x, y, z)));
 
-/** A plate of armour over a bay's mouth `(x, y, z)`, `s` its side. */
-const bayPlate = (s, x, y, z) => ({ hull: [box('trim', [s * (x + 2.5), y + 28, z], [2.5, 7, 23])], lit: [] });
+/** A plate of armour on the upright edge of the shell over a bay, `x` out and `y` up at `z`, `s` its side; and one on the flank of the stern, a lamp along it. */
+const browPlate = (s, x, y, z) => ({ hull: [box('trim', [s * (x + 1), y, z], [3, 7.5, 16])], lit: [] });
+const sternPlate = (s, x, y, z) => ({ hull: [box('hull', [s * (x + 4), y, z], [4.5, 18, 19])], lit: [box('stripe', [s * (x + 8.7), y, z], [0.4, 0.9, 16])] });
 /** …or, where a shelf stands out over the mouth, a slab of it on the shelf's deck, `x` out and `y` up. */
 const deckPlate = (s, x, y, z) => ({ hull: [box('trim', [s * x, y + 1, z], [16, 2.5, 19])], lit: [] });
-/** Slabs of armour on the flanks, back and belly of an engine block `[hx, hy, hz]` round `(y, z)`, a lamp along each flank's. */
-const engineArmour = (y, z, [hx, hy, hz]) => pair((s) => ({
-  hull: [
-    ...[-1, 1].map((k) => box('hull', [s * (hx + 5), y + k * 0.48 * hy, z], [4.5, 0.44 * hy, hz])),
-    ...[-1, 1].map((k) => box('hull', [s * 0.33 * hx, y + k * (hy + 4), z], [0.17 * hx, 4, hz])),
-  ],
-  lit: [box('stripe', [s * (hx + 9.7), y, z], [0.4, 0.9, hz - 3])],
-}));
-/** The same under the quarters its engines are flared out into and on their roofs, `y0` and `y1` high, a lamp along each. */
+/** Slabs of armour under the quarters its engines are flared out into and on their roofs, `y0` and `y1` high, a lamp along each. */
 const quarterArmour = (x, y0, y1, zs) => zs.flatMap((z) => pair((s) => ({
   hull: [box('hull', [s * x, y0 - 3, z], [17, 4, 17]), box('hull', [s * (x - 13), y1 + 1.5, z], [8, 2.5, 17])],
   lit: [box('stripe', [s * (x + 17.3), y0 - 3, z], [0.4, 0.9, 15])],
@@ -108,12 +102,12 @@ const deckGantry = (design, z, x0, x1, foot, top) => pair((s) => ({
 /** Each design's pieces, by part and level: lists of `{ hull, lit }`. */
 const LOOKS = Object.freeze({
   meridian: {
-    bays: [landingDeck, craneWall, rails].map((make) => atBays(make('meridian'), 80, 0, [-179, -91, 91, 179])),
+    bays: [landingDeck('meridian'), craneWall('meridian', 18, 21), rails('meridian')].map((make) => atBays(make, 81, -1.4, [-184, -91, 91, 179])),
     defences: [[], [], racks('meridian')],
-    engines: [[...atBays(bayPlate, 80, 0, [-179, -91, 91, 179]), ...engineArmour(0, 403, [110, 70, 21])], launchers('meridian')],
+    engines: [[...[-184, -91, 91, 179].flatMap((z) => pair((s) => browPlate(s, browAt(z)[0], 44.5, z))), ...[312, 356].flatMap((z) => pair((s) => sternPlate(s, 146, -4, z)))], launchers('meridian')],
     decks: [
-      [-135, 135].flatMap((z) => pair((s) => gallery('meridian', s, 68, 54, z, 100))),
-      [gantry('meridian', -120, 52, 49, 92), gantry('meridian', 120, 52, 49, 92)],
+      [[-222, 62], [-76, 46], [46, 66], [205, 60]].flatMap(([z, x]) => pair((s) => gallery('meridian', s, x, backAt(x, z) + 3, z, 24))),
+      [-76, 108].map((z) => gantry('meridian', z, 48, backAt(48, z) - 4, backAt(0, z) + 34)),
     ],
   },
   bastion: { // round its shelves: decks and crane walls under them, armour and gantries on them

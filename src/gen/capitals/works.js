@@ -195,6 +195,16 @@ export function number(k, h, digits, z, [s0, s1], w, off, { paint = 'mark', twin
   });
 }
 
+/** `digits` in the same block figures on a flat plate: from its upper left corner `o`, along unit ways `u` (right) and `v` (up) as read, each `w` wide and `h` high. */
+export function figures(k, digits, o, u, v, w, h, { paint = 'mark' } = {}) {
+  const t = w * 0.26, p = (x, y) => o.map((c, i) => c + u[i] * x - v[i] * y);
+  digits.forEach((d, i) => {
+    const x = i * w * 1.35, put = (a, b, c, e) => k.other(quad([p(x + a, e), p(x + b, e), p(x + b, c), p(x + a, c)]), paint);
+    const make = { t: [0, w, 0, t], b: [0, w, h - t, h], m: [0, w, (h - t) / 2, (h + t) / 2], lu: [0, t, 0, h / 2], ld: [0, t, h / 2, h], ru: [w - t, w, 0, h / 2], rd: [w - t, w, h / 2, h] };
+    for (const b of STROKES[d]) put(...make[b]);
+  });
+}
+
 const XS = [-0.56, 0, 0.56], TALL = 0.4, LONG = 3.5;
 /**
  * A main battery of unit `u` as its plan stands it: its barrels' middles `aside` either way, the hinge they lift about

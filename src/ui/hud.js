@@ -901,7 +901,7 @@ function finisherGoal({ kind, broken, run, jump }) {
   if (kind === 'forge') return 'THE FORGE · HIT IT FROM INSIDE';
   if (kind === 'maw') return 'THE MAW · HIT ITS HEART FROM CLOSE';
   const done = `${broken.filter(Boolean).length} OF ${broken.length}`;
-  return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done}${jump === null ? '' : ` · ${clock(run)}`}`;
+  return run === null ? `THE SHELL RUN · FOLLOW THE LIGHT · ${done}` : `THE SHELL RUN · ${done}${jump === null ? '' : ` · ${clock(run)}`}`;
 }
 
 /**

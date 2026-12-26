@@ -198,7 +198,7 @@ const sectionOf = (p) => p.mount.section ?? p.mount.shields ?? null;
  * The breaches of `cap`, drawn from `uniforms` (see breachUniforms). `step(time, dt, crews)` each frame (sim time; with
  * `crews` false those at work leave, but for the crew of a part under repair, sent out at once whatever the ship's state,
  * its fire damped) opens one where each part has broken since and puts out one whose part is
- * repaired; `tear(z, near)` drops those off the spine within `near` of `z` (a ring torn loose). The last BURNING burn;
+ * repaired; `tear(gone)` drops those at a place `gone([x, y, z])` says went with what tore loose. The last BURNING burn;
  * the oldest makes room, but the last one burning in a fallen section stays while another can go, so a dead section
  * always shows a fire.
  */
@@ -287,10 +287,10 @@ export function createBreaches(cap, uniforms) {
       }
       uniforms.uBurning.value = burning;
     },
-    tear(z, near, offSpine) {
+    tear(gone) {
       for (let k = 0; k < SLOTS; k++) {
-        const { x, y, z: at } = uniforms.uBreach.value[k];
-        if (Math.abs(at - z) > near || !offSpine(x, y)) continue;
+        const { x, y, z } = uniforms.uBreach.value[k];
+        if (!gone([x, y, z])) continue;
         slots[k].on = false;
         slots[k].heat = 0;
       }
