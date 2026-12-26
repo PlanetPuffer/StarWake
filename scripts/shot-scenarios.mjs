@@ -5119,7 +5119,7 @@ export const SCENARIOS = {
         { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; return starwake.sim.baseFight ? 'ok' : 'FAIL: ' + starwake.mode; })()` },
         FRAMES(45), { shot: '5-out-of-the-clouds' }, FRAMES(150), { shot: '6-over-it' },
         { call: `(() => { starwake.sim.baseFight.stands.tower.dmg.hull *= 0.4; for (let i = 0; i < 40; i++) starwake.advance(1 / 60); window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { wait: 200 }, { shot: '7-pause' },
-        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 500 }, { shot: '8-run-over' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.progress.base.fell ? 'ok' : 'FAIL: it stands'; })()` }, { wait: 2600 }, { shot: '8-run-over' },
       ];
     },
   },
@@ -5131,7 +5131,7 @@ export const SCENARIOS = {
         ...ATTACKED(side, sector), tap('.route-dest'), { wait: 100 },
         { call: `(() => { starwake.settleJump(); starwake.loop.setPaused(true); starwake.sim.invincible = true; return starwake.run.held ? 'ok, ' + starwake.run.held.broken + ' broken' : 'FAIL: ' + starwake.mode; })()` },
         FRAMES(100), { shot: '1-told' },
-        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode; })()` }, { wait: 500 }, { shot: '2-run-over' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode; })()` }, { wait: 2600 }, { shot: '2-run-over' },
         tap('.ro-capital button'), { wait: 600 }, { shot: '3-cairn' },
       ];
     },

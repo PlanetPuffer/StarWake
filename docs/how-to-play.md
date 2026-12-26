@@ -430,6 +430,24 @@ shoots down your missiles and mines) and flak batteries (from 7; rings show wher
 wall of shells will burst across your way: fly for the gap). Batteries and beam towers can also be
 required targets.
 
+**Your base, Cairn.** Every run takes off from it, whoever you fly for. Build there with your credits, from the hangar's
+Cairn tab or on a visit between two sectors (it is the last number on the warp map).
+
+- **Homes** say how many defences you may have. The **Power station** allows beam towers and shield domes, the **Workshop** repair
+  rigs and cheaper fixing, and the **Radar station** tells you more of an attack before it comes: how many, where they land, and at
+  level III a sector sooner. **Armour** for the tower is bought on the tower itself.
+- **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
+  it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
+  does not come, nor does anyone while nothing you bought is standing.
+- **The warp map warns you.** Choose `Defend Cairn` and its build map opens first, to build, mend and move things; `Go` flies you
+  there, as your next sector. Shoot down the dropships before they land, then what they set down. Beat them all and you are paid
+  as for a fleet battle.
+- **Go anywhere else and Cairn fights alone.** Some of it may be broken, never its tower. Fixing a thing costs a quarter of what it
+  cost, and on average less than defending would have paid.
+- **If the tower falls while you fight there, the run is over** and everything is broken, still yours, and put back at half the
+  usual price for fixing. Leaving, or being shot down, with the tower under half its hull is losing it; above that, what is left
+  of the enemy fights on without you.
+
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a

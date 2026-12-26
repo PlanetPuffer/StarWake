@@ -864,3 +864,48 @@ Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicle
   target and, their shield down, turn off the line of whoever hits them, as this repository's other hands do. They do not know a raid from other fliers.
 - **The ground's grid reaches 840 out**, not 570: ships beyond it asked the noise at every step. The fight's step is the busiest boss
   fight's own; the grid takes 40 ms longer to lay, in steps no longer than before.
+
+### PR 7: when they come
+
+`sim/baseattack.js` holds what brings an attack, its card, and a skipped one; `sim/run.js` `atWarp` is the one place a fight is settled and an
+attack offered, and `advanceRun` and `endRun` go through it, so skipping, ending the run and closing the page settle alike. The run has its own
+copy of the base from launch. In the page: `starwake.anger('hegemony')` brings a navy at the next warp; shots `baseattack` and `baseskip`.
+
+Rulings:
+
+- **What you do to a navy in the quiet brings nothing**, where the attack would come before the six sectors are up. Kept for later instead,
+  attacks came one in 8.5 sectors in long runs; so they come as §4's table has them.
+- **Every attack is on the ground** until PRs 10 and 11. Where it is fought is drawn all the same, on the card's own fork (`drawKind`), so no
+  later draw will move. "Both" drawn before sector 7 is ground.
+- **The card says on which landing grounds they come down, in turn** (`fight.from`), and the fight keeps to it: a Radar station II tells it, and the
+  build map numbers them.
+- **Bought** means anything but the two guns given, as they were given.
+- **A base fight won** counts as a boss downed for the ship's mastery and the side's standing, and a point of standing more.
+- **The base's place on the warp map is the choice `Defend Cairn`** while one is offered, in place of a visit: its build map does what a visit does.
+- **In the tunnel** the run is still in the sector left, as at any warp: closed there, on the way to defend, the attack is skipped.
+- The line in the Cairn tab, `Nobody has come for it yet.`, is gone; after a fall it says how long they stay away.
+
+Measured with `tests/tools/basepace.mjs`, 600 runs a cell:
+
+| One attack every … sectors (runs that see one) | Compact | Hegemony | Bloom | No side |
+|---|---|---|---|---|
+| Runs that clear 2 to 7 | 14.9 (37%) | 14.8 (37%) | 12.1 (46%) | 12.1 (46%) |
+| Runs that reach sector 4 to 10 | 12.3 (57%) | 12.9 (54%) | 10.4 (68%) | 11.0 (62%) |
+| Runs that reach 8 to 14 | 10.2 (89%) | 9.8 (93%) | 8.8 (97%) | 8.9 (98%) |
+
+§5's table with PR 6's dropship more, and no defending ships yet (they are PR 9's): fixing stays under the pay everywhere.
+
+| On average | `F` | `G` | Broken | Fixing it | Pay for defending |
+|---|---|---|---|---|---|
+| Homes I, the free guns and four more, sector 5 | 8 | 6 | 3.8 of 7 | 380 | 750 |
+| Usual, sector 8 | 12 | 20 | 3.4 of 25 | 1,000 | 1,350 |
+| Usual, sector 12 | 16 | 20 | 5.5 | 1,670 | 2,150 |
+| Usual, sector 14 | 16 | 20 | 5.6 | 1,730 | 2,550 |
+| Everything, sector 8 | 12 | 81 | 1.1 of 43 | 1,190 | 1,350 |
+| Everything, sector 12 | 16 | 81 | 1.9 | 2,090 | 2,150 |
+| Everything, sector 14 | 16 | 81 | 1.9 | 1,990 | 2,550 |
+
+Ten runs with every attack skipped and paid for at once: 2,750 of 55,900 earned with a usual base (clearing 2 to 7), 4,350 of 86,400 with
+everything built (reaching 4 to 10): 5% each.
+
+Not built: the tower's two armours are bought and count, but are not drawn.

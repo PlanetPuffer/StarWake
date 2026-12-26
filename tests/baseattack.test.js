@@ -57,7 +57,9 @@ test('it comes a sector later, never before sector 5, one at a time, and never w
   assert.equal(on(at(3)).wrath.at, ATTACK_FROM);
   let run = on(at(4));
   assert.equal(atWarp(run, over()).attack.fight.by, 'hegemony', 'offered as sector 6 is chosen');
-  assert.equal(atWarp(at(4), over()).attack, null, 'not at the warp of the sector that brought it');
+  const early = atWarp(at(4), over());
+  assert.equal(early.attack, null, 'not at the warp of the sector that brought it');
+  assert.deepEqual(early.wrath, { by: 'hegemony', at: 6 }, 'where a Radar station III sees it already');
   run = on({ ...run, boss: 'dreadnought', territory: { kind: 'rival', sides: ['hegemony'] } });
   assert.equal(run.sector, 6);
   assert.equal(run.wrath, null, 'what is done meanwhile brings no second');

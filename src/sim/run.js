@@ -950,14 +950,14 @@ const twistPaid = (run, sim) => {
 
 /**
  * The run as `sim`'s sector is left through its gate, before the next is chosen (the home-planet design's §4): the fight over your
- * base settled, if this was one, and the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards').
+ * base settled, if this was one, who comes for it for what was done here, and the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards').
  * The same however often it is asked: once `warped`, nothing you do at your base on a visit changes what comes.
  */
 export function atWarp(run, sim) {
   if (run.warped) return run;
   const now = baseSettled(run, sim), k = run.sector + 1;
   const comes = run.wrath?.at === k && worthTaking(now.base);
-  return { ...now, warped: true, attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: run.wrath.by }) : null };
+  return { ...now, warped: true, wrath: run.wrath ?? wrathFor(run, sim, sectorOn(now)), attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: run.wrath.by }) : null };
 }
 
 /** The attack offered beside `cards`, the route's, for `run` at its warp, or null: choosing it leaves the count of battles offered as they do. */
@@ -979,9 +979,8 @@ function skipped(run) {
 /** `run` with its base a sector nearer to the next attack; its tower fallen in this one, the quiet begins with the next. */
 const sectorOn = (run) => (run.base && !run.held?.fell ? { ...run, base: quieter(run.base) } : run);
 
-/** Who comes for your base after `sim`'s sector, the run already gone from it (`now`, its attack settled): whoever still does, or one you hurt in it. */
-function wrathAfter(run, sim, now) {
-  if (run.wrath) return run.wrath.at > run.sector + 1 ? run.wrath : null;
+/** Who comes for your base for what was done in `sim`'s sector, `{ by, at }`, or null; `now`: the run with its base a sector on. */
+function wrathFor(run, sim, now) {
   if (!run.base || !sim.cleared) return null;
   const by = angered({ sector: run.sector, side: run.side, boss: bossSector(run) ? run.boss : null, territory: run.territory, capital: run.capital, beaten: run.battle && battleEnd(sim) === 'won' ? run.battle.rival : null });
   const at = by && comesAt(run.sector, now.base.quiet);
@@ -1005,7 +1004,7 @@ export function advanceRun(flown, sim, card) {
     warped: false,
     attack: null,
     fight: card.fight ?? null,
-    wrath: wrathAfter(run, sim, here),
+    wrath: run.wrath?.at > run.sector + 1 ? run.wrath : null, // at most one is ever on its way
     attacksHeld: attacksHeld(run, sim),
     brood: settled(run.brood, sim, true),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
