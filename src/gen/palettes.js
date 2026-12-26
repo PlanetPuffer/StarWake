@@ -187,5 +187,5 @@ function worn(paint, faction, role) {
 
 /** What each navy paints its dropships (shipkit/dropships.js): greys light enough for their shapes to show over grass and against a dark sky. */
 export const DROPSHIP_PAINTS = Object.freeze({
-  hegemony: Object.freeze({ body: 0x9b9da0, accent: 0xea7426, patch: 0x72777f, dark: 0x40454f, glow: 0xffa030, engine: 0xffa030, rim: null }),
+  hegemony: Object.freeze({ body: 0xadafb2, accent: 0xea7426, patch: 0x868b94, dark: 0x535963, glow: 0xffa030, engine: 0xffa030, rim: null }),
 });

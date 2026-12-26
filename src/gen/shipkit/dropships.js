@@ -13,10 +13,10 @@ export const FOOT = 17;  // how high its middle stands over the ground it has la
 export const STAGES = Object.freeze({ tilt: [0, 0.35], legs: [0.2, 0.5], open: [0.5, 1] });
 const tilted = (s) => ease(s.act, ...STAGES.tilt), stood = (s) => ease(s.act, ...STAGES.legs), opened = (s) => ease(s.act, ...STAGES.open);
 
-const Z = -24, BACK = 30.5, FLOOR = 4.2, HIGH = 16.8, IN = 8.6; // its mouth, its hold's back wall, floor, roof and half width
+const Z = -24, BACK = 30.8, FLOOR = 4.2, HIGH = 16.8, IN = 8.6; // its mouth, its hold's back wall, floor, roof and half width
 const WIDE = 17, MID = 12, TOP = 11, DEEP = 10.2;               // its hull about its own middle line
 const TIP = -41, LIP = 0.55;                                    // its ramp's far end as it lies open, and how thick it is there
-const GAPE = 0.84, CHIN = 0.52;                                 // radians its upper jaw lifts, and its ramp comes down
+const GAPE = 0.84, CHIN = 0.47;                                 // radians its upper jaw lifts, and its ramp comes down
 const HINGE = [18.6, Z], JOINT = [4, Z];                        // the hinge of each, [y, z]
 const OUT = [[0, 23], [9.8, 23], [15.4, 18], [17, 12], [15.6, 5.4], [12.4, 1.8], [0, 1.8]];              // its hull's outline, from the top round the right side…
 const HOLD_LINE = [[0, HIGH], [7.2, HIGH], [IN, 15.4], [IN, 9.8], [IN, FLOOR], [0, FLOOR]];              // …and its hold's
@@ -39,11 +39,13 @@ const RIGHT = [0, -Math.PI / 2], AHEAD = [0, 0];
 const panes = (b, a, e, n, [w, h], paint, rot = RIGHT) => { for (let i = 0; i < n; i++) facing(b, a.map((v, j) => v + ((e[j] - v) * i) / (n - 1 || 1)), rot, (put) => put([quad(w, h)], paint)); };
 /** A hot mouth [w, h] behind raked slats, in a dark surround. */
 const grille = (b, [w, h], at, { rot = RIGHT, slats = 4 } = {}) => facing(b, at, rot, (put) => {
-  put([quad(w + 0.8, h + 0.8)], 'soot'); put([quad(w, h, 0, 0, -0.1)], 'lamp');
+  put([quad(w + 0.8, h + 0.8)], 'soot'); put(b.fine ? [quad(w, h, 0, 0, -0.1)] : [0.27, -0.27].map((y) => quad(w, h * 0.2, 0, y * h, -0.1)), 'lamp'); // far off, as bright as what shows between the slats
   if (!b.fine) return;
   const step = h / slats, fall = step * 0.62;
   put(Array.from({ length: slats }, (_, i) => { const y = h / 2 - i * step; return [[w / 2, y - fall, -0.55], [-w / 2, y - fall, -0.55], [-w / 2, y, -0.12], [w / 2, y, -0.12]]; }), 'dark');
-});
+});/** What is under a hull's courses of plate: a dark frame, which shows between them; far off, where they are not drawn, the plate itself down to station `skirt` and the skirt under it to station `belly`. */
+const under = (b, skirt, belly = skirt) => (b.fine ? 'dark' : (_, s) => (Math.abs(s) < skirt ? 'body' : Math.abs(s) < belly ? 'patch' : 'dark'));
+
 /** Its number, painted 3.4 high: bars [w, h] at [x along the line it is read, y]. */
 const NUMBER = [[2, 0.6, -1.6, 1.4], [2, 0.6, -1.6, 0], [2, 0.6, -1.6, -1.4], [0.6, 1.4, -0.9, 0.7], [0.6, 1.4, -2.3, -0.7], [2, 0.6, 1.5, 1.4], [0.6, 3.4, 2.2, 0]];
 
@@ -110,7 +112,7 @@ const ramTurn = (() => {
 function upperJaw(b) {
   const { box, bl, hull, plate, move, pair, detail, rod } = b;
   move([0, ...HINGE], posed((turn, _, s) => { turn[0] = GAPE * opened(s); }), () => {
-    const h = hull([[-41.4, 9.8, 1.6, 1.8, 0, 13.2], [-39, 12.2, 3.6, 3, 0, 14.4], [-31, 15.2, 5.4, 3.4, 0, 17.2], [Z - 0.7, 16.4, 5.2, 3.4, 0, 18.4]], { section: SNOUT, ends: ['dark', 'dark'], paint: 'dark' });
+    const h = hull([[-41.4, 9.8, 1.6, 1.8, 0, 13.2], [-39, 12.2, 3.6, 3, 0, 14.4], [-31, 15.2, 5.4, 3.4, 0, 17.2], [Z - 0.7, 16.4, 5.2, 3.4, 0, 18.4]], { section: SNOUT, ends: ['dark', 'dark'], paint: under(b, 2) });
     for (const [z0, z1] of [[-35.2, -31.5], [-31.1, -28], [-27.6, Z - 1]]) plate(h, [z0, z1], [0.04, 0.98], { rise: 0.4, lift: 0.75, both: true });
     for (const [z0, z1] of [[-38.6, -33.4], [-33, -27.7], [-27.3, Z - 1]]) plate(h, [z0, z1], [1.03, 1.96], { rise: 0.4, lift: 0.75, both: true });
     plate(h, [-29.9, -28.9], [-1.98, 1.98], { rise: 1.0, paint: 'patch' });
@@ -129,8 +131,8 @@ function upperJaw(b) {
     box([24.4, 2.6, 2.6], [0, 11.9, -41], { paint: 'accent', cut: 0.5 });
     detail(() => pair((s) => { for (const x of [3.1, 8.9]) tooth(b, [s * x, 11, -40.9], [4.4, 2.3, 2.2], -1); }));
     // The roof of its mouth: ribs, and floodlights on the ramp.
-    bl([14, 0.5, 1.4], [0, 13.7, -28], { paint: 'lamp', both: false }); bl([10, 0.5, 1.2], [0, 11.9, -37], { paint: 'lamp', both: false });
-    detail(() => { for (const [z, y, w] of [[-25.4, 14.9, 18], [-30.6, 13.7, 18], [-34.4, 12.6, 17]]) bl([w, 0.8, 1], [0, y, z], { paint: 'patch', both: false }); bl([0.9, 0.7, 12], [5.6, 13.3, -31], { paint: 'metal', rot: [-0.24, 0, 0] }); });
+    bl([14, 0.5, 1.4], [0, 14.2, -28], { paint: 'lamp', both: false }); bl([10, 0.5, 1.2], [0, 11.9, -37], { paint: 'lamp', both: false });
+    detail(() => { for (const [z, y, w] of [[-25.4, 15, 18], [-30.6, 13.7, 18], [-34.4, 12.6, 17]]) bl([w, 0.8, 1], [0, y, z], { paint: 'patch', both: false }); });
     // Its hinges: a great knuckle at each side.
     rod([14.4, HINGE[0], Z - 1.6], [18.3, HINGE[0], Z - 1.6], 2.7, { paint: 'accent', both: true, seg: 10 }); rod([18.2, HINGE[0], Z - 1.6], [18.8, HINGE[0], Z - 1.6], 1.7, { paint: 'dark', both: true, seg: 8 });
     // The head of each ram, its rod turning on it.
@@ -162,10 +164,10 @@ function lowerJaw(b) {
       beam(b, [[s * 8.1, at(Z - 0.4) + 0.05, Z - 0.4], [s * 8.1, at(TIP + 1.6) + 0.05, TIP + 1.6]], [[0.8, 0.3], [0.8, 0.3]], { paint: 'lamp', side: [1, 0, 0] });
       if (b.fine) for (const [z, y] of [[-35.4, 4.3], [-30.2, 5]]) tooth(b, [s * 11.1, y, z], [3.2, 2.2, 3.4], 1);
     });
-    bl([15, 0.5, 1.5], [0, LIP - 0.18, TIP + 0.9], { paint: 'accent', both: false, rot: [Math.atan(drop), 0, 0] });
+    bl([15, 0.3, 1.5], [0, LIP - 0.08, TIP + 0.9], { paint: 'accent', both: false, rot: [Math.atan(drop), 0, 0] });
     detail(() => {
       for (let i = 1; i < 7; i++) bl([14.4, 0.3, 0.7], [0, at(Z - i * 2.2), Z - i * 2.2], { paint: 'metal', both: false, rot: [Math.atan(drop), 0, 0] }); // its treads
-      for (const z of [-27.4, -32, -36.4]) bl([15.6, 0.5, 3.4], [0, 2.44 + ((Z - z) / (Z - TIP - 1)) * -2.28 + 0.1, z], { paint: 'patch', both: false, rot: [0.141, 0, 0] }); // plates under its chin
+      for (const z of [-27.4, -32, -36.4]) bl([15.6, 0.5, 3.4], [0, 2.44 + ((Z - z) / (Z - TIP - 1)) * -2.28 + 0.2, z], { paint: 'patch', both: false, rot: [0.141, 0, 0] }); // plates under its chin
     });
   }, { far: true, name: 'lower-jaw' });
 }
@@ -209,7 +211,7 @@ function legs(b) {
 /** Its bridge, stepped back up its roof over the hold's end: windows all round its head, funnels behind, masts. */
 function bridge(b) {
   const { bl, hull, plate, rod, detail, pair } = b;
-  const foot = hull([[9.4, 6.4, 0.4, 1.6, 0, 24.2], [12.6, 8.2, 4, 1.6, 0, 24.2], [27, 8.2, 4.4, 1.6, 0, 24.2], [31, 6, 2, 1.6, 0, 24.2]], { section: 'belt', paint: 'dark' });
+  const foot = hull([[9.4, 6.4, 0.4, 1.6, 0, 24.2], [12.6, 8.2, 4, 1.6, 0, 24.2], [27, 8.2, 4.4, 1.6, 0, 24.2], [31, 6, 2, 1.6, 0, 24.2]], { section: 'belt', paint: under(b, 3) });
   for (const [z0, z1] of [[12.8, 17.2], [17.6, 22], [22.4, 26.8]]) { plate(foot, [z0, z1], [1.2, 2.95], { rise: 0.3, lift: 0.45, both: true }); }
   plate(foot, [9.8, 12.4], [-1.9, 1.9], { rise: 0.3 }); plate(foot, [27.4, 30.6], [0.1, 1.9], { rise: 0.3, both: true });
   hull([[13.6, 4, 0.6, 1, 0, 29], [15.6, 6, 3.4, 1, 0, 29], [24.8, 6, 3.8, 1, 0, 29], [27, 4.4, 1.6, 1, 0, 29]], { section: 'block', paint: (z, s) => (Math.abs(s) < 1 ? 'dark' : 'patch') });
@@ -227,7 +229,7 @@ function bridge(b) {
 /** The armour of its hull: a dark frame, courses of plate over it with the frame showing between, orange ribs, lit bays low down its flanks. */
 function armour(b) {
   const { box, bl, hull, plate, hose, pair, detail, rod } = b;
-  const h = hull([[Z, WIDE, TOP, DEEP, 0, MID], [27, WIDE, TOP, DEEP, 0, MID], [33.5, 15.6, 9.6, 8.8, 0, 12.2], [39, 11.4, 7.6, 6.4, 0, 12.8]], { section: SECTION, ends: [null, 'dark'], paint: 'dark' });
+  const h = hull([[Z, WIDE, TOP, DEEP, 0, MID], [27, WIDE, TOP, DEEP, 0, MID], [33.5, 15.6, 9.6, 8.8, 0, 12.2], [39, 11.4, 7.6, 6.4, 0, 12.8]], { section: SECTION, ends: [null, 'dark'], paint: under(b, 4, 5) });
   const course = (s0, s1, runs, o = {}) => { for (const [z0, z1, paint = 'body'] of runs) plate(h, [z0, z1], [s0, s1], { rise: 0.32, lift: 0.6, both: true, paint, ...o }); };
   course(0.05, 0.97, [[-20.4, -12.6], [-12.2, 1.4], [1.8, 9.2], [31, 38.4]]);
   course(1.04, 1.96, [[-20.4, -15], [-14.6, -6.2], [-5.8, 1.4, 'patch'], [1.8, 9], [9.4, 16], [16.4, 26.8], [27.3, 33.2], [33.7, 38.6, 'patch']]);
@@ -291,13 +293,13 @@ export const DROPSHIPS = freeze({
     guns: GUNS.map(({ at, u, yaw, pitch }) => ({ at: over(at), hinge: over([at[0], at[1] + HUNG[0] * u, at[2] + HUNG[1] * u]), yaw, pitch, muzzles: [-APART, APART].map((e) => over([at[0] + e * u, at[1] + HUNG[0] * u, at[2] - LONG * u])) })),
     hold: {
       floor: FLOOR - FOOT, wide: 2 * IN, high: HIGH - FLOOR,
-      places: { three: [-17.1, 1.6, 19.4].map((z) => over([0, FLOOR, z])), stalker: [over([0, FLOOR, 1])] },
+      places: { three: [-15.8, 2.7, 19.95].map((z) => over([0, FLOOR, z])), stalker: [over([0, FLOOR, 1])] },
       way: [[0, FLOOR, Z], [0, LIP, TIP], [0, 0, TIP - 2], [0, 0, TIP - 20]].map(over),
     },
     solids: {
       hull: boxes([[0, 12.4, 1.5, 17, 10.6, 25.5], [0, 12.6, 35.2, 14, 8.6, 8.4], [0, 29.4, 20.6, 8.6, 6.6, 10.6], [0, 27.4, -4, 4.4, 3.2, 5.4], [20, 12.6, -11.2, 3.1, 3.3, 7.8], [19.6, 19.2, -11, 3.2, 3, 4.6]]),
       flying: boxes([[0, 14.6, -28.5, 16.4, 9.2, 4.6], [0, 14.4, -37.6, 13.6, 6.4, 5], [24, 15.4, 17, 6.4, 7.6, 13]]),
-      landed: boxes([[0, 1.4, -32.6, 9.2, 1.4, 9], [11.1, 2.8, -32.6, 2.2, 2.8, 9], [0, 24.4, -29.4, 16.4, 4.4, 5.4], [0, 27.4, -38.8, 12.6, 5, 4.2], [12, 16.6, -29, 2.2, 5.6, 5], [24, 15.4, 17, 6.4, 13, 7.8]]),
+      landed: boxes([[0, 1.4, -32.6, 9.2, 1.4, 9], [11.1, 2.8, -32.6, 2.2, 2.8, 9], [0, 24.4, -29.4, 16.4, 4.4, 5.4], [0, 27.4, -38.8, 12.6, 5, 4.2], [12, 16.6, -29, 2.2, 5.6, 5], [24, 15.4, 17, 6.4, 13, 7.8], [14.6, 1.6, -17, 3.6, 1.6, 4.4], [13, 1.6, 32, 3.6, 1.6, 4.4]]),
     },
     targets: {
       jaw: { takes: ['upper-jaw', 'lower-jaw'], at: over([0, 12, Z]), wide: 12 },

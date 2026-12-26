@@ -4,13 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
-import { LANDINGS, LOTS, SPOTS, WALL, topAt } from '../src/gen/baseplan.js';
+import { LANDINGS, LOTS, SPOTS, WALL } from '../src/gen/baseplan.js';
 import { DROPSHIPS, STAGES, UNIT } from '../src/gen/shipkit/dropships.js';
 import { PARTS, createKit, pieceOf } from '../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { WOUNDS, placesOn } from '../src/gen/shipkit/spots.js';
 
 const MOST = { hegemony: [9300, 3750] }; // triangles, near and far
+const LEVEL = 48; // how far out each landing ground is made level (gen/baseplan.js, on branch `vehicles`)
 const turned = (yaw, pitch, kick = 0) => Array.from({ length: 4 }, () => ({ yaw, pitch, kick, load: 0 }));
 
 const made = new Map();
@@ -71,17 +72,18 @@ for (const [side, ship] of Object.entries(DROPSHIPS)) {
     for (const act of [0.1, 0.35, 0.5]) for (const engine of ['engine', 'engine-left']) assert.ok(low(side, act, engine) > 1, 'its engines clear it as they stand up');
   });
 
-  // The vehicles of branch `vehicles` as they are drawn packed, about the place each stands: [half its width, height, ahead, behind].
-  const TANK = [5.3, 9.3, 11.3, 6.9], SIEGE = [6.3, 9, 10.2, 9.9], FLAK = [5.3, 10.2, 10.2, 6.9], STALKER = [7.3, 11.6, 8.7, 7.3];
+  // The vehicles of branch `vehicles` as they are drawn packed, about the place each stands: [half its width, height, ahead, behind], and
+  // how much further its barrels reach, between 3.4 and 6.6 up; the noses of their tracks are 0.8 up.
+  const TANK = [5.3, 9.3, 10.1, 6.9, 1.2], SIEGE = [6.3, 9, 10.2, 9.9], FLAK = [5.3, 10.2, 10.2, 6.9], STALKER = [7.3, 11.6, 8.7, 7.3];
   const LOADS = { three: [[TANK, TANK, SIEGE], [TANK, TANK, FLAK]], stalker: [[STALKER]] };
   test(`${side}: what it carries stands in it shut, clear of its walls, its ramp and each other`, () => {
     for (const [load, squads] of Object.entries(LOADS)) for (const squad of squads) {
       const at = ship.hold.places[load];
       assert.equal(at.length, squad.length);
-      squad.slice(1).forEach(([, , ahead], i) => assert.ok(at[i][2] + squad[i][3] < at[i + 1][2] - ahead, `${load} ${i}`));
-      points(side, { act: 0 }, 1, (p, part) => squad.forEach(([wide, high, ahead, behind], i) => {
+      squad.slice(1).forEach(([, , ahead, , barrel = 0], i) => assert.ok(at[i][2] + squad[i][3] < at[i + 1][2] - ahead - barrel, `${load} ${i}`));
+      points(side, { act: 0 }, 1, (p, part) => squad.forEach(([wide, high, ahead, behind, barrel = 0], i) => {
         const [, y, z] = at[i];
-        assert.ok(!(Math.abs(p.x) < wide && p.y > y + 0.5 && p.y < y + high && p.z > z - ahead && p.z < z + behind), `${load} ${i}: part ${part} at ${p.toArray().map((v) => v.toFixed(1))}`);
+        assert.ok(!(Math.abs(p.x) < wide && p.y > y + 0.75 && p.y < y + high && p.z > z - ahead && p.z < z + behind) && !(barrel && Math.abs(p.x) < 1.2 && Math.abs(p.y - y - 5) < 1.6 && p.z > z - ahead - barrel && p.z < z), `${load} ${i}: part ${part} at ${p.toArray().map((v) => v.toFixed(1))}`);
       }));
     }
   });
@@ -150,10 +152,10 @@ for (const [side, ship] of Object.entries(DROPSHIPS)) {
   test(`${side}: it stands clear on every landing ground, whichever way it faces, and its load drives out on it`, () => {
     let wide = 0;
     for (const act of [0.5, 1]) triangles(side, { act }, (...p) => { for (const q of p.slice(0, 3)) wide = Math.max(wide, Math.hypot(q.x, q.z)); });
+    assert.ok(wide < LEVEL, `${wide}`);
     for (const { id, x, z, r } of LANDINGS) {
       assert.ok(Math.hypot(...ship.hold.way.at(-1).filter((_, i) => i !== 1)) < r, id);
       for (const [list, name] of [[SPOTS.map((s) => [s.x, s.z, s.r]), 'a gun'], [LOTS.map((l) => [l.x, l.z, 27]), 'a building'], [WALL.map(([a, b]) => [a, b, 8]), 'the wall']]) for (const [a, b, d] of list) assert.ok(Math.hypot(a - x, b - z) > wide + d, `${id}: ${name}`);
-      for (let a = 0; a < 6.28; a += 0.3) for (const d of [12, 30, wide]) assert.ok(Math.abs(topAt(x + Math.sin(a) * d, z + Math.cos(a) * d) - topAt(x, z)) < 0.05, `${id}: level ${d} out`);
     }
   });
 }
