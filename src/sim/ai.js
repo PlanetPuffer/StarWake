@@ -657,6 +657,7 @@ const ESCAPE_STEP = 0.1;       // model, it must keep this far over LOW_CLEARANC
 const ESCAPE_MARGIN = 6;       // than it is now, less this), else it climbs out now:
 const ESCAPE_SINK = 0.5;
 const ESCAPE_HOLD = ESCAPE_STEP; // A climb out once begun is held one step of its forecast (longer, its fixed way goes stale).
+const CLEAR_FOR = 1.4, ESCAPE_REST = 0.045; // With this many seconds of clear air on its straight path, a way out found is good for this long: the forecast is the dearest thing a ship over ground does.
 const ESCAPE_CLIMB = (50 * Math.PI) / 180; // along its heading at this climb, or this one (for a wall), or out from
 const ESCAPE_STEEP = (80 * Math.PI) / 180; // the slope it would meet, whichever keeps the most over the surface
 const SKY_UP = new Vector3(0, 1, 0);
@@ -3086,7 +3087,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
  * or null: an enemy's from goalOf, a wingman's its fight or its spot), `clear` is CLEARANCE or the goal's own height
  * over the ground, whichever is lower, though never under the goal's floor, and a path that meets the goal ends there.
  * Whatever its goal, it keeps a way out (see mustEscape): when it would have none, it climbs out now, its boost let go,
- * and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again.
+ * and holds that climb (its `climbOut`) for ESCAPE_HOLD before it looks again; one found holds for ESCAPE_REST while the air ahead is clear.
  */
 export function pullUp(ship, sim, c, { params, goal, floats = false }) {
   const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain; // over your base, its houses and wall too (see basestands.js)
@@ -3101,10 +3102,14 @@ export function pullUp(ship, sim, c, { params, goal, floats = false }) {
   const reach = f.velocity.length() * ESCAPE_TIME + LOW_CLEARANCE + ESCAPE_MARGIN;
   const out = ship.climbOut;
   if (sim.time < out.until) return { ...c, ...steerTo(f, out.dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
-  if ((low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach)) && mustEscape(ship, sim, c, params, floats, throttle)) {
-    out.until = sim.time + ESCAPE_HOLD; // held a moment, so it never flickers between its course and its climb
-    out.dir.copy(_escDir);
-    return { ...c, ...steerTo(f, _escDir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
+  const found = sim.time < out.found && low > f.velocity.length() * CLEAR_FOR;
+  if (!found && (low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
+    if (mustEscape(ship, sim, c, params, floats, throttle)) {
+      out.until = sim.time + ESCAPE_HOLD; // held a moment, so it never flickers between its course and its climb
+      out.dir.copy(_escDir);
+      return { ...c, ...steerTo(f, _escDir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
+    }
+    out.found = sim.time + ESCAPE_REST;
   }
   const close = Math.min(1, 1 - low / clear);
   if (close <= 0) return throttle === c.throttle ? c : { ...c, throttle };
