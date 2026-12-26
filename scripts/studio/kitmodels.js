@@ -139,7 +139,7 @@ const ALL = [
   ...['hegemony', 'compact'].flatMap((side) => [
     ['folded', { tuck: [0, 1], jet: [0, 1] }], ['sunk', { low: LOWS[side], jet: [0, 1] }],
     ...['down', 'up'].map((way, i) => [`walking, its guns ${way}`, { walk: [0, 6], turretYaw: [-3.1, 3.1] }, { stride: 1, turretPitch: ATTACKERS[`${side} stalker`].laid[i] }]),
-  ].map(([name, dials, base]) => ({ name: `attacker ${side} stalker ${name}`, draw: ATTACKERS[`${side} stalker`].draw, ground: 0, allow: RUNS_IN[`${side} stalker`], base, travel: { ...STILL, ...(base && { turretPitch: [base.turretPitch, base.turretPitch] }), ...dials } }))),
+  ].map(([name, dials, base]) => ({ name: `attacker ${side} stalker ${name}`, draw: ATTACKERS[`${side} stalker`].draw, ground: 0, base, travel: { ...STILL, ...(base && { turretPitch: [base.turretPitch, base.turretPitch] }), ...dials } }))),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },

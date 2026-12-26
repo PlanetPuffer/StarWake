@@ -995,9 +995,10 @@ down stays on its spot of ground whatever the speed, in a straight line. The lea
 inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 18-high wall.
 
 - **Dials** beside the other vehicles': `walk` (units), `stride` (0 to 1, how high feet lift), `low` (units sunk; less than 0, risen), `tuck` (folded), `jet` (jets swung down). The body is drawn
-  where it stands: whoever flies it lowers it by `sunk(rig, state)` for its feet to be on the ground, and adds `dips` to `low` for the bob of its walk.
+  where it stands: whoever walks it, or stands it folded, lowers it by `sunk(rig, state)` for its feet to be on the ground, and adds `dips` to `low` for the bob of its walk;
+  `leapAt`'s `up` has that taken off already. The view's `walkOn` (`actors.js`) counts every unit its mesh moves as walked: a stalker's `walk` must leave out its leap and its bob.
 - **The Hegemony's** is the one there was, its turret raised 0.6 and its hips 0.25 further out, so its guns go round over its knees.
 - **The Compact's** is drawing H, with the light gun every tank has added on a bridge over its breech, and its two jets lying back along its flanks till it leaps.
-- **Folded for the dropship**: the Hegemony's 11.8 wide, 11.4 high, 15.8 long in a hold 17.2 by 12.6 by 54; the Compact's 12.0 by 12.7 by 21.8 on a deck 38.2 by 25 with 14.8 over it.
+- **Folded for the dropship**: the Hegemony's 11.8 wide, 11.4 high, 15.8 long in a hold 17.2 by 12.6 by 54; the Compact's 12.1 by 12.6 by 21.8 on a deck 38.2 by 25 with 14.8 over it.
 - **No leg or gun is shot off**, as no other vehicle's is. Shot down, it lies burnt as they do.
 - **Cost**: 6,546 and 7,822 triangles near, 2,856 and 3,414 far (their tanks 6,444 and 4,840 near, 2,190 and 2,128 far); one comes alone.

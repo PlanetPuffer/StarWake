@@ -39,7 +39,9 @@ const add = (a, b) => a.map((v, i) => v + b[i]);
 const turned = ([x, y, z], yaw) => [x * Math.cos(yaw) + z * Math.sin(yaw), y, z * Math.cos(yaw) - x * Math.sin(yaw)];
 const unit = (v, long = 1) => v.map((x) => (x * long) / Math.hypot(...v));
 /** From off its nose and to one side, a little over it. */
-const QUARTER = [-0.7, 0.28, -0.66], DRIVE = { burn: 15 };
+const QUARTER = [-0.7, 0.28, -0.66];
+/** The state of `pose` with its engines at `burn`, but one that says its own do not burn (0). */
+const flown = ({ state }, burn) => ({ ...state, burn: state?.burn === 0 ? 0 : burn });
 
 /** Model `name` in `pose` at [x, z] turned `yaw`, with what rides in it, as yard.shot takes things. */
 export function standing(models, sizes, name, pose, [x, z], yaw, base = 0, first = 0) {
@@ -106,13 +108,13 @@ export function layout({ ROUND, MODELS }, sizes, yaw) {
   }
   labels.forEach((label, i) => {
     const names = [...beside.filter((b) => b.label === label), ...models.filter((m) => m.label === label)].map((m) => m.model);
-    const pose = { state: { burn: 4, ...posesOf(names.at(-1))[0].state } };
+    const pose = { state: flown(posesOf(names.at(-1))[0], 4) };
     line(i ? null : ROUND.besideSays ?? `All side by side, at one scale${beside.length ? ", today's first" : ''}`, strip, [{ w: WIDTH, says: label, shot: row(MODELS, sizes, names, pose, WIDTH / (strip * k)) }]);
   });
   const seats = labels.map((label) => choices.map((c, n) => {
     const m = c.models.find((x) => x.label === label), w = across(aside);
     if (!m) return { w };
-    const pose = { ...posesOf(m.model)[0], state: { ...DRIVE, ...posesOf(m.model)[0].state } };
+    const pose = { ...posesOf(m.model)[0], state: flown(posesOf(m.model)[0], 15) };
     return { w, says: [choices.length > 1 ? n + 1 : '', label].filter(Boolean).join(', '), shot: seated(MODELS, sizes, m.model, pose, yaw, seat) };
   }));
   (choices.length > 1 ? seats : [seats.flat()]).forEach((cells, i) => line(i ? null : `From your seat, ${seat} off (the middle of your screen)`, small, cells));
@@ -145,7 +147,7 @@ async function main([file, out, flag]) {
     else if (ROUND.place === 'space') await studio.sky('blue', 1.0);
     else await studio.ground(ROUND.place);
     const yaw = await tab.evaluate(() => yard.yaw());
-    const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...(ROUND.poses ?? MODELS.flatMap((m) => m.shows ?? [])).flatMap((p) => p.model ?? [])])];
+    const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
     const sizes = await tab.evaluate((names) => Object.fromEntries(names.map((n) => [n, yard.size(n)])), names);
     const draw = (shot, size) => tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size]);
 

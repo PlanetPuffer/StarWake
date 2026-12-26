@@ -25,9 +25,11 @@ export const sunk = (rig, { low, tuck }) => low * (1 - tuck) + (rig.legs[0].fold
 /** Units its body dips between one step and the next, walking: what to add to `low`. */
 export const dips = (rig, { walk, stride }) => rig.dip * stride * (0.5 - 0.5 * Math.cos((walk / rig.size / rig.step) * 2 * TAU));
 
+/** `at` to be filled by `reach`: fractions from the start, so that the engine keeps them as such and makes nothing to change one. */
+export const bend = () => ({ turn: NaN, thigh: NaN, shin: NaN, far: NaN });
 /** The angles of leg `l` of `rig` with its foot at `p`, into `at`: its `turn` about the upright, and its bones' own in its plane; `far` the share of its length that takes. */
 export function reach(rig, l, p, at) {
-  const [l1, l2] = rig.bones, x = p[0] - l.hip[0], h = p[1] - l.hip[1], z = p[2] - l.hip[2], r = Math.hypot(x, z), d = Math.hypot(r, h);
+  const l1 = rig.bones[0], l2 = rig.bones[1], x = p[0] - l.hip[0], h = p[1] - l.hip[1], z = p[2] - l.hip[2], r = Math.sqrt(x * x + z * z), d = Math.sqrt(r * r + h * h); // (`hypot` makes something at every call)
   const q = clamp(d, Math.abs(l1 - l2) + 0.01, l1 + l2 - 0.01), a = Math.atan2(h, r) + Math.acos(clamp((l1 * l1 + q * q - l2 * l2) / (2 * l1 * q), -1, 1));
   at.turn = Math.atan2(-z, x);
   at.thigh = a;
@@ -49,7 +51,7 @@ function twoTurns(out, one, a, b) {
  * from its hip, x and y; z across it), and `foot(at)`, if it has one, what lies flat on the ground whatever the leg does.
  */
 export function drawLeg(b, rig, n, { thigh, shin, foot = null }) {
-  const l = rig.legs[n], [l1] = rig.bones, rest = reach(rig, l, l.foot, {}), now = {}, at = [0, 0, 0], cos = Math.cos(rest.turn), sin = Math.sin(rest.turn), side = new THREE.Vector3(sin, 0, cos), [hx, hy, hz] = l.hip;
+  const l = rig.legs[n], [l1] = rig.bones, rest = reach(rig, l, l.foot, bend()), now = bend(), at = [0, 0, 0], cos = Math.cos(rest.turn), sin = Math.sin(rest.turn), side = new THREE.Vector3(sin, 0, cos), [hx, hy, hz] = l.hip;
   const knee = [l1 * Math.cos(rest.thigh), l1 * Math.sin(rest.thigh)], toe = [Math.hypot(l.foot[0] - hx, l.foot[2] - hz), l.foot[1] - hy];
   const bent = (s) => reach(rig, l, footAt(rig, n, s, at), now), about = (turn, a) => { const w = wrap(a); turn[0] = side.x * w; turn[2] = side.z * w; }, o = { far: true };
   b.turned(([x, y, z]) => [hx + x * cos + z * sin, hy + y, hz - x * sin + z * cos], () => b.move([0, 0, 0], posed((turn, _, s) => { bent(s); twoTurns(turn, side, wrap(now.thigh - rest.thigh), wrap(now.turn - rest.turn)); }), () => {

@@ -24,9 +24,9 @@ export const DIALS = Object.freeze({
 function at(keys, t) {
   if (t <= keys[0][0]) return keys[0][1];
   for (let i = 1; i < keys.length; i++) {
-    const [b, v, how] = keys[i];
-    if (t >= b) continue;
-    const [a, u] = keys[i - 1], k = (t - a) / (b - a);
+    const to = keys[i], was = keys[i - 1], how = to[2]; // (taken by their places: spread out, they would make something every frame)
+    if (t >= to[0]) continue;
+    const u = was[1], v = to[1], k = (t - was[0]) / (to[0] - was[0]);
     return u + (v - u) * (how === 'in' ? k * k : how === 'out' ? 1 - (1 - k) ** 2 : ease(k));
   }
   return keys.at(-1)[1];
@@ -36,7 +36,7 @@ function at(keys, t) {
 export const leaping = () => ({ along: LEAP.from, up: 0, low: 0, tuck: 0, jet: 0, burn: 0, lean: 0 });
 /**
  * The leap of a stalker of `rig` (legs.js) `t` seconds after it stands still, into `out`: `along` how far out from the wall's line it is, `up` how high the ground of
- * its drawing is over the ground before the wall (its middle is its `foot` over that), and the dials above, `low` in units as the model takes it.
+ * its drawing is over the ground before the wall (its middle is its `foot` over that; how far it is sunk on its legs is taken off already), and the dials above, `low` in units as the model takes it.
  * `rise`: how much higher the ground is inside than out.
  */
 export function leapAt(rig, t, out, rise = 0) {

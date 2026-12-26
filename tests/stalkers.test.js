@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
-import { footAt, reach, sunk } from '../src/gen/shipkit/legs.js';
+import { bend, footAt, reach, sunk } from '../src/gen/shipkit/legs.js';
 import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { LEAP, WHEN, leapAt, leaping } from '../src/gen/shipkit/stalkerleap.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
@@ -20,11 +20,11 @@ const drawn = Object.fromEntries(SIDES.map((side) => {
   /** Every corner of it in state `s`, one after another, to `each`. */
   const corners = (s, each) => { moves.set(s); for (let i = 0; i < position.count; i++) each(moves.carry(p.fromBufferAttribute(position, i), part.getX(i)), part.getX(i)); };
   const box = (s) => { const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; corners(s, (q) => [q.x, q.y, q.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); })); return { lo, hi, size: hi.map((v, i) => v - lo[i]) }; };
-  return [side, { def, rig: def.rig, parts: k.parts, corners, box, moves }];
+  return [side, { def, rig: def.rig, parts: k.parts, corners, box }];
 }));
 
 for (const side of SIDES) {
-  const { def, rig, corners, box, moves } = drawn[side];
+  const { def, rig, corners, box } = drawn[side];
 
   test(`${side}: a foot that is down stays on its spot of ground at any speed, stopping and starting, and always reaches it`, () => {
     const at = [0, 0, 0], held = [];
@@ -34,7 +34,7 @@ for (const side of SIDES) {
       walk += speed / 100;
       for (let n = 0; n < 4; n++) {
         const s = state({ walk, stride }), [x, y, z] = footAt(rig, n, s, at).map((v) => v * rig.size), p = (walk / rig.size / rig.step + rig.beat[n]) % 1, turn = Math.floor(walk / rig.size / rig.step + rig.beat[n]);
-        assert.ok(reach(rig, rig.legs[n], at, {}).far < 0.97, `leg ${n} is drawn out straight`);
+        assert.ok(reach(rig, rig.legs[n], at, bend()).far < 0.97, `leg ${n} is drawn out straight`);
         if (p >= rig.down) { assert.ok(y >= rig.legs[n].foot[1] * rig.size - 1e-9); held[n] = null; continue; }
         const spot = [x, y, z - walk]; // on the ground: it walks toward -z
         if (held[n]?.turn === turn) spot.forEach((v, j) => assert.ok(Math.abs(v - held[n].spot[j]) < 1e-6, `foot ${n} slid`)); else { held[n] = { turn, spot }; steps++; }
@@ -62,7 +62,12 @@ for (const side of SIDES) {
   });
 
   test(`${side}: its jets' mouths are where they are drawn once swung down`, () => {
-    for (const m of def.jets.at) { let near = Infinity; corners(state({ jet: 1 }), (p) => { near = Math.min(near, Math.abs(p.distanceTo(new Vector3(...m)) - def.jets.r)); }); assert.ok(near < 0.12, `${m}: ${near}`); }
+    const way = new Vector3(...def.jets.way), d = new Vector3();
+    for (const m of def.jets.at) {
+      let rim = 0, past = 0; // the corners of its mouth's rim, and any of its jet further out along its fire
+      corners(state({ jet: 1 }), (p) => { const out = d.copy(p).sub(new Vector3(...m)).dot(way), off = d.addScaledVector(way, -out).length(); if (Math.abs(out) < 0.03 && Math.abs(off - def.jets.r) < 0.15) rim++; if (off < def.jets.r * 1.3 && out > 0.03 && out < 1.5) past++; });
+      assert.ok(rim >= 8 && past === 0, `${m}: ${rim} on its rim, ${past} past it`);
+    }
     assert.ok(def.jets.way[1] < -0.9);
   });
 
@@ -93,16 +98,15 @@ for (const side of SIDES) {
   });
 
   test(`${side}: folded, it fits in its dropship`, () => {
-    const ROOM = { hegemony: [17.2, 12.6, 54], compact: [38.2, 14.8, 25] }[side], s = state({ tuck: 1 }), { size } = box(s); // wide, high and long, as dropships.js has the holds
+    const ROOM = { hegemony: [17.2, 12.6, 54], compact: [38.2, 14.8, 25] }[side], s = state({ tuck: 1 }), { size } = box(s); // wide, high and long: their holds, by the home-planet design
     size.forEach((v, i) => assert.ok(v < ROOM[i] - 1, `${v.toFixed(1)} of ${ROOM[i]}`));
   });
 
   test(`${side}: nothing is made as it moves`, () => {
     const s = state({ stride: 1 }), out = leaping(), pose = (i) => { s.walk = i * 0.01; leapAt(rig, (i % 490) / 100, out); s.low = out.low; s.tuck = out.tuck; for (const p of drawn[side].parts) p.pose(s); };
-    for (let i = 0; i < 4000; i++) pose(i);
-    const objects = drawn[side].parts.map((p) => p.pose(s));
-    pose(7);
-    drawn[side].parts.forEach((p, i) => assert.equal(p.pose(s), objects[i]));
-    assert.ok(moves);
+    for (let i = 0; i < 20000; i++) pose(i);
+    // The least of several runs: a run may have a collection in it. (A few numbers handed back from the leap are the engine's own; one array or object a leg would be over a thousand.)
+    const made = Math.min(...Array.from({ length: 12 }, () => { const was = process.memoryUsage().heapUsed; for (let i = 0; i < 2000; i++) pose(i); return Math.abs(process.memoryUsage().heapUsed - was); }));
+    assert.ok(made / 2000 < 200, `${(made / 2000).toFixed(0)} bytes a frame`);
   });
 }
