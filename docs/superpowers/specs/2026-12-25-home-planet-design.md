@@ -33,7 +33,7 @@ rebuilt.
 | Broken, fixed, improved | the pattern of `capitalstate.js` (pure functions on the save, merge, prices) | | `sim/base.js` |
 | Paying | `warpshop.js` `walletOf`, `affords`, `pay` | | |
 | Space attack | `intercept.js` (a ship running for a point behind its escort), `planWaves`, `cruiser.js`, `gen/cruiserplan.js` | several runners; a cruiser with no capital (`flagship`) | its fire on the base |
-| Defending ships | `wing.js` minds, `wingShip`, retreat and repair (`dockAlly`, `stowAlly`) | a home that is no capital (`sim.home.cap`) | |
+| Defending ships | `wing.js` minds, `wingShip`, retreat and repair (`dockAlly`, `stowAlly`) | a home that is no capital (`sim.home.cap`); the base's ships, the Beacon's too, on a roster apart from your wing (`wingHeld` counts all it holds, `addWingman` paints for your side and fuses a Bloom pilot's, the HUD has eight marks) | |
 | Take-off | the surface to orbit passage, `render/jump.js`, `makeSector` | making a sector while you fly, not only in the tunnel | `sim/takeoff.js` |
 
 ## 1. The place
@@ -41,7 +41,7 @@ rebuilt.
 - **One home** *(Owner)*, one state in the save, for the Compact, the Hegemony, the Bloom and a pilot of no side. All it owns
   wears its own paint (`DEFENCE_PAINTS` gains `base`), never your side's. Its land is fixed, the same for everyone.
 - **Free at the start** *(Ruling)*: the tower, the strip, a few houses, two flak guns by the strip, room for four defences (the
-  two take two of the four places).
+  two take two of the four places) and for two defending ships, which are still to buy.
 - **26 marked defence spots and 9 building lots** *(Ruling: enough to choose, few enough to read on one map).*
 
 | Zone | Spots | Where | What may stand there |
@@ -66,26 +66,27 @@ One rule for all but the nine buildings and the wall, which have prices of their
 level III 3 times.** II gives a quarter more hull and 15% more fire, III half more and 30%. Their hull and their
 fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keeps most of its worth from sector 5 to 14.
 
-**The nine buildings** *(Owner; the last four's prices and numbers: Ruling)*
+**The nine buildings** *(Owner; the Hangar's prices and all of the last four's numbers: Ruling)*
 
 | Building | I, II, III | What each level gives (none, I, II, III) |
 |---|---|---|
 | Homes | 800, 4,000, 12,000 | defences allowed: 4, 10, 18, 26. The town grows |
-| Hangar | 2,000, 6,000, 15,000 | defending ships: 0, 2, 4, 6 |
+| Hangar | 3,000, 12,000, 36,000 | places for defending ships *(Owner)*: 2, 4, 8, 16 |
 | Power station | 1,500, 5,000, 13,000 | beam towers 0, 2, 4, 6; shield domes 0, 1, 2, 3 |
 | Workshop | 1,200, 4,000, 10,000 | repair rigs 0, 1, 2, 3; fixing 0, 10, 20, 30% cheaper |
 | Radar station | 800, 3,000, 8,000 | none: who. I: how many (from stage 4 also space, ground or both). II: which landing grounds. III: told a sector sooner |
-| Builders' yard | 1,500, 5,000, 12,000 | what is broken mends itself for nothing: one thing every 3, 2, 1 sectors flown |
+| Builders' yard | 1,500, 5,000, 12,000 | what is broken mends itself for nothing: one thing every 3, 2, 1 sectors cleared |
 | Gunnery school | 1,500, 5,000, 13,000 | the base's guns fire 8, 16, 25% faster |
 | Beacon | 2,000, 6,000, 14,000 | once an attack, as the tower falls under half: 2, 3, 4 friendly ships, by themselves |
 | Medical bay | 1,000, 3,500, 9,000 | a defending ship shot down flies again, once a fight: after 60, 45, 30 s |
 
-- **The yard** *(Owner: the city repairs itself)* counts sectors as the six quiet ones are counted (over runs, saved; a visit is
-  none, a sector you die in is one), and only while something is broken. The cheapest first, or the one thing you mark to be next:
-  guns, wall, ships and buildings alike, but nothing that could not be fixed by paying (Homes broken allow four). Broken itself,
-  it stops till you pay for it. Paying still mends at once. What is next stands in scaffolding, with small cranes.
-- **The Beacon's ships** come by `wingArrival`, in the base's paint for every pilot, with no timer and no button. They and the
-  defending ships take none of your wing's four places (`wingRoom`) and leave your own beacon free; they too fight ships only.
+- **The yard** *(Owner: the city repairs itself)* counts sectors **cleared**, over runs, saved, and only while something is broken
+  (not flown, as the six quiet ones are: launching to die at once would mend a base for nothing). The cheapest first, or the one
+  thing you mark to be next: guns, wall, ships and buildings alike, but nothing that could not be fixed by paying (Homes broken
+  allow four). Broken itself, it stops till you pay for it. Paying still mends at once. What is next stands in scaffolding, with
+  small cranes.
+- **The Beacon's ships** warp in as a beacon wing does (`arrive`), but always 2, 3 or 4, over the eight, in the base's paint for
+  every pilot, with no timer and no button. They too fight ships only.
 - **Broken, the last four give nothing** till fixed, in the middle of a fight too.
 - **The town grows by itself** *(Owner)* with what you own: a market, greenhouses, gardens, small houses. To look at only: free,
   never a target, never in a gun's way.
@@ -115,7 +116,15 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 | Tower armour | II 4,000, III 12,000 | tower hull 3,000 as it stands, then 4,000, 5,000 |
 | Defending ships | Wayfarer, Interceptor 1,500; Gunship, Tendership 2,000; Nightjar, Mattock 2,500; your side's own 3,000 | one ship and pilot of the base's; levels II and III are a better pilot and armour |
 
-A ship is offered as the hangar lists it (`listedShips`); you need not own one yourself. None of it earns credits *(Owner)*.
+A ship is offered as the hangar lists it (`listedShips`); you need not own one yourself, and may have several of a kind. None of
+it earns credits *(Owner)*.
+
+- **At most 8 of the base's ships fly at once** *(Ruling: the frame, and §4's limits)*. The rest wait under cover, where nothing
+  hits them, and go up as others fall or come home to be mended; one the Medical bay sends up again counts within the 8. One shot
+  down for good is broken. They take none of your wing's four places and leave your own beacon free. On the HUD they are one count
+  by the tower's bar.
+- **Their fire is one number for all of them**, `BASE_SHIP_FIRE`, 0.75 of a wingman's to begin with: eight then land what six
+  would. More places mean a base that lasts longer, not one that fights without you.
 
 **What a run earns** (`tests/economykit.js`, every sector cleared, combo 1.5, a boss in every other sector after the first, as
 `BOSS_ODDS` has it; twists, battles and rescues left out):
@@ -124,18 +133,18 @@ A ship is offered as the hangar lists it (`listedShips`); you need not own one y
 |---|---|---|---|---|---|---|---|---|
 | Banked | 1,300 | 2,200 | 3,700 | 5,300 | 7,200 | 9,300 | 11,500 | 16,300 |
 
-Everything, with a full set of 26 defences and the six shared ships:
+Everything, with a full set of 26 defences and sixteen of the shared ships at their mean price, 2,000:
 
 | Buildings | Tower | Wall | Defences | Ships | **All** |
 |---|---|---|---|---|---|
-| 159,800 | 16,000 | 28,800 | 133,100 | 66,000 | **403,700** |
+| 187,800 | 16,000 | 28,800 | 133,100 | 176,000 | **541,700** |
 
-That is 56 runs that clear six sectors with every credit put in, about 110 with half: months, beside 100,000 for each navy's
+That is 75 runs that clear six sectors with every credit put in, about 150 with half: months, beside 100,000 for each navy's
 capital and about 19,000 to max a ship. The first things cost what one early sector pays.
 
 - **After a first run** (clears two, 1,300, or three, 2,200): Homes I and a field gun, or those and two sections of wall.
 - **After a tenth** (ten runs clearing 2 to 7 bank about 48,000; half of it, 24,000): Homes II, the wall all round, eight more
-  defences, Radar, Workshop, Power, Hangar and Builders' yard I, a dome and a ship.
+  defences, Radar, Workshop, Power and Builders' yard I, a dome and two ships.
 
 **Broken things: one number, a quarter** *(Ruling)*. Pay a quarter of all a broken thing costs (less the Workshop's share) and it
 is whole; or salvage it for a quarter of what you paid for it, and it is gone. A whole thing can be moved, not sold. What was only
@@ -144,8 +153,8 @@ hurt is mended free once the fight is over. The two free guns are fixed as 300 e
 - A broken building: what stands keeps working, but nothing above what it still allows can be bought or fixed *(Owner)*. Homes
   broken allow the first four.
 - A section of wall takes the gun on it down with it.
-- Fixing after a defended fight should cost about half its pay or less; after a skipped one, at most
-  what defending would have paid. Whoever has a yard may wait instead.
+- Fixing after a defended fight should cost about half its pay or less; after a skipped one, on average no more than defending
+  would have paid. Whoever has a yard may wait instead.
 
 ## 3. Going there
 
@@ -293,8 +302,9 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 | Each stock ship with each first gun, good pilot, usual base | wins at least 80 in 100 |
 | An average pilot's fight breaks | at most half of what skipping it breaks |
 
-*Everything built* has the Gunnery school and the Beacon at III, and what the base destroys is by guns and ships alike. A limit
-missed is put right there first: the school down to 5, 10, 15%, the Beacon to 1, 2, 3 ships. The limits stay.
+*Everything built* has sixteen ships, the Gunnery school, the Beacon and the Medical bay at III (the ships and the bay from stage
+4), and what the base destroys is by guns and ships alike. A limit missed is put right there first: the ships' fire
+(`BASE_SHIP_FIRE`, §2), then the school down to 5, 10, 15%, the Beacon to 1, 2, 3 ships, the bay to 90, 75, 60 s. The limits stay.
 
 ## 5. Skipped
 
@@ -303,22 +313,23 @@ missed is put right there first: the school down to 5, 10, 15%, the Beacon to 1,
 
 - **Force** `F` is twice the dropships. **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
   batteries, rocket carrier, beam tower, dome) 2, each 1.25 and 1.5 times at levels II and III; a wall section 0.25 a level; a
-  ship 1.5, by level too; tower armour, Beacon and Medical bay 1 a level. The Gunnery school makes the
+  ship 1.5, by level too, but only the eight best; tower armour, Beacon and Medical bay 1 a level. The Gunnery school makes the
   defences' sum 1.08, 1.16, 1.25 times as much.
 - **Broken** = `F² ÷ (F + G)`, up or down by a fifth, rounded; at least 1 for a whole attack skipped, at most half of what stands,
-  rounded up. What stands is every whole defence, wall section, ship and building (49 at most); not the tower or its armour.
-  Which: drawn, those outside, on the wall and ships three times as likely as what is inside, buildings among it.
+  rounded up. What stands is every whole defence, wall section and building and those eight ships (51 at most); not the tower, its
+  armour or the ships that wait. Which: drawn, those outside, on the wall and ships three times as likely as what is inside,
+  buildings among it; ships never more than half of it, rounded up.
 
 | | `F` | `G` | Broken |
 |---|---|---|---|
 | Homes I, the free guns and four more, sector 5 | 6 | 6 | 3 of 7 |
 | Half built, sector 8 | 10 | 25 | 2 to 3 |
-| Everything, sector 12 | 14 | 94 | 1 to 2 |
+| Everything, sector 12 | 14 | 99 | 1 to 2 |
 
-- **Over ten runs, every attack skipped and paid for at once,** fixing stays well under what is earned: about 1,300 to 1,700 of
-  47,600 with a tenth run's base (clearing 2 to 7, about four attacks), about 6,000 to 8,000 of 76,000 with everything built
-  (reaching 4 to 10, about six). With a yard, even at I, nearly all of it is whole again for nothing before the next attack:
-  skipping then costs only the pay and some sectors with holes. A fallen tower (§6) is on top.
+- **Over ten runs, every attack skipped and paid for at once,** fixing stays well under what is earned: about 1,300 to 1,600 of
+  47,600 with a tenth run's base (clearing 2 to 7, about four attacks), about 7,000 to 8,500 of 76,000 with everything built
+  (reaching 4 to 10, about six). With a yard that stands, even at I, most of it is whole again for nothing before the next attack,
+  sooner at II and III: skipping then costs the pay and some sectors with holes. A fallen tower (§6) is on top.
 - No pay, nothing lost but what is broken. You are told as you arrive in the next sector, in the comms: `Cairn held off the
   Compact. 3 broken.` The next warp and the Cairn tab show what. If the run ends first, the run-over screen says it.
 - Quitting on the warp screen with an attack offered is skipping it.
@@ -338,10 +349,10 @@ For the Hegemony, the same with its name; a Bloom pilot and one of no side read 
 - **Everything** bought is broken, two free guns too, and still owned at its level. The tower and the strip are raised again free:
   scaffolding while the six quiet sectors last.
 - **Rebuilding is the same quarter** *(Ruling: one price for everything broken; a second for the worst day would be a second
-  rule)*. A tenth run's base costs about 6,000 to put back, one run; a finished one about 72,000, ten. Homes first, since they say
-  how many may be fixed.
-- **The yard helps from the start:** broken too, it is the one to pay for first (375; at III 4,625). In the six quiet sectors it
-  then mends 2, 3 or 6 things for nothing: of a finished base's 72,000 about 2,000 if left to itself, 20,000 if you mark the
+  rule)*. A tenth run's base costs about 6,000 to put back, one run; a finished one about 97,000, thirteen or fourteen. Of what
+  you pay for, Homes come early: they say how many defences may be fixed.
+- **The yard helps from the start:** it is broken too, so pay for it before anything (375; at III 4,625). In six sectors cleared
+  it then mends 2, 3 or 6 things for nothing: of a finished base's 97,000 about 2,000 if left to itself, 25,000 if you mark the
   dearest.
 - **No attack in the next 6 sectors flown**, counted over runs, saved; a visit is none, a sector you die in is one. With nothing
   rebuilt none comes after either.
@@ -376,7 +387,7 @@ progress.base = {
   spots: { w3: { id: 'fieldgun', level: 2, broken: true }, … },   // 26 fixed spot ids
   lots:  { l1: { id: 'homes', level: 1 }, … },                    // l1 to l9
   walls: { 3: { level: 1, broken: true }, … },
-  ships: [ { ship: 'interceptor', level: 1 }, … ],
+  ships: [ { ship: 'interceptor', level: 1, broken: true }, … ],  // 16 at most, in the order bought
   tower: 1,       // its armour
   quiet: 0,       // sectors to fly before an attack may come: 6 after one, fought or skipped, or the tower's fall
   yard: { flown: 0, next: null },   // sectors since it last mended, and the spot, lot, wall or ship marked to be next
@@ -401,9 +412,9 @@ ms today, the fullest fleet battle 5.8; the rough base added about 0.6.
 
 | Scene, new in `gpuframe` | Limit on High |
 |---|---|
-| `base`: everything built, from the strip and from over the wall | 8 ms |
-| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 6 ships and the Beacon's 4, smoke and a dome | 10.5 ms |
-| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 6 ships and the Beacon's 4 | 8 ms |
+| `base`: everything built, from the strip and from over the wall, 8 ships standing by the strip (the rest are inside the Hangar) | 8 ms |
+| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 4, smoke and a dome | 10.5 ms |
+| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 4 | 8 ms |
 
 - The town is one mesh a quarter (four), all it can grow by inside them, scaffolding and cranes one draw, the wall one a section,
   a defence one draw as today; trees get a cheap far shape. Broken is a second colouring of the same mesh and one pooled smoke,
@@ -428,7 +439,7 @@ attacks come, what is earned, what fixing costs, skipped and fought, over 40 run
 |---|---|
 | Losing the tower feels like losing weeks | you chose to go, 6 quiet sectors, a quarter; drop it to a fifth for the town before touching the rule |
 | The base plays the game, or is no help | the two shares in §4; one number for all base fire, as `YOUR_FIRE` is for a battle's |
-| Skipping always pays best | pay, half the damage; `basepace.mjs` prints both, with a yard and without. If the yard makes it so, slow the yard (6, 4, 2 sectors) |
+| Skipping always pays best | pay, half the damage; `basepace.mjs` prints both, with a yard and without. If the yard makes it so, it leaves what a skipped attack broke to be paid for (slowing it is not enough: attacks are far apart) |
 | Six wall guns shooting past you, sounds, smoke: a mess to read | base shots in one pale colour, fewer sparks, one voice in the comms, the tower's bar and nothing in the middle |
 | A visit after every sector is dull | it never pays to go with nothing to spend; 3 s when skipped |
 | Vehicles stuck on ground or wreckage | ways laid by hand over level ground; a test drives every way with every section standing and broken |
@@ -480,7 +491,7 @@ before it does something but in stage 2, which says so. Names of new files are i
 | 5. Both sides' ground arms | `sim/dropships.js` out of `landingforce.js`; `sim/vehicles.js`, `gen/shipkit/vehicles.js`; `sim/baseguns.js`, field gun, siege shell; domes and rigs for you; a debug fight | `simtrace` clean on a Bloom pilot's ground; `vehicles.test.js` (every way driven); `baseguns.test.js`: each defence hits what the table says and nothing of yours |
 | 6. The fight | `sim/basefight.js` (waves, jobs, tower, win, pay, breaking), the tower's bar in `ui/hud.js`, `messages.js`, the fall, `summarymodel.js`; `basefight.mjs` | `basefight.test.js`; `basebands.test.js`; `baseperf.test.js`; `gpuframe` `basefight`; sounds in `soundcatalogue.js` |
 | 7. When they come | `sim/baseattack.js` (cause, card, `settleAlone`), `advanceRun`, `sectorOptions`, `endRun`, warning and `Defend` on the map; Power, Workshop, Radar, tower armour, dome, beam tower and rig on sale; dying, ending the run and closing the page (`leavingLoses`); `basepace.mjs` | `baseattack.test.js`: each cause, six quiet over runs, the card's `leg` and `fight` kept, no draw of any card moves, `bossless`, `lastPlanet`, `lastBattle` as without it, the same result twice, a skipped tower never falls; `run.test.js`; how-to-play |
-| 8. Yard, school, Beacon | all three on sale: the yard in `sim/base.js`, stepped by `advanceRun` and `endRun` with `quiet`, its mark on the map, scaffolding and cranes; the school's one factor in `baseguns.js`; the Beacon in `basefight.js` by `wingArrival` | `base.test.js`: cheapest first, the mark, a broken yard, Homes' limit, counted over runs, a visit counts none; `basebands` and `baseperf` again with both at III; `basepace` with a yard and without |
+| 8. Yard, school, Beacon | all three on sale: the yard in `sim/base.js`, stepped by `advanceRun` and `endRun` with `quiet`, its mark on the map, scaffolding and cranes; the school's one factor in `baseguns.js`; the Beacon in `basefight.js`, the base's own roster of ships in `world.js`, `wing.js` and `ui/hud.js` | `base.test.js`: cheapest first, the mark, a broken yard, Homes' limit, cleared sectors only, over runs, a visit counts none; the Beacon's ships all come beside a full wing, in the base's paint, for all four pilots; `basebands` and `baseperf` again with both at III; `basepace` with a yard and without |
 
 PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an attack.
 
@@ -488,7 +499,7 @@ PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an
 
 | PR | What, and files | Tests and tools |
 |---|---|---|
-| 9. Defending ships | Hangar, Medical bay and ships on sale; `sim/world.js` `dockAlly` with the strip as home; `wing.js`; broken, fixed, salvaged | `baseships.test.js`: one shot down comes back once; `basebands` again with six; `squadmix` unmoved |
+| 9. Defending ships | Hangar, Medical bay and ships on sale, eight up at once and the rest in turn, `BASE_SHIP_FIRE`; `sim/world.js` `dockAlly` with the strip as home; `wing.js`; broken, fixed, salvaged | `baseships.test.js`: never more than eight up, sixteen all get their turn, those waiting are not hit, one shot down comes back once; `basebands` again with sixteen and the bay at III, `baseperf` with eight and the Beacon's four; `squadmix` unmoved |
 | 10. The space attack | `sim/basespace.js`, `cruiser.js` without a flagship and its gun, `gpuframe` `basespace` | `basespace.test.js`; `basefight.mjs --kind space`; fleet battle `simtrace` clean |
 | 11. Both | the two legs in one (`foldLeg`), the odds of §4, tuning over all three | bands for `both`; `basepace` over 40 runs; the owner's look |
 
