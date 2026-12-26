@@ -10,6 +10,7 @@
 //   jump    → on the way to a sector, from the route screen or the dock, while it is made (see render/jump.js)
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
+//   cityview→ the hangar's View city: the dock away, the camera round your base
 //   summary → the run is over and banked; Continue goes to the hangar
 import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
@@ -17,6 +18,7 @@ import { createRenderer } from './render/renderer.js';
 import { buildView, createView } from './render/view.js';
 import { FREE_START, ON_STRIP, STRIP_VIEW, createBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
+import { createCityView } from './ui/cityview.js';
 import { createJump } from './render/jump.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
@@ -994,7 +996,8 @@ function openTuning() {
 function setWatched(on) {
   if (mode === 'route' || mode === 'jump') loop.setPaused(!on);
   if (mode === 'jump') audio[on ? 'resume' : 'suspend'](); // the pause that would stop it comes as the sector is reached, once you are back
-  dock.setWatched(on);
+  dock.setWatched(on && mode !== 'cityview');
+  city.setWatched(on);
 }
 
 /** Show the frozen frame again after something cleared the canvas or changed what it shows (resize, quality change). */
@@ -1282,6 +1285,31 @@ function debugSpaceEvent() {
   if (sim.player.alive && !sim.callSpaceEvent()) hud.debug('NO SPACE EVENT HERE');
 }
 
+// The hangar's View city: the dock hidden (by the mode, so it keeps its tab and place) and the camera over your base.
+const city = createCityView(document.getElementById('cityview'), {
+  calm: () => lessMotion.matches,
+  rate: () => rate(true), // the dock's cap
+  draw(seen, dt) {
+    base.view = seen;
+    frame(dt, 1);
+  },
+  whole: () => base.whole,
+  onClose() {
+    base.view = STRIP_VIEW;
+    setMode('hangar');
+    frame(0, 1);
+    dock.setWatched(true);
+    dock.focusViewCity();
+  },
+});
+function viewCity() {
+  setMode('cityview');
+  dock.setWatched(false); // its ship stands still while unseen
+  city.open(STRIP_VIEW);
+}
+window.addEventListener('keyup', (e) => city.keyup(e));
+window.addEventListener('resize', () => city.redraw());
+
 /** Debug: the base behind the dock at the next point of its life. */
 function debugBase() {
   const names = ['start', 'middle', 'full', 'broken'], at = names.findIndex((n) => BASE_STATES[n] === base.state);
@@ -1372,6 +1400,7 @@ const screens = createScreens(document.getElementById('screen'), {
  * so a trip to the pause screen never swaps or refills weapons; landed, it is a refit at once.
  */
 const dock = createDock(document.getElementById('dock'), {
+  onViewCity: viewCity,
   tuning,
   saves,
   rate,
@@ -1507,6 +1536,12 @@ window.addEventListener('keydown', (e) => {
   const debug = typing ? null : debugCommand(e, mode, tab);
   const action = debug || tab ? null : pressAction(e); // a debug key is no action, whatever is bound to it
   const pausing = e.code === 'Escape' || (action === 'pause' && !typing); // Esc always pauses, so no binding can lock a player out
+  if (mode === 'cityview') {
+    if (action === 'sound') toggleSound();
+    else city.keydown(e);
+    return;
+  }
+  if (mode === 'hangar' && e.code === 'KeyV' && !typing && !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) return dock.viewCity();
   if (dock.isOpen && (mode === 'paused' || mode === 'aboard')) {
     if (pausing && mode === 'aboard') pause(); // aboard, Esc or the pause key pauses (the landing design's §1)
     else if (e.code === 'Escape') {

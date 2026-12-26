@@ -73,6 +73,10 @@ const tabOf = (name, then = '') => async (tab) => {
   await toDock(tab);
   await tab.evaluate(`document.querySelector('#dock [data-act="tab"][data-tab="${name}"]').click(); ${then}`);
 };
+const toCity = async (tab) => {
+  await toDock(tab);
+  await tab.evaluate(`document.querySelector('#dock .dock-view').click()`);
+};
 /** Each screen: how to reach it (`open`), and page code that sets it going once the quality is set (`go`). */
 const SCREENS = {
   ...Object.fromEntries(Object.entries(SCENES).filter(([name]) => name !== 'warp').map(([name, code]) => [name, { open: play(code), go: running }])),
@@ -86,6 +90,8 @@ const SCREENS = {
   loadout: { open: tabOf('loadout'), go: '' },
   encounters: { open: tabOf('encounters'), go: '', saved: { progress: { side: 'compact', defeated: { dart: 5, gunboat: 5, carrier: 1 } } } },
   war: { open: tabOf('war'), go: '' },
+  cityview: { open: toCity, go: '' }, // the dock's View city, turning
+  citystill: { open: async (tab) => { await tab.emulateMedia({ reducedMotion: 'reduce' }); await toCity(tab); }, go: '' }, // …and at rest
 };
 
 function options(argv) {

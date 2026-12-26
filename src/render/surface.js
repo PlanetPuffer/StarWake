@@ -306,6 +306,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   return {
     sky, sun,
     get look() { return look; },
+    /** Whether every chunk in reach of the camera is built (`update` builds a few a frame). */
+    get whole() { return wanted.every(([i, j]) => chunks.has(chunkKey(i, j))); },
     nextLook() {
       if (!look) return null;
       worn = (worn + 1) % LOOKS.length;

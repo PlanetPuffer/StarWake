@@ -173,6 +173,9 @@ two free guns counts as 300 when they are fixed; they are salvaged for nothing, 
 **From the hangar:** the hangar is at the base: the still scene behind it (`showBackdrop`) becomes your ship on the strip. A new
 tab, **Cairn**, opens the build map with the bank's credits. Mid-run, under pause, the tab only shows.
 
+**View city** *(Owner: "Can we have a button to click to view the city?")*: a button in the dock's foot (or V), between runs, hides the
+dock, takes the camera over the base and lets you look round it; Back or Esc returns.
+
 **Between two sectors:** on the warp screen the base stands in the open-space strip the war map keeps for it, on the number
 after the route's cards (3, 4 or 5; `routeKey` takes 1 to 4 today). Picking it is a **visit**:
 
@@ -577,3 +580,21 @@ Measured at 1728 by 1000, ratio 2, with other builds running: the full base take
 the wall and up to 8.0 from out over the drop (Low 1.5 and 2.4); broken it costs no more. The page is ready about 0.7 s later
 than before; coming back from a run takes about 0.15 s more. The title still draws nothing while it waits, and a run holds
 none of the base on the GPU.
+
+### View city
+
+The owner asked for it, the dock's panels covering nearly all of the base. `render/base/orbit.js` holds the camera,
+`ui/cityview.js` the screen (mode `cityview`); `base.view` is set each frame, so `view.js` is unchanged.
+
+Rulings:
+
+- **The camera only circles the middle of the city**: 240 to 500 off, 20 to 56 degrees up, and no more than 230 above the
+  middle, as higher it is in the cloud and washed out. No flying.
+- **It draws at the dock's cap** (30, or the display's if chosen) while anything moves. The slow turn lasts 60 s; then it asks
+  for no frames until touched. Land not yet built is drawn until it is. With less motion it is there at once and never turns.
+- **For a computer only** (owner): mouse and keys, nothing for touch.
+- **The dock's foot takes two lines**: credits and side, then the buttons with Launch at the right.
+
+Measured at 1728 by 1000, ratio 2: `gpuframe`'s `basecity` (farthest and highest) 7.7 ms on High with the strip at 6.1 and
+the wall at 7.3, and 8.5 with the machine loaded, when the wall itself read 8.2. `heat`: turning 30 frames and about 280 ms of
+GPU a second (the shop: 30 and 60); at rest 0.

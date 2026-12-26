@@ -193,7 +193,7 @@ function drawMastery(parent, panel, ship, where) {
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
@@ -324,6 +324,9 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
+      const city = button(actions, 'dock-view', 'View city', { act: 'view-city' });
+      city.setAttribute('aria-keyshortcuts', 'V');
+      city.title = 'View city (V)';
       if (saves) {
         const b = button(actions, 'dock-saves', 'Saves', { act: 'saves' });
         b.setAttribute('aria-haspopup', 'dialog');
@@ -1536,6 +1539,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       case 'reset-yes': confirming = false; onReset(); break;
       case 'launch': onLaunch(); break;
       case 'resume': onResume(); break;
+      case 'view-city': onViewCity(); break;
     }
   });
 
@@ -1596,6 +1600,12 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
 
   return {
     get isOpen() { return !root.hidden; },
+    /** The View city button, pressed from its key: nothing mid-run, or with a dialog of the dock's open. */
+    viewCity() {
+      if (!root.hidden && !switching && !savesOpen) foot.querySelector('.dock-view')?.click();
+    },
+    /** Back from the city: the dock as it was left, the focus on the button that left it. */
+    focusViewCity() { foot.querySelector('.dock-view')?.focus(); },
     /**
      * Show the dock on `tab` for `p` (the player's progress) with `l`, every owned ship's loadout, flying `ship` (the
      * hangar's selected one unless given); `midRun` from the pause screen or, `aboard`, landed on your capital, with

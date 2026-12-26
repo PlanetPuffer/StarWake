@@ -185,6 +185,8 @@ export function createBase(gfx) {
     object, view: STRIP_VIEW, // another of its views may be set here (base/showing.js)
     get fog() { return air.fog; },
     get state() { return shown; },
+    /** Whether all the land in reach of the camera last given to `update` is there: it is made a little each frame. */
+    get whole() { return world.whole; },
     show(state) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
       if (fresh) build(state);
