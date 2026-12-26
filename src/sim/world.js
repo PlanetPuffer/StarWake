@@ -127,6 +127,7 @@ import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_FLAK, shellLife, takeShell } from './dreadnought.js';
 import { blowFrame, deckPace, fireArsenal, torpedoTears } from './arsenalfight.js';
 import { GHOST_PILOT, GHOST_TEARS, breakVeil, fireGhost, noteGhostHit } from './ghostfight.js';
+import { stepSound } from './organfight.js';
 import { BALL, bubbleTakes, firstTime, stepStorm } from './stormfortfight.js';
 import { stepLines } from './lineshot.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
@@ -190,7 +191,7 @@ export const EVENT_TYPES = [
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
-  'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
+  'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
   'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'lockingUp', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst', 'prismLance', 'facets', 'crystals', 'boost', 'ramTell', 'covering',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
@@ -249,7 +250,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300, smokegun: 275,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, organsat: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -5282,11 +5283,11 @@ export function createSim({
    * breach. A shut
    * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
    * takes none: the hit lands on the plate over it, as one on a boss's shut part (see boss.js isShut) lands on its
-   * hull; one on its weak point, a part that passes its hits on, does `weak` times as much to its hull. A capital's part under its ring's shield (see capitalraid.js
+   * hull; one on its weak point, a part that passes its hits on, does `weak` times as much to its hull. An Organ's sound goes `pastShield`: past an aegis bubble too. A capital's part under its ring's shield (see capitalraid.js
    * shielded), and a bay behind its door anything but open (behindDoor), takes none. A jammed gear takes none, and one a
    * hit would break jams what it drives instead (see jamGear).
    */
-  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1) {
+  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
@@ -5365,9 +5366,9 @@ export function createSim({
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
     struckGlowing(ship, amount);
-    const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
+    const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1);
+    const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
     ship.hurtAt = sim.time;
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
@@ -8274,6 +8275,19 @@ export function createSim({
       kind: 'missile', ball: true, size: BALL.size, pos, vel: way.multiplyScalar(BALL.speed), damage: BALL.damage * damageScale(by), life: BALL.life,
       turnRate: BALL.turn, speed: BALL.speed, target: who, targetId: who.id, owner: 'enemy', source: by.id, side: firesFor(by),
     }),
+  };
+
+  /** What an Organ's sound needs of the world (organfight.js stepSound). */
+  const soundIo = {
+    each: stormIo.each,
+    radius: stormIo.radius,
+    bite(who, amount, front, by, first) {
+      const d = who.dmg, was = d.hull + d.flesh, at = who.flight.position.clone();
+      hurt(who, amount * damageScale(by), at, front.dir.clone().negate(), null, null, by.id, 1, true);
+      const took = was - d.hull - d.flesh;
+      if (took > 0) soundIo.emit('bite', at, who, { id: who.id, took, again: !first });
+    },
+    emit: (what, pos, who, more) => emit({ type: 'organ', what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
   };
 
   /** What a boss's fight in a file of its own needs of the world to aim by… */
@@ -11520,6 +11534,7 @@ export function createSim({
     if (sim.boss) stepStay(sim.boss, dt);
     if (sim.boss?.split) for (const b of sim.boss.split.bodies) if (b.alive && b.dmg.staying) stepStay(b, dt);
     if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
+    if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     stepLines(sim.lines, dt, lineIo);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its ships (and its own, leaving or back) would upset
     if (sim.swarm) { // after it: the boss's place is its drones' middle. Its drones drift on after it falls, till the last breaks up

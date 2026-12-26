@@ -17,12 +17,13 @@ import { frameOpen } from '../src/sim/launchdoors.js';
 import { BEAM, ballOf } from '../src/sim/maelstromfight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { guardsNow } from '../src/sim/stages.js';
+import { wayOutOf } from '../src/sim/organfront.js';
 import { TAIL_GUN } from '../src/sim/ghostfight.js';
 import { createEye } from './eyekit.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
-export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, ovarch: 6, organ: 6, prism: 7, ironmaw: 8 });
 const FIGHT_TIME = 60;   // …each phase is fought this long…
 const FIGHT_SEEDS = [1, 2, 3, 4, 5, 6]; // …over these seeds
 const DEEP = 1e6;               // the player's hull, so they never die and every point lost is counted
@@ -396,6 +397,19 @@ export function dodgeStorm(sim, boss, mind) {
   return null;
 }
 
+const HEARS = 0.35; // the ace hears an Organ's sound coming for this long before it turns
+/** The ace against an Organ (see PILOTS): out of a sound's way (organfront.js wayOutOf) once it has heard it, till it has gone by; else at its hull, turning back to the ring NEAR it. */
+function aceOnOrgan(sim, boss, mind) {
+  const p = sim.player.flight, way = new Vector3(), left = wayOutOf(boss, sim.player, way);
+  mind.heard = left > 0 ? (mind.heard ?? 0) + DT : sim.time < mind.until ? mind.heard : 0;
+  if (left > 0 && mind.heard >= HEARS) Object.assign(mind, { jink: way, until: sim.time + left });
+  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1 });
+  const toward = boss.flight.position.clone().sub(p.position), near = toward.length() < NEAR + 100;
+  if (near) return controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 });
+  toward.normalize();
+  return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
+}
+
 /** The ace against a Storm Fort (see PILOTS): out of its attacks' way first (dodgeStorm); else it shoots a ball near it, then the nearest great coil, turning back to the ring NEAR its middle. */
 function aceOnStorm(sim, boss, mind) {
   const out = dodgeStorm(sim, boss, mind);
@@ -521,6 +535,7 @@ const PILOTS = {
       if (boss.role === 'maelstrom') return aceOnMaelstrom(sim, boss, mind);
       if (boss.role === 'stormfort') return aceOnStorm(sim, boss, mind);
       if (boss.role === 'ghost') return aceOnGhost(sim, boss, mind);
+      if (boss.role === 'organ') return aceOnOrgan(sim, boss, mind);
       const p = sim.player.flight, modules = [missileClose(sim)];
       const beam = chargingBeam(boss);
       if (beam) {
@@ -606,7 +621,8 @@ const finsOf = (sim, boss) => new Map(sim.enemies.filter((e) => e.alive && e.rol
  * (`bladed`), and its jaws' slams (`slams`) and those that caught the player
  * (`slammed`); none but the spits' bolts counted among the bolts. Against a maelstrom, the volleys of beams it lays
  * (`volleys`) and those that hit the player (`beamed`), and the orbs it flings (`flung`) with those that struck them
- * (`struck`); neither counted among the bolts. The boss's parts broken in
+ * (`struck`); neither counted among the bolts. Against an Organ, the sounds meant for the player (`sounds`), those that struck them
+ * (`sounded`) and what they took (`bitten`, all of it hull); not counted among the bolts. The boss's parts broken in
  * the fight (`broken`).
  */
 function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS[role]) {
@@ -621,7 +637,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
   d.hull = d.hullMax = DEEP;
   setup(sim, boss);
   const tally = {
-    taken: 0, hull: 0, broken: 0, flung: 0, struck: 0, volleys: 0, beamed: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
+    taken: 0, hull: 0, broken: 0, flung: 0, struck: 0, sounds: 0, sounded: 0, bitten: 0, volleys: 0, beamed: 0, beam: 0, beamHits: 0, passes: 0, missiles: 0, bolts: 0, shells: 0, landed: 0, flared: 0,
     lobs: 0, splashed: 0, streams: 0, crossed: 0, walls: 0, walled: 0, fins: 0, cloud: 0, rails: 0, railed: 0, spits: 0, blades: 0, bladed: 0, slams: 0, slammed: 0, lunges: 0, bites: 0, acid: 0,
   };
   const bySource = role === 'leviathan';
@@ -648,7 +664,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
         tally[`${s}Hits`]++;
       }
     }
-    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, flared = 0, splashed = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, slammed = 0, beamed = 0;
+    let hits = 0, beam = 0, beamHits = 0, missiles = 0, landed = 0, flared = 0, splashed = 0, crossed = 0, railed = 0, struck = 0, bladed = 0, slammed = 0, beamed = 0, rung = 0;
     const rails = events.filter((ev) => ev.type === 'beam' && ev.heavy);
     const nips = [...nipped].filter(([e, run]) => e.ai.nipped !== run).length;
     for (const ev of events) {
@@ -667,6 +683,8 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
       if (ev.type === 'acidMark' && ev.id === boss.id) tally.lobs++;
       if (ev.type === 'debrisFling' && ev.id === boss.id) tally.flung++;
       if (ev.type === 'debrisStrike' && ev.id === boss.id) struck++;
+      if (ev.type === 'organ' && !ev.mate && ev.what === 'sound') tally.sounds++;
+      if (ev.type === 'organ' && !ev.mate && ev.what === 'bite') { if (!ev.again) tally.sounded++; rung++; tally.bitten += ev.took; }
       if (ev.type === 'maelstrom' && ev.what === 'volley') { tally.volleys++; volley = false; }
       if (ev.type === 'spew' && ev.id === boss.id) tally.spits++;
       if (ev.type === 'bladeThrow') tally.blades++;
@@ -712,7 +730,7 @@ function fight(role, phase, name, seed, setup = () => {}, sector = FIGHT_SECTORS
     tally.bladed += bladed;
     tally.slammed += slammed;
     if (hits === 0) tally.cloud += taken;
-    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - beamed - bladed - slammed - walled;
+    tally.bolts += hits - beamHits - missiles - landed - flared - splashed - crossed - nips - railed - struck - beamed - bladed - slammed - walled - rung;
   }
   const perMinute = 60 / FIGHT_TIME;
   tally.hull = DEEP - d.hull;
