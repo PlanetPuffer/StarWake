@@ -178,12 +178,14 @@ function yourJump() {
   const tunnel = (from, to) => [...frames(from, to - from, 'setTunnel', () => [true]), [to, 'setTunnel', false]];
   return [
     entry(sector, 'Your jump, from the gate to the next sector', 'You fly through the gate, pick a sector and drop out into it', there + 3,
-      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false], ...tunnel(JUMP.enter, there), [chosen, 'jumpOut', 'leave'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
+      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false], ...tunnel(JUMP.enter, there), [chosen, 'jumpOut'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
     twice(sector, 'Your jump, pulled in', 'You fly through the gate and the tunnel closes round you', 'jumpIn'),
     entry(sector, 'Your jump, in the tunnel', 'While you pick the next sector', 5, tunnel(0, 4.6)),
-    twice(sector, 'Your jump, leaving the tunnel', 'You have picked a sector', 'jumpOut', 'leave'),
-    twice(sector, 'Your jump, from the dock', 'You launch from the dock', 'jumpOut', 'launch'),
+    twice(sector, 'Your jump, leaving the tunnel', 'You have picked a sector', 'jumpOut'),
     twice(sector, 'Your jump, dropping out', 'You come out into the next sector', 'dropOut'),
+    twice(sector, 'Your engines light', 'You launch: your ship stands on the strip of your own base', 'engineStart'),
+    twice(sector, 'Off the strip', 'Your ship leaves the end of the strip', 'liftOff'),
+    twice(sector, 'Into the clouds', 'You climb into the clouds over your base', 'intoCloud'),
   ];
 }
 /** The band's stages, as conductor.js asks for them: `[label, when]` by scene. */
@@ -353,6 +355,12 @@ export function catalogue() {
     twice('Enemy fire', 'An Organ’s great sound leaving', 'The blast leaves its great horns', 'soundLeaves', true),
     twice('Enemy fire', 'An Organ’s satellites’ sound leaving', 'Its satellites sound alone', 'soundLeaves', false),
     twice('Enemy fire', 'An Organ’s side jets', 'Its jets catch it as its own blast shoves it back', 'jetsCatch'),
+    entry('Warnings', 'An Organ’s satellite seeking', 'A loose satellite starts to shudder: it is finding where you will be', 1, [[0, 'satelliteSeeks', 0.5]]),
+    entry('Warnings', 'An Organ’s satellite with its aim', 'It has its spot: move now, it sings in half a second', 1, [[0, 'satelliteAims', 0.5]]),
+    twice('World', 'An Organ’s keel opening', 'The doors under it grind back: guards are coming, and it is open to your shots', 'keelOpens'),
+    twice('World', 'An Organ’s guards riding out', 'Five of them go down their rails at once', 'railsRun'),
+    twice('World', 'An Organ’s guard ringing', 'Its own sound has gone over a guard, which fires twice as fast for a while', 'guardRings'),
+    twice('Warnings', 'An Anvil’s shell due', 'An Organ’s heavy guard is about to throw a shell', 'shellDue'),
     entry('Warnings', 'An Organ’s sound nearing', 'A front of sound comes at you: its hum climbs as it nears', 1.9, Array.from({ length: 8 }, (_, i) => [i * 0.2, 'soundNears', Math.floor(i * 0.75)])),
     twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings'),
     twice('Warnings', 'A Ghost fading', 'Its masts latch up, its veil runs down it and its engines go out', 'ghostFades'),

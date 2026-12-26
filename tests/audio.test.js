@@ -15,7 +15,7 @@ const at = (near, side = 0) => ({ near, side, level: 1, theirs: true });
 const METHODS = [
   'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
-  'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'setTunnel', 'heatRoar', 'pickup',
+  'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'engineStart', 'liftOff', 'intoCloud', 'setTunnel', 'heatRoar', 'pickup',
   'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
   'setMusic', 'setScene', 'setHurt', 'drumFill', 'endMusic', 'finish', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
 ];
@@ -71,7 +71,7 @@ function exercise(audio) {
     audio.jumpIn();
     audio.setTunnel(true);
     audio.setTunnel(false);
-    audio.jumpOut('leave');
+    audio.jumpOut();
     audio.dropOut();
     audio.arrival('small', 'rogue', at(0.5));
     audio.arrival('capital', 'hegemony');
@@ -251,7 +251,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     broadside: () => audio.broadside(), shells: () => audio.broadsideHit(), section: () => audio.section(), capital: () => audio.capitalBreaks(), lost: () => audio.lost(), refused: () => audio.refused(),
     buy: () => audio.buy(), fit: () => audio.fit(), level2: () => audio.levelUp(2), level5: () => audio.levelUp(5), ship: () => audio.shipBought(), rank: () => audio.rankUp('compact'), order: () => audio.order(), mend: () => audio.mend(), arm: () => audio.arm(),
     inbound: () => audio.inbound('compact'), stand: () => audio.stand('compact'), snared: () => audio.snared('compact'), tell: () => audio.tell(1),
-    jumpIn: () => audio.jumpIn(), jumpOut: () => audio.jumpOut('leave'), dropOut: () => audio.dropOut(), iron: () => audio.arrival('small', 'hegemony'), glass: () => audio.arrival('small', 'compact'),
+    jumpIn: () => audio.jumpIn(), jumpOut: () => audio.jumpOut(), dropOut: () => audio.dropOut(), iron: () => audio.arrival('small', 'hegemony'), glass: () => audio.arrival('small', 'compact'),
     flesh: () => audio.arrival('small', 'bloom'), ally: () => audio.arrival('ally', 'compact'), cap: () => audio.arrival('capital', 'hegemony'), away: () => audio.departure('ship'), heatRoar: () => audio.heatRoar(),
     flares: () => audio.flares(), breach: () => audio.breach(), lockWarn: () => audio.lockWarn(0),
     spores: () => audio.spores(), arcLeap: () => audio.arcLeap(), ricochet: () => audio.ricochet(),

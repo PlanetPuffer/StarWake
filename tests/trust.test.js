@@ -3,6 +3,7 @@
 // planet's legs, an escort, a duel and a fleet battle. How each is flown is in tests/aid.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { newBase } from '../src/sim/base.js';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
@@ -52,7 +53,7 @@ test('a saved trust comes back, junk does not, and a save from before it reads u
   assert.equal(mergePilot({ ...p, trust: 40 }, 'compact').trust, 3);
   for (const trust of [undefined, 0, -1, 1.5, 'x', null]) assert.ok(!('trust' in mergePilot({ ...p, trust }, 'compact')), String(trust));
   const saved = JSON.parse(readFileSync(new URL('./fixtures/save-before-memory.json', import.meta.url)));
-  assert.deepEqual(JSON.parse(JSON.stringify(mergeProgress(structuredClone(saved), 11))), { ...saved, capitals: {}, warsWon: { compact: 1 }, voyage: { heard: 0, done: 0 } }); // every capital whole, the war its history holds and none of the story, from before those were kept
+  assert.deepEqual(JSON.parse(JSON.stringify(mergeProgress(structuredClone(saved), 11))), { ...saved, capitals: {}, warsWon: { compact: 1 }, voyage: { heard: 0, done: 0 }, base: newBase() }); // every capital whole, the war its history holds, none of the story and no take-off flown, from before those were kept
 });
 
 test('it launches with them, is kept for the next sector, and goes down to a planet and back with what was used up', () => {

@@ -8,7 +8,8 @@ import { LEVEL, LOTS, SECTIONS, SPOTS, bare } from '../src/gen/baseplan.js';
 import { BUILDINGS, HIGH } from '../src/render/base/buildings.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { FREE_START, ON_STRIP, STRIP_VIEW, createBase } from '../src/render/base.js';
+import { inOneGo } from '../src/core/steps.js';
+import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from '../src/render/base.js';
 import { createView } from '../src/render/view.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -62,15 +63,15 @@ test('the town grows with what is owned, and its terraces are cut with the Homes
 
 test('each thing changes only the piece it is drawn in', () => {
   const was = piecesOf(FREE_START), changed = (state) => Object.keys(was).filter((k) => JSON.stringify(piecesOf(state)[k]) !== JSON.stringify(was[k]));
-  assert.deepEqual(changed({ ...FREE_START, walls: { 3: { level: 1 } } }), ['wall3']);
-  assert.deepEqual(changed({ ...FREE_START, lots: { l2: { id: 'radar', level: 1 } } }), ['yard']);
-  assert.deepEqual(changed({ ...FREE_START, spots: { ...FREE_START.spots, o4: { id: 'popup', level: 1 } } }), ['outside']);
+  assert.deepEqual(changed({ ...FREE_START, walls: { 3: { level: 1 } } }), ['fill', 'wall3'], 'and the town grows with it');
+  assert.deepEqual(changed({ ...FREE_START, lots: { l2: { id: 'radar', level: 1 } } }), ['yard', 'fill']);
+  assert.deepEqual(changed({ ...FREE_START, spots: { ...FREE_START.spots, o4: { id: 'popup', level: 1 } } }), ['fill', 'outside']);
   assert.deepEqual(changed({ ...FREE_START, tower: { hurt: true } }), ['tower']);
   for (const [name, state] of Object.entries(BASE_STATES)) for (const id of Object.keys(state.spots)) assert.ok(SPOTS.some((s) => s.id === id), `${name}: ${id}`);
 });
 
 test('a purchase or another ship in the hangar makes no terrain and keeps the land; a run frees it', () => {
-  const { gfx, passes, lose } = stubGfx(), base = createBase(gfx), once = passes.length; // the clouds' own pictures (skybake.js)
+  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length; // the clouds' own pictures (skybake.js)
   const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); const view = createView(sim, gfx, base); view.frame(0, 1, sim.player.flight.quaternion); return view; };
   base.show(FREE_START);
   assert.equal(passes.length, once + 3, "and the base's noise, sky and ground");
@@ -83,7 +84,7 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   assert.equal(gone.size, 0, 'none freed with the view that went');
   assert.equal(passes.length, asked, 'nothing painted again');
   base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
-  assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 1, 'one section of wall drawn again');
+  assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 3, 'one section of wall drawn again, and the town that grew (in its two quarters)');
   gfx.renderer.shadowMap.needsUpdate = false;
   lose();
   assert.equal(gfx.renderer.shadowMap.needsUpdate, true, 'its shadows too are drawn again after a lost context');
@@ -101,7 +102,7 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
 });
 
 test('the land round a view can be made at once, where View city left it elsewhere', () => {
-  const { gfx } = stubGfx(), base = createBase(gfx), camera = new THREE.PerspectiveCamera();
+  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx)), camera = new THREE.PerspectiveCamera();
   base.show(FREE_START);
   camera.position.set(-1500, 500, -1500);
   base.update(0, camera, 'high');

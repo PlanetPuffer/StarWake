@@ -37,7 +37,28 @@ test("a wingman's is said as theirs each time, and leaves yours still to be told
   assert.match(of('shudder', { first: true }).news.text, /SHAKING/);
 });
 
-test('its bar names only what it does as yet', () => assert.deepEqual(BOSS_PHASE_NOTES.organ, { 1: 'HORNS' }));
+test('its bar names its three stages', () => assert.deepEqual(BOSS_PHASE_NOTES.organ, { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' }));
+
+test('its satellites leaving is said once, in the comms; one singing at a wingman as theirs, at you not at all: that is heard and seen', () => {
+  const { sim, boss, hold } = met();
+  boss.phase = 2;
+  const lines = organs(hold(12)).filter((e) => e.what !== 'shudder').map((e) => messageFor(e, sim)).filter(Boolean);
+  assert.deepEqual(lines.map((l) => l.news.text), ['SATELLITES OUT · SOUND FROM THE SIDES']);
+  assert.ok(!lines[0].centre && !lines[0].turn);
+  const squad = bossSim({ boss: 'organ', number: 8, wing: 1, mates: 1, seed: 2 }), [mate] = squad.wing;
+  assert.equal(messageFor({ type: 'organ', what: 'fill', pos: new Vector3(), mate: mate.id }, squad).news.text, `SOUND ON ${mate.callsign}`);
+});
+
+test('a loose satellite is heard to seek, to have its aim, and to sing, in that order and in time with it', () => {
+  const { sim, boss, hold } = met(), asked = [], ear = createOrganEar(new Proxy({}, { get: (_, name) => (...args) => { assert.ok(SOUNDS[name], name); asked.push([name, args[0]]); } }), () => ({ near: 1 }));
+  boss.phase = 2;
+  hold(3);
+  boss.ai.wait = Infinity;
+  for (const e of organs(hold(4))) ear.told(e, sim);
+  const at = asked.findIndex(([n]) => n === 'satelliteSeeks');
+  assert.deepEqual(asked.slice(at).filter(([n]) => n !== 'hullRings').slice(0, 3).map(([n]) => n), ['satelliteSeeks', 'satelliteAims', 'soundLeaves']);
+  assert.ok(asked[at][1] === 0.5 && Math.abs(asked.find(([n]) => n === 'satelliteAims')[1] - 0.5) < 0.02);
+});
 
 test('each thing it does is heard, yours louder than a wingman\'s; the chord, its horns and its satellites each in their own voice', () => {
   const { sim, hold } = met(), asked = [], loud = [];

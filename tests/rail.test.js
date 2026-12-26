@@ -3,10 +3,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { curveAhead } from '../src/sim/ai.js';
+import { curveAhead, leadCurve } from '../src/sim/ai.js';
 import { arena } from './simkit.js';
 
 const RAIL = Object.freeze({ reach: 1500, width: 5, damage: 110 });
+
+test('leadCurve: a shot that carries its shooter\'s speed is led straight for that and round for the target\'s turn, and meets it', () => {
+  const from = new Vector3(), at = new Vector3(0, 40, -400), vel = new Vector3(90, 0, 0), turn = new Vector3(0, 0, 50), speed = 300;
+  for (const carried of [new Vector3(), new Vector3(60, 0, 0), new Vector3(-30, 50, 20)]) for (const bend of [turn, new Vector3()]) {
+    const shot = leadCurve(from, at, vel, bend, speed, new Vector3(), carried).clone().sub(from).normalize().multiplyScalar(speed).add(carried);
+    let near = Infinity;
+    for (let t = 0; t < 4; t += 0.005) near = Math.min(near, curveAhead(at, vel, bend, t, new Vector3()).distanceTo(shot.clone().multiplyScalar(t)));
+    assert.ok(near < 2, `${carried.toArray()}: ${near.toFixed(1)} off`);
+  }
+});
 
 test('curveAhead: a target turning steadily is where its circle takes it; one not turning, straight on', () => {
   const out = new Vector3();

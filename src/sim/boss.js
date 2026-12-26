@@ -132,7 +132,7 @@ export const BOSS_FORMS = {
   ],
   organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.035, parts: {} }, { from: 8, fit: 1, hull: 2600, knee: 0.025, parts: {} }], // one hull; no part of it is a guard
 };
-export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, organgun: 0, organsat: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, organgun: 0, organbay: 0, rail: 0, organsat: 0, hatch: 0, rockets: 0, node: 0.2, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -170,13 +170,14 @@ export const stageOf = (host) => host.phase ?? 1;
 
 /**
  * Whether ship `e` is a boss's part that is shut away: its stage has not come, or it is a frame of launch doors (its
- * mount's `door`, see launchdoors.js) that is not open, or a Ghost's veil mast that is not up. It does nothing, nothing goes for it, and a shot on it lands on
+ * mount's `door`, see launchdoors.js) that is not open, or a Ghost's veil mast that is not up, or an Organ's bay till its doors are open or a guard of its still above them. It does nothing, nothing goes for it, and a shot on it lands on
  * the hull it is shut into (see the world's hurt).
  */
 export function isShut(e) {
   const m = e.mount;
   if (!m) return false;
-  return (Boolean(m.stage) && m.stage > stageOf(m.host)) || (m.kind === 'veilmast' && m.host.ai.up <= 0) || (m.kind === 'frame' && !frameOpen(m.host.ai.doors, m.door));
+  return (Boolean(m.stage) && m.stage > stageOf(m.host)) || (m.kind === 'veilmast' && m.host.ai.up <= 0) || (m.kind === 'frame' && !frameOpen(m.host.ai.doors, m.door))
+    || (m.kind === 'organbay' && m.host.ai.bay.open < 1) || (m.kind === 'rail' && m.offset.y > m.clear);
 }
 
 /** The ship a hit on `e` is a hit on: a shut part's boss, else `e` itself. */
@@ -362,7 +363,7 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'deckgun', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'organgun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['organbay', 'turret', 'deckgun', 'veilmast', 'rack', 'frame', 'hatch', 'rockets', 'stormcoil', 'speargun', 'organgun', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'lampgun', 'breech', 'recoilram', 'node', 'buzzblade', 'gear', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's
@@ -431,7 +432,7 @@ export function pin(part) {
   const h = (m.on ?? m.host).flight;
   m.up.copy(m.normal).applyQuaternion(h.quaternion);
   f.position.copy(m.offset).applyQuaternion(h.quaternion).add(h.position).addScaledVector(m.up, part.radius * SEAT[m.kind]);
-  f.velocity.copy(h.velocity);
+  f.velocity.copy(m.vel ?? h.velocity); // its own, of one that moves about its host (organfight.js)
   f.quaternion.copy(h.quaternion).multiply(m.rest);
   if (m.spin) f.quaternion.multiply(_t.setFromAxisAngle(Y, m.spin));
 }

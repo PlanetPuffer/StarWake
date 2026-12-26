@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
 import { ORGAN, ORGAN_PAINTS } from '../src/gen/warships/organ.js';
+import { ORGAN_RACKS } from '../src/gen/warships/organracks.js';
+import { ORGAN_SATS } from '../src/gen/warships/organsats.js';
 import { BERTHS, HORNS, JETS, MOUNTS, UNIT } from '../src/gen/warships/organlayout.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bankLevels } from '../src/render/organview.js';
@@ -43,19 +45,20 @@ function wait(sim, me, seconds, each = () => {}, before = () => {}) {
   for (let t = 0; t < seconds; t += DT) { sim.player.flight.position.set(...me); sim.player.flight.velocity.set(0, 0, 0); before(); sim.step(DT, controls(sim)); sim.drainEvents(); each(); }
 }
 
-test('it has nine horns, six berths, thirteen turrets and nine banks of side jets, its turrets and satellites its parts, none of them a guard', () => {
+test('it has nine horns, six berths, thirteen turrets and nine banks of side jets, its turrets, its satellites and its bay its parts, none of them a guard', () => {
   assert.deepEqual([HORNS.length, BERTHS.length, MOUNTS.length, JETS.length, plan.thrusters.length], [9, 6, 13, 9, 24]);
   const { boss } = fight();
-  assert.deepEqual(boss.parts.map((p) => p.role), [...Array(13).fill('organgun'), ...Array(6).fill('organsat')]);
+  assert.deepEqual(boss.parts.map((p) => p.role), [...Array(13).fill('organgun'), ...Array(6).fill('organsat'), 'organbay']);
   boss.parts.slice(0, 13).forEach((p, i) => assert.ok(p.flight.position.distanceTo(V(...MOUNTS[i].p).multiplyScalar(UNIT)) < 1e-6, `turret ${i + 1} stands at its place`));
   assert.equal(guardsNow(boss).length, 0);
 });
 
-test('it is drawn in at most 90,000 triangles at rest, its docked satellites and its turrets in', () => {
+test('it is drawn in at most 90,000 triangles at rest, its docked satellites, its turrets and what hangs in its bay in', () => {
+  const sats = get({ warship: ORGAN_SATS }, true), racks = get({ warship: ORGAN_RACKS }, true);
   let n = 0;
-  for (let v = 0; v < position.count; v += 3) if (act.getX(v) < 0 || act.getY(v) < 2) n++;
+  for (const { act: does, position: at } of [shape, sats, racks].map((g) => g.geometry.attributes)) for (let v = 0; v < at.count; v += 3) if (does.getX(v) < 0 || does.getY(v) < 2) n++;
   assert.ok(n <= 90000 && n > 60000, `${n}`);
-  assert.ok(shape.parts.length <= 26);
+  assert.ok(shape.parts.length <= 26 && sats.parts.length <= 18);
 });
 
 test('what a shot hits of it is what is drawn: its hull lies on its solids, but for spars and rims', () => {
@@ -70,7 +73,7 @@ test('what a shot hits of it is what is drawn: its hull lies on its solids, but 
     if (solids.some((o) => o !== s && solidGap(o, at) < 0.01)) continue; // its face lies in another
     if (HORNS.some((h) => at.distanceTo(V(...h.at).multiplyScalar(UNIT)) < 12)) continue; // a horn is solid straight across its mouth
     let near = Infinity;
-    for (let v = 0; v < position.count; v += 3) near = Math.min(near, p.fromBufferAttribute(position, v).multiplyScalar(UNIT).distanceTo(at));
+    for (const drawn of [position, get({ warship: ORGAN_SATS }, true).geometry.attributes.position]) for (let v = 0; v < drawn.count; v += 3) near = Math.min(near, p.fromBufferAttribute(drawn, v).multiplyScalar(UNIT).distanceTo(at));
     assert.ok(near < 24, `the face of the solid at ${s.center.toArray().map(Math.round)} is ${near.toFixed(0)} from anything drawn`);
   }
 });

@@ -21,7 +21,8 @@ import { WARSHIP_PARTS } from './warships/parts.js';
 import { ghostPlan } from './warships/ghost.js';
 import { ironmawPlan, launcherPlan } from './warships/ironmaw.js';
 import { stormfortPlan } from './warships/stormfort.js';
-import { GUN as ORGAN_GUN, REACHES as ORGAN_REACHES, SAT_RADIUS, organPlan } from './warships/organ.js';
+import { GUN as ORGAN_GUN, REACHES as ORGAN_REACHES, BAY_RADIUS, SAT_RADIUS, organPlan } from './warships/organ.js';
+import { GUARD_RADIUS, anvilPlan, forkPlan } from './warships/organguards.js';
 import { GLAND_R, PLATE_R, REACH, ovarchPlan } from './warships/ovarch.js';
 import { CLAMP, RADIUS, maelstromPlan } from './warships/maelstrom.js';
 import { MIRROR_R, PRISM_REACH, SHIP_REACH, prismPlan, prismShipPlan } from './warships/prism.js';
@@ -45,7 +46,7 @@ export const ROLE_RADIUS = {
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
   droneswarm: [8, 8], commanddrone: [9, 9], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
-  organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], // …the Organ's…
+  organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
   ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
@@ -70,6 +71,7 @@ export const ROLE_RADIUS = {
   root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
+  fieldgun: [6, 7],
   popup: [7.5, 8.5], flakbattery: [9, 9.5], rocketcarrier: [9, 9.5], repairrig: [8.5, 9.2], smokegun: [9, 9.5], // a guard's most: under the smallest of the targets it stands among
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
   truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
@@ -856,6 +858,7 @@ const PD_MOUNT = Object.freeze({ yaw: null, pitch: [-10 * DEG, 90 * DEG], rate: 
 export const GUNBOAT_MOUNT = Object.freeze({ yaw: null, pitch: [-20 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0.2 }); // a deck dome, overhead included: round in about a second
 export const BELLY_MOUNT = Object.freeze({ ...GUNBOAT_MOUNT, up: [0, -1, 0], pitch: [0, 90 * DEG] }); // turned over: level with the belly to straight down
 export const POD_MOUNT = Object.freeze({ yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0.15 }); // a frigate's pods: they only kick
+const FIELD_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 25 * DEG], rate: [1.6, 0.8], kick: 0.4 }); // flat shots
 const TUBE_MOUNT = Object.freeze({ yaw: null, pitch: [58 * DEG, 58 * DEG], stow: 58 * DEG, rate: [1.5, 0], kick: 0.4 }); // a mortar's: its tube stands at one angle and lays itself round after you
 export const KICKS = Object.freeze({ pivot: 0, elevates: true }); // a part that slides on its ship's one fixed launch mount as it fires
 
@@ -1195,6 +1198,7 @@ const BULK = Object.freeze({
   battery: [[[3.4, 0.6, 3.4], [0, 0.3, 0], 'dark'], [[2.8, 1.1, 2.8], [0, 1, 0.3], 'body', TURNS], [[2.3, 0.8, 2.9], [0, 1.9, -0.2], 'dark', LIFTS], beadAt(1.4, -1.3, TURNS)],
   beamtower: [[[3.4, 1, 3.4], [0, 0.5, 0], 'dark'], [[2, 5, 2], [0, 3.3, 0], 'body'], [[1.4, 2.6, 1.4], [0, 7, 0], 'body'], [[2.3, 1.8, 2], [0, 8.6, 0], 'body', TURNS], [[1.3, 1.2, 1.2], [0, 9.08, -0.6], 'dark', LIFTS], beadAt(9.08, -1.2, LIFTS)],
   mortar: [[[3.8, 1, 3.8], [0, 0.4, 0], 'dark'], [[2, 0.6, 2], [0, 0.8, 0], 'body', TURNS], [[1.4, 1.4, 2], [0, 0.95, -1.1], 'body', LIFTS], beadAt(0.95, -2, LIFTS)],
+  fieldgun: [[[2.8, 0.4, 2.8], [0, 0.2, 0], 'dark'], [[2, 1, 1.4], [0, 1, 0], 'body', TURNS], [[0.3, 0.3, 3], [0, 1.15, -2], 'dark', LIFTS], beadAt(1.6, -0.4, TURNS)],
   popup: [[[8, 1, 8], [0, 0, 0], 'dark'], [[2.6, 2.4, 1.6], [0, 1.75, 0], 'dark', TURNS], [[1.7, 1.7, 3.2], [0, 4.5, 0], 'body', LIFTS], [[1, 1, 3.8], [0, 4.5, -3.5], 'dark', LIFTS], beadAt(4.5, -5.4, LIFTS)],
   flakbattery: [[[12, 1, 12], [0, 0.4, 0], 'dark'], [[9.4, 1.2, 9], [0, 1.5, 0], 'dark', TURNS], [[9.4, 3.6, 4], [0, 3.35, 0.7], 'body', TURNS], [[7.8, 2.6, 8.6], [0, 5.35, -4.1], 'dark', LIFTS], beadAt(5.35, -8.2, LIFTS)],
   rocketcarrier: [[[10.4, 1.7, 9.6], [0, 0.1, 0], 'dark'], [[5, 1.4, 10.4], [0, 0.95, 0], 'body'], [[2.4, 1.2, 2], [0, 2.7, 3], 'dark', TURNS], [[4.4, 1.6, 7.2], [0, 3.2, -0.2], 'body', LIFTS], [[1, 0.1, 0.1], [0, 1.6, -5.4], 'glow', undefined, 'eye']],
@@ -1338,6 +1342,12 @@ function smokeGunDesign(r) {
 function pointDefenseDesign(r) {
   r.next();
   return defence('pointdef', 'pointdef', PD_MOUNT);
+}
+
+/** A field gun: one long barrel on a wheeled carriage, for your base's wall and the ground past it. */
+function fieldGunDesign(r) {
+  r.next();
+  return defence('fieldgun', 'fieldgun', FIELD_MOUNT);
 }
 
 /** A radar: a dish in a turning fork on its equipment cabin. No guns. */
@@ -1928,12 +1938,12 @@ const DESIGNS = {
   arsenal: [() => arsenalPlan()], frame: [WARSHIP_PARTS.frame], hatch: [WARSHIP_PARTS.hatch], rockets: [WARSHIP_PARTS.rockets], // the Arsenal's
   ghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
-  organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], // the Organ's
+  organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
   generator: [generatorDesign], flak: [flakDesign], hive: [hiveDesign],
   spitter: [spitterDesign], eggsac: [eggsacDesign],
-  battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
+  battery: [batteryDesign], fieldgun: [fieldGunDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], popup: [popupDesign], flakbattery: [flakBatteryDesign], rocketcarrier: [rocketCarrierDesign], repairrig: [repairRigDesign], smokegun: [smokeGunDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
   relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
@@ -2022,7 +2032,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(bareAt && { bareAt }),
     ...(warship && { warship }),
     ...(breaks && { breaks: breaks.map(({ center, spheres, ...more }) => ({ ...more, center: scale3(center, s), spheres: spheres.map((b) => b.map((v) => v * s)) })) }),
-    ...(falls && { falls: { runs: falls.runs.map(([when, at, size]) => [when, scale3(at, s), size]), at: falls.at.map((p) => scale3(p, s)), large: falls.large } }),
+    ...(falls && { falls: { runs: falls.runs.map(([when, at, size, ...its]) => [when, scale3(at, s), size, ...its]), at: falls.at.map((p) => scale3(p, s)), large: falls.large } }),
     ...(mounts && { mounts: mounts.map((m) => ({ ...m, pos: scale3(m.pos ?? [0, 0, 0], s) })) }),
     ...(slots && { slots: slots.map((m) => ({ ...m, pos: scale3(m.pos, s) })) }),
     ...(emitter && { emitter: scale3(emitter, s) }),

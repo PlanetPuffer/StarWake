@@ -12,9 +12,13 @@ const FACING = 0.62, RAIL = 3.4; // the launch rails lie this far either side of
 const BERTHS = ['wayfarer', 'interceptor', 'gunship', 'nightjar']; // what stands on the pads
 
 const levelOf = (thing) => thing?.level ?? 0;
+/** What is owned past which nothing more grows: the last of FILL at its full size. */
+const OWNED_MOST = Math.max(...FILL.map(({ from }) => from)) + 6;
 /** What of `state` (see render/base.js) each piece shows: the pieces' names, each with the part its shapes come from. */
 export function piecesOf(state) {
-  const { lots, walls, spots, tower, pads } = state, owned = Object.values(lots).reduce((n, { level }) => n + level, 0);
+  const { lots, walls, spots, tower, pads } = state;
+  // Every level bought, the two guns given aside; past OWNED_MOST the town is as full as it gets.
+  const owned = Math.min(OWNED_MOST, [lots, walls, spots].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0));
   const homes = levelOf(Object.values(lots).find((l) => l.id === 'homes'));
   const stands = (zone) => SPOTS.filter((s) => s.zone === zone).map(({ id }) => spots[id] ?? null);
   // A bridge from the town reaches the wall where its section is whole and at level II or more.
@@ -23,7 +27,8 @@ export function piecesOf(state) {
     land: {},
     tower: { hurt: Boolean(tower.hurt) },
     town: { homes, reach, dark: state.dark ?? 0 },
-    yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), owned, dark: state.dark ?? 0 },
+    yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), dark: state.dark ?? 0 },
+    fill: { owned, dark: state.dark ?? 0 },
     outside: { outside: stands('outside'), strip: stands('strip'), pads },
     ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), on: spots[`w${id}`] ?? null }])),
   };
@@ -33,10 +38,13 @@ const DRAW = {
   land(c, _, free) { cliffs(c, createRng(12), free); slot(c); },
   tower(c, { hurt }) { spire(c); if (hurt) hurtTower(c); },
   town(c, { homes, reach, dark }) { town(c, homes, (deg) => reach[SECTIONS.findIndex((_, k) => inSection(k, deg))]); lightsOut(c, dark); },
-  yard(c, { lots, inside, owned, dark }) {
+  fill(c, { owned, dark }) {
+    FILL.forEach(({ x, z, yaw, what, from }, i) => { if (owned >= from) within(c, [x, LEVEL + 0.2, z], yaw, () => TOWN[what](c, i, Math.min(1, 0.6 + (owned - from) / 14))); });
+    lightsOut(c, dark);
+  },
+  yard(c, { lots, inside, dark }) {
     LOTS.forEach((lot, i) => building(c, lot, lots[i], i));
     SPOTS.filter((s) => s.zone === 'inside').forEach((s, i) => stand(c, s, LEVEL, inside[i], i));
-    FILL.forEach(({ x, z, yaw, what, from }, i) => { if (owned >= from) within(c, [x, LEVEL + 0.2, z], yaw, () => TOWN[what](c, i, Math.min(1, 0.6 + (owned - from) / 14))); });
     lightsOut(c, dark);
   },
   outside(c, { outside, strip, pads }) {

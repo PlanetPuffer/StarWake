@@ -18,6 +18,8 @@ import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { ORGAN } from '../../src/gen/warships/organ.js';
+import { ORGAN_RACKS, ROWS } from '../../src/gen/warships/organracks.js';
+import { ORGAN_SATS } from '../../src/gen/warships/organsats.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
@@ -99,7 +101,7 @@ const GUNS = [['pd', 'pdturret'], ['heavy', 'terracegun']].flatMap(([kind, role]
 }));
 
 /** By defence, how far its guns are ever laid, where that is less than the check would try. */
-const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] } };
+const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] }, anvil: { turretPitch: [-1.4, 0.12] } };
 
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
@@ -110,6 +112,7 @@ const ALL = [
   ...[...RAIDER_ROLES, ...Object.keys(BOSS_DRAW)].flatMap((role) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
     name: `${role} ${side}${alt ? ' other layout' : ''}`,
     draw: (k) => { drawRaider(k, { role, side, alt }); },
+    travel: LAID[role],
     show: raiderShow(role, side, alt),
   })))),
   ...GUNS,
@@ -122,7 +125,9 @@ const ALL = [
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
-  { name: 'organ', warship: ORGAN, show: { kind: 'warship', id: 'organ' } },
+  { name: 'organ', warship: ORGAN, show: { kind: 'warship', id: 'organ' }, allow: ['other', 'box', 'rod'].map((part) => ({ kind: 'flat', part, why: 'all of it buried in the hull, and left out (organparts.js buriedIn)' })).concat({ kind: 'inside-out', part: 'the hull', why: 'open where a face nobody sees is left out, which reads as its back' }) },
+  { name: 'organ satellites', warship: ORGAN_SATS, allow: [1, 2, 3, 4, 5].map((n) => ({ kind: 'loose', part: `sat-${n}`, why: 'six that fly apart, in one drawing' })) },
+  { name: 'organ racks', warship: ORGAN_RACKS, allow: [...ROWS, 'ladders'].map((part) => ({ kind: 'loose', part, why: 'guards that hang apart, their diamonds free between their prongs, on ladders the fort\'s own roof holds' })) },
   { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
   { name: 'maelstrom', warship: MAELSTROM, show: { kind: 'warship', id: 'maelstrom' }, allow: [
     ...[1, 2, 3].map((n) => ({ kind: 'loose', part: `clamp-${n} (wrecked)`, why: 'torn plate flung out of its wound' })),

@@ -2225,3 +2225,9 @@ it), and add new deferred findings here in the PR that defers them.
 - A ship that a milestone boss puts on sale ("THEIR ship unlocked") is never announced; only the hangar shows it.
 - `npm run shot -- radar` fails (no surface with a standing radar in 21 drops), and `npm run shot -- batteries` fails
   (a picture times out).
+
+## The Organ's loose satellites (organ-loose)
+
+- A Bloom's `spew` (`src/sim/world.js`, its `leadCurve`) hands in its target's velocity less its own, so the lead bends its own speed round the target's turn
+  and misses a turning pilot by more the faster it flies. `leadCurve` takes the shooter's velocity by itself now (`carried`); using it there makes the spew hit
+  more, so it wants its band measured.

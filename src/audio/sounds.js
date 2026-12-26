@@ -13,6 +13,7 @@
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
+import { TAKEOFF_SOUNDS } from './takeoff.js';
 import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
 import { playHail } from './hail.js';
@@ -281,6 +282,7 @@ export const SOUNDS = Object.freeze({
   ...SWARM_SOUNDS,
   ...DOCK_SOUNDS,
   ...ARRIVAL_SOUNDS,
+  ...TAKEOFF_SOUNDS,
 });
 
 function lockTone(k, t, out) {

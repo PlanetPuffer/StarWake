@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
+import { inOneGo } from '../core/steps.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 
 const VARIANTS = 6;
@@ -54,20 +55,23 @@ export function rockGeometry(seed) {
   return geo;
 }
 
-export function createAsteroids(sim) {
+/** The rocks of `sim`, made in steps, for they are shaped one kind at a time: `object` for the scene, `update(time)` each frame. */
+export function* buildAsteroids(sim) {
   const group = new THREE.Group();
   const counts = new Array(VARIANTS).fill(0);
   for (const a of sim.asteroids) if (a.satellite === null) counts[a.variant]++; // derelicts draw apart (see satellites.js)
   const look = ROCK_LOOKS[sim.plan.material];
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.roughness, metalness: look.metalness });
-  const meshes = counts.map((n, variant) => {
+  const meshes = [];
+  for (const [variant, n] of counts.entries()) {
     const mesh = new THREE.InstancedMesh(rockGeometry(sim.seed * 31 + variant), material, n + HEADROOM);
     mesh.count = 0;
     mesh.setColorAt(0, CHAR); // the colour buffer exists from the start, so the view compiles the shader the rocks draw with
     mesh.frustumCulled = false;
     group.add(mesh);
-    return mesh;
-  });
+    meshes.push(mesh);
+    yield;
+  }
   const slots = []; // asteroid index → { mesh, slot, tint }
   const shade = new THREE.Color();
   const m = new THREE.Matrix4();
@@ -121,3 +125,5 @@ export function createAsteroids(sim) {
     },
   };
 }
+
+export const createAsteroids = (sim) => inOneGo(buildAsteroids(sim));

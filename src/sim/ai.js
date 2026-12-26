@@ -33,7 +33,8 @@ import { createCourse, roomAlong, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
-import { createOrgan, organ } from './organfight.js';
+import { createOrgan, createSat, organ } from './organfight.js';
+import { FAR as GUARDS_FAR, RINGS, createGuard } from './organwave.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
@@ -318,7 +319,7 @@ export const ROLE_STATS = {
   stormrod: { class: 'structure', moored: true, hull: 45, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // one of its walls', which flies as the wall has it (stormwall.js)
   // The Organ: a fort that is a bank of horns, which holds its ground, its face to you, and comes after you when you are
   // far off (organfight.js); its hull and knee are its form's (boss.js BOSS_FORMS). Its turrets, which fire in turns, and the sound
-  // satellites in its berths guard nothing.
+  // satellites, each with a small cannon, guard nothing.
   organ: {
     class: 'structure', big: true, shield: 0, fireInterval: Infinity,
     holds: true, // its engines hold it against the bodies' pull
@@ -326,7 +327,18 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 12, pitchRate: 0.1, yawRate: 0.2, rollRate: 0.2, alignRate: 0.5, climbMost: (25 * Math.PI) / 180 },
   },
   organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
-  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 2.5, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
+  organbay: { class: 'structure', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS }, // the bay in its keel, open: a hit in it is a hit on the fort, and more
+  // Its guards (organwave.js): the Fork, light and quick, flies as a strafer, both its guns together; the Anvil, heavy and
+  // slow, as a gunboat, its belly turret throwing one great shell at a time, slow enough to turn out of the way of.
+  fork: {
+    class: 'light', hull: 35, shield: 0, fireInterval: 1.5, boltDamage: 3, twin: true, spread: 0.6,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 100, minSpeed: 20, pitchRate: 1.9, yawRate: 1.8, rollRate: 2.4, alignRate: 2.5 },
+  },
+  anvil: {
+    class: 'armoured', hull: 90, shield: 30, fireInterval: 3, boltDamage: 8, boltRadius: 1.4, boltSpeed: 150, spread: 0.8,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
+  },
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
   // veil masts can be shot off it, and guard nothing.
   ghost: {
@@ -678,6 +690,8 @@ const STRAFER_CRUISE = 55;   // a strafer's speed against a slow player…
 const STRAFER_MARGIN = 30;   // …otherwise this much faster than the player on an attack run
 const STRAFER_FIRE_CONE = (10 * Math.PI) / 180;
 export const STRAFER_BURST_TIME = 0.48; // four shots at the strafer fire interval
+/** How long each role that flies attack runs fires on one, and circles between them: a Fork's guns are slow, so it holds its runs longer. */
+const RUNS = Object.freeze({ strafer: Object.freeze({ burst: STRAFER_BURST_TIME, circles: STRAFER_ORBIT }), fork: Object.freeze({ burst: 3.1, circles: Object.freeze([1.5, 3]) }) });
 const RAMMER_BOOST_CONE = (20 * Math.PI) / 180;
 const LOOKAHEAD = 2;
 const AVOID_MARGIN = 14;
@@ -735,30 +749,33 @@ export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
 const CURVE_SCAN = 0.25;   // leadCurve looks for the first meeting this often along the target's circle…
 const CURVE_HORIZON = 10; // …this far ahead…
 const CURVE_HALVES = 16;  // …then halves the step it lies in this many times
+const STILL = Object.freeze(new Vector3());
 const _spin = new Vector3();
 const _across = new Vector3();
+const _apart = new Vector3();
 
 /**
  * Where to aim so a projectile at `speed` meets a target turning steadily: its velocity turning at the rate and about
  * the axis its acceleration `targetAccel` turns it now (both absolute), so it flies a circle. The first time within
  * CURVE_HORIZON at which the shot could be where the target is (found every CURVE_SCAN, then halved down), and the
  * target's place then. A target that isn't turning gets the straight lead (see leadTarget); null when it can't be met.
+ * `carried`: the shooter's own velocity, for a shot that flies on with it: taken off the aim, straight, as only the target turns.
  */
-export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, out) {
+export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, out, carried = STILL) {
   const w = turnRate(targetVel, targetAccel);
-  if (w < 1e-6) return leadTarget(shooterPos, targetPos, targetVel, speed, out);
+  if (w < 1e-6) return leadTarget(shooterPos, targetPos, _apart.copy(targetVel).sub(carried), speed, out);
   let lo = 0, hi = 0;
   for (let t = CURVE_SCAN; t <= CURVE_HORIZON + 1e-9; t += CURVE_SCAN) {
-    if (curveShort(shooterPos, targetPos, targetVel, w, speed, t, out) <= 0) { hi = t; break; }
+    if (curveShort(shooterPos, targetPos, targetVel, w, speed, t, out, carried) <= 0) { hi = t; break; }
     lo = t;
   }
   if (hi === 0) return null;
   for (let k = 0; k < CURVE_HALVES; k++) {
     const mid = (lo + hi) / 2;
-    if (curveShort(shooterPos, targetPos, targetVel, w, speed, mid, out) <= 0) hi = mid;
+    if (curveShort(shooterPos, targetPos, targetVel, w, speed, mid, out, carried) <= 0) hi = mid;
     else lo = mid;
   }
-  return curveAt(targetPos, targetVel, w, hi, out);
+  return curveAt(targetPos, targetVel, w, hi, out).addScaledVector(carried, -hi);
 }
 
 /**
@@ -788,8 +805,8 @@ const curveAt = (targetPos, targetVel, w, t, out) =>
   out.copy(targetPos).addScaledVector(targetVel, Math.sin(w * t) / w).addScaledVector(_across, (1 - Math.cos(w * t)) / w);
 
 /** How far short of that place a shot at `speed` falls at `t` (`out` is scratch). */
-const curveShort = (shooterPos, targetPos, targetVel, w, speed, t, out) =>
-  curveAt(targetPos, targetVel, w, t, out).distanceTo(shooterPos) - speed * t;
+const curveShort = (shooterPos, targetPos, targetVel, w, speed, t, out, carried) =>
+  curveAt(targetPos, targetVel, w, t, out).addScaledVector(carried, -t).distanceTo(shooterPos) - speed * t;
 
 /** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn. */
 export function steerToward(flight, worldDir) {
@@ -950,7 +967,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether', 'dropship', 'rival']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether', 'dropship', 'rival', 'fork', 'anvil']);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -1082,8 +1099,9 @@ export const rideable = (ship, sim, rider) => !ship.freighter && !ship.station &
 /**
  * An enemy that takes a quarry re-picks it every QUARRY_EVERY, and at once when the ship other than you it is on is
  * gone. A distress call's raid is held on its freighter (`quarryT` Infinity) until then. A latched ship's quarry is its
- * host (see latch.js), re-picked as it comes off. A shoal's is stepped once a step, by whichever fin flies first.
+ * host (see latch.js), re-picked as it comes off. An Organ's guards go for whoever is near them or hurting their fort, as its guns do, and all for you while you are far off. A shoal's is stepped once a step, by whichever fin flies first.
  */
+const anywhere = () => true;
 function stepQuarry(ship, sim, dt) {
   const ai = hold(ship);
   if (onDuty(ship)) return; // its task says (see fleetjobs.js)
@@ -1094,6 +1112,11 @@ function stepQuarry(ship, sim, dt) {
   }
   if (ai.quarryAt === sim.time) return;
   ai.quarryAt = sim.time;
+  if (ai.fort?.alive) {
+    if (sim.player.alive && !sim.player.unseen && sim.player.flight.position.distanceTo(ai.fort.flight.position) > GUARDS_FAR) ai.quarry = null;
+    else pickGunMark(ship, ai.fort, sim, dt, anywhere);
+    return;
+  }
   ai.quarryT -= dt;
   if (ai.quarryT > 0 && (!ai.quarry || ai.quarry === sim.player || ai.quarry.alive)) return;
   ai.quarryT = QUARRY_EVERY;
@@ -1221,10 +1244,10 @@ function dart(ship, sim, dt) {
 }
 
 function strafer(ship, sim, dt) {
-  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim);
+  const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), { burst, circles } = RUNS[ship.role];
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
-  const params = ROLE_STATS.strafer.flight;
+  const params = ROLE_STATS[ship.role].flight;
   const playerSpeed = t.velocity.length();
   if (ai.mode === 'orbit') {
     ai.timer -= dt;
@@ -1251,11 +1274,11 @@ function strafer(ship, sim, dt) {
   const dir = _aim.sub(f.position).normalize();
   const aligned = forwardOf(f.quaternion, _fwd).angleTo(dir) < STRAFER_FIRE_CONE && dist < 300;
   if (aligned || ai.burst > 0) ai.burst += dt;
-  if (ai.burst >= STRAFER_BURST_TIME || ai.timer <= 0 || dist < RUN_BREAK) {
+  if (ai.burst >= burst || ai.timer <= 0 || dist < RUN_BREAK) {
     ai.mode = 'orbit';
-    ai.timer = drawsOf(ship, sim).range(...STRAFER_ORBIT);
+    ai.timer = drawsOf(ship, sim).range(...circles);
   }
-  const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < STRAFER_BURST_TIME;
+  const firing = visible(sim, ship) && ai.burst > 0 && ai.burst < burst;
   const throttle = throttleFor(f, params, Math.max(STRAFER_CRUISE, playerSpeed + STRAFER_MARGIN));
   return { ...steer(ship, sim, dir, 1.5), throttle, boost: false, fire: firing };
 }
@@ -1568,6 +1591,33 @@ function gunboatGuns(ship, sim, dt, range = GUNBOAT_RANGE) {
   return t.position.distanceTo(ship.flight.position) <= range && left < ON_AIM;
 }
 
+/** An Organ's guard just off its rail flies straight on, clear of the fort, before it turns to fight. */
+function leaves(ship, sim, dt) {
+  ship.ai.away -= dt;
+  return { ...steer(ship, sim, _desired.copy(ship.ai.way), 1), throttle: 1, boost: false, fire: false };
+}
+const fork = (ship, sim, dt) => (ship.ai.away > 0 ? leaves(ship, sim, dt) : strafer(ship, sim, dt));
+const ANVIL = Object.freeze({ side: 180, over: 60, range: 420, glint: 0.5 }); // it holds this far off its quarry's side and over them, for its belly turret to bear; it fires within `range`, its turret glinting first
+function anvil(ship, sim, dt) {
+  const { ai } = ship;
+  if (ai.away > 0) return leaves(ship, sim, dt);
+  const t = quarry(ship, sim);
+  playerFrame(t, ai.axis);
+  _way.copy(t.position).addScaledVector(_right, ANVIL.side * ai.side).addScaledVector(SKY_UP, ANVIL.over);
+  return flyTo(ship, sim, _way, ROLE_STATS.anvil.flight, 2);
+}
+/** Its belly turret follows its quarry as a gunboat's do; as its next shell is due it glints (`ai.glint`, and its fort is told), and then it fires as it bears. */
+function anvilGuns(ship, sim, dt) {
+  const { ai } = ship, on = !(ai.away > 0) && gunboatGuns(ship, sim, dt, ANVIL.range), tell = ANVIL.glint * (ai.rings > 0 ? RINGS.faster : 1);
+  if (ship.fireCooldown > tell || (ai.glint !== null && ai.glint < -1)) ai.glint = null; // fired; or they got out of its reach
+  else if (ai.glint !== null) ai.glint -= dt;
+  else if (on) {
+    ai.glint = ANVIL.glint;
+    ai.fort?.ai.did.push({ what: 'glint', pos: ship.flight.position.clone(), who: ai.quarry ?? sim.player, id: ship.id });
+  }
+  return on && ai.glint !== null && ai.glint <= 0;
+}
+
 /** A dropship out of its landing circles its beachhead (`bound`), DROPSHIP_CIRCLE off; its domes are its guns pass's. */
 function dropship(ship, sim) {
   const at = ship.bound ?? sim.startPoint;
@@ -1650,7 +1700,7 @@ function reaverGuns(ship, sim, dt) {
 }
 
 /** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret. */
-const GUNS = { gunboat: gunboatGuns, dropship: (ship, sim, dt) => gunboatGuns(ship, sim, dt, DROPSHIP_RANGE), reaver: reaverGuns };
+const GUNS = { gunboat: gunboatGuns, anvil: anvilGuns, dropship: (ship, sim, dt) => gunboatGuns(ship, sim, dt, DROPSHIP_RANGE), reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -1658,7 +1708,7 @@ const GUNS = { gunboat: gunboatGuns, dropship: (ship, sim, dt) => gunboatGuns(sh
  * turning under it takes nothing off its aim. A stunned ship, or one still jumping in, turns nothing and holds fire.
  */
 export function aiGuns(ship, sim, dt) {
-  if (ship.dock) return false; // a fighter making for its bay holds its fire
+  if (ship.dock || ship.ai?.ride < Infinity) return false; // a fighter making for its bay holds its fire, and a guard on its rail
   const guns = GUNS[ship.role];
   if (!guns) return null;
   return ship.stun <= 0 && !arriving(ship) && guns(ship, sim, dt);
@@ -2007,6 +2057,12 @@ function organgun(ship, sim, dt) {
   ai.fires = false;
   ai.on = turret(ship, sim, dt, (who) => ship.mount.host.ai.read.get(who.id)?.turn ?? null) === FIRE;
   return fires && ai.on ? FIRE : HOLD;
+}
+
+/** An Organ's satellite's own small cannon: on whom a turret would be, round their turn as the fort reads it, past the fort's own hull. */
+function organsat(ship, sim, dt) {
+  const { host } = ship.mount;
+  return turret(ship, sim, dt, (who) => host.ai.read.get(who.id)?.turn ?? null) === FIRE && clearOf(ship, host) ? FIRE : HOLD;
 }
 
 export const GRAZE = 0.5; // a line of fire passes its own hull this much clear: the ship moves a little between the look and the shot
@@ -2406,7 +2462,7 @@ function track(ship, sim, dt, t = target(sim), turn = null) {
     const from = pivotPoint(ship, k, _c);
     if (turn) {
       const mouth = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _a), along = barrel(ship, k, _b);
-      if (!leadCurve(mouth, t.position, _rel, turn, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+      if (!leadCurve(mouth, t.position, t.velocity, turn, boltSpeed(ship, sim), _aim, ship.flight.velocity)) _aim.copy(t.position);
       const over = mouth.sub(from); // how far that barrel lies off the mount's middle
       _aim.sub(over.addScaledVector(along, -over.dot(along)));
     } else if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
@@ -2848,6 +2904,9 @@ function roleState(role, rng) {
   if (role === 'ghost') return createGhost();
   if (role === 'stormfort') return createStormfort();
   if (role === 'organ') return createOrgan();
+  if (role === 'organsat') return createSat();
+  if (role === 'fork') return { ...createAiState('strafer', rng), ...createGuard() };
+  if (role === 'anvil') return { ...createAiState('gunboat', rng), ...createGuard() };
   if (role === 'leviathan') {
     return {
       axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,
@@ -2900,7 +2959,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
-  organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat: () => HOLD,
+  organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,
   droneswarm: () => HOLD, commanddrone: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
@@ -2929,6 +2988,7 @@ const loseCharge = (ai) => { ai.mode = 'move'; ai.charge = 0; ai.locked = false;
  * or grind ends, and it swings out to circle again.
  */
 const INTERRUPTS = {
+  anvil(ai) { ai.glint = null; },
   sniper: loseCharge,
   aegis: loseCharge,
   tether(ai) { if (ai.mode === 'aim') loseTractor(ai); }, // a hold it has the world lets go (see stepTethers)
@@ -2981,7 +3041,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
     INTERRUPTS[ship.role]?.(ship.ai, ship);
     return STUNNED;
   }
-  if (isShut(ship)) return HOLD;
+  if (isShut(ship) || ship.ai?.ride < Infinity) return HOLD; // or on its way down its rail
   if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
   if (ship.escort) { // a carrier's: on whoever is hurting it, and back to a standing bay of its when it strays

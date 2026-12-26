@@ -553,8 +553,10 @@ export const SCENES = {
       ${FACE('{ x: p.x + 190, y: s.terrain.surfaceAt(p.x + 190, p.z + 190) + 130, z: p.z + 190 }', '{ x: p.x, y: p.y, z: p.z }')}
     }`,
   base: `sw.showBase('full', 'strip');`, // your base with everything built, from its strip…
-  basewall: `sw.showBase('full', 'wall');`, // …and from over its wall
-  basecity: `sw.showBase('full', 'cityfar');`, // …and as far out as View city goes
+  basewall: `sw.showBase('full', 'wall');`, // …and from over its wall…
+  basecity: `sw.showBase('full', 'cityfar');`, // …and as far out as View city goes…
+  basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
+  basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 
@@ -619,6 +621,8 @@ export const STAGED = {
   organnear: `${ORGAN('')} warships.view({ eye: [-60, 130, -330], look: [10, 20, 0], fov: 62 });`, // …filling the view…
   organsound: `${ORGAN('')} for (let n = 0; n < 900 && starwake.sim.boss.ai.fronts.length < 14; n++) warships.hold([0, 0, -620], [0, 0, 0], 1); warships.hold([0, 0, -620], [0, 0, 0], 24); warships.view({ eye: [0, 6, -640], look: [0, 0, 0], fov: 70 });`, // …and two chords on their way to you, seen from your seat
   organloud: `${ORGAN('')} for (let n = 0; n < 2400 && starwake.sim.boss.ai.fronts.length < 45; n++) { starwake.sim.boss.ai.wait = Math.min(starwake.sim.boss.ai.wait, 0.1); warships.hold([0, 0, -620], [0, 0, 0], 1); } if (starwake.sim.boss.ai.fronts.length < 45) throw new Error('too few fronts'); warships.view({ eye: [0, 6, -640], look: [0, 0, 0], fov: 70 });`, // …and as many of its fronts in the air as with a wing of four
+  organout: `${ORGAN('')} { const { ai } = starwake.sim.boss, on = (n) => warships.hold([0, 0, -620], [0, 0, 0], n); for (let n = 0; n < 1200 && ai.fronts.length < 23; n++) { ai.wait = Math.min(ai.wait, 0.1); on(1); } starwake.sim.boss.phase = 2; on(192); for (let n = 0; n < 200 && !ai.solo?.spot; n++) on(1); if (ai.fronts.length < 21 || !ai.solo) throw new Error('not in the air: ' + ai.fronts.length); } warships.view({ eye: [0, 6, -640], look: [0, 0, 0], fov: 70 });`, // …and its six satellites out, one taking aim, with three chords still in the air…
+  organkeel: `${ORGAN('')} { const b = starwake.sim.boss, { ai } = b, { guards } = ai.bay, on = (n) => warships.hold([0, 0, -620], [0, 0, 0], n), until = (most, done) => { for (let n = 0; n < most && !done(); n++) on(1); }; b.phase = 3; b.dmg.hull = 0.45 * b.dmg.hullMax; ai.wait = Infinity; until(600, () => guards.length === 5); guards[0].alive = guards[1].alive = false; until(900, () => guards.length === 8); on(240); for (let n = 0; n < 1200 && ai.fronts.length < 8; n++) { ai.wait = Math.min(ai.wait, 0.1); on(1); } guards.forEach((g, i) => g.flight.position.set((i % 4 - 1.5) * 60, -105 - 45 * (i >> 2), -290 - 25 * (i % 3))); on(2); const up = guards.filter((g) => g.alive && !g.mount).length, sats = b.parts.filter((p) => p.role === 'organsat' && p.alive).length; if (up !== 8 || sats !== 6 || ai.fronts.length < 8) throw new Error('not in the air: ' + [up, sats, ai.fronts.length]); } warships.view({ eye: [170, -150, -540], look: [0, -45, 0], fov: 60 });`, // …its keel open, eight guards flying, six satellites out and eight fronts in the air, seen from under its bow…
   ghost: GHOST("{ mode: 'hunt', t: 3 }", '[34, 16, 26]'), // the Ghost close enough to fill the view, its lines behind it…
   ghostfading: GHOST("{ mode: 'fade', t: 0.55 }", '[34, 16, 26]'), // …its veil halfway down it…
   ghostdark: GHOST("{ mode: 'dark', t: 2, kick: 0.2 }", '[34, 16, 26]'), // …and seen through in the dark
@@ -641,24 +645,32 @@ export function builtPage() {
   return dist;
 }
 
-/** The build again with a dead ship adrift in every space sector picked from a card but a raid's and a battle's, in `shots/`; its path. */
-export async function wreckedPage() {
+/** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`; its path. */
+async function otherPage(name, { minify, plugins = [] }) {
   const { build } = await import('esbuild');
   const { outputFiles: [bundle] } = await build({
-    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', external: ['three', 'three/addons/*'],
-    plugins: [{ name: 'wrecks', setup(b) {
-      b.onLoad({ filter: /src.sim.run\.js$/ }, ({ path }) => {
-        const was = readFileSync(path, 'utf8'), contents = was.replace(/(export function deadShipAt\(run, card[^{]*\{)/, '$1 return !(card.planet || card.capital || card.battle || card.mix?.duel);');
-        if (contents === was) throw new Error('no deadShipAt in run.js');
-        return { contents };
-      });
-    } }],
+    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins,
   });
-  const file = join(root, 'shots', 'wrecked.html');
+  const file = join(root, 'shots', `${name}.html`);
   mkdirSync(join(root, 'shots'), { recursive: true });
   writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => bundle.text.replace(/<\/script/gi, '<\\/script')));
   return file;
 }
+
+/** The build again with every function under its own name, for a profile that can be read; its path. */
+export const namedPage = () => otherPage('named', { minify: false });
+
+/** The build again with a dead ship adrift in every space sector picked from a card but a raid's and a battle's; its path. */
+export const wreckedPage = () => otherPage('wrecked', {
+  minify: true,
+  plugins: [{ name: 'wrecks', setup(b) {
+    b.onLoad({ filter: /src.sim.run\.js$/ }, ({ path }) => {
+      const was = readFileSync(path, 'utf8'), contents = was.replace(/(export function deadShipAt\(run, card[^{]*\{)/, '$1 return !(card.planet || card.capital || card.battle || card.mix?.duel);');
+      if (contents === was) throw new Error('no deadShipAt in run.js');
+      return { contents };
+    });
+  } }],
+});
 
 /**
  * Page code: three draws its objects' ids from Math.random too, so a build that makes one object more would scatter its

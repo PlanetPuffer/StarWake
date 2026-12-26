@@ -534,3 +534,87 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   - The satellites' own small cannons are PR 3's.
 - **Left to later PRs:** as PR 1 has it, but for what is above. PR 5's: the floors of §5 (400 and 60 a minute), the stock ship's 150 s, `bosstime`'s band. Held now, in
   `organfight.test.js`: sound at most 40 a minute off the ace, one in five striking; seven in ten the strafer.
+
+## PR 3: its satellites loose
+
+- **Where:** `src/sim/organfight.js` (`flySats`, `startLone`, `stepLone`), `organfront.js` (`reach`, `soundFor`), `ai.js` (`organsat`), `boss.js`
+  (`pin`: a part that moves about its host has its own speed), `breakup.js`; `src/gen/warships/organsats.js`, `src/render/organview.js`
+  (`createOrganSats`), `organsound.js`; `src/audio/organ.js`; tests `organloose`, `organsats`. Pictures: `warshiplook organloose`; the film: `soundrecord --scenes organloose`.
+- **What it lands** (hull lost, damage taken, a minute, by stage): one who never dodges 700 (804), 845 (945), 928 (1028) at sector 8 and 654 (757), 790 (891),
+  868 (968) at 6, struck by 32 of 35 sounds in the second stage; before, at 8, 183 (367), 259 (407), 335 (443). From far off 430 (545) to 674 (774). A good
+  pilot 29 (59), 0 (19), 0 (11) at 8, by sound alone 29, 0 and 0 (limit 40): struck by none of 37 and 42 sounds once they are loose.
+- **Every stock ship** (one sound in four never noticed, 60 fights each, own hull, no repair; won of 60, the middle fight's seconds, the hull left; before is main):
+
+  | | Sector 6 | before | Sector 8 | before |
+  |---|---|---|---|---|
+  | Wayfarer | 60, 124 s, 64% | 60, 115 s, 55% | 60, 161 s, 75% | 56, 154 s, 35% |
+  | Interceptor | 60, 109 s, 69% | 60, 100 s, 32% | 60, 139 s, 54% | 46, 132 s, 28% |
+  | Gunship | 60, 119 s, 87% | 60, 104 s, 68% | 60, 162 s, 71% | 60, 136 s, 45% |
+  | Tender | 60, 134 s, 75% | 60, 125 s, 54% | 60, 177 s, 54% | 59, 162 s, 34% |
+  | Nightjar | 60, 101 s, 80% | 60, 97 s, 26% | 60, 130 s, 62% | 60, 121 s, 34% |
+  | Mattock | 58, 157 s, 82% | 60, 137 s, 55% | 58, 209 s, 72% | 60, 179 s, 42% |
+  | Shepherd | 60, 135 s, 71% | 57, 124 s, 37% | 60, 179 s, 27% | 20, beaten in the middle fight |
+  | Ironclad | 60, 112 s, 92% | 60, 93 s, 57% | 60, 146 s, 78% | 60, 119 s, 54% |
+  | Grafter | 60, 134 s, 100% | 60, 129 s, 100% | 60, 180 s, 100% | 60, 173 s, 100% |
+  | Switchblade | 60, 109 s, 74% | 60, 106 s, 50% | 60, 139 s, 77% | 60, 135 s, 56% |
+
+  They help every ship but the Mattock: a chord of seven fronts becomes one small front at a time, so the Shepherd wins 60 of 60 at sector 8 (20 before). They
+  make every fight 4 to 30 s longer. The Mattock, the slowest at it, loses 2 of 60 at both (0 before), none at 8 with their cannons silenced.
+- **Cost:** six loose, one aiming and three chords in the air: 6.8 ms a frame on High, 2.0 on Low (limit 12). Drawing the sound makes 200 to 490 bytes of
+  garbage a frame (limit 900).
+- **Rulings made while building:**
+  - The six are a drawing of their own hung on the fort (18 moving parts, 11,100 triangles), as the fort's had no moving parts left: together 89,192
+    of the 90,000, so PR 4's keel, guards and bay must save before they add.
+  - Their cannon stands on an arm beside the board, clear of the berth's mouth: on the shoulder it could not bear while docked.
+  - Turns go from one side of the fort to the other, so two sounds running never come from the same side with all six out.
+  - One whose sound would be within 0.8 s of another for the same ship waits and keeps its turn, and up to a second lost so is made up after. Asked
+    again as it takes its aim: if you have moved so that the two would crowd, it holds its shudder, its ring half closed and its climbing sound over, till they do
+    not: some 16 times in two minutes against one who weaves, 2.7 s at the longest.
+  - A stunned one hangs where it is, on its way or at its station, and its turn passes. The gap goes by how many are fit to sing, so an EMP
+    on some slows the rest as if they were lost.
+  - The tell is a ring that closes on the one about to sing, full bright once it has its aim, and the others' lamps are dark: with a glow alone nobody could
+    tell in the pictures which of the six it was. It has two sounds: one that climbs while it seeks, one that holds once it has aimed.
+  - One lost loose leaves no wound, fire or blast at its berth, then or as the fort falls; one lost docked does.
+- **Left to PR 5:** the satellites' cannons (six of 4 a bolt each 2.5 s) are most of what is added to the damage of one who does not dodge, in the first
+  stage too, and what beats the Mattock.
+
+## PR 4: its keel and its guards
+
+- **Where:** `src/sim/organwave.js` (the bay, the waves, the rails, the ringing), `ai.js` (`fork`, `anvil`, `organbay`), `boss.js` (shut till open),
+  `world.js` (`guard`, `guardsEnd`); `src/gen/warships/organguards.js`, `organracks.js`; `src/render/organview.js`, `organring.js`; `src/audio/organ.js`,
+  `organear.js`; test `organguards`. Pictures: `warshiplook organguards`; the film: `soundrecord --scenes organguards`; the frame: `gpuframe --stage
+  --scenes organkeel`.
+- **What it lands** (hull lost, damage taken, a minute, by stage, sectors 6 and 8): one who never dodges 654 (757), 790 (891), 944 (1044) and 700 (804),
+  845 (945), 1004 (1104); the last stage before the guards was 868 (968) and 928 (1028). One who heeds everything 27 (55), 0 (18), 0 (23) and 29 (59),
+  0 (19), 0 (23). In the last stage the Anvils are most of what the guards add (about 76 a minute of hull); the Forks about 9.
+- **Every stock ship** (one sound in four never noticed, 60 fights each, own hull, no repair; won of 60, the middle fight's seconds, the hull left):
+
+  | | Sector 6 | before (PR 3) | Sector 8 | before (PR 3) |
+  |---|---|---|---|---|
+  | Wayfarer | 60, 124 s, 64% | 60, 124 s, 64% | 60, 162 s, 79% | 60, 161 s, 75% |
+  | Interceptor | 60, 110 s, 69% | 60, 109 s, 69% | 60, 140 s, 54% | 60, 139 s, 54% |
+  | Gunship | 59, 121 s, 94% | 60, 119 s, 87% | 59, 163 s, 80% | 60, 162 s, 71% |
+  | Tender | 60, 136 s, 91% | 60, 134 s, 75% | 60, 179 s, 77% | 60, 177 s, 54% |
+  | Nightjar | 60, 103 s, 84% | 60, 101 s, 80% | 60, 131 s, 62% | 60, 130 s, 62% |
+  | Mattock | 54, 160 s, 71% | 58, 157 s, 82% | 57, 210 s, 78% | 58, 209 s, 72% |
+  | Shepherd | 60, 135 s, 53% | 60, 135 s, 71% | 60, 182 s, 25% | 60, 179 s, 27% |
+  | Ironclad | 59, 119 s, 83% | 60, 112 s, 92% | 57, 153 s, 46% | 60, 146 s, 78% |
+  | Grafter | 60, 136 s, 100% | 60, 134 s, 100% | 60, 183 s, 100% | 60, 180 s, 100% |
+  | Switchblade | 60, 109 s, 86% | 60, 109 s, 74% | 60, 140 s, 77% | 60, 139 s, 77% |
+
+  Every ship wins. The Mattock loses the most fights to the guards, and the Shepherd and the Ironclad come out of them with the least hull. Some ships end with more hull than before: the guards are not a gain for them
+  in the damage figures above, and why the middle fight ends better was not looked into.
+- **Triangles and frame time:** the fort, its docked satellites and what hangs in its bay are 87,984 (limit 90,000; the fort's hull alone went from
+  89,192 with satellites to 78,588 by not drawing what nobody sees), the racked guards 7,500 (limit 10,000). A guard in the air is some 3,700
+  (Fork) and 4,150 (Anvil) triangles in all its meshes. Keel open, eight guards, six satellites, eight fronts: 5.8 ms on High, 1.7 on Low; the
+  Dreadnought in the same run 6.0 and 1.4 (at its worst 6.3 and 1.5). The guards themselves cost nothing that run could measure; three chords and
+  six loose satellites, PR 3's scene, are 6.4 and 2.1.
+- **Where it differs from the text above:**
+  - A guard is drawn as any raider is, not one instanced draw a kind: that scene and the perf tests hold.
+  - A guard flying is over the ≈2,500 triangles asked.
+  - The fang before the bay stands where the middle rail's guard would fly, so it leaves to one side and then the other, wave about.
+  - A Fork holds its attack runs longer than a strafer: its guns are slow.
+  - An Anvil glints half a second before each shell, and ticks; the fort says so. Ringing does not cut that half second short.
+  - The bay is taken from below, as it opens: the wing and your own guns too.
+  - A guard on its rail holds its fire, and no cannon can be torn off it.
+  - A Fork's bolts land little. Left to PR 5, with the tuning.

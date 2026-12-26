@@ -6,8 +6,8 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { hash } from './fittings.js';
-import { BAY, BERTHS, HORNS, JETS, LEAF, MOUNTS, MUZZLE, NOZZLE, PIVOT, SAT, SEAT, UNIT, bankAt, berthAt, hornAt, mountAt, mouths, rack } from './organlayout.js';
-import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, driver, faceted, horn, mid, satellite, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
+import { BAY, BERTHS, HORNS, JETS, LEAF, MOUNTS, MUZZLE, NOZZLE, PIVOT, SAT, SATGUN, SEAT, UNIT, bankAt, berthAt, hornAt, mountAt, mouths, rack } from './organlayout.js';
+import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, buriedIn, driver, faceted, horn, mid, pipe, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
 import { lerp } from './ringwork.js';
 
 const { add, sub, mul, cross, unit } = v3;
@@ -21,14 +21,14 @@ const burns = (at, out, r, long, smoke = 0) => ({ at: world(at), out, r, long, s
 const axes = (m) => { const q = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m)); return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => new Vector3(...v).applyQuaternion(q).toArray()); };
 const put = (m, p) => new Vector3(...p).applyMatrix4(m).toArray();
 /**
- * In the order the sim has a part at each: its turrets; its satellites (`open` shuts the doors over the empty berth); then
- * what only works: the drivers in its horns (`open` pumps them), the doors of the bay in its keel, and what shows where it breaks.
+ * In the order the sim has a part at each: its turrets; its satellites (`open` shuts the doors over the empty berth); the bay in
+ * its keel (`open` swings its doors, `heat` lights it); then what only works: the drivers in its horns (`open` pumps them), and what shows where it breaks.
  */
 const FITTINGS = [
   ...MOUNTS.map((m, i) => ({ name: `gun-${i + 1}`, kind: 'organgun', at: world(m.p), normal: m.n, frame: axes(mountAt(m)), size: [26, 26], wound: burns(sub(m.p, mul(m.n, 1.6 * m.s)), m.n, 12, 18, i % 3 ? 0 : 140) })),
   ...BERTHS.map((b, i) => { const m = berthAt(b), out = mul(axes(m)[2], -1); return { name: `sat-${i + 1}`, kind: 'organsat', at: world(put(m, SEAT)), normal: out, size: [60, 60], wound: burns(put(m, [0, 0, 2.5]), out, 18, 24) }; }),
+  { name: 'bay', kind: 'organbay', at: world([0, (BAY.sill + BAY.roof) / 2, (BAY.fore + BAY.aft) / 2]), normal: [0, -1, 0], size: [76, 88], wound: null },
   { name: 'horns', kind: 'horns', at: world(HORNS[0].at), normal: [0, 0, -1], size: [200, 180], wound: null },
-  { name: 'bay', kind: 'keel', at: world([0, BAY.sill, (BAY.fore + BAY.aft) / 2]), normal: [0, -1, 0], size: [76, 88], wound: null },
   ...[['blade', [21, 2, 4], [1, 0.3, 0]], ['cheek', [-20, 0, 4], [-1, 0.2, 0]], ['keel', [0, -13.4, 6], [0, -1, 0.3]]].map(([name, at, out]) => ({ name: `break-${name}`, kind: 'break', at: world(at), normal: out, size: [90, 90], wound: burns(at, unit(out), 30, 40, 240) })),
 ];
 /** Where its hull itself opens as it is worn down. */
@@ -83,11 +83,11 @@ const pieceOf = (p) => {
 };
 /** Its end: each of its satellites bursts this long into it, in their order… */
 export const SAT_ENDS = BERTHS.map((_, i) => 0.25 + 0.32 * i);
-/** …while blasts walk the bank from the small horns to the great one, `[when, where, how big]`; then a great one at each place it breaks. */
-const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6])].sort((a, b) => a[0] - b[0]);
+/** …while blasts walk the bank from the small horns to the great one, `[when, where, how big, which of its parts, if it is one's]`; then a great one at each place it breaks. */
+const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6, MOUNTS.length + i])].sort((a, b) => a[0] - b[0]);
 export const REACHES = 357; // the ball that holds its hull, about its middle; the turret at the blade's tip stands a little out of it
 
-/** What it is planned from, for shipplan.js to finish: a mount for each turret and then each satellite, in their order, and its side jets, each bank's nozzles in turn. */
+/** What it is planned from, for shipplan.js to finish: a mount for each turret, each satellite, in their order, and the bay, and its side jets, each bank's nozzles in turn. */
 export function organPlan() {
   return {
     design: 'organ', reach: REACHES, warship: 1, solids: SOLIDS, breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [...PIECES.slice(1).map((_, i) => FITTINGS.at(i - 3).at), world([0, 2, 0])], large: 14 },
@@ -99,10 +99,21 @@ export function organPlan() {
 }
 /** One of its turrets as the sim has it: what a shot hits, a ball about its trunnions; its two muzzles, one over the other, `unit` the world's to one of its own drawing's; how low and high it lifts and how fast it turns and lifts (radians a second). */
 export const GUN = Object.freeze({ radius: 11, unit: MOUNTS[0].s * UNIT, pitch: Object.freeze([0, (86 * Math.PI) / 180]), rate: Object.freeze([1.3, 0.9]) });
-/** A satellite as the sim has it: a ball about its body, that stands out of its berth's mouth. */
+/** A satellite as the sim has it: a ball about its body, that stands out of its berth's mouth, and its own small cannon's two muzzles. */
 export const SAT_RADIUS = 14;
-export const organSat = () => ({ design: 'organsat', reach: SAT_RADIUS, engines: [], guns: [], parts: [part('case', 'box', [22, 22, 22], [0, 0, 0])] });
-const RADII = { organgun: GUN.radius, organsat: SAT_RADIUS };
+const SAT_UNIT = SAT * UNIT, SAT_PIVOT = [SATGUN.at[0], SATGUN.at[1] + PIVOT * SATGUN.s, SATGUN.at[2]].map((v) => v * SAT_UNIT);
+export const organSat = () => ({
+  design: 'organsat', reach: SAT_RADIUS, engines: [], parts: [part('case', 'box', [22, 22, 22], [0, 0, 0])],
+  guns: SIDES.map((y) => add(SAT_PIVOT, [0, y * MUZZLE.apart * SATGUN.s * SAT_UNIT, -MUZZLE.ahead * SATGUN.s * SAT_UNIT])),
+  pivots: [{ at: SAT_PIVOT, guns: [0, 1], yaw: [-1.4, 1.4], pitch: [-0.5, 1.4], rate: [1.6, 1.2], kick: 0.5 * SATGUN.s * SAT_UNIT }],
+});
+/** The bay as the sim has it once it is open: the hollow in its keel, from its sill to its roof. */
+export const BAY_RADIUS = 30;
+export const organBay = () => {
+  const half = [BAY.half, (BAY.roof - BAY.sill) / 2, (BAY.aft - BAY.fore) / 2].map((v) => v * UNIT);
+  return { design: 'organbay', reach: BAY_RADIUS, engines: [], guns: [], parts: [part('bay', 'box', half.map((v) => 2 * v), [0, 0, 0])], solids: [{ type: 'box', center: [0, 0, 0], half, turn: null }] };
+};
+const RADII = { organgun: GUN.radius, organsat: SAT_RADIUS, organbay: BAY_RADIUS };
 export const organGun = () => ({
   design: 'organgun', reach: GUN.radius, engines: [],
   parts: [part('turret', 'chamfer', [18, 18, 18], [0, 0, 0]), part('barrel', 'box', [4, 12, 26], [0, 0, -22])],
@@ -173,7 +184,7 @@ function keel(k, mass) {
     for (let r = 0; r < 5; r++) {
       const [, y, z] = rack(c, r);
       k.box([1.4, 0.4, 0.55], [x, roof - 1.0, z], { paint: 'patch', both: false, cut: 0 });
-      k.rod([x, roof - 1.0, z], [x, y + 0.5, z], 0.13, { seg: 4, paint: 'metal' });
+      k.rod([x, roof - 1.0, z], [x, y + 0.5, z], 0.13, { seg: 4, paint: 'metal', ends: false });
       k.box([0.7, 0.3, 0.7], [x, y + 0.55, z], { paint: 'accent', both: false, cut: 0 });
     }
   }
@@ -237,18 +248,14 @@ function gun(k, rig, i) {
   }));
 }
 
-/** Berth `i`: its lit well, its doors drawn back along its walls, and the satellite in it with its own small cannon. */
-function berth(k, rig, i) {
+/** Berth `i`: its lit well, and its doors drawn back along its walls. The satellite in it is drawn by organsats.js. */
+function berth(k, rig, i, seen) {
   const m = berthAt(BERTHS[i]), name = `sat-${i + 1}`;
-  stood(k, m, () => berthFrame(k));
+  seen(() => stood(k, m, () => berthFrame(k)));
   for (const s of SIDES) {
     const hinge = [s * LEAF.x, 0, LEAF.z];
     rig.act(name, { when: 'always', how: 'turn', hinge: put(m, hinge), axis: axes(m)[1], turn: -s * LEAF_OPEN }, () => stood(k, m, () => stood(k, new Matrix4().makeRotationY(s * LEAF_OPEN).setPosition(...hinge), () => berthLeaf(k, s))));
   }
-  rig.act(name, {}, () => stood(k, m, () => shifted(k, SEAT, SAT, () => {
-    satellite(k);
-    shifted(k, [0, 1.55, 2.2], 0.42, () => { turretRing(k); turretYoke(k); shifted(k, [0, PIVOT, 0], 1, () => turretHead(k)); });
-  })));
 }
 
 /** What shows where it breaks: on each side of the break a bulkhead, dark, with the hull's ribs torn off short round it. `at(u, v)`: the face of it, over -1 to 1 both ways; `out`: the way off it. */
@@ -264,22 +271,25 @@ function torn(k, rig, name, at, out, salt) {
 }
 
 function* draw(k, rig) {
-  // Its masses first, in the air: where one lies deep in another, none of its plates are laid.
+  // Its masses first, in the air: where one lies deep in another, none of its plates are laid, and what lies whole in one of them is not drawn.
   const sections = [hull, cheeks, keel, stern, prow, tower], masses = [], air = new Proxy({}, { get: () => () => {} });
   for (const section of sections) section(air, (loops) => masses.push(loops));
   const mass = (loops, o) => faceted(k, loops, { ...o, hidden: (p) => masses.some((m) => within(m, p)) });
-  for (const section of sections) { section(k, mass); yield; }
-  for (const j of JETS) stood(k, bankAt(j), () => bank(k, j));
-  for (const m of MOUNTS) pylon(k, mass, m);
+  const hidden = buriedIn([...masses, ...HORNS.map((h) => pipe(h).map((loop) => loop.map((p) => put(hornAt(h), p))))]), seen = (draw) => k.without(hidden, draw);
+  for (const section of sections) { seen(() => section(k, mass)); yield; }
+  seen(() => {
+    for (const j of JETS) stood(k, bankAt(j), () => bank(k, j));
+    for (const m of MOUNTS) pylon(k, mass, m);
+  });
   yield;
   for (const [i, h] of HORNS.entries()) {
     const m = hornAt(h), small = Math.min(h.w, h.h);
-    stood(k, m, () => horn(k, h));
+    seen(() => stood(k, m, () => horn(k, h)));
     // Its driver, that pumps as the horn sounds, each a little after the last.
     rig.act('horns', { when: 'always', how: 'slide', way: mul(axes(m)[2], -0.13 * small), delay: i / HORNS.length }, () => stood(k, m, () => shifted(k, [0, 0, h.deep - 1.2], small / 10, () => driver(k))));
     if (i % 3 === 2) yield;
   }
-  for (let i = 0; i < BERTHS.length; i++) { berth(k, rig, i); yield; }
+  for (let i = 0; i < BERTHS.length; i++) { berth(k, rig, i, seen); yield; }
   for (let i = 0; i < MOUNTS.length; i++) gun(k, rig, i);
   yield;
   for (const s of SIDES) {

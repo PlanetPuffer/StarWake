@@ -11,6 +11,7 @@
 // `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally `side`, `foe`,
 // `rival`, `talk: { id, last }` and `echo` (the Bloom's, under the lost pilot's name). A recording out of a satellite
 // (the story's, sim/voyage.js) is in the voices too, with a mark of its own.
+import { keyText } from '../input/bindings.js';
 import { Quaternion, Vector3 } from 'three';
 import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
@@ -41,7 +42,7 @@ export const BOSS_PHASE_NOTES = {
   carrier: { 1: 'TAKE ITS GUNS', 2: 'ITS BAYS ARE OPEN', 3: 'ITS BRIDGE IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
-  organ: { 1: 'HORNS' },
+  organ: { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' },
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
@@ -328,6 +329,13 @@ export function arrivalMessage(sim, opens = false) {
   if (twistNote(sim.twist)) lines.push(news(TWIST_TONES[sim.twist], twistNote(sim.twist)));
   return lines.length > 0 ? { turn: head, news: lines } : { turn: head };
 }
+
+/** What the comms say of a take-off's part to a pilot new to it (see sim/takeoff.js). */
+export const takeoffMessage = (part) => ({ news: news('plain', {
+  strip: 'THROTTLE UP', air: 'CLEAR · LOOK ROUND AS LONG AS YOU LIKE · CLIMB TO LEAVE', space: `HOLD ${keyText('boost').toUpperCase()} TO JUMP`,
+}[part]) });
+/** …and to anyone whose base has \`n\` things broken. */
+export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
 
 /** What a Bloom pilot's own ground asks (see landingforce.js). */
 export const LANDING_GOAL = 'DEFEND THE NESTS · DOWN THE LANDING FORCE';
@@ -655,6 +663,10 @@ export function messageFor(ev, sim) {
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
     case 'organ':
+      if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };
+      if (ev.what === 'keel') return { news: news('plain', "ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE") };
+      if (ev.what === 'ring') return ev.first ? { news: news('plain', "THE SOUND'S SETTING THEM OFF") } : null;
+      if (ev.what === 'fill') return ev.mate ? onMate(ev, sim, 'SOUND') : null;
       if (ev.what !== 'shudder') return null;
       return ev.mate ? onMate(ev, sim, 'SOUND') : ev.first ? { news: news('plain', 'ITS HORNS ARE SHAKING · CLIMB OR TURN AWAY · IT GOES PAST SHIELDS') } : null;
     case 'ghost': return ghostSays(ev, sim);

@@ -8,7 +8,7 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `prism` and `swarm` (their fights, damage
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
@@ -110,6 +110,26 @@ const FIGHTS = {
     cues: [[0.5, "caption('THE ORGAN', 'its horns fill for a second, then the sound comes');"], [5, "caption('', '');"], [23, "caption('FROM THE SIDE', 'the same fight, a moment of it');"], [27, "caption('', '');"],
       ...Array.from({ length: 80 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax;'])].sort((a, b) => a[0] - b[0]),
   },
+  organloose: { // its satellites leaving, singing at you from their own sides, one shot down; the same hand and wing
+    seconds: 50, organ: true, captions: true, side: [11, 17, 'front'],
+    set: `${SECTOR(8, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
+    cues: [[0.5, "caption('THE CHORD', 'its horns and its six satellites, all at once');"], [5, "caption('', '');"],
+      [11, `${HULL(0.79)} caption('AT 80% THE SATELLITES LEAVE', 'the doors shut behind them');`], [18, "caption('EACH NOW SINGS BY ITSELF', 'a ring closes on it, it lights up as it takes aim: move then');"], [24, "caption('', '');"],
+      [31, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"],
+      ...Array.from({ length: 10 }, (_, i) => [32 + 0.5 * i, "for (const p of boss.parts) if (p.role === 'organsat') p.dmg.hull = Math.min(p.dmg.hull, 20);"]), [41, "sw.on = null; caption('', '');"],
+      ...Array.from({ length: 98 }, (_, i) => [0.5 * i + 0.5, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax; if (boss) boss.dmg.hull = Math.max(boss.dmg.hull, 0.55 * boss.dmg.hullMax);'])].sort((a, b) => a[0] - b[0]),
+  },
+  organguards: { // its keel opening, its guards riding out and fought, one ringing, and its fall with them in the air; the same hand and wing
+    seconds: 52, organ: true, captions: true, under: [0.5, 10], close: [25, 31], side: [43, 52, 'front'],
+    set: `${SECTOR(8, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
+    cues: [[0.5, `boss.phase = 3; ${HULL(0.45)} caption('AT HALF HULL ITS KEEL OPENS', 'guards hang in racks: five ride out at a time, 25 in all');`], [10, "caption('FORKS AND ANVILS', 'quick pairs of bolts, and one heavy shell after a glint');"],
+      [17, "sw.on = 'guard'; caption('SHOOT THEM DOWN', 'the next five wait till three are left');"], [25, "sw.on = null; caption('ITS SOUND SETS THEM OFF', 'a guard it passes over rings, and fires twice as fast');"], [31, "sw.on = 'guard'; caption('', '');"],
+      [43, `sw.on = null; ${BREAK(0)} caption('THE FORT FALLS', 'its guards go dark, then burst');`],
+      ...Array.from({ length: 52 }, (_, i) => [17 + 0.5 * i, "for (const e of sw.sim.enemies) if (e.alive && !e.mount && (e.role === 'fork' || e.role === 'anvil')) e.dmg.hull = Math.min(e.dmg.hull, 15);"]).filter(([t]) => t < 25 || (t > 31 && t < 38)),
+      ...Array.from({ length: 85 }, (_, i) => [0.5 * i + 0.75, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax; if (boss?.alive) boss.dmg.hull = Math.max(boss.dmg.hull, 0.42 * boss.dmg.hullMax);']).filter(([t]) => t < 42)].sort((a, b) => a[0] - b[0]),
+  },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
     set: `${SECTOR(8, "capital: 'bastion', territory: { kind: 'rival', sides: ['hegemony'] }")} sw.advance(8);`,
@@ -154,7 +174,7 @@ const OFFLINE = (seconds) => `(() => {
 })()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
-async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, film, gain }) {
+async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, under, close, film, gain }) {
   const sw = starwake, asked = {};
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyM' }));
@@ -167,6 +187,8 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
   let away = 0, safe = null, flown = 0, mark = null, marked = 0;
   const held = path && { at: new V(), turn: sw.sim.player.flight.quaternion.clone() }; // where its frame last was, to watch its end from
   const going = new V(), mind = {};
+  let shown = null;
+  const from = sw.sim.time;
   const { step } = sw.sim;
   sw.sim.step = function (dt, controls) {
     const me = f(), at = me.position;
@@ -199,17 +221,34 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, on.flight.position, up)), 2.2 * dt);
       controls.throttle = 0;
       controls.fire = sw.sim.time % 3 < 2;
+    } else if (close && sw.sim.time - from >= close[0] && sw.sim.time - from < close[1] && boss?.alive) { // held close by a guard that rings, kept to while it does
+      const guards = boss.ai.bay.guards.filter((g) => g.alive && !g.mount);
+      if (!(shown?.alive && shown.ai.rings > 0)) shown = guards.find((g) => g.ai.rings > 2) ?? (shown?.alive ? shown : guards[0]);
+      if (shown) {
+        const to = shown.flight.position, away = to.clone().sub(boss.flight.position).setLength(-13).add(to); // the fort behind you, space behind it
+        away.y += 2;
+        at.lerp(away, 0.15);
+        me.velocity.copy(shown.flight.velocity);
+        sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, to.clone().add(new V(0, -4, 0)), new V(0, 1, 0))), 4 * dt); // above your sights
+      }
+      controls.throttle = 0;
+      controls.fire = false;
+      return step.call(this, dt, controls);
     } else if (organ && boss?.alive) { // in toward it from 620 off, the nose on it, then round and out again; out of its sound's way as a pilot turns, but for one sound in four
-      const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 }), toward = boss.flight.position.clone().sub(at), off = toward.length(), up = new V(0, 1, 0);
+      const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
+      // The fort, or (a cue's `sw.on`) a satellite or a guard of it, kept to till it is down.
+      if (!sw.on) mark = null;
+      else if (!mark?.alive || mark.flight.position.distanceTo(boss.flight.position) > 560) [mark, away] = [(sw.on === 'sat' ? boss.parts.filter((p) => p.role === 'organsat') : boss.ai.bay.guards.filter((g) => !g.mount && g.flight.position.distanceTo(boss.flight.position) < 500)).filter((p) => p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null, 0];
+      const to = (mark ?? boss).flight.position.clone(), toward = to.addScaledVector(mark ? mark.flight.velocity : new V(), to.distanceTo(at) / 420).sub(at), off = toward.length(), up = new V(0, 1, 0);
       toward.divideScalar(off);
-      if (off < 330) away = 1;
+      if (off < (!mark ? 330 : sw.on === 'sat' ? 170 : 60)) away = 1;
       else if (off > 620) away = 0;
       const way = away ? new V(toward.z, 0.15, -toward.x).addScaledVector(toward, -1.2).normalize() : toward.clone();
       if (out) way.multiplyScalar(0.75).add(out).normalize(); // across its line, with the fort still in sight as it comes in
       sw.aim.quaternion.rotateTowards(me.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, at.clone().add(way), up)), (out ? 3.2 : 2.2) * dt);
       controls.throttle = out || away ? 1 : -0.3;
       controls.boost = away > 0;
-      controls.fire = !away && !out && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(way) < 0.2 && sw.sim.time % 3 < 2.2;
+      controls.fire = !away && (mark !== null || !out) && new V(0, 0, -1).applyQuaternion(me.quaternion).angleTo(mark ? toward : way) < 0.2 && (mark !== null || sw.sim.time % 3 < 2.2);
     } else if (path) {
       if (boss?.alive) { held.at.copy(boss.flight.position); held.turn.copy(boss.flight.quaternion); }
       const t = flown += dt, next = path.findIndex((k) => k[0] > t), b = path[next < 0 ? path.length - 1 : next], a = path[next < 0 ? path.length - 1 : Math.max(0, next - 1)];
@@ -307,6 +346,22 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     camera.updateMatrixWorld(true);
     sw.view.redraw();
   };
+  const seenFrom = (eye, look, fov) => {
+    const { camera } = sw.gfx;
+    camera.position.copy(eye);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(look);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    sw.view.redraw();
+  };
+  /** Where `p`, in its boss's frame, is. */
+  let stood = null;
+  const onBoss = (...p) => { if (sw.sim.boss) stood = sw.sim.boss.flight; return new V(...p).applyQuaternion(stood.quaternion).add(stood.position); };
+  /** The same moment seen from before its boss, its whole face in view; or from under its bow, where an Organ's bay is. */
+  const seenFromInFront = () => seenFrom(onBoss(210, 130, -640), onBoss(0, 0, -60), 58);
+  const seenFromUnder = () => seenFrom(onBoss(55, -215, -105), onBoss(0, -95, 40), 50);
   const due = cues.map(([at, code]) => [at * 60, new Function('sw', 'strike', 'boss', 'ours', 'theirs', code)]);
   const frame = async (n) => {
     while (due.length && due[0][0] <= n) {
@@ -316,7 +371,10 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     __sound.tick?.();
     sw.advance(1 / 60);
     if (opens || captions) wordsDue(n / 60);
-    if (side && sw.sim.boss && n >= 60 * side[0] && n < 60 * side[1]) seenFromTheSide();
+    const now = (span) => span && n >= 60 * span[0] && n < 60 * span[1];
+    if (now(under) && sw.sim.boss) seenFromUnder();
+    if (now(close) && shown) seenFrom(sw.gfx.camera.position.clone(), shown.flight.position, 26); // drawn close on it
+    if (now(side) && (sw.sim.boss || stood)) (side[2] === 'front' ? seenFromInFront : seenFromTheSide)();
     if (film && n % (60 / film) === 0) await filmFrame();
   };
   await frame(0);

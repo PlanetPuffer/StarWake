@@ -29,7 +29,8 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void); color: var(--ink); font-family: var(--font-display); }
-#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
+#game.shown { opacity: 1; transition: opacity 0.9s; } /* your base comes up behind the title as it is ready */
 /* The HUD's one size (the HUD design): 16 px at 1117 high, never under 12.5 nor over 20. --plate is what a panel stands on,
    --mute the words that are not the point. */
 #hud { position: fixed; inset: 0; pointer-events: none; --em: clamp(12.5px, 1.4325vh, 20px); --plate: rgba(5, 10, 18, 0.86); --mute: #a3b4c6; }
@@ -153,12 +154,15 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and warnings only mean something in flight (body[data-mode] is set by main.js); the card, the log and the kit
    notes show aboard too. */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .flight-card, body:not([data-mode="playing"]):not([data-mode="aboard"]) .log, body:not([data-mode="playing"]):not([data-mode="aboard"]) .kit-notes, body:not([data-mode="playing"]) .shots, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .flight-card, body:not([data-mode="playing"]):not([data-mode="aboard"]):not([data-mode="takeoff"]) .log, body:not([data-mode="playing"]):not([data-mode="aboard"]) .kit-notes, body:not([data-mode="playing"]) .shots, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 body:not([data-mode="playing"]) :is(.hud-svg *, .radar-box *, .warnings *, .ion-static) { animation: none !important; } /* unseen, a blink would still be worked out every frame */
 @media (prefers-reduced-motion: reduce) { :is(.hud-svg, .radar-box, .warnings, .top) *, .ion-static { animation: none !important; } }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="cityview"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud, body[data-mode="jump"] #hud { visibility: hidden; }
 body[data-mode="jump"] .jump-light { visibility: visible; }
+/* The take-off: nothing over the view but the comms, and the cloud you climb into. */
+body[data-ashore] :is(.top, .deck) { visibility: hidden; }
+body[data-ashore] .entry-wash { background: radial-gradient(circle, rgba(246, 247, 255, 0.98) 0%, rgba(214, 219, 243, 0.97) 100%); }
 /* Without pointer lock the HUD draws the cursor as a steer marker, so the system cursor is hidden in flight. */
 body[data-mode="playing"][data-unlocked] { cursor: none; }
 
@@ -544,8 +548,8 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .sound-toggle.off::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5l4 5M15 5.5l-4 5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5l4 5M15 5.5l-4 5'/%3E%3C/svg%3E"); }
 #btn-sound { position: fixed; right: 16px; top: 12px; padding: 9px 14px; font-size: 12px; }
 #btn-sound:not(:hover) { background: rgba(4, 6, 12, 0.7); }
-@media (max-width: 640px) { #btn-sound { gap: 0; padding: 9px 11px; font-size: 0; } } /* its icon alone, clear of the dock's tabs */
-body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[data-mode="tuning"] #btn-sound { display: none; }
+@media (max-width: 900px) { #btn-sound { gap: 0; padding: 9px 11px; font-size: 0; } } /* its icon alone, clear of the dock's tabs */
+body[data-mode="playing"] #btn-sound, body[data-mode="takeoff"] #btn-sound, body[data-mode="paused"] #btn-sound, body[data-mode="tuning"] #btn-sound { display: none; }
 body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning"]) .score-line { display: none; } /* the corner is the sound button's there */
 
 /* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
@@ -674,6 +678,55 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .dock-box[data-tab="capital"] { --accent: #e8d6a8; --accent-dim: rgba(232, 214, 168, 0.34); --accent-wash: rgba(232, 214, 168, 0.06); }
 .dock-box[data-tab="capital"] .dock-main { grid-template-columns: minmax(0, 1fr); }
 .dock-box[data-tab="capital"] .dock-body { padding: 0; }
+.dock-box[data-tab="cairn"] { --accent: #e48fb0; --accent-dim: rgba(228, 143, 176, 0.34); --accent-wash: rgba(228, 143, 176, 0.06); }
+.dock-box[data-tab="cairn"] .dock-main { grid-template-columns: minmax(0, 1fr); }
+.dock-box[data-tab="cairn"] .dock-body { padding: 0; }
+/* The build map (ui/basemap.js): the figures along the top, the land with its spots, and one panel for what is picked. */
+.bm { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px; height: 100%; font: 500 14px/1.4 var(--font-display); }
+.bm-top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 32px; min-height: 52px; padding: 0 20px; color: #a79fb0; border-bottom: 1px solid var(--accent-dim); }
+.bm-top b { margin-left: 8px; font-weight: 600; color: var(--ink); }
+.bm-map { position: relative; min-height: 0; overflow: hidden; container-type: size; display: grid; place-items: center; background: #0b0f18; }
+.bm-sheet { position: relative; width: min(100cqw, 140cqh); aspect-ratio: 1130 / 806; container-type: inline-size; }
+.bm-land, .bm-walls { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bm-walls { pointer-events: none; }
+.bm-hit { pointer-events: stroke; cursor: pointer; }
+.bm-at { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; box-sizing: border-box; width: 3.1cqw; height: 3.1cqw; padding: 0; border: 1.5px solid #8b8296; border-radius: 50%; background: transparent; cursor: pointer; touch-action: none; }
+.bm-at svg { width: 100%; height: 100%; pointer-events: none; }
+.bm-at.lot { width: 3.7cqw; height: 3.7cqw; border-radius: 18%; }
+.bm-at.wall { width: 1.8cqw; height: 1.8cqw; border-radius: 3px; background: #242331; }
+.bm-at.has { background: #1a1f2e; border-color: transparent; }
+.bm-at.wall.has { background: #8b8296; }
+.bm-at.broken { border: 2px solid #ff6a5c; }
+.bm-at.on { border: 3px solid var(--accent); box-shadow: 0 0 0 5px rgba(228, 143, 176, 0.25); }
+.bm-at.lit { border: 2px solid #ffd49a; box-shadow: 0 0 0 4px rgba(255, 212, 154, 0.22); }
+.bm-at:hover { border-color: var(--ink); background-color: #262d40; }
+.bm-at:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.bm-map.moving, .bm-map.moving .bm-at { cursor: grabbing; }
+.bm-panel { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; padding: 18px 20px; background: #151b29; border-left: 1px solid var(--accent-dim); }
+.bm-panel h3 { margin: 0; font-size: 21px; line-height: 1.2; }
+.bm-panel p { margin: 0 0 10px; color: #a79fb0; }
+.bm-panel .bm-note { margin: auto 0 0; padding-top: 10px; font-size: 13px; }
+.bm-panel button { font: inherit; color: var(--ink); cursor: pointer; }
+.bm-pick, .bm-go { text-transform: none; letter-spacing: 0; }
+.bm button[aria-disabled="true"] { cursor: not-allowed; }
+.bm-row { display: grid; margin: 0 -10px; }
+.bm-row.on { background: #232b3e; box-shadow: inset 3px 0 var(--accent); padding-bottom: 8px; }
+.bm-pick, .bm-go { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; padding: 7px 10px; text-align: left; background: none; border: 0; }
+.bm-pick:hover, .bm-go:hover { background: #1d2435; }
+.bm-pick em { font-style: normal; color: #ffd49a; }
+.bm-row.no .bm-pick { opacity: 0.55; }
+.bm-row.no em { color: var(--ink); }
+.bm-row p { margin: 0 10px 8px 48px; }
+.bm-row .bm-do { justify-self: start; margin-left: 48px; }
+.bm-icon { width: 28px; height: 28px; }
+.bm-broken { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 0 -10px; }
+.bm-broken .bm-do { margin-right: 10px; }
+.bm-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; }
+.bm-do { font: 600 14px var(--font-display); color: var(--ink); background: #232a3a; border: 1px solid transparent; padding: 8px 14px; cursor: pointer; }
+.bm-do small { font: inherit; opacity: 0.75; margin-left: 8px; }
+.bm-do.main, .bm-panel .bm-do.main { color: #17101a; background: var(--accent); }
+.bm-do.main[aria-disabled="true"], .bm-do[aria-disabled="true"] { color: var(--ink); background: #232a3a; opacity: 0.6; }
+.bm-do:hover:not([aria-disabled="true"]) { border-color: var(--ink); }
 .war-map { position: relative; width: min(100%, 960px, calc(58vh * 960 / 430)); aspect-ratio: 960 / 430; box-sizing: border-box; border: 1px solid var(--hud-dim); }
 .war-map svg { position: absolute; inset: 0; display: block; }
 @media (max-width: 600px) { .war-map { width: 100%; aspect-ratio: 4 / 3; } }
@@ -686,6 +739,7 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .dock-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); border-color: transparent; }
 .dock-tab[aria-selected="true"] { color: var(--accent); background: var(--panel); border-color: var(--accent-dim); box-shadow: inset 0 2px 0 var(--accent); }
 .dock-tab[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
+@media (max-width: 1179px) { .dock-tab { padding-left: 14px; padding-right: 14px; } } /* every tab clear of the sound button */
 .dock-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 34%); min-height: 0; }
 .dock-box[data-tab="loadout"] .dock-main { grid-template-columns: minmax(0, 1fr); }
 .dock-body { overflow-y: auto; padding: 4px 20px 20px; }

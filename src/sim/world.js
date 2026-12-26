@@ -250,7 +250,7 @@ export const POINTS = Object.freeze({
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300, smokegun: 275,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
-  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, organsat: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
+  relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 0, anvil: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
   maelstrom: 3200, clamp: 250,
   reflector: 200,
@@ -381,6 +381,7 @@ const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that
 const BEACON_WING = 2;            // a beacon brings this many wingmen…
 const LIFT_UP = 6;                // a ship lifting off starts this far above the middle of its bay…
 const WING_LIFT_RADIUS = 3;       // …and this far off its back wall beyond its own size, about: a wingman's,
+const GUARDS_LAST = 2;            // s an Organ's guards take to burst, once it is down
 const BOMBER_LIFT_RADIUS = 6;     // a gunboat's or a frigate's
 const SHUTTLE_SHIP = 'wayfarer';  // the rescue shuttle flies as a wingman in this ship does
 const WING_BEHIND = 60;           // …warping in this far behind you…
@@ -852,9 +853,11 @@ export function createSim({
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
   // and gone after a while.
   const wreckHulks = [];
+  const orphans = []; // an Organ's guards after its fall, each with when it bursts (see guardsEnd)
   const falling = []; // the warships falling apart, each with its fall (see fallApart): a Prism's three may go down close together
   const fittings = []; // the dead ship's guns and crates (see wreckinside.js), met as derelict satellites are
   const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
+  const guardRng = createRng(seed).fork('organ guards'); // an Organ's guards' draws, their flight's and their shots', the same way as
   const maelstromRng = createRng(seed).fork('maelstrom'); // a maelstrom's volleys, the same way
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
   // one is not, striking what it reaches instead (see stepDebrisField).
@@ -5264,8 +5267,23 @@ export function createSim({
     }
     if (boss.role === 'ironmaw') ironmawEnds(boss);
     for (const e of sim.enemies) if (e.role === 'stormrod' || e.onStrip?.host === boss) destroy(e, null); // what stands on its deck burns with it
+    if (boss.role === 'organ') guardsEnd(boss);
     sim.boss = null;
     callout('bossDown', voices(), { enemy: boss });
+  }
+
+  /** An Organ's guards go down with it: those on their rails at once, the rest dark where they fly, each to burst in its turn over the next GUARDS_LAST seconds (see stepOrphans). */
+  function guardsEnd(fort) {
+    const flying = fort.ai.bay.guards.filter((g) => g.alive && !g.mount);
+    for (const g of fort.ai.bay.guards) if (g.alive && g.mount) destroy(g, null);
+    flying.forEach((g, i) => {
+      Object.assign(g, { stun: Infinity, disarmed: true });
+      orphans.push({ ship: g, at: sim.time + (GUARDS_LAST * (i + 1)) / flying.length });
+    });
+  }
+  /** Of an Organ's guards left dark by its fall, those whose turn has come burst, unscored. */
+  function stepOrphans() {
+    while (orphans.length > 0 && orphans[0].at <= sim.time) destroy(orphans.shift().ship, null);
   }
 
   /** An Ironmaw's end: its rail fires wild, away from you and hurting nothing, and its furnace bursts out of its open bow. */
@@ -7729,7 +7747,7 @@ export function createSim({
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       const life = ship.role === 'broadside' ? shellLife(ship, ENEMY_BOLT_LIFE) : ENEMY_BOLT_LIFE; // a great gun's gets there from however far
       fired = sim.projectiles.spawn({
-        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
+        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? stats.boltDamage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, life),
       });
       if (fired) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });
@@ -8278,8 +8296,15 @@ export function createSim({
     }),
   };
 
-  /** What an Organ's sound needs of the world (organfight.js stepSound). */
+  /** What an Organ's sound and its guards need of the world (organfight.js stepSound). */
   const soundIo = {
+    get you() { return player; },
+    /** A guard of `fort`'s at `pos` in its frame, facing as it does: in its livery and of its side, and it pays and drops nothing. */
+    guard(role, fort, pos) {
+      const g = addEnemy(role, hullPoint(fort, _v.fromArray(pos), new Vector3()), fort.flight.quaternion.clone(), guardRng.int(0, 0xffffffff), { fenced: fort.fenced, side: fort.side, paint: { ...fort.palette, side: fort.side }, draws: guardRng });
+      g.place = { paid: true };
+      return g;
+    },
     each: stormIo.each,
     radius: stormIo.radius,
     bite(who, amount, front, by, first) {
@@ -11543,6 +11568,7 @@ export function createSim({
     if (sim.boss?.split) for (const b of sim.boss.split.bodies) if (b.alive && b.dmg.staying) stepStay(b, dt);
     if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
+    if (orphans.length > 0) stepOrphans();
     stepLines(sim.lines, dt, lineIo);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its ships (and its own, leaving or back) would upset
     if (sim.swarm) { // after it: the boss's place is its drones' middle. Its drones drift on after it falls, till the last breaks up

@@ -32,6 +32,7 @@ import { BOW } from '../sim/ironmawfight.js';
 import { mawOf } from '../sim/boss.js';
 import { REPAIR } from '../sim/groundcrew.js';
 import { hardness } from '../sim/staying.js';
+import { inOneGo } from '../core/steps.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { HULK_FILL } from '../sim/wreck.js';
@@ -50,6 +51,7 @@ import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
 import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
+import { createOrganRing } from './organring.js';
 import { createDarkBeams } from './darkbeams.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
@@ -217,6 +219,7 @@ const LOOKS = {
   },
   pulser: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
   pulsedrone: (ship, mesh, t) => mesh.userData.setGlow(emitterGlow(ship, t)),
+  anvil: (ship, mesh) => mesh.userData.setGlow(ship.ai.glint > 0 ? 1 : 0), // its turret's diamond burns as its shell is due
   scavenger(ship, mesh, t) { // its maw burns hotter for what it has chewed, and it fattens with its hoard
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
@@ -371,14 +374,14 @@ function toLocal(flight, p) {
 }
 
 /**
- * The actors of `sim` under `root`, in a group of their own. Each frame, after the sim's steps: `sync(dt, alpha,
+ * The actors of `sim` under `root`, in a group of their own, made in steps. Each frame, after the sim's steps: `sync(dt, alpha,
  * time, quality)` drains the sim's events and draws them, poses every ship between its last two steps (`alpha` of the way)
  * and returns the events, for whoever composes the actors to handle the rest; once the camera is placed, `draw(dt,
  * camera, heightPx)` turns what faces the camera to it (`heightPx` is the canvas's height in device pixels). Call
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
  * `soloPlayer()` hides all but the player's ship, and `dispose()` takes everything away and frees it.
  */
-export function createActors(sim, root) {
+export function* buildActors(sim, root) {
   const group = new THREE.Group();
   group.name = 'actors';
   root.add(group);
@@ -389,20 +392,26 @@ export function createActors(sim, root) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
+  yield;
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
+  yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
+  yield;
   const cloud = createCloudView(group, sim.cloud.max);
   const spores = createCloudView(group, sim.spores.max, SPORE_PUFF, 'sporeCloud'); // your spore pods' clouds
   const debris = createDebrisView(group, sim.debris.pieces.length);
+  yield;
   const drone = createDroneView(group);
   const pack = createPackView(group, sim.pack.drones.length);
+  yield;
   const lash = createLash(sim, group, (ship) => poseOf(ship)); // a Grafter's tendril and stolen guns
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
+  yield;
   const bursts = createBurstWalls(group);
   const chains = createChainArcs(group);
   // Where an arc's end is now (null once its ship is gone), and the flash as it lands: made once, not a frame.
@@ -858,7 +867,7 @@ export function createActors(sim, root) {
   }
 
   const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
-  const beams = createDarkBeams(group, MAX_SHOTS), organSound = createOrganSound(group);
+  const beams = createDarkBeams(group, MAX_SHOTS), organSound = createOrganSound(group), organRing = createOrganRing(group);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -928,7 +937,7 @@ export function createActors(sim, root) {
       fins.update(ships.values());
       droneSwarm.update(alpha, dt, (1 - alpha) * stepDt);
       turrets.update(ships.values(), dt);
-      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position);
+      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position, poseOf);
       late = (1 - alpha) * stepDt;
       stormlight.sync(sim, time, late, poseOf);
 
@@ -997,6 +1006,7 @@ export function createActors(sim, root) {
       ordnance.update(dt, camera, muzzle);
       stormlight.draw(camera, heightPx);
       organSound.sync(sim, sim.time, late, poseOf, camera.position);
+      organRing.sync(sim, sim.time, poseOf);
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
       turrets.lod(camera, heightPx);
@@ -1050,6 +1060,7 @@ export function createActors(sim, root) {
       warships.dispose();
       stormlight.dispose();
       organSound.dispose();
+      organRing.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {
@@ -1059,3 +1070,5 @@ export function createActors(sim, root) {
     },
   };
 }
+
+export const createActors = (sim, root) => inOneGo(buildActors(sim, root));

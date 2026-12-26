@@ -1,0 +1,244 @@
+// The build map of your base: what it says (ui/basemodel.js) and what the mouse and the keys do on it (ui/basemap.js).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { installDom, FakeElement } from './domkit.js';
+import { mergeProgress } from '../src/sim/progress.js';
+import { baseAct, breakAt } from '../src/sim/base.js';
+import { VIEW, baseMapModel, nearest } from '../src/ui/basemodel.js';
+import { createBaseMap } from '../src/ui/basemap.js';
+
+installDom();
+
+/** The map on screen with `credits`, and what it did: an act changes the save and the map is drawn again, as the dock does. */
+function opened(credits = 5000, { base = null, locked = false } = {}) {
+  let progress = { ...mergeProgress(null, 7), credits };
+  if (base) progress = { ...progress, base };
+  const acts = [], heard = { refused: 0, left: 0 }, host = new FakeElement('div');
+  const map = createBaseMap({
+    onAct(act) {
+      const r = baseAct(progress, act);
+      assert.ok(r.ok, `${JSON.stringify(act)} was offered: ${JSON.stringify(r.why)}`);
+      acts.push(act);
+      progress = r.progress;
+      map.note();
+      map.show(host, progress, locked);
+    },
+    onRefused: () => heard.refused++,
+    onLeave: () => heard.left++,
+  });
+  map.show(host, progress, locked);
+  const q = (selector) => map.el.querySelector(selector);
+  const at = (key) => q(`.bm-at[data-at="${key}"]`);
+  const clickOn = (e) => { assert.ok(e, 'it is there'); e.dispatch('click', { detail: 1 }); };
+  const key = (e, props = {}) => (document.activeElement ?? map.el).dispatch('keydown', { key: e, code: e.length === 1 ? `Key${e.toUpperCase()}` : e, ...props });
+  const press = () => document.activeElement.dispatch('click', { detail: 0 }); // Enter on a button
+  const text = () => { const walk = (n) => [n.textContent ?? '', ...n.children.map(walk)].join(' '); return walk(q('.bm-panel')).replace(/\s+/g, ' ').trim(); };
+  return { map, acts, heard, q, at, clickOn, key, press, text, get progress() { return progress; } };
+}
+
+test('a click on a spot lists what may stand there with its price; a row picked says what it does and Buy places it', () => {
+  const s = opened(1000);
+  assert.match(s.text(), /Nobody has come for it yet\./);
+  s.clickOn(s.at('o1'));
+  assert.deepEqual(baseMapModel(s.progress, { pick: 'o1' }).panel.rows.map((r) => [r.name, r.price, r.why]), [['Field gun', '400', ''], ['Pop-up gun', '500', ''], ['Siege mortar', '600', ''], ['Rocket carrier', '900', '']], 'no rig: it needs a Workshop');
+  s.clickOn(s.q('.bm-pick[data-row="popup"]'));
+  assert.match(s.text(), /Hides between shots/);
+  assert.equal(s.acts.length, 0, 'choosing a row spends nothing');
+  s.clickOn(s.q('.bm-row.on').querySelector('.bm-do'));
+  assert.deepEqual(s.acts, [{ do: 'buy', at: 'o1', id: 'popup' }]);
+  assert.equal(s.progress.credits, 500);
+  assert.match(s.text(), /Pop-up gun.*Level I.*Improve/);
+});
+
+test('only the Homes, the wall and the defences that need no other building are offered', () => {
+  const p = { ...mergeProgress(null, 7), credits: 99999 };
+  const offered = new Set(['i1', 'w1', 'o1', 's2', 'l1'].flatMap((pick) => baseMapModel({ ...p, base: { ...p.base, walls: { 1: { level: 1 } } } }, { pick }).panel.rows.map((r) => r.id)));
+  assert.deepEqual([...offered].sort(), ['battery', 'fieldgun', 'flak', 'flakbattery', 'homes', 'mortar', 'pointdef', 'popup', 'rocketcarrier', 'smokegun']);
+});
+
+test('a short wallet and a full base say why, and nothing is spent', () => {
+  const s = opened(100);
+  s.clickOn(s.at('o1'));
+  s.clickOn(s.q('.bm-pick[data-row="fieldgun"]'));
+  assert.match(s.text(), /Short 300/);
+  s.clickOn(s.q('.bm-row.on').querySelector('.bm-do'));
+  assert.deepEqual([s.acts.length, s.heard.refused], [0, 1]);
+  const full = opened(99999);
+  for (const spot of ['o1', 'o2']) { full.clickOn(full.at(spot)); full.clickOn(full.q('.bm-pick[data-row="popup"]')); full.clickOn(full.q('.bm-row.on').querySelector('.bm-do')); }
+  full.clickOn(full.at('o3'));
+  assert.match(full.text(), /Needs Homes I/);
+});
+
+test('a wall is built from its line or its handle, and its gun spot shows once it is', () => {
+  const s = opened();
+  assert.equal(s.at('w2'), null);
+  s.clickOn(s.q('.bm-hit[data-at="wall2"]'));
+  assert.match(s.text(), /Wall 2.*Not built.*Build 300/);
+  s.clickOn(s.q('.bm-panel').querySelector('.bm-do'));
+  assert.ok(s.at('w2'));
+  assert.equal(s.at('w2').getAttribute('aria-label'), 'Empty spot, On the wall');
+  assert.match(s.at('wall2').getAttribute('aria-label'), /Wall 2, level 1/);
+});
+
+test('arrows go to the nearest place that way, Enter opens it, up and down the list, Enter buys', () => {
+  const s = opened();
+  s.at('s1').focus();
+  const places = baseMapModel(s.progress).places;
+  const to = nearest(places, 's1', 'ArrowRight');
+  s.key('ArrowRight');
+  assert.equal(document.activeElement.getAttribute('data-at'), to);
+  assert.equal(nearest(places, 's1', 'ArrowRight') !== 's1', true);
+  assert.equal(document.activeElement.tabIndex, 0);
+  assert.equal(s.map.el.querySelectorAll('.bm-at').filter((b) => b.tabIndex === 0).length, 1, 'one tab stop for the map');
+  s.press();
+  assert.equal(document.activeElement.getAttribute('data-row'), 'flak');
+  s.key('ArrowDown');
+  assert.equal(document.activeElement.getAttribute('data-row'), 'popup');
+  assert.match(s.text(), /Hides between shots/);
+  s.key('ArrowUp');
+  s.key('ArrowDown');
+  s.press();
+  assert.deepEqual(s.acts, [{ do: 'buy', at: to, id: 'popup' }]);
+});
+
+test('every place can be reached by arrows from every other', () => {
+  const places = [...baseMapModel(mergeProgress(null, 7)).places, ...baseMapModel(mergeProgress(null, 7)).walls];
+  const reached = new Set(['s1']), queue = ['s1'];
+  while (queue.length) {
+    const from = queue.pop();
+    for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      const to = nearest(places, from, k);
+      if (to && !reached.has(to)) { reached.add(to); queue.push(to); }
+    }
+  }
+  assert.deepEqual(places.map((p) => p.at).filter((at) => !reached.has(at)), []);
+});
+
+test('M, the arrows and Enter move a thing to a lit spot; Esc keeps it, goes back, then leaves', () => {
+  const s = opened();
+  s.at('s1').focus();
+  s.key('m');
+  assert.match(s.text(), /Move the Flak gun/);
+  assert.ok(s.at('s2').classList.contains('lit') && !s.at('o1').classList.contains('lit'));
+  s.key('Escape');
+  assert.equal(s.acts.length, 0);
+  assert.equal(s.heard.left, 0);
+  s.key('m');
+  s.key('ArrowLeft');
+  const to = document.activeElement.getAttribute('data-at');
+  if (!s.at(to).classList.contains('lit')) s.at('s2').focus();
+  const dest = document.activeElement.getAttribute('data-at');
+  s.press();
+  assert.deepEqual(s.acts, [{ do: 'move', at: 's1', to: dest }]);
+  assert.equal(s.progress.credits, 5000);
+  s.key('Escape'); // lets go of it
+  s.key('Escape');
+  assert.equal(s.heard.left, 1);
+});
+
+test('dragging a thing to a free spot moves it; let go anywhere else it stays', () => {
+  const s = opened();
+  const drag = (from, to) => {
+    s.at(from).dispatch('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+    s.at(from).dispatch('pointermove', { buttons: 1, clientX: 30, clientY: 0 });
+    (to ? s.at(to) : s.q('.bm-panel')).dispatch('pointerup', {});
+  };
+  drag('s1', null);
+  assert.equal(s.acts.length, 0);
+  drag('s1', 'o1');
+  assert.equal(s.acts.length, 0, 'a flak gun may not stand outside');
+  drag('s1', 's2');
+  assert.deepEqual(s.acts, [{ do: 'move', at: 's1', to: 's2' }]);
+});
+
+test('a broken thing is fixed with F or its button and salvaged only when asked twice; Fix all along the top', () => {
+  const p = mergeProgress(null, 7);
+  const base = breakAt(breakAt(p.base, 's1'), 's3');
+  const s = opened(1000, { base });
+  assert.match(s.text(), /2 things are broken/);
+  assert.match(s.q('.bm-top').querySelector('.bm-do').children.map((c) => c.textContent).join(' '), /Fix all 150/);
+  s.at('s1').focus();
+  s.key('f');
+  assert.deepEqual(s.acts, [{ do: 'fix', at: 's1' }]);
+  s.clickOn(s.at('s3'));
+  s.key('s');
+  assert.equal(s.acts.length, 1, 'asked first');
+  assert.match(s.text(), /Salvage for 0\?/);
+  s.key('Escape');
+  assert.doesNotMatch(s.text(), /Salvage for/);
+  s.clickOn(s.q('.bm-panel').querySelectorAll('.bm-do')[1]);
+  s.clickOn(s.q('.bm-panel').querySelectorAll('.bm-do')[1]);
+  assert.deepEqual(s.acts.at(-1), { do: 'salvage', at: 's3' });
+  assert.equal(s.progress.base.spots.s3, undefined);
+});
+
+test('mid-run the map only shows', () => {
+  const s = opened(5000, { locked: true });
+  s.clickOn(s.at('o1'));
+  assert.equal(s.map.el.querySelectorAll('.bm-do').length, 0);
+  s.at('s1').focus();
+  s.key('m');
+  assert.equal(s.acts.length, 0);
+});
+
+test('a held key or a double-click presses once', () => {
+  const s = opened();
+  s.clickOn(s.q('.bm-hit[data-at="wall2"]'));
+  s.clickOn(s.q('.bm-panel').querySelector('.bm-do'));
+  s.q('.bm-panel').querySelector('.bm-do').dispatch('click', { detail: 2 });
+  assert.equal(s.acts.length, 1, 'the second click lands on Improve, and does nothing');
+  s.q('.bm-panel').querySelector('.bm-do').focus();
+  assert.equal(document.activeElement.dispatch('keydown', { key: 'Enter', code: 'Enter', repeat: true }), false, 'no click follows a repeat');
+});
+
+test('every wall has a handle of its own, reached by the arrows with all of them built', () => {
+  const p = mergeProgress(null, 7);
+  const walls = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]));
+  const model = baseMapModel({ ...p, base: { ...p.base, walls } });
+  const places = [...model.places, ...model.walls];
+  for (const w of model.walls) assert.ok(places.every((o) => o === w || Math.hypot((o.x - w.x) * 1130, (o.y - w.y) * 806) > 30), w.at);
+  const reached = new Set(['s1']), queue = ['s1'];
+  while (queue.length) {
+    const from = queue.pop();
+    for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      const to = nearest(places, from, k);
+      if (to && !reached.has(to)) { reached.add(to); queue.push(to); }
+    }
+  }
+  assert.deepEqual(places.map((o) => o.at).filter((at) => !reached.has(at)), []);
+});
+
+test('F while moving does nothing, and a key after a drag is not swallowed', () => {
+  const p = mergeProgress(null, 7);
+  const s = opened(1000, { base: breakAt(p.base, 's1') });
+  s.at('s1').focus();
+  s.key('m');
+  s.key('f');
+  s.key('s');
+  assert.equal(s.acts.length, 0);
+  s.key('Escape');
+  s.at('s1').dispatch('pointerdown', { button: 0, clientX: 0, clientY: 0 });
+  s.at('s1').dispatch('pointermove', { buttons: 1, clientX: 30, clientY: 0 });
+  s.at('s2').dispatch('pointerup', {});
+  s.at('o1').focus();
+  s.press();
+  assert.match(s.text(), /Empty spot/);
+});
+
+test('no spot is drawn over a lot, nor over another spot', () => {
+  const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8'), shareOf = (rule) => Number(css.match(new RegExp(`^${rule} \\{[^}]*?width: ([\\d.]+)cqw`, 'm'))[1]) / 100;
+  const r = (shareOf('\\.bm-at') * VIEW[2]) / 2, half = (shareOf('\\.bm-at\\.lot') * VIEW[2]) / 2, HAIR = 1; // of the land's units, less than a pixel on any screen
+  const start = mergeProgress(null, 7), walls = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { level: 1 }])); // the wall's own spots show once it is built
+  const { places } = baseMapModel({ ...start, base: { ...start.base, walls } }, { pick: null, move: null, ask: null }), at = (p) => [p.x * VIEW[2], p.y * VIEW[3]];
+  const spots = places.filter((p) => p.kind === 'spot'), lots = places.filter((p) => p.kind === 'lot');
+  assert.deepEqual([spots.length, lots.length], [26, 9]);
+  spots.forEach((s, i) => {
+    const [x, y] = at(s);
+    for (const l of lots) {
+      const [u, v] = at(l), gap = Math.hypot(Math.max(0, Math.abs(x - u) - half), Math.max(0, Math.abs(y - v) - half)) - r;
+      assert.ok(gap > -HAIR, `${s.at} and ${l.at}: ${gap.toFixed(1)}`);
+    }
+    for (const o of spots.slice(i + 1)) { const [u, v] = at(o); assert.ok(Math.hypot(x - u, y - v) > 2 * r, `${s.at} and ${o.at}`); }
+  });
+});

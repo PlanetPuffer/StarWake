@@ -2,7 +2,7 @@
 // turrets, its flared horns, its satellites as they lie docked, their berths and blast doors, and its side jets' housings.
 // Kit units; forward is -z, up +y. Flat faces only: nothing of it is round but its tanks and its bells.
 import { face, hash } from './fittings.js';
-import { BAY, NOZZLE, PIVOT, SHAPES } from './organlayout.js';
+import { BAY, NOZZLE, PIVOT, SATGUN, SHAPES } from './organlayout.js';
 import { lerp, loft, plating, quads } from './ringwork.js';
 
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -60,7 +60,7 @@ export function antenna(k, a, b, { r = 0.11, bars = 3, wide = 0.8, across = [1, 
 }
 
 /** A crystal of eight flat faces about `p`, `r` across and `l` long along z. */
-function crystal(k, [x, y, z], r, l, paint = 'lamp') {
+export function crystal(k, [x, y, z], r, l, paint = 'lamp') {
   const ring = (dz, q) => [[x + q, y, z + dz], [x, y + q, z + dz], [x - q, y, z + dz], [x, y - q, z + dz]];
   skinned(k, [ring(-l, 0.03), ring(0, r), ring(l, 0.03)], () => paint, [paint, paint]);
 }
@@ -73,7 +73,7 @@ function plate(lists, [a, b, c, d], [u0, u1], [v0, v1], paint, rise, sink = 0.05
 }
 const lay = (k, lists) => { for (const [paint, list] of Object.entries(lists)) quads(k, list, paint, list.map(flatMap)); };
 /** One such plate on `q`, on the side of it that looks along `out`. */
-function slabOn(k, q, u, v, paint, rise, out) {
+export function slabOn(k, q, u, v, paint, rise, out) {
   const lists = {}, n = cross(sub(q[2], q[0]), sub(q[3], q[1]));
   plate(lists, n.reduce((s, x, i) => s + x * out[i], 0) < 0 ? [q[1], q[0], q[3], q[2]] : q, u, v, paint, rise);
   lay(k, lists);
@@ -102,8 +102,8 @@ export function armour(k, q, inside, salt = 0, { cell = 3, rise = 0.24, stripe =
   lay(k, lists);
 }
 
-/** The board about `c`, `s` as big, singing toward -z: its leaves, their pale reeds, the rim, and the horn before it. */
-function board(k, c, s = 1) {
+/** The board about `c`, `s` as big, singing toward -z: its leaves, their pale reeds, the rim, and the horn before it; a small one has no reeds. */
+export function board(k, c, s = 1, { reeds = true } = {}) {
   const at = ([x, y, z]) => [c[0] + x * s, c[1] + y * s, c[2] + z * s];
   const mid = [0, 0, 0.5], tips = [[0, 3.1, -0.9], [2.75, 0.2, -0.45], [0, -2.5, -0.55], [-2.75, 0.2, -0.45]];
   for (let i = 0; i < 4; i++) {
@@ -116,7 +116,7 @@ function board(k, c, s = 1) {
     skinned(k, [loop(-0.22), loop(0.06)], () => 'dark', ['patch', 'patch']);
     // Reeds across the leaf, parallel to its outer edge, the longest outermost.
     const on = (t, u) => [0, 1, 2].map((j) => P[0][j] + (P[1][j] - P[0][j]) * t * (1 - u) + (P[2][j] - P[0][j]) * t * u + n[j] * 0.13 * s);
-    for (const [t, paint] of [[0.34, 'flesh'], [0.55, 'flesh'], [0.76, 'flesh']]) k.rod(on(t, 0.14), on(t, 0.86), 0.12 * s, { seg: 4, paint });
+    if (reeds) for (const [t, paint] of [[0.34, 'flesh'], [0.55, 'flesh'], [0.76, 'flesh']]) k.rod(on(t, 0.14), on(t, 0.86), 0.12 * s, { seg: 4, paint });
     // The rim in the accent, the back plate and its rib.
     k.rod(at(a), at(b), 0.2 * s, { seg: 4, paint: 'accent' });
     const B = loop(-0.22);
@@ -131,7 +131,7 @@ function board(k, c, s = 1) {
   crystal(k, at([0, 0.08, -0.55]), 0.6 * s, 0.6 * s, 'accent');
 }
 
-/** A sound satellite, singing toward -z, as it lies in its berth: an angular hull behind a diamond sounding board, its two panels laid back along it. */
+/** A sound satellite, singing toward -z: an angular hull behind a diamond sounding board, and the arm its cannon stands on (organlayout.js SATGUN). Its two panels: satPanel. */
 export function satellite(k) {
   // The body: an angular hull drawn to a stern.
   const hex = (w, h, z) => [z, [[0, h * 1.15], [w, h * 0.4], [w * 0.8, -h * 0.75], [0, -h], [-w * 0.8, -h * 0.75], [-w, h * 0.4]]];
@@ -145,10 +145,16 @@ export function satellite(k) {
   antenna(k, [0.3, 1.2, 2.2], [0.9, 3.6, 3.4], { r: 0.08, wide: 0.45, bars: 2 });
   k.box([0.6, 0.45, 1.0], [-0.35, 1.45, 1.7], { paint: 'dark', both: false, cut: 0 });
   for (const x of [1, -1]) {
-    k.box([0.5, 0.9, 0.9], [x * 1.35, 0, 1.9], { paint: 'dark', both: false, cut: 0 });
-    solar(k, x > 0 ? [1.68, -1.25, 3.9] : [-1.68, -1.25, 1.0], [0, 0, x > 0 ? -1 : 1], [0, 1, 0], 2.9, 2.5, 3, 2, { salt: x });
-    k.rod([x * 1.4, 0, 2.6], [x * 1.7, 0, 2.6], 0.2, { seg: 5, paint: 'metal' });
+    k.box([0.5, 0.9, 0.9], [x * 1.35, 0, 1.4], { paint: 'dark', both: false, cut: 0 });
   }
+  const { at } = SATGUN, elbow = [at[0] + 0.1, at[1] - 0.1, 0.7];
+  k.rod([1.15, 0.3, 1.5], elbow, 0.24, { seg: 5, paint: 'patch' });
+  k.rod(elbow, [at[0], at[1] - 0.15, at[2] - 0.2], 0.24, { seg: 5, paint: 'accent' });
+}
+/** One of a satellite's panels, on its right side (`s` 1) or its left (-1), laid back along it: it swings out about its fore edge. */
+export function satPanel(k, s) {
+  solar(k, s > 0 ? [1.68, -1.25, 3.9] : [-1.68, -1.25, 1.0], [0, 0, s > 0 ? -1 : 1], [0, 1, 0], 2.9, 2.5, 3, 2, { salt: s });
+  k.rod([1.68 * s, -0.5, 1], [1.68 * s, 0.5, 1], 0.2, { seg: 5, paint: 'metal' });
 }
 
 const hex = (y, r) => Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * r, y, Math.sin((i * Math.PI) / 3) * r]);
@@ -183,20 +189,28 @@ export function turretHead(k) {
 }
 
 const DEEP = 0.5; // a plate this far inside another solid, all of it, is left out
-/** Whether point `p` is DEEP inside the solid through `loops`, each of them square across the same axis. */
-export function within(loops, p) {
+/** Whether point `p` is `deep` inside the solid through `loops`, each of them square across the same axis. */
+export function within(loops, p, deep = DEEP) {
   const axis = [0, 1, 2].find((a) => loops[0].every((q) => Math.abs(q[a] - loops[0][0][a]) < 1e-9)), [u, v] = [0, 1, 2].filter((a) => a !== axis), at = loops.map((l) => l[0][axis]);
   const i = at.findIndex((from, n) => n < at.length - 1 && (p[axis] - from) * (p[axis] - at[n + 1]) <= 0);
-  if (i < 0 || Math.min(Math.abs(p[axis] - at[0]), Math.abs(p[axis] - at.at(-1))) < DEEP) return false;
+  if (i < 0 || Math.min(Math.abs(p[axis] - at[0]), Math.abs(p[axis] - at.at(-1))) < deep) return false;
   const t = (p[axis] - at[i]) / (at[i + 1] - at[i]), o = loops[i].map((q, j) => [lerp(q[u], loops[i + 1][j][u], t), lerp(q[v], loops[i + 1][j][v], t)]);
   let inside = false;
   for (let j = 0; j < o.length; j++) {
     const [a, b] = [o[j], o[(j + 1) % o.length]], d = [b[0] - a[0], b[1] - a[1]], w = [p[u] - a[0], p[v] - a[1]];
     const along = Math.min(1, Math.max(0, (w[0] * d[0] + w[1] * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1)));
-    if (Math.hypot(w[0] - along * d[0], w[1] - along * d[1]) < DEEP) return false;
+    if (Math.hypot(w[0] - along * d[0], w[1] - along * d[1]) < deep) return false;
     if ((a[1] > p[v]) !== (b[1] > p[v]) && p[u] < a[0] + ((p[v] - a[1]) / (b[1] - a[1])) * (b[0] - a[0])) inside = !inside;
   }
   return inside;
+}
+
+const SKIN = 0.04; // …and a triangle this far
+/** Of the `solids` (each as `within` has one): `hidden(a, b, c)`, whether a triangle lies whole inside one of them, where nobody sees it. */
+export function buriedIn(solids) {
+  const boxes = solids.map((loops) => [0, 1, 2].map((a) => { const v = loops.flatMap((l) => l.map((q) => q[a])); return [Math.min(...v), Math.max(...v)]; }));
+  const boxed = (box, p) => p[0] > box[0][0] && p[0] < box[0][1] && p[1] > box[1][0] && p[1] < box[1][1] && p[2] > box[2][0] && p[2] < box[2][1];
+  return (a, b, c) => solids.some((s, i) => boxed(boxes[i], a) && boxed(boxes[i], b) && boxed(boxes[i], c) && within(s, a, SKIN) && within(s, b, SKIN) && within(s, c, SKIN));
 }
 
 /** A faceted solid through `loops`, every face of it armoured. */
@@ -208,10 +222,13 @@ export function faceted(k, loops, { salt = 0, cell = 3.4, stripe = () => false, 
   }
 }
 
+/** The loops of a horn's pipe, solid from its throat back: in its own frame, as `horn` draws it. */
+export const pipe = ({ shape, w, h, deep }) => [[0.66, deep], [0.56, deep + 9]].map(([s, z]) => SHAPES[shape].map(([x, y]) => [(x * s * w) / 2, (y * s * h) / 2, z]));
+
 /** One horn, its mouth at the origin facing -z: flaring walls pale inside, a green lip, ribs round and along, reeds, the emitter in its throat, and the pipe that runs back from it. */
-export function horn(k, { shape, w, h, deep }) {
-  const P = SHAPES[shape], ring = (s, z) => P.map(([x, y]) => [(x * s * w) / 2, (y * s * h) / 2, z]);
-  const mouth = ring(1, 0), lip = ring(0.84, 0), neck = ring(0.66, deep), throat = ring(0.34, deep), back = ring(0.56, deep + 9);
+export function horn(k, own) {
+  const { shape, w, h, deep } = own, P = SHAPES[shape], ring = (s, z) => P.map(([x, y]) => [(x * s * w) / 2, (y * s * h) / 2, z]);
+  const mouth = ring(1, 0), lip = ring(0.84, 0), throat = ring(0.34, deep), [neck, back] = pipe(own);
   const n = P.length, t = Math.min(w, h);
   for (let j = 0; j < n; j++) {
     const m = (j + 1) % n;
@@ -221,18 +238,18 @@ export function horn(k, { shape, w, h, deep }) {
     k.rod(mid([mouth[j], lip[j]]), mid([mouth[m], lip[m]]), t * 0.042, { seg: 4, paint: 'accent' });
     k.rod(mouth[j], neck[j], 0.3, { seg: 4, paint: 'metal' });
     const at = (u) => [j, m].map((i) => add(mouth[i], mul(sub(neck[i], mouth[i]), u)));
-    k.rod(...at(0.5), 0.28, { seg: 4, paint: 'patch' });
+    k.rod(...at(0.5), 0.28, { seg: 4, paint: 'patch', ends: false });
     // Down the inside: a reed, and a shadow line where two walls meet.
-    k.rod(mid([lip[j], lip[m]]), mid([throat[j], throat[m]]), t * 0.012, { seg: 4, paint: 'metal' });
-    k.rod(lip[j], throat[j], t * 0.009, { seg: 4, paint: 'dark' });
+    k.rod(mid([lip[j], lip[m]]), mid([throat[j], throat[m]]), t * 0.012, { seg: 4, paint: 'metal', ends: false });
+    k.rod(lip[j], throat[j], t * 0.009, { seg: 4, paint: 'dark', ends: false });
     // The pipe behind, banded.
     armour(k, [neck[j], neck[m], back[m], back[j]], [0, 0, deep + 4], j + 31, { cell: 3, rise: 0.14 });
-    for (const u of [0.04, 0.55]) k.rod(add(neck[j], mul(sub(back[j], neck[j]), u)), add(neck[m], mul(sub(back[m], neck[m]), u)), 0.32, { seg: 4, paint: u < 0.1 ? 'metal' : 'accent' });
+    for (const u of [0.04, 0.55]) k.rod(add(neck[j], mul(sub(back[j], neck[j]), u)), add(neck[m], mul(sub(back[m], neck[m]), u)), 0.32, { seg: 4, paint: u < 0.1 ? 'metal' : 'accent', ends: false });
   }
   skinned(k, [neck, back], () => 'dark', ['soot', 'dark']);
   // The driver's mount: a housing in the throat on struts from the walls.
   k.rod([0, 0, deep - 1.3], [0, 0, deep + 0.3], t * 0.1, { seg: 6, paint: 'metal' });
-  for (let j = 0; j < n; j += 2) k.rod(throat[j], [0, 0, deep - 0.6], t * 0.026, { seg: 4, paint: 'patch' });
+  for (let j = 0; j < n; j += 2) k.rod(throat[j], [0, 0, deep - 0.6], t * 0.026, { seg: 4, paint: 'patch', ends: false });
 }
 
 /** A horn's driver, for a mouth ten across (scaled to each): a ringed cone of eight petals round a dome, the part that moves when the horn sounds. Its root at the origin, facing -z. */
@@ -277,7 +294,7 @@ export function berthFrame(k) {
   for (const y of [-2, 0, 2]) k.box([4.6, 0.35, 0.3], [0, y, 5.05], { paint: 'lamp', both: false, cut: 0 });
   // The clamps: two arms in from the lower corners.
   for (const s of [-1, 1]) {
-    k.rod([s * 3.4, -4, 4.6], [s * 2.4, -2.8, 2.6], 0.42, { seg: 4, paint: 'patch' });
+    k.rod([s * 3.4, -4, 4.6], [s * 2.4, -2.8, 2.6], 0.42, { seg: 4, paint: 'patch', ends: false });
     k.rod([s * 2.4, -2.8, 2.6], [s * 1.9, -1.4, 2.2], 0.32, { seg: 4, paint: 'accent' });
   }
 }

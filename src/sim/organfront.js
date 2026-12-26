@@ -11,7 +11,8 @@ export const SPEED = 150; // units a second: a great one's, and the least of any
 export const GREAT = Object.freeze({ mouth: 52, size: 10, grows: 0.05, bite: 7 });
 export const SMALL = Object.freeze({ mouth: 22, size: 5.6, grows: 0.028, bite: 4 });
 export const SQUEEZE = 60;
-export const REACH = 1300; // it has faded once it has flown this far
+export const REACH = 1300; // it has faded once it has flown this far…
+export const LONE_REACH = 900; // …and a loose satellite's, this far
 /** Its rim trails its middle by this much of its radius. */
 export const BULGE = 0.45;
 
@@ -23,11 +24,11 @@ export function wideAt(kind, d) {
 
 /**
  * A front of `kind` leaving `from` for `spot` at `speed`. `bites`: what it has already taken off whom, by id, one for all the
- * fronts of a chord; `many`: it flies in one, `great` with a great front in it; `who` it is meant for; `due`, the time it is where it was aimed.
+ * fronts of a chord; `many`: it flies in one, `great` with a great front in it; `reach`, how far it flies; `who` it is meant for; `due`, the time it is where it was aimed.
  */
-export function createFront({ kind, from, spot, speed = SPEED, bites = new Map(), many = false, great = false, who, time, serial }) {
+export function createFront({ kind, from, spot, speed = SPEED, bites = new Map(), many = false, great = false, reach = REACH, who, time, serial }) {
   const dir = spot.clone().sub(from), far = dir.length();
-  return { kind, from: from.clone(), dir: dir.divideScalar(far), speed, flown: 0, bites, many, great, who, due: time + far / speed, serial };
+  return { kind, from: from.clone(), dir: dir.divideScalar(far), speed, flown: 0, bites, many, great, reach, who, due: time + far / speed, serial };
 }
 
 const _off = new Vector3();
@@ -84,12 +85,12 @@ function offLine(from, dir, speed, flown, left, pos, vel, out) {
 }
 
 /**
- * Whether sound of `boss`'s, an Organ, is for `ship` or about to pass over it, flying as it does: a shudder laid, or a front in the air.
+ * Whether sound of `boss`'s, an Organ, is for `ship` or about to pass over it, flying as it does: a shudder laid (a loose satellite's once it has aimed), or a front in the air.
  * If so, the seconds till it is past (0 with none), and the way out is left in `out`, a unit vector square to the sound's line: up or down out of a chord,
  * whichever is nearer; else straight off the line. A chord is met as one, about its great front's line.
  */
 export function wayOutOf(boss, ship, out) {
-  const { song, fronts } = boss.ai, pos = ship.flight.position, vel = ship.flight.velocity, r = ship.radius + CLEAR;
+  const { song, solo, fronts } = boss.ai, pos = ship.flight.position, vel = ship.flight.velocity, r = ship.radius + CLEAR;
   let near = Infinity, chord = false, past = 0;
   const weigh = (from, dir, speed, flown, left, kind, mine, many) => {
     const off = offLine(from, dir, speed, flown, left, pos, vel, _off);
@@ -108,7 +109,8 @@ export function wayOutOf(boss, ship, out) {
     _line.copy(dir);
   };
   if (song) weigh(song.from, _way.copy(song.spot).sub(song.from).normalize(), SPEED, 0, -song.t, song.great ? GREAT : SMALL, song.who === ship, song.many);
-  for (const f of fronts) if (f.flown < REACH && !(f.many && f.great && f.kind === SMALL)) weigh(f.from, f.dir, f.speed, f.flown, 0, f.kind, false, f.many);
+  if (solo?.spot) weigh(solo.sat.flight.position, _way.copy(solo.spot).sub(solo.sat.flight.position).normalize(), SPEED, 0, -solo.t, SMALL, solo.who === ship, false);
+  for (const f of fronts) if (f.flown < f.reach && !(f.many && f.great && f.kind === SMALL)) weigh(f.from, f.dir, f.speed, f.flown, 0, f.kind, false, f.many);
   if (near === Infinity) return 0;
   const up = vel.y; // on the line, it goes on the way it is going
   if (chord || out.lengthSq() < 1) {
@@ -119,16 +121,21 @@ export function wayOutOf(boss, ship, out) {
   out.normalize();
   return past;
 }
-/** Where the sound that has chosen `ship` is, into `out`: at its mouth as that shudders, or the front still on its way to them; null when there is none. */
-export function soundFor({ boss }, ship, out) {
+/**
+ * Where the sound that has chosen `ship` is, into `out`: the front nearest them of those still on their way, a satellite as it shudders, or the
+ * great horns' mouth as they do; the first of these that `unseen(at)`; null when there is none.
+ */
+export function soundFor({ boss }, ship, out, unseen = () => true) {
   if (boss?.role !== 'organ') return null;
-  const { song, fronts } = boss.ai, at = ship.flight.position;
+  const { song, solo, fronts } = boss.ai, at = ship.flight.position;
   let near = Infinity;
   for (const f of fronts) {
     const along = _way.copy(at).sub(f.from).dot(f.dir), left = along - f.flown;
-    if (f.who !== ship || left < 0 || left >= near) continue;
+    if (f.who !== ship || left < 0 || left >= near || !unseen(_at.copy(f.from).addScaledVector(f.dir, f.flown))) continue;
     near = left;
-    out.copy(f.from).addScaledVector(f.dir, f.flown);
+    out.copy(_at);
   }
-  return near < Infinity ? out : song?.who === ship ? out.copy(song.from) : null;
+  if (near < Infinity) return out;
+  if (solo?.who === ship && unseen(out.copy(solo.sat.flight.position))) return out;
+  return song?.who === ship && unseen(out.copy(song.from)) ? out : null;
 }

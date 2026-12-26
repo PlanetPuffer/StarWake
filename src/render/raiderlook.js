@@ -1,6 +1,8 @@
 // How a raider's kit ship (gen/shipkit/raiders.js) is painted and lit: near, its paint says who built it; far off, its
 // edge, its lamps and its engines' glow say where and what it is
 // (docs/superpowers/specs/2026-12-23-enemy-looks-design.md).
+import { ORGAN, ORGAN_PAINTS } from '../gen/warships/organ.js';
+import { GUARD } from '../gen/warships/organguards.js';
 import * as THREE from 'three';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR } from '../gen/shipkit/bosses.js';
 import { RINGS } from '../gen/shipkit/raiderparts.js';
@@ -27,6 +29,7 @@ const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 /** A raider's paints in `palette` (gen/sidepaints.js pickSidePalette, or palettes.js wornPalette for one of yours): its builder's, its lamps its type's colour. `tone`: how its darks were lifted ('light': not). */
 export function raiderPaints(palette, role) {
+  if (GUARD[role]) return { paints: paintsOf({ ...ORGAN.look.paints, ...ORGAN_PAINTS[palette.side] }), tone: 'light' }; // its fort's
   const paints = { ...paintsOf({ patch: BARE, ...palette }), lamp: new THREE.Color(palette.glow) };
   const toward = (slot, [grey, by]) => { paints[slot] = paints[slot].clone().lerp(new THREE.Color(grey), by); };
   if (palette.mark !== undefined) toward('body', OFF_BLACK);
