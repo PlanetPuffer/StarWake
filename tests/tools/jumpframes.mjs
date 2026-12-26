@@ -7,7 +7,7 @@
 //   --quality high,low   the qualities (default high)          --html a=x.html,b=y.html   compare builds (each a dist/starwake.html)
 //   --size WxH --ratio N the window (default 1728x1000 at 2)   --late N   list frames over this many ms (default 25)
 //   --launch             the launch from the dock instead, once a page, --jumps times: hands off from the strip to the first sector, then a
-//                        low turn over the city, then with Boost held on the strip
+//                        low turn over the city, then with Boost held on the strip; --way Boost for that one alone
 //   --card raid          only jumps by a card whose words or label hold this (raid, battle, nebula, planet, a boss by name…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
@@ -23,7 +23,7 @@ import { SEED, builtPage, launch, openPage, toDock, wreckedPage } from './gamepa
 import { snareAhead, throughGate } from './snarepage.mjs';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false, wreck: false };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false, wreck: false, way: '' };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -38,6 +38,7 @@ function options(argv) {
     else if (flag === '--trap') o.trap = true;
     else if (flag === '--wreck') o.wreck = true;
     else if (flag === '--card') o.card = value().toLowerCase();
+    else if (flag === '--way') o.way = value();
     else throw new Error(`unknown option ${flag}`);
   }
   return o;
@@ -78,7 +79,7 @@ try {
         await toDock(tab);
         await tab.waitForTimeout(600);
         await taken(tab);
-        const way = ['hands off', 'low about', 'Boost held'][j % 3], before = await tab.evaluate(() => !('takeoff' in starwake)); // a build from before there was a take-off
+        const ways = ['hands off', 'low about', 'Boost held'].filter((w) => !o.way || w.startsWith(o.way)), way = ways[j % ways.length], before = await tab.evaluate(() => !('takeoff' in starwake)); // a build from before there was a take-off
         const zero = await tab.evaluate(() => { const t = performance.now(); document.querySelector('.dock-launch').click(); return t; });
         if (way === 'Boost held' && !before) await tab.keyboard.down('Space');
         if (way === 'low about' && !before) {
