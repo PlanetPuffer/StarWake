@@ -157,6 +157,17 @@ test('a gun takes the nearest foe of its kind, but stays on the one you are shoo
   assert.equal(foeOf(gun, sim), near.ship);
 });
 
+test('a gun turns to the dropship or vehicle you have hit before one nearer', () => {
+  const sim = baseSim({ quiet: true, base: baseWith({ i4: 'battery' }, { free: false }) }), gun = gunAt(sim, 'i4'), p = gun.flight.position;
+  const far = foeAt(sim, 'hegemony', true, p.x, p.z - 300), near = foeAt(sim, 'hegemony', true, p.x, p.z - 150);
+  far.ship.ofLanding = near.ship.ofLanding = true;
+  assert.equal(foeOf(gun, sim), near.ship);
+  far.ship.spottedAt = sim.time;
+  assert.equal(foeOf(gun, sim), far.ship);
+  far.ship.spottedAt = sim.time - SPOTTED_FOR - 0.1;
+  assert.equal(foeOf(gun, sim), near.ship);
+});
+
 test('the guns look in turn, never all in one step', () => {
   const guns = Object.fromEntries(SPOTS.map((s) => [s.id, s.zone === 'outside' ? 'popup' : 'flak'])), sim = baseSim({ quiet: true, base: baseWith(guns, { free: false }) });
   const all = sim.baseFight.guns.guns.map((g) => g.ship), foe = foeAt(sim, 'hegemony', true, -50, 0, 300); // where the tower hides it from none

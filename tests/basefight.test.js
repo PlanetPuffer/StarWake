@@ -1,16 +1,20 @@
 // The attack on your base from first dropship to last: who comes, what it pays, how it is won and lost, and what it leaves broken.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { fall, keysOf, thingAt } from '../src/sim/base.js';
 import { breaks, drawBroken, guardOf } from '../src/sim/baseattack.js';
-import { FLIERS_MOST, ON_TOWER, VEHICLES_MOST, drops, towerFire } from '../src/sim/basefight.js';
+import { FLIERS_MOST, ON_TOWER, RAIDS, VEHICLES_MOST, drops, leftAtTower, towerFire } from '../src/sim/basefight.js';
+import { SPOTTED_FOR } from '../src/sim/baseguns.js';
 import { battlePay } from '../src/sim/bosspay.js';
 import { createRng } from '../src/core/rng.js';
+import { pickQuarry } from '../src/sim/ai.js';
 import { createRun, endRun, extraGroup, mergeSummary, roleMix } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { bossBar, phaseLabel } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
+import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
 import { DT, controls } from './simkit.js';
 import { baseSim, baseWith } from './basefightkit.js';
@@ -105,9 +109,9 @@ test('a dropship whose squad is gone comes in over the town and fires on the tow
   assert.ok(!ship.presses && off() > 200, 'it fights over its squad while that lives');
   for (const v of squad) kill(sim, v.ship);
   const whole = f.stands.tower.dmg.hull;
-  fly(sim, 25);
+  const alone = () => { for (const e of f.fliers) e.alive = false; };
+  fly(sim, 25, { each: alone });
   assert.ok(off() < 260, `it is ${off()} from the tower`);
-  fly(sim, 10);
   assert.ok(ship.ai.quarry === f.stands.tower && f.stands.tower.dmg.hull < whole);
 });
 
@@ -147,9 +151,9 @@ test('on the screen: what is left at the top, and the run-over words', () => {
   assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(summary))).base, summary.base);
 });
 
-test('a hit on the tower is worth little while you fight whoever fired it, and twelve times that from one at the tower you have left alone', () => {
-  const { fought, after, alone } = ON_TOWER, at = (ship) => towerFire(ship, 100);
-  assert.deepEqual([at(undefined), at({}), at({ atTower: 99 - after }), at({ atTower: 101 - after }), at({ atTower: 10, spottedAt: 101 - after }), at({ atTower: 10, spottedAt: 20 })], [fought, fought, alone, fought, fought, alone]);
+test('a hit on the tower is worth little while you fight whoever fired it, more from one you have not hit, and twelve times as much from one at the tower you have left alone', () => {
+  const { fought, unfought, after, alone } = ON_TOWER, at = (ship) => towerFire(ship, 100);
+  assert.deepEqual([at(undefined), at({}), at({ spottedAt: 101 - after }), at({ atTower: 99 - after }), at({ atTower: 101 - after }), at({ atTower: 10, spottedAt: 101 - after }), at({ atTower: 10, spottedAt: 20 })], [unfought, unfought, fought, alone, fought, fought, alone]);
   const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), lost = (since) => {
     const had = tower.dmg.hull, from = tower.flight.position.clone().add(new Vector3(200, 100, 0));
     tank.ship.atTower = sim.time - since;
@@ -160,4 +164,82 @@ test('a hit on the tower is worth little while you fight whoever fired it, and t
   tank.ship.stun = Infinity;
   const soft = lost(1), hard = lost(after + 1);
   assert.ok(soft > 0 && Math.abs(hard / soft - alone / fought) < 1e-6, `${soft}, ${hard}`);
+});
+
+test('a raid drops its shells on your base and no more than its load, a shell on what it is after, till it is hit', () => {
+  const sim = baseSim({ sector: 8, base: BASE_STATES.fight }), f = sim.baseFight, raiders = new Set(), after = new Set();
+  let events = fly(sim, 60, { until: () => raiders.size > 0, each: () => { for (const e of f.fliers) if (e.raid) raiders.add(e); } });
+  const [first] = raiders;
+  fly(sim, DT);
+  assert.ok(RAIDS.roles.includes(first.role) && first.raids.alive);
+  events = fly(sim, 45, { each: () => {
+    for (const e of f.fliers) if (e.raid) { raiders.add(e); if (e.ai.quarry === e.raids && e.raids) after.add(e.raids); }
+    for (const v of f.vehicles) v.ship.alive = false;
+  } });
+  const shells = typed(events, 'flakMark').filter((e) => [...raiders].some((r) => r.id === e.id));
+  assert.ok(shells.length > 3 && after.size > 1, `${shells.length} shells at ${after.size} things`);
+  for (const m of shells) assert.ok(m.pos.length() < 420, 'on the base');
+  const each = (r) => shells.filter((m) => m.id === r.id).length;
+  for (const r of raiders) assert.ok(each(r) <= RAIDS.load(8) / RAIDS.groups(8), `${each(r)} from one`);
+});
+
+test('a raider you hit turns on you, and then goes on', () => {
+  const sim = baseSim({ sector: 8 }), f = sim.baseFight, going = () => f.fliers.find((e) => e.alive && e.raids && e.ai.quarry === e.raids);
+  fly(sim, 60, { until: going });
+  const e = going(), at = e.raids;
+  sim.player.flight.position.copy(e.flight.position).add(new Vector3(0, 60, 0));
+  e.spottedAt = sim.time;
+  assert.equal(pickQuarry(e, sim), sim.player);
+  e.spottedAt = sim.time - 5;
+  assert.equal(pickQuarry(e, sim), at);
+});
+
+test('the comms say once that your guns fire at what you hit, as the first of them turns to it', () => {
+  const sim = baseSim({ sector: 8, base: BASE_STATES.full }), f = sim.baseFight;
+  const before = fly(sim, 30, { until: () => f.guns.guns.some((g) => g.ship.ai.quarry === f.landings[0]?.ship) });
+  assert.equal(typed(before, 'gunsLay').length, 0);
+  const { ship } = f.landings[0], after = fly(sim, 6, { each: () => { ship.spottedAt = sim.time; } });
+  assert.equal(typed(after, 'gunsLay').length, 1);
+  assert.equal(messageFor(after.find((e) => e.type === 'gunsLay'), sim).news.text, 'YOUR GUNS FIRE AT WHAT YOU HIT');
+});
+
+test('a tank left alone at the tower is told of, and stands out on the radar, well before its hits count three times', () => {
+  const sim = baseSim({ quiet: true }), [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), { ship } = tank, blips = createBlips();
+  const pulsing = () => blips.slice(0, radarBlips(sim, { position: new Vector3(0, 500, 0), quaternion: sim.player.flight.quaternion }, [], blips)).filter((b) => b.warned).length;
+  ship.stun = Infinity;
+  ship.dmg.hull = ship.dmg.hullMax = 1e9;
+  ship.atTower = sim.time;
+  assert.equal(typed(fly(sim, 9), 'towerLeft').length, 0);
+  assert.equal(pulsing(), 0);
+  const [said] = typed(fly(sim, 2), 'towerLeft');
+  assert.ok(leftAtTower(ship, sim.time) && towerFire(ship, sim.time + 12) === ON_TOWER.fought, 'there is time to come back');
+  assert.equal(messageFor(said, sim).news.text, 'TANK AT THE TOWER · DRIVE IT OFF');
+  assert.equal(pulsing(), 1);
+  assert.equal(typed(fly(sim, 5), 'towerLeft').length, 0, 'said once');
+  ship.spottedAt = sim.time;
+  fly(sim, 1);
+  assert.equal(pulsing(), 0);
+  assert.equal(typed(fly(sim, 12), 'towerLeft').length, 1, 'and again when it is left again');
+});
+
+test('the HUD rings what your guns lay on, in your side\'s colour, for as long as they do', async () => {
+  const { installDom } = await import('./domkit.js');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  Object.assign(globalThis.window, { innerWidth: 1280, innerHeight: 720 });
+  const { createHud } = await import('../src/ui/hud.js'), { SIDE_MARKS } = await import('../src/ui/sidemarks.js');
+  const sim = baseSim({ quiet: true }), [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), root = document.createElement('div'), hud = createHud(root), camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
+  camera.position.copy(tank.ship.flight.position).add(new Vector3(0, 80, 200));
+  camera.lookAt(tank.ship.flight.position);
+  camera.updateMatrixWorld(true);
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
+  const rings = () => {
+    hud.update(sim, view, camera, 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
+    return root.querySelectorAll('.scan-mark').filter((e) => e.style.display !== 'none').map((e) => [e.classList.contains('spotted'), e.style.color]);
+  };
+  assert.deepEqual(rings(), []);
+  tank.ship.spottedAt = sim.time;
+  assert.deepEqual(rings(), [[true, SIDE_MARKS.ally.css]]);
+  tank.ship.spottedAt = sim.time - SPOTTED_FOR - 0.1;
+  assert.deepEqual(rings(), []);
 });

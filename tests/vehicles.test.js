@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { LANDINGS, LEVEL, TOWN_FOOT, WAYS, offWall, wallAt } from '../src/gen/baseplan.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { openCloud } from '../src/sim/smoke.js';
 import { SIZES } from '../src/sim/standins.js';
 import { JOBS, VEHICLES, laneFor, openAt, squadOf } from '../src/sim/vehicles.js';
 import { DT, controls } from './simkit.js';
@@ -138,4 +139,16 @@ test("a tank at the end of its way, at the tower's foot, fires on the tower what
   run(sim, 200, { until: () => tanks.every(there) });
   run(sim, 5);
   for (const v of tanks) assert.deepEqual([there(v), v.aim?.kind], [true, 'tower'], v.job[0]);
+});
+
+test('a gun in smoke is not shot at, and the tower is too big for smoke to hide', () => {
+  const { sim, squads: [[tank]] } = field({ base: baseWith({ o1: 'fieldgun' }, { free: false, wall: 0 }), from: ['east'] });
+  const aims = () => { run(sim, 1); return tank.aim?.e ?? null; };
+  tank.ship.stun = 0;
+  const at = run(sim, 60, { until: () => tank.aim && tank.aim.e.stand?.kind !== 'tower' });
+  assert.ok(at && tank.aim);
+  const was = tank.aim.e;
+  openCloud(sim.smoke, was.flight.position.clone(), 'base');
+  run(sim, 2);
+  assert.notEqual(aims(), was);
 });
