@@ -1,26 +1,27 @@
 // Shots against the ships they can hurt, a broad phase first. The enemies are cut, in their order, into chunks of a
-// few ships, each chunk tested as one sphere that holds them all (a ship with a hull is no chunk's: its solids are
-// its own), so a shot whose path does not reach a chunk's sphere passes over its ships without testing them. A fleet
+// few ships, each chunk tested as one box that holds them all (a ship with a hull is no chunk's: its solids are
+// its own), so a shot whose path does not reach a chunk's box passes over its ships without testing them. A fleet
 // battle's enemies are about a hundred ships, nearly all of them the two capitals' parts, which lie together in the
 // list as they lie together on their hull: most shots pass far from most of them. What is met, and in what order, is
 // exactly what testing every foe in foesOf's list finds.
 import { Vector3 } from 'three';
-import { reachesSphere } from './collision.js';
+import { boundsEntry } from './solids.js';
+import { hypot3 } from './hypot.js';
 import { shipGap, shipHit } from './boss.js';
 import { work } from './work.js';
 
 /** The most ships to a chunk. */
 export const CHUNK_MOST = 8;
 
-/** A chunk's sphere is grown by this in a test, so rounding never passes over a ship its own sphere would reach. */
+/** A chunk's box is grown by this in a test, so rounding never passes over a ship that would be met. */
 const SLACK = 1e-6;
 /** A ship passed over on its distance from a segment's middle is this much clear, so rounding never passes over one it meets. */
 const SKIP_SLACK = 1e-3;
 
 /**
- * `ships` (the enemies) in chunks for shots, each `{ start, end, at, far, big }` over `ships[start]` to
- * `ships[end - 1]`, none with a hull: `at` the middle of their positions' box, `far` the most any of them lies from it
- * and `big` the largest radius among them. A ship with a hull is in none. Taken as the ships stand: they must not move
+ * `ships` (the enemies) in chunks for shots, each `{ start, end, min, max, big }` over `ships[start]` to
+ * `ships[end - 1]`, none with a hull: `min` to `max` the box their positions lie in, `big` the largest radius among
+ * them. A ship with a hull is in none. Taken as the ships stand: they must not move
  * while it is used (the world makes them once a step, once every ship has flown and its parts are pinned).
  */
 export function shotChunks(ships) {
@@ -39,10 +40,7 @@ export function shotChunks(ships) {
       x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); z1 = Math.max(z1, p.z);
       big = Math.max(big, ships[k].radius);
     }
-    const at = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    let far = 0;
-    for (let k = i; k < j; k++) far = Math.max(far, ships[k].flight.position.distanceTo(at));
-    chunks.push({ start: i, end: j, at, far, big });
+    chunks.push({ start: i, end: j, big, min: new Vector3(x0, y0, z0), max: new Vector3(x1, y1, z1) });
     i = j;
   }
   return chunks;
@@ -53,7 +51,7 @@ export function shotChunks(ships) {
  * in foesOf's order, with where along it (0–1): `met(ship, t)`, which stops the search by returning true. `foes` is
  * `{ before, ships, chunks, takes, after }`: the foes listed before the enemies, in their order, then the enemies
  * `ships` whose `takes` is true, in theirs (see shotChunks for `chunks`), then the foes listed after them. A chunk
- * whose sphere the segment does not reach is passed over whole.
+ * whose box the segment does not reach is passed over whole.
  */
 export function eachMet(foes, p0, p1, pad, scale, met) {
   if (eachListed(foes.before, p0, p1, pad, scale, met)) return;
@@ -65,8 +63,7 @@ export function eachMet(foes, p0, p1, pad, scale, met) {
     if (c < chunks.length && chunks[c].start === i) {
       const chunk = chunks[c++];
       work.ships++;
-      const dx = chunk.at.x - mx, dy = chunk.at.y - my, dz = chunk.at.z - mz, near = chunk.far + chunk.big * scale + half;
-      if (dx * dx + dy * dy + dz * dz > near * near || !reachesSphere(p0, p1, chunk.at, chunk.far + chunk.big * scale + pad + SLACK)) {
+      if (!boundsEntry(chunk.min, chunk.max, p0, p1, chunk.big * scale + pad + SLACK)) {
         i = chunk.end - 1;
         continue;
       }
@@ -94,6 +91,9 @@ function eachListed(list, p0, p1, pad, scale, met) {
   }
   return false;
 }
+
+/** How far `at` is from the box a chunk's ships' positions lie in. */
+const outOf = (chunk, at) => hypot3(Math.max(chunk.min.x - at.x, 0, at.x - chunk.max.x), Math.max(chunk.min.y - at.y, 0, at.y - chunk.max.y), Math.max(chunk.min.z - at.z, 0, at.z - chunk.max.z));
 
 // The search nearestFoe runs, kept here so it allocates nothing.
 let _at = null, _skip = null, _nearest = null, _most = 0;
@@ -123,7 +123,7 @@ export function nearestFoe(foes, at, reach, skip) {
     if (c < chunks.length && chunks[c].start === i) {
       const chunk = chunks[c++];
       work.ships++;
-      if (at.distanceTo(chunk.at) - chunk.far > _most + SLACK) {
+      if (outOf(chunk, at) > _most + SLACK) {
         i = chunk.end - 1;
         continue;
       }
@@ -147,7 +147,7 @@ export function eachNear(foes, at, reach, scale, visit) {
     if (c < chunks.length && chunks[c].start === i) {
       const chunk = chunks[c++];
       work.ships++;
-      if (at.distanceTo(chunk.at) - chunk.far - chunk.big * scale > reach + SLACK) {
+      if (outOf(chunk, at) - chunk.big * scale > reach + SLACK) {
         i = chunk.end - 1;
         continue;
       }

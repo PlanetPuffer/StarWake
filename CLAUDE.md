@@ -152,6 +152,9 @@ when the way of working changes (edit it in a PR like any other file).
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads (`tones`, of the ships `--of` names), for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
+- `node tests/tools/capitallook.mjs <out dir> [views] [tones] [--of bastion,meridian] [--shots side,shade] [--levels '{"bays":3}']`: a capital
+  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, over its middle and from its
+  shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
@@ -197,7 +200,7 @@ when the way of working changes (edit it in a PR like any other file).
   waves they are out, fighting and aboard, mates lost, what you take and how long it lasts (see that file).
 - `node tests/tools/groundlanded.mjs [--seeds n]`: what the spitters and nests of a Bloom pilot's own ground land on the
   landing force, and when an undefended one is lost: `curvekit.js` `GROUND_LANDED` and `GROUND_BESIDE`.
-- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '<json>']`: what your capital's turrets land in a squadron
+- `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n] [--levels '<json>'] [--still]`: what your capital's turrets land in a squadron
   sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the comms' turning points (see that file).
@@ -261,6 +264,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
+- `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n]`: where a fleet battle's
+  result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down and what is
+  landed on it, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
   sha>`: what a fleet battle's step goes on (its dearest functions, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).

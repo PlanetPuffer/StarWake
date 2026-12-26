@@ -216,24 +216,32 @@ export function hullOf(plan) {
 
 /** The most solids to a cluster (see clustersOf). */
 export const CLUSTER_MOST = 6;
-/** A cluster's sphere is grown by this in a test, so rounding never passes over a solid its own sphere would reach. */
+/** A cluster's box is grown by this in a test, so rounding never passes over a solid that would be met. */
 export const CLUSTER_SLACK = 1e-6;
 
 /**
- * A hull's solids in clusters of near ones, each held in a sphere, so a test far from a cluster's sphere passes its
- * solids over without measuring them (a capital's hull is 47 to 65 solids): `{ leaves, of }`, each leaf `{ center,
- * radius, solids }` (no more than CLUSTER_MOST), `of[i]` the leaf of the hull's solid `i`. Split in halves along the way
- * their centres spread most, until each half is small enough. Made when first asked for, and again once the hull's
+ * A hull's solids in clusters of near ones, each held in a box, so a test far from a cluster's box passes its
+ * solids over without measuring them (a capital's hull is 47 to 173 solids): `{ leaves, of, nodes }`, each leaf `{ min,
+ * max, spread, solids }` (no more than CLUSTER_MOST), `of[i]` the leaf of the hull's solid `i`. Split in halves along the way
+ * their centres spread most, until each half is small enough. `nodes`: every part of that splitting in its own box, a
+ * whole before its halves, the leaves among them: a test that does not reach one goes on at `nodes[past]`, over all it
+ * holds; `leaf` a leaf's place in `leaves`, of any other the first it holds, `end` one past the last. Made when first asked for, and again once the hull's
  * solids change (a door, see capitaldoors.js, clears `hull.clusters`).
  */
 export function clustersOf(hull) {
   if (hull.clusters) return hull.clusters;
-  const leaves = [];
+  const leaves = [], nodes = [];
   const split = (list) => {
-    if (list.length <= CLUSTER_MOST) {
-      leaves.push(leafOf(list));
-      return;
-    }
+    const node = leafOf(list), whole = list.length > CLUSTER_MOST;
+    nodes.push(node);
+    node.leaf = leaves.length;
+    if (whole) halve(list);
+    else leaves.push(node);
+    node.end = leaves.length;
+    node.past = nodes.length;
+    if (whole) node.solids = null; // its halves' own
+  };
+  const halve = (list) => {
     const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity);
     for (const s of list) {
       lo.min(s.center);
@@ -246,18 +254,14 @@ export function clustersOf(hull) {
   };
   split(hull.solids);
   const of = hull.solids.map((s) => leaves.findIndex((l) => l.solids.includes(s)));
-  return (hull.clusters = { leaves, of });
+  return (hull.clusters = { leaves, of, nodes });
 }
 
-/** A cluster of `solids`: the sphere round their centres' box's middle that holds every one. */
+/** A cluster of `solids`: the box, in the hull's frame, that holds every one, and the most a pad grows one past it (see solids.js solidSpread). */
 function leafOf(solids) {
-  const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity);
-  for (const s of solids) {
-    lo.min(s.center);
-    hi.max(s.center);
-  }
-  const center = lo.add(hi).multiplyScalar(0.5);
-  return { center, radius: Math.max(...solids.map((s) => center.distanceTo(s.center) + s.extent)), solids };
+  const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const s of solids) solidBounds(s, min, max);
+  return { min, max, spread: Math.max(...solids.map(solidSpread)), solids };
 }
 
 /** A point `local` of the ship's own frame, in the world (into `out`). */
@@ -460,12 +464,13 @@ export function shipHit(ship, p0, p1, pad, scale) {
   if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
   let best = null;
   const grow = pad * SQRT3;
-  const { leaves } = clustersOf(h);
-  work.solids += leaves.length;
-  for (let k = 0; k < leaves.length; k++) {
-    const leaf = leaves[k];
-    if (!reachesSphere(_a, _b, leaf.center, leaf.radius + grow + CLUSTER_SLACK)) continue; // nowhere near these
-    const { solids } = leaf;
+  const { nodes } = clustersOf(h);
+  for (let k = 0; k < nodes.length;) {
+    const node = nodes[k], { solids } = node;
+    work.solids++;
+    const reached = boundsEntry(node.min, node.max, _a, _b, pad * node.spread + CLUSTER_SLACK);
+    k = reached ? k + 1 : node.past; // nowhere near these: past all it holds
+    if (!reached || !solids) continue;
     work.solids += solids.length;
     for (let i = 0; i < solids.length; i++) {
       const s = solids[i];

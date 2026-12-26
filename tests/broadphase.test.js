@@ -7,7 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { CHUNK_MOST, eachMet, shotChunks } from '../src/sim/broadphase.js';
 import { CLUSTER_MOST, clustersOf, hullOf, nearHull, shipHit, toLocal } from '../src/sim/boss.js';
-import { solidEntry, solidOut } from '../src/sim/solids.js';
+import { solidBounds, solidEntry, solidOut } from '../src/sim/solids.js';
 import { hullAvoidance } from '../src/sim/capital.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 
@@ -68,7 +68,7 @@ test(`a hull's clusters (no more than ${CLUSTER_MOST} solids each) hold every so
   for (const plan of [MERIDIAN, BASTION]) {
     const ship = hulled(plan, point(rng, 300), new Quaternion().setFromAxisAngle(point(rng, 1).normalize(), rng.range(0, 6)));
     const { leaves, of } = clustersOf(ship.hull);
-    assert.ok(leaves.every((l) => l.solids.length <= CLUSTER_MOST && l.solids.every((s) => l.center.distanceTo(s.center) + s.extent <= l.radius + 1e-9)), 'each held in its sphere');
+    assert.ok(leaves.every((l) => l.solids.length <= CLUSTER_MOST && l.solids.every((s) => { const lo = l.min.clone(), hi = l.max.clone(); solidBounds(s, lo, hi); return lo.equals(l.min) && hi.equals(l.max); })), 'each held in its box');
     assert.deepEqual(ship.hull.solids.map((s, i) => leaves[of[i]].solids.includes(s)), ship.hull.solids.map(() => true));
     assert.equal(leaves.reduce((n, l) => n + l.solids.length, 0), ship.hull.solids.length);
     const a = new Vector3(), b = new Vector3();
