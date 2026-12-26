@@ -184,7 +184,7 @@ export function dotsOf(way, chosen, L, homes) {
 }
 
 /** The ways a leg may bow to keep out from under a choice: to either hand, shares of its length. */
-const BOWS = [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55];
+const BOWS = [0, 0.15, -0.15, 0.3, -0.3];
 /**
  * The legs of a smooth line through `points` on land `L`, `[[from, bend, bend, to]]` (a cubic each), each bowed the way
  * that keeps most of it out from under the `chosen` and off the `homes` with their names, and never off the map.
@@ -197,7 +197,7 @@ export function legsOf(points, chosen, L, homes) {
     const legs = BOWS.map((bow) => {
       const ox = (-dy * bow * 4) / 3, oy = (dx * bow * 4) / 3;
       const leg = [[p.x, p.y], on([p.x + (q.x - a.x) * T + ox, p.y + (q.y - a.y) * T + oy]), on([q.x - (b.x - p.x) * T + ox, q.y - (b.y - p.y) * T + oy]), [q.x, q.y]];
-      return { leg, cost: hidden(leg, chosen, 10 * k) + 0.6 * hidden(leg, quiet, 0) + 0.12 * Math.abs(bow) };
+      return { leg, cost: hidden(leg, chosen, 10 * k) + 0.6 * hidden(leg, quiet, 0) + 0.5 * Math.abs(bow) };
     });
     return legs.reduce((best, l) => (l.cost < best.cost - 1e-9 ? l : best)).leg;
   });

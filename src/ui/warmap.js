@@ -211,9 +211,10 @@ function metAt(view, { dots, you }, taken, { w, k }, small, to) {
     if (!dot) continue;
     node('path', { class: 'war-map-met', d: `M${n1(dot.x)} ${n1(dot.y - 5 * k)}l${5 * k} ${5 * k}l${-5 * k} ${5 * k}l${-5 * k} ${-5 * k}Z`, fill: '#ff8074' }, to);
     const names = rivals.filter((m) => m.sector === n).map((m) => m.callsign).join(', '), wide = names.length * small * 0.62;
-    const x = Math.max(wide / 2 + 6, Math.min(w - wide / 2 - 6, dot.x));
-    const y = [dot.y - 11 * k, ...(here ? [] : [dot.y + 20 * k])].find((y) => y > small && !taken.some((t) => meets(t, { x, y: y - small * 0.35, w: wide, h: small * 0.8 })));
-    if (y === undefined) continue; // no room: the sentence for a screen reader has them
+    const spots = [dot.y - 11 * k, ...(here ? [] : [dot.y + 20 * k])].flatMap((y) => [0, 0.35, -0.35].map((off) => [Math.max(wide / 2 + 6, Math.min(w - wide / 2 - 6, dot.x + off * wide)), y])); // over it, or to one hand
+    const spot = spots.find(([x, y]) => y > small && !taken.some((t) => meets(t, { x, y: y - small * 0.35, w: wide, h: small * 0.8 })));
+    if (!spot) continue; // no room: the sentence for a screen reader has them
+    const [x, y] = spot;
     const word = say(x, y, names, small, '#ff8074', to, { mono: true });
     word.setAttribute('stroke', '#101a2c'); // read over the way that ends at you
     word.setAttribute('stroke-width', 4);
