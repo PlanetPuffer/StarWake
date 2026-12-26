@@ -132,7 +132,7 @@ test('a pane collapsed to nothing is not shown: its show waits, then goes on whe
   globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
   globalThis.cancelAnimationFrame = () => {};
   globalThis.window ??= { devicePixelRatio: 1 };
-  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, getContext: () => ({}), render() { renderer.drawn++; }, compile() {}, drawn: 0 };
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, getContext: () => ({ blendFunc() {} }), render() { renderer.drawn++; }, compile() {}, drawn: 0 };
   const preview = createPreview({ makeRenderer: () => renderer });
   const stepped = [];
   preview.play(() => ({ scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), frame: (dt) => stepped.push(dt), dispose() {} }));
@@ -159,7 +159,7 @@ test('a ship turns at the idle rate and a show runs at the full one, however fas
   globalThis.requestAnimationFrame = (fn) => { ask = fn; return 1; };
   globalThis.cancelAnimationFrame = () => { ask = null; };
   globalThis.window ??= { devicePixelRatio: 1 };
-  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, getContext: () => ({}), render() { renderer.drawn++; }, compile() {}, drawn: 0 };
+  const renderer = { setPixelRatio() {}, setSize() {}, setClearColor() {}, getContext: () => ({ blendFunc() {} }), render() { renderer.drawn++; }, compile() {}, drawn: 0 };
   let rate = (idle) => (idle ? 30 : 60);
   const preview = createPreview({ makeRenderer: () => renderer, rate: (i) => rate(i) });
   preview.resize(400, 300);

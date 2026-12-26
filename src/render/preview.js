@@ -193,7 +193,7 @@ export function watchContext(canvas, onChange) {
  * opaque and is left alone.
  */
 function addLightOnly(renderer) {
-  const gl = renderer.getContext(), blendFunc = gl.blendFunc?.bind(gl);
+  const gl = renderer.getContext(), blendFunc = gl.blendFunc.bind(gl);
   gl.blendFunc = (from, to) => (to === gl.ONE ? gl.blendFuncSeparate(from, to, gl.ZERO, gl.ONE) : blendFunc(from, to));
 }
 

@@ -147,7 +147,7 @@ test("the Hive-ark is drawn too, whole; a view disposed of leaves nothing held",
 });
 
 test("the preview places a show's model's points on its canvas, for the names round it; a show with none has no places", () => {
-  const renderer = { setClearColor() {}, getContext: () => ({}), setPixelRatio() {}, setSize() {}, render() {}, compile() {} };
+  const renderer = { setClearColor() {}, getContext: () => ({ blendFunc() {} }), setPixelRatio() {}, setSize() {}, render() {}, compile() {} };
   globalThis.window ??= { devicePixelRatio: 1 };
   const preview = createPreview({ makeRenderer: () => renderer });
   preview.resize(W, H);
