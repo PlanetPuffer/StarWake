@@ -182,7 +182,8 @@ goes on after you launch.
 | **An engine** | 500 | 780 | your guns get its share back | 25 s |
 | **Patch the hull** | 700 | 1,090 | 3% of the bar (built as 2%) | at once |
 
-- **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the orders. **The rival never repairs**.
+- **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the orders. **The rival never repairs** (since 2026-12-26 the damaged parts of both heal by
+  themselves: "Built: the parts heal").
 - **A part comes back at half its hull. The enemy can stop it**: while crews work the part stands at a quarter of its
   hull, doing nothing. Broken again before they finish, the job is lost and half the price comes back.
 - **What it buys, measured with nobody flying**: at 3 minutes, a pair of emitters and a patch moved the margin by 0.08
@@ -629,3 +630,28 @@ change to a battle deals the seeds again. The owner, on 2026-12-23, told that "1
 15% limit: *"Sure that's fine."* So `tests/battlemodel.test.js` keeps 0.15 and lets at most one of its twelve past it,
 and none past 0.165. Measured again with the hunting mines (#365) merged in, all 576: still one, at 0.160, and the same
 means.
+
+### Built: the parts heal (branch `parts-heal`)
+
+The owner, 2026-12-26: *"Oh yeah fix things overtime. If it's fully broken then no repairs during a fight."* And of your bought repairs
+(§9.1), which stay as they are: *"Yeah keep that."* Plan: `docs/superpowers/plans/2026-12-26-parts-heal.md`.
+
+**The rule** (`src/sim/partsheal.js`), one for both capitals of a fleet battle: a damaged part that nothing has hurt for `HEAL_WAIT` seconds
+gets its hull back at `HEAL_RATE` of a full one a second. Any hit that hurts it stops it, and it waits again. A part destroyed stays so. A
+closed part's hit goes to what keeps it closed (`keeperOf`), so it is that one which waits. It ends when either bar is down.
+
+**Rulings.**
+
+- **A part heals back to what it came with**, not past it: a capital whose defences an earlier battle broke starts at three quarters of their
+  hull (`capitalstate.js`) and stays at three quarters, for the dock's repair is what it is sold.
+- **A bought repair is worth what it was**: the part comes back at half its hull and heals back to half; one still under repair does not
+  heal, its crews have it. The menders' drones' the same.
+- **The hull bars do not heal**, nor the cruisers, which are ships and not a capital's parts. Raids, bosses and carriers are as they were.
+- **The Hive-ark is in no fleet battle** (`battleDesign`: the Bloom's battles are fought by a Meridian); it is only raided, where nothing of
+  this runs, so it keeps its own rule alone. A test holds that.
+- **What a battle leaves broken needed no change**: only a part that is down counts (`brokenBy`), and those do not heal. The health a standing
+  part ends with has never been carried home, healed or not.
+
+**Seen and heard.** A few welding sparks on a healing part within 700 of you, about one burst in 0.7 s (`render/capitalcrew.js`, in the pool
+every spark shares: no draw more). The comms say `THEIR CREWS MEND DAMAGED PARTS` once a battle, as a part of the rival's first heals. No
+part of a capital has a health bar on the screen, so none rises.
