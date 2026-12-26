@@ -2,7 +2,7 @@
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
 import { BASE_NAME, ON_SALE, allowed, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct } from '../sim/base.js';
-import { scoreText } from './hud.js';
+import { scoreText } from './figures.js';
 
 /** The part of the land the map shows: [x, z, across, down]. */
 export const VIEW = Object.freeze([-565, -412, 1130, 806]);

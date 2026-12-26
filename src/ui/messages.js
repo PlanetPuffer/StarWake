@@ -32,6 +32,7 @@ import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { THINGS } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
+import { scoreText, signedText } from './figures.js';
 
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', leviathan: 'LEVIATHAN', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
@@ -76,13 +77,8 @@ export const SWARM_SAYS = Object.freeze({
 /** The Swarm's line `what` (see SWARM_SAYS), as this fight says it. */
 const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
 
-/** A score as the HUD and the screens print it, grouped in thousands. */
-export const scoreText = (n) => n.toLocaleString('en-US');
 /** What of your base has broken, by name, or counted past two. */
 const brokenAt = (all) => (all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map((b) => (b.thing === 'wall' ? `WALL ${b.at.slice(4)}` : THINGS[b.thing][0].toUpperCase())).join(', ')} BROKEN`);
-
-/** An amount with its sign: +1,140, or −300 with a true minus. */
-export const signedText = (n) => `${n < 0 ? '−' : '+'}${scoreText(Math.abs(n))}`;
 
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
 export const clock = (seconds) => {

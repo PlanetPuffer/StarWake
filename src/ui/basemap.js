@@ -4,7 +4,7 @@
 import { LANDINGS, PADS, SECTIONS, STRIP, STRIP_END, WALL, brink } from '../gen/baseplan.js';
 import { BASE_NAME, movesFor, placeOf, thingAt } from '../sim/base.js';
 import { VIEW, baseMapModel, nearest } from './basemodel.js';
-import { scoreText } from './hud.js';
+import { scoreText } from './figures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#f1eaec', ROSE = '#e48fb0', RED = '#ff6a5c', GOLD = '#ffd49a', DIM = '#8b8296';

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from '../src/ui/routemodel.js';
 import { bountyFor } from '../src/sim/twists.js';
 import { objectiveBonus } from '../src/sim/objectives.js';
-import { scoreText } from '../src/ui/hud.js';
 import { battlePay, bossPay } from '../src/sim/bosspay.js';
+import { scoreText } from '../src/ui/figures.js';
 
 const RIVAL = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
 const SOLO = Object.freeze({ kind: 'solo' });
