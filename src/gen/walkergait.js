@@ -6,12 +6,13 @@
 //   const g = createGait(WALKERS.siege);
 //   placeGait(g, ground, x, z, yaw);                     // `ground(x, z)`: its height there
 //   stepGait(g, dt, ground, speed, turn);                // along its heading, turning (radians a second, left up)
+//   aimAt(g, gun, target, aim); mouthOf(g, gun, aim, 0, at, way);
 //   breakKnee(g, leg); raiseFoot(g, leg, 0 to 1); fell(g);
 //
 // `g.pos`, `g.pitch`, `g.yaw`, `g.roll` (applied yaw, pitch, roll: Euler order YXZ) stand the body; each of `g.legs` has its
 // `hip`, `knee` and `ankle` in the world, the way its foot's `sole` faces, and `fold`, how far it has given way.
 // Everything is written in place: a step allocates nothing.
-import { KNEES_TO_OPEN } from './walkerplan.js';
+import { KNEES_TO_OPEN, liftOf } from './walkerplan.js';
 
 const FOLD = 1.3;     // seconds for a leg to give way
 const SINK = 2.0;     // seconds for the body to come down from one height to the next
@@ -182,6 +183,28 @@ export function onBody(g, p, out) {
   const { m, pos } = g, x = p[0], y = p[1], z = p[2];
   out[0] = pos[0] + m[0] * x + m[1] * y + m[2] * z; out[1] = pos[1] + m[3] * x + m[4] * y + m[5] * z; out[2] = pos[2] + m[6] * x + m[7] * y + m[8] * z;
   return out;
+}
+
+const _a = [0, 0, 0];
+/** Where mouth `i` of `gun` (walkerplan.js) is in the world as it is turned (`aim`: { yaw, pitch, run }), into `at`, and the way it looks, into `way`. */
+export function mouthOf(g, gun, { yaw, pitch, run = 0 }, i, at, way) {
+  const { m } = g, p = gun.mouths[i], cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), y = p[1] * cp - p[2] * sp, z = p[1] * sp + p[2] * cp;
+  _a[0] = gun.at[0] + run * (gun.rail ?? 0) + cy * p[0] + sy * z; _a[1] = gun.at[1] + y; _a[2] = gun.at[2] - sy * p[0] + cy * z;
+  onBody(g, _a, at);
+  const x = -sy * cp, c = -cy * cp;
+  way[0] = m[0] * x + m[1] * sp + m[2] * c; way[1] = m[3] * x + m[4] * sp + m[5] * c; way[2] = m[6] * x + m[7] * sp + m[8] * c;
+}
+/** How `gun` must turn to look at `target`, as far as it can, into `aim` (its `yaw` and `pitch`): true if it looks right at it. */
+export function aimAt(g, gun, target, aim) {
+  const { m } = g;
+  _a[0] = gun.at[0] + (aim.run ?? 0) * (gun.rail ?? 0); _a[1] = gun.at[1]; _a[2] = gun.at[2];
+  onBody(g, _a, _a);
+  const x = target[0] - _a[0], y = target[1] - _a[1], z = target[2] - _a[2];
+  const u = m[0] * x + m[3] * y + m[6] * z, v = m[1] * x + m[4] * y + m[7] * z, w = m[2] * x + m[5] * y + m[8] * z;
+  const off = Math.atan2(-u, -w) - gun.rest, round = Math.atan2(Math.sin(off), Math.cos(off)), high = Math.atan2(v, Math.hypot(u, w));
+  aim.yaw = gun.rest + clamp(round, -gun.arc, gun.arc);
+  aim.pitch = clamp(high, -gun.dip, liftOf(gun, aim.yaw));
+  return aim.yaw === gun.rest + round && aim.pitch === high;
 }
 
 /** The slope of the ground under a foot at (x, z), into `_n`. */

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { WALKERS, planWalker, legRadii, OWN_WALKER } from '../src/gen/walkerplan.js';
-import { FALL, GROAN, breakKnee, createGait, fell, lies, onBody, placeGait, raiseFoot, stepGait } from '../src/gen/walkergait.js';
+import { FALL, GROAN, aimAt, breakKnee, createGait, fell, lies, mouthOf, onBody, placeGait, raiseFoot, stepGait } from '../src/gen/walkergait.js';
 import { makeSolid, solidGap } from '../src/sim/solids.js';
 
 const DT = 1 / 30, DEG = Math.PI / 180;
@@ -143,6 +143,21 @@ for (const w of every) {
     assert.ok(least > 0, `a shin comes ${(-least).toFixed(1)} into it`);
   });
 }
+
+test('a gun turned at a target looks at it from its mouth, or as near as it can turn', () => {
+  for (const w of every) for (const gun of w.guns) {
+    const g = placeGait(createGait(w), hills(8), 30, -20, 1.1), aim = { yaw: 0, pitch: 0, run: 0 }, at = [0, 0, 0], way = [0, 0, 0];
+    let straight = 0;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, target = [g.pos[0] + Math.sin(a) * 600, g.pos[1] + 90, g.pos[2] + Math.cos(a) * 600], on = aimAt(g, gun, target, aim);
+      mouthOf(g, gun, aim, 0, at, way);
+      assert.ok(Math.abs(Math.hypot(...way) - 1) < 1e-9);
+      const d = target.map((v, k) => v - at[k]), l = Math.hypot(...d), dot = d.reduce((s, v, k) => s + (v / l) * way[k], 0);
+      if (on) { straight++; assert.ok(dot > 0.998, `${w.id} ${gun.name} looks ${((Math.acos(dot) * 180) / Math.PI).toFixed(1)} degrees off`); }
+    }
+    assert.ok(straight > 0, `${w.id} ${gun.name} bears on nothing`);
+  }
+});
 
 test('each side has a walker of its own, and each plan holds what the sim needs', () => {
   assert.deepEqual(OWN_WALKER, { hegemony: 'siege', rogue: 'keep', compact: 'gantry' });

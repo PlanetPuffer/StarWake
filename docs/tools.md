@@ -113,6 +113,7 @@ whole. Each tool's own header says more.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. The design file is described in `scripts/studio/round.mjs`.
+  For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
@@ -215,6 +216,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
+- `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its

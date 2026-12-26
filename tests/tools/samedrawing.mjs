@@ -26,7 +26,8 @@ async function drawn(dir) {
   const from = (path) => import(pathToFileURL(join(resolve(dir), path)).href);
   const [{ MODELS }, { createKit }, { KIT_BASE, kitState }, { createRig }, { GROUND, drawGround }, { WORKS }, { STORMFORT, dart }, { overgrow }, { createRng }] = await Promise.all(
     ['scripts/studio/kitmodels.js', 'src/gen/shipkit/kit.js', 'scripts/studio/check.js', 'src/gen/warships/fittings.js', 'src/gen/shipkit/ground.js', 'src/gen/shipkit/works.js', 'src/gen/warships/stormfort.js', 'src/gen/shipkit/ships.js', 'src/core/rng.js'].map(from));
-  const all = [...MODELS, ...Object.keys(GROUND).map((id) => ({ name: `ground ${id}`, draw: (k) => drawGround(k, id) })), ...Object.entries(WORKS).map(([id, draw]) => ({ name: `works ${id}`, draw })), { name: 'storm fort', warship: STORMFORT },
+  const all = [...MODELS.filter((m) => !m.walker), // (a whole walker is its body and its legs, listed themselves)
+    ...Object.keys(GROUND).map((id) => ({ name: `ground ${id}`, draw: (k) => drawGround(k, id) })), ...Object.entries(WORKS).map(([id, draw]) => ({ name: `works ${id}`, draw })), { name: 'storm fort', warship: STORMFORT },
     { name: 'storm fort dart', draw: dart }, { name: 'the Bloom\'s growth', draw: (k) => overgrow(k, [{ at: { x: 0, y: 0, z: 0 }, on: -1 }], createRng(3)) }];
   return new Map(all.map((model) => [model.name, () => [true, false].map((fine) => {
     const k = createKit({ fine });

@@ -317,6 +317,20 @@ Version: a minor bump when the first step ships.
 
 Anything a person has flown; every damage and hull number above, until step 2's, 3's and steps 5 to 7's hands have flown them; whether a fight that is right for scripted hands feels right to a person; how the walkers sound; how it reads on a 2K monitor.
 
+## Built: the three walkers' models (no fight yet)
+
+`src/gen/walkerplan.js` is each walker as data (parts, solids, guns, targets), `src/gen/walkergait.js` how it walks, kneels,
+falls, aims and where its mouths are, given the ground's height; no Three.js in either, so the sim can drive them.
+`src/gen/walkers/` draws them, `src/render/walker.js` stands a body and its legs as a gait has them (one draw each: 7, 6, 5).
+Not in the game: nothing calls them yet but the studio and `npm run film -- walkers`.
+
+- Feet stay where they were put; a foot steps to where the body will be half a stance later. Legs end in a strut that lengthens by
+  up to 6, which takes up rough ground. On the steepest uphill a knee bends a little past what was checked (2.75 against 2.5
+  radians; the keep 2.3), and thigh and shin then touch.
+- Three knees gone: it groans and sinks for 1.5 s, the doors over the core can open; killed, it falls in 1.3 s and burns.
+- Lamps say what to shoot: amber at each standing knee, dark once it is gone; the core amber, and white as it is about to vent.
+- Turrets turn only so far from their rest (`arc`); the gantry's beam gun hangs under its bridge and so lifts less to the sides (`liftOf`).
+
 ## Built: steps 8 and 9, new clouds and signs of war
 
 Drawing only: nothing in the sim changed. `src/render/skybake.js` draws the clouds' pictures on the GPU as a surface loads, `skyclouds.js` hangs them, `farwar.js` is the war, `surface.js` puts both over the ground. `npm run shot -- skies --gpu` shows every planet's from low down, among them and above them, and its war, on High and Low.

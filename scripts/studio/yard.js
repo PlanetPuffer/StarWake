@@ -16,15 +16,20 @@ function onCairn() {
 }
 const stage = () => cairn ?? { at: window.studio.at, turn: window.studio.turn, yaw: 0 };
 
+/** The ground as a walker stood at `spot` turned `yaw` has it, under its own middle and from there. */
+const underfoot = (spot, yaw) => (x, z) => {
+  const c = Math.cos(yaw), s = Math.sin(yaw), u = spot.x + c * x + s * z, w = spot.z - s * x + c * z;
+  return (cairn ? topAt(u, w) : starwake.sim.terrain?.surfaceAt(u, w) ?? spot.y) - spot.y;
+};
 /** A model's size at rest, and whether it has a ground of its own to stand on. */
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
 
 /**
  * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale, state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
- * `words` ([title, line]) at its foot. `near` ([x, z], half): the sun's shadows drawn fine about there.
+ * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there.
  */
-function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null }, [w, h]) {
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, clear = false }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
   for (const m of shown) gfx.scene.remove(m.holder);
   shown.clear();
@@ -32,7 +37,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
     const n = used.get(t.name) ?? 0;
     used.set(t.name, n + 1);
     const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, 0, 'YXZ'));
-    m.set(t.state);
+    m.set(m.model.walker && t.at[1] === 0 ? { ...t.state, ground: underfoot(place.at(t.at), t.yaw ?? 0) } : t.state);
     m.holder.scale.setScalar(t.scale ?? 1);
     if (t.on === undefined) { m.holder.position.copy(place.at(t.at)); m.holder.quaternion.copy(place.turn).multiply(own); }
     else { const host = stood[t.on], unit = host.model.unit ?? 1; m.holder.position.set(...t.at).multiplyScalar(unit).applyQuaternion(host.holder.quaternion).add(host.holder.position); m.holder.quaternion.copy(host.holder.quaternion).multiply(own); }
@@ -50,7 +55,10 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   const cam = gfx.camera;
   cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   starwake.view.redraw();
+  const { fog } = gfx.scene;
+  if (clear) gfx.scene.fog = null;
   gfx.render();
+  gfx.scene.fog = fog;
   const c = (shot.c ??= document.createElement('canvas')); c.width = w; c.height = h;
   const g = c.getContext('2d'), { width: W, height: H } = gfx.renderer.domElement, k = Math.min(W / w, H / h) / zoom;
   g.imageSmoothingQuality = 'high';
@@ -63,4 +71,4 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   return c.toDataURL('image/jpeg', 0.93);
 }
 
-window.yard = { onCairn, size, shot, yaw: () => stage().yaw };
+window.yard = { onCairn, land: (name) => window.studio.land(name), size, shot, yaw: () => stage().yaw };
