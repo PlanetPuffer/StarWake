@@ -91,6 +91,8 @@ async function visits() {
   await is(tab, 'visit: and Resume flies on', { mode: 'takeoff', locked: true, off: 'coming' });
   const inn = await hurried(tab, 'docked');
   says(inn < 3.2, `visit: Boost held is down on the strip in ${inn.toFixed(1)} s`);
+  const back = await tab.evaluate(() => starwake.gfx.camera.position.distanceTo(starwake.sim.player.flight.position) / starwake.sim.player.radius);
+  says(back > 3, `visit: the camera is well behind the ship on the strip: ${back.toFixed(1)} of its radius`);
   await is(tab, 'visit: down, the run still in the sector left', { mode: 'docked', sector: 1, over: false, locked: false, off: null });
   says(await tab.evaluate(() => { const was = starwake.sim.time; starwake.advance(0.1); return starwake.sim.time === was; }), 'visit: nothing moves behind the build map');
   await buyHomes(tab);
@@ -109,6 +111,11 @@ async function visits() {
   await tab.waitForTimeout(1300);
   says(await choices(tab) === before, 'visit: the same choices in the same places, the same shop');
   await is(tab, 'visit: and the same sector left', { mode: 'route', sector: 1, over: false, locked: false, off: null });
+  await toBase(tab);
+  await part(tab, 'coming');
+  await tab.evaluate(() => { starwake.settleJump(); starwake.warpToRoute(); });
+  await tab.waitForTimeout(1900);
+  says(await choices(tab) === before, "visit: the tools' way out of it, and the choices dealt again, are the same");
   const left = [];
   for (let i = 0; i < 4; i++) {
     await toBase(tab);

@@ -350,6 +350,7 @@ export function* buildView(sim, gfx, base = null) {
     fly(calm) {
       gone = calm ? LEAVE_TIME : 0;
       aloft = false;
+      rig.arm = 1;
     },
     /** It comes down on the strip: the deck is no wall behind it, till it has flown off again. */
     land() { aloft = null; },

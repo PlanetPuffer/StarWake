@@ -118,8 +118,9 @@ test("the picture lost while the base's own are being painted, or the painting l
   const { render } = gfx.renderer;
   gfx.renderer.render = function (...a) { render.apply(this, a); const t = this.target; if (t) painted.push({ t, wide: t.scissorTest ? t.scissor.z : t.width, mips: t.texture.generateMipmaps }); };
   const steps = base.showing(FREE_START);
-  while (painted.length < 3) assert.ok(!steps.next().done, 'painted in one go');
-  const begun = painted[0].t;
+  const halfway = (p) => p && p.wide < p.t.width && p.t.texture.minFilter === THREE.LinearMipmapLinearFilter;
+  while (!halfway(painted.at(-1))) assert.ok(!steps.next().done, 'painted in one go');
+  const begun = painted.at(-1).t;
   painted.length = 0;
   lose();
   assert.ok(painted.some((p) => p.t === begun && p.wide === begun.width), 'what was painted so far is lost');

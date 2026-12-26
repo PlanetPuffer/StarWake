@@ -19,7 +19,7 @@ export const ROUTE_DELAY = 1.5;
 /** …and when they come up again, after a visit to your base. */
 export const AGAIN_DELAY = 0.6;
 /** Your base on the map, beside a route's cards: no sector, so no card of the route's. No one's ground holds it. */
-export const BASE_CARD = Object.freeze({ base: true, territory: Object.freeze({ kind: 'none', sides: Object.freeze([]) }) });
+export const BASE_CARD = Object.freeze({ yourBase: true, territory: Object.freeze({ kind: 'none', sides: Object.freeze([]) }) });
 
 /** What a card's twist pays, as its reward line; null for no such line. */
 function rewardLine(twist, sector) {
@@ -129,7 +129,7 @@ function openingText(n) {
  * holds it (see incursionLines), for a pilot with a side (`aligned`) or none. Your base's say what a visit is.
  */
 export function cardLines(card, sector, aligned = true) {
-  if (card.base) return [{ kind: 'holder', text: 'YOUR BASE' }, { kind: 'environment', text: 'BUILD, FIX, MEND THE HULL' }, { kind: 'environment', text: 'THEN BACK TO THESE CHOICES' }];
+  if (card.yourBase) return [{ kind: 'holder', text: 'YOUR BASE' }, { kind: 'environment', text: 'BUILD, FIX, MEND THE HULL' }, { kind: 'environment', text: 'THEN BACK TO THESE CHOICES' }];
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
     ...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)),

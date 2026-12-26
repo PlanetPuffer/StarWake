@@ -39,7 +39,7 @@ const contested = ({ territory: t }) => t.kind === 'border' && t.sides.every((s)
  * - `open`: the strip along the top, no one's space.
  */
 export function zoneOf(card, { near, far, side }) {
-  if (card.base) return 'open';
+  if (card.yourBase) return 'open';
   const { kind, sides: [holder] } = card.territory;
   if (card.battle || contested(card)) return 'line';
   if (side === 'bloom' && kind === 'yours') return 'bloom';
@@ -52,7 +52,7 @@ export function zoneOf(card, { near, far, side }) {
 
 /** Where a destination in `zone` sits, in words, on a map of `view`. */
 function whereWords(card, zone, { near, aligned }) {
-  if (card.base) return 'in open space, on no one\'s side';
+  if (card.yourBase) return 'in open space, on no one\'s side';
   const holder = card.territory.sides[0];
   if (zone === 'raid' || (zone === 'yours' && card.capital)) return `deep in the ${short(holder)}'s ground`;
   switch (zone) {

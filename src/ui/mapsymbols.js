@@ -53,7 +53,7 @@ function boss(id, tone, x, y, w, h) {
  * The Compact's ships fly to the right and the Hegemony's to the left, whoever looks at them, as their grounds lie.
  */
 export function symbolOf(card, side) {
-  if (card.base) return { kind: BASE_NAME, what: 'Your base', w: 96, h: 82, pieces: BASE };
+  if (card.yourBase) return { kind: BASE_NAME, what: 'Your base', w: 96, h: 82, pieces: BASE };
   const { mix, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = Object.hasOwn(CAPITALS, side ?? '') ? side : null;
   const border = t.kind === 'border' && mix.kind === 'solo' && !capital && !battle;
   const turned = border ? foe === 'hegemony' || t.sides[1] === 'compact' : own ? own === 'hegemony' : foe === 'compact'; // drawn below as a Compact pilot sees it
