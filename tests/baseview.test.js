@@ -8,7 +8,8 @@ import { LEVEL, LOTS, SECTIONS, SPOTS, bare } from '../src/gen/baseplan.js';
 import { BUILDINGS, HIGH } from '../src/render/base/buildings.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { FREE_START, ON_STRIP, createBase } from '../src/render/base.js';
+import { inOneGo } from '../src/core/steps.js';
+import { FREE_START, ON_STRIP, buildBase } from '../src/render/base.js';
 import { createView } from '../src/render/view.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -70,7 +71,7 @@ test('each thing changes only the piece it is drawn in', () => {
 });
 
 test('a purchase or another ship in the hangar makes no terrain and keeps the land; a run frees it', () => {
-  const { gfx, passes, lose } = stubGfx(), base = createBase(gfx), once = passes.length; // the clouds' own pictures (skybake.js)
+  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length; // the clouds' own pictures (skybake.js)
   const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); const view = createView(sim, gfx, base); view.frame(0, 1, sim.player.flight.quaternion); return view; };
   base.show(FREE_START);
   assert.equal(passes.length, once + 3, "and the base's noise, sky and ground");

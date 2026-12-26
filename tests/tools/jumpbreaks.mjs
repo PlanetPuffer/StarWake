@@ -24,7 +24,7 @@ async function is(tab, name, want) {
   if (wrong.length) failed++;
   console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${name}${wrong.map((k) => `; ${k}: ${now[k]}, not ${want[k]}`).join('')}`);
 }
-const until = (tab, mode) => tab.waitForFunction((m) => starwake.mode === m && !starwake.jump.moving, mode, { timeout: 20000 });
+const until = (tab, mode, timeout = 20000) => tab.waitForFunction((m) => starwake.mode === m && !starwake.jump.moving, mode, { timeout });
 /** Through the gate, and a card picked: `ms` into the way out. */
 async function away(tab, ms = 120) {
   await tab.evaluate(() => { starwake.sim.invincible = true; starwake.warpToRoute(); });
@@ -67,6 +67,8 @@ try {
     await tab.evaluate(() => document.exitPointerLock());
     await tab.waitForTimeout(200);
     await is(tab, `take-off, ${phase}: Esc`, { ...there, mode: 'paused', off: phase, locked: false, button: 'Back to the hangar' });
+    await tab.keyboard.press('Backquote'); // the tuning panel is a run's
+    await is(tab, `take-off, ${phase}: no tuning panel`, { ...there, mode: 'paused' });
     await tab.waitForTimeout(1300); // Chrome gives the mouse back no sooner
     await tab.click('#btn-resume');
     await tab.waitForTimeout(300);
@@ -98,6 +100,17 @@ try {
     console.log(`${grown > 2 || shapes > 12 ? 'FAIL' : 'ok  '} take-off, ${phase}: what turning back leaves: textures ${left.map((l) => l.textures).join(' ')}; geometries ${left.map((l) => l.geometries).join(' ')}; programs ${left.map((l) => l.programs).join(' ')}`);
     await quickly(tab);
     await is(tab, `take-off, ${phase}: then Boost held on the strip`, { mode: 'playing', sector: 1, off: null, starts: 1, saved: 1, lit: false });
+    await tab.context().close();
+  }
+  if (PHASES.includes('cloud')) {
+    const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
+    await toDock(tab);
+    await tab.click('.dock-launch');
+    await onTo(tab, 'air');
+    await tab.evaluate(() => { const lost = starwake.gfx.renderer.getContext().getExtension('WEBGL_lose_context'); lost.loseContext(); setTimeout(() => lost.restoreContext(), 1000); });
+    await tab.waitForTimeout(1500);
+    await until(tab, 'playing', 60000); // all the way, hands off
+    await is(tab, 'take-off: the picture lost and given back in the air, and on by itself', { mode: 'playing', sector: 1, off: null, starts: 1 });
     await tab.context().close();
   }
   if (process.env.PHASES) process.exit(failed ? 1 : 0);

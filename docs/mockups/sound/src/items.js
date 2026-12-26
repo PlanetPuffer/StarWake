@@ -165,7 +165,7 @@ const jumpRow = {
     return { length: 7, cues: [
       [0, (t) => put(h, 'ships', 'jump', t, 1.7, jumpIn.play)],
       [JUMP.enter, (t) => put(h, 'ships', 'jump', t, 3.8, (k, at, out) => tunnel(k, at, out, 4 + JUMP.leave * LIGHT.leave - JUMP.enter))],
-      [4, (t) => { const { kind, wait, hold } = jumpOut.duck(); h.fresh.mix.duck(kind, t + wait, hold); put(h, 'ships', 'jump', t, 0.4, (k, at, out) => jumpOut.play(k, at, out, 'leave')); }],
+      [4, (t) => { const { kind, wait, hold } = jumpOut.duck(); h.fresh.mix.duck(kind, t + wait, hold); put(h, 'ships', 'jump', t, 0.4, (k, at, out) => jumpOut.play(k, at, out)); }],
       [4 + JUMP.leave, (t) => put(h, 'ships', 'jump', t, 2, dropOut.play)]] };
   },
 };

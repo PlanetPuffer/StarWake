@@ -3,19 +3,21 @@
 // has not started: nothing here touches it, and nothing can hurt you. What stands in the way turns you aside or lifts you.
 // Hands off, it goes by itself. Your ship's flight is stepped by this alone; main.js shows it and makes what comes next.
 import { Quaternion, Vector3 } from 'three';
-import { STRIP_DECK, STRIP_END } from '../gen/baseplan.js';
+import { STRIP_END } from '../gen/baseplan.js';
 import { ATMOSPHERE, forwardOf, stepAtmosphere, stepFlight, steerTo } from './flight.js';
+import { LIGHT } from './takeoffbeats.js';
 
 const DEG = Math.PI / 180;
 export const TAKEOFF = Object.freeze({
-  light: 1, roll: 8.5, throttled: 17, // s the engines take to light, then u/s² along the strip, and with your throttle up
+  light: LIGHT, roll: 8.5, throttled: 17, // s the engines take to light, then u/s² along the strip, and with your throttle up
   hold: 0.3,          // s Boost is held on the strip to go at once…
   dash: 0.9, dashRoll: 150, // …s of that before the jump takes you, u/s² of it
   out: 1.4,           // s straight on off the strip before the ship by itself comes round over the city
   climb: [15 * DEG, 42 * DEG], low: 9, near: 320, turn: 0.8, // how steeply it climbs by itself: low for the city to be seen, for `low` s or till it is `near` the tower, then up; and rad/s it comes round
   idle: 25,           // s with no hand on the controls, once you have steered, before it climbs by itself: a glide right across the land and back
   haze: 505, cloud: 560, // heights: the cloud closes round you, and has you
-  inCloud: 1.4,       // s in it at least
+  inCloud: 1.4,       // s in it at least…
+  waits: 5,           // …and at most for what is over it to be made ready a little at a time: then at once (main.js)
   edge: [900, 1500],  // units from the tower: the ship begins to come round, and is brought round whatever you hold
   gather: 2,          // s Boost is held in space to jump
   alone: 7,           // s in space with no hand on the controls before it boosts by itself
@@ -37,7 +39,8 @@ const LEAST = 0.42; // the least throttle in the air: over the stall, whatever t
 const LOOKS = Object.freeze([12, 24, 38, 55, 75, 100, 130].map((deg) => deg * DEG)); // how far aside a way round is looked for…
 const ROUND = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4].map((k) => (k * Math.PI) / 4)); // …and which side: up first, down last
 const STRIDE = 3; // units between the places looked at on the way
-const SNAG = { after: 0.2, lift: 1.2, share: 0.4 }; // s of getting nowhere (this share of the way, or less) before it is lifted out, and for how long
+/** A ship that has got no farther than `room` from where it was in `after` s turns up out of it for `lift` s; in `held` s it is lifted bodily, `hoist` u/s, through what holds it. */
+const SNAG = { room: 4, after: 0.25, lift: 1.2, held: 0.7, hoist: 14 };
 const EASE = 3.2; // rad/s the way round is taken up and let go at
 const UP = new Vector3(0, 1, 0);
 const smooth = (v, from, to) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -61,7 +64,9 @@ function turned(dir, to, angle) {
  */
 export function createTakeoff({ flight: f, params, solids = () => null }) {
   const deck = f.position.y, course = forwardOf(f.quaternion, new Vector3()), way = new Vector3(), lead = new Vector3();
-  let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0, snagged = 0;
+  let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
+  let still = 0, rising = 0, hoisted = false; // s it has got nowhere; s it still turns up for; whether it is lifted bodily
+  const spot = new Vector3(); // where it was when it last got anywhere
   f.velocity.set(0, 0, 0);
   f.throttle = 0;
 
@@ -126,6 +131,27 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     p.set(from.x, from.y + most, from.z); // it was in something to begin with: up and out
   }
 
+  /** Keeps count of whether it gets anywhere from `from`, and gets it out if not: nothing over your base holds a ship. */
+  function unsnag(ground, from, dt) {
+    const p = f.position;
+    if (hoisted) {
+      p.set(from.x, from.y + SNAG.hoist * dt, from.z);
+      hoisted = !(ground.clear(p.x, p.y, p.z) && ground.clear(p.x, p.y + SNAG.room, p.z));
+      if (!hoisted) rising = SNAG.lift;
+      still = 0;
+      spot.copy(p);
+      return;
+    }
+    slide(ground, from);
+    rising = Math.max(0, rising - dt);
+    if (p.distanceTo(spot) > SNAG.room) {
+      spot.copy(p);
+      still = 0;
+    } else still += dt;
+    if (still > SNAG.after) rising = SNAG.lift;
+    if (still > SNAG.held) hoisted = true;
+  }
+
   function fly(dt, c, dir, up, air, near = Infinity) {
     const flown = air ? stepAtmosphere : stepFlight, close = near < f.velocity.length() * 0.5;
     f.throttle = Math.max(f.throttle, LEAST);
@@ -174,15 +200,12 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     },
     air(dt, c, out) {
       leading = !steered || idle > TAKEOFF.idle;
-      const want = leading ? byItself(dt) : course.copy(c.aimDir), lifted = snagged > SNAG.after;
-      if (lifted) want.setY(Math.abs(want.y) + 2).normalize();
+      const want = leading ? byItself(dt) : course.copy(c.aimDir);
+      if (rising > 0 || hoisted) want.setY(Math.abs(want.y) + 2).normalize();
       const near = guided(want, dt, way), from = _from.copy(f.position);
       fly(dt, c, way, leading ? UP : c.aimUp, true, near);
       const ground = solids();
-      if (ground) slide(ground, from);
-      if (from.distanceTo(f.position) < f.velocity.length() * dt * SNAG.share) snagged = lifted ? snagged : snagged + dt * 2;
-      if (snagged > 0) snagged = lifted && snagged - dt <= SNAG.after ? 0 : snagged - dt;
-      if (!lifted && snagged > SNAG.after) snagged = SNAG.after + SNAG.lift;
+      if (ground) unsnag(ground, from, dt);
       if (f.position.y < TAKEOFF.cloud) return;
       enter('cloud');
       out.push({ type: 'cloud' });
@@ -226,6 +249,8 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     get gathered() { return Math.min(1, gathered / TAKEOFF.gather); },
     /** Whether the cloud has been round you long enough for space to be there when it leaves. */
     get overcast() { return phase === 'cloud' && t >= TAKEOFF.inCloud; },
+    /** Whether the cloud has waited long enough for space to be made ready a little at a time. */
+    get late() { return phase === 'cloud' && t >= TAKEOFF.waits; },
     /** Out of the cloud: the ship is now `next`'s, in space. */
     rise(next) {
       f = next;
@@ -249,5 +274,3 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
 }
 
 const HANDS_OFF = Object.freeze({ throttle: 0, boost: false, brake: false });
-/** Where your ship's wheels leave it over the deck. */
-export const STANDS = STRIP_DECK + 1.7;

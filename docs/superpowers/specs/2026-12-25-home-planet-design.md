@@ -414,18 +414,19 @@ leaves. Hands off, the ship climbs by itself. Esc offers the way back to the han
 - *(Ruling)* **The way it goes by itself:** low round to the tower, so the city is seen, then steeply up over it.
 - *(Ruling)* **What stands there** is what is drawn: the solids are made of the drawn triangles, grown by a ship's half width, so a
   gap you see is a gap you fly, under the strip's two bridges too. With a way clear ahead nothing is turned. With something in it
-  the ship takes the nearest way round, over before under, and slows if it is late; a corner it cannot get out of lifts it. No
-  knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
+  the ship takes the nearest way round, over before under, and slows if it is late; a corner it cannot get out of within a second lifts it,
+  through the rock's edge if need be. No knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
 - *(Ruling)* **The edge:** from 900 out from the tower (the land ends at 500) the ship comes round for home by itself, more firmly
   the farther out, and at 1500 whatever you hold. Nothing is shown or said.
 - *(Ruling)* **The clouds** thicken round you from 505 to 560 (the tower's top is at 447): till they are whole you may dive out again.
-- The run begins as sector 1 takes the screen, as
-  now (`jumpTo(next, 'launch')`): leaving the page before that banks nothing and loses nothing.
-- **Loading:** on the strip the small space scene is made, a few ms a frame; in space, sector 1 (`makeSector`, 3 ms a frame where
-  the tunnel gives it 8). Boost held on the strip makes sector 1 straight away. Not ready yet, the tunnel runs on, as today. Never
-  more than two views alive.
+- The run begins as sector 1 takes the screen:
+  leaving the page before that banks nothing and loses nothing.
+- **Loading:** on the strip what stands in the way is worked out, a few ms a frame; once off it the small space scene is made; in
+  space, sector 1 (`makeSector`, 3 ms a frame where the tunnel gives it 8). Boost held on the strip makes sector 1 straight away.
+  Not ready yet, the cloud and the tunnel run on, 5 s at most each. Never more than two views alive.
 - **A broken base shows it:** smoke, dark windows, gaps in the wall, scaffolding on the tower, and once a run
   `Cairn is hurt. 3 broken.` What you have built is there to fly over.
+- The tuning panel is a run's: it does not open over the take-off.
 - With the attack pending nothing changes here: it only comes between sectors.
 
 ## 8. The save
@@ -591,3 +592,21 @@ Measured at 1728 by 1000, ratio 2, with other builds running: the full base take
 the wall and up to 8.0 from out over the drop (Low 1.5 and 2.4); broken it costs no more. The page is ready about 0.7 s later
 than before; coming back from a run takes about 0.15 s more. The title still draws nothing while it waits, and a run holds
 none of the base on the GPU.
+
+### PR 2: the take-off
+
+`sim/takeoff.js` is the flight and its parts (`strip`, `dash`, `air`, `cloud`, `space`), your ship's alone: the run's sim is not
+stepped till sector 1. `sim/basesolids.js` marks the drawn triangles in a grid, in steps. `main.js` has a mode `takeoff`; space over
+the base is a sim of its own with a fixed seed. `sim/base.js` holds `starts`, and grows with PR 3. The old launch out of the dock is
+gone from `jump.js`. Three sounds: the engines lighting, the lift, the cloud. Rulings are in §7.
+
+- **The page answers first:** the base is made in steps behind the title and fades in, its shaders compiled without waiting. The
+  title is ready in 0.38 s (1.41 before, on the same machine), the base in sight at 1.6 (1.41).
+- **The sky closes behind you:** its picture had a seam due south, never seen from the hangar.
+- **Drawing it:** the nearest pieces first, and no shadow looked up where the sun cannot reach. High, 1728 by 1000 at ratio 2, best of
+  six with other builds running: strip 6.5 ms, over the wall 7.4, among the buildings 6.8, from out over the drop 7.8. Low: 2.7 at
+  most. An empty picture of that size takes 5.4.
+- **Late frames** (`jumpframes --launch`): on a quiet machine none hands off or low over the city; Boost held, now and then one or
+  a few as it goes.
+- **What you have not built is not there:** until PR 3 that is the free start, the tower, the town and empty pads.
+

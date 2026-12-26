@@ -260,7 +260,7 @@ export function* buildView(sim, gfx, base = null) {
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
       updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
-      if (solids) drawIn(camera, rig, p.position, solids.clear, dt);
+      if (solids?.clear(p.position.x, p.position.y, p.position.z)) drawIn(camera, rig, p.position, solids.clear, dt); // not on its wheels: the deck is no wall behind it
       if (base && (gone === null || gone < LEAVE_TIME)) stillCamera(gone === null ? 0 : (gone += dt) / LEAVE_TIME);
       if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
       shakeCamera(camera, shake, time);

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, LEVEL, LOTS, STRIP, STRIP_DECK, STRIP_END, bare, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, LEVEL, LOTS, STANDS, STRIP, STRIP_DECK, STRIP_END, bare, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
@@ -12,7 +12,7 @@ import { handsOff } from '../src/input/input.js';
 import { buildSolids } from '../src/sim/basesolids.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { FLIGHT_DEFAULTS, createFlightState, forwardOf, upOf } from '../src/sim/flight.js';
-import { BELOW, STANDS, TAKEOFF, createTakeoff } from '../src/sim/takeoff.js';
+import { BELOW, TAKEOFF, createTakeoff } from '../src/sim/takeoff.js';
 import { createRng } from '../src/core/rng.js';
 
 const DT = 1 / 60, UP = new Vector3(0, 1, 0);
@@ -121,31 +121,50 @@ test('past the land you are brought round, gently, whatever you hold', () => {
   assert.ok(sharpest < 1.6, `${sharpest.toFixed(2)} rad/s`);
 });
 
+test('wedged against the cliff, it is lifted out, whatever is held', () => {
+  for (const hand of [() => ({}), (s) => ({ steering: true, aimDir: toward(s, 0, LEVEL, 0) }), (s) => ({ steering: true, aimDir: toward(s, -387, 0, -325) })]) {
+    const s = start({ ground: solids.full });
+    until(s, (x) => x.take.phase === 'air');
+    s.flight.position.set(-387.5, 189.8, -325.6);
+    const from = s.time;
+    until(s, (x) => x.flight.position.distanceTo(new Vector3(-387.5, 189.8, -325.6)) > 40, hand, 12);
+    assert.ok(s.time - from < 12);
+  }
+});
+
 for (const [name, ground] of Object.entries(solids)) test(`nothing is ever flown into, ${name}: dived at, boosted at, thrown about`, () => {
   const rng = createRng(5).fork(name);
-  for (let flight = 0; flight < 6; flight++) {
+  let stopped = 0, flown = 0;
+  for (let flight = 0; flight < 24; flight++) {
     const s = start({ ground }), last = new Vector3();
-    let aim = new Vector3(), next = 0, boost = false, slow = 0, steps = 0;
+    const out = flight % 2 ? 330 : 560; // the town, or the whole of the land and the cliffs round it
+    let aim = new Vector3(), next = 0, boost = false, slow = 0, steps = 0, spot = new Vector3(), since = 0, longest = 0;
     until(s, (x) => x.take.phase === 'air');
-    s.flight.position.y += 12;
+    s.flight.position.y += 12; // off the deck, which it was standing on
     last.copy(s.flight.position);
     while (s.time < 45 && s.take.phase === 'air') {
       if (s.time > next) { // at the tower's foot, a lot, a wall, the strip's cutting or the ground
         next = s.time + rng.range(0.4, 4);
         boost = rng.chance(0.4);
-        const a = rng.range(0, Math.PI * 2), r = rng.range(0, 330);
+        const a = rng.range(0, Math.PI * 2), r = rng.range(0, out);
         aim = [Math.cos(a) * r, LEVEL + rng.range(-20, 90), Math.sin(a) * r];
       }
       s.step({ steering: true, boost, aimDir: toward(s, ...aim) });
       const p = s.flight.position;
-      assert.ok(ground.clear(p.x, p.y, p.z), `in something at ${p.toArray().map((v) => v.toFixed(1))}, ${s.time.toFixed(1)} s`);
+      const lifted = p.x === last.x && p.z === last.z && p.y > last.y; // out of a corner nothing else gets it out of
+      assert.ok(lifted || ground.clear(p.x, p.y, p.z), `in something at ${p.toArray().map((v) => v.toFixed(1))}, ${s.time.toFixed(1)} s`);
       assert.ok(p.distanceTo(last) < 4, `thrown ${p.distanceTo(last).toFixed(1)}`);
+      if (p.distanceTo(spot) > 6) { spot = p.clone(); since = s.time; }
+      longest = Math.max(longest, s.time - since);
       if (p.distanceTo(last) < 0.15) slow++;
       steps++;
       last.copy(p);
     }
-    assert.ok(slow < steps * 0.03, `stuck for ${slow} of ${steps} steps`);
+    stopped += slow;
+    flown += steps;
+    assert.ok(longest < 3, `held in one place for ${longest.toFixed(1)} s, last at ${last.toArray().map((v) => v.toFixed(1))}`);
   }
+  assert.ok(stopped < flown * 0.02, `stopped for ${stopped} of ${flown} steps`);
 });
 
 test('what is seen is what is solid, and the gaps between can be flown', () => {

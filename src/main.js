@@ -260,6 +260,7 @@ function show(next, made = null, place = null) {
 
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
+const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
 let opening = null; // the steps that make the backdrop behind the title, until it is there
 
 /** Your ship on your base's strip. */
@@ -293,7 +294,7 @@ function raiseBackdrop(hurry = false) {
   if (!opening) return;
   const step = workOn(opening, 10, { hurry });
   if (!step.done) {
-    requestAnimationFrame(() => raiseBackdrop());
+    requestAnimationFrame((now) => raiseBackdrop(now > BACKDROP_BY));
     return;
   }
   opening = null;
@@ -1020,9 +1021,9 @@ const makeNext = (making, steps) => Object.assign(takeoff, { making, steps });
 
 /** A few ms of a frame of the take-off on what comes next, never more than one view beside the one on screen. */
 function makeAhead() {
-  const { flown: { phase }, making, steps } = takeoff;
+  const { flown: { phase, late }, making, steps } = takeoff;
   if (!steps) return;
-  const step = workOn(steps, phase === 'dash' || phase === 'cloud' ? 8 : 3, { last: phase === 'cloud' }); // in the cloud nothing is seen to stop
+  const step = workOn(steps, phase === 'dash' || phase === 'cloud' ? 8 : 3, { hurry: late, last: phase === 'cloud' }); // in the cloud nothing is seen to stop
   if (!step.done) return;
   makeNext(null, null);
   if (making === 'space') takeoff.over = step.value;
@@ -1179,7 +1180,7 @@ function takeRoute(card, flown) {
 }
 
 function openTuning() {
-  if (mode !== 'playing' && mode !== 'paused') return;
+  if ((mode !== 'playing' && mode !== 'paused') || takeoff) return; // it tunes a run
   setMode('tuning');
   stopPlaying();
   screens.hide();
