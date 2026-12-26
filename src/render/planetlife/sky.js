@@ -1,0 +1,45 @@
+// High over everything: ships going by with their white trails, far over the ceiling and the clouds, a ribbon each and always broad side to you.
+import * as THREE from 'three';
+import { createRng } from '../../core/rng.js';
+import { slowNoise } from './living.js';
+
+const SOLID = { rocky: 0.6, ocean: 0.75, desert: 0.55, ice: 0.7, lava: 0.3, alien: 0.35, city: 0.6 };
+const SHIPS = 3, STEPS = 40;
+const VERTEX = /* glsl */ `
+attribute vec3 row; uniform float uLifeTime, uHigh; varying vec2 vRow; varying float vFar;
+vec3 on(float s) { vec2 d = vec2(cos(position.x), sin(position.x)), p = d * s + vec2(-d.y, d.x) * (position.z - 1.0) * 1300.0 + cameraPosition.xz * 0.6; return vec3(p.x, uHigh + position.z * 160.0, p.y); }
+void main() {
+  float head = fract(uLifeTime / 74.0 + position.y) * 9000.0 - 3600.0, s = head - row.x * 3200.0;
+  vec3 p = on(s), way = on(s + 10.0) - p; p += normalize(cross(way, p - cameraPosition)) * row.y * (3.0 + 46.0 * sqrt(row.x));
+  vRow = row.xy; vFar = length(p - cameraPosition); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+const FRAGMENT = /* glsl */ `
+uniform float uSolid; uniform sampler2D uSlow; uniform vec3 uLit; varying vec2 vRow; varying float vFar;
+void main() {
+  float g = texture2D(uSlow, vec2(vRow.x * 3.0, vRow.y * 0.12)).g, soft = max(0.0, 1.0 - pow(abs(vRow.y), 1.5));
+  gl_FragColor = vec4(uLit * 1.05, uSolid * soft * mix(1.0, smoothstep(0.2, 0.7, g), vRow.x) * pow(max(1.0 - vRow.x, 0.0), 0.9) * (1.0 - smoothstep(3200.0, 5200.0, vFar)));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** The trails over `terrain`, the same for a `seed`, in the lit clouds' colour as it stands (`shared`'s uLit). */
+export function createTrails({ terrain, seed, shared }) {
+  const r = createRng(seed).fork('trails'), pos = [], row = [], index = [];
+  for (let i = 0; i < SHIPS; i++) {
+    const heading = r.range(0, 2 * Math.PI), base = pos.length / 3;
+    for (let k = 0; k <= STEPS; k++) for (const side of [-1, 1]) { pos.push(heading, (i + 0.35) / SHIPS, i); row.push(k / STEPS, side, 0); }
+    for (let k = 0; k < STEPS; k++) { const q = base + k * 2; index.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('row', new THREE.Float32BufferAttribute(row, 3));
+  geometry.setIndex(index);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: VERTEX, fragmentShader: FRAGMENT,
+    uniforms: { uLifeTime: shared.uLifeTime, uSlow: { value: slowNoise() }, uSolid: { value: SOLID[terrain.plan.biome] }, uLit: shared.uLit, uHigh: { value: terrain.ceiling + 650 } },
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -2.8; // over the far war (-3), under the clouds (-2)
+  return { object: mesh, update() {}, dispose() { geometry.dispose(); material.dispose(); } };
+}
