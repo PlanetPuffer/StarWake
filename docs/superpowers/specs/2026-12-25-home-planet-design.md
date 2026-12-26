@@ -781,7 +781,7 @@ Rulings:
 
 - **A gun of yours fires as its pilot's side does** (energy, kinetic or acid); with no side, kinetic. Its hull is the same whoever you fly for.
 - **The sector makes a base gun stronger as it does a wingman**, at half the raiders' rate (`wingGrowth`), hull and damage both.
-- **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700, no nearer than 60,
+- **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700 (830 since `cairn-wider`), no nearer than 60,
   every 6 s for 45. Its blast and what it does are PR 6's, below.
 - **A pop-up gun's shell and a carrier's rockets fall when their mark is on the ground**, so that they clear the wall.
 - **A base's smoke gun lays one cloud at a time over what is being hit**; raiders lose what is in it, your guns see out of it.
