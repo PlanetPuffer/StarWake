@@ -2,6 +2,7 @@
 // last flown for, what is kept in a save and what a save from before it loads as, and the lines the squad says of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { newBase } from '../src/sim/base.js';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { NO_TALLY, bankWar, castFor, lineFor, newWar, toggleMate } from '../src/sim/campaign.js';
@@ -116,7 +117,7 @@ test('the side you last flew for is kept, and a squadmate killed in the last thr
 test('a save from before the memory loads unchanged, and remembers nothing', () => {
   const saved = JSON.parse(readFileSync(new URL('./fixtures/save-before-memory.json', import.meta.url)));
   const loaded = mergeProgress(structuredClone(saved), 11);
-  assert.deepEqual(JSON.parse(JSON.stringify(loaded)), { ...saved, capitals: {}, warsWon: { compact: 1 }, voyage: { heard: 0, done: 0 }, base: { starts: 0 } }); // every capital whole, the war its history holds, none of the story and no take-off flown, from before those were kept
+  assert.deepEqual(JSON.parse(JSON.stringify(loaded)), { ...saved, capitals: {}, warsWon: { compact: 1 }, voyage: { heard: 0, done: 0 }, base: newBase() }); // every capital whole, the war its history holds, none of the story and no take-off flown, from before those were kept
   const pilots = Object.values(loaded.war.campaign.rosters).flat();
   assert.ok(pilots.every((p) => p.deeds === undefined));
   assert.ok(!('flown' in loaded.war) && !('lastSide' in loaded.war));
