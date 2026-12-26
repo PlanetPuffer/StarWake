@@ -1,0 +1,92 @@
+// Your base drawn from a state (src/render/base.js, src/render/base/): any mix of what may stand there, only what changed
+// drawn again, and the land kept from one view of the hangar to the next.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { installDom } from './domkit.js';
+import { LEVEL, LOTS, SECTIONS, SPOTS, bare } from '../src/gen/baseplan.js';
+import { BUILDINGS, HIGH } from '../src/render/base/buildings.js';
+import { drawPiece, piecesOf } from '../src/render/base/build.js';
+import { BASE_STATES } from '../src/render/base/showing.js';
+import { FREE_START, ON_STRIP, createBase } from '../src/render/base.js';
+import { createView } from '../src/render/view.js';
+import { createSim } from '../src/sim/world.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+
+installDom();
+const height = (site) => { let y = -Infinity; for (let i = 1; i < site.s.pos.length; i += 3) y = Math.max(y, site.s.pos[i]); return y; };
+const drawn = (state, name) => drawPiece(name, piecesOf(state)[name], bare);
+const sound = (site) => site.s.pos.length > 0 && [site.s, site.glow, site.vines].every((s) => s.pos.every(Number.isFinite));
+/** The page's renderer as far as the base asks of it. */
+function stubGfx() {
+  const passes = [];
+  const renderer = { shadowMap: {}, target: null, domElement: { height: 800 }, getRenderTarget() { return this.target; }, setRenderTarget(t) { this.target = t; }, render() { passes.push(this.target); } };
+  return { gfx: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), quality: 'high', renderer, bake(draw) { draw(renderer); return () => {}; }, compile() {}, render() {} }, passes };
+}
+const freed = (object) => { const list = []; object.traverse((o) => { if (o.geometry) o.geometry.addEventListener('dispose', () => list.push(o)); }); return list; };
+
+test('every building at every level on any lot, whole, broken and mending', () => {
+  for (const id of Object.keys(BUILDINGS)) for (const level of [1, 2, 3]) {
+    const on = (lot, how) => drawn({ ...FREE_START, lots: { [lot]: { id, level, ...how } } }, 'yard');
+    for (const { id: lot } of LOTS.slice(level - 1, level + 1)) assert.ok(sound(on(lot, {})), `${id} ${level} on ${lot}`);
+    const whole = height(on('l5', {})), broken = on('l5', { broken: true });
+    assert.ok(whole > LEVEL + 10 && whole < LEVEL + HIGH[id][level - 1] + 30, `${id} ${level} stands ${whole - LEVEL} high`);
+    assert.ok(sound(broken) && height(broken) <= whole, `${id} ${level} broken`);
+    assert.equal(broken.smoke.length, 1);
+    assert.equal(on('l5', { broken: true, mending: true }).smoke.length, 0, 'what is mending no longer smokes');
+  }
+});
+
+test('every section of the wall: a bank, then higher by the level, then torn down with its gun', () => {
+  for (const { id } of SECTIONS) {
+    const at = (walls) => drawn({ ...FREE_START, walls, spots: { [`w${id}`]: { id: 'flak', level: 1 } } }, `wall${id}`), high = [1, 2, 3].map((level) => height(at({ [id]: { level } })));
+    assert.ok(height(at({})) < high[0] && high[0] < high[1] && high[1] < high[2], `${id}: ${high}`);
+    assert.equal(at({ [id]: { level: 2 } }).guns.length, 1);
+    const down = at({ [id]: { level: 2, broken: true } });
+    assert.equal(down.guns.length, 0);
+    assert.ok(down.burns.length > 0);
+  }
+});
+
+test('the town grows with what is owned, and its terraces are cut with the Homes', () => {
+  const lots = (level) => Object.fromEntries(Object.keys(BUILDINGS).slice(0, 8).map((id, i) => [`l${i + 1}`, { id, level }]));
+  const size = (state, name) => drawn(state, name).s.pos.length;
+  assert.ok(size({ ...FREE_START, lots: lots(3) }, 'yard') > size({ ...FREE_START, lots: lots(1) }, 'yard'));
+  const homes = [1, 2, 3].map((level) => size({ ...FREE_START, lots: { l3: { id: 'homes', level } } }, 'town'));
+  assert.ok(size(FREE_START, 'town') < homes[0] && homes[0] < homes[1] && homes[1] < homes[2]);
+});
+
+test('each thing changes only the piece it is drawn in', () => {
+  const was = piecesOf(FREE_START), changed = (state) => Object.keys(was).filter((k) => JSON.stringify(piecesOf(state)[k]) !== JSON.stringify(was[k]));
+  assert.deepEqual(changed({ ...FREE_START, walls: { 3: { level: 1 } } }), ['wall3']);
+  assert.deepEqual(changed({ ...FREE_START, lots: { l2: { id: 'radar', level: 1 } } }), ['yard']);
+  assert.deepEqual(changed({ ...FREE_START, spots: { ...FREE_START.spots, o4: { id: 'popup', level: 1 } } }), ['outside']);
+  assert.deepEqual(changed({ ...FREE_START, tower: { hurt: true } }), ['tower']);
+  for (const [name, state] of Object.entries(BASE_STATES)) for (const id of Object.keys(state.spots)) assert.ok(SPOTS.some((s) => s.id === id), `${name}: ${id}`);
+});
+
+test('a purchase or another ship in the hangar makes no terrain and keeps the land; a run frees it', () => {
+  const { gfx, passes } = stubGfx(), base = createBase(gfx), once = passes.length; // the clouds' own pictures (skybake.js)
+  const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); return createView(sim, gfx, base); };
+  base.show(FREE_START);
+  assert.equal(passes.length, once + 3, "and the base's noise, sky and ground");
+  const first = hangar(), land = base.object.children.slice(), gone = freed(base.object), asked = passes.length;
+  base.show(FREE_START);
+  const second = hangar();
+  first.dispose();
+  assert.deepEqual(base.object.children, land, 'the same things, not others like them');
+  assert.equal(base.object.parent?.parent, second.scene, 'and in the view on screen');
+  assert.equal(gone.length, 0, 'none freed with the view that went');
+  assert.equal(passes.length, asked, 'nothing painted again');
+  base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
+  assert.equal(land.filter((o) => !base.object.children.includes(o)).length, 1, 'one section of wall drawn again');
+  second.dispose();
+  const kept = freed(base.object), all = [];
+  base.object.traverse((o) => { if (o.geometry) all.push(o); });
+  base.rest();
+  assert.equal(kept.length, all.length, 'in a run, all of it is off the GPU');
+  const before = passes.length;
+  base.show(base.state);
+  assert.equal(passes.length - before, once + 3, 'and its pictures are painted again after');
+  base.dispose();
+});

@@ -69,9 +69,7 @@ const SKIN = /* glsl */ `
       float glass = mix(smoothstep(0.07, 0.07 + w, bar), 0.85, smoothstep(0.6, 1.6, w));
       totalEmissiveRadiance += c * glass * (0.55 + 0.6 * vn(m * 0.45, w * 0.45)); c *= 0.1;
     }
-    #ifdef BURNS
-      for (int i = 0; i < BURNS; i++) { vec3 d = vWorld - uBurn[i].xyz; float near = 1.0 - length(d) / uBurn[i].w; if (near > 0.0) { float soot = smoothstep(0.1, 0.6, near + 0.7 * (fbm(vWorld.xz * 0.13 + vWorld.y * 0.17, W * 0.2) - 0.45)); c *= 1.0 - 0.8 * soot; totalEmissiveRadiance *= 1.0 - soot; } }
-    #endif
+    if (vSoot > 0.0) { float soot = smoothstep(0.1, 0.6, vSoot + 0.7 * (fbm(vWorld.xz * 0.13 + vWorld.y * 0.17, W * 0.2) - 0.45)); c *= 1.0 - 0.8 * soot; totalEmissiveRadiance *= 1.0 - soot; }
     // What the ground and the sky throw back into the shade; the deep pink takes the most, or it goes black there.
     totalEmissiveRadiance += c * (0.05 + 0.42 * (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * sky;
     diffuseColor.rgb = c * sky;
@@ -80,22 +78,33 @@ const SKIN = /* glsl */ `
   }`;
 
 /**
- * The base's material: `noise` the picture above; `ground` the ground's own picture, for the plateau's top alone; `burns`
- * ([x, y, z, reach] each): where fire has been. Its geometry carries `metre` and `ink` (see soup.js finish).
+ * The base's material: `noise` the picture above; `ground` the ground's own picture, for the plateau's top alone. Its geometry
+ * carries `metre` and `ink` (see soup.js finish) and `soot` (see burn).
  */
-export function skinMaterial(noise, burns = [], ground = null) {
+export function skinMaterial(noise, ground = null) {
   const material = radialFog(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })), fogged = material.onBeforeCompile;
   material.shadowSide = THREE.DoubleSide;
-  const defines = `${ground ? `\n#define GROUND ${(2 * HALF).toFixed(1)}\nuniform sampler2D uGround;` : ''}${burns.length ? `\n#define BURNS ${burns.length}\nuniform vec4 uBurn[BURNS];` : ''}`;
+  const defines = ground ? `\n#define GROUND ${(2 * HALF).toFixed(1)}\nuniform sampler2D uGround;` : '';
   material.onBeforeCompile = (shader) => {
     fogged(shader);
     shader.uniforms.uNoise = { value: noise };
     if (ground) shader.uniforms.uGround = { value: ground };
-    if (burns.length) shader.uniforms.uBurn = { value: burns.map((b) => new THREE.Vector4(...b)) };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 metre; attribute vec4 ink; varying vec2 vMetre; varying float vKind, vUp; varying vec3 vWorld, vInk;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMetre = metre; vInk = ink.rgb * ${INK_MOST.toFixed(1)}; vKind = ink.a * 16.0; vUp = abs(normal.y); vWorld = position;`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp; varying vec3 vWorld, vInk;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 metre; attribute vec4 ink; attribute float soot; varying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMetre = metre; vSoot = soot; vInk = ink.rgb * ${INK_MOST.toFixed(1)}; vKind = ink.a * 16.0; vUp = abs(normal.y); vWorld = position;`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN);
   };
-  material.customProgramCacheKey = () => `base${Boolean(ground)}${burns.length}`;
+  material.customProgramCacheKey = () => `base${Boolean(ground)}`;
   return material;
+}
+
+/** How near each point of `geometry` lies to where fire has been (`burns`, [x, y, z, reach] each): 1 in the midst of it, 0 at its reach and less past it. */
+export function burn(geometry, burns) {
+  const { array } = geometry.attributes.position, soot = geometry.attributes.soot ?? new THREE.BufferAttribute(new Float32Array(array.length / 3), 1);
+  for (let i = 0; i < soot.count; i++) {
+    let near = -1;
+    for (const [x, y, z, reach] of burns) { const a = array[i * 3] - x, b = array[i * 3 + 1] - y, c = array[i * 3 + 2] - z, d = a * a + b * b + c * c; if (d < 4 * reach * reach) near = Math.max(near, 1 - Math.sqrt(d) / reach); }
+    soot.array[i] = near;
+  }
+  soot.needsUpdate = true;
+  geometry.setAttribute('soot', soot);
 }

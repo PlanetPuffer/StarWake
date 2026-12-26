@@ -21,7 +21,7 @@ import { drawPiece, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
-import { createNoise, skinMaterial } from './base/skin.js';
+import { burn, createNoise, skinMaterial } from './base/skin.js';
 import { createDome, createSmoke } from './base/smoke.js';
 import { createMist, createSky } from './base/sky.js';
 import { createSoup, paint } from './base/soup.js';
@@ -37,7 +37,6 @@ export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 
 const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
 const DOME_REACH = 96, WHOLE = 200; // units: a dome's radius; how near a standing ship is drawn whole
 const SHADOW = Object.freeze({ size: 4096, bias: -0.0016, radius: 1.6, half: 540, near: 300, far: 1700, off: 1000 });
-const BURNS = 24; // at most: places the fire has been that the skin draws
 
 /** A ship far off: its hull, wings and fin in two dozen triangles. */
 function plainShip() {
@@ -108,12 +107,13 @@ export function createBase(gfx) {
   Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: SHADOW.near, far: SHADOW.far });
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
-  const works = new THREE.Group(), top = new THREE.Mesh(earth), farShape = plainShip(), farPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const works = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture)), farShape = plainShip(), farPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   top.receiveShadow = true;
-  object.add(works);
-  let skin = null, ships = [], shown = null, awake = false;
+  object.add(works, top);
+  const skin = skinMaterial(noise.map.texture);
+  let ships = [], shown = null, awake = false, rested = false, burnt = null; // burnt: where fire has been, as last drawn
 
-  const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint && m.material !== skin) m.material?.dispose(); });
+  const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
 
   function build(state) {
@@ -132,10 +132,6 @@ export function createBase(gfx) {
     shade.clear();
     for (const { points } of pieces.values()) shade.add(points);
     const sites = [...pieces.values()].map((p) => p.site), all = (what) => sites.flatMap((s) => s[what]);
-    const burns = all('burns').slice(0, BURNS);
-    const old = [skin, top.material];
-    skin = skinMaterial(noise.map.texture, burns);
-    top.material = skinMaterial(noise.map.texture, burns, picture.map.texture);
     for (const [name, soup] of changed) {
       const p = pieces.get(name), soups = name === 'town' || name === 'yard' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
       for (const part of soups) {
@@ -146,9 +142,10 @@ export function createBase(gfx) {
         object.add(m);
       }
     }
-    for (const p of pieces.values()) for (const m of p.meshes) m.material = skin;
-    for (const m of old) m?.dispose();
-    object.add(top);
+    const burns = all('burns'), sooty = JSON.stringify(burns);
+    for (const [name, p] of pieces) if (sooty !== burnt || changed.some(([n]) => n === name)) for (const m of p.meshes) burn(m.geometry, burns);
+    if (sooty !== burnt) burn(earth, burns);
+    burnt = sooty;
     plants.terraces(shade.top);
     picture.heights.needsUpdate = true;
 
@@ -187,9 +184,12 @@ export function createBase(gfx) {
     show(state) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
       if (fresh) build(state);
-      if (!awake) { for (const d of bakes) d(renderer); for (const p of passes) draw(renderer, p); } else if (fresh) draw(renderer, ground);
+      if (rested) for (const d of bakes) d(renderer);
+      if (!awake) for (const p of passes) draw(renderer, p);
+      else if (fresh) draw(renderer, ground);
       if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
       awake = true;
+      rested = false;
       shown = state;
     },
     update(time, camera, quality) {
@@ -201,6 +201,7 @@ export function createBase(gfx) {
     rest() {
       if (!awake) return;
       awake = false;
+      rested = true;
       world.rest();
       object.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); });
       for (const { map } of passes) map.dispose();
