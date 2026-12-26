@@ -410,7 +410,7 @@ What differs from the design, and the rulings:
 
 - **The hull covers a piece by the whole line of the shot**, not by five points along it as in the trial: those let a shot from above
   take the belly turret through the hull (94 of them in 160 fights, now 17). The engines come off as often as in the trial (81, from 83).
-  So fewer pieces come off than the table above says: a gunboat loses 0.16 at average hands and 0.53 at good ones, from 0.34 and 0.86.
+  So fewer pieces come off than the table above says: a gunboat loses 0.16 at average hands and 0.54 at good ones, from 0.34 and 0.86.
 - **A bolt's, a missile's, an arc's or a flare's line is the way it flew**, whoever fired it and wherever they are by then; a blast's or a beam's
   is from whoever set it off. The trial took every one from where its shooter is, so a missile that came round to the engine did nothing to it.
 - **A ship the Bloom fuses in the fight** keeps what it lost, is drawn grown over without it, and loses no more.
@@ -427,17 +427,19 @@ What it does to a fight, on the real build (`tests/tools/pieces.mjs`, the same s
 
 | Fight | Hands | Time | Hull you lose | Pieces off, a ship |
 |---|---|---|---|---|
-| A gunboat alone, 160 fights | average | -1% ±1 | -2% ±1 | 0.16 |
-| A gunboat alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.53 |
-| A missile frigate alone, 160 fights | average | 0% ±0 | 0% ±0 | 0.47 |
+| A gunboat alone, 160 fights | average | 0% ±1 | -1% ±1 | 0.16 |
+| A gunboat alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.54 |
+| A missile frigate alone, 160 fights | average | 0% ±0 | 0% ±0 | 0.46 |
 | A missile frigate alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.23 |
 | Sector 4, whole, 60 sectors | average | 0% ±0 | -1% ±2 | 0.34 |
-| Sector 4, whole, 60 sectors | good | 2% ±1 | 2% ±2 | 0.42 |
-| Sector 8, whole, 60 sectors | average | 0% ±0 | 2% ±2 | 0.28 |
-| Sector 8, whole, 60 sectors | good | 0% ±1 | 0% ±2 | 0.50 |
+| Sector 4, whole, 60 sectors | good | 2% ±1 | 3% ±3 | 0.41 |
+| Sector 8, whole, 60 sectors | average | 0% ±0 | 2% ±2 | 0.29 |
+| Sector 8, whole, 60 sectors | good | 0% ±1 | 0% ±2 | 0.52 |
 | Sector 12, whole, 60 sectors | average | 0% ±0 | 0% ±0 | 0.18 |
-| Sector 12, whole, 60 sectors | good | 0% ±0 | -1% ±2 | 0.46 |
+| Sector 12, whole, 60 sectors | good | 0% ±1 | -1% ±2 | 0.49 |
 
 As before, half to nearly all of the sectors ran to the seven-minute cap. Of hands that go for an engine, average ones take over
 three times as long as at its middle, with the rule or without; good ones take 3.0 s in place of 4.0, still three times their second at its middle.
-`killtime` is the same to 0.2 s, for every gun. BANDS
+`killtime` is the same to 0.2 s, for every gun. The solo and squadron bands, `battlemodel` and `bosstime` pass, none changed.
+Fleet battles, 96 each way, before → after: average hands win 46 → 48, in 5.7 to 9.8 → 5.7 to 9.4 minutes; unaided 43 → 49, in
+6.6 to 7.4 → 6.5 to 7.4. A carrier with its gunboats takes as long, to the second.
