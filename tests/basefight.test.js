@@ -243,3 +243,51 @@ test('the HUD rings what your guns lay on, in your side\'s colour, for as long a
   tank.ship.spottedAt = sim.time - SPOTTED_FOR - 0.1;
   assert.deepEqual(rings(), []);
 });
+
+test('a shot on the tower is worth the same whether whoever fired it still lives or you have shot it down', () => {
+  const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 });
+  const lost = () => {
+    const had = tower.dmg.hull;
+    sim.projectiles.spawn({ pos: tower.flight.position.clone().add(new Vector3(200, 100, 0)), vel: new Vector3(-600, 0, 0), damage: 10, owner: 'enemy', source: tank.ship.id, side: 'hegemony', life: 1, radius: 1 });
+    fly(sim, 0.5);
+    return had - tower.dmg.hull;
+  };
+  tank.ship.stun = Infinity;
+  tank.ship.dmg.hull = tank.ship.dmg.hullMax = 1e4;
+  sim.projectiles.spawn({ pos: tank.ship.flight.position.clone().setY(tank.ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1, life: 1, radius: 1, owner: 'player' });
+  fly(sim, 0.1);
+  const alive = lost();
+  kill(sim, tank.ship);
+  fly(sim, 0.2);
+  assert.ok(!tank.ship.alive && alive > 0);
+  assert.ok(Math.abs(lost() - alive) < 1e-6);
+});
+
+test('once it is won nothing of your base breaks any more, and no raider goes for it', () => {
+  const sim = baseSim({ sector: 8 }), f = sim.baseFight, wall = sim.standing.find((s) => s.stand.at === 'wall3'), gun = f.guns.guns[0].ship;
+  fly(sim, 400, { until: () => f.over, each: slay(sim) });
+  assert.equal(f.over, 'won');
+  const broken = [...f.broken];
+  for (const e of [wall, f.stands.tower, gun]) {
+    e.dmg.hull = 1;
+    sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -600, 0), damage: 1e5, owner: 'enemy', side: 'hegemony', life: 1, radius: 1, source: -1 });
+    wall.struck({ owner: 'enemy', side: 'hegemony', damage: 1e5, damageKind: null, source: -1 });
+  }
+  fly(sim, 1);
+  assert.ok(wall.alive && f.stands.tower.alive && gun.alive);
+  assert.deepEqual(f.broken, broken);
+  assert.ok(f.fliers.every((e) => !e.raids));
+});
+
+test('the raiders of one group drop its load between them, and no shell more', () => {
+  for (const sector of [8, 12]) {
+    const sim = baseSim({ sector, base: BASE_STATES.fight }), f = sim.baseFight, job = new Map(), dropped = new Map();
+    const events = fly(sim, 150, { each: () => {
+      for (const e of f.fliers) if (e.raid) job.set(e.id, e.raid.job);
+      for (const e of [...f.fliers, ...f.vehicles.map((v) => v.ship), f.stands.tower]) e.dmg.hull = e.dmg.hullMax;
+    } });
+    for (const m of typed(events, 'flakMark')) if (job.has(m.id)) dropped.set(job.get(m.id), (dropped.get(job.get(m.id)) ?? 0) + 1);
+    const most = RAIDS.load(sector) / RAIDS.groups(sector), all = [...dropped.values()];
+    assert.ok(Math.max(...all) === most, `sector ${sector}: ${all}, of ${most}`);
+  }
+});

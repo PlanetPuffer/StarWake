@@ -1,6 +1,5 @@
 // Title, side-choice, pause and run-summary screens. The markup lives in the page template so the title
 // shows while Three.js is still loading; this wires it up.
-import { scoreText } from './hud.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyOf, keyText } from '../input/bindings.js';
 import { MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 import { standingOf } from '../sim/progress.js';
@@ -8,6 +7,7 @@ import { PLAYABLE_SIDES, SIDES, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { createControls } from './controls.js';
 import { createRunOver } from './runover.js';
+import { scoreText } from './figures.js';
 
 const keysOf = (...actions) => actions.map(keyText).join(' / ');
 

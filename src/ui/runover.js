@@ -2,8 +2,8 @@
 // `#summary`: it draws summarymodel.js's model, reveals it a part at a time (a click or a key ends that at once; none
 // with reduced motion), keeps Continue focused and opens the Details.
 import { SIDE_MARKS } from './sidemarks.js';
-import { scoreText, signedText } from './hud.js';
 import { summaryModel } from './summarymodel.js';
+import { scoreText, signedText } from './figures.js';
 
 /** The reveal: a part every STEP ms, each rising in RISE; the numbers count up in COUNT. */
 export const STEP = 340;

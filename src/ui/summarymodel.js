@@ -4,10 +4,10 @@
 import { RANKS, SHIPS } from '../sim/progress.js';
 import { RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS } from '../sim/sides.js';
 import { markKey } from './sidemarks.js';
-import { scoreText, signedText } from './hud.js';
 import { lineText } from './warmodel.js';
 import { capitalLine } from './capitalmodel.js';
 import { BASE_NAME, QUIET } from '../sim/base.js';
+import { scoreText, signedText } from './figures.js';
 
 /** The wake has a mark for each sector passed: smaller past WAKE_MANY sectors, at most WAKE_MAX (the last ringed). */
 export const WAKE_MANY = 18;

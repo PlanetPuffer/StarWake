@@ -4,7 +4,7 @@ import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
 import { BASE_NAME, BUILDINGS, ON_SALE, WORKSHOP_OFF, allowed, allowsAt, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct } from '../sim/base.js';
 import { STAND_HULL } from '../sim/basestands.js';
 import { SIDES } from '../sim/sides.js';
-import { scoreText } from './hud.js';
+import { scoreText } from './figures.js';
 
 /** The part of the land the map shows: [x, z, across, down]. */
 export const VIEW = Object.freeze([-565, -412, 1130, 806]);
@@ -17,7 +17,7 @@ export const THINGS = Object.freeze({
   pointdef: ['Point defence', 'Shoots down what is fired at its part of the base.'],
   smokegun: ['Smoke gun', 'Lays a cloud over what is shelled, so guns lose it.'],
   mortar: ['Siege mortar', 'Shells troops over the wall as they gather.'],
-  repairrig: ['Repair rig', 'Makes five repairs a fight.'],
+  repairrig: ['Repair rig', 'Makes five repairs a fight, on the tower too from most of the yard.'],
   rocketcarrier: ['Rocket carrier', 'Fires a lane of rockets at vehicles, then moves.'],
   battery: ['Missile battery', 'Hits dropships far out.'],
   flakbattery: ['Flak battery', 'A wall of bursts across a landing ground.'],

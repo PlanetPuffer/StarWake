@@ -6,10 +6,10 @@ import { SIDES } from '../sim/sides.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { foldMet } from '../sim/pilots.js';
 import { cardLines } from './routemodel.js';
-import { signedText } from './hud.js';
 import { LEFT } from './mapplaces.js';
 import { symbolOf } from './mapsymbols.js';
 import { frontFlavour, lineText, routeWarText, standsText, warReadout } from './warmodel.js';
+import { signedText } from './figures.js';
 
 const short = (side) => SIDES[side]?.short ?? side;
 

@@ -72,7 +72,7 @@ import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
-import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
+import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, heldMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
@@ -95,6 +95,7 @@ import { BASE_CARD, defendCard, warningOf } from './ui/routemodel.js';
 import { createBaseVisit } from './ui/basevisit.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
+import { scoreText } from './ui/figures.js';
 
 const AFAR = { least: 0.3 }; // a jump away, or what a boss or a capital does, is heard at least this loud however far
 const TELL = { least: 0.5 }; // a creature's warning, at least this

@@ -377,6 +377,7 @@ export function catalogue() {
     twice('Capital ships', 'Broadside shells landing', 'Its shells strike a hull', 'broadsideHit'),
     twice('Capital ships', 'A section breaking off', 'A capital ship loses a section or its core is exposed', 'section'),
     twice('Capital ships', 'A capital ship breaking up', 'A capital ship is destroyed', 'capitalBreaks'),
+    entry('Capital ships', 'Your base’s tower falling', 'Cairn is lost: it cracks, then comes down burst by burst', 4, [[0, 'section'], [0, 'lost'], ...Array.from({ length: 14 }, (_, i) => [0.2 + i * 0.22, 'explosion', 2 + (i % 3)])]),
     twice('Capital ships', 'A bay opening to scramble', 'A raided capital ship sends out fighters', 'siren'),
     twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
     ...arrivals(),

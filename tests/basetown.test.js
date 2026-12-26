@@ -63,11 +63,13 @@ test('a ship that flies into the tower or the wall is pushed out of it', () => {
 });
 
 test('what bursts by the wall hurts it, but not from outside your dome what is under it', () => {
-  const sim = quiet(), wall = at(sim, 'wall3'), was = wall.dmg.hull;
-  sim.ordnance.spawn({ kind: 'missile', pos: new Vector3(380, 206, 31), vel: new Vector3(-150, 0, 0), damage: 60, blast: 20, fuse: 2, life: 4, owner: 'enemy', side: 'hegemony', target: null });
-  run(sim, 2);
-  const lost = was - wall.dmg.hull;
-  assert.ok(lost > 20 && lost < 80, `once: ${lost}`);
+  for (const dome of [false, true]) {
+    const sim = quiet(dome ? { base: baseWith({ i1: 'generator' }) } : {}), wall = at(sim, 'wall3'), was = wall.dmg.hull;
+    sim.ordnance.spawn({ kind: 'missile', pos: new Vector3(380, 206, 31), vel: new Vector3(-150, 0, 0), damage: 60, blast: 20, fuse: 2, life: 4, owner: 'enemy', side: 'hegemony', target: null });
+    run(sim, 2);
+    const lost = was - wall.dmg.hull;
+    assert.ok(dome ? lost === 0 : lost > 20 && lost < 80, `once: ${lost}`);
+  }
 });
 
 test('a section that breaks takes its gun with it, is solid no more and is flown over no more', () => {
@@ -83,15 +85,12 @@ test('a section that breaks takes its gun with it, is solid no more and is flown
   assert.ok(!sim.solidHulls.includes(wall));
 });
 
-test('a repair rig mends the wall and the buildings, never the tower', () => {
+test('a repair rig mends the wall and the buildings', () => {
   const sim = quiet({ base: { ...baseWith({ i6: 'repairrig' }, { free: false }), lots: Object.fromEntries(LOTS.slice(0, 1).map(({ id }) => [id, { id: 'homes', level: 1 }])) } }), rig = sim.baseFight.guns.guns[0].ship, { x, z } = spotOf('i6');
-  const near = sim.standing.filter((s) => s.stand.kind === 'wall').sort((a, b) => Math.hypot(a.stand.x - x, a.stand.z - z) - Math.hypot(b.stand.x - x, b.stand.z - z))[0], { tower } = sim.baseFight.stands;
+  const near = sim.standing.filter((s) => s.stand.kind === 'wall').sort((a, b) => Math.hypot(a.stand.x - x, a.stand.z - z) - Math.hypot(b.stand.x - x, b.stand.z - z))[0];
   near.dmg.hull = near.dmg.hullMax * 0.4;
-  tower.dmg.hull = tower.dmg.hullMax * 0.2;
-  const left = tower.dmg.hull;
   run(sim, 60);
   assert.ok(near.dmg.hull > near.dmg.hullMax * 0.95, `${near.stand.at} at ${near.dmg.hull / near.dmg.hullMax}`);
-  assert.equal(tower.dmg.hull, left);
   assert.ok(rig.alive);
 });
 

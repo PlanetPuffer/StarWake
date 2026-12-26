@@ -1,5 +1,6 @@
 // Whole fleet battles flown by scripted pilots (not a test file itself; the fleet war design, §8), for what a person at
-// the stick changes: `unaided` sits where the opening left it and does nothing; `strong` flies a level 4 ship, fires nine
+// the stick changes: `unaided` sits where the opening left it and does nothing, in a battle with no named pilots on either
+// side; `idle` does nothing in the battle the others fly, two mates with it and the rival squadron come; `strong` flies a level 4 ship, fires nine
 // tenths of the time it could and breaks what opens a section and the engines first; `average` a level 3 ship, half its
 // time on fighters and the rest on the nearest part it can hurt; `weak` a level 2 ship, firing four tenths of the time
 // at the nearest thing, shut or not. The rival's cruiser is among the parts of the last two; `strong` never goes for it. Each brings two regular mates, and meets the war's rival squadron (unaided: neither), really flies and really shoots, and
@@ -30,6 +31,7 @@ import { DT, controls } from './simkit.js';
 
 export const BATTLE_PILOTS = Object.freeze({
   unaided: null,
+  idle: Object.freeze({ level: 2, trigger: 0, wander: 0 }),
   strong: Object.freeze({ level: 4, trigger: 0.9, wander: 0.6 }),
   average: Object.freeze({ level: 3, trigger: 0.7, wander: 1.2 }),
   weak: Object.freeze({ level: 2, trigger: 0.4, wander: 1.8 }),
@@ -54,16 +56,16 @@ function shipAt(level, side, rank = 0) {
   });
 }
 
-/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS, `levels` what your capital is improved to (capitalstate.js). */
-export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [], levels = {} } = {}) {
+/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS, `levels` what your capital is improved to (capitalstate.js), `mates` how many you bring and `rivals` whether their squadron comes (none of either unaided). */
+export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [], levels = {}, mates = 2, rivals = true } = {}) {
   const rival = side === 'compact' ? 'hegemony' : 'compact', kit = BATTLE_PILOTS[hands], item = (id) => ({ id, level: kit.level });
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(kit?.level ?? 0, side, rank),
     loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: secondary ? [item(secondary)] : [], shield: item('standard'), modules: [] } : {}),
     sector: {
       number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival },
-      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit ? matesAt(side, 'regular', 2, seed) : [], hires, yours: capitalPerks({ broken: [], levels }),
-      pilots: kit ? { cast: castFor(newWar(seed).campaign, side), due: [], forced: false } : null, // the war's rivals: unaided, none
+      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit && mates > 0 ? matesAt(side, 'regular', mates, seed) : [], hires, yours: capitalPerks({ broken: [], levels }),
+      pilots: kit && rivals ? { cast: castFor(newWar(seed).campaign, side), due: [], forced: false } : null, // the war's rivals: unaided, none
     },
   });
   sim.invincible = !kit;
@@ -255,7 +257,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
   const buy = all.filter((id) => !isFix(id)), fixes = all.filter(isFix);
   let mended = 0, lost = 0;
   const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
-  const hand = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s), fly = dodge ? dodging(hand) : hand;
+  const hand = BATTLE_PILOTS[hands]?.trigger ? pilotOf(hands, seed) : (s) => controls(s), fly = dodge ? dodging(hand) : hand;
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
   let caps = null, from = 0, bought = buy.length === 0;
   const away = new Set(); // the orders that got a ship out

@@ -33,7 +33,7 @@ import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flam
 import { flameGeometry, flameMaterial } from './ships.js';
 import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
 import { shielded, works } from '../sim/capitalraid.js';
-import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, fights, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
+import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, drawnBack, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
 import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, poseSolid } from './batteries.js';
 import { mainGuns } from '../sim/mainguns.js';
@@ -549,7 +549,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     yield;
     lays.set(cap.id, { plan: cap.plan, pose: mesh.userData.uniforms.uGunPose.value });
     drawn.set(cap.id, {
-      shield, breath, iris, fights: false,
+      shield, breath, iris, open: false, posed: false,
       cap, mesh, life, guns,
       small: atRest || cap.parts ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
       beacons: atRest || !cap.parts || cap.plan.living ? null : createBeacons(cap, mesh.getObjectByName('lamps'), LAMP.beacon), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
@@ -610,8 +610,13 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         const { cap, mesh } = d;
         if (!cap.alive) continue;
         d.life.step(sim, time, quality, pulse);
-        d.fights = !atRest && fights(cap, sim, d.life.state, d.fights);
-        setShutters(mesh, THREE.MathUtils.clamp((mesh.userData.shutters?.userData.share ?? 0) + (d.fights ? dt : -dt) / SHUTTER_TIME, 0, 1));
+        const { shutters } = mesh.userData;
+        if (shutters) {
+          d.open = !atRest && drawnBack(cap, sim, d.life.state, d.open);
+          const run = d.posed ? dt / SHUTTER_TIME : 1; // first seen, they lie where they should already
+          setShutters(mesh, THREE.MathUtils.clamp(shutters.userData.share + (d.open ? run : -run), 0, 1));
+          d.posed = true;
+        }
         d.guns?.step(sim, dt);
         d.small?.step(sim, dt);
         d.beacons?.step();

@@ -23,7 +23,8 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
 export const BASE_FIRE = 0.05;
 export const SPOTTED_FIRE = 0.65;
 export const SPOTTED_FOR = 8;
-export const baseFire = (e, now) => (isSpotted(e, now) ? SPOTTED_FIRE : BASE_FIRE);
+/** Of one hit by `gun` on `e`: a siege mortar's shell on what is on the ground does `SIEGE.share` whoever has hit them. */
+export const baseFire = (e, now, gun = null) => (isSpotted(e, now) ? SPOTTED_FIRE : gun?.role === 'mortar' && e.grounded ? SIEGE.share : BASE_FIRE);
 const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by you: `spottedAt` undefined, and no time is near it)
 /** Whether your base's guns lay on `e` now, a dropship or a vehicle of the attack that you hit a moment ago: what the HUD marks. */
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
@@ -36,8 +37,8 @@ const YOURS_FOR = 1;
 
 /** A field gun: one straight shot `every` so often (s) at what is on the ground. */
 export const FIELD_GUN = Object.freeze({ reach: 380, every: 3, damage: 32, speed: 420 });
-/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it. */
-export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45, blast: 24, speed: 150, least: 2, lob: 28 });
+/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or by `over` where the tower stands between. It is for a squad as it gathers: it takes whom the most of theirs stand within its `blast` of, and does `share` of its damage to those you have not hit. */
+export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45, share: 0.3, blast: 36, speed: 150, least: 2, lob: 28, over: 300 });
 /** What is shelled asks for smoke for this long after a hit (s); its cloud's middle hangs this far over it. */
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
 
@@ -67,8 +68,11 @@ function mayTake(ship, e) {
   return d <= g.reach && !(d < g.near) && (g.up === undefined || _rel.dot(ship.up) > g.up * d);
 }
 
+/** How many of theirs on the ground a siege mortar's shell at `e` would reach. */
+const crowd = (e, sim) => sim.enemies.reduce((n, o) => n + (o.alive && o.ofLanding && o.grounded && o.flight.position.distanceTo(e.flight.position) < SIEGE.blast ? 1 : 0), 0) || 1;
+
 /**
- * Whom gun `ship` is on: the nearest foe it may take, one you have hit first, but the one it is on while it is about to fire at them or while you
+ * Whom gun `ship` is on: the nearest foe it may take, one you have hit first (a siege mortar: where the most of them are), but the one it is on while it is about to fire at them or while you
  * are shooting them. Null with none.
  */
 export function foeOf(ship, sim) {
@@ -78,7 +82,7 @@ export function foeOf(ship, sim) {
   const { straight, fliers } = GUNS[ship.role], tower = straight ? sim.standing[0] : null;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
-    const d = _rel.length() * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers);
+    const d = (_rel.length() * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1);
     if (d < bestD && !(tower && shipHit(tower, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
@@ -103,11 +107,11 @@ export function siege(ship, sim, dt, helm) {
   ai.timer = SIEGE.every;
   return { ...helm.HOLD, act: 'siege' };
 }
-/** Where the shell of siege mortar `ship` for its foe comes down, into `out`; how long it flies (s). */
-export function siegeSpot(ship, from, out) {
+/** Where the shell of siege mortar `ship` for its foe comes down, into `out`: `{ flies (s), high (how far it rises over the straight line) }`. */
+export function siegeSpot(ship, from, out, tower) {
   const t = ship.ai.quarry.flight, flies = Math.max(SIEGE.least, t.position.distanceTo(from) / SIEGE.speed);
   out.copy(t.velocity).multiplyScalar(flies).add(t.position);
-  return flies;
+  return { flies, high: shipHit(tower, from, out, 0, 1) === null ? SIEGE.lob * flies : SIEGE.over };
 }
 
 /** A smoke gun lays a cloud over what of yours is being shelled (`ai.over`, see createBaseGuns), one cloud for the whole base at a time. */

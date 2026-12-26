@@ -214,8 +214,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`.
-- `node tests/tools/basefilm.mjs <out folder> [--stills]`: the attack on your base on the ground, filmed in the built game from set
-  places with captions (needs ffmpeg): its guns, dropships, dome and rig; for a change to how that fight looks.
+- `node tests/tools/basefilm.mjs <out folder> [--stills] [--only wall,fall] [--html x.html] [--rate 60]`: the attack on your base on the
+  ground, a film of 55 s from the built game with captions (needs ffmpeg): the way in, dropships on two sides, your guns, a raid, the wall,
+  a tank at the tower, the win, the fall; for a change to how that fight looks.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.

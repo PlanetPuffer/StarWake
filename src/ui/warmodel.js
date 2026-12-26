@@ -3,7 +3,7 @@
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { LINE_END, lineFor } from '../sim/campaign.js';
 import { warReport } from '../sim/run.js';
-import { signedText } from './hud.js';
+import { signedText } from './figures.js';
 
 /** A position on the line, from a side's view: `+12 of 100`, `−8 of 100`, or at the middle. */
 export const lineText = (n) => (n === 0 ? 'at the middle' : `${signedText(n)} of ${LINE_END}`);

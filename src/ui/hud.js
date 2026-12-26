@@ -37,11 +37,11 @@ import { boresight, projectToScreen } from './aim.js';
 import { createOvarchMarks } from './ovarchmarks.js';
 import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
-export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
+export { BOSS_NAMES, CAPITAL_NAMES, placeLabel };
 import { TWISTS } from '../sim/twists.js';
 import { homeGround } from '../sim/territory.js';
 import { TARGET_RANGE } from '../sim/targeting.js';
-import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText, waveName } from './messages.js';
+import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, waveName } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -69,6 +69,7 @@ import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
+import { scoreText, signedText } from './figures.js';
 
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its

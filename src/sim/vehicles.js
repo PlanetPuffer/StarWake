@@ -253,7 +253,7 @@ export function createVehicles({ sim, vehicle, arms, clear }, { guns, rng }) {
     arms.shell(ship, _from, _dir.copy(spotOn(v.aim.e, _from, _at)).sub(_from).normalize(), st);
   }
 
-  /** A tank's light gun goes for the nearest ship of yours, you before another as near, and sooner for one that hurts it. */
+  /** A tank's light gun goes for the nearest ship of yours, you before another as near: of them only you can hurt it (your wing's fire is for what flies). */
   function light(v, dt) {
     const g = v.st.light, { ship } = v, p = sim.player;
     v.light -= dt;

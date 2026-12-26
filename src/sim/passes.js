@@ -10,12 +10,12 @@ import { yoursToAnswer } from './parley.js';
  * cloaked or with no hit landing). Yours leave a rival who is yours to answer (asking for quarter, calling you out or
  * holding fire), and in a one on one everyone but that rival; your wing's leave a rival you have terms with, an ace they
  * leave to you, and a fleet battle's capital part, which only you and the bombers break. None crosses a dome that
- * stops its fire. The world hands in `fireStop`, which body a ship is a part of (`oneBody`) and
+ * stops its fire. The world hands in `fireStop`, whether a shot has hit a ship already (`hasMet`) and
  * whether no hit lands on you (`unhit`).
  */
-export function createPasses(sim, { fireStop, oneBody, unhit }) {
+export function createPasses(sim, { fireStop, hasMet, unhit }) {
   return function passes(shot, from, e) {
-    if (shot.hits?.includes(oneBody(e).id) || !targetable(e) || e.unseen || e.jam > 0) return true;
+    if (hasMet(shot, e) || !targetable(e) || e.unseen || e.jam > 0) return true;
     if (e.dmg.shield <= 0 && e.dmg.staying?.seal > 0) return true;
     if (shot.owner === 'enemy') {
       if (e === sim.player && unhit()) return true;

@@ -1,10 +1,10 @@
 // Whole fleet battles by the numbers (the fleet war design, §3 and §8): ships out and wrecks through the fight, how long
 // it lasts and by how much it is won, with nobody flying and with three scripted pilots (tests/battlepilots.js).
 //
-//   node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
+//   node tests/tools/fleetwar.mjs [--hands unaided,idle,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
 //                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short] [--launches] [--dodge]
 //                                 [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
-//                                 [--ours '{"hull":0.5,"only":["bay"]}'] [--theirs '{...}'] [--hurt] [--levels '{"bays":2}']
+//                                 [--ours '{"hull":0.5,"only":["bay"]}'] [--theirs '{...}'] [--hurt] [--levels '{"bays":2}'] [--mates n] [--no-rivals]
 //
 // Each pilot and side: battles won, the mean margin (your bar less the rival's as the first falls, a share of a full
 // one), the largest either way, how many end past 0.15 (the unaided limit), the length, the score (yours and your fleet's), and the named pilots shot down a battle (your mates / theirs; you are never lost here), and how many broadside shells struck you a battle and their share of all
@@ -20,7 +20,9 @@
 // `fix-best`; the line then says how many were done and stopped a battle. `--ours` and
 // `--theirs` are what each capital comes to the battle as (tests/battlepilots.js comesAs), `--hurt` what of
 // yours was gone at the end and which of its four parts that breaks (capitalstate.js), battles won and lost apart; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
-// by file, in a copy. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
+// by file, in a copy.
+// `idle` does nothing in the battle a pilot flies (two mates, the rival squadron), which `unaided` is not: put a pilot
+// beside it, never beside `unaided`, to see what flying is worth. `--mates 0` and `--no-rivals` leave out either squadron. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
 // takes 5 to 15 seconds.
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
@@ -42,7 +44,7 @@ async function main() {
   const buys = list('buy', 'none').flatMap((name) => (name === 'none' ? [{ name, way: 'with' }] : list('way', 'with').map((way) => ({ name, way }))));
   const rows = list('hands', 'unaided,strong,average,weak').flatMap((hands) => list('side', 'compact,hegemony').flatMap((side) =>
     buys.map(({ name, way }) => ({ hands, side, name, buy: orders(name), way }))));
-  const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0), dodge: opts.dodge === true, levels: JSON.parse(opts.levels ?? '{}'), ours: opts.ours ? JSON.parse(opts.ours) : null, theirs: opts.theirs ? JSON.parse(opts.theirs) : null } })));
+  const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0), dodge: opts.dodge === true, mates: Number(opts.mates ?? 2), rivals: opts['no-rivals'] !== true, levels: JSON.parse(opts.levels ?? '{}'), ours: opts.ours ? JSON.parse(opts.ours) : null, theirs: opts.theirs ? JSON.parse(opts.theirs) : null } })));
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(flights.length, Number(opts.jobs ?? 4)) }, async () => {
     while (next < flights.length) {
