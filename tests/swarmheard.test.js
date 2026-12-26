@@ -547,3 +547,31 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   for (const [bus, n] of Object.entries(most)) assert.ok(n <= BUSES[bus].cap + 2, `${bus}: ${n}`);
   assert.ok(most.warn > 0 && most.hits > 3 && sim.wing.length > 0, JSON.stringify(most));
 });
+
+test('in a run its boss stage is heard at every stage: its coming, its orders, each wing that rams, its end', () => {
+  const sim = squadronSim({ wing: 3, seed: 2, number: 8, boss: 'droneswarm' }), ears = listening(sim), stages = [];
+  sim.invincible = true;
+  const step = (seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) { sim.step(DT, controls(sim)); ears.hears(sim.drainEvents()); } };
+  for (let t = 0; !sim.boss && t < 120; t += 0.5) {
+    if (sim.phase !== 'boss') sim.skipWave();
+    step(0.5);
+  }
+  assert.equal(sim.phase, 'boss');
+  const { boss, swarm } = sim;
+  const stage = (seconds) => { step(seconds); stages.push(new Set(ears.heard.map((h) => h.name))); ears.heard.length = 0; };
+  stage(12);
+  for (let k = 0; k < 3; k++) {
+    const { ship } = swarm.commands[k];
+    for (let i = 0; i < 3000 && ship.alive; i++) {
+      Object.assign(ship.dmg, { floor: 0, hull: Math.min(ship.dmg.hull, 1) });
+      strike(sim, ship, 1e6);
+      step(DT);
+    }
+    assert.ok(!ship.alive);
+    stage(12);
+  }
+  assert.ok(!boss.alive);
+  for (const name of ['launchShipIn', 'rackEmpties', 'launchShipOut', 'swarmHum', 'swarmOrders']) assert.ok(stages[0].has(name), name);
+  for (const k of [1, 2]) for (const name of ['burstLights', 'burstDives', 'swarmHum', 'swarmOrders']) assert.ok(stages[k].has(name), `${k} down: ${name}`);
+  assert.ok(!stages[3].has('swarmHum') && !stages[3].has('burstLights'), `after the end: ${[...stages[3]]}`);
+});

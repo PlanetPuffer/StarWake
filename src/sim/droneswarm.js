@@ -14,7 +14,7 @@ import { LAUNCH, createLaunchShip } from './launchship.js';
 /** Every number of the fight. Damage is at sector 1's scale, times the boss's (world.js damageScale). */
 export const SWARM = Object.freeze({
   drones: [[5, 180], [8, 225], [12, 270]], // how many, by sector, evenly between
-  hull: 8, hit: 5.2,                      // a drone's hull (times the sector's) and how near a shot's line takes it
+  hull: 5.5, hit: 5.2,                      // a drone's hull (times the sector's) and how near a shot's line takes it
   cover: 34, few: 3,                       // with `few` or fewer drones within `cover` of a command drone, it stands in the open
   speed: 125, bareSpeed: 48,               // a command drone's, and once it stands bare
   share: 0.7,                              // of the boss bar, the command drones' part; the drones are the rest
@@ -31,11 +31,11 @@ export const SWARM = Object.freeze({
   regroup: 3,                              // after a command drone falls, the rest are loose so long
   top: 175, accel: 330, pull: 3.2,         // a drone's flight
   wall: { hold: 6.4, off: 175, gap: 12.5, near: 110, close: 9, slide: 34, every: 2.7, first: 0.3, tell: 1, patch: 62, bolt: { speed: 135, damage: 18, radius: 3.8, life: 2.4 } },
-  guns: { hold: 7.5, radius: 120, spin: 0.26, sweep: 2.6, shots: 22, tell: 0.5, reach: 420, bolt: { speed: 230, damage: 7, radius: 0.8, life: 1.8 } },
+  guns: { hold: 7.5, radius: 120, spin: 0.26, sweep: 2.6, tell: 0.5, reach: 420, bolt: { speed: 230, damage: 6, radius: 0.8, life: 1.8 } },
   // Three loops, one a command drone, `away` off its mark. Each dives in turn (`gap` apart) past it `off` to a side, and
   // from `lead` seconds after it straightens, or `drop` short of passing, lets its missiles go: each from a drone flying the
   // dive's line, `least` or more from the mark, so a missile always has its way to come.
-  run: { hold: 11, gap: 1.7, speed: 165, away: 250, off: 42, loop: 34, lead: 0.4, drop: 190, least: 150, missiles: 4, missile: { speed: 95, turnRate: 1.2, life: 6, damage: 20 } },
+  run: { hold: 11, gap: 1.7, speed: 165, away: 250, off: 42, loop: 34, lead: 0.4, drop: 190, least: 150, missile: { speed: 95, turnRate: 1.2, life: 6, damage: 23 } },
   // Four vanes behind one point, `long` and `wide`: they draw back and light for `tell`, then charge at `speed`, bending after
   // their mark no faster than `turn` (radians a second). It meets a ship when a drone of it, at the charge, reaches within
   // `reach` of its hull. It `needs` so many drones.
@@ -43,19 +43,19 @@ export const SWARM = Object.freeze({
   // A ball round you with one way out (`gap`, the half angle of the opening, radians), closing `from` → `to` while it follows
   // no faster than `follow`, firing in; in its last `all` seconds every gun lights, and shut it strikes you in it, if `shuts`
   // or more drones stand in their places round you. It is flown only with `needs` drones or more.
-  cage: { hold: 6.2, from: 135, to: 44, follow: 58, every: 0.22, tell: 0.5, all: 2, gap: 0.6, damage: 45, shuts: 40, needs: 110, bolt: { speed: 170, damage: 4, radius: 0.8, life: 1.6 } },
+  cage: { hold: 6.2, from: 135, to: 44, follow: 58, every: 0.22, tell: 0.5, all: 2, gap: 0.6, damage: 45, shuts: 40, needs: 110, bolt: { speed: 170, damage: 3, radius: 0.8, life: 1.6 } },
   defend: { hold: 5.5, inner: 20, outer: 32, every: 0.75, tell: 0.5, needs: 24, form: 0.9, back: 22, bolt: { speed: 210, damage: 5, radius: 0.8, life: 2 } },
   // A command drone down, its wing comes to ram: a burst every `every` s, of `size` drones or as many more as spends the
   // wing in `bursts` of them, lit and turning on their mark for `tell`, then diving at `speed` on the line it took, for `life`; one that meets a ship bursts on
   // it. The first burst `first` after the fall. With one command drone left it throws `own` of its own drones at
   // each change, while it keeps enough to Defend.
-  ram: { size: 8, bursts: 9, every: 0.7, first: 0.8, tell: 0.8, speed: 210, life: 3.2, damage: 10, own: 10 },
+  ram: { size: 8, bursts: 9, every: 0.7, first: 0.8, tell: 0.8, speed: 210, life: 3.2, damage: 4, own: 6 },
   // By command drones lost: a guns ring's shots, a bombing stream's missiles, the seconds between a wall's volleys, and
   // the share of its time a shape is held.
-  stage: { shots: [22, 6, 12], missiles: [4, 2, 3], wallEvery: [2.7, 2.4, 2], hold: [1, 1, 0.6] },
+  stage: { shots: [12, 8, 17], missiles: [3, 3, 6], wallEvery: [2.7, 2.4, 2], hold: [1, 1, 0.6] },
   pairAfter: 2.5,                          // with two left and two shapes at once, the second begins so long after the first
   wallNeeds: 50,                           // the wall needs so many drones
-  bump: { damage: 5, every: 0.125 },       // a drone you fly into dies, and hurts you
+  bump: { damage: 4, every: 0.125 },       // a drone you fly into dies, and hurts you
   drift: { last: [1.2, 5], news: 120 }, // a leaderless drone's seconds adrift, and how fast the news reaches it
 });
 

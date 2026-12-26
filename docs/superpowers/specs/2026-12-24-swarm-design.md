@@ -141,7 +141,7 @@ more to break than to leave: that pilot flies into the shells and pays 5 a drone
 
 ## What it does next
 
-It never flies the same shape twice running, and favours what it has used least. Then it looks at you *(Ruling)*:
+It never flies the same shape twice running (a wing too thin for a wall or a spear has two left, and may), and favours what it has used least. Then it looks at you *(Ruling)*:
 
 | You are | It leans to |
 |---|---|
@@ -160,7 +160,7 @@ the drones under its command will attempt to come suicide onto the ship?" Each s
 |---|---|---|
 | 3 | One shape at a time, neat | None |
 | 2 | Two shapes at once, one to a wing, never the same and never the cage; fewer shots in each | The fallen one's whole wing |
-| 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 14 of its own at each change, while it keeps enough to Defend |
+| 1 | Short shapes, loose ranks, a slower ring of more guns | The fallen one's wing, then 10 of its own at each change, while it keeps enough to Defend |
 
 **Coming to ram.** A wing whose command drone falls does not go dark. Its drones come in nine bursts or fewer, 0.7 s apart, from all round. Each
 burst lights its engines and turns on its mark for 0.8 s, then dives fast on the line it took, led to where you were going, so a boost aside or a turn beats it. One
@@ -187,7 +187,7 @@ you fly into one, and the sector counts as won at that last command drone's fall
 
 Comms, in the game's usual box *(Ruling)*: as it arrives "Launch ship on scope. It's dropping drones. Hundreds."; at the first change
 "Three of them give the orders. Watch for the lights."; at the first Defend "They're covering it. Break through, or breathe."; at each
-fall "That's one. The rest are losing shape." No words on screen for each attack: the shape is the message. The bar reads **SWARM**.
+fall "That's one. Its drones are coming to ram." No words on screen for each attack: the shape is the message. The bar reads **SWARM**.
 
 | Sound | In words |
 |---|---|
@@ -200,6 +200,7 @@ fall "That's one. The rest are losing shape." No words on screen for each attack
 | Spear | The hum drops away, half a second of near silence, then one long roar |
 | Cage | The hum closes in from every side and climbs |
 | Defend | One sharp alarm chirp, then a rush |
+| Coming to ram | Engines coughing alight, low and rough, for each burst; then its going by, or the strike |
 | Hits | A short tin snap for each, at most four at once; a tear adds a rip |
 | The end | The hum winds down and stops |
 
@@ -483,14 +484,13 @@ Different from the table *(Rulings)*:
 - The hum gives way to the spear's roar and to the cage's own closing hum, and takes over as they let go.
 - Drones that break up by themselves after the end are silent.
 
-Left as it was *(not this PR's)*: the wall, the guns and Defend still light a last few guns that the end of the shape cuts off
-before they fire. They are no longer heard; the light itself is for the sim to stop.
+No gun lights that has no time to fire before its shape is over (the stages' PR), so every warning heard is kept.
 
 **The launch ship and the falls**, from PR 4's events: its jump in, a run of clacks as long as each rack takes to empty, and two locks
 shot home before it jumps out. The ordinary boss arrival is not heard over it. The hum comes up as the drones leave their cells. A command
 drone's fall (`lightsOut`) is a short sag of the hum; the last one's is the long wind-down.
 
-**For the drones that will ram you** (built elsewhere, not in the game yet) the ear already answers `burst` (`pos`, `mate`): engines
+**For the drones that ram** the ear answers `burst` (`pos`, `mate`): engines
 coughing alight over 0.8 s, low and rough where the missile warning is high and clean; and `ram` (`pos`, `struck`, `mate`): a burst going
 by, or striking. At most one tell in 0.4 s and one pass in 0.35 s, however many come.
 

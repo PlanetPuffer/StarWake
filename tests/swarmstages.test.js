@@ -261,13 +261,17 @@ test('a fall with rammers flies the same from one seed, bit for bit', () => {
   assert.deepEqual(fly(), fly());
 });
 
-test('it is more dangerous at each stage to one who never dodges, and within bounds for one who heeds it', () => {
+/** The most a minute any phase of the pool's other bosses lands on each pilot at sector 8 (`swarmfight.mjs minute --boss …`, 32 seeds): the leviathan's, the leviathan's and the Arsenal's. */
+const DEADLIEST = { still: 1942, straight: 1603, round: 2043 };
+
+test('it is more dangerous at each stage to one who never dodges, never more than the deadliest other boss, and within bounds for one who heeds it', () => {
   const SEEDS = 16, mean = (hands) => {
     const sum = [0, 0, 0];
     for (let k = 0; k < SEEDS; k++) byStage(hands, 101 + k, 8).forEach((v, i) => { sum[i] += v / SEEDS; });
     return sum;
   };
-  const straight = mean('straight'), round = mean('round'), heeds = mean('heeds');
+  const still = mean('still'), straight = mean('straight'), round = mean('round'), heeds = mean('heeds');
+  for (const [name, by] of Object.entries({ still, straight, round })) for (const v of by) assert.ok(v <= DEADLIEST[name], `${name}: ${by.map(Math.round)}`);
   const moving = straight.map((v, i) => (v + round[i]) / 2);
   assert.ok(moving[1] > moving[0] && moving[2] > moving[1], `moving without dodging rises: ${moving.map(Math.round)}`);
   const whole = (heeds[0] + heeds[1] + heeds[2]) / 3;
