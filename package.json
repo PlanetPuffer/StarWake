@@ -12,7 +12,9 @@
     "bench": "node bench/step.mjs",
     "shot": "node scripts/shot.mjs",
     "gpuframe": "node tests/tools/gpuframe.mjs",
-    "heat": "node tests/tools/heat.mjs"
+    "heat": "node tests/tools/heat.mjs",
+    "film": "node scripts/film/film.mjs",
+    "round": "node scripts/studio/round.mjs"
   },
   "devDependencies": {
     "esbuild": "0.24.2",
