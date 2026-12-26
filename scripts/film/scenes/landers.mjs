@@ -1,5 +1,5 @@
 // The dropships of an attack on your base (src/gen/shipkit/dropships.js, src/sim/lander.js), each navy's: coming down, opening, letting its
-// three out and shutting, a part shot off, and one shot down. For a change to how they look or land. All: 60 s; the owner's cut of 42 s:
+// three out and shutting, a part shot off, and one shot down. For a change to how they look or land. The owner's cut of 45 s:
 //   --only hegemony-settles,hegemony-unloads,compact-settles,compact-unloads,hegemony-seat,compact-downed,hegemony-torn,compact-torn
 import { DROPSHIPS } from '../../../src/gen/shipkit/dropships.js';
 import { attackBase, f, fight, from, keep, engage, point, round, sim, tough, until, v } from '../kit.js';
@@ -13,10 +13,10 @@ const SHIP = { hegemony: "the Hegemony's dropship", compact: "the Compact's" };
 const both = (name, make) => Object.fromEntries(['hegemony', 'compact'].map((by) => [`${by}-${name}`, make(by)]));
 
 export const SCENES = {
-  ...both('settles', (by) => ({ words: `Coming down over Cairn: ${SHIP[by]}`, seconds: 6, cut: true, set: () => { land(by, 'glide'); until(() => k.t > 18, 40); }, eye: (u) => about(-95 + 20 * u, 14 - 10 * u, -88), at: () => k.ship.flight.position.clone() })),
-  ...both('unloads', (by) => ({ words: by === 'compact' ? 'Its deck comes down with all three on it, and they drive off side by side' : 'It opens its jaw, and three drive out one behind another', seconds: 8, cut: true, set: () => land(by, 'unload'), eye: (u) => about(-52 + 20 * u, 4 + 8 * u, -92 - 14 * u), at: () => about(0, -8, -24) })),
+  ...both('settles', (by) => ({ words: `Coming down over Cairn: ${SHIP[by]}`, seconds: 5, cut: true, set: () => { land(by, 'glide'); until(() => k.t > 18.6, 40); }, eye: (u) => about(-95 + 20 * u, 14 - 10 * u, -88), at: () => k.ship.flight.position.clone() })),
+  ...both('unloads', (by) => ({ words: by === 'compact' ? 'Its deck comes down with all three on it, and they drive off side by side' : 'It opens its jaw, and three drive out one behind another', seconds: by === 'compact' ? 7 : 8, cut: true, set: () => land(by, 'unload'), eye: (u) => about(-52 + 20 * u, 4 + 8 * u, -92 - 14 * u), at: () => about(0, -8, -24) })),
   ...both('seat', (by) => ({
-    words: 'From your seat: you can shoot it before it lands', seconds: 6, seat: true,
+    words: 'From your seat: you can shoot it before it lands', seconds: 5, seat: true,
     set: () => { land(by, 'glide'); until(() => k.t > 11, 40); tough(k.ship, 1 / 30); from(k.ship.flight.position, 230, 30, 40); point(k.ship.flight.position); },
     fly: () => { if (k.ship.alive) engage(k.ship); },
   })),
