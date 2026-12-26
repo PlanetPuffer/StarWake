@@ -15,7 +15,8 @@ for (const sector of [6, 8]) test(`every stock ship that keeps out of its sound 
   }
 });
 
-// The Shepherd is the one it is hardest on; the others by tests/tools/organfight.mjs ships.
+// The Shepherd, or the Interceptor, is the one it is hardest on; the others by tests/tools/organfight.mjs ships. It stands on this floor: a fight made any harder is
+// to be made up elsewhere (organfront.js RINGING, the bites).
 test('the Shepherd, one sound in four never noticed, still wins 54 fights in 60 at sector 8', (t) => {
   const runs = Array.from({ length: 60 }, (_, k) => fight('organ', { ship: 'shepherd', side: SHIPS.shepherd.side ?? null, level: 1, loadout: {} }, { sector: 8, seed: k + 1, mortal: true, misses: 0.25, limit: 400 }));
   const won = runs.filter((r) => r.time < Infinity).length;

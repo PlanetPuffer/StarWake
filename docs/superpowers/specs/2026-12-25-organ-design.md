@@ -650,7 +650,7 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   |---|---|---|
   | Never dodges | 804 (700), 945 (845), 1,104 (1,004) | 497 (372), 769 (645), 805 (689) |
   | Never dodges, far off | 545, 714, 863 | 351 (147), 582 (378), 687 (502) |
-  | Heeds it all | 59 (29), 19 (0), 23 (0) | 87 (3), 85 (0), 136 (0) |
+  | Heeds it all | 59 (29), 19 (0), 23 (0) | 87 (3), 108 (0), 107 (0) |
 
   Twelve other seeds: 492 (357), 764 (631), 802 (672).
 
@@ -659,26 +659,28 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
 
   | | Main, sector 6 | 8 | 12 | Now, sector 6 | 8 | 12 |
   |---|---|---|---|---|---|---|
-  | Mattock | 60, 159 s, 76% | 59, 208 s, 59% | 59, 229 s, 54% | 60, 129 s, 85% | 59, 233 s, 68% | 60, 234 s, 62% |
-  | Shepherd | 59, 133 s, 47% | 52, 178 s, 37% | 46, 207 s, 24% | 60, 116 s, 76% | 56, 215 s, 54% | 52, 218 s, 40% |
-  | Ironclad | 58, 110 s, 76% | 56, 150 s, 61% | 56, 167 s, 48% | 59, 110 s, 85% | 59, 195 s, 68% | 57, 196 s, 61% |
-  | Interceptor | 60, 107 s, 64% | 58, 145 s, 54% | 52, 162 s, 40% | 60, 102 s, 76% | 57, 181 s, 54% | 56, 182 s, 47% |
+  | Mattock | 60, 159 s, 76% | 59, 208 s, 59% | 59, 229 s, 54% | 60, 129 s, 85% | 59, 233 s, 67% | 59, 233 s, 62% |
+  | Shepherd | 59, 133 s, 47% | 52, 178 s, 37% | 46, 207 s, 24% | 59, 115 s, 71% | 54, 213 s, 51% | 53, 216 s, 47% |
+  | Ironclad | 58, 110 s, 76% | 56, 150 s, 61% | 56, 167 s, 48% | 60, 109 s, 81% | 58, 195 s, 72% | 57, 197 s, 66% |
+  | Interceptor | 60, 107 s, 64% | 58, 145 s, 54% | 52, 162 s, 40% | 60, 102 s, 77% | 58, 182 s, 52% | 56, 182 s, 47% |
 
   Every ship, 60 fights it was not tuned on:
 
   | | Sector 6 | 8 | 12 |
   |---|---|---|---|
-  | Wayfarer | 60, 108 s, 84% | 58, 198 s, 64% | 59, 197 s, 66% |
-  | Interceptor | 60, 102 s, 74% | 56, 185 s, 50% | 54, 187 s, 47% |
-  | Gunship | 60, 107 s, 89% | 60, 185 s, 73% | 59, 186 s, 69% |
-  | Tender | 60, 115 s, 82% | 59, 212 s, 65% | 58, 214 s, 59% |
-  | Nightjar | 60, 103 s, 84% | 60, 168 s, 69% | 60, 171 s, 66% |
-  | Mattock | 60, 129 s, 86% | 60, 232 s, 66% | 58, 233 s, 58% |
-  | Shepherd | 60, 114 s, 73% | 58, 211 s, 39% | 55, 217 s, 43% |
-  | Ironclad | 60, 109 s, 83% | 59, 197 s, 68% | 58, 198 s, 63% |
-  | Grafter | 60, 121 s, 100% | 60, 224 s, 100% | 60, 227 s, 100% |
-  | Switchblade | 60, 102 s, 88% | 60, 175 s, 72% | 59, 178 s, 69% |
+  | Wayfarer | 60, 109 s, 84% | 59, 198 s, 68% | 59, 197 s, 65% |
+  | Interceptor | 60, 101 s, 76% | 58, 183 s, 48% | 54, 182 s, 49% |
+  | Gunship | 60, 107 s, 89% | 60, 183 s, 73% | 60, 187 s, 70% |
+  | Tender | 60, 117 s, 81% | 59, 213 s, 64% | 59, 214 s, 59% |
+  | Nightjar | 60, 103 s, 80% | 60, 170 s, 69% | 59, 170 s, 66% |
+  | Mattock | 60, 128 s, 87% | 60, 236 s, 70% | 59, 234 s, 65% |
+  | Shepherd | 60, 114 s, 73% | 56, 214 s, 45% | 54, 218 s, 45% |
+  | Ironclad | 60, 109 s, 85% | 60, 197 s, 67% | 60, 200 s, 63% |
+  | Grafter | 60, 121 s, 100% | 60, 224 s, 100% | 60, 225 s, 100% |
+  | Switchblade | 60, 102 s, 88% | 60, 176 s, 72% | 60, 178 s, 69% |
 
+  The Shepherd stands on its floor (54 of 60 at sector 8): bites or ringing any deeper take it under. The ordinary pilot still ends most fights with more hull
+  than on main, where it sounded far oftener.
 - **The hull:** between its horns and beside its keel were pockets a ship could be pushed into and not leave (scripted pilots scraped there for minutes).
   They are filled; a test looks for any place against it with fewer than two ways straight out in 60.
 - **Every blow leaves a way out with no boost** (`tests/tools/organways.mjs`): the Mattock, Wayfarer and Interceptor, 63 starts each, from a chord, from a

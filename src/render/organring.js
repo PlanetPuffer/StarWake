@@ -21,7 +21,7 @@ const barsOf = (edges, u, wide = WIDE) => Float64Array.from(edges.flatMap(([a, b
 /** Each kind of guard's, at the size it is flown. */
 const bars = Object.fromEntries(Object.entries(RING).map(([kind, edges]) => [kind, barsOf(edges, GUARD[kind])]));
 /** Yours, whatever you fly: down each side, for a ship of radius 1. */
-const YOURS = barsOf([-1, 1].flatMap((s) => [[[s * 0.55, 0, -0.75], [s, 0, 0.1]], [[s, 0, 0.25], [s * 0.75, 0, 0.8]]]), 1, 0.05);
+const YOURS = barsOf([-1, 1].flatMap((s) => [[[s * 0.45, 0, -0.85], [s * 0.95, 0, 0.1]], [[s * 0.95, 0, 0.14], [s * 0.7, 0, 0.8]]]), 1, 0.012);
 const ROOM = WAVES * (MOST * Math.max(...Object.values(bars).map((l) => l.length / EDGE)) + YOURS.length / EDGE);
 
 // Worked in numbers held here and written straight into the mesh: through vectors and matrices it swept up thousands of bytes a frame.

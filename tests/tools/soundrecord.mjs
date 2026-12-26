@@ -130,15 +130,15 @@ const FIGHTS = {
       ...Array.from({ length: 52 }, (_, i) => [17 + 0.5 * i, "for (const e of sw.sim.enemies) if (e.alive && !e.mount && (e.role === 'fork' || e.role === 'anvil')) e.dmg.hull = Math.min(e.dmg.hull, 15);"]).filter(([t]) => t < 25 || (t > 31 && t < 38)),
       ...Array.from({ length: 85 }, (_, i) => [0.5 * i + 0.75, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax; if (boss?.alive) boss.dmg.hull = Math.max(boss.dmg.hull, 0.42 * boss.dmg.hullMax);']).filter(([t]) => t < 42)].sort((a, b) => a[0] - b[0]),
   },
-  organrun: { // the whole fight as a run meets it at sector 6, its three stages and its fall, by the same hand and wing: its hull is taken down to each mark in its time, so that all is seen
-    seconds: 56, organ: true, captions: true, side: [47, 56, 'front'],
+  organrun: { // the whole fight as a run meets it at sector 6, its three stages and its fall, by the same hand and wing, who for a while (`sw.deaf`) heeds none of it: its hull is taken down to each mark in its time, so that all is seen
+    seconds: 57, organ: true, captions: true, side: [48, 57, 'front'],
     set: `${SECTOR(6, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
       if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
-    cues: [[0.5, "caption('THE ORGAN', 'from sector 6 a run can meet it');"], [5, "caption('STAGE 1: ITS HORNS', 'they shake, then sound goes past your shield: climb or turn away');"], [11, "caption('MISS ONE AND YOUR HULL RINGS', 'caught again while it does, it bites deeper');"],
-      [16, `${HULL(0.79)} caption('STAGE 2: ITS SATELLITES LEAVE', 'now the sound comes from the sides too');`], [24, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"], [30, "sw.on = null; caption('', '');"],
-      [32, `${HULL(0.49)} caption('STAGE 3: ITS KEEL OPENS', 'guards come out, five at a time');`], [38, "sw.on = 'guard'; caption('', '');"], [44, "sw.on = null;"], [47, `${BREAK(0)} caption('IT FALLS', '');`],
-      ...Array.from({ length: 10 }, (_, i) => [25 + 0.5 * i, "for (const p of boss.parts) if (p.role === 'organsat') p.dmg.hull = Math.min(p.dmg.hull, 20);"]),
-      ...Array.from({ length: 92 }, (_, i) => [0.5 * i + 0.75, `if (boss?.alive) boss.dmg.hull = Math.max(boss.dmg.hull, ${0.5 * i + 0.75 < 16 ? 0.82 : 0.5 * i + 0.75 < 32 ? 0.52 : 0.1} * boss.dmg.hullMax);`])].sort((a, b) => a[0] - b[0]),
+    cues: [[0.5, "caption('THE ORGAN', 'from sector 6 a run can meet it');"], [5, "caption('STAGE 1: ITS HORNS', 'they shake, then sound goes past your shield: climb or turn away');"], [10, "sw.deaf = true;"], [12, "caption('NOT DODGING NOW', 'caught, your hull rings: caught again while it does, it bites deeper');"],
+      [20, "sw.deaf = false;"], [20.25, `${HULL(0.79)} caption('STAGE 2: ITS SATELLITES LEAVE', 'now the sound comes from the sides too');`], [27, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"], [33, "sw.on = null; caption('', '');"],
+      [34.25, `${HULL(0.49)} caption('STAGE 3: ITS KEEL OPENS', 'guards come out, five at a time');`], [40, "sw.on = 'guard'; caption('', '');"], [46, "sw.on = null;"], [48, `${BREAK(0)} caption('IT FALLS', '');`],
+      ...Array.from({ length: 10 }, (_, i) => [28 + 0.5 * i, "for (const p of boss.parts) if (p.role === 'organsat') p.dmg.hull = Math.min(p.dmg.hull, 20);"]),
+      ...Array.from({ length: 94 }, (_, i) => [0.5 * i + 0.75, `if (boss?.alive) boss.dmg.hull = Math.max(boss.dmg.hull, ${0.5 * i + 0.75 < 20.25 ? 0.82 : 0.5 * i + 0.75 < 34.25 ? 0.52 : 0.1} * boss.dmg.hullMax);`])].sort((a, b) => a[0] - b[0]),
   },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
@@ -245,7 +245,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       controls.fire = false;
       return step.call(this, dt, controls);
     } else if (organ && boss?.alive) { // in toward it from 620 off, the nose on it, then round and out again; out of its sound's way as a pilot turns, but for one sound in four
-      const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
+      const out = sw.deaf ? null : organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
       // The fort, or (a cue's `sw.on`) a satellite or a guard of it, kept to till it is down.
       if (!sw.on) mark = null;
       else if (!mark?.alive || mark.flight.position.distanceTo(boss.flight.position) > 560) [mark, away] = [(sw.on === 'sat' ? boss.parts.filter((p) => p.role === 'organsat') : boss.ai.bay.guards.filter((g) => !g.mount && g.flight.position.distanceTo(boss.flight.position) < 500)).filter((p) => p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null, 0];
