@@ -331,7 +331,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     drawSide(wallet); // your side and title, where the rank was
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
-      el('span', 'dock-confirm', actions, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, the log, mastery, your side and standing, and your pilots' experience, are kept.");
+      el('span', 'dock-confirm', actions, "Really reset? Credits, ships, upgrades (your squadron's too) and what you built at Cairn all go. Encounters, the log, mastery, your side and standing, and your pilots' experience, are kept.");
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
