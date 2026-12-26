@@ -1,13 +1,13 @@
 // Dust, as soft puffs in one draw: sources (`slot()`), each with its share of the puffs. A puff's place is worked out in the shader from its
 // source's numbers and the time, so a frame sets a few numbers a source and nothing else.
 import * as THREE from 'three';
-import { cloudTexture } from '../textures.js';
+import { slowNoise } from './living.js';
 
 const EACH = 24, ROW = 4; // puffs a source; and how many fours of numbers it has
 const VERTEX = /* glsl */ `
 attribute vec4 aPuff; // its source, its turn in the round, and two numbers of its own
 uniform highp sampler2D uSources; uniform float uLifeTime;
-varying vec2 vUv; varying vec4 vTint; varying float vUp;
+varying vec2 vUv, vLuck; varying vec4 vTint; varying float vUp;
 #include <fog_pars_vertex>
 vec4 told(int k) { return texelFetch(uSources, ivec2(k, int(aPuff.x + 0.5)), 0); }
 float own(float n) { return fract(sin(n * 91.17) * 43758.5453); }
@@ -18,16 +18,16 @@ void main() {
   vec3 p = at.xyz + vec3(cos(a) * d, 0.0, sin(a) * d) * at.w + go.xyz * age * life * (0.55 + 0.9 * mine);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   float solid = tint.a * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.35, 1.0, age)) * smoothstep(6.0, 60.0, length(mvPosition.xyz)); // never a wall of it before your eyes
-  vUv = position.xy + 0.5; vUp = position.y; vTint = vec4(tint.rgb, solid);
+  vUv = position.xy + 0.5; vLuck = aPuff.zw; vUp = position.y; vTint = vec4(tint.rgb, solid);
   mvPosition.xy += position.xy * mix(look.x, look.y, sqrt(age)) * (0.7 + 0.6 * mine);
   gl_Position = solid > 0.004 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
   #include <fog_vertex>
 }`;
 const FRAGMENT = /* glsl */ `
-uniform sampler2D uMap; uniform vec3 uLit, uDim; varying vec2 vUv; varying vec4 vTint; varying float vUp;
+uniform sampler2D uSlow; uniform vec3 uLit, uDim; varying vec2 vUv, vLuck; varying vec4 vTint; varying float vUp;
 #include <fog_pars_fragment>
 void main() {
-  float a = texture2D(uMap, vUv).a * (1.0 - smoothstep(0.32, 0.5, length(vUv - 0.5)));
+  float a = (0.35 + 0.65 * texture2D(uSlow, vUv * 0.22 + vLuck).g) * (1.0 - smoothstep(0.08, 0.5, length(vUv - 0.5))); // a lump of its own
   gl_FragColor = vec4(vTint.rgb * mix(uDim, uLit, clamp(0.5 + vUp * 1.1 + (a - 0.5) * 0.3, 0.0, 1.0)), a * vTint.a);
   if (gl_FragColor.a < 0.004) discard;
   #include <tonemapping_fragment>
@@ -50,7 +50,7 @@ export function createPuffs(shared, sources, { colour, rise = 3, life = 2.4, siz
   map.needsUpdate = true;
   const material = new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, fog: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uSources: { value: map }, uLifeTime: shared.uLifeTime, uMap: { value: cloudTexture() }, uLit: shared.uLit, uDim: shared.uDim },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uSources: { value: map }, uLifeTime: shared.uLifeTime, uSlow: { value: slowNoise() }, uLit: shared.uLit, uDim: shared.uDim },
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;

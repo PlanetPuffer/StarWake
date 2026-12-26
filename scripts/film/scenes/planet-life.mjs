@@ -43,7 +43,7 @@ function past(p, options) {
   line(p, best.a, options);
 }
 /** The herd nearest an edge `edge(x, z, y)` knows, and the way from it to there. */
-function toEdge(edge) {
+const toEdge = (edge) => {
   let best = null;
   for (const herd of herds()) {
     const m = middle(herd), y = sim.terrain.heightAt(m.x, m.z);
@@ -54,9 +54,9 @@ function toEdge(edge) {
   }
   if (!best) throw new Error('no herd by such an edge');
   return best;
-}
+};
 const settle = (seconds) => { for (let t = 0; t < seconds; t += 0.05) { quiet(); f.position.set(f.position.x, 850, f.position.z); f.velocity.set(0, 0, 0); sw.advance(0.05); } };
-function over(words, biome, plan, { seconds = 5, up = 5, seed = 4242, back = 15, settled = 4 } = {}) {
+const over = (words, biome, plan, { seconds = 5, up = 5, seed = 4242, back = 15, settled = 4 } = {}) => {
   return {
     words, seconds, rigid: true, fov: 68,
     set() {
@@ -71,7 +71,7 @@ function over(words, biome, plan, { seconds = 5, up = 5, seed = 4242, back = 15,
     fly(u) { quiet(); ride(way, u * seconds); },
     eye: () => tail(back, up), at: () => ahead(60),
   };
-}
+};
 const herd = (o) => (seconds) => past(middle(herds()[0]), { seconds, ...o });
 /** Level with the lowest flock, and through it. */
 const flock = (o) => (seconds) => {

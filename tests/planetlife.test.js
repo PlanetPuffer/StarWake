@@ -18,7 +18,6 @@ import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { surveyLand } from '../src/render/planetlife/land.js';
 import { inRun } from './simkit.js';
 
-globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) };
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), GRAZED = Object.keys(HERDS);
 const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
 
