@@ -237,6 +237,10 @@ export function assembleKitShip({ geometry, flames, parts, worn = null }, { pale
   const hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false; // its moving parts reach past the bounds of the ship at rest
   hull.userData.paintOf = paintOf(geometry, material.userData.u, moves);
+  hull.userData.onPart = (name) => { // whether a triangle is on the part named so, or on what rides on it (wreckage.js cuts it off alone)
+    const k = parts.findIndex((p) => p.name === name), { part } = geometry.attributes;
+    return (t) => { for (let i = part.getX(t * 3); i >= 0; i = parts[i].on) if (i === k) return true; return false; };
+  };
   hull.userData.standAt = (v, p) => moves.carry(p, geometry.attributes.part.getX(v));
   const object = new THREE.Group().add(hull);
   const fire = flames ? flameMesh(flames, palette.engine ?? palette.glow, radius, flame, moves) : null;

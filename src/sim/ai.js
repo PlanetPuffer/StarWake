@@ -535,9 +535,9 @@ const COIL_CLOSE = 60;         // …but never faster than this
 const COIL_FLIGHT = Object.freeze({ ...ROLE_STATS.leviathan.flight, pitchRate: COIL_TURN, yawRate: COIL_TURN, alignRate: 3, boostDrain: 0 });
 /** A battle fleet's Aegis flies as fast as this, to keep by the frigate it shelters (75 at most, and it slows to aim its lance): at its own 70 it falls behind. */
 const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed: 100 });
-/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), a leviathan's in a phase that coils (see coil), or a battle fleet's Aegis's. */
+/** The flight a ship flies by this step: its role's, a rival's own ship's (its `params`, see the world's addRival), a leviathan's in a phase that coils (see coil), a battle fleet's Aegis's, or one's with an engine shot off (pieces.js). */
 export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'ghost' ? ghostFlight(ship, ROLE_STATS.ghost.flight) : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
-  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
+  : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ship.pieces?.flight ?? ROLE_STATS[ship.role].flight); // (pieces: an engine shot off, pieces.js)
 const TURRET_RANGE = 500;
 const RAID_TURNS = 4; // s: one sent at your base that you hit turns on you for this long
 const TOWER_REACH = 130; // how far out the foot of your base's tower is met, for a dropship that has come for it
