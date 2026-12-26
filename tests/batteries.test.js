@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Quaternion, Vector3 } from 'three';
-import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
+import { BASTION, CAPITAL_PLANS, MERIDIAN } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import { createCapitalFight } from '../src/render/capitalfight.js';
 import {
@@ -303,6 +303,7 @@ test('a broadside at a rival overhead leaves the raised barrels as they are draw
   const raised = shells.filter((s) => s.gun >= 0 && mains[s.gun].up.y > 0.99 && way.copy(s.mid).sub(s.from).normalize().dot(up) > Math.sin(40 * DEG));
   assert.ok(raised.length >= 3, `${raised.length} of ${shells.length} lanes rise past 40°`);
   assert.equal(shells.length, new Set(shells.map((s) => s.gun)).size, 'a shell a gun');
+  assert.ok(!shells.some((s) => mains[s.gun]?.up.y < 0), 'its keel guns, their deck between them and it, leave it to the others');
   let away = 0;
   const at = new Vector3();
   while (b.volley) for (const { shell, type } of frame()) {
@@ -312,4 +313,24 @@ test('a broadside at a rival overhead leaves the raised barrels as they are draw
     away++;
   }
   assert.equal(away, shells.length);
+});
+
+test("every value a capital's shaders ask for is given to them: one left out reads as nothing, and its barrels never rise", () => {
+  for (const plan of Object.values(CAPITAL_PLANS)) for (const quality of ['low', 'high']) {
+    let looked = 0;
+    buildCapitalMesh(plan, quality).traverse((o) => {
+      for (const material of [o.material ?? []].flat()) {
+        const lib = { MeshStandardMaterial: 'standard', MeshBasicMaterial: 'basic', MeshLambertMaterial: 'lambert' }[material.type];
+        if (!lib || !Object.hasOwn(material, 'onBeforeCompile')) continue;
+        const { uniforms, vertexShader, fragmentShader } = THREE.ShaderLib[lib];
+        const shader = { uniforms: { ...uniforms }, vertexShader, fragmentShader };
+        material.onBeforeCompile(shader);
+        const asked = [...`${shader.vertexShader}\n${shader.fragmentShader}`.matchAll(/^\s*uniform ([^;]+);/gm)]
+          .flatMap(([, u]) => u.replace(/\[[^\]]*\]/g, '').split(/[\s,]+/)).filter((n) => /^u[A-Z]/.test(n));
+        assert.deepEqual(asked.filter((n) => shader.uniforms[n]?.value === undefined), [], `${plan.design} ${quality} ${o.name}`);
+        if (asked.includes('uGunPose')) looked++;
+      }
+    });
+    assert.ok(looked, `${plan.design} ${quality}: its hull is among them`);
+  }
 });

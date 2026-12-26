@@ -10,6 +10,7 @@ const LOFT = 9 * DEG;              // laid to fire: this over the line to the ri
 const MOST_UP = 14 * DEG;          // …and no higher than this, unless its plan's lift says so
 const HOLD_PAST = 20 * DEG;        // a mark past a battery's arc by no more than this is followed to the arc's end…
 const FIRE_PAST = 8 * DEG;         // …and by no more than this, fired at from there
+const UNDER = -30 * DEG;           // a battery that rises leaves a mark further under its deck than this to those on the ship's other face
 const MARK_HALF = 300;             // each lays on the rival's length no further than this from its middle
 const MASKED = 30 * DEG;           // see trains
 
@@ -113,5 +114,6 @@ export function layOn(gun, at, axis = null) {
   _lay.hold = gun.rises ? Math.min(gun.most, Math.max(READY, line)) : READY;
   _lay.clear = Math.abs(aim - _lay.yaw) <= FIRE_PAST && bears(gun, _lay.yaw, _lay.elev);
   _lay.follows = Math.abs(aim - _lay.yaw) <= HOLD_PAST && trains(gun, _lay.yaw, _lay.elev);
+  if (gun.rises && line < UNDER) _lay.clear = _lay.follows = false;
   return _lay;
 }

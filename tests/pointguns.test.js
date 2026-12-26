@@ -283,7 +283,7 @@ test('a beaten ship\'s guns keep the pose they broke up in: its sections are dra
   a.alive = false;
   capitals.sync(1, 'low', 21);
   sim.capitalWrecks.push({ id: 900, life: 40, flight: { position: new Vector3(), quaternion: new Quaternion() } });
-  fight.handle({ type: 'capitalBreak', id: a.id, sections: [{ id: 900, colors: MERIDIAN.colors, solids: [{ ...spec, center: [0, 0, 0] }], position: middle, quaternion: new Quaternion() }] });
+  fight.handle({ type: 'capitalBreak', id: a.id, sections: [{ id: 900, colors: MERIDIAN.colors, solids: [{ ...spec, center: [0, 0, 0] }], mid: spec.center, position: middle, quaternion: new Quaternion() }] });
   const mesh = root.getObjectByName('section');
   const size = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).getSize(new Vector3());
   assert.ok(size.x > 2 * size.z, `swung abeam as it lay: ${size.x.toFixed(0)} across, ${size.z.toFixed(0)} along`);

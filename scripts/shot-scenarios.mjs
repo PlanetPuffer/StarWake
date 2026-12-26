@@ -3300,12 +3300,13 @@ const PAIR = (design, { foe = true } = {}) => ({ call: `(() => {
 /** Where each design is looked at from (its own frame, its foe on +x for the Meridian, −x for the Bastion). */
 const BATTERY_VIEWS = {
   meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]] },
-  bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]] },
+  bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]], raise: [[60, 190, -480], [-20, 130, -200]], above: [[-520, 60, -760], [-60, 260, -100]] },
 };
-/** `frames` frames of a sixtieth, your ship pinned at `view` of the first capital and looking along it. */
+/** `frames` frames of a sixtieth (none but the last drawn: only where things then stand is looked at), your ship pinned at `view` of the first capital and looking along it. */
 const WATCH = (design, view, frames = 1) => ({ call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  const cap = sim.capitals[0], [eye, at] = ${JSON.stringify(BATTERY_VIEWS[design][view])};
+  const cap = sim.capitals[0], [eye, at] = ${JSON.stringify(BATTERY_VIEWS[design][view])}, { render } = sw.gfx;
+  sw.gfx.render = () => {};
   for (let k = 0; k < ${frames}; k++) {
     for (const e of sim.enemies) e.alive = false; // no fighters, and no aim lines, across the picture
     const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
@@ -3317,6 +3318,7 @@ const WATCH = (design, view, frames = 1) => ({ call: `(() => {
     // Your own ship out of the picture: it flies between the camera and what is looked at.
     sw.gfx.scene.traverse((o) => { if (o.isObject3D && !o.__hid && o.position.distanceToSquared(f.position) < 1e-6 && o !== sw.gfx.camera) { o.__hid = true; Object.defineProperty(o, 'visible', { get: () => false, set() {} }); } });
   }
+  sw.gfx.render = render;
   sw.advance(1 / 60);
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   return 'ok';
@@ -3349,6 +3351,20 @@ const BATTERY_SHOTS = (design, sky, quality = 'high') => {
     ...(full ? [{ call: `(() => { starwake.sim.capitals[0].fallen.add(0); starwake.sim.capitals[0].guns.reload = 60; return 'ok'; })()` }, WATCH(design, 'near', 240), shot('8-dead-near')] : []),
   ];
 };
+
+/** The Bastion's guns after a rival `up` degrees over its deck: laid between shots, then its lanes lit. */
+const RAISED = (up) => [
+  PAIR('bastion'),
+  { call: `(() => {
+    const [b, foe] = starwake.sim.capitals, a = ${up} * Math.PI / 180;
+    foe.flight.position.copy(b.flight.position).add({ x: -900 * Math.cos(a), y: 900 * Math.sin(a), z: 0 });
+    return 'ok';
+  })()` },
+  WATCH('bastion', 'raise', 780), { shot: `${up}-1-laid` },
+  { call: `(() => { starwake.sim.capitals[0].guns.reload = 2; return 'ok'; })()` },
+  WATCH('bastion', 'raise', 66), { shot: `${up}-2-lanes` },
+  WATCH('bastion', 'above', 2), { shot: `${up}-3-lanes-far` },
+];
 
 /**
  * The small guns that turn (living capitals PR 2): your capital of `design` in a squadron sector, seen near its fore
@@ -5548,6 +5564,11 @@ export const SCENARIOS = {
       ...ENEMY_CAPITAL(side),
       { call: SETTLE_STATE(THEIRS, 12, EXPOSE) }, ...STATE_SHOTS('falling', THEIRS, EXPOSE).slice(0, 4),
     ],
+  },
+  'bastion-guns': {
+    describe: "the Bastion's main batteries after a rival level with it, half way up and overhead: laid, and their lanes lit",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
+      { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark }), `!starwake.sim.home`) }, ...[0, 42, 80].flatMap(RAISED)],
   },
   'bastion-death': {
     describe: "a raid's Bastion from its forge broken to its pieces drifting off, from abeam and from its bow quarter, 0.6, 3, 5.4, 9 and 20 seconds on (--side compact)",
