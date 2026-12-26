@@ -3,22 +3,34 @@
 // knees and its core, are ships of the sim's (roles `walkerknee` and `walkercore`), stood here each step; its legs, body and
 // gun are one hull ships are pushed out of and shots stop on.
 //
-// The world makes it, steps it and pays for it; what it needs of the world is handed in.
+// Shot at, or come too close to, it turns on you (sim/walkerattacks.js); three knees gone, it is down on them and its core open;
+// the core gone, it falls and lies there. The world makes it, steps it and pays for it; what it needs of the world is handed in.
 import { Quaternion, Vector3 } from 'three';
 import { alongBeat } from '../gen/walkerpath.js';
-import { createGait, onBody, placeGait, stepGait } from '../gen/walkergait.js';
-import { WALKERS, planWalker } from '../gen/walkerplan.js';
+import { breakKnee, createGait, fell, lies, mouthOf, onBody, placeGait, stepGait } from '../gen/walkergait.js';
+import { KNEES_TO_OPEN, WALKERS, planWalker } from '../gen/walkerplan.js';
+import { objectivePay } from './bosspay.js';
 import { hullOf, refitHull } from './boss.js';
+import { createAttacks } from './walkerattacks.js';
 
 const DEG = Math.PI / 180;
 /** How it goes about its beat: `speed` along it, `turn` at the most (radians a second), the place it makes for this far `ahead`; it stops to turn more than `off`. */
 export const WALK = Object.freeze({ speed: 9, turn: 20 * DEG, ahead: 45, off: 0.5 });
+/** It leaves you alone until you hit it or come within `near` of its middle; with you `far` off for `forgets` seconds it goes back to its work. */
+export const WAKES = Object.freeze({ near: 250, far: 900, forgets: 10 });
+/** At its work it fires over the horizon this often (seconds), its barrel raised so high (radians) for `lays` first, never with you within `aside` of the way it looks. */
+export const HORIZON = Object.freeze({ every: Object.freeze([17, 24]), lays: 3, high: 0.42, aside: 60 * DEG });
+/** What it pays, of what a boss of its sector's band does (see bosspay.js), and the share of that its first KNEES_TO_OPEN knees come to between them. */
+const PAY = 0.5, KNEES = 0.4;
+/** Its whole pay in sector `s`, in credits. */
+export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
+const TOLD = 5; // seconds after you arrive that you are told of it
 const CLEAR = 13;    // its barrel is held this far over the ground under it
 const FEEL = [60, 90, 120, 146, 171]; // felt this far along it
 const RAISE = 0.5, AHEAD = 0.5; // it is raised this fast (radians a second), for the ground it will be over this soon
 const EVERY = 6;                       // …felt one step in so many
 
-const Z = new Vector3(0, 0, 1), _way = new Vector3(), _turn = new Quaternion(), _half = new Quaternion(), _v = [0, 0, 0], _at = { x: 0, z: 0 };
+const Z = new Vector3(0, 0, 1), _way = new Vector3(), _turn = new Quaternion(), _half = new Quaternion(), _v = [0, 0, 0], _dir = [0, 0, 0], _at = { x: 0, z: 0 };
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -36,8 +48,9 @@ function layBone(s, a, b, at) {
 
 /**
  * The walker of `beat` (gen/walkerpath.js planBeat) on `side`. `world`: `{ sim, emit, terrain, part(role, radius), id }`: `part` makes a
- * part's ship, `id` is its hull's, the thing in `sim.solidHulls` (`body`). `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
- * the plan's: { yaw, pitch }; `knees`, by leg, and `core` its parts.
+ * part's ship, `id` is its hull's, the thing in `sim.solidHulls` (`body`), `rng` its own; the rest are its attacks' and its pay's: see walkerattacks.js,
+ * `pay(points, ship, by)` and `patch(at)`. `gait` stands it (render/walker.js draws it so), `aim` its guns, by their place in
+ * the plan's: { yaw, pitch }; `knees`, by leg, and `core` its parts. `mode`: at `work`, in a `fight`, or `dead`; `open` its core.
  */
 export function createWalker(world, beat, side) {
   const { sim, terrain } = world, plan = WALKERS[beat.id], facts = planWalker(beat.id), ground = terrain.surfaceAt;
@@ -57,11 +70,17 @@ export function createWalker(world, beat, side) {
     id: beat.id, side, plan, beat, gait, body, along: 0, way: 1,
     aim: plan.guns.map((g) => ({ yaw: g.rest, pitch: 0, run: 0 })),
     knees: facts.targets.filter((t) => t.leg !== null).map((t) => world.part('walkerknee', t.radius)),
-    core: null, step,
+    core: null, attacks: null, step, has, takes, down, left,
+    mode: 'work', get open() { return gait.broken >= KNEES_TO_OPEN; },
+    settled: false, // it lies where it fell
+    kicked: -Infinity, // when its great gun last fired
   };
   const coreAt = facts.targets.find((t) => t.leg === null);
   w.core = world.part('walkercore', coreAt.radius);
+  w.attacks = createAttacks(w, world);
   let least = 0, felt = 0; // how high its barrel must be held
+  let away = 0, paid = 0, told = false, next = world.rng.range(...HORIZON.every);
+  body.struck = (shot) => { if (shot.owner === 'player') wake(); }; // its hull hit
   stand();
 
   /** Its solids and its parts where its gait has it. */
@@ -120,13 +139,113 @@ export function createWalker(world, beat, side) {
     w.along += w.way * speed * dt;
   }
 
+  /** Whether `ship` is one of its parts. */
+  function has(ship) { return ship === w.core || w.knees.includes(ship); }
+
+  /** You turn it on you. */
+  function wake() {
+    if (w.mode !== 'work') return;
+    w.mode = 'fight';
+    away = 0;
+    w.attacks.begin();
+    world.tell('woken', mid, null);
+  }
+  /** It goes back to its work, hurt as it is. */
+  function calm() {
+    w.mode = 'work';
+    w.attacks.end();
+    next = HORIZON.every[0];
+    world.tell('calm', mid, null);
+  }
+
+  /** A hit by `by` on part `ship`: whether it hurts it. Your fire turns it on you; your wing's does nothing to it at its work, and nothing gets into its core shut away. */
+  function takes(ship, by) {
+    if (by === 'player') wake();
+    return w.mode === 'fight' && !(ship === w.core && !w.open);
+  }
+
+  /** Its part `ship` is gone, by `by`: a knee, or its core and so the whole of it. Pays its share: with the core, all not paid yet. */
+  function down(ship, by) {
+    const whole = 10 * walkerPay(sim.sector), knee = w.knees.indexOf(ship), at = ship.flight.position;
+    if (knee >= 0) {
+      const was = w.open;
+      breakKnee(gait, knee);
+      const due = Math.round((whole * KNEES * Math.min(gait.broken, KNEES_TO_OPEN)) / KNEES_TO_OPEN);
+      world.pay(due - paid, ship, by);
+      paid = due;
+      world.tell('knee', at, null, { knee });
+      if (w.open && !was) world.tell('open', w.core.flight.position, null);
+      return;
+    }
+    w.mode = 'dead';
+    w.attacks.end();
+    fell(gait);
+    world.pay(whole - paid, ship, by);
+    paid = whole;
+    world.patch(at);
+    for (const k of w.knees) if (k.alive) world.drop(k);
+    world.tell('felled', at, null);
+  }
+
+  /** How much of it is left to get through, 1 to 0: its core and the knees that must go first, those most hurt. */
+  function left() {
+    const whole = KNEES_TO_OPEN * w.knees[0].dmg.hullMax + w.core.dmg.hullMax, need = Math.max(0, KNEES_TO_OPEN - gait.broken);
+    let sum = Math.max(0, w.core.dmg.hull);
+    const hulls = w.knees.filter((k) => k.alive).map((k) => k.dmg.hull).sort((a, b) => a - b);
+    for (let i = 0; i < need; i++) sum += hulls[i] ?? 0;
+    return sum / whole;
+  }
+
+  /** At its work: its beat, and now and then a shot over the horizon, never your way. */
+  function works(dt) {
+    const p = sim.player;
+    if (!told && sim.time > TOLD) {
+      told = true;
+      world.tell('here', mid, null);
+    }
+    if (world.seen() && p.flight.position.distanceTo(mid) < WAKES.near) return wake();
+    if (gait.broken === 0) walk(dt);
+    else stepGait(gait, dt, ground);
+    next -= dt;
+    const { aim: [great] } = w, gun = plan.guns[0];
+    if (gun.kind !== 'great') return;
+    const lays = next < HORIZON.lays && aside(p);
+    great.yaw += clamp(-great.yaw, -RAISE * dt, RAISE * dt);
+    if (lays) great.pitch += clamp(HORIZON.high - great.pitch, -RAISE * dt, RAISE * dt);
+    if (next > 0) return;
+    next = lays && great.pitch > HORIZON.high - 0.02 ? world.rng.range(...HORIZON.every) : HORIZON.lays;
+    if (next <= HORIZON.lays) return;
+    w.kicked = sim.time;
+    mouthOf(gait, gun, great, 0, _v, _dir);
+    world.tell('horizon', _way.set(_v[0], _v[1], _v[2]), null, { way: new Vector3(..._dir) });
+  }
+  const aside = ({ flight: { position: p } }) => Math.abs(wrap(Math.atan2(-(p.x - mid.x), -(p.z - mid.z)) - gait.yaw)) > HORIZON.aside;
+
+  /** Turned on you: it stands, turns on the spot to whom it is at, and attacks. */
+  function fights(dt) {
+    const p = sim.player;
+    away = p.alive && p.flight.position.distanceTo(mid) < WAKES.far ? 0 : away + dt;
+    if (away >= WAKES.forgets) return calm();
+    const { attacks } = w, { prey } = attacks;
+    let turn = 0;
+    if (prey && !attacks.still()) turn = clamp(1.5 * wrap(Math.atan2(-(prey.flight.position.x - mid.x), -(prey.flight.position.z - mid.z)) - gait.yaw), -WALK.turn, WALK.turn);
+    stepGait(gait, dt, ground, 0, w.open ? 0 : turn);
+    attacks.step(dt, Math.min(gait.broken, KNEES_TO_OPEN));
+  }
+
   /** A step of `dt`: before the shots move, so they meet it where it is now. */
   function step(dt) {
+    if (w.settled) return;
     const was = gait.yaw;
-    walk(dt);
-    if (barrel) {
+    if (w.mode === 'dead') {
+      stepGait(gait, dt, ground);
+      w.settled = lies(gait) && gait.legs.every((l) => l.fold >= 1);
+    } else if (w.mode === 'fight') fights(dt);
+    else works(dt);
+    if (barrel && w.mode !== 'dead') {
       if (felt++ % EVERY === 0) least = Math.max(clearing(0), clearing(((gait.yaw - was) / dt) * AHEAD)); // where it is, and where it turns to
-      w.aim[0].pitch += clamp(Math.max(0, least) - w.aim[0].pitch, -RAISE * dt, RAISE * dt);
+      const [great] = w.aim, idle = w.mode === 'work' && !(next < HORIZON.lays);
+      if (idle || great.pitch < least) great.pitch += clamp((idle ? Math.max(0, least) : least) - great.pitch, -RAISE * dt, RAISE * dt);
     }
     stand();
   }

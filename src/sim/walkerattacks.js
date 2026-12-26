@@ -1,0 +1,332 @@
+// What a great walker does to whoever fights it (docs/superpowers/specs/2026-12-24-planet-fights-design.md, section 1): each
+// attack rests, shows itself, then falls. Parts broken shorten the rests, never the showing. Whom each is for is the bosses' own
+// rule (bossquarry.js): you, sometimes one of your wing, the wing while you are out of its reach. sim/walkerfight.js steps them.
+import { Vector3 } from 'three';
+import { aimAt, mouthOf, raiseFoot } from '../gen/walkergait.js';
+import { curveAhead, leadTarget, readTurn } from './ai.js';
+import { markFor, pickGunMark, restAfter, showsTill, spend } from './bossquarry.js';
+import { hypot2 } from './hypot.js';
+
+const DEG = Math.PI / 180;
+/** Its rests go by this share faster for each of its parts broken, up to KNEES_TO_OPEN of them. */
+export const QUICKER = 0.2;
+/**
+ * Seconds of `rest` and of `warn`, damage before the sector's share, and how far off each is begun (`from`, `to`):
+ * - `shell`: a line follows its mark and stops for the last `hold` of the warning, then one shell down it, to burst `blast` wide where
+ *   its mark will be. Once `twice` knees are gone a second comes `again` later, its own line stopping for the last `stops`.
+ * - `cone`: `rounds` of the same barrel's, spread `spread` degrees each way.
+ * - `guns`: two of its turrets, `shots` each, `every` so long. - `stamp`: a ring of dust `reach` round, below `low`.
+ * - `missiles`: a pair at whoever is over it, higher above its back than out to its side.
+ * - `vents`: its core, once it is open: fire `reach` round for `lasts`.
+ */
+export const ATTACKS = Object.freeze({
+  shell: Object.freeze({ from: 150, to: 1000, rest: 4.4, warn: 2.6, hold: 0.7, speed: 600, blast: 24, damage: 32, twice: 2, again: 0.9, stops: 0.4 }),
+  cone: Object.freeze({ from: 0, to: 260, rest: 4, warn: 1.1, rounds: 16, spread: 9, speed: 230, damage: 9 }),
+  guns: Object.freeze({ to: 500, rest: 3, warn: 0.5, shots: 4, every: 0.14, speed: 240, spread: 1, damage: 6 }),
+  stamp: Object.freeze({ to: 120, low: 95, rest: 6, warn: 1.3, reach: 150, speed: 130, damage: 24 }),
+  missiles: Object.freeze({ to: 450, rest: 7, warn: 1.2, damage: 10 }),
+  vents: Object.freeze({ to: 240, rest: 7, warn: 1.3, reach: 85, lasts: 0.5, damage: 26 }),
+});
+/** Woken, each has this much of its rest behind it. */
+const READY = 0.6;
+const AIMS = 0.9, SWINGS = 2.6; // its great gun is laid, and its turrets swing, this fast (radians a second)
+const SLAM = 0.16;             // a raised foot comes down in the last of its warning
+const PULLED = 0.35;           // one of its great gun's is begun with its mark this much further round than the gun reaches: it turns onto it
+const BACK = 20;               // its back is this far over its middle
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const _from = new Vector3(), _way = new Vector3(), _to = new Vector3(), _at = [0, 0, 0], _dir = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 };
+
+/**
+ * The attacks of walker `w`. `io` is the world's: `{ sim, seen(), ground(x, z), each(fn), radius(ship), spread(way, degrees, out), hurt(ship, damage, at, from), bolt(from, way, spec),
+ * shell(from, way, spec, life), missile(from, way, damage, who), ring(at, radius, life), tell(what, pos, who, more) }`.
+ */
+export function createAttacks(w, io) {
+  const { sim } = io, { plan, gait, core } = w, great = plan.guns.findIndex((g) => g.kind === 'great'), body = w.body.flight.position;
+  const turrets = plan.guns.map((g, i) => (g.kind === 'turret' ? i : -1)).filter((i) => i >= 0);
+  const rests = Object.fromEntries(Object.keys(ATTACKS).map((k) => [k, 0])), lit = Object.fromEntries(Object.keys(ATTACKS).map((k) => [k, -1])); // `lit`: seconds into its warning, -1 none
+  const read = { turn: new Vector3(), seen: null }, eye = { ai: {}, flight: { position: body } }; // how you turn; its turrets' one eye
+  const burst = { pair: [], left: 0, next: 0, who: null };
+  const attacks = {
+    lit, read,
+    lines: [],     // its great gun's red lines: { from, to, t: seconds to its shot, stopped }
+    ring: null,    // its stamp's: { x, y, z, r, met }
+    vent: null,    // its core's fire: { t, met }
+    pair: burst.pair, // the turrets that are lit or firing
+    prey: null,    // the ship it turns to
+    begin, step, end, still: () => attacks.lines[0]?.stopped === true, // it turns no further
+  };
+  let pace = 1, foot = -1;
+
+  const flat = (f) => hypot2(f.position.x - body.x, f.position.z - body.z);
+  const off = (f) => f.position.distanceTo(body);
+  /** How far round from its front `f` is. */
+  const round = (f) => Math.abs(wrap(Math.atan2(-(f.position.x - body.x), -(f.position.z - body.z)) - gait.yaw));
+  const ahead = (f) => round(f) < plan.guns[great].arc + PULLED * (w.open ? 0 : 1);
+  const over = (f) => f.position.y - io.ground(f.position.x, f.position.z);
+  const MAY = {
+    shell: (f) => off(f) >= ATTACKS.shell.from && off(f) <= ATTACKS.shell.to && ahead(f),
+    cone: (f) => off(f) <= ATTACKS.cone.to && ahead(f),
+    guns: (f) => off(f) <= ATTACKS.guns.to,
+    stamp: (f) => flat(f) <= ATTACKS.stamp.to && over(f) <= ATTACKS.stamp.low,
+    missiles: (f) => off(f) <= ATTACKS.missiles.to && f.position.y - body.y - BACK > flat(f),
+    vents: (f) => f.position.distanceTo(core.flight.position) <= ATTACKS.vents.to,
+  };
+  const ANY = () => true;
+
+  /** `name` rests for `dt`, and with somebody it may go for begins: whom, or null. */
+  function begins(name, dt, free = true) {
+    rests[name] = Math.max(0, rests[name] - dt * pace);
+    if (rests[name] > 0 || !free) return null;
+    const who = markFor(core, sim, name, { seen: io.seen(), may: MAY[name], squad: true });
+    if (!who) return null;
+    lit[name] = 0;
+    io.tell(name, who.flight.position, who);
+    return who;
+  }
+  /** Whom `name`, under way, is for: null once they are gone or cloaked, and it goes off where it was laid. */
+  const meant = (name) => markFor(core, sim, name, { seen: io.seen(), may: ANY, held: true, squad: true });
+  /** `name` has gone off, and is seen `till` seconds more. */
+  function done(name, till = 0) {
+    if (till > 0) showsTill(core, name, sim.time + till);
+    rests[name] = restAfter(core, name, ATTACKS[name].rest, sim.time, ATTACKS[name].warn, pace);
+    spend(core, name);
+    lit[name] = -1;
+  }
+
+  /** Dial `i` turned for `dt` to look at `to`, at most `fast` a second. */
+  function lay(i, to, fast, dt) {
+    const dial = w.aim[i];
+    _at[0] = to.x; _at[1] = to.y; _at[2] = to.z;
+    const right = aimAt(gait, plan.guns[i], _at, _aim), by = fast * dt;
+    dial.yaw += clamp(wrap(_aim.yaw - dial.yaw), -by, by);
+    dial.pitch += clamp(_aim.pitch - dial.pitch, -by, by);
+    return right;
+  }
+  /** Mouth `m` of gun `i` as it is laid: where into `_from`, the way it looks into `_way`. */
+  function mouth(i, m) {
+    mouthOf(gait, plan.guns[i], w.aim[i], m, _at, _dir);
+    _from.set(_at[0], _at[1], _at[2]);
+    _way.set(_dir[0], _dir[1], _dir[2]);
+  }
+
+  /** A red line of its great gun's, `t` before its shot, that stops for the last `stops`. */
+  const line = (t, stops) => attacks.lines.push({ from: new Vector3(), to: new Vector3(), t, stops, stopped: false, far: ATTACKS.shell.from });
+
+  function shells(dt) {
+    const S = ATTACKS.shell;
+    if (attacks.lines.length === 0) {
+      if (begins('shell', dt, lit.cone < 0)) line(S.warn, S.hold);
+      return;
+    }
+    const l = attacks.lines[0], who = meant('shell');
+    lit.shell += dt;
+    l.t -= dt;
+    mouth(great, 0);
+    l.from.copy(_from);
+    if (!l.stopped && who) {
+      const { position, velocity } = who.flight, flies = Math.max(0, l.t) + l.from.distanceTo(position) / S.speed;
+      curveAhead(position, velocity, who === sim.player ? read.turn : sim.zero, flies, _to);
+      l.far = clamp(l.from.distanceTo(_to), 60, S.to * 1.1);
+      lay(great, _to, AIMS, dt);
+      mouth(great, 0);
+    }
+    l.to.copy(l.from).addScaledVector(_way, l.far);
+    if (!l.stopped && l.t <= l.stops) {
+      l.stopped = true;
+      io.ring(l.to, S.blast, l.t + l.far / S.speed);
+    }
+    if (l.t > 0) return;
+    attacks.lines.length = 0;
+    io.shell(l.from, _way, S, l.far / S.speed);
+    io.tell('fired', l.from, null, { gun: 'shell' });
+    if (gait.broken >= S.twice && !l.second) {
+      line(S.again, S.stops);
+      attacks.lines[0].second = true;
+      return;
+    }
+    done('shell', l.far / S.speed);
+  }
+
+  function cones(dt) {
+    const C = ATTACKS.cone;
+    if (lit.cone < 0) return void begins('cone', dt, attacks.lines.length === 0);
+    const who = meant('cone');
+    lit.cone += dt;
+    if (who) {
+      const { position, velocity } = who.flight;
+      if (!leadTarget(w.body.flight.position, position, velocity, C.speed, _to)) _to.copy(position);
+      lay(great, _to, AIMS, dt);
+    }
+    if (lit.cone < C.warn) return;
+    mouth(great, 0);
+    for (let i = 0; i < C.rounds; i++) io.bolt(_from, io.spread(_way, C.spread, _to), C);
+    io.tell('fired', _from, null, { gun: 'cone' });
+    done('cone');
+  }
+
+  function guns(dt) {
+    const G = ATTACKS.guns;
+    if (lit.guns < 0) {
+      rests.guns = Math.max(0, rests.guns - dt * pace);
+      if (rests.guns > 0) return;
+      pickGunMark(eye, core, sim, 0, MAY.guns);
+      const who = eye.ai.quarry ?? (io.seen() && MAY.guns(sim.player.flight) ? sim.player : null);
+      if (!who) return;
+      burst.who = who;
+      // The two that look nearest its way.
+      const { position: p } = who.flight, miss = (i) => { const g = plan.guns[i]; return Math.max(0, Math.abs(wrap(Math.atan2(-(p.x - body.x), -(p.z - body.z)) - gait.yaw - g.rest)) - g.arc); };
+      burst.pair.length = 0;
+      for (const i of [...turrets].sort((a, b) => miss(a) - miss(b)).slice(0, 2)) if (miss(i) === 0) burst.pair.push(i);
+      if (burst.pair.length === 0) return;
+      lit.guns = 0;
+      burst.left = G.shots;
+      burst.next = G.warn;
+      io.tell('guns', p, who);
+      return;
+    }
+    lit.guns += dt;
+    const { flight, alive } = burst.who, kept = alive && (burst.who !== sim.player || io.seen());
+    for (const i of burst.pair) {
+      if (kept) {
+        mouth(i, 0);
+        if (!leadTarget(_from, flight.position, flight.velocity, G.speed, _to)) _to.copy(flight.position);
+        lay(i, _to, SWINGS, dt);
+      }
+    }
+    while (burst.left > 0 && lit.guns >= burst.next) {
+      for (const i of burst.pair) {
+        mouth(i, burst.left % 2);
+        io.bolt(_from, io.spread(_way, G.spread, _to), G);
+      }
+      io.tell('fired', _from, null, { gun: 'guns' });
+      burst.left--;
+      burst.next += G.every;
+    }
+    if (burst.left > 0) return;
+    lit.guns = -1;
+    burst.pair.length = 0;
+    rests.guns = G.rest;
+  }
+
+  function stamps(dt) {
+    const S = ATTACKS.stamp;
+    if (lit.stamp < 0) {
+      if (w.open) return;
+      const who = begins('stamp', dt);
+      if (!who) return;
+      let near = Infinity;
+      foot = -1;
+      gait.legs.forEach((l, i) => {
+        const d = hypot2(l.foot[0] - who.flight.position.x, l.foot[2] - who.flight.position.z);
+        if (!l.broken && d < near) [near, foot] = [d, i];
+      });
+      return;
+    }
+    if (w.open || gait.legs[foot].broken) return lower(); // its leg went from under it
+    meant('stamp');
+    lit.stamp += dt;
+    raiseFoot(gait, foot, Math.min(1, lit.stamp / (S.warn - SLAM - 0.3), Math.max(0, (S.warn - lit.stamp) / SLAM)));
+    if (lit.stamp < S.warn) return;
+    const [x, y, z] = gait.legs[foot].foot;
+    raiseFoot(gait, -1, 0);
+    attacks.ring = { x, y, z, r: 0, met: [] };
+    io.tell('stamped', _to.set(x, y, z), null);
+    done('stamp', S.reach / S.speed);
+  }
+  function lower() {
+    raiseFoot(gait, -1, 0);
+    if (lit.stamp >= 0) done('stamp');
+  }
+  /** Its ring of dust runs out, and strikes whoever is low as it passes them. */
+  function runs(dt) {
+    const S = ATTACKS.stamp, { ring } = attacks;
+    if (!ring) return;
+    ring.r += S.speed * dt;
+    io.each((s) => {
+      const { position: p } = s.flight, d = hypot2(p.x - ring.x, p.z - ring.z);
+      if (ring.met.includes(s.id) || d > ring.r + io.radius(s) || d < ring.r - S.speed * dt - io.radius(s) - 4 || over(s.flight) > S.low) return;
+      ring.met.push(s.id);
+      io.hurt(s, S.damage, p.clone(), _to.set(ring.x, p.y, ring.z).sub(p).normalize().clone());
+    });
+    if (ring.r >= S.reach) attacks.ring = null;
+  }
+
+  function missiles(dt) {
+    const M = ATTACKS.missiles;
+    if (lit.missiles < 0) return void begins('missiles', dt);
+    const who = meant('missiles');
+    lit.missiles += dt;
+    if (lit.missiles < M.warn) return;
+    if (who) {
+      const { m } = gait;
+      for (const [x, y, z] of plan.hatches) {
+        _from.set(body.x + m[0] * x + m[1] * y + m[2] * z, body.y + m[3] * x + m[4] * y + m[5] * z, body.z + m[6] * x + m[7] * y + m[8] * z);
+        _way.set(m[1], m[4], m[7]);
+        io.missile(_from.addScaledVector(_way, 6), _way, M.damage, who);
+      }
+      io.tell('fired', _from, null, { gun: 'missiles' });
+    }
+    done('missiles', 6);
+  }
+
+  function vents(dt) {
+    const V = ATTACKS.vents, at = core.flight.position;
+    if (attacks.vent) {
+      const { vent } = attacks;
+      vent.t += dt;
+      io.each((s) => {
+        const { position: p } = s.flight;
+        if (vent.met.includes(s.id) || p.distanceTo(at) > V.reach + io.radius(s)) return;
+        vent.met.push(s.id);
+        io.hurt(s, V.damage, p.clone(), at.clone().sub(p).normalize());
+      });
+      if (vent.t >= V.lasts) attacks.vent = null;
+    }
+    if (!w.open) return;
+    if (lit.vents < 0) return void begins('vents', dt);
+    meant('vents');
+    lit.vents += dt;
+    if (lit.vents < V.warn) return;
+    attacks.vent = { t: 0, met: [] };
+    io.tell('vented', at, null);
+    done('vents', V.lasts);
+  }
+
+  /** It is woken. */
+  function begin() {
+    for (const k of Object.keys(rests)) rests[k] = ATTACKS[k].rest * (1 - READY);
+  }
+
+  /** `dt` of its fight, `broken` of its parts gone. */
+  function step(dt, broken) {
+    pace = 1 + QUICKER * broken;
+    readTurn(read, io.seen() ? sim.player.flight : NOBODY, dt);
+    if (great >= 0) {
+      shells(dt);
+      cones(dt);
+    }
+    guns(dt);
+    stamps(dt);
+    runs(dt);
+    missiles(dt);
+    vents(dt);
+    attacks.prey = (lit.shell >= 0 && meant('shell')) || (lit.cone >= 0 && meant('cone')) || (io.seen() ? sim.player : eye.ai.quarry ?? null);
+    if (great >= 0 && attacks.prey && attacks.lines.length === 0 && lit.cone < 0) lay(great, attacks.prey.flight.position, AIMS / 2, dt); // it follows you round
+  }
+
+  /** Over: it goes back to its work, or dies. What it has let go flies on. */
+  function end() {
+    for (const k of Object.keys(lit)) {
+      lit[k] = -1;
+      spend(core, k);
+    }
+    attacks.lines.length = burst.pair.length = 0;
+    attacks.ring = attacks.vent = attacks.prey = burst.who = null;
+    raiseFoot(gait, -1, 0);
+  }
+
+  return attacks;
+}
+const NOBODY = Object.freeze({ velocity: new Vector3() });

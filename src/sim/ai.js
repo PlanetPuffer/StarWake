@@ -1943,7 +1943,7 @@ function stepLunge(ship, sim, dt, near) {
  * player it can't see, or a dead one, isn't turning, and it forgets their rotation (`ai.seen`), so how they turned
  * unseen isn't read as a step's spin once it sees them again.
  */
-function readTurn(ai, t, dt) {
+export function readTurn(ai, t, dt) {
   _turn.set(0, 0, 0);
   if (t.quaternion) {
     ai.seen ??= t.quaternion.clone();

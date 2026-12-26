@@ -37,9 +37,12 @@ function domed(sim, e) {
   return false;
 }
 
+/** Whether `e` is a great walker's core, its house still shut over it (see walkerfight.js). */
+const unopened = (sim, e) => sim.walker?.core === e && !sim.walker.open;
+
 /**
  * The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'shut' (a boss's part whose stage has not
- * come), 'jammed' or 'domed'.
+ * come), 'sealed' (a great walker's core till enough of its knees are gone), 'jammed' or 'domed'.
  */
 export function closedBy(sim, e) {
   if (e.mount?.host.capital) {
@@ -47,6 +50,7 @@ export function closedBy(sim, e) {
     if (behindDoor(e)) return 'door';
   }
   if (isShut(e)) return 'shut';
+  if (unopened(sim, e)) return 'sealed';
   if (e.jam > 0) return 'jammed';
   return domed(sim, e) ? 'domed' : null;
 }
@@ -58,7 +62,7 @@ export function closedBy(sim, e) {
 export const sound = (e) => targetable(e) && !(e.jam > 0);
 
 /** Whether your side's weapons may take `e`: sound, and under no dome. */
-export const hurtable = (sim, e) => sound(e) && !domed(sim, e);
+export const hurtable = (sim, e) => sound(e) && !unopened(sim, e) && !domed(sim, e);
 
 /** Whether part `e` faces `from` (a world point); what does not ride a host does, as does a body's segment, which has no face. */
 export const facing = (e, from) => !riding(e) || e.mount.kind === 'coil' || e.mount.up.dot(_face.copy(from).sub(e.flight.position)) > 0;
