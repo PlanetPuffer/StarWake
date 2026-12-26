@@ -3,7 +3,6 @@
 - **The Organ, a new boss.** From sector 6 a run can meet the Hegemony's sound fort. Its horns shake for a second, then throw sound that goes
   past shields and bites the hull; its turrets fire one after another. Hurt, it lets six satellites go that sound at you from the sides. At
   half its hull its keel opens and guards come out five at a time. It comes up as often as the Storm Fort, and the guide has a page for it.
-
 - **Its sound rings your hull.** Caught once, you lose a little; caught again within six seconds, each bite is deeper than the last. Get clear of
   the next few and it is quiet again. Your ship's sides shimmer for as long as it lasts.
 

@@ -157,7 +157,7 @@ test('a front that passes over a guard sets it off once: it fires twice as fast 
   on(0.5);
   g.fireCooldown = 5;
   on(1);
-  near(5 - g.fireCooldown, 1 * RINGS.faster, 0.05, 'its guns ready twice as soon');
+  near(5 - g.fireCooldown, 2, 0.05, 'its guns ready twice as soon');
   on(RINGS.secs);
   assert.ok(!(g.ai.rings > 0) && sim.boss.alive);
 });
