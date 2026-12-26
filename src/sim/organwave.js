@@ -10,7 +10,7 @@ import { passes } from './organfront.js';
 /** The bay opens at this stage or so long after the fort arrived, whichever is first, and its doors take `opens` seconds. */
 export const KEEL = Object.freeze({ stage: 3, after: 100, opens: 2.5 });
 /** What hangs in each column of its racks, and how many rows of them; the next row rides out when `few` or fewer still fly, `apart` seconds after the last at the least. */
-export const WAVES = Object.freeze({ kinds: Object.freeze(['fork', 'anvil', 'fork', 'anvil', 'fork']), rows: 5, few: 3, apart: 8 });
+export const WAVES = Object.freeze({ kinds: Object.freeze(['fork', 'anvil', 'fork', 'anvil', 'fork']), rows: 5, few: 1, apart: 8 });
 /** A guard's way out: `ride` seconds down its rail, `down` in all (the fort's units), let go at `drop` units a second; then it keeps straight on for `away` seconds, a Fork out to its side as well, `wide` to 1 ahead. */
 export const RIDE = Object.freeze({ secs: 1.8, down: 9, drop: 22, away: Object.freeze({ fork: 1.2, anvil: 2 }), wide: Object.freeze({ fork: 0.9, anvil: 0.15 }) });
 /** Sound that passes over a guard sets it off for so many seconds, firing so many times as fast. */

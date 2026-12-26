@@ -8,7 +8,7 @@ export const SPEED = 200; // units a second: a great one's, and the least of any
  * The two kinds: `mouth`, its radius as it leaves; `size` and `grows`, its radius once it has flown `d`, size + grows·d; `bite`,
  * what it takes. It is squeezed from the mouth's width to its own within SQUEEZE.
  */
-export const GREAT = Object.freeze({ mouth: 52, size: 10, grows: 0.05, bite: 7 });
+export const GREAT = Object.freeze({ mouth: 52, size: 10, grows: 0.05, bite: 6 });
 export const SMALL = Object.freeze({ mouth: 22, size: 5.6, grows: 0.028, bite: 4 });
 export const SQUEEZE = 60;
 export const REACH = 1300; // it has faded once it has flown this far…

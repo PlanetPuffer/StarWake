@@ -19,18 +19,18 @@ export const COMES = Object.freeze({ near: 12, far: 900, faster: 1.1 });
  * horns are silent for one nearer than `near`, and two at once for one farther than `pair`. A chord's satellites fly up to `fastest` to be there with it.
  * No two for one ship are due within `apart` of each other; one it cannot meet within `ahead` seconds is held.
  */
-export const SOUND = Object.freeze({ first: 3, tell: 1, every: [5, 9, 7.5], near: 250, reach: 1100, arc: (75 * Math.PI) / 180, pair: 600, fastest: 330, apart: 0.8, ahead: 10 });
+export const SOUND = Object.freeze({ first: 3, tell: 1, every: [5, 9, 8], near: 250, reach: 1100, arc: (75 * Math.PI) / 180, pair: 600, fastest: 330, apart: 0.8, ahead: 10 });
 /** Its satellites leave at this stage, or so long after it has arrived, whichever is first; each flies `flight` seconds from its berth to its station, straight out of its berth at first (so far `out`), and once clear turns its board to whom it is on, so fast (radians a second). */
 export const LEAVES = Object.freeze({ stage: 2, after: 50, flight: 3, out: 90, clear: 0.3, turns: 1.6 });
 /**
  * What they sing out there, one at a time in turn: one every `every` seconds with all six fit to, the slower the fewer are; at a ship from `near` to `reach`
  * off that satellite, on any side of it. It takes its spot `aims` into its shudder of SOUND.tell, or `soon` into it at one nearer than `close`, for whom there is less time to get clear.
  */
-export const LONE = Object.freeze({ every: 4.5, speed: 225, near: 120, reach: 800, aims: 0.5, soon: 0.1, close: 200 });
+export const LONE = Object.freeze({ every: 5, speed: 225, near: 120, reach: 800, aims: 0.5, soon: 0.1, close: 200 });
 /** Whose turn follows whose: from one side of it, then the other. */
 const ROUND = [0, 3, 1, 4, 2, 5];
-/** Its turrets fire a bolt in turn, one every so often by phase, or every `near` at a ship nearer the great horn's mouth than SOUND.near. */
-export const TURNS = Object.freeze({ every: [2, 1.7, 1.6], near: 0.8 });
+/** Its turrets fire a bolt in turn, one every so often, or every `near` at a ship nearer the great horn's mouth than SOUND.near. */
+export const TURNS = Object.freeze({ every: 2.2, near: 0.8 });
 
 const UP = new Vector3(0, 1, 0);
 /** The great horn's mouth, in its own frame. */
@@ -242,14 +242,14 @@ function stepLone(ship, sim, dt, aheadOf) {
 
 /** The turret whose turn it is fires at its mark: the next in line that is on it, with the fort itself out of its way. */
 function takeTurns(ship, sim, dt, clearOf) {
-  const { ai } = ship, guns = ship.parts, every = TURNS.every[stageOf(ship) - 1];
+  const { ai } = ship, guns = ship.parts;
   ai.since += dt;
   if (ai.since < TURNS.near) return;
   const mouth = mouthOf(ship, _mouth);
   for (let n = 0; n < guns.length; n++) {
     const i = (ai.turn + n) % guns.length, g = guns[i];
     if (g.role !== 'organgun' || !g.alive || g.stun > 0 || !g.ai.on) continue;
-    if (ai.since < every && (g.ai.quarry ?? sim.player).flight.position.distanceTo(mouth) >= SOUND.near) continue;
+    if (ai.since < TURNS.every && (g.ai.quarry ?? sim.player).flight.position.distanceTo(mouth) >= SOUND.near) continue;
     if (!clearOf(g, ship)) continue;
     Object.assign(ai, { turn: (i + 1) % guns.length, since: 0 });
     g.ai.fires = true;
