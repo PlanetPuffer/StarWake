@@ -8402,7 +8402,7 @@ export function createSim({
     ship.pivots[0].fired = sim.time;
     sim.ordnance.shootDown(best);
     ai.target = null;
-    ai.timer = ship.friendly ? BASE_PD_GAP / (ai.quick * ai.haste) : PD_GAP;
+    ai.timer = ship.friendly ? BASE_PD_GAP / ai.quick : PD_GAP;
   }
 
   /** What a warning's event says when it is wingman `w`'s, not yours: `{ mate }`, their id; nothing for yours. */

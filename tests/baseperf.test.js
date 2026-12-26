@@ -34,7 +34,7 @@ function fullAttack() {
   sim.baseFight.stands.tower.dmg.hull *= 0.49;
   for (let i = 0; i < 60; i++) sim.step(DT, controls(sim));
   sim.drainEvents();
-  assert.equal(sim.baseFight.ships.ships.length, 4);
+  assert.equal(sim.baseFight.ships.ships.length, 3);
   assert.equal(sim.baseFight.guns.guns.length, SPOTS.length);
   assert.ok(sim.baseFight.guns.guns.filter((g) => GUNS[g.ship.role] && g.ship.ai.quarry).length > 10, 'the guns are at work');
   return sim;

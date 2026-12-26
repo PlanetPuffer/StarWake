@@ -38,7 +38,8 @@ export function baseThink(w, sim) {
     const d = far(w, e, sim);
     if (d < near) [foe, near] = [e, d];
   }
-  if (m.foe && foe !== m.foe && near >= SWITCH * far(w, m.foe, sim)) foe = m.foe;
+  const still = m.foe ? far(w, m.foe, sim) : Infinity; // (Infinity: dead, or no longer one for it)
+  if (still < Infinity && near >= SWITCH * still) foe = m.foe;
   if (foe !== m.foe) m.pass = 0;
   m.foe = foe;
   m.doing = foe ? 'hunt' : 'escort';

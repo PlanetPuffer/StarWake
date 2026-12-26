@@ -91,6 +91,24 @@ test('they go for a dropship far out, every third keeps by the tower, and with n
   assert.ok(e.dmg.hull < 1e6 || e.dmg.shield < e.dmg.shieldMax, 'and they hit it');
 });
 
+test('one lets go of a foe that is dead, or for the one that keeps by the tower too far out, and goes back round the town', () => {
+  const sim = baseSim({ base: lit(3), quiet: true });
+  hit(sim, 0.4);
+  fly(sim, 3);
+  const { ships } = sim.baseFight.ships, keeper = ships.find((w) => w.keeps);
+  const [e] = sim.spawnGroup('gunboat', undefined, 1, undefined, undefined, { side: 'hegemony' });
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  fly(sim, 2, () => { e.flight.position.set(KEEPS - 100, 420, 0); });
+  assert.ok(ships.every((w) => w.mind.foe === e));
+  fly(sim, 1, () => { e.flight.position.set(KEEPS + 100, 420, 0); });
+  assert.deepEqual([keeper.mind.foe, keeper.mind.doing], [null, 'escort']);
+  assert.ok(ships.filter((w) => w !== keeper).every((w) => w.mind.foe === e));
+  e.dmg.hull = 0;
+  e.alive = false;
+  fly(sim, 1);
+  for (const w of ships) assert.deepEqual([w.mind.foe, w.mind.doing, Boolean(w.rally)], [null, 'escort', true]);
+});
+
 test('their fire is one share of a wingman\'s, and what they destroy pays nothing', () => {
   const sim = baseSim({ base: lit(1), quiet: true });
   hit(sim, 0.4);
@@ -135,4 +153,18 @@ test('a gun of a base with a school fires that much oftener', () => {
   const [plain, schooled] = [shots(0), shots(3)];
   assert.ok(plain > 20, `${plain} shots`);
   assert.ok(Math.abs(schooled / plain - 1.25) < 0.06, `${schooled} of ${plain}`);
+});
+
+test('and a point defence of it shoots down that many more, no more', () => {
+  const downed = (level) => {
+    const sim = baseSim({ base: { ...baseWith({ s2: 'pointdef' }), lots: level ? { l1: { id: 'gunnery', level } } : {} }, quiet: true });
+    sim.player.flight.position.set(-900, 700, -900);
+    const at = sim.baseFight.guns.guns.find((g) => g.at === 's2').ship.flight.position, over = at.clone().add(new Vector3(20, 60, 20));
+    let n = 0;
+    fly(sim, 60, () => { if (sim.ordnance.activeCount < 4) sim.ordnance.spawn({ kind: 'shell', pos: over.clone(), vel: new Vector3(), life: 30, damage: 0, blast: 1, owner: 'enemy', source: -1, side: 'hegemony', size: 1.5, soft: true }); for (const ev of sim.drainEvents()) if (ev.type === 'intercept') n++; });
+    return n;
+  };
+  const [plain, schooled] = [downed(0), downed(3)];
+  assert.ok(plain > 20, `${plain} shot down`);
+  assert.ok(Math.abs(schooled / plain - 1.25) < 0.08, `${schooled} of ${plain}`);
 });
