@@ -2,7 +2,7 @@
 // turrets, its flared horns, its satellites as they lie docked, their berths and blast doors, and its side jets' housings.
 // Kit units; forward is -z, up +y. Flat faces only: nothing of it is round but its tanks and its bells.
 import { face, hash } from './fittings.js';
-import { BAY, NOZZLE, PIVOT, SHAPES } from './organlayout.js';
+import { BAY, NOZZLE, PIVOT, SATGUN, SHAPES } from './organlayout.js';
 import { lerp, loft, plating, quads } from './ringwork.js';
 
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -131,7 +131,7 @@ function board(k, c, s = 1) {
   crystal(k, at([0, 0.08, -0.55]), 0.6 * s, 0.6 * s, 'accent');
 }
 
-/** A sound satellite, singing toward -z, as it lies in its berth: an angular hull behind a diamond sounding board, its two panels laid back along it. */
+/** A sound satellite, singing toward -z: an angular hull behind a diamond sounding board, and the arm its cannon stands on (organlayout.js SATGUN). Its two panels: satPanel. */
 export function satellite(k) {
   // The body: an angular hull drawn to a stern.
   const hex = (w, h, z) => [z, [[0, h * 1.15], [w, h * 0.4], [w * 0.8, -h * 0.75], [0, -h], [-w * 0.8, -h * 0.75], [-w, h * 0.4]]];
@@ -145,10 +145,16 @@ export function satellite(k) {
   antenna(k, [0.3, 1.2, 2.2], [0.9, 3.6, 3.4], { r: 0.08, wide: 0.45, bars: 2 });
   k.box([0.6, 0.45, 1.0], [-0.35, 1.45, 1.7], { paint: 'dark', both: false, cut: 0 });
   for (const x of [1, -1]) {
-    k.box([0.5, 0.9, 0.9], [x * 1.35, 0, 1.9], { paint: 'dark', both: false, cut: 0 });
-    solar(k, x > 0 ? [1.68, -1.25, 3.9] : [-1.68, -1.25, 1.0], [0, 0, x > 0 ? -1 : 1], [0, 1, 0], 2.9, 2.5, 3, 2, { salt: x });
-    k.rod([x * 1.4, 0, 2.6], [x * 1.7, 0, 2.6], 0.2, { seg: 5, paint: 'metal' });
+    k.box([0.5, 0.9, 0.9], [x * 1.35, 0, 1.4], { paint: 'dark', both: false, cut: 0 });
   }
+  const { at } = SATGUN, elbow = [at[0] + 0.1, at[1] - 0.1, 0.7];
+  k.rod([1.15, 0.3, 1.5], elbow, 0.24, { seg: 5, paint: 'patch' });
+  k.rod(elbow, [at[0], at[1] - 0.15, at[2] - 0.2], 0.24, { seg: 5, paint: 'accent' });
+}
+/** One of a satellite's panels, on its right side (`s` 1) or its left (-1), laid back along it: it swings out about its fore edge. */
+export function satPanel(k, s) {
+  solar(k, s > 0 ? [1.68, -1.25, 3.9] : [-1.68, -1.25, 1.0], [0, 0, s > 0 ? -1 : 1], [0, 1, 0], 2.9, 2.5, 3, 2, { salt: s });
+  k.rod([1.68 * s, -0.5, 1], [1.68 * s, 0.5, 1], 0.2, { seg: 5, paint: 'metal' });
 }
 
 const hex = (y, r) => Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * r, y, Math.sin((i * Math.PI) / 3) * r]);

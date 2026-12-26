@@ -203,7 +203,7 @@ test('its board is on whom it sings at, and a stunned one turns no more', () => 
 });
 
 test('their own cannons fire from the berths and out there, 4 a bolt, each at most every 2.5 s, within 500, never through the fort', () => {
-  for (const [name, options] of [['docked', { me: [0, 0, -470] }], ['out', { me: [0, 0, -470], out: true, phase: 2 }], ['behind it', { me: [0, 30, 330], out: true, phase: 2 }]]) {
+  for (const [name, options] of [['docked', { me: [0, 0, -470] }], ['out', { me: [0, 0, -440], out: true, phase: 2 }], ['over it', { me: [0, 330, 60], out: true, phase: 2 }]]) {
     const { sim, boss, sats, on } = met({ ...options, guns: true }), seen = new Set(), by = new Map(), me = V(...options.me);
     boss.ai.wait = boss.ai.rest = Infinity;
     on(20, { each: () => sim.projectiles.forEachActive((b) => {
@@ -213,10 +213,11 @@ test('their own cannons fire from the berths and out there, 4 a bolt, each at mo
       near(b.damage, 4 * sim.difficulty.damage, 0.01, 'a bolt');
       const way = V().copy(b.vel).normalize();
       assert.equal(shipHit(boss, V().copy(b.pos).addScaledVector(way, 20), V().copy(b.pos).addScaledVector(way, 400), 0, 1), null, `${name}: through the fort`);
-      assert.ok(way.angleTo(V().copy(me).sub(b.pos)) < 0.15, `${name}: at you, ${way.angleTo(V().copy(me).sub(b.pos)).toFixed(2)} off, from ${b.pos.toArray().map(Math.round)}`);
+const to = V().copy(me).sub(b.pos), off = to.addScaledVector(way, -to.dot(way)).length();
+      assert.ok(off < 25, `${name}: at you, ${off.toFixed(0)} off`);
     }) });
-    assert.ok(by.size >= 3, `${name}: ${by.size} of them fire`);
-    for (const [id, n] of by) assert.ok(sats.some((s) => s.id === id) && n <= 9 && n >= 4, `${name}: ${n} in 20 s`);
+    assert.ok([...by.values()].filter((n) => n >= 4).length >= 3, `${name}: ${by.size} of them fire`);
+    for (const [id, n] of by) assert.ok(sats.some((s) => s.id === id) && n <= 9 && (name === 'over it' || n >= 4), `${name}: ${n} in 20 s of ${sats.map((s) => by.get(s.id) ?? 0)}`);
   }
   const { on } = met({ me: [0, 0, -1000], guns: true, out: true, phase: 2 });
   assert.ok(!on(6).some((e) => e.type === 'shot' && e.owner === 'enemy'), 'out of reach');

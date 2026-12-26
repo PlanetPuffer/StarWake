@@ -7,7 +7,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { hash } from './fittings.js';
 import { BAY, BERTHS, HORNS, JETS, LEAF, MOUNTS, MUZZLE, NOZZLE, PIVOT, SAT, SATGUN, SEAT, UNIT, bankAt, berthAt, hornAt, mountAt, mouths, rack } from './organlayout.js';
-import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, driver, faceted, horn, mid, satellite, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
+import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, driver, faceted, horn, mid, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
 import { lerp } from './ringwork.js';
 
 const { add, sub, mul, cross, unit } = v3;
@@ -83,8 +83,8 @@ const pieceOf = (p) => {
 };
 /** Its end: each of its satellites bursts this long into it, in their order… */
 export const SAT_ENDS = BERTHS.map((_, i) => 0.25 + 0.32 * i);
-/** …while blasts walk the bank from the small horns to the great one, `[when, where, how big]`; then a great one at each place it breaks. */
-const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6])].sort((a, b) => a[0] - b[0]);
+/** …while blasts walk the bank from the small horns to the great one, `[when, where, how big, which of its parts, if it is one's]`; then a great one at each place it breaks. */
+const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6, MOUNTS.length + i])].sort((a, b) => a[0] - b[0]);
 export const REACHES = 357; // the ball that holds its hull, about its middle; the turret at the blade's tip stands a little out of it
 
 /** What it is planned from, for shipplan.js to finish: a mount for each turret and then each satellite, in their order, and its side jets, each bank's nozzles in turn. */
@@ -242,7 +242,7 @@ function gun(k, rig, i) {
   }));
 }
 
-/** Berth `i`: its lit well, its doors drawn back along its walls, and the satellite in it with its own small cannon. */
+/** Berth `i`: its lit well, and its doors drawn back along its walls. The satellite in it is drawn by organsats.js. */
 function berth(k, rig, i) {
   const m = berthAt(BERTHS[i]), name = `sat-${i + 1}`;
   stood(k, m, () => berthFrame(k));
@@ -250,10 +250,6 @@ function berth(k, rig, i) {
     const hinge = [s * LEAF.x, 0, LEAF.z];
     rig.act(name, { when: 'always', how: 'turn', hinge: put(m, hinge), axis: axes(m)[1], turn: -s * LEAF_OPEN }, () => stood(k, m, () => stood(k, new Matrix4().makeRotationY(s * LEAF_OPEN).setPosition(...hinge), () => berthLeaf(k, s))));
   }
-  rig.act(name, {}, () => stood(k, m, () => shifted(k, SEAT, SAT, () => {
-    satellite(k);
-    shifted(k, [0, 1.55, 2.2], 0.42, () => { turretRing(k); turretYoke(k); shifted(k, [0, PIVOT, 0], 1, () => turretHead(k)); });
-  })));
 }
 
 /** What shows where it breaks: on each side of the break a bulkhead, dark, with the hull's ribs torn off short round it. `at(u, v)`: the face of it, over -1 to 1 both ways; `out`: the way off it. */

@@ -1,20 +1,84 @@
 // How the Organ's fittings stand and its side jets fire (docs/superpowers/specs/2026-12-25-organ-design.md), for
 // warshipview.js and actors.js. Look only: nothing here pushes it or hurts anyone.
+import { Quaternion, Vector3 } from 'three';
 import { SAT_ENDS } from '../gen/warships/organ.js';
-import { HORNS, JETS } from '../gen/warships/organlayout.js';
+import { HORNS, JETS, UNIT } from '../gen/warships/organlayout.js';
+import { ORGAN_SATS, SEATS } from '../gen/warships/organsats.js';
 import { charges, swelling } from './organsound.js';
+import { calm } from './playership.js';
+import { createWarship } from './warship.js';
 
 const REST = 0.4; // the lamps of its horns and its satellites glow so much at rest
 
-const LAMPS = ['horns', ...SAT_ENDS.map((_, i) => `sat-${i + 1}`)];
-
-const levels = new Float32Array(LAMPS.length - 1 + HORNS.length);
-/** The Organ's `fittings` (warship.js, by name) this frame: its lamps come up and the drivers in its horns pump as they shudder. */
+const levels = new Float32Array(HORNS.length + SEATS.length); // how full each mouth is, its horns' and then its satellites'
+/** The Organ's `fittings` (warship.js, by name) this frame: the lamps of its horns come up and the drivers in them pump as they shudder. */
 export function poseOrgan(fittings, _, host, time) {
   charges(host, time, levels);
   fittings.horns.heat = REST + (1 - REST) * levels[0];
   fittings.horns.open = levels[0] * Math.abs(Math.sin(time * 19));
-  for (let i = 1; i < LAMPS.length; i++) fittings[LAMPS[i]].heat = REST + (1 - REST) * levels[HORNS.length - 1 + i];
+}
+
+const DOORS = Object.freeze({ from: 0.42, shut: 0.9 }), PANELS = 0.9; // a berth's doors start to shut as its satellite is this far out (its `ai.out`), and are shut in so many seconds; its panels take this long to swing out
+const TREMBLES = 0.09;  // a satellite about to sing shakes this far either way (the fort's units)
+const FLIES = 1, HOLDS = 0.25; // how long its engines burn on its way, and at its station
+const _turn = new Quaternion(), _back = new Quaternion(), _at = new Vector3(), _axis = new Vector3();
+/** `q` as a turn vector, into `out`: about each axis, radians. */
+function turnVector(q, out) {
+  const s = Math.hypot(q.x, q.y, q.z), by = s < 1e-9 ? 0 : (2 * Math.atan2(s, q.w)) / s;
+  out[0] = q.x * by; out[1] = q.y * by; out[2] = q.z * by;
+}
+
+/** An Organ's six satellites, on its drawn hull `fort` and in its `paints`, as warshipview.js keeps what a warship has `more` of. Its berths' doors, which are the fort's own, are worked here too. */
+export function createOrganSats(_, fort, paints) {
+  const ship = createWarship(ORGAN_SATS, { paints }), stands = SEATS.map(() => ({ turn: [0, 0, 0], slide: [0, 0, 0] })), names = SEATS.map((_, i) => `sat-${i + 1}`);
+  names.forEach((name, i) => { ship.fittings[name].stands = stands[i]; });
+  for (const m of ship.object.children) m.frustumCulled = false; // they may be far out of where they were drawn
+  ship.object.scale.setScalar(1); // the fort's own is on it
+  fort.object.add(ship.object);
+  let last = null;
+  return {
+    falls: true, // it goes down with the fort (organDies)
+    ship,
+    /** A frame on, the fort's `view` standing where it is drawn: `time` the sim's; `poseOf(part)` where a part is drawn. */
+    update(view, time, you, poseOf) {
+      const { host, mesh, rows } = view, dt = last === null ? 0 : Math.max(0, time - last), rock = fort.object, still = calm();
+      last = time;
+      let flying = false, i = 0;
+      for (const { part, fitting, state } of rows) {
+        if (fitting.kind !== 'organsat') continue;
+        const mine = ship.fittings[names[i]], { slide, turn } = stands[i], { out } = part.ai, level = levels[HORNS.length + i];
+        mine.gone = !part.alive;
+        if (out > DOORS.from || (out > 0 && mine.gone)) state.open = Math.min(1, state.open + dt / DOORS.shut);
+        if (!mine.gone) {
+          const pose = poseOf(part);
+          _back.copy(mesh.quaternion).invert();
+          _turn.copy(_back).multiply(pose.quaternion);
+          _at.copy(pose.position).sub(mesh.position).applyQuaternion(_back);
+          if (out > 0) { // loose, the fort's own shudder does not carry it
+            _back.copy(rock.quaternion).invert();
+            _at.sub(rock.position).applyQuaternion(_back);
+            _turn.premultiply(_back);
+            mine.open = Math.min(1, mine.open + dt / PANELS);
+          }
+          _at.divideScalar(UNIT);
+          const shake = still || out === 0 ? 0 : TREMBLES * level;
+          _axis.fromArray(SEATS[i]);
+          _at.sub(_axis).applyQuaternion(_back.copy(_turn).invert());
+          slide[0] = _at.x + shake * Math.sin(time * 79 + i); slide[1] = _at.y + shake * Math.cos(time * 91 + i); slide[2] = _at.z + shake * Math.sin(time * 61);
+          turnVector(_turn, turn);
+          mine.heat = REST + (1 - REST) * level;
+          mine.yaw = state.yaw; mine.pitch = state.pitch; mine.kick = state.kick;
+          flying ||= out > 0 && out < 1;
+        }
+        i++;
+      }
+      ship.flame.visible = host.ai.left;
+      ship.flame.userData.set(flying ? FLIES : HOLDS);
+      ship.pose();
+      ship.update(dt);
+    },
+    dispose: () => ship.dispose(),
+  };
 }
 
 const SHAKES = 1.3, GIVES = Object.freeze({ back: 9, pitch: 0.014, roll: 0.008 }); // units, and radians, at the most
@@ -28,10 +92,16 @@ export function rockOrgan(object, { ai }, time, calm) {
   object.rotation.set(GIVES.pitch * give, 0, GIVES.roll * give);
 }
 
-/** Its end, `t` seconds in (breakup.js): its horns go dark, and its satellites burst one after another. */
-export function organDies(ship, t) {
+/** Its end, `t` seconds in (breakup.js): its horns go dark, and its `sats` burst one after another, those in their berths leaving them burning. */
+export function organDies(ship, t, sats) {
   ship.fittings.horns.heat = REST * Math.max(0, 1 - t);
-  SAT_ENDS.forEach((at, i) => { if (t >= at && !ship.fittings[`sat-${i + 1}`].gone) ship.hurt(`sat-${i + 1}`); });
+  sats.ship.flame.visible = false;
+  SAT_ENDS.forEach((at, i) => {
+    if (t < at || sats.ship.fittings[`sat-${i + 1}`].gone) return;
+    sats.ship.fittings[`sat-${i + 1}`].gone = true;
+    if (!sats.ship.fittings[`sat-${i + 1}`].open) ship.hurt(`sat-${i + 1}`);
+  });
+  sats.ship.pose();
   ship.pose();
 }
 

@@ -53,7 +53,7 @@ export const createOrgan = () => ({
   sounded: -Infinity, loud: false, // when it last did, and whether with its great horns: then the fort gives, and its jets catch it
   since: 0, turn: 0,  // seconds since a turret last fired; which is next
   told: new Set(),    // what it has done to you once already (the comms say what each is for, once)
-  did: [],            // what it did since the world last asked: { what, pos, who, great }
+  did: [],            // what it did since the world last asked: { what, pos, who, great }; a loose satellite's `fill`, `aim` and `sing`, by the `sat` that did; `leave`
 });
 
 /** What a satellite does: how far `out` it is, 0 in its berth to 1 at its station; when it last `sounded` by itself; where it was a step ago, and how fast it goes. */
@@ -222,7 +222,7 @@ function stepLone(ship, sim, dt, aheadOf) {
       return;
     }
     Object.assign(solo, { spot, due: sim.time + t });
-    ai.did.push({ what: 'aim', pos: from.clone(), who, sat: sat.id });
+    ai.did.push({ what: 'aim', pos: from.clone(), who, sat: sat.id, left: -solo.t });
   }
   if (solo.t < 0) return;
   ai.fronts.push(createFront({ kind: SMALL, from, spot: solo.spot, reach: LONE_REACH, who, time: sim.time, serial: solo.serial }));

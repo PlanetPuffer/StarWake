@@ -13,6 +13,9 @@ export function createOrganEar(audio, heard) {
       audio.soundLeaves(ev.great, heard(ev.pos));
       if (ev.great) audio.jetsCatch(heard(ev.pos));
     },
+    fill: (ev) => audio.satelliteSeeks(ev.aims, heard(ev.pos, ev.mate ? undefined : YOURS)),
+    aim: (ev) => audio.satelliteAims(ev.left, heard(ev.pos, ev.mate ? undefined : YOURS)),
+    sing: (ev) => audio.soundLeaves(false, heard(ev.pos)),
     bite: (ev, sim) => { if (ev.id === sim.player.id) audio.hullRings(heard(ev.pos)); },
   };
   return {

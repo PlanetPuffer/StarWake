@@ -18,6 +18,11 @@ const GOING = 1.2;         // …both over about this long as they part
 
 const _q = new Quaternion(), _way = new Vector3();
 
+/** `run`, one of the blasts of a plan's `falls`, as `ship` stands: one with a part it is for (its mount's number, last) is where that part rides, and none if it is gone. */
+const ridden = (ship, run) => {
+  const part = run.length > 3 ? ship.parts[run[3]] : null;
+  return !part ? [run] : part.alive ? [[run[0], part.mount.offset.toArray(), run[2]]] : [];
+};
 /** The fall of warship `ship` at `time`, its pieces' ways apart drawn from `rng`; `parts`: how long it is whole. */
 export function createFall(ship, time, rng) {
   const f = ship.flight, { breaks, falls } = ship.plan, middle = (breaks.length - 1) / 2;
@@ -27,7 +32,7 @@ export function createFall(ship, time, rng) {
     const axis = new Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-0.4, 0.4)).normalize();
     return { center, out, axis, spin: rng.range(...SPIN), from: b.from ?? FALLS };
   });
-  return { time, parts: Math.min(...pieces.map((p) => p.from)), pos: f.position.clone(), quaternion: f.quaternion.clone(), vel: f.velocity.clone().multiplyScalar(HULK_MOMENTUM), pieces, blasts: 0, along: falls?.runs ?? (ship.role === 'arsenal' ? MAGAZINES : SMALL) };
+  return { time, parts: Math.min(...pieces.map((p) => p.from)), pos: f.position.clone(), quaternion: f.quaternion.clone(), vel: f.velocity.clone().multiplyScalar(HULK_MOMENTUM), pieces, blasts: 0, along: falls ? falls.runs.flatMap((run) => ridden(ship, run)) : (ship.role === 'arsenal' ? MAGAZINES : SMALL) };
 }
 
 /** Where piece `n` of `fall` is at `time`, its centre into `pos` and its turn into `quaternion`. */

@@ -5,11 +5,11 @@
 // and the mouths fill with sound before it leaves, one draw more. On High what is seen through a front is
 // bent (highframe.js); on Low nothing is.
 import * as THREE from 'three';
-import { BERTHS, HORNS, SAT, SEAT, SHAPES, UNIT, berthAt, hornAt } from '../gen/warships/organlayout.js';
+import { BERTHS, HORNS, SAT, SHAPES, UNIT, hornAt } from '../gen/warships/organlayout.js';
 import { BEND } from './highframe.js';
 import { calm as askedCalm } from './playership.js';
-import { SOUND } from '../sim/organfight.js';
-import { BULGE, GREAT, REACH, SMALL, SPEED, SQUEEZE } from '../sim/organfront.js';
+import { LONE, SOUND } from '../sim/organfight.js';
+import { BULGE, GREAT, SMALL, SPEED, SQUEEZE } from '../sim/organfront.js';
 
 const MOST = 64;              // fronts drawn at once: with a wing of four up to 56 are in the air
 const RIPPLES = 5, GAP = 24;  // so many ripples behind a front, so far apart (a satellite's closer)
@@ -84,13 +84,16 @@ void main() {
   gl_FragColor = laid(clamp((mix(fill + bands, 0.82, edge) + 0.5 * (1.0 - vSee)) * vFade, 0.0, 0.92));
 }`;
 // A mouth filling with sound: a pale skin across it that swells out, shudders and draws rings in to its middle.
-// position: across it, in its horn's frame at rest; aSkin: from its middle (0) to its rim (1), which mouth, and how far it swells.
-const FILL_VERT = `attribute vec3 aSkin; attribute vec3 aOut; uniform float uCharge[${HORNS.length + BERTHS.length}]; uniform float uTime; uniform float uCalm; varying float vIn; varying float vCharge;
+// position: across it, in the fort's frame, or its satellite's; aSkin: from its middle (0) to its rim (1), which mouth, and how far it swells.
+// uAt, uTurn: where each satellite stands in the fort's frame, the first of them the fort's own.
+const FILL_VERT = `attribute vec3 aSkin; attribute vec3 aOut; uniform vec3 uAt[${1 + BERTHS.length}]; uniform vec4 uTurn[${1 + BERTHS.length}]; uniform float uCharge[${HORNS.length + BERTHS.length}]; uniform float uTime; uniform float uCalm; varying float vIn; varying float vCharge;
 void main() {
   vIn = aSkin.x;
   vCharge = uCharge[int(aSkin.y + 0.5)];
   float shake = uCalm * vCharge * sin(uTime * 90.0 + position.x + position.y);
   vec3 p = position + aOut * (aSkin.z * vCharge * (1.0 - vIn * vIn) + 1.7 * shake * (1.0 - vIn));
+  int on = int(max(0.0, aSkin.y - ${HORNS.length - 1}.0) + 0.5);
+  p += 2.0 * cross(uTurn[on].xyz, cross(uTurn[on].xyz, p) + uTurn[on].w * p) + uAt[on];
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 const FILL = `varying float vIn; varying float vCharge; uniform float uTime; ${LAID}
@@ -116,7 +119,7 @@ function grid(rows, round, layers, shared) {
   return geometry;
 }
 
-/** The skins across its nine horns' mouths and then its six satellites' boards, in the world's units about its middle. */
+/** The skins across its nine horns' mouths, in the world's units about its middle, and then its six satellites' boards, each about that satellite's. */
 function skins() {
   const pos = [], skin = [], outs = [], index = [], p = new THREE.Vector3(), RINGS = 6, EACH = 3;
   const add = (n, matrix, ring, z, swell) => {
@@ -132,7 +135,7 @@ function skins() {
   };
   HORNS.forEach((h, n) => add(n, hornAt(h), SHAPES[h.shape].map(([x, y]) => [x * 0.475 * h.w, y * 0.475 * h.h]), 0.2, 0.22 * Math.min(h.w, h.h)));
   const board = [[0, 3.1], [2.75, 0.2], [0, -2.5], [-2.75, 0.2]].map(([x, y]) => [x * SAT, y * SAT]);
-  BERTHS.forEach((b, n) => add(HORNS.length + n, berthAt(b).multiply(new THREE.Matrix4().makeTranslation(...SEAT)), board, -1.1 * SAT, 1.6 * SAT));
+  BERTHS.forEach((_, n) => add(HORNS.length + n, new THREE.Matrix4(), board, -1.1 * SAT, 1.6 * SAT));
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geometry.setAttribute('aSkin', new THREE.Float32BufferAttribute(skin, 3));
@@ -148,12 +151,18 @@ const clamp = (x) => Math.min(1, Math.max(0, x));
 export function swelling({ song, sounded }, time) {
   return song ? clamp(1 + song.t / SOUND.tell) ** 0.7 : clamp(1 - (time - sounded) / 0.3);
 }
+const DRAWN_IN = 0.45; // how full a loose satellite's mouth is as it takes its spot: at once all of it, then
+/** How full loose satellite `sat`'s own mouth is: filling as it looks for its spot, full from the moment it has it, empty soon after it has sung. */
+function lone({ solo }, sat, time) {
+  if (solo?.sat !== sat) return clamp(1 - (time - sat.ai.sounded) / 0.3);
+  return solo.spot ? 1 : DRAWN_IN * clamp((SOUND.tell + solo.t) / LONE.aims) ** 0.7;
+}
 /** Each mouth's own, its horns' and then its satellites', into `out`: the great horn all of it as it sounds, the horns round it a third. */
 export function charges(ship, time, out) {
   const { song, loud } = ship.ai, full = swelling(ship.ai, time), great = song ? song.great : loud;
   for (let i = 0; i < HORNS.length; i++) out[i] = great ? full * (i ? 0.35 : 1) : 0;
   let n = HORNS.length;
-  for (const p of ship.parts) if (p.role === 'organsat') out[n++] = p.alive && !(p.stun > 0) ? full : 0;
+  for (const p of ship.parts) if (p.role === 'organsat') out[n++] = !p.alive || p.stun > 0 ? 0 : p.ai.out > 0 ? lone(ship.ai, p, time) : full;
   return out;
 }
 
@@ -161,7 +170,7 @@ export function charges(ship, time, out) {
 export function createOrganSound(scene, { calm = askedCalm } = {}) {
   const attribute = () => new THREE.InstancedBufferAttribute(new Float32Array(4 * MOST), 4).setUsage(THREE.DynamicDrawUsage);
   const shared = { aFrom: attribute(), aDir: attribute(), aKind: attribute() };
-  const uniforms = { uTime: { value: 0 }, uCalm: { value: 1 }, uCharge: { value: new Float32Array(HORNS.length + BERTHS.length) } };
+  const uniforms = { uTime: { value: 0 }, uCalm: { value: 1 }, uCharge: { value: new Float32Array(HORNS.length + BERTHS.length) }, uAt: { value: Array.from({ length: 1 + BERTHS.length }, () => new THREE.Vector3()) }, uTurn: { value: Array.from({ length: 1 + BERTHS.length }, () => new THREE.Quaternion()) } };
   const mesh = (name, geometry, vertexShader, fragmentShader, side, renderOrder, more) => {
     const m = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: TONED(fragmentShader), side, transparent: true, depthWrite: false, ...LEAVES_ALPHA, ...more }));
     Object.assign(m, { name, frustumCulled: false, visible: false, renderOrder });
@@ -175,6 +184,7 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
   ];
   const fill = mesh('organ mouths', skins(), FILL_VERT, FILL, THREE.DoubleSide, 49);
 
+  const back = new THREE.Quaternion(), filling = (levels) => { for (let i = 0; i < levels.length; i++) if (levels[i] > 0.01) return true; return false; };
   let fronts = [], fort = null, gone = 0; // those last seen, and when their fort fell: they fly on a moment as they fade
   const order = Array(MOST).fill(null), offs = new Float64Array(MOST);
   return {
@@ -201,7 +211,7 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
       for (let i = 0, k = 0; i < n; i++, k += 4) { // straight into the arrays: setXYZW would be handed numbers made anew each frame
         const { from, dir, flown, speed, kind } = order[i], d = Math.max(0, flown + speed * (on - late));
         at[k] = from.x; at[k + 1] = from.y; at[k + 2] = from.z; at[k + 3] = d;
-        way[k] = dir.x; way[k + 1] = dir.y; way[k + 2] = dir.z; way[k + 3] = left * clamp((REACH - d) / FADES);
+        way[k] = dir.x; way[k + 1] = dir.y; way[k + 2] = dir.z; way[k + 3] = left * clamp((order[i].reach - d) / FADES);
         size[k] = kind.mouth; size[k + 1] = kind.size; size[k + 2] = kind.grows; size[k + 3] = kind === GREAT ? GAP : GAP * Math.max(0.55, SMALL.grows / GREAT.grows);
       }
       BEND.uBend.value = n > 0 ? uniforms.uCalm.value : 0;
@@ -213,10 +223,17 @@ export function createOrganSound(scene, { calm = askedCalm } = {}) {
       if (n > 0) aFrom.needsUpdate = aDir.needsUpdate = aKind.needsUpdate = true;
       const pose = boss?.alive ? poseOf(boss) : null;
       if (pose) charges(boss, now, uniforms.uCharge.value);
-      fill.visible = pose !== null && swelling(boss.ai, now) > 0.01;
+      fill.visible = pose !== null && filling(uniforms.uCharge.value);
       if (fill.visible) {
         fill.position.copy(pose.position);
         fill.quaternion.copy(pose.quaternion);
+        back.copy(pose.quaternion).invert();
+        let i = 1;
+        for (const p of boss.parts) if (p.role === 'organsat') {
+          const at = poseOf(p);
+          uniforms.uAt.value[i].copy(at.position).sub(pose.position).applyQuaternion(back);
+          uniforms.uTurn.value[i++].copy(back).multiply(at.quaternion);
+        }
       }
     },
     dispose() {
