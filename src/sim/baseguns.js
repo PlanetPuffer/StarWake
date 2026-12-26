@@ -48,7 +48,7 @@ const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.mo
  * A flak gun's shell at what is on the ground: one `every` so often (s), that bursts beside them. It leaves up over the straight line to them by `over`
  * of the way there at least, and by as much as it takes to pass `clear` over your wall, to `most`.
  */
-export const FLAK_GROUND = Object.freeze({ reach: 380, every: 1.2, damage: 11, blast: 14, fuse: 5, speed: 200, over: 0.12, clear: 5, most: 1.4 });
+export const FLAK_GROUND = Object.freeze({ reach: 380, every: 1.2, damage: 8, blast: 14, fuse: 5, speed: 200, over: 0.12, clear: 5, most: 1.4 });
 
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
 /** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
