@@ -33,6 +33,11 @@ function alive(sim, { cut = null, stones = null, props = null, ground = [], qual
   fly(at[0], 5000, at[1], 0, 0, 15);
   return { life, root, sun, fly, herds: () => life.parts.find((p) => p.herds)?.herds.filter(Boolean) ?? [], flocks: () => life.parts.find((p) => p.flocks).flocks.filter(Boolean) };
 }
+/** The ground at (x, z) as surface.js draws it: flat between its own corners. */
+function drawnAt(terrain, x, z) {
+  const a = Math.floor(x / 10) * 10, b = Math.floor(z / 10) * 10, u = (x - a) / 10, v = (z - b) / 10, h = (i, j) => terrain.heightAt(a + i * 10, b + j * 10);
+  return u + v < 1 ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(0, 1) - h(0, 0)) : h(1, 1) + (1 - u) * (h(0, 1) - h(1, 1)) + (1 - v) * (h(1, 0) - h(1, 1));
+}
 /** What stands within `far` of (x, z) in the sim. */
 const solids = (sim, x, z, far) => sim.obstacleGrid.query(new THREE.Vector3(x, sim.terrain.heightAt(x, z), z), far, []);
 
@@ -73,7 +78,7 @@ test('a herd is drawn standing on the ground as it is drawn, and runs from you',
   assert.ok(ran.reduce((s, v) => s + v, 0) / ran.length > 25, `they ran ${ran.map(Math.round)}`);
   assert.ok(new Set(herd.beasts.map((b) => Math.sign(b.z - mid.z))).size === 2, 'to either side');
   const at = root.getObjectByName('herds').children[0].geometry.attributes.aAt.array;
-  for (let i = 0; i < 12; i++) assert.ok(Math.abs(at[i * 4 + 1] - herd.land.heightAt(at[i * 4], at[i * 4 + 2])) < 1, 'on the ground');
+  for (let i = 0; i < 12; i++) assert.ok(Math.abs(at[i * 4 + 1] - drawnAt(sim.terrain, at[i * 4], at[i * 4 + 2])) < 1, 'on the ground');
 });
 
 test('a beast goes round a loose stone', () => {
@@ -98,7 +103,7 @@ for (const biome of BIOMES) {
           fly(ship.x, ship.y, ship.z, 0, 0, 0.4, 1 / 20);
           for (let n = 0; n < flock.birds.length; n++) {
             const [x, y, z] = flock.at(n, k * 1.9, ship, out), low = y - hang * flock.birds[n].wide;
-            assert.ok(low > Math.max(level, terrain.heightAt(x, z)) - 0.5, `${seed}: in the ground (${(low - terrain.heightAt(x, z)).toFixed(1)}, up ${flock.up(n)})`);
+            assert.ok(low > Math.max(level, drawnAt(terrain, x, z)), `${seed}: in the ground (${(low - drawnAt(terrain, x, z)).toFixed(1)}, up ${flock.up(n)})`);
             for (const { pos, radius } of near) assert.ok(Math.hypot(pos.x - x, pos.y - y, pos.z - z) > radius, `${seed}: through what is solid`);
           }
         }

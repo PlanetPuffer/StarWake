@@ -28,10 +28,10 @@ function lying(litter) {
   litter.group.children.forEach((mesh, kind) => {
     mesh.geometry.computeBoundingBox();
     const top = mesh.geometry.boundingBox.max.y;
-    for (let i = 0; i < (mesh.visible ? mesh.count : 0); i++) {
+    for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m);
       m.decompose(p, q, s);
-      out.push({ x: p.x, y: p.y, z: p.z, size: s.x, tall: s.x * top, kind });
+      if (s.x > 0) out.push({ x: p.x, y: p.y, z: p.z, size: s.x, tall: s.x * top, kind });
     }
   });
   return out;
@@ -102,7 +102,7 @@ test('the ground is strewn a few cells a frame as you fly on, and not at all fro
   litter.update(over(terrain, 119 * 2.5, 0), Infinity);
   assert.ok(flown > lying(litter).length * 0.97, 'it falls behind a ship at 150 a second');
   litter.update(over(terrain, 0, 0, 900));
-  assert.equal(lying(litter).length, 0, 'drawn from 900 up');
+  assert.ok(litter.group.children.every((m) => m.count === 1), 'drawn from 900 up');
   litter.dispose();
 });
 
@@ -143,13 +143,16 @@ test('its pictures are drawn again after a lost context, on the second planet as
   second.dispose();
 });
 
-test('every kind shows for the warm-up, however high you start: none is first drawn in flight', () => {
+test('every kind is drawn from the first frame, however high you start and over the sea: none is first drawn in flight', () => {
   for (const biome of WILD) {
-    const sim = landed(biome), litter = createLitter(sim.terrain, sim.seed);
-    litter.begin(over(sim.terrain, 0, 0, 900));
-    assert.ok(litter.group.children.every((m) => m.visible && m.count > 0), biome);
-    assert.ok(new Set(litter.group.children.map((m) => m.material.customProgramCacheKey())).size <= 2, `${biome}: a program for each kind`);
-    litter.dispose();
+    const sim = landed(biome), root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), () => () => {}), camera = new THREE.PerspectiveCamera(), { children } = root.children.find((o) => o.name === 'litter');
+    for (const up of [900, 250, 20]) { // as the warm-up has it: updated, then drawn
+      camera.position.copy(over(sim.terrain, 0, 0, up));
+      world.update(1, camera, 'high');
+      assert.ok(children.every((m) => m.visible && m.count > 0), `${biome} from ${up} up`);
+    }
+    assert.ok(new Set(children.map((m) => m.material.customProgramCacheKey())).size <= 2, `${biome}: a program for each kind`);
+    world.dispose();
   }
 });
 

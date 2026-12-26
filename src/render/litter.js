@@ -9,7 +9,7 @@ import { FILL_GLSL, RELIEF } from './relief.js';
 
 const CELL = 48;    // a cell's side, in units
 const A_FRAME = 8;  // the cells of a kind strewn in a frame at most: a ship at full Boost crosses fewer…
-const AT_FIRST = 40; // …and before the first: those nearest, the rest being strewn before you are down among them
+export const AT_FIRST = 40; // …and before the first: those nearest, the rest being strewn before you are down among them
 const LEAF = 0.02, STONE = 0.2; // how deep a plant and a stone sit, by their size
 export const TALLEST = 8; // nothing of it stands higher than this, in units: it hides nothing that shoots
 
@@ -90,12 +90,12 @@ export function createLitter(terrain, seed, clear = [], cut = null) {
   const kinds = (LITTER[plan.biome] ?? []).map((k, id) => {
     const side = 2 * Math.ceil(k.reach / CELL) + 1, cells = side * side, mesh = new THREE.InstancedMesh(k.shape(), litterMaterial(k, RELIEF[plan.biome].fill), cells * k.tries);
     mesh.setColorAt(0, c.setHex(0xffffff)); // gives it its colours' buffer
-    mesh.count = 0;
+    mesh.count = 1;
     mesh.frustumCulled = false; // it lies all round you
     for (const a of [mesh.instanceMatrix, mesh.instanceColor]) a.setUsage(THREE.DynamicDrawUsage);
     group.add(mesh);
-    // Every cell's place in the ring, how many lie in it, and those; the mesh holds them close together.
-    return { ...k, id, side, mesh, i: new Int32Array(cells).fill(1 << 30), j: new Int32Array(cells), held: new Uint16Array(cells), places: new Float32Array(cells * k.tries * 16), tones: new Float32Array(cells * k.tries * 3) };
+    // How many lie in all; every cell's place in the ring, how many lie in it, and those; the mesh holds them close together.
+    return { ...k, id, side, mesh, lie: 0, i: new Int32Array(cells).fill(1 << 30), j: new Int32Array(cells), held: new Uint16Array(cells), places: new Float32Array(cells * k.tries * 16), tones: new Float32Array(cells * k.tries * 3) };
   });
 
   function strew(k, i, j, slot) {
@@ -120,7 +120,8 @@ export function createLitter(terrain, seed, clear = [], cut = null) {
     k.held[slot] = held;
   }
   /** What every cell of `k` holds, one after another, for the GPU. */
-  function gather({ mesh, tries, held, places, tones }) {
+  function gather(k) {
+    const { mesh, tries, held, places, tones } = k;
     let count = 0;
     for (let slot = 0; slot < held.length; slot++) {
       const from = slot * tries, to = from + held[slot];
@@ -129,29 +130,24 @@ export function createLitter(terrain, seed, clear = [], cut = null) {
       mesh.instanceColor.array.set(tones.subarray(from * 3, to * 3), count * 3);
       count += held[slot];
     }
-    mesh.count = count;
+    if (count === 0) mesh.instanceMatrix.array.fill(0, 0, 16); // nothing lies here: the one drawn is of no size
+    k.lie = count;
     for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
       a.clearUpdateRanges();
-      a.addUpdateRange(0, count * a.itemSize);
+      a.addUpdateRange(0, Math.max(1, count) * a.itemSize);
       a.needsUpdate = true;
     }
   }
   return {
     group,
-    /** The ground nearest `eye` strewn before the first frame, and every kind left showing, near enough to be seen or not: the view's warm-up (warmup.js) draws only what shows. */
-    begin(eye) {
-      this.update(eye, AT_FIRST);
-      for (const { mesh } of kinds) {
-        mesh.visible = true;
-        mesh.count ||= 1; // one of no size, where nothing lies
-      }
-    },
-    /** The ground round the camera at `eye` strewn, nearest first, at most `limit` cells of a kind; from higher than a kind is seen, none. */
+    /**
+     * The ground round the camera at `eye` strewn, nearest first, at most `limit` cells of a kind; from higher than a kind is seen, but
+     * one of it is drawn (too far off to show): always one, so that the view's warm-up (warmup.js) draws every kind and none is first drawn in flight.
+     */
     update(eye, limit = A_FRAME) {
       const over = eye.y - terrain.heightAt(eye.x, eye.z);
       for (const k of kinds) {
-        k.mesh.visible = over < k.reach;
-        if (!k.mesh.visible) continue;
+        if (over >= k.reach) { k.mesh.count = 1; continue; }
         const half = (k.side - 1) / 2, ci = Math.floor(eye.x / CELL), cj = Math.floor(eye.z / CELL);
         let done = 0;
         for (let ring = 0; ring <= half && done < limit; ring++) for (let b = -ring; b <= ring && done < limit; b++) for (let a = -ring; a <= ring && done < limit; a += Math.abs(b) === ring ? 1 : 2 * ring) {
@@ -161,6 +157,7 @@ export function createLitter(terrain, seed, clear = [], cut = null) {
           done++;
         }
         if (done > 0) gather(k);
+        k.mesh.count = Math.max(1, k.lie);
       }
     },
     dispose() {
