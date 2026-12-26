@@ -559,7 +559,7 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   | Switchblade | 60, 109 s, 74% | 60, 106 s, 50% | 60, 139 s, 77% | 60, 135 s, 56% |
 
   They help every ship but the Mattock: a chord of seven fronts becomes one small front at a time, so the Shepherd wins 60 of 60 at sector 8 (20 before). They
-  make every fight 5 to 45 s longer. The Mattock, the slowest at it, loses 2 of 60 at both (0 before), none at 8 with their cannons silenced.
+  make every fight 4 to 30 s longer. The Mattock, the slowest at it, loses 2 of 60 at both (0 before), none at 8 with their cannons silenced.
 - **Cost:** six loose, one aiming and three chords in the air: 6.8 ms a frame on High, 2.0 on Low (limit 12). Drawing the sound makes 200 to 490 bytes of
   garbage a frame (limit 900).
 - **Rulings made while building:**
