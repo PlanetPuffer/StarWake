@@ -79,7 +79,7 @@ export function asIf(cap, parts, ask) {
 
 /** Part `p` of a capital, down, stands again in its place in `sim`, at `share` of its hull; `mending`, it does nothing yet (see capitalraid.js works). */
 export function raise(sim, p, share, mending, emit) {
-  Object.assign(p, { alive: true, mending, burnt: false, stun: 0, breach: createBreach() });
+  Object.assign(p, { alive: true, mending, burnt: false, stun: 0, breach: createBreach(), sound: share * p.dmg.hullMax });
   Object.assign(p.dmg, { hull: share * p.dmg.hullMax, shield: 0, dead: false, regenTimer: mending ? Infinity : 0 }); // no shield while it does nothing
   pin(p);
   sim.enemies.push(p);
@@ -159,8 +159,8 @@ export function createRepairs(sim, { terms, hooks: { open, emit } }) {
   function finish() {
     const { cap } = sim.home;
     for (const p of work.parts) {
-      p.mending = false;
-      Object.assign(p.dmg, { hull: share * p.dmg.hullMax, regenTimer: 0 });
+      Object.assign(p, { mending: false, sound: share * p.dmg.hullMax });
+      Object.assign(p.dmg, { hull: p.sound, regenTimer: 0 });
     }
     atWork(cap, work.parts);
     emit({ type: 'repairDone', ...said(work) });

@@ -182,7 +182,8 @@ goes on after you launch.
 | **An engine** | 500 | 780 | your guns get its share back | 25 s |
 | **Patch the hull** | 700 | 1,090 | 3% of the bar (built as 2%) | at once |
 
-- **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the orders. **The rival never repairs**.
+- **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the orders. **The rival never repairs** (since 2026-12-26 the damaged parts of both heal by
+  themselves: "Built: the parts heal").
 - **A part comes back at half its hull. The enemy can stop it**: while crews work the part stands at a quarter of its
   hull, doing nothing. Broken again before they finish, the job is lost and half the price comes back.
 - **What it buys, measured with nobody flying**: at 3 minutes, a pair of emitters and a patch moved the margin by 0.08
@@ -629,3 +630,63 @@ change to a battle deals the seeds again. The owner, on 2026-12-23, told that "1
 15% limit: *"Sure that's fine."* So `tests/battlemodel.test.js` keeps 0.15 and lets at most one of its twelve past it,
 and none past 0.165. Measured again with the hunting mines (#365) merged in, all 576: still one, at 0.160, and the same
 means.
+
+### Built: the parts heal (branch `parts-heal`)
+
+The owner, 2026-12-26: *"Oh yeah fix things overtime. If it's fully broken then no repairs during a fight."* And of your bought repairs
+(§9.1), which stay as they are: *"Yeah keep that."* Plan: `docs/superpowers/plans/2026-12-26-parts-heal.md`.
+
+**The rule** (`src/sim/partsheal.js`), one for both capitals of a fleet battle: a damaged part that nothing has hurt for `HEAL_WAIT` seconds
+gets its hull back at `HEAL_RATE` of a full one a second. Any hit that hurts it stops it, and it waits again. A part destroyed stays so. A
+closed part's hit goes to what keeps it closed (`keeperOf`), so it is that one which waits. It ends when either bar is down.
+
+**Rulings.**
+
+- **A part heals back to what it came with**, not past it: a capital whose defences an earlier battle broke starts at three quarters of their
+  hull (`capitalstate.js`) and stays at three quarters, for the dock's repair is what it is sold.
+- **A bought repair is worth what it was**: the part comes back at half its hull and heals back to half; one still under repair does not
+  heal, its crews have it. The menders' drones' the same.
+- **The hull bars do not heal**, nor the cruisers, which are ships and not a capital's parts. Raids, bosses and carriers are as they were.
+- **The Hive-ark is in no fleet battle** (`battleDesign`: the Bloom's battles are fought by a Meridian); it is only raided, where nothing of
+  this runs, so it keeps its own rule alone. A test holds that.
+- **What a battle leaves broken needed no change**: only a part that is down counts (`brokenBy`), and those do not heal. The health a standing
+  part ends with has never been carried home, healed or not.
+
+**Seen and heard.** A few welding sparks on a healing part within 700 of you, about one burst in 0.7 s (`render/capitalcrew.js`, in the pool
+every spark shares: no draw more). The comms say `THEIR CREWS MEND DAMAGED PARTS` once a battle, as a part of the rival's first heals. No
+part of a capital has a health bar on the screen, so none rises.
+
+**It does not bring the strong pilot nearer 70%, at any speed tried.** `fleetwar`, sector 8, two mates; battles won
+(Compact / Hegemony), and the hull points a battle healed on the rival's capital:
+
+| Wait, a full hull in | strong, 48 a side | average | weak | healed on the rival's, average |
+|---|---|---|---|---|
+| no healing, seeds 4001 to 4144 | 96 / 100% | 49 / 55% | 26 / 35% | 0 |
+| 10 s, 4 min | 90 / 100% | 43 / 45% | 22 / 28% | 613 / 349 |
+| 10 s, 2 min | 92 / 100% | 47 / 59% | 24 / 28% | 978 / 487 |
+| 10 s, 1 min | 94 / 100% | 48 / 52% | 23 / 35% | 1,417 / 696 |
+| no healing, seeds 5001 to 5288 | | 49 / 53% | 30 / 32% | 0 |
+| 20 s, 4 min | | 45 / 55% | 28 / 30% | 433 / 281 |
+| 10 s, 8 min | | 44 / 54% | 28 / 30% | 376 / 203 |
+| **20 s, 8 min** (built) | | 47 / 55% | 27 / 28% | 269 / 166 |
+
+The built one again beside none, on fresh seeds (6001 on); then both lots together:
+
+| | strong | average | weak |
+|---|---|---|---|
+| battles a side | 96 | 480 | 144 |
+| no healing | 98 / 100% | 47 / 58% | 25 / 31% |
+| built | 97 / 100% | 48 / 54% | 22 / 35% |
+| together, no healing (768 and 432 a side) | | 48 / 56% | 28 / 31% |
+| together, built | | 47 / 54% | 26 / 31% |
+| asked | about 70% | 50 to 55% | about 30% |
+
+A strong pilot finishes what it starts: 90 to 300 points heal on its rival's parts, and it still wins by about 0.4 and 0.6 of a bar. The
+others spread their fire, the average pilot at the Bastion most, whose engines, fire control and coolant stand open; the faster settings
+seemed to cost it some 3 in 100. So the gentlest was taken, which moves no figure by more than chance. The average pilot for the Compact
+was a little under what is asked before this, and still is. Typically chance alone moves a figure by 4 in 100 at 144 battles, by 3 at 288
+and by 2 at 480.
+
+**A fully improved capital** (`improvedwins`, 1,152 battles a side): 8.9 more in 100 for the Compact (48.9 then 57.8%), 13.1 for the
+Hegemony (54.9 then 68.0%), give or take 2, within the owner's limits of 12 and 16. The first 384 alone had the Hegemony at 17.2, so the tool's
+whole number was flown.

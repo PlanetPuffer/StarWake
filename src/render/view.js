@@ -289,7 +289,7 @@ export function* buildView(sim, gfx, base = null) {
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
     guards.sync(sim.capitals, alpha);
-    crewLook.sync(dt, sim.capitals);
+    crewLook.sync(dt, sim.capitals, camera.position);
     cruiserFight.sync(dt, alpha, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
