@@ -2,7 +2,7 @@
 // green, lamps, and the ground on top out of its picture (ground.js). One material for all of it.
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
-import { HALF } from './shade.js';
+import { HALF } from './ground.js';
 import { INK_MOST } from './soup.js';
 
 const N = 1024, REPEAT = 64; // the noise's picture: its side in pixels, and after how much it repeats

@@ -3,10 +3,12 @@
 import * as THREE from 'three';
 import { FILL, GATES, LANDINGS, LEVEL, LOTS, PADS, SPOTS, STRIP, WALL, brink, gateAt, topAt } from '../../gen/baseplan.js';
 import { NOISE_GLSL } from '../glsl.js';
-import { GRID, HALF, LOOKS, REACH } from './shade.js';
+import { GRID, HALF as SHADED, LOOKS, REACH } from './shade.js';
 import { KIND, TAU } from './soup.js';
 
-const SIZE = 2048, BRINKS = 1024;
+/** Half the picture's side, in units: all of the plateau's top. */
+export const HALF = 704;
+const SIZE = 2560, BRINKS = 1024;
 const f1 = (v) => v.toFixed(4), vec = (...v) => `vec${v.length}(${v.map(f1).join(', ')})`, rgb = (hex) => vec(...new THREE.Color(hex).toArray());
 /** The laid ways as [x, z, u, v] from end to end: one round inside the wall, one from each gate, one along the strip's side. */
 const RING = WALL.map(([x, z], i) => { const [u, v] = WALL[(i + 1) % WALL.length]; return [x * 0.905, z * 0.905, u * 0.905, v * 0.905]; });
@@ -28,7 +30,7 @@ export function createGroundPicture(top) {
     ${list('WORN', WORN)}
     ${list('BARE', LANDINGS.map(({ x, z, r }) => [x, z, r]))}
     float f(vec2 p, float scale, int n) { return fbm(vec3(p.x / scale, 0.37, p.y / scale), n); }
-    float topAt(vec2 p) { return texelFetch(uTop, clamp(ivec2((p + ${f1(HALF)}) / ${f1((2 * HALF) / GRID)}), ivec2(0), ivec2(${GRID - 1})), 0).r; }
+    float topAt(vec2 p) { return texelFetch(uTop, clamp(ivec2((p + ${f1(SHADED)}) / ${f1((2 * SHADED) / GRID)}), ivec2(0), ivec2(${GRID - 1})), 0).r; }
     float brinkAt(float a) { float k = fract(a / ${f1(TAU)}) * ${BRINKS}.0; int i = int(k); return mix(texelFetch(uEdge, ivec2(i, 0), 0).r, texelFetch(uEdge, ivec2((i + 1) % ${BRINKS}, 0), 0).r, fract(k)); }
     /** How far p is from a way, and how far along it. */
     vec2 off(vec2 p, vec4 r) { vec2 d = r.zw - r.xy; float l = length(d), t = clamp(dot(p - r.xy, d) / (l * l), 0.0, 1.0); return vec2(length(p - r.xy - d * t), t * l); }
@@ -55,16 +57,16 @@ export function createGroundPicture(top) {
       c = mix(c, sqrt(${rgb(0xd6c7b4)}), 0.6 * laid);
       c = mix(c, sqrt(${rgb(0xa89a8b)}), way);
       c = mix(c, mix(sqrt(${rgb(0xcdbfad)}), sqrt(${rgb(0xbfb09f)}), joint), slab);
-      if (d < 560.0) c *= 1.0 - 0.686 * (1.0 - open(vec3(p.x, ${f1(LEVEL + 0.5)}, p.y)));
+      if (d < ${f1(SHADED - 16)}) c *= 1.0 - 0.686 * (1.0 - open(vec3(p.x, ${f1(LEVEL + 0.5)}, p.y)));
       gl_FragColor = vec4(c, 1.0);
     }`;
   return { map, fragment, uniforms: { uTop: { value: heights }, uEdge: { value: edge } }, heights, edge };
 }
 
-/** The plateau's top as a mesh for skinMaterial: finer only where the strip is cut into it. */
+/** The plateau's top as a mesh for skinMaterial: finer only where the strip is cut into it, and somewhat where it reaches far out. */
 export function groundShape() {
   const N = 200, M = 34, near = (a) => a > 0.55 && a < 2.62, turns = [0];
-  while (turns.at(-1) < TAU - 1e-6) { const a = turns.at(-1); turns.push(Math.min(TAU, a + (near(a) ? 0.5 : 1) * (TAU / N))); }
+  while (turns.at(-1) < TAU - 1e-6) { const a = turns.at(-1); turns.push(Math.min(TAU, a + (near(a) ? 0.5 : 0.8) * (TAU / N))); }
   const steps = Array.from({ length: M + 1 }, (_, j) => (j < 4 ? j * 0.11 : 0.44 + (0.56 * (j - 4)) / (M - 4))), pos = [], index = [], n = M + 1;
   for (const a of turns) { const out = brink(a); for (const k of steps) { const x = Math.cos(a) * k * out, z = Math.sin(a) * k * out; pos.push(x, topAt(x, z), z); } }
   for (let i = 0; i < turns.length - 1; i++) for (let j = 0; j < M; j++) { const v = i * n + j; index.push(v, v + 1, v + n, v + 1, v + n + 1, v + n); }
