@@ -11,6 +11,8 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { createActors } = await import('../src/render/actors.js');
 const { get, specOf } = await import('../src/render/kitbuild.js');
+const { overgrow } = await import('../src/gen/fusion.js');
+const { createRng } = await import('../src/core/rng.js');
 const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 5000);
 const AT = new THREE.Vector3(0, 0, -90);
 
@@ -109,4 +111,24 @@ test('with one engine gone it leans to that side; with both, neither way', () =>
   shed(it, 'engine-left');
   it.frame(300);
   assert.ok(Math.abs(lean(it)) < 0.02);
+});
+
+test('one a rider fuses is grown over with what it had lost still gone', () => {
+  const it = seen('gunboat');
+  shed(it, 'engine');
+  get(specOf(overgrow(it.ship.plan, createRng(1)), 'compact'), true); // the grown shape, built
+  const first = it.actors.meshOf(it.ship), rider = it.sim.spawnEnemy('rider', AT.clone().add(new THREE.Vector3(0, 0, 15)), new THREE.Quaternion()); // nose to it
+  for (let i = 0; i < 1500 && !it.ship.fusion; i++) {
+    it.sim.player.flight.position.set(0, 0, 900);
+    it.frame();
+  }
+  it.frame(3);
+  assert.ok(it.ship.fusion && !rider.alive, `fused: ${rider.latch?.host.role}, ${rider.ai.riding}`);
+  const mesh = it.actors.meshOf(it.ship);
+  assert.notEqual(mesh, first, 'drawn anew');
+  const { onPart, paintOf } = hullOf(mesh).userData, on = onPart('engine'), other = onPart('engine-left'), n = hullOf(mesh).geometry.attributes.position.count / 3, c = new THREE.Color();
+  let gone = 0, stands = 0;
+  for (let t = 0; t < n; t++) if (paintOf(t, c)) { gone += Number(on(t)); stands += Number(other(t)); }
+  assert.equal(gone, 0);
+  assert.ok(stands > 0);
 });

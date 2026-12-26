@@ -5413,9 +5413,9 @@ export function createSim({
    * hull; one on its weak point, a part that passes its hits on, does `weak` times as much to its hull. An Organ's sound goes `pastShield`: past an aegis bubble too. A capital's part under its ring's shield (see capitalraid.js
    * shielded), and a bay behind its door anything but open (behindDoor), takes none: in a fleet battle what keeps it closed takes the
    * hit in its place (keeperOf). A jammed gear takes none, and one a
-   * hit would break jams what it drives instead (see jamGear).
+   * hit would break jams what it drives instead (see jamGear). `vel`: how a bolt or a missile flew as it met it, for the piece its line goes on through (see losePiece); a blast's or a beam's is from whoever fired it.
    */
-  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false) {
+  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
@@ -5511,7 +5511,7 @@ export function createSim({
     const hullWas = ship.dmg.hull;
     const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield);
     ship.hurtAt = sim.time;
-    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, shooterPos(by, source), hitPos, by);
+    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) losePiece(ship, r.hullDamage, vel ? _pieceFrom.copy(hitPos).sub(vel) : shooterPos(by, source), hitPos, by);
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -5573,7 +5573,8 @@ export function createSim({
       if (mate) mateKill(mateShips.get(source), ship);
     }
   }
-  /** A shot by whoever flies at `from` took `amount` off `ship`'s hull at `at`: a piece it goes through may come off with it (see pieces.js). */
+  const _pieceFrom = new Vector3();
+  /** A shot from `from` took `amount` off `ship`'s hull at `at`: a piece it goes through may come off with it (see pieces.js). */
   function losePiece(ship, amount, from, at, by) {
     const off = from && hurtPiece(ship, amount, from, at);
     if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, does: off.does, pos: hullPoint(ship, off.at, new Vector3()), by });
@@ -9974,7 +9975,7 @@ export function createSim({
         b.hits.push(met.id);
         if (met !== ship) b.hits.push(ship.id);
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
-        hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
+        hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source, 1, false, b.vel);
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
         if (b.leaps && layersOf(met) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
@@ -11438,7 +11439,7 @@ export function createSim({
     sim.ordnance.kill(o);
     const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain, keeper = keeperIn(e); // its own hit lands first, unboosted by its breach
     if (chain) stripShield(bodyOf(e));
-    hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
+    hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source, 1, false, o.vel);
     if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
     breachTarget(keeper ?? bodyOf(e), factor, time, at); // a segment's hit breaches its head, a closed part's what kept it so
     if (chain) chainBreach(keeper ?? bodyOf(e), chain);

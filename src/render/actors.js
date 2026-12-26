@@ -644,7 +644,11 @@ export function* buildActors(sim, root) {
   /** Who built `ship`: a fusion's host, and a part's what its own host's builder is. */
   const builderOf = (ship) => { const host = ship.mount?.host ?? ship; return host.fusion ?? host.side; };
   /** `ship`'s mesh: a kitted elite's, ace's or wingman's with its tell, a required ground target's or a radar's with its beacon; any but yours may be small on screen. */
-  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
+  function meshFor(ship) {
+    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), seed: ship.id, mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
+    if (ship.pieces?.lost > 0) for (const p of ship.pieces.list) if (p.off) mesh.userData.lose(p.name); // one a rider has fused: grown over, not mended
+    return mesh;
+  }
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
     if (ship.role === 'needlefin') {

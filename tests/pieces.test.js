@@ -134,15 +134,15 @@ test('an engine gone halves its turn and leaves its speed; both, and it drifts a
   assert.equal(ship.alive, true);
 });
 
-/** The shots `ship` fires over `seconds` with you held `where` it can bear, as `[time]`. */
-function volleys(sim, ship, where, seconds, type = 'shot') {
+/** The events of `type` (its shots) over `seconds` with you held `where` `ship` can bear. */
+function volleys(sim, ship, where, seconds, type = 'shot', of = (e) => e.owner === 'enemy') {
   const out = [];
   for (let i = 0; i < seconds / DT; i++) {
     ship.flight.position.copy(PLACE); ship.flight.velocity.set(0, 0, 0); ship.flight.quaternion.identity();
     sim.player.flight.position.set(...where).add(PLACE); sim.player.flight.velocity.set(0, 0, 0);
     sim.player.dmg.hull = sim.player.dmg.hullMax;
     sim.step(DT, controls(sim));
-    for (const e of sim.drainEvents()) if (e.type === type && e.owner === 'enemy') out.push(e);
+    for (const e of sim.drainEvents()) if (e.type === type && of(e)) out.push(e);
   }
   return out;
 }
@@ -199,6 +199,64 @@ test('the tendril finds a gun on a ship with one standing, and none where all ar
   assert.ok(gunOn(ship));
   take(sim, ship, 'pod-left');
   assert.equal(gunOn(ship), null);
+});
+
+test('the piece is the one its own line goes on through, whoever fired it and wherever they are now', () => {
+  /** A shot at the right engine from its rear quarter, by `shooter`, with you ahead of the ship. */
+  const from = (spawn) => {
+    const { sim, ship } = facing('gunboat', [0, 0, -200]);
+    strip(ship);
+    const to = ship.pieces.list[0].at.clone().add(PLACE), at = to.clone().add(new Vector3(0.6, 0, 1).setLength(40));
+    ship.stun = 9;
+    spawn(sim, { pos: at, vel: to.clone().sub(at).setLength(400), damage: ship.dmg.hullMax * 0.3, life: 1, source: sim.player.id });
+    const events = [];
+    for (let i = 0; i < 12; i++) {
+      ship.flight.position.copy(PLACE); ship.flight.quaternion.identity(); ship.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      events.push(...sim.drainEvents());
+    }
+    return events.filter((e) => e.type === 'pieceOff').map((e) => [e.piece, e.by]);
+  };
+  const bolt = (more) => (sim, shot) => sim.projectiles.spawn({ ...shot, radius: 0.6, ...more(sim) });
+  assert.deepEqual(from(bolt(() => ({ owner: 'player' }))), [['engine', 'player']]);
+  assert.deepEqual(from(bolt(() => ({ owner: 'wing', source: 9999 }))), [['engine', 'wing']]);
+  assert.deepEqual(from(bolt((sim) => ({ owner: 'enemy', side: 'bloom', source: sim.spawnEnemy('dart', new Vector3(0, 0, -900), undefined, 1, { host: 'compact' }).id }))), [['engine', null]]);
+  assert.deepEqual(from((sim, shot) => sim.ordnance.spawn({ ...shot, kind: 'missile', turnRate: 0, speed: 400, owner: 'player' })), [['engine', 'player']], 'a missile');
+});
+
+test('an arc, told at the ship’s middle, takes no turret through the hull', () => {
+  const { ship } = facing('gunboat', [0, 0, 300]);
+  assert.equal(pieceHit(ship, PLACE.clone().add(new Vector3(0, 0, -200)), PLACE), null);
+  assert.notEqual(pieceHit(ship, PLACE.clone().add(new Vector3(0, -200, 0)), PLACE)?.name, 'turret0');
+});
+
+test('a ship dying of the hit sheds nothing: it is a wreck', () => {
+  const { sim, ship } = facing('gunboat', [180, 0, 200]);
+  strip(ship);
+  const events = hit(sim, ship, [2.7, -0.3, 3], ship.dmg.hullMax * 1.1);
+  assert.equal(ship.alive, false);
+  assert.equal(events.filter((e) => e.type === 'pieceOff').length, 0);
+});
+
+test('a rail gunboat’s glint does not show for a turret that is gone', () => {
+  const over = [60, 60, -120], glints = (names) => {
+    const { sim, ship } = facing('gunboat', over);
+    sim.armKit(ship, { primary: 'rail', secondaries: [], shield: null, module: null, level: 1 });
+    for (const name of names) take(sim, ship, name);
+    return volleys(sim, ship, over, 15, 'glint', (e) => e.id === ship.id).length;
+  };
+  assert.ok(glints([]) >= 2);
+  assert.equal(glints(['turret0', 'turret1', 'turret2']), 0);
+});
+
+test('one the Bloom fuses in the fight loses no more, and what it had lost stays lost', () => {
+  const { sim, ship } = facing('gunboat', [180, 0, 200]);
+  take(sim, ship, 'engine');
+  ship.fusion = 'compact';
+  sim.player.flight.position.copy(PLACE).add(new Vector3(-180, 0, 200));
+  hit(sim, ship, [-2.7, -0.3, 3], ship.dmg.hullMax * 0.6);
+  assert.deepEqual(ship.pieces.list.filter((p) => p.off).map((p) => p.name), ['engine']);
+  assert.equal(flightOf(ship).yawRate, ROLE_STATS.gunboat.flight.yawRate / 2);
 });
 
 test('the same seed gives the same fight, piece for piece', () => {

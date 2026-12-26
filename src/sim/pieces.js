@@ -24,7 +24,7 @@ const COVER = 0.85; // how much of the body's width and height covers: its corne
 
 const _inv = new Quaternion(), _met = new Vector3(), _way = new Vector3(), _p = new Vector3();
 
-/** The pieces `ship`, just made, flies with (`ship.pieces`), or null: only the roles of PIECES have any, and no fusion. */
+/** The pieces `ship`, just made, flies with (`ship.pieces`), or null: only the roles of PIECES have any, and no fusion (one fused later keeps what it has: see hurtPiece). */
 export function createPieces(ship) {
   const kind = PIECES[ship.role];
   if (!kind || ship.fusion) return null;
@@ -58,6 +58,8 @@ export function pieceHit(ship, from, at) {
   _inv.copy(ship.flight.quaternion).invert();
   _met.copy(at).sub(ship.flight.position).applyQuaternion(_inv);
   _way.copy(at).sub(from).applyQuaternion(_inv).normalize();
+  const mid = _met.dot(_way), chord = mid * mid - _met.lengthSq() + ship.radius ** 2;
+  if (chord > 0) _met.addScaledVector(_way, -mid - Math.sqrt(chord)); // an arc's is told at the ship's middle: from where its line comes in
   let best = null, near = 1;
   for (const p of ship.pieces.list) {
     if (p.off) continue;
@@ -67,8 +69,9 @@ export function pieceHit(ship, from, at) {
   return best;
 }
 
-/** `amount` has come off `ship`'s hull by a shot from `from` that met it at `at`: the piece that came off with it, or null. */
+/** `amount` has come off `ship`'s hull by a shot from `from` that met it at `at`: the piece that came off with it, or null. Nothing comes off a fusion, and what one had lost before it was fused stays lost. */
 export function hurtPiece(ship, amount, from, at) {
+  if (ship.fusion) return null;
   const p = pieceHit(ship, from, at);
   if (!p || (p.hurt += amount) < p.share * ship.dmg.hullMax) return null;
   p.off = true;
