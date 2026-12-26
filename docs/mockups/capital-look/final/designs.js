@@ -1,8 +1,7 @@
 // The two capitals as designs the game's own warship renderer draws (src/render/warship.js), so that they are finished as
 // the bosses are: worn metal, soot at their mouths. Each main battery is a fitting that turns and lifts.
 import { UNIT } from '../shapes.js';
-import { axe, batteries, partsOf } from './axe.js';
-import { BOWS } from './bows.js';
+import { axe, batteries as hegemonyGuns, parts as hegemonyParts } from './axe.js';
 import { NOSES, batteries as compactGuns, parts as compactParts, talon } from './talon.js';
 
 const worlds = (p) => p.map((v) => v * UNIT);
@@ -24,12 +23,13 @@ export const DESIGNS = {
     soot: [{ at: [81, 0, -138], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }, { at: [81, 0, 137], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }],
     * draw(k) { yield* talon(k, nose); }, look: COMPACT,
   }])),
-  // The three fronts, and the first with more orange on it: a band round its castle, the frames of its bays.
-  ...Object.fromEntries([...Object.keys(BOWS).map((bow) => [`axe-${bow}`, bow, false]), ['axe-warm', 'glacis', true]].map(([id, bow, warm]) => [id, {
-    id, name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(batteries(bow)), scars: [], parts: partsOf(bow), side: 'hegemony',
+  axe: {
+    id: 'axe', name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(hegemonyGuns), scars: [], parts: hegemonyParts, side: 'hegemony',
     soot: [{ at: [49, 184, 143], r: 26, dark: 0.7 }, { at: [49, 178, 150], r: 20, along: [0, -0.5, 1], long: 160, dark: 0.75 }, { at: [150, -24, -196], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }, { at: [150, -24, 200], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }],
-    * draw(k) { yield* axe(k, bow, warm); }, look: HEGEMONY,
-  }])),
+    // Where it breaks, each at a joint of its hull: the stepped bow, the fore works with four bays, the furnace, the after works with the other four and the engines, and the castle.
+    cuts: [-220, -63, 63], pieces: 5, pieceOf: ([, y, z]) => (z > 85 && z < 352 && y > (z < 150 ? 124 : 116) ? 4 : z < -220 ? 0 : z < -63 ? 1 : z < 63 ? 2 : 3),
+    draw: axe, look: HEGEMONY,
+  },
 };
 /** What shines on a design's own plate: its bays, warm; the Axe's furnace. [x, y, z] kit units, `reach` in them. */
 export const lampsOf = ({ side, parts }) => parts.flatMap(({ kind, pos: [x, y, z], normal }) => (kind === 'bay' ? [{ at: [x + normal[0] * 1.7, y + 1.1, z], color: side === 'compact' ? 0xffe2b8 : 0xffb070, reach: 7, k: side === 'compact' ? 0.8 : 1.6 }]

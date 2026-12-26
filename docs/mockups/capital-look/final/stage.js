@@ -57,4 +57,14 @@ function warship(name, pos = [0, 0, 0], rot = [0, 0, 0], key = name, scale = 1) 
 }
 /** Its main batteries laid: `lay(gun)` in as text of a function of a fitting's name giving { yaw, pitch }. */
 function lay(key, guns) { const { ship } = ships.S.ships[key].userData; for (const [name, g] of Object.entries(ship.fittings)) Object.assign(g, guns[name] ?? guns.all ?? {}); ship.pose(); }
-Object.assign(window.ships, { warship, lay });
+/** Warship `key` broken into the pieces its design falls into: piece `i` stands off by `off[i]` and turned by `turn[i]` ([x, y, z] radians), both in the ship's own frame. */
+function breakUp(key, off, turn) {
+  const g = ships.S.ships[key];
+  return g.userData.ship.breakUp().map(({ object, at, radius }, i) => {
+    g.add(object);
+    object.position.copy(at).add(new THREE.Vector3(...off[i]));
+    object.rotation.set(...turn[i]);
+    return { at: at.toArray(), radius };
+  });
+}
+Object.assign(window.ships, { warship, lay, breakUp });

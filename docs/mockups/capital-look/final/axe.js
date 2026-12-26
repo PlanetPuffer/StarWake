@@ -1,9 +1,9 @@
-// The Hegemony's capital: an ironclad. Sloped armour hung on a dark frame, stepping up to a castle aft; a deep keel; a cleft
-// across its back with the furnace down in it under claws. Its front is one of three (bows.js). In the ship kit's units.
+// The Axe, the Hegemony's capital: an ironclad. Sloped armour hung on a dark frame, stepping up to a castle aft; a deep keel; a cleft
+// across its back with the furnace down in it under claws. Its front is bow.js's. In the ship kit's units.
 import { curve, hash, mix, SIDES, soup, strap } from '../shapes.js';
 import { bay, brick, clutter, fireNode, pipes, windows } from '../parts.js';
 import { at, both } from '../places.js';
-import { BOWS } from './bows.js';
+import { bow } from './bow.js';
 import { bolts, dish, frames, lattice, mainBattery, pointGun, rail, slabs, terrace, tinyGun, trench } from './works.js';
 
 const IRON = [[0, 1], [0.24, 1], [0.86, 0.12], [1, -0.02], [1, -0.62], [0.5, -1], [0, -1]]; // ridge, sloped roof, shoulder, upright flank, bilge, floor
@@ -13,26 +13,26 @@ export const BAYS = [-19.6, -12.4, 12.8, 20], MOUTH = 14.7, SILL = -2.4;
 const inBay = (z, w = 2.01) => BAYS.some((b) => Math.abs(z - b) < w);
 const CLAWS = [-4.8, -0.6, 4.2];
 
-/** Its main batteries but the two on its front (bows.js): [name, at, up, unit, the way it rests]. */
+/** Its main batteries but the two on its front (bow.js): [name, at, up, unit, the way it rests]. */
 const GUNS = [
   ['fore-2', [0, 11.3, -13.4], [0, 1, 0], 1.95, 0, 1.4],
   ['aft', [0, 10.5, 37.2], [0, 1, 0], 1.65, Math.PI, 1.7],
   ...SIDES.flatMap((s) => [[`shoulder-${s > 0 ? 'r' : 'l'}`, [s * 9.7, 7.7, 32.6], [0.34 * s, 1, 0], 1.3, -s * 1.25, 1.5], [`keel-${s > 0 ? 'r' : 'l'}`, [s * 8.6, -8.7, -8.2], [0.2 * s, -1, 0], 1.6, 0, 0.9]]),
 ];
-/** The ship's main batteries with front `bow`: `{ name, at, up, u, rest, foot }`. */
-export const batteries = (bow) => [...BOWS[bow].guns, ...GUNS].map(([name, pos, up, u, rest, foot]) => ({ name, at: pos, up, u, rest, foot }));
-/** The places its functions need (gen/capitalplan.js), with front `bow`. */
-export const partsOf = (bow) => [
-  ...both([at('pdturret', BOWS[bow].point, [0.5, 1, 0]), at('pdturret', [8.8, 6.3, 26.6], [0.7, 1, 0]), at('pdturret', [11.2, 3.6, 0], [0, 1, 0]), at('pdturret', [10.6, -7.9, -20], [0.5, -1, 0]), at('pdturret', [11.0, -7.6, 20], [0.5, -1, 0]), at('pdturret', [8.6, -8.0, 0], [0, -1, 0])]),
+/** The ship's main batteries: `{ name, at, up, u, rest, foot }`. */
+export const batteries = [...bow.guns, ...GUNS].map(([name, pos, up, u, rest, foot]) => ({ name, at: pos, up, u, rest, foot }));
+/** The places its functions need (gen/capitalplan.js). */
+export const parts = [
+  ...both([at('pdturret', bow.point, [0.5, 1, 0]), at('pdturret', [8.8, 6.3, 26.6], [0.7, 1, 0]), at('pdturret', [11.2, 3.6, 0], [0, 1, 0]), at('pdturret', [10.6, -7.9, -20], [0.5, -1, 0]), at('pdturret', [11.0, -7.6, 20], [0.5, -1, 0]), at('pdturret', [8.6, -8.0, 0], [0, -1, 0])]),
   ...BAYS.flatMap((z) => SIDES.map((s) => at('bay', [s * (MOUTH - 3.2), SILL, z], [s, 0, 0]))),
   ...both([at('engine', [2.6, -2, 45], [0, 0, 1]), at('engine', [7.8, -2, 45], [0, 0, 1])]),
   ...both([at('terracegun', [12.6, 4.6, -15.8], [0, 1, 0]), at('terracegun', [12.6, 5.0, 16.4], [0, 1, 0])]),
-  at('firenode', ...BOWS[bow].node), at('firenode', [0, -17.2, 2], [0, -1, 0]), at('firenode', [-6.6, 9.6, 21.5], [0, 1, 0]),
+  at('firenode', ...bow.node), at('firenode', [0, -17.2, 2], [0, -1, 0]), at('firenode', [-6.6, 9.6, 21.5], [0, 1, 0]),
   at('coolant', [-6.2, 4.4, -4.6], [0, 1, 0]), at('coolant', [6.2, 4.4, 4.6], [0, 1, 0]), at('forge', [0, 3, 0], [0, 1, 0]),
 ];
 
 /** The hull either side of the cleft: dark frame, and what hangs on it. */
-function* hull(k, warm) {
+function* hull(k) {
   const paint = (z, s) => { const a = Math.abs(s); return a > 3 && a < 4 ? (inBay(z) ? null : 'patch') : a < 1 ? 'patch' : a > 5 ? 'patch' : 'dark'; };
   const cut = (e) => BAYS.filter((b) => b * e > 0).flatMap((b) => [b - 2, b + 2]);
   const F = k.hull(FORE, { section: IRON, cuts: cut(-1), ends: ['dark', 'dark'], paint }), A = k.hull(AFT, { section: IRON, cuts: cut(1), ends: ['dark', 'dark'], paint });
@@ -55,7 +55,7 @@ function* hull(k, warm) {
   // The great ribs at the cleft's two lips, and one abaft the bays; the only bands of orange on the hull.
   for (const [h, z, w] of [[F, -7.1, 1.0], [A, 7.1, 1.0], [A, 24.2, 0.8]]) { k.plate(h, [z - w / 2, z + w / 2], [0.92, 4.0], { rise: 0.95, both: true, paint: 'body' }); bolts(k, h, [z, 1.1], [z, 1.95], 7, 0.98, { size: 0.3 }); }
   k.plate(A, [24.0, 24.4], [1.04, 1.96], { rise: 1.03, both: true, paint: 'accent' });
-  for (const s of SIDES) for (const [i, z] of BAYS.entries()) bay(k, s, { x: MOUTH + 0.05, y: SILL, z, h: 3.6 }, { heavy: true, frame: warm ? 'accent' : 'patch', door: i === 0 || i === 3 ? 0.5 : 0.12, salt: i });
+  for (const s of SIDES) for (const [i, z] of BAYS.entries()) bay(k, s, { x: MOUTH + 0.05, y: SILL, z, h: 3.6 }, { heavy: true, frame: 'accent', door: i === 0 || i === 3 ? 0.5 : 0.12, salt: i });
   yield;
   return { F, A };
 }
@@ -114,7 +114,7 @@ function coolant(k, [x, y, z]) {
 }
 
 /** The castle: three raked tiers buttressed at their corners, a bridge under a brow, its director and mast. */
-function castle(k, warm) {
+function castle(k) {
   const S = [[0, 1], [0.5, 1], [0.8, 0.3], [1, -1], [0, -1]], own = { section: S, ends: ['dark', 'dark'], paint: (z, s) => (Math.abs(s) < 1 ? 'patch' : 'dark') };
   const A = k.hull([[15.6, 3.4, 0.6, 1.4, 0, 11.4], [19.4, 6.0, 4.6, 1.6, 0, 11.4], [31.6, 6.2, 4.8, 1.6, 0, 11.4], [35.0, 4.6, 2.2, 1.6, 0, 11.0]], own);
   const B = k.hull([[19.2, 2.2, 0.5, 0.6, 0, 16.0], [21.8, 4.1, 3.4, 0.6, 0, 16.0], [30.0, 4.2, 3.6, 0.6, 0, 16.0], [32.4, 3.0, 1.6, 0.6, 0, 15.8]], own);
@@ -124,7 +124,7 @@ function castle(k, warm) {
   slabs(k, C, [23.1, 28.3], 2, [2.12, 2.94], { rise: 0.22, salt: 14, dress: false, lugs: false });
   for (const z of [23.4, 27.5]) { k.plate(A, [z - 0.4, z + 0.4], [1.0, 2.98], { rise: 0.8, both: true, paint: 'body' }); } // buttresses
   k.plate(B, [25.6, 26.3], [1.0, 2.98], { rise: 0.6, both: true, paint: 'body' });
-  if (warm) for (const [a, b] of [[19.8, 21.6], [22.0, 25.5], [26.4, 29.8]]) k.plate(B, [a, b], [2.03, 2.4], { rise: 0.56, both: true, paint: 'accent' }); // a band of orange round its second deck
+  for (const [a, b] of [[19.8, 21.6], [22.0, 25.5], [26.4, 29.8]]) k.plate(B, [a, b], [2.03, 2.4], { rise: 0.56, both: true, paint: 'accent' }); // a band of orange round its second deck
   windows(k, B, 22.4, 29.6, 2.99, { on: 0.45, salt: 8, tall: 0.05 }); windows(k, A, 20, 31, 2.99, { on: 0.24, salt: 5, tall: 0.035 });
   // The bridge: dark glass in a slit from wing to wing, a heavy brow over it.
   k.box([8.6, 0.5, 3.4], [0, 20.75, 24.0], { paint: 'body', both: false, nose: [0.72, 1], cut: 0.12 });
@@ -172,24 +172,24 @@ function stern(k) {
   for (const x of [0.6, 4.2]) k.box([0.6, 4.2, 1.3], [x, 3.6, 41.3], { paint: 'dark', cut: 0.1 });
 }
 
-/** The whole ship with front `bow`, a section at a time. */
-export function* axe(k, bow, warm = false) {
-  const { F } = yield* hull(k, warm);
+/** The whole ship, a section at a time. */
+export function* axe(k) {
+  const { F } = yield* hull(k);
   shelves(k);
   yield;
   cleft(k);
   yield;
-  castle(k, warm);
+  castle(k);
   for (const x of [-4.9, 4.9]) stack(k, [x, 11.0, 11.0], 7.4, 1.3, 0.42);
   yield;
-  keel(k, BOWS[bow].keel);
+  keel(k, bow.keel);
   stern(k);
   yield;
-  yield* BOWS[bow].draw(k);
+  yield* bow.draw(k);
   clutter(k, (a, b) => [mix(1.4, 2.8, a), 11.75, mix(8.4, 15, b)], 8, 61, { tall: 0.5 });
   k.drum([0, 0], [[8.4, 4.0, 4.0, 'dark'], [9.9, 3.8, 3.8, 'patch'], [10.1, 3.5, 3.5, 'dark'], [10.1, 0.1, 0.1, 'dark']], { stand: [0, -13.4], ring: 'square', both: false }); // the step the second battery stands on, over the first
-  for (const g of batteries(bow)) { mainBattery(k, 'hegemony', g); yield; }
-  for (const p of partsOf(bow)) {
+  for (const g of batteries) { mainBattery(k, 'hegemony', g); yield; }
+  for (const p of parts) {
     const s = Math.sign(p.pos[0]), [x, y, z] = p.pos;
     if (p.kind === 'pdturret') pointGun(k, 'hegemony', p.pos, p.normal, 0.84, -s * 0.5);
     if (p.kind === 'coolant') coolant(k, p.pos);

@@ -15,15 +15,19 @@ const VIEW = {
   bow: { eye: [330, 110, -770], look: [0, 0, -300], fov: 44, me: [240, 70, -640], to: [200, 40, -100], bearing: 0.95 },
 };
 const at = (view, ship, label, more = {}) => ({ ...VIEW[view], ships: [[ship]], label, ...more });
-const FRONTS = [['axe-glacis', 'STEPPED FRONT'], ['axe-ram', 'RAM FRONT'], ['axe-gate', 'SPLIT FRONT']];
 const three = (ship, name) => ({ cols: 1, cells: [at('side', ship, `${name}: FROM THE SIDE`), at('quarter', ship, `${name}: FROM THE FRONT`), at('below', ship, `${name}: FROM BELOW AND BEHIND`)] });
 export const SHEETS = {
-  'fronts-side-by-side': { cols: 2, cells: [at('quarter', 'axe', 'BEFORE: TWIN BLADES'), ...FRONTS.map(([n, label], i) => at('quarter', n, `${'ABC'[i]}. ${label}`))] },
-  'fronts-close': { cols: 1, cells: FRONTS.map(([n, label], i) => at('bow', n, `${'ABC'[i]}. ${label}, CLOSE`)) },
-  ...Object.fromEntries(FRONTS.map(([n, label], i) => [`${n}`, three(n, `${'ABC'[i]}. ${label}`)])),
+  axe: three('axe', 'AXE'),
+  'axe-breaking-up': { cols: 1, cells: [
+    at('quarter', 'axe', 'THE FORGE IS BROKEN: BLASTS CHASE YOU OUT', { eye: [560, 210, 560], look: [0, 70, -20], fov: 46, me: [330, 165, 350], to: [600, 210, 640], bearing: 2.4, dying: {
+      tongues: [[0, 100, -300, 150], [90, 70, -230, 130], [-40, 110, -170, 120], [0, 40, 0, 200], [70, 40, 20, 160], [-60, 40, -20, 160]], trails: [[0, 90, -270, 330], [0, 60, 0, 260]], blasts: [[0, 70, -350, 5], [80, 80, -220, 5], [20, 120, -110, 4]] } }),
+    at('quarter', 'axe', 'IT BREAKS WHERE ITS HULL IS JOINED', { eye: [640, 240, -760], look: [10, 50, -60], fov: 48, me: [330, 40, -640], to: [600, 60, -900], dying: {
+      off: [[-10, -40, -185], [30, 25, -75], [0, -45, 15], [-10, 10, 105], [60, 115, 80]], turn: [[0.16, 0.14, 0.12], [-0.07, -0.1, -0.14], [0.1, 0.05, 0.22], [0.05, 0.08, 0.06], [-0.2, 0.34, -0.3]],
+      tongues: [[0, 40, -330, 150], [110, 10, -330, 130], [40, 40, -270, 170], [130, 20, -260, 120], [0, 50, -110, 150], [50, 10, 0, 210], [-40, 20, 10, 190], [0, 90, 180, 170], [70, 130, 250, 190], [40, 210, 250, 150]], trails: [[0, 40, -300, 420], [0, 20, 10, 420], [30, 120, 230, 480]], blasts: [[40, 60, -250, 4], [-60, 60, 60, 3]] } }),
+  ] },
   'axe-guns-raised': { cols: 1, cells: [
-    at('quarter', 'axe-glacis', 'MAIN GUNS RAISED: FORWARD', { eye: [350, 190, -440], look: [10, 110, -190], fov: 50, me: [210, 120, -330], to: [0, 130, 100], lift: UP }),
-    at('below', 'axe-glacis', 'MAIN GUNS RAISED: AFT', { eye: [-330, 260, 640], look: [0, 125, 290], fov: 50, me: [-220, 190, 520], to: [0, 130, 100], lift: UP }),
+    at('quarter', 'axe', 'MAIN GUNS RAISED: FORWARD', { eye: [350, 190, -440], look: [10, 110, -190], fov: 50, me: [210, 120, -330], to: [0, 130, 100], lift: UP }),
+    at('below', 'axe', 'MAIN GUNS RAISED: AFT', { eye: [-330, 260, 640], look: [0, 125, 290], fov: 50, me: [-220, 190, 520], to: [0, 130, 100], lift: UP }),
   ] },
 };
 Object.assign(SHEETS, {
@@ -34,22 +38,27 @@ Object.assign(SHEETS, {
     at('quarter', 'talon-prow', 'MAIN GUNS RAISED: FORWARD', { eye: [-60, 330, -520], look: [0, 70, -130], fov: 48, me: [-30, 190, -400], to: [0, 130, 100], lift: UP }),
     at('quarter', 'talon-prow', 'MAIN GUNS RAISED: SHOULDER AND KEEL', { eye: [640, 60, -330], look: [30, 20, 60], fov: 46, me: [420, 40, -200], to: [0, 130, 100], lift: UP }),
   ] },
-  'axe-more-orange': { cols: 1, cells: [at('quarter', 'axe-glacis', 'BEFORE'), at('quarter', 'axe-warm', 'AFTER: MORE ORANGE'), at('side', 'axe-warm', 'AFTER, FROM THE SIDE')] },
 });
 /** Every big ship side-on at one scale, bow to the right: from so far off that near and far are the same size. `[name, words, along, up, where its words go (under its middle)]` */
-const [TALL, WIDE, FAR] = [1720, 1590, 9000], ROW = [['talon-prow', 'TALON, 900 LONG', -305, 560, -290], ['axe-warm', 'AXE, 900 LONG', -305, -10, -275], ['hiveark', 'HIVE-ARK, 880 LONG', -305, -560, -225], ['stormfort', 'STORM FORT', 505, 650, -175], ['dreadnought', 'DREADNOUGHT', 505, 330, -135], ['carrier', 'CARRIER', 505, 40, -150], ['maelstrom', 'MAELSTROM', 505, -240, -125]], YOU = [395, -545], CLOSE = 40;
+const [TALL, WIDE, FAR] = [1720, 1590, 9000], ROW = [['talon-prow', 'TALON, 900 LONG', -305, 560, -290], ['axe', 'AXE, 900 LONG', -305, -10, -275], ['hiveark', 'HIVE-ARK, 880 LONG', -305, -560, -225], ['stormfort', 'STORM FORT', 505, 650, -175], ['dreadnought', 'DREADNOUGHT', 505, 330, -135], ['carrier', 'CARRIER', 505, 40, -150], ['maelstrom', 'MAELSTROM', 505, -240, -125]], YOU = [395, -545], CLOSE = 40;
 SHEETS['line-up'] = { cols: 1, size: [1200, Math.round((1200 * TALL) / WIDE)], cells: [{
   label: 'ALL AT ONE SCALE', ships: ROW.map(([name, , along, up]) => [name, [0, up, -along]]), near: FAR - 800, eye: [FAR, 0, 0], look: [0, 0, 0], fov: (2 * Math.atan(TALL / 2 / FAR) * 180) / Math.PI, bearing: 0.9, me: [0, YOU[1], -YOU[0]], to: [0, YOU[1], -YOU[0] - 400],
   tags: [...ROW.map(([, words, along, up, under]) => [words, along, up + under]), ['YOUR FIGHTER', 505, -700], [`(and ${CLOSE} times larger)`, 505, -745]].map(([words, a, u]) => [words, 0.5 + a / WIDE, 0.5 - u / TALL]), ring: [0.5 + YOU[0] / WIDE, 0.5 - YOU[1] / TALL], inset: { eye: [FAR, YOU[1], -YOU[0]], look: [0, YOU[1], -YOU[0]], near: FAR - 800, fov: (2 * Math.atan(TALL / 2 / FAR / CLOSE) * 180) / Math.PI, at: [0.5 + 575 / WIDE, 0.5 - YOU[1] / TALL] },
 }] };
-const OLD = ['meridian', 'bastion', 'hiveark'], SKETCH = ['talon', 'axe', 'vigil', 'bombard'];
+const OLD = ['meridian', 'bastion', 'hiveark'], SKETCH = ['talon', 'vigil'];
 
 /** Shot `c` taken: a JPEG. */
-export async function shoot(p, { ships: list, eye, look, fov, me, to, bearing, lift, sky, near }) {
+export async function shoot(p, { ships: list, eye, look, fov, me, to, bearing, lift, dying, sky, near }) {
   await empty(p, { bearing, sky });
   for (const [name, pos = [0, 0, 0], yaw = 0, scale = 1] of list) await p.evaluate(([name, pos, yaw, scale, kind]) => { if (kind === 'game') ships.capital(name, pos, yaw); else if (kind === 'sketch') ships.put(name, pos, [0, yaw, 0]); else ships.warship(name, pos, [0, yaw, 0], name + pos, scale); }, [name, pos, yaw, scale, OLD.includes(name) ? 'game' : SKETCH.includes(name) ? 'sketch' : 'warship']);
   if (lift) await p.evaluate((pitch) => { for (const [key, g] of Object.entries(ships.S.ships)) if (g.userData.ship) ships.lay(key, { all: { pitch } }); }, lift);
   await p.evaluate(([me, to]) => ships.you(me, to, 20), [me, to]);
+  if (dying) await p.evaluate(({ key, dying: { off, turn, tongues, trails, blasts }, me, to }) => { // its lamps out, burning, and in its pieces once `off` says where they are
+    if (off) ships.breakUp(key, off, turn);
+    ships.dial(key, { uWindow: 0, uLamp: 0.08 }); ships.flame(key, 0);
+    ships.burn([{ key, wind: [0.1, 0.5, 1], k: 3, tongues, trails }]);
+    for (const [x, y, z, size] of blasts) { ships.boom([x, y, z], size); ships.you(me, to, 7); }
+  }, { key: list[0][0] + (list[0][1] ?? [0, 0, 0]), dying, me, to });
   return p.evaluate(({ near, ...v }) => { const { camera } = starwake.gfx, was = camera.near; camera.near = near ?? was; try { return ships.snap(v); } finally { camera.near = was; camera.updateProjectionMatrix(); } }, { eye, look, fov, near }); // `near`: far off, plates a hand apart would else flicker through each other
 }
 /** `cells` ({ label, url }; `tags` words on it, [words, across, down], `ring` a circle on it, `inset` that spot larger) on one sheet, `cols` across, `wide` pixels. */
