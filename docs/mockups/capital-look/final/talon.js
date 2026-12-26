@@ -136,8 +136,8 @@ function core(k, s, i) {
     const I = s.back(d), z = I[2][2], w = I[2][0] + 1.2, Z = (x) => z - LEAD * (1 - x / w);
     return [[0, I[0][1] - dir * CORE, I[0][2]], [I[1][0] - 0.3, I[1][1] - dir * CORE, I[1][2]], [w - 1.9, dir * (s.lip + 1.0), Z(w - 1.9)], [w - 1.9, dir * (s.lip + 0.45), Z(w - 1.9)], [7.9, dir * y0, Z(7.9)], [0, dir * y0, Z(0)]];
   };
-  const ds = [long - 0.8, long - 5.2, ...(last ? [long * 0.42] : []), last ? 1 : 0.8];
-  body(k, ds.map(at), { both: true, salt: 200 + 9 * i + (over ? 0 : 40), ends: [{ plates: false }, { plates: false }], on: (a, j) => (j === 5 || j === 4 ? null : j === 3 ? { dress: 0.16, paint: 'patch', other: 0 } : j === 2 ? { plates: false } : { size: [7, 3.6], dress: 0, paint: 'patch', gap: 0.3, edge: 0.3, rise: 0.12 }) });
+  const ds = [long - (i ? 0.8 : 3.4), long - 5.2, ...(last ? [long * 0.42] : []), last ? 1 : 0.8];
+  body(k, ds.map(at), { both: true, salt: 200 + 9 * i + (over ? 0 : 40), ends: [{ plates: false, ground: 'patch' }, { plates: false }], on: (a, j) => (j === 5 || j === 4 ? null : j === 3 ? { dress: 0.16, paint: 'patch', other: 0 } : j === 2 ? { plates: false } : { size: [7, 3.6], dress: 0, paint: 'patch', gap: 0.3, edge: 0.3, rise: 0.12 }) });
   for (const d of [2.6, 7.4, ...(last ? [13, 18.6] : [12.2])]) { const [a, b, c] = at(d); beam(k, a, b, [0, 0, 1], 0.5, 0.5, 'metal', { both: true }); beam(k, b, c, [0, 0, 1], 0.5, 0.5, 'metal', { both: true }); } // the bearers
   const n = Math.round(long / 3.2); // the light in the step
   for (let e = 0; e < n; e++) if (e % 3 !== 2) { const [p, q] = [e + 0.12, e + 0.88].map((t) => { const v = at(mix(1.2, long - 1.6, t / n))[3]; return add(v, [-0.3, -dir * 0.3, 0]); }); beam(k, p, q, [0, 1, 0], 0.22, 0.3, 'lamp', { both: true }); }
@@ -193,7 +193,7 @@ function bow(k) {
   beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.14], { every: 0.4, on: 0.8, run: 4, off: 0.27, tall: 0.26 });
 }
 /** The other bow, a raked prow: the shells' faces carried forward, its deck running down and its keel up to a short upright stem. [z, half width, up, down] */
-const PROW = [[-44.4, 2.2, 2.8, 3.5], [-41, 4.6, 3.6, 4.3], [-36, 6.6, 4.5, 5.1], [-30, 7.6, 5.3, 5.7], [-21.9, 8.0, 5.6, 5.8]];
+const PROW = [[-44.4, 1.4, 2.8, 3.5], [-40.6, 4.3, 3.6, 4.3], [-36, 6.6, 4.5, 5.1], [-30, 7.6, 5.3, 5.7], [-21.9, 8.0, 5.6, 5.8]];
 const prowAt = (z) => { let i = 0; while (i < PROW.length - 2 && z > PROW[i + 1][0]) i++; const [a, b] = [PROW[i], PROW[i + 1]], t = Math.max(0, (z - a[0]) / (b[0] - a[0])); return a.map((v, c) => mix(v, b[c], t)); };
 /** Half its outline, ridge to keel, `d` proud, its flank at `z` and its ridge `lead` ahead of that, its keel `foot` behind. */
 function prowRing(z, d, lead = 0, foot = 0) {
@@ -207,8 +207,8 @@ function prow(k) {
   body(k, [R(-30, 0.12, 6), R(-21.9, 0.5, 2)], { both: true, salt: 105, ends: [plain, plain], on: (a, j) => (j === 5 ? null : { dress: j === 2 ? 0 : 0.34 }) });
   // the stem: one forged edge from deck to keel, its top ahead of its foot, held in a clasp
   const edge = (w, up, down, z) => [[0, up], [w * 0.5, up], [w, up * 0.42], [w, -down * 0.4], [w * 0.5, -down], [0, -down]].map(([x, y]) => [x, y, z + 0.2 * (up - y)]);
-  body(k, [edge(1.5, 2.8, 3.5, -45.1), edge(2.4, 3.3, 4.0, -44.4), edge(2.65, 3.4, 4.1, -42.9)], { both: true, salt: 90, ends: [{ along: [0, 1, 0], size: [2.7, 1.1], rise: 0.12, dress: 0, other: 0, edge: 0.04, paint: 'patch' }, plain], on: (a, j) => (j === 5 ? null : { plates: false, ground: a ? 'body' : 'patch' }) });
-  for (const y of [1.0, -0.2, -1.4]) k.rod([2.2, y, -44.1 + 0.2 * (3.4 - y)], [2.75, y, -44.1 + 0.2 * (3.4 - y)], 0.16, { seg: 6, paint: 'dark', both: true });
+  body(k, [edge(0.8, 2.8, 3.5, -45.1), edge(1.5, 3.2, 3.9, -44.3), edge(1.75, 3.3, 4.0, -42.6)], { both: true, salt: 90, ends: [{ along: [0, 1, 0], size: [2.7, 1.1], rise: 0.12, dress: 0, other: 0, edge: 0.04, paint: 'patch' }, plain], on: (a, j) => (j === 5 ? null : { plates: false, ground: a ? 'body' : 'patch' }) });
+  for (const y of [1.0, -0.2, -1.4]) k.rod([1.3, y, -43.7 + 0.2 * (3.4 - y)], [1.82, y, -43.7 + 0.2 * (3.4 - y)], 0.16, { seg: 6, paint: 'dark', both: true });
   const [a, b] = [-36.0, -32.4].map((z) => [prowAt(z)[1] + 0.42, -1.0, z]);
   beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.2], { every: 0.4, on: 0.8, run: 4, off: 0.27, tall: 0.26 });
 }
