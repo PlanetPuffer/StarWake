@@ -11,7 +11,7 @@ try {
   for (const { ship, eye, look = [0, 0, 0], fov = 38, bearing = 0.9, lift, sky } of JSON.parse(list)) {
     await empty(p, { bearing, sky });
     for (const [name, pos, yaw = 0, scale = 1] of Array.isArray(ship) ? ship : [[ship]]) {
-      const t = await p.evaluate(([name, pos, yaw, scale]) => (['meridian', 'bastion', 'hiveark'].includes(name) ? Boolean(ships.capital(name, pos ?? [0, 0, 0], yaw)) : ['talon', 'axe'].includes(name) ? ships.put(name, pos ?? [0, 0, 0], [0, yaw, 0]) : ships.warship(name, pos ?? [0, 0, 0], [0, yaw, 0], name + (pos ?? ''), scale)), [name, pos, yaw, scale]);
+      const t = await p.evaluate(([name, pos, yaw, scale]) => (['meridian', 'bastion', 'hiveark'].includes(name) ? Boolean(ships.capital(name, pos ?? [0, 0, 0], yaw)) : ['talon', 'axe', 'vigil', 'bombard'].includes(name) ? ships.put(name, pos ?? [0, 0, 0], [0, yaw, 0]) : ships.warship(name, pos ?? [0, 0, 0], [0, yaw, 0], name + (pos ?? ''), scale)), [name, pos, yaw, scale]);
       if (lift !== undefined) await p.evaluate(([key, pitch]) => ships.S.ships[key]?.userData.ship && ships.lay(key, { all: { pitch } }), [name + (pos ?? ''), lift]);
       console.log(name, t);
     }

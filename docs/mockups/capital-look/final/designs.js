@@ -3,6 +3,7 @@
 import { UNIT } from '../shapes.js';
 import { axe, batteries, partsOf } from './axe.js';
 import { BOWS } from './bows.js';
+import { batteries as compactGuns, parts as compactParts, talon } from './talon.js';
 
 const worlds = (p) => p.map((v) => v * UNIT);
 const fittingsOf = (guns) => guns.map(({ name, at, up, u, rest }) => ({ name, kind: 'gun', at: worlds(at), normal: up, size: u * UNIT, yaw: 0, rest }));
@@ -12,7 +13,17 @@ const HEGEMONY = {
   fill: 0.43, window: 0.9, lamp: 1.5, worn: 1, plates: 2.3, flame: { color: 0xffc860, long: 240, radius: 60, burn: 0.55 },
 };
 
+const COMPACT = {
+  paints: { body: 0xf0e9d8, accent: 0x2a6fc8, patch: 0xb3b4b4, dark: 0x3d4654, metal: 0x9aa2aa, mark: 0x2a6fc8, glass: 0x0a1118, soot: 0x07080a, vein: 0xffd9a0, lamp: 0x58c8ff, heat: 0x3aa0ff, fire: 0x9fd8ff },
+  fill: 0.3, window: 0.9, lamp: 1.35, worn: 1, plates: 2.3, flame: { color: 0x9fd8ff, long: 260, radius: 60, burn: 0.55 },
+};
+
 export const DESIGNS = {
+  'talon-prow': {
+    id: 'talon-prow', name: 'Talon', unit: UNIT, length: 900, fittings: fittingsOf(compactGuns), scars: [], parts: compactParts, side: 'compact',
+    soot: [{ at: [81, 0, -138], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }, { at: [81, 0, 137], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }],
+    draw: talon, look: COMPACT,
+  },
   ...Object.fromEntries(Object.keys(BOWS).map((bow) => [`axe-${bow}`, {
     id: `axe-${bow}`, name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(batteries(bow)), scars: [], parts: partsOf(bow), side: 'hegemony',
     soot: [{ at: [49, 184, 143], r: 26, dark: 0.7 }, { at: [49, 178, 150], r: 20, along: [0, -0.5, 1], long: 160, dark: 0.75 }, { at: [150, -24, -196], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }, { at: [150, -24, 200], r: 26, along: [0, 0, 1], long: 90, dark: 0.35 }],

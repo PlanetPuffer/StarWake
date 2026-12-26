@@ -27,7 +27,7 @@ export function mainBattery(k, side, { name, at, up, u, rest = 0, foot = 1.6, de
   let depth = 0;
   const own = { ...sober(k), move(hinge, pose, draw, o) {
     const first = depth++ === 0;
-    k.move(hinge, (s) => { const { turn, slide } = pose({ turrets: [s.fittings[name]] }); return { turn: turn && f.turn(turn), slide: slide && f.turn(slide) }; }, (on) => { draw(on); if (first) slots(); }, o);
+    k.move(hinge, (s) => { const { turn, slide } = pose({ turrets: [s.fittings[name]] }); return { turn: turn && f.turn(turn), slide: slide && f.turn(slide) }; }, (on) => { draw(on); if (first) slots(); else for (const x of XS) k.box([0.28, 0.28, 1.35], [x, MUZZLES.axis, -0.5 * deep], { paint: 'dark', both: false, cut: 0.06 }); }, o); // (each barrel's breech, on its trunnion: what shows under it when it is raised)
     depth--;
   } };
   const slots = () => {
