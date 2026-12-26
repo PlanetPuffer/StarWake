@@ -138,7 +138,7 @@ for (const [name, ground] of Object.entries(solids)) test(`nothing is ever flown
   for (let flight = 0; flight < 24; flight++) {
     const s = start({ ground }), last = new Vector3();
     const out = flight % 2 ? 330 : 560; // the town, or the whole of the land and the cliffs round it
-    let aim = new Vector3(), next = 0, boost = false, slow = 0, steps = 0, spot = new Vector3(), since = 0, longest = 0;
+    let aim = new Vector3(), next = 0, boost = false, slow = 0, steps = 0, spot = new Vector3(), since = 0, longest = 0, inside = 0;
     until(s, (x) => x.take.phase === 'air');
     s.flight.position.y += 12; // off the deck, which it was standing on
     last.copy(s.flight.position);
@@ -146,13 +146,13 @@ for (const [name, ground] of Object.entries(solids)) test(`nothing is ever flown
       if (s.time > next) { // at the tower's foot, a lot, a wall, the strip's cutting or the ground
         next = s.time + rng.range(0.4, 4);
         boost = rng.chance(0.4);
-        const a = rng.range(0, Math.PI * 2), r = rng.range(0, out);
-        aim = [Math.cos(a) * r, LEVEL + rng.range(-20, 90), Math.sin(a) * r];
+        const a = rng.range(0, Math.PI * 2), r = flight % 6 === 4 ? 12 : rng.range(0, out); // …some at the tower again and again, between its blades
+        aim = flight % 6 === 4 ? [Math.cos(a) * r, rng.range(300, 370), Math.sin(a) * r] : [Math.cos(a) * r, LEVEL + rng.range(-20, 90), Math.sin(a) * r];
       }
       s.step({ steering: true, boost, aimDir: toward(s, ...aim) });
       const p = s.flight.position;
-      const lifted = p.x === last.x && p.z === last.z && p.y > last.y; // out of a corner nothing else gets it out of
-      assert.ok(lifted || ground.clear(p.x, p.y, p.z), `in something at ${p.toArray().map((v) => v.toFixed(1))}, ${s.time.toFixed(1)} s`);
+      inside = ground.clear(p.x, p.y, p.z) ? 0 : inside + p.distanceTo(last); // taken out of a corner it may clip one, no more
+      assert.ok(inside < 3, `in something at ${p.toArray().map((v) => v.toFixed(1))}, ${s.time.toFixed(1)} s`);
       assert.ok(p.distanceTo(last) < 4, `thrown ${p.distanceTo(last).toFixed(1)}`);
       if (p.distanceTo(spot) > 6) { spot = p.clone(); since = s.time; }
       longest = Math.max(longest, s.time - since);

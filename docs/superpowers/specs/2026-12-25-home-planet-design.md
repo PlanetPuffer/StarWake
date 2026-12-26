@@ -417,8 +417,8 @@ leaves. Hands off, the ship climbs by itself. Esc offers the way back to the han
 - *(Ruling)* **The way it goes by itself:** low round to the tower, so the city is seen, then steeply up over it.
 - *(Ruling)* **What stands there** is what is drawn: the solids are made of the drawn triangles, grown by a ship's half width, so a
   gap you see is a gap you fly, under the strip's two bridges too. With a way clear ahead nothing is turned. With something in it
-  the ship takes the nearest way round, over before under, and slows if it is late; a corner it cannot get out of within a second lifts it,
-  through the rock's edge if need be. No knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
+  the ship takes the nearest way round, over before under, and slows if it is late; from a corner it cannot get out of within a second it
+  is taken back the way it came. No knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
 - *(Ruling)* **The edge:** from 900 out from the tower (the land ends at 500) the ship comes round for home by itself, more firmly
   the farther out, and at 1500 whatever you hold. Nothing is shown or said.
 - *(Ruling)* **The clouds** thicken round you from 505 to 560 (the tower's top is at 447): till they are whole you may dive out again.

@@ -277,6 +277,7 @@ function shipAtBase() {
 function showBackdrop(state = base?.state ?? FREE_START) {
   if (opening) raiseBackdrop(true);
   base.show(state);
+  base.settle(STRIP_VIEW.eye); // drawn once and left: the land you flew away from is made again now
   show(shipAtBase(), null, base);
   frame(0, 1); // places the camera so the screen sits over the base
 }
@@ -1822,6 +1823,8 @@ window.starwake = {
     jump.finish();
   }),
   get takeoff() { return takeoff?.flown ?? null; },
+  /** Debug (the tools): whether all the land behind the hangar is there. */
+  get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
   showBase(state, from = null) {
     showBackdrop(BASE_STATES[state]);

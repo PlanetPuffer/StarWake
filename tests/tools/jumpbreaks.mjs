@@ -102,6 +102,19 @@ try {
     await is(tab, `take-off, ${phase}: then Boost held on the strip`, { mode: 'playing', sector: 1, off: null, starts: 1, saved: 1, lit: false });
     await tab.context().close();
   }
+  if (PHASES.includes('air')) {
+    const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
+    await toDock(tab);
+    await tab.click('.dock-launch');
+    await onTo(tab, 'air');
+    await tab.evaluate(() => { starwake.sim.player.flight.position.set(-1100, 300, -300); });
+    await tab.waitForTimeout(4000);
+    await tab.evaluate(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')); document.getElementById('btn-endrun').click(); });
+    const whole = await tab.evaluate(() => starwake.landWhole);
+    if (!whole) failed++;
+    console.log(`${whole ? 'ok  ' : 'FAIL'} take-off: back to the hangar from far out: the land is whole behind it`);
+    await tab.context().close();
+  }
   if (PHASES.includes('cloud')) {
     const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
     await toDock(tab);

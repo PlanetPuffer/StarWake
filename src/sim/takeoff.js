@@ -39,8 +39,12 @@ const LEAST = 0.42; // the least throttle in the air: over the stall, whatever t
 const LOOKS = Object.freeze([12, 24, 38, 55, 75, 100, 130].map((deg) => deg * DEG)); // how far aside a way round is looked for…
 const ROUND = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4].map((k) => (k * Math.PI) / 4)); // …and which side: up first, down last
 const STRIDE = 3; // units between the places looked at on the way
-/** A ship that has got no farther than `room` from where it was in `after` s turns up out of it for `lift` s; in `held` s it is lifted bodily, `hoist` u/s, through what holds it. */
-const SNAG = { room: 4, after: 0.25, lift: 1.2, held: 0.7, hoist: 14 };
+/**
+ * A ship that has got no farther than `room` from where it was in `after` s turns up out of it for `lift` s; in `held` s it is
+ * taken `back` units the way it came, at `speed` u/s: that was open. With no way back it is lifted, through what holds it.
+ */
+const SNAG = { room: 4, after: 0.25, lift: 1.2, held: 0.7, back: 18, speed: 20 };
+const TRAIL = 600; // steps the way it came is kept for
 const EASE = 3.2; // rad/s the way round is taken up and let go at
 const UP = new Vector3(0, 1, 0);
 const smooth = (v, from, to) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -65,8 +69,9 @@ function turned(dir, to, angle) {
 export function createTakeoff({ flight: f, params, solids = () => null }) {
   const deck = f.position.y, course = forwardOf(f.quaternion, new Vector3()), way = new Vector3(), lead = new Vector3();
   let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
-  let still = 0, rising = 0, hoisted = false; // s it has got nowhere; s it still turns up for; whether it is lifted bodily
-  const spot = new Vector3(); // where it was when it last got anywhere
+  let still = 0, rising = 0, out = 0; // s it has got nowhere; s it still turns up for; units it is still to be taken out of there
+  const spot = new Vector3(), trail = new Float32Array(TRAIL * 3); // where it was when it last got anywhere; and at each step, round and round…
+  let last = 0, kept = 0; // …the last of them, and how many there are
   f.velocity.set(0, 0, 0);
   f.throttle = 0;
 
@@ -131,25 +136,51 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     p.set(from.x, from.y + most, from.z); // it was in something to begin with: up and out
   }
 
+  /** Taken out of where it is held, `way` units of it in this step. */
+  function takenOut(ground, from, way) {
+    const p = f.position.copy(from);
+    while (kept > 0 && way > 0) {
+      _a.fromArray(trail, last * 3);
+      const d = p.distanceTo(_a);
+      if (d > way) {
+        p.addScaledVector(_a.sub(p), way / d);
+        out -= way;
+        return;
+      }
+      p.copy(_a);
+      way -= d;
+      out -= d;
+      last = (last + TRAIL - 1) % TRAIL;
+      kept--;
+    }
+    if (kept > 0) return;
+    p.y += way;
+    out = ground.clear(p.x, p.y, p.z) && ground.clear(p.x, p.y + SNAG.room, p.z) ? 0 : 1;
+  }
+
   /** Keeps count of whether it gets anywhere from `from`, and gets it out if not: nothing over your base holds a ship. */
   function unsnag(ground, from, dt) {
     const p = f.position;
-    if (hoisted) {
-      p.set(from.x, from.y + SNAG.hoist * dt, from.z);
-      hoisted = !(ground.clear(p.x, p.y, p.z) && ground.clear(p.x, p.y + SNAG.room, p.z));
-      if (!hoisted) rising = SNAG.lift;
+    if (out > 0) {
+      takenOut(ground, from, SNAG.speed * dt);
+      if (out <= 0) rising = SNAG.lift;
       still = 0;
       spot.copy(p);
       return;
     }
     slide(ground, from);
+    if (ground.clear(p.x, p.y, p.z)) {
+      last = (last + 1) % TRAIL;
+      kept = Math.min(TRAIL, kept + 1);
+      p.toArray(trail, last * 3);
+    }
     rising = Math.max(0, rising - dt);
     if (p.distanceTo(spot) > SNAG.room) {
       spot.copy(p);
       still = 0;
     } else still += dt;
     if (still > SNAG.after) rising = SNAG.lift;
-    if (still > SNAG.held) hoisted = true;
+    if (still > SNAG.held) out = SNAG.back;
   }
 
   function fly(dt, c, dir, up, air, near = Infinity) {
@@ -201,7 +232,7 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     air(dt, c, out) {
       leading = !steered || idle > TAKEOFF.idle;
       const want = leading ? byItself(dt) : course.copy(c.aimDir);
-      if (rising > 0 || hoisted) want.setY(Math.abs(want.y) + 2).normalize();
+      if (rising > 0) want.setY(Math.abs(want.y) + 2).normalize();
       const near = guided(want, dt, way), from = _from.copy(f.position);
       fly(dt, c, way, leading ? UP : c.aimUp, true, near);
       const ground = solids();
