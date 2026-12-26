@@ -368,10 +368,11 @@ attacks, `src/render/walkerview.js` their look, `src/audio/walker.js` its sounds
 - **The great shell** hits for 44 and bursts 30 wide (32 and 24 there): the real shell flies through real air, and at the spec's size a
   ship that never turned was missed too often.
 - **It fires its great gun only at what it can bring it to,** in height as well as round. Above that its missiles begin (the spec had them
-  only for a ship higher over its back than out to its side). Between the two there was a height, 200 up and 150 out, that only its
-  turrets reached: a ship circling there lost 0.29 of a shield and hull a minute, and now loses 0.85 or more.
+  only for a ship higher over its back than out to its side, within 450), and reach as far as its gun does, 1000: past 450, where its
+  turrets hardly reach, three pairs at once and fast enough to get there. Without that a ship could circle 150 out and 200 up for 0.29 of a
+  shield and hull a minute, and from 500 to 850 off and steeply over it could shoot it down unhurt.
 - **On its knees it drags itself round** at 9 degrees a second, so the core cannot be shot from behind for free.
-- **Its damage no longer grows as a boss's does.** Its attacks hit for 1.3 times what the table says at every sector to 8, and 0.02 more
+- **Its damage no longer grows as a boss's does.** Its attacks hit for 1.25 times what the table says at every sector to 8, and 0.02 more
   for each sector after, to 25 (it was 1.24 at sector 5, 1.38 at 8, 1.54 at 12). Its hull still grows. A bare damage curve made it too soft
   at 5 and too hard at 12 for the same pilots.
 - **No live walker on a planet where a dead one lies,** as the landmarks' note asks: about a third of the deserts that would have one have the

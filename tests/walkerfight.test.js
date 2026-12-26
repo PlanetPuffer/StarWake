@@ -224,6 +224,22 @@ test('it goes for your wing too: some of its attacks with you there, and all of 
   assert.ok(off.length > 2 && !off.includes(false), JSON.stringify(off));
 });
 
+test('you gone out of its reach in the middle of the fight, its turrets turn to your wing', () => {
+  const sim = ground(), { walker: w } = sim, near = by(sim, 430, 0, 90), off = by(sim, 850, 0, 90), theirs = by(sim, 380, 1.2, 90);
+  w.takes(w.core, 'player');
+  const bursts = (seconds, at) => {
+    let n = 0;
+    hold(sim, seconds, () => at, (now) => {
+      if (sim.wing.length < 1) sim.callWing();
+      for (const m of sim.wing) { m.flight.position.copy(theirs); m.flight.velocity.set(0, 0, 0); m.dmg.hull = m.dmg.hullMax; m.arrival = 0; }
+      n += now.filter((e) => e.type === 'walker' && e.what === 'guns' && e.mate !== undefined).length;
+    });
+    return n;
+  };
+  bursts(20, near);
+  assert.ok(bursts(40, off) > 3);
+});
+
 test('it has a bar while it is on you, which falls as you get through it, and none else', () => {
   const sim = ground(), { walker: w } = sim, at = far(sim);
   assert.equal(bossBar(sim), null);

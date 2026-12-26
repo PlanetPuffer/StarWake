@@ -16,7 +16,9 @@ export const QUICKER = 0.2;
  *   its mark will be. Once `twice` knees are gone a second comes `again` later, its own line stopping for the last `stops`.
  * - `cone`: `to` off its mouth, `rounds` of the same barrel's, spread `spread` degrees each way, thickest in the middle.
  * - `guns`: two of its turrets, `shots` each, `every` so long. - `stamp`: a ring of dust `reach` round, below `low`.
- * - `missiles`: a pair at whoever is higher over it than its great gun lifts, so there is no angle nothing of it reaches.
+ * - `missiles`: a pair at whoever is higher over it than its great gun lifts, as far off as that reaches: no place is out of reach of all
+ *   of it. They fly as every enemy's do, or as fast as brings them there `within` so long;
+ *   `beyond` that far, where little else of it reaches, `more` pairs, as much together as its shell.
  * - `vents`: its core, once it is open: fire `reach` round for `lasts`.
  */
 export const ATTACKS = Object.freeze({
@@ -24,7 +26,7 @@ export const ATTACKS = Object.freeze({
   cone: Object.freeze({ from: 0, to: 260, rest: 4, warn: 1.1, rounds: 16, spread: 9, speed: 320, size: 1.4, damage: 9 }),
   guns: Object.freeze({ to: 500, rest: 3, warn: 0.5, shots: 4, every: 0.14, speed: 240, spread: 1, damage: 6 }),
   stamp: Object.freeze({ to: 120, low: 95, rest: 6, warn: 1.3, reach: 150, speed: 130, damage: 24 }),
-  missiles: Object.freeze({ to: 450, rest: 7, warn: 1.2, damage: 10 }),
+  missiles: Object.freeze({ to: 1000, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 3 }),
   vents: Object.freeze({ to: 240, rest: 7, warn: 1.3, reach: 85, lasts: 0.5, damage: 26 }),
 });
 /** Woken, each has this much of its rest behind it. */
@@ -41,7 +43,7 @@ const _from = new Vector3(), _way = new Vector3(), _to = new Vector3(), _at = [0
 
 /**
  * The attacks of walker `w`. `io` is the world's: `{ sim, seen(), ground(x, z), each(fn), radius(ship), spread(way, degrees, out), hurt(ship, damage, at, from), bolt(from, way, spec),
- * shell(from, way, spec, life), missile(from, way, damage, who), ring(at, radius, life), tell(what, pos, who, more), now() }`: the sim's time.
+ * shell(from, way, spec, life), missile(from, way, damage, who, speed) no slower than any, ring(at, radius, life), tell(what, pos, who, more), now() }`: the sim's time.
  */
 export function createAttacks(w, io) {
   const { sim } = io, { plan, gait, core } = w, great = plan.guns.findIndex((g) => g.kind === 'great'), body = w.body.flight.position;
@@ -179,10 +181,10 @@ export function createAttacks(w, io) {
 
   function guns(dt) {
     const G = ATTACKS.guns;
+    pickGunMark(eye, core, sim, dt, MAY.guns);
     if (lit.guns < 0) {
       rests.guns = Math.max(0, rests.guns - dt * pace);
       if (rests.guns > 0) return;
-      pickGunMark(eye, core, sim, 0, MAY.guns);
       const who = eye.ai.quarry ?? (seen && MAY.guns(sim.player.flight) ? sim.player : null);
       if (!who) return;
       burst.who = who;
@@ -272,10 +274,11 @@ export function createAttacks(w, io) {
     if (lit.missiles < M.warn) return;
     if (who) {
       const { m } = gait;
-      for (const [x, y, z] of plan.hatches) {
+      const far = off(who.flight), pairs = far > M.beyond ? M.more : 1;
+      for (let k = 0; k < pairs; k++) for (const [x, y, z] of plan.hatches) {
         _from.set(body.x + m[0] * x + m[1] * y + m[2] * z, body.y + m[3] * x + m[4] * y + m[5] * z, body.z + m[6] * x + m[7] * y + m[8] * z);
         _way.set(m[1], m[4], m[7]);
-        io.missile(_from.addScaledVector(_way, 6), _way, M.damage, who);
+        io.missile(_from.addScaledVector(_way, 6 + 12 * k), _way, M.damage, who, far / M.within);
       }
       io.tell('fired', _from, null, { gun: 'missiles', way: _way.clone() });
     }

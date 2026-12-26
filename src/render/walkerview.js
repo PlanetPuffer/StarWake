@@ -33,7 +33,7 @@ export function createWalkerView(sim, group, sun, effects) {
       const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), x = ring.x + c * ring.r, z = ring.z + s * ring.r;
       effects.dustUp(at.set(x, sim.terrain.surfaceAt(x, z) + 3 + Math.random() * 22, z), c, s, ATTACKS.stamp.speed * 0.5, 13, dust);
     }
-    if (vent) effects.ventFire(it.core.flight.position, ATTACKS.vents.reach, ATTACKS.vents.lasts);
+    if (vent) effects.ventFire(it.core.flight.position, ATTACKS.vents.reach, ATTACKS.vents.lasts, dt);
     if (it.mode === 'dead' && !it.settled && gait.dying > GROAN + FALL * 0.7 && shook++ < 30) {
       const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = plan.girth * (0.6 + Math.random()), x = gait.pos[0] + c * r, z = gait.pos[2] + s * r;
       for (let i = 0; i < 4; i++) effects.dustUp(at.set(x, sim.terrain.surfaceAt(x, z) + 3, z), c, s, 40, 18, dust);

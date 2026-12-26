@@ -677,10 +677,10 @@ export function createEffects(scene) {
     dustUp(p, x, z, speed, sz, color) {
       smoke.spawn(p, x * speed + off(5), 7 + Math.random() * 16, z * speed + off(5), color, sz * (0.7 + Math.random() * 0.6), 1.1, 1.4, 0, 1.6);
     },
-    /** Fire let out all round `p`, `reach` far in `seconds`: some of it, as one frame's share. */
-    ventFire(p, reach, seconds) {
+    /** Fire let out all round `p`, `reach` far in `seconds`: some of it, `dt` seconds' share. */
+    ventFire(p, reach, seconds, dt) {
       const v = (reach * 1.3) / seconds;
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 720 * dt; i++) {
         const z = Math.random() * 1.3 - 0.3, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - z * z));
         light.spawn(p, r * Math.cos(a) * v, z * v, r * Math.sin(a) * v, i % 12 ? FIRE[i % FIRE.length] : HOT[0], 9 + Math.random() * 12, seconds * 1.4, 0.5);
         if (i % 4 === 0) smoke.spawn(p, r * Math.cos(a) * v * 0.6, z * v * 0.6 + 5, r * Math.sin(a) * v * 0.6, SMOKES[i % SMOKES.length], 14, 1.6, 1.2, 0, 1.8);

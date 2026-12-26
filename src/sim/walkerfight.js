@@ -25,7 +25,7 @@ const PAY = 0.5, KNEES = 0.4;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
 /** What its attacks hit for in sector `s`, times ATTACKS' own damage: the same as far as sector 8, where only its hull grows, then a little more each sector. */
-export const walkerHits = (s) => 1.3 + 0.02 * Math.max(0, Math.min(s, 25) - 8);
+export const walkerHits = (s) => 1.25 + 0.02 * Math.max(0, Math.min(s, 25) - 8);
 const TURNS = [WALK.turn, 9 * DEG]; // it turns on you this fast, and drags itself round on its knees (radians a second)
 const TOLD = 5; // seconds after you arrive that you are told of it
 const CLEAR = 13;    // its barrel is held this far over the ground under it

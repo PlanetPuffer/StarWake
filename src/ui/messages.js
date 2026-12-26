@@ -117,7 +117,6 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  * `quiet`: never read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
-/** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
 const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({
@@ -125,6 +124,7 @@ const WALKER_SAYS = Object.freeze({
   open: ['good', 'ITS CORE IS OPEN'],
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
 });
+/** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
   const callsign = sim.wing.find((w) => w.id === ev.mate)?.callsign;
   return callsign ? { news: news('plain', `${what} ON ${callsign}`, { key: 'on a wingman' }) } : null;

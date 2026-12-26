@@ -38,7 +38,7 @@ function poseLeg(ship, leg) {
 /**
  * Walker `id` in `side`'s colours (its own side's if none): `object` holds it, in the world's places. `follow(gait)` stands it
  * as its gait is; `body.fittings` are its dials by name, `body.pose()` once they are set; `loseKnee(i)` leaves the wreck of knee i, its lamp
- * out, and opens a wound in the body; `openUp()` its core bare; `wreck()` all of it burnt out. `near(on)`: drawn whole or cheap.
+ * out, and opens a wound in the body; `wreck()` all of it burnt out. `near(on)`: drawn whole or cheap.
  * `fires` is what of it burns (warship.js), `update(dt)` each frame.
  */
 export function createWalker(id, { side = WALKERS[id].side } = {}) {
