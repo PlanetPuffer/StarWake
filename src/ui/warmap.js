@@ -73,7 +73,8 @@ function picture(c, k, to) {
     else if (p.world) {
       const [base, shade, look, mark] = WORLDS[p.world];
       world(p.x, p.y, p.r, look, [base, shade, mark], g);
-    } else shipAt(p, g);
+    } else if (p.path) node('path', { d: p.path, fill: p.fill }, g);
+    else shipAt(p, g);
   }
 }
 

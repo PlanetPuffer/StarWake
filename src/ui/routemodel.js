@@ -14,8 +14,12 @@ import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
 import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
 
-/** Seconds from the warp until the cards have faded in and can be chosen. */
+/** Seconds from the warp until the cards have faded in and can be chosen… */
 export const ROUTE_DELAY = 1.5;
+/** …and when they come up again, after a visit to your base. */
+export const AGAIN_DELAY = 0.6;
+/** Your base on the map, beside a route's cards: no sector, so no card of the route's. No one's ground holds it. */
+export const BASE_CARD = Object.freeze({ base: true, territory: Object.freeze({ kind: 'none', sides: Object.freeze([]) }) });
 
 /** What a card's twist pays, as its reward line; null for no such line. */
 function rewardLine(twist, sector) {
@@ -122,9 +126,10 @@ function openingText(n) {
  * in the boss's place; on a fleet battle's, the rival's capital and what winning pays; on an objective's, what is at
  * stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
  * twisted card only; a salvage field pays nothing more). A Bloom incursion's opens with its own two lines in place of who
- * holds it (see incursionLines), for a pilot with a side (`aligned`) or none.
+ * holds it (see incursionLines), for a pilot with a side (`aligned`) or none. Your base's say what a visit is.
  */
 export function cardLines(card, sector, aligned = true) {
+  if (card.base) return [{ kind: 'holder', text: 'YOUR BASE' }, { kind: 'environment', text: 'BUILD, FIX, MEND THE HULL' }, { kind: 'environment', text: 'THEN BACK TO THESE CHOICES' }];
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
     ...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)),
@@ -160,13 +165,13 @@ export function offerText({ id, price, held, reason }, side = null) {
 
 /**
  * The choice between `cards`: `tick(dt)` with the time on the screen; `open()` while the screen takes a choice or a
- * purchase, from ROUTE_DELAY until a card is chosen; `choose(i)` the card picked, or null while it is not open or for
+ * purchase, from `delay` until a card is chosen; `choose(i)` the card picked, or null while it is not open or for
  * no such card.
  */
-export function createRouteState(cards) {
+export function createRouteState(cards, delay = ROUTE_DELAY) {
   let shown = 0;
   let chosen = false;
-  const open = () => !chosen && shown >= ROUTE_DELAY;
+  const open = () => !chosen && shown >= delay;
   return {
     tick(dt) { shown += dt; },
     open,

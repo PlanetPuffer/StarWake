@@ -106,7 +106,7 @@ export const ARRIVAL_SOUNDS = Object.freeze({
 export function createJumpEar(audio) {
   let last = null;
   return (phase, opening = false) => {
-    audio.setTunnel(phase === 'tunnel' || phase === 'through' || phase === 'leave'); // through the quickening: the light takes both
+    audio.setTunnel(phase === 'tunnel' || phase === 'through' || phase === 'visit' || phase === 'leave'); // through the quickening: the light takes both
     if (phase === last) return;
     last = phase;
     if (phase === 'enter') audio.jumpIn();

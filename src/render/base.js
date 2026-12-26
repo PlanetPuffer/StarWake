@@ -210,12 +210,14 @@ export function* buildBase(gfx) {
     get whole() { return world.whole; },
     /** All the land in reach of a camera at `eye` made at once, for a view drawn once and left. */
     settle(eye) { world.settle(eye[0], eye[2]); },
+    /** The same in steps. */
+    settling: (eye) => world.settling(eye[0], eye[2]),
     show(state) { inOneGo(this.showing(state)); },
     *showing(state) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
       if (fresh) yield* build(state);
-      if (rested) for (const d of bakes) d(renderer);
-      if (!awake) for (const p of passes) draw(renderer, p);
+      if (rested) for (const d of bakes) { d(renderer); yield; }
+      if (!awake) for (const p of passes) { draw(renderer, p); yield; }
       else if (fresh) draw(renderer, ground);
       if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
       awake = true;

@@ -37,13 +37,13 @@ async function load(root) {
  * A sector of a run flying for `side`, as the run would build it: `mix` in `slot`'s space, `number` deep, with
  * `more` of the run's own fields over it (a boss, a planet's surface), and `mates` squadron mates of `tier`.
  */
-function sector(k, seed, { side = 'compact', number = 8, mix = { kind: 'solo' }, slot = 'rival1', mates = 0, tier = 'regular', more = {}, biome = null }) {
+function sector(k, seed, { side = 'compact', number = 8, mix = { kind: 'solo' }, slot = 'rival1', mates = 0, tier = 'regular', more = {}, biome = null, ship }) {
   const squad = mates ? k.hands.matesAt(side, tier, mates, seed) : [];
   const run = {
     ...k.run.createRun(seed, [], 'wayfarer', side, {}, 0, [], squad),
     sector: number, boss: null, planet: false, twist: null, territory: k.territory.fillTerritory(slot, side, side === 'compact' ? 'hegemony' : 'compact'), mix, ...more,
   };
-  return k.world.createSim({ ...k.run.sectorOptions(run, { biome }), loadout: k.loadout.mergeLoadout({}) });
+  return k.world.createSim({ ...k.run.sectorOptions(run, { biome }), loadout: k.loadout.mergeLoadout({}), ...(ship && { ship }) });
 }
 
 /**
@@ -182,7 +182,7 @@ for (const side of ['compact', 'hegemony']) {
 // Landings aboard your side's capital, in the thick of its sector: in at three speeds, one too fast, off the middle and askew; two seconds aboard, out again, and round.
 for (const [side, bay] of [['compact', 0], ['hegemony', 1]]) {
   add(`landing ${side}`, (k, seed) => {
-    const sim = sector(k, seed, { side, slot: 'yours' }), cap = k.landings.withCarrier(sim, side), ways = [[25, 0], [60, 20], [130, 0], [95, 45]];
+    const sim = sector(k, seed, { side, slot: 'yours', ship: k.progress.shipStats({ ...k.progress.startingProgress(seed), side }) }), cap = k.landings.withCarrier(sim, side), ways = [[25, 0], [60, 20], [130, 0], [95, 45]];
     let tries = 0, wait = 0;
     sim.benchPilot = (s) => {
       if (s.player.landing) { if (s.player.landing.phase === 'aboard' && s.player.landing.aboardT > 2) s.launch(); }
