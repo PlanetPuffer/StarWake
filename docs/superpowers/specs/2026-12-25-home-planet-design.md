@@ -1016,4 +1016,22 @@ Rulings:
   touched; they did on main too, on seeds its tests do not fly. Now none touch in 36 fights of four squads, looked at every step.
 - **No speed or timing was changed**: the fight is as long as it was.
 
-BALANCE
+**Balance**, the same seeds on the vehicles' branch and here, 24 fights a row with the usual base, 16 with everything built; before, then now:
+
+| Hands, base, sector | Won | Length (s) | Destroyed by the base | Tower left | Broken |
+|---|---|---|---|---|---|
+| Weak, usual, 5 | 24, 23 of 24 | 174, 165 | 20, 11% | 95, 93% | 1.4, 1.1 |
+| Weak, usual, 8 | 22, 24 | 268, 265 | 36, 34% | 70, 75% | 2.3, 1.6 |
+| Weak, usual, 12 | 24, 24 | 339, 346 | 49, 39% | 81, 83% | 2.5, 2.8 |
+| Average, usual, 5 | 24, 24 | 148, 151 | 5, 4% | 99, 99% | 0.9, 0.8 |
+| Average, usual, 8 | 24, 24 | 224, 221 | 18, 17% | 83, 81% | 1.4, 1.4 |
+| Average, usual, 12 | 24, 24 | 293, 303 | 24, 24% | 85, 88% | 1.9, 1.8 |
+| Average, everything, 8 | 16, 16 of 16 | 214, 217 | 34, 35% | 93, 95% | 0.4, 0.4 |
+| Good, everything, 8 | 16, 16 | 202, 205 | 14, 11% | 96, 94% | 0.3, 0.3 |
+| Nobody firing, everything, 8; the tower falls at | 0, 0 | 259, 270 | 50, 53% | 0, 0% | 4.6, 3.5 |
+| Nobody firing, everything, 12; the tower falls at | 0, 0 | 254, 264 | 34, 37% | 0, 0% | 4.5, 3.7 |
+
+The scripted pilots shoot most dropships down in the air, so they gain little by the room.
+
+**Frames** (`gpuframe`, High, ms a frame, the best of 12 to 14 in turn, before and now): from out over the drop 7.5, 7.4; over the city 7.8, 7.7; at the wall 7.3, 7.4; in the streets
+6.7, 6.7; the fight at its fullest, from over the strip 8.2, 8.3 and over the town 8.6, 8.3.
