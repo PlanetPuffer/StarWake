@@ -8,3 +8,4 @@
 - [ ] Break a Bastion (as the Compact: Tab+Z starts a raid, Tab+X a fleet battle): it comes apart in five pieces at its joints, the furnace burning where it was.
 - [ ] Raid it with the scatter gun: its small guns take about twice what the old ship's did (133 against 62 a raid). Does that feel fair?
 - [ ] Its side's win shares are level with the old ship's for an average pilot (209 of 480 battles against 207) and a little under for a weak one (59 against 79 of 480). Both are under the approved aims of 50 to 55% and 30%, which the old ship missed too.
+- [ ] In a fleet battle, look at the Hegemony's Bombard over its Bastion: it stands a little higher than before. Does it still read as keeping station, and does its great gun's lane pass clear of the mast?

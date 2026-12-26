@@ -316,6 +316,37 @@ The four battle tests that were red: the weak hands' share is counted over forty
 - **The death is five pieces at its joints**, as ruled above: stepped bow, fore works, furnace, after works, castle. The furnace is left where it was and burns on; the pieces burn where they tore. They are drawn a step a frame during the five seconds of blasts, so the break holds no frame up. `tests/bastiondeath.test.js` follows the death end to end, raid and battle; `npm run shot -- bastion-death` shows the raid's.
 - **Fewer batteries bear at once.** In unaided battles 5.98 fire a volley, against 8 on the old ship. A volley's damage is shared among its shells, so the rival takes the same; a pilot has two lanes fewer to slip.
 - **The keel pair is silent on a rival straight below.** Each battery's swing is read off the hull at 2° of lift only, and the keel stops the pair short inboard though the raised line is clear; the deck guns leave that rival to them, so no battery bears on a rival 90° under it. No volley of 377 in six battles met it. Open: reading the swing at each lift would change what bears in other places too, so it wants its own measurement.
-- **The scatter gun takes about twice the small-gun damage in a raid** (133 against 62). Not harder shots (7.8 a hit, as before) but more of them, 17 hits a raid against 8: the old box hid most small guns from a pilot close in, and these stand at its edges, most of all the pair by the middle fire control under the keel. It is 42% of that ship's hull and shield against 19%. No lean of the guns mends it. Open, for a ruling.
-- **"What must not be lost" is met by the ship's tests, not as a filled table**: its pictures are the pull request's sheet and film, and the small-gun cover in a raid is still measured by the tool only, with no test.
+- **The Bombard stands 40 higher**, 340 above its capital (it was 300). The new masthead came within 27 of its stern as a battle opened and 51 once on station, both times the mast and nothing else; it now keeps 67 and 97. Shortening the mast enough (to about half) would have left a stub, so the ship is as approved and the cruiser moved.
 - **A full turn of a battery is still not checked**: the drawing check swings each about 90° either way.
+
+### What must not be lost, row by row
+
+"Holds" means the row's tests pass on the new ship (step 2's head, with the Bombard raised).
+
+| The design's row | Now |
+|---|---|
+| Raid: parts, numbers, hull points, sections | Holds |
+| Raid: the steps in order, and on the screen | Holds |
+| Raid: sections in any order, thirteen things break; a fallen section goes dark, slows and rolls the ship | Holds |
+| Raid: fighters bay by bay, the hurt repaired aboard; crippling | Holds |
+| Raid: armoured doors | Holds |
+| Raid: times and damage taken, in their bands | Bands: see the pull request. **Not level with the old ship:** the scatter gun takes 133 from small guns where it took 62 |
+| Battle: the `NEXT` mark | Holds |
+| Battle: main batteries, 9, damage and rate, lanes, flank places, turrets | Holds, **but about 6 bear a volley where 8 did, and none on a rival straight below** |
+| Battle: the lift to 75° (was a gap) | Holds, with a test (`batteries`) |
+| Battle: batteries with nothing to fire at; repairs and crews; opening from your bay; the jump in and away; steering round bodies | Holds |
+| Battle: your squadron covered by its small guns | Holds; bolts landed are still measured by `coverlanded` only (the gap stays) |
+| Battle: the hull is cover and can be flown into | Flown into: holds. **Cover against its small guns close in is less than the old ship gave** (about 17 hits a raid against 8); a floor is now tested (`bastionplan`) |
+| Battle: a Grafter tears guns off; cruisers keep station | Holds; the Bombard stands 40 higher |
+| Aboard: bays, wingmen called home, prices, repair and swap, orders, the rescue shuttle | Holds |
+| Capital tab: four kinds, three levels, damage that stays, the dock's picture | Holds |
+| Capital tab: what is bought stays bought | Holds: the save names the side, not the hull. **No test opens an old save into a battle with the new ship** (the gap stays in part) |
+| Capital tab: every upgrade and where it stands | Holds by its tests (shown, clear of bays and guns, dark when broken). The places in the design's column were not each checked again |
+| Its life; its page and card; its music | Holds |
+| One picture or film of each row | **Not done:** the pull request's sheet and film show the ship, not every row |
+
+### Open
+
+- **Small-gun cover, a tuning step of its own.** A scatter-gun raid takes about 17 small-gun hits against the old ship's 8 (133 damage against 62, 7.8 a hit either way). The old box hid most small guns from a pilot close in; these stand at its edges, most of all the pair by the middle fire control under the keel, and no lean of the guns mends it. Accepted for now. `tests/bastionplan.test.js` holds only a floor.
+- **No big gun bears on a rival straight below** (above).
+- **About 6 guns a volley against 8 before** (above).
