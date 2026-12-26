@@ -111,7 +111,7 @@ export function moment(models, sizes, name, poses, yaw, t, seconds) {
   const state = { ...a.state, ...b.state, time: t };
   for (const [key, value] of Object.entries(state)) if (typeof value === 'number' && key !== 'time') state[key] = mix(a.state?.[key] ?? 0, b.state?.[key] ?? 0);
   const pose = { state, up: mix(a.up ?? 0, b.up ?? 0) }, turn = (t / seconds - 0.5) * 1.5;
-  return close(models, sizes, name, pose, yaw, 16 / 9, turned(QUARTER, turn));
+  return close(models, sizes, name, pose, yaw, 2.3, turned(QUARTER, turn)); // (2.3: a little room round it in the 16:9 film)
 }
 export const lasts = (poses) => poses.length * 1.4 + (poses.length - 1) * 2.2 + 0.6;
 
