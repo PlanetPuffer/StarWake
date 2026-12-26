@@ -952,7 +952,7 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .route-shop-hint { margin: 2px 0 0; font: 500 10px var(--font-mono); letter-spacing: 0.1em; color: var(--hud-dim); }
 @media (max-width: 1100px) { .route-body { grid-auto-flow: row; justify-items: center; } .route-front { --beside: 0px; } }
 /* A narrow window: the map takes the width and stands upright, the card is in one column, and the shop goes under it. */
-@media (max-width: 600px) { .route-title { font-size: 13px; letter-spacing: 0.1em; } .route-front .war-map { aspect-ratio: 3 / 4; min-height: 0; } .route-lines { grid-template-columns: 1fr; } .route-shop { width: 100%; box-sizing: border-box; } }
+@media (max-width: 600px) { .route-title { font-size: 13px; letter-spacing: 0.1em; } .route-war { max-width: calc(100% - 100px); } .route-front .war-map { aspect-ratio: 3 / 4; min-height: 0; } .route-lines { grid-template-columns: 1fr; } .route-shop { width: 100%; box-sizing: border-box; } }
 @media (max-height: 560px) { #route { padding-top: 12px; } .route-box { gap: 10px; } }
 /* Shop cards: name and the button that pays (the price up front), then level, blurb and matchups. */
 .hcard { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }

@@ -160,7 +160,7 @@ const WARP_MAP = (side, sector) => [
       }
       return 'FAIL: no such route';
     })()` },
-    { settle: 4 }, { wait: 1500 }, { shot: `${side ?? 'none'}-${count}` },
+    { settle: 4 }, { call: `Promise.all(document.querySelector('.route-box').getAnimations().map((a) => a.finished)).then(() => 'faded in')` }, { shot: `${side ?? 'none'}-${count}` },
   ]),
 ];
 
