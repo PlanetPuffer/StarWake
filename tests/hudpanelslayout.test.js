@@ -53,7 +53,7 @@ function stage() {
   };
   /** Your target a named pilot too far to hurt, seen (`dx`, `dy`) px from the sight, locking you, `holds` of the holds on you up. */
   globalThis.aimAt = (dx, dy, holds) => {
-    const foe = sim.enemies.find((e) => e.alive && !e.hidden);
+    const foe = sim.enemies.find((e) => e.alive && !e.hidden && !e.mount && e.side !== sim.player.side); // a hostile ship: not one of yours, nor a gun on a hull
     foe.pilot ??= { callsign: 'VEX', tier: 'veteran', rival: false, id: 'vex' };
     foe.ace = null;
     const from = new G.Vector3(0, 0, 0);
@@ -65,6 +65,7 @@ function stage() {
     camera.updateMatrixWorld(true);
     sim.player.flight.position.copy(foe.flight.position).add(from.set(0, 0, 900));
     sim.player.target = foe;
+    sim.player.why = 'far'; // said here, not left to whatever the last step flown happened to set
     sim.enemies.filter((e) => e !== foe).slice(0, holds).forEach((e, i) => Object.assign(e, { alive: true, role: i ? e.role : 'leech', latch: i ? null : { host: sim.player }, ai: i ? { ...e.ai, held: sim.player } : e.ai }));
     hud.update(sim, view, camera, 60, 0, { locked: false, lockPending: false, lockFailed: false, lockWorked: true, cursor: { x: 0, y: 0 }, steerArmed: false }, { lock: { from: foe, t: 0.5 }, incoming });
   };
@@ -129,7 +130,7 @@ test('looking every way round a fleet battle, no arrow and no word over the scen
       await page.setContent(template);
       await page.addScriptTag({ content: text });
       await page.evaluate(stage);
-      const got = await page.evaluate(strays, 36);
+      const got = await page.evaluate(strays, 48);
       assert.ok(got.arrows > 200 && got.words > 60 && got.panels >= 12, `${at}: enough to go by: ${got.arrows} arrows, ${got.words} words, ${got.panels} panels`);
       assert.deepEqual(got.out, [], at);
       const mud = await page.evaluate(muddles);
