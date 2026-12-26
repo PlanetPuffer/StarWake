@@ -11,7 +11,8 @@ import { wornPalette, pickPalette } from '../../src/gen/palettes.js';
 import { pickSidePalette } from '../../src/gen/sidepaints.js';
 import { createKit } from '../../src/gen/shipkit/kit.js';
 import { buildShipMesh } from '../../src/render/ships.js';
-import { assembleKitShip } from '../../src/render/kitship.js';
+import { assembleKitShip, paintsOf } from '../../src/render/kitship.js';
+import { flamesOf } from '../../src/render/kitflames.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
 import { createWarship } from '../../src/render/warship.js';
@@ -21,12 +22,13 @@ const turn = new THREE.Quaternion(), ground = new THREE.Vector3(), built = new M
 /** A point of the stage in the world: its middle the world's (on a planet, a level spot of its ground). */
 const at = (p) => new THREE.Vector3(...p).applyQuaternion(turn).add(ground);
 
-/** A drawing of the kit's alone, painted as `model` says (`paints`, every slot's colour; or a side's `palette`, the Compact's if neither). */
+/** A drawing of the kit's alone, painted as `model` says (a side's `palette`, the Compact's if none, and over it any slot's colour in `paints`). */
 function drawn(model, draw) {
   const k = createKit();
   draw(k);
-  const paints = model.paints && Object.fromEntries(Object.entries(model.paints).map(([slot, hex]) => [slot, new THREE.Color(hex)]));
-  return assembleKitShip({ geometry: k.finish(), flames: null, parts: k.parts }, { palette: model.palette ?? wornPalette(createRng(3), 'compact'), ...(paints && { paints }) });
+  const palette = model.palette ?? wornPalette(createRng(3), 'compact');
+  const paints = { ...paintsOf(palette), ...Object.fromEntries(Object.entries(model.paints ?? {}).map(([slot, hex]) => [slot, new THREE.Color(hex)])) };
+  return assembleKitShip({ geometry: k.finish(), flames: k.engines.length ? flamesOf(k.engines) : null, parts: k.parts }, { palette, paints, radius: model.radius ?? 36, flame: model.flame ?? 13 });
 }
 
 /** `model` (check.js) as `{ object, set(state) }`: built the way the game builds it where it says how (`show`). */
@@ -69,15 +71,17 @@ function build(model) {
     return { object, set };
   }
   const ship = drawn(model, model.draw);
-  return { object: ship.object, set: (state = {}) => ship.pose(kitState({ ...KIT_BASE, ...model.base, ...state }), 0) };
+  // The kit's dials (check.js), with any of the design's own passed straight on; `burn`, how hard its engines flame.
+  return { object: ship.object, set: (state = {}) => { const v = { ...KIT_BASE, ...model.base, ...state }; ship.pose({ ...v, ...kitState(v), ...(state.turrets && { turrets: state.turrets }) }, state.burn ?? 0, true); } };
 }
 
 /**
  * The model named `name`: `{ holder, set, radius, size, triangles, draws }`, built once. `holder`'s middle is the model's
  * (for one that stands on the ground, the ground under its middle), in the world's units (`unit` of them to one of its drawing's).
+ * Another `key` builds it again, to stand it twice in one picture.
  */
-function made(name) {
-  if (built.has(name)) return built.get(name);
+function made(name, key = name) {
+  if (built.has(key)) return built.get(key);
   const model = window.DESIGN.MODELS.find((m) => m.name === name);
   if (!model) throw new Error(`no model named ${name}`);
   const { object, set } = build(model), holder = new THREE.Group(), scaled = new THREE.Group().add(object);
@@ -98,8 +102,8 @@ function made(name) {
   if (model.ground !== undefined) middle.y = model.ground * (model.unit ?? 1);
   scaled.position.sub(middle);
   const size = box.getSize(new THREE.Vector3());
-  built.set(name, { model, holder, set, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });
-  return built.get(name);
+  built.set(key, { model, holder, set, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });
+  return built.get(key);
 }
 
 /** Take everything off the stage. */
@@ -335,4 +339,4 @@ function frame(name, n, rate) {
   return { url: c.toDataURL('image/jpeg', 0.92), light };
 }
 
-window.studio = { stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };
+window.studio = { made, at, turn, stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };
