@@ -1065,3 +1065,9 @@ trial's film, with more daylight and enemies as easy to see by night as by day.
 - **For the other planets** (`planets-ground`): `createSurfaceWorld` has `day`, its colours to start from, and `paint(light)`, which puts an hour's light on its air, clouds and water;
   `createDaylight` is what a moving sun's shadows need, once its frame (`SHADOW`, `SHADOW_MID`) is given and not the base's; `createHours(day)` works from any `day`, but its night
   and dusk are Cairn's colours. An enemy there keeps its contrast if the world has `foes`.
+- **Measured** (High, the day going by, the machine busy with other builds; before to after, ms a frame at the best of 8): at noon `base` 6.3 to 6.8, `basewall` 7.2 to 7.8,
+  `basecity` 8.0 to 8.5, `basedrop` 7.8 to 8.4, `basefight` 7.8 to 8.3, `basefightover` 8.3 to 8.8; low sun the same within 0.1; at midnight, with no shadows to draw again,
+  within 0.4 either way. Low unchanged (1.5 to 3.0). No draw more. Noon's picture differs by 0.1 to 0.4 of 255. The idle title draws no frame, as before.
+  How far an enemy stands out at midnight, as a share of noon (`nightfoes`; in brackets without the light), at 100, 200 and 400 off: the Hegemony's fliers 93% (85), 103% (97),
+  150% (148), its vehicles 92% (78), 92% (76), 91% (77); the Compact's fliers 74% (64), 95% (83), 143% (134), its vehicles 118% (88), 124% (89), 133% (92). The Compact's
+  fliers at 100 are short of the 10% asked for: more light than this makes white hulls shine.
