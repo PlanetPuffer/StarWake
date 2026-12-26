@@ -3,7 +3,7 @@
 Designed 2026-12-24, brought up to date 2026-12-25. Design only: nothing in the game changes in this PR. Builds on
 `2026-11-26-capital-ships-design.md`, `2026-12-21-living-capitals-design.md`, `2026-12-23-capital-tab-design.md` and
 `2026-12-23-main-batteries-design.md`. Pictures: `docs/mockups/capital-look/final/`
-(the folder above it holds the first sketches, of 24 December, and their film).
+(drawn by the files beside them; `../talons/` records the choice of the Compact ship's shape).
 Marks: *(Owner)* said by the owner; *(Proposal)* for the owner to like or not; *(Ruling)* a detail settled here.
 
 *(Owner)* "The shapes are very... basic? Like it's a cylinder with rings, and blocks on blocks if you know what I mean." So the
@@ -12,19 +12,15 @@ outline is the fault, and both navies' capitals get a new one. All stay 900 long
 | Ship | State |
 |---|---|
 | **Hegemony: the Axe**, in place of the Bastion | **Decided.** Front A, with the orange. Ready to build |
-| **Compact: the Talon**, in place of the Meridian | **Reopened, not decided.** Its nose and its three blades are being drawn again |
+| **Compact: the Talon**, in place of the Meridian | **Decided.** Armour mantles, a solid stern, the raked prow. Ready to build |
 
-*(Owner, 2026-12-25)* "Yeah let's do A and claw for Talon. And just to confirm, everything that we've done so far, the capital ship
+*(Owner, 2026-12-25)* "And just to confirm, everything that we've done so far, the capital ship
 upgrades, hanger, main battery, guided step by step attack, are going to be carried over into the new design?" and "As well as the finish
-of the ship too, like when the enemy capital is dying". **Yes, all of it:** see **What must not be lost**, which holds for the Axe and for
-whatever the Compact ship becomes.
-
-*(Owner, later the same day)* "Waaait before we go. Can we do a few more redesigns of the talon? The nose and the three blades design,
-see if we can have something else in place of it".
+of the ship too, like when the enemy capital is dying". **Yes, all of it:** see **What must not be lost**, which holds for both ships.
 
 Not built, for the record: the **Lyre** (a Compact hull parted into two horns) and the **Anvil** (a Hegemony battle deck on a cut-through waist),
 passed over on 24 December; the Axe's twin **blades** ("Very weird to have in space"); its fronts **B**, a ram of lapped shells, and **C**, a split bow
-(`fronts-side-by-side.jpg`).
+(`fronts-side-by-side.jpg`); and for the Compact, wing decks, a high gun deck and outriggers (`../talons/four-side-by-side.jpg`).
 
 # The Hegemony ship *(decided)*
 
@@ -55,23 +51,35 @@ and section.**
 The forge's five columns of flame need 12 clear round their middles and have 12.3 to 14. The way out of each bay is clear for 80 units, as wide
 as its opening; a parked craft has 9.4 round it.
 
-# The Compact ship *(reopened, not decided)*
+# The Compact ship *(decided)*
 
-The Talon as last drawn: a long blade of a hull, three scythes growing out of its stern and sweeping forward to free points, two over its shoulders and one under its keel,
-and one of two noses, the **claw** or the **blunt** one. Its pictures (`talon*.jpg`, `line-up.jpg`) and its drawing (`final/talon.js`) stay as they
-were until the owner has chosen what takes their place. The film was not taken again.
+`talon-final.jpg`, `talon-guns-raised.jpg`, `talon-breaking-up.jpg`; both ships together in `both-capitals.jpg` and `line-up.jpg`; drawn by `final/talon.js`.
 
-**What the new drawing has to have, whatever its shape:**
+*(Owner, 2026-12-25)* "Yeah let's do B" (armour mantles), "I don't like how hollow it looks from the back", and "I like B for the nose" (the raked prow).
 
-- 900 long, and not to be taken for a larger Vigil from far off. No needle point with a blue tip.
-- Today's parts by number, kind and section: 18 small guns (6 a section), 8 bays (2, 4, 2; the drawn ones within 5 units of today's), 6 emitters (2 a section), 3 fire
-  controls, 3 engines, 6 main batteries that lift to 75 degrees and together cover above, below and both sides.
-- **Three big shapes to break, one in each section, and a way past all three.** This is the hardest thing to keep: see the finisher below.
-- Two or more bays with nothing before them for 80 units, and level places for the upgrades that stand on the ship.
-- 12 units of air round the gun platforms, which stand at 245 to either side, 118 up. The Talon's upper scythes left 10.
+- **A slim keeled hull** with a gallery of four bays down each flank and an open machinery deck between them.
+- **Three shells of armour** lap down it, one to a section, each wider than the one ahead, each with a fellow under the hull, and light in the step
+  under each lip. The bridge is a small shell of its own on the after one. A blue band runs down each.
+- **In each shoulder a shutter** lifts on its rams off a shield emitter.
+- **The nose is a raked prow:** the shells' faces carried forward, deck running down and keel running up to a short upright stem.
+- **Solid from behind:** the hull fills the shells, and the stern is one armoured block from shell to shell with three engines sunk in it and a lit gallery.
+- **902 long, 388 across,** 395 high.
+- **Drawn by the bosses' own renderer**, as the Axe is.
 
-For its measure, the Talon with either nose moved its small guns by 40 to 308 (some turned right round), its emitters by 141 to 196 (tilted 48°), its fire control by 8 to 38, and its bays and
-engines by 5 at most. The Hive-ark's parts moved by 34 to 122 and its raid times held; more than that has to be measured.
+Where things stand (world units, forward is minus z), and how far that is from today's Meridian (`moves.mjs`). Every part keeps its number, kind
+and section.
+
+| | Places | From today's |
+|---|---|---|
+| Main batteries, 6 | fore 0, 99, -155; waist 0, 122, 4; keel 0, -7, -84 and 0, -144, 216; aft pair ±40, 153, 292 | |
+| Small guns, 18 | six a section, on the shells' lips and bellies and the prow | 57 to 227, some turned 90° |
+| Bays, 8 | x ±49 (mouth at 81), y 0, z -184, -91, 91, 179 | 5 at most |
+| Emitters, 6 | two a section, under the shutters | 124 to 184, turned up to 65° |
+| Fire control, 3 | 0, 79, -273; 0, -121, 60; 0, 164, 252 | 29 to 115 |
+| Engines, 3 | ±62 and 0, 0, 450 | 2 at most |
+
+The finisher's run down a flank, between the shells' lips, has 22 clear (16 asked). The gun platforms have 91. The way straight out of each of the
+8 bays is clear, with 21 at the least. The drawing has 74,533 triangles, 467 under the limit for a warship: anything added has to take something away.
 
 # The main batteries aim up *(Owner, 2026-12-25)*
 
@@ -153,7 +161,7 @@ anything merges. **Gap** marks what no test guards today: the build writes one.
 | Bays 2 | One order price and a third order. Crane walls | A shorter wall, its arm 4 to 8 below the bay's middle: today's arm runs into the armoured shelf | Beside the bays |
 | Bays 3 | Launch at full speed. Two lit rails, 80 long | Off the sill, up to 10 further out | Off the bay you use |
 | Defences 1 | Two shield plates | Where they are: 82 to 98 clear | Clear of the hull |
-| Defences 2 | Two gun platforms | Where they are, ±245, 118, 0: 82 clear | Moved out if a blade comes near |
+| Defences 2 | Two gun platforms | Where they are, ±245, 118, 0: 82 clear | Where they are: 91 clear |
 | Defences 3 | Flares. Racks on the flanks | About ±125, 0, ±45 | On the flanks |
 | Engines 1 | A twentieth more hull. Plate over bays and engines | On the edge of the shelf over the bays, which already stands there, and on the engine quarters at about ±190, -30 to 0, 300 to 390 | Over bays and engines |
 | Engines 2 | Decoys. Four launchers on the back | ±22 to 30, on the roof at z -78 and at z 80 | On the back |
@@ -184,14 +192,14 @@ picture is not enough. **Gap:** no test follows a death from end to end.
 
 **In a raid:**
 
-| When | What happens today, and stays | On the Axe | On the Compact ship |
+| When | What happens today, and stays | On the Axe | On the Talon |
 |---|---|---|---|
 | The third section falls | The win is paid at once. Guns go silent, engines cold, lamps out, doors hang open; power dies slice by slice over 6 seconds, with surges. Six escape pods leave its flanks, 1.3 seconds apart. It holds still | Hatches found again on its flanks | The same |
-| The way in opens | Only the prize lights up: neither navy's hull swings open. A clock runs to its jump, 10 seconds longer for each broken engine. Leave it and it jumps away; nothing paid is lost | 60 seconds. The forge shows in its cleft, with fires round it, under the claws | 75 seconds. A coupling lights on each of three big shapes, joined by a lane of light |
+| The way in opens | Only the prize lights up: neither navy's hull swings open. A clock runs to its jump, 10 seconds longer for each broken engine. Leave it and it jumps away; nothing paid is lost | 60 seconds. The forge shows in its cleft, with fires round it, under the claws | 75 seconds. A coupling lights on each of the three upper shells, joined by a lane of light |
 | The finisher | A quarter more pay for taking it | Fly in among the columns: each glows 1 second and burns 2, every 5. Only fire from within 180 harms the forge | Break three couplings in one run, within 30 seconds of the first. A flash crosses every 4 seconds after a second's glow; it hurts little and shoves. Miss one and all light again |
-| Pieces torn loose | | None before the end | Each broken coupling tears its big shape loose with the guns on it, sliding and turning |
+| Pieces torn loose | | None before the end | Each broken coupling tears its shell loose with the guns on it, sliding and turning |
 | The way out | Ten blasts in 4.5 seconds, the first the greatest, start at the end of the ship farthest from you and run along the hull after you, stopping 40 short: there is always a way out ahead. Pods stream from both flanks. Lights die from the core outward within 3 seconds | The forge burns on through it. The way out is up between the stacks and the forward guns, or out along the cleft | Out along the way you were flying |
-| It breaks, at 5 seconds | It splits into up to six pieces, at places drawn by lot. They drift off at 6 units a second, slowing, turn slowly, burn at their torn ends with smoke and small blasts, and are solid. After 40 seconds they shrink away | **Five pieces, at its joints** (`axe-breaking-up.jpg`), below | One piece for each big shape not torn loose already, the bow, the middle and the stern |
+| It breaks, at 5 seconds | It splits into up to six pieces, at places drawn by lot. They drift off at 6 units a second, slowing, turn slowly, burn at their torn ends with smoke and small blasts, and are solid. After 40 seconds they shrink away | **Five pieces, at its joints** (`axe-breaking-up.jpg`), below | **Six pieces** (`talon-breaking-up.jpg`), below: a shell torn loose already is not made twice |
 
 **Where the Axe is cut** *(Ruling)*, in world units:
 
@@ -200,6 +208,9 @@ picture is not enough. **Gap:** no test follows a death from end to end.
 3. **the furnace,** -63 to 63: its floor, its claws, the keel under it. It burns brightest;
 4. **the after works,** behind 63: the other four bays, two terrace batteries, the aft and shoulder batteries, the engines;
 5. **the castle** with its stacks, above 116 or so from z 85 to 352. It lifts off the after works and rolls away on its own.
+
+**Where the Talon is cut** *(Ruling)*: the hull into **bow, middle and stern** at z -135 and 135, and the **three upper shells**, each with what
+stands on it. The bridge goes with the after shell; the under shells stay with the hull.
 
 The sim already splits a ship by its solids' `piece` names (`splitCapital`, `src/sim/capitalbreak.js`), as the Hive-ark's are; the places by lot are not kept for the Axe. The drawing is to be cut along the same
 lines, since today only the Hive-ark's pieces are drawn so, and made in slices before the break so that the frame does not catch.
@@ -215,8 +226,9 @@ Guarded by `capitalcripple`, `capitalfinisher`, `capitalfinisherview`, `battlefi
 - **Solids** (`src/gen/capitalplan.js`): what you see is what you hit, and every gap can be flown. The Hive-ark's plan is the pattern.
 - **The Compact finisher.** Today's reads `MERIDIAN.rings`: three rings, one in each section, crossed in order along the ship. The lane, the flashes, a missed coupling and the
   tearing loose all come from that, in `src/sim/finisher.js` and, under `src/render/`, `finisher.js`, `capital.js`, `capitallife.js` and `capitaltraffic.js` (the trams
-  run on the rings). Three shapes that all grow from the stern are not crossed in that order. So the plan is to name its three big shapes, their couplings and the lane past them, and that code reads those names. Nothing is kept
-  that only pretends to be a ring. Words change too: `src/ui/hud.js` ("THE RING RUN"), `src/ui/messages.js`, `src/sim/encounterfacts.js`.
+  run on the rings). The Talon's three shells stand in order from bow to stern, so the run keeps its order. The plan names the shells, their couplings and the lane past them,
+  and that code reads those names. Nothing is kept that only pretends to be a ring. Words change too: `src/ui/hud.js` ("THE RING RUN"), `src/ui/messages.js`,
+  `src/sim/encounterfacts.js`.
 - **The shield.** Its size and spans are written for the rings in `src/render/shield.js`. A plan names its own.
 - **Raid times, damage taken, small guns' cover.** No band is loosened: a gun's place gives way first.
 - **Upgrades, traffic, pods, the dock's picture:** every hand-written place in `capitallook.js`, `capitalguard.js`, `capitalflares.js`, `capitaltraffic.js` and `capitalview.js`.
@@ -233,7 +245,8 @@ Guarded by `capitalcripple`, `capitalfinisher`, `capitalfinisherview`, `battlefi
 | Hive-ark | 5.9 ms | | |
 | Dreadnought | 6.5 ms | 6.8 ms | |
 | **Axe** | 6.7 ms | 6.9 ms | 148k |
-| Talon, claw | 6.4 ms | 6.5 ms | 132k |
+
+The Talon, measured in a later run: **7.6 ms median against 6.9 for today's Meridian.**
 
 So the Axe filling the view costs about 0.8 ms more than today's Bastion, and has 90k triangles of its own. **The limit, 12 ms with a battle in view, is not measured,** and the mockup has no life, doors or shield: the build
 measures it with `gpuframe.mjs`. It is made in slices behind the jump, as the Hive-ark is.
@@ -243,10 +256,10 @@ measures it with `gpuframe.mjs`. It is made in slices behind the jump, as the Hi
 The upgrades it must carry (plates, platforms, decoys, rails, flares, drones, tug) are all on main.
 
 1. **The Axe: plan and look together.** Solids, parts, the drawing in slices, wounds, doors, life, all twelve upgrades, the forge. Gate: raid times and the forge's figures in their bands, the frame limit, loading no longer than now.
-2. **The Axe's death and its guns.** The five pieces, the film of its whole death, and the lift to 75 degrees with its lanes; the lift is in the shared code, so the Meridian's batteries stay as they are until its successor has room for it.
+2. **The Axe's death and its guns.** The five pieces, the film of its whole death, and the lift to 75 degrees with its lanes; the lift is in the shared code, so the Meridian's batteries stay as they are until the Talon replaces it.
    1 and 2 merge together: no version has a ship that dies along lines it does not have.
-3. **The Compact ship: plan and finisher,** once the owner has chosen it: the big shapes by name, the run past them, the shield.
-4. **The Compact ship: look, death and guns.** Merges with 3.
+3. **The Talon: plan and finisher:** the shells by name, the run past them, the shield.
+4. **The Talon: look, death and guns.** Merges with 3.
 5. **Leftovers:** the dock's picture, the words, the old ships' code deleted.
 
 For whoever cuts the release: a **minor** version. Both ships and one finisher change; no save does.
@@ -257,5 +270,7 @@ For whoever cuts the release: a **minor** version. Both ships and one finisher c
 - A battle's frame time, and any machine but one M2 Pro.
 - A main battery turned right round, and the rate its barrels should lift at.
 - The Axe's gantries have no place yet; the other upgrades' places were tried with boxes, not drawn.
-- `axe-breaking-up.jpg` is posed: its pieces were set by hand, its blasts are not the sim's.
-- The Compact ship: its shape is not chosen, so no place on it is settled.
+- `axe-breaking-up.jpg` and `talon-breaking-up.jpg` are posed: their pieces were set by hand, their blasts are not the sim's.
+- The Talon: raid times and damage taken with its moved guns and emitters, which are further off than the Hive-ark's (34 to 122).
+- The Talon's couplings have no places yet, and when its shutters open in a fight is not settled.
+- The Talon's upgrades have not been tried against its plates, beyond the room round the gun platforms.
