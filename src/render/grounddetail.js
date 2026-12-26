@@ -376,6 +376,15 @@ groundDetail${fires ? ' that burns' : ''}${rough ? ' rough' : ''}`;
       uniforms.uLampEvery.value = quality === 'low' ? 80 : 40;
     },
     setTime(seconds) { uniforms.uTime.value = seconds; },
+    /** Your ship's shadow, where the sun lays it on the ground: soft from high up. */
+    shadow({ position: p, quaternion: q }, sunDir, land) {
+      const { uShip, uShipTurn } = uniforms;
+      let x = p.x, z = p.z, over = 0;
+      for (let k = 0; k < 4; k++) { over = Math.max(0, p.y - land.surfaceAt(x, z)); const far = over / Math.max(0.12, sunDir.y); x = p.x - sunDir.x * far; z = p.z - sunDir.z * far; }
+      const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)), len = Math.hypot(fx, fz) || 1;
+      uShip.value.set(x, z, 0.4 + over * 0.014, 0.62 * Math.max(0, 1 - over / 260));
+      uShipTurn.value.set(fx / len, fz / len);
+    },
     setDusk(dusk) { uniforms.uDusk.value = dusk; },
     burn() {
       if (fires) for (let k = 0; k < fires.length; k++) uniforms.uScorch.value[k].set(fires[k].x, fires[k].z, fires[k].r, fires[k].heat);

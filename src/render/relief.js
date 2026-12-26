@@ -6,13 +6,13 @@ import { createRng } from '../core/rng.js';
 
 const N = 512;
 
-/** A tiling field over an n by n lattice of random numbers, eased between them. */
+/** A tiling field of slopes over an n by n lattice, eased between them (gradient noise: no squares show), about 0.5. */
 function lattice(r, n) {
-  const g = Float32Array.from({ length: n * n }, () => r.range(0, 1));
+  const g = Float32Array.from({ length: n * n }, () => r.range(0, 2 * Math.PI));
   return (u, v) => {
     const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), e = (t) => t * t * t * (t * (t * 6 - 15) + 10), fx = e(x - i), fy = e(y - j);
-    const at = (a, b) => g[(((b % n) + n) % n) * n + (((a % n) + n) % n)];
-    return (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy;
+    const at = (a, b) => { const q = g[(((b % n) + n) % n) * n + (((a % n) + n) % n)]; return Math.cos(q) * (x - a) + Math.sin(q) * (y - b); };
+    return 0.5 + 0.7 * ((at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy);
   };
 }
 /** A tiling field of n by n broken stones: each a face of its own tilt and height, cracked apart from the next. */
@@ -85,22 +85,23 @@ export function reliefUniforms({ plan }) {
     uCover: { value: new THREE.Vector4(...d.cover.color, d.cover.strength) }, uCoverShare: { value: d.cover.share },
     uFill: { value: sky.multiplyScalar(d.fill) }, uBeds: { value: new THREE.Vector2(...d.beds) },
     uDrift: { value: new THREE.Vector4(Math.cos(plan.wind), Math.sin(plan.wind), ...(d.drift ?? [0, 1])) }, uGloss: { value: new THREE.Vector4(...(d.gloss ?? [0, 0, 0]), 0) },
+    uShip: { value: new THREE.Vector4() }, uShipTurn: { value: new THREE.Vector2(1, 0) },
     uToSun: { value: new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - plan.sunElevation, plan.sunAzimuth) }, uSkyTone: { value: new THREE.Color(plan.sky.horizon) },
   };
 }
 
 export const RELIEF_PARS = /* glsl */ `
 uniform sampler2D uSoftMap; uniform sampler2D uRockMap;
-uniform vec4 uRough; uniform vec3 uRockTint; uniform vec4 uCover; uniform float uCoverShare; uniform vec3 uFill; uniform vec2 uBeds; uniform vec4 uDrift; uniform vec4 uGloss; uniform vec3 uToSun; uniform vec3 uSkyTone;
+uniform vec4 uRough; uniform vec3 uRockTint; uniform vec4 uCover; uniform float uCoverShare; uniform vec3 uFill; uniform vec2 uBeds; uniform vec4 uDrift; uniform vec4 uGloss; uniform vec3 uToSun; uniform vec3 uSkyTone; uniform vec4 uShip; uniform vec2 uShipTurn;
 float gloss = 0.0;
 vec3 bump = vec3(0.0); // how far the ground's normal leans here, in the world
 vec3 relief(vec3 col, vec3 p, vec3 n) {
   float steep = 1.0 - n.y;
-  vec4 wide = texture2D(uSoftMap, p.xz / 330.0), soft = texture2D(uSoftMap, p.xz / 61.0 + 0.37), fine = texture2D(uSoftMap, p.zx / 8.5);
+  vec4 wide = texture2D(uSoftMap, p.xz / 330.0), soft = texture2D(uSoftMap, mat2(0.8, 0.6, -0.6, 0.8) * p.xz / 61.0 + 0.37), fine = texture2D(uSoftMap, p.zx / 8.5);
   float edge = 0.5 * (wide.b - 0.5) + 0.5 * (soft.b - 0.5) + 0.18 * (fine.b - 0.5);
   float rocky = smoothstep(uRough.z - 0.035, uRough.z + 0.035, steep + 0.35 * edge);
   if (rocky < 1.0) {
-    vec2 lean = (soft.rg - 0.5) * 1.3 + (fine.gr - 0.5) + (wide.rg - 0.5);
+    vec2 lean = (soft.rg - 0.5) * mat2(0.8, 0.6, -0.6, 0.8) * 1.3 + (fine.gr - 0.5) + (wide.rg - 0.5);
     if (uDrift.z > 0.0) { // ridges the wind has cut, long down it and steep across
       vec2 along = vec2(dot(p.xz, uDrift.xy), dot(p.xz, vec2(-uDrift.y, uDrift.x)));
       vec4 cut = texture2D(uSoftMap, along / vec2(uDrift.w * 7.0, uDrift.w));
@@ -129,6 +130,11 @@ vec3 relief(vec3 col, vec3 p, vec3 n) {
     col = mix(col, rock, rocky);
     bump += lean * uRough.y * rocky;
     gloss += uGloss.z * rocky * r.b;
+  }
+  if (uShip.w > 0.0) { // your ship's shadow: its hull, and its wings across it
+    vec2 d = p.xz - uShip.xy, q = vec2(dot(d, uShipTurn), dot(d, vec2(-uShipTurn.y, uShipTurn.x)));
+    float body = length(q / vec2(5.0, 1.7)), wing = length((q + vec2(1.4, 0.0)) / vec2(1.7, 5.6)), e = uShip.z;
+    col *= 1.0 - uShip.w * (1.0 - smoothstep(1.0 - 0.5 * min(e, 1.8), 1.0 + e, min(body, wing)));
   }
   return col;
 }

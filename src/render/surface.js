@@ -18,7 +18,6 @@ import { CLOUDS, SKY_GLSL, cloudTones, createSkyClouds } from './skyclouds.js';
 import { createFarWar } from './farwar.js';
 import { roadCutting } from './convoy.js';
 import { RELIEF, reliefUniforms } from './relief.js';
-import { createWake } from './wake.js';
 import { createLitter } from './litter.js';
 import { NOISE_GLSL } from './glsl.js';
 
@@ -182,7 +181,6 @@ const SKY_FRAGMENT = /* glsl */ `
 export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
   const { terrain } = sim;
   const { plan } = terrain;
-  if (globalThis.trialDusk && plan.biome === globalThis.trialDusk) Object.assign(plan, { sunElevation: 0.17, sky: { zenith: 0x31406e, horizon: 0xf0a878 } }); // the round's trial of a low sun (docs/mockups/planets-touch-up)
   const colors = groundColors(plan);
   let worn = plan.biome === 'city' ? cityLook(sim.seed) : null, look = worn === null ? null : LOOKS[worn];
   const skyOf = (of) => of?.sky ?? plan.sky; // the lights stay the plan's, so a target is lit the same in any palette
@@ -236,8 +234,7 @@ export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
     renderer.shadowMap.needsUpdate = true;
   }
   const litter = shaded ? createLitter(terrain, sim.seed, reliefUniforms(terrain).uFill.value) : null;
-  const wake = shaded ? createWake(terrain, sunDir) : null;
-  if (litter) root.add(litter.group, wake.points);
+  if (litter) root.add(litter.group);
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark, sim.landing?.fires);
   const ground = detail.material;
@@ -386,7 +383,7 @@ export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
       build(BUILDS);
       litter?.update(p, quality === 'low' ? 0 : 14);
       shade(p);
-      wake?.update(time, sim.player.flight, renderer.domElement.height);
+      if (shaded) detail.shadow(sim.player.flight, sunDir, terrain);
       sky.position.copy(p);
       const deep = clouds.update(time, camera, quality, dust);
       war?.update(time, (1 - dust) * (1 - deep));
@@ -421,7 +418,6 @@ export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
       for (const f of forget) f();
       clouds.dispose();
       litter?.dispose();
-      wake?.dispose();
       sun.dispose();
       war?.dispose();
       this.rest();
