@@ -321,7 +321,7 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 | A base usual for the sector: weak, average, good | 50, 80, 95 in 100 at least |
 | Everything built, average | at most 95 in 100, and at least 40% of the force is the pilot's own |
 | Each stock ship with each first gun, good pilot, usual base | wins at least 80 in 100 |
-| An average pilot's fight breaks | at most half of what skipping it breaks |
+| An average pilot's fight breaks, on average | no more than skipping it breaks, or one thing where that is less: going has its pay on top |
 
 *Everything built* has sixteen ships, the Gunnery school, the Beacon and the Medical bay at III (the ships and the bay from stage
 4), and what the base destroys is by guns and ships alike. A limit missed is put right there first: the ships' fire
@@ -478,7 +478,7 @@ attacks come, what is earned, what fixing costs, skipped and fought, over 40 run
 |---|---|
 | Losing the tower feels like losing weeks | you chose to go, 6 quiet sectors, what fell with it at half the price of any other fixing |
 | The base plays the game, or is no help | the two shares in §4; one number for all base fire, as `YOUR_FIRE` is for a battle's |
-| Skipping always pays best | pay, half the damage; `basepace.mjs` prints both, with a yard and without. If the yard makes it so, it leaves what a skipped attack broke to be paid for (slowing it is not enough: attacks are far apart) |
+| Skipping always pays best | going is paid and breaks no more (§4); `basepace.mjs` prints both, with a yard and without. If the yard makes it so, it leaves what a skipped attack broke to be paid for (slowing it is not enough: attacks are far apart) |
 | Six wall guns shooting past you, sounds, smoke: a mess to read | base shots in one pale colour, fewer sparks, one voice in the comms, the tower's bar and nothing in the middle |
 | A visit after every sector is dull | it never pays to go with nothing to spend; 3 s when skipped |
 | Vehicles stuck on ground or wreckage | ways laid by hand over level ground; a test drives every way with every section standing and broken |
@@ -496,8 +496,10 @@ raids, siege walkers landing (planet fights' §1), paint and gardens.
 ## 11. What must be drawn
 
 The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds: in
-the chosen look the wall runs 218 to 306 out and the edge is at about 400, so the land must reach some 500 there. Its wall, gates
-and strip (a cutting in the rock that runs out into the air) are what `baseplan.js` takes its numbers from. Tower: whole, burning,
+the chosen look (`docs/mockups/home-look/`, its pictures `states.jpg`, `buildings.jpg`, `map.jpg`, `strip.jpg`) the wall runs 217 to
+306 out and the land reaches 495 to 526 there. `baseplan.js` takes its numbers from that folder's `places.js`; `land-check.mjs` prints
+them. To change in the build: the Medical bay's sign must be no cross (it is too near the Red Cross's, which the law keeps for them), and
+the start on the strip must show the drop beyond its end. Tower: whole, burning,
 falling, scaffolded, two armours. Wall section: bank, three levels, broken. Nine buildings at three levels, broken; scaffolding
 and small cranes to fit any of them; the market, greenhouses, gardens and small houses the town grows by. Marked spots. Strip and
 its lights. Field gun; the twelve defences in the base's paint and broken. Three vehicles in each navy's own make, **no Maelstrom
