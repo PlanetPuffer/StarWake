@@ -2,7 +2,7 @@
 // MAP_H down), your side's ground on the left edge and the rival's on the right, the line between them where it
 // stands, open space along the top flank and the Bloom's along the foot. A warp's destinations are points on it,
 // placed from each card's own data and the line alone (where a point sits says what it is), and the named pilots are
-// marks on it. The warp screen and the hangar's War tab draw it (see frontmap.js).
+// marks on it. The warp screen draws it (see frontmap.js); the hangar's War tab draws the new one (warmap.js).
 import { LINE_END, lineFor } from '../sim/campaign.js';
 import { SIDES, SIDE_IDS } from '../sim/sides.js';
 import { isSquadron } from '../sim/sectormix.js';
@@ -220,15 +220,17 @@ function marksText(marks) {
 
 /**
  * The map's text summary, what a screen reader reads in its place: the front, the campaign and the run (none on the
- * War tab), which ground is whose, where the line stands from your side and the shift pending, then the pilots on it.
+ * War tab), which ground is whose and on which hand (`left`: the side on the left of the map it is for; yours, on the warp screen's),
+ * where the line stands from your side and the shift pending, then the pilots on it.
  */
-export function mapSummary(v) {
+export function mapSummary(v, left = v.near) {
   const head = `Front map of ${v.name}${v.campaign ? `, campaign ${v.campaign}` : ''}${v.run ? `, run ${v.run}` : ''}.`;
   const parts = [head];
   const stands = `The line stands ${standsText(v.line)}`;
   if (!v.aligned) parts.push(`You fly for neither side at war, so the campaign is paused. ${stands} for the ${short(v.near)}.`);
   else {
-    parts.push(`Your ${short(v.near)} ground is on the left, the ${short(v.far)}'s on the right.`);
+    const [mine, theirs] = v.near === left ? ['left', 'right'] : ['right', 'left'];
+    parts.push(`Your ${short(v.near)} ground is on the ${mine}, the ${short(v.far)}'s on the ${theirs}.`);
     if (v.pending === null || v.pending === undefined) parts.push(`${stands}.`);
     else if (v.pending === 0) parts.push(`${stands}; this run has not moved it yet.`);
     else parts.push(`${stands}; this run has earned ${signedText(v.pending)}, which moves it when the run is banked.`);
@@ -269,7 +271,7 @@ export function routeMapView(progress, run, sim, sightings) {
 const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
 
 /**
- * The hangar's War tab for `progress`: the map's view (the line now from your side, and `from`, where it stood
+ * The hangar's War tab for `progress`: the map's view (who you fly for, the campaign's seed, the line now from your side, and `from`, where it stood
  * before the last run, null before any; your recovering pilots marked), and the campaign in words: the front's
  * flavour and who is at war (`blurb`), its number, runs and line (`standing`; unaligned, the first side's and paused,
  * said so), the last campaigns (`history`) and the nemeses you finished (`beaten`, story.js), newest first.
@@ -282,7 +284,7 @@ export function warTabView(progress) {
   const from = c.runs === 0 || c.path.length === 0 ? null : c.path.length >= 2 ? view(c.path.at(-2)) : 0;
   const line = lineFor(c, sides.near);
   return {
-    name: c.front.name, campaign: c.number, run: null, ...sides, line, from, pending: null,
+    name: c.front.name, seed: c.seed, campaign: c.number, run: null, side: progress.side, ...sides, line, from, pending: null,
     marks: pilotMarks({ campaign: c, ...sides }),
     blurb: `${frontFlavour(c.front)} · the ${SIDES[a].short} against the ${SIDES[b].short}`,
     standing: `Campaign ${c.number} · ${runsText(c.runs)} · line ${lineText(line)}${sides.aligned ? '' : ` for the ${SIDES[a].short} · paused`}`,

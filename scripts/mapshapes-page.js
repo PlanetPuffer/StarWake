@@ -1,26 +1,26 @@
 // The war map's shapes: the game's own ships as flat drawings in two tones, their outline and what the light strikes, traced
-// into paths. Run by trace.mjs, which writes shapes.js. A new or redrawn ship needs nothing here but a place in SHAPES (a
-// boss or a capital not even that, unless its side is not its best view): run it again.
+// into paths. Run by mapshapes.mjs, which writes src/ui/mapshapes.js. A new or redrawn ship needs nothing here but a place in SHAPES (a
+// boss, a capital or a ship you fly not even that; one that its side does not tell, a line in BEST): run it again.
 import * as THREE from 'three';
-import { createRng } from '../../../src/core/rng.js';
-import { planShip, planStation } from '../../../src/gen/shipplan.js';
-import { planRole } from '../../../src/gen/sidekits.js';
-import { wornPalette } from '../../../src/gen/palettes.js';
-import { createActors } from '../../../src/render/actors.js';
-import { createCapitalView } from '../../../src/render/capitalview.js';
-import { createWarship } from '../../../src/render/warship.js';
-import { ARSENAL } from '../../../src/gen/warships/arsenal.js';
-import { DREADNOUGHTS } from '../../../src/gen/warships/dreadnought.js';
-import { BALL, FIRES_AT, MAELSTROM, UNIT } from '../../../src/gen/warships/maelstrom.js';
-import { buildSlices, get, pending } from '../../../src/render/kitbuild.js';
-import { buildShipMesh } from '../../../src/render/ships.js';
-import { BOSS_DRAW } from '../../../src/sim/run.js';
-import { RAIDED } from '../../../src/sim/capitalraid.js';
-import { encounterVariants } from '../../../src/sim/encountervariants.js';
-import { BASE_SHIP, SHIP_IDS } from '../../../src/sim/progress.js';
-import { stageShow } from '../../../src/sim/show.js';
-import { DEFAULT_LOADOUT } from '../../../src/sim/loadout.js';
-import { TUNING_DEFAULTS } from '../../../src/sim/tuning.js';
+import { createRng } from '../src/core/rng.js';
+import { planShip, planStation } from '../src/gen/shipplan.js';
+import { planRole } from '../src/gen/sidekits.js';
+import { wornPalette } from '../src/gen/palettes.js';
+import { createActors } from '../src/render/actors.js';
+import { createCapitalView } from '../src/render/capitalview.js';
+import { createWarship } from '../src/render/warship.js';
+import { ARSENAL } from '../src/gen/warships/arsenal.js';
+import { DREADNOUGHTS } from '../src/gen/warships/dreadnought.js';
+import { BALL, FIRES_AT, MAELSTROM, UNIT } from '../src/gen/warships/maelstrom.js';
+import { buildSlices, get, pending } from '../src/render/kitbuild.js';
+import { buildShipMesh } from '../src/render/ships.js';
+import { BOSS_DRAW } from '../src/sim/run.js';
+import { RAIDED } from '../src/sim/capitalraid.js';
+import { encounterVariants } from '../src/sim/encountervariants.js';
+import { BASE_SHIP, SHIP_IDS } from '../src/sim/progress.js';
+import { stageShow } from '../src/sim/show.js';
+import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
 // Where each is seen from (its bow is -z, and lies to the right), where up is and where the light comes from.
 const SIDE = { from: [1, 0.2, 0.1], up: [0, 1, 0], sun: [0, 1, 0.35] };

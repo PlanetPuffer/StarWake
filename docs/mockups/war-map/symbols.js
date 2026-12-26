@@ -1,16 +1,16 @@
 // What each choice of a route is on the war map: its kind and what it is in words, and its picture, out of the traced ships
-// (shapes.js) and flat worlds. Pure: a card in, words and pieces out.
+// (mapshapes.js) and flat worlds. Pure: a card in, words and pieces out.
 import { ENVIRONMENT_NAMES } from '../../../src/gen/scene.js';
 import { CAPITALS } from '../../../src/sim/capitalraid.js';
 import { BOSS_NAMES, CAPITAL_NAMES } from '../../../src/ui/messages.js';
-import { SHAPES } from './shapes.js';
+import { SHAPES } from '../../../src/ui/mapshapes.js';
 
-/** A side's two tones on the map, its body's and what the light strikes: your own navy's is always blue. */
-export const TONES = { yours: ['#4f86d6', '#a9ccff'], compact: ['#77869f', '#e4ebf7'], hegemony: ['#b87a62', '#f3c1a9'], bloom: ['#159a86', '#8ff0dd'], rogue: ['#a3903f', '#f0e08c'], you: ['#9db4cc', '#ffffff'] };
+/** A side's two tones on the map, its body's and what the light strikes, the same whoever looks at it; you are white. */
+export const TONES = { compact: ['#4f86d6', '#a9ccff'], hegemony: ['#b87a62', '#f3c1a9'], bloom: ['#159a86', '#8ff0dd'], rogue: ['#a3903f', '#f0e08c'], you: ['#9db4cc', '#ffffff'] };
 /** A world by its ground: its colour, its shade, its one mark and the mark's colour. */
 export const WORLDS = {
   rocky: ['#a08c7c', '#6f5f54', 'spots', '#c4b2a2'], ice: ['#a9d3ee', '#6d9fc4', 'cap', '#f4fbff'], desert: ['#dcae68', '#a97d42', 'band', '#f2d29b'], lava: ['#5a4248', '#3a2a30', 'cracks', '#ff8a4c'],
-  home: ['#3a70bb', '#254f8c', 'sea', '#6a9bdb'], // no ground of a landing: a world of yours, in your blue
+  compact: ['#3a70bb', '#254f8c', 'sea', '#6a9bdb'], hegemony: ['#9c6552', '#6d4538', 'ring', '#bd8b78'], // no ground of a landing: a world of the side's own
   ocean: ['#3f8fce', '#2a659c', 'sea', '#8fd0f2'], city: ['#66749a', '#444f70', 'lights', '#ffe2a0'], alien: ['#1f8a7c', '#125a55', 'spots', '#8ff0dd'],
 };
 const WORLD_NAMES = { rocky: 'Rocky world', ice: 'Ice world', desert: 'Desert world', lava: 'Lava world', ocean: 'Ocean world', city: 'City world', alien: 'Alien world' };
@@ -35,22 +35,24 @@ const boss = (id, tone, x, y, w, h) => (id === 'carrier' ? ((hull) => [hull, ...
 /**
  * Choice `card` for a pilot of `side` (null: of none): `{ kind, what, w, h, pieces }`, its picture `w` by `h` about its
  * middle. One thing decides the kind, the first that holds; its boss, its world and its wing are drawn whatever it is.
+ * The Compact's ships fly to the right and the Hegemony's to the left, whoever looks at them, as their grounds lie.
  */
 export function symbolOf(card, side) {
-  const { mix = { kind: 'solo' }, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = side === 'compact' || side === 'hegemony' ? side : null;
+  const { mix = { kind: 'solo' }, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = side === 'compact' || side === 'hegemony' ? side : null, border = t.kind === 'border' && mix.kind === 'solo' && !capital && !battle;
+  const turned = border ? foe === 'hegemony' || t.sides[1] === 'compact' : own ? own === 'hegemony' : foe === 'compact'; // drawn below as a Compact pilot sees it
   const objective = ['escort', 'defend', 'intercept'].includes(mix.kind), has = !capital && !battle && !objective && !mix.duel ? card.boss : null;
   const tone = foe, incursion = t.kind === 'rival' && foe === 'bloom', wingmen = mix.kind === 'squadron' ? mix.wing : 0;
   const raiders = (who) => (who === 'bloom' ? 'creature' : `raider-${who}`), what = [planet && WORLD_NAMES[biome], has && plain(BOSS_NAMES[has])].filter(Boolean);
-  const say = (kind, w, h, pieces, words = what.length > 1 ? `${WORLD_NAMES[biome].replace(' world', '')} · ${plain(BOSS_NAMES[has])}` : what[0] ?? ENVIRONMENT_NAMES[environment]) => ({ kind, what: words, w, h, pieces });
-  if (battle) return say('Fleet battle', 246, 58, [ship(CAPITALS[side], 'yours', -65, 0, 116, 58), ship(CAPITALS[battle.rival], tone, 65, 0, 116, 58, true)], plain(CAPITAL_NAMES[CAPITALS[battle.rival]]));
+  const say = (kind, w, h, pieces, words = what.length > 1 ? `${WORLD_NAMES[biome].replace(' world', '')} · ${plain(BOSS_NAMES[has])}` : what[0] ?? ENVIRONMENT_NAMES[environment]) => ({ kind, what: words, w, h, pieces: turned ? pieces.map((p) => ({ ...p, x: -p.x, back: !p.back })) : pieces });
+  if (battle) return say('Fleet battle', 246, 58, [ship(CAPITALS[side], own, -65, 0, 116, 58), ship(CAPITALS[battle.rival], tone, 65, 0, 116, 58, true)], plain(CAPITAL_NAMES[CAPITALS[battle.rival]]));
   if (capital) return say(incursion ? 'Incursion' : 'Raid', 160, 66, [ship(capital, tone, 0, 0, 160, 66, true)], plain(CAPITAL_NAMES[capital]));
-  if (mix.duel) return say('Duel', 150, 74, [...wing(`raider-${own}`, 'yours', mix.wing, -40, 0, 30), ...wing(raiders(foe), tone, mix.duel.theirs, 40, 0, 30, true)], `${mix.wing} against ${mix.duel.theirs}`);
-  if (mix.kind === 'escort') return say('Escort', 124, 66, [ship('freighter', 'yours', 10, -22, 96), ship('freighter', 'yours', -12, 0, 96), ship('freighter', 'yours', 10, 22, 96)], 'Three freighters');
-  if (mix.kind === 'defend') return say('Defend', 96, 78, [ship(`station-${own}`, 'yours', 0, 0, 96, 78)], 'Your station');
+  if (mix.duel) return say('Duel', 150, 74, [...wing(`raider-${own}`, own, mix.wing, -40, 0, 30), ...wing(raiders(foe), tone, mix.duel.theirs, 40, 0, 30, true)], `${mix.wing} against ${mix.duel.theirs}`);
+  if (mix.kind === 'escort') return say('Escort', 124, 66, [ship('freighter', own, 10, -22, 96), ship('freighter', own, -12, 0, 96), ship('freighter', own, 10, 22, 96)], 'Three freighters');
+  if (mix.kind === 'defend') return say('Defend', 96, 78, [ship(`station-${own}`, own, 0, 0, 96, 78)], 'Your station');
   if (mix.kind === 'intercept') return say('Intercept', 104, 48, [ship(`courier-${foe}`, tone, 0, 0, 104, 48, true)], 'Courier');
   // What is left is flown as a sector is: its world behind, its boss before it.
   const kind = mix.kind === 'squadron' ? (mix.role === 'attack' ? 'Attack' : 'Defence') : incursion ? 'Incursion' : planet ? 'Landing' : has ? 'Boss' : t.kind === 'border' ? 'Border' : 'Raiders';
-  if (mix.kind === 'squadron') return say(kind, ...squadron({ attack: mix.role === 'attack', world: planet && biome, has, tone: LIVING.has(has) ? 'bloom' : tone, wing: own ? [`raider-${own}`, 'yours', wingmen] : ['creature', 'bloom', 3] }));
+  if (mix.kind === 'squadron') return say(kind, ...squadron({ attack: mix.role === 'attack', world: planet && biome, has, tone: LIVING.has(has) ? 'bloom' : tone, ours: own ?? 'alien', wing: own ? [`raider-${own}`, own, wingmen] : ['creature', 'bloom', 3] }));
   const pieces = [];
   if (planet) pieces.push({ world: biome, x: 0, y: 0, r: 40 });
   if (has) pieces.push(...boss(has, LIVING.has(has) ? 'bloom' : tone, planet ? 14 : 0, planet ? 14 : 0, planet ? 104 : 146, planet ? 46 : 72));
@@ -58,12 +60,12 @@ export function symbolOf(card, side) {
   return say(kind, has ? (planet ? 132 : 146) : planet ? 80 : t.kind === 'border' ? 140 : 92, planet ? 80 : has ? Math.min(72, Math.max(...pieces.map((p) => p.h ?? 0))) : 78, pieces);
 }
 /** Your wing at work, `[w, h, pieces]`: attackers break over the front line, defenders stand abreast before a world of yours; past them the world they are flown over, and its boss. */
-function squadron({ attack, world, has, tone, wing: [name, colour, n] }) {
+function squadron({ attack, world, has, tone, ours, wing: [name, colour, n] }) {
   const size = world || has ? 24 : 36, four = n > 3, abreast = (x) => Array.from({ length: n }, (_, i) => ship(name, colour, x + (four ? (i % 2) * 18 - 9 : 0), (i - (n - 1) / 2) * (four ? 17 : 26), 25)); // four stand in two ranks
   if (attack) {
     const at = !world && !has ? 0 : -58, over = [{ stroke: 78, x: at - 2 }, ...wing(name, colour, n, at + 4, 0, size)];
     return [world || has ? 176 : 92, world ? 80 : 78, [...(world ? [{ world, x: has ? 14 : 24, y: 0, r: has ? 32 : 40 }] : []), ...(has ? boss(has, tone, 34, world ? 12 : 0, 108, world ? 44 : 72) : []), ...over]];
   }
-  if (!has) return world ? [130, 80, [{ world, x: -24, y: 0, r: 40 }, ...abreast(44)]] : [104, 78, [{ world: colour === 'bloom' ? 'alien' : 'home', x: -26, y: 0, r: 25 }, ...abreast(28)]];
-  return [196, world ? 72 : 72, [{ world: world || (colour === 'bloom' ? 'alien' : 'home'), x: world ? -62 : -74, y: 0, r: world ? 34 : 22 }, ...abreast(world ? -14 : -34), ...boss(has, tone, 48, 0, 100, 60)]];
+  if (!has) return world ? [130, 80, [{ world, x: -24, y: 0, r: 40 }, ...abreast(44)]] : [104, 78, [{ world: ours, x: -26, y: 0, r: 25 }, ...abreast(28)]];
+  return [196, world ? 72 : 72, [{ world: world || ours, x: world ? -62 : -74, y: 0, r: world ? 34 : 22 }, ...abreast(world ? -14 : -34), ...boss(has, tone, 48, 0, 100, 60)]];
 }
