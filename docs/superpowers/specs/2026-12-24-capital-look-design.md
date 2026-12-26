@@ -356,7 +356,7 @@ The four battle tests that were red: the weak hands' share is counted over forty
 - **No big gun bears on a rival straight below** (above).
 - **About 6 guns a volley against 8 before** (above).
 
-## Built: the Talon's hull (step 3; its death in pieces, its guns' lift and its film are still to come)
+## Built: the Talon's hull (step 3)
 
 The Meridian's plan, solids and drawing are one set of stations (`src/gen/capitals/talonhull.js`): 198 solids (the Bastion has 180). What serves both navies' ships was lifted out of the Bastion's files: `fit.js`, `armour.js`, `loft.js` and `render/platedship.js`. The finisher runs past the three shells by name (`plan.shells`, `lane`, `slot`); each shell tears off as a piece of its own. The shield's radii are the plan's (`shield`).
 
@@ -384,7 +384,7 @@ The Meridian's plan, solids and drawing are one set of stations (`src/gen/capita
 | Raid, missiles | 49, 94 | 57, 86 |
 | Raid, scatter gun | 128, 234 (hull 331) | 91, 94 (hull 420) |
 | `raidband` | in its bands | in its bands (gunned 1.026, 0.906, 0.906) |
-| Main batteries that bear abeam / ahead / astern / above / below, of 6 | 6 / 6 / 3 / 4 / 4 | 6 / 4 / 3 / 6 / 6 |
+| Main batteries that bear abeam / ahead / astern / above / below, of 6 | 6 / 6 / 3 / 4 / 4 | 6 / 4 / 3 / 6 / 6 (4 astern since step 4) |
 | Raid fighters lost to its hull, 10 raids (the Bastion: 21 of 106, now 0 of 84) | 4 of 94 | 4 of 88 |
 | Fleet battles as the Compact, average / weak pilot, of 80 | 52 / 30 | 39 / 26 |
 | Fleet battles as the Hegemony, average / weak pilot, of 80 | 35 / 14 | 42 / 16 |
@@ -394,11 +394,51 @@ The Meridian's plan, solids and drawing are one set of stations (`src/gen/capita
 
 A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 19, for the shells' lips hide them from a ship above or below, while the emitters fall sooner (16 s against 22). Moving a fire-control node (seven places tried) did not mend it.
 
-**Open**
+## Built: the Talon's guns and death (step 4; its film is still to come)
 
-1. Raids by a maxed pilot and with missiles are 16 to 17% slower than on the old ship.
-2. A Compact pilot of average skill wins fewer fleet battles in this ship, 39 of 80 against 52. Why is not looked into.
-3. `capitalbodies` needs more than its 400 s for this ship to pass a planet: 420 s, never held, for its stern is wider than its bow and it turns wider.
-4. Tests that fail: `capitalbodies` (above); `capitaldepth` (3: faces that flicker, among them the blue bands on the bow and the ports under the keel shells); `capitalguard` (its gun platforms do not fire at a ship 90 over one); `callhome` (no wingman is hurt enough to call: 1 run of 52 against 4 of 32 before `hullAvoidance` was mended); `battlehud`, `enemysquad` and `gateclear` (failed before this part too, not looked into).
-5. Not measured: `callhome` as a figure, small guns' cover close in, load time.
-6. The death in pieces, the guns to 75 degrees, the film.
+- **The main batteries rise to 75°** after their rival, as the Bastion's do (`lift: 75` in `src/gen/talonplan.js`): the line of fire read at every 6° of lift, the barrels up at 12.5° a second, the lanes from the raised barrels. Number, damage and rate are as they were.
+- **All six still bear on a rival abeam, overhead and under the keel,** and 4 ahead and astern. Two of the plan's own numbers do it. `lay: 13`: laid to fire, its barrels are never lower than that, which takes the after pair over each other's houses. And it has no `leaves`, which the Bastion does (30: a rival further under a battery's deck than that is left to the other face). So with a rival right overhead the two keel batteries fire too, and their lanes bend up round the hull.
+- **No lane passes through its own hull,** at any angle to its rival. Before this step the after pair's did.
+- **The death is six pieces:** each coupling tears its shell loose, with the guns and all that is fitted on it; then the hull breaks into bow, middle and stern, the middle left where it was. In a battle its foe's last shells tear the shells off one a second, bow to stern. `tests/talondeath.test.js` follows it end to end, raid and battle; `npm run shot -- talon-death` and `talon-guns` show both parts.
+- **A torn shell tips up by its leading edge as it lifts and slides** (5 up, 6 along; it was 10 and 12, rolling). At the old speeds a shell drifted further than the room the warp gate is given, and could reach the way out.
+- **Its shells are drawn as soon as the finisher opens,** a step a frame, and where each piece burns is found then too. One torn loose cost a frame of 25 to 49 ms and now costs 5 to 8.
+- **The Bastion's guns, plan and death did not change.** Two small things of its drawing did: the strip over its bays stands 0.3 further out, and the parts of a breaking ship find their fires a frame early.
+
+**Mended**
+
+- `capitaldepth`: ports under the shells, the bow's number, the lines on the landing decks, the brow over the stern gallery and the engines' collars at Low lay too near what is behind them, or in its plane.
+- The crane over each bay floated 3 off its wall. A lit pane of a gallery that straddles two shells stayed behind when its gallery was torn off.
+- `capitalguard`: no fault of the ship's. The dart the test holds over a platform was shot dead by the rest of the fleet, by chance of the battle: it passed and failed by turns from commit to commit. `enemysquad` was a fault of the test's too: it could lay its rival low again in the step it came back whole. `gateclear` flew you out through the gate half way. `battlehud` asked for the words of the rings.
+
+@@NUMBERS@@
+
+### What must not be lost, row by row (the Talon)
+
+"Holds" means the row's tests pass on this ship.
+
+| The design's row | Now |
+|---|---|
+| Raid: parts, numbers, hull points, sections | Holds |
+| Raid: the steps in order, and on the screen | Holds |
+| Raid: sections in any order, thirteen things break; a fallen section goes dark, slows and rolls the ship | Holds |
+| Raid: fighters bay by bay, the hurt repaired aboard; crippling | Holds |
+| Raid: the shield and its emitters | Holds: the emitters are in wells now, under shutters that draw back for a fight |
+| Raid: times and damage taken, in their bands | Bands hold (`raidband`, `curve`). **Not level with the old ship** for a maxed pilot and with missiles (above) |
+| Battle: the `NEXT` mark | Holds |
+| Battle: main batteries, 6, damage and rate, lanes, flank places, turrets | Holds |
+| Battle: the lift to 75° (was a gap) | Holds: `batteries` asks the rise, the clear lines, and the same damage and time between broadsides with the barrels raised, of both ships |
+| Battle: batteries with nothing to fire at; repairs and crews; opening from your bay; the jump in and away | Holds |
+| Battle: it steers clear of planets and rocks | Holds, but it takes 420 s to pass a planet dead ahead where the old ship took under 400: its stern is wider than its bow. The test allows 450 s and asks besides that it never slows under 5 once under way |
+| Battle: your squadron covered by its small guns | Holds; bolts landed are measured by `coverlanded` only (the gap stays) |
+| Battle: the hull is cover and can be flown into | Holds |
+| Battle: a Grafter tears guns off; cruisers keep station | Holds |
+| Aboard: bays, wingmen called home, prices, repair and swap, orders, the rescue shuttle | Holds |
+| Capital tab: four kinds, three levels, damage that stays, the dock's picture | Holds |
+| Capital tab: what is bought stays bought | Holds: the save names the side, not the hull. **No test opens an old save into a battle with the new ship** (the gap stays in part) |
+| Capital tab: every upgrade and where it stands | Holds: shown, clear of bays and guns, dark when broken, and gone with the shell it stands on (`capitallook`) |
+| Its life; its page and card; its music | Holds |
+| Its cost: the frame, its depth, no hitch as it loads or breaks | Holds (`capitalperf`, `fleetperf`, `capitaldepth`, `talondeath`) |
+| Death in a raid, moment by moment; six pieces | Holds (`talondeath`, `capitalfinisher`, `capitalfinisherview`, `capitaldamage`) |
+| Death in a fleet battle: the core, the finisher, the last shells | Holds (`talondeath`, `battlefinisher`, `battlefall`, `capitalcripple`) |
+| A film of the whole death, raid and battle, beside the old one | **Not done yet** |
+| One picture or film of each row | **Not done** |

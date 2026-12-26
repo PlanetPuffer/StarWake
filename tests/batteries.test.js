@@ -12,7 +12,7 @@ import {
 } from '../src/render/batteries.js';
 import { LANE_TIME, layBroadside } from '../src/sim/broadside.js';
 import { hullOf, shipHit } from '../src/sim/boss.js';
-import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
+import { BROADSIDE_DAMAGE, BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
 import { barrelWay, bears, layOn, mainGuns } from '../src/sim/mainguns.js';
 import { DT, arena, controls, run } from './simkit.js';
 
@@ -317,6 +317,8 @@ for (const plan of PLANS) test(`a broadside of the ${plan.name}'s at a rival ove
     away++;
   }
   assert.equal(away, shells.length);
+  assert.ok(Math.abs(shells.reduce((sum, x) => sum + x.damage, 0) - BROADSIDE_DAMAGE) < 1e-6, 'the same damage as level');
+  assert.ok(own.guns.reload <= BROADSIDE_EVERY && own.guns.reload > BROADSIDE_EVERY - 4, `and the same time to the next: ${own.guns.reload.toFixed(1)} s left`);
 });
 
 test("every value a capital's shaders ask for is given to them: one left out reads as nothing, and its barrels never rise", () => {

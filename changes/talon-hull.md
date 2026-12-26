@@ -4,7 +4,9 @@
   armour now, its hangar bays in a gallery down each flank and its shield emitters under shutters
   that draw back when a fight begins, in place of
   the old spine and rings. Its parts, their number and their order are as they were. To finish it, fly down its flank
-  and break the coupling under each shell; each one tears off as its coupling goes.
+  and break the coupling under each shell; each one tears off as its coupling goes,
+  and then the hull breaks in three.
+- **The Meridian's big guns follow a rival above it,** up to 75 degrees, as the Bastion's do.
 
 ### Fixed
 
