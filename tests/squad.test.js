@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { SQUAD, createSide, gain, leaderOf, lose, offsetOf, stepSide } from '../src/sim/squad.js';
+import { DUEL_NERVE, DUEL_NERVE_GREEN } from '../src/sim/duel.js';
 
 const DT = 1 / 60;
 const at = (x, z = 0) => new Vector3(x, 0, z);
@@ -67,6 +68,16 @@ test('never more than two on you, whoever they are; the rest are kept off you', 
     assert.equal([...out.orders.values()].filter((o) => o.spare).length, n - 2);
     assert.equal(out.focus, null);
   }
+});
+
+test('a side of rookies in a duel comes for you one at a time, two still on a mate, one sworn to you before any', () => {
+  const side = createSide(ids(4), DUEL_NERVE_GREEN);
+  const out = run(side, view(ids(4).map((i) => member(i)), [mate(20), mate(21)]), 1);
+  assert.equal(onYou(out).length, 1);
+  assert.equal(on(out, 20).length, 2);
+  const sworn = run(createSide(ids(4), DUEL_NERVE_GREEN), view(ids(4).map((i) => member(i, i === 3 ? { sworn: 1000 } : {})), [mate(20)]), 1);
+  assert.deepEqual(onYou(sworn), [3]);
+  assert.equal(onYou(run(createSide(ids(5), DUEL_NERVE), view(ids(5).map((i) => member(i)), [mate(20)]), 1)).length, SQUAD.onYou, 'any other tier two');
 });
 
 test('one held off that you hit takes the place of the one longest on you, no more often than SWAP', () => {

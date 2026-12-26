@@ -5,7 +5,7 @@
 import { castOf } from './campaign.js';
 import { TIERS, TIER_XP, makePilot, rivalKit } from './pilots.js';
 import { flownTier, mateOf } from './squadron.js';
-import { leaderOf } from './squad.js';
+import { SQUAD, leaderOf } from './squad.js';
 import { SIDE_IDS } from './sides.js';
 
 export const DUEL = Object.freeze({
@@ -33,10 +33,13 @@ export const DUEL = Object.freeze({
  * the side breaks with nobody left, and at its `last` nerve: a side of five once four are shot down. No one loss breaks it.
  */
 export const DUEL_NERVE = Object.freeze({
-  pullAt: 0.25, rest: 6, emptied: true, again: 0.75, loss: 1, leaderLoss: 1, pulled: 0.75, back: 0,
+  onYou: SQUAD.onYou, pullAt: 0.25, rest: 6, emptied: true, again: 0.75, loss: 1, leaderLoss: 1, pulled: 0.75, back: 0,
   last: (size) => (size >= 5 ? 1 : 0),
   breaks: (nerve, size) => nerve <= DUEL_NERVE.last(size),
 });
+
+/** Their side's rules when it flies as rookies (duelTier): only one at a time dares come for you, the others going for your mates. */
+export const DUEL_NERVE_GREEN = Object.freeze({ ...DUEL_NERVE, onYou: 1 });
 
 /** Whether a squadron card for sector `sector` may be a duel: `mates` your fit ones, `lastDuel` the last sector that was one (0: none). */
 export const duelDue = ({ sector, lastDuel, mates }) => sector >= DUEL.from && mates.length > 0 && !(lastDuel > 0 && lastDuel >= sector - DUEL.apart);

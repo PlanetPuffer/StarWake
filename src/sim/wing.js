@@ -776,7 +776,7 @@ export const DODGE = Object.freeze({ cone: (4 * Math.PI) / 180, hit: 0.5, react:
  * delay is still in a good hand's sights when they are shot down; and they run on longer before they turn back in, on
  * one line, their guns silent. Only your nose held on them does it: they notice neither you further off it nor a hit.
  */
-export const DODGE_GREEN = Object.freeze({ ...DODGE, cone: (2.5 * Math.PI) / 180, hit: -1, react: 0.2, hold: 0, time: 1.35 });
+export const DODGE_GREEN = Object.freeze({ ...DODGE, cone: (2.5 * Math.PI) / 180, hit: -1, react: 0.15, hold: 0, time: 1.8 });
 /**
  * The style of a dodge by habit: a jinker jinks (a hard weave, guns still on you), a hunter rolls (a corkscrew about
  * your line of fire), the rest break hard across it, boosting, holding fire.
