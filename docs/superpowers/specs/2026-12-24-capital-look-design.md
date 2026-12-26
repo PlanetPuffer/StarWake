@@ -385,7 +385,7 @@ The Meridian's plan, solids and drawing are one set of stations (`src/gen/capita
 | Raid, scatter gun | 128, 234 (hull 331) | 91, 94 (hull 420) |
 | `raidband` | in its bands | in its bands (gunned 1.026, 0.906, 0.906) |
 | Main batteries that bear abeam / ahead / astern / above / below, of 6 | 6 / 6 / 3 / 4 / 4 | 6 / 4 / 3 / 6 / 6 |
-| Raid fighters lost to its hull, 10 raids | 4 of 94 | 4 of 88 |
+| Raid fighters lost to its hull, 10 raids (the Bastion: 21 of 106, now 0 of 84) | 4 of 94 | 4 of 88 |
 | Fleet battles as the Compact, average / weak pilot, of 80 | 52 / 30 | 39 / 26 |
 | Fleet battles as the Hegemony, average / weak pilot, of 80 | 35 / 14 | 42 / 16 |
 | Fleet battles, nobody flying, Compact / Hegemony, of 60 | 49 / 18 | 45 / 10 |
