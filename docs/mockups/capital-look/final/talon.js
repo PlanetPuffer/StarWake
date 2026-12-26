@@ -1,237 +1,318 @@
-// The Compact's capital: an ivory hull behind one of two armoured noses (NOSES), and three great scythes that grow out of its stern and
-// sweep forward to free points, two over its shoulders and one under its keel. In the ship kit's units.
-import { curve, hash, keyed, mix, SIDES, soup, strap } from '../shapes.js';
-import { bay, brick, clutter, emitter, fireNode, gallery, pipes, windows } from '../parts.js';
+// The Talon, the Compact's capital: a slim keeled hull with a gallery of bays down each flank, and three shells of armour lapping
+// down it, one to a section, each wider than the one ahead, with their fellows underneath, lying on a hull that fills them; light in the step
+// under each lip. In each shoulder a shutter lifts off a shield emitter. Its stern is one armoured block from shell to shell. In the ship kit's units; forward -z, up +y.
+import { SIDES, mix } from '../shapes.js';
+import { bay, brick, emitter, fireNode, gallery } from '../parts.js';
 import { at, both } from '../places.js';
-import { dish, frames, lattice, mainBattery, number, pointGun, rail, slabs, tinyGun, trench } from './works.js';
-
-// --- The scythes -----------------------------------------------------------------------------------------------------
-
-const over = curve([[7.8, 12.2, -41], [12.2, 14.6, -29], [16.0, 15.9, -13], [17.6, 15.4, 4], [16.2, 13.3, 20], [11.2, 7.9, 33], [6.4, 2.8, 41]]);
-const wideOver = keyed([[0, 0.12], [0.22, 4.4], [0.6, 9.0], [0.84, 6.8], [1, 2.6]]), thickOver = keyed([[0, 0.12], [0.2, 1.7], [0.6, 2.9], [1, 1.7]]);
-const SCYTHE = Object.fromEntries(SIDES.map((s) => [s, strap((t) => { const p = over(t); return { p: [s * p[0], p[1], p[2]], face: [s * 0.72, 0.69, 0], wide: wideOver(t), thick: thickOver(t) }; })]));
-const under = curve([[0, -12.0, -32], [0, -15.2, -20], [0, -17.5, -6], [0, -17.7, 8], [0, -14.7, 22], [0, -9.0, 32], [0, -4.0, 38]]);
-const wideUnder = keyed([[0, 0.12], [0.25, 3.6], [0.6, 6.8], [0.85, 4.8], [1, 2]]), thickUnder = keyed([[0, 0.12], [0.2, 1.4], [0.6, 2.5], [1, 1.4]]);
-const KEEL = strap((t) => ({ p: under(t), face: [0, -1, 0], wide: wideUnder(t), thick: thickUnder(t) }));
-/** How far along curve `c` it is at `z`. */
-const where = (c, z) => { let a = 0, b = 1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (c(m)[2] < z) a = m; else b = m; } return (a + b) / 2; };
-const onScythe = (z, c, off = 0, s = 1) => { const t = where(over, z); return { pos: SCYTHE[s].spot(t, c, off), normal: SCYTHE[s].frame(t).n.toArray() }; };
-
-/** Scythe `b`: a dark spine, plated in long lengths a hand's breadth apart, a blue bevel, then the cutting edge in bare steel; `edge` the side it is on, or 0 for both. */
-function scythe(k, b, n, { edge = 1, salt = 0, t1 = 0.985 } = {}) {
-  b.draw(k, { n: 34, paint: (i) => (i < 4 ? 'patch' : 'dark') });
-  const t0 = 0.13, step = (t1 - t0) / n, back = edge ? -0.84 : -0.52, to = edge ? 0.5 : 0.52, C = (a, c) => (edge < 0 ? [-c, -a] : [a, c]);
-  for (let i = 0; i < n; i++) {
-    const a = t0 + i * step + 0.003, c = t0 + (i + 1) * step - 0.003, wide = b.at((a + c) / 2).wide, own = hash(i, salt) < 0.2 ? 'patch' : 'body';
-    const cuts = wide > 5 ? [[back, mix(back, to, 0.46)], [mix(back, to, 0.49), to]] : [[back, to]];
-    cuts.forEach((q, j) => b.draw(k, { t0: a, t1: c, n: 2, across: C(...q), proud: 0.3 + 0.12 * hash(i, salt + j), paint: () => own }));
-    if (wide > 4 && hash(i, salt + 4) < 0.5) b.draw(k, { t0: mix(a, c, 0.2), t1: mix(a, c, 0.75), n: 1, across: C(mix(back, to, 0.12), mix(back, to, 0.36)), proud: 0.54, paint: () => 'body' });
-    if (i % 3 === 0 && wide > 2.4) b.draw(k, { t0: a - 0.008, t1: a + 0.002, n: 1, across: [-0.98, 0.98], proud: 0.5, paint: () => 'patch' }); // a hoop
-    for (const s of wide > 3 ? [0.3, 0.7] : []) brick(k, [0.4, 0.2, 0.9], b.spot(mix(a, c, s), 0.2 * (hash(i, s) - 0.5), -0.3), hash(i, s * 9) < 0.5 ? 'metal' : 'patch'); // what runs along the inside of it
-  }
-  for (const e of edge ? [edge] : [-1, 1]) {
-    const E = (a, c) => (e < 0 ? [-c, -a] : [a, c]);
-    b.draw(k, { t0: 0.1, t1, n: 30, across: E(0.54, 0.86), proud: 0.26, paint: () => 'accent' });
-    b.draw(k, { t0: 0.1, t1, n: 30, across: E(0.88, 0.999), proud: 0.14, paint: () => 'metal' });
-  }
-}
-/**
- * The sail between scythe `b` and the hull, from `t0` aft to its foot along `foot(z)`: ribs, and between them strakes that
- * run with the blade, each lapping the one below, no two joints in line.
- */
-function sail(k, b, t0, foot, { wing = 0, thick = 1.2, salt = 0, rows = 5 } = {}) {
-  const q = soup(), t1 = 0.955;
-  const at = (t, u, d) => { const a = b.spot(t, wing, -0.2), c = foot(a[2]), p = a.map((v, i) => mix(v, c[i], u)), way = c.map((v, i) => v - a[i]), out = [way[1], -way[0], 0], l = Math.hypot(...out) || 1; return p.map((v, i) => v + (d * out[i]) / l); };
-  for (const d of [-1, 1]) {
-    const T = (x) => mix(t0, t1, x), out = (t, u) => { const o = at(t, u, 0); return at(t, u, d).map((v, i) => v - o[i]); };
-    for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) q.facing(out(T((i + 0.5) / 10), j / 2 + 0.25), at(T(i / 10), j / 2, (d * thick) / 2), at(T((i + 1) / 10), j / 2, (d * thick) / 2), at(T((i + 1) / 10), (j + 1) / 2, (d * thick) / 2), at(T(i / 10), (j + 1) / 2, (d * thick) / 2), 'dark');
-    for (let j = 0; j < rows; j++) {
-      const n = 4 + (j % 2), u0 = j / rows + 0.012, u1 = (j + 1) / rows - 0.004, shift = j % 2 ? 0 : 0.06;
-      for (let i = 0; i < n; i++) {
-        const a = T(Math.min(1, i / n + (i ? shift : 0))) + 0.003, c = T(Math.min(1, (i + 1) / n + (i < n - 1 ? shift : 0))) - 0.003, m = (a + c) / 2, low = d * (thick / 2 + 0.1), high = d * (thick / 2 + 0.42), paint = hash(i * 5 + j, salt + d) < 0.16 ? 'patch' : 'body';
-        for (const [x, y] of [[a, m], [m, c]]) { q.facing(out(m, (u0 + u1) / 2), at(x, u0, low), at(y, u0, low), at(y, u1, high), at(x, u1, high), paint); q.facing(at(m, 1, 0).map((v, e) => v - at(m, 0, 0)[e]), at(x, u1, high), at(y, u1, high), at(y, u1, (d * thick) / 2), at(x, u1, (d * thick) / 2), 'patch'); }
-        for (const [x, s] of [[a, -1], [c, 1]]) q.facing([0, 0, s], at(x, u0, low), at(x, u1, high), at(x, u1, (d * thick) / 2), at(x, u0, (d * thick) / 2), 'patch');
-      }
-    }
-  }
-  q.into(k);
-  for (const x of [0.3, 0.62]) for (const d of [-1, 1]) { const t = mix(t0, t1, x); k.rod(at(t, 0.02, (d * thick) / 2 + d * 0.3), at(t, 0.98, (d * thick) / 2 + d * 0.3), 0.36, { r1: 0.5, seg: 6, paint: 'patch' }); } // its ribs
-  // Its forward edge: a hollowed bar, plated.
-  const E = curve([0, 0.33, 0.66, 1].map((u) => { const a = at(t0, u, 0); return [a[0], a[1], a[2] + 1.7 * Math.sin(Math.PI * u)]; })), f = at(t0, 0.5, 1).map((v, i) => v - at(t0, 0.5, 0)[i]), bar = strap((t) => ({ p: E(t), face: f, wide: 2.1, thick: thick * 2 }));
-  bar.draw(k, { n: 8, paint: () => 'patch' });
-  for (let i = 0; i < 3; i++) bar.draw(k, { t0: 0.05 + i * 0.31, t1: 0.33 + i * 0.31, n: 2, across: [-0.9, 0.9], proud: 0.14, paint: () => 'body' });
-}
-/** A stay from the hull at `a` to a blade at `b`: a tapered leg, plated, a shoe at its foot, a strut behind it. */
-function stay(k, a, b, w, th) {
-  const way = b.map((v, i) => v - a[i]), l = Math.hypot(way[0], way[1]) || 1, face = [way[1] / l, -way[0] / l, 0];
-  const s = strap((t) => ({ p: a.map((v, i) => mix(v, b[i], t)), face, wide: w * mix(1.3, 0.8, Math.min(1, t * 2)), thick: th * mix(1.3, 1, t) }));
-  s.draw(k, { n: 4, paint: () => 'patch' });
-  for (const [t0, t1] of [[0.04, 0.34], [0.37, 0.66], [0.69, 0.96]]) s.draw(k, { t0, t1, n: 1, across: [-0.86, 0.86], proud: 0.16, paint: () => 'body' });
-  k.rod([a[0], a[1], a[2] + w * 1.15], b.map((v, i) => mix(a[i], v, 0.7) + (i === 2 ? w * 0.4 : 0)), 0.3, { seg: 7, paint: 'metal' });
-  for (const t of [0.355, 0.675]) s.draw(k, { t0: t - 0.02, t1: t + 0.02, n: 1, across: [-1, 1], proud: 0.26, paint: () => 'patch' });
-}
-
-// --- The places its functions need -----------------------------------------------------------------------------------
+import { add, beam, body, cross, dot, faces, lay, lerp, mirror, panel, ports, sub, unit } from './armour.js';
+import { dish, figures, frames, lattice, mainBattery, pointGun, rail, slabs, tinyGun } from './works.js';
 
 export const BAYS = [-18.4, -9.1, 9.1, 17.9], MOUTH = 8.1;
 const inBay = (z, w = 2.01) => BAYS.some((b) => Math.abs(z - b) < w);
-const wing = (s) => { const { pos, normal } = onScythe(13.5, 0, 0.35, s); return [`wing-${s > 0 ? 'r' : 'l'}`, pos, normal, 2.1, 0, 0.7]; };
-const GUNS = [['fore-1', [0, 6.7, -20.6], [0, 1, 0], 2.1, 0, 1.0], ['fore-2', [0, 9.0, -11.6], [0, 1, 0], 2.3, 0, 1.0], ['aft', [0, 6.0, 36.4], [0, 1, 0], 1.5, Math.PI, 1.6], ['keel', KEEL.spot(where(under, 2), 0, 0.35), [0, -1, 0], 2.1, 0, 0.7], wing(1), wing(-1)];
-export const batteries = GUNS.map(([name, pos, up, u, rest, foot]) => ({ name, at: pos, up, u, rest, foot }));
-export const parts = [
-  ...both([onScythe(-23, -0.1, 0.1), onScythe(28.5, 0, 0.1), onScythe(-6, -0.4, 0)].map(({ pos, normal }) => at('pdturret', pos, normal))),
-  ...both([at('pdturret', [5.0, 3.9, -14.2], [0, 1, 0]), at('pdturret', [5.0, -3.9, -14.2], [0, -1, 0]), at('pdturret', [5.6, 3.9, 1.6], [0, 1, 0]), at('pdturret', [5.6, -3.9, 1.6], [0, -1, 0]), at('pdturret', [5.6, 3.9, 23.4], [0, 1, 0]), at('pdturret', [5.6, -3.9, 23.4], [0, -1, 0])]),
-  ...BAYS.flatMap((z) => SIDES.map((s) => at('bay', [s * (MOUTH - 3.2), 0, z], [s, 0, 0]))),
-  ...[-6.2, 0, 6.2].map((x) => at('engine', [x, 0, 45], [0, 0, 1])),
-  ...both([-17, 5, 23].map((z) => { const { pos, normal } = onScythe(z, 0, 0.1); return at('emitter', pos, normal); })),
-  at('firenode', [0, 5.6, -27.6], [0, 1, 0]), at('firenode', [0, -7.6, -1.4], [0, -1, 0]), at('firenode', [0, 5.1, 30.8], [0, 1, 0]),
+const facing = (q, out) => (dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), out) < 0 ? [...q].reverse() : q);
+
+// --- The shells ------------------------------------------------------------------------------------------------------
+
+const LEAD = 7;
+/**
+ * Shell `rows` ([z, half width, height]) over the hull (`dir` 1) or under it (-1), its lower edge at height `lip`, its ridge `lead`
+ * ahead of its edges, `wall` thick: at each row the points of its outer face `O` and its inner `I` (ridge, shoulder, brow, lip);
+ * `at(z, x, inner)` its height there, or null off its ends; `wide(z)` its half width where its edge is at `z`; `face(d)` its outer and `back(d)` its inner points `d` ahead of its after edge.
+ */
+function shell(rows, dir, lip, { lead = LEAD, wall = 1.5, brow = 1.7 } = {}) {
+  const put = (w, z) => ([x, y]) => [x, y * dir, z - lead * (1 - x / w)];
+  const all = rows.map(([z, w, h]) => ({ O: [[0, h], [w * 0.4, h - 0.5], [w, lip + brow], [w, lip]].map(put(w, z)), I: [[0, h - wall], [w * 0.4 - 0.4, h - 0.5 - wall], [w - wall * 0.8, lip + brow - 0.2], [w - wall * 0.8, lip]].map(put(w, z)) }));
+  const row = (z) => { let i = 0; while (i < rows.length - 2 && z > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]], t = (z - a[0]) / (b[0] - a[0]); return a.map((v, c) => mix(v, b[c], t)); };
+  const high = (z, x, inner = false) => {
+    let s = z + lead; for (let i = 0; i < 4; i++) s = z + lead * (1 - Math.abs(x) / row(s)[1]);
+    if (s < rows[0][0] || s > rows.at(-1)[0]) return null;
+    const [, w, h] = row(s), X = Math.abs(x), d = inner ? wall : 0;
+    return X > w ? null : dir * (X < w * 0.4 ? h - 0.5 * (X / w / 0.4) - d : mix(h - 0.5 - d, lip + brow - (inner ? 0.2 : 0), (X / w - 0.4) / 0.6));
+  };
+  const face = (d) => { const s = rows.at(-1)[0] - d, [, w, h] = row(s); return [[0, h], [w * 0.4, h - 0.5], [w, lip + brow]].map(put(w, s)); };
+  const back = (d) => { const s = rows.at(-1)[0] - d, [, w, h] = row(s); return [[0, h - wall], [w * 0.4 - 0.4, h - 0.5 - wall], [w - wall * 0.8, lip + brow - 0.2], [w - wall * 0.8, lip]].map(put(w, s)); };
+  return { rows: all, dir, lip, at: high, wide: (s) => row(Math.min(rows.at(-1)[0], Math.max(rows[0][0], s)))[1], face, back, long: rows.at(-1)[0] - rows[0][0] };
+}
+const OVER = [
+  shell([[-24, 8.6, 6.8], [-19, 10.4, 8.2], [-7, 11.7, 9.3], [-4.4, 11.9, 9.5]], 1, 3.6),
+  shell([[-6, 10.6, 7.9], [-1, 13.0, 10.4], [12, 14.8, 12.0], [14.6, 15.0, 12.2]], 1, 3.6),
+  shell([[13, 13.6, 10.6], [18.5, 16.4, 13.2], [33.4, 18.6, 14.8], [36.4, 18.7, 14.8]], 1, 3.6),
 ];
+const UNDER = [
+  shell([[-22, 7.4, 8.2], [-17, 9.0, 9.2], [-3, 10.2, 10.2]], -1, 4.3),
+  shell([[-5, 9.0, 8.8], [0, 11.4, 11.0], [16, 13.0, 12.4]], -1, 4.3),
+  shell([[14, 11.8, 11.0], [19.5, 14.2, 13.2], [35, 15.8, 14.0]], -1, 4.3),
+];
+/** Where the light in the gaps behind the shells' after edges falls from. */
+export const glows = [...OVER, ...UNDER].flatMap((s) => [0.25, 0.8].flatMap((t) => { const q = s.back(-0.8), p = lerp(q[1], q[2], t); return [p, mirror(p)]; }));
+/** Which of the ship's six pieces `p` (the world's units) goes with: 0 to 2 the bow, the middle and the stern, 3 to 5 the shells over them with what stands on each. */
+export function pieceOf([X, Y, Z]) {
+  const [x, y, z] = [Math.abs(X) / 10, Y / 10, Z / 10], part = z < -13.5 ? 0 : z < 13.5 ? 1 : 2;
+  if (y < 3) return part;
+  const on = OVER.map((s) => { // where it stands to each shell: -1 clear of it, 0 of it, 1 over it
+    const [fore, aft] = [s.rows[0].O[3], s.rows.at(-1).O[3]]; let e = z, w = fore[0];
+    for (let i = 0; i < 5; i++) { w = s.wide(e); e = z + LEAD * (1 - x / w); }
+    if (e < fore[2] - 0.6 || e > aft[2] + 0.6 || x > w + 1.8) return -1;
+    if (x > w - 1.7) return 0;
+    const Z = Math.min(aft[2], Math.max(fore[2], e)) - LEAD * (1 - x / w), top = s.at(Z, x) ?? 0;
+    return y < (s.at(Z, x, true) ?? 0) - 0.75 ? -1 : y < top + 0.4 ? 0 : 1;
+  });
+  const over = on.indexOf(1); let own = on.lastIndexOf(0);
+  if (own > 0 && on[own - 1] === 0 && x > OVER[own - 1].rows.at(-1).O[2][0] - 3.4) own--; // (at their brows the one ahead lies over the next)
+  return own >= 0 ? 3 + own : over >= 0 ? 3 + over : y > 13 && z > 20 ? 5 : part; // (and the after guns' muzzles, which reach out past the last)
+}
+
+/** The opening in a shell's shoulder: its corners (upper fore, upper aft, lower aft, lower fore), its way out `n`, along its hinge `axis`, down its face `down`, its middle. */
+const WELL = 1.3;
+function opening(s) {
+  const [a, b] = [s.rows[1].O, s.rows[2].O], g = (r, u) => lerp(r[1], r[2], u), [A, B, C, D] = [g(a, 0), g(b, 0), g(b, 1), g(a, 1)], t = 0.09, r = 0.055;
+  const q = [[r, t], [1 - r, t], [1 - r, 1 - t], [r, 1 - t]].map(([u, v]) => lerp(lerp(A, B, u), lerp(D, C, u), v)), n = unit(cross(sub(q[1], q[0]), sub(q[3], q[0]))), axis = unit(sub(q[1], q[0]));
+  return { whole: [A, B, C, D], q, n, axis, down: unit(cross(n, axis)), mid: q.reduce((p, v) => add(p, v, 0.25), [0, 0, 0]) };
+}
+const seat = (s) => { const { mid, n } = opening(s); return { pos: add(mid, n, -WELL + 0.25), normal: n }; };
+/** A point of shell `s`'s crown, `t` of the way out from its ridge, at `z`. */
+const crown = (s, z, x) => [x, s.at(z, x), z];
+
+/** Shell `s`, the `i`th from the bow: plate outside, frames and stringers within, a thick edge fore and aft, and over the hull its shutters. */
+function mantle(k, rig, s, i) {
+  const { rows, dir } = s, last = rows.length - 2, over = dir > 0, f = faces(), W = over ? opening(s) : null;
+  const low = W?.q.map((p) => add(p, W.n, -WELL)), axis = (q) => { const c = lerp(lerp(q[0], q[1], 0.5), lerp(q[2], q[3], 0.5), 0.5); return sub(c, [0, dir * 3, c[2]]); };
+  rows.slice(0, -1).forEach((a, r) => {
+    const b = rows[r + 1];
+    for (let j = 0; j < 3; j++) {
+      const q = [a.O[j], b.O[j], b.O[j + 1], a.O[j + 1]], band = over && r === last && j < 2;
+      if (over && r === 1 && j === 1) { // round the shutter: a frame of plate
+        W.whole.forEach((p, e) => { const n = (e + 1) % 4; lay(f, facing([p, W.whole[n], W.q[n], W.q[e]], W.n), { along: sub(W.whole[n], p), size: [3.2, 2], dress: 0, rise: 0.26, paint: e % 2 ? 'patch' : 'body', other: 0, edge: 0.05 }); });
+        continue;
+      }
+      const how = { salt: 20 * i + (over ? 0 : 7) + r * 13 + j * 5, ...(j === 2 ? { paint: 'patch', dress: 0, size: [5, 2] } : band ? { paint: 'accent', dress: 0, size: [2.8, 2.6], along: [1, 0, 0] } : r === last ? { paint: 'patch', dress: 0.2 } : r === 0 ? { paint: 'patch', dress: 0.12 } : {}) };
+      if (r === 0 && j === 1) for (const t of [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]) lay(f, facing(t, axis(q)), how); // (it bends there: a crease)
+      else lay(f, facing(q, axis(q)), how);
+    }
+    for (let j = 0; j < 3; j++) {
+      const q = [a.I[j], b.I[j], b.I[j + 1], a.I[j + 1]], inward = axis(q).map((v) => -v);
+      if (over && r === 1 && j === 1) { const turned = facing(q, inward) !== q; q.forEach((p, e) => { const n = (e + 1) % 4, wall = [p, q[n], low[n], low[e]]; f.face(turned ? wall.reverse() : wall, 'dark'); }); f.face(facing(low, inward), 'dark'); } // the well's back stands out into the gap
+      else f.face(facing(q, inward), j === 2 ? 'patch' : 'dark');
+    }
+    f.face(facing([a.O[3], b.O[3], b.I[3], a.I[3]], [0, -dir, 0]), 'patch');
+  });
+  for (const [r, w] of [[rows[0], -1], [rows.at(-1), 1]]) for (let j = 0; j < 3; j++) f.face(facing([r.O[j], r.O[j + 1], r.I[j + 1], r.I[j]], [0, 0, w]), 'patch');
+  if (over) { // the well under the shutter: its walls and its floor
+    W.q.forEach((p, e) => { const n = (e + 1) % 4, c = lerp(p, W.q[n], 0.5); f.face(facing([p, W.q[n], low[n], low[e]], sub(W.mid, c)), 'patch'); });
+    lay(f, facing(low, W.n), { size: [2.4, 1.3], rise: 0.1, paint: 'patch', ground: 'dark', dress: 0, other: 0 });
+  }
+  const own = createSides(); f.into(own); own.into(k);
+  core(k, s, i);
+  trim(k, s, i);
+  const next = (over ? OVER : UNDER)[i + 1];
+  if (next) gap(k, s, next);
+  if (over) shutter(k, rig, W, i);
+}
+/** Stands in for the kit to `faces().into`: keeps what it is given and puts it down on both flanks. */
+function createSides() {
+  const list = [];
+  return { other: (g, paint) => list.push([g, paint]), into: (k) => { for (const [g, paint] of list) { k.other(g.clone(), paint); const m = g.clone(), p = m.attributes.position, uv = m.attributes.uv; for (let v = 0; v < p.count; v += 3) { for (const a of [p, uv]) for (let c = 0; c < a.itemSize; c++) { const o = a.getComponent(v + 1, c); a.setComponent(v + 1, c, a.getComponent(v + 2, c)); a.setComponent(v + 2, c, o); } } for (let v = 0; v < p.count; v++) p.setX(v, -p.getX(v)); k.other(m, paint); } } };
+}
+
+/** The light in the gap behind shell `a`'s after edge, lying on the shell that comes out from under it. */
+function gap(k, a, b) {
+  const s = a.rows.at(-1), on = (t) => { const p = t < 0.4 ? lerp(s.O[0], s.O[1], t / 0.4) : lerp(s.O[1], s.O[2], (t - 0.4) / 0.6), z = p[2] + 0.34; return [p[0], b.at(z, p[0]) + a.dir * 0.05, z]; };
+  for (const [t, u] of [[0.02, 0.38], [0.43, 0.66], [0.7, 0.84]]) beam(k, on(t), on(u), [0, a.dir, 0], 0.26, 0.3, 'lamp', { both: true });
+}
+/** Lit ports along the upright brow of shell `s`, and under the ship ribs across it where its frames are. */
+function trim(k, s, i) {
+  const n = s.rows.length;
+  for (let r = 1; r < n - 1; r++) { const [p, q] = [s.rows[r], s.rows[r + 1]].map((o) => lerp(o.O[2], o.O[3], 0.36)); ports(k, lerp(p, q, 0.04), lerp(p, q, 0.96), [1, 0, -0.1], { every: 0.46, on: s.dir > 0 ? 0.42 : 0.3, run: 7, off: 0.27, tall: 0.24, salt: 7 * i + r + s.dir }); }
+  if (s.dir > 0) return;
+  for (const d of [2.6, i === 2 ? 10 : 10.6, ...(i === 2 ? [16.6] : [])]) {
+    const [p, q, e] = s.face(d).map((v) => add(v, [0, -0.2, 0]));
+    beam(k, p, lerp(p, q, 0.97), [0, -1, 0], 0.7, 0.5, 'body', { both: true }); beam(k, q, lerp(q, e, 0.92), [0, -1, 0], 0.7, 0.5, 'body', { both: true });
+  }
+}
+const CORE = 0.9, SILLS = [2.4, -2.55]; // how far under a shell's inner face the hull lies; where its slopes meet the gallery, over the bays and under
+/** The hull itself where shell `s` lies on it: armour of its own under the shell on bearers, and from the shell's lip a slope of plate in to the gallery; in the step at the lip, lamps. */
+function core(k, s, i) {
+  const { dir, long } = s, over = dir > 0, last = i === 2, y0 = Math.abs(SILLS[over ? 0 : 1]), at = (d) => {
+    const I = s.back(d), z = I[2][2], w = I[2][0] + 1.2, Z = (x) => z - LEAD * (1 - x / w);
+    return [[0, I[0][1] - dir * CORE, I[0][2]], [I[1][0] - 0.3, I[1][1] - dir * CORE, I[1][2]], [w - 1.9, dir * (s.lip + 1.0), Z(w - 1.9)], [w - 1.9, dir * (s.lip + 0.45), Z(w - 1.9)], [7.9, dir * y0, Z(7.9)], [0, dir * y0, Z(0)]];
+  };
+  const ds = [long - (i ? 0.8 : 3.4), long - 5.2, ...(last ? [long * 0.42] : []), last ? 1 : 0.8];
+  body(k, ds.map(at), { both: true, salt: 200 + 9 * i + (over ? 0 : 40), ends: [{ plates: false, ground: 'patch' }, { plates: false }], on: (a, j) => (j === 5 || j === 4 ? null : j === 3 ? { dress: 0.16, paint: 'patch', other: 0 } : j === 2 ? { plates: false } : { size: [7, 3.6], dress: 0, paint: 'patch', gap: 0.3, edge: 0.3, rise: 0.12 }) });
+  for (const d of [2.6, 7.4, ...(last ? [13, 18.6] : [12.2])]) { const [a, b, c] = at(d); beam(k, a, b, [0, 0, 1], 0.5, 0.5, 'metal', { both: true }); beam(k, b, c, [0, 0, 1], 0.5, 0.5, 'metal', { both: true }); } // the bearers
+  const n = Math.round(long / 3.2); // the light in the step
+  for (let e = 0; e < n; e++) if (e % 3 !== 2) { const [p, q] = [e + 0.12, e + 0.88].map((t) => { const v = at(mix(1.2, long - 1.6, t / n))[3]; return add(v, [-0.3, -dir * 0.3, 0]); }); beam(k, p, q, [0, 1, 0], 0.22, 0.3, 'lamp', { both: true }); }
+  for (const [a, b] of last ? [[0.06, 0.46], [0.56, 0.94]] : []) { const [I1, I2] = [s.back(0.3)[1], s.back(0.3)[2]]; beam(k, add(lerp(I1, I2, a), [0, -0.14 * dir, 0]), add(lerp(I1, I2, b), [0, -0.14 * dir, 0]), [0, 0, 1], 0.34, 0.34, 'lamp', { both: true }); }
+}
+
+const OPEN = 1.0;
+/** A shutter's rams, across from its hinge and down from its face: the foot `F` on the floor of its well, the head `U` under the shutter; `turn` how far each swings as the shutter goes up. */
+const RAM = (() => { const F = [1.2, -1.2], U = [3.4, -0.4], way = (a) => [U[0] * Math.cos(a) - U[1] * Math.sin(a) - F[0], U[0] * Math.sin(a) + U[1] * Math.cos(a) - F[1]], [shut, open] = [way(0), way(OPEN)]; return { F, U, along: shut.map((v) => v / Math.hypot(...shut)), turn: Math.atan2(open[1], open[0]) - Math.atan2(shut[1], shut[0]) }; })();
+/** A shutter: a slab hung on barrels along its upper edge, ribbed within, two rams that push it up, and the catches it drops on. */
+function shutter(k, rig, { q, n, axis, down }, i) {
+  const len = Math.hypot(...sub(q[1], q[0])), wide = Math.hypot(...sub(q[3], q[0])), up = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([u, v], e) => add(add(add(q[e], axis, u * 0.07), down, v * 0.07), n, 0.06)), { F, U, along, turn } = RAM;
+  for (const side of SIDES) {
+    const m = side > 0 ? (p) => p : mirror, A = side > 0 ? axis : [axis[0], -axis[1], -axis[2]], Q = (side > 0 ? up : [up[1], up[0], up[3], up[2]]).map(m), on = (t, x, h) => m(add(add(add(up[0], axis, t * len), down, x), n, h)), act = (hinge, by, draw) => rig.act(`shutters-${i + 1}`, { when: 'always', how: 'turn', hinge, axis: A, turn: by, delay: 0.1 * i }, draw);
+    const pin = (t, x, h, r, l, paint) => k.rod(on(t - l / len, x, h), on(t + l / len, x, h), r, { seg: 7, paint });
+    act(m(up[0]), OPEN, () => {
+      panel(k, Q, 0.42, { salt: 71 + i, size: [5, 2.3], along: axis, dress: 0.4, ribs: 6 });
+      for (const t of [0.12, 0.5, 0.86]) pin(t, 0, 0.05, 0.24, 0.6, 'metal');
+      for (const t of [0.24, 0.74]) { k.rod(on(t, ...U), on(t, U[0] - along[0] * 2.15, U[1] - along[1] * 2.15), 0.17, { seg: 7, paint: 'metal' }); pin(t, U[0], U[1], 0.3, 0.3, 'dark'); }
+    });
+    for (const t of [0.24, 0.74]) {
+      act(on(t, ...F), turn, () => k.rod(on(t, ...F), on(t, F[0] + along[0] * 2.1, F[1] + along[1] * 2.1), 0.32, { seg: 8, paint: 'body' }));
+      pin(t, ...F, 0.36, 0.42, 'dark');
+      k.rod(on(t, wide - 0.35, -1.25), on(t, wide - 0.35, -0.5), 0.2, { seg: 6, paint: 'metal' });
+    }
+  }
+}
 
 // --- The bow ---------------------------------------------------------------------------------------------------------
 
-/** An armoured prow: flat faces that close on an upright stem, its foot ahead of its head. Three courses of plate, each standing proud of the one ahead of it. */
-const PROW = [[0, 1], [0.36, 0.97], [1, 0.3], [1, -0.26], [0.5, -0.94], [0, -1]];
-const RAKE = ([x, y, z]) => [x, y, z + Math.max(0, (-24 - z) / 21) * 0.34 * (y + 6.6)];
+/** A raked prow: the shells' faces carried forward, its deck running down and its keel up to a short upright stem. [z, half width, up, down] */
+const PROW = [[-44.4, 1.4, 2.8, 3.5], [-40.6, 4.3, 3.6, 4.3], [-36, 6.6, 4.5, 5.1], [-30, 7.6, 5.3, 5.7], [-21.9, 8.0, 5.6, 5.8]];
+const prowAt = (z) => { let i = 0; while (i < PROW.length - 2 && z > PROW[i + 1][0]) i++; const [a, b] = [PROW[i], PROW[i + 1]], t = Math.max(0, (z - a[0]) / (b[0] - a[0])); return a.map((v, c) => mix(v, b[c], t)); };
+/** Half its outline, ridge to keel, `d` proud, its flank at `z` and its ridge `lead` ahead of that, its keel `foot` behind. */
+function prowRing(z, d, lead = 0, foot = 0) {
+  return [[0, 1], [0.42, 1], [1, 0.42], [1, -0.4], [0.42, -1], [0, -1]].map(([u, v]) => { const Z = z - (1 - u) * (v > 0 ? lead : -foot), [, w, t, b] = prowAt(Z); return [u * w + (u ? d : 0), v > 0 ? v * t + (v === 1 ? d : 0) : v * b - (v === -1 ? d : 0), Z]; });
+}
 function prow(k) {
-  k.turned(RAKE, () => {
-    k.hull([[-43.6, 0.7, 2.2, 4.4, 0, -0.6], [-26, 6.4, 4.8, 6.4, 0, -0.6], [-21, 5.6, 4.4, 6.2, 0, -0.5]], { section: PROW, paint: 'dark', ends: ['dark', 'dark'] });
-    const courses = [[-44.6, -37.6, 0.75, 3.7, 2.6, 4.1, 4.8, 5.7], [-38.6, -31.4, 4.5, 7.2, 4.7, 5.3, 6.6, 7.5], [-32.4, -24.6, 7.9, 8.8, 5.8, 5.8, 8.2, 8.4]]
-      .map(([z0, z1, w0, w1, t0, t1, b0, b1]) => k.hull([[z0, w0 - 0.35, t0 - 0.3, b0 - 0.35, 0, -0.6], [z0 + 0.5, w0 + 0.2, t0, b0, 0, -0.6], [z1, w1, t1, b1, 0, -0.6]], { section: PROW, paint: (z) => (z < z0 + 0.6 ? 'dark' : 'patch'), ends: ['dark', 'patch'] }));
-    courses.forEach((h, i) => {
-      const z0 = h.z0 + (i === 2 ? 2.3 : 0.7), z1 = h.z1 - 0.3;
-      for (const [j, [s0, s1]] of [[0.06, 0.94], [1.05, 1.95], [2.06, 2.94], [3.05, 3.95], [4.05, 4.94]].entries()) slabs(k, h, [z0, z1], 2, [s0, s1], { rise: 0.3, lap: 0.08, gap: 0.2, salt: i * 7 + j, lugs: j === 2, dress: j === 2, paint: 'body' });
-      if (i === 2) k.plate(h, [h.z0 + 0.7, h.z0 + 2.1], [-4.94, 4.94], { rise: 0.42, paint: 'accent' }); // the one band of blue on it, from deck to foot
-    });
-    // The stem: one forging from the deck to the foot.
-    k.hull([[-45.5, 0.3, 2.4, 4.7, 0, -0.6], [-44.6, 0.95, 3.1, 5.3, 0, -0.6], [-42.6, 1.5, 3.8, 6.0, 0, -0.6]], { section: [[0, 1], [0.7, 1], [1, 0.9], [1, -0.9], [0.7, -1], [0, -1]], paint: 'patch', ends: ['patch', 'dark'] });
-    for (const s of SIDES) { const p = courses[2].at(-28.4, s * 2.5, 0.42); k.box([0.5, 2.1, 2.6], p, { paint: 'dark', both: false, cut: 0.4 }); k.box([0.6, 1.3, 0.6], [p[0] + s * 0.14, p[1], p[2]], { paint: 'patch', both: false, cut: 0.15 }); } // the hawse
-    windows(k, courses[0], -42, -38.6, 1.99, { on: 0.6, salt: 3, tall: 0.05 }); windows(k, courses[2], -31, -25.6, 1.99, { on: 0.5, salt: 6, tall: 0.05 });
-    for (const s of SIDES) { rail(k, [[s * 1.9, 5.3, -31.2], [s * 1.9, 5.4, -25.2]], { every: 1.4 }); tinyGun(k, [s * 1.1, 4.95, -33.6], [0, 1, 0], -s * 0.6); }
-  });
+  const on = (o) => (a, j) => (j === 5 ? null : (o[a] ?? {})), plain = { plates: false }, band = { paint: 'accent', dress: 0, size: [2.8, 2.6], along: [1, 0, 0] }, R = prowRing;
+  // three courses, each lapping the one ahead, their after edges raked as the shells' are; the second wears the blue band
+  body(k, [R(-43.6, 0, 0.8, 1.6), R(-41, 0, 1.6, 0.8), R(-35, 0, 4.4)], { both: true, salt: 93, ends: [plain, null], on: on([{ dress: 0 }, { dress: 0.3 }]) });
+  body(k, [R(-36.4, 0.34, 4.4), R(-31, 0.34, 6), R(-28.8, 0.34, 6)], { both: true, salt: 97, ends: [plain, plain], on: (a, j) => (j === 5 ? null : a ? (j < 2 ? band : { paint: 'patch', dress: 0 }) : { dress: j === 2 ? 0 : 0.3 }) });
+  body(k, [R(-30, 0.12, 6), R(-21.9, 0.5, 2)], { both: true, salt: 105, ends: [plain, plain], on: (a, j) => (j === 5 ? null : { dress: j === 2 ? 0 : 0.34 }) });
+  // the stem: one forged edge from deck to keel, its top ahead of its foot, held in a clasp
+  const edge = (w, up, down, z) => [[0, up], [w * 0.5, up], [w, up * 0.42], [w, -down * 0.4], [w * 0.5, -down], [0, -down]].map(([x, y]) => [x, y, z + 0.2 * (up - y)]);
+  body(k, [edge(0.8, 2.8, 3.5, -45.1), edge(1.5, 3.2, 3.9, -44.3), edge(1.75, 3.3, 4.0, -42.6)], { both: true, salt: 90, ends: [{ along: [0, 1, 0], size: [2.7, 1.1], rise: 0.12, dress: 0, other: 0, edge: 0.04, paint: 'patch' }, plain], on: (a, j) => (j === 5 ? null : { plates: false, ground: a ? 'body' : 'patch' }) });
+  for (const y of [1.0, -0.2, -1.4]) k.rod([1.3, y, -43.7 + 0.2 * (3.4 - y)], [1.82, y, -43.7 + 0.2 * (3.4 - y)], 0.16, { seg: 6, paint: 'dark', both: true });
+  const [a, b] = [-36.0, -32.4].map((z) => [prowAt(z)[1] + 0.42, -1.0, z]);
+  beam(k, a, b, [0, 1, 0], 0.5, 0.62, 'soot', { both: true }); ports(k, a, b, [1, 0, -0.2], { every: 0.4, on: 0.8, run: 4, off: 0.27, tall: 0.26 });
 }
+const prowGun = (z, j, d) => { const q = prowRing(z, d); return lerp(q[j], q[j + 1], 0.4); };
 
-/**
- * A claw: a long wedge that carries the scythes' line forward. Its back curves over and down to the tip, its underside hollows up
- * behind it. Four courses of plate lap toward the tip, each leaning back at the foot, and close on a forged steel edge.
- */
-const CLAW = [[0, 1], [0.2, 0.9], [1, 0.08], [0.98, -0.24], [0.36, -0.9], [0, -1]];
-const LINE = [[-45, 0.5, 1.3, 1.2, 0, -3.9], [-41, 1.75, 2.8, 2.3, 0, -2.7], [-36, 3.6, 4.2, 3.7, 0, -1.7], [-30, 5.6, 5.3, 5.3, 0, -1.0], [-22.8, 7.6, 5.7, 6.6, 0, -0.8]]; // [z, half width, up, down, x, y]
-const lineAt = (z) => { let i = 0; while (i < LINE.length - 2 && z > LINE[i + 1][0]) i++; const [a, b] = [LINE[i], LINE[i + 1]], t = (z - a[0]) / (b[0] - a[0]); return a.map((v, j) => mix(v, b[j], t)); };
-const LEAN = ([x, y, z]) => [x, y, z + 0.42 * Math.max(0, Math.min(1, (z + 45) / 7, (-22.8 - z) / 7)) * (0.5 - y)];
-function claw(k) {
-  const grown = (z, d) => { const [, w, t, b, x, y] = lineAt(z); return [z, w + d, t + d * 0.8, b + d * 0.8, x, y]; };
-  k.turned(LEAN, () => {
-    k.hull(LINE.map(([z]) => grown(z, -0.5)), { section: CLAW, paint: 'dark', ends: ['dark', 'dark'] });
-    const courses = [[-43.6, -39.6], [-40.4, -34.6], [-35.4, -28.8], [-29.6, -22.8]].map(([z0, z1], i) => {
-      const d = 0.05 + 0.4 * i, mids = LINE.map((q) => q[0]).filter((z) => z > z0 + 1 && z < z1 - 0.3);
-      return k.hull([[z0, ...grown(z0, d - 0.3).slice(1)], ...[z0 + 0.4, ...mids, z1].map((z) => grown(z, d))], { section: CLAW, cuts: [z0 + 0.8], paint: (z) => (z < z0 + 0.8 ? 'dark' : 'patch'), ends: ['dark', 'patch'] });
-    });
-    courses.forEach((h, i) => {
-      const z0 = h.z0 + (i === 3 ? 2.2 : 0.85), z1 = h.z1 - 0.25;
-      for (const [j, [s0, s1]] of [[0.05, 0.95], [1.04, 1.96], [2.05, 2.95], [3.04, 3.96], [4.05, 4.94]].entries()) slabs(k, h, [z0, z1], i ? 2 : 1, [s0, s1], { rise: 0.24, lap: 0.08, gap: 0.18, salt: 50 + i * 7 + j, lugs: false, dress: i > 0 && (j === 1 || j === 3) });
-      if (i === 3) k.plate(h, [h.z0 + 0.8, h.z0 + 2.0], [-4.94, 4.94], { rise: 0.36, paint: 'accent' }); // its one band of blue
-    });
-    // The edge: a bare forging round the tip (matte: polished, it flares like a lamp), and a steel spine run back from it, over and under.
-    k.hull([[-45.0, 0.16, 0.9, 0.9, 0, -4.1], [-44.4, 0.6, 1.6, 1.5, 0, -3.9], [-43.2, 1.12, 2.3, 1.95, 0, -3.35], [-41.8, 1.2, 2.5, 2.0, 0, -3.0]], { section: [[0, 1], [0.55, 0.92], [1, 0.3], [1, -0.4], [0.5, -0.94], [0, -1]], paint: 'patch', ends: ['patch', 'dark'] });
-    courses.slice(0, 3).forEach((h, i) => { for (const q of [[0, 0.86 - i * 0.2], [4.3 + i * 0.2, 5]]) k.plate(h, [h.z0 + 0.3, h.z1 - 0.1], q, { rise: 0.5, both: true, paint: 'metal' }); });
-    windows(k, courses[2], -34, -29.6, 1.99, { on: 0.5, salt: 3, tall: 0.05 }); windows(k, courses[3], -27, -23.4, 1.99, { on: 0.5, salt: 6, tall: 0.05 });
-    for (const s of SIDES) { const at = courses[2].at(-31.6, s * 0.7, 0.2); tinyGun(k, at, [s * 0.2, 1, 0], -s * 0.6); }
-  });
-}
-/** The ship's two noses, for the owner to choose one. */
-export const NOSES = { prow, claw };
+// --- What stands on it -------------------------------------------------------------------------------------------------
 
-// --- The hull --------------------------------------------------------------------------------------------------------
+const GUNS = [['fore', OVER[0], 0, -15.5, 0, 2.05], ['waist', OVER[1], 0, 0.4, 0, 2.05], ['keel-1', UNDER[0], 0, -8.4, 0, 2.05], ['keel-2', UNDER[2], 0, 21.6, Math.PI, 2.05], ...SIDES.map((s) => [`aft-${s > 0 ? 'r' : 'l'}`, OVER[2], s * 4.0, 29.2, Math.PI, 1.7])];
+/** Its main batteries: { name, at, up, u, rest, foot }. */
+export const batteries = GUNS.map(([name, s, x, z, rest, u]) => ({ name, at: [x, s.at(z, x) + s.dir * 0.75, z], up: [0, s.dir, 0], u, rest, foot: 1.4 }));
+export const shutters = OVER.map((s, i) => ({ name: `shutters-${i + 1}`, kind: 'door', at: crown(s, [-12, 4, 26][i], 0), normal: [0, 1, 0], size: 4 }));
+const lipGun = (s, t) => { const a = s.rows[1].O, b = s.rows.at(-1).O; return at('pdturret', add(lerp(lerp(a[2], b[2], t), lerp(a[3], b[3], t), 0.5), [1, 0, 0], 0.15), [1, 0, 0]); };
+const belly = (s, t) => { const [a, b] = [s.rows[1].O, s.rows[2].O]; return at('pdturret', lerp(lerp(a[1], b[1], t), lerp(a[2], b[2], t), 0.62), unit([0.6, -1, 0])); };
+/** The places its functions need (gen/capitalplan.js). */
+export const parts = [
+  ...both([
+    at('pdturret', add(prowGun(-27.9, 1, 0.2), [0.7, 0.8, 0], 0.3), unit([0.75, 1, 0])), at('pdturret', add(prowGun(-27.9, 3, 0.2), [0.4, -0.8, 0], 0.3), unit([0.75, -1, 0])), lipGun(OVER[0], 0.3),
+    lipGun(OVER[1], 0.12), lipGun(OVER[1], 0.9), belly(UNDER[1], 0.45), lipGun(OVER[2], 0.12), lipGun(OVER[2], 0.9), belly(UNDER[2], 0.72),
+  ]),
+  ...BAYS.flatMap((z) => SIDES.map((s) => at('bay', [s * (MOUTH - 3.2), 0, z], [s, 0, 0]))),
+  ...[-6.2, 0, 6.2].map((x) => at('engine', [x, 0, 45], [0, 0, 1])),
+  ...both(OVER.map((s) => { const { pos, normal } = seat(s); return at('emitter', pos, normal); })),
+  at('firenode', [0, 7.9, -27.3], [0, 1, 0]), at('firenode', crown(UNDER[1], 6, 0), [0, -1, 0]), at('firenode', [0, 16.4, 25.2], [0, 1, 0]),
+];
+
+// --- The hull ----------------------------------------------------------------------------------------------------------
 
 const FLANK = [[0, 1], [0.6, 1], [1, 0.52], [1, -0.52], [0.6, -1], [0, -1]];
-function* hull(k) {
-  const H = k.hull([[-27, 5.0, 4.4, 6.4, 0, -0.5], [-18, 5.0, 3.9, 6.6, 0, -0.4], [-6, 5.4, 4.0, 7.0, 0, -0.3], [10, 5.8, 4.2, 7.4, 0, -0.3], [26, 6.0, 4.3, 6.6, 0, -0.2], [35, 6.6, 4.2, 5.2, 0, 0], [40, 6.2, 3.6, 4.4, 0, 0]], { section: 'fold', smooth: true, steps: 3, ends: ['dark', 'dark'], paint: (z, s) => (Math.abs(s) > 4 ? 'dark' : 'patch') });
-  slabs(k, H, [-10, 35], 9, [0.14, 0.94], { rise: 0.2, salt: 40, dress: false, lugs: false });
-  slabs(k, H, [-26, 38], 11, [4.1, 4.94], { rise: 0.3, salt: 41, lap: 0.1, lugs: false }); slabs(k, H, [-26, 38], 9, [5.1, 5.9], { rise: 0.3, salt: 44, lugs: false, dress: false, paint: 'patch' });
-  slabs(k, H, [27, 38], 2, [1.1, 2.9], { rise: 0.3, salt: 42, lugs: false }); slabs(k, H, [27, 38], 2, [3.1, 3.9], { rise: 0.3, salt: 43, lugs: false });
-  pipes(k, H, -12, 26, [1.0], { r: 0.15 }); pipes(k, H, -20, 30, [5.02], { r: 0.2, every: 3.6 });
-  yield;
-  // The hangar gallery down each flank: bays, and between them a third of the deck open to its machinery.
-  const keys = (d) => [[-26, 1.4, 2.4, 2.4, 5.0 - d, 0], [-22, 3.1 - d, 3.8 - d * 0.4, 3.8 - d * 0.4, 5.0, 0], [21.6, 3.1 - d, 3.8 - d * 0.4, 3.8 - d * 0.4, 5.0, 0], [29.5, 0.8, 1.6, 1.6, 5.6 - d, 0]];
+/** Down each flank between the shells a gallery with four bays and an open machinery deck. */
+function hull(k) {
+  const keys = (d) => [[-25, 1.4, 2.4, 2.4, 5.0 - d, 0], [-21.6, 3.1 - d, 3.8 - d * 0.4, 3.8 - d * 0.4, 5.0, 0], [21.6, 3.1 - d, 3.8 - d * 0.4, 3.8 - d * 0.4, 5.0, 0], [29.5, 0.8, 1.6, 1.6, 5.6 - d, 0]];
   const cuts = [...BAYS.flatMap((z) => [z - 2, z + 2]), -5.8, 5.8], hole = (z, s) => s > 2 && s < 3 && (inBay(z) || Math.abs(z) < 5.8);
   const G = k.hull(keys(0), { section: FLANK, both: true, cuts, paint: (z, s) => (hole(z, s) ? null : Math.abs(s) > 4 ? 'patch' : 'body') }), I = k.hull(keys(0.9), { section: FLANK, both: true, cuts, paint: (z, s) => (s > 1 && s < 4 && Math.abs(z) < 5.8 ? 'soot' : null), ends: [null, null] });
   gallery(k, G, I, [-5.8, 5.8], [2, 3], { salt: 3, every: 1.45 });
-  for (const s of SIDES) for (const [i, z] of BAYS.entries()) bay(k, s, { x: MOUTH, y: 0, z }, { salt: i, door: i === 0 || i === 3 ? 0.3 : null });
+  for (const s of SIDES) for (const [i, z] of BAYS.entries()) landing(k, s, z, i);
   const own = { twin: true, lugs: false };
-  slabs(k, G, [-21.8, 21.4], 9, [1.08, 1.95], { ...own, rise: 0.3, salt: 60, lap: 0.06 }); slabs(k, G, [-21.8, 21.4], 9, [3.05, 3.92], { ...own, rise: 0.3, salt: 62 }); slabs(k, G, [-21.8, 21.4], 11, [0.24, 0.92], { ...own, rise: 0.14, salt: 61, dress: false });
-  for (const [a, b] of [[-15.9, -11.6], [11.6, 15.4]]) { slabs(k, G, [a, b], 1, [2.06, 2.94], { ...own, rise: 0.26, salt: a, dress: false }); k.plate(G, [a + 0.5, b - 0.5], [2.45, 2.55], { rise: 0.34, both: true, paint: 'accent' }); }
-  slabs(k, G, [21.9, 29], 2, [1.1, 3.9], { ...own, rise: 0.24, salt: 66 }); slabs(k, G, [-25.8, -22.1], 1, [1.1, 3.9], { ...own, rise: 0.24, salt: 67, dress: false });
-  frames(k, G, [-6.3, 6.3], [1.0, 4.0], { wide: 0.7, rise: 0.55, paint: 'body' });
-  trench(k, G, [-20, 20], 4.5, { salt: 12, twin: true, big: 0.5, lights: 0, every: 1.6 });
-  // Its decks: a walk along the gallery's edge, tubs of small guns, lockers.
-  for (const s of SIDES) {
-    rail(k, [[s * 6.9, 3.95, -21], [s * 6.9, 3.95, -8]], { every: 1.45 }); rail(k, [[s * 6.9, 3.95, 5], [s * 6.9, 3.95, 20]], { every: 1.5 });
-    for (const z of [-19.4, -9.6, 7.4, 17.2]) tinyGun(k, [s * 6.0, 4.1, z], [0, 1, 0], -s * 1.2);
-    for (const z of [-10, 9]) tinyGun(k, [s * 5.4, -4.05, z], [0, -1, 0], s * 1.2);
+  for (const [a, b] of [[-15.7, -11.8], [11.8, 15.2]]) slabs(k, G, [a, b], 1, [2.06, 2.94], { ...own, rise: 0.26, salt: a, dress: false });
+}
+/** A bay: its room, the tongue of deck a ship comes in over, lamps leading in along both its edges, a cradle's arms either side, its number. */
+function landing(k, s, z, i) {
+  bay(k, s, { x: MOUTH, y: 0, z, deep: 3.7 }, { salt: i });
+  beam(k, [s * 9.2, -2.22, z - 1.85], [s * 9.2, -2.22, z + 1.85], [0, 1, 0], 1.9, 0.3, 'patch');
+  for (const e of SIDES) {
+    for (let j = 0; j < 4; j++) brick(k, [0.26, 0.08, 0.12], [s * (8.55 + j * 0.42), -2.05, z + e * 1.62], 'lamp');
+    brick(k, [1.7, 0.03, 0.09], [s * 9.2, -2.055, z + e * 0.6], 'accent');
   }
-  clutter(k, (a, b) => [mix(3.4, 5.4, a), 3.95, mix(-6, 15, b)], 12, 71);
-  return H;
+  const [x, w] = [MOUTH + 0.29, 0.56], Z = z + (i % 2 ? 2.85 : -2.85); // beside it, on the plate between two bays
+  if (i === 1 || i === 2) return;
+  figures(k, [[1, 2, 3, 4][i]], [s * x, 0.7, Z + s * w * (0.5) + (i % 2 ? 0.25 : -0.05)], [0, 0, -s], [0, 1, 0], w, 1.0);
 }
 
-/** The tower: four decks, each set back on the last, a bridge under a brim, masts and dishes. */
-function tower(k) {
-  const S = [[0, 1], [0.6, 1], [0.86, 0.8], [1, 0.1], [0.94, -1], [0, -1]], deck = (z0, z1, w, y, h) => k.hull([[z0, w * 0.3, h * 0.2, 0.7, 0, y], [z0 + 2.4, w * 0.92, h * 0.94, 0.7, 0, y], [mix(z0, z1, 0.6), w, h, 0.7, 0, y], [z1 - 1.4, w * 0.8, h * 0.9, 0.7, 0, y], [z1, w * 0.5, h * 0.4, 0.7, 0, y]], { section: S, smooth: true, steps: 2, ends: ['dark', 'dark'], paint: (z, s) => (Math.abs(s) < 1 ? 'patch' : 'dark') });
-  const D = [[3.4, 28.4, 3.5, 4.0, 3.2], [6.6, 25.6, 2.9, 7.2, 3.0], [9.4, 22.4, 2.3, 10.2, 2.8], [11.2, 19.6, 1.7, 13.0, 2.2]].map((q) => deck(...q));
-  D.forEach((d, i) => { const z0 = d.z0 + 1.0, z1 = d.z1 - 0.8, n = 5 - i; slabs(k, d, [z0, z1], n, [3.06, 3.94], { rise: 0.26, salt: 5 + i, lugs: false, dress: i < 2 }); slabs(k, d, [z0 + 0.6, z1 - 0.4], n, [1.1, 2.9], { rise: 0.2, salt: 9 + i, lugs: false, dress: false }); if (i) windows(k, d, z0 + 0.8, z1 - 0.8, 2.99, { on: 0.45, salt: 2 + i, tall: 0.05 }); });
-  // The bridge: dark glass from wing to wing, brims over and under it.
-  k.box([6.4, 0.4, 3.0], [0, 15.4, 13.4], { paint: 'body', both: false, nose: [0.62, 1], cut: 0.1 });
-  k.box([5.6, 0.75, 2.5], [0, 15.95, 13.5], { paint: 'soot', both: false, nose: [0.62, 1], cut: 0.05 }); k.box([3.3, 0.18, 0.1], [0, 16.0, 12.2], { paint: 'vein', both: false, cut: 0 });
-  k.box([6.8, 0.5, 3.6], [0, 16.55, 13.8], { paint: 'body', both: false, nose: [0.62, 0.5], cut: 0.14 }); k.box([4.6, 0.12, 0.5], [0, 16.84, 14.4], { paint: 'accent', both: false, cut: 0 });
-  for (const s of SIDES) k.box([0.7, 1.0, 1.7], [s * 3.3, 15.0, 14.2], { paint: 'patch', both: false, cut: 0.14 });
-  k.drum([0, 0], [[16.6, 1.0, 1.0, 'dark'], [17.5, 0.9, 0.9, 'body'], [17.6, 0.7, 0.7, 'dark'], [17.6, 0.02, 0.02, 'dark']], { stand: [0, 15.2], seg: 12, both: false });
-  k.box([4.6, 0.4, 0.6], [0, 17.8, 15.1], { paint: 'body', both: false, nose: [1, 0.7], cut: 0.1 });
-  lattice(k, [0, 15.0, 17.6], 7.4, { rake: 0.2, r: 0.18 });
-  dish(k, [0, 12.9, 21.0], 1.1, { yaw: Math.PI, pitch: 0.5 }); dish(k, [1.5, 9.9, 24.0], 0.8, { yaw: Math.PI - 0.6, pitch: 0.4 });
-  for (const s of SIDES) tinyGun(k, [s * 1.9, 10.4, 8.4], [0, 1, 0], -s * 0.6);
+/** The bridge: a small shell like the great ones, over a plinth that rises out of the after one; in the gap between, all round its front, the glass. */
+const HOOD = shell([[15.2, 2.5, 17.5], [17.4, 3.5, 18.3], [21.6, 3.8, 18.7], [24.2, 3.7, 18.4]], 1, 16.5, { lead: 3.6, wall: 0.45, brow: 0.6 });
+function bridge(k) {
+  const ring = ([z, w, y]) => [[0, y], [w * 0.62, y], [w, y - 1.0], [w * 1.16, 11.2], [0, 11.2]].map(([X, Y]) => [X, Y, z + (Y - y) * -0.3]);
+  body(k, [[8.4, 1.7, 13.2], [12.6, 2.9, 15.9], [22.4, 3.3, 16.1], [27.6, 2.6, 16.1], [28.6, 2.2, 15.4]].map(ring), { both: true, salt: 140, ends: [{ dress: 0 }, { dress: 0 }], on: (a, j) => (j > 2 ? null : { dress: j === 2 ? 0.34 : 0, paint: a === 0 && j < 2 ? 'patch' : 'body' }) });
+  // the glass: raked panes under the hood's edge, lit here and there
+  const G = [[12.9, 1.5], [14.4, 2.9], [22.8, 3.0]], g = G.map(([z, w]) => [[0, 17.5, z - 0.7], [w - 0.1, 17.5, z - 0.7], [w, 15.8, z + 0.3], [0, 15.8, z + 0.3]]);
+  body(k, g, { both: true, ends: [{ plates: false, ground: 'soot' }, { plates: false, ground: 'dark' }], on: (a, j) => (j === 1 ? { plates: false, ground: 'soot' } : null) });
+  ports(k, [0.15, 16.35, 12.86], [1.4, 16.35, 12.86], [0, 0.5, -1], { every: 0.42, on: 1, off: 0.03, tall: 0.3 }); ports(k, [1.62, 16.35, 12.95], [2.9, 16.35, 14.4], [1.1, 0.3, -1], { every: 0.42, on: 1, off: 0.06, tall: 0.3 }); ports(k, [2.96, 16.35, 14.8], [3.06, 16.35, 22.4], [1, 0.05, 0], { every: 0.44, on: 0.6, off: 0.03, tall: 0.3, run: 4 });
+  const f = faces(), { rows } = HOOD; // the hood
+  rows.slice(0, -1).forEach((a, r) => { const b = rows[r + 1], c = lerp(a.O[0], b.O[0], 0.5); for (let j = 0; j < 3; j++) { const q = [a.O[j], b.O[j], b.O[j + 1], a.O[j + 1]], p = [a.I[j], b.I[j], b.I[j + 1], a.I[j + 1]], out = sub(lerp(q[0], q[2], 0.5), [0, 15, c[2]]); lay(f, facing(q, out), { salt: 160 + r * 5 + j, dress: 0, size: [3.6, 1.9], rise: 0.12, paint: j === 2 ? 'patch' : r === 2 ? 'accent' : 'body', other: 0.1 }); f.face(facing(p, out.map((v) => -v)), 'dark'); } f.face(facing([a.O[3], b.O[3], b.I[3], a.I[3]], [0, -1, 0]), 'patch'); });
+  for (const [r, w] of [[rows[0], -1], [rows.at(-1), 1]]) for (let j = 0; j < 3; j++) f.face(facing([r.O[j], r.O[j + 1], r.I[j + 1], r.I[j]], [0, 0, w]), 'patch');
+  const own = createSides(); f.into(own); own.into(k);
+  for (const z of [16.4, 19.4, 22.2]) brick(k, [0.34, 2.0, 0.5], [2.3, 17.2, z], 'patch', true); // the posts it stands on
+  lattice(k, [0, 18.2, 19.6], 4.4, { rake: 0.55, r: 0.15 });
+  dish(k, [1.5, 18.2, 17.4], 0.62, { yaw: 0.5, pitch: 0.35 });
+  for (const s of SIDES) { k.rod([s * 2.4, 18.1, 20.2], [s * 2.6, 20.6, 21.6], 0.07, { seg: 4, paint: 'metal' }); rail(k, [[s * 1.9, 16.1, 22.9], [s * 1.6, 16.1, 27.4]], { every: 1.1 }); }
 }
 
-/** An engine whose mouth is `r` across its half at [x, 0, 45]: a nacelle in long petals over a dark drum, a blue ring round its mouth. */
-function engine(k, x, r, long) {
-  const z = 45, N = k.hull([[z - long, r * 0.3, r * 0.3, r * 0.3, x, 0], [z - long * 0.62, r * 1.08, r * 1.1, r * 1.1, x, 0], [z - r * 1.15, r * 1.22, r * 1.24, r * 1.24, x, 0], [z - r * 0.62, r * 1.08, r * 1.1, r * 1.1, x, 0]], { section: 'round', smooth: true, steps: 3, ends: ['body', 'dark'], paint: 'dark' });
-  for (let i = 0; i < 8; i++) for (const e of [1, -1]) { const S = (a, b) => (e > 0 ? [i + a, i + b] : [-i - b, -i - a]); k.plate(N, [z - long * 0.9, z - long * 0.56], S(0.06, 0.94), { rise: 0.12, paint: 'body' }); k.plate(N, [z - long * 0.54, z - r * 1.4], S(0.06, 0.94), { rise: 0.24, lift: 0.36, paint: i % 3 === 1 ? 'patch' : 'body' }); k.plate(N, [z - r * 1.3, z - r * 1.0], S(0, 1), { rise: 0.3, paint: 'accent' }); k.plate(N, [z - r * 0.95, z - r * 0.7], S(0.1, 0.9), { rise: 0.16, paint: 'metal' }); }
-  k.bell([x, 0, z], r, r, { both: false, still: true, seg: 22 });
+/** An engine whose mouth is `r` across its half at [x, 0, 45], set into the block in a deep collar: armoured petals round it, a blue ring, its bell within. */
+function engine(k, x, r) {
+  const R = r * 1.27, z = 40.6, N = k.hull([[z - 0.4, R, R, R, x, 0], [44.0, R * 0.97, R * 0.97, R * 0.97, x, 0]], { section: 'round', ends: [null, null], paint: 'dark' });
+  k.drum([x, 0], [[44.0, R * 0.97, R * 0.97, 'patch'], [44.0, r * 1.06, r * 1.06, 'patch'], [41.8, r * 1.04, r * 1.04, 'soot']], { seg: 16, both: false });
+  for (let i = 0; i < 8; i++) for (const e of SIDES) { const S = (a, b) => (e > 0 ? [i + a, i + b] : [-i - b, -i - a]); k.plate(N, [z, 42.9], S(0.07, 0.93), { rise: 0.2, paint: i % 3 === 1 ? 'patch' : 'body' }); k.plate(N, [43.05, 43.5], S(0, 1), { rise: 0.14, paint: 'accent' }); }
+  k.bell([x, 0, 45], r, r, { both: false, still: true, seg: 16 });
 }
-/** What is between the engines: a bulkhead, its ribs and vents, feeds to each nacelle. */
+/** The stern: an armoured block from shell to shell with the engines sunk in it, a raked wall above and below up to the shells' edges, buttresses down over all of it, vents, and one lit gallery. */
 function stern(k) {
-  const B = k.hull([[36, 7.2, 3.4, 3.4, 0, 0], [40.6, 7.6, 3.4, 3.4, 0, 0], [41.8, 6.8, 2.7, 2.7, 0, 0]], { section: 'belt', ends: [null, 'dark'], paint: 'dark' });
-  slabs(k, B, [36.4, 40.4], 1, [1.1, 5.9], { rise: 0.22, lugs: false, dress: false }); slabs(k, B, [36.4, 40.4], 1, [0.1, 0.9], { rise: 0.22, lugs: false, dress: false });
-  k.box([1.4, 4.2, 1.2], [3.1, 0, 42], { paint: 'patch', cut: 0.2 }); for (let i = 0; i < 4; i++) brick(k, [1.0, 0.16, 0.3], [3.1, -1.3 + i * 0.86, 42.62], 'dark', true);
-  for (const s of SIDES) for (const y of [-1, 1]) k.rod([s * 3.1, y * 1.7, 42.3], [s * 4.6, y * 0.9, 43.2], 0.24, { seg: 5, paint: 'metal' });
+  const ring = (z, w, t, b) => [[0, t], [w - 2.2, t], [w, t - 2.4], [w, b + 2.4], [w - 2.2, b], [0, b]].map(([x, y]) => [x, y, z]);
+  body(k, [ring(22.6, 8.0, 3.0, -3.0), ring(28.6, 13.6, 4.3, -5.0), ring(38.4, 14.6, 4.3, -5.0), ring(41.0, 13.4, 3.7, -4.3)], { both: true, salt: 260, ends: [{ plates: false }, { along: [1, 0, 0], dress: 0, rise: 0.16, other: 0.3 }], on: (a, j) => (j === 5 ? null : { paint: j === 2 && a < 2 ? 'body' : 'patch', dress: j === 2 ? 0.4 : 0, other: 0.1 }) });
+  for (const s of [OVER[2], UNDER[2]]) {
+    const { dir } = s, I = s.back(0.9), y = dir > 0 ? 4.0 : -4.7, f = faces(), top = [[0, I[1][1] - dir * CORE, I[0][2] + 0.6], [I[1][0] - 0.3, I[1][1] - dir * CORE, I[0][2] + 0.6], [I[2][0] - 0.8, dir * (s.lip + 1.0), I[2][2]]], low = [[0, y, 37.6], [6.4, y, 37.6], [12.6, y, 37.6]];
+    const out = [0, dir * 0.6, 1], wall = { along: [1, 0, 0], dress: 0.12, other: 0.25 };
+    lay(f, facing([top[0], top[1], low[1], low[0]], out), { ...wall, salt: 270 }); for (const t of [[top[1], top[2], low[1]], [top[2], low[2], low[1]]]) lay(f, facing(t, out), { ...wall, salt: 274 });
+    const own = createSides(); f.into(own); own.into(k);
+    const n = unit([0, dir * (low[0][2] - top[0][2]), Math.abs(top[0][1] - low[0][1])]), on = (x, t, h) => add([x, mix(top[0][1], low[0][1], t), mix(top[0][2], low[0][2], t)], n, h); // a point of the wall's flat middle
+    for (const x of [3.1]) { beam(k, on(x, 0.02, 0.3), on(x, 1, 0.3), [0, dir, 1], 1.3, 1.3, 'body', { both: true, w1: 1.7, h1: 1.9 }); beam(k, on(x, 1, 0.3), [x, dir * 3.1, 41.3], [0, dir, 1], 1.7, 1.9, 'body', { both: true, h1: 1.2 }); } // the buttresses, down onto the block
+    for (let e = 0; e < 5; e++) { const t = 0.3 + e * 0.1; beam(k, on(4.4, t, 0.3), on(6.3, t, 0.3), [0, dir, 1], 0.42, 0.26, 'dark', { both: true }); if (e < 4) beam(k, on(4.5, t + 0.05, 0.12), on(6.2, t + 0.05, 0.12), [0, dir, 1], 0.16, 0.24, 'lamp', { both: true }); } // vents, the drives' light behind them
+    if (dir > 0) { // the gallery: a glazed deck across the middle, under a brow
+      const [a, b] = [on(-2.3, 0.46, 0.5), on(2.3, 0.46, 0.5)].map((p, n) => [n ? 2.4 : -2.4, p[1], p[2]]);
+      beam(k, a, b, [0, 0, 1], 1.5, 1.1, 'soot'); beam(k, add(a, [0, 0.85, 0.1]), add(b, [0, 0.85, 0.1]), [0, 1, 0], 1.5, 0.3, 'body'); beam(k, add(a, [0, -0.85, 0.1]), add(b, [0, -0.85, 0.1]), [0, 1, 0], 1.5, 0.3, 'patch');
+      ports(k, add(a, [0.2, 0.05, 0.55]), add(b, [-0.2, 0.05, 0.55]), [0, 0, 1], { every: 0.46, on: 0.9, off: 0.04, tall: 0.5, wide: 0.3, both: false });
+    }
+  }
+  k.box([1.0, 6.2, 1.2], [3.1, -0.3, 41.5], { paint: 'body', cut: 0.2 }); // between the collars
+  for (let e = 0; e < 4; e++) brick(k, [2.4, 0.3, 0.5], [11.0, -2.3 + e * 1.1, 41.2], 'dark', true);
+  for (const y of [2.9, -3.5]) brick(k, [0.24, 0.24, 0.3], [12.4, y, 41.1], 'lamp', true);
+}
+/** The small things that give it its size: rails along the shells' crowns, tubs, lockers, lamps at its edges, its number. */
+function small(k) {
+  for (const s of SIDES) {
+    for (const [i, a, b] of [[0, -23, -12.4], [1, -4.6, 6.6], [2, 11.6, 26]]) rail(k, Array.from({ length: 4 }, (_, j) => { const z = mix(a, b, j / 3), x = [4.1, 5.1, 6.3][i]; return add(crown(OVER[i], z, s * x), [0, 0.2, 0]); }), { every: 2.4 });
+    for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.3, 0]), [0, 1, 0], -s);
+    for (const [i, z, x, l] of [[0, -21.5, 2.3, 1.4], [1, 4.9, 2.4, 1.0], [1, -6.6, 2.6, 1.1], [2, 9.6, 3.6, 1.2], [2, 24.0, 5.0, 1.5]]) { const p = add(crown(OVER[i], z, s * x), [0, 0.35, 0]); beam(k, add(p, [0, 0, -l / 2]), add(p, [0, 0, l / 2]), [0, 1, 0], 0.9, 0.6, 'patch'); }
+    for (const sh of [...OVER, ...UNDER]) { const p = sh.rows.at(-1).O; brick(k, [0.2, 0.22, 0.4], [s * (p[3][0] + 0.02), p[3][1] + sh.dir * 0.3, p[3][2] - 0.5], 'lamp'); }
+    const mid = -25.6, lean = (prowAt(mid + 1.5)[1] - prowAt(mid - 1.5)[1]) / 3, z0 = mid + s * 1.5; // its number, on the bow's flank, read from outside
+    figures(k, [1, 7], [s * (prowAt(z0)[1] + 0.7), 1.35, z0], [-lean, 0, -s], [0, 1, 0], 1.5, 2.1);
+  }
+  for (const s of UNDER) for (const t of [0.3, 0.7]) { const [a, b] = [s.rows[1].O[0], s.rows[2].O[0]], p = lerp(a, b, t); k.box([1.2, 0.6, 2.6], [0, p[1] - 0.2, p[2]], { paint: 'patch', both: false, cut: 0.15 }); }
 }
 
-/** The whole ship with nose `nose`, a section at a time. */
-export function* talon(k, nose) {
-  yield* hull(k);
-  NOSES[nose](k);
+/** The whole ship, a section at a time. */
+export function* talon(k, rig) {
+  hull(k);
+  prow(k);
   yield;
-  for (const s of SIDES) {
-    scythe(k, SCYTHE[s], 15, { edge: -s, salt: 3 });
-    sail(k, SCYTHE[s], where(over, 1), (z) => [s * (z > 30 ? 5.2 : 4.6), 3.0, z + 1], { salt: 5, wing: s * -0.55 });
-    stay(k, [s * 4.6, 3.4, -9.6], SCYTHE[s].spot(where(over, -13), 0, -0.4), 3.6, 0.9);
-    yield;
-  }
-  scythe(k, KEEL, 11, { edge: 0, salt: 9 });
-  sail(k, KEEL, where(under, 5), (z) => [0, z > 24 ? -6 + 0.3 * (z - 24) : -6, z], { salt: 8, rows: 4 });
-  stay(k, [0, -6.8, -7], KEEL.spot(where(under, -9), 0, -0.4), 3.4, 0.9);
+  for (let i = 0; i < 3; i++) { mantle(k, rig, OVER[i], i); yield; mantle(k, rig, UNDER[i], i); yield; }
+  bridge(k);
+  small(k);
   yield;
-  tower(k);
-  yield;
-  // The deckhouse the two forward batteries stand on, the after one a deck above the first.
-  const house = (keys) => k.hull(keys, { section: [[0, 1], [0.8, 1], [1, 0.72], [1, -1], [0, -1]], ends: ['patch', 'patch'], paint: 'dark' });
-  const low = house([[-25.6, 2.2, 1.1, 1.1, 0, 4.3], [-23.4, 3.9, 1.3, 1.3, 0, 4.3], [-7, 4.2, 1.3, 1.3, 0, 4.3]]), high = house([[-16.0, 2.2, 1.1, 1.1, 0, 6.6], [-14.2, 3.4, 1.2, 1.2, 0, 6.6], [-5.6, 3.0, 1.2, 1.2, 0, 6.6]]);
-  for (const [i, h] of [low, high].entries()) { slabs(k, h, [h.z0 + 0.4, h.z1 - 0.3], 5 - i, [2.08, 2.92], { rise: 0.24, salt: 20 + i, lugs: false }); slabs(k, h, [h.z0 + 0.4, h.z1 - 0.3], 4 - i, [0.1, 0.94], { rise: 0.12, salt: 24 + i, lugs: false, dress: false }); slabs(k, h, [h.z0 + 0.4, h.z1 - 0.3], 4 - i, [1.08, 1.92], { rise: 0.16, salt: 27 + i, lugs: false, dress: false, paint: 'patch' }); }
   for (const g of batteries) { mainBattery(k, 'compact', g); yield; }
   for (const p of parts) {
-    if (p.kind === 'pdturret') pointGun(k, 'compact', p.pos, p.normal, 0.78, -Math.sign(p.pos[0]) * 0.5);
-    if (p.kind === 'emitter') emitter(k, p.pos, p.normal);
+    if (p.kind === 'pdturret') pointGun(k, 'compact', p.pos, p.normal, 0.78, -Math.sign(p.pos[0]) * 0.5, 0.35, 8);
+    if (p.kind === 'emitter') emitter(k, p.pos, p.normal, { r: 0.8 });
     if (p.kind === 'firenode') fireNode(k, p.pos, p.normal);
   }
   yield;
-  for (const x of [-6.2, 0, 6.2]) engine(k, x, 2.35, 17);
+  for (const x of [-6.2, 0, 6.2]) engine(k, x, 2.35);
   stern(k);
 }
