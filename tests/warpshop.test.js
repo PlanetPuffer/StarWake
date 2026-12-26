@@ -172,7 +172,7 @@ test("a few seeds' route cards, pinned, so a change to routeCards shows here and
   ]);
   assert.deepEqual(cards(42, 5), [ // the bosses as the weights draw them
     [1906447511, 'nebula', true, 'alien', 'ghost', null], // the unaligned map's Bloom (the incursion design, §5)
-    [2494309000, 'corona', true, 'desert', 'arsenal', null], // alien at its odds before the alien world was the Bloom's
+    [2494309000, 'corona', true, 'desert', 'stormfort', null], // the arsenal's before the Swarm took its weight: the same draw
     [1288484308, 'belt', false, null, 'stormfort', null],
   ]);
 });

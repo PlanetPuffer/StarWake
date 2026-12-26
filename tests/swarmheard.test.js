@@ -226,12 +226,16 @@ test('no warning of what will not come: every whine has its crack and every tap 
 test("each of the ring's guns taps as it lights, half a second before its shot, from its own side of you", () => {
   const t = met();
   t.begin('guns');
-  t.step(6);
+  const at = new Map(); // the drone each came from
+  for (let k = 0, n = 0; k < 6 / DT; k++) {
+    t.step(DT);
+    for (; n < t.sent.length; n++) if (['light', 'shot'].includes(t.sent[n].what)) at.set(t.sent[n], t.swarm.nearestDrone(t.sent[n].pos));
+  }
   const taps = t.named('droneTap'), shots = of(t.sent, 'shot');
   assert.ok(shots.length > 25, `${shots.length} shots`);
   assert.equal(t.named('droneShot').length, shots.length);
   for (const shot of shots) {
-    const told = of(t.sent, 'light').some((e) => Math.abs(shot.at - e.at - SWARM.guns.tell) < 3 * DT && e.pos.distanceTo(shot.pos) < 60);
+    const told = of(t.sent, 'light').some((e) => Math.abs(shot.at - e.at - SWARM.guns.tell) < 3 * DT && at.get(e) === at.get(shot));
     assert.ok(told, `a shot at ${shot.at.toFixed(2)} was not told of`);
   }
   assert.ok(taps.some((h) => h.place.side < -0.5) && taps.some((h) => h.place.side > 0.5), 'round you');
@@ -249,7 +253,7 @@ test('a dive: its engines as the stream straightens, ahead of its missiles, and 
   const dives = t.named('streamDives'), drops = t.named('rackDrops');
   assert.equal(dives.length, 3);
   assert.equal(drops.length, of(t.sent, 'drop').length);
-  assert.ok(drops.length >= 4 && drops[0].at - dives[0].at >= SWARM.run.lead - 2 * DT, `${drops.length}`);
+  assert.ok(drops.length >= SWARM.stage.missiles[0] && drops[0].at - dives[0].at >= SWARM.run.lead - 2 * DT, `${drops.length}`);
 });
 
 test('a dive begun while it cannot see you is heard as soon as it can', () => {
@@ -532,8 +536,8 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   sim.invincible = true;
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   assert.equal(sim.swarm.N, 270);
-  const HEARD = ['change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut'];
-  for (let i = 0; i < 60 / DT; i++) {
+  const HEARD = ['burst', 'ram', 'fell', 'change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut'];
+  for (let i = 0; i < 100 / DT; i++) {
     const c = controls(sim);
     sim.step(DT, { ...c, fire: true });
     fake.clock().currentTime = sim.time;
@@ -546,4 +550,32 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   assert.deepEqual([...unheard], []);
   for (const [bus, n] of Object.entries(most)) assert.ok(n <= BUSES[bus].cap + 2, `${bus}: ${n}`);
   assert.ok(most.warn > 0 && most.hits > 3 && sim.wing.length > 0, JSON.stringify(most));
+});
+
+test('in a run its boss stage is heard at every stage: its coming, its orders, each wing that rams, its end', () => {
+  const sim = squadronSim({ wing: 3, seed: 2, number: 8, boss: 'droneswarm' }), ears = listening(sim), stages = [];
+  sim.invincible = true;
+  const step = (seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) { sim.step(DT, controls(sim)); ears.hears(sim.drainEvents()); } };
+  for (let t = 0; !sim.boss && t < 120; t += 0.5) {
+    if (sim.phase !== 'boss') sim.skipWave();
+    step(0.5);
+  }
+  assert.equal(sim.phase, 'boss');
+  const { boss, swarm } = sim;
+  const stage = (seconds) => { step(seconds); stages.push(new Set(ears.heard.map((h) => h.name))); ears.heard.length = 0; };
+  stage(12);
+  for (let k = 0; k < 3; k++) {
+    const { ship } = swarm.commands[k];
+    for (let i = 0; i < 3000 && ship.alive; i++) {
+      Object.assign(ship.dmg, { floor: 0, hull: Math.min(ship.dmg.hull, 1) });
+      strike(sim, ship, 1e6);
+      step(DT);
+    }
+    assert.ok(!ship.alive);
+    stage(12);
+  }
+  assert.ok(!boss.alive);
+  for (const name of ['launchShipIn', 'rackEmpties', 'launchShipOut', 'swarmHum', 'swarmOrders']) assert.ok(stages[0].has(name), name);
+  for (const k of [1, 2]) for (const name of ['burstLights', 'burstDives', 'swarmHum', 'swarmOrders']) assert.ok(stages[k].has(name), `${k} down: ${name}`);
+  assert.ok(!stages[3].has('swarmHum') && !stages[3].has('burstLights'), `after the end: ${[...stages[3]]}`);
 });

@@ -22,6 +22,7 @@ import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { bossStats } from '../src/sim/stages.js';
+import { SWARM, droneCount } from '../src/sim/droneswarm.js';
 import { SQUAD } from '../src/sim/squad.js';
 import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, STAGE_FIRE, broodWave } from '../src/sim/brood.js';
 import { BOSS_PHASES, bossForm } from '../src/sim/boss.js';
@@ -1555,6 +1556,7 @@ export const GHOST = Object.freeze({ soft: 0.64, dark: 0.22 });
  */
 export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
   const pool = bossPool(s).map((role) => {
+    if (ROLE_STATS[role].bodies) return soakOfBodies(role, s, kind);
     const { class: cls, hull, shield, knee, free = FREE, parts: staged = {} } = bossStats(role, s), phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
     const apart = phases.find((p) => p.shatters)?.at ?? 0, ships = ROLE_STATS[role].shatter?.into.length ?? 1; // a Prism's three take the rest of its hull
     let parts = 0;
@@ -1566,6 +1568,16 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
     return { role, work: whole + parts, soft: whole + parts - hard, hull: left, share: 1 - apart, apart, ships, mul, knee: knee * eased, free: free * eased, dark, seals: phases.filter((p) => !p.shatters && p.fallen === undefined).length }; // a stage a fallen body makes seals no host
   });
   return { work: bossMean(pool.map((b) => b.role), (_, i) => pool[i].work), pool };
+}
+
+/**
+ * bossSoak's row for a boss that is only its bodies (a Swarm): their hulls, `share` of one of them taken whole, each
+ * hardening and sealing by itself; its drones are soft work that never hardens (your fire tears them by their raw hull).
+ */
+function soakOfBodies(role, s, kind) {
+  const { into, at } = ROLE_STATS[role].bodies, { class: cls, hull, knee, free = FREE, marks } = ROLE_STATS[into];
+  const mul = layerMul(kind, cls), soft = ROLE_STATS[role].swarm ? droneCount(s) * SWARM.hull : 0;
+  return { role, work: soft + (at.length * hull) / mul, soft, hull, share: at.length, mul, knee, free, dark: 0, seals: at.length * marks.length, apart: 0, ships: 1 };
 }
 
 /**

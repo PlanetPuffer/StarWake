@@ -2,10 +2,10 @@
 // whole minute of it lands phase by phase, and how long the fight lasts against the boss survey's loadouts
 // (tests/bosstimekit.js), in open space, wingless.
 //   node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout stock,rail]
-//                                  [--set '{"ram":{"damage":8}}']
+//                                  [--set '{"ram":{"damage":8}}'] [--boss carrier,prism,…]
 // `landed`: hull and shield lost a time the shape is flown (from its first drone leaving to its end).
 // `minute`: the same a minute of whatever it chooses to fly, the half minute from the start and from each command drone's
-// fall (with the drones that come to ram), the pilot not firing.
+// fall (with the drones that come to ram), the pilot not firing. `--boss`: other bosses the same way, a phase each.
 // Pilots (tests/swarmkit.js): `still` sits where it is and `straight` holds its course at full throttle; `round` circles it, never dodging; `heeds` answers each shape: across a
 // wall's way while it lights, weaving round a ring or a Defend, across the dive's line with boost as missiles come, aside
 // from the spear, and out of the cage's opening.
@@ -53,12 +53,13 @@ if (what === 'landed' || what === 'all') {
   }
 }
 if (what === 'minute' || what === 'all') {
-  console.log('a minute (hull and shield) with three, two and one command drones,', STAGE, 's of each, mean of', SEEDS, 'seeds');
-  for (const sector of SECTORS) {
-    for (const [name, hands] of Object.entries(HANDS)) {
-      const runs = Array.from({ length: SEEDS }, (_, k) => byStage(name, 101 + k, sector));
+  console.log('a minute (hull and shield) with three, two and one command drones (another boss: its three phases),', STAGE, 's of each, mean of', SEEDS, 'seeds');
+  for (const role of opt('boss', 'droneswarm').split(',')) for (const sector of SECTORS) {
+    for (const name of Object.keys(HANDS)) {
+      if (name === 'heeds' && role !== 'droneswarm') continue;
+      const runs = Array.from({ length: SEEDS }, (_, k) => byStage(name, 101 + k, sector, role));
       const by = [0, 1, 2].map((stage) => runs.reduce((a, r) => a + r[stage], 0) / SEEDS);
-      console.log(`sector ${sector} ${name.padEnd(8)} ${by.map((v) => v.toFixed(0).padStart(5)).join('')}   mean ${((by[0] + by[1] + by[2]) / 3).toFixed(0)}`);
+      console.log(`${role} sector ${sector} ${name.padEnd(8)} ${by.map((v) => v.toFixed(0).padStart(5)).join('')}   mean ${((by[0] + by[1] + by[2]) / 3).toFixed(0)}`);
     }
   }
 }

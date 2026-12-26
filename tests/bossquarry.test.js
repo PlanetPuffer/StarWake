@@ -547,6 +547,18 @@ test('left to its squadron by a pilot who only sits far off, a boss is still the
   }
 });
 
+test("a Swarm's command drones are left to you till you fight it yourself: your squad then clears its drones, and wins nothing alone", () => {
+  for (const hands of ['away', 'back']) {
+    let on = 0;
+    const r = flyBoss({ boss: 'droneswarm', hands, seconds: 150, seed: 3, number: 5, wing: 3, mates: 3, watch: (sim) => { for (const w of sim.wing) if (w.mind.foe?.role === 'commanddrone') on++; } });
+    assert.equal(on, 0, hands);
+    assert.ok(r.down === null && r.left > 0.7, `${hands}: ${(100 * r.left).toFixed(0)}% left`);
+  }
+  let on = 0;
+  flyBoss({ boss: 'droneswarm', hands: 'average', seconds: 60, seed: 3, number: 5, wing: 3, mates: 3, watch: (sim) => { for (const w of sim.wing) if (w.mind.foe?.role === 'commanddrone') on++; } });
+  assert.ok(on > 0, 'with you in the fight they go for them too');
+});
+
 test("an Ironmaw's blades go for you, and sometimes for a squadmate, whom the comms name; its first burst says what they are", () => {
   const spins = [];
   flyBoss({
