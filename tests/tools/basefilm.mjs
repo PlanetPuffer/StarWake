@@ -21,8 +21,8 @@ mkdirSync(out, { recursive: true });
 const BEHIND = (back, up) => `mix(eye, f.position.clone().addScaledVector(nose(), -${back}).add(new V(0, ${up}, 0)), EASE)`;
 const SCENES = {
   arrive: {
-    words: 'Cairn, your base, is under attack', seconds: 6.5, set: `begin(); run(3); f.position.set(-40, 420, 760); point(new V(20, 270, 0)); f.velocity.copy(nose()).multiplyScalar(60); eye.copy(f.position).add(new V(12, 14, 46));`,
-    fly: `steer(new V(40, 285, 0), 0.35);`, eye: BEHIND(40, 11), at: `f.position.clone().lerp(new V(20, 235, 0), 0.35 + 0.2 * u)`,
+    words: 'Cairn, your base, is under attack', seconds: 6.5, set: `begin(); run(14); f.position.set(-40, 420, 760); point(new V(20, 270, 0)); f.velocity.copy(nose()).multiplyScalar(60); eye.copy(f.position).add(new V(12, 14, 46));`,
+    fly: `steer(new V(40, 285, 0), 0.35);`, eye: BEHIND(12, 6), at: `f.position.clone().lerp(new V(20, 262, 0), 0.3 + 0.1 * u)`,
   },
   drops: {
     words: 'Dropships come down on two sides', seconds: 7, set: `begin(); until(() => pair(), 330); [one, two] = pair();`,
@@ -30,11 +30,11 @@ const SCENES = {
   },
   lay: {
     words: 'Your guns turn to what you hit (vehicles are placeholders)', seconds: 8, set: `begin(); until(() => fight.vehicles.length >= 3 && fight.vehicles.some((v) => v.lane.left[v.next] > 330), 120); tank = fight.vehicles.find((v) => v.lane.left[v.next] > 330); tough(tank.ship, 6); from(tank.ship.flight.position, 270, 80, 50); eye.copy(f.position).add(new V(0, 20, 60));`,
-    fly: `attack(tank.ship);`, eye: BEHIND(34, 12), at: `f.position.clone().lerp(tank.ship.flight.position, 0.55)`,
+    fly: `attack(tank.ship);`, eye: BEHIND(20, 8), at: `f.position.clone().lerp(tank.ship.flight.position, 0.55)`,
   },
   raid: {
     words: 'Raiders go for your guns: shoot them down', seconds: 7, set: `begin(); until(() => raider(), 260); foe = raider(); tough(foe, 0.8); chase(foe, 170); eye.copy(f.position).add(new V(0, 14, 45));`,
-    fly: `foe = foe.alive ? foe : raider() ?? foe; attack(foe);`, eye: BEHIND(30, 10), at: `f.position.clone().lerp(foe.flight.position, 0.6)`,
+    fly: `foe = foe.alive ? foe : raider() ?? foe; attack(foe);`, eye: BEHIND(18, 7), at: `f.position.clone().lerp(foe.flight.position, 0.6)`,
   },
   wall: {
     words: 'What lands goes for the wall', seconds: 8, set: `begin(); keep(); until(() => atWall(), 400); tank = atWall(); for (const v of squadOf(tank)) tough(v.ship, 8);`,
@@ -46,7 +46,7 @@ const SCENES = {
   },
   win: {
     words: 'Drive them all off, and Cairn stands', seconds: 6, set: `last(); from(tank.ship.flight.position, 260, 80, 40); eye.copy(f.position).add(new V(0, 20, 60));`,
-    fly: `if (tank.ship.alive) attack(tank.ship); else steer(new V(-300, 420, -500), 0.6);`, eye: BEHIND(34, 12), at: `(tank.ship.alive ? f.position.clone().lerp(tank.ship.flight.position, 0.5) : new V(0, 290, 0))`,
+    fly: `if (tank.ship.alive) attack(tank.ship); else steer(new V(-300, 420, -500), 0.6);`, eye: BEHIND(20, 8), at: `(tank.ship.alive ? f.position.clone().lerp(tank.ship.flight.position, 0.5) : new V(0, 290, 0))`,
   },
   fall: {
     words: 'If the tower falls, the run is over', seconds: 6.8, set: `begin(); until(() => fight.landings.length > 1 && fight.vehicles.length > 2, 200); `,
@@ -93,7 +93,7 @@ const STAGE = `
   const squadOf = (v) => fight.landings.find((k) => k.squad?.includes(v))?.squad ?? [v];
   const section = (v) => sim.standing.find((s) => s.stand.at === 'wall' + v.lane.way.section);
   const wallBy = (v) => { const p = v.lane.points[v.lane.breach]; return new V(p.x, 215, p.z); };
-  const atWall = () => fight.vehicles.find((v) => v.kind === 'tank' && section(v) && Math.hypot(v.ship.flight.position.x - wallBy(v).x, v.ship.flight.position.z - wallBy(v).z) < 34);
+  const atWall = () => fight.vehicles.find((v) => v.lane.way.from !== 'east' && v.kind === 'tank' && section(v) && Math.hypot(v.ship.flight.position.x - wallBy(v).x, v.ship.flight.position.z - wallBy(v).z) < 34);
   const tankIn = () => { for (const s of ['wall1', 'wall2', 'wall3', 'wall4', 'wall5', 'wall6', 'wall7', 'wall8']) { const w = sim.standing.find((e) => e.stand.at === s); if (w) { w.alive = false; w.dmg.hull = 0; } } return fight.vehicles.find((v) => v.ship.atTower !== undefined); };
   /** A place \`far\` out from the wall past vehicle \`v\`, \`up\` over it and \`off\` to its side. */
   const beside = (v, far, up, off) => { const p = v.ship.flight.position, w = wallBy(v), o = new V(p.x - w.x, 0, p.z - w.z).normalize(); return new V(w.x + o.x * far - o.z * off, p.y + up, w.z + o.z * far + o.x * off); };

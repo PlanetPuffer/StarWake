@@ -7,4 +7,4 @@ In a run, press Tab+A: a base under attack (not your own save's). N leaves it. I
 - [ ] A dropship comes down outside the wall. Shot down on its way, it leaves nothing behind.
 - [ ] A gun on the wall that was hit is mended by the rig driving up to its foot.
 - [ ] It stays smooth with everything firing.
-- Known: the vehicles are stand-ins (a convoy's truck), they stop at the wall, and ships fly through the tower and houses. All three come next.
+- The vehicles are stand-ins (a convoy's truck) until their own designs are picked.

@@ -15,7 +15,7 @@ export const THINGS = Object.freeze({
   pointdef: ['Point defence', 'Shoots down what is fired at its part of the base.'],
   smokegun: ['Smoke gun', 'Lays a cloud over what is shelled, so guns lose it.'],
   mortar: ['Siege mortar', 'Shells troops over the wall as they gather.'],
-  repairrig: ['Repair rig', 'Makes five repairs a fight.'],
+  repairrig: ['Repair rig', 'Makes five repairs a fight, on the tower too from inside the wall.'],
   rocketcarrier: ['Rocket carrier', 'Fires a lane of rockets at vehicles, then moves.'],
   battery: ['Missile battery', 'Hits dropships far out.'],
   flakbattery: ['Flak battery', 'A wall of bursts across a landing ground.'],
