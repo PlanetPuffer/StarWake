@@ -7,7 +7,7 @@
 // shared rule's (bossquarry.js), but the cage, which is only ever for you.
 import { Quaternion, Vector3 } from 'three';
 import { leadTarget } from './ai.js';
-import { markFor, pickGunMark, showsTill, spend } from './bossquarry.js';
+import { markFor, pickGunMark, pointsAt, spend } from './bossquarry.js';
 import { HYPERSPACE_TIME } from './hyperspace.js';
 import { LAUNCH, createLaunchShip } from './launchship.js';
 
@@ -123,7 +123,8 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   };
   /** A shape in flight, of the wings in `wings`: what it is, its clock, its middle and frame, and whom it is for (`attack`, the shared rule's name for it). */
   const formation = (attack) => ({
-    attack, wings: [], shape: 'arrive', act: 'form', t: 0, over: LAUNCH.gone, guarded: null, mark: null, called: -Infinity, // when it was last told to change
+    attack, wings: [], shape: 'arrive', last: null, // what it flew last
+    act: 'form', t: 0, over: LAUNCH.gone, guarded: null, mark: null, called: -Infinity, // when it was last told to change
     at: new Vector3(), way: new Vector3(0, 0, 1), right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0),
     drift: new Vector3(), markPos: new Vector3(), markVel: new Vector3(), beat: 0, phase: 0, litX: 0, litY: 0,
     gap: new Vector3(0, 0, -1), gapRight: new Vector3(), gapUp: new Vector3(), radius: 0, // the cage's way out and its size
@@ -135,7 +136,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   s.wings.push(0, 1, 2);
   s.second = formation('shape2');
   const forms = [s, s.second], formOf = [s, s, s];
-  let last = null, bumped = 0, rocksIn = 0, ramIn = 0, queued = 0, burstOf = S.ram.size;
+  let bumped = 0, rocksIn = 0, ramIn = 0, queued = 0, burstOf = S.ram.size;
   const rocks = [], kIn = [0, 0, 0], weights = new Float64Array(SHAPES.length);
   s.formOf = formOf; // the shape each wing flies
   const bursts = []; // lit, not yet diving: `{ t, drones, mate }`
@@ -249,8 +250,9 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   };
 
   /**
-   * What `F` flies next: never the same twice, the one it has used least and that suits what its mark is doing. Never what
-   * flies beside it, and the cage, which takes all three wings, never beside anything.
+   * What `F` flies next: never what it flew last, the one it has used least and that suits what its mark is doing. Never what
+   * flies beside it, and the cage, which takes all three wings, never beside anything. A wing too thin for a wall or a
+   * spear has only the guns and the run: with the other one flown beside it, it flies its own again.
    */
   function choose(F) {
     const pace = F.markVel.length() / sim.playerParams.maxSpeed, far = F.markPos.distanceTo(s.bound) > 420, slow = pace < 0.7;
@@ -258,13 +260,13 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     weights[0] = has >= S.wallNeeds ? 1.1 + (pace > 0.8 ? 0.8 : 0) + (far ? 1 : 0) : 0;
     weights[1] = 1 + (pace < 0.8 ? 0.5 : 0);
     weights[2] = 1 + (far ? 0.6 : 0);
-    weights[3] = has >= S.spear.needs && last !== 'cage' ? 0.9 + (slow ? 1 : 0) : 0;
-    weights[4] = has >= S.cage.needs && living === 3 && last !== 'spear' && player.alive ? 0.9 + (slow ? 0.8 : 0) : 0;
+    weights[3] = has >= S.spear.needs && F.last !== 'cage' ? 0.9 + (slow ? 1 : 0) : 0;
+    weights[4] = has >= S.cage.needs && living === 3 && F.last !== 'spear' && player.alive ? 0.9 + (slow ? 0.8 : 0) : 0;
     let sum = 0;
-    for (let i = 0; i < SHAPES.length; i++) sum += weights[i] = SHAPES[i] === last || SHAPES[i] === beside ? 0 : weights[i] / (1 + 1.5 * s.used[SHAPES[i]]);
+    for (let i = 0; i < SHAPES.length; i++) sum += weights[i] = SHAPES[i] === F.last || SHAPES[i] === beside ? 0 : weights[i] / (1 + 1.5 * s.used[SHAPES[i]]);
     let x = rng.next() * sum;
     for (let i = 0; i < SHAPES.length; i++) if (weights[i] > 0 && (x -= weights[i]) <= 0) return SHAPES[i];
-    return beside === 'guns' ? 'run' : 'guns'; // too few for the others: still never what flies beside it
+    return beside === 'guns' ? 'run' : 'guns';
   }
 
   /** The bombing run's loops: one to each of `F`'s command drones, out where the swarm is, round its mark. */
@@ -331,7 +333,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     }
     if (shape !== 'defend') {
       s.used[shape]++;
-      last = shape;
+      F.last = shape;
     }
     F.shape = shape;
     F.act = 'form';
@@ -399,6 +401,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     const wings = livingWings();
     if (!shape && wings.length === 2 && queued === 0 && bursts.length === 0) {
       s.pair = true;
+      s.second.last = s.last;
       take(s, [wings[0]]);
       take(s.second, [wings[1]]);
       beginForm(s);
@@ -749,6 +752,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   }
 
   // ---- its drones that come to ram (state 4)
+  const diving = (i) => state[i] === 4 && dive[i] > 0;
   const burstAsked = { seen: true, may: anywhere };
 
   /** Drone `i` is to ram: it flies under no shape from here, and no gun of its own. */
@@ -773,10 +777,9 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     }
     burstAsked.seen = player.alive && !player.unseen;
     const who = markFor(boss, sim, 'ram', burstAsked);
-    const m = boss.ai.marks?.ram, warning = who === player && m?.flies && sim.time < m.until; // a wingman's, still coming: yours does not end it
-    if (!warning) showsTill(boss, 'ram', sim.time + R.tell + R.life);
     spend(boss, 'ram');
     if (!who) return; // nobody to be seen: these keep waiting their turn
+    if (who !== player) pointsAt(sim, boss, `ram ${who.id}`, who, sim.time + R.tell + R.life); // a warning each: no later burst ends it
     queued = waiting.length - n;
     const mate = who === player ? undefined : who.id;
     bursts.push({ t: R.tell, drones, who, mate });
@@ -881,7 +884,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
   /** What a diving drone meets: a rock or a hulk stops it; a ship of your side it bursts on, once. */
   function collide() {
     for (let i = 0; i < N; i++) {
-      if (state[i] !== 4 || dive[i] <= 0) continue;
+      if (!diving(i)) continue;
       if (stopped(i, io.rocks) || stopped(i, sim.bodies) || stopped(i, io.hulks) || stopped(i, io.wrecks)) { gone(i); continue; }
       let met = player.alive && passed(i, player.flight.position, player.radius + 3) ? player : null;
       if (!met) for (const w of sim.wing) if (w.alive && passed(i, w.flight.position, w.radius + 3)) { met = w; break; }
@@ -1448,7 +1451,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     }
   }
 
-  /** Rocks and planets part them: a drone never dies on one, nor flies inside it. */
+  /** Rocks and planets part them: a drone never dies on one, nor flies inside it, but one diving to ram, which it stops (see collide). */
   function part(dt) {
     rocksIn -= dt;
     if (rocksIn <= 0) {
@@ -1460,7 +1463,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io }) {
     for (const r of rocks) {
       const R = r.radius + 4;
       for (let i = 0; i < N; i++) {
-        if (!out(i)) continue;
+        if (!out(i) || diving(i)) continue;
         const dx = px[i] - r.pos.x, dy = py[i] - r.pos.y, dz = pz[i] - r.pos.z, d2 = dx * dx + dy * dy + dz * dz;
         if (d2 >= R * R || d2 < 1e-6) continue;
         const f = R / Math.sqrt(d2);

@@ -27,7 +27,7 @@ function missileNear(sim, reach) {
 export const HANDS = {
   still: () => ({ throttle: 0 }),
   straight: () => ({ throttle: 1 }),
-  round: (sim, s, to) => ({ aimDir: roundIt(sim, s.bound, 220, to).normalize(), throttle: 1 }),
+  round: (sim, s, to) => ({ aimDir: roundIt(sim, s?.bound ?? sim.boss.flight.position, 220, to).normalize(), throttle: 1 }),
   heeds(sim, s, to) {
     const f = sim.player.flight, coming = missileNear(sim, 90) ?? rammerNear(sim, s, 170);
     const flying = s.pair ? [s, s.second] : [s];
@@ -59,14 +59,14 @@ function rammerNear(sim, s, reach) {
   return near;
 }
 
-/** A Swarm arrived, its launch ship gone, 450 ahead, in sector `sector`. */
-export function swarmSim(seed, sector) {
+/** Boss `role` arrived 450 ahead in sector `sector`: a Swarm, its launch ship gone, if not told. */
+export function swarmSim(seed, sector, role = 'droneswarm') {
   const sim = arena({}, {}, seed);
   sim.invincible = false;
   sim.difficulty = run.difficulty(sector);
   sim.sector = sim.curve = sector;
-  sim.spawnBoss(new Vector3(0, 0, -450), 'droneswarm');
-  while (sim.boss.arrival > 0 || sim.swarm.launch) sim.step(DT, controls(sim));
+  sim.spawnBoss(new Vector3(0, 0, -450), role);
+  while (sim.boss.arrival > 0 || sim.swarm?.launch) sim.step(DT, controls(sim));
   return sim;
 }
 
@@ -82,13 +82,15 @@ export function flown(sim, hands, to) {
 /**
  * Hull and shield a minute lost in each stage of one fight: `STAGE` seconds with three command drones, then as long with
  * two, then with one (about what a stage of a fight lasts), the pilot not firing, the drones that come to ram with each.
+ * Another boss `role`, to set beside it: as long in each of its three phases (`heeds` answers only a Swarm).
  */
 export const STAGE = 25;
-export function byStage(hands, seed, sector) {
-  const sim = swarmSim(seed, sector), to = new Vector3(), lost = [0, 0, 0];
+export function byStage(hands, seed, sector, role = 'droneswarm') {
+  const sim = swarmSim(seed, sector, role), to = new Vector3(), lost = [0, 0, 0];
   for (let t = 0; t < 3; t += DT) flown(sim, hands, to); // it arrives
   for (let k = 0; k < 3; k++) {
-    if (k) sim.swarm.commands[k - 1].ship.alive = false; // down, its wing left flying: the debug stage would take the wing too
+    if (k && !sim.swarm) sim.stageBoss(k + 1);
+    else if (k) sim.swarm.commands[k - 1].ship.alive = false; // down, its wing left flying: the debug stage would take the wing too
     for (let t = 0; t < STAGE; t += DT) lost[k] += flown(sim, hands, to);
   }
   return lost.map((x) => (x * 60) / STAGE);
