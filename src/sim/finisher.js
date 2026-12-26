@@ -84,8 +84,8 @@ export function finisherMounts(design) {
   return CAPITAL_PLANS[design].shells.map(({ coupling }, shell) => ({ kind: COUPLING, shell, pos: [...coupling.pos], normal: [...coupling.normal] }));
 }
 
-/** A torn shell lifts off the hull and slides back along it at these, turning this fast about it. */
-const TEAR_LIFT = 10, TEAR_SPEED = 12, TEAR_SPIN = 0.05;
+/** A torn shell lifts off the hull and slides back along it at these, its leading edge rising at this rate: no further, all told, than a section flies off, whose way is what a warp gate is held clear by (capitalbreak.js breakupDrift). */
+const TEAR_LIFT = 5, TEAR_SPEED = 6, TEAR_SPIN = 0.03;
 /** A part this near a shell stands on it. */
 const ON_SHELL = 3;
 /** The roles of a finisher's parts: only the player's fire breaks them, and in a battle all of it (see world.js hurt). */
@@ -130,7 +130,7 @@ export function openFinisher(cap, world, { flown = true } = {}) {
     cap.hull.clusters = null;
     cap.solids = (cap.solids ?? cap.plan.solids).filter((s) => s.piece !== piece);
     const axis = new Vector3(0, 0, 1).applyQuaternion(cap.flight.quaternion), up = new Vector3(0, 1, 0).applyQuaternion(cap.flight.quaternion);
-    const section = cutSection(cap, specs, world.newId(), up.multiplyScalar(TEAR_LIFT).addScaledVector(axis, back * TEAR_SPEED), { axis, rate: back * TEAR_SPIN });
+    const section = cutSection(cap, specs, world.newId(), up.multiplyScalar(TEAR_LIFT).addScaledVector(axis, back * TEAR_SPEED), { axis: new Vector3(1, 0, 0).applyQuaternion(cap.flight.quaternion), rate: back * TEAR_SPIN });
     sim.capitalWrecks.push(section);
     emit({
       type: 'shellTorn', id: cap.id, shell: i, piece, pos: hullPoint(cap, _local.fromArray(cap.plan.shells[i].coupling.pos), new Vector3()),

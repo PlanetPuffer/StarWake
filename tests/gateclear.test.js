@@ -79,7 +79,7 @@ test("a rival capital downed as you face its core: the gate opens clear of its h
   }
 });
 
-test("as your capital goes down, a warp hole with the room the world asks of it is never reached by its rings or sections; with none for their drift, it is", () => {
+test("as your capital goes down, a warp hole with the room the world asks of it is never reached by its torn shells or its sections; with none for their drift, it is", () => {
   const ways = [];
   for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) ways.push(new Vector3(x, y, z).normalize());
   for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
@@ -114,7 +114,7 @@ test("as your capital goes down, a warp hole with the room the world asks of it 
   }
 });
 
-test("a raid's capital finished as you face it: the gate opens clear of its sections and torn rings, and none drifts into it", () => {
+test("a raid's capital finished as you face it: the gate opens clear of its sections and torn shells, and none drifts into it", () => {
   for (const seed of [3, 4]) {
     const sim = raidSector(seed);
     fly(sim, CAPITAL_ARRIVAL + 1);

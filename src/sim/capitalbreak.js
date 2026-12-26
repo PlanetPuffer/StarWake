@@ -2,7 +2,7 @@
 // the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends, or down
 // its length after its finisher (chaseBlasts); then its hull splits
 // into the wreck system's cut for a capital (WRECK_CHUNKS.capital cells along its length, see wreck.js cutSeeds), each
-// solid of its plan going to the cell whose seed is nearest its centre; the Hive-ark goes into the hulls it was bound of and the Bastion into its pieces. Each section keeps its solids, so it is solid
+// solid of its plan going to the cell whose seed is nearest its centre; the Hive-ark goes into the hulls it was bound of, the Bastion and the Meridian into their pieces. Each section keeps its solids, so it is solid
 // as it is drawn: ships are pushed out of it, shots stop on it and NPCs steer round it, as a capital's hull. Sections
 // drift apart and tumble slowly, and are gone after a capital hulk's life (HULK_LIFE.capital), no longer solid over
 // its last HULK_FADE while the view shrinks them away. Every draw is from the stream it is handed, so it is the same
@@ -97,7 +97,7 @@ function slices(cap, solids, rng) {
   return cells.filter((c) => c.length);
 }
 
-/** The solids of the pieces `cap` is made of, a list each, if its solids name them (the Hive-ark's, the Bastion's), or null. */
+/** The solids of the pieces `cap` is made of, a list each, if its solids name them (a navy's, the Hive-ark's), or null. */
 function cellsOf(cap) {
   const solids = cap.solids ?? cap.plan.solids;
   return solids[0].piece ? [...new Set(solids.map((s) => s.piece))].map((piece) => solids.filter((s) => s.piece === piece)) : null;
@@ -108,8 +108,8 @@ export const piecesOf = (cap) => (cellsOf(cap) ?? []).map((cell) => { const { mi
 
 /**
  * `cap`'s hull (what is left of it) split into sections, from `rng` (see the header), each with id from `newId()` (see
- * cutSection), flying off from the ship's middle. A ship whose solids name the pieces it is made of (the Hive-ark, the Bastion) comes
- * apart into those instead; what is at its heart (the Hive-ark's `core`, what grew between its hulls; the Bastion's `furnace`) is left
+ * cutSection), flying off from the ship's middle. A ship whose solids name the pieces it is made of (the Hive-ark, either navy's) comes
+ * apart into those instead; what is at its heart (the Hive-ark's `core`, what grew between its hulls; the Bastion's `furnace`, the Meridian's `middle`) is left
  * drifting where it was, and the others leave it.
  */
 export function splitCapital(cap, rng, newId) {
@@ -122,8 +122,8 @@ export function splitCapital(cap, rng, newId) {
 
 /**
  * How far past its reach capital `cap`, breaking up, may yet spread: its own way over the rest of its break-up, then
- * a section's at most (SECTION_KICK plus HULK_MOMENTUM of that way) spent against SECTION_DRAG over its life. A ring
- * torn loose first (see finisher.js) slides along the hull, and ends no farther past it than a few units more.
+ * a section's at most (SECTION_KICK plus HULK_MOMENTUM of that way) spent against SECTION_DRAG over its life. A shell
+ * torn loose first (see finisher.js) lifts as fast and slides along the hull, and ends no farther past it.
  */
 export function breakupDrift(cap) {
   const speed = cap.flight.velocity.length();

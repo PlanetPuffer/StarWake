@@ -110,6 +110,7 @@ export function platedShip({ plan, draw, soot: sources, lit: LIT, pieces: PIECES
         for (let c = 0; c < 3; c++) at[c] = corners[3 * v + c];
         if (burns(slot, at[2])) return _color.copy(PAINTS[slot]).multiplyScalar(EMBERS);
         if (slot === 'accent') return shaded(slot, lit).multiplyScalar(BANDS); // one strip of it lies on another: shaded along each, the two would flicker
+        if (slot === 'mark') return shaded(slot, 0.6); // a figure's strokes cross
         for (let c = 0; c < 3; c++) at[c] *= UNIT;
         return (ofPlate(slot) ? shaded(slot, lit) : _color.copy(PAINTS.soot)).multiplyScalar(THREE.MathUtils.lerp(...charred, THREE.MathUtils.smoothstep(fromTear(piece, at), 0, CHAR_REACH)));
       };
