@@ -7,6 +7,7 @@ export const CELL = 10; // the drawn ground's own corners stand this far apart (
 const DIAGONAL = Math.SQRT2 * CELL, ROAD = 16; // …and nothing stands this near where it is cut away for a road
 
 const MOVED = 6;    // you have to fly this far before the homes near you are looked over again…
+export const REST = Infinity; // what a step of a home's making yields when it was a long one: no more of it this frame
 const SOUGHT = 350; // …and homes are looked for this much farther out than they are shown
 
 /** How far each point of an `n` by `n` grid is from the nearest that `blocked` marks, in units. */
@@ -22,7 +23,7 @@ function distances(blocked, n) {
 }
 
 /**
- * The land `half` each way round (x, z), a generator that yields after every height it reads. `bars`: [{ x, z, r }] that nothing
+ * The land `half` each way round (x, z), a generator that yields after every height it reads, and REST between the long steps after them. `bars`: [{ x, z, r }] that nothing
  * may stand in (`from`: only where the ground is that high: what hangs over it is walked under); `cut`: a road's cutting (convoy.js), or null; `steep`: the slope that is a wall; `dry`: how far over the liquid it has to be; `keep`: how near to any of it
  * the middle of an animal may come. Open is only what is joined to the roomiest place within `shift` of (x, z), which it calls `mid`.
  */
@@ -35,6 +36,7 @@ export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep 
     if (heights[k] < y - 0.02) roads.push({ x: px, z: pz, r: ROAD });
     yield;
   }
+  yield REST;
   for (let k = 0; k < n * n; k++) {
     const a = k % n, b = (k - a) / n;
     if (a === 0 || b === 0 || a === n - 1 || b === n - 1 || heights[k] < floor) blocked[k] = 1;
@@ -45,6 +47,7 @@ export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep 
     const lo = (v, from) => Math.max(0, Math.ceil((v - bar.r - from) / CELL)), hi = (v, from) => Math.min(n - 1, Math.floor((v + bar.r - from) / CELL));
     for (let b = lo(bar.z, z0); b <= hi(bar.z, z0); b++) for (let a = lo(bar.x, x0); a <= hi(bar.x, x0); a++) if (Math.hypot(x0 + a * CELL - bar.x, z0 + b * CELL - bar.z) < bar.r && !(bar.from > heights[b * n + a])) blocked[b * n + a] = 1;
   }
+  yield REST;
   const clear = distances(blocked, n), open = new Uint8Array(n * n), near = Math.round(shift / CELL), centre = (n - 1) / 2;
   let mid = centre * n + centre;
   for (let b = centre - near; b <= centre + near; b++) for (let a = centre - near; a <= centre + near; a++) if (clear[b * n + a] > clear[mid]) mid = b * n + a;
@@ -58,6 +61,7 @@ export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep 
       for (const j of [k - 1, k + 1, k - n, k + n]) if (!open[j] && clear[j] >= keep) { open[j] = 1; queue.push(j); } // (the rim is never clear)
     }
   }
+  yield REST;
   const room = distances(open.map((o) => 1 - o), n);
   let u = 0, v = 0; // how far across its cell the place last asked for is
   /** The first corner of the cell (px, pz) is in. */
@@ -130,8 +134,8 @@ export function createHomes(terrain, seed, name, { cell, fought, round, tries = 
           work = { key: next.key, steps: find(next.i, next.j) };
         }
         const step = work.steps.next();
-        steps--;
         if (step.done) { known.set(work.key, step.value); work = null; fresh = true; }
+        steps -= step.done ? REST : step.value ?? 1;
       }
       return list;
     },

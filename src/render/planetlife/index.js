@@ -8,6 +8,7 @@ import { RELIEF } from '../relief.js';
 import { groundLife } from './groundlife.js';
 import { createFlocks } from './flocks.js';
 import { createHerds, HERDS } from './herds.js';
+import { REST } from './land.js';
 import { createPuffs } from './puffs.js';
 import { createTrails } from './sky.js';
 
@@ -38,10 +39,13 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
   }
   /** The tops of all that is solid there, [x, z, y] each, over all it covers. */
   const topsNear = (x, z, far) => solidsNear(x, z, far + 60).flatMap(({ pos, radius }) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [pos.x + a * radius, pos.z + b * radius, pos.y + radius]));
-  /** The small hard things standing on the land `far` each way round (x, z), nothing the sim meets (gen/props.js): not what grows. */
-  function thingsNear(x, z, far) {
+  /** The small hard things standing on the land `far` each way round (x, z), nothing the sim meets (gen/props.js): not what grows. A generator, a chunk of the land a frame: one may first have to be made. */
+  function* thingsNear(x, z, far) {
     const out = [], lowest = (v) => Math.floor((v - far) / PROP_CHUNK), last = (v) => Math.floor((v + far) / PROP_CHUNK);
-    for (let i = lowest(x); i <= last(x); i++) for (let j = lowest(z); j <= last(z); j++) for (const p of props?.chunk(i, j) ?? []) if (!p.big && p.shape !== 'shrub' && p.size > STONE) out.push({ x: p.x, z: p.z, r: p.size });
+    for (let i = lowest(x); i <= last(x); i++) for (let j = lowest(z); j <= last(z); j++) {
+      for (const p of props?.chunk(i, j) ?? []) if (!p.big && p.shape !== 'shrub' && p.size > STONE) out.push({ x: p.x, z: p.z, r: p.size });
+      yield REST;
+    }
     return out;
   }
   /** The stones worth going round among `beasts`: the loose ones lying there now, and those of `things`. */

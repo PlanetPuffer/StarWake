@@ -278,3 +278,13 @@ test('the light runs along the cracks alone', () => {
 });
 
 test('a flock\'s reach is what it is surveyed for', () => { for (const k of Object.values(FLOCKS)) assert.ok(flockReach(k) < 140); });
+
+test('a new home is made a little a frame: never more than one chunk of the land\'s own things at once', () => {
+  for (const biome of ['rocky', 'desert', 'lava']) {
+    const sim = landed(biome, 7919), real = createProps(sim.terrain, 7919, sim.clearings);
+    let asked = 0, most = 0, all = 0;
+    const { fly } = alive(sim, { props: { chunk(i, j) { asked++; return real.chunk(i, j); } } });
+    for (let k = 0; k < 900; k++) { asked = 0; fly(-700 + k * 1.6, sim.terrain.mean + 90, 200); most = Math.max(most, asked); all += asked; }
+    assert.ok(all > 4 && most === 1, `${biome}: ${most} at once of ${all}`);
+  }
+});
