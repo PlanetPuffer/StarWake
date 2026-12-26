@@ -291,7 +291,7 @@ test('the raiders of one group drop its load between them, and no shell more', (
       }
     } });
     for (const [e, job] of raiders) dropped.set(job, (dropped.get(job) ?? 0) + typed(events, 'flakMark').filter((m) => m.id === e.id).length);
-    const most = RAIDS.load(sector) / RAIDS.groups(sector), left = (job) => [...raiders].reduce((n, [e, of]) => n + (of === job && e.raid ? e.raid.left : 0), 0);
+    const most = RAIDS.load(sector) / RAIDS.groups(sector), left = (job) => [...raiders].reduce((n, [e, of]) => n + (of === job && e.raid ? Math.max(0, e.raid.left) : 0), 0);
     for (const [job, n] of dropped) assert.equal(n + left(job), most, `sector ${sector}, group ${job}: ${n} dropped, ${left(job)} left`);
     const spent = [...dropped.values()].filter((n) => n === most).length;
     assert.ok(spent >= 3, `sector ${sector}: ${spent} groups dropped all their ${most}`);

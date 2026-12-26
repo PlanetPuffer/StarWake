@@ -48,10 +48,11 @@ for (const side of FLOWN) test(`every wave band holds in the Switchblade for ${n
 });
 
 // Flown in the sim by an average hand (wingskit.js), the same sectors each way: `node tests/tools/switchblade.mjs` measures it at length.
+// 48 seeds: one bad fight can cost thirty good ones, and with six seeds a sound Switchblade failed one time in six.
 test('a pilot who dives in, opens up and runs folded beats one who never minds the wings, and one who sits slow and open', (t) => {
   const flown = Object.fromEntries(['plain', 'dive', 'camp'].map((way) => {
     const sum = { kills: 0, taken: 0, dealt: 0, time: 0 };
-    for (const n of [4, 8, 12]) for (let seed = 1; seed <= 6; seed++) {
+    for (const n of [4, 8, 12]) for (let seed = 1; seed <= 48; seed++) {
       const r = flySector(way, 'average', n, seed, { level: 5, seconds: 90 });
       for (const k in sum) sum[k] += r[k];
     }
