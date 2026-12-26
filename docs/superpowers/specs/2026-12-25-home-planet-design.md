@@ -1070,4 +1070,4 @@ The wall, the streets and the fight were read before the review's fixes; after t
 An attack defended leaves 910 to 1,050 credits more than one skipped with a yard at any level (420 to 1,280 without): `basepace.mjs`.
 
 **Frames** (`gpuframe`, High, ms, the best of 8, the wider top and now): over the wall 7.4, 7.4; View city 7.9, 7.9; in the streets 6.6, 6.6; over the drop 7.6, 7.7. The yard's
-scaffolding 7.8. The fight at its fullest with the Beacon's three ships 8.3 and 8.8 (8.3 and 8.3 on the wider top without them).
+scaffolding 7.4. The fight at its fullest with the Beacon's three ships 8.2 and 7.9 (8.3 and 8.3 on the wider top without them).
