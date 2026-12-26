@@ -964,3 +964,22 @@ test("the derelict's entry says some are the Starwake's relays, once you have he
   assert.doesNotMatch(entry({ heard: 0, done: 0 }), /Starwake/);
   assert.match(entry({ heard: 1, done: 0 }), /relays the Starwake left/);
 });
+
+test('between runs the foot has a View city button that opens it; mid-run it has none', () => {
+  let asked = 0;
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop, onViewCity: () => asked++ });
+  const progress = startingProgress(1), loadouts = mergeLoadouts(null, null, progress);
+  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
+  const b = root.querySelector('.dock-view');
+  assert.equal(b.textContent, 'View city');
+  b.click();
+  assert.equal(asked, 1);
+  dock.viewCity();
+  assert.equal(asked, 2);
+  dock.close();
+  dock.open({ progress, loadouts, midRun: true, tab: 'loadout' });
+  assert.equal(root.querySelector('.dock-view'), null);
+  dock.viewCity();
+  assert.equal(asked, 2);
+});

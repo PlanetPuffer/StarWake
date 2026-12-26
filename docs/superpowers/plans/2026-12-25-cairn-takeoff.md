@@ -9,5 +9,5 @@ Spec: `docs/superpowers/specs/2026-12-25-home-planet-design.md` (§7). Full tier
 4. `main.js`: the mode `takeoff`, in functions of its own: launch, space made after the lift, the sector in space, back to the hangar.
 5. The jump's tunnel runs on until the sector is ready; the old launch beats go. Three sounds, in the catalogue.
 6. Comms, the pause screen over the base, the HUD's figures hidden until there is a run.
-7. `jumpframes --launch`, `jumpbreaks`, `gpuframe` (`basecity`, `basedrop`), `pageready.mjs`, a `takeoff` scenario.
+7. `jumpframes --launch`, `jumpbreaks`, `gpuframe` (`basestreet`, `basedrop`), `pageready.mjs`, a `takeoff` scenario.
 8. A fresh review, its confirmed findings fixed, the pull request.

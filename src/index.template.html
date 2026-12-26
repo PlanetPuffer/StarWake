@@ -157,7 +157,7 @@ body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar
 body:not([data-mode="playing"]) :is(.hud-svg *, .radar-box *, .warnings *, .ion-static) { animation: none !important; } /* unseen, a blink would still be worked out every frame */
 @media (prefers-reduced-motion: reduce) { :is(.hud-svg, .radar-box, .warnings, .top) *, .ion-static { animation: none !important; } }
 /* The title, the hangar and the run summary have no flight HUD at all. */
-body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud, body[data-mode="jump"] #hud { visibility: hidden; }
+body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="cityview"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud, body[data-mode="jump"] #hud { visibility: hidden; }
 body[data-mode="jump"] .jump-light { visibility: visible; }
 /* The take-off: nothing over the view but the comms, and the cloud you climb into. */
 body[data-ashore] :is(.top, .deck) { visibility: hidden; }
@@ -1128,6 +1128,7 @@ button.sheet-pick[aria-pressed="true"] .sheet-name, button.sheet-pick[aria-press
 /* The foot: credits and best, Reset progress, Launch (Resume mid-run). */
 .dock-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 14px 20px; border-top: 1px solid var(--accent-dim); }
 .dock-wallet { display: flex; gap: 28px; }
+#dock .dock-wallet { flex-basis: 100%; } /* a line of its own: the buttons and Launch do not fit beside it */
 .dock-stat { display: grid; gap: 2px; }
 .dock-stat-label { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dock-stat-value { font: 500 17px var(--font-mono); color: var(--ink); }
@@ -1136,6 +1137,13 @@ button.sheet-pick[aria-pressed="true"] .sheet-name, button.sheet-pick[aria-press
 .dock-yes { color: var(--danger); border-color: var(--danger); }
 .dock-launch { padding: 14px 44px; font-size: 16px; letter-spacing: 0.3em; color: var(--void); background: var(--accent); border-color: var(--accent); }
 .dock-launch:hover { background: var(--ink); border-color: var(--ink); }
+
+/* View city: the dock away (kept as it was), the base filling the screen, and one small Back. */
+body[data-mode="cityview"] #dock, body[data-mode="cityview"] #btn-sound { display: none; }
+#cityview { position: fixed; inset: 0; z-index: 5; user-select: none; cursor: grab; }
+#cityview:active { cursor: grabbing; }
+.cityview-back { position: absolute; left: 20px; bottom: 20px; padding: 9px 20px; background: rgba(4, 6, 12, 0.72); }
+.cityview-said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
 /* A narrow window: the preview pane sits above the cards, and the dock fills the window. */
 @media (max-width: 820px) {
@@ -1451,6 +1459,7 @@ body:has(.ro-details:not([hidden])) #btn-sound { display: none; } /* it would si
   </div>
 </div>
 <aside id="dock" hidden></aside>
+<div id="cityview" hidden></div>
 <div id="route" hidden></div>
 <aside id="landing-bay" hidden></aside>
 <aside id="tuning" hidden></aside>

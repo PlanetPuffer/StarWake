@@ -205,6 +205,10 @@ export function* buildBase(gfx) {
     object, view: STRIP_VIEW, // another of its views may be set here (base/showing.js)
     get fog() { return air.fog; },
     get state() { return shown; },
+    /** Whether all the land in reach of the camera last given to `update` is there: it is made a little each frame. */
+    get whole() { return world.whole; },
+    /** All the land in reach of a camera at `eye` made at once, for a view drawn once and left. */
+    settle(eye) { world.settle(eye[0], eye[2]); },
     show(state) { inOneGo(this.showing(state)); },
     *showing(state) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);

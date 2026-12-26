@@ -173,6 +173,9 @@ two free guns counts as 300 when they are fixed; they are salvaged for nothing, 
 **From the hangar:** the hangar is at the base: the still scene behind it (`showBackdrop`) becomes your ship on the strip. A new
 tab, **Cairn**, opens the build map with the bank's credits. Mid-run, under pause, the tab only shows.
 
+**View city** *(Owner: "Can we have a button to click to view the city?")*: a button in the dock's foot (or V), between runs, hides the
+dock, takes the camera over the base and lets you look round it; Back or Esc returns.
+
 **Between two sectors:** on the warp screen the base stands in the open-space strip the war map keeps for it, on the number
 after the route's cards (3, 4 or 5; `routeKey` takes 1 to 4 today). Picking it is a **visit**:
 
@@ -604,9 +607,26 @@ gone from `jump.js`. Three sounds: the engines lighting, the lift, the cloud. Ru
   title is ready in 0.38 s (1.41 before, on the same machine), the base in sight at 1.6 (1.41).
 - **The sky closes behind you:** its picture had a seam due south, never seen from the hangar.
 - **Drawing it:** the nearest pieces first, and no shadow looked up where the sun cannot reach. High, 1728 by 1000 at ratio 2, best of
-  six with other builds running: strip 6.5 ms, over the wall 7.4, among the buildings 6.8, from out over the drop 7.8. Low: 2.7 at
+  six with other builds running: strip 6.5 ms, over the wall 7.4, low among the buildings 6.8, from out over the drop 7.8. Low: 2.7 at
   most. An empty picture of that size takes 5.4.
 - **Late frames** (`jumpframes --launch`): on a quiet machine none hands off or low over the city; Boost held, now and then one or
   a few as it goes.
 - **What you have not built is not there:** until PR 3 that is the free start, the tower, the town and empty pads.
 
+### View city
+
+The owner asked for it, the dock's panels covering nearly all of the base. `render/base/orbit.js` holds the camera,
+`ui/cityview.js` the screen (mode `cityview`); `base.view` is set each frame, so `view.js` is unchanged.
+
+Rulings:
+
+- **The camera only circles the middle of the city**: 240 to 500 off, 20 to 56 degrees up, and no more than 230 above the
+  middle, as higher it is in the cloud and washed out. No flying.
+- **It draws at the dock's cap** (30, or the display's if chosen) while anything moves. The slow turn lasts 60 s; then it asks
+  for no frames until touched. Land not yet built is drawn until it is. With less motion it is there at once and never turns.
+- **For a computer only** (owner): mouse and keys, nothing for touch.
+- **The dock's foot takes two lines**: credits and side, then the buttons with Launch at the right.
+
+Measured at 1728 by 1000, ratio 2: `gpuframe`'s `basecity` (farthest and highest) 7.7 ms on High with the strip at 6.1 and
+the wall at 7.3, and 8.5 with the machine loaded, when the wall itself read 8.2. `heat`: turning 30 frames and about 280 ms of
+GPU a second (the shop: 30 and 60); at rest 0.

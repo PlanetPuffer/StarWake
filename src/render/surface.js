@@ -306,6 +306,13 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   return {
     sky, sun,
     get look() { return look; },
+    /** Every chunk in reach of (x, z) made at once: for a still view from there, after the camera was elsewhere. */
+    settle(x, z) {
+      want(x, z);
+      build(Infinity);
+    },
+    /** Whether every chunk in reach of the camera is built (`update` builds a few a frame). */
+    get whole() { return wanted.every(([i, j]) => chunks.has(chunkKey(i, j))); },
     nextLook() {
       if (!look) return null;
       worn = (worn + 1) % LOOKS.length;

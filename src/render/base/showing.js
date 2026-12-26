@@ -2,6 +2,7 @@
 // until what you own says how it stands. See render/base.js for what a state is.
 import { FREE_START } from '../base.js';
 import { LEVEL, LOTS } from '../../gen/baseplan.js';
+import { CITY, createOrbit } from './orbit.js';
 
 const ORDER = ['gunnery', 'radar', 'homes', 'power', 'hangar', 'workshop', 'beacon', 'medical', 'builders'];
 const lots = (levels) => Object.fromEntries(LOTS.flatMap(({ id }, i) => (levels[ORDER[i]] ? [[id, { id: ORDER[i], level: levels[ORDER[i]] }]] : [])));
@@ -30,6 +31,14 @@ export const BASE_STATES = Object.freeze({
   yard3: { ...FULL, spots: {} },
 });
 
+/** View city's camera as far off and as high as it goes: its dearest to draw. */
+function cityFar() {
+  const orbit = createOrbit({ eye: [0, 0, 0], look: [0, 0, 0], fov: CITY.fov }, { calm: true });
+  orbit.zoom(Infinity);
+  orbit.drag(0, Infinity);
+  return orbit.view;
+}
+
 /** Views of it, as base.js's own is; none is its own. */
 export const BASE_VIEWS = Object.freeze({
   wide: { eye: [436, 366, 606], look: [2, 230, 46], fov: 37 },
@@ -37,5 +46,6 @@ export const BASE_VIEWS = Object.freeze({
   // …and as it is flown over (sim/takeoff.js): in the yard between the buildings and the wall, and from out over the drop.
   low: { eye: [190, LEVEL + 24, 70], look: [120, LEVEL + 34, -60], fov: 70 },
   drop: { eye: [560, 300, 430], look: [0, 250, 60], fov: 70 },
+  cityfar: cityFar(),
   ...Object.fromEntries(LOTS.map(({ x, z, yaw }, i) => [ORDER[i], { eye: [x + Math.sin(yaw + 0.3) * 78, LEVEL + 45, z + Math.cos(yaw + 0.3) * 78], look: [x, LEVEL + 17, z], fov: 48 }])),
 });

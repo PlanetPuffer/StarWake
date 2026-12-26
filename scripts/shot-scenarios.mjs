@@ -4993,6 +4993,27 @@ export const SCENARIOS = {
       ];
     },
   },
+  cityview: {
+    describe: "the hangar's View city (--gpu): the dock with its button, then the full base from over the city, turned by the arrows, close in, far out, and the dock again after Esc",
+    steps: ({ side }) => {
+      const key = (code, type = 'keydown') => ({ call: `window.dispatchEvent(new KeyboardEvent('${type}', { code: '${code}' })) && 'ok'` });
+      const hold = (code, ms) => [key(code), { wait: ms }, key(code, 'keyup'), { wait: 400 }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        { call: `starwake.showBase('full') && 'ok'` }, { shot: 'dock' },
+        { click: '.dock-view' }, { wait: 4500 }, { shot: 'city' },
+        ...hold('ArrowLeft', 1800), { shot: 'turned' },
+        ...hold('ArrowLeft', 1800), { shot: 'turned-further' },
+        ...hold('Equal', 2500), { shot: 'near' },
+        ...hold('ArrowDown', 1500), { shot: 'near-low' },
+        ...hold('Minus', 3000), { shot: 'far-low' },
+        ...hold('ArrowUp', 2000), { shot: 'far-high' },
+        key('Escape'), { wait: 600 },
+        { call: `(() => document.body.dataset.mode === 'hangar' && document.activeElement?.classList.contains('dock-view') ? 'ok' : 'FAIL: ' + document.body.dataset.mode + ' ' + document.activeElement?.className)()` },
+        { shot: 'back' },
+      ];
+    },
+  },
   encounters: {
     describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, three ground defences' and the three buildings' previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {
