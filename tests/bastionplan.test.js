@@ -58,9 +58,16 @@ test('its forge core sits at its heart in a cleft across its back, open to fly t
   assert.ok(gapAt(core.clone().add(new Vector3(0, -4, 0))) < 0, 'the core is in the hull');
   for (let x = -160; x <= 160; x += 4) {
     const g = gapAt(new Vector3(x, 75, 18));
-    assert.ok(g > PLAYER_BUMP + 6, `the cleft at x ${x} is clear by ${g.toFixed(1)}`);
+    assert.ok(g > PLAYER_BUMP + 10, `the cleft at x ${x} is clear by ${g.toFixed(1)}`);
   }
-  for (let y = 60; y <= 200; y += 4) assert.ok(gapAt(new Vector3(0, y, 0)) > PLAYER_BUMP + 6, `open above the core at ${y}`);
+  for (let y = 60; y <= 200; y += 4) assert.ok(gapAt(new Vector3(0, y, 0)) > PLAYER_BUMP + 10, `open above the core at ${y}`);
+});
+
+test('a dive at the forge from over either flank meets nothing: over its short middle claws, with room to stray', () => {
+  for (const s of [1, -1]) for (const [y, z] of [[120, -20], [120, 0], [100, 0], [150, 20], [205, 0]]) for (let t = 0; t <= 0.72; t += 0.01) {
+    const p = new Vector3(s * 210, y, z).lerp(new Vector3(...BASTION.core), t), g = gapAt(p);
+    assert.ok(g > PLAYER_BUMP + 6, `from ${y} up and ${z} along, clear by ${g.toFixed(1)} at ${p.toArray().map(Math.round)}`);
+  }
 });
 
 test('every gap seen in it can be flown: between its stacks, either side of its castle, under its shelves and beside its keel', () => {

@@ -35,8 +35,9 @@ export const HULL = Object.freeze({
 
 /** Its bays: their middles along the ship and up it, their mouths' distance from its keel line, and their size, the same as every capital's. */
 export const BAYS = Object.freeze({ zs: [-19.6, -12.4, 12.8, 20], y: -2.4, mouth: 14.7, tall: 3.6, long: 4, deep: 3.2 });
-/** The claws over its furnace: where each pair stands, and the way one goes, from its root up. */
-export const CLAWS = Object.freeze({ zs: [-4.8, -0.6, 4.2], way: [[11.4, -5.2], [11.9, 1.2], [10.3, 6.4], [6.7, 10.4]] });
+const CLAW = [[11.4, -5.2], [11.9, 1.2], [10.3, 6.4], [6.7, 10.4]], SHORT = [[11.4, -5.2], [11.9, 0], [11.5, 2.8], [10.6, 4.6]];
+/** The claws over its furnace, a pair at each: where it stands, and the way a claw goes, from its root up. The middle pair is short: the way in from abeam, down to the forge, is over it. */
+export const CLAWS = Object.freeze([{ z: -4.9, way: CLAW }, { z: -0.6, way: SHORT }, { z: 4.7, way: CLAW }]);
 /** Its furnace's middle, over the cleft's floor, how wide it is and how high its crown. */
 export const FORGE = Object.freeze({ y: 3, radius: 3.4, foot: 0.8, crown: 4.4 });
 /** Its two stacks: their feet, how high and how wide each is, and how far it leans back for each unit up. */
@@ -58,7 +59,7 @@ export const GUNS = Object.freeze([
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
 /** Its small guns, four a section. */
 export const POINTS = Object.freeze(both([
-  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[11.89, 3.61, -0.6], [0.956, 0.294, 0]], // …the third pair on the middle claws
+  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[12.47, 1.6, -0.6], [0.99, 0.14, 0]], // …the third pair on the middle claws
   [[10.03, -6.77, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
 ]));
 /** Its terrace batteries, each over a pair of its bays. */

@@ -80,8 +80,8 @@ function cleft(k) {
   }
   q.into(k);
   for (const s of SIDES) {
-    for (const z of CLAWS.zs) {
-      const c = curve(CLAWS.way.map(([x, y]) => [s * x, y, z])), b = strap((t) => { const p = c(t), n = c(Math.min(1, t + 0.01)), a = c(Math.max(0, t - 0.01)); return { p, face: [s * (n[1] - a[1]), -(n[0] - a[0]) * s, 0], wide: 1.75 * mix(1.1, 0.55, t), thick: mix(1.7, 0.75, t) }; });
+    for (const { z, way } of CLAWS) {
+      const c = curve(way.map(([x, y]) => [s * x, y, z])), b = strap((t) => { const p = c(t), n = c(Math.min(1, t + 0.01)), a = c(Math.max(0, t - 0.01)); return { p, face: [s * (n[1] - a[1]), -(n[0] - a[0]) * s, 0], wide: 1.75 * mix(1.1, 0.55, t), thick: mix(1.7, 0.75, t) }; });
       b.draw(k, { n: 10, paint: () => 'dark' });
       for (const [t0, t1] of [[0.04, 0.27], [0.3, 0.52], [0.55, 0.74], [0.77, 0.9]]) b.draw(k, { t0, t1, n: 2, across: [-0.72, 0.72], proud: 0.26, paint: () => 'body' }); // plated joint by joint
       for (const t of [0.285, 0.535, 0.755]) { const p = c(t); k.rod([p[0], p[1], z - 1.05 * mix(1, 0.6, t)], [p[0], p[1], z + 1.05 * mix(1, 0.6, t)], 0.42 * mix(1.1, 0.7, t), { seg: 8, paint: 'metal' }); }
