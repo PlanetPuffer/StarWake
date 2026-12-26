@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { applyDamage, createDamageable, stepDamageable } from '../src/sim/damage.js';
 import { shipHit } from '../src/sim/boss.js';
-import { GREAT, SMALL, SPEED, createFront, passes, stepFront, wayOutOf, wideAt } from '../src/sim/organfront.js';
-import { PLACES, SOUND, TURNS, mouthOf } from '../src/sim/organfight.js';
+import { GREAT, RINGING, SMALL, SPEED, createFront, passes, stepFront, wayOutOf, wideAt } from '../src/sim/organfront.js';
+import { LONE, PLACES, SOUND, TURNS, mouthOf } from '../src/sim/organfight.js';
 import { difficulty } from '../src/sim/run.js';
 import { bossSim } from './bossquarrykit.js';
 import { averaged } from './fightkit.js';
@@ -66,7 +66,7 @@ test('it strikes what its cap passes over, bulging ahead in its middle, and noth
   // In the fight the ship's own travel in the step counts: one coming head on so fast that it is past the front when the step ends.
   const g = createFront({ kind: GREAT, from: V(), spot: V(0, 0, -300), time: 0, serial: 1 }), me = { id: 1, flight: { position: V(0, 0, -300), velocity: V(0, 0, 6000) } }, bitten = [];
   g.flown = 330;
-  stepFront(g, null, DT, { each: (fn) => fn(me), radius: () => 1, bite: (o, n) => bitten.push(n) });
+  stepFront(g, { ai: { ringing: new Map() } }, DT, { each: (fn) => fn(me), radius: () => 1, bite: (o, n) => bitten.push(n) });
   assert.deepEqual(bitten, [GREAT.bite]);
 });
 
@@ -138,7 +138,7 @@ test('a chord: every docked satellite\'s front at its own place, edge to edge ro
 });
 
 test('a chord strikes a ship once: a satellite\'s small bite, made up to the great one\'s if that catches it too', () => {
-  for (const [name, off, bite] of [['both', 0, 7], ['a satellite alone', 1, 4]]) {
+  for (const [name, off, bite] of [['both', 0, GREAT.bite], ['a satellite alone', 1, SMALL.bite]]) {
     const { sim, boss, until, me, on } = met({ me: [0, 0, -500] });
     until('sound');
     const [great, ...small] = boss.ai.fronts, f = small.find((x) => x.dir.x > great.dir.x), was = me.dmg.hull;
@@ -147,6 +147,40 @@ test('a chord strikes a ship once: a satellite\'s small bite, made up to the gre
     near(was - me.dmg.hull, bite * sim.difficulty.damage, 0.01, name);
     on(0);
   }
+});
+
+test('a hull that still rings from one sound is bitten one bite deeper by the next, and deeper by the one after, to its stage\'s most; quiet again, by one', () => {
+  for (const [phase, most] of [[1, 2], [2, 6], [3, 6]]) {
+    const { sim, boss, me } = met({ me: [0, 0, -500], phase }), io = { each: (fn) => fn(me), radius: () => 4, bite: (o, n) => bites.push(n) };
+    const pass = (serial, kind = GREAT) => { const f = createFront({ kind, from: V(), spot: V(0, 0, -300), time: 0, serial }); f.flown = 295; stepFront(f, boss, 0.1, io); };
+    let bites = [];
+    me.flight.position.set(0, 0, -305);
+    me.flight.velocity.set(0, 0, 0);
+    for (let k = 1; k <= 8; k++) pass(k);
+    assert.deepEqual(bites, Array.from({ length: 8 }, (_, k) => GREAT.bite * Math.min(k + 1, most)), `stage ${phase}`);
+    bites = [];
+    pass(8, SMALL);
+    assert.deepEqual(bites, [SMALL.bite * most], 'two fronts of one sound bite alike');
+    boss.ai.wait = boss.ai.rest = Infinity;
+    me.flight.position.set(0, 0, 900); // out of every way
+    for (let t = 0; t < RINGING.holds + 0.05; t += DT) { me.flight.position.set(0, 0, 900); sim.step(DT, controls(sim, { throttle: -1 })); }
+    bites = [];
+    me.flight.position.set(0, 0, -305);
+    pass(9);
+    assert.deepEqual(bites, [GREAT.bite], 'its ringing has died away');
+  }
+});
+
+test('a sound that takes nothing, as you blink out of phase, leaves no ringing: the next to catch you is the first', () => {
+  const { sim, boss, me, on, until } = met({ me: [0, 0, -500] }), was = me.dmg.hull;
+  until('sound');
+  sim.invincible = true;
+  for (let t = 0; t < 3; t += DT) { on(DT); boss.ai.wait = 9; }
+  assert.ok(boss.ai.fronts.every((f) => f.bites.has(me.id) || !f.great || f.kind !== GREAT) && me.dmg.hull === was, 'it passed');
+  assert.ok(!(boss.ai.ringing.get(me.id)?.left > 0));
+  sim.invincible = false;
+  boss.ai.wait = 0;
+  assert.deepEqual(on(4).filter((e) => e.type === 'organ' && e.what === 'bite').map((e) => e.deep), [1]);
 });
 
 test('a satellite broken in its berth leaves its place empty, and one stunned; with all of them gone the great horn sounds alone', () => {
@@ -188,9 +222,9 @@ test('nothing for one behind it, or out of reach, or unseen; past 600 two great 
   assert.ok(me.alive);
 });
 
-test('it sounds every 3 seconds, no two of its sounds due at one ship within 0.8 s of each other', () => {
+test('it sounds every 5 seconds, no two of its sounds due at one ship within 0.8 s of each other', () => {
   const { sim, boss, on } = met({ me: [0, 0, -560] }), at = [], due = new Map();
-  on(21, { each: () => { for (const f of boss.ai.fronts) due.set(f.serial, f.due); if (boss.ai.song && boss.ai.song.t < -SOUND.tell + DT / 2 && at.at(-1) !== sim.time) at.push(sim.time); } });
+  on(35, { each: () => { for (const f of boss.ai.fronts) due.set(f.serial, f.due); if (boss.ai.song && boss.ai.song.t < -SOUND.tell + DT / 2 && at.at(-1) !== sim.time) at.push(sim.time); } });
   assert.ok(due.size >= 6 && due.size <= 7, `${due.size}`);
   const times = [...due.values()];
   assert.ok(times.every((t, i) => i === 0 || t - times[i - 1] >= SOUND.apart));
@@ -212,8 +246,8 @@ test('a sound under way comes though its horns\' mark goes unseen, and an EMP on
   assert.deepEqual(boss.ai.fronts.map((f) => f.kind), [GREAT]);
 });
 
-test('its turrets fire one bolt at a time, in turn, by its stage, far faster at a ship close to its horns; and none when none bears', () => {
-  for (const [phase, me, every] of [[1, [0, 0, -480], 2], [2, [0, 0, -480], 1.6], [3, [0, 0, -480], 1.4], [1, [0, 0, -280], TURNS.near]]) {
+test('its turrets fire one bolt at a time, in turn, far faster at a ship close to its horns; and none when none bears', () => {
+  for (const [phase, me, every] of [[1, [0, 0, -480], TURNS.every], [3, [0, 0, -480], TURNS.every], [1, [0, 0, -280], TURNS.near]]) {
     const { boss, on } = met({ guns: true, me, phase }), its = new Set(boss.parts.map((p) => p.id)); // not its guards' (organguards.test.js)
     on(4);
     const shots = [], by = new Set();
@@ -285,8 +319,24 @@ test('the way out: up or down out of a chord, whichever is nearer; straight off 
   me.flight.velocity.set(20, 0, 0);
   assert.ok(wayOutOf(boss, me, out) && Math.abs(out.x) > 0.9, `${out.toArray()}`);
   boss.ai.song = null;
+  // A loose satellite's that has aimed, at one who crosses: it meets them where its own, quicker sound does, so the way out is square to its line there and not on along their way.
+  const sat = boss.parts.find((p) => p.role === 'organsat'), from = sat.flight.position, at = from.clone().add(V(0, 0, -350)), going = V(60, 0, 0);
+  me.flight.position.copy(at);
+  me.flight.velocity.copy(going);
+  let t = 0.2;
+  while (at.clone().addScaledVector(going, t).distanceTo(from) > LONE.speed * (t - 0.2)) t += 0.001;
+  boss.ai.solo = { t: -0.2, who: me, sat, spot: at.clone().addScaledVector(going, t).add(V(0, -3, 0)), serial: 1 };
+  assert.ok(wayOutOf(boss, me, out) && out.y > 0.9, `${out.toArray()}`);
+  boss.ai.solo = null;
   me.flight.position.set(0, 300, -500);
   assert.ok(!wayOutOf(boss, me, out), 'well out of its way');
+});
+
+test('at sector 8 one who never dodges loses more hull a minute than to a Storm Fort in every stage, and no stage takes less than the one before; one who heeds it all has a fight in every stage', () => {
+  const [organ, fort, ace] = [['organ', 'strafer'], ['stormfort', 'strafer'], ['organ', 'ace']].map(([boss, pilot]) => [1, 2, 3].map((phase) => averaged(boss, phase, pilot, undefined, 8)));
+  const said = (of) => of.map((r) => `${r.taken.toFixed(0)} (${r.hull.toFixed(0)})`).join(', ');
+  assert.ok(organ.every((r, i) => r.hull >= 1.05 * fort[i].hull && r.taken >= 400 && r.taken >= (organ[i - 1]?.taken ?? 0)), `never dodging: ${said(organ)}; a Storm Fort: ${said(fort)}`);
+  assert.ok(ace.every((r) => r.taken >= 60 && r.bitten <= 40), `heeding: ${said(ace)}`);
 });
 
 test('a pilot who heeds it loses at most 40 of hull a minute to sound at sector 8, one sound in five striking; one who never dodges is struck by seven in ten', () => {

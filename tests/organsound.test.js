@@ -97,7 +97,10 @@ test('killed by your own shot with sound in the air and in its mouths, it is dra
   const boss = landed(sim.spawnBoss(V(), 'organ')), quiet = controls(sim), fronts = () => scene.getObjectByName('organ fronts');
   sim.invincible = true;
   const on = (seconds, till = () => false) => { for (let t = 0; t < seconds && !till(); t += DT) { sim.player.flight.position.set(...me); sim.player.flight.velocity.set(0, 0, 0); actors.beforeStep(); sim.step(DT, quiet); actors.sync(DT, 1, sim.time); actors.draw(DT, camera, 800); } };
-  on(20, () => boss.ai.fronts.length > 6 && boss.ai.song?.t > -0.5);
+  on(20, () => boss.ai.fronts.length > 6); // a whole chord…
+  boss.ai.wait = 0;                         // …and the next filling
+  on(2, () => boss.ai.song?.t > -0.5);
+  assert.ok(boss.ai.fronts.length > 6 && boss.ai.song);
   assert.ok(fronts().visible && scene.getObjectByName('organ mouths').visible);
   Object.assign(boss.dmg, { hull: 1 });
   Object.assign(boss.dmg.staying, { marks: [], seal: 0 });

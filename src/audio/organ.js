@@ -36,11 +36,12 @@ export const ORGAN_SOUNDS = Object.freeze({
     const f = 98 * 1.19 ** step;
     k.tone('triangle', f, f * 1.03, t, 0.2, 0.09, out, { a: 0.07, rel: 0.09 });
     for (const [up, peak] of [[2.01, 0.05], [4.02, 0.035]]) k.tone('sine', f * up, f * up * 1.03, t, 0.2, peak, out, { a: 0.07, rel: 0.09 }); } },
-  /** It goes through your hull, which rings like a struck bell: the knock, and its notes dying away one by one. */
-  hullRings: { bus: 'hits', takes: 0, dur: 2.4, gap: 0.12, duck: 'warn', hold: 0.5, play(k, t, out) {
-    k.tone('thump', 130, 60, t, 0.2, 0.3, out, { slide: 0.1 });
+  /** It goes through your hull, which rings like a struck bell: the knock, and its notes dying away one by one. The deeper it bit (`deep`, 1 to 6, sim/organfront.js RINGING), the harder. */
+  hullRings: { bus: 'hits', takes: 1, dur: 2.4, gap: 0.12, duck: 'warn', hold: 0.5, play(k, t, out, deep) {
+    const hard = 1 + 0.16 * (deep - 1);
+    k.tone('thump', 130, 60, t, 0.2, 0.3 * hard, out, { slide: 0.1 });
     const f = 233 * k.about(0.015);
-    [[0.5, 2.4, 0.08], [1, 2.2, 0.14], [1.19, 1.8, 0.1], [2, 1.3, 0.08], [2.74, 0.8, 0.06], [4.07, 0.35, 0.04]].forEach(([r, dur, peak]) => k.tone('sine', f * r, f * r * 0.998, t, dur, peak, out)); } },
+    [[0.5, 2.4, 0.08], [1, 2.2, 0.14], [1.19, 1.8, 0.1], [2, 1.3, 0.08], [2.74, 0.8, 0.06], [4.07, 0.35, 0.04]].forEach(([r, dur, peak]) => k.tone('sine', f * r, f * r * 0.998, t, dur, peak * hard, out)); } },
   /** The doors of its keel, all the way back: old iron dragging, its teeth catching, and a clang as they stop. */
   keelOpens: { bus: 'ships', takes: 0, dur: 3.1, play(k, t, out) {
     k.burst(t, 2.5, 0.2, 'bandpass', 210, 330, out, { q: 2.2, a: 0.25 });

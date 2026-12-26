@@ -327,8 +327,8 @@ export const ROLE_STATS = {
     arrives: Object.freeze({ near: 800, far: 950, room: 360 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 12, pitchRate: 0.1, yawRate: 0.2, rollRate: 0.2, alignRate: 0.5, climbMost: (25 * Math.PI) / 180 },
   },
-  organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
-  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 2.5, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
+  organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, boltSpeed: 340, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
+  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 6, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
   organbay: { class: 'structure', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS }, // the bay in its keel, open: a hit in it is a hit on the fort, and more
   // Its guards (organwave.js): the Fork, light and quick, flies as a strafer, both its guns together; the Anvil, heavy and
   // slow, as a gunboat, its belly turret throwing one great shell at a time, slow enough to turn out of the way of.
@@ -337,7 +337,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 100, minSpeed: 20, pitchRate: 1.9, yawRate: 1.8, rollRate: 2.4, alignRate: 2.5 },
   },
   anvil: {
-    class: 'armoured', hull: 90, shield: 30, fireInterval: 3, boltDamage: 8, boltRadius: 1.4, boltSpeed: 150, spread: 0.8,
+    class: 'armoured', hull: 90, shield: 30, fireInterval: 6, boltDamage: 8, boltRadius: 1.4, boltSpeed: 150, spread: 0.8,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 10, pitchRate: 0.9, yawRate: 0.8, rollRate: 1.2, alignRate: 1.5 },
   },
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and

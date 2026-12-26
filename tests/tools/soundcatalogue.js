@@ -362,7 +362,7 @@ export function catalogue() {
     twice('World', 'An Organ’s guard ringing', 'Its own sound has gone over a guard, which fires twice as fast for a while', 'guardRings'),
     twice('Warnings', 'An Anvil’s shell due', 'An Organ’s heavy guard is about to throw a shell', 'shellDue'),
     entry('Warnings', 'An Organ’s sound nearing', 'A front of sound comes at you: its hum climbs as it nears', 1.9, Array.from({ length: 8 }, (_, i) => [i * 0.2, 'soundNears', Math.floor(i * 0.75)])),
-    twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings'),
+    twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings', 1),
     twice('Warnings', 'A Ghost fading', 'Its masts latch up, its veil runs down it and its engines go out', 'ghostFades'),
     run('Warnings', 'A Ghost in the dark', 'It hums where it is, while it cannot be seen', 4, 1.2, 'ghostHum'),
     twice('Warnings', 'A Ghost kicking in the dark', 'It fires its cold engines for a moment and leaves a wisp', 'ghostCough'),

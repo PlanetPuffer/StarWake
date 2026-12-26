@@ -506,7 +506,7 @@ function aceOnGhost(sim, boss, mind) {
  *   bank, turning back to the ring NEAR the hull.
  *   Against a maelstrom: see aceOnMaelstrom; a Storm Fort: aceOnStorm; a Ghost: aceOnGhost; a Prism: aceOnPrism.
  */
-const PILOTS = {
+export const PILOTS = {
   strafer: {
     loadout: {},
     fly: (sim, boss) => controls(sim, { aimDir: roundTheRing(sim, boss, new Vector3()), throttle: 1 }),

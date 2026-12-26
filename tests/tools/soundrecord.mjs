@@ -8,7 +8,7 @@
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `prism` and `swarm` (their fights, damage
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel`, `incursion`, `ovarch`, `maelstrom`, `organ`, `organloose`, `organguards`, `organrun`, `prism` and `swarm` (their fights, damage
 // on, your hull filled again when low; the Swarm's shapes in turn) are shows of their own length: a fight taken through
 // its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
@@ -125,10 +125,22 @@ const FIGHTS = {
     set: `${SECTOR(8, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
       if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;`,
     cues: [[0.5, `boss.phase = 3; ${HULL(0.45)} caption('AT HALF HULL ITS KEEL OPENS', 'guards hang in racks: five ride out at a time, 25 in all');`], [10, "caption('FORKS AND ANVILS', 'quick pairs of bolts, and one heavy shell after a glint');"],
-      [17, "sw.on = 'guard'; caption('SHOOT THEM DOWN', 'the next five wait till three are left');"], [25, "sw.on = null; caption('ITS SOUND SETS THEM OFF', 'a guard it passes over rings, and fires twice as fast');"], [31, "sw.on = 'guard'; caption('', '');"],
+      [17, "sw.on = 'guard'; caption('SHOOT THEM DOWN', 'the next five wait till one is left');"], [25, "sw.on = null; caption('ITS SOUND SETS THEM OFF', 'a guard it passes over rings, and fires twice as fast');"], [31, "sw.on = 'guard'; caption('', '');"],
       [43, `sw.on = null; ${BREAK(0)} caption('THE FORT FALLS', 'its guards go dark, then burst');`],
       ...Array.from({ length: 52 }, (_, i) => [17 + 0.5 * i, "for (const e of sw.sim.enemies) if (e.alive && !e.mount && (e.role === 'fork' || e.role === 'anvil')) e.dmg.hull = Math.min(e.dmg.hull, 15);"]).filter(([t]) => t < 25 || (t > 31 && t < 38)),
       ...Array.from({ length: 85 }, (_, i) => [0.5 * i + 0.75, 'const d = sw.sim.player.dmg; if (d.hull < 0.5 * d.hullMax) d.hull = d.hullMax; if (boss?.alive) boss.dmg.hull = Math.max(boss.dmg.hull, 0.42 * boss.dmg.hullMax);']).filter(([t]) => t < 42)].sort((a, b) => a[0] - b[0]),
+  },
+  organrun: { // the whole fight as a run meets it at sector 6, its three stages and its fall, by the same hand and wing, who for a while (`sw.deaf`) heeds none of it: its hull is taken down to each mark in its time, so that all is seen
+    seconds: 57, organ: true, captions: true, side: [48, 57, 'front'],
+    set: `${SECTOR(6, "boss: 'organ'").replace("wing: 0", "wing: 3")} for (let i = 0; i < 60 && !sw.sim.boss; i++) { sw.sim.killAllEnemies(); sw.sim.skipWave(); sw.advance(0.5); }
+      if (!sw.sim.boss) throw new Error('no organ'); sw.advance(2.5); sw.sim.invincible = false;
+      { const b = sw.sim.boss.flight, me = sw.sim.player.flight, ahead = me.position.clone().set(0, 0.12, -1).applyQuaternion(b.quaternion); // before its horns, and facing them
+        me.position.copy(b.position).addScaledVector(ahead, 600); me.quaternion.copy(b.quaternion).multiply(me.quaternion.clone().set(0, 1, 0, 0)); sw.aim?.quaternion?.copy(me.quaternion); }`,
+    cues: [[0.5, "caption('THE ORGAN', 'from sector 6 a run can meet it');"], [5, "caption('STAGE 1: ITS HORNS', 'they shake, then sound goes past your shield: climb or turn away');"], [10, "sw.deaf = true;"], [12, "caption('NOT DODGING NOW', 'caught, your hull rings: caught again while it does, it bites deeper');"],
+      [20, "sw.deaf = false;"], [20.25, `${HULL(0.79)} caption('STAGE 2: ITS SATELLITES LEAVE', 'now the sound comes from the sides too');`], [27, "sw.on = 'sat'; caption('SHOOT ONE DOWN', 'one fewer to sing');"], [33, "sw.on = null; caption('', '');"],
+      [34.25, `${HULL(0.49)} caption('STAGE 3: ITS KEEL OPENS', 'guards come out, five at a time');`], [40, "sw.on = 'guard'; caption('', '');"], [46, "sw.on = null;"], [48, `${BREAK(0)} caption('IT FALLS', '');`],
+      ...Array.from({ length: 10 }, (_, i) => [28 + 0.5 * i, "for (const p of boss.parts) if (p.role === 'organsat') p.dmg.hull = Math.min(p.dmg.hull, 20);"]),
+      ...Array.from({ length: 94 }, (_, i) => [0.5 * i + 0.75, `if (boss?.alive) boss.dmg.hull = Math.max(boss.dmg.hull, ${0.5 * i + 0.75 < 20.25 ? 0.82 : 0.5 * i + 0.75 < 34.25 ? 0.52 : 0.1} * boss.dmg.hullMax);`])].sort((a, b) => a[0] - b[0]),
   },
   raid: {
     seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
@@ -235,7 +247,7 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       controls.fire = false;
       return step.call(this, dt, controls);
     } else if (organ && boss?.alive) { // in toward it from 620 off, the nose on it, then round and out again; out of its sound's way as a pilot turns, but for one sound in four
-      const out = organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
+      const out = sw.deaf ? null : organHand.offTheSound(sw.sim, boss, mind, dt, { hears: 0.35, stays: 0.3, misses: 0.25 });
       // The fort, or (a cue's `sw.on`) a satellite or a guard of it, kept to till it is down.
       if (!sw.on) mark = null;
       else if (!mark?.alive || mark.flight.position.distanceTo(boss.flight.position) > 560) [mark, away] = [(sw.on === 'sat' ? boss.parts.filter((p) => p.role === 'organsat') : boss.ai.bay.guards.filter((g) => !g.mount && g.flight.position.distanceTo(boss.flight.position) < 500)).filter((p) => p.alive).sort((p, q) => p.flight.position.distanceTo(at) - q.flight.position.distanceTo(at))[0] ?? null, 0];

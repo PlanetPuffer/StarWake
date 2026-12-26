@@ -21,13 +21,12 @@ function met(off = new Vector3(0, 0, -420)) {
 }
 const count = (asked, name) => asked.filter(([n]) => n === name).length;
 
-test('its horns shaking at you is said once a fight, in the comms, and nothing else of it is said', () => {
-  const { sim, hold } = met(), events = organs(hold(20));
+test('its horns shaking at you is said once a fight, in the comms, and once that your hull rings; nothing else of it is said', () => {
+  const { sim, hold } = met(), events = organs(hold(30));
   assert.ok(organs(events, 'shudder').length > 4 && organs(events, 'bite').length > 2);
   const lines = events.map((e) => messageFor(e, sim)).filter(Boolean);
-  assert.equal(lines.length, 1);
-  assert.match(lines[0].news.text, /HORNS ARE SHAKING.*PAST SHIELDS/);
-  assert.ok(!lines[0].centre && !lines[0].turn, 'never in the middle');
+  assert.deepEqual(lines.map((l) => l.news.text), ['ITS HORNS ARE SHAKING · CLIMB OR TURN AWAY · IT GOES PAST SHIELDS', 'YOUR HULL IS RINGING · ANOTHER NOW BITES DEEPER']);
+  assert.ok(lines.every((l) => !l.centre && !l.turn), 'never in the middle');
 });
 
 test("a wingman's is said as theirs each time, and leaves yours still to be told", () => {
@@ -39,12 +38,12 @@ test("a wingman's is said as theirs each time, and leaves yours still to be told
 
 test('its bar names its three stages', () => assert.deepEqual(BOSS_PHASE_NOTES.organ, { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' }));
 
-test('its satellites leaving is said once, in the comms; one singing at a wingman as theirs, at you not at all: that is heard and seen', () => {
+test('its satellites leaving is said once, in the comms, and that your hull rings; one singing at a wingman as theirs, at you not at all: that is heard and seen', () => {
   const { sim, boss, hold } = met();
   boss.phase = 2;
   const lines = organs(hold(12)).filter((e) => e.what !== 'shudder').map((e) => messageFor(e, sim)).filter(Boolean);
-  assert.deepEqual(lines.map((l) => l.news.text), ['SATELLITES OUT · SOUND FROM THE SIDES']);
-  assert.ok(!lines[0].centre && !lines[0].turn);
+  assert.deepEqual(lines.map((l) => l.news.text), ['SATELLITES OUT · SOUND FROM THE SIDES', 'YOUR HULL IS RINGING · ANOTHER NOW BITES DEEPER']);
+  assert.ok(lines.every((l) => !l.centre && !l.turn));
   const squad = bossSim({ boss: 'organ', number: 8, wing: 1, mates: 1, seed: 2 }), [mate] = squad.wing;
   assert.equal(messageFor({ type: 'organ', what: 'fill', pos: new Vector3(), mate: mate.id }, squad).news.text, `SOUND ON ${mate.callsign}`);
 });
@@ -64,8 +63,10 @@ test('each thing it does is heard, yours louder than a wingman\'s; the chord, it
   const { sim, hold } = met(), asked = [], loud = [];
   const audio = new Proxy({}, { get: (_, name) => (...args) => { assert.ok(SOUNDS[name], `no sound ${name}`); asked.push([name, args]); } });
   const ear = createOrganEar(audio, (pos, how) => { assert.ok(pos.isVector3); loud.push(how?.least ?? 0); return { near: 1 }; });
-  for (const e of organs(hold(12))) ear.told(e, sim);
+  for (const e of organs(hold(20))) ear.told(e, sim);
   assert.ok(count(asked, 'hornsSwell') > 2 && count(asked, 'soundLeaves') > 2 && count(asked, 'jetsCatch') > 2 && count(asked, 'hullRings') > 0);
+  const rings = asked.filter(([n]) => n === 'hullRings').map(([, [deep]]) => deep);
+  assert.ok(rings.every((deep, i) => deep === Math.min(i + 1, 2)), `the second of its horns' rings harder: ${rings}`);
   assert.ok(asked.filter(([n]) => n === 'hornsSwell').every(([, [voice]]) => voice === 'chord'));
   assert.ok(loud[0] > 0.3);
   loud.length = 0;

@@ -8,7 +8,7 @@ import { BERTHS, HORNS, STATIONS, UNIT } from '../gen/warships/organlayout.js';
 import { phaseOf, stageOf } from './boss.js';
 import { beatAfter, markFor, spend } from './bossquarry.js';
 import { forwardOf } from './flight.js';
-import { GREAT, LONE_REACH, SMALL, SPEED, createFront, stepFront, wideAt } from './organfront.js';
+import { GREAT, LONE_REACH, LONE_SPEED, SMALL, SPEED, createFront, stepFront, wideAt } from './organfront.js';
 import { createBay, ringOut, stepBay } from './organwave.js';
 
 /** Farther off than its phase's range it comes after you at `near`; farther than `far`, at `faster` times your ship's own cruising top speed, so no ship that is not boosting leaves it behind. */
@@ -19,18 +19,18 @@ export const COMES = Object.freeze({ near: 12, far: 900, faster: 1.1 });
  * horns are silent for one nearer than `near`, and two at once for one farther than `pair`. A chord's satellites fly up to `fastest` to be there with it.
  * No two for one ship are due within `apart` of each other; one it cannot meet within `ahead` seconds is held.
  */
-export const SOUND = Object.freeze({ first: 3, tell: 1, every: [3, 6, 3.5], near: 250, reach: 1100, arc: (75 * Math.PI) / 180, pair: 600, fastest: 250, apart: 0.8, ahead: 10 });
+export const SOUND = Object.freeze({ first: 3, tell: 1, every: [5, 9, 8], near: 250, reach: 1100, arc: (75 * Math.PI) / 180, pair: 600, fastest: 330, apart: 0.8, ahead: 10 });
 /** Its satellites leave at this stage, or so long after it has arrived, whichever is first; each flies `flight` seconds from its berth to its station, straight out of its berth at first (so far `out`), and once clear turns its board to whom it is on, so fast (radians a second). */
 export const LEAVES = Object.freeze({ stage: 2, after: 50, flight: 3, out: 90, clear: 0.3, turns: 1.6 });
 /**
  * What they sing out there, one at a time in turn: one every `every` seconds with all six fit to, the slower the fewer are; at a ship from `near` to `reach`
  * off that satellite, on any side of it. It takes its spot `aims` into its shudder of SOUND.tell, or `soon` into it at one nearer than `close`, for whom there is less time to get clear.
  */
-export const LONE = Object.freeze({ every: 2, near: 100, reach: 800, aims: 0.5, soon: 0.2, close: 200 });
+export const LONE = Object.freeze({ every: 5, speed: LONE_SPEED, near: 120, reach: 800, aims: 0.5, soon: 0.1, close: 200 });
 /** Whose turn follows whose: from one side of it, then the other. */
 const ROUND = [0, 3, 1, 4, 2, 5];
-/** Its turrets fire a bolt in turn, one every so often by phase, or every `near` at a ship nearer the great horn's mouth than SOUND.near. */
-export const TURNS = Object.freeze({ every: [2, 1.6, 1.4], near: 0.8 });
+/** Its turrets fire a bolt in turn, one every so often, or every `near` at a ship nearer the great horn's mouth than SOUND.near. */
+export const TURNS = Object.freeze({ every: 2.2, near: 0.8 });
 
 const UP = new Vector3(0, 1, 0);
 /** The great horn's mouth, in its own frame. */
@@ -52,6 +52,7 @@ export const createOrgan = () => ({
   late: 0, behind: 0, // seconds the horns', and a satellite's, next has been held for another sound (SOUND.apart): made up in the wait after it
   solo: null,         // that shudder: { t, who, sat, spot: null till it has aimed, due }
   fronts: [],         // see organfront.js
+  ringing: new Map(), // whose hull still rings from one of them, by id: { deep: how many bites it took, serial: which, left: seconds more } (organfront.js RINGING)
   serial: 0,          // …and which of them it is, for how it looks
   sounded: -Infinity, loud: false, // when it last did, and whether with its great horns: then the fort gives, and its jets catch it
   since: 0, turn: 0,  // seconds since a turret last fired; which is next
@@ -78,8 +79,8 @@ const crowds = ({ fronts, song, solo }, who, due, own = null) => [...fronts, son
  * When sound at SPEED leaving `from` in `tell` seconds meets whoever is at `ahead(t, out)` then: seconds from now, `out` where, or null
  * within SOUND.ahead: by a scan and halving, as ai.js leadCurve.
  */
-function meets(from, ahead, out, tell = SOUND.tell) {
-  const short = (t) => ahead(t, out).distanceTo(from) - SPEED * (t - tell);
+function meets(from, ahead, out, tell = SOUND.tell, speed = SPEED) {
+  const short = (t) => ahead(t, out).distanceTo(from) - speed * (t - tell);
   let lo = tell, hi = lo;
   while (short(hi) > 0) {
     if (hi >= SOUND.ahead) return null;
@@ -197,7 +198,7 @@ function startLone(ship, sim, dt, seen, aheadOf) {
     const from = s.flight.position, may = (f) => { const d = f.position.distanceTo(from); return d >= LONE.near && d <= LONE.reach; };
     const who = markFor(ship, sim, 'lone', { seen, may });
     if (!who) continue;
-    const t = meets(_go.copy(from).addScaledVector(s.flight.velocity, SOUND.tell), aheadOf(who), _way);
+    const t = meets(_go.copy(from).addScaledVector(s.flight.velocity, SOUND.tell), aheadOf(who), _way, SOUND.tell, LONE.speed);
     if (t === null) continue;
     if (crowds(ai, who, sim.time + t)) { // it waits, and keeps its turn
       ai.behind += dt;
@@ -221,7 +222,7 @@ function stepLone(ship, sim, dt, aheadOf) {
   }
   solo.t += dt;
   if (!solo.spot && solo.t >= (from.distanceTo(who.flight.position) < LONE.close ? LONE.soon : LONE.aims) - SOUND.tell) {
-    const spot = new Vector3(), t = meets(_go.copy(from).addScaledVector(sat.flight.velocity, -solo.t), aheadOf(who), spot, -solo.t);
+    const spot = new Vector3(), t = meets(_go.copy(from).addScaledVector(sat.flight.velocity, -solo.t), aheadOf(who), spot, -solo.t, LONE.speed);
     if (t === null) { // they outrun it by now
       ai.solo = null;
       return;
@@ -234,7 +235,7 @@ function stepLone(ship, sim, dt, aheadOf) {
     ai.did.push({ what: 'aim', pos: from.clone(), who, sat: sat.id, left: -solo.t });
   }
   if (solo.t < 0) return;
-  ai.fronts.push(createFront({ kind: SMALL, from, spot: solo.spot, reach: LONE_REACH, who, time: sim.time, serial: solo.serial }));
+  ai.fronts.push(createFront({ kind: SMALL, from, spot: solo.spot, speed: LONE.speed, reach: LONE_REACH, who, time: sim.time, serial: solo.serial }));
   ai.did.push({ what: 'sing', pos: from.clone(), who, sat: sat.id });
   sat.ai.sounded = sim.time;
   ai.solo = null;
@@ -242,14 +243,14 @@ function stepLone(ship, sim, dt, aheadOf) {
 
 /** The turret whose turn it is fires at its mark: the next in line that is on it, with the fort itself out of its way. */
 function takeTurns(ship, sim, dt, clearOf) {
-  const { ai } = ship, guns = ship.parts, every = TURNS.every[stageOf(ship) - 1];
+  const { ai } = ship, guns = ship.parts;
   ai.since += dt;
   if (ai.since < TURNS.near) return;
   const mouth = mouthOf(ship, _mouth);
   for (let n = 0; n < guns.length; n++) {
     const i = (ai.turn + n) % guns.length, g = guns[i];
     if (g.role !== 'organgun' || !g.alive || g.stun > 0 || !g.ai.on) continue;
-    if (ai.since < every && (g.ai.quarry ?? sim.player).flight.position.distanceTo(mouth) >= SOUND.near) continue;
+    if (ai.since < TURNS.every && (g.ai.quarry ?? sim.player).flight.position.distanceTo(mouth) >= SOUND.near) continue;
     if (!clearOf(g, ship)) continue;
     Object.assign(ai, { turn: (i + 1) % guns.length, since: 0 });
     g.ai.fires = true;
@@ -292,12 +293,13 @@ export function organ(ship, sim, dt, { HOLD, ROLE_STATS, clearOf, curveAhead, re
 
 /**
  * What it has in the air, a step on, in the world, for as long as it lives. `io`: `each(fn)`, you and every wingman it may
- * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first)`, off its hull past its shield; `emit(what, pos, who, more)`; and what organwave.js stepBay asks.
+ * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first, deep)`, off its hull past its shield, so many bites `deep`, and whether it took anything; `emit(what, pos, who, more)`; and what organwave.js stepBay asks.
  */
 export function stepSound(ship, dt, io) {
   const { ai } = ship;
   for (const { what, pos, who, ...more } of ai.did) io.emit(what, pos, who, more);
   ai.did.length = 0;
+  for (const r of ai.ringing.values()) r.left -= dt;
   for (let i = ai.fronts.length - 1; i >= 0; i--) {
     const f = ai.fronts[i], { flown } = f;
     stepFront(f, ship, dt, io);

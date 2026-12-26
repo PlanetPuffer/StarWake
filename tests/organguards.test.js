@@ -71,21 +71,21 @@ test('its keel opens at half its hull, or 100 s after it arrives, whichever is f
   assert.equal(KEEL.after, 100);
 });
 
-test('three Forks and two Anvils ride out together, 25 in all; the next when three or fewer fly, 8 s after the last at the least, never more than eight up', () => {
+test('three Forks and two Anvils ride out together, 25 in all; the next when one or none still flies, 8 s after the last at the least, never more than six up', () => {
   const { sim, bay, on } = met({ phase: 3 }), left = [];
   let most = 0;
   const see = () => { most = Math.max(most, bay.guards.filter((g) => g.alive).length); };
   for (const e of on(KEEL.opens + 0.1, { each: see })) if (is('wave')(e)) left.push(e.time);
   assert.deepEqual(bay.guards.map((g) => g.role).sort(), ['anvil', 'anvil', 'fork', 'fork', 'fork']);
   assert.equal(on(12, { each: see }).filter(is('wave')).length, 0, 'five are too many for another');
-  bay.guards[0].alive = false;
-  assert.equal(on(3, { each: see }).filter(is('wave')).length, 0, 'four too');
+  for (const g of bay.guards.slice(0, 3)) g.alive = false;
+  assert.equal(on(3, { each: see }).filter(is('wave')).length, 0, 'two too');
   const next = () => { bay.guards.slice(0, bay.guards.length - WAVES.few).forEach((g) => { g.alive = false; }); return on(9, { each: see }).filter(is('wave')); };
   for (const e of next()) left.push(e.time);
   while (bay.rows > 0) { const waves = next(); assert.equal(waves.length, 1); left.push(waves[0].time); }
   assert.equal(left.length, 5);
   left.slice(1).forEach((t, i) => assert.ok(t - left[i] >= WAVES.apart - 1e-6, `${t - left[i]}`));
-  assert.equal(most, 8);
+  assert.equal(most, 6);
   for (const g of bay.guards) g.alive = false;
   assert.equal(on(12).filter(is('wave')).length, 0, 'the racks are empty');
   assert.equal(sim.enemies.filter((e) => e.role === 'fork' || e.role === 'anvil').length, 0);
@@ -139,11 +139,11 @@ test('a guard holds its fire on the rail, you as near under it as you like', () 
 test('a front that passes over a guard sets it off once: it fires twice as fast for 4 s, and is not hurt', () => {
   const { boss, bay, on, sim } = wave({ me: [0, 0, -420] });
   on(16);
-  const g = bay.guards.find((e) => e.role === 'anvil'), was = g.dmg.hull + g.dmg.shield, shots = () => on(RINGS.secs - 0.1).filter((e) => e.type === 'shot' && e.id === g.id).length;
+  const g = bay.guards.find((e) => e.role === 'anvil'), was = g.dmg.hull + g.dmg.shield, shots = () => { g.fireCooldown = 4.5; return on(RINGS.secs - 0.1).filter((e) => e.type === 'shot' && e.id === g.id).length; };
   for (const e of bay.guards) if (e !== g) e.alive = false;
   bay.rows = 0;
   g.ai.rings = 0;
-  const strike = () => { const dir = g.flight.position.clone().normalize(); boss.ai.fronts.push(createFront({ kind: SMALL, from: g.flight.position.clone().addScaledVector(dir, -SPEED * 0.05), spot: g.flight.position, who: sim.player, time: sim.time, serial: 900, reach: 600 })); };
+  const strike = (serial = 900) => { const dir = g.flight.position.clone().normalize(); boss.ai.fronts.push(createFront({ kind: SMALL, from: g.flight.position.clone().addScaledVector(dir, -SPEED * 0.05), spot: g.flight.position, who: sim.player, time: sim.time, serial, reach: 600 })); };
   const calm = shots();
   strike();
   const rang = on(1).filter(is('ring'));
@@ -153,14 +153,19 @@ test('a front that passes over a guard sets it off once: it fires twice as fast 
   const quick = shots();
   assert.ok(quick >= 2 * calm - 1 && quick > calm, `${calm} shots, then ${quick}`);
   assert.ok(g.dmg.hull + g.dmg.shield >= was);
-  on(1.5);
+  strike(901);
+  on(0.5);
+  g.fireCooldown = 5;
+  on(1);
+  near(5 - g.fireCooldown, 2, 0.05, 'its guns ready twice as soon');
+  on(RINGS.secs);
   assert.ok(!(g.ai.rings > 0) && sim.boss.alive);
 });
 
 test('an Anvil glints half a second before each shell, and its muzzles are drawn where the shell leaves; a stun puts it out', () => {
   const { bay, on } = wave({ me: [0, 0, -420] });
   const anvils = bay.guards.filter((e) => e.role === 'anvil');
-  const events = on(25), glints = events.filter(is('glint')), shots = events.filter((e) => e.type === 'shot' && anvils.some((g) => g.id === e.id));
+  const events = on(50), glints = events.filter(is('glint')), shots = events.filter((e) => e.type === 'shot' && anvils.some((g) => g.id === e.id));
   assert.ok(shots.length > 6, `${shots.length}`);
   for (const s of shots) assert.ok(glints.some((e) => e.id === s.id && s.time - e.time > 0.25 && s.time - e.time < 0.75), 'told');
   const g = anvils[0];
@@ -201,7 +206,7 @@ test('a guard pays nothing and drops nothing; and it goes down with its fort, da
   assert.ok(!g.alive && !dies.some((e) => e.type === 'drop'));
   assert.equal(sim.score, before);
   bay.since = 100; // the next row on its rails as it falls
-  bay.guards.slice(0, 2).forEach((e) => { e.alive = false; });
+  bay.guards.filter((e) => e.alive).slice(0, 3).forEach((e) => { e.alive = false; });
   on(0.5);
   const flying = bay.guards.filter((e) => e.alive && !e.mount), riding = bay.guards.filter((e) => e.alive && e.mount);
   assert.ok(flying.length > 0 && riding.length === 5);
@@ -269,7 +274,7 @@ test('its racks are drawn once its doors part, a row gone with each wave; a guar
   g.ai.rings = 0;
   on(DT);
   assert.ok(!ring.visible);
-  bay.guards.slice(0, 2).forEach((e) => { e.alive = false; });
+  bay.guards.slice(0, 4).forEach((e) => { e.alive = false; });
   on(3.5);
   assert.ok(bay.guards.some((e) => e.mount) || bay.rows === 3);
   kill(sim, boss, on);
@@ -279,10 +284,32 @@ test('its racks are drawn once its doors part, a row gone with each wave; a guar
   assert.equal(sim.enemies.filter((e) => e.alive && (e.role === 'fork' || e.role === 'anvil')).length, 0);
 });
 
-test('ringing makes nothing but a few loose numbers a frame: eight guards, ten thousand frames, what is swept up counted too', async () => {
+test('your own ship\'s edges shimmer while your hull rings, and stop as it dies away', () => {
+  const ring = createOrganRing(new THREE.Group(), { calm: () => false }), you = { id: 'you', alive: true, radius: 5, flight: { position: V(40, -8, 12), quaternion: new THREE.Quaternion() } }, ringing = new Map();
+  const sim = { player: you, boss: { role: 'organ', ai: { bay: { guards: [] }, ringing } } }, draw = () => ring.sync(sim, 1.3, (s) => s.flight);
+  draw();
+  assert.ok(!ring.mesh.visible);
+  ringing.set('you', { deep: 1, left: 4 });
+  draw();
+  assert.ok(ring.mesh.visible && ring.mesh.count === 12, `${ring.mesh.count}`);
+  for (let i = 0; i < ring.mesh.count; i++) {
+    const bar = new THREE.Matrix4(), at = new THREE.Vector3(), size = new THREE.Vector3();
+    ring.mesh.getMatrixAt(i, bar);
+    bar.decompose(at, new THREE.Quaternion(), size);
+    const off = at.distanceTo(you.flight.position);
+    assert.ok(off > 2 && off < 8 && size.y > 2 && size.y < 6, `a bar down its side: ${off}, ${size.toArray()}`);
+  }
+  ringing.get('you').left = -0.1;
+  draw();
+  assert.ok(!ring.mesh.visible);
+  sim.boss = null; // it has fallen
+  draw();
+});
+
+test('ringing makes nothing but a few loose numbers a frame: six guards, ten thousand frames, what is swept up counted too', async () => {
   const ring = createOrganRing(new THREE.Group(), { calm: () => false }), poseOf = (g) => g.flight;
-  const guards = Array.from({ length: 8 }, (_, i) => ({ alive: true, role: i % 2 ? 'fork' : 'anvil', ai: { rings: 3.3 }, flight: { position: V(i * 10.3, -5.1, 2.2), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.3, 0.2, 0.1)) } }));
-  const sim = { boss: { role: 'organ', ai: { bay: { guards } } } }, session = new Session();
+  const guards = Array.from({ length: 6 }, (_, i) => ({ alive: true, role: i % 2 ? 'fork' : 'anvil', ai: { rings: 3.3 }, flight: { position: V(i * 10.3, -5.1, 2.2), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.3, 0.2, 0.1)) } }));
+  const sim = { player: { id: 'you', alive: true, radius: 4, flight: guards[0].flight }, boss: { role: 'organ', ai: { bay: { guards }, ringing: new Map([['you', { deep: 3, left: 4 }]]) } } }, session = new Session();
   let time = 0.5;
   const draw = () => ring.sync(sim, (time += DT), poseOf);
   for (let i = 0; i < 5000; i++) draw();
