@@ -21,6 +21,7 @@ import { mayNotice, noticed } from '../src/sim/voices/facts.js';
 import { STARWAKE_WORDS } from '../src/sim/voices/starwake.js';
 import { armedCost, flying } from './curvekit.js';
 import { DT, controls, openSpace } from './simkit.js';
+import { STRONG, campaign, mates } from './warkit.js';
 
 const given = (over = {}) => { const p = { ...startingProgress(7), ...over }; return chooseShip({ ...p, voyage: giveShip(p.voyage) }, GIVEN_SHIP); };
 const flight = (z = 0) => ({ position: new Vector3(0, 0, z), quaternion: new Quaternion() });
@@ -78,7 +79,10 @@ test('its numbers are the design\'s, whatever is bought', () => {
   assert.equal(shipSheet(given(), 'wayfarer').rows[0].scale, shipSheet(startingProgress(1), 'wayfarer').rows[0].scale, 'and move no other\'s');
 });
 
-test('overpowered on purpose: it alone is exempt, and lasts 2.0 to 2.6 times the Wayfarer, both complete, in sector 12', () => {
+// Which comparison this holds: like for like, as the design's own table was made. Both ships have everything bought and
+// guns and gear at level 5 and fly for the same side; only the ship differs. (With the shop's first guns on both the
+// Starwake reads about 3, for its own numbers are then most of what there is: that is not what is held here.)
+test('overpowered on purpose: it alone is exempt, and like for like (everything bought, the best guns on both) lasts 2.0 to 2.6 times the Wayfarer in sector 12', () => {
   const attrition = (ship, side) => armedCost(12, flying(ship, 5, 5, side)).attrition;
   for (const side of [null, ...PLAYABLE_SIDES]) {
     const times = attrition('wayfarer', side) / attrition(GIVEN_SHIP, side);
@@ -204,19 +208,33 @@ test('the radio notices it: once a sector, twice a run, and never when another s
   for (const text of STARWAKE_WORDS) assert.ok(text.length <= LINE_MAX, text);
 });
 
-test('one pilot in the Starwake ends no war in fewer than five runs, and no other ship is held back', () => {
-  const runsToWin = (most) => {
+test('one pilot in the Starwake ends no war in fewer than five runs, their pilots pushing with them, and no other ship is held back', () => {
+  const PILOTS = [{ key: 'ourPilots', count: 8, move: 30 }, { key: 'theirPilots', count: 0, move: 0 }]; // all of yours veterans, none of theirs left
+  const runsToWin = (pilots, most, cleared = 30) => {
     let at = 0, runs = 0;
-    while (at < LINE_END) [at, runs] = [shiftOf(at, { rivalCleared: 30 }, 30, [], most).to, runs + 1];
+    while (at < LINE_END) [at, runs] = [shiftOf(at, { rivalCleared: cleared }, 30, pilots, most).to, runs + 1];
     return runs;
   };
-  assert.equal(runsToWin(GIVEN_PUSH), 5);
-  assert.equal(runsToWin(undefined), 1);
+  assert.equal(runsToWin([], GIVEN_PUSH), 5);
+  assert.equal(runsToWin(PILOTS, GIVEN_PUSH), 5);
+  assert.equal(runsToWin([], undefined), 1);
+  const back = [{ key: 'theirPilots', count: 5, move: -12 }];
+  assert.equal(shiftOf(0, { rivalCleared: 8 }, 8, back, GIVEN_PUSH).push, 28, 'theirs pushing back leaves room under it');
+  const short = shiftOf(0, { rivalCleared: 1 }, 1, [{ key: 'ourPilots', count: 8, move: 30 }], GIVEN_PUSH);
+  assert.deepEqual([short.push, short.reasons.at(-1)], [30, { key: 'oneShip', count: 1, move: -1.25 }], 'a short run is held after its share is taken');
   const war = mergeWar(null), side = war.campaign.sides[0], tally = { rivalCleared: 30 };
   const bank = (given) => bankWar(war, { side, sector: 30, seed: 1, given, war: { line: 0, squadron: [], hires: [] } }, tally).line;
   const held = bank(true), free = bank(false);
   assert.ok(held.to < free.to);
-  assert.deepEqual(held.reasons.find((r) => r.key === 'oneShip'), { key: 'oneShip', count: 1, move: 30 - 150 });
+  assert.equal(held.to, GIVEN_PUSH);
+  assert.equal(held.reasons.at(-1).key, 'oneShip');
   assert.equal(free.reasons.some((r) => r.key === 'oneShip'), false);
   assert.deepEqual(mergeWarLine(held).reasons, held.reasons, 'kept with the summary');
+});
+
+test('in the war\'s model the best of pilots in it takes five runs at the least, where any other ship takes two', () => {
+  const best = { ...STRONG, reach: [12, 24], downs: 0.9, battles: 0.9, duels: 0.85, killedBy: 0.1 };
+  const quickest = (invest) => Math.min(...Array.from({ length: 30 }, (_, seed) => campaign(seed, best, 40, invest, mates).runs));
+  assert.equal(quickest((p) => chooseShip({ ...p, voyage: giveShip(p.voyage) }, GIVEN_SHIP)), 5);
+  assert.equal(quickest(undefined), 2);
 });

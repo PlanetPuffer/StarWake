@@ -470,8 +470,11 @@ its chord `setChord` (`audio.js`), its lines `src/sim/voices/starwake.js`. The f
 - **Its numbers:** speed 1.38, turn 1.62, boost 1.48, hull 3.2, shield 1.8, fire rate 1.16, range 1.2, damage 1.39; hit size 4.5.
 - **It is no ship to buy.** `SHIP_IDS` stays the ten sold; `FLOWN_IDS` adds it. The shop shows the Wayfarer while you fly it.
 - **Its best is its own** (`bestGiven`), so no score of it stands over another ship's.
-- **The war gets the ceiling.** Six cleared rival sectors a run already end a war in five runs and a run may clear many more, so a run
-  in it pushes the line by 30 at most (`GIVEN_PUSH`), five runs at the least; the run-over screen says so. No other ship is held.
+- **The war gets the ceiling.** Six cleared rival sectors a run already end a war in five runs, and a run may clear many more. So a run
+  in it pushes the line forward by 30 at most (`GIVEN_PUSH`), five runs at the least, and the run-over screen says so. Your side's
+  pilots push within the 30, not on top: in the war's own model (`tests/warkit.js`, the best of players reaching sector 12 to 24, 60
+  wars) their push on top made most wars four runs and some three; within it 57 take five and 3 take six. The same player in any
+  other ship takes two to four, and is not held.
 - **The radio** speaks of it once in a sector and twice in a run at most: a rival's line and a mate's take the place of a hail or an
   arrival line, and the calls of a mended mate and of a capital ship wait for the air. An unnamed pilot says nothing.
 - **The Bloom grows nothing on it**, and its jets are sized as a ship of its hit size, not of its bounds.
