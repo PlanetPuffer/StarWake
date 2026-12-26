@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installDom, FakeElement } from './domkit.js';
 import { mergeProgress } from '../src/sim/progress.js';
-import { baseAct, breakAt } from '../src/sim/base.js';
+import { baseAct, breakAt, newBase } from '../src/sim/base.js';
 import { GUNS } from '../src/sim/baseguns.js';
 import { DEFENCES } from '../src/sim/base.js';
 import { VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
@@ -69,10 +69,10 @@ test('each defence that shoots says whether it hits ground, air or both, as the 
   assert.match(s.text(), /Pop-up gun\s*HITS GROUND AND AIR/);
 });
 
-test('every defence and the four buildings that do something yet are offered; what needs a building says which', () => {
+test('every defence and the seven buildings that do something yet are offered; what needs a building says which', () => {
   const p = { ...mergeProgress(null, 7), credits: 99999 };
   const offered = new Set(['i1', 'w1', 'o1', 's2', 'l1'].flatMap((pick) => baseMapModel({ ...p, base: { ...p.base, walls: { 1: { level: 1 } } } }, { pick }).panel.rows.map((r) => r.id)));
-  assert.deepEqual([...offered].sort(), ['battery', 'beamtower', 'fieldgun', 'flak', 'flakbattery', 'generator', 'homes', 'mortar', 'pointdef', 'popup', 'power', 'radar', 'repairrig', 'rocketcarrier', 'smokegun', 'workshop']);
+  assert.deepEqual([...offered].sort(), ['battery', 'beacon', 'beamtower', 'builders', 'fieldgun', 'flak', 'flakbattery', 'generator', 'gunnery', 'homes', 'mortar', 'pointdef', 'popup', 'power', 'radar', 'repairrig', 'rocketcarrier', 'smokegun', 'workshop']);
   const why = (base, id) => baseMapModel({ ...p, base }, { pick: 'i1' }).panel.rows.find((r) => r.id === id).why;
   assert.deepEqual([why(p.base, 'generator'), why(p.base, 'repairrig')], ['Needs Power station I', 'Needs Workshop I']);
   const built = { ...p.base, lots: { l1: { id: 'power', level: 1 }, l2: { id: 'workshop', level: 1, broken: true } } };
@@ -343,4 +343,54 @@ test('the mending button says what one press gives', () => {
   assert.deepEqual([mendButton({ missing: 38.4, points: 38.4, price: 1271, toFull: 1271 })].map((b) => [b.label, b.price, b.ok]), [['Mend hull', '1,271', true]]);
   assert.deepEqual([mendButton({ missing: 38.4, points: 12, price: 90, toFull: 271 })].map((b) => [b.label, b.price, b.ok]), [['Mend 12 of 39', '90', true]]);
   assert.deepEqual([mendButton({ missing: 38.4, points: 0, price: 0, toFull: 271 })].map((b) => [b.label, b.price, b.ok, b.short]), [['Mend hull', '271', false, true]]);
+});
+
+/** Sixteen things of a base with Homes II: a yard at level I, a wall and a gun broken. */
+const yarded = () => ({
+  ...newBase(), lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'builders', level: 1 } }, walls: { 3: { level: 1, broken: true } },
+  spots: { ...newBase().spots, o1: { id: 'mortar', level: 2, broken: true } },
+});
+
+test('the map says what the yard mends next and when; N, or its button, marks another, and N again unmarks it', () => {
+  const s = opened(0, { base: yarded() });
+  const says = () => s.q('.bm-yard')?.textContent, next = () => baseMapModel(s.progress).places.concat(baseMapModel(s.progress).walls).filter((p) => p.next).map((p) => p.at);
+  assert.equal(says(), 'Wall 3 in 3 sectors');
+  assert.deepEqual(next(), ['wall3'], 'a crane stands by it');
+  s.clickOn(s.at('o1'));
+  s.key('n');
+  assert.deepEqual(s.acts, [{ do: 'mark', at: 'o1' }], 'with nothing in the wallet');
+  assert.equal(says(), 'Siege mortar in 3 sectors');
+  assert.match(s.at('o1').getAttribute('aria-label'), /mended next/);
+  s.key('n');
+  assert.equal(says(), 'Wall 3 in 3 sectors');
+  s.clickOn([...s.q('.bm-panel').querySelectorAll('button')].find((b) => b.getAttribute('data-do') === JSON.stringify({ do: 'mark', at: 'o1' })));
+  assert.deepEqual(next(), ['o1']);
+});
+
+test('a broken yard says so, and with nothing broken or no yard the map says nothing of one', () => {
+  const base = yarded(), top = (b) => baseMapModel({ ...mergeProgress(null, 7), base: b }).top.yard;
+  assert.equal(top(breakAt(base, 'l2')), 'broken');
+  assert.equal(top({ ...base, lots: { l1: base.lots.l1 } }), '');
+  assert.equal(top({ ...newBase(), lots: base.lots }), '');
+  assert.equal(top({ ...base, yard: { cleared: 2, next: null } }), 'Wall 3 in 1 sector');
+  const s = opened(0, { base: { ...base, lots: { l1: base.lots.l1 } } });
+  s.clickOn(s.at('o1'));
+  s.key('n');
+  assert.deepEqual([s.acts, s.heard.refused], [[], 1], 'N with no yard does nothing');
+});
+
+test('with Homes broken the count says that what is owned stays and no more can be bought', () => {
+  const top = (b) => baseMapModel({ ...mergeProgress(null, 7), base: b }).top.defences;
+  const nine = { ...newBase(), lots: { l1: { id: 'homes', level: 1 } }, spots: Object.fromEntries(['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 's1', 's3'].map((k) => [k, { id: 'flak', level: 1 }])) };
+  assert.equal(top(nine), '9 of 10');
+  assert.equal(top(breakAt(nine, 'l1')), '9 · no more till Homes are fixed');
+  assert.equal(top({ ...nine, lots: {} }), '9 · no more without Homes');
+  assert.equal(top(breakAt({ ...newBase(), lots: nine.lots }, 'l1')), '2 of 4');
+});
+
+test('the yard, the school and the Beacon say what each level gives', () => {
+  const gives = (id, level) => baseMapModel({ ...mergeProgress(null, 7), base: { ...newBase(), lots: { l1: { id, level } } } }, { pick: 'l1' }).panel.then;
+  assert.deepEqual([1, 2].map((n) => gives('builders', n)), ['Level II: mends one thing every 2 sectors.', 'Level III: mends one thing every sector.']);
+  assert.deepEqual([1, 2].map((n) => gives('gunnery', n)), ['Level II: 16% faster.', 'Level III: 25% faster.']);
+  assert.deepEqual([1, 2].map((n) => gives('beacon', n)), ['Level II: 3 ships.', 'Level III: 4 ships.']);
 });

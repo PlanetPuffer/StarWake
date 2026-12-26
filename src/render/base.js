@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
-import { DEFENCE_PAINTS } from '../gen/palettes.js';
+import { BASE_SHIP_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
@@ -38,13 +38,13 @@ export const FREE_START = Object.freeze(sceneOf(newBase()));
 export const ON_STRIP = Object.freeze({ position: Object.freeze([STAND_X, STANDS, STRIP.z]), yaw: -Math.PI / 2 });
 export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });
 
-const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
+const PAINT = DEFENCE_PAINTS.base;
 const WHOLE = 200; // units: how near a standing ship is drawn whole
 const SHADOW = Object.freeze({ size: 4096, bias: -0.0016, radius: 1.6, half: 540, near: 300, far: 1700, off: 1000 });
 
 /** A ship far off: its hull, wings and fin in two dozen triangles. */
 function plainShip() {
-  const s = createSoup(), white = paint(SHIP_PAINT.body), rose = paint(PAINT.accent), dark = paint(0x3a3632);
+  const s = createSoup(), white = paint(BASE_SHIP_PAINT.body), rose = paint(PAINT.accent), dark = paint(0x3a3632);
   s.hull([[-3, 0.9, 0.7], [0.6, 0.8, 0.7], [3.4, 0.15, 0.15]], (z) => (z > 1.4 ? rose : white), { ends: [dark, null] });
   for (const k of [-1, 1]) s.fan([[k * 0.6, 0, 1], [k * 3, 0, -1.4], [k * 3, 0, -2.6], [k * 0.6, 0, -2.4]], white);
   s.fan([[0, 0.5, -0.6], [0, 1.9, -2.6], [0, 0.5, -2.8]], rose);
@@ -204,7 +204,7 @@ export function* buildBase(gfx) {
       yield;
     }
     ships = all('ships').map(({ id, at, yaw }) => {
-      const near = buildShipMesh(planShip(createRng(3), id), SHIP_PAINT), far = new THREE.Mesh(farShape, farPaint);
+      const near = buildShipMesh(planShip(createRng(3), id), BASE_SHIP_PAINT), far = new THREE.Mesh(farShape, farPaint);
       near.position.set(at[0], at[1] + 1.5, at[2]);
       near.rotation.y = yaw + Math.PI;
       far.position.set(at[0], at[1] + 1.1, at[2]);

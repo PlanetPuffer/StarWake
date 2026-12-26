@@ -140,6 +140,8 @@ export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
   rogue: { body: 0x5a5c63, patch: 0xa8a496, dark: 0x303238, metal: 0x7d8088, accent: 0xd8b032, fire: 0xff5c12, glow: 0xffd23a },
   base: { body: 0xe6d9c4, patch: 0xcdbda6, dark: 0x4a443f, metal: 0x9b9186, accent: 0xb8527a, concrete: 0xbfae98, fire: 0xffb060, glow: 0xffe0b0 },
 }).map(([side, paint]) => [side, Object.freeze({ concrete: 0x8a857b, ...paint, rim: 0x2c3442, finish: 'clean', glare: 0.55 })])));
+/** What your base's own ships wear, whoever you fly for. */
+export const BASE_SHIP_PAINT = Object.freeze({ body: 0xefe6da, ...Object.fromEntries(['accent', 'patch', 'dark', 'glow'].map((k) => [k, DEFENCE_PAINTS.base[k]])), finish: 'worn' });
 /**
  * How much light a convoy's paints give off where that is more than a defence's (render/groundlook.js GROUND_FLOOR): its
  * loads stay pale from their shaded side, on dark ground and light; over a city's streets, which are as grey and as bright

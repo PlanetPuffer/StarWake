@@ -138,8 +138,8 @@ test('no draw of any other card moves: a run whose attacks are all skipped flies
       const card = cards[(seed + k) % cards.length];
       run = advanceRun(r, sim, card);
       bare = advanceRun(bare, sim, card);
-      const { base, wrath, held, ...rest } = run;
-      assert.deepEqual({ ...rest, base: null, wrath: null, held: null }, bare);
+      const { base, wrath, held, yardMended, ...rest } = run;
+      assert.deepEqual({ ...rest, base: null, wrath: null, held: null, yardMended: null }, bare);
     }
   }
   assert.ok(skipped > 40, `${skipped} skipped`);
@@ -205,10 +205,10 @@ test('what a fight over it broke is kept, and its fall', () => {
   const left = (settled, sim = {}) => over({ cleared: false, baseFight: { over: null, towerShare: () => 1, settle: () => ({ by, ...settled }), ...sim } });
   const won = left({ fell: false, broken: 3, base: hurt }, { over: 'won' });
   won.cleared = true;
-  const next = on(run, won);
-  assert.deepEqual([next.base, next.held], [{ ...hurt, quiet: QUIET - 1 }, null], 'told as it was won, so not again');
-  assert.deepEqual(atWarp(run, won).base, hurt, 'and shown at the warp already');
-  assert.deepEqual(endRun(run, won, progress).progress.base, { ...hurt, quiet: QUIET - 1 });
+  const next = on(run, won), kept = { ...hurt, yard: { cleared: 1, next: null } }; // the sector you hold it in is one cleared, for its yard
+  assert.deepEqual([next.base, next.held], [{ ...kept, quiet: QUIET - 1 }, null], 'told as it was won, so not again');
+  assert.deepEqual(atWarp(run, won).base, kept, 'and shown at the warp already');
+  assert.deepEqual(endRun(run, won, progress).progress.base, { ...kept, quiet: QUIET - 1 });
 
   const down = endRun(run, left({ fell: true, broken: 3, base: fall(hurt, by) }), progress);
   assert.deepEqual([down.progress.base.quiet, down.progress.base.fell, down.summary.base], [QUIET, by, { by, fell: true, broken: 3 }], 'six whole sectors more');
@@ -301,4 +301,22 @@ test('what the take-off calls broken is what the build map lists: the armour, no
   assert.equal(brokenIn(fall(newBase(), 'hegemony')), keysOf(newBase()).length);
   const armoured = { ...newBase(), tower: { level: 2 } };
   assert.equal(brokenIn(fall(armoured, 'hegemony')), keysOf(armoured).length);
+});
+
+test('the yard counts sectors cleared, over runs, once each, and a visit counts none', () => {
+  const base = breakAt(breakAt({ ...newBase(), lots: { l1: { id: 'builders', level: 1 }, l2: { id: 'radar', level: 1 } } }, 's1'), 'l2'); // 75 and 200 to fix, three sectors each
+  const progress = { ...startingProgress(1), base }, broken = (b) => keysOf(b).filter((k) => thingAt(b, k).broken);
+  let run = { ...at(1, { base }), ...PLAIN };
+  assert.equal(atWarp(run, over()).base.yard.cleared, 1);
+  assert.equal(atWarp(atWarp(run, over()), over()).base.yard.cleared, 1, 'asked again, or back from a visit, it counts once');
+  run = on(run);
+  assert.equal(run.base.yard.cleared, 1);
+  const died = endRun(run, over({ cleared: false }), progress).progress.base;
+  assert.equal(died.yard.cleared, 1, 'a sector you die in is none');
+  assert.equal(endRun(atWarp(run, over()), over(), progress).progress.base.yard.cleared, 2, 'ended at the gate, it counts once');
+  const quit = endRun(run, over(), progress).progress.base;
+  assert.deepEqual([quit.yard.cleared, broken(quit)], [2, ['s1', 'l2']], 'cleared and ended before the gate, it counts');
+  const next = on({ ...at(1, { base: quit }), ...PLAIN }); // another run
+  assert.deepEqual([next.base.yard.cleared, broken(next.base), next.yardMended], [0, ['l2'], { at: 's1', thing: 'flak' }]);
+  assert.equal(on(next).yardMended, null, 'told in one sector');
 });

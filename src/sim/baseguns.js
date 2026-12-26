@@ -6,6 +6,7 @@
 import { Vector3 } from 'three';
 import { SPOTS, standHigh } from '../gen/baseplan.js';
 import { hostile } from './sides.js';
+import { SCHOOL, levelLeft } from './base.js';
 import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
 import { ROCKETS } from './groundcrew.js';
 import { gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
@@ -165,7 +166,13 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
     if (thing.id === 'generator') dome(ship, LEVEL_HULL[i] * growth.hull);
     guns.push({ at: spot.id, ship });
   }
-  let due = 0, turn = 0;
+  let due = 0, turn = 0, down = 0;
+  /** The Gunnery school makes them all fire so much faster (`haste`: the world runs their minds and barrels so), till it breaks. */
+  function drill() {
+    const haste = SCHOOL[levelLeft(base, 'gunnery', broken)];
+    for (const { ship } of guns) if (ship.role !== 'repairrig' && ship.role !== 'generator') ship.ai.haste = haste;
+  }
+  drill();
 
   /** The thing of yours nearest smoke gun `ship` that is being shelled and has no smoke over it. */
   function shelled(ship) {
@@ -182,6 +189,8 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
     guns,
     step(dt) {
       for (let i = guns.length - 1; i >= 0; i--) if (!guns[i].ship.alive) broken.push(guns.splice(i, 1)[0].at);
+      if (broken.length !== down) drill();
+      down = broken.length;
       for (due = Math.min(guns.length, due + (guns.length * dt) / LOOK); due >= 1; due--) {
         turn = (turn + 1) % guns.length;
         const { ship } = guns[turn];

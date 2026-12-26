@@ -38,7 +38,7 @@ export const createLead = (side) => ({ shotAt: -Infinity, every: WING_GAP[side],
 export const createTurn = () => ({ hunting: false, since: -Infinity, rest: 0, empty: 0 });
 
 /** Your squadron's wing: flying for you and brought by the sector, not by a beacon or an ability's call. */
-export const inSquad = (w, sim) => w.alive && !w.beacon && !w.called && w.side === sim.player.side;
+export const inSquad = (w, sim) => w.alive && !w.beacon && !w.called && !w.ofBase && w.side === sim.player.side;
 
 /** Whether you are leading: aboard a bay, or within LEAD_TIME of shooting at something. */
 export const leading = (sim) => sim.player.landing !== null || sim.time - sim.lead.shotAt <= LEAD_TIME;

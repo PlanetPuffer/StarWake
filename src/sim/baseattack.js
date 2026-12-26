@@ -5,7 +5,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { LANDINGS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
-import { DEFENCES, breakAt, keysOf, levelOf, placeOf, thingAt } from './base.js';
+import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, placeOf, thingAt } from './base.js';
 import { CAPITALS } from './capitalraid.js';
 
 /** An attack comes from this sector of a run on, for what was done from sector HURT_FROM on. */
@@ -85,7 +85,7 @@ export const seenSooner = (base, wrath, k) => (wrath?.at === k + 1 && levelOf(ba
 /** What a dropship and a vehicle weigh in an attack's force. */
 export const FORCE = Object.freeze({ dropship: 2, vehicle: 2 / 3 });
 const BIG = new Set(['battery', 'flakbattery', 'rocketcarrier', 'beamtower', 'generator']);
-const BY_LEVEL = Object.freeze([0, 1, 1.25, 1.5]), SCHOOL = Object.freeze([1, 1.08, 1.16, 1.25]), ARMOUR = Object.freeze([0, 0, 2, 3]);
+const BY_LEVEL = Object.freeze([0, 1, 1.25, 1.5]), ARMOUR = Object.freeze([0, 0, 2, 3]);
 const WALL = 0.25;       // a section's guard, a level
 const OUTER = 3;         // how many times as likely what stands outside, by the strip or on the wall breaks as what is inside
 

@@ -73,7 +73,7 @@ import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
-import { arrivalMessage, heldMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
+import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
 import { bloomHeld, fillTerritory } from './sim/territory.js';
@@ -434,6 +434,7 @@ function arrive(made) {
   announceSector();
   const held = heldToTell(run, sim);
   if (held) hud.show(heldMessage(held));
+  if (run.yardMended && !sim.snare) hud.show(yardMessage(run.yardMended));
   if (run.fight) passage = ENTRY_SWAP; // out of the clouds over your base
   if (pauseOnArrival) {
     setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of

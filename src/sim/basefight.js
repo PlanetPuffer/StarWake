@@ -5,9 +5,10 @@
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL } from '../gen/baseplan.js';
-import { breakAt, fall, thingAt } from './base.js';
+import { BEACON_SHIPS, breakAt, fall, levelLeft, thingAt } from './base.js';
 import { FORCE, breaks, drawBroken, drops, guardOf } from './baseattack.js';
 import { createBaseGuns, spotted } from './baseguns.js';
+import { createBaseShips } from './baseships.js';
 import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { extraGroup, roleMix } from './run.js';
@@ -40,6 +41,7 @@ const WAVE_GAP = 100;                  // s between two lots of dropships…
 const REST = 48;                       // …or this long after the last of the lot before is gone, if that is sooner
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
+const BEACON_AT = 0.5;                 // the share of its hull under which the Beacon calls its ships in, once
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
 /**
  * What a hit on the tower by `ship` is worth at `now`: little (`fought`) while you fight them, however long it takes you, so a light gun can win too;
@@ -64,15 +66,15 @@ const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles on
  */
 export function createBaseFight(world, { seed, sector, by, base, from = null, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken });
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken }), ships = createBaseShips(world, { rng: rng.fork('base ships') });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], landings = [], waves = landingWaves(drops(sector));
   const force = drops(sector) * FORCE.dropship;
-  let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0;
+  let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0, called = false;
   const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
   let sent = 0, due = RAIDS.groups(sector), laid = false;
   const driven = createVehicles({ sim, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng }), vehicles = driven.list;
 
-  const ships = createDropships({ emit, ground, clear, dropship, rng, setDown });
+  const carriers = createDropships({ emit, ground, clear, dropship, rng, setDown });
   function setDown(k) { k.squad = driven.setDown(k.on.id, k.spot); }
   /** Whether none of `k`'s squad is left. */
   const alone = (k) => k.squad.every((v) => !v.ship.alive);
@@ -93,7 +95,7 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     for (let n = waves[wave++]; n > 0; n--) {
       const [at] = on.splice(from ? on.findIndex(({ id }) => id === from[landings.length % from.length]) : rng.int(0, on.length - 1), 1), k = { ...createLanding({ x: at.x, z: at.z }), on: at, squad: null };
       landings.push(k);
-      ships.send(k);
+      carriers.send(k);
     }
   }
   /** The next group of theirs, once there is room for all of it. */
@@ -157,6 +159,13 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
     emit({ type: 'towerWarn', share: WARNED[warned - 1] });
   }
+  /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
+  function beacon() {
+    if (called || over || towerShare() >= BEACON_AT) return;
+    called = true;
+    const n = BEACON_SHIPS[levelLeft(base, 'beacon', broken)];
+    if (n > 0) ships.call(n);
+  }
   /** The tower comes down, burst by burst; then it is over. */
   function comeDown(dt) {
     if (falling <= 0) return;
@@ -169,6 +178,8 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
 
   return {
     guns, stands, fliers, landings,
+    /** The base's own ships (see baseships.js). */
+    ships,
     /** What has broken in it, by its key in the save (see base.js), in turn. */
     broken,
     /** The vehicles that still drive. */
@@ -209,11 +220,13 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       comeDown(dt);
       guns.step(dt);
       driven.step(dt);
+      ships.step();
+      beacon();
       report();
       if (quiet) return;
       drop(fliers, (e) => !e.alive);
       for (const e of fliers) if (e.raid) bomb(e, dt);
-      for (const k of landings) { ships.step(k, dt); press(k); }
+      for (const k of landings) { carriers.step(k, dt); press(k); }
       if (over) return;
       if (wave > 0 && wave < waves.length && landings.every(spent)) wait = Math.min(wait, REST);
       wait -= dt;

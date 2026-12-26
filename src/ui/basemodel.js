@@ -1,7 +1,7 @@
 // What the build map of your base says (the home-planet design's §3), apart from the page: the places on the map, the one
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
-import { BASE_NAME, BUILDINGS, ON_SALE, WORKSHOP_OFF, allowed, allowsAt, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct } from '../sim/base.js';
+import { BASE_NAME, BEACON_SHIPS, BUILDINGS, ON_SALE, SCHOOL, WORKSHOP_OFF, YARD_EVERY, allowed, allowsAt, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct, yardWork } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
 import { STAND_HULL } from '../sim/basestands.js';
 import { SIDES } from '../sim/sides.js';
@@ -29,9 +29,9 @@ export const THINGS = Object.freeze({
   power: ['Power station', 'Powers beam towers and shield domes.'],
   workshop: ['Workshop', 'Repair rigs, and cheaper fixing.'],
   radar: ['Radar station', 'Says more of an attack before it comes.'],
-  builders: ['Builders’ yard', 'Mends what is broken in time.'],
+  builders: ['Builders’ yard', 'Mends what is broken for nothing as you clear sectors.'],
   gunnery: ['Gunnery school', 'The base’s guns fire faster.'],
-  beacon: ['Beacon', 'Calls friendly ships as the tower falls.'],
+  beacon: ['Beacon', 'Once an attack, friendly ships come as the tower falls under half.'],
   medical: ['Medical bay', 'A ship shot down flies again.'],
   wall: ['Wall', 'Stops vehicles and their shots. Never yours.'],
   tower: ['Tower armour', 'If the tower falls while you fight there, the run is over.'],
@@ -65,6 +65,9 @@ const RADAR_TELLS = Object.freeze(['', 'how many are coming', 'where they land',
 const counted = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** What building `id` gives at `level`, in a few words. */
 function givesAt(id, level) {
+  if (id === 'builders') return `mends one thing every ${YARD_EVERY[level] > 1 ? `${YARD_EVERY[level]} sectors` : 'sector'}`;
+  if (id === 'gunnery') return `${Math.round(100 * (SCHOOL[level] - 1))}% faster`;
+  if (id === 'beacon') return `${BEACON_SHIPS[level]} ships`;
   const { defences, beamtower, generator, repairrig } = allowsAt(id, level);
   if (id === 'homes') return `${defences} defences`;
   if (id === 'power') return `${counted(beamtower, 'beam tower', 'beam towers')}, ${counted(generator, 'shield dome', 'shield domes')}`;
@@ -88,6 +91,20 @@ export function hitsOf(id) {
   const { ground, air } = GUNS[id] ?? {};
   if (!ground && !air) return null;
   return { words: `HITS ${[ground && 'GROUND', air && 'AIR'].filter(Boolean).join(' AND ')}`, marks: [ground && 'vehicle', air && 'ship'].filter(Boolean) };
+}
+
+/** What the yard is on, `Wall 3 in 2 sectors`, or that it is broken; '' with none, or nothing for it. */
+function yardLine(base) {
+  const work = yardWork(base);
+  if (work) return `${nameOf(base, work.at)} in ${counted(work.left, 'sector', 'sectors')}`;
+  return Object.values(base.lots).some((t) => t.id === 'builders' && t.broken) ? 'broken' : '';
+}
+
+/** How many defences there are of those allowed; with more than that (Homes broken, or gone), that they stay and no more may be had. */
+function defencesLine(base) {
+  const n = countOf(base, 'defences'), most = allowed(base, 'defences');
+  if (n <= most) return `${n} of ${most}`;
+  return `${n} · no more ${Object.values(base.lots).some((t) => t.id === 'homes') ? 'till Homes are fixed' : 'without Homes'}`;
 }
 
 /** What may be bought for the empty place `at`, of what is sold. */
@@ -146,6 +163,10 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     const fix = button(progress, { do: 'fix', at: pick }, 'Fix'), salvage = button(progress, { do: 'salvage', at: pick }, 'Salvage');
     if (ask === pick) Object.assign(salvage, { label: 'Salvage for', asked: true });
     out.buttons = [fix, salvage];
+    if (yardWork(base)) {
+      const mark = button(progress, { do: 'mark', at: pick }, base.yard.next === pick ? 'Unmark' : 'Yard: mend next');
+      out.buttons.push({ ...mark, price: '' });
+    }
   } else if (t.level < 3 && (ON_SALE.includes(t.id))) {
     out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];
     out.then = nextLine(t);
@@ -156,12 +177,12 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
 
 /** A spot, a lot or a section of wall on the map, `x` and `y` as shares of VIEW. */
 function place(at, x, z, kind, base, ui, lit) {
-  const t = thingAt(base, at), where = kind === 'spot' ? zoneOf(at) : kind === 'lot' ? 'Building lot' : '';
+  const t = thingAt(base, at), next = at === ui.next, where = kind === 'spot' ? zoneOf(at) : kind === 'lot' ? 'Building lot' : '';
   const name = kind === 'wall' ? `Wall ${at.slice(4)}` : kind === 'tower' ? 'Tower' : t ? THINGS[t.id][0] : kind === 'lot' ? 'Empty lot' : 'Empty spot';
-  const words = [name, !t && where, t && `level ${t.level}`, t?.broken && 'broken', !t && kind === 'wall' && 'not built', !t && kind === 'tower' && 'no armour', t && where].filter(Boolean).join(', ');
+  const words = [name, !t && where, t && `level ${t.level}`, t?.broken && 'broken', next && 'mended next', !t && kind === 'wall' && 'not built', !t && kind === 'tower' && 'no armour', t && where].filter(Boolean).join(', ');
   return {
     at, kind, x: (x - VIEW[0]) / VIEW[2], y: (z - VIEW[1]) / VIEW[3], id: t?.id ?? null, level: t?.level ?? 0, broken: Boolean(t?.broken),
-    on: ui.pick === at, lit: lit.includes(at), label: words,
+    on: ui.pick === at, next, lit: lit.includes(at), label: words,
   };
 }
 
@@ -173,11 +194,11 @@ function middleOf({ sides }) {
 const long = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /**
- * The whole screen: `top` (the figures along the top), `places` (the tower among them) and `walls` (the map) and `panel`. `ui`: what is picked,
+ * The whole screen: `top` (the figures along the top), `places` (the tower among them) and `walls` (the map) and `panel`. `asked`: what is picked,
  * moving or asked about; `readOnly`: mid-run, when it only shows. `foe`: what is known of an attack on it you are about to meet (baseattack.js knownOf), or null.
  */
-export function baseMapModel(progress, ui = {}, { readOnly = false, foe = null } = {}) {
-  const { base } = progress, lit = ui.move ? movesFor(base, ui.move) : [];
+export function baseMapModel(progress, asked = {}, { readOnly = false, foe = null } = {}) {
+  const { base } = progress, ui = { ...asked, next: yardWork(base)?.at ?? null }, lit = ui.move ? movesFor(base, ui.move) : [];
   // A wall's gun spot shows once its section is built, or a gun is there.
   const spots = SPOTS.filter((s) => s.zone !== 'wall' || base.walls[s.id.slice(1)] || base.spots[s.id]).map((s) => place(s.id, s.x, s.z, 'spot', base, ui, lit));
   const lots = LOTS.map((l) => place(l.id, l.x, l.z, 'lot', base, ui, lit));
@@ -188,7 +209,8 @@ export function baseMapModel(progress, ui = {}, { readOnly = false, foe = null }
   const every = fixAll(base), some = tryAct(base, { do: 'fixAll' }, progress.credits);
   return {
     top: {
-      defences: `${countOf(base, 'defences')} of ${allowed(base, 'defences')}`,
+      defences: defencesLine(base),
+      yard: yardLine(base),
       fixAll: !readOnly && every.keys.length ? { act: { do: 'fixAll' }, label: 'Fix all', price: scoreText(every.cost), short: !some.ok, why: some.ok ? '' : whyText(some.why), ok: some.ok } : null,
     },
     places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit)], walls, panel: panelOf(progress, ui, readOnly, foe),

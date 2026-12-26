@@ -326,7 +326,7 @@ export function rosterRows(sim) {
     kit: kitLine(s), chips: kitChips(s), tag: s.mate ? s.mate.tier.toUpperCase() : s.kit ? 'ELITE' : null, // the mate's record: a fused mate has no pilot
     taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
   });
-  const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : aidWord(w, sim) ?? (goingIn(w, sim) ? GOING_IN : null)));
+  const rows = sim.wing.filter((w) => w.alive && !w.ofBase).map((w) => row(w, w.callsign, w.beacon ? left : aidWord(w, sim) ?? (goingIn(w, sim) ? GOING_IN : null)));
   for (const f of sim.freighters) {
     if (!f.alive) continue;
     if (f.shuttle) rows.push(row(f, SHUTTLE_NAME, SHUTTLE_SAYS[f.shuttle.state]));
@@ -1041,7 +1041,8 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 export function bossBar(sim) {
   const b = sim.boss, c = sim.courier;
   if (sim.baseFight && sim.baseFight.over !== 'won') { // your base's tower
-    return { name: 'CAIRN TOWER', ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [0.5], fuse: null };
+    const n = sim.baseFight.ships.ships.length; // the base's own ships are one count here, and no rows of yours
+    return { name: `CAIRN TOWER${n > 0 ? ` · ${n} ${n === 1 ? 'SHIP' : 'SHIPS'}` : ''}`, ours: true, hull: sim.baseFight.towerShare(), shield: 0, armored: false, hardened: false, sealed: 0, frenzied: false, veiled: false, marks: [0.5], fuse: null };
   }
   if (!b?.alive && c?.alive) { // an intercept's courier (see intercept.js) is marked in the boss's place
     const d = c.dmg;
@@ -2169,7 +2170,7 @@ export function createHud(root) {
       // Each wingman: its chevron and callsign in view, its edge arrow out of view within ALLY_ARROW_RANGE.
       let winged = 0;
       for (const w of sim.wing) {
-        if (!w.alive || !p.alive || winged >= wingMarks.length) continue;
+        if (!w.alive || w.ofBase || !p.alive || winged >= wingMarks.length) continue;
         const { mark, second, label, arrow } = wingMarks[winged++];
         const at = view.poseOf(w).position;
         const s = projectToScreen(at, camera, width, height);

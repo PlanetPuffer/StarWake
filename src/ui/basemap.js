@@ -121,6 +121,7 @@ function spotButton(parent, p, tabbed) {
   b.tabIndex = tabbed ? 0 : -1;
   b.style.left = `${p.x * 100}%`;
   b.style.top = `${p.y * 100}%`;
+  if (p.next) sign(node('svg', { viewBox: '-13 -13 26 26', class: 'bm-next', 'aria-hidden': 'true' }, b), 'builders', false); // the yard's crane by it
   if (p.kind === 'wall' || !p.id) return;
   const svg = node('svg', { viewBox: '-16 -16 32 32', 'aria-hidden': 'true' }, b);
   if (p.kind !== 'tower') sign(svg, p.id, p.broken, `translate(0 -3) scale(${p.kind === 'lot' ? 1 : 0.9})`);
@@ -175,6 +176,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       make('b', 'bm-credits', make('span', null, head, 'Credits'), scoreText(progress.credits));
     }
     make('b', null, make('span', null, head, 'Defences'), top.defences);
+    if (top.yard) make('b', 'bm-yard', make('span', null, head, 'Yard'), top.yard);
     if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
     const frame = make('div', `bm-map${move ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
@@ -212,7 +214,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     }
     if (panel.buttons.length) {
       const acts = make('div', 'bm-acts', side);
-      panel.buttons.forEach((b) => actButton(acts, b, b.act.do === 'salvage' ? '' : 'main'));
+      panel.buttons.forEach((b) => actButton(acts, b, b.act.do === 'fix' || b.act.do === 'buy' || b.act.do === 'improve' ? 'main' : ''));
     }
     if (panel.then) make('p', 'bm-then', side, panel.then);
     if (panel.note) make('p', 'bm-note', side, panel.note);
@@ -401,7 +403,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       }
       return;
     }
-    const letter = { KeyM: 'move', KeyF: 'fix', KeyS: 'salvage' }[e.code];
+    const letter = { KeyM: 'move', KeyF: 'fix', KeyS: 'salvage', KeyN: 'mark' }[e.code];
     if (!letter) return;
     took(); // M is the sound elsewhere
     const target = key ?? pick;
@@ -413,7 +415,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (move || !thingAt(progress.base, target)?.broken) return;
     if (pick !== target) { choose(target); redraw(); focusAt(target); }
     const b = model.panel.buttons.find((x) => x.act.do === letter);
-    if (b.ok) perform(b.act);
+    if (b?.ok) perform(b.act);
     else onRefused();
   });
 
