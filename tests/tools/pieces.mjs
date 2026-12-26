@@ -6,7 +6,7 @@
 //
 // `duel`: one raider of each role, alone with you, sector 8's toughness. `sector`: whole ordinary solo sectors. `--aim`:
 // the hands on the ship's middle, or on its nearest standing piece of that kind, then the middle. Your gun alone, your hull refilled each step.
-// `--shares`: every piece's share of the hull times this. Each aim is flown twice: `bare`, with no pieces, then the rule. Columns: seconds (a duel's: from your first hit to the kill), what you lost a fight and a second and pieces shot off a ship that had them. `±` is the standard error of the difference, paired by seed.
+// `--shares`: every piece's share of the hull times this. Each aim is flown twice: `bare`, with pieces that never come off, then the rule. Columns: seconds (a duel's: from your first hit to the kill), what you lost a fight and a second and pieces shot off a ship that had them. `±` is the standard error of the difference, paired by seed.
 import { Vector3 } from 'three';
 import { HANDS, shooter } from '../handskit.js';
 import { DT } from '../simkit.js';
@@ -47,15 +47,12 @@ function onto(pilot, does) {
 }
 
 const SHARES = Number(opts.shares ?? 1);
-/** Every ship as it comes: its pieces gone where the rule is not flown, else its shares as asked; those that have any into `seen`. */
+/** Every ship with pieces as it comes, into `seen`: its shares as asked, or, where the rule is not flown, more than it will ever take. */
 function fit(sim, rule, seen) {
   for (const e of sim.enemies) {
     if (!e.pieces || seen.has(e)) continue;
-    if (!rule) e.pieces = null;
-    else {
-      seen.add(e);
-      for (const p of e.pieces.list) p.share *= SHARES;
-    }
+    seen.add(e);
+    for (const p of e.pieces.list) p.share *= rule ? SHARES : Infinity;
   }
 }
 function fly(hands, aim, what, seed, rule) {
