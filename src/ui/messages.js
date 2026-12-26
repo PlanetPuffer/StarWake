@@ -332,7 +332,7 @@ export function arrivalMessage(sim, opens = false) {
 
 /** What the comms say of a take-off's part to a pilot new to it (see sim/takeoff.js). */
 export const takeoffMessage = (part) => ({ news: news('plain', {
-  strip: 'THROTTLE UP', air: 'CLEAR · LOOK ROUND AS LONG AS YOU LIKE · CLIMB TO LEAVE', space: `HOLD ${keyText('boost').toUpperCase()} TO JUMP`,
+  coming: `CAIRN · HOLD ${keyText('boost').toUpperCase()} TO LAND AT ONCE`, strip: 'THROTTLE UP', air: 'CLEAR · LOOK ROUND AS LONG AS YOU LIKE · CLIMB TO LEAVE', space: `HOLD ${keyText('boost').toUpperCase()} TO JUMP`,
 }[part]) });
 /** …and to anyone whose base has \`n\` things broken. */
 export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });

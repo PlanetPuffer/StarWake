@@ -2,8 +2,9 @@
 // and one panel for what is picked. What it says is ui/basemodel.js; what a click or a key does to the save is handed out
 // (`onAct`), and the map is drawn again from the save that comes back. Mouse and keys.
 import { LANDINGS, PADS, SECTIONS, STRIP, STRIP_END, WALL, brink } from '../gen/baseplan.js';
-import { movesFor, placeOf, thingAt } from '../sim/base.js';
+import { BASE_NAME, movesFor, placeOf, thingAt } from '../sim/base.js';
 import { VIEW, baseMapModel, nearest } from './basemodel.js';
+import { scoreText } from './hud.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#f1eaec', ROSE = '#e48fb0', RED = '#ff6a5c', GOLD = '#ffd49a', DIM = '#8b8296';
@@ -120,18 +121,20 @@ function actButton(parent, b, cls = '') {
   e.setAttribute('data-do', JSON.stringify(b.act));
   if (!b.ok) e.setAttribute('aria-disabled', 'true');
   make('span', null, e, b.label);
-  make('small', null, e, b.ok || b.short ? (b.asked ? `${b.price}?` : b.price) : b.why);
+  if (b.price || b.why) make('small', null, e, b.ok || b.short ? (b.asked ? `${b.price}?` : b.price) : b.why);
   if (b.short) e.title = b.why;
   return e;
 }
 
 /**
  * The map, made once and drawn into the dock on every redraw: `onAct(act)` does one act on the save (the dock is then
- * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab.
+ * drawn again), `onRefused()` sounds for one that cannot be done, `onLeave()` leaves the tab, or takes off.
  */
 export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} }) {
   const root = document.createElement('div');
   root.className = 'bm';
+  root.tabIndex = -1; // a click beside a button leaves the keys here
+  let visit = null; // on a visit, with no dock round it: `{ hull }` (see show)
   let progress = null, readOnly = false, model = null, drag = null, dragged = false;
   let kept = null, pick = null, row = null, move = null, ask = null, at = 's1'; // `at`: the map's one tab stop
   const ui = () => ({ pick, move, ask });
@@ -153,7 +156,12 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     if (!places.some((p) => p.at === at) && placeOf(at) !== 'wall') at = places[0].at;
     root.replaceChildren();
     const head = make('div', 'bm-top', root);
-    make('b', null, make('span', null, head, 'Defences'), top.defences); // the credits stand in the dock's foot
+    if (visit) { // the dock says both in its own places
+      make('h2', 'bm-name', head, BASE_NAME);
+      make('b', 'bm-credits', make('span', null, head, 'Credits'), scoreText(progress.credits));
+    }
+    make('b', null, make('span', null, head, 'Defences'), top.defences);
+    if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
     const frame = make('div', `bm-map${move ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
     land(sheet);
@@ -191,6 +199,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     }
     if (panel.then) make('p', 'bm-then', side, panel.then);
     if (panel.note) make('p', 'bm-note', side, panel.note);
+    if (visit) actButton(side, { act: { do: 'leave' }, label: 'Take off', price: '', ok: true }, 'main leave');
   }
 
   /** Where the focus is, noted while what holds it is still on screen. */
@@ -225,6 +234,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
 
   /** `act` done, if it may be: salvage is asked once more first. */
   function perform(act) {
+    if (act.do === 'leave') {
+      onLeave();
+      return;
+    }
     if (readOnly) return;
     if (act.do === 'salvage' && ask !== act.at) {
       ask = act.at;
@@ -339,6 +352,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     }
     if (e.key.startsWith('Arrow')) {
       took();
+      if (here === root) {
+        focusAt(at);
+        return;
+      }
       if (key) {
         const to = nearest([...model.places, ...model.walls], key, e.key);
         if (!to) return;
@@ -383,9 +400,10 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {} 
     el: root,
     /** Call before the parent is emptied, for `show` to give the focus back. */
     note,
-    /** Into `parent`, as `p` has the base; `locked` mid-run, when it only shows. */
-    show(parent, p, locked = false) {
+    /** Into `parent`, as `p` has the base and the credits; `locked` mid-run, when it only shows; `on` a visit, `hull` the button that mends it (basemodel.js mendButton), or null. */
+    show(parent, p, locked = false, on = null) {
       progress = p;
+      visit = on;
       readOnly = locked;
       if (readOnly) ask = move = null;
       parent.appendChild(root);

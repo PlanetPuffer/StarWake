@@ -1,10 +1,12 @@
-// The start of a run (docs/superpowers/specs/2026-12-25-home-planet-design.md §7): your ship rolls off its base's strip, flies over
-// and round the city for as long as you like, climbs into the clouds, comes out in space over the planet, and boosts away. The run
-// has not started: nothing here touches it, and nothing can hurt you. What stands in the way turns you aside or lifts you.
-// Hands off, it goes by itself. Your ship's flight is stepped by this alone; main.js shows it and makes what comes next.
-import { Quaternion, Vector3 } from 'three';
-import { STRIP_END } from '../gen/baseplan.js';
+// Flying at your base (docs/superpowers/specs/2026-12-25-home-planet-design.md §3 and §7). Off it, at the start of a run and after a
+// visit: your ship rolls off the strip, flies over and round the city for as long as you like, climbs into the clouds, comes out in
+// space over the planet, and boosts away. Into it, on a visit: from out over the drop, in line with the strip, whose end takes you in
+// as a bay does (landing.js). No sector is under way: nothing here touches the run, and nothing can hurt you. What stands in the way
+// turns you aside or lifts you. Hands off, it goes by itself. Your ship's flight is stepped by this alone; main.js shows it and makes what comes next.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { STANDS, STAND_X, STRIP, STRIP_END } from '../gen/baseplan.js';
 import { ATMOSPHERE, forwardOf, stepAtmosphere, stepFlight, steerTo } from './flight.js';
+import { GLIDE_TIME, LAND_SPEED, bayCrossed, startGlide, stepGlide } from './landing.js';
 import { LIGHT } from './takeoffbeats.js';
 
 const DEG = Math.PI / 180;
@@ -23,6 +25,20 @@ export const TAKEOFF = Object.freeze({
   alone: 7,           // s in space with no hand on the controls before it boosts by itself
   clearing: 1.6,      // s the cloud takes to leave you in space
 });
+/** A visit's way in, to TAKEOFF's hold. */
+export const COMING = Object.freeze({
+  from: Object.freeze([STAND_X + 700, STANDS + 70, STRIP.z]), // where the tunnel opens, in line with the strip
+  hands: 3,           // s with no hand on the controls before the ship brings itself in
+  gate: [280, 60],    // units before the strip's end, and over it, that it comes round to when it is not in line…
+  line: 0.6, turn: 1.3, // …the share of the way out it may be off the line and still be in it; rad/s it comes round
+  edge: [1300, 1800], // as TAKEOFF's, from farther out
+  ceiling: [430, 500], // heights: no more climbing past the first, and down from the second: the clouds are the way out
+  rush: 650, slowest: 0.4, quick: 2, // Boost held in line: units a second to the strip's end, s at least, and how much quicker the glide is
+});
+const STANDING = Object.freeze({ flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() } }); // what a bay is part of: here it stands still
+/** The strip's end as a bay (gen/capitalplan.js) for a ship of `radius`: open to the drop, its deck where the ship stands, nose out. */
+export const stripBay = (radius) => ({ center: [STAND_X, STANDS - radius + 22, STRIP.z], half: [STRIP_END - STAND_X, 22, 22], open: [1, 0, 0] });
+
 /** The planet in the space over it, below and before you as you come out: its middle, its radius, and how near it you may fly. */
 export const BELOW = Object.freeze({ pos: Object.freeze([-700, -2250, -1300]), radius: 2000, near: 160 });
 
@@ -65,26 +81,41 @@ function turned(dir, to, angle) {
 
 /**
  * The take-off of the ship `flight` (flight.js's state, stood on the strip and changed in place), by its numbers `params`.
- * `solids()`: what it must keep clear of (basesolids.js), or null while there is nothing to say yet.
+ * `solids()`: what it must keep clear of (basesolids.js), or null while there is nothing to say yet. `coming`: the ship's radius,
+ * for a visit's way in instead, from COMING.from, where it is put.
  */
-export function createTakeoff({ flight: f, params, solids = () => null }) {
+export function createTakeoff({ flight: f, params, solids = () => null, coming = null }) {
+  const bay = coming === null ? null : stripBay(coming), mouth = bay && new Vector3(STRIP_END, bay.center[1], STRIP.z);
+  if (bay) {
+    f.position.set(...COMING.from);
+    f.quaternion.setFromRotationMatrix(new Matrix4().lookAt(f.position, mouth, UP));
+  }
   const deck = f.position.y, course = forwardOf(f.quaternion, new Vector3()), way = new Vector3(), lead = new Vector3();
-  let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
+  let landing = null; // the glide to the deck (landing.js startGlide), once the strip has you
+  let phase = bay ? 'coming' : 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
   let side = 0; // which way round it is being brought home: 1, -1, or 0 for neither yet
   let still = 0, rising = 0, out = 0; // s it has got nowhere; s it still turns up for; units it is still to be taken out of there
   const spot = new Vector3(), trail = new Float32Array(TRAIL * 3); // where it was when it last got anywhere; and at each step, round and round…
   let last = 0, kept = 0; // …the last of them, and how many there are
-  f.velocity.set(0, 0, 0);
-  f.throttle = 0;
+  f.velocity.copy(course).multiplyScalar(bay ? params.maxSpeed : 0);
+  f.throttle = bay ? 1 : 0;
 
   function enter(next) {
     phase = next;
     t = 0;
   }
 
+  /** How far off the mouth is that `dir` goes into, or Infinity. */
+  function inward(dir) {
+    if (!bay || dir.x >= -0.1) return Infinity;
+    const d = (STRIP_END - f.position.x) / dir.x, off = (v, i) => Math.abs(v - bay.center[i]) < bay.half[i];
+    return d > 0 && off(f.position.y + dir.y * d, 1) && off(f.position.z + dir.z * d, 2) ? d : Infinity;
+  }
+
   /** How far off the first thing in the way along `dir` is, up to `reach`. */
   function open(ground, dir, reach) {
     const { x, y, z } = f.position;
+    reach = Math.min(reach, inward(dir)); // what is past the mouth is not flown to
     for (let d = STRIDE; d <= reach; d += STRIDE) if (!ground.clear(x + dir.x * d, y + dir.y * d, z + dir.z * d)) return d;
     return Infinity;
   }
@@ -129,7 +160,7 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
   /** `want`, turned home as far as you are past the edge, and round what stands in the way. Returns how far off that is. */
   function guided(want, dt, out) {
     out.copy(want);
-    const { x, z } = f.position, far = Math.hypot(x, z), k = smooth(far, ...TAKEOFF.edge);
+    const { x, z } = f.position, far = Math.hypot(x, z), k = smooth(far, ...(bay ? COMING : TAKEOFF).edge);
     if (k > 0) homeward(out, k);
     else side = 0;
     const ground = solids();
@@ -212,7 +243,67 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     return turned(course, _b, TAKEOFF.turn * dt);
   }
 
+  /** Whether the ship is out before the strip's end, near enough to its line to be brought straight in. */
+  const inLine = () => { const { x, y, z } = f.position, out = x - STRIP_END; return out > 20 && Math.hypot(y - mouth.y, z - mouth.z) < COMING.line * out; };
+
+  /** The way it brings itself in: round to a place before the strip's end, then in. */
+  function homing(dt) {
+    _b.copy(mouth);
+    if (!inLine()) _b.x += COMING.gate[0], _b.y += COMING.gate[1];
+    return turned(course, _b.sub(f.position).normalize(), COMING.turn * dt);
+  }
+
+  function board(out, quick) {
+    landing = { ...startGlide(STANDING, bay, f, coming, Math.min(LAND_SPEED, f.velocity.length())), quick };
+    enter('glide');
+    out.push({ type: 'glide' });
+  }
+
   const go = {
+    /** On the way in, under your hand or by itself, till the strip's end has you. No speed is refused: Boost held there is the quick way in. */
+    coming(dt, c, out) {
+      held = c.boost && inLine() && open(solids() ?? NOTHING, _way.copy(mouth).sub(f.position).normalize(), 1000) === Infinity ? held + dt : 0;
+      if (held >= TAKEOFF.hold) {
+        landing = { from: f.position.clone(), q: f.quaternion.clone(), time: Math.max(COMING.slowest, f.position.distanceTo(mouth) / COMING.rush) };
+        enter('rush');
+        out.push({ type: 'rush' });
+        return;
+      }
+      leading = idle > COMING.hands;
+      const want = leading ? homing(dt) : course.copy(c.aimDir), y = f.position.y;
+      if (rising > 0) want.setY(Math.abs(want.y) + 2).normalize();
+      if (y > COMING.ceiling[0]) want.setY(Math.min(want.y, 0.3 - 0.8 * smooth(y, ...COMING.ceiling))).normalize();
+      const near = guided(want, dt, way), from = _from.copy(f.position);
+      fly(dt, c, way, leading ? UP : c.aimUp, true, near);
+      if (bayCrossed(STANDING, [bay], from, f, f.velocity, coming)) {
+        board(out, 1);
+        return;
+      }
+      const ground = solids();
+      if (ground) unsnag(ground, from, dt);
+    },
+    /** The quick way in: at once to the strip's end. */
+    rush(dt, c, out) {
+      const { from, q, time } = landing, k = smooth(t, 0, time);
+      f.boosting = true;
+      f.velocity.copy(f.position);
+      f.position.lerpVectors(from, mouth, k);
+      f.velocity.subVectors(f.position, f.velocity).divideScalar(dt);
+      f.quaternion.slerpQuaternions(q, _q.setFromAxisAngle(UP, Math.PI / 2), k);
+      if (t < time) return;
+      f.boosting = false;
+      board(out, COMING.quick);
+    },
+    /** In over the strip to where the ship stands, turned to face out, as in a bay. */
+    glide(dt, c, out) {
+      stepGlide(landing, f, coming, dt * landing.quick);
+      if (landing.t < GLIDE_TIME) return;
+      f.velocity.set(0, 0, 0);
+      f.throttle = 0;
+      enter('down');
+      out.push({ type: 'landed' });
+    },
+    down() {},
     /** Rolling: the ship stands on its wheels till the end of the deck. */
     strip(dt, c, out) {
       held = c.boost ? held + dt : 0;
@@ -283,14 +374,16 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
   const _from = new Vector3();
 
   return {
-    /** 'strip', 'dash' (the quick way), 'air', 'cloud', 'space', or 'gone': the jump has it. */
+    /** 'strip', 'dash' (the quick way), 'air', 'cloud', 'space', or 'gone': the jump has it. On a visit's way in 'coming', 'rush' (the quick way), 'glide', or 'down'. */
     get phase() { return phase; },
+    /** Whether the ship turns quicker than the view would come round: then the view looks where it does. */
+    get swung() { return phase === 'rush' || phase === 'glide' || phase === 'down'; },
     /** The way the view is drawn round to, while the ship does not fly where you point: by itself, or round something. Else null. */
     get lead() { return phase === 'strip' || phase === 'dash' ? forwardOf(f.quaternion, lead) : leading || bend > 0.02 ? lead.copy(way) : null; },
     /** How thick the cloud is round you, 0 to 1. */
     get wash() { return phase === 'air' ? smooth(f.position.y, TAKEOFF.haze, TAKEOFF.cloud) : phase === 'cloud' ? 1 : phase === 'space' ? 1 - smooth(t, 0.1, TAKEOFF.clearing) : 0; },
     /** How hard the air rushes past, 0 to 1. */
-    get wind() { return phase === 'air' || phase === 'cloud' || phase === 'dash' ? Math.min(1, f.velocity.length() / params.boostSpeed) : 0; },
+    get wind() { return ['air', 'cloud', 'dash', 'coming', 'rush', 'glide'].includes(phase) ? Math.min(1, f.velocity.length() / params.boostSpeed) : 0; },
     /** How far the jump is gathered in space, 0 to 1. */
     get gathered() { return Math.min(1, gathered / TAKEOFF.gather); },
     /** Whether the cloud has been round you long enough for space to be there when it leaves. */
@@ -307,11 +400,11 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
       pressed = true;
       enter('space');
     },
-    /** One step with `c`, the controls (input.js); `steering`: a hand is on them now, the throttle and Boost apart. Returns what happened: 'dash', 'lift', 'cloud', 'away'. */
+    /** One step with `c`, the controls (input.js); `steering`: a hand is on them now, the throttle and Boost apart. Returns what happened: 'dash', 'lift', 'cloud', 'away'; 'rush', 'glide', 'landed'. */
     step(dt, c, steering) {
       const out = [];
       t += dt;
-      if (steering && (phase === 'air' || phase === 'space')) steered = true;
+      if (steering && (phase === 'air' || phase === 'space' || phase === 'coming')) steered = true;
       idle = steering || c.throttle !== 0 || c.boost ? 0 : idle + dt;
       go[phase](dt, c, out);
       return out;
@@ -319,4 +412,5 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
   };
 }
 
+const NOTHING = Object.freeze({ clear: () => true }); // in the way, while it is not known yet
 const HANDS_OFF = Object.freeze({ throttle: 0, boost: false, brake: false });

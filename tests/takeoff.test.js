@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, LEVEL, LOTS, STANDS, STRIP, STRIP_DECK, STRIP_END, bare, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, LEVEL, LOTS, STANDS, STAND_X, STRIP, STRIP_DECK, STRIP_END, bare, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
@@ -12,7 +12,7 @@ import { handsOff } from '../src/input/input.js';
 import { buildSolids } from '../src/sim/basesolids.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { FLIGHT_DEFAULTS, createFlightState, forwardOf, upOf } from '../src/sim/flight.js';
-import { BELOW, TAKEOFF, createTakeoff } from '../src/sim/takeoff.js';
+import { BELOW, COMING, TAKEOFF, createTakeoff } from '../src/sim/takeoff.js';
 import { createRng } from '../src/core/rng.js';
 
 const DT = 1 / 60, UP = new Vector3(0, 1, 0);
@@ -255,4 +255,87 @@ test('in space the planet is never flown into, nor space left', () => {
   for (let i = 0; i < 60 * 60; i++) { s.step({ steering: true, aimDir: new Vector3(0, 0, -1) }); far = Math.max(far, s.flight.position.length()); }
   assert.ok(far < TAKEOFF.edge[1] + 100);
   assert.equal(upOf(s.flight.quaternion, new Vector3()).length().toFixed(3), '1.000');
+});
+
+// ---------- a visit's way in ----------
+
+/** A visit's way in, flown as `start` flies a take-off. */
+function coming({ ground = solids.full, params = FLIGHT_DEFAULTS, radius = 3, at: from = null, to = null } = {}) {
+  const flight = createFlightState({ params }), take = createTakeoff({ flight, params, solids: () => ground, coming: radius }), log = [];
+  if (from) {
+    flight.position.set(...from);
+    flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), to);
+    flight.velocity.copy(to).multiplyScalar(params.maxSpeed);
+  }
+  let time = 0;
+  return {
+    take, log, flight,
+    get time() { return time; },
+    step(held = {}) {
+      time += DT;
+      for (const e of take.step(DT, { ...handsOff(flight), aimUp: UP.clone(), ...held }, Boolean(held.steering))) log.push([e.type, time]);
+    },
+  };
+}
+const down = (s) => s.take.phase === 'down';
+/** Down where a ship stands on the strip, still, nose to the drop: where a take-off starts. */
+function stands(s) {
+  const { position, quaternion, velocity } = s.flight;
+  assert.ok(position.distanceTo(new Vector3(STAND_X, STANDS, STRIP.z)) < 1e-3, position.toArray().join());
+  assert.ok(forwardOf(quaternion, new Vector3()).angleTo(new Vector3(1, 0, 0)) < 1e-3);
+  assert.equal(velocity.length(), 0);
+}
+
+test('coming in with no hand on the controls: down on the strip in 10 to 15 s, for every ship', () => {
+  for (const maxSpeed of [48, 60, 83]) {
+    const s = coming({ params: { ...FLIGHT_DEFAULTS, maxSpeed, boostSpeed: 150 } });
+    until(s, down);
+    stands(s);
+    assert.ok(s.time > 9 && s.time < 16, `${maxSpeed}: ${s.time.toFixed(1)} s`);
+    assert.deepEqual(s.log.map(([type]) => type), ['glide', 'landed']);
+  }
+});
+
+test('Boost held there is down in under 3 s, from the first step or later', () => {
+  for (const wait of [0, 4]) {
+    const s = coming();
+    until(s, down, () => ({ boost: s.time >= wait }));
+    stands(s);
+    assert.ok(s.time - wait < 3, `${(s.time - wait).toFixed(1)} s`);
+    assert.deepEqual(s.log.map(([type]) => type), ['rush', 'glide', 'landed']);
+  }
+});
+
+test('flown in by hand, off the middle and askew, the strip\'s end takes you in', () => {
+  for (const [y, z, dy, dz] of [[0, 0, 0, 0], [12, 14, 0, 0], [-6, -14, 0, 0], [60, 90, 10, -10], [40, -120, 0, 10]]) {
+    const end = new Vector3(STRIP_END, STANDS + 16 + dy, STRIP.z + dz), from = [STRIP_END + 150, STANDS + 16 + y, STRIP.z + z], to = end.clone().sub(new Vector3(...from)).normalize();
+    const s = coming({ at: from, to });
+    until(s, down, () => ({ steering: true, aimDir: s.take.phase === 'coming' ? end.clone().sub(s.flight.position).normalize() : to }), 15);
+    stands(s);
+  }
+});
+
+test('from anywhere over the base, once let go of, it finds its own way in and goes through nothing', () => {
+  for (const [name, ground] of Object.entries(solids)) {
+    const rng = createRng(name.length);
+    for (let i = 0; i < 25; i++) {
+      let from;
+      do from = [rng.range(-450, 900), rng.range(LEVEL + 10, LEVEL + 230), rng.range(-450, 500)]; while (!ground.clear(...from));
+      const s = coming({ ground, at: from, to: new Vector3(rng.range(-1, 1), rng.range(-0.4, 0.4), rng.range(-1, 1)).normalize() });
+      until(s, down, () => { const { x, y, z } = s.flight.position; if (s.take.phase === 'coming') assert.ok(ground.clear(x, y, z), `${name} ${i}: in something at ${[x, y, z].map(Math.round)}`); return {}; }, 90);
+      stands(s);
+    }
+  }
+});
+
+test('a hand that never lets go is held by nothing: up to the clouds, out past the edge and into the ground it is turned back', () => {
+  for (const aim of [[0, 1, 0], [1, 0.1, 0], [0, -1, 0], [-1, 0.2, 0.3], [0.2, 0, -1]]) {
+    const s = coming(), aimDir = new Vector3(...aim).normalize();
+    for (let i = 0; i < 60 / DT && !down(s); i++) {
+      s.step({ steering: true, aimDir });
+      assert.ok(s.flight.position.y < TAKEOFF.haze + 20, 'below the clouds');
+      assert.ok(Math.hypot(s.flight.position.x, s.flight.position.z) < COMING.edge[1] + 200);
+    }
+    until(s, down, undefined, 150);
+  }
 });

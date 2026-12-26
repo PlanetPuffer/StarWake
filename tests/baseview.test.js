@@ -74,7 +74,8 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length; // the clouds' own pictures (skybake.js)
   const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); const view = createView(sim, gfx, base); view.frame(0, 1, sim.player.flight.quaternion); return view; };
   base.show(FREE_START);
-  assert.equal(passes.length, once + 3, "and the base's noise, sky and ground");
+  const own = new Set(passes.slice(once));
+  assert.equal(own.size, 3, "and the base's noise, sky and ground, each a strip at a time");
   const first = hangar(), land = base.object.children.slice(), gone = freed(base.object), asked = passes.length;
   base.show(FREE_START);
   const second = hangar();
@@ -93,11 +94,11 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
   const pictures = new Set(passes.filter(Boolean)), away = new Set();
   for (const map of pictures) map.addEventListener('dispose', () => away.add(map));
   base.rest();
-  for (const map of passes.slice(once, once + 3)) assert.ok(away.has(map), 'and so are its pictures');
+  for (const map of own) assert.ok(away.has(map), 'and so are its pictures');
   assert.equal(kept.size, all.size, 'in a run, all of it is off the GPU');
   const before = passes.length;
   base.show(base.state);
-  assert.equal(passes.length - before, once + 3, 'and its pictures are painted again after');
+  assert.equal(new Set(passes.slice(before).filter(Boolean)).size, new Set(passes.slice(0, once).filter(Boolean)).size + 3, 'and its pictures are painted again after');
   base.dispose();
 });
 
@@ -109,4 +110,22 @@ test('the land round a view can be made at once, where View city left it elsewhe
   assert.equal(base.whole, false);
   base.settle(STRIP_VIEW.eye);
   assert.equal(base.whole, true);
+});
+
+test("the picture lost while the base's own are being painted, or the painting left halfway: they are whole after", () => {
+  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length;
+  const painted = []; // each strip as it was drawn: its picture, how wide, and whether the smaller copies were made
+  const { render } = gfx.renderer;
+  gfx.renderer.render = function (...a) { render.apply(this, a); const t = this.target; if (t) painted.push({ t, wide: t.scissorTest ? t.scissor.z : t.width, mips: t.texture.generateMipmaps }); };
+  const steps = base.showing(FREE_START);
+  const halfway = (p) => p && p.wide < p.t.width && p.t.texture.minFilter === THREE.LinearMipmapLinearFilter;
+  while (!halfway(painted.at(-1))) assert.ok(!steps.next().done, 'painted in one go');
+  const begun = painted.at(-1).t;
+  painted.length = 0;
+  lose();
+  assert.ok(painted.some((p) => p.t === begun && p.wide === begun.width), 'what was painted so far is lost');
+  inOneGo(base.showing(FREE_START)); // the first left where it was
+  const own = [...new Set(passes.slice(once))].filter((t) => t && t.texture.minFilter === THREE.LinearMipmapLinearFilter && painted.some((p) => p.t === t));
+  assert.ok(own.length > 0);
+  for (const t of own) assert.equal(painted.filter((p) => p.t === t).at(-1).mips, true, 'its smaller copies are made with its last strip');
 });

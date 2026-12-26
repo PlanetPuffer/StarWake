@@ -179,3 +179,10 @@ export function nearest(places, from, key) {
   }
   return best;
 }
+
+/** The button that mends the hull on a visit, from `quote` (visit.js hullQuote): what one press costs, or what a full mend would and that it is short; null with nothing to mend. */
+export function mendButton({ missing, points, price, toFull }) {
+  if (missing <= 0) return null;
+  const part = points < missing;
+  return { act: { do: 'mend' }, label: part && points > 0 ? `Mend ${Math.floor(points)} of ${Math.ceil(missing)}` : 'Mend hull', price: scoreText(points > 0 ? price : toFull), ok: points > 0, short: points === 0, why: points === 0 ? 'Short of credits' : '' };
+}

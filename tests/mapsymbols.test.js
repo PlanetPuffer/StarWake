@@ -75,3 +75,8 @@ test("a ship wears its own side's colour whoever looks at it, the Compact's flyi
   for (const boss of ['leviathan', 'ovarch']) assert.ok(symbolOf(card({ boss }), 'compact').pieces.every((p) => p.tone === 'bloom'), `${boss} is the Bloom's own`);
   for (const boss of Object.keys(BOSS_DRAW)) assert.ok(symbolOf(card({ boss }), 'compact').pieces.every((p) => p.tone !== 'you'));
 });
+
+test('a run that has bought at its base is still the sector it leaves on the map, not the base', () => {
+  const left = card({ territory: { kind: 'yours', sides: ['compact'] } }), bought = { ...left, base: { lots: {} }, baseSpent: 800 };
+  assert.deepEqual(symbolOf(bought, 'compact'), symbolOf(left, 'compact'));
+});

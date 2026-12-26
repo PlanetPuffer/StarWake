@@ -6,6 +6,7 @@ export const JUMP = Object.freeze({
   leave: 0.45, // from the choice of a card until the light is whole and the next sector takes the screen
   drop: 0.8,   // from then until the ship has settled at its spot, the light gone in the first LIGHT_GONE of it
   torn: 2,     // a jump trap (see sim/snare.js): from the card until you are dragged out of the tunnel (see TORN)
+  visit: 0.4,   // from the route's screen to your base, the tunnel held till that is ready, this long at least
   through: 1.2, // after one, or from your base, the tunnel on to the sector, long enough to be seen, and longer until that is ready
 });
 /** When in 'torn' (seconds) the tunnel leans, then cracks; near silence; and you are pulled through the rent. */
