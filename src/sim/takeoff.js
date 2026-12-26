@@ -24,10 +24,20 @@ export const TAKEOFF = Object.freeze({
 /** The planet in the space over it, below and behind you as you come out: its middle, its radius, and how near it you may fly. */
 export const BELOW = Object.freeze({ pos: Object.freeze([-500, -2350, 500]), radius: 2000, near: 160 });
 
+/** The seed of that space, the same every time. */
+export const SPACE_OVER = 11;
+/** `sim` (world.js's, bare) with the planet your base stands on below it and nothing else. */
+export function spaceOver(sim) {
+  const planet = { type: 'ocean', pos: [...BELOW.pos], radius: BELOW.radius, colors: [0x2f5f86, 0x75803f, 0xf1e6da], axis: [0.2, 0.97, 0.1], rings: null, moon: false, ground: null };
+  sim.plan = { ...sim.plan, planets: [{ ...sim.plan.planets[0], ...planet }], wrecks: [], clouds: [], fog: null, star: { ...sim.plan.star, pos: [5200, 3600, -900], color: 0xffdcb0 } };
+  return sim;
+}
+
 const LEAST = 0.42; // the least throttle in the air: over the stall, whatever the ship
 const LOOKS = Object.freeze([12, 24, 38, 55, 75, 100, 130].map((deg) => deg * DEG)); // how far aside a way round is looked for…
 const ROUND = Object.freeze([0, 1, -1, 2, -2, 3, -3, 4].map((k) => (k * Math.PI) / 4)); // …and which side: up first, down last
 const STRIDE = 3; // units between the places looked at on the way
+const SNAG = { after: 0.2, lift: 1.2, share: 0.4 }; // s of getting nowhere (this share of the way, or less) before it is lifted out, and for how long
 const EASE = 3.2; // rad/s the way round is taken up and let go at
 const UP = new Vector3(0, 1, 0);
 const smooth = (v, from, to) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -51,7 +61,7 @@ function turned(dir, to, angle) {
  */
 export function createTakeoff({ flight: f, params, solids = () => null }) {
   const deck = f.position.y, course = forwardOf(f.quaternion, new Vector3()), way = new Vector3(), lead = new Vector3();
-  let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
+  let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0, snagged = 0;
   f.velocity.set(0, 0, 0);
   f.throttle = 0;
 
@@ -164,10 +174,15 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     },
     air(dt, c, out) {
       leading = !steered || idle > TAKEOFF.idle;
-      const near = guided(leading ? byItself(dt) : course.copy(c.aimDir), dt, way), from = _from.copy(f.position);
+      const want = leading ? byItself(dt) : course.copy(c.aimDir), lifted = snagged > SNAG.after;
+      if (lifted) want.setY(Math.abs(want.y) + 2).normalize();
+      const near = guided(want, dt, way), from = _from.copy(f.position);
       fly(dt, c, way, leading ? UP : c.aimUp, true, near);
       const ground = solids();
       if (ground) slide(ground, from);
+      if (from.distanceTo(f.position) < f.velocity.length() * dt * SNAG.share) snagged = lifted ? snagged : snagged + dt * 2;
+      if (snagged > 0) snagged = lifted && snagged - dt <= SNAG.after ? 0 : snagged - dt;
+      if (!lifted && snagged > SNAG.after) snagged = SNAG.after + SNAG.lift;
       if (f.position.y < TAKEOFF.cloud) return;
       enter('cloud');
       out.push({ type: 'cloud' });
@@ -205,6 +220,8 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     get lead() { return phase === 'strip' || phase === 'dash' ? forwardOf(f.quaternion, lead) : leading || bend > 0.02 ? lead.copy(way) : null; },
     /** How thick the cloud is round you, 0 to 1. */
     get wash() { return phase === 'air' ? smooth(f.position.y, TAKEOFF.haze, TAKEOFF.cloud) : phase === 'cloud' ? 1 : phase === 'space' ? 1 - smooth(t, 0.1, TAKEOFF.clearing) : 0; },
+    /** How hard the air rushes past, 0 to 1. */
+    get wind() { return phase === 'air' || phase === 'cloud' || phase === 'dash' ? Math.min(1, f.velocity.length() / params.boostSpeed) : 0; },
     /** How far the jump is gathered in space, 0 to 1. */
     get gathered() { return Math.min(1, gathered / TAKEOFF.gather); },
     /** Whether the cloud has been round you long enough for space to be there when it leaves. */

@@ -29,7 +29,7 @@ const WAYS = {
   stand: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
   breach: { first: [0], link: [2] },
   arrival: { ...Object.fromEntries(Object.keys(KINDS).map((kind) => [kind, [kind, 'hegemony']])), ...Object.fromEntries(['compact', 'rogue', 'bloom'].flatMap((side) => ['small', 'boss'].map((kind) => [`${kind} ${side}`, [kind, side]]))) },
-  departure: { ship: ['ship'], capital: ['capital'] }, jumpOut: { tunnel: ['leave'], dock: ['launch'] },
+  departure: { ship: ['ship'], capital: ['capital'] },
   boost: { on: [true], off: [false] },
   lockTick: { starting: [0], landing: [1] }, lockWarn: { starting: [0], landing: [1] }, missileWarn: { far: [false], urgent: [true] },
   gasLaid: { bolt: [1.5], arc: [0.95] }, boltStrikes: { bolt: [false], arc: [true] }, ringSpins: { surge: [3] }, ghostRises: { strike: [1.2] },

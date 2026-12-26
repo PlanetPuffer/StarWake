@@ -4,6 +4,8 @@
 
 /** What a step yields when there is nothing more to do in this frame. */
 export const WAIT = 'wait';
+/** What it yields when all that is left is what comes last. */
+export const READY = 'ready';
 const AT_ONCE = 6; // how many parts a warming draw takes: a draw has a cost of its own
 
 /** What `scene` holds in pieces of a like size: its groups' children, a big group's (the actors') each on its own, without the lights. */
@@ -62,7 +64,7 @@ export function createReadiness(gl, programs) {
 
 /**
  * `view`, just built (see buildView), made ready in steps: a generator to run between another view's frames, that yields
- * WAIT while the GPU is still at work on its programs, and before what has to come last: the first draws of any it has
+ * WAIT while the GPU is still at work on its programs, and READY before what has to come last: the first draws of any it has
  * never drawn with. `next(true)` waits no more.
  */
 export function* warmUp(gfx, view) {
@@ -84,7 +86,7 @@ export function* warmUp(gfx, view) {
     draw(known.slice(i, i + AT_ONCE));
     yield;
   }
-  while (!(yield WAIT));
+  while (!(yield READY));
   gfx.compile(scene, gfx.camera); // what rides it joins this scene as it is seen: until now the other view drew with it, and would have waited for a new program of its
   if (untried.length) draw(untried);
 }

@@ -69,6 +69,7 @@ export function leave(k, t, out, kind) {
 /** The tunnel's hum, held while you are in it (audio.js setTunnel): its notes, slowly beating, over a low air. */
 export const TUNNEL = Object.freeze({ notes: Object.freeze([82.5, 83.2, 124]), note: 0.055, air: 0.16, dull: 320 });
 
+const OUT = JUMP.leave * LIGHT.leave; // seconds till the light has the screen
 export const ARRIVAL_SOUNDS = Object.freeze({
   /** Ships in from hyperspace, by their `kind` (see KINDS) and the side they fly for. */
   arrival: { bus: 'ships', takes: 2, dur: arriveTime,
@@ -82,9 +83,9 @@ export const ARRIVAL_SOUNDS = Object.freeze({
     k.burst(t, JUMP.enter, 0.24, 'bandpass', 220, 4200, out, { a: JUMP.enter * 0.92, q: 0.9 });
     k.tone('thump', 104, 34, t + JUMP.enter, 0.8, 0.5, out);
     k.burst(t + JUMP.enter, 1.2, 0.24, 'lowpass', 2400, 150, out); } },
-  /** Out of the tunnel ('leave') or the dock ('launch'): it quickens, its throb running up, till the light takes every sound away. */
-  jumpOut: { bus: 'ships', takes: 1, dur: (phase) => JUMP[phase] * LIGHT[phase], duck: (phase) => ({ kind: 'light', wait: JUMP[phase] * LIGHT[phase], hold: JUMP[phase] * (1 - LIGHT[phase]) }), play(k, t, out, phase) {
-    const light = JUMP[phase] * LIGHT[phase];
+  /** Out of the tunnel: it quickens, its throb running up, till the light takes every sound away. */
+  jumpOut: { bus: 'ships', takes: 0, dur: OUT, duck: () => ({ kind: 'light', wait: OUT, hold: JUMP.leave - OUT }), play(k, t, out) {
+    const light = OUT;
     k.tone('sine', 82, 370, t, light, 0.18, out, { a: light * 0.9 });
     k.burst(t, light, 0.26, 'bandpass', 300, 5200, out, { a: light * 0.95, q: 0.9 });
     for (const at of [0, 0.36, 0.62, 0.8]) k.tone('thump', 130, 62, t + at * light, 0.05, 0.24, out); } },
@@ -109,7 +110,7 @@ export function createJumpEar(audio) {
     if (phase === last) return;
     last = phase;
     if (phase === 'enter') audio.jumpIn();
-    else if (phase === 'leave' || phase === 'launch') audio.jumpOut(phase);
+    else if (phase === 'leave') audio.jumpOut();
     else if (phase === 'torn') audio.snareTear();
     else if ((phase === 'drop' || phase === 'fade') && !opening) audio.dropOut();
   };

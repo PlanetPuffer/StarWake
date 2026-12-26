@@ -51,6 +51,7 @@ export function sideCards(progress) {
 
 const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 const LOSING_SUB = 'Ending the run now loses this battle';
+const GROUND_SUB = 'The run has not started: nothing is lost';
 
 export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onChooseSide, onBindings }) {
   const title = root.querySelector('#screen-title');
@@ -68,7 +69,8 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
   const quality = root.querySelector('#btn-quality');
   const frameRate = root.querySelector('#btn-framerate');
   let onTitle = true, seed = null, pauseSub = PAUSE_SUB;
-  const pauseFace = () => face('pause', 'PAUSED', `${pauseSub}\nSector seed ${seed}`);
+  const pauseFace = () => face('pause', 'PAUSED', seed === null ? pauseSub : `${pauseSub}\nSector seed ${seed}`);
+  const endRun = root.querySelector('#btn-endrun'), loadout = root.querySelector('#btn-loadout');
   // The pause screen's Controls section: a rebind refreshes the controls list under it and goes to main.js to be saved.
   const controls = createControls(root.querySelector('#controls'), {
     onChange(bindings) {
@@ -146,10 +148,12 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
       }
       face('sides', 'CHOOSE A SIDE', 'Free to switch in the dock between runs · everything you own is shared');
     },
-    /** The pause screen, over a sector of seed `of`; `losing` while ending the run would lose a fleet battle (see run.js leavingLoses). */
+    /** The pause screen, over a sector of seed `of` (null over your base, before the run has started: the way back is to the hangar); `losing` while ending the run would lose a fleet battle (see run.js leavingLoses). */
     showPause(of, losing = false) {
       seed = of;
-      pauseSub = losing ? LOSING_SUB : PAUSE_SUB;
+      pauseSub = of === null ? GROUND_SUB : losing ? LOSING_SUB : PAUSE_SUB;
+      endRun.textContent = of === null ? 'Back to the hangar' : 'End run';
+      loadout.hidden = of === null;
       pauseFace();
     },
     /** The run-over screen for summary `s`; `how.still` when it is a saved one shown on opening the page. */

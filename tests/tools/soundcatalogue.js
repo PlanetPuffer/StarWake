@@ -178,12 +178,14 @@ function yourJump() {
   const tunnel = (from, to) => [...frames(from, to - from, 'setTunnel', () => [true]), [to, 'setTunnel', false]];
   return [
     entry(sector, 'Your jump, from the gate to the next sector', 'You fly through the gate, pick a sector and drop out into it', there + 3,
-      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false], ...tunnel(JUMP.enter, there), [chosen, 'jumpOut', 'leave'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
+      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false], ...tunnel(JUMP.enter, there), [chosen, 'jumpOut'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
     twice(sector, 'Your jump, pulled in', 'You fly through the gate and the tunnel closes round you', 'jumpIn'),
     entry(sector, 'Your jump, in the tunnel', 'While you pick the next sector', 5, tunnel(0, 4.6)),
-    twice(sector, 'Your jump, leaving the tunnel', 'You have picked a sector', 'jumpOut', 'leave'),
-    twice(sector, 'Your jump, from the dock', 'You launch from the dock', 'jumpOut', 'launch'),
+    twice(sector, 'Your jump, leaving the tunnel', 'You have picked a sector', 'jumpOut'),
     twice(sector, 'Your jump, dropping out', 'You come out into the next sector', 'dropOut'),
+    twice(sector, 'Your engines light', 'You launch: your ship stands on the strip of your own base', 'engineStart'),
+    twice(sector, 'Off the strip', 'Your ship leaves the end of the strip', 'liftOff'),
+    twice(sector, 'Into the clouds', 'You climb into the clouds over your base', 'intoCloud'),
   ];
 }
 /** The band's stages, as conductor.js asks for them: `[label, when]` by scene. */

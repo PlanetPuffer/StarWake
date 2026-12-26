@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { WAIT, createReadiness, unculled, warmUp } from '../src/render/warmup.js';
+import { READY, WAIT, createReadiness, unculled, warmUp } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
 import { seedFor } from '../src/gen/scene.js';
@@ -64,6 +64,7 @@ test('it draws once the programs are ready, each part once with the rest out of 
   assert.equal(gfx.draws.length, 0, 'drawn with programs that are not ready: the frame would wait for them');
   gfx.ready = true;
   for (let k = 0; k < 20; k++) assert.equal(steps.next().done, false);
+  assert.equal(steps.next().value, READY);
   assert.ok(!gfx.asked.some(([, part]) => part === gfx.camera), 'what rides the camera is still being drawn by the view on screen, and would wait for its new program');
   assert.equal(steps.next(true).done, true);
   assert.equal(gfx.asked.at(-1)[1], gfx.camera);
@@ -78,9 +79,9 @@ test('what draws with a program never drawn with waits to be hurried: the first 
   for (const part of all.slice(1)) gfx.drawnWith.add(part);
   const steps = warmUp(gfx, view);
   let step = steps.next();
-  while (step.value !== WAIT) step = steps.next();
+  while (step.value !== READY) step = steps.next();
   assert.ok(!gfx.draws.some((d) => d.parts.includes(fresh)));
-  assert.equal(steps.next().value, WAIT);
+  assert.equal(steps.next().value, READY);
   assert.equal(steps.next(true).done, true);
   assert.deepEqual(gfx.draws.at(-1).parts, [fresh]);
 });

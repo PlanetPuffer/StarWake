@@ -30,7 +30,7 @@ import { createCruiserFight } from './cruiserfight.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
-import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
+import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, drawIn, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
@@ -45,7 +45,7 @@ import { createSmokeView } from './smoke.js';
 import { bakeStormNoise } from './storm.js';
 
 const BOOST_SMOOTH = 6;
-const LEAVE_TIME = 0.4; // seconds the camera takes from the base's still view to behind the ship as it leaves, within the launch's own (jumpbeats.js); not at all with less motion
+const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
 const smoothstep = (t) => t * t * (3 - 2 * t);
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
 
@@ -185,7 +185,8 @@ export function* buildView(sim, gfx, base = null) {
   let boostT = 0;
   let time = 0;
 
-  let gone = 0; // seconds since you left the base
+  let solids = null; // what the camera keeps out of over the base (basesolids.js), once it is known
+  let gone = null; // seconds since the ship was set flying from the base, or null while it stands
   /** The base's still camera, or `t` (0 to 1) of the way from it to where the camera is. */
   function stillCamera(t) {
     const { eye, look, fov } = base.view, k = smoothstep(Math.min(1, t));
@@ -248,8 +249,9 @@ export function* buildView(sim, gfx, base = null) {
         p.position.addScaledVector(heading, -jump.back);
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
-      if (base) stillCamera(0);
-      else updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      if (solids) drawIn(camera, rig, p.position, solids.clear, dt);
+      if (base && (gone === null || gone < LEAVE_TIME)) stillCamera(gone === null ? 0 : (gone += dt) / LEAVE_TIME);
       if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
       shakeCamera(camera, shake, time);
       const range = player.target?.alive && player.hasLead ? player.lead.distanceTo(player.flight.position) : CONVERGE_RANGE; // as the crosshair is placed (hud.js)
@@ -289,7 +291,7 @@ export function* buildView(sim, gfx, base = null) {
     mesh.userData.setEngines(FLAME.boost);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
-    if (base) stillCamera(jump.calm ? 0 : (gone += Math.min(dt, 1 / 30)) / LEAVE_TIME);
+    if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
       world.update(time, camera, gfx.quality, hazards?.dust);
@@ -328,6 +330,10 @@ export function* buildView(sim, gfx, base = null) {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);
     },
+    /** The ship standing at the base is flown from here on, and seen from behind: the camera comes round to it, or with `calm` is there at once. */
+    fly(calm) { gone = calm ? LEAVE_TIME : 0; },
+    /** What stands there is `known` (basesolids.js): the camera keeps out of it. */
+    mind(known) { solids = known; },
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();
