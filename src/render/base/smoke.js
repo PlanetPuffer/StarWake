@@ -35,8 +35,7 @@ export function createDome([x, y, z], R) {
     vertexShader: 'varying vec3 vN, vV; varying float vUp; void main() { vN = normalMatrix * normal; vUp = normal.y; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; gl_Position = projectionMatrix * v; }',
     fragmentShader: `varying vec3 vN, vV; varying float vUp;
       void main() { float rim = pow(max(1.0 - min(abs(dot(normalize(vN), normalize(vV))), 1.0), 0.0), 2.6), foot = 1.0 - smoothstep(0.0, 0.05, vUp);
-        gl_FragColor = vec4(vec3(0.2, 0.62, 1.0) * (0.03 + 0.42 * rim + 0.3 * foot), 1.0);
-        #include <colorspace_fragment>
+        gl_FragColor = vec4(vec3(0.2, 0.62, 1.0) * (0.03 + 0.42 * rim + 0.3 * foot), 1.0); // as it is on Low too: light added to a picture in the screen's colours would be many times too much in them
       }`,
   }));
   mesh.position.set(x, y, z); mesh.renderOrder = 9;

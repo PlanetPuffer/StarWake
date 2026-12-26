@@ -90,6 +90,22 @@ const SCREENS = {
   loadout: { open: tabOf('loadout'), go: '' },
   encounters: { open: tabOf('encounters'), go: '', saved: { progress: { side: 'compact', defeated: { dart: 5, gunboat: 5, carrier: 1 } } } },
   war: { open: tabOf('war'), go: '' },
+  takeoff: { // over your whole base, low, round the tower for as long as it is watched
+    open: async (tab) => {
+      await toDock(tab);
+      await tab.evaluate(() => { starwake.showBase('full', 'strip'); document.querySelector('.dock-launch').click(); });
+      await tab.waitForFunction(() => starwake.takeoff.phase === 'air', null, { timeout: 20000 });
+      await tab.evaluate(() => {
+        const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0);
+        setInterval(() => {
+          const turn = Math.atan2(f.position.z, f.position.x) + 0.5, to = new V(Math.cos(turn) * 260, 270, Math.sin(turn) * 260);
+          sw.aim.quaternion.rotateTowards(f.quaternion.clone().setFromRotationMatrix(new M().lookAt(f.position, to, up)), 0.05);
+        }, 33);
+      });
+      await tab.waitForTimeout(9000); // in from the strip
+    },
+    go: '',
+  },
   cityview: { open: toCity, go: '' }, // the dock's View city, turning
   citystill: { open: async (tab) => { await tab.emulateMedia({ reducedMotion: 'reduce' }); await toCity(tab); }, go: '' }, // …and at rest
 };

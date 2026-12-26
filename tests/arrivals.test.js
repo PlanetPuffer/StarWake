@@ -154,27 +154,24 @@ test('your jump is heard part by part as it is seen, whichever way it goes', () 
   assert.deepEqual(names(gate), ['jumpIn', 'hum']);
   assert.ok(Math.abs(gate[1][0] - JUMP.enter) < 0.04, 'the hum as the tunnel has closed');
   const out = ride((jump) => jump.leave('leave', land(), () => 'drop'), 2);
-  assert.deepEqual(names(out), ['hum', 'jumpOut leave', 'hush', 'dropOut'], 'the hum it was already in, till the sector is there');
+  assert.deepEqual(names(out), ['hum', 'jumpOut', 'hush', 'dropOut'], 'the hum it was already in, till the sector is there');
   assert.ok(Math.abs(out.at(-1)[0] - JUMP.leave) < 0.04, 'you are heard dropping out as the sector takes the screen');
-  assert.deepEqual(names(ride((jump) => jump.leave('launch', land(), () => 'drop'), 2)), ['jumpOut launch', 'dropOut'], 'from the dock, the second half alone');
-  assert.deepEqual(names(ride((jump) => jump.leave('launch', land(), () => 'fade'), 2)), ['jumpOut launch', 'dropOut'], 'less motion is no less sound');
-  assert.deepEqual(names(ride((jump) => jump.leave('launch', land(), () => 'fade'), 2, true)), ['jumpOut launch'], "a battle's opening is your capital's own arrival");
-  assert.deepEqual(names(ride((jump) => jump.leave('launch', land(), () => null), 2)), ['jumpOut launch'], 'paused on the way');
+  assert.deepEqual(names(ride((jump) => jump.leave('leave', land(), () => 'fade'), 2)), ['hum', 'jumpOut', 'hush', 'dropOut'], 'less motion is no less sound');
+  assert.deepEqual(names(ride((jump) => jump.leave('leave', land(), () => 'fade'), 2, true)), ['hum', 'jumpOut', 'hush'], "a battle's opening is your capital's own arrival");
+  assert.deepEqual(names(ride((jump) => jump.leave('leave', land(), () => null), 2)), ['hum', 'jumpOut', 'hush'], 'paused on the way');
   assert.deepEqual(names(ride((jump) => jump.leave('torn', land(), () => 'drop'), 3)), ['snareTear', 'dropOut']);
-  assert.deepEqual(names(ride((jump) => jump.leave('through', land(), () => 'drop'), 4)), ['jumpIn', 'hum', 'jumpOut leave', 'hush', 'dropOut']);
+  assert.deepEqual(names(ride((jump) => jump.leave('through', land(), () => 'drop'), 4)), ['jumpIn', 'hum', 'jumpOut', 'hush', 'dropOut']);
   assert.ok(TORN.crack < JUMP.torn);
 });
 
 test('the light takes every sound but the jump’s own, as it takes the screen', () => {
-  for (const phase of ['leave', 'launch']) {
-    const { fake, audio } = playing();
-    fake.nodes.length = 0;
-    audio.jumpOut(phase);
-    const light = JUMP[phase] * LIGHT[phase];
-    assert.ok(Math.abs(Math.max(...fake.nodes.filter((n) => n.ends).map((n) => n.ends)) - light) < 0.03, `${phase}: it stops as the light comes`);
-    const before = jumpLook(phase, light - FRAME, false).light, after = jumpLook(phase, light + 3 * FRAME, false).light;
-    assert.ok(before === 0 && after > 0, `${phase}: ${before}, ${after}`);
-    const { kind, wait, hold } = SOUNDS.jumpOut.duck(phase);
-    assert.deepEqual([kind, wait, Math.round((wait + hold) * 1e6)], ['light', light, Math.round(JUMP[phase] * 1e6)]);
-  }
+  const { fake, audio } = playing();
+  fake.nodes.length = 0;
+  audio.jumpOut();
+  const light = JUMP.leave * LIGHT.leave;
+  assert.ok(Math.abs(Math.max(...fake.nodes.filter((n) => n.ends).map((n) => n.ends)) - light) < 0.03, 'it stops as the light comes');
+  const before = jumpLook('leave', light - FRAME, false).light, after = jumpLook('leave', light + 3 * FRAME, false).light;
+  assert.ok(before === 0 && after > 0, `${before}, ${after}`);
+  const { kind, wait, hold } = SOUNDS.jumpOut.duck();
+  assert.deepEqual([kind, wait, Math.round((wait + hold) * 1e6)], ['light', light, Math.round(JUMP.leave * 1e6)]);
 });

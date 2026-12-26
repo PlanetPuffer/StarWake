@@ -12,7 +12,7 @@
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { BASE_PLAN, LEVEL, SPOTS, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
+import { BASE_PLAN, LEVEL, SPOTS, STANDS, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
@@ -26,12 +26,14 @@ import { createDome, createSmoke } from './base/smoke.js';
 import { createMist, createSky } from './base/sky.js';
 import { createSoup, paint } from './base/soup.js';
 import { buildShipMesh } from './ships.js';
+import { inOneGo } from '../core/steps.js';
+import { buildSolids } from '../sim/basesolids.js';
 import { createSurfaceWorld, sunDirection } from './surface.js';
 
 /** The base as every pilot starts with it: the tower, the strip, a few houses and two flak guns by the strip. */
 export const FREE_START = Object.freeze({ lots: {}, walls: {}, spots: { s1: { id: 'flak', level: 1 }, s3: { id: 'flak', level: 1 } }, tower: {}, pads: 0 });
 /** Your ship on the strip, nose to the drop; and the still view of it, over its shoulder: the strip's end, the drop past it and the cloud below. */
-export const ON_STRIP = Object.freeze({ position: Object.freeze([285, STRIP_DECK + 1.7, STRIP.z]), yaw: -Math.PI / 2 });
+export const ON_STRIP = Object.freeze({ position: Object.freeze([285, STANDS, STRIP.z]), yaw: -Math.PI / 2 });
 export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });
 
 const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
@@ -46,6 +48,10 @@ function plainShip() {
   s.fan([[0, 0.5, -0.6], [0, 1.9, -2.6], [0, 0.5, -2.8]], rose);
   return s.coloured(0.5);
 }
+
+const HIDES = -1; // drawn before the land under it, which it hides
+/** When a piece at the base is drawn: the nearest first, so what it hides costs nothing. */
+const order = ({ geometry: { boundingSphere: { center, radius } } }, { position }) => HIDES - 1 / (1 + Math.max(0, position.distanceTo(center) - radius));
 
 /** A soft round light, for the tower's heart and what still burns. */
 function glowTexture() {
@@ -62,11 +68,12 @@ function glowTexture() {
 }
 
 /**
- * The base, made for good: `object` and `fog` for the view's scene, `view` its still camera ({ eye, look, fov }).
- * `show(state)` draws it as `state` has it; `update(time, camera, quality)` each frame; `rest()` frees all it holds on the
- * GPU, to be drawn there again by the next `show`.
+ * The base, made for good, in steps (a generator, for the page to go on between them): `object` and `fog` for the view's scene,
+ * `view` its still camera ({ eye, look, fov }). `show(state)` draws it as `state` has it, `showing(state)` the same in steps;
+ * `update(time, camera, quality)` each frame; `solids()` makes, in steps, what a ship must keep clear of as it stands; `rest()`
+ * frees all it holds on the GPU, to be drawn there again by the next `show`.
  */
-export function createBase(gfx) {
+export function* buildBase(gfx) {
   const object = new THREE.Group(), air = { fog: null }, terrain = createTerrain(BASE_PLAN), shade = createShade();
   const passes = []; // what is drawn once on the GPU and looked up after: { map, material }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -89,13 +96,20 @@ export function createBase(gfx) {
   const sim = { terrain, seed: BASE_PLAN.seed, plan: { star: { color: 0xffdcb0 } }, stands: [], objective: null, player: { flight: { position: new THREE.Vector3(...STRIP_VIEW.eye) } } }; // the land in view from there is made at once
   const bakes = new Set(); // the surface's own pictures, drawn again after a rest
   const world = createSurfaceWorld(sim, object, air, (d) => { bakes.add(d); const forget = gfx.bake(d); return () => { bakes.delete(d); forget(); }; });
+  yield;
   object.remove(world.sky); // (its colours still light its clouds)
   const sunDir = sunDirection(BASE_PLAN), horizon = air.fog.color.clone();
-  const noise = createNoise(), sky = createSky(horizon, sunDir, gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), earth = groundShape(), plants = createPlants(terrain), light = glowTexture();
+  const noise = createNoise(), sky = createSky(horizon, sunDir, gfx.renderer.capabilities.maxTextureSize), picture = createGroundPicture(shade.map), light = glowTexture();
+  yield;
+  const earth = groundShape();
+  yield;
+  const plants = createPlants(terrain);
+  yield;
   pass(noise);
   pass(sky);
   const ground = pass(picture);
   object.add(sky.mesh, createMist(terrain, horizon, noise.map.texture), plants.group);
+  yield;
 
   const { sun } = world, mid = new THREE.Vector3(10, LEVEL - 20, 40); // its shadows are drawn once for each state: nothing there moves
   sun.castShadow = true;
@@ -116,7 +130,7 @@ export function createBase(gfx) {
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
 
-  function build(state) {
+  function* build(state) {
     const parts = Object.entries(piecesOf(state)), changed = [];
     for (const [name, part] of parts) {
       const key = JSON.stringify(part), had = pieces.get(name);
@@ -127,10 +141,12 @@ export function createBase(gfx) {
       site.s.join(site.glow);
       changed.push([name, site.s]);
       pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [] });
+      yield;
     }
     // What stands there now, seen from above: the shade it throws on its own walls, and on the ground.
     shade.clear();
     for (const { points } of pieces.values()) shade.add(points);
+    yield;
     const sites = [...pieces.values()].map((p) => p.site), all = (what) => sites.flatMap((s) => s[what]);
     for (const [name, soup] of changed) {
       const p = pieces.get(name), soups = name === 'town' || name === 'yard' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
@@ -138,17 +154,21 @@ export function createBase(gfx) {
         if (part.pos.length === 0) continue;
         const m = new THREE.Mesh(part.finish(0.5, shade.open), skin);
         m.castShadow = m.receiveShadow = true;
+        m.geometry.computeBoundingSphere();
         p.meshes.push(m);
         object.add(m);
+        yield;
       }
     }
     const burns = all('burns'), sooty = JSON.stringify(burns);
     for (const [name, p] of pieces) if (sooty !== burnt || changed.some(([n]) => n === name)) for (const m of p.meshes) burn(m.geometry, burns);
     if (sooty !== burnt) burn(earth, burns);
     burnt = sooty;
+    yield;
     plants.terraces(shade.top);
     picture.heights.needsUpdate = true;
 
+    yield;
     // What stands on it that is the game's own: defences, ships at rest, smoke, light and domes.
     clear(works);
     works.clear();
@@ -189,9 +209,10 @@ export function createBase(gfx) {
     get whole() { return world.whole; },
     /** All the land in reach of a camera at `eye` made at once, for a view drawn once and left. */
     settle(eye) { world.settle(eye[0], eye[2]); },
-    show(state) {
+    show(state) { inOneGo(this.showing(state)); },
+    *showing(state) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
-      if (fresh) build(state);
+      if (fresh) yield* build(state);
       if (rested) for (const d of bakes) d(renderer);
       if (!awake) for (const p of passes) draw(renderer, p);
       else if (fresh) draw(renderer, ground);
@@ -200,8 +221,11 @@ export function createBase(gfx) {
       rested = false;
       shown = state;
     },
+    solids: () => buildSolids(terrain, [...pieces.values()].map((p) => p.points), [...pieces.values()].flatMap(({ site }) => [...site.guns.map(({ x, y, z }) => [x, y, z, 5]), ...site.ships.map(({ at: [x, y, z] }) => [x, y, z, 4])])),
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
+      for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
+      top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
       world.update(time, camera, quality);

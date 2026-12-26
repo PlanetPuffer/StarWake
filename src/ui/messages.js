@@ -11,6 +11,7 @@
 // `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally `side`, `foe`,
 // `rival`, `talk: { id, last }` and `echo` (the Bloom's, under the lost pilot's name). A recording out of a satellite
 // (the story's, sim/voyage.js) is in the voices too, with a mark of its own.
+import { keyText } from '../input/bindings.js';
 import { Quaternion, Vector3 } from 'three';
 import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
@@ -328,6 +329,13 @@ export function arrivalMessage(sim, opens = false) {
   if (twistNote(sim.twist)) lines.push(news(TWIST_TONES[sim.twist], twistNote(sim.twist)));
   return lines.length > 0 ? { turn: head, news: lines } : { turn: head };
 }
+
+/** What the comms say of a take-off's part to a pilot new to it (see sim/takeoff.js). */
+export const takeoffMessage = (part) => ({ news: news('plain', {
+  strip: 'THROTTLE UP', air: 'CLEAR · LOOK ROUND AS LONG AS YOU LIKE · CLIMB TO LEAVE', space: `HOLD ${keyText('boost').toUpperCase()} TO JUMP`,
+}[part]) });
+/** …and to anyone whose base has \`n\` things broken. */
+export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
 
 /** What a Bloom pilot's own ground asks (see landingforce.js). */
 export const LANDING_GOAL = 'DEFEND THE NESTS · DOWN THE LANDING FORCE';

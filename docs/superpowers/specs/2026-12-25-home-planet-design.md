@@ -200,7 +200,7 @@ the cards already dealt apart (`visit = { left, cards }`) while the base's sim i
   with a crack; empty ones a ring. The wall is eight arcs. To the right, one panel for what is picked; along the top the wallet,
   `Defences 7 of 10`, `Ships 1 of 2` and, with anything broken, `Fix all 1,150` and `Yard: Wall 3 in 2 sectors`.
 - **Mouse:** click a spot; an empty one lists what may stand there with prices, a click buys and places it. Drag a thing to a free
-  spot to move it; the spots that take it light. A tap picks and a second tap acts, for touch.
+  spot to move it; the spots that take it light.
 - **Keys:** arrows go to the nearest spot that way, Enter opens it, up and down the list, Enter buys; M then arrows and Enter
   moves; F fixes; N marks what the yard mends next; S salvages, asked once more on the same button. Esc goes back, then leaves.
   Every spot is a real button with its words (`Wall 3, field gun, level 2, broken`).
@@ -396,24 +396,41 @@ For the Hegemony, the same with its name; a Bloom pilot and one of no side read 
 ## 7. The start of a run
 
 *(Owner)* Strip, sky, space, then boost into hyperspace. `Launch` closes the hangar where your ship already stands.
+**Changed by the owner on 25 December** ("Or just let us fly the city?", and to what follows, "Perfect"): once off the strip you fly
+over and round the city for as long as you like, nothing attacks, nothing is crashed into, and climbing into the clouds is what
+leaves. Hands off, the ship climbs by itself. Esc offers the way back to the hangar.
 
 | | Seconds | What happens | Comms, the first three runs |
 |---|---|---|---|
 | Strip | 6 | engines light; throttle rolls you, and at the end you are flying | `Throttle up.` |
-| Sky | 10 to 15 | climb over the base; the clouds take you | `Clear. Straight up.` |
+| Sky | yours; 10 to 15 hands off | fly the city; climb, and the clouds take you | `Clear. Look round as long as you like. Climb to leave.` |
 | Space | 5 and on | the planet below, nobody about | `Hold Space to jump.` (the key as bound) |
 | Boost held 2 s | 2 | stars stretch, the tunnel, sector 1 | |
 
 - **Later:** from the fourth run nothing is said. **Holding Boost on the strip goes at once**, from the very first run: up, stars,
   tunnel, 3 s in all. The same key as everywhere, no option, no button.
 - Once you have lifted, Boost only boosts till space: the quick way is chosen on the strip.
-- Nothing can hurt you, and you cannot hit the ground: too low and you are lifted. The run begins as sector 1 takes the screen, as
-  now (`jumpTo(next, 'launch')`): leaving the page before that banks nothing and loses nothing.
-- **Loading:** on the strip the small space scene is made, a few ms a frame; in space, sector 1 (`makeSector`, 3 ms a frame where
-  the tunnel gives it 8). Boost held on the strip makes sector 1 straight away. Not ready yet, the tunnel runs on, as today. Never
-  more than two views alive.
+- *(Ruling)* **When it flies itself:** from the end of the strip until a hand moves the mouse, rolls or brakes; the throttle and
+  Boost work without taking it over. Once you have steered it is yours, and only 25 s with no key and no mouse at all sends it up
+  again: a glide right across the land takes 20, so nobody gliding loses the ship. Any touch takes it back at once. In space it
+  boosts by itself after 7 s, or 25 once you have steered there.
+- *(Ruling)* **The way it goes by itself:** low round to the tower, so the city is seen, then steeply up over it.
+- *(Ruling)* **What stands there** is what is drawn: the solids are made of the drawn triangles, grown by a ship's half width, so a
+  gap you see is a gap you fly, under the strip's two bridges too. With a way clear ahead nothing is turned. With something in it
+  the ship takes the nearest way round, over before under, and slows if it is late; from a corner it cannot get out of within a second it
+  is taken back the way it came. Under or by the tower it may go round and round for some seconds with no hand on it before it finds
+  its way out (3 of 700 random starts there, 7 s at most). No knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
+- *(Ruling)* **The edge:** from 900 out from the tower (the land ends at 500) the ship comes round for home by itself, more firmly
+  the farther out, and at 1500 whatever you hold. Its heading is turned level; its climb or dive stays yours, a steep dive eased. Nothing is shown or said.
+- *(Ruling)* **The clouds** thicken round you from 505 to 560 (the tower's top is at 447): till they are whole you may dive out again.
+- The run begins as sector 1 takes the screen:
+  leaving the page before that banks nothing and loses nothing.
+- **Loading:** on the strip what stands in the way is worked out, a few ms a frame; once off it the small space scene is made; in
+  space, sector 1 (`makeSector`, 3 ms a frame where the tunnel gives it 8). Boost held on the strip makes sector 1 straight away.
+  Not ready yet, the cloud and the tunnel run on, 5 s at most each. Never more than two views alive.
 - **A broken base shows it:** smoke, dark windows, gaps in the wall, scaffolding on the tower, and once a run
   `Cairn is hurt. 3 broken.` What you have built is there to fly over.
+- The tuning panel is a run's: it does not open over the take-off.
 - With the attack pending nothing changes here: it only comes between sectors.
 
 ## 8. The save
@@ -487,7 +504,6 @@ attacks come, what is earned, what fixing costs, skipped and fought, over 40 run
 | Vehicles stuck on ground or wreckage | ways laid by hand over level ground; a test drives every way with every section standing and broken |
 | The take-off bores by the fifth run | Boost from the strip |
 | `world.js` grows again | the fight, guns, vehicles and dropships are modules handed what they need, as `createLandingForce` is |
-| The map screen on a phone | the panel goes under the map; spots at least 40 px, two taps |
 
 **Cut first, in this order:** the space attack's cruiser (dropships alone settle it), "both", tower armour, the smoke gun and
 rocket carrier on your side, the mending of your hull on the strip. **Never cut:** a skipped attack that cannot take the tower,
@@ -525,7 +541,7 @@ before it does something but in stage 2, which says so. Names of new files are i
 
 | PR | What, and files | Tests and tools |
 |---|---|---|
-| 3. The base in the hangar | `sim/base.js` whole (buy, improve, place, move, break, fall, fix, `Fix all`, salvage, limits, `mergeBase`; all nine lots; `BASE_NAME`), `ui/basemodel.js`, `ui/basemap.js`, the tab in `ui/dock.js`; what is bought stands in the scene, and the town grows. On sale: Homes, wall, the defences that need no other building. One line: `Nobody has come for it yet.` | `base.test.js`: every price, limit and refusal (`Move its gun first`, a gun before its section), `Fix all`'s order, price and stop, no way to gain credits by any order of buying, moving, breaking, falling, fixing, salvaging and reloading through `mergeBase`; `basemap.test.js`: mouse, keys, touch; shot at 1280 by 720 and 375 by 812 |
+| 3. The base in the hangar | `sim/base.js` whole (buy, improve, place, move, break, fall, fix, `Fix all`, salvage, limits, `mergeBase`; all nine lots; `BASE_NAME`), `ui/basemodel.js`, `ui/basemap.js`, the tab in `ui/dock.js`; what is bought stands in the scene, and the town grows. On sale: Homes, wall, the defences that need no other building. One line: `Nobody has come for it yet.` | `base.test.js`: every price, limit and refusal (`Move its gun first`, a gun before its section), `Fix all`'s order, price and stop, no way to gain credits by any order of buying, moving, breaking, falling, fixing, salvaging and reloading through `mergeBase`; `basemap.test.js`: mouse, keys; shot at 1280 by 720 |
 | 4. The visit | **after the war map's PR 2.** The base on it (`ui/mapsymbols.js`, `mapplaces.js`, `route.js`), `landing.js` and `stepLanding` with a host that is no capital, `main.js` `visit`, `run.base`, `run.baseSpent`, `endRun`, `mergeSummary`, the `Cairn` line in `ui/summarymodel.js` | `visit.test.js`: a visit changes no card, offer, seed or count; pays once; page closed on the strip banks right; more salvaged than spent is kept with its sign through a reload; landing tests unchanged; `simtrace` clean on a capital landing |
 
 **Stage 3: ground attacks**
@@ -580,6 +596,31 @@ Measured at 1728 by 1000, ratio 2, with other builds running: the full base take
 the wall and up to 8.0 from out over the drop (Low 1.5 and 2.4); broken it costs no more. The page is ready about 0.7 s later
 than before; coming back from a run takes about 0.15 s more. The title still draws nothing while it waits, and a run holds
 none of the base on the GPU.
+
+### PR 2: the take-off
+
+`sim/takeoff.js` is the flight and its parts (`strip`, `dash`, `air`, `cloud`, `space`), your ship's alone: the run's sim is not
+stepped till sector 1. `sim/basesolids.js` marks the drawn triangles in a grid, in steps. `main.js` has a mode `takeoff`; space over
+the base is a sim of its own with a fixed seed. `sim/base.js` holds `starts`, and grows with PR 3. The old launch out of the dock is
+gone from `jump.js`. Three sounds: the engines lighting, the lift, the cloud. Rulings are in §7.
+
+- **The page answers first:** the base is made in steps behind the title and fades in, its shaders compiled without waiting. The
+  title is ready in 0.38 s (1.41 before, on the same machine), the base in sight at 1.6 (1.41).
+- **The sky closes behind you:** its picture had a seam due south, never seen from the hangar.
+- **Drawing it:** the nearest pieces first, and no shadow looked up where the sun cannot reach. High, 1728 by 1000 at ratio 2, best of
+  six with other builds running: strip 6.5 ms, over the wall 7.4, low among the buildings 6.8, from out over the drop 7.8. Low: 2.7 at
+  most. An empty picture of that size takes 5.4.
+- **Late frames** (`jumpframes --launch`, each launch the first of its browser, in turn with main's; other builds running): eight
+  flights low over the city, 17 ms at worst in six and 33 in two, our code taking 2 ms of those frames; eight with Boost held, 17 in
+  five and 33 in three. Main's launch beside them: 17 to 150.
+  What held frames up was the next scene in the making, which was given a few ms of ours a frame and nobody counted the GPU's: up
+  to 11 new programs sent in one frame, some 2 to 8 ms each in its process, and what draws first with a program done all at once as
+  the cloud began to close. Now at most two programs go in a frame and a sky's or a planet's noise takes one of its own
+  (`warmup.js`), each program is asked for its errors and uniforms before its first draw, and what comes last is taken a part at a
+  time with nothing but cloud on screen. One frame in there may still take 25 to 50 ms: a first draw cannot be split.
+- **Heat:** a second of it low round the tower takes the GPU 512 ms at 60 frames, a planet's city 508.
+- **The dome was burnt out on Low:** its light was turned into the screen's colours before it was added. High looks as it did.
+- **What you have not built is not there:** until PR 3 that is the free start, the tower, the town and empty pads.
 
 ### View city
 

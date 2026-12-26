@@ -4961,6 +4961,40 @@ export const SCENARIOS = {
       ];
     },
   },
+  takeoff: {
+    describe: 'the start of a run, over your whole base: rolling, off the strip, low over the wall, between the buildings, past the tower, from out over the drop, the clouds, space over the planet, and gathering the jump; the pause screen there; then hands off from the strip, with it broken; and four of them on Low',
+    steps: ({ side }) => {
+      const off = (state) => [
+        { call: `starwake.showBase('${state}') && 'ok'` },
+        { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'ok'; })()` },
+      ];
+      // Your ship at \`at\` and flying to \`to\` for \`frames\`, the aim held on it: the last of them is seen.
+      const from = (at, to, frames = 40) => ({ call: `(() => {
+        const sw = starwake, f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, to = new V(${to});
+        f.position.set(${at});
+        for (let i = 0; i < ${frames}; i++) {
+          sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0)));
+          if (i === 0) { f.quaternion.copy(sw.aim.quaternion); f.velocity.set(0, 0, -55).applyQuaternion(f.quaternion); }
+          sw.advance(1 / 60);
+        }
+        return sw.takeoff.phase;
+      })()` });
+      const until = (what, most = 1500) => ({ call: `(() => { const sw = starwake; for (let i = 0; i < ${most} && !(${what}); i++) sw.advance(1 / 60); return ${what} ? 'ok' : 'FAIL: still ' + sw.takeoff?.phase; })()` });
+      const phase = (p) => until(`sw.takeoff?.phase === '${p}'`);
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        ...off('full'), FRAMES(20), { shot: '01-engines' }, FRAMES(150), { shot: '02-rolling' }, phase('air'), FRAMES(70), { shot: '03-off' },
+        from([330, 250, 150], [120, 232, -20]), { shot: '04-wall' }, from([190, 226, 60], [150, 226, -110], 50), { shot: '05-between' },
+        from([40, 300, 190], [-26, 325, -60], 60), { shot: '06-tower' }, from([-120, 214, 268], [600, 205, 268], 90), { shot: '07-strip' }, from([560, 300, 430], [0, 250, 60], 60), { shot: '08-drop' },
+        from([120, 470, 200], [-300, 760, -100], 60), { shot: '09-haze' }, phase('cloud'), FRAMES(40), { shot: '10-cloud' }, phase('space'), FRAMES(75), { shot: '11-space' }, FRAMES(200), { shot: '12-planet' },
+        until('sw.takeoff?.gathered > 0.7'), { shot: '13-gathering' }, { call: `(() => { window.dispatchEvent(new Event('blur')); return starwake.mode; })()` }, { shot: '14-paused' },
+        { call: `(() => { document.getElementById('btn-endrun').click(); return starwake.mode; })()` }, { shot: '15-back' },
+        ...off('broken'), FRAMES(60), { shot: '16-hurt' }, phase('air'), ...[2, 5, 8].flatMap((n, i) => [FRAMES(i ? 180 : 120), { shot: `17-hands-off-${n}` }]),
+        { call: `(() => { window.dispatchEvent(new Event('blur')); document.getElementById('btn-endrun').click(); return starwake.mode; })()` }, QUALITY('low'), ...off('full'), phase('air'), FRAMES(70),
+        from([330, 250, 150], [120, 232, -20]), { shot: '18-low-wall' }, from([190, 226, 60], [150, 226, -110], 50), { shot: '18-low-between' }, from([40, 300, 190], [-26, 325, -60], 60), { shot: '18-low-tower' }, from([560, 300, 430], [0, 250, 60], 60), { shot: '18-low-drop' },
+      ];
+    },
+  },
   cityview: {
     describe: "the hangar's View city (--gpu): the dock with its button, then the full base from over the city, turned by the arrows, close in, far out, and the dock again after Esc",
     steps: ({ side }) => {
@@ -5706,11 +5740,12 @@ export const SCENARIOS = {
     ],
   },
   jump: {
-    describe: 'the jump between sectors frame by frame: the launch from the dock, through a gate into the tunnel, then out to a dark sector, a bright one, a planet, and a bright one on Low (stills: the motion is not in them)',
+    describe: 'the jump between sectors frame by frame: Boost held on the strip, through a gate into the tunnel, then out to a dark sector, a bright one, a planet, and a bright one on Low (stills: the motion is not in them)',
     steps: ({ side }) => [
       { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
-      { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'ok'; })()` },
-      ...JUMP_STRIP('launch', [2, 9, 16, 21, 25, 29, 32, 36, 42, 50, 62, 80]),
+      { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); return 'ok'; })()` },
+      ...JUMP_STRIP('launch', [10, 30, 50, 65, 75, 85, 110, 150, 190, 215, 240, 280]),
+      { call: `(() => { window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); starwake.settleJump(); return starwake.mode === 'playing' ? 'ok' : 'FAIL: ' + starwake.mode; })()` },
       ...invincible,
       { call: THROUGH_GATE },
       { call: `(() => { document.getElementById('route').style.visibility = 'hidden'; return 'ok'; })()` }, // the cards come later: their fade runs by the clock on the wall
