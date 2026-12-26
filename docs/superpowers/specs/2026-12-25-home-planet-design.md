@@ -5,6 +5,9 @@ owner. The look is chosen *(Owner)*: **carved into the rock**, look 2 of the `ho
 code it is the **base**; the player reads **Cairn**, kept in one constant (`BASE_NAME` in `sim/base.js`), never written out.
 `run.home`, `sim.home`, `homeGround` and `homeOf` already mean your capital, a Bloom pilot's ground and what a wing guards.
 
+The trade port, the outposts on four hills round it and the life of the city are designed beside this, with PRs of their own:
+`2026-12-26-cairn-port-outposts-life-design.md`.
+
 *(Owner)* "a home planet ... not on a side ... TONS of upgrades ... defense units (against air and ground), repair units, housing,
 walls around the city, ships that defense for us ... dropper ships from the enemy, dropping off ground attack units ... sometimes
 compact will attack us out of vengeance ... During a run, we can go to it anytime to spend our credits ... make sure we have
