@@ -5,7 +5,7 @@
 import { part } from '../parts.js';
 import { CLAMP } from './maelstrom.js';
 import { GUN as MAEL_GUN, GUN_UNIT, HOUSE, PITCH } from './maelstromgun.js';
-import { organGun } from './organ.js';
+import { organGun, organSat } from './organ.js';
 import { GLAND_R, PLATE_R } from './ovarch.js';
 import { MIRROR_R, mirrorSolids } from './prism.js';
 
@@ -106,6 +106,7 @@ export const WARSHIP_PARTS = Object.freeze({
   stormcoil: cased('stormcoil', COIL.radius, COIL.half, -COIL.down),
   speargun: spearGun,
   organgun: organGun,
+  organsat: organSat,
   stormrod: cased('stormrod', 53, ROD),
   nose: cased('nose', 10, [9, 7, 9]), drive: cased('drive', 10, [8.5, 8.5, 6]), veilmast: cased('veilmast', 10, [2.6, 9, 9]), tailgun: cased('tailgun', 10, [8, 6, 9]),
   core: () => plan('core', 14, [part('core', 'box', [24, 24, 24], [0, 0, 0])]),

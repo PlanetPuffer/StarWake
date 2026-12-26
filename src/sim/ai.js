@@ -317,14 +317,16 @@ export const ROLE_STATS = {
   speargun: { class: 'structure', big: true, hull: 80, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   stormrod: { class: 'structure', moored: true, hull: 45, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // one of its walls', which flies as the wall has it (stormwall.js)
   // The Organ: a fort that is a bank of horns, which holds its ground, its face to you, and comes after you when you are
-  // far off (organfight.js); its hull and knee are its form's (boss.js BOSS_FORMS), and its turrets guard nothing.
+  // far off (organfight.js); its hull and knee are its form's (boss.js BOSS_FORMS). Its turrets, which fire in turns, and the sound
+  // satellites in its berths guard nothing.
   organ: {
     class: 'structure', big: true, shield: 0, fireInterval: Infinity,
     holds: true, // its engines hold it against the bodies' pull
     arrives: Object.freeze({ near: 800, far: 950, room: 360 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 12, pitchRate: 0.1, yawRate: 0.2, rollRate: 0.2, alignRate: 0.5, climbMost: (25 * Math.PI) / 180 },
   },
-  organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
+  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
   // veil masts can be shot off it, and guard nothing.
   ghost: {
@@ -1986,22 +1988,25 @@ function capitalGun(ship, sim, dt) {
  * quarry instead (see turretQuarry), you among them while you are one; your side's never fires on you. A boss's picks
  * between you and your wing (see bossquarry.js). One that aims
  * under its own deck too (its mount's cone below 0) fires only from a barrel whose line of fire the hull leaves clear.
+ * `turnOf(who)`: how its mark turns, if it leads them round that (see track).
  */
-function turret(ship, sim, dt) {
+function turret(ship, sim, dt, turnOf = null) {
   const { host, up, cone } = ship.mount;
   if (host.battle) turretQuarry(ship, sim, dt);
   else if (host === sim.boss) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
   const t = goesFor(ship, sim);
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
-  if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t) >= ON_AIM) return HOLD;
+  if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t, turnOf?.(ship.ai.quarry ?? sim.player)) >= ON_AIM) return HOLD;
   if (host.ai?.silent) return HOLD; // a maelstrom's fall silent while its arms are open
   return cone >= 0 || clearOf(ship, host) ? FIRE : HOLD;
 }
 
-/** An Organ's turret turns and lifts after whom a turret would, and holds its fire. */
+/** An Organ's turret turns and lifts after whom a turret would, round their turn as the fort reads it (`ai.on`: it is on them), and fires when it is given its turn (organfight.js). */
 function organgun(ship, sim, dt) {
-  turret(ship, sim, dt);
-  return HOLD;
+  const { ai } = ship, { fires } = ai;
+  ai.fires = false;
+  ai.on = turret(ship, sim, dt, (who) => ship.mount.host.ai.read.get(who.id)?.turn ?? null) === FIRE;
+  return fires && ai.on ? FIRE : HOLD;
 }
 
 export const GRAZE = 0.5; // a line of fire passes its own hull this much clear: the ship moves a little between the look and the shot
@@ -2391,14 +2396,20 @@ const _left = []; // track's angle left on each mount, this step
  * mount's centre (or on `t` itself, with no lead to be had): from its yaw axis, so a player straight over it holds its
  * yaw, and its guns side by side share one aim. The guns take turns, but a gun whose mount is not on its aim gives its
  * turn up to the next one in turn that is: so a mount that cannot bear (a gunboat's deck domes, at a player under its
- * hull) never holds back one that can. Returns the angle left between the barrel of its next gun's mount and that
+ * hull) never holds back one that can. With `turn`, how `t` turns (see readTurn), it leads them round that,
+ * and lays the barrel whose shot is next on them, from its muzzle. Returns the angle left between the barrel of its next gun's mount and that
  * mount's aim (Infinity if that gun is on none).
  */
-function track(ship, sim, dt, t = target(sim)) {
+function track(ship, sim, dt, t = target(sim), turn = null) {
   _rel.copy(t.velocity).sub(ship.flight.velocity);
   for (let k = 0; k < ship.pivots.length; k++) {
     const from = pivotPoint(ship, k, _c);
-    if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+    if (turn) {
+      const mouth = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _a), along = barrel(ship, k, _b);
+      if (!leadCurve(mouth, t.position, _rel, turn, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+      const over = mouth.sub(from); // how far that barrel lies off the mount's middle
+      _aim.sub(over.addScaledVector(along, -over.dot(along)));
+    } else if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
     _left[k] = turnPivot(ship, k, _aim.sub(from).normalize(), dt);
   }
   const n = ship.plan.guns.length, on = (g) => pivotOf(ship.plan, g % n);
@@ -2880,7 +2891,7 @@ function roleState(role, rng) {
 }
 
 /** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
-const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, curveAhead, flyCourse, jawsClock, lance, hangOff, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
+const HELM = Object.freeze({ FIRE, GLIDE_BRAKE, HOLD, RAIL, ROLE_STATS, attackAim, attackTurn, boltSpeed, clearOf, curveAhead, flyCourse, jawsClock, lance, hangOff, leadCurve, leadTarget, lineUp, onCircle, readTurn, sideways, slide, steer, target, throttleFor, track, uprightHelm, visible });
 const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
@@ -2889,7 +2900,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
-  organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun,
+  organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat: () => HOLD,
   droneswarm: () => HOLD, commanddrone: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,

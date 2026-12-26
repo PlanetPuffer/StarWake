@@ -42,6 +42,7 @@ export const BOSS_PHASE_NOTES = {
   carrier: { 1: 'TAKE ITS GUNS', 2: 'ITS BAYS ARE OPEN', 3: 'ITS BRIDGE IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   leviathan: { 2: 'ENRAGED', 3: 'COILING' },
+  organ: { 1: 'HORNS' },
   stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
@@ -661,6 +662,9 @@ export function messageFor(ev, sim) {
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
+    case 'organ':
+      if (ev.what !== 'shudder') return null;
+      return ev.mate ? onMate(ev, sim, 'SOUND') : ev.first ? { news: news('plain', 'ITS HORNS ARE SHAKING · CLIMB OR TURN AWAY · IT GOES PAST SHIELDS') } : null;
     case 'ghost': return ghostSays(ev, sim);
     case 'bossWarning': return { turn: turn(BIG, 'bad', BOSS_NAMES[ev.role], 'Inbound') };
     case 'bossArrive': return ev.role === 'droneswarm' ? swarmSays('arrive', sim) : stageNote(ev.role, 1);

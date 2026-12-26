@@ -1,5 +1,5 @@
 // Every sound the game makes once and lets go of (the held ones, the engine and its like, are in audio.js): your weapons
-// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the Storm Fort (storm.js), the Ghost (ghost.js), the Swarm (swarm.js), the dock (dock.js), ships coming and
+// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the Storm Fort (storm.js), the Organ (organ.js), the Ghost (ghost.js), the Swarm (swarm.js), the dock (dock.js), ships coming and
 // going and your jump (arrivals.js) and, here, the rest. Each:
 //   bus     which of the mix's buses it plays on (mix.js BUSES); one of `yours` that comes from someone else plays on `guns`
 //   takes   how many arguments of its own it has; the place it comes from (hearing.js) follows them, none being you
@@ -18,6 +18,7 @@ import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
 import { playHail } from './hail.js';
 import { SILENT_SOUNDS } from './silent.js';
+import { ORGAN_SOUNDS } from './organ.js';
 import { STORM_SOUNDS } from './storm.js';
 import { GHOST_SOUNDS } from './ghost.js';
 import { SWARM_SOUNDS } from './swarm.js';
@@ -276,6 +277,7 @@ export const SOUNDS = Object.freeze({
   ...FIGHT_SOUNDS,
   ...SILENT_SOUNDS,
   ...STORM_SOUNDS,
+  ...ORGAN_SOUNDS,
   ...GHOST_SOUNDS,
   ...SWARM_SOUNDS,
   ...DOCK_SOUNDS,

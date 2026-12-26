@@ -50,6 +50,7 @@ import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
 import { abilityLines, createLines, lineShotLines, raiderLines } from './lines.js';
+import { createOrganSound } from './organsound.js';
 import { createDarkBeams } from './darkbeams.js';
 import { MAX_LINES as MAX_SHOTS } from '../sim/lineshot.js';
 import { createSites } from './sites.js';
@@ -391,6 +392,7 @@ export function* buildActors(sim, root) {
   const damage = createDamageLook(effects);
   yield;
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
+  let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   yield;
@@ -483,7 +485,7 @@ export function* buildActors(sim, root) {
       return;
     }
     shipMotion(entry.prevQuat, f.quaternion, jets.prevVel, f.velocity, stepDt, _omega, _push);
-    if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets); // its banks steady it, look only
+    if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets, ship.ai.loud ? sim.time - ship.ai.sounded : Infinity); // its banks steady it, look only
     else jetLevels(ship.plan.thrusters, ship.plan.radius, _omega, _push, jets.targets);
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
@@ -863,7 +865,7 @@ export function* buildActors(sim, root) {
   }
 
   const lines = createLines(group, MAX_LINES + 2 * MAX_SHOTS); // a shot burning is two
-  const beams = createDarkBeams(group, MAX_SHOTS);
+  const beams = createDarkBeams(group, MAX_SHOTS), organSound = createOrganSound(group);
   /** Where a ship is drawn this frame (interpolated), falling back to its sim state before its mesh exists. */
   const poseOf = (ship) => ships.get(ship.id)?.mesh ?? ship.flight;
 
@@ -934,7 +936,8 @@ export function* buildActors(sim, root) {
       droneSwarm.update(alpha, dt, (1 - alpha) * stepDt);
       turrets.update(ships.values(), dt);
       warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position);
-      stormlight.sync(sim, time, (1 - alpha) * stepDt, poseOf);
+      late = (1 - alpha) * stepDt;
+      stormlight.sync(sim, time, late, poseOf);
 
       const player = sim.player;
       const p = ships.get(player.id);
@@ -1000,6 +1003,7 @@ export function* buildActors(sim, root) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
       stormlight.draw(camera, heightPx);
+      organSound.sync(sim, sim.time, late, poseOf, camera.position);
       trails.draw(dt, camera.position, sim.projectiles);
       lash.draw(camera, heightPx);
       turrets.lod(camera, heightPx);
@@ -1052,6 +1056,7 @@ export function* buildActors(sim, root) {
       wreckage.dispose();
       warships.dispose();
       stormlight.dispose();
+      organSound.dispose();
       effects.dispose();
       root.remove(group);
       group.traverse((o) => {

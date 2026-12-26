@@ -6,6 +6,8 @@
 //
 //   node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,far,ace,ring:150] [--root <checkout>]
 //
+// An Organ's sound is told apart: the hull it took, and how many of those meant for them struck.
+//
 // `--root` is another checkout (its `tests/fightkit.js` flies its own `src`), to compare before and after. About two
 // minutes a sector.
 import { join, resolve } from 'node:path';
@@ -47,6 +49,7 @@ for (const sector of sectors) {
   for (const pilot of pilots) {
     const runs = [1, 2, 3].map((phase) => averaged(boss, phase, pilotOf(pilot), (sim) => { sim.difficulty = difficulty(sector); sim.curve = sector; }, sector)); // a checkout from before `sector` has the scale alone
     const cells = runs.map((r) => `${r.hull.toFixed(0).padStart(4)} (${r.taken.toFixed(0)})`);
+    if (boss === 'organ') cells.push(`sound ${runs.map((r) => `${r.bitten.toFixed(0)} (${r.sounded.toFixed(1)} of ${r.sounds.toFixed(1)})`).join(' ')}`);
     const mean = runs.reduce((n, r) => n + r.hull, 0) / runs.length;
     console.log(`sector ${String(sector).padStart(2)}  ${pilot.padEnd(13)}  ${cells.join('  ')}   mean ${mean.toFixed(0)}`);
   }

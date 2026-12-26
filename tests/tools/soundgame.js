@@ -32,7 +32,7 @@ const WAYS = {
   departure: { ship: ['ship'], capital: ['capital'] },
   boost: { on: [true], off: [false] },
   lockTick: { starting: [0], landing: [1] }, lockWarn: { starting: [0], landing: [1] }, missileWarn: { far: [false], urgent: [true] },
-  gasLaid: { bolt: [1.5], arc: [0.95] }, boltStrikes: { bolt: [false], arc: [true] }, ringSpins: { surge: [3] }, ghostRises: { strike: [1.2] },
+  gasLaid: { bolt: [1.5], arc: [0.95] }, boltStrikes: { bolt: [false], arc: [true] }, ringSpins: { surge: [3] }, hornsSwell: { chord: ['chord'], horns: ['horns'], satellites: ['satellites'] }, soundLeaves: { great: [true], satellites: [false] }, soundNears: { far: [0], near: [5] }, ghostRises: { strike: [1.2] },
   swarmHum: Object.fromEntries(Object.entries({ all: [1, 1, 1], few: [0.2, 1, 1], bending: [1, 1, 1.5] }).map(([way, [share, from, to]]) => [way, [{ seconds: 1, share, from, to }]])),
   wallLights: { tell: [1] }, spearDraws: { tell: [1.3] }, spearRoars: { opening: [true], on: [false] }, cageCloses: { wide: [0, false], shut: [1, true] }, burstDives: { by: [false], struck: [true] }, rackEmpties: { rack: [0.91] }, swarmStops: { one: [false], last: [true] },
   glassNote: { thin: [1.4, false], thick: [1.8, true] }, glassShot: { thin: [false], thick: [true] }, boostTell: { tell: [1.5] }, lockingUp: { long: [5] }, orbsDrawn: { drawn: [1.5] }, beamLines: { steady: [0], wild: [9] }, furnaceRoar: { spit: [1.6] },
