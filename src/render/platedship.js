@@ -57,7 +57,7 @@ export function platedShip({ plan, draw, soot: sources, lit: LIT, pieces: PIECES
     return drawn.get(quality !== 'low');
   }
 
-  const PAINTS = ironPaints(plan);
+  const PAINTS = ironPaints(plan), PLATING = plan.plating ?? true;
   const ofPlate = (slot) => LIT[slot] === undefined;
   /** A paint darkened in its corners, where no shader of the plate's own does it. */
   const shaded = (slot, lit) => _color.copy(PAINTS[slot]).multiplyScalar(0.45 + 0.55 * lit);
@@ -78,14 +78,14 @@ export function platedShip({ plan, draw, soot: sources, lit: LIT, pieces: PIECES
     lids(quality) {
       const g = shapeOf(quality).lids;
       if (!g) return null;
-      const plate = pieceOf(g, UNIT, () => true, quality === 'low' ? shaded : (slot) => PAINTS[slot], quality !== 'low');
+      const plate = pieceOf(g, UNIT, () => true, quality === 'low' ? shaded : (slot) => PAINTS[slot], quality !== 'low' && PLATING);
       plate.userData.pieces = Uint8Array.from({ length: g.attributes.round.count / 3 }, (_, t) => PIECES.indexOf(lids.piece(g.attributes.round.getX(3 * t))));
       return { plate, raised: lidsAt(g, 'raised'), open: lidsAt(g, 'open') };
     },
     /** Its plate, with what the worn plate's shader reads at High; at Low painted as it is lit. */
     structure(_, quality) {
       const { geometry, soot, pieces } = shapeOf(quality);
-      return [told(pieceOf(geometry, UNIT, ofPlate, soot ? (slot) => PAINTS[slot] : shaded, Boolean(soot)), pieces)];
+      return [told(pieceOf(geometry, UNIT, ofPlate, soot ? (slot) => PAINTS[slot] : shaded, soot && PLATING), pieces)];
     },
     soot: () => shapeOf('high').soot,
     /** What of it is lit; what `burns` stays alight for a finisher (`userData.keep`). */

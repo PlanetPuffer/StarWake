@@ -326,9 +326,10 @@ test('the alarm shows only round its bays and its bridge, and clear of the bronz
   for (const plan of PLANS) {
     const rows = strips(buildCapitalMesh(plan, 'high')), alarm = rows.filter((r) => r.alarm);
     const over = hullOf({ solids: plan.solids.filter((s) => s.part === 'bridge') }), bridge = { center: over.min.clone().add(over.max).multiplyScalar(0.5).toArray(), half: over.max.clone().sub(over.min).multiplyScalar(0.5).toArray() };
-    const near = (r, c, half) => [0, 1, 2].every((k) => Math.abs(r.middle.getComponent(k) - c[k]) <= half[k] + (k || plan === MERIDIAN ? 22 : 46));
+    const room = plan === MERIDIAN ? [78, 30, 22] : [46, 22, 22]; // out to the lip of the shell over a bay, or of the shelf
+    const near = (r, c, half) => [0, 1, 2].every((k) => Math.abs(r.middle.getComponent(k) - c[k]) <= half[k] + room[k]);
     assert.ok(alarm.length >= plan.bays.length, `${plan.name}: ${alarm.length} alarm rows`);
-    if (plan === MERIDIAN) assert.ok(alarm.length < rows.length / 2, `${plan.name}: most rows carry none`);
+    if (plan === MERIDIAN) assert.equal(alarm.length, plan.bays.length, `${plan.name}: a row to each bay, and no other (its ports are its plates' own)`);
     for (const r of alarm) assert.ok(near(r, bridge.center, bridge.half) || plan.bays.some((b) => near(r, b.center, b.half)), `${plan.name}: an alarm at ${r.middle.toArray().map(Math.round)}`);
     for (const b of plan.bays) {
       const over = alarm.filter((r) => near(r, b.center, b.half) && Math.abs(r.middle.z - b.center[2]) < b.half[2]);

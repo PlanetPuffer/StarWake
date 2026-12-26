@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
-import { CAPITAL_LAMP_PERIOD, buildCapitalMesh, capitalSlide, lampPulse } from '../src/render/capital.js';
+import { CAPITAL_LAMP_PERIOD, buildCapitalMesh, capitalSlide, lampPulse, setShutters } from '../src/render/capital.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 
@@ -34,6 +34,7 @@ test('the Meridian carrier is drawn as its hull, its shutters, its lights, its w
 test('nothing drawn stands more than 6 off its solids: every gap drawn is one to fly through', () => {
   const ship = { hull: hullOf(MERIDIAN), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
   const p = new THREE.Vector3();
+  setShutters(HIGH, 1); // drawn back, as in any fight: shut they lie over their wells, which are hollow then too
   for (const mesh of meshesOf(HIGH)) {
     const pos = mesh.geometry.attributes.position;
     let worst = -Infinity, at = null;
@@ -43,12 +44,13 @@ test('nothing drawn stands more than 6 off its solids: every gap drawn is one to
     }
     assert.ok(worst <= 6, `${mesh.name}: a vertex at ${at.map((v) => v.toFixed(1))} stands ${worst.toFixed(2)} off the hull`);
   }
+  setShutters(HIGH, 0);
 });
 
 test('at both qualities it has its groups of windows; at low plainer', () => {
   assert.equal(LOW.userData.windows, HIGH.userData.windows, 'the same windows');
   const high = triangles(HIGH), low = triangles(LOW), hull = (g) => g.getObjectByName('hull').geometry.index.count;
-  assert.ok(low < high * 0.7 && hull(LOW) < hull(HIGH) * 0.6, `${low} triangles at low, ${high} at high`);
+  assert.ok(low < high * 0.7 && hull(HIGH) > 3 * 60000 && hull(LOW) < hull(HIGH) / 2, `${low} triangles at low, ${high} at high, its hull ${hull(LOW) / 3} and ${hull(HIGH) / 3}`); // its seams and plates are drawn, twice as many again at high
   assert.ok(high < 120000, `${high} triangles at high`);
 });
 

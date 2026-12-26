@@ -210,7 +210,7 @@ function stern(k) {
 function small(k) {
   for (const s of SIDES) {
     for (const [i, a, b] of [[0, -23, -12.4], [1, -4.6, 6.6], [2, 11.6, 26]]) k.tag(i + 1, () => rail(k, Array.from({ length: 4 }, (_, j) => { const z = mix(a, b, j / 3), x = [4.1, 5.1, 6.3][i]; return add(crown(OVER[i], z, s * x), [0, 0.2, 0]); }), { every: 2.4 }));
-    for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) k.tag(i + 1, () => tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.3, 0]), [0, 1, 0], -s, 0.32));
+    for (const [i, z, x] of [[0, -12.6, 4.0], [1, 6.9, 4.9], [2, 22.4, 5.4], [2, 13.2, 4.6]]) k.tag(i + 1, () => tinyGun(k, add(crown(OVER[i], z, s * x), [0, 0.24, 0]), [0, 1, 0], -s, 0.32));
     for (const [i, z, x, l] of [[0, -21.5, 2.3, 1.4], [1, 4.9, 2.4, 1.0], [1, -6.6, 2.6, 1.1], [2, 9.6, 3.6, 1.2], [2, 24.0, 5.0, 1.5]]) { const p = add(crown(OVER[i], z, s * x), [0, 0.25, 0]); k.tag(i + 1, () => beam(k, add(p, [0, 0, -l / 2]), add(p, [0, 0, l / 2]), [0, 1, 0], 0.9, 0.6, 'patch')); }
     for (const sh of [...OVER, ...UNDER]) { const p = sh.rows.at(-1).O; k.tag(OVER.indexOf(sh) + 1, () => brick(k, [0.2, 0.22, 0.4], [s * (p[3][0] + 0.02), p[3][1] + sh.dir * 0.3, p[3][2] - 0.5], 'lamp')); }
     const mid = -25.6, lean = (prowAt(mid + 1.5)[1] - prowAt(mid - 1.5)[1]) / 3, z0 = mid + s * 1.5; // its number, on the bow's flank, read from outside

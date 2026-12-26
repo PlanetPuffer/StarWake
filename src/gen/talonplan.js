@@ -71,24 +71,23 @@ const partMounts = [
 const PLATE = 2.4; // how thick its plate lies on a face
 const proud = (n) => (Math.abs(n[2]) > 0.9 || Math.abs(n[0]) > 1 - 1e-6 ? 0 : PLATE);
 const halves = (make) => [make((p) => p), make(mirror)].flat();
+/** The plates ([stretch, face] of a shell's) over, aft of, under and fore of its well: opening's sides, in their order. */
+const RIMS = [[1, 0], [2, 1], [1, 2], [0, 1]];
 /**
  * The solids of shell `i` over the hull: a layer of three plates a flank each stretch of it, down to the hull it lies on, and an emitter's
  * well let into its shoulder. Its shutter is solid as it lies drawn back, in the plate under it, whether it is or not: shut, it is no
  * more than a lid over a hollow, and nothing fights over one.
  */
 function shellSolids(s, i) {
-  const more = { part: 'shell', piece: SHELLS[i] }, { whole, q, low, n } = opening(s), long = s.rows.at(-1).O[3][2];
+  const more = { part: 'shell', piece: SHELLS[i] }, { q, low, n } = opening(s), long = s.rows.at(-1).O[3][2];
   const under = s.rows.map((r) => coreRing(s, long - r.O[3][2])), stack = leavesOf(s).at(-1), lid = stack.open.map((p) => add(p, stack.up, 0.1));
   return halves((flank) => {
     const out = [];
     for (let r = 0; r < s.rows.length - 1; r++) for (let j = 0; j < 3; j++) {
       const face = [[r, j], [r, j + 1], [r + 1, j], [r + 1, j + 1]], floor = r === 1 && j === 1; // …this one is its shoulder's: as low as its well's floor
       const top = face.map(([a, b]) => (floor ? add(s.rows[a].O[b], n, -WELL) : s.rows[a].O[b]));
-      out.push(blockRound([...top, ...(r === 0 && j === 1 ? lid : []), ...face.map(([a, b]) => under[a][b])].map(flank), more, floor ? undefined : proud));
-    }
-    for (let e = 0; e < 4; e++) { // the frame of plate round the well, its wall leaning down to the floor
-      const f = (e + 1) % 4;
-      out.push(blockRound([...[whole[e], whole[f]].flatMap((p) => [add(p, n, 0.24), add(p, n, -WELL)]), add(q[e], n, 0.24), add(q[f], n, 0.24), low[e], low[f]].map(flank), more));
+      const e = RIMS.findIndex(([a, b]) => a === r && b === j), rim = e < 0 ? [] : [q[e], q[(e + 1) % 4], low[e], low[(e + 1) % 4]]; // …and the four beside it reach over to its well, a side of that each
+      out.push(blockRound([...top, ...rim, ...(r === 0 && j === 1 ? lid : []), ...face.map(([a, b]) => under[a][b])].map(flank), more, floor ? undefined : proud));
     }
     return out;
   });
@@ -197,6 +196,7 @@ export const MERIDIAN = freeze({
     hull: 0xf0e9d8, stripe: 0x2a6fc8, engine: 0xa9dcff, bay: 0x1d222c, bayGlow: 0x1a3248, trim: 0xc9c2ad,
     gun: 0x9a968c, panel: 0x5d5a52, window: 0xfff4d8, port: 0xff4636, starboard: 0x3cff78, marker: 0xffe2a0,
   },
+  plating: { fine: 1.1, lines: 0.55, wear: 0.35 }, // a kept ship: broad quiet panels, its ivory hardly rubbed or greyed
   paints: { body: 0xf0e9d8, accent: 0x2a6fc8, patch: 0xb3b4b4, dark: 0x3d4654, metal: 0x9aa2aa, mark: 0x2a6fc8, glass: 0x0a1118, soot: 0x07080a, vein: 0xffd9a0, lamp: 0x58c8ff, heat: 0x3aa0ff, fire: 0x9fd8ff },
   fill: 0.3,
   partColors: { body: 0x1f56a8, accent: 0xd4ecff, dark: 0x16233a, glow: 0x28d2ff, rim: 0x28d2ff }, // azure and ice on its ivory, lit cyan

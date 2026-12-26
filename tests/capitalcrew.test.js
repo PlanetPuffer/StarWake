@@ -471,7 +471,7 @@ test('its way round a rock that drifts across it, and home again', () => {
 });
 
 test('with the ship itself between it and every bay it comes round, never through the hull', () => {
-  for (const [side, over] of [['compact', [0, 0, 560]], ['compact', [0, -300, -500]], ['hegemony', [0, 330, 300]]]) {
+  for (const [side, over] of [['compact', [0, 0, 560]], ['compact', [0, -300, 0]], ['hegemony', [0, 330, 300]]]) {
     const sim = squadron({ side, levels: { decks: 3 } }), cap = sim.home.cap, phases = new Set();
     kill(sim, cap, [420, 60, 100]);
     let home = 0, through = 0, put = false;

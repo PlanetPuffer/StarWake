@@ -63,7 +63,7 @@ function bake(key, plan, fine, draw, raise = 0) {
     const p = part.getX(v);
     corners[p < 0 ? 'ring' : k.parts[p].on < 0 ? 'house' : 'barrels'].push(v);
   }
-  const of = { position: position.array, normal: normal.array, color, aGlow: glow, ...(plan.paints && ironAttributes(g)) };
+  const of = { position: position.array, normal: normal.array, color, aGlow: glow, ...(plan.paints && ironAttributes(g, plan.plating)) };
   const out = Object.fromEntries(Object.entries(corners).map(([name, at]) => {
     if (!at.length) return [name, null];
     const piece = new THREE.BufferGeometry();

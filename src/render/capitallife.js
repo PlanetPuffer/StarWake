@@ -269,8 +269,8 @@ function clearOfSolids(solids, gap) {
 const WINDOWS = Object.freeze({
   meridian(plan, flat) { // few, and its ports are its plates' own (gen/capitals/talon.js)
     for (const { open: [s], center: [, , z] } of plan.bays) { // on the upright edge of the shell over each bay
-      const at = z > 170 ? 163 : z, [x, turn] = browAt(at); // before the corner its edge turns over the last
-      flat(s * x, 46, at, s * Math.cos(turn), -Math.sin(turn), 22, 1, true);
+      const at = z > 170 ? 163 : z < -170 ? -174 : z - 7, [x, turn] = browAt(at); // clear of the corners its edge turns over the first and the last
+      flat(s * x, 46, at, s * Math.cos(turn), -Math.sin(turn), 19, 1, true);
     }
   },
 
