@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp } from '../src/render/warmup.js';
+import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp, workOn } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
 import { seedFor } from '../src/gen/scene.js';
@@ -114,6 +114,21 @@ test('what comes last can be taken a part at a time too, its programs waited for
   gfx.ready = true;
   while (!steps.next().done) assert.ok(gfx.draws.length <= shown.length);
   assert.deepEqual(gfx.draws.map((d) => d.parts), shown.map((part) => [part]));
+});
+
+test('work goes on for its time, a wait ends the frame, and what comes last is held back or taken at the same pace', () => {
+  const log = [], steps = function* () { for (const s of [1, 2, WAIT, 3]) { log.push(s); yield s === WAIT ? s : undefined; } while (!(yield READY)) log.push('held'); for (const s of [4, WAIT, 5]) { log.push(s); yield s === WAIT ? s : undefined; } return 'made'; };
+  const work = steps(), frame = (o) => { log.length = 0; const step = workOn(work, 1000, o); return [...log, step.done ? step.value : step.value === READY ? 'ready' : '']; };
+  assert.deepEqual(frame({ last: false }), [1, 2, WAIT, '']);
+  assert.deepEqual(frame({ last: false }), [3, 'ready']);
+  assert.deepEqual(frame({ last: false }), ['held', 'ready']);
+  assert.deepEqual(frame(), ['held', 4, WAIT, ''], 'all of what comes last in one frame');
+  assert.deepEqual(frame(), [5, 'made']);
+  log.length = 0;
+  assert.equal(workOn(steps(), 0).done, false);
+  assert.deepEqual(log, [1], 'no time, and more than a step');
+  log.length = 0;
+  assert.equal(workOn(steps(), 0, { hurry: true, last: false }).value, 'made');
 });
 
 test('every program is asked what three asks at its first draw before it draws, one a step, and once it is ready', () => {

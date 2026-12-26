@@ -418,9 +418,10 @@ leaves. Hands off, the ship climbs by itself. Esc offers the way back to the han
 - *(Ruling)* **What stands there** is what is drawn: the solids are made of the drawn triangles, grown by a ship's half width, so a
   gap you see is a gap you fly, under the strip's two bridges too. With a way clear ahead nothing is turned. With something in it
   the ship takes the nearest way round, over before under, and slows if it is late; from a corner it cannot get out of within a second it
-  is taken back the way it came. No knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
+  is taken back the way it came. Under or by the tower it may go round and round for some seconds with no hand on it before it finds
+  its way out (3 of 700 random starts there, 7 s at most). No knock, no damage, no sound. Domes let you through. The view comes round with the ship, and stays out of the walls.
 - *(Ruling)* **The edge:** from 900 out from the tower (the land ends at 500) the ship comes round for home by itself, more firmly
-  the farther out, and at 1500 whatever you hold. Nothing is shown or said.
+  the farther out, and at 1500 whatever you hold. Its heading is turned level; its climb or dive stays yours, a steep dive eased. Nothing is shown or said.
 - *(Ruling)* **The clouds** thicken round you from 505 to 560 (the tower's top is at 447): till they are whole you may dive out again.
 - The run begins as sector 1 takes the screen:
   leaving the page before that banks nothing and loses nothing.
@@ -609,8 +610,12 @@ gone from `jump.js`. Three sounds: the engines lighting, the lift, the cloud. Ru
 - **Drawing it:** the nearest pieces first, and no shadow looked up where the sun cannot reach. High, 1728 by 1000 at ratio 2, best of
   six with other builds running: strip 6.5 ms, over the wall 7.4, low among the buildings 6.8, from out over the drop 7.8. Low: 2.7 at
   most. An empty picture of that size takes 5.4.
-- **Late frames** (`jumpframes --launch`): on a quiet machine none hands off or low over the city; Boost held, now and then one or
-  a few as it goes.
+- **Late frames** (`jumpframes --launch`, each launch the first of its browser, in turn with main's; other builds running): LOWRES
+  What held frames up was the next scene in the making, which was given a few ms of ours a frame and nobody counted the GPU's: up
+  to 11 new programs sent in one frame, some 2 to 8 ms each in its process, and what draws first with a program done all at once as
+  the cloud began to close. Now at most two programs go in a frame and a sky's or a planet's noise takes one of its own
+  (`warmup.js`), each program is asked for its errors and uniforms before its first draw, and what comes last is taken a part at a
+  time with nothing but cloud on screen. One frame in there may still take 25 to 50 ms: a first draw cannot be split.
 - **Heat:** a second of it low round the tower takes the GPU 512 ms at 60 frames, a planet's city 508.
 - **The dome was burnt out on Low:** its light was turned into the screen's colours before it was added. High looks as it did.
 - **What you have not built is not there:** until PR 3 that is the free start, the tower, the town and empty pads.

@@ -21,7 +21,7 @@ import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { createCityView } from './ui/cityview.js';
 import { createJump } from './render/jump.js';
-import { READY, WAIT, warmUp } from './render/warmup.js';
+import { warmUp, workOn } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { burnsAt } from './sim/spaceevents.js';
 import { BREATH } from './sim/maelstromfight.js';
@@ -305,21 +305,6 @@ function raiseBackdrop(hurry = false) {
   show(step.value.sim, step.value.view, base);
   frame(0, 1);
   canvas.classList.add('shown');
-}
-
-/**
- * Take `steps` (warmup.js's, or what ends in them) on for up to `ms`; what comes last too, at the same pace, unless that has to
- * wait (`last` false) until nothing on screen moves; in a `hurry`, to the end now.
- */
-function workOn(steps, ms, { hurry = false, last = true } = {}) {
-  const until = performance.now() + ms;
-  let go = hurry; // on past what it waits for
-  for (;;) {
-    const step = steps.next(go);
-    if (step.done) return step;
-    go = hurry || (step.value === READY && last);
-    if (!go && (step.value === READY || step.value === WAIT || performance.now() >= until)) return step;
-  }
 }
 
 /**

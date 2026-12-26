@@ -82,7 +82,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     /** Ask one program not yet met what three asks at its first draw, its errors and its uniforms: a question each, and each waits for the GPU's process. False with none left. */
     meet() {
       const program = renderer.info.programs.find((p) => !met.has(p));
-      if (!program) return false;
+      if (!program || renderer.getContext().isContextLost()) return false; // lost, it has no answers
       met.add(program);
       program.getUniforms();
       return true;

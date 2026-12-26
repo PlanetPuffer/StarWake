@@ -105,3 +105,18 @@ export function* warmUp(gfx, view) {
     yield;
   }
 }
+
+/**
+ * Take `steps` (warmUp's, or what ends in them) on for up to `ms`; what comes last too, at the same pace, unless that has to
+ * wait (`last` false) until nothing on screen moves; in a `hurry`, to the end now.
+ */
+export function workOn(steps, ms, { hurry = false, last = true } = {}) {
+  const until = performance.now() + ms;
+  let go = hurry; // on past what it waits for
+  for (;;) {
+    const step = steps.next(go);
+    if (step.done) return step;
+    go = hurry || (step.value === READY && last);
+    if (!go && (step.value === READY || step.value === WAIT || performance.now() >= until)) return step;
+  }
+}

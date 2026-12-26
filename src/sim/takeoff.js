@@ -70,7 +70,7 @@ function turned(dir, to, angle) {
 export function createTakeoff({ flight: f, params, solids = () => null }) {
   const deck = f.position.y, course = forwardOf(f.quaternion, new Vector3()), way = new Vector3(), lead = new Vector3();
   let phase = 'strip', t = 0, held = 0, idle = 0, steered = false, speed = 0, gathered = 0, pressed = true, leading = false, bend = 0;
-  let round = 0; // which way round it is being brought home: 1, -1, or 0 for neither yet
+  let side = 0; // which way round it is being brought home: 1, -1, or 0 for neither yet
   let still = 0, rising = 0, out = 0; // s it has got nowhere; s it still turns up for; units it is still to be taken out of there
   const spot = new Vector3(), trail = new Float32Array(TRAIL * 3); // where it was when it last got anywhere; and at each step, round and round…
   let last = 0, kept = 0; // …the last of them, and how many there are
@@ -120,8 +120,8 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     const heading = steep ? Math.atan2(v.z, v.x) : Math.atan2(dir.z, dir.x), climb = Math.asin(Math.min(1, Math.max(-1, dir.y)));
     let off = Math.atan2(-z, -x) - heading;
     off -= 2 * Math.PI * Math.round(off / (2 * Math.PI));
-    if (Math.abs(off) > OUTWARD && off * round < 0) off += 2 * Math.PI * round;
-    else round = Math.sign(off);
+    if (Math.abs(off) > OUTWARD && off * side < 0) off += 2 * Math.PI * side;
+    else side = Math.sign(off);
     const to = heading + k * off, rise = climb < DIVE ? climb + k * (DIVE - climb) : climb;
     dir.set(Math.cos(to) * Math.cos(rise), Math.sin(rise), Math.sin(to) * Math.cos(rise));
   }
@@ -131,7 +131,7 @@ export function createTakeoff({ flight: f, params, solids = () => null }) {
     out.copy(want);
     const { x, z } = f.position, far = Math.hypot(x, z), k = smooth(far, ...TAKEOFF.edge);
     if (k > 0) homeward(out, k);
-    else round = 0;
+    else side = 0;
     const ground = solids();
     if (!ground) return Infinity;
     const near = wayRound(ground, out, f.velocity.length() * 1.1 + 14, _way), off = out.angleTo(_way);
