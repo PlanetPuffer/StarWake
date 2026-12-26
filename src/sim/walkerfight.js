@@ -16,6 +16,7 @@ export const WALK = Object.freeze({ speed: 9, turn: 20 * DEG, ahead: 45, off: 0.
 const CLEAR = 13;    // its barrel is held this far over the ground under it
 const FEEL = [60, 90, 120, 146, 171]; // felt this far along it
 const RAISE = 0.5, AHEAD = 0.5; // it is raised this fast (radians a second), for the ground it will be over this soon
+const EVERY = 6;                       // …felt one step in so many
 
 const Z = new Vector3(0, 0, 1), _way = new Vector3(), _turn = new Quaternion(), _half = new Quaternion(), _v = [0, 0, 0], _at = { x: 0, z: 0 };
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
@@ -60,6 +61,7 @@ export function createWalker(world, beat, side) {
   };
   const coreAt = facts.targets.find((t) => t.leg === null);
   w.core = world.part('walkercore', coreAt.radius);
+  let least = 0, felt = 0; // how high its barrel must be held
   stand();
 
   /** Its solids and its parts where its gait has it. */
@@ -123,7 +125,7 @@ export function createWalker(world, beat, side) {
     const was = gait.yaw;
     walk(dt);
     if (barrel) {
-      const least = Math.max(clearing(0), clearing(((gait.yaw - was) / dt) * AHEAD)); // where it is, and where it turns to
+      if (felt++ % EVERY === 0) least = Math.max(clearing(0), clearing(((gait.yaw - was) / dt) * AHEAD)); // where it is, and where it turns to
       w.aim[0].pitch += clamp(Math.max(0, least) - w.aim[0].pitch, -RAISE * dt, RAISE * dt);
     }
     stand();

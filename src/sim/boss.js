@@ -261,7 +261,18 @@ export function clustersOf(hull) {
   return (hull.clusters = { leaves, nodes });
 }
 
-/** A hull whose solids have moved (a great walker's legs, each step): its bounds, its reach and its clusters' boxes about them again, in place; which solids go together stays as it was. */
+/** Cluster `n`'s box and spread grown to hold a solid, a box or a round one, the spread returned: the turned box's half-widths, not its corners, as this is done every step. */
+function growBy({ min, max, spread }, { center: c, half, outer, turn }) {
+  const x = outer ?? half.x, y = outer ?? half.y, z = outer === undefined ? half.z : half, e = _turned.makeRotationFromQuaternion(turn ?? UNTURNED).elements;
+  const a = Math.abs(e[0]), b = Math.abs(e[4]), d = Math.abs(e[8]), f = Math.abs(e[1]), g = Math.abs(e[5]), h = Math.abs(e[9]), i = Math.abs(e[2]), j = Math.abs(e[6]), k = Math.abs(e[10]);
+  const wide = a * x + b * y + d * z, high = f * x + g * y + h * z, deep = i * x + j * y + k * z;
+  min.set(Math.min(min.x, c.x - wide), Math.min(min.y, c.y - high), Math.min(min.z, c.z - deep));
+  max.set(Math.max(max.x, c.x + wide), Math.max(max.y, c.y + high), Math.max(max.z, c.z + deep));
+  return Math.max(spread, a + b + d, f + g + h, i + j + k);
+}
+const _turned = new Matrix4(), UNTURNED = new Quaternion();
+
+/** A hull whose solids have moved (a great walker's legs, each step; boxes and round ones): its bounds, its reach and its clusters' boxes about them again, in place; which solids go together stays as it was. */
 export function refitHull(hull) {
   const { nodes } = clustersOf(hull);
   for (let k = nodes.length - 1; k >= 0; k--) { // a whole's halves come after it
@@ -270,10 +281,7 @@ export function refitHull(hull) {
     n.max.setScalar(-Infinity);
     n.spread = 1;
     if (n.solids) {
-      for (const s of n.solids) {
-        solidBounds(s, n.min, n.max);
-        n.spread = Math.max(n.spread, solidSpread(s));
-      }
+      for (let i = 0; i < n.solids.length; i++) n.spread = growBy(n, n.solids[i]);
       continue;
     }
     const a = nodes[k + 1], b = nodes[a.past];

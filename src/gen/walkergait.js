@@ -199,10 +199,10 @@ function stand(g, ground) {
   g.pitch = -Math.atan(gz / zz) * share + limpZ * limp - surge * 0.0011 + groan * plan.fall.pitch;
   const high = plan.stand + g.lifted + (plan.low - plan.stand) * ease(kneel);
   turnOf(g);
-  // It never rests on the ground lower than its belly, however the ground rises under it.
+  // Coming down, it never rests on the ground lower than its belly, however the ground rises under it. (Standing, its feet hold it far over any ground it walks.)
   const { m } = g, floor = (plan.belly + 2) * (1 - fall) + plan.wreck * fall;
   let y = mean + high + (plan.wreck - high) * fall;
-  for (let i = -1; i < 4; i++) {
+  for (let i = -1; i < 4 && kneel + fall > 0; i++) {
     const a = i < 0 ? 0 : RIM[i][0] * plan.girth, b = i < 0 ? 0 : RIM[i][1] * plan.girth;
     y = Math.max(y, ground(g.pos[0] + m[0] * a + m[2] * b, g.pos[2] + m[6] * a + m[8] * b) - (m[3] * a + m[5] * b) + floor * (i < 0 ? 1 : 1 - fall));
   }

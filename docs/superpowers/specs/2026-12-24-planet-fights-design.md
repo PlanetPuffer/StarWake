@@ -331,6 +331,25 @@ Not in the game: nothing calls them yet but the studio and `npm run film -- walk
 - Lamps say what to shoot: amber at each standing knee, dark once it is gone; the core amber from its foot up as its `heat` goes to 1, and white, band by band, as it is about to vent (its `spent`).
 - Turrets turn only so far from their rest (`arc`); the gantry's beam gun hangs under its bridge and so lifts less to the sides (`liftOf`).
 
+## Built: step 1, the siege gun walks
+
+`src/gen/walkerpath.js` says which planets have one and finds its beat; `src/sim/walkerfight.js` stands and steps it (its parts, its
+solids); `src/render/walkerview.js` draws it. The world makes it, steps it and keeps the props, the gate and what arrives clear of it.
+Tab+W brings one to the ground you are on, each press the next shape; `npm run shot -- walker`.
+
+- **When and where:** as section 1 has it. Its lot and its beat are drawn from streams of their own, once all else but the props stands. Only
+  the siege gun is in the lot until the keep and the gantry fight (`DRAWN`).
+- **Its beat** winds: places 30 apart, each turned a little from the last where straight on is too steep. Of the grounds with no convoy
+  that the lot gives one, desert and ice nearly always have a beat; **rocky ground has one for the siege gun in about one planet in
+  six** (with the keep to fall back on, which walks 25 degrees, about half).
+- Props too big to step on keep off its beat; the small stones stay.
+- **Its knees** now stay within what the drawing was checked to (2.5 radians) on desert and ice, and within 2.65 on the steepest rock, for
+  under one step in five hundred: a leg in the air goes round its hip, not under it, the body rides up to 30 higher where the ground
+  rises under a hip, and a foot over a drop is put down nearer in, so no ankle strut runs out past its 6.
+- Its barrel is lifted over the ground it would sweep into, and over what it is turning to.
+- Its solids are moved each step in place (`refitHull` in `boss.js`): 14 for the body, 12 leg bones, the barrel.
+- **Garbage:** the gait makes about 35 bytes a step (it was 2,700) and the drawing about 600 a frame (4,000).
+
 ## Built: steps 8 and 9, new clouds and signs of war
 
 Drawing only: nothing in the sim changed. `src/render/skybake.js` draws the clouds' pictures on the GPU as a surface loads, `skyclouds.js` hangs them, `farwar.js` is the war, `surface.js` puts both over the ground. `npm run shot -- skies --gpu` shows every planet's from low down, among them and above them, and its war, on High and Low.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { hullGap } from '../src/sim/boss.js';
-import { solidGap } from '../src/sim/solids.js';
+import { solidBounds, solidGap, solidSpread } from '../src/sim/solids.js';
 import { BEAT, WALKER_ODDS, alongBeat, hasWalker, planBeat } from '../src/gen/walkerpath.js';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
 
@@ -31,7 +31,7 @@ test('one comes from sector 5, on half of the rocky, desert and icy surfaces, ne
 
 test('never with a convoy, nor on ground the Bloom holds; and all else on the planet stands as it would without it', () => {
   let convoys = 0, walkers = 0;
-  for (let seed = 1; seed <= 18; seed++) {
+  for (let seed = 1; seed <= 60 && !(convoys && walkers > 4); seed++) {
     if (!hasWalker(seed, 8, 'desert')) continue;
     const sim = surface(seed, 'desert');
     if (sim.convoy) { convoys++; assert.ok(!sim.walker, 'a walker with a convoy'); continue; }
@@ -124,4 +124,19 @@ test('the gate opens clear of its beat, and it walks on after', () => {
   for (let i = 0; i < 60 * 20 && !sim.gate; i++) { drained(sim).step(1 / 60, STILL); sim.player.flight.position.set(sim.walker.gait.pos[0], sim.walker.gait.pos[1] + 150, sim.walker.gait.pos[2]); }
   assert.ok(sim.gate, 'no gate');
   for (let s = 0; s <= sim.walker.beat.length; s += 30) { alongBeat(sim.walker.beat, s, at); assert.ok(Math.hypot(sim.gate.pos.x - at.x, sim.gate.pos.z - at.z) > sim.walker.body.radius); }
+});
+
+test('its hull, moved in place, is the hull made new of the same solids', () => {
+  const [sim] = walked('ice', 1), { hull } = sim.walker.body;
+  for (let i = 0; i < 400; i++) sim.walker.step(1 / 30);
+  const min = new Vector3(Infinity, Infinity, Infinity), max = min.clone().negate();
+  for (const s of hull.solids) solidBounds(s, min, max);
+  assert.ok(hull.min.distanceTo(min) < 1e-9 && hull.max.distanceTo(max) < 1e-9);
+  assert.ok(Math.abs(hull.spread - Math.max(...hull.solids.map(solidSpread))) < 1e-9);
+  assert.equal(hull.reach, Math.max(...hull.solids.map((s) => s.center.length() + s.extent)));
+  for (const leaf of hull.clusters.leaves) for (const s of leaf.solids) {
+    const lo = leaf.min.clone(), hi = leaf.max.clone();
+    solidBounds(s, lo, hi);
+    assert.ok(lo.distanceTo(leaf.min) < 1e-9 && hi.distanceTo(leaf.max) < 1e-9, 'a solid out of its cluster');
+  }
 });
