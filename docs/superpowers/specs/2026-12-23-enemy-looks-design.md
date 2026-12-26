@@ -395,3 +395,46 @@ The animals’ shapes are built in 72 steps, the longest 16 ms; main built its 3
 
 **Turrets** (branch `ship-guns`): the gunboats', the dropship's and the Reaver's turrets are now the turret family's
 light gun; see "Built" in `2026-12-23-main-batteries-design.md`.
+
+### Step 3: the pieces
+
+| Module | What it holds |
+|---|---|
+| `src/sim/pieces.js` | `PIECES`, what comes off each of the two; `createPieces`, `pieceHit`, `hurtPiece`, and what a lost one does: `gunGone`, `gunStands`, `launchPasses` |
+| `src/sim/world.js` | a call where a ship is made and one in `hurt` (`losePiece`), a check in the two places an enemy fires; the event `pieceOff` (`id`, `piece`, `does`, `pos`, `by`) |
+| `src/sim/ai.js` | `flightOf`: the flight figures of a ship with an engine gone |
+| `src/render/` | `playership.js` `lose` takes the part off both versions, `wreckage.js` `shed` cuts it from what was drawn, `damagelook.js` smokes at its stump, `actors.js` leans the ship |
+| `tests/tools/pieces.mjs` | the fights below, with pieces and without; `modelcheck` checks both ships with every piece gone (`stripped ...`) |
+
+What differs from the design, and the rulings:
+
+- **The hull covers a piece by the whole line of the shot**, not by five points along it as in the trial: those let a shot from above
+  take the belly turret through the hull (94 of them in 160 fights, now 17). The engines come off as often as in the trial (81, from 83).
+  So fewer pieces come off than the table above says: a gunboat loses 0.16 at average hands and 0.53 at good ones, from 0.34 and 0.86.
+- **A piece's share is of the hull the ship has now**, so an elite's pieces are tougher by as much as it is.
+- **A boss's own gunboats lose pieces too**; the trial left them out.
+- **A frigate with a kit** launches one kind of missile from the whole ship, not one from each rack: with a rack gone every other
+  launch passes in silence, with both gone all of them. A kitted gunboat's missiles are not on a turret and stay.
+- **A rail gun's glint does not show for a turret that is gone.**
+- **The lean is drawn only** (0.2 radians to the lost engine's side): the sim's own heading does not change. With both engines gone it leans neither way.
+- **Nothing is said in the comms**: the design has no words for it. The field guide's tips for the two say it.
+- **There is no joined game yet**, so no guest to tell; the event carries what one would need.
+
+What it does to a fight, on the real build (`tests/tools/pieces.mjs`, the same seeds with and without):
+
+| Fight | Hands | Time | Hull you lose | Pieces off, a ship |
+|---|---|---|---|---|
+| A gunboat alone, 160 fights | average | -1% ±1 | -2% ±1 | 0.16 |
+| A gunboat alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.53 |
+| A missile frigate alone, 160 fights | average | 0% ±0 | 0% ±0 | 0.47 |
+| A missile frigate alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.23 |
+| Sector 4, whole, 60 sectors | average | 0% ±0 | -1% ±2 | 0.34 |
+| Sector 4, whole, 60 sectors | good | 2% ±1 | 2% ±2 | 0.42 |
+| Sector 8, whole, 60 sectors | average | 0% ±0 | 2% ±2 | 0.28 |
+| Sector 8, whole, 60 sectors | good | 0% ±1 | 0% ±2 | 0.50 |
+| Sector 12, whole, 60 sectors | average | 0% ±0 | 0% ±0 | 0.18 |
+| Sector 12, whole, 60 sectors | good | 0% ±0 | -1% ±2 | 0.46 |
+
+As before, half to nearly all of the sectors ran to the seven-minute cap. Of hands that go for an engine, average ones take over
+three times as long as at its middle, with the rule or without; good ones take 3.0 s in place of 4.0, still three times their second at its middle.
+`killtime` is the same to 0.2 s, for every gun. BANDS
