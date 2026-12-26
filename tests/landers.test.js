@@ -1,0 +1,118 @@
+// The dropships of an attack on your base on the ground and in the air (src/sim/lander.js, dropships.js, vehicles.js): they
+// stand open till what they carry has driven out, by their ramp and not through them, and lose what is shot off them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { WAYS } from '../src/gen/baseplan.js';
+import { DROPSHIPS, STAGES } from '../src/gen/shipkit/dropships.js';
+import { OPENS } from '../src/sim/lander.js';
+import { DT, controls } from './simkit.js';
+import { baseSim, baseWith } from './basefightkit.js';
+import { overlap, plotOf } from './vehiclekit.js';
+
+const NAVIES = [['compact', 'hegemony'], ['hegemony', 'compact']];
+const bare = (more = {}) => { const sim = baseSim({ base: baseWith({}, { free: false }), ...more }); sim.player.flight.position.set(0, 800, 0); return sim; };
+function fly(sim, seconds, { until = () => false, each = () => {} } = {}) {
+  const events = [];
+  for (let i = 0; i < seconds / DT && !until(); i++) { sim.player.flight.position.set(0, 800, 0); sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); each(); }
+  return events;
+}
+/** The first dropship of `by`'s attack, as phase `phase` begins. */
+function first(by, side, phase, more = {}) {
+  const sim = bare({ by, side, ...more }), { landings } = sim.baseFight;
+  fly(sim, 80, { until: () => landings[0]?.phase === phase });
+  return { sim, k: landings[0], ship: landings[0].ship };
+}
+/** `v`'s place in dropship `ship`'s own frame. */
+const within = (ship, v) => v.ship.flight.position.clone().sub(ship.flight.position).applyQuaternion(ship.flight.quaternion.clone().invert());
+
+for (const [side, by] of NAVIES) {
+  test(`${by}: each lands facing its load's way, opens, lets its three out by its ramp, clear of each other and of what is solid of it, and shuts before it lifts`, () => {
+    const met = new Set();
+    for (let seed = 1; met.size < 3 && seed < 30; seed++) {
+      const { sim, k, ship } = first(by, side, 'unload', { seed });
+      if (met.has(k.on.id)) continue;
+      met.add(k.on.id);
+      const nose = new Vector3(0, 0, -1).applyQuaternion(ship.flight.quaternion), [[ax, az], [bx, bz]] = WAYS[k.way].points, home = new Vector3(bx - ax, 0, bz - az).normalize();
+      assert.ok(nose.dot(home) > 0.6, `${k.on.id}: its nose ${nose.dot(home).toFixed(2)} to its way`);
+      assert.ok(Math.abs(ship.lander.act - STAGES.open[0]) < 0.02, 'shut as it sets down');
+      let t = 0, out = null, starts;
+      const { places } = DROPSHIPS[by].hold;
+      fly(sim, 60, { until: () => k.phase === 'landed', each: () => {
+        t += DT;
+        assert.ok(k.phase === 'unload' || k.phase === 'shut' || ship.lander.act < 0.51, 'open only as it stands');
+        if (!k.out) return assert.ok(t < OPENS + 0.1);
+        if (!out) {
+          out = k.squad;
+          assert.equal(ship.lander.act, 1);
+          const at = out.map((v) => within(ship, v));
+          starts = at.map((p) => p.x);
+          for (const p of at) assert.ok(places.three.some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 1), 'from where it was seen aboard');
+          assert.ok(Math.abs(at[2].x) < 1, 'its siege gun or flak tank in the middle');
+        }
+        const plots = out.map(plotOf);
+        out.forEach((v, a) => {
+          for (let b = 0; b < a; b++) assert.ok(overlap(plots[a], plots[b]) < 0.3, `${k.on.id} ${v.kind} ${overlap(plots[a], plots[b]).toFixed(2)} into a ${out[b].kind} at ${within(ship, v).toArray().map(Math.round)}`);
+          const p = within(ship, v), [, , tip] = DROPSHIPS[by].hold.way[1];
+          if (p.z > tip) assert.ok(Math.abs(p.x - starts[a]) < 0.5, `${v.kind} strays to ${p.x.toFixed(1)} on its ramp`); // (nothing of it stands in that way: dropshipmodel.test.js)
+        });
+      } });
+      assert.equal(k.phase, 'landed', `${k.on.id}: still ${k.phase} after 60 s`);
+      assert.ok(t < 32, `${k.on.id}: ${t.toFixed(0)} s on the ground and off`);
+      assert.equal(ship.lander.act, 0);
+      for (const v of out) assert.ok(v.up === 0 && v.tip === 0 && Math.abs(v.ship.flight.position.y - v.high - sim.terrain.surfaceAt(v.ship.flight.position.x, v.ship.flight.position.z)) < 0.5, `on the ground: ${v.kind} ${v.up} ${v.tip} ${within(ship, v).toArray().map(Math.round)}`);
+    }
+    assert.equal(met.size, 3);
+  });
+}
+
+/** A shot of yours of `damage` at part `name` of `ship`, from outside it. */
+function hit(sim, ship, name, damage) {
+  const { at } = DROPSHIPS[ship.lander.side].targets[name], from = new Vector3(...at), out = name === 'deck' ? new Vector3(0, -1, 0) : name === 'jaw' ? new Vector3(0, 0, -1) : new Vector3(Math.sign(at[0]) || 0, at[0] ? 0.3 : 1, 0).normalize();
+  const turn = (v) => v.applyQuaternion(ship.flight.quaternion), vel = turn(out.clone()).multiplyScalar(-900);
+  sim.projectiles.spawn({ pos: turn(from.addScaledVector(out, 25)).add(ship.flight.position).addScaledVector(vel, -DT), vel, damage, life: 0.2, radius: 0.5, owner: 'player' });
+  const events = [];
+  for (let i = 0; i < 0.2 / DT; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
+  return events.filter((e) => e.type === 'landerTorn').map((e) => e.part);
+}
+const tough = (ship) => { ship.dmg.shield = 0; ship.dmg.regenRate = 0; ship.dmg.hull = ship.dmg.hullMax = 1000; };
+
+for (const [side, by] of NAVIES) {
+  test(`${by}: a gun, an engine, its ramp come off where they are hit enough, and are solid no more; its guns gone, it fires no more`, () => {
+    for (const name of Object.keys(DROPSHIPS[by].targets)) {
+      const { sim, ship } = first(by, side, 'glide');
+      tough(ship);
+      const solids = ship.hull.solids.length;
+      assert.deepEqual(hit(sim, ship, name, 40), [], `${name}: not at once`);
+      assert.deepEqual(hit(sim, ship, name, 500), [name]);
+      if (name.startsWith('gun')) assert.ok(ship.pivots[Number(name.at(-1))].out);
+      else assert.ok(ship.hull.solids.length < solids, name);
+      assert.deepEqual(hit(sim, ship, name, 1).filter((n) => n === name), [], 'once');
+      assert.ok(ship.alive);
+    }
+  });
+}
+
+test("the Compact's deck shot off in the air takes its load with it, pays for it, and the dropship fights on; on the ground, its load is out already", () => {
+  const { sim, k, ship } = first('compact', 'hegemony', 'settle'), before = sim.score;
+  tough(ship);
+  assert.deepEqual(hit(sim, ship, 'deck', 900), ['deck']);
+  assert.ok(sim.score > before && ship.alive && k.out && k.squad.length === 0);
+  fly(sim, 6, { until: () => k.phase === 'landed' });
+  assert.equal(k.phase, 'landed');
+  assert.equal(sim.baseFight.vehicles.length, 0);
+  fly(sim, 1);
+  assert.ok(ship.presses, 'and comes for the tower');
+});
+
+test('the roof gun of the Hegemony\'s does not fire into its own open jaw', () => {
+  const { sim, k, ship } = first('hegemony', 'compact', 'unload');
+  fly(sim, OPENS + 0.2);
+  assert.equal(k.phase, 'unload');
+  Object.assign(ship.pivots[0], { yaw: 0, pitch: 0 });
+  sim.step(DT, controls(sim));
+  assert.ok(ship.pivots[0].out);
+  Object.assign(ship.pivots[0], { yaw: Math.PI / 2 });
+  sim.step(DT, controls(sim));
+  assert.ok(!ship.pivots[0].out);
+});

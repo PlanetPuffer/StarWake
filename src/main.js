@@ -1526,14 +1526,15 @@ function debugSurface() {
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight') {
+function debugBaseFight(how = 'fight', who = null) {
   if (!sim.player.alive || !base) return;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
-  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = run.side === 'compact' ? 'hegemony' : 'compact';
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
   base.show(state);
   base.settle(FIGHT_START);
-  show(createSim({ tuning, ...runShip(run), ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
+  const own = runShip(run);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -2073,8 +2074,8 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
-  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES. */
-  attackBase(how) { debugBaseFight(how); return Boolean(sim.baseFight); },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`. */
+  attackBase(how, by) { debugBaseFight(how, by); return Boolean(sim.baseFight); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 } }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */

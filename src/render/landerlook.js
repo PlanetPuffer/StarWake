@@ -1,0 +1,50 @@
+// The dropship of an attack on your base as it is drawn beside its hull (gen/shipkit/dropships.js): what rides in it, till
+// that drives out, and what has been shot off it. sim/lander.js says how far it is open and what is gone.
+import * as THREE from 'three';
+import { DROPSHIPS, STAGES } from '../gen/shipkit/dropships.js';
+import { ease } from '../gen/shipkit/vehicleparts.js';
+import { buildShipMesh } from './ships.js';
+
+const FAN = [9, 15]; // radians a second its fans turn, flying and as they lift it
+
+/** What `entry`'s dropship shows of itself over `dt` (raidertells.js), into `out`. */
+export function landerTell(out, { ship, own }, dt) {
+  out.act = ship.lander.act;
+  out.spin = own.spun = ((own.spun ?? 0) + (FAN[0] + (FAN[1] - FAN[0]) * ease(out.act, ...STAGES.tilt)) * dt) % (Math.PI * 200);
+}
+
+/** Its load, standing in its places: a deck let down brings it down with it, on the deck's own easing. */
+function loadUp({ side, cargo }) {
+  const { places } = DROPSHIPS[side].hold, group = new THREE.Group(), spots = places.three, abreast = spots[0][2] === spots[1][2];
+  group.userData.meshes = cargo.all.map(({ plan, paint }, i) => {
+    const mesh = buildShipMesh(plan, paint, { ground: true });
+    const [x, y, z] = spots[abreast ? [0, 2, 1][i] : i];
+    mesh.position.set(x, y + plan.foot, z);
+    group.add(mesh);
+    return mesh;
+  });
+  return group;
+}
+
+export const landerLook = {
+  /** `entry`'s dropship this frame, `dt` on. */
+  update(entry, dt) {
+    const { ship: { lander }, mesh, own } = entry, { hold, targets } = DROPSHIPS[lander.side];
+    if (own.shed !== lander.off.size) {
+      own.shed = lander.off.size;
+      mesh.userData.shed([...lander.off].flatMap((name) => targets[name].takes));
+    }
+    if (lander.cargo && !own.load) mesh.add(own.load = loadUp(lander));
+    if (!own.load) return;
+    if (!lander.cargo) return this.drop(entry);
+    own.load.position.y = (hold.lift ?? 0) * (1 - ease(mesh.userData.state.act, ...STAGES.open));
+    for (const m of own.load.userData.meshes) m.userData.fly(dt, null);
+  },
+  /** Its load gone from it: out, or lost with it. */
+  drop({ mesh, own }) {
+    if (!own.load) return;
+    mesh.remove(own.load);
+    for (const m of own.load.userData.meshes) m.userData.dispose();
+    own.load = null;
+  },
+};

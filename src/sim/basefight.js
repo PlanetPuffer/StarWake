@@ -4,12 +4,13 @@
 // The world stands and flies the ships, and pays (see its clearBase and payForce).
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { LANDINGS, LEVEL } from '../gen/baseplan.js';
+import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { breakAt, fall, thingAt } from './base.js';
 import { FORCE, breaks, drawBroken, drops, guardOf } from './baseattack.js';
 import { createBaseGuns, spotted } from './baseguns.js';
 import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
+import { OPENS, SHUT, fitOut, setAct } from './lander.js';
 import { extraGroup, roleMix } from './run.js';
 import { inSmoke } from './smoke.js';
 import { VEHICLES, createVehicles } from './vehicles.js';
@@ -23,8 +24,6 @@ const SQUAD = 3;
 export const DROPSHIP_FIRE = 0.6;
 /** They are armoured for an attack, the more as they are easier to hit: this many times the hull and shield of one of those. */
 export const DROPSHIP_HULL = 2.1;
-/** …and are this big: each has three vehicles in its hold. */
-export const DROPSHIP_RADIUS = 45;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
 const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
@@ -72,10 +71,20 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0;
   const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
   let sent = 0, due = RAIDS.groups(sector), laid = false;
-  const driven = createVehicles({ sim, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng }), vehicles = driven.list;
+  const driven = createVehicles({ sim, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng }), vehicles = driven.list;
 
-  const ships = createDropships({ emit, ground, clear, dropship, rng, setDown });
-  function setDown(k) { k.squad = driven.setDown(k.on.id, k.spot); }
+  /** Its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open on the ground till the last is out. */
+  function comesFrom(k) {
+    k.way = driven.wayFrom(k.on.id);
+    const [[ax, az], [bx, bz]] = WAYS[k.way].points;
+    return Math.atan2(az - bz, ax - bx);
+  }
+  const stand = { opens: OPENS, shut: SHUT, pose: setAct, inside: (k) => k.squad.some(driven.aboard), from: comesFrom };
+  const ships = createDropships({ emit, ground, clear, rng, setDown, stand, dropship(at, facing) { const ship = dropship(at, facing); fitOut(ship, by, driven.load()); return ship; } });
+  function setDown(k) {
+    k.squad = driven.setDown(k.on.id, k.spot, k.ship.lander.cargo, k.ship, k.way);
+    k.ship.lander.cargo = null;
+  }
   /** Whether none of `k`'s squad is left. */
   const alone = (k) => k.squad.every((v) => !v.ship.alive);
   /** Whether landing `k` has nothing left standing or to come. */
@@ -186,6 +195,15 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
       const all = drops(sector) * (1 + SQUAD), k = landings.find((l) => l.ship === ship);
       if (k) return (k.out ? 1 : 1 + SQUAD) / all;
       return vehicles.some((v) => v.ship === ship) || landings.some((l) => l.squad?.some((v) => v.ship === ship)) ? 1 / all : 0;
+    },
+    /** Dropship `ship`'s deck is shot off it: what still rode on it goes with it. Returns the share of the pay for the force that was. */
+    spill(ship) {
+      const k = landings.find((l) => l.ship === ship);
+      if (k.out) return 0;
+      Object.assign(k, { out: true, squad: [] });
+      ship.lander.cargo = null;
+      ships.leave(k);
+      return SQUAD / (drops(sector) * (1 + SQUAD));
     },
     /**
      * The base as the fight leaves it were you gone from it now, `{ by, fell, broken (how many things), base }`: with it undecided the tower falls if

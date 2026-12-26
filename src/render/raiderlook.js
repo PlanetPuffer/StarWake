@@ -52,8 +52,8 @@ export function raiderLook(plan, palette, role) {
   const { paints, tone } = raiderPaints(palette, role), hard = BOSS_WEAR[role];
   const [close, off] = hard ? HARD_EDGE : EDGE[tone];
   const rings = plan.parts.filter((p) => p.bounty).length;
-  // A worn boss and what is mounted on it are big enough to be seen: their lamps are lit machinery, never brighter far off.
-  const big = Object.keys(BOSS_WEAR).some((boss) => BOSS_PARTS[boss].includes(role));
+  // A worn boss and what is mounted on it, and a dropship over your base, are big enough to be seen: their lamps are lit machinery, never brighter far off.
+  const big = role === 'lander' || Object.keys(BOSS_WEAR).some((boss) => BOSS_PARTS[boss].includes(role));
   return {
     paints,
     /** Whether what heats it (playership.js setHeat) is a furnace, seen between its plates. */
@@ -67,7 +67,7 @@ export function raiderLook(plan, palette, role) {
     risen: (away) => share(away, RISES),
     edge: (risen) => close + (off - close) * risen,
     /** Its lamps, `act` its tell and `lit` the glow set on it (playership.js setGlow: 1 as built, 0 out). */
-    lamps: (act, lit, risen) => (LAMP.rest + LAMP.tell * act + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + (big ? 0 : LAMP.far) * risen),
+    lamps: (act, lit, risen) => (LAMP.rest + (role === 'lander' ? 0 : LAMP.tell * act) + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + (big ? 0 : LAMP.far) * risen),
     /** How far its engines' glow has grown, `away` off. */
     glows: (away) => share(away, GLOWS),
   };

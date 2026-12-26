@@ -9,6 +9,7 @@
 
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
+import { DROPSHIPS } from './shipkit/dropships.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
@@ -1512,12 +1513,18 @@ function dropshipDesign(r) {
   return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
 }
 
-/** Where the drawn dropship's hull is (shipkit/raiders.js dropship), of its radius: its hold, a lift engine at each corner with the wing it hangs on, its tail; and how far its legs reach down. A new model brings its own. */
-const DROPSHIP_BOXES = [[0, 0, 0.09, 0.21, 0.16, 0.73], ...[[1, -0.29], [-1, -0.29], [1, 0.36], [-1, 0.36]].map(([s, z]) => [s * 0.33, 0.1, z, 0.13, 0.1, 0.15]), [0, 0.02, 0.91, 0.07, 0.07, 0.11]];
-const DROPSHIP_LEGS = 0.225;
-/** The dropship of an attack on your base, `radius` big: it is hit where it is drawn, not in a ball round it. */
-export function planAttackDropship(rng, radius) {
-  return { ...planShip(rng, 'dropship', radius), foot: DROPSHIP_LEGS * radius, boxes: DROPSHIP_BOXES.map((b) => b.map((v) => v * radius)) };
+/** How big the dropship of an attack on your base is, and how fast its guns turn and lift (radians a second). */
+export const LANDER_RADIUS = 45;
+const LANDER_LAYS = Object.freeze([1.8, 1.4]);
+/** The dropship of an attack on your base as `side` builds it, as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
+export function planLander(rng, side) {
+  const { foot, guns, solids, breaks } = DROPSHIPS[side];
+  return { ...finishPlan(rng, 'dropship', {
+    design: `${side}-lander`, foot, reach: LANDER_RADIUS, engines: [],
+    parts: solids.hull.map(([x, y, z, ...half]) => part('hull', 'box', half.map((v) => 2 * v), [x, y, z])),
+    guns: guns.flatMap((g) => g.muzzles),
+    pivots: guns.map(({ at, hinge, yaw, pitch }, n) => ({ at: [at[0], hinge[1], at[2]], trunnion: at[2] - hinge[2], yaw, pitch, rate: LANDER_LAYS, kick: 1, guns: [2 * n, 2 * n + 1] })),
+  }, LANDER_RADIUS), cuts: breaks };
 }
 
 /**

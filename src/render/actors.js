@@ -16,6 +16,7 @@ import { bankLit, beaconColor, buildShipMesh, cloakOpacity, shellOpen, strobeCol
 import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { raidersAhead } from './raidersahead.js';
+import { landerLook } from './landerlook.js';
 import { raiderTell } from './raidertells.js';
 import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
@@ -93,6 +94,7 @@ const SPIT_GOUT = 0.4;  // your acid spit's droplets, within about its gout's co
 const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ribbons.js)
 const COMMAND_BLAST = 5; // a command drone's while another lives: small enough to see its drones' lights go out round it
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
+const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -687,6 +689,7 @@ export function* buildActors(sim, root) {
   function removeShip(id) {
     const entry = ships.get(id);
     if (!entry) return;
+    landerLook.drop(entry);
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
     entry.coming?.userData.dispose();
@@ -709,6 +712,13 @@ export function* buildActors(sim, root) {
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
         break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
+      case 'landerTorn': { // a part shot off a dropship over your base: it falls away before its hull is drawn without it
+        const entry = ships.get(ev.id);
+        if (entry?.mesh.userData.version) wreckage.tear(entry, ev);
+        effects.explosion(ev.pos, ev.size);
+        effects.debris(ev.pos, 2 * ev.size);
+        break;
+      }
       case 'baseBlast': effects.explosion(ev.pos, ev.size); effects.debris(ev.pos, 2 * ev.size); break;
       case 'structureDown': sites.remove(ev.id); break;
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
@@ -753,7 +763,7 @@ export function* buildActors(sim, root) {
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
+        const size = entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
@@ -930,6 +940,7 @@ export function* buildActors(sim, root) {
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
+        if (ship.lander) landerLook.update(entry, dt);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         mesh.userData.setLit?.(!ship.hidden); // a command drone's lantern
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);

@@ -79,6 +79,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   model.scale.set(mirrored && !plan.pivots?.length ? -scale : scale, scale, scale);
   group.add(model);
   const variants = {}; // 'near' and 'far', once built
+  let gone = []; // the names of the moving parts that have been shot off it
   let shown = null, bands = null;
   let worldWounds = null, wounds = null; // where it is wounded, in the kit's units, once a version is built
   let hurt = null, smoulder = 0; // how badly it is drawn hurt (kitship.js uHurt; null before it is first told), and for how long
@@ -101,6 +102,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     v.rim = u.uRim.value.clone();
     for (let slot = 0; slot < stocks.length; slot++) if (stocks[slot] !== undefined) v.moves.stock(slot, stocks[slot]);
     v.moves.hide('drone', !docked);
+    for (const name of gone) v.moves.hide(name);
     model.add(v.object);
     return v;
   }
@@ -321,6 +323,17 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         if (d < least) { least = d; best = m; }
       }
       return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
+    },
+    /** The moving parts named `names` have been shot off it. */
+    shed(names) {
+      gone = names;
+      for (const v of Object.values(variants)) for (const name of names) v.moves.hide(name);
+    },
+    /** Which triangles of its hull's `geometry` are of the moving parts `names`, or ride on them. */
+    piece: (names) => (geometry, t) => {
+      const { parts, geometry: own } = variants[shown].built;
+      for (let k = geometry === own ? geometry.attributes.part.getX(t * 3) : -1; k >= 0; k = parts[k].on) if (names.includes(parts[k].name)) return true;
+      return false;
     },
     /** Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. */
     lod(camera, heightPx) {

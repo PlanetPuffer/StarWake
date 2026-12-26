@@ -2477,6 +2477,7 @@ function track(ship, sim, dt, t = target(sim), turn = null) {
       _aim.sub(over.addScaledVector(along, -over.dot(along)));
     } else if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
     _left[k] = turnPivot(ship, k, _aim.sub(from).normalize(), dt);
+    if (ship.pivots[k].out) _left[k] = Infinity; // shot off, or something of its own ship stands before it (see lander.js)
   }
   const n = ship.plan.guns.length, on = (g) => pivotOf(ship.plan, g % n);
   for (let i = 0; i < n; i++) {

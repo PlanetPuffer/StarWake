@@ -9,7 +9,8 @@ import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
 import { drops } from '../src/sim/baseattack.js';
-import { DROPSHIP_RADIUS, FLIERS_MOST, VEHICLES_MOST } from '../src/sim/basefight.js';
+import { FLIERS_MOST, VEHICLES_MOST } from '../src/sim/basefight.js';
+import { LANDER_RADIUS } from '../src/gen/shipplan.js';
 import { landingWaves } from '../src/sim/dropships.js';
 
 /** The attack flown for `seconds`, or till `until(sim)`; `each(sim)` after every step. No defence of yours fires. */
@@ -32,7 +33,7 @@ test('one alone first, then two at a time', () => {
 test("a dropship comes down on a landing ground, sets its three down and flies off as a raider, never over the town on its way in", () => {
   for (const [side, by] of PILOTS) {
     const sim = bare({ side, by }), { landings } = sim.baseFight;
-    const events = fly(sim, 60, { until: () => landings[0]?.phase === 'landed', each: () => {
+    const events = fly(sim, 90, { until: () => landings[0]?.phase === 'landed', each: () => {
       for (const { ship, phase } of landings) if (phase === 'glide') { const p = ship.flight.position; assert.ok(Math.hypot(p.x, p.z) > wallAt(Math.atan2(p.z, p.x)), 'over the wall'); }
     } });
     const [k] = landings, p = k.ship.flight.position;
@@ -46,7 +47,7 @@ test("a dropship comes down on a landing ground, sets its three down and flies o
 });
 
 /** The corners of what `ship` is hit on, in the world. */
-const corners = ({ plan, flight }) => plan.boxes.flatMap(([x, y, z, a, b, c]) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => new Vector3(x + i * a, y + j * b, z + k * c).applyQuaternion(flight.quaternion).add(flight.position)))));
+const corners = ({ hull, flight }) => hull.solids.map(({ center: m, half: h }) => [m.x, m.y, m.z, h.x, h.y, h.z]).flatMap(([x, y, z, a, b, c]) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => new Vector3(x + i * a, y + j * b, z + k * c).applyQuaternion(flight.quaternion).add(flight.position)))));
 
 test('it comes down on each landing ground clear of the wall, on its legs, and flies clear of the town and the ground', () => {
   const met = new Set();
@@ -56,7 +57,7 @@ test('it comes down on each landing ground clear of the wall, on its legs, and f
     const [k] = landings, { ship, on } = k;
     if (met.has(on.id)) continue;
     met.add(on.id);
-    assert.equal(ship.plan.radius, DROPSHIP_RADIUS);
+    assert.equal(ship.plan.radius, LANDER_RADIUS);
     let least = Infinity, low = Infinity, i = 0;
     fly(sim, 150, { each: () => { // (its squad gone, it is over the town for the last of it)
       sim.baseFight.stands.tower.dmg.hull = sim.baseFight.stands.tower.dmg.hullMax;
@@ -64,7 +65,7 @@ test('it comes down on each landing ground clear of the wall, on its legs, and f
       if (i++ % 6) return;
       for (const at of corners(ship)) {
         for (const s of sim.standing) least = Math.min(least, shipGap(s, at, 1));
-        low = Math.min(low, at.y - sim.terrain.surfaceAt(at.x, at.z));
+        if (k.phase !== 'unload' && k.phase !== 'shut') low = Math.min(low, at.y - sim.terrain.surfaceAt(at.x, at.z));
       }
       if (k.phase !== 'unload') return;
       assert.ok(corners(ship).every((at) => Math.hypot(at.x - on.x, at.z - on.z) < on.r), `${on.id}: off its ground`);
@@ -81,8 +82,8 @@ test('it is hit where it is drawn: on its hold and its engines, not beside them'
   const sim = bare(), { landings } = sim.baseFight;
   fly(sim, 40, { until: () => landings[0]?.phase === 'glide' });
   const { ship } = landings[0], shot = (x, z) => shipHit(ship, ...[60, -60].map((y) => new Vector3(x, y, z).applyQuaternion(ship.flight.quaternion).add(ship.flight.position)), 0.3, 1) !== null;
-  assert.deepEqual([shot(0, 0), shot(0, -25), shot(0, 40), shot(16, 16), shot(-16, -13)], [true, true, true, true, true]);
-  assert.deepEqual([shot(16, 2), shot(28, 0), shot(20, -30)], [false, false, false]);
+  assert.deepEqual([shot(0, 0), shot(0, -25), shot(0, 38), shot(24, 17), shot(-24, 17)], [true, true, true, true, true]);
+  assert.deepEqual([shot(24, -5), shot(34, 17), shot(20, -36)], [false, false, false]);
 });
 
 test('shot down with its load aboard, it sets nothing down; after that, its load drives on', () => {
@@ -107,7 +108,7 @@ test("the vehicles drive for the wall", () => {
   const were = squad.map((v) => v.ship.flight.position.clone());
   fly(sim, 5);
   for (const [i, v] of squad.entries()) assert.ok(v.ship.flight.position.distanceTo(were[i]) > 12, 'they drive');
-  fly(sim, 60);
+  fly(sim, 80);
   for (const v of squad) { // the tanks are through a wall at I by now; what fires from outside stays there
     const p = v.ship.flight.position, short = Math.hypot(p.x, p.z) - wallAt(Math.atan2(p.z, p.x));
     assert.ok(short < 130 && (v.kind === 'tank' || short > -20), `${v.kind} ${short.toFixed(0)} short of the wall`);

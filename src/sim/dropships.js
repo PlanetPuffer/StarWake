@@ -12,6 +12,8 @@ const HOVER = 60;                  // …to this over the spot, then straight do
 const SETTLE = 5;                  // down half way through) and lifts to HOVER again in LIFT
 export const UNLOAD = 5;
 const LIFT = 4;
+const READIES = 4;                 // one that stands open till its load is out begins to stand its engines up this long before its glide ends (s)…
+const SWAY = 0.25;                 // …and comes in over the way its fight says, this far to either side of it (radians) or, where that air is not clear, further
 const OVER = 45;                   // its glide keeps this over the ground it crosses
 const PATROL = 130;                // free, it circles its spot at this height
 
@@ -32,9 +34,10 @@ export const createLanding = (spot) => ({ spot, ship: null, out: false, phase: '
 /**
  * The dropships of one fight. `emit`, the sim's; `ground(x, z)`, the height they land on; `clear(at)`, whether the air
  * there is open; `dropship(at, facing)`, one made; `rng`, the fight's stream; `setDown(landing)`, what one carries put
- * on the ground.
+ * on the ground. `stand`, for one that opens on the ground and stands till its load has driven out: `{ opens (s), shut (its
+ * act on its legs, shut), pose(ship, act), inside(landing) (whether any of its load is still in it), from(landing) (the bearing it comes in from) }`.
  */
-export function createDropships({ emit, ground, clear, dropship, rng, setDown }) {
+export function createDropships({ emit, ground, clear, dropship, rng, setDown, stand = null }) {
   /** Where a dropship is `t` (0 to 1) along its glide from over `from` to HOVER over `spot`, into `out`. */
   function glideAt(spot, from, t, out) {
     const s = 1 - (1 - t) ** 1.6; // it slows as it comes in
@@ -58,14 +61,20 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown })
       if (k.t >= SETTLE) next(k, 'unload');
     } else if (k.phase === 'unload') {
       _at.y = low;
-      if (!k.out && k.t >= UNLOAD / 2) {
+      if (!k.out && k.t >= (stand ? stand.opens : UNLOAD / 2)) {
         k.out = true;
         setDown(k);
       }
-      if (k.t >= UNLOAD) next(k, 'lift');
+      if (stand ? k.out && !stand.inside(k) : k.t >= UNLOAD) next(k, stand ? 'shut' : 'lift');
+    } else if (k.phase === 'shut') {
+      _at.y = low;
+      if (k.t >= stand.opens) next(k, 'lift');
     } else {
-      _at.y = low + (high - low) * smooth(Math.min(1, k.t / LIFT));
+      const from = k.rises?.y ?? low; // (where it was as it gave up its landing, or the ground)
+      if (k.rises) _at.copy(k.rises);
+      _at.y = from + Math.max(0, high - from) * smooth(Math.min(1, k.t / LIFT));
     }
+    stand?.pose(e, (k.act = actOf(k)));
     f.velocity.copy(_at).sub(f.position).divideScalar(dt);
     f.position.copy(_at);
     f.quaternion.copy(k.facing);
@@ -78,15 +87,24 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown })
     f.velocity.copy(_v);
     e.bound = new Vector3(spot.x, ground(spot.x, spot.z) + PATROL, spot.z);
   }
+  /** How far one that stands open is on its way from flying to that. */
+  function actOf(k) {
+    const { shut, opens } = stand, open = (t) => shut + (1 - shut) * Math.min(1, t / opens);
+    if (k.phase === 'glide') return shut * Math.max(0, Math.min(1, (k.t - GLIDE_TIME + READIES) / (READIES + SETTLE - 1)));
+    if (k.phase === 'settle') return shut * Math.min(1, (k.t + READIES) / (READIES + SETTLE - 1));
+    if (k.phase === 'unload') return open(k.t);
+    return k.phase === 'shut' ? open(opens - k.t) : Math.min(k.act, shut * (1 - Math.min(1, k.t / LIFT)));
+  }
   const next = (k, phase) => { k.phase = phase; k.t = 0; };
 
   return {
     /** Sends landing `k`'s dropship: its glide starts GLIDE off its spot on the bearing with the clearest air. */
     send(k) {
       let best = null, most = -1;
-      const start = rng.range(0, Math.PI * 2);
+      const start = stand ? stand.from(k) + rng.range(-SWAY, SWAY) : rng.range(0, Math.PI * 2);
       for (let i = 0; i < 8; i++) {
-        const a = start + (i * Math.PI) / 4, from = new Vector3(k.spot.x + Math.cos(a) * GLIDE, 0, k.spot.z + Math.sin(a) * GLIDE);
+        const a = start + ((stand ? Math.ceil(i / 2) * (i % 2 ? 1 : -1) : i) * Math.PI) / 4, // (one that stands open: the nearest to its way first)
+          from = new Vector3(k.spot.x + Math.cos(a) * GLIDE, 0, k.spot.z + Math.sin(a) * GLIDE);
         let open = 0;
         for (let s = 0; s <= 9; s++) if (clear(glideAt(k.spot, from, s / 9, _at))) open++;
         if (open > most) [best, most] = [from, open];
@@ -98,6 +116,11 @@ export function createDropships({ emit, ground, clear, dropship, rng, setDown })
       k.ship.landing = true; // held on its way down and up again by `land`, not its own flight (see the world's anchored)
       next(k, 'glide');
       emit({ type: 'dropship', id: k.ship.id, pos: _at.clone() });
+    },
+    /** Landing `k` has nothing left to land: its dropship stays up, or lifts off. */
+    leave(k) {
+      next(k, 'lift');
+      k.rises = k.ship.flight.position.clone();
     },
     /** Landing `k` over `dt`: its dropship on its way, or how it ended with it shot down. */
     step(k, dt) {

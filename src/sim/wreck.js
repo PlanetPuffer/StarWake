@@ -97,7 +97,7 @@ export function cutSeeds(lo, hi, rng, count) {
 }
 
 /**
- * `plan` cut into `count` cells, from `rng`: each `{ seed, center, reach }` in the ship's frame, the seed its cell's
+ * `plan` cut into `count` cells, from `rng` (or into three where its own two `cuts`, along it, say): each `{ seed, center, reach }` in the ship's frame, the seed its cell's
  * point, the centre and reach the mean and the farthest of the plan's part samples nearest that seed (an empty cell's
  * centre is its seed, its reach 0).
  */
@@ -109,7 +109,8 @@ export function cutPlan(plan, rng, count) {
     hi.set(-Infinity, -Infinity, -Infinity);
     for (const p of samples) { lo.min(p); hi.max(p); }
   }
-  const seeds = cutSeeds(lo, hi, rng, count);
+  const { cuts } = plan, mid = cuts && (cuts[0] + cuts[1]) / 2;
+  const seeds = cuts ? [2 * cuts[0] - mid, mid, 2 * cuts[1] - mid].map((z) => new Vector3(0, 0, z)) : cutSeeds(lo, hi, rng, count);
   const cells = seeds.map((seed) => ({ seed, center: new Vector3(), reach: 0, n: 0 }));
   const owner = samples.map((p) => nearestSeed(seeds, p));
   samples.forEach((p, i) => { cells[owner[i]].center.add(p); cells[owner[i]].n++; });

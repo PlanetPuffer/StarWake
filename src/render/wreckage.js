@@ -11,6 +11,7 @@ import { createFallen } from './fallen.js';
 
 export const MAX_CHUNKS = 32;      // visual chunks at once; past this the oldest goes at once
 const CHUNK_LIFE = [2.5, 3.5];     // a visual chunk flies this long (s)…
+const TORN_LIFE = 6;              // …a part shot off a dropship longer: it has further to fall…
 const CHUNK_FADE = 0.6;            // …shrinking away over its last this-long
 const KICK = [4, 10];              // a chunk flies out from the ship's middle this fast (u/s), plus…
 const KICK_RADII = 0.5;            // …this many of the ship's radii a second
@@ -54,9 +55,9 @@ function hullPart(o, root) {
 /**
  * The hull of ship mesh `root` cut into `cells` (each `{ seed, center }` in the ship's frame): per cell, a geometry of
  * every hull triangle (where its moving part stands, on a kit ship) whose centroid is nearest its seed, in the ship's frame less the cell's centre, coloured from
- * its material darkened by `scorch`; null for a cell no triangle falls in.
+ * its material darkened by `scorch`; null for a cell no triangle falls in. `only(geometry, t)`: whether triangle `t` is wanted at all.
  */
-export function cutMesh(root, cells, scorch = SCORCH) {
+export function cutMesh(root, cells, scorch = SCORCH, only = null) {
   const seeds = cells.map((c) => c.seed);
   const parts = [];
   root.traverse((o) => {
@@ -74,6 +75,7 @@ export function cutMesh(root, cells, scorch = SCORCH) {
     const out = new Uint8Array(triangles(g)).fill(NONE);
     for (let t = 0; t < out.length; t++) {
       if (paintOf && !paintOf(t, _color)) continue; // nothing is drawn of it
+      if (only && !only(g, t)) continue;
       stood(part, corner(g, t, 0), _a);
       stood(part, corner(g, t, 1), _b);
       stood(part, corner(g, t, 2), _c);
@@ -150,9 +152,21 @@ export function createWreckage(group, effects, sun, warships) {
     get hulks() { return hulks.length; },
     get fallen() { return fallen.count; },
     raise: fallen.raise,
+    /** The parts `ev.takes` of ship `entry` fly off it, shot off at `ev.pos`, `ev.from` in its own frame. */
+    tear(entry, { takes, from, pos, size }) {
+      const { mesh: ship } = entry, [geometry] = cutMesh(ship, [{ seed: from, center: from }], SCORCH, ship.userData.piece(takes));
+      if (!geometry) return;
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'chunk';
+      mesh.quaternion.copy(ship.quaternion);
+      mesh.position.copy(pos);
+      group.add(mesh);
+      if (visual.length >= MAX_CHUNKS) drop(visual, 0);
+      visual.push({ mesh, vel: from.clone().setY(0).normalize().multiplyScalar(range(KICK)).applyQuaternion(ship.quaternion).add(entry.ship.flight.velocity), flesh: false, axis: spinAxis(), spin: range(SPIN) * 0.6, life: TORN_LIFE, age: 0, carry: 0, puff: size });
+    },
     break(entry, ev) {
       const w = ev.wreck, flesh = entry.ship.palette.finish === 'flesh';
-      let pieces = cutMesh(entry.mesh, w.cells, flesh ? 1 : w.lies != null ? CHARRED : SCORCH).map((geometry, k) => ({ geometry, ...w.cells[k] })).filter((p) => p.geometry);
+      let pieces = cutMesh(entry.mesh, w.cells, flesh ? 1 : w.lies !== null ? CHARRED : SCORCH).map((geometry, k) => ({ geometry, ...w.cells[k] })).filter((p) => p.geometry);
       if (w.stays && !flesh) pieces = fallen.add(ev.id, pieces, w, ev.pos, ev.size);
       pieces.forEach(({ geometry, ...cell }) => {
         const mesh = new THREE.Mesh(geometry, material);
@@ -175,7 +189,7 @@ export function createWreckage(group, effects, sun, warships) {
       });
     },
     update(dt, ground, capitals = [], quality = 'high') {
-      fallen.update(dt, capitals, quality);
+      for (const { pos, size } of fallen.update(dt, capitals, quality, ground)) { effects.explosion(pos, size * 0.4); effects.debris(pos, size * 0.6); }
       for (let i = visual.length - 1; i >= 0; i--) {
         const c = visual[i];
         c.life -= dt;
