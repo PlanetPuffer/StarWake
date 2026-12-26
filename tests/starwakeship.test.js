@@ -1,0 +1,180 @@
+// The Starwake as it flies (the story design, Part 5): its place in the saves and the fleet, its healing hull, its wake,
+// a best of its own, and how strong it is, by name and on purpose.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three';
+import {
+  FLOWN_IDS, GIVEN_SHIP, PRICES, SHARED_SHIPS, SHIPS, SHIP_IDS, buy, chooseShip, chooseSide, choosePerk, listedShips, mergeLoadouts, mergeProgress, ownsShip, priceOf, resetProgress, shipStats, startingProgress,
+} from '../src/sim/progress.js';
+import { bankVoyage, giveShip, mergeVoyage, newVoyage } from '../src/sim/voyage.js';
+import { applyDamage, createDamageable, stepDamageable } from '../src/sim/damage.js';
+import { TRAIL, inTrail, newTrail, slotOf, stepTrail, widthAt } from '../src/sim/trail.js';
+import { PLAYABLE_SIDES } from '../src/sim/sides.js';
+import { createRun, endRun, mergeSummary } from '../src/sim/run.js';
+import { createSim } from '../src/sim/world.js';
+import { shipChoices, shipSheet, viewAfter } from '../src/ui/dockmodel.js';
+import { shopCategories } from '../src/ui/hangar.js';
+import { summaryModel } from '../src/ui/summarymodel.js';
+import { armedCost, flying } from './curvekit.js';
+import { DT, controls, openSpace } from './simkit.js';
+
+const given = (over = {}) => { const p = { ...startingProgress(7), ...over }; return chooseShip({ ...p, voyage: giveShip(p.voyage) }, GIVEN_SHIP); };
+const flight = (z = 0) => ({ position: new Vector3(0, 0, z), quaternion: new Quaternion() });
+const fresh = (options = {}) => { const sim = createSim({ seed: 5, ship: shipStats(given()), ...options }); openSpace(sim); return sim; };
+
+test('it is nobody\'s until the story gives it, then yours for good on every side', () => {
+  const p = startingProgress(7);
+  assert.equal(ownsShip(p, GIVEN_SHIP), false);
+  assert.equal(chooseShip(p, GIVEN_SHIP), p, 'one who has not earned it cannot fly it');
+  assert.deepEqual(shipChoices(p, 'wayfarer').map((c) => c.id), ['wayfarer']);
+  const mine = given();
+  assert.equal(mine.ship, GIVEN_SHIP);
+  for (const side of PLAYABLE_SIDES) assert.equal(chooseSide(mine, side).ship, GIVEN_SHIP, side);
+  assert.deepEqual(shipChoices(mine, GIVEN_SHIP).map((c) => c.id), ['wayfarer', GIVEN_SHIP]);
+  assert.equal(viewAfter('wayfarer', p, mine), 'wayfarer');
+});
+
+test('saved, loaded, reset and banked, it stays; an old save has none and loads as before', () => {
+  const mine = { ...given({ credits: 5 }), bestGiven: 900 };
+  assert.deepEqual(mergeProgress(JSON.parse(JSON.stringify(mine)), 1), mine);
+  assert.deepEqual(Object.keys(mergeLoadouts({}, null, mine)), ['wayfarer', GIVEN_SHIP]);
+  const reset = resetProgress(mine, 9);
+  assert.equal(ownsShip(reset, GIVEN_SHIP), true);
+  assert.equal(reset.bestGiven, 900);
+  assert.equal(reset.ship, 'wayfarer');
+  const old = mergeProgress({ credits: 3, ship: GIVEN_SHIP, fleet: { [GIVEN_SHIP]: { tracks: {} } }, voyage: { heard: 2, done: 0 } }, 1);
+  assert.equal(old.ship, 'wayfarer', 'a record in the fleet gives nothing');
+  assert.equal(ownsShip(old, GIVEN_SHIP), false);
+  assert.deepEqual(old.voyage, { heard: 2, done: 0 });
+  assert.equal('bestGiven' in old, false);
+  assert.deepEqual(mergeVoyage({ heard: 0, done: 0, ship: 'yes' }), newVoyage());
+  assert.deepEqual(bankVoyage(giveShip(newVoyage()), { heard: 1, done: 0 }), { heard: 1, done: 0, ship: true });
+});
+
+test('it is not sold, upgraded, mastered or given to anyone else, and the Shop never shows it', () => {
+  const mine = { ...given(), credits: 1e6 };
+  assert.ok(!SHIP_IDS.includes(GIVEN_SHIP) && !SHARED_SHIPS.includes(GIVEN_SHIP) && !(GIVEN_SHIP in PRICES.ship));
+  assert.deepEqual(FLOWN_IDS, [...SHIP_IDS, GIVEN_SHIP]);
+  for (const purchase of [{ kind: 'ship', id: GIVEN_SHIP }, { kind: 'track', ship: GIVEN_SHIP, id: 'hull' }, { kind: 'slot', ship: GIVEN_SHIP, group: 'module' }]) {
+    assert.equal(priceOf(mine, purchase), null);
+    assert.equal(buy(mine, purchase).ok, false);
+  }
+  assert.equal(choosePerk(mine, GIVEN_SHIP, 1, 'b'), mine);
+  assert.ok(!listedShips(mine).includes(GIVEN_SHIP));
+  assert.doesNotMatch(JSON.stringify(shopCategories(mine, viewAfter('wayfarer', mine, mine))), /starwake/i);
+});
+
+test('its numbers are the design\'s, whatever is bought', () => {
+  const s = shipStats(given());
+  assert.deepEqual([s.hull, s.shield, s.turn, s.speed, s.damage, s.hit], [3.2, 1.8, 1.62, 1.38, 1.39, 4.5]);
+  assert.deepEqual(s.mend, { rate: 0.8, wait: 8 });
+  assert.deepEqual(SHIPS[GIVEN_SHIP].slots, { secondary: [4, 4], module: [3, 3] });
+  const sheet = shipSheet(given(), GIVEN_SHIP);
+  assert.ok(sheet.rows.every((r) => r.now <= r.scale), 'its bars stay on the sheet');
+  assert.equal(shipSheet(given(), 'wayfarer').rows[0].scale, shipSheet(startingProgress(1), 'wayfarer').rows[0].scale, 'and move no other\'s');
+});
+
+test('overpowered on purpose: it alone is exempt, and lasts 2.0 to 2.6 times the Wayfarer, both complete, in sector 12', () => {
+  const attrition = (ship, side) => armedCost(12, flying(ship, 5, 5, side)).attrition;
+  for (const side of [null, ...PLAYABLE_SIDES]) {
+    const times = attrition('wayfarer', side) / attrition(GIVEN_SHIP, side);
+    assert.ok(times >= 2 && times <= 2.6, `${side}: ${times.toFixed(2)}`);
+  }
+});
+
+test('its hull mends 0.8 a second once 8 seconds go without a hit, never past whole, and not at all under fire', () => {
+  const d = createDamageable({ hull: 320, shield: 100, mend: { rate: 0.8, wait: 8 } });
+  applyDamage(d, 300);
+  const left = d.hull;
+  for (let t = 0; t < 7.9; t += DT) stepDamageable(d, DT);
+  assert.equal(d.hull, left, 'waiting');
+  for (let t = 0; t < 60.1; t += DT) stepDamageable(d, DT);
+  assert.ok(Math.abs(d.hull - left - 48) < 0.2, `a minute gives 48: ${d.hull - left}`);
+  assert.equal(d.shield, 100, 'the shield full long since');
+  applyDamage(d, 1);
+  const hit = d.hull;
+  for (let t = 0; t < 7.9; t += DT) stepDamageable(d, DT);
+  assert.equal(d.hull, hit, 'a hit the shield took starts the wait again');
+  for (let t = 0; t < 400; t += DT) stepDamageable(d, DT);
+  assert.equal(d.hull, 320);
+  const other = createDamageable({ hull: 320 });
+  applyDamage(other, 100);
+  for (let t = 0; t < 60; t += DT) stepDamageable(other, DT);
+  assert.equal(other.hull, 220, 'no other hull does');
+});
+
+test('for a Bloom pilot the flesh heals first, then the hull, never both', () => {
+  const d = createDamageable({ hull: 320, flesh: 100, fleshRate: 4, mend: { rate: 0.8, wait: 8 } });
+  applyDamage(d, 200);
+  let both = false;
+  for (let t = 0; t < 60; t += DT) {
+    const { hull, flesh } = d;
+    stepDamageable(d, DT);
+    both ||= d.hull > hull && d.flesh > flesh;
+    if (d.flesh < 100) assert.equal(d.hull, 220);
+  }
+  assert.equal(both, false);
+  assert.ok(d.hull > 220);
+});
+
+test('the wake: six seconds of two bands, narrow at the slot, 3 wide half a second on, 9 where it fades', () => {
+  assert.deepEqual([widthAt(0.5), widthAt(6)], [3, 9]);
+  assert.ok(widthAt(0) < 1);
+  const t = newTrail();
+  let now = 0;
+  for (; now < 10; now += DT) stepTrail(t, flight(-83 * now), now, DT);
+  const behind = (s, seconds) => slotOf(flight(-83 * (now - seconds)), s, new Vector3());
+  for (const s of [-1, 1]) {
+    assert.ok(inTrail(t, behind(s, 3), 0.1, now));
+    assert.ok(inTrail(t, behind(s, 5.8).add(new Vector3(0, 4, 0)), 0.1, now), 'wide by then');
+    assert.ok(!inTrail(t, behind(s, 6.4), 0.1, now), 'gone');
+  }
+  assert.ok(!inTrail(t, flight(-83 * (now - 3)).position, 1.5, now), 'clear between the bands');
+  stepTrail(t, null, now, DT);
+  for (let k = 0; k < 10; k++) stepTrail(t, flight(-83 * now - 2000), now += TRAIL.every, TRAIL.every);
+  assert.ok(!inTrail(t, new Vector3(-7.4, -0.1, -83 * now - 900), 3, now), 'no band across a jump');
+});
+
+test('in the sim only the Starwake leaves one: it mends a mate, never you, and a missile that crosses it loses you', () => {
+  assert.equal(createSim({ seed: 5 }).trail, null);
+  const sim = fresh(), { player } = sim;
+  assert.equal(player.radius, 4.5);
+  assert.equal(player.dmg.hullMax, 320);
+  for (let k = 0; k < 120; k++) sim.step(DT, controls(sim));
+  const at = slotOf({ position: player.flight.position.clone().addScaledVector(player.flight.velocity, -1.2), quaternion: player.flight.quaternion }, 1, new Vector3());
+  assert.ok(inTrail(sim.trail, at, 1, sim.time));
+  const [mate] = sim.callBeacon(), [away] = sim.wing.slice(1);
+  for (const w of [mate, away]) { w.dmg.hull = 10; w.dmg.shield = w.dmg.shieldMax; }
+  player.dmg.hull = 100;
+  mate.flight.position.copy(at);
+  const chase = (pos) => sim.ordnance.spawn({ kind: 'missile', pos, vel: new Vector3(0, 0, -5), damage: 10, life: 10, turnRate: 2, speed: 5, target: player, targetId: player.id, owner: 'enemy' });
+  const crossing = chase(at.clone()), beside = chase(at.clone().setX(player.flight.position.x));
+  sim.drainEvents();
+  sim.step(DT, controls(sim));
+  assert.ok(mate.dmg.hull > 10 && mate.dmg.hull < 10 + 2 * TRAIL.mend * mate.dmg.hullMax * DT, 'a mate in it mends');
+  assert.equal(away.dmg.hull, 10, 'one out of it does not');
+  assert.ok(Math.abs(player.dmg.hull - 100 - 0.8 * DT) < 1e-9, 'you only by your own mending');
+  assert.equal(crossing.target, null, 'lost');
+  assert.equal(beside.target, player, 'one between the bands comes on');
+  const all = sim.drainEvents();
+  assert.deepEqual(['trailMend', 'trailShake'].map((type) => all.filter((e) => e.type === type).length), [1, 1]);
+});
+
+test('a run it flew in keeps a best of its own, and pays in full', () => {
+  const p = { ...given(), best: 5000 };
+  const run = createRun(3, [], GIVEN_SHIP, null);
+  assert.equal(run.given, true);
+  const sim = createSim({ seed: 3, ship: shipStats(p) });
+  sim.score = 700;
+  const { progress, summary } = endRun(run, sim, p);
+  assert.equal(progress.best, 5000);
+  assert.equal(progress.bestGiven, 700);
+  assert.deepEqual(progress.mastery, {});
+  assert.equal(summary.newBest, true);
+  assert.match(JSON.stringify(summaryModel({ ...summary, newBest: false })), /Your best in the Starwake is/);
+  assert.equal(mergeSummary(JSON.parse(JSON.stringify(summary))).given, true);
+  const plain = endRun(createRun(3), sim, startingProgress(7));
+  assert.equal(plain.progress.best, 700);
+  assert.equal('bestGiven' in plain.progress || 'given' in plain.summary, false);
+  assert.equal(plain.summary.credits, summary.credits);
+});

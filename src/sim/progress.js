@@ -20,6 +20,14 @@ import { mergeCapitals } from './capitalstate.js';
 import { mergeVoyage, newVoyage } from './voyage.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'switchblade', 'shepherd', 'ironclad', 'grafter'];
+/**
+ * The ship you are given and never sold (the Starwake: the story design, Part 5): yours for good once the story sets
+ * `voyage.ship` (see ownsShip). It is in SHIPS as any ship you fly is, and out of SHIP_IDS, which is what is sold,
+ * upgraded and mastered: it has no price, tracks, perks or mastery, and every slot open.
+ */
+export const GIVEN_SHIP = 'starwake';
+/** Every ship you can fly, the given one last. */
+export const FLOWN_IDS = Object.freeze([...SHIP_IDS, GIVEN_SHIP]);
 
 /** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
 export const RANKS = [10, 30, 60];
@@ -189,6 +197,17 @@ export const SHIPS = {
         perk('evenblades', 'Even blades', '+5% damage, folded or open; −6% hull and shield.', [['wings.open.damage', 'mul', 1.05], ['wings.folded.damage', 'mul', 1.05]], [['hull', 'mul', 0.94], ['shield', 'mul', 0.94]])],
     ],
   },
+  // The numbers are what it flies with: it comes complete, so no track or perk adds to them.
+  starwake: {
+    name: 'Starwake', role: 'One of a kind', blurb: 'The ship at the end of the road. There is one.',
+    speed: 1.38, turn: 1.62, boost: 1.48, hull: 3.2, shield: 1.8, fireRate: 1.16, range: 1.2, damage: 1.39,
+    slots: { secondary: [4, 4], module: [3, 3] }, signature: null, milestone: null, hit: 4.5,
+    traits: [
+      { id: 'mending', name: 'Living hull', rule: 'Its hull mends by itself, slowly, once nothing has hit it for 8 seconds.', rate: 0.8, wait: 8 },
+      { id: 'wake', name: 'The wake', rule: 'Its wake mends friends who fly in it, and a missile after you that crosses it loses you.' },
+    ],
+    perks: [],
+  },
 };
 
 /**
@@ -224,8 +243,8 @@ export const TRACKS = {
 };
 export const GUN_TRACKS = ['rate', 'range', 'damage'];
 const COMMON_TRACKS = ['hull', 'engines', 'boost', ...GUN_TRACKS];
-/** Ship `id`'s seven tracks: the six every ship has, then its signature track. */
-export const trackIds = (id) => [...COMMON_TRACKS, SHIPS[id].signature];
+/** Ship `id`'s seven tracks: the six every ship has, then its signature track. The given ship has none. */
+export const trackIds = (id) => (id === GIVEN_SHIP ? [] : [...COMMON_TRACKS, SHIPS[id].signature]);
 
 // Index 0 buys level (or slot count) 2.
 export const PRICES = {
@@ -276,11 +295,11 @@ function newShip(id) {
   return { tracks: Object.fromEntries(trackIds(id).map((t) => [t, MIN_LEVEL])), secondarySlots: secondary[0], moduleSlots: module[0] };
 }
 
-/** Whether you own ship `id` (it has a record in the fleet). */
-export const ownsShip = (progress, id) => SHIP_IDS.includes(id) && Object.hasOwn(progress.fleet, id);
+/** Whether ship `id` is yours: it has a record in the fleet, or it is the given one and the story has given it. */
+export const ownsShip = (progress, id) => (id === GIVEN_SHIP ? progress.voyage?.ship === true : SHIP_IDS.includes(id) && Object.hasOwn(progress.fleet, id));
 
-/** Ship `id`'s record in the fleet (`{ tracks, secondarySlots, moduleSlots }`), or the one it would arrive with. */
-export const shipRecord = (progress, id = progress.ship) => (ownsShip(progress, id) ? progress.fleet[id] : newShip(id));
+/** Ship `id`'s record in the fleet (`{ tracks, secondarySlots, moduleSlots }`), or the one it would arrive with (the given ship's, always). */
+export const shipRecord = (progress, id = progress.ship) => (ownsShip(progress, id) && id !== GIVEN_SHIP ? progress.fleet[id] : newShip(id));
 
 export function startingProgress(shipSeed) {
   return {
@@ -300,7 +319,7 @@ export function startingProgress(shipSeed) {
 /**
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
- * heard on the radio and of the Starwake's story, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
+ * heard on the radio and of the Starwake's story, with the ship it gives and its own best, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
  * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
  * stay. Every capital is whole again, with nothing improved; the wars won stay.
  */
@@ -310,6 +329,7 @@ export function resetProgress(progress, shipSeed) {
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
     battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage }, base: { ...newBase(), starts: progress.base.starts }, // what was built there is bought; how to fly is not forgotten
+    ...(progress.voyage.ship && { bestGiven: progress.bestGiven ?? 0 }),
     ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
@@ -464,7 +484,7 @@ export function mergeProgress(saved, shipSeed) {
     credits: cleanAmount(cleanAmount(src.credits) + paidBack),
     best: cleanAmount(src.best),
     shipSeed: seed,
-    ship: Object.hasOwn(fleet, src.ship) ? src.ship : 'wayfarer',
+    ship: 'wayfarer', // set below, once what it is flown for is known
     fleet,
     mastery: mergeMastery(src.mastery),
     side: PLAYABLE_SIDES.includes(src.side) ? src.side : null,
@@ -484,8 +504,8 @@ export function mergeProgress(saved, shipSeed) {
   };
   const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
   if (brood) merged.brood = brood;
-  if (!flyable(merged, merged.ship)) merged.ship = 'wayfarer';
-  return merged;
+  if (merged.voyage.ship) merged.bestGiven = cleanAmount(src.bestGiven);
+  return chooseShip(merged, src.ship);
 }
 
 /** Counts by side from whatever was saved: those of `sides`, whole and above 0, else none. */
@@ -511,7 +531,7 @@ const mergeWarsWon = (saved, history) => mergeSideCounts(isRecord(saved) ? saved
 export function mergeLoadouts(savedLoadouts, legacyLoadout, progress) {
   const saved = isRecord(savedLoadouts) ? savedLoadouts : null;
   const loadouts = {};
-  for (const id of SHIP_IDS) {
+  for (const id of FLOWN_IDS) {
     if (!ownsShip(progress, id)) continue;
     loadouts[id] = withoutBarred(mergeLoadout(saved ? (Object.hasOwn(saved, id) ? saved[id] : null) : legacyLoadout), id);
   }
@@ -629,7 +649,7 @@ export function flyable(progress, id) {
   return ownsShip(progress, id) && (!SHIPS[id].side || SHIPS[id].side === progress.side);
 }
 
-/** The ships the dock lists: the shared ones, the side you fly for's own, and any side ship you own. */
+/** The ships the Shop lists: the shared ones, the side you fly for's own, and any side ship you own; never the given one, which is not sold. */
 export const listedShips = (progress) => SHIP_IDS.filter((id) => !SHIPS[id].side || SHIPS[id].side === progress.side || ownsShip(progress, id));
 
 /** Fly a ship you can (see flyable); anything else leaves the progress as it is. */
@@ -729,9 +749,10 @@ export function shipStats(progress, id = progress.ship) {
   const lift = (track) => 1 + gain(track);
   const trait = (traitId) => traitOf(id, traitId);
   const reach = trait('longreach')?.reach ?? 1;
-  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries'), tendril = trait('tendril'), swing = trait('swingwing');
+  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries'), tendril = trait('tendril'), swing = trait('swingwing'), mending = trait('mending');
   const record = {
     id, seed: progress.shipSeed, side: progress.side,
+    hit: s.hit ?? null, // its size to shots and rocks, or null for its drawing's own
     bars: progress.war?.beaten?.length ?? 0, // the nemeses you have finished, a bar each on the hull (story.js; see playerlook.js)
     perks: rankPerks(standingRank(standingOf(progress, progress.side))), // the rank perks of the side flown (none unaligned: see ranks.js)
     speed: s.speed * lift('engines'), turn: s.turn * lift('engines'), boost: s.boost * lift('boost'), boostSpeed: lift('afterburner'),
@@ -757,6 +778,8 @@ export function shipStats(progress, id = progress.ship) {
     lockSlow: 1,
     secondWind: 0,
     slipstream: 0,
+    mend: mending && { rate: mending.rate, wait: mending.wait }, // the hull's own healing: points a second, and the seconds without a hit before it (see damage.js); null on any other ship
+    trail: trait('wake') !== null, // it leaves the wake (see trail.js)
     warpRepair: trait('patchwork')?.repair ?? WARP_REPAIR,
     carry: quartermaster ? { kinds: quartermaster.kinds, each: quartermaster.each } : CARRY,
     kinds: Object.fromEntries(KINDS.map((kind) => [kind, 1])),

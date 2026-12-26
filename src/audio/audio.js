@@ -24,10 +24,12 @@ const MUSIC_TICK = 25;          // ms between scheduler ticks
 const LINGER = 2;               // s awake after a menu's last sound
 const TRY_GAP = 0.15;           // s between two sounds of a slider being dragged
 const FADED = 8;                // a fade's time constants to nothing
+/** The Starwake's chord (setChord): an open A, low, each note twice, `apart` cents either way; its filter from `shut` at rest to `open` in a boost, Hz. */
+const CHORD = Object.freeze({ notes: [55, 82.41, 110, 164.81], apart: 4, level: 0.022, shut: 140, open: 1500 });
 const NOOP = () => {};
 const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
 /** What is told to the held sounds and the music, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'drumFill', 'endMusic'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'drumFill', 'endMusic'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -354,6 +356,24 @@ function buildSound(ctx, every) {
   tunnelNoise.start();
   const tunnel = heldBy(tunnelGain);
 
+  // The Starwake's chord, under its engine: made the first time it is heard, since few fly it (see setChord).
+  let chord = null;
+  function makeChord() {
+    const gain = ctx.createGain(), open = ctx.createBiquadFilter();
+    open.type = 'lowpass';
+    open.frequency.value = CHORD.shut;
+    for (const freq of CHORD.notes) for (const cents of [-CHORD.apart, CHORD.apart]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = freq;
+      osc.detune.value = cents;
+      osc.connect(open);
+      osc.start();
+    }
+    open.connect(gain);
+    return { gain: heldBy(gain), bright: follow(open.frequency) };
+  }
+
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
   const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
   const fire = heldBy(fireGain), flare = heldBy(flareGain);
@@ -398,6 +418,13 @@ function buildSound(ctx, every) {
       engine.gain(0.05 + speed * 0.08 + b * 0.08, 0.15);
       engine.dull(220 + speed * 500 + b * 900, 0.2);
       engine.note(42 + speed * 20 + b * 25, 0.2);
+    },
+    /** The Starwake's one low chord, held: it opens as the ship speeds up, `speed` 0 to 1, wider still on a boost; null: no Starwake. */
+    setChord(speed, boosting) {
+      if (speed === null && !chord) return;
+      chord ??= makeChord();
+      chord.gain(speed === null ? 0 : CHORD.level * (0.55 + 0.45 * speed), 0.4);
+      chord.bright(CHORD.shut * (CHORD.open / CHORD.shut) ** (speed === null ? 0 : 0.75 * speed + (boosting ? 0.25 : 0)), 0.5);
     },
     /** The wind's strength, 0 (none) to 1 (full boost in atmosphere); see ambient.js windOn. */
     setWind(level) {

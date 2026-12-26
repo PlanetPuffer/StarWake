@@ -43,6 +43,7 @@ import { CONVERGE_RANGE } from '../sim/world.js';
 import { createCloseRoll } from './closeroll.js';
 import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
+import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt } from '../sim/base.js';
 
@@ -166,6 +167,11 @@ export function* buildView(sim, gfx, base = null) {
   if (sim.space) yield* bakeStormNoise();
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects) : null;
+  let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
+  const drawWake = (alpha) => {
+    if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality);
+    else wake?.hide();
+  };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
   passOver(scene, actors.ships);
   yield;
@@ -275,7 +281,7 @@ export function* buildView(sim, gfx, base = null) {
         p.position.addScaledVector(heading, -jump.back);
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
-      updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov, sim.ship.id);
       if (solids && aloft === false) aloft = openBehind(camera, p.position, solids.clear) === 1; // till it is well off the strip the deck is no wall behind it
       if (aloft) drawIn(camera, rig, p.position, solids.clear, dt);
       if (base && (gone === null || gone < LEAVE_TIME)) stillCamera(gone === null ? 0 : (gone += dt) / LEAVE_TIME);
@@ -294,6 +300,7 @@ export function* buildView(sim, gfx, base = null) {
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
+    drawWake(alpha);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
     deadShip?.sync(camera, gfx.quality, time);
@@ -321,7 +328,7 @@ export function* buildView(sim, gfx, base = null) {
     mesh.quaternion.copy(player.flight.quaternion);
     mesh.userData.setEngines(FLAME.boost);
     if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
-    updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+    updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov, sim.ship.id);
     if (base && gone < LEAVE_TIME) stillCamera((gone += dt) / LEAVE_TIME);
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
@@ -432,6 +439,7 @@ export function* buildView(sim, gfx, base = null) {
       deadShip?.dispose();
       hazards?.dispose();
       smoke?.dispose();
+      wake?.dispose();
       burners?.dispose();
       weather?.dispose();
       swatches.dispose();

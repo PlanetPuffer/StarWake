@@ -80,15 +80,16 @@ function hero(s) {
     if (s.score > 0) under.push(['Score ', { b: scoreText(s.score) }, ...(s.newBest ? [', a new best'] : [])]);
     return { kind: ended.won ? 'won' : 'lost', tone: ended.won ? 'gold' : 'danger', crown: null, big: ended.won ? 'War won' : 'War lost', count: null, under };
   }
+  const inIt = s.given ? ' in the Starwake' : ''; // a run it flew in has a best of its own
   if (s.score === 0) {
-    return { kind: 'sector', tone: 'plain', crown: null, big: `Sector ${s.sector}`, count: null, under: s.best > 0 ? [['Your best score is ', { b: scoreText(s.best) }]] : [] };
+    return { kind: 'sector', tone: 'plain', crown: null, big: `Sector ${s.sector}`, count: null, under: s.best > 0 ? [[`Your best score${inIt} is `, { b: scoreText(s.best) }]] : [] };
   }
   const score = { big: scoreText(s.score), count: s.score };
   if (s.newBest) {
-    const under = s.was > 0 ? [[{ b: scoreText(s.score - s.was) }, ' more than your last best']] : []; // a first best, or a summary saved before `was`, has no line
+    const under = s.was > 0 ? [[{ b: scoreText(s.score - s.was) }, ` more than your last best${inIt}`]] : []; // a first best, or a summary saved before `was`, has no line
     return { kind: 'best', tone: 'gold', crown: 'New best', ...score, under };
   }
-  return { kind: 'score', tone: 'plain', crown: null, ...score, under: [['Your best is ', { b: scoreText(s.best) }]] };
+  return { kind: 'score', tone: 'plain', crown: null, ...score, under: [[`Your best${inIt} is `, { b: scoreText(s.best) }]] };
 }
 
 /**
@@ -188,7 +189,7 @@ function detailsOf(s, news) {
     ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
   ].filter(([, n]) => n !== 0).map(([label, n]) => [label, signedText(n)]);
   const sections = [
-    { title: 'The run', rows: [['Sectors cleared', String(s.sectorsCleared)], ['Best score', scoreText(s.best)]], note: null },
+    { title: 'The run', rows: [['Sectors cleared', String(s.sectorsCleared)], [s.given ? 'Best in the Starwake' : 'Best score', scoreText(s.best)]], note: null },
     sources.length > 0
       ? { title: `Credits ${signedText(s.credits)}`, rows: sources, note: null }
       : { title: 'Credits', rows: [], note: 'Nothing earned this time.' },

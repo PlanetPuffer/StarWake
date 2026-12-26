@@ -42,6 +42,8 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+A', keys: { KeyA: ['baseFight'] }, text: 'Your base under attack, a usual set of defences on it: beat it and the gate opens, lose the tower and the run ends (its vehicles are stand-ins, and your own base is untouched); N leaves it' },
   { tab: true, label: 'Tab+C', keys: { KeyC: ['credits'] }, text: `+${CHEAT_CREDITS.toLocaleString('en')} credits (between runs, in the dock: Shift+C)` },
   { dock: true, label: 'Shift+B', keys: { KeyB: ['base'] }, text: 'In the dock between runs: your base behind it as it starts, then in the middle, full and broken, then as it starts again' },
+  { tab: true, label: 'Tab+W', keys: { KeyW: ['given'] }, text: 'The Starwake yours, and this sector again flying it; again: not yours, in the Wayfarer (between runs, in the dock: Shift+W)' },
+  { dock: true, label: 'Shift+W', keys: { KeyW: ['given'] }, text: 'In the dock between runs: the Starwake yours and chosen, as the end of the story will give it; again: not yours' },
   { tab: true, label: 'Tab+R', keys: { KeyR: ['fill'] }, text: 'Fill the consumables carry: as many kinds as the ship carries, the most of each (what is left banks with the run)' },
   { tab: true, label: 'Tab+B', keys: { KeyB: ['beacon', {}] }, text: 'Call a beacon wing, spending no beacon (an elite one at its odds)' },
   { tab: true, label: 'Tab+V', keys: { KeyV: ['beacon', { elite: true }] }, text: 'Call an elite beacon wing, spending no beacon' },
