@@ -1,0 +1,107 @@
+// The story's first sector (the story design, "The five sectors" 1; sim/beacon.js): the tender crosses to the beacon,
+// docks, and the beacon is lit in LIGHT_TIME; rogues come for it, the last as it docks. Any pilot may fly it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createSim } from '../src/sim/world.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { fillTerritory } from '../src/sim/territory.js';
+import { BEACON_MIX, BEACON_ROOM, BEACON_ROUTE, DOCK_TIME, LIGHT_TIME, planBeacon } from '../src/sim/beacon.js';
+import { createRng } from '../src/core/rng.js';
+import { OBJECTIVES, isObjective, objectiveCard } from '../src/sim/objectives.js';
+import { SPECIAL_KINDS } from '../src/sim/sectormix.js';
+import { DT, controls } from './simkit.js';
+
+const SIDES = [null, 'compact', 'hegemony', 'bloom'];
+const typed = (events, type) => events.filter((e) => e.type === type);
+
+function beaconSim({ number = 5, seed = 7, side = 'compact' } = {}) {
+  const run = { ...createRun(seed, [], 'wayfarer', side), sector: number, planet: false, twist: null, boss: null, territory: fillTerritory('open', side), mix: BEACON_MIX };
+  const sim = createSim({ ...sectorOptions(run), ship: shipStats({ ...startingProgress(seed), side }) });
+  sim.invincible = true;
+  return sim;
+}
+const tenderOf = (sim) => sim.freighters[0];
+/** Step until `until(sim)`, the attackers shot down as they come and the tender kept whole; every event of it. */
+function fly(sim, until, { seconds = 200, clear = true } = {}) {
+  const events = [];
+  for (let t = 0; t < seconds && !until(sim); t += DT) {
+    const f = tenderOf(sim);
+    if (f?.alive) f.dmg.hull = f.dmg.hullMax;
+    if (clear) for (const e of sim.enemies) if (e.alive) e.dmg.hull = Math.min(e.dmg.hull, 0.01), sim.projectiles.spawn({ pos: e.flight.position.clone().setY(e.flight.position.y + e.radius + 2), vel: { x: 0, y: -300, z: 0 }, damage: 1e6, owner: 'player', life: 1, radius: 1, source: 0, side: null });
+    sim.player.flight.position.set(0, 1200, 0);
+    sim.player.flight.velocity.set(0, 0, 0);
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+
+test('its plan is an escort\'s, of one, its last attack held until the tender docks', () => {
+  const plan = planBeacon(createRng(4).fork('convoy'), 6, { territory: fillTerritory('open', null), mix: BEACON_MIX });
+  assert.equal(plan.looks.length, 1);
+  assert.equal(plan.attacks[0].at, 0);
+  assert.equal(plan.attacks.at(-1).at, 1);
+  assert.ok(['left', 'right'].includes(plan.attacks.at(-1).from));
+  assert.ok(plan.attacks.slice(1).every((a, i) => a.at > plan.attacks[i].at), 'one after another');
+});
+
+test('it is an objective in open space that no draw of the mix ever deals', () => {
+  assert.ok(isObjective(BEACON_MIX));
+  assert.ok(!SPECIAL_KINDS.some(([id]) => id === 'beacon'));
+  assert.equal(OBJECTIVES.beacon.share, 0);
+  assert.ok(objectiveCard(BEACON_MIX, { k: 3, planet: false, territory: fillTerritory('open', null), after: null }));
+});
+
+for (const side of SIDES) test(`flying for ${side ?? 'no one'}: the tender crosses, docks and lights the beacon, and the gate opens beside it`, () => {
+  const sim = beaconSim({ side });
+  const arrived = sim.drainEvents();
+  assert.equal(typed(arrived, 'tenderArrive').length, 1);
+  assert.equal(sim.freighters.length, 1);
+  assert.equal(sim.wing.length, 0, 'no wing comes');
+  const { place } = sim.mission;
+  for (const o of [...sim.asteroids, ...sim.hulks]) assert.ok(o.pos.distanceTo(place.foot) - o.radius >= BEACON_ROOM && o.pos.distanceTo(place.gate.pos) - o.radius >= BEACON_ROOM, 'nothing drifts in the way');
+  const way = fly(sim, (s) => s.mission.docked > 0);
+  assert.equal(typed(way, 'tenderDocked').length, 1);
+  assert.ok(sim.time > 60 && sim.time < BEACON_ROUTE / 25 + 30, `docked after ${sim.time.toFixed(0)} s`);
+  const last = way.findLastIndex((e) => e.type === 'waveStart');
+  assert.ok(last > way.findIndex((e) => e.type === 'tenderDocked') && way[last].index === sim.waveTotal - 1, 'the last attack comes as it docks');
+  const began = sim.time, lit = fly(sim, (s) => s.mission.fired !== null);
+  assert.ok(Math.abs(sim.time - began - DOCK_TIME - LIGHT_TIME) < 0.5, `lit after ${(sim.time - began).toFixed(1)} s`);
+  assert.equal(typed(lit, 'beaconLit').length, 1);
+  assert.ok(tenderOf(sim).flight.position.distanceTo(place.dock.pos) < 0.5, 'in its berth');
+  assert.equal(sim.mission.won, true);
+  const after = fly(sim, (s) => s.gate !== null, { seconds: 30 });
+  assert.ok(sim.gate.pos.distanceTo(place.gate.pos) < 1e-6, 'the gate that stood there opens');
+  assert.equal(typed(after, 'sectorClear')[0].objective.won, true);
+  assert.ok(sim.cleared);
+});
+
+test('once it is lit those left jump away, unpaid for, and the gate does not wait on them', () => {
+  const sim = beaconSim();
+  fly(sim, (s) => s.mission.docked > 0);
+  fly(sim, (s) => s.mission.fired !== null, { clear: false });
+  const left = sim.enemies.filter((e) => e.alive).length, kills = sim.kills;
+  assert.ok(left > 0, 'some are still there');
+  const events = fly(sim, (s) => s.gate !== null, { clear: false, seconds: 20 });
+  assert.equal(typed(events, 'fleetOut').length, left);
+  assert.equal(sim.kills, kills);
+  assert.equal(sim.enemies.filter((e) => e.alive).length, 0);
+});
+
+test('the tender lost, the sector is lost, costs nothing of what you earned and the run goes on', () => {
+  const sim = beaconSim();
+  fly(sim, (s) => s.kills > 2);
+  const before = sim.score, f = tenderOf(sim);
+  Object.assign(f.dmg, { hull: 0.01, shield: 0 });
+  sim.projectiles.spawn({ pos: f.flight.position.clone().setY(f.flight.position.y + f.radius + 3), vel: { x: 0, y: -400, z: 0 }, damage: 1e7, owner: 'enemy', life: 1, radius: 0.6, source: -1, side: null });
+  sim.step(DT, controls(sim));
+  const now = sim.drainEvents(), lost = typed(now, 'freighterLost');
+  assert.equal(lost.length, 1);
+  assert.equal(lost[0].tender, true);
+  assert.equal(sim.mission.won, false);
+  const events = fly(sim, (s) => s.gate !== null, { seconds: 60 }), [clear] = typed([...now, ...events], 'sectorClear');
+  assert.equal(clear.objective.won, false);
+  assert.equal(clear.objective.deduction, 0);
+  assert.ok(sim.score >= before);
+});
