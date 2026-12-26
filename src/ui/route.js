@@ -133,6 +133,7 @@ export function createRouteScreen(root, { onChoose, onBuy, onVisit, onRefused })
         button.className = 'route-dest';
         button.type = 'button';
         if (bloomHeld(card.territory)) button.dataset.incursion = '';
+        if (card.base) button.dataset.base = '';
         button.setAttribute('aria-label', destinationLabel(card, sector, i, map));
         // A touch has no hover, so its first tap reads the card and a second chooses; a mouse or a key chooses at once.
         button.addEventListener('pointerdown', (e) => { readFirst = e.pointerType === 'touch' && shownCard !== i; });
