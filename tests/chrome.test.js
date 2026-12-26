@@ -23,7 +23,8 @@ const fs = require('node:fs'), net = require('node:net');
 fs.writeFileSync(${JSON.stringify(join(dir, 'pid-'))} + process.pid, '');
 process.on('SIGTERM', () => {});
 setTimeout(() => process.exit(), 60000); // (never left for good by a failing test)
-if (process.env.STAND_IN !== 'mute') {
+const first = fs.readdirSync(${JSON.stringify(dir)}).filter((f) => f.startsWith('pid-')).length === 1;
+if (process.env.STAND_IN !== 'mute' && !(process.env.STAND_IN === 'mute-first' && first)) {
   const from = new net.Socket({ fd: 3 }), to = new net.Socket({ fd: 4 });
   let text = '';
   from.on('data', (data) => {
@@ -87,6 +88,36 @@ test('an interrupted film ends at once, though its Chrome will not', posix, asyn
     assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
   } finally { stand.remove(); }
 });
+
+// What the two above cannot show, since a tool that fails exits and Playwright kills all it started as it does: that a
+// stalled Chrome is ended there and then, and that a run which mends itself comes to its end.
+for (const [mode, where] of [['wedged', 'in its work'], ['mute-first', 'at its start']]) {
+  test(`a Chrome stalled ${where} is ended at once, and the run that mends itself ends by itself`, posix, async () => {
+    const stand = standIn(), script = join(stand.dir, 'mend.mjs');
+    writeFileSync(script, `import { readdirSync } from 'node:fs';
+import { Stalled, keeper } from ${JSON.stringify(new URL('../scripts/chrome.mjs', import.meta.url).href)};
+let tries = 0;
+const camera = keeper(async () => 'page');
+await camera.use('piece', async () => { if (++tries === 1 && process.env.STAND_IN === 'wedged') throw new Stalled('no answer'); });
+const pids = readdirSync(${JSON.stringify(stand.dir)}).filter((f) => f.startsWith('pid-')).map((f) => Number(f.slice(4)));
+await new Promise((ok) => setTimeout(ok, 500));
+const running = pids.filter((pid) => { try { process.kill(pid, 0); return true; } catch { return false; } });
+console.log('started', pids.length, 'running', running.length);
+await camera.end();
+`);
+    try {
+      const child = spawn(process.execPath, [script], { env: { ...process.env, CHROME: stand.chrome, STAND_IN: mode, STARWAKE_WAIT_SCALE: '0.05' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let text = '';
+      for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => { text += d; });
+      const limit = setTimeout(() => child.kill('SIGKILL'), 30000);
+      const code = await new Promise((ok) => child.on('close', ok));
+      clearTimeout(limit);
+      assert.equal(code, 0, `it did not end by itself: ${text}`);
+      assert.match(text, /started 2 running 1/);
+      assert.ok(await gone(stand.started()), 'a stand-in Chrome is still running');
+    } finally { stand.remove(); }
+  });
+}
 
 test('a wait that runs out says what it was for', async () => {
   await assert.rejects(within(0.01, 'a frame', new Promise(() => {})), (e) => e instanceof Stalled && /a frame/.test(e.message));

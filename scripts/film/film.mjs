@@ -69,7 +69,7 @@ async function main(argv) {
   async function shoot(tab, i) {
     const id = only[i], frames = Math.round(scenes[id].seconds * FPS);
     const steps = (from, to) => tab.evaluate(([id, from, to, frames]) => film.steps(id, from, to, frames), [id, from, to, frames]);
-    const shot = async (from, to) => { await steps(from, to); return tab.screenshot({ type: 'jpeg', quality: 93 }); };
+    const shot = async (from, to) => { await steps(from, to); return tab.screenshot({ type: 'jpeg', quality: 93, timeout: 0 }); }; // (the limit is `within`'s)
     await within(LIMIT.set, 'the scene to be set up', tab.evaluate((id) => film.start(id), id));
     if (stills) {
       let done = 0;

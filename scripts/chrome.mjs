@@ -1,8 +1,10 @@
 // Chrome for the tools that make pictures (film/film.mjs, studio/open.mjs and round.mjs), with a limit on every wait on
 // it. A Chrome on a busy machine can start and then never answer, to a new tab or to being closed, and Playwright waits
 // for ever on most calls: here a wait that runs out ends that Chrome by its process, and the work is tried once more in a
-// fresh one. No Chrome is left behind, interrupted or not. STARWAKE_WAIT_SCALE stretches (or shortens) every limit.
+// fresh one. No Chrome is left behind, interrupted or not. STARWAKE_WAIT_SCALE stretches (or shortens) these limits
+// (not Playwright's own 30 s on a page's load).
 import { spawnSync } from 'node:child_process';
+import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from './shot-lib.mjs';
 
@@ -31,20 +33,31 @@ function exitOnSignals() {
   for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.once(signal, () => process.exit(128 + number));
 }
 
+let started = 0;
 /** A headless Chrome on the GPU: `{ browser, kill(), end() }`. `end` closes it, by force if it will not. */
 export async function startChrome() {
   exitOnSignals();
-  let pid = null; // (Playwright tells it only to its log)
-  const browser = await chromium.launch({
-    executablePath: findChrome(), args: chromeArgs({ gpu: true }), timeout: Math.round(scaled(LIMIT.launch) * 1000),
-    handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
-    logger: { isEnabled: (name) => name === 'browser', log: (name, severity, message) => { pid ??= Number(/^<launched> pid=(\d+)/.exec(message)?.[1]) || null; } },
-  });
+  // Playwright gives no hold on the process it starts, and does not end one that never answered its start: Node tells of
+  // every child process made, and this one is known by a switch of its own, which Chrome passes over.
+  const mark = `--starwake-chrome=${process.pid}-${++started}`, children = [];
+  const note = ({ process: child }) => children.push(child);
   const kill = () => {
-    if (!pid || !browser.isConnected()) return;
-    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(pid), '/T', '/F']);
-    else try { process.kill(-pid, 'SIGKILL'); } catch { /* gone already */ } // (its whole group)
+    const child = children.find((c) => c.spawnargs?.includes(mark));
+    if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+    else try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone already */ } // (its whole group)
   };
+  let browser;
+  subscribe('child_process', note);
+  try {
+    browser = await chromium.launch({
+      executablePath: findChrome(), args: [...chromeArgs({ gpu: true }), mark], timeout: Math.round(scaled(LIMIT.launch) * 1000),
+      handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
+    });
+  } catch (error) {
+    kill();
+    throw error;
+  } finally { unsubscribe('child_process', note); }
   const close = () => within(LIMIT.close, 'Chrome to close', browser.close());
   return { browser, kill, end: () => close().catch(() => { kill(); return close().catch(() => {}); }) };
 }
