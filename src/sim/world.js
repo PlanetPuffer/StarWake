@@ -5368,8 +5368,13 @@ export function createSim({
       hurt(ship.mount.host, amount * passes, hitPos, fromDir, by, kind, source);
       if (!ship.alive) return;
     }
-    const keeper = ship.mount?.host.battle ? keeperOf(ship) : null; // closed, what keeps it so takes the hit
-    if (keeper) hurt(keeper, amount, null, fromDir, by, kind, source);
+    const keeper = keeperIn(ship);
+    if (keeper) { // closed, what keeps it so takes the hit
+      const was = layersOf(keeper), shield = shielded(ship);
+      hurt(keeper, amount, null, fromDir, by, kind, source);
+      if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield, effect: layersOf(keeper) < was ? null : 'weak' });
+      return;
+    }
     if (ship.role === 'clamp') amount *= clampTakes(ship);
     const finisher = isFinisherPart(ship);
     if (ship.mount?.host.battle && by !== 'player' && (finisher || (!battle?.ships.get(source)?.bomber && !pilotShips.has(source) && !mateShips.has(source)))) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them; its finisher only you
@@ -9874,12 +9879,12 @@ export function createSim({
         b.hits.push(oneBody(ship).id);
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
-        const burnt = shutInto(ship), was = yours ? layersOf(burnt) : 0, leapt = b.leaps ? layersOf(oneBody(ship)) : 0;
+        const burnt = shutInto(ship), was = yours ? layersOf(burnt) : 0, met = oneBody(ship), leapt = b.leaps ? layersOf(met) : 0;
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
-        if (b.leaps && layersOf(oneBody(ship)) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
+        if (b.leaps && layersOf(met) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
         if (--b.pierce <= 0) {
           _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
           if (b.bounces) ricochet(b, _at, _bounce.copy(_at).sub(ship.flight.position), false); // a Ricochet slug glances off
@@ -11072,13 +11077,16 @@ export function createSim({
     strike(hits, by, kind, source);
   }
 
-  /** The ship a hit on `e` lands on: a leviathan's segment is its head's body, a shut part its boss's, and a covered gland its plate. */
-  const bodyOf = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : covered(e) ? e.mount.under : e);
+  /** What keeps `e` closed and takes the hits on it, a battle capital's closed part (see hurt); null for any other. */
+  const keeperIn = (e) => (e.mount?.host.battle ? keeperOf(e) : null);
+  /** The ship a hit on `e` lands on: a leviathan's segment is its head's body, a shut part its boss's, a covered gland its plate, and a battle capital's closed part what keeps it so. */
+  const bodyOf = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : covered(e) ? e.mount.under : keeperIn(e) ?? e);
   /**
-   * The body one shot meets at most once: a leviathan's head for its segments, a boss for its shut parts, and a gland's plate for the gland,
+   * The body one shot meets at most once: a leviathan's head for its segments, a boss for its shut parts, a battle capital's emitter or
+   * battery for what it keeps closed, and a gland's plate for the gland,
    * standing or not (a slug that breaks a plate does not go on into the gland it bares).
    */
-  const oneBody = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : e.mount?.under ?? e);
+  const oneBody = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : e.mount?.under ?? keeperIn(e) ?? e);
   const passes = createPasses(sim, { fireStop, oneBody, unhit });
   const arcLeap = createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit });
   const ricochet = createRicochet(sim, { foesFor, passes, emit });
@@ -11308,12 +11316,12 @@ export function createSim({
     if (goesOff(o, _v)) return true;
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone(), ...(o.salvo && { salvo: true }) });
     sim.ordnance.kill(o);
-    const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain; // its own hit lands first, unboosted by its breach
-    if (chain) stripShield(bodyOf(e));
+    const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain, body = bodyOf(e); // its own hit lands first, unboosted by its breach
+    if (chain) stripShield(body);
     hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
     if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
-    breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
-    if (chain) chainBreach(bodyOf(e), chain);
+    breachTarget(body, factor, time, at); // a segment's hit breaches its head
+    if (chain) chainBreach(body, chain);
     return true;
   };
 

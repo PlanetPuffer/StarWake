@@ -14,6 +14,7 @@ import { hullPoint } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
 import { matesAt } from './handskit.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { breakPart, shootFinisher } from './capitalkit.js';
 import { approach, flyIn } from './landingkit.js';
 import { LAUNCH_GUARD, bayModel, holdsAboard, takesIn } from '../src/sim/landing.js';
@@ -448,6 +449,37 @@ for (const [side, what, closed, closes] of [
     assert.equal(keeperOf(theirs.parts.find(open)), null, 'nothing keeps an open one');
   });
 }
+
+test('the hit that breaks the last emitter of a ring stops there: what it kept closed takes none of it, and the shot reads as one that did harm', () => {
+  const sim = quiet({ side: 'hegemony', rival: 'compact' }), { theirs } = capitalsOf(sim), part = theirs.parts.find((p) => p.role === 'pdturret' && shielded(p));
+  const ring = theirs.parts.filter((p) => p.role === 'emitter' && p.mount.shields === part.mount.section), last = keeperOf(part);
+  for (const p of ring) if (p !== last) breakPart(sim, p);
+  Object.assign(last.dmg, { shield: 0, hull: 1 });
+  last.dmg.regenTimer = Infinity;
+  const up = part.mount.up, whole = part.dmg.hull + part.dmg.shield;
+  sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(up, part.radius + 4), vel: up.clone().multiplyScalar(-400).add(part.flight.velocity), damage: 50, owner: 'player', life: 1, radius: 0.6, source: sim.player.id, side: sim.ship.side });
+  sim.step(DT, controls(sim));
+  assert.equal(last.alive, false, 'the emitter is gone');
+  assert.equal(part.dmg.hull + part.dmg.shield, whole, 'the gun is whole');
+  assert.ok(open(part), 'and open now');
+  const hits = sim.drainEvents().filter((e) => e.type === 'hit' && e.targetId === part.id);
+  assert.deepEqual(hits.map((e) => [e.shield, e.effect]), [[true, null]]);
+});
+
+test('one blast over a battery and the bays it keeps shut hurts the battery once', () => {
+  const took = (shut) => {
+    const sim = quiet({ side: 'compact', rank: 3, loadout: mergeLoadout({ abilities: { compact: { id: 'arcburst', level: 1 } } }) }), { theirs } = capitalsOf(sim), battery = theirs.parts.find((p) => p.role === 'terracegun');
+    sim.invincible = true;
+    Object.assign(battery.dmg, { shield: 0, hull: 1e5, hullMax: 1e5, regenTimer: Infinity });
+    if (!shut) for (const d of theirs.doors) Object.assign(d, { swing: 1, hold: 9 });
+    assert.equal(theirs.parts.some((p) => p.role === 'bay' && behindDoor(p)), shut);
+    sim.player.flight.position.copy(battery.flight.position).addScaledVector(battery.mount.up, 40);
+    sim.step(DT, controls(sim, { ability: true }));
+    return 1e5 - battery.dmg.hull;
+  };
+  const [shut, wide] = [took(true), took(false)];
+  assert.ok(wide > 0 && Math.abs(shut - wide) < 0.05, `${shut} against ${wide}`);
+});
 
 test("a capital's parts in a battle are broken by bombers and by you, by nothing else", () => {
   const sim = opened();
