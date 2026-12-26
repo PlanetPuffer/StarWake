@@ -28,10 +28,12 @@ try {
     await s.row('One outpost on its hill, four levels (guns only against what flies)', 300, [['I: houses, a strip, small planes', post(1)], ['II: more houses, two flak guns', post(2)]]);
     await s.row(null, 300, [['III: a watch tower, a big flak, a fighter', post(3)], ['IV: a stronghold: missiles, two ships', post(4)]]);
     await s.row(null, 300, [['Damaged: its newest level burnt', post(4, { hurt: true })], ['From your seat, Cairn behind it', { what: { way: 'B', level: 5, posts: FAR.map(([n, l]) => [n, n === 'south' ? 4 : l]) }, time: 21, eye: [-270, 326, 1210], look: [-120, 226, 800], fov: 60, ships: [{ at: [-262, 317, 1186], yaw: 2.8, roll: 0.25 }] }]]);
+    const pad = (level, [x, y, z], e) => ({ what: { way: 'B', level: 5, posts: [['south', level]] }, time: 27, eye: [x + e * 18, y + 11, z + 18], look: [x - e * 10, y + 2, z - 10], fov: 58, near: [[x, y, z], 60] });
+    await s.row(null, 270, [['III: its fighter, close', pad(3, [-145, 260, 991], 1)], ['IV: its second ship', pad(4, [-308, 260, 1005], -1)]]);
     const town = { way: 'B', level: 5, posts: FAR };
     await s.row('The cliff', 420, [['The cargo lift, and the town\'s water', { what: town, time: 41, eye: [-250, 214, 600], look: [-112, 142, 392], fov: 50, near: [[-110, 150, 400], 170] }]]);
     await s.row('The air', 330, [['Shuttles between the terraces', { what: town, time: 24.5, eye: [120, 300, 190], look: [40, 232, 60], fov: 52, near: [[40, 230, 60], 130] }], ['Birds scatter as you pass', { what: town, time: 30, eye: [-150, 196, 560], look: [-70, 176, 478], fov: 52, near: [[-90, 150, 430], 170], ships: [{ at: [-128, 189, 541], was: [-60, 176, 480], yaw: -0.9, roll: 0.4 }] }]]);
-    await s.row('The strip', 330, [['A crew round a parked ship', { what: town, time: 26, eye: [19, 209, 317], look: [5, 200, 306], fov: 46, near: [[0, 200, 306], 40] }], ['A tug takes one out', { what, time: 21, eye: [-108, 206, 292], look: [-121, 193, 276], fov: 56, near: [[-115, 195, 280], 70] }]]);
+    await s.row('The strip', 330, [['A crew round a parked ship', { what: town, time: 26, eye: [19, 209, 317], look: [5, 200, 306], fov: 46, near: [[0, 200, 306], 40] }], ['A tug takes one out', { what: town, time: 21, eye: [-108, 206, 292], look: [-121, 193, 276], fov: 56, near: [[-115, 195, 280], 70] }]]);
     await s.end('places.jpg');
   }
   if (want('people')) {
