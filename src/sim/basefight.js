@@ -109,7 +109,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
     if (came.length === 0) return; // no clear spot this step
     fliers.push(...came);
     next = null;
-    if (raids) for (const e of came) e.raid = { job: sent, wait: 0, left: RAIDS.load(sector) / RAIDS.groups(sector) / came.length };
+    if (raids) came.forEach((e, i) => { const of = Math.floor((RAIDS.load(sector) / RAIDS.groups(sector) + i) / came.length); e.raid = { job: sent, wait: 0, of, left: of }; }); // each its part, whole shells
     if (raids) [sent, due] = [sent + 1, due - 1];
     else if (sent < waves.length * RAIDS.groups(sector)) due = RAIDS.groups(sector);
     gap = raids && due > 0 ? 0 : rng.range(...FLIERS_EVERY);
@@ -228,7 +228,8 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
       }
       if (wave >= waves.length && landings.every(spent)) {
         over = 'won';
-        sim.standing.length = 0; // whoever still flies there breaks no more of it
+        sim.standing.length = 0; // nothing of it breaks any more (see the world's hurt), and whoever still flies there leaves it be
+        for (const e of fliers) e.raid = e.raids = null;
         return;
       }
       gap -= dt;

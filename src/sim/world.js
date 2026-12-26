@@ -625,7 +625,7 @@ const GATE_TURNS = [
   ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
   ['yaw', 90], ['yaw', -90], ['pitch', 60], ['pitch', -60], ['yaw', 135], ['yaw', -135], ['yaw', 180],
 ];
-const BURSTS = new Set(['flak', 'shell', 'pod', 'glob', 'mine']); // the ordnance that goes off where it stops (see goesOff)
+const BURSTS = new Set(['flak', 'shell', 'pod', 'glob', 'mine']); // the ordnance that bursts where it stops (see goesOff and meetMine)
 // What hitsTerrain met when it was a big body or the ground: no obstacle of the grid, so no rock or structure to hurt.
 const BODY_OR_GROUND = Object.freeze({});
 
@@ -2233,6 +2233,7 @@ export function createSim({
     return s;
   }
 
+  const attackers = new Map(); // whoever has come for your base, by id, the dead too: a shot outlives who fired it
   const _open = new Vector3(); // where the line between two on the ground ends
   /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream. */
   function vehicleArms(draws) {
@@ -2267,6 +2268,7 @@ export function createSim({
 
   /** The attack on your base (see basefight.js): its defences stood as they were bought, yours whoever you fly for, and the attacker's ships made. */
   function placeBaseFight() {
+    const theirs = (e) => { attackers.set(e.id, e); return e; };
     const looks = createRng(seed).fork('base looks'), side = ship.side ?? UNALIGNED, { by } = attack;
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return createBaseFight({
@@ -2278,16 +2280,16 @@ export function createSim({
         const e = addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { side: by, paint: pickSidePalette(looks, by, 'dropship') });
         grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_HULL);
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
-        return Object.assign(e, { ofLanding: true });
+        return theirs(Object.assign(e, { ofLanding: true }));
       },
       vehicle(hull, x, z, yaw) {
         const e = sim.spawnGround(STAND_IN, x, z, looks.int(0, 0xffffffff), { objective: false, side: by, yaw, paint: { ...DEFENCE_PAINTS[by] } });
         grown(e, hull * sim.difficulty.hull, 0);
-        return Object.assign(e, { ofLanding: true });
+        return theirs(Object.assign(e, { ofLanding: true }));
       },
       arms: vehicleArms(createRng(seed).fork('base arms')),
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
-      fly: (role, count) => sim.spawnGroup(role, undefined, count, undefined, undefined, { side: by }),
+      fly: (role, count) => sim.spawnGroup(role, undefined, count, undefined, undefined, { side: by }).map(theirs),
     }, { seed, sector: curve, by, base: attack.base, quiet: attack.quiet });
   }
 
@@ -5417,7 +5419,8 @@ export function createSim({
     }
     if (ship === player && unhit()) return;
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
-    if (ship.stand?.kind === 'tower') amount *= towerFire(sim.enemies.find((e) => e.id === source), sim.time);
+    if (ship.friendly && ship.class === 'structure' && sim.baseFight?.over === 'won') return; // your base is held: nothing of it breaks any more
+    if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
     if (sim.baseFight && by === 'player') ship.spottedAt = sim.time;
     else if (ship.ofLanding && by === null && source >= 0) amount *= baseFire(ship, sim.time, sim.enemies.find((e) => e.id === source)); // a dropship or a vehicle that attacks your base: a gun of the base's hits what you have shot harder
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;

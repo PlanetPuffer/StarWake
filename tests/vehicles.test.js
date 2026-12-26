@@ -101,12 +101,14 @@ test('one that a gun of yours hits turns on it for eight seconds, then goes on',
   gun.stun = Infinity;
   gun.dmg.hull = gun.dmg.hullMax = 1e5;
   run(sim, 25);
-  tank.ship.ai.hitBy = gun.id;
+  sim.projectiles.spawn({ pos: tank.ship.flight.position.clone().add(new Vector3(0, 14, 0)), vel: new Vector3(0, -900, 0), damage: 1, life: 1, radius: 1, owner: 'enemy', side: gun.side, source: gun.id });
   run(sim, 1);
   assert.equal(tank.aim?.e, gun);
+  run(sim, 9);
+  assert.notEqual(tank.aim?.e, gun);
 });
 
-test("a siege gun's shell can be shot down; no other shell can", () => {
+test("a siege gun's shell can be shot down", () => {
   const { sim } = field({ from: ['east'], base: { ...BASE_STATES.fight, spots: {} } }), shells = () => { const out = []; sim.ordnance.forEachActive((o) => { if (o.kind === 'shell') out.push(o); }); return out; };
   run(sim, 120, { until: () => shells().length > 0 });
   const [shell] = shells();

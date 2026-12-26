@@ -113,7 +113,7 @@ export function createTops(terrain) {
 
 /**
  * What stands at `base`, made: `world` is `{ sim, thing(stand, hull) (a ship-like of your side's with that hull and those
- * solids; no hull of its own where it is 0), hull (what the sector makes of theirs) }`. `sim.standing` holds what can be
+ * solids; no hull of its own where it is 0), growth (`hull`: what the sector makes of theirs) }`. `sim.standing` holds what can be
  * hurt and still stands, the tower first; `solid` all of it that ships and shots meet, the houses too. `step()` lets go of
  * what has broken and returns the stands that broke since the last, their keys put onto `broken`.
  */
