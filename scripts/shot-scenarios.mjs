@@ -3323,7 +3323,7 @@ const PAIR = (design, { foe = true } = {}) => ({ call: `(() => {
 })()` });
 /** Where each design is looked at from (its own frame, its foe on +x for the Meridian, −x for the Bastion). */
 const BATTERY_VIEWS = {
-  meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]], raise: [[-150, 230, -520], [10, 110, -90]], above: [[520, 60, -760], [60, 260, -100]] },
+  meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]], raise: [[-190, 190, -400], [0, 110, -60]], above: [[520, 60, -760], [60, 260, -100]] },
   bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]], raise: [[60, 190, -480], [-20, 130, -200]], above: [[-520, 60, -760], [-60, 260, -100]] },
 };
 /** `frames` frames of a sixtieth (none but the last drawn: only where things then stand is looked at), your ship pinned at `view` of the first capital and looking along it. */
