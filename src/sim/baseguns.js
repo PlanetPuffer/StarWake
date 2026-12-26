@@ -4,11 +4,11 @@
 // what a level is worth. Whose side they are on is handed in: your own, and UNALIGNED for a pilot of none. What any ship
 // aims by is ai.js's (its HELM), which imports this file.
 import { Vector3 } from 'three';
-import { SPOTS, standHigh } from '../gen/baseplan.js';
+import { BASTION, LEVEL, SPOTS, offWall, standHigh } from '../gen/baseplan.js';
 import { hostile } from './sides.js';
 import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
 import { ROCKETS } from './groundcrew.js';
-import { gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { ON_AIM, gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { shipHit } from './boss.js';
 import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 
@@ -30,6 +30,8 @@ const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
 /** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
 const SPOTTED_NEAR = 0.25;
+/** To a gun that is for what flies first, what is on the ground is this much farther. */
+const AFTER = 1e4;
 /** A gun looks for a foe this often (s). */
 export const LOOK = 0.5;
 /** A gun stays on a foe you are shooting while it was hurt this lately (s). */
@@ -42,10 +44,16 @@ export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45,
 /** What is shelled asks for smoke for this long after a hit (s); its cloud's middle hangs this far over it. */
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
 
+/**
+ * A flak gun's shell at what is on the ground: one `every` so often (s), that bursts beside them. It leaves up over the straight line to them by `over`
+ * of the way there at least, and by as much as it takes to pass `clear` over your wall, to `most`.
+ */
+export const FLAK_GROUND = Object.freeze({ reach: 380, every: 1.2, damage: 11, blast: 14, fuse: 5, speed: 200, over: 0.12, clear: 5, most: 1.4 });
+
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
 /** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth, 1 unless given; `fliers`: a flier counts as this many times as far off: it keeps them off you before it helps with a dropship. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
-  flak: { air: true, ground: false, reach: 650, fire: 8, fliers: 0.35, up: OVERHEAD, straight: true },
+  flak: { air: true, ground: true, reach: 650, low: FLAK_GROUND.reach, airFirst: true, fire: 8, fliers: 0.35, up: OVERHEAD, straight: true },
   fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true, fire: 11 },
   popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 12, fliers: 0.35 },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near, fire: 6 },
@@ -57,6 +65,8 @@ export const GUNS = Object.freeze({
 /** What a gun is at while it stays on whom it is on. */
 const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);
 
+const WALL_STEP = 6; // units between the places a shell's way is looked at for the wall
+
 const _rel = new Vector3(), _from = new Vector3(), _way = new Vector3(), _to = new Vector3();
 
 /** Whether gun `ship` may take `e`: a foe of its kind, showing, that its fire can hurt, where it can reach it. */
@@ -65,7 +75,8 @@ function mayTake(ship, e) {
   if (!e.alive || e.fenced || e.mount || e.hidden || e.arrival > 0 || !(e.grounded ? g.ground : g.air) || !hostile(ship.side, e.side)) return false;
   _rel.copy(e.flight.position).sub(ship.flight.position);
   const d = _rel.length();
-  return d <= g.reach && !(d < g.near) && (g.up === undefined || _rel.dot(ship.up) > g.up * d);
+  if (e.grounded) return d <= (g.low ?? g.reach) && !(d < g.near);
+  return d <= g.reach && (g.up === undefined || _rel.dot(ship.up) > g.up * d);
 }
 
 /** How many of theirs on the ground a siege mortar's shell at `e` would reach. */
@@ -77,12 +88,12 @@ const crowd = (e, sim) => sim.enemies.reduce((n, o) => n + (o.alive && o.ofLandi
  */
 export function foeOf(ship, sim) {
   const now = ship.ai.quarry, p = sim.player;
-  if (now && mayTake(ship, now) && (HOLDS.has(ship.ai.mode) || (p.alive && p.target === now && sim.time - now.hurtAt <= YOURS_FOR))) return now;
+  const { straight, fliers, airFirst } = GUNS[ship.role], tower = straight ? sim.standing[0] : null;
+  if (now && !(airFirst && now.grounded) && mayTake(ship, now) && (HOLDS.has(ship.ai.mode) || (p.alive && p.target === now && sim.time - now.hurtAt <= YOURS_FOR))) return now;
   let best = null, bestD = Infinity;
-  const { straight, fliers } = GUNS[ship.role], tower = straight ? sim.standing[0] : null;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
-    const d = (_rel.length() * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1);
+    const d = (_rel.length() * (spotted(e, sim.time) ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1) + (airFirst && e.grounded ? AFTER : 0);
     if (d < bestD && !(tower && shipHit(tower, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
@@ -94,6 +105,32 @@ export function foeOf(ship, sim) {
 export function fieldgun(ship, sim, dt, helm) {
   const q = ship.ai.quarry;
   return q?.alive && helm.visible(sim, ship) && helm.track(ship, sim, dt, q.flight) < helm.ON_AIM ? helm.FIRE : helm.HOLD;
+}
+
+/** How far up over the straight line from `from` to `to` a flak gun's shell leaves, a share of the way there: over your wall, if it stands between. */
+function riseOver(from, to) {
+  const far = Math.hypot(to.x - from.x, to.z - from.z), top = LEVEL + BASTION + FLAK_GROUND.clear, n = Math.ceil(far / WALL_STEP);
+  let rise = FLAK_GROUND.over, off = false; // (`off`: past the wall it stands on itself)
+  for (let i = 1; i < n; i++) {
+    const t = i / n, by = offWall(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t) < WALL_STEP;
+    if (by && off) rise = Math.max(rise, (top - from.y - (to.y - from.y) * t) / (far * t * (1 - t)));
+    off ||= !by;
+  }
+  return Math.min(FLAK_GROUND.most, rise);
+}
+/** A flak gun with its foe on the ground lays its barrels up over them, and sends a shell that falls to them (see fallTo). */
+export function flakLow(ship, sim, dt, helm) {
+  const ai = ship.ai, q = ai.quarry;
+  ai.timer = Math.max(0, (ai.timer ?? 0) - dt);
+  if (!q.alive || !helm.visible(sim, ship)) return helm.HOLD;
+  pivotPoint(ship, 0, _from);
+  _to.copy(q.flight.velocity).multiplyScalar(_from.distanceTo(q.flight.position) / FLAK_GROUND.speed).add(q.flight.position);
+  _way.copy(_to).sub(_from);
+  _way.y += Math.hypot(_way.x, _way.z) * riseOver(_from, _to);
+  turnPivot(ship, 0, _way.normalize(), dt);
+  if (ai.timer > 0 || reachLeft(ship, 0, _way) > ON_AIM) return helm.HOLD;
+  ai.timer = FLAK_GROUND.every;
+  return { ...helm.HOLD, act: 'flakLow' };
 }
 
 /** A siege mortar lays its tube round after a foe on the ground, and lobs a shell to where they will be. */

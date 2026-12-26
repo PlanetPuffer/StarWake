@@ -850,6 +850,7 @@ const DEG = Math.PI / 180;
 // Gun mounts (see sim/pivots.js): how far each turns and how fast (radians a second), and its kick (plan units).
 const TURRET_MOUNT = Object.freeze({ yaw: null, pitch: [-5 * DEG, 90 * DEG], rate: [1.5, 1], kick: 0.25 }); // up to straight overhead: no blind spot above it
 export const FLAK_MOUNT = Object.freeze({ yaw: null, pitch: [15 * DEG, 90 * DEG], rate: [1.6, 1.2], kick: 0.3 }); // it fires within 70° of straight up, overhead included
+const BASE_FLAK_PITCH = Object.freeze([-11 * DEG, 90 * DEG]); // as low as its model is looked at (scripts/studio/check.js turretPitch)
 const LAUNCHER_MOUNT = Object.freeze({ yaw: null, pitch: [20 * DEG, 60 * DEG], rate: [0.9, 0.6], kick: 0.35 }); // stowed at its rails' tilt
 const TOWER_MOUNT = Object.freeze({ yaw: null, pitch: [-30 * DEG, 90 * DEG], rate: [3, 2.5], kick: 0 }); // round in about a second, inside its aim
 const POPUP_MOUNT = Object.freeze({ yaw: null, pitch: [0, 80 * DEG], rate: [2, 1.6], kick: 1 }); // round to anywhere as it rises
@@ -1247,6 +1248,12 @@ function flakDesign(r) {
   const twin = r.chance(0.5);
   r.next();
   return twin ? defence('flak', 'twin', FLAK_MOUNT) : defence('quad', 'quad', FLAK_MOUNT);
+}
+
+/** The flak gun of your own base's: its barrels come down below level too, for what is on the ground. */
+export function planBaseFlak(rng) {
+  const plan = planShip(rng, 'flak');
+  return { ...plan, pivots: [{ ...plan.pivots[0], pitch: BASE_FLAK_PITCH, stow: FLAK_MOUNT.pitch[0] }] };
 }
 
 // The Bloom's creatures are drawn from the kit too (shipkit/bloomground.js). Each design's draws are kept, so the

@@ -53,7 +53,7 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
     for (const seed of [1, 2, 3]) {
       const base = { ...BASE_STATES.full, spots: {}, walls: wall() }, [by, side] = seed % 2 ? ['hegemony', 'compact'] : ['compact', 'hegemony'], { sim, vehicles } = field({ base, seed, by, side, from: ['east', 'north', 'west'] }), again = LANDINGS.find((l) => l.id === ['east', 'north', 'west'][seed % 3]);
       let k = 0;
-      run(sim, 48); // the soonest two dropships come down on one landing ground, one after the other
+      run(sim, 48); // two squads on one landing ground are at least 100 s apart while the first lives (basefight.js WAVE_GAP): the least there is, REST, is on the safe side
       sim.baseFight.driven.setDown(again.id, again);
       const waited = new Map();
       run(sim, 420, { until: () => sim.baseFight.over, each: () => {

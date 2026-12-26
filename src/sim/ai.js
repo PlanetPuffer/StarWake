@@ -40,7 +40,7 @@ import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
 import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { veiled } from './smoke.js';
-import { FIELD_GUN, fieldgun, screen, siege } from './baseguns.js';
+import { FIELD_GUN, fieldgun, flakLow, screen, siege } from './baseguns.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
 /**
@@ -2435,11 +2435,12 @@ function hangOff(ship, sim, range, params) {
 
 /**
  * A flak gun turns its mount after the player above it, and fires once its barrel is on them; a spitter on your side
- * after the ship landingforce.js has it on, and holds with none.
+ * after the ship landingforce.js has it on, and holds with none. One of your base's shells what is on the ground (see baseguns.js flakLow).
  */
 function flak(ship, sim, dt) {
   const q = sideQuarry(ship, sim);
   if (!q && ship.friendly) return HOLD;
+  if (q?.grounded && ship.role === 'flak') return flakLow(ship, sim, dt, HELM);
   const t = q?.flight ?? target(sim);
   return sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
 }
