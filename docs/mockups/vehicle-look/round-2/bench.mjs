@@ -6,11 +6,11 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../../../scripts/shot-lib.mjs';
 import { openPage, root, toDock } from '../../../../tests/tools/gamepage.mjs';
 
-/** `run(tab)` on the page at `size`, its drawing at `ratio`; the browser is shut after. */
-export async function onYard(run, { size = [1400, 800], ratio = 2 } = {}) {
+/** `run(tab)` on `page` at `size`, its drawing at `ratio`; the browser is shut after. */
+export async function onYard(run, { size = [1400, 800], ratio = 2, page = 'round-2/page.js' } = {}) {
   mkdirSync(join(root, 'dist'), { recursive: true });
-  const { outputFiles: [{ text }] } = await build({ entryPoints: [join(root, 'docs/mockups/vehicle-look/round-2/page.js')], bundle: true, format: 'esm', write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'error' });
-  const file = join(root, 'dist', `vehicle-look-2-${process.pid}.html`);
+  const { outputFiles: [{ text }] } = await build({ entryPoints: [join(root, 'docs/mockups/vehicle-look', page)], bundle: true, format: 'esm', write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'error' });
+  const file = join(root, 'dist', `vehicle-look-${process.pid}.html`);
   writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => text.replace(/<\/script/gi, '<\\/script')));
   const browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
   try {

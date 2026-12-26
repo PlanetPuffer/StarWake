@@ -6,7 +6,7 @@ export const TONE = { compact: { fire: 0x5fbcff, hot: 0xbfe6ff, core: 0xffffff }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (v, a = 0, b = 1) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hash = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 /** A gun's recoil `u` seconds after its shot: back at once, slowly home. */
-const recoil = (u, home = 0.8) => (u < 0 ? 0 : u < 0.05 ? u / 0.05 : clamp(1 - (u - 0.05) / home) ** 2);
+export const recoil = (u, home = 0.8) => (u < 0 ? 0 : u < 0.05 ? u / 0.05 : clamp(1 - (u - 0.05) / home) ** 2);
 
 const MUZZLE = {
   'D tank': [[6, [0, 4.9, -11.2]]], 'E tank': [[1, [0, 4.1, -13.4]]], 'F tank': [[14, [2.75, 8.0, -8.6]], [15, [-2.75, 8.0, -8.6]]],
@@ -30,7 +30,7 @@ export const burst = (at, u, size, side, seed = 3) => (u < 0 || u > 1.6 ? [] : [
 ]);
 
 /** What leaves muzzle [part, at] `u` seconds after the shot: the flash, its light, a shock of smoke; `far` a point well ahead of it, on the same part. */
-function flash(m, u, size, side, seed = 1) {
+export function flash(m, u, size, side, seed = 1) {
   const [part, at] = m, T = TONE[side], out = (d, dx = 0, dy = 0) => [at[0] + dx, at[1] + dy, at[2] - d], f = [];
   if (u >= 0 && u < 0.16) {
     const k = 1 - u / 0.16;
@@ -41,7 +41,7 @@ function flash(m, u, size, side, seed = 1) {
   return f;
 }
 /** A shot on its way: a bright bolt from muzzle `m`, `u` seconds out at `v` a second, gone at `most`. */
-const bolt = ([part, at], u, side, { v = 160, long = 9, size = 0.3, most = 190, power = 3 } = {}) => {
+export const bolt = ([part, at], u, side, { v = 160, long = 9, size = 0.3, most = 190, power = 3 } = {}) => {
   const d = u * v; if (u <= 0 || d > most) return [];
   const p = (q) => [at[0], at[1], at[2] - q];
   return [{ kind: 'beam', part, at: p(Math.max(0.5, d - long)), to: p(d), size, tone: TONE[side].hot, power: power * 0.5 }, { part, at: p(d), size: size * 6, tone: TONE[side].fire, power: 0.6 }];

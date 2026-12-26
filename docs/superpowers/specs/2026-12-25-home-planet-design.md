@@ -590,7 +590,15 @@ lights. Field gun; the twelve defences in the base's paint and broken. Three veh
 21 long with their guns, in a dropship 1.7 times today's (65 long) to hold three: a tank with a big turret that turns *(Owner: "Can't
 we strap a turret on it?")*, but **nothing hung in a yoke like the Maelstrom's**; a siege gun that sets itself, its coils lighting
 one by one; a flak track of many barrels (first round, `docs/mockups/vehicle-look/`, turned down as "so plain boring"; second,
-D, E and F, in its `round-2/`: the owner picks before PR 5, and only the pick is finished). The planet from space. Each cruiser's gun on the planet. Signs of all of it for the
+D, E and F, in its `round-2/`). *(Owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a
+fourth vehicle (use the current one for hegemony and make one for compact).")* So the Hegemony's three are D, its Breakers, the
+Compact's are E, its Lances, and each navy has a **stalker** besides: a walker, the heaviest thing on the ground, one to a dropship.
+The Hegemony's is F's four legs with two great guns and missiles. The Compact's own is drawn three ways in `round-3/` (G three legs
+and a lance slung under it, H four blade legs and the split gun along its back, J two legs and a beam gun at each shoulder): the
+owner picks before PR 5, and only the picks are finished. A stalker cannot step over the wall, 14 to 18 high and 20 through at its foot
+*(Owner: "The stalkers, are they able to physically go over?")*, so it **leaps it on jets**: it stops 27 short, crouches, burns, goes
+over with its feet drawn up and slams down inside; both navies' have jets, round on the Compact's, square on the Hegemony's. The
+planet from space. Each cruiser's gun on the planet. Signs of all of it for the
 map.
 
 ## 12. The PRs, in order

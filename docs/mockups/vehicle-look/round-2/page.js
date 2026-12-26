@@ -14,6 +14,9 @@ import { buildShipMesh } from '../../../../src/render/ships.js';
 import { KIT_BASE, kitState } from '../../../../scripts/studio/check.js';
 import { CHARGE, MODELS } from './design.js';
 
+/** Another round's models, to stand beside these (round-3/page.js). */
+export const addModels = (list) => MODELS.push(...list);
+
 const shapes = new Map(), stood = new THREE.Group(), kept = new Map(), V = (p) => new THREE.Vector3(...p);
 export const DROPSHIP = 1.7; // how many times today's length the dropship is, to hold three of these
 
@@ -51,17 +54,20 @@ function flier(kind, side) {
 // ---------- what its weapons do: glows, beams, puffs ----------
 const ball = (() => { const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), g = c.getContext('2d'), f = g.createRadialGradient(64, 64, 0, 64, 64, 64); f.addColorStop(0, '#fff'); f.addColorStop(0.18, 'rgba(255,255,255,.75)'); f.addColorStop(0.45, 'rgba(255,255,255,.2)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
 const cloud = (() => { const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), g = c.getContext('2d'), r = createRng(5); for (let i = 0; i < 60; i++) { const a = r.range(0, 6.3), d = r.range(0, 34), q = r.range(10, 26), x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, f = g.createRadialGradient(x, y, 0, x, y, q); f.addColorStop(0, 'rgba(255,255,255,.17)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 128, 128); } return new THREE.CanvasTexture(c); })();
-const pool = { glow: [], puff: [], beam: [] }, used = { glow: 0, puff: 0, beam: 0 }, sparks = new THREE.Group();
+const pool = { glow: [], puff: [], beam: [], flame: [], ring: [] }, used = { glow: 0, puff: 0, beam: 0, flame: 0, ring: 0 }, sparks = new THREE.Group();
 const MAKE = {
   glow: () => new THREE.Sprite(new THREE.SpriteMaterial({ map: ball, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })),
   puff: () => new THREE.Sprite(new THREE.SpriteMaterial({ map: cloud, depthWrite: false, transparent: true, fog: false })),
   beam: () => new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1), new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })),
+  flame: () => new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1, 1, 14, 1, true), new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })), // a jet's, from its mouth `at` to its point `to`
+  ring: () => new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, side: THREE.DoubleSide })), // flat on the ground
 };
 const up = new THREE.Vector3(0, 1, 0);
 function effect({ kind = 'glow', at, to, size = 1, tone = 0xffffff, power = 1, turn = 0, wide }) {
   const list = pool[kind], m = list[used[kind]] ?? (list[used[kind]] = sparks.add(MAKE[kind]()).children.at(-1));
   used[kind]++; m.visible = true;
-  if (kind === 'beam') { const a = V(at), d = V(to).sub(a); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(up, d.clone().normalize()); m.scale.set(size, d.length(), size); m.material.color.set(tone).multiplyScalar(power); return; }
+  if (kind === 'ring') { m.position.set(...at); m.scale.set(size, 1, size); m.material.color.set(tone).multiplyScalar(power); return; }
+  if (kind === 'beam' || kind === 'flame') { const a = V(at), d = V(to).sub(a); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(up, d.clone().normalize()); m.scale.set(size, d.length(), size); m.material.color.set(tone).multiplyScalar(power); return; }
   m.position.set(...at); m.scale.set(size * (wide ?? 1), size, 1); m.material.rotation = turn;
   if (kind === 'puff') { m.material.color.set(tone); m.material.opacity = power; } else m.material.color.set(tone).multiplyScalar(power);
 }

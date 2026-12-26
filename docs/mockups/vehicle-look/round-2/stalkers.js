@@ -12,11 +12,11 @@ function leg(b, sx, sz, n) {
   const { c, bl, box, move, rod, hull, turned, detail } = b, [hx, hy, hz] = [sx * HIP[0], HIP[1], sz * HIP[2]], out = [sx * (FOOT[0] - HIP[0]), sz * (FOOT[2] - HIP[2])], R = Math.hypot(...out), y0 = Math.atan2(-out[1], out[0]);
   const l1 = Math.hypot(...KNEE), a0 = Math.atan2(KNEE[1], KNEE[0]), drop = TOE - hy, l2 = Math.hypot(R - KNEE[0], drop - KNEE[1]), b0 = Math.atan2(drop - KNEE[1], R - KNEE[0]);
   const side = new THREE.Vector3(Math.sin(y0), 0, Math.cos(y0)), cos = Math.cos(y0), sin = Math.sin(y0);
-  /** Where its foot stands in state `s`, and the angles that put it there. */
+  /** Where its foot stands in state `s` (`feet`: put there, as round-3 does), and the angles that put it there. */
   const bend = (s) => {
     const p = (((s.walk ?? 0) + [0, 0.5, 0.5, 0][n]) % 1 + 1) % 1, A = STRIDE * (s.stride ?? 0), down = p < STANCE, q = (p - STANCE) / (1 - STANCE), tuck = s.tuck ?? 0, low = (s.low ?? 0) + 1.6 * tuck;
     const dz = down ? A * ((2 * p) / STANCE - 1) : A * (1 - 2 * ease(q)), lift = down || !A ? 0 : Math.sin(Math.PI * q) * 1.5 * (s.stride ?? 0), wide = 1 + 0.1 * (s.low ?? 0) - 0.3 * tuck;
-    const x = out[0] * wide, z = out[1] * wide + dz, r = Math.min(Math.hypot(x, z), (l1 + l2) * 0.98), h = drop + low + lift, d = Math.min(Math.hypot(r, h), (l1 + l2) * 0.995);
+    const f = s.feet?.[n], x = f ? f[0] - hx : out[0] * wide, z = f ? f[2] - hz : out[1] * wide + dz, r = Math.min(Math.hypot(x, z), (l1 + l2) * 0.98), h = f ? f[1] + drop : drop + low + lift, d = Math.min(Math.hypot(r, h), (l1 + l2) * 0.995);
     const a = Math.atan2(h, r) + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))), g = Math.atan2(h - l1 * Math.sin(a), r - l1 * Math.cos(a));
     return { yaw: Math.atan2(-z, x) - y0, a: a - a0, g: g - b0 - (a - a0) };
   };
