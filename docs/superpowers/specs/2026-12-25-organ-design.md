@@ -135,12 +135,12 @@ takes the spot shows: its mouth snaps to full brightness and the shudder's pitch
 
 | Attack | Goes for | Tell | Damage | Answer |
 |---|---|---|---|---|
-| Great blast, a chord while satellites are docked | you three in four, a wingman one in four | horns and docked satellites shudder 1 s | ≈7 hull, past shield (≈4 if only a satellite's front caught you) | climb, dive or turn; boost if you like |
+| Great blast, a chord while satellites are docked | you three in four, a wingman one in four | horns and docked satellites shudder 1 s | 6 hull, past shield (4 if only a satellite's front caught you) | climb, dive or turn; boost if you like |
 | Loose satellite's blast | the same, chosen by each satellite's turn | it shakes 1 s, its mouth snaps bright as it takes aim; off screen, an arrow at the edge | ≈4 hull, past shield | move after it aims, or shoot the satellite |
 | Turret bolts | each turret picks by `pickGunMark`: whoever is near or hurting it, you first | the turret swings onto its mark | 6 a bolt; reach 500 | jink; shield takes it; shoot the turret |
-| Satellite cannon | the same rule | it swings onto its mark | 4 a bolt, one every 2.5 s each; reach 500 | the same |
+| Satellite cannon | the same rule | it swings onto its mark | 4 a bolt, one every 6 s each; reach 500 | the same |
 | Fork (guard) | as a strafer chooses (`pickQuarry`) | it lines up and comes in | twin bolts, 3 each, every 1.5 s | a fighter like any other: hull 35 |
-| Anvil (guard) | the same | its belly turret swings and glints 0.5 s | a shell, 8, every 3 s | slow: hull 90, shield 30 |
+| Anvil (guard) | the same | its belly turret swings and glints 0.5 s | a shell, 8, every 6 s | slow: hull 90, shield 30 |
 
 Bites, turret bolts and satellite bolts grow by the boss damage scale (`damageScale`: ×1.30 at sector 6, ×1.38 at 8, ×1.54 at
 12). Guards are ordinary enemies, not mounted: their hulls and fire grow by the sector's enemy scales (fire ×1.30 from sector 6
@@ -157,9 +157,9 @@ The game's three phases, sealed at each mark as every boss's hull is. The owner'
 
 | Hull left | What changes | Great blast | Satellite blasts | Turret bolt |
 |---|---|---|---|---|
-| All to 80% | **Horns.** Satellites docked: they sing with the horns, and their cannons fire from the berths | a chord every ≈3 s | in the chord | every 2.0 s |
-| 80 to 50% | **Satellites out.** They fly to their six stations; blast doors shut over the berths; the fort is otherwise whole | every ≈6 s | every ≈2 s ÷ (standing ÷ 6): 2 s with six, 12 s with one | every 1.6 s |
-| Under 50% | **Keel open.** Guards | every ≈3.5 s | the same | every 1.4 s |
+| All to 80% | **Horns.** Satellites docked: they sing with the horns, and their cannons fire from the berths | a chord every 5 s | in the chord | every 2.2 s |
+| 80 to 50% | **Satellites out.** They fly to their six stations; blast doors shut over the berths; the fort is otherwise whole | every 9 s | every 5 s ÷ (standing ÷ 6): 5 s with six, 30 s with one | every 2.2 s |
+| Under 50% | **Keel open.** Guards | every 8 s | the same | every 2.2 s |
 
 - "Every" is the rhythm meant for you; one for a wingman in your place is over and above yours (`restAfter`, `bossquarry.js`).
 - Loose satellites sound one at a time, round in turn. Each dead one stretches the gap, so **fewer as they are destroyed** *(Owner)*.
@@ -179,8 +179,8 @@ The game's three phases, sealed at each mark as every boss's hull is. The owner'
 
 - A wave is three Forks and two Anvils: the front row rides down the rails, then leaves (1.8 s down, then away; Forks quick and
   wide, Anvils slow and straight). They can be shot once clear of the doors.
-- *(Ruling)* 25 racked, so five waves. The next rides out when **3 or fewer still fly**, at least 8 s after the last: never more
-  than 8 in the air. When the racks are empty the bay stays open and empty.
+- *(Ruling)* 25 racked, so five waves. The next rides out when **one or none still flies** (3 or fewer until PR 5), at least 8 s after the last: never more
+  than 6 in the air. When the racks are empty the bay stays open and empty.
 - *(Owner)* **The keel opens at half health or 100 s after the fort arrives**, whichever is first. The bay and the
   waves then work in full (and the comms say it); its rhythms, hull marks, seals and bar stay where they are.
 - **Ringing** *(Owner: tie them to the satellite)*: a front that passes over a guard (the same test as a hit) makes its edges
@@ -270,6 +270,8 @@ see-through. With reduced motion on, the fort does not rock and the front does n
 
 ## Deadly enough (worked out on paper, not flown)
 
+*The table is the first paper, kept for its reasons; what is built and measured is under "PR 5" below.*
+
 Sector 8, a minute, every shot landing. Sound is past shields; bolts are turrets only (satellite cannons and guards add to them). A
 chord counts its great bite once.
 
@@ -349,7 +351,8 @@ The bold cells are what is built: under 200 the earlier moment, or the Mattock c
 for a fully upgraded ship at sectors 6 and 7 (aim ≈50), 60 to 110 from sector 8 (aim ≈90), stock at most 150 s, the spread
 between loadouts at least 1.2. The test needs two changes: the Organ is measured at sectors 6, 8 and 12 (a growing fight is read
 at 1, 4, 8 and 12 today), and its "guards first is quicker" check is asked only of bosses that have guard parts (the Organ has
-none). Two forms (`BOSS_FORMS.organ`, with no parts in either): from sector 1 hull ≈2,000, knee ≈0.035; from 8 ≈2,600, ≈0.025.
+none). Three forms (`BOSS_FORMS.organ`, with no parts in any): from sector 1 hull 2,000, knee 0.02, free 0.006; from 8 4,000, 0.019, 0.003;
+from 12 3,600, 0.018, 0.0035 (paper had two, 2,000 and 2,600, which gave 39 to 43 s at sector 8, under the band; PR 5).
 `SURVEY_FROM.organ` is 6. Its two seals (at 80% and 50%) are 10 s of the total.
 
 **The clocks against the length.** Stages go by hull, so **any fight that is won sees all three**. In a 90 s kill the satellites leave
@@ -618,3 +621,28 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   - The bay is taken from below, as it opens: the wing and your own guns too.
   - A guard on its rail holds its fire, and no cannon can be torn off it.
   - A Fork's bolts land little. Left to PR 5, with the tuning.
+
+## PR 5: its difficulty, and runs meet it
+
+- **The switch:** `BOSS_DRAW.organ` 2, from sector 6. Over 12,896 route cards of 800 runs (400 seeds, both sides) against main, only which boss a card names
+  changes: none before sector 6, no card gains or loses a boss, and no other field moves. The guide has its page, so a defeat counts.
+- **What was wrong.** One who never dodged was taken apart by the satellites' cannons (about half of all he lost), while one who heeded it was hardly touched
+  once they were loose (19 and 23 a minute). A slow ship spent half the fight getting out of a sound every two seconds and fired for 14% of it.
+  Guards left alone piled up to eight and beat the Ironclad.
+- **What changed:** it sounds less often (5, 9 and 8 s by stage, a loose satellite each 5 s; 3, 6, 3.5 and 2 before) and its sound is quicker (200, a
+  satellite's 225; 150 before), the great bite is 6 (7), turret bolts fly at 340 (260) every 2.2 s in every stage, a satellite's cannon and an Anvil fire each
+  6 s (2.5 and 3), and the next guards come with one or none left (three).
+- **Damage a minute, sector 8, the fort held at each stage** (six seeds; hull in brackets):
+
+  | Pilot | Before | After |
+  |---|---|---|
+  | Never dodges | 804 (700), 945 (845), 1,104 (1,004) | 443 (318), 486 (362), 522 (406) |
+  | Never dodges, far off | 545, 714, 863 | 303 (99), 368 (164), 440 (255) |
+  | Heeds it all | 59 (29), 19 (0), 23 (0) | 90 (6), 85 (0), 136 (0) |
+
+- **The hull:** between its horns and beside its keel were pockets a ship could be pushed into and not leave (scripted pilots scraped there for minutes).
+  They are filled; a test looks for any place against it with fewer than two ways straight out in 60.
+- **Every blow leaves a way out with no boost** (`tests/tools/organways.mjs`): the Mattock, Wayfarer and Interceptor, 63 starts each, from a chord, from a
+  loose satellite 120 off or more, from both within 1.2 s, and with an Anvil's shell too.
+- **The test's own pilot changed:** `bosstimekit.js`'s hand, when it minds the Organ's sound, now breaks away from the hull until it is clear or for 8 s, not
+  2.5 s. The old one left the slow Mattock parked before the horns.

@@ -62,6 +62,10 @@ whole. Each tool's own header says more.
   lasts, for a change to its numbers (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
   off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
+- `node tests/tools/organfight.mjs <held|ships> [--sectors 6,8] [--seeds 1-20] [--ships all|a,b] [--misses 0,0.25,never] [--root <checkout>]`: what each part of
+  the Organ takes off a pilot a minute by stage, and whole fights by every stock ship (won, seconds, hull left), for a change to its numbers (see that file).
+- `node tests/tools/organways.mjs [--ships a,b] [--only chord,lone,both,shell]`: whether each of the Organ's warned blows, alone and several at a time,
+  leaves a way out with no boost, for a change to its sound's speed, tell or rhythm (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
   moves and what its lance and batteries do, phase by phase (time side-on, speeds, degrees round you, hits, hull lost),
   and its track seen from above, for a change to how a boss flies (see that file).
