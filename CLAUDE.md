@@ -216,9 +216,9 @@ when the way of working changes (edit it in a PR like any other file).
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
-  the other five are shows that take a boss, a battle, a raid, a duel and an incursion through every stage, with `--film` as a video that says
+  the other six are shows that take a boss, a battle, a raid, a duel, an incursion and a Swarm through every stage, with `--film` as a video that says
   what the music does (see that file).
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
@@ -303,6 +303,18 @@ when the way of working changes (edit it in a PR like any other file).
 - **Pick the build tier** (defined in `docs/build-rules.md`): *small* for a bug fix, a tuning change, a UI tweak or
   a doc; *full* for a new system, anything that moves the difficulty harness, or a spec's PR. Say the tier in the
   brief.
+- **Helpers:** run them as the agent types `starwake-builder` and `starwake-reviewer` where the computer has them
+  (they start at about 12,000 tokens, a general helper at 62,000).
+- **One step, then hand over.** Most usage is a long history read again, and paid for in full after a pause of five
+  minutes. After a step and some 60 to 80 commands, a build commits, pushes and reports a handover of at most 20 lines
+  (done, left, files, traps). A fresh build goes on; it does not start the next PR itself.
+- **No command waits more than four minutes.** Split a long check into parts side by side, or leave it to the landing
+  run or `npm run remote`. Do the last long check just before reporting.
+- **Print little:** long output to a file, then read the lines needed; files by range; one small sheet, not many
+  pictures.
+- **One fresh review a PR.** A second look checks only the fixes. The reviewer gets the diff by area, not the whole
+  repository.
+- **Design rounds:** plain rough models of every choice first; only the owner's pick gets the full finish and a film.
 - **Pick the model:** Sonnet for small builds, specs reviews and code reviewers on small builds; Opus for full builds
   and their reviewers, and for anything touching balance (`src/sim/`, the curve harness).
 - **Brief narrowly:** name the spec file and the section(s) the build needs, the files likely touched, and what
@@ -318,6 +330,7 @@ when the way of working changes (edit it in a PR like any other file).
   conflict. Fold them when cutting a release.
 - **Checklist fragments:** likewise, builds write `docs/verify/<slug>.md`, not `docs/verify-checklist.md`.
 - **Do not poll.** Background agents and `npm run test:queue` notify when done.
+- No check, test or review is dropped to save tokens.
 
 ## Build tools into the codebase
 
@@ -351,8 +364,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
   report. Reuse geometry and materials, pool short-lived objects, and avoid allocations in the frame loop.
 - **Verify, do not trust:** check a build's diff and test results before telling the owner it is done; say plainly
   what was not checked (a look in the browser, a feel).
-- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite as it lands, no repeated
-  re-reading of large files, no polling, tools reused from the repo, and the smallest tier that fits the work.
 
 ## Rules that never bend
 

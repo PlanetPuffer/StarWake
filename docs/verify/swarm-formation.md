@@ -11,4 +11,4 @@ In a space sector press Tab+= for a Swarm (I first if you would rather not die).
 - [ ] An EMP, a mine left among them, the Lance through a wall and spore pods each bite.
 - [ ] Kill all three: their drones drift, break up and cannot hurt you.
 
-The look is a plain first drawing; PR 4 replaces it. No comms lines or sounds yet (PR 5 and 6).
+The look is a plain first drawing; PR 4 replaces it. No comms lines yet (PR 5).
