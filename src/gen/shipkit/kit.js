@@ -52,12 +52,15 @@ export function createKit({ fine = true } = {}) {
   const engines = [], parts = [];
   let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
   let here = null; // where what is drawn now is put (see `place`)
+  let hides = null; // what lies in something else, as `without` was told
   let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
   const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
 
   const tri = (a, b, c, slot, uv, hot = null, part = on) => {
     if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
-    tris.push({ p: here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c], uv, slot: slotOf(slot), hot, part, round });
+    const p = here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c];
+    if (hides?.(p.slice(0, 3), p.slice(3, 6), p.slice(6))) return;
+    tris.push({ p, uv, slot: slotOf(slot), hot, part, round });
   };
   /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both`. */
   const put = (list, both, map = (p) => p, ends = [], wound = 0) => {
@@ -248,12 +251,12 @@ export function createKit({ fine = true } = {}) {
     });
   }
 
-  /** A rod from `a` to `b`, `r` thick (`r1` at its end). */
-  function rod(a, b, r, { r1 = r, seg = 8, paint = 'dark', both = false } = {}) {
+  /** A rod from `a` to `b`, `r` thick (`r1` at its end); `ends` false: open at both, for one whose ends stand in something. */
+  function rod(a, b, r, { r1 = r, seg = 8, paint = 'dark', both = false, ends = true } = {}) {
     const d = norm(sub(b, a)), u = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(d, u), n = fine ? seg : 5;
     const ring = (c, rr) => Array.from({ length: n + 1 }, (_, i) => { const t = (2 * Math.PI * i) / n; return [0, 1, 2].map((k) => c[k] + rr * (Math.cos(t) * u[k] + Math.sin(t) * v[k])); });
     const rows = [ring(a, r), ring(b, r1)], list = skin(rows, rows.map((q, i) => q.map((_, j) => [j * 0.1, i])), () => paint);
-    put(list, both, undefined, [...cap(rows[0], paint), ...cap(rows[1], paint)]);
+    put(list, both, undefined, ends ? [...cap(rows[0], paint), ...cap(rows[1], paint)] : []);
   }
 
   /** Any other geometry in one paint: the game's own parts (a shield's and a module's, gen/hardware.js). */
@@ -323,6 +326,13 @@ export function createKit({ fine = true } = {}) {
     here = out;
   }
 
+  /** `draw()` less every triangle that `hidden(a, b, c)`, its corners as they are put down, says lies out of sight in something else. */
+  function without(hidden, draw) {
+    const out = hides;
+    hides = hidden;
+    draw();
+    hides = out;
+  }
   /** `draw()` with all it puts down carrying number `n` (from 1; 0 is none) in the geometry's `round`, for whoever draws the hull to read (gen/warships/fittings.js). */
   function tag(n, draw) {
     const over = round;
@@ -375,7 +385,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, turned, tag, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, turned, tag, without, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

@@ -7,7 +7,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { hash } from './fittings.js';
 import { BAY, BERTHS, HORNS, JETS, LEAF, MOUNTS, MUZZLE, NOZZLE, PIVOT, SAT, SATGUN, SEAT, UNIT, bankAt, berthAt, hornAt, mountAt, mouths, rack } from './organlayout.js';
-import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, driver, faceted, horn, mid, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
+import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, buriedIn, driver, faceted, horn, mid, pipe, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
 import { lerp } from './ringwork.js';
 
 const { add, sub, mul, cross, unit } = v3;
@@ -178,7 +178,7 @@ function keel(k, mass) {
     for (let r = 0; r < 5; r++) {
       const [, y, z] = rack(c, r);
       k.box([1.4, 0.4, 0.55], [x, roof - 1.0, z], { paint: 'patch', both: false, cut: 0 });
-      k.rod([x, roof - 1.0, z], [x, y + 0.5, z], 0.13, { seg: 4, paint: 'metal' });
+      k.rod([x, roof - 1.0, z], [x, y + 0.5, z], 0.13, { seg: 4, paint: 'metal', ends: false });
       k.box([0.7, 0.3, 0.7], [x, y + 0.55, z], { paint: 'accent', both: false, cut: 0 });
     }
   }
@@ -243,9 +243,9 @@ function gun(k, rig, i) {
 }
 
 /** Berth `i`: its lit well, and its doors drawn back along its walls. The satellite in it is drawn by organsats.js. */
-function berth(k, rig, i) {
+function berth(k, rig, i, seen) {
   const m = berthAt(BERTHS[i]), name = `sat-${i + 1}`;
-  stood(k, m, () => berthFrame(k));
+  seen(() => stood(k, m, () => berthFrame(k)));
   for (const s of SIDES) {
     const hinge = [s * LEAF.x, 0, LEAF.z];
     rig.act(name, { when: 'always', how: 'turn', hinge: put(m, hinge), axis: axes(m)[1], turn: -s * LEAF_OPEN }, () => stood(k, m, () => stood(k, new Matrix4().makeRotationY(s * LEAF_OPEN).setPosition(...hinge), () => berthLeaf(k, s))));
@@ -265,22 +265,25 @@ function torn(k, rig, name, at, out, salt) {
 }
 
 function* draw(k, rig) {
-  // Its masses first, in the air: where one lies deep in another, none of its plates are laid.
+  // Its masses first, in the air: where one lies deep in another, none of its plates are laid, and what lies whole in one of them is not drawn.
   const sections = [hull, cheeks, keel, stern, prow, tower], masses = [], air = new Proxy({}, { get: () => () => {} });
   for (const section of sections) section(air, (loops) => masses.push(loops));
   const mass = (loops, o) => faceted(k, loops, { ...o, hidden: (p) => masses.some((m) => within(m, p)) });
-  for (const section of sections) { section(k, mass); yield; }
-  for (const j of JETS) stood(k, bankAt(j), () => bank(k, j));
-  for (const m of MOUNTS) pylon(k, mass, m);
+  const hidden = buriedIn([...masses, ...HORNS.map((h) => pipe(h).map((loop) => loop.map((p) => put(hornAt(h), p))))]), seen = (draw) => k.without(hidden, draw);
+  for (const section of sections) { seen(() => section(k, mass)); yield; }
+  seen(() => {
+    for (const j of JETS) stood(k, bankAt(j), () => bank(k, j));
+    for (const m of MOUNTS) pylon(k, mass, m);
+  });
   yield;
   for (const [i, h] of HORNS.entries()) {
     const m = hornAt(h), small = Math.min(h.w, h.h);
-    stood(k, m, () => horn(k, h));
+    seen(() => stood(k, m, () => horn(k, h)));
     // Its driver, that pumps as the horn sounds, each a little after the last.
     rig.act('horns', { when: 'always', how: 'slide', way: mul(axes(m)[2], -0.13 * small), delay: i / HORNS.length }, () => stood(k, m, () => shifted(k, [0, 0, h.deep - 1.2], small / 10, () => driver(k))));
     if (i % 3 === 2) yield;
   }
-  for (let i = 0; i < BERTHS.length; i++) { berth(k, rig, i); yield; }
+  for (let i = 0; i < BERTHS.length; i++) { berth(k, rig, i, seen); yield; }
   for (let i = 0; i < MOUNTS.length; i++) gun(k, rig, i);
   yield;
   for (const s of SIDES) {
