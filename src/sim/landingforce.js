@@ -1,19 +1,19 @@
 // A Bloom pilot's own ground (see docs/superpowers/specs/2026-12-07-bloom-descent-design.md §2): a navy's landing force
-// comes down on it. Dropships glide in, land, each set a beachhead down (a flak gun beside a burner) and take off to
-// fight over it; a standing burner's fire spreads over the living ground and burns the nests it reaches. The nests
+// comes down on it. Dropships (dropships.js) each set a beachhead down (a flak gun beside a burner) and take off to fight
+// over it; a standing burner's fire spreads over the living ground and burns the nests it reaches. The nests
 // hatch young and the rooted spitters fire, both on your side. Every dropship and beachhead down holds the ground;
 // every nest burned loses it. The world stands and flies the ships (see its `landing`); this says where, when and what
 // they do. Draws from a stream of its own.
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
+import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { hostile } from './sides.js';
 
 /** The nests you guard. */
 export const NESTS = 4;
 /** The most spitters at each of its sites, where that site's guards would stand. */
 export const SPITTERS = 2;
-const WAVE_MOST = 2;               // after the first, at most this many dropships come down together…
-const FIRST_WAVE = 6;              // …the first this long after you arrive (s)…
+const FIRST_WAVE = 6;              // the first dropship comes this long after you arrive (s)…
 export const FLIER_GAP = [16, 24]; // the attackers' fliers come this often (s): the landing force is most of the fight
 export const WAVE_GAP = 50;        // …each next one this long after the last, or REST after the last one's force is gone
 const REST = 5;
@@ -24,16 +24,6 @@ const RINGS = 6;
 const CLEAR_OF = 120;              // …and at least this from every other
 export const SPOT_ROOM = 52;       // the ground a beachhead takes up, round its middle
 export const APART = 26;           // its gun and its burner stand this far either side of that middle
-
-const GLIDE = 900;                 // a dropship starts its glide this far off its spot…
-const GLIDE_TIME = 20;             // …and takes this long over it (s)…
-const GLIDE_FALL = 330;            // …losing this much height…
-const HOVER = 60;                  // …to this over the spot, then straight down in SETTLE, sits for UNLOAD (the beachhead
-const SETTLE = 5;                  // set down half way through) and lifts to HOVER again in LIFT
-export const UNLOAD = 5;
-const LIFT = 4;
-const OVER = 45;                   // its glide keeps this over the ground it crosses
-const PATROL = 130;                // free, it circles its beachhead at this height (see ai.js dropship)
 
 /** A burner's fire spreads this fast from it (units a second), as long as it stands, so no nest is out of its reach… */
 export const FIRE_SPEED = 6;
@@ -55,19 +45,11 @@ const SPIT_CONE = Math.cos((68 * Math.PI) / 180); // …and this of straight up 
 /** The dropships that come down over sector `s` (its place on the curve): all of them by sector 6, so the steps past it are the sectors' own. */
 export const landings = (s) => (s < 6 ? 2 : 3);
 
-/** `n` landings as waves: one alone, so there is time to learn what it does, then WAVE_MOST at a time. */
-export function landingWaves(n) {
-  const waves = [1];
-  for (let left = n - 1; left > 0; left -= WAVE_MOST) waves.push(Math.min(left, WAVE_MOST));
-  return waves;
-}
-
 /** What the ground of sector `s` stands and what comes down on it: `{ nests, waves, total }`, `total` what the objective counts. */
 export const planLanding = (s) => ({ nests: NESTS, waves: landingWaves(landings(s)), total: 2 * landings(s) });
 
 const UP = new Vector3(0, 1, 0), NOSE = new Vector3(0, 0, -1);
-const _v = new Vector3(), _at = new Vector3();
-const smooth = (t) => t * t * (3 - 2 * t);
+const _v = new Vector3();
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
@@ -104,8 +86,8 @@ export function planSpots(rng, count, nests, level) {
 export function createLandingForce(world, { seed, plan, spots, nests, spitters }) {
   const { sim, emit } = world;
   const rng = createRng(seed).fork('landing force');
-  // A wave whose spots the ground had no room for is smaller; a wave's landings, `{ spot, ship, phase, t, from, at }`.
-  const landings = spots.map((spot) => ({ spot, ship: null, gun: null, burner: null, fire: null, phase: 'waiting', t: 0, from: null, facing: new Quaternion() }));
+  // A wave whose spots the ground had no room for is smaller; a wave's landings are createLanding's.
+  const landings = spots.map((spot) => ({ ...createLanding(spot), gun: null, burner: null, fire: null }));
   const waves = [];
   for (const n of plan.waves) waves.push(landings.slice(waves.flat().length, waves.flat().length + n));
   const fires = [];
@@ -115,71 +97,9 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
   }));
   let wave = 0, wait = FIRST_WAVE, look = 0, time = 0;
 
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z);
+  const ships = createDropships({ emit, ground: (x, z) => sim.terrain.surfaceAt(x, z), clear: world.clear, dropship: world.dropship, rng, setDown });
   /** Whether landing `k` has nothing left standing or to come. */
   const spent = (k) => k.phase === 'down' || (k.phase === 'landed' && !k.ship.alive && !k.gun.alive && !k.burner.alive);
-
-  /** A dropship's glide starts GLIDE off its spot on the bearing with the clearest air. */
-  function send(k) {
-    let best = null, most = -1;
-    const start = rng.range(0, Math.PI * 2);
-    for (let i = 0; i < 8; i++) {
-      const a = start + (i * Math.PI) / 4, from = new Vector3(k.spot.x + Math.cos(a) * GLIDE, 0, k.spot.z + Math.sin(a) * GLIDE);
-      let clear = 0;
-      for (let s = 0; s <= 9; s++) if (world.clear(glideAt(k.spot, from, s / 9, _at))) clear++;
-      if (clear > most) [best, most] = [from, clear];
-    }
-    k.from = best;
-    glideAt(k.spot, best, 0, _at);
-    k.facing.setFromUnitVectors(NOSE, _v.set(k.spot.x - best.x, 0, k.spot.z - best.z).normalize());
-    k.ship = world.dropship(_at, k.facing);
-    k.ship.landing = true; // held on its way down and up again by `land`, not its own flight (see the world's anchored)
-    k.phase = 'glide';
-    k.t = 0;
-    emit({ type: 'dropship', id: k.ship.id, pos: _at.clone() });
-  }
-
-  /** Where a dropship is `t` (0 to 1) along its glide from over `from` to HOVER over `spot`, into `out`. */
-  function glideAt(spot, from, t, out) {
-    const s = 1 - (1 - t) ** 1.6; // it slows as it comes in
-    out.set(from.x + (spot.x - from.x) * s, 0, from.z + (spot.z - from.z) * s);
-    const over = ground(spot.x, spot.z) + HOVER;
-    out.y = Math.max(over + GLIDE_FALL * (1 - s), ground(out.x, out.z) + OVER);
-    return out;
-  }
-
-  /** Fly landing `k`'s dropship down, set its beachhead down and lift it off, holding while it is stunned. */
-  function land(k, dt) {
-    const e = k.ship, f = e.flight, { spot } = k, held = e.stun > 0 ? 0 : dt;
-    k.t += held;
-    const low = ground(spot.x, spot.z) + e.plan.foot, high = ground(spot.x, spot.z) + HOVER;
-    _at.set(spot.x, high, spot.z);
-    if (k.phase === 'glide') {
-      glideAt(spot, k.from, Math.min(1, k.t / GLIDE_TIME), _at);
-      if (k.t >= GLIDE_TIME) next(k, 'settle');
-    } else if (k.phase === 'settle') {
-      _at.y = high + (low - high) * smooth(Math.min(1, k.t / SETTLE));
-      if (k.t >= SETTLE) next(k, 'unload');
-    } else if (k.phase === 'unload') {
-      _at.y = low;
-      if (!k.burner && k.t >= UNLOAD / 2) setDown(k);
-      if (k.t >= UNLOAD) next(k, 'lift');
-    } else {
-      _at.y = low + (high - low) * smooth(Math.min(1, k.t / LIFT));
-    }
-    f.velocity.copy(_at).sub(f.position).divideScalar(dt);
-    f.position.copy(_at);
-    f.quaternion.copy(k.facing);
-    f.spin.set(0, 0, 0);
-    if (k.phase !== 'lift' || k.t < LIFT) return;
-    k.phase = 'landed';
-    e.landing = false;
-    f.throttle = 1;
-    _v.copy(NOSE).applyQuaternion(k.facing).multiplyScalar(e.plan.radius); // it moves off along its nose
-    f.velocity.copy(_v);
-    e.bound = new Vector3(spot.x, ground(spot.x, spot.z) + PATROL, spot.z);
-  }
-  const next = (k, phase) => { k.phase = phase; k.t = 0; };
 
   /** The beachhead: its gun and its burner either side of where the dropship sits, across it; the fire starts from the burner. */
   function setDown(k) {
@@ -256,10 +176,7 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
     step(dt) {
       time += dt;
       const o = sim.objective;
-      for (const k of landings) if (k.ship && k.phase !== 'landed' && k.phase !== 'down') {
-        if (k.ship.alive) land(k, dt);
-        else k.phase = k.burner ? 'landed' : 'down';
-      }
+      for (const k of landings) ships.step(k, dt);
       burn(dt);
       hatch(dt);
       aim(dt);
@@ -275,7 +192,7 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
       if (wave > 0 && waves[wave - 1].every(spent)) wait = Math.min(wait, REST);
       wait -= dt;
       if (wait > 0) return;
-      waves[wave++].forEach(send);
+      waves[wave++].forEach(ships.send);
       wait = WAVE_GAP;
     },
     worth(ship) {

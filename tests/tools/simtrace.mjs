@@ -25,12 +25,12 @@ if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkou
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings] = await Promise.all([
+  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings };
+  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground };
 }
 
 /**
@@ -120,6 +120,8 @@ add('squadron bloom space', (k, seed) => sector(k, seed, { number: 12, slot: 'ri
 for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien']) {
   add(`surface ${biome}`, (k, seed) => sector(k, seed, { number: 10, biome, more: { planet: true, leg: 'surface' } }));
 }
+// A Bloom pilot's own ground: the first dropship is down 36 s in, the last not before 90 (give it --seconds 120).
+for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`home ground ${holder} ${number}`, (k, seed) => k.ground.groundSim({ seed, sector: number, territory: { kind: 'yours', sides: [holder] } }));
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));

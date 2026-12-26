@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { riderRefusal } from '../src/sim/abilities.js';
 import { broodWave, sectorBrood, starterBrood } from '../src/sim/brood.js';
-import { BURN_TIME, FLIER_GAP, NESTS, landings, landingWaves, planLanding } from '../src/sim/landingforce.js';
+import { landingWaves } from '../src/sim/dropships.js';
+import { BURN_TIME, FLIER_GAP, NESTS, landings, planLanding } from '../src/sim/landingforce.js';
 import { groundSim, kill } from './groundkit.js';
 import { DT, controls } from './simkit.js';
 
