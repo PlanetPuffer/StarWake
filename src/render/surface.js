@@ -20,6 +20,7 @@ import { roadCutting } from './convoy.js';
 import { RELIEF, reliefUniforms } from './relief.js';
 import { createLitter } from './litter.js';
 import { NOISE_GLSL } from './glsl.js';
+import { createPlanetLife } from './planetlife/index.js';
 
 const SHADE = { size: 4096, half: 760, step: 90, lift: 2.2 }; // the shadows' picture, how far it reaches, how far you fly before it is drawn anew
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
@@ -296,7 +297,7 @@ export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
 
   let liquid = null, water = null;
   if (plan.liquid) {
-    if (plan.liquid.kind === 'water') water = createWater({ horizon, sunDir, sunColor });
+    if (plan.liquid.kind === 'water') water = createWater({ horizon, sunDir, sunColor, terrain: plan.land ? null : terrain });
     const material = water ? water.material : radialFog(new THREE.MeshBasicMaterial({ color: LAVA }));
     liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), material);
     liquid.rotation.x = -Math.PI / 2;
@@ -323,6 +324,8 @@ export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
     for (const c of ['r', 'g', 'b']) mistSeen[c] = Math.max(mistSeen[c], horizon[c]);
   }
   paintClouds();
+  // What lives and moves here (see planetlife/), on every planet but one laid out by hand.
+  const alive = plan.land ? null : createPlanetLife(sim, root, { materials: [ground, buildingMaterial], sunDir, fill: shaded ? reliefUniforms(terrain).uFill.value : new THREE.Color(0.12, 0.13, 0.15), tones: { lit: air.uHighTone.value, shade: mist } });
 
   const start = sim.player.flight.position;
   want(start.x, start.z);
@@ -383,6 +386,7 @@ export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
       build(BUILDS);
       litter?.update(p, quality === 'low' ? 0 : 14);
       shade(p);
+      alive?.update(time, sim.player.flight, quality);
       if (shaded) detail.shadow(sim.player.flight, sunDir, terrain);
       sky.position.copy(p);
       const deep = clouds.update(time, camera, quality, dust);
@@ -418,6 +422,7 @@ export function createSurfaceWorld(sim, root, scene, bake, renderer = null) {
       for (const f of forget) f();
       clouds.dispose();
       litter?.dispose();
+      alive?.dispose();
       sun.dispose();
       war?.dispose();
       this.rest();

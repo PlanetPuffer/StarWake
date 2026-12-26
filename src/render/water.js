@@ -6,6 +6,16 @@ import { radialFog } from './fog.js';
 const DEEP = 0x0e3a63; // the colour looking straight down…
 const CLEAR = 0.72;    // …through water this opaque, so the shallows show; at a grazing angle it is opaque
 
+const BED = { wide: 4400, side: 300, deep: 45, span: 60 }; // the ground under the sea as a picture: how wide, how fine, how deep it is told and over how much
+
+/** The depth of the sea over `terrain`, for its shore: drawn once. */
+function bedOf(terrain) {
+  const n = BED.side, data = new Uint8Array(n * n), level = terrain.plan.liquid.level;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = 255 * Math.min(1, Math.max(0, (terrain.heightAt(((i + 0.5) / n - 0.5) * BED.wide, ((j + 0.5) / n - 0.5) * BED.wide) - level + BED.deep) / BED.span));
+  const t = new THREE.DataTexture(data, n, n, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  return t;
+}
+
 const VERTEX = /* glsl */ `
   #include <fog_pars_vertex>
   varying vec3 vWorld;
@@ -20,6 +30,7 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform float uTime, uFine;
   uniform vec3 uSunDir, uSunColor, uHorizon, uDeep;
+  uniform sampler2D uBed; uniform float uShore;
   varying vec3 vWorld;
   #include <fog_pars_fragment>
 
@@ -56,7 +67,22 @@ const FRAGMENT = /* glsl */ `
     vec3 col = mix(uDeep, uHorizon, fresnel);
     float sun = max(dot(reflect(-view, n), uSunDir), 0.0);
     col += uSunColor * (pow(sun, 600.0) * 3.0 + pow(sun, 40.0) * 0.12);
-    gl_FragColor = vec4(col, mix(${CLEAR.toFixed(2)}, 1.0, fresnel));
+    float clear = ${CLEAR.toFixed(2)}, foam = 0.0;
+    if (uShore > 0.0) {
+      vec2 at = p / ${BED.wide.toFixed(1)} + 0.5;
+      float deep = max(abs(at.x - 0.5), abs(at.y - 0.5)) < 0.5 ? ${BED.deep.toFixed(1)} - texture2D(uBed, at).r * ${BED.span.toFixed(1)} : 60.0;
+      float shoal = exp(-max(deep, 0.0) / 11.0), broken = wnoise(p / 9.0 + uTime * 0.12) * 0.6 + wnoise(p / 3.1 - uTime * 0.2) * 0.4;
+      col = mix(col, vec3(0.05, 0.42, 0.42) * (0.55 + 0.6 * uSunDir.y), shoal * 0.85 * (1.0 - fresnel)); clear = mix(clear, 0.42, shoal);
+      // Surf: lines of it come in over the shallows, one after another, and break up as they run out on the sand.
+      float run = deep / 6.5 + uTime * 0.26 + 0.9 * wnoise(p / 90.0), f = fract(run), near = 1.0 - smoothstep(3.0, 21.0, deep);
+      foam = near * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.1, 0.5, f)) * smoothstep(0.25, 0.6, broken + 0.35 * near) + (1.0 - smoothstep(0.4, 2.6, deep)) * smoothstep(0.2, 0.6, broken + 0.2);
+      // White horses, out where it is deep: they run down the wind in gusts.
+      vec2 w = p + vec2(uTime * 7.0, uTime * 4.0); float gust = smoothstep(0.45, 0.85, wnoise(p / 330.0 + uTime * 0.05));
+      foam += (1.0 - near) * gust * smoothstep(0.74, 0.9, wnoise(vec2(w.x * 0.8 + w.y * 0.6, (w.y * 0.8 - w.x * 0.6) * 0.32) / 9.0)) * smoothstep(0.45, 0.8, wnoise(p / 24.0 + uTime * 0.15)) * 0.9 * (1.0 - smoothstep(2.0, 5.0, footprint));
+      foam = min(foam, 1.0);
+      col = mix(col, (uSunColor * 0.62 + uHorizon * 0.35), foam);
+    }
+    gl_FragColor = vec4(col, max(foam, mix(clear, 1.0, fresnel)));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -66,12 +92,14 @@ const FRAGMENT = /* glsl */ `
  * The sea's material under a sky of `horizon` colour and a sun along `sunDir` of `sunColor`: `setTime(seconds)`
  * moves the ripples, `setQuality(quality)` drops the finest at 'low', by uniform.
  */
-export function createWater({ horizon, sunDir, sunColor }) {
+export function createWater({ horizon, sunDir, sunColor, terrain = null }) {
+  const bed = terrain ? bedOf(terrain) : null;
   const material = radialFog(new THREE.ShaderMaterial({
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uTime: { value: 0 }, uFine: { value: 1 },
       uSunDir: { value: sunDir }, uSunColor: { value: sunColor }, uHorizon: { value: horizon }, uDeep: { value: new THREE.Color(DEEP) },
+      uBed: { value: bed }, uShore: { value: bed ? 1 : 0 },
     },
     vertexShader: VERTEX, fragmentShader: FRAGMENT, fog: true, transparent: true,
   }));
