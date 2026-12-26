@@ -46,7 +46,7 @@ export const SCENES = {
     at: (u) => (u < 0.5 ? one : two).ship.flight.position.clone().lerp(v(0, 235, 0), 0.22),
   },
   lay: {
-    words: 'Your guns turn to what you hit (vehicles are placeholders)', seconds: 8,
+    words: 'Your guns turn to what you hit', seconds: 8,
     set: () => {
       const far = (w) => w.lane.left[w.next] > 330;
       attackBase(); until(() => fight.vehicles.length >= 3 && fight.vehicles.some(far), 120);

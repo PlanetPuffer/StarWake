@@ -3,7 +3,8 @@
 // glowing, burning from the breaks and trailing smoke (see wreckfire.js). It tumbles as it falls and comes to rest across
 // the way it flew: nose on, its fire and smoke would stream off its tail and pass for an engine's. The bigger the ship,
 // the more of it stays and the more it burns. Scenery: nothing meets them, and the sim keeps nothing of them. One draw
-// each and one for all their fire; the oldest shrinks away as a new one falls, as does one a capital flies into.
+// each and one for all their fire; the oldest shrinks away as a new one falls, as does one a capital flies into. A vehicle
+// that attacked your base is left so too, for a while, lying where it was shot (LIES).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hullGap } from '../sim/boss.js';
@@ -27,6 +28,8 @@ const TONGUE = [1, 1.35];          // …this long, by its size, the longest of 
 const TRAIL = [150, 230];          // …and its smoke's length (units)
 const SCATTER = 0.22;              // a hearth's tongues stand this far about it, by the ship's size
 const HEAT = 0.55;                 // the plate glows this far round a hearth, by the ship's size
+/** One of an attacker's vehicles lies where it was shot: its chunks this little further apart and out of line, burning at this many places, its smoke this long (units); then it shrinks away after this long (s), before the next squad comes by. */
+const LIES = { gap: 0.3, askew: [0.15, 0.4], hearths: 3, trail: 46, tongue: 0.5, for: 26 };
 const STILL = 4;                   // slower than this as it fell (u/s), its smoke streams up instead of behind it
 
 const _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3();
@@ -84,17 +87,20 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
   return {
     get count() { return all.length; },
     add(id, pieces, wreck, pos, size) {
-      const big = Math.min(1, Math.max(0, (size / BIG_WRECK - 1) * 2));
+      const big = Math.min(1, Math.max(0, (size / BIG_WRECK - 1) * 2)), lies = wreck.lies ?? null;
       const kept = [...pieces].sort((a, b) => b.reach - a.reach).slice(0, Math.round(between(PIECES, big)));
       if (!kept.length) return pieces; // nothing of it was drawn
       for (const { geometry: g, center } of kept) {
-        g.applyQuaternion(_turn.setFromAxisAngle(_axis.randomDirection(), range(ASKEW)));
-        g.translate(...center.toArray().map((v) => v * (1 + GAP)));
+        g.applyQuaternion(_turn.setFromAxisAngle(_axis.randomDirection(), range(lies === null ? ASKEW : LIES.askew)));
+        g.translate(...center.toArray().map((v) => v * (1 + (lies === null ? GAP : LIES.gap))));
+        if (lies === null) continue;
+        g.computeBoundingBox();
+        g.translate(0, -lies - g.boundingBox.min.y, 0); // each down on the ground
       }
       const hearths = kept.map(({ geometry: g }) => corner(g, (p) => p.lengthSq())); // where it broke: each chunk's corner nearest the ship's middle
       const geometry = mergeGeometries(kept.map((p) => p.geometry));
       for (const { geometry: g } of kept) g.dispose();
-      while (hearths.length < Math.round(between(HEARTHS, big))) { // the rest, far from those
+      while (hearths.length < (lies === null ? Math.round(between(HEARTHS, big)) : LIES.hearths)) { // the rest, far from those
         hearths.push(corner(geometry, (p) => -Math.min(...hearths.map((h) => h.distanceToSquared(p)))));
       }
       heated(geometry, hearths, HEAT * size);
@@ -105,14 +111,15 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
       group.add(mesh);
       const speed = wreck.velocity.length(), way = new THREE.Vector3().randomDirection();
       if (speed > STILL) way.copy(wreck.velocity).divideScalar(speed);
+      const rests = lies === null ? { vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity } : { vel: new THREE.Vector3(), spin: 0, tumble: 0, left: LIES.for };
       all.push({
-        id, mesh, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity, age: 0,
-        wind: speed > STILL ? way.clone().negate() : new THREE.Vector3(0.3, 1, 0.2).normalize(),
+        id, mesh, ...rests, way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), age: 0,
+        wind: speed > STILL && lies === null ? way.clone().negate() : new THREE.Vector3(0.3, 1, 0.2).normalize(),
         tongues: hearths.flatMap((h) => Array.from({ length: TONGUES }, (_, k) => ({
           at: new THREE.Vector3().randomDirection().multiplyScalar(k ? SCATTER * size : 0).add(h),
-          out: h.clone().normalize(), long: size * between(TONGUE, big) * (k ? 0.45 + 0.35 * Math.random() : 1), seed: Math.random(),
+          out: h.clone().normalize(), long: size * (lies === null ? between(TONGUE, big) : LIES.tongue) * (k ? 0.45 + 0.35 * Math.random() : 1), seed: Math.random(),
         }))),
-        trails: hearths.slice(0, big > 0.5 ? 2 : 1).map((h, k) => ({ at: h, long: between(TRAIL, big) * (k ? 0.65 : 1), seed: Math.random() })),
+        trails: hearths.slice(0, big > 0.5 && lies === null ? 2 : 1).map((h, k) => ({ at: h, long: (lies === null ? between(TRAIL, big) : LIES.trail) * (k ? 0.65 : 1), seed: Math.random() })),
       });
       const over = all.length - MAX_FALLEN;
       for (let i = 0; i < over; i++) all[i].left = Math.min(all[i].left, HULK_FADE);

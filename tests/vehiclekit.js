@@ -1,0 +1,36 @@
+// How big an attacker's vehicle (src/gen/shipkit/vehicles.js) is on the ground, as it is drawn driving, for the tests that drive them.
+import { Vector3 } from 'three';
+import { createKit } from '../src/gen/shipkit/kit.js';
+import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
+import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
+
+const outlines = new Map(), LOW = 3.2; // units up: a wall, a house or another's hull meets it under this; its turret turns over them
+const turn = ([ax, az], [bx, bz], [cx, cz]) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+/** The outline on the ground, [x, z] round it, of what is drawn of vehicle `id` below its deck, folded to drive. */
+export function outlineOf(id) {
+  if (!outlines.has(id)) {
+    const k = createKit(), at = [], p = new Vector3();
+    ATTACKERS[id].draw(k);
+    const moves = createMoves(k.parts), { position, part } = k.finish({ shade: false }).attributes;
+    moves.set({ ...restState(), ...DRIVEN() });
+    for (let i = 0; i < position.count; i++) if (moves.carry(p.fromBufferAttribute(position, i), part.getX(i)).y < LOW) at.push([p.x, p.z]);
+    at.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const side = (list) => list.reduce((out, q) => { while (out.length > 1 && turn(out.at(-2), out.at(-1), q) <= 0) out.pop(); out.push(q); return out; }, []).slice(0, -1);
+    outlines.set(id, [...side(at), ...side(at.toReversed())]);
+  }
+  return outlines.get(id);
+}
+/** That of vehicle `v` (sim/vehicles.js) where it stands. */
+export function plotOf(v) {
+  const { x, z } = v.ship.flight.position, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
+  return outlineOf(v.ship.plan.design).map(([u, w]) => [x + u * c + w * s, z - u * s + w * c]);
+}
+/** How deep two convex plots on the ground reach into each other, 0 if they do not touch. */
+export function overlap(a, b) {
+  let least = Infinity;
+  for (const plot of [a, b]) for (let i = 0; i < plot.length && least > 0; i++) {
+    const [p, q] = [plot[i], plot[(i + 1) % plot.length]], long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (q[1] - p[1]) / long, z = (p[0] - q[0]) / long, along = (list) => list.map(([u, w]) => u * x + w * z), [m, n] = [along(a), along(b)];
+    least = Math.min(least, Math.max(...m) - Math.min(...n), Math.max(...n) - Math.min(...m));
+  }
+  return Math.max(0, least);
+}
