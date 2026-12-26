@@ -307,16 +307,17 @@ function raiseBackdrop(hurry = false) {
 }
 
 /**
- * Take `steps` (warmup.js's, or what ends in them) on for up to `ms`, and to the end once only what comes last is left, unless
- * that has to wait (`last` false) until nothing on screen moves; in a `hurry`, to the end now.
+ * Take `steps` (warmup.js's, or what ends in them) on for up to `ms`; what comes last too, at the same pace, unless that has to
+ * wait (`last` false) until nothing on screen moves; in a `hurry`, to the end now.
  */
 function workOn(steps, ms, { hurry = false, last = true } = {}) {
   const until = performance.now() + ms;
+  let go = hurry; // on past what it waits for
   for (;;) {
-    const step = steps.next(hurry);
+    const step = steps.next(go);
     if (step.done) return step;
-    if (step.value === READY && last) hurry = true;
-    else if (!hurry && (step.value === READY || step.value === WAIT || performance.now() >= until)) return step;
+    go = hurry || (step.value === READY && last);
+    if (!go && (step.value === READY || step.value === WAIT || performance.now() >= until)) return step;
   }
 }
 
@@ -672,6 +673,7 @@ function frame(dt, alpha, interval = null) {
   hearJump(jump.phase, sim.opening !== null);
   if (mode === 'takeoff') makeAhead();
   const wash = takeoff ? takeoff.flown.wash : passage === null ? 0 : entryLevel(passage), rough = takeoff ? wash * CLOUD_SHAKE : wash;
+  if (takeoff) takeoff.shut = wash === 1;
   shook = Math.max(0, shook - dt);
   const events = view.frame(dt, alpha, aim.quaternion, Math.max(rough, LOCK_SHAKE.amount * (shook / LOCK_SHAKE.time)), jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
@@ -997,6 +999,7 @@ function takeOff(next) {
   const { player, playerParams } = sim;
   takeoff = {
     next, solids: null, over: null, // over: space over the base, ready to be flown in
+    shut: false, // whether the frame on screen is nothing but cloud
     first: sectorSim(next), space: spaceSim(), // the first sector's sim and that space's: each takes a moment, spent while nothing moves yet
     making: 'solids', steps: base.solids(), // what is being made: what stands on the base, then 'space', then the first 'sector'
     flown: createTakeoff({ flight: player.flight, params: playerParams, solids: () => takeoff.solids }),
@@ -1026,7 +1029,7 @@ const makeNext = (making, steps) => Object.assign(takeoff, { making, steps });
 function makeAhead() {
   const { flown: { phase, late }, making, steps } = takeoff;
   if (!steps) return;
-  const step = workOn(steps, phase === 'dash' || phase === 'cloud' ? 8 : 3, { hurry: late, last: phase === 'cloud' }); // in the cloud nothing is seen to stop
+  const step = workOn(steps, phase === 'dash' || phase === 'cloud' ? 8 : 3, { hurry: late, last: takeoff.shut }); // in the cloud nothing is seen to stop
   if (!step.done) return;
   makeNext(null, null);
   if (making === 'space') takeoff.over = step.value;
@@ -1084,7 +1087,6 @@ function enterSpace() {
   show(over, made);
   takeoff.flown.rise(over.player.flight);
   makeNext('sector', makeSector(takeoff.next, takeoff.first));
-  workOn(takeoff.steps, 0, { last: false }); // the first of it is long: in the cloud
   teach('space');
 }
 

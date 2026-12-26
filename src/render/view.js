@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { inOneGo } from '../core/steps.js';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
-import { createAsteroids } from './asteroids.js';
+import { buildAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
@@ -14,7 +14,8 @@ import { rimSwatches } from './ships.js';
 import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { FLAME } from './flames.js';
-import { createActors } from './actors.js';
+import { buildActors } from './actors.js';
+import { WAIT } from './warmup.js';
 import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
 import { createCapitalGuards, readyCrew } from './capitalguards.js';
@@ -72,8 +73,8 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   }
   const kept = [backdrop, ...planets], forget = [];
   for (const body of kept) {
-    forget.push(gfx.bake(body.bake)); // its noise, drawn once
-    yield;
+    forget.push(gfx.bake(body.bake)); // its noise, drawn once: enough for a frame's drawing
+    yield WAIT;
   }
   const star = createStar(sim.plan.star);
   root.add(star.object);
@@ -84,11 +85,13 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   root.add(new THREE.AmbientLight(0x2a3550, 0.9));
   root.add(new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6));
 
-  const asteroids = createAsteroids(sim);
+  yield;
+  const asteroids = yield* buildAsteroids(sim);
   root.add(asteroids.object);
   yield;
   const satellites = createSatellites(sim);
   root.add(satellites.object);
+  yield;
   const wrecks = createWrecks(sim.plan.wrecks, sim.derelictHulks);
   root.add(wrecks.object);
   const dust = createSpaceDust();
@@ -156,7 +159,8 @@ export function* buildView(sim, gfx, base = null) {
   const weather = sim.terrain ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust
   if (weather) root.add(weather.object);
   yield;
-  const actors = createActors(sim, root);
+  const actors = yield* buildActors(sim, root);
+  yield;
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
   const spaceEvents = createSpaceEvents(sim, root, poseOf);

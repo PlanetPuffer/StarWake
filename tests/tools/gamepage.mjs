@@ -641,24 +641,32 @@ export function builtPage() {
   return dist;
 }
 
-/** The build again with a dead ship adrift in every space sector picked from a card but a raid's and a battle's, in `shots/`; its path. */
-export async function wreckedPage() {
+/** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`; its path. */
+async function otherPage(name, { minify, plugins = [] }) {
   const { build } = await import('esbuild');
   const { outputFiles: [bundle] } = await build({
-    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', external: ['three', 'three/addons/*'],
-    plugins: [{ name: 'wrecks', setup(b) {
-      b.onLoad({ filter: /src.sim.run\.js$/ }, ({ path }) => {
-        const was = readFileSync(path, 'utf8'), contents = was.replace(/(export function deadShipAt\(run, card[^{]*\{)/, '$1 return !(card.planet || card.capital || card.battle || card.mix?.duel);');
-        if (contents === was) throw new Error('no deadShipAt in run.js');
-        return { contents };
-      });
-    } }],
+    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins,
   });
-  const file = join(root, 'shots', 'wrecked.html');
+  const file = join(root, 'shots', `${name}.html`);
   mkdirSync(join(root, 'shots'), { recursive: true });
   writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => bundle.text.replace(/<\/script/gi, '<\\/script')));
   return file;
 }
+
+/** The build again with every function under its own name, for a profile that can be read; its path. */
+export const namedPage = () => otherPage('named', { minify: false });
+
+/** The build again with a dead ship adrift in every space sector picked from a card but a raid's and a battle's; its path. */
+export const wreckedPage = () => otherPage('wrecked', {
+  minify: true,
+  plugins: [{ name: 'wrecks', setup(b) {
+    b.onLoad({ filter: /src.sim.run\.js$/ }, ({ path }) => {
+      const was = readFileSync(path, 'utf8'), contents = was.replace(/(export function deadShipAt\(run, card[^{]*\{)/, '$1 return !(card.planet || card.capital || card.battle || card.mix?.duel);');
+      if (contents === was) throw new Error('no deadShipAt in run.js');
+      return { contents };
+    });
+  } }],
+});
 
 /**
  * Page code: three draws its objects' ids from Math.random too, so a build that makes one object more would scatter its

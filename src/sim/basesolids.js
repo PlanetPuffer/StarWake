@@ -46,7 +46,7 @@ export function* buildSolids(terrain, pieces, posts = []) {
         if (u + v > 1 + 1e-9) break;
         mark(p[t] + ux * u + vx * v, p[t + 1] + uy * u + vy * v, p[t + 2] + uz * u + vz * v);
       }
-      if ((n += a * b) > 40000) { n = 0; yield; }
+      if ((n += a * b) > 12000) { n = 0; yield; }
     }
     yield;
   }
@@ -54,7 +54,7 @@ export function* buildSolids(terrain, pieces, posts = []) {
   for (let i = 0; i < drawn.length; i++) {
     const c = drawn[i], x = c % N, k = Math.floor(c / N), z = k % N, y = Math.floor(k / N);
     for (const [dx, dy, dz] of GROWN) if (y + dy >= 0 && y + dy < H) set(((y + dy) * N + z + dz) * N + x + dx);
-    if (i % 20000 === 19999) yield;
+    if (i % 6000 === 5999) yield;
   }
   const onTop = (x, z) => Math.hypot(x, z) < brink(Math.atan2(z, x));
   for (let j = 0; j < M; j++) {

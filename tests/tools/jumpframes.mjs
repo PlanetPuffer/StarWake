@@ -6,11 +6,13 @@
 //   --jumps N            jumps in one page, the first of a session told apart (default 8)     --from N   the first's sector (default 3)
 //   --quality high,low   the qualities (default high)          --html a=x.html,b=y.html   compare builds (each a dist/starwake.html)
 //   --size WxH --ratio N the window (default 1728x1000 at 2)   --late N   list frames over this many ms (default 25)
-//   --launch             the launch from the dock instead, once a page, --jumps times: hands off from the strip to the first sector, then a
+//   --launch             the launch from the dock instead, once a browser, --jumps times: hands off from the strip to the first sector, then a
 //                        low turn over the city, then with Boost held on the strip; --way Boost for that one alone
 //   --card raid          only jumps by a card whose words or label hold this (raid, battle, nebula, planet, a boss by name…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
+//   --why                under each late frame, what the page's code was at: each function that held it for 3 ms or more, its callers first, and
+//                        the garbage collector; from a build with its functions' names in it (or --html's), so not for the figures themselves
 //   --trap               jumps a Snare takes (see src/sim/snare.js): the card into the trap, then out through its gate
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
@@ -19,11 +21,11 @@
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
-import { SEED, builtPage, launch, openPage, toDock, wreckedPage } from './gamepage.mjs';
+import { SEED, builtPage, launch, namedPage, openPage, toDock, wreckedPage } from './gamepage.mjs';
 import { snareAhead, throughGate } from './snarepage.mjs';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false, wreck: false, way: '' };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -37,6 +39,7 @@ function options(argv) {
     else if (flag === '--ground') o.ground = true;
     else if (flag === '--trap') o.trap = true;
     else if (flag === '--wreck') o.wreck = true;
+    else if (flag === '--why') o.why = true;
     else if (flag === '--card') o.card = value().toLowerCase();
     else if (flag === '--way') o.way = value();
     else throw new Error(`unknown option ${flag}`);
@@ -64,21 +67,56 @@ function report(label, frames, late) {
   console.log(`${label.padEnd(26)} worst ${worst.toFixed(0).padStart(4)} ms, ${String(lost).padStart(2)} frames lost  ${slow.map((f) => `${f.ms.toFixed(0)}@${f.at.toFixed(0)}(${f.phase}, busy ${f.busy.toFixed(0)}${f.lit ? ', lit' : ''})`).join('  ')}`);
 }
 
+/** Everything the page's code does from here, sampled: call what it gives back to stop, for `heldBy(from, to)`, what held those ms of the page's clock. */
+async function profile(tab) {
+  const cdp = await tab.context().newCDPSession(tab);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+  await cdp.send('Profiler.start');
+  const mark = await tab.evaluate(() => (function clockMark() { const t = performance.now(); while (performance.now() < t + 20); return t; })()); // the page's clock and the profile's are not the same
+  return async () => {
+    const { profile: { nodes, samples, timeDeltas, startTime } } = await cdp.send('Profiler.stop');
+    const by = new Map(nodes.map((n) => [n.id, n])), up = new Map(nodes.flatMap((n) => (n.children ?? []).map((c) => [c, n.id])));
+    let t = startTime;
+    const at = timeDeltas.map((d) => (t += d) / 1000), named = (id) => by.get(id).callFrame.functionName;
+    const zero = at[samples.findIndex((id) => named(id) === 'clockMark')] - mark;
+    return (from, to) => {
+      const held = new Map(); // node -> ms, with all it called
+      for (let i = 0; i < samples.length; i++) {
+        if (at[i] - zero < from || at[i] - zero >= to) continue;
+        const ms = (at[i + 1] ?? at[i]) - at[i];
+        for (let id = samples[i]; id !== undefined; id = up.get(id)) held.set(id, (held.get(id) ?? 0) + ms);
+      }
+      const lines = [], walk = (id, depth) => {
+        const { callFrame: { functionName, lineNumber }, children = [] } = by.get(id);
+        if (functionName !== '(root)' && functionName !== '(idle)') lines.push(`${'  '.repeat(depth)}${functionName || `(line ${lineNumber + 1})`} ${held.get(id).toFixed(1)}`);
+        for (const c of children.filter((c) => held.get(c) >= 3).sort((a, b) => held.get(b) - held.get(a))) walk(c, depth + 1);
+      };
+      if (held.size) walk(nodes[0].id, 1);
+      return lines;
+    };
+  };
+}
+
 const o = options(process.argv.slice(2));
-if (!o.html) o.html = [['now', builtPage()]];
+if (!o.html) o.html = [['now', o.why ? await namedPage() : builtPage()]];
 if (o.wreck) o.html.unshift(['with dead ships', await wreckedPage()]);
-const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
+const start = () => chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
+let browser = await start();
 try {
   for (const quality of o.quality) for (const [name, file] of o.html) {
     console.log(`${name}, ${quality}: frames over ${o.late} ms, as length@ms since the ${o.launch ? 'click' : 'gate (in) or the card (out)'}`);
     const page = { ...o, scripts: [RECORD] };
     if (o.launch) {
       for (let j = 0; j < o.jumps; j++) {
+        await browser.close(); // a browser keeps what it has compiled for its next page: each launch is the first of its own, as a player's is
+        browser = await start();
         const tab = await openPage(browser, resolve(file), page);
         if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
         await toDock(tab);
         await tab.waitForTimeout(600);
         await taken(tab);
+        const profiled = o.why ? await profile(tab) : null;
         const ways = ['hands off', 'low about', 'Boost held'].filter((w) => !o.way || w.startsWith(o.way)), way = ways[j % ways.length], before = await tab.evaluate(() => !('takeoff' in starwake)); // a build from before there was a take-off
         const zero = await tab.evaluate(() => { const t = performance.now(); document.querySelector('.dock-launch').click(); return t; });
         if (way === 'Boost held' && !before) await tab.keyboard.down('Space');
@@ -93,7 +131,9 @@ try {
         if (before) await tab.waitForTimeout(2500);
         else await tab.waitForFunction(() => starwake.mode === 'playing' && !starwake.jump.moving, null, { timeout: 90000 });
         await tab.keyboard.up('Space');
-        report(before ? `launch ${j + 1}` : `launch, ${way}`, lengths(await taken(tab), zero), o.late);
+        const frames = lengths(await taken(tab), zero), heldBy = await profiled?.();
+        report(before ? `launch ${j + 1}` : `launch, ${way}`, frames, o.late);
+        for (const f of heldBy ? frames.filter((f) => f.ms > o.late) : []) console.log(`  ${f.ms.toFixed(0)}@${f.at.toFixed(0)}\n${heldBy(zero + f.at, zero + f.at + f.ms).join('\n')}`);
         await tab.context().close();
       }
       continue;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { READY, WAIT, createReadiness, unculled, warmUp } from '../src/render/warmup.js';
+import { AT_A_TIME, READY, WAIT, createReadiness, unculled, warmUp } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
 import { seedFor } from '../src/gen/scene.js';
@@ -19,7 +19,8 @@ function stubGfx() {
   const gfx = {
     scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high',
     ready: true, compiled: () => gfx.ready, asked: [], draws: [], drawnWith: new Set(), renders: 0,
-    compile(scene = gfx.scene, part = scene) { gfx.asked.push([scene, part]); },
+    fresh: () => 0, // how many programs of its own a part needs
+    compile(scene = gfx.scene, part = scene) { gfx.asked.push([scene, part]); return gfx.fresh(part); },
     tried: (part) => gfx.drawnWith.has(part),
     warm(scene, parts) {
       const seen = [];
@@ -66,7 +67,7 @@ test('it draws once the programs are ready, each part once with the rest out of 
   for (let k = 0; k < 20; k++) assert.equal(steps.next().done, false);
   assert.equal(steps.next().value, READY);
   assert.ok(!gfx.asked.some(([, part]) => part === gfx.camera), 'what rides the camera is still being drawn by the view on screen, and would wait for its new program');
-  assert.equal(steps.next(true).done, true);
+  while (!steps.next(true).done);
   assert.equal(gfx.asked.at(-1)[1], gfx.camera);
   assert.ok(gfx.draws.length > 1, 'all in one draw');
   assert.deepEqual(gfx.draws.flatMap((d) => d.parts), shown);
@@ -82,8 +83,48 @@ test('what draws with a program never drawn with waits to be hurried: the first 
   while (step.value !== READY) step = steps.next();
   assert.ok(!gfx.draws.some((d) => d.parts.includes(fresh)));
   assert.equal(steps.next().value, READY);
-  assert.equal(steps.next(true).done, true);
+  while (!steps.next(true).done);
   assert.deepEqual(gfx.draws.at(-1).parts, [fresh]);
+});
+
+test('the GPU is sent no more than a few new programs a frame: its own time for them is not in ours, and holds up what the frame draws', () => {
+  for (const each of [1, 2, 3]) {
+    const gfx = stubGfx(), { view, all } = stage(), steps = warmUp(gfx, view);
+    gfx.fresh = (part) => (part === gfx.camera ? 0 : each);
+    let sent = 0, frames = 0;
+    while (gfx.asked.length < all.length) {
+      const had = gfx.asked.length, { value } = steps.next();
+      sent += each * (gfx.asked.length - had);
+      assert.ok(sent < AT_A_TIME + each, `${sent} in a frame`);
+      if (value === WAIT) { sent = 0; frames++; }
+    }
+    assert.ok(frames >= Math.floor((all.length * each) / (AT_A_TIME + each - 1)) - 1, `${frames} frames`);
+  }
+});
+
+test('what comes last can be taken a part at a time too, its programs waited for, where nothing moves for longer than a frame', () => {
+  const gfx = stubGfx(), { view, all } = stage(), steps = warmUp(gfx, view), shown = all.filter((o) => o.visible);
+  while (steps.next().value !== READY);
+  gfx.ready = false;
+  assert.equal(steps.next(true).value, WAIT);
+  assert.equal(gfx.asked.at(-1)[1], gfx.camera);
+  assert.equal(steps.next().value, WAIT);
+  assert.equal(gfx.draws.length, 0, 'drawn before they were ready');
+  gfx.ready = true;
+  while (!steps.next().done) assert.ok(gfx.draws.length <= shown.length);
+  assert.deepEqual(gfx.draws.map((d) => d.parts), shown.map((part) => [part]));
+});
+
+test('each noise a sector keeps is drawn in a frame of its own: the GPU has all of it to work out at once', () => {
+  const gfx = stubGfx(), steps = buildView(createSim({ seed: seedFor('ringed', 1) }), gfx);
+  let bakes = 0, step;
+  gfx.bake = () => { bakes++; return () => {}; };
+  while (!(step = steps.next()).done) {
+    assert.ok(bakes <= 1, `${bakes} in one`);
+    if (bakes) assert.equal(step.value, WAIT);
+    bakes = 0;
+  }
+  step.value.dispose();
 });
 
 test('a sector is made in steps while the last one is on screen, which it leaves alone until it enters', () => {

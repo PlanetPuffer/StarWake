@@ -64,14 +64,15 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     /**
      * Compile every material in `part` of `scene` (all of it, unless told), hidden ones included, for the target
      * `render` draws into (the quality's own buffer): a shader compiled for another target is a different program, and
-     * would compile again on first use.
+     * would compile again on first use. Returns how many new programs the GPU was sent for it.
      */
     compile(scene = gfx.scene, part = scene) {
-      const target = renderer.getRenderTarget();
+      const target = renderer.getRenderTarget(), { programs } = renderer.info, had = programs.length;
       renderer.setRenderTarget(frames[gfx.quality].target);
       renderer.compile(part, camera, scene);
       renderer.setRenderTarget(target);
       readiness.sent();
+      return programs.length - had;
     },
     /** Whether the GPU has every program asked for so far, asked once a frame; one not ready yet would hold up the frame that draws with it. */
     compiled: readiness.now,
