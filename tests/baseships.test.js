@@ -18,7 +18,7 @@ const lit = (level, more = {}) => ({ ...baseWith({}), lots: { l1: { id: 'beacon'
 /** The tower's hull at `share`. */
 const hit = (sim, share) => { const { dmg } = sim.baseFight.stands.tower; dmg.hull = dmg.hullMax * share; };
 
-test('as the tower falls under half the Beacon brings 2, 3 or 4 ships, once, and none while it is broken', () => {
+test('as the tower falls under half the Beacon brings 1, 2 or 3 ships, once, and none while it is broken', () => {
   for (const level of [1, 2, 3]) {
     const sim = baseSim({ base: lit(level), quiet: true });
     hit(sim, 0.51);
@@ -50,14 +50,14 @@ test('they come beside a full wing, in the base\'s paint, whoever you fly for, a
     hit(sim, 0.4);
     fly(sim, 0.1);
     const ours = [...sim.baseFight.ships.ships];
-    assert.equal(ours.length, 4);
+    assert.equal(ours.length, 3);
     for (const w of ours) {
       assert.deepEqual(w.palette, { ...w.palette, ...BASE_SHIP_PAINT }, `${side}: in the base's paint`);
       assert.ok(!w.fusion && w.dmg.shieldMax > 0 && !(w.dmg.fleshMax > 0), 'no growth on them');
       assert.ok(!w.carrier && !w.mate && !w.beacon);
     }
     assert.equal(rosterRows(sim).length, 0, 'none on your roster');
-    assert.equal(bossBar(sim).name, 'CAIRN TOWER · 4 SHIPS');
+    assert.equal(bossBar(sim).name, 'CAIRN TOWER · 3 SHIPS');
     const mine = side === 'bloom' ? sim.callWing() : [...sim.callWing(), ...sim.callWing()];
     assert.equal(sim.wing.filter((w) => !w.ofBase).length, mine.length);
     if (side !== 'bloom') assert.ok(mine.length >= 2 && mine.length <= MAX_WING, 'your places are all yours');

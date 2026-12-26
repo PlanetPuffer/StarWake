@@ -1,5 +1,5 @@
 // The attack on your base on the ground must step no dearer than a full fleet battle may (tests/fleetperf.test.js): within
-// MARGIN of the busiest boss sector's fight, with every defence a base can hold bought, the Gunnery school and the Beacon at III and its four
+// MARGIN of the busiest boss sector's fight, with every defence a base can hold bought, the Gunnery school and the Beacon at III and its three
 // ships come, eight fliers over it, dropships coming down and vehicles on the ground, all of it firing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

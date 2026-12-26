@@ -442,7 +442,7 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
   level III a sector sooner. **Armour** for the tower is bought on the tower itself.
 - The **Builders' yard** mends what is broken for nothing, one thing every 3, 2 or 1 sectors you clear, the cheapest first. `N` on
   the build map marks what it mends next; the map says when, and it stands in scaffolding till then.
-- The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 2, 3 or 4 friendly ships, once an
+- The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 1, 2 or 3 friendly ships, once an
   attack, as the tower falls under half: they fight what flies, by themselves, and take no place in your wing.
 - **Broken buildings give nothing till they are mended.** With Homes broken you keep every defence, but can add none.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against

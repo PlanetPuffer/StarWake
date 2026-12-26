@@ -56,7 +56,7 @@ rebuilt.
   bank that stops nothing. The look's twelve sides are shared out among the eight; its three gates are part of their section, shut
   in a fight: a way in is a section broken or not built. A wall stops vehicles and their flat shots; it never stops a ship or your
   fire.
-- **Three landing grounds** outside, each facing two or three sections, are kept bare. An enemy squad always comes from one of
+- **Three landing grounds** outside, 260 to 300 from the wall's line (125 to 135 till `cairn-wider`, §13), each facing two or three sections, are kept bare. An enemy squad always comes from one of
   these, so where you build matters.
 - Moving anything, whole or broken, to another free spot that takes it is free, at any time but in a fight.
 
@@ -77,7 +77,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 | Radar station | 800, 3,000, 8,000 | none: who. I: how many (from stage 4 also space, ground or both). II: which landing grounds. III: told a sector sooner |
 | Builders' yard | 1,500, 5,000, 12,000 | what is broken mends itself for nothing: one thing every 3, 2, 1 sectors cleared |
 | Gunnery school | 1,500, 5,000, 13,000 | the base's guns fire 8, 16, 25% faster |
-| Beacon | 2,000, 6,000, 14,000 | once an attack, as the tower falls under half: 2, 3, 4 friendly ships, by themselves |
+| Beacon | 2,000, 6,000, 14,000 | once an attack, as the tower falls under half: 1, 2, 3 friendly ships, by themselves |
 | Medical bay | 1,000, 3,500, 9,000 | a defending ship shot down flies again, once a fight: after 60, 45, 30 s |
 
 - **The yard** *(Owner: the city repairs itself)* counts sectors **cleared**, over runs, saved, and only while something is broken
@@ -85,7 +85,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
   thing you mark to be next: guns, wall, ships and buildings alike, but nothing that could not be fixed by paying (Homes broken
   allow four). Broken itself, it stops till you pay for it. Paying still mends at once. What is next stands in scaffolding, with
   small cranes.
-- **The Beacon's ships** warp in as a beacon wing does (`arrive`), but always 2, 3 or 4, over the eight, in the base's paint for
+- **The Beacon's ships** warp in as a beacon wing does (`arrive`), but always 1, 2 or 3, over the eight, in the base's paint for
   every pilot, with no timer and no button. They fight as the defending ships do (below), but
   stay out when hurt.
 - **Broken, the last four give nothing** till fixed, in the middle of a fight too.
@@ -533,8 +533,8 @@ ms today, the fullest fleet battle 5.8; the rough base added about 0.6.
 | Scene, new in `gpuframe` | Limit on High |
 |---|---|
 | `base`: everything built, from the strip and from over the wall, 8 ships standing by the strip (the rest are inside the Hangar) | 8 ms |
-| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 4, smoke and a dome | 10.5 ms |
-| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 4 | 8 ms |
+| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 3, smoke and a dome | 10.5 ms |
+| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 3 | 8 ms |
 
 - The town is one mesh a quarter (four), all it can grow by inside them, scaffolding and cranes one draw, the wall one a section,
   a defence one draw as today; trees get a cheap far shape. Broken is a second colouring of the same mesh and one pooled smoke,
@@ -579,9 +579,9 @@ raids, siege walkers landing (planet fights' §1), paint and gardens.
 
 ## 11. What must be drawn
 
-The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds:
+The plateau with **level ground (25 degrees at most) at least 290 deep past the wall on three sides** (180 till `cairn-wider`, §13) for the landing grounds:
 in the chosen look (`docs/mockups/home-look/`, its pictures `states.jpg`, `buildings.jpg`, `map.jpg`, `strip.jpg`) the wall runs
-217 to 306 out and the land reaches 495 to 526 there. `baseplan.js` takes its numbers from that folder's `places.js`;
+217 to 306 out and the land reached 495 to 526 there (672 to 688 now). `baseplan.js` takes its numbers from that folder's `places.js`;
 `land-check.mjs` prints them. To change in the build: the Medical bay's sign must be no cross (it is too near the Red Cross's,
 which the law keeps for them), and the start on the strip must show the drop beyond its end. Tower: whole, burning, falling,
 scaffolded, two armours. Wall section: bank, three levels, broken. Nine buildings at three levels, broken; scaffolding and small
@@ -781,7 +781,7 @@ Rulings:
 
 - **A gun of yours fires as its pilot's side does** (energy, kinetic or acid); with no side, kinetic. Its hull is the same whoever you fly for.
 - **The sector makes a base gun stronger as it does a wingman**, at half the raiders' rate (`wingGrowth`), hull and damage both.
-- **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700, no nearer than 60,
+- **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700 (830 since `cairn-wider`), no nearer than 60,
   every 6 s for 45. Its blast and what it does are PR 6's, below.
 - **A pop-up gun's shell and a carrier's rockets fall when their mark is on the ground**, so that they clear the wall.
 - **A base's smoke gun lays one cloud at a time over what is being hit**; raiders lose what is in it, your guns see out of it.
@@ -984,6 +984,58 @@ Rulings:
 - **Cost**: 4,840 to 6,718 triangles near, 2,128 to 2,902 far. `gpuframe` on High at the fight's fullest: 7.3 ms from over the strip, 8.5 from over the town (main 7.4, 8.6). Seen from
   the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
   siege gun are at it).
+
+### The top wider: more room for the ground battle
+
+The owner, 26 December, after a film round Cairn: "A little small on the ground battle area."
+
+| | Before | Now |
+|---|---|---|
+| The top, as a circle of the same area; east to west; north to south | 953; 1,018; 922 | 1,184; 1,345; 1,086 |
+| From the tower to the brink, on the three sides an enemy lands on; by the strip | 508 to 526; 374 to 400 | 672 to 688; the same |
+| Ground outside the wall; of it on those three sides | 493,000; 366,000 | 881,000 (1.8 times); 745,000 (2 times) |
+| A landing ground's middle from the wall: east, north, west | 125, 134, 128 | 260, 304, 260 |
+| A tank's drive to the wall | 128 to 262 | 261 to 400 |
+
+Rulings:
+
+- **The brink stays close by the strip**, so all the new room lies where the enemy lands. The strip ends where it did (356 out), and with it the drop
+  before your ship, the roll, the bay a visit glides into and the view of both. A longer strip would have been a longer roll with less to see past it.
+- **Nothing that stands moved**: the town, the wall, the lots and all 26 spots. No gun spot was added outside.
+- **The hills near by stand back** from the wider lower table (none within 140 of its foot). Past 1,160 the land is as it was.
+- **Nothing grows within 32 of a way** outside the wall (a lane's 24 and half a vehicle): trees used to stand on them.
+- **Hardly more is drawn**: as many trees as before (620, 84 of them in the yard), so thinner outside. Grass is about as thick as it was: 17,000 tufts stand, not
+  11,000, but only those near you are drawn (2,300 at the most, 1,900 before). The ground's picture and the shade reach further, as fine as before; the shadow's frame is cut to
+  the land as the sun sees it (5,120 by 3,072, not 4,096 square): as sharp, with fewer texels.
+- **What a ship keeps clear of** (`basesolids.js`) reaches 720 out, not 570: the new cliffs are as solid as the old. It takes no longer to lay.
+- **The siege mortar reaches 830**, not 700: every landing ground from anywhere in the yard, as before. The other guns reach what they did, so each of them covers
+  fewer landing grounds: a squad is met on its way, not as it sets down.
+- **The build map shows all of the land.** Its marks keep their size against the land, so they are a sixth smaller across the sheet and about a quarter on the screen.
+- **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first, one waits a little sooner beside another (`BESIDE` 13, not 11), and one
+  that turns to a gap joins that lane past whoever has dug in beside it, and no longer turns back first. With longer lanes two came abreast more often and
+  touched; they did on main too, on seeds its tests do not fly. Now none touch in 36 fights of four squads, looked at every step.
+- **No speed or timing was changed**: the fight is as long as it was.
+
+**Balance**, the same seeds on the vehicles' branch and here, 24 fights a row with the usual base, 16 with everything built; before, then now:
+
+| Hands, base, sector | Won | Length (s) | Destroyed by the base | Tower left | Broken |
+|---|---|---|---|---|---|
+| Weak, usual, 5 | 24, 23 of 24 | 174, 165 | 20, 11% | 95, 93% | 1.4, 1.1 |
+| Weak, usual, 8 | 22, 24 | 268, 265 | 36, 34% | 70, 75% | 2.3, 1.6 |
+| Weak, usual, 12 | 24, 24 | 339, 346 | 49, 39% | 81, 83% | 2.5, 2.8 |
+| Average, usual, 5 | 24, 24 | 148, 151 | 5, 4% | 99, 99% | 0.9, 0.8 |
+| Average, usual, 8 | 24, 24 | 224, 221 | 18, 17% | 83, 81% | 1.4, 1.4 |
+| Average, usual, 12 | 24, 24 | 293, 303 | 24, 24% | 85, 88% | 1.9, 1.8 |
+| Average, everything, 8 | 16, 16 of 16 | 214, 217 | 34, 35% | 93, 95% | 0.4, 0.4 |
+| Good, everything, 8 | 16, 16 | 202, 205 | 14, 11% | 96, 94% | 0.3, 0.3 |
+| Nobody firing, everything, 8; the tower falls at | 0, 0 | 259, 270 | 50, 53% | 0, 0% | 4.6, 3.5 |
+| Nobody firing, everything, 12; the tower falls at | 0, 0 | 254, 264 | 34, 37% | 0, 0% | 4.5, 3.7 |
+
+The scripted pilots shoot most dropships down in the air, so they gain little by the room.
+
+**Frames** (`gpuframe`, High, ms a frame, the best of 12 to 14 in turn, before and now): from out over the drop 7.5, 7.4; over the city 7.8, 7.7; at the wall 7.3, 7.4; in the streets
+6.7, 6.7; the fight at its fullest, from over the strip 8.2, 8.3 and over the town 8.6, 8.3.
+The wall, the streets and the fight were read before the review's fixes; after them, on a busy machine, each was again the same as before within the noise.
 
 ### PR 8: yard, school, Beacon (base-works), not yet merged
 

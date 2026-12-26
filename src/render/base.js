@@ -40,7 +40,7 @@ export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 
 
 const PAINT = DEFENCE_PAINTS.base;
 const WHOLE = 200; // units: how near a standing ship is drawn whole
-const SHADOW = Object.freeze({ size: 4096, bias: -0.0016, radius: 1.6, half: 540, near: 300, far: 1700, off: 1000 });
+const SHADOW = Object.freeze({ size: [5120, 3072], half: [716, 368], bias: -0.0016, radius: 1.6, near: 300, far: 1700, off: 1000 });
 
 /** A ship far off: its hull, wings and fin in two dozen triangles. */
 function plainShip() {
@@ -127,14 +127,14 @@ export function* buildBase(gfx) {
   object.add(sky.mesh, createMist(terrain, horizon, noise.map.texture), plants.group);
   yield;
 
-  const { sun } = world, mid = new THREE.Vector3(10, LEVEL - 20, 40); // its shadows are drawn once for each state: nothing there moves
+  const { sun } = world, mid = new THREE.Vector3(14, LEVEL - 20, -140); // its shadows are drawn once for each state: nothing there moves
   sun.castShadow = true;
   sun.position.copy(sunDir).multiplyScalar(SHADOW.off).add(mid);
   sun.target.position.copy(mid);
-  sun.shadow.mapSize.set(SHADOW.size, SHADOW.size);
+  sun.shadow.mapSize.set(...SHADOW.size);
   sun.shadow.bias = SHADOW.bias;
   sun.shadow.radius = SHADOW.radius;
-  Object.assign(sun.shadow.camera, { left: -SHADOW.half, right: SHADOW.half, top: SHADOW.half, bottom: -SHADOW.half, near: SHADOW.near, far: SHADOW.far });
+  Object.assign(sun.shadow.camera, { left: -SHADOW.half[0], right: SHADOW.half[0], top: SHADOW.half[1], bottom: -SHADOW.half[1], near: SHADOW.near, far: SHADOW.far });
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
   const works = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture)), farShape = plainShip(), farPaint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });

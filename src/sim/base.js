@@ -45,7 +45,7 @@ export const WORKSHOP_OFF = Object.freeze([0, 10, 20, 30]); // % off fixing, by 
 /** By its level (none, I, II, III): in how many sectors cleared the Builders' yard mends one thing, how many times as fast the Gunnery school makes the base's guns fire, and how many ships the Beacon brings. */
 export const YARD_EVERY = Object.freeze([0, 3, 2, 1]);
 export const SCHOOL = Object.freeze([1, 1.08, 1.16, 1.25]);
-export const BEACON_SHIPS = Object.freeze([0, 2, 3, 4]);
+export const BEACON_SHIPS = Object.freeze([0, 1, 2, 3]);
 /** The order `Fix all` pays in: these buildings, then the walls, then the rest from the cheapest. */
 const FIRST = Object.freeze(['workshop', 'homes', 'power', 'hangar', 'builders']);
 

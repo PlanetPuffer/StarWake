@@ -8,7 +8,7 @@ import { SIDES } from '../sim/sides.js';
 import { scoreText } from './figures.js';
 
 /** The part of the land the map shows: [x, z, across, down]. */
-export const VIEW = Object.freeze([-565, -412, 1130, 806]);
+export const VIEW = Object.freeze([-685, -699, 1370, 1110]);
 
 /** Each thing's name and what it does, in a line. */
 export const THINGS = Object.freeze({
@@ -67,7 +67,7 @@ const counted = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function givesAt(id, level) {
   if (id === 'builders') return `mends one thing every ${YARD_EVERY[level] > 1 ? `${YARD_EVERY[level]} sectors` : 'sector'}`;
   if (id === 'gunnery') return `${Math.round(100 * (SCHOOL[level] - 1))}% faster`;
-  if (id === 'beacon') return `${BEACON_SHIPS[level]} ships`;
+  if (id === 'beacon') return BEACON_SHIPS[level] === 1 ? '1 ship' : `${BEACON_SHIPS[level]} ships`;
   const { defences, beamtower, generator, repairrig } = allowsAt(id, level);
   if (id === 'homes') return `${defences} defences`;
   if (id === 'power') return `${counted(beamtower, 'beam tower', 'beam towers')}, ${counted(generator, 'shield dome', 'shield domes')}`;

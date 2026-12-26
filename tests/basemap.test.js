@@ -7,6 +7,8 @@ import { mergeProgress } from '../src/sim/progress.js';
 import { baseAct, breakAt, newBase } from '../src/sim/base.js';
 import { GUNS } from '../src/sim/baseguns.js';
 import { DEFENCES } from '../src/sim/base.js';
+import { brink } from '../src/gen/baseplan.js';
+import { HALF } from '../src/render/base/shade.js';
 import { VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
 import { createBaseVisit } from '../src/ui/basevisit.js';
 import { createBaseMap } from '../src/ui/basemap.js';
@@ -241,7 +243,7 @@ test('every wall has a handle of its own, reached by the arrows with all of them
   const walls = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 1 }]));
   const model = baseMapModel({ ...p, base: { ...p.base, walls } });
   const places = [...model.places, ...model.walls];
-  for (const w of model.walls) assert.ok(places.every((o) => o === w || Math.hypot((o.x - w.x) * 1130, (o.y - w.y) * 806) > 30), w.at);
+  for (const w of model.walls) assert.ok(places.every((o) => o === w || Math.hypot((o.x - w.x) * VIEW[2], (o.y - w.y) * VIEW[3]) > 30), w.at);
   const reached = new Set(['s1']), queue = ['s1'];
   while (queue.length) {
     const from = queue.pop();
@@ -392,5 +394,13 @@ test('the yard, the school and the Beacon say what each level gives', () => {
   const gives = (id, level) => baseMapModel({ ...mergeProgress(null, 7), base: { ...newBase(), lots: { l1: { id, level } } } }, { pick: 'l1' }).panel.then;
   assert.deepEqual([1, 2].map((n) => gives('builders', n)), ['Level II: mends one thing every 2 sectors.', 'Level III: mends one thing every sector.']);
   assert.deepEqual([1, 2].map((n) => gives('gunnery', n)), ['Level II: 16% faster.', 'Level III: 25% faster.']);
-  assert.deepEqual([1, 2].map((n) => gives('beacon', n)), ['Level II: 3 ships.', 'Level III: 4 ships.']);
+  assert.deepEqual([1, 2].map((n) => gives('beacon', n)), ['Level II: 2 ships.', 'Level III: 3 ships.']);
+});
+
+test('the map shows all of the plateau, and the ground\'s picture covers it', () => {
+  for (let d = 0; d < 360; d++) {
+    const a = (d * Math.PI) / 180, r = brink(a), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    assert.ok(x > VIEW[0] && x < VIEW[0] + VIEW[2] && z > VIEW[1] && z < VIEW[1] + VIEW[3], `off the map at ${d}`);
+    assert.ok(r + 10 < HALF, `past the picture at ${d}`);
+  }
 });

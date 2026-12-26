@@ -745,7 +745,7 @@ export function messageFor(ev, sim) {
     case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.dropship ? 'DROPSHIP' : 'TANK'} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
-    case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count} SHIPS COME TO CAIRN`) };
+    case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
     case 'towerDown': return { turn: turn(NOW, 'bad', 'CAIRN HAS FALLEN', `The ${shortName(ev.by)} brought the tower down`) };
     case 'stationWarn': return { news: news('bad', defendText(ev), { key: 'station' }) };
