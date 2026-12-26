@@ -16,7 +16,7 @@ import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 export const LEVEL_HULL = Object.freeze([1, 1.25, 1.5]);
 export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
 /** The one number for how hard all of the base's guns hit, before any gun's own (the design's §4 limits: the base alone does not hold it; see tests/basebands.test.js). */
-export const BASE_FIRE = 0.45;
+export const BASE_FIRE = 0.08;
 /** A gun looks for a foe this often (s). */
 export const LOOK = 0.5;
 /** A gun stays on a foe you are shooting while it was hurt this lately (s). */
@@ -30,16 +30,16 @@ export const SIEGE = Object.freeze({ reach: 700, near: 60, every: 6, damage: 45,
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
 
 const OVERHEAD = Math.cos((70 * Math.PI) / 180);
-/** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between. The rest have no foe of their own. */
+/** Whom each defence is for: what flies (`air`), what is on the ground (`ground`), within `reach`, and `up`: only what is this near straight over it; `straight`: its shots would meet the tower if it stood between; `fire`: what its shots are worth beside BASE_FIRE, 1 unless given: what shoots down fliers takes them off you, and none of the force the fight is won by. The rest have no foe of their own. */
 export const GUNS = Object.freeze({
-  flak: { air: true, ground: false, reach: 650, up: OVERHEAD, straight: true },
+  flak: { air: true, ground: false, reach: 650, fire: 2, up: OVERHEAD, straight: true },
   fieldgun: { air: false, ground: true, reach: FIELD_GUN.reach, straight: true },
-  popup: { air: true, ground: true, reach: POPUP.reach, straight: true },
+  popup: { air: true, ground: true, reach: POPUP.reach, straight: true, fire: 3 },
   mortar: { air: false, ground: true, reach: SIEGE.reach, near: SIEGE.near },
-  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach },
-  battery: { air: true, ground: false, reach: 600 },
-  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true },
-  beamtower: { air: true, ground: true, reach: 650, straight: true },
+  rocketcarrier: { air: false, ground: true, reach: ROCKETS.reach, fire: 4 },
+  battery: { air: true, ground: false, reach: 600, fire: 2.5 },
+  flakbattery: { air: true, ground: false, reach: FLAK_WALL.reach, straight: true, fire: 5 },
+  beamtower: { air: true, ground: true, reach: 650, straight: true, fire: 4 },
 });
 /** What a gun is at while it stays on whom it is on. */
 const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);
@@ -145,7 +145,7 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
     if (!thing || thing.broken || (spot.zone === 'wall' && (!section || section.broken))) continue;
     const ship = stand(thing.id, spot.x, standHigh(spot, section?.level), spot.z, Math.atan2(spot.x, spot.z) + Math.PI), i = thing.level - 1;
     hull(ship, LEVEL_HULL[i] * growth.hull);
-    Object.assign(ship.ai, { quarry: null, power: LEVEL_FIRE[i] * BASE_FIRE * growth.damage, quick: LEVEL_FIRE[i] });
+    Object.assign(ship.ai, { quarry: null, power: LEVEL_FIRE[i] * BASE_FIRE * (GUNS[thing.id]?.fire ?? 1) * growth.damage, quick: LEVEL_FIRE[i] });
     if (thing.id === 'generator') dome(ship, LEVEL_HULL[i] * growth.hull);
     guns.push({ at: spot.id, ship });
   }

@@ -26,11 +26,11 @@ function fly(sim, seconds, { until = () => false, each = () => {} } = {}) {
   }
   return events;
 }
-const kill = (sim, ship, owner = 'player') => sim.projectiles.spawn({ pos: ship.flight.position.clone().setY(ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, owner, life: 1, radius: 2 });
-/** Everything of the attack destroyed as it comes, by `owner`'s fire. */
-const slay = (sim, owner) => () => {
-  for (const k of sim.baseFight.landings) if (k.ship.alive) kill(sim, k.ship, owner);
-  for (const v of sim.baseFight.vehicles) kill(sim, v.ship, owner);
+const kill = (sim, ship, by = { owner: 'player' }) => sim.projectiles.spawn({ pos: ship.flight.position.clone().setY(ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, life: 1, radius: 2, ...by });
+/** Everything of the attack destroyed as it comes, by a shot fired as `by` (yours, or a gun's of your base). */
+const slay = (sim, by) => () => {
+  for (const k of sim.baseFight.landings) if (k.ship.alive) kill(sim, k.ship, by);
+  for (const v of sim.baseFight.vehicles) kill(sim, v.ship, by);
 };
 
 test("the fliers are the navy's whole roster at every sector: every role of its mix is drawn, never a creature, an ace or a boss", () => {
@@ -56,7 +56,7 @@ test('never past eight fliers or twelve vehicles, all of them of the attacking n
 
 test('won with the last of them gone: the sector clears, the gate opens, and what you destroyed pays the other half', () => {
   const sim = baseSim({ sector: 8 }), f = sim.baseFight, pay = 10 * battlePay(8);
-  const events = fly(sim, 400, { until: () => sim.gate, each: slay(sim, 'player') }), [clear] = typed(events, 'sectorClear');
+  const events = fly(sim, 400, { until: () => sim.gate, each: slay(sim) }), [clear] = typed(events, 'sectorClear');
   assert.equal(f.over, 'won');
   assert.equal(clear.boss, Math.round(pay / 2));
   assert.equal(clear.held, f.broken.length);
@@ -67,7 +67,7 @@ test('won with the last of them gone: the sector clears, the gate opens, and wha
 });
 
 test("what the base's own guns destroy counts for the win and pays nothing", () => {
-  const sim = baseSim({ sector: 5, base: BASE_STATES.full }), events = fly(sim, 420, { until: () => sim.baseFight.over });
+  const sim = baseSim({ sector: 5, base: BASE_STATES.full }), events = fly(sim, 420, { until: () => sim.baseFight.over, each: slay(sim, { owner: 'enemy', side: 'compact', source: sim.baseFight.guns.guns[0].ship.id }) });
   assert.equal(sim.baseFight.over, 'won');
   const earned = typed(events, 'kill').reduce((n, e) => n + e.points, 0);
   fly(sim, 0.1);
@@ -92,6 +92,20 @@ test('the tower down: it breaks up for three seconds in which nothing hurts you,
   assert.ok(typed(rest, 'baseBlast').length > 8);
   const { fell, base } = f.settle();
   assert.ok(fell && base.fell === 'hegemony' && keysOf(base).every((k) => thingAt(base, k).broken));
+});
+
+test('a dropship whose squad is gone comes in over the town and fires on the tower, wherever you are', () => {
+  const sim = baseSim({ sector: 5, base: baseWith({}, { free: false }) }), f = sim.baseFight;
+  fly(sim, 90, { until: () => f.vehicles.length > 0 && f.landings[0].phase === 'landed' });
+  const [{ ship, squad }] = f.landings, off = () => Math.hypot(ship.flight.position.x, ship.flight.position.z);
+  fly(sim, 5);
+  assert.ok(!ship.presses && off() > 200, 'it fights over its squad while that lives');
+  for (const v of squad) kill(sim, v.ship);
+  const whole = f.stands.tower.dmg.hull;
+  fly(sim, 25);
+  assert.ok(off() < 260, `it is ${off()} from the tower`);
+  fly(sim, 10);
+  assert.ok(ship.ai.quarry === f.stands.tower && f.stands.tower.dmg.hull < whole);
 });
 
 test('shot down with the tower under half it falls; at half or more it stands, and what is left of them breaks some more', () => {
