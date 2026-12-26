@@ -92,7 +92,7 @@ function battle(words, biome, { seconds = 9, seed, n = 9 }) {
       m = middle(herds()[0]);
       const foes = sim.enemies.filter((e) => e.alive && !e.grounded).slice(0, 5); // (the fight comes to the herd)
       line(m, 0.6, { seconds: 4, up: 42, share: 0.8, speed: 80 });
-      foes.forEach((e, k) => { tough(e, 3); e.flight.position.copy(way(3.2)).add(v(45 * (k - 2), 14 * (k % 3), 30 * (k % 2))); });
+      foes.forEach((e, k) => { tough(e, 3); e.flight.position.copy(way(3.2)).add(v(45 * (k - 2), 6 * (k % 3) - 22, 30 * (k % 2))); });
       ride(way, 0);
       foe = null;
       sw.advance(1 / 60);
@@ -108,13 +108,13 @@ function driven(words, biome, edge, { seconds = 6, seed }) {
     const { a, m } = toEdge(edge), all = herds().map((h) => { const c = middle(h); return Math.hypot(c.x - m.x, c.z - m.z); });
     which = all.indexOf(Math.min(...all));
     line(m, a, { seconds, speed: 62, share: 0.55, up: 34, off: 22 });
-    const c = Math.cos(a - 0.5), s = Math.sin(a - 0.5), x = m.x - c * 62, z = m.z - s * 62;
-    from = v(x, Math.max(top(x, z) + 14, sim.terrain.heightAt(m.x, m.z) + 24), z);
+    const c = Math.cos(a - 0.5), s = Math.sin(a - 0.5), x = m.x - c * 58, z = m.z - s * 58;
+    from = v(x, Math.max(top(x, z) + 16, sim.terrain.heightAt(m.x, m.z) + 44), z);
     to = null;
   }, { seconds, seed });
   return { ...scene, eye: () => from.clone().add(v(0, 0, 0)), at: () => { const n = now(); to = to ? to.lerp(n, 0.06) : n; return to.clone(); } };
 }
-const hole = (x, z, y) => sim.terrain.heightAt(x, z) < y - 25, cliff = (x, z, y) => Math.abs(sim.terrain.heightAt(x, z) - y) > 45, lava = (x, z) => sim.terrain.heightAt(x, z) < sim.terrain.plan.liquid.level;
+const hole = (x, z, y) => sim.terrain.heightAt(x, z) < y - 25, cliff = (x, z, y) => sim.terrain.heightAt(x, z) < y - 28, lava = (x, z) => sim.terrain.heightAt(x, z) < sim.terrain.plan.liquid.level;
 
 export const SCENES = (options) => {
   const seed = Number(options.seed ?? 4242);
