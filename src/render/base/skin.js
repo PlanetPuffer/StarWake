@@ -1,0 +1,101 @@
+// What the base wears, drawn per pixel by the metre: armour plates with their seams, rows of lit windows, bedded rock, decks,
+// green, lamps, and the ground on top out of its picture (ground.js). One material for all of it.
+import * as THREE from 'three';
+import { radialFog } from '../fog.js';
+import { HALF } from './shade.js';
+import { INK_MOST } from './soup.js';
+
+const N = 1024, REPEAT = 64; // the noise's picture: its side in pixels, and after how much it repeats
+/** The two noises, worked out once: red four octaves, green the first alone. Needs its mipmaps. */
+export function createNoise() {
+  const map = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+  return { map, fragment: /* glsl */ `
+    float cell(ivec2 p, int o) { uvec2 q = uvec2(p) + uint(o) * 977u; uint h = q.x * 1597334677u ^ q.y * 3812015801u; h = (h ^ (h >> 15u)) * 2246822519u; h ^= h >> 13u; h *= 3266489917u; return float((h ^ (h >> 16u)) & 65535u) / 65535.0; }
+    float grid(vec2 p, int o) {
+      int n = ${REPEAT} << o; p *= float(n); ivec2 i = ivec2(floor(p)); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(cell(i % n, o), cell((i + ivec2(1, 0)) % n, o), f.x), mix(cell((i + ivec2(0, 1)) % n, o), cell((i + 1) % n, o), f.x), f.y);
+    }
+    void main() { float one = grid(vAt, 0); gl_FragColor = vec4(one * 0.5 + grid(vAt, 1) * 0.25 + grid(vAt, 2) * 0.125 + grid(vAt, 3) * 0.0625, one, 0.0, 1.0); }` };
+}
+
+/** The base's two noises out of that picture, a look-up each; `w`: how much of `p` a pixel covers. */
+export const BAKED = /* glsl */ `
+  uniform sampler2D uNoise;
+  float hh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  vec2 both(vec2 p, float w) { return textureLod(uNoise, p / 64.0, log2(max(w * 16.0, 1.0))).rg; }
+  float fbm(vec2 p, float w) { return both(p, w).r; }
+  float vn(vec2 p, float w) { return both(p, w).g; }`;
+const SKIN = /* glsl */ `
+  {
+    vec2 m = vMetre; float k = floor(vKind), sky = min(1.0, (vKind - k) / 0.98), w = max(length(fwidth(m)), 1e-4), W = max(length(fwidth(vWorld)), 1e-4); bool off = k == 9.0; if (off) k = 2.0;
+    vec3 c = vInk;
+    #ifdef GROUND
+      c = texture2D(uGround, vWorld.xz / GROUND + 0.5).rgb; c *= c;
+    #endif
+    if (k == 1.0 || k == 5.0 || k == 6.0 || k == 2.0) {
+      vec2 cell = k == 5.0 ? vec2(9.0, 9.0) : k == 6.0 ? vec2(3.6, 1.7) : vec2(8.5, 3.6);
+      vec2 q = m / cell; float row = floor(q.y); q.x += hh(vec2(row, 3.0));
+      vec2 id = floor(q), f = fract(q); float h = hh(id + 0.5);
+      if (h > 0.55 && k != 5.0) { f.x *= 2.0; id.x += 0.31 * floor(f.x); f.x = fract(f.x); cell.x *= 0.5; }
+      vec2 d = min(f, 1.0 - f) * cell; float near = 1.0 - smoothstep(0.7, 3.2, w);
+      float seam = clamp((0.09 - min(d.x, d.y)) / w + 0.5, 0.0, 1.0) * clamp(0.2 / w, 0.25, 1.0);
+      float tone = hh(id * 1.7 + 9.0);
+      c *= 1.0 + near * ((tone - 0.5) * 0.2 - (tone > 0.9 ? 0.16 : 0.0));
+      c *= 1.0 - 0.5 * seam * near;
+      c *= 0.94 + 0.12 * fbm(m * vec2(0.5, 0.09), w * 0.5); // rain has run down it
+    }
+    if (k == 2.0) {
+      vec2 cell = vec2(2.3, 3.0), q = m / cell, id = floor(q), f = fract(q);
+      vec2 e = smoothstep(vec2(0.0), vec2(w * 0.6) / cell, vec2(0.33, 0.28) - abs(f - 0.5)); float pane = e.x * e.y;
+      pane = mix(pane, 0.36, smoothstep(0.9, 2.4, w));
+      float lit = step(0.42, hh(id + 2.7));
+      lit = off ? 0.0 : mix(lit, 0.58, smoothstep(0.9, 2.4, w));
+      c = mix(c, vec3(0.035, 0.05, 0.07), pane);
+      totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * lit * pane * (0.55 + 0.5 * hh(id));
+    }
+    if (k == 3.0) { // rock in beds, stained down its face
+      float y = vWorld.y + 5.0 * vn(vWorld.xz * 0.02, W * 0.02) + 1.2 * vn(vWorld.xz * 0.15, W * 0.15), b = vn(vec2(y * 0.62, 1.0), W * 0.62), fineBed = vn(vec2(y * 2.3, 5.0), W * 2.3);
+      float side = 1.0 - smoothstep(0.55, 0.85, abs(vUp)), stain = fbm(vec2(m.x * 0.22, vWorld.y * 0.035), w * 0.22);
+      c *= mix(1.0, 0.8 + 0.27 * b + 0.12 * (fineBed - 0.5) * (1.0 - smoothstep(0.4, 1.6, w)), side);
+      c *= mix(vec3(1.0), vec3(0.83, 0.78, 0.76), side * smoothstep(0.5, 0.68, stain));
+      float crack = abs(vn(vec2(m.x * 0.13 + 0.4 * b, 3.0 + floor(y * 0.08)), w * 0.13) - 0.5);
+      c *= 1.0 - 0.32 * side * (1.0 - smoothstep(0.0, 0.03 + w * 0.02, crack));
+      c = mix(c, vec3(0.2, 0.27, 0.09), 0.85 * smoothstep(0.62, 0.9, vUp) * smoothstep(0.34, 0.56, fbm(vWorld.xz * 0.11, W * 0.11)));
+    }
+    if (k == 4.0) { float g = fbm(vWorld.xz * 0.35 + vWorld.y * 0.2, W * 0.35); c *= 0.75 + 0.95 * g; c = mix(c, c * vec3(1.3, 1.12, 0.95), smoothstep(0.35, 0.7, vn(vWorld.xz * 0.09 + vWorld.y * 0.05, W * 0.09))); }
+    if (k == 8.0) c *= 0.72 + 0.6 * fbm(vWorld.xz * vec2(0.9, 1.3), W);
+    if (k == 7.0) { // a lit room seen through its glass
+      float bar = min(abs(fract(m.x / 2.7) - 0.5) * 2.7, 9.0);
+      float glass = mix(smoothstep(0.07, 0.07 + w, bar), 0.85, smoothstep(0.6, 1.6, w));
+      totalEmissiveRadiance += c * glass * (0.55 + 0.6 * vn(m * 0.45, w * 0.45)); c *= 0.1;
+    }
+    #ifdef BURNS
+      for (int i = 0; i < BURNS; i++) { vec3 d = vWorld - uBurn[i].xyz; float near = 1.0 - length(d) / uBurn[i].w; if (near > 0.0) { float soot = smoothstep(0.1, 0.6, near + 0.7 * (fbm(vWorld.xz * 0.13 + vWorld.y * 0.17, W * 0.2) - 0.45)); c *= 1.0 - 0.8 * soot; totalEmissiveRadiance *= 1.0 - soot; } }
+    #endif
+    // What the ground and the sky throw back into the shade; the deep pink takes the most, or it goes black there.
+    totalEmissiveRadiance += c * (0.05 + 0.42 * (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * sky;
+    diffuseColor.rgb = c * sky;
+    totalEmissiveRadiance *= mix(1.0, sky, 0.3);
+    if (k == 10.0) { diffuseColor.rgb = vec3(0.0); totalEmissiveRadiance = vInk; } // a lamp
+  }`;
+
+/**
+ * The base's material: `noise` the picture above; `ground` the ground's own picture, for the plateau's top alone; `burns`
+ * ([x, y, z, reach] each): where fire has been. Its geometry carries `metre` and `ink` (see soup.js finish).
+ */
+export function skinMaterial(noise, burns = [], ground = null) {
+  const material = radialFog(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })), fogged = material.onBeforeCompile;
+  material.shadowSide = THREE.DoubleSide;
+  const defines = `${ground ? `\n#define GROUND ${(2 * HALF).toFixed(1)}\nuniform sampler2D uGround;` : ''}${burns.length ? `\n#define BURNS ${burns.length}\nuniform vec4 uBurn[BURNS];` : ''}`;
+  material.onBeforeCompile = (shader) => {
+    fogged(shader);
+    shader.uniforms.uNoise = { value: noise };
+    if (ground) shader.uniforms.uGround = { value: ground };
+    if (burns.length) shader.uniforms.uBurn = { value: burns.map((b) => new THREE.Vector4(...b)) };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 metre; attribute vec4 ink; varying vec2 vMetre; varying float vKind, vUp; varying vec3 vWorld, vInk;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMetre = metre; vInk = ink.rgb * ${INK_MOST.toFixed(1)}; vKind = ink.a * 16.0; vUp = abs(normal.y); vWorld = position;`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp; varying vec3 vWorld, vInk;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN);
+  };
+  material.customProgramCacheKey = () => `base${Boolean(ground)}${burns.length}`;
+  return material;
+}

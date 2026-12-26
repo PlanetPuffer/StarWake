@@ -98,10 +98,16 @@ export const PADS = Object.freeze([[-98, 306], [6, 306], [-98, 332], [6, 332]]);
 /** What the town fills itself with between them, and from how many levels of building owned. */
 export const FILL = Object.freeze([[174, 0.72, 'houses', 0], [274.5, 0.7, 'greenhouse', 6], [123, 0.73, 'market', 3], [199.5, 0.72, 'garden', 4], [43.5, 0.86, 'houses', 0], [298.5, 0.78, 'houses', 7], [-9, 0.86, 'garden', 9], [224.5, 0.74, 'greenhouse', 11], [-35, 0.88, 'houses', 14], [249.5, 0.76, 'market', 17], [147.5, 0.88, 'houses', 20]]
   .map(([d, k, what, from]) => { const [x, z] = inYard(d, k); return Object.freeze({ x, z, yaw: Math.atan2(x, z), what, from }); }));
+/** The middle of the gate in side `i`. */
+export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
 /** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */
 export const LANDINGS = Object.freeze([['east', 412, -8, [2, 3, 4]], ['north', 62, -372, [4, 5, 6]], ['west', -424, 8, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
 export const TOWN_FOOT = 142;
+const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
+/** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be. */
+export const bare = (x, z, w) => (x > STRIP_END || offStrip(x, z) > STRIP.half + 25 + w) && Math.hypot(x, z) > TOWN_FOOT + 4 + w && TAKEN.every(([p, q, r]) => Math.hypot(x - p, z - q) > r + w) && offWall(x, z) > 13 + w;
+
 /**
  * The ways an enemy's vehicles drive, laid by hand over open ground: from a landing ground to a section of the wall, through
  * it, and on between the lots to the tower's foot. `breach`: which of the points stands in the wall's line, where a whole
