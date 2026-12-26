@@ -48,10 +48,10 @@ const SKIN = /* glsl */ `
       vec2 cell = vec2(2.3, 3.0), q = m / cell, id = floor(q), f = fract(q);
       vec2 e = smoothstep(vec2(0.0), vec2(w * 0.6) / cell, vec2(0.33, 0.28) - abs(f - 0.5)); float pane = e.x * e.y;
       pane = mix(pane, 0.36, smoothstep(0.9, 2.4, w));
-      float lit = step(0.42, hh(id + 2.7));
+      float lit = step(0.42 - 0.12 * uLamps, hh(id + 2.7));
       lit = off ? 0.0 : mix(lit, 0.58, smoothstep(0.9, 2.4, w));
       c = mix(c, vec3(0.035, 0.05, 0.07), pane);
-      totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * lit * pane * (0.55 + 0.5 * hh(id));
+      totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * lit * pane * (0.55 + 0.5 * hh(id)) * (1.0 + 0.55 * uLamps);
     }
     if (k == 3.0) { // rock in beds, stained down its face
       float y = vWorld.y + 5.0 * vn(vWorld.xz * 0.02, W * 0.02) + 1.2 * vn(vWorld.xz * 0.15, W * 0.15), b = vn(vec2(y * 0.62, 1.0), W * 0.62), fineBed = vn(vec2(y * 2.3, 5.0), W * 2.3);
@@ -67,15 +67,18 @@ const SKIN = /* glsl */ `
     if (k == 7.0) { // a lit room seen through its glass
       float bar = min(abs(fract(m.x / 2.7) - 0.5) * 2.7, 9.0);
       float glass = mix(smoothstep(0.07, 0.07 + w, bar), 0.85, smoothstep(0.6, 1.6, w));
-      totalEmissiveRadiance += c * glass * (0.55 + 0.6 * vn(m * 0.45, w * 0.45)); c *= 0.1;
+      totalEmissiveRadiance += c * glass * (0.55 + 0.6 * vn(m * 0.45, w * 0.45)) * (1.0 + 0.4 * uLamps); c *= 0.1;
     }
     if (vSoot > 0.0) { float soot = smoothstep(0.1, 0.6, vSoot + 0.7 * (fbm(vWorld.xz * 0.13 + vWorld.y * 0.17, W * 0.2) - 0.45)); c *= 1.0 - 0.8 * soot; totalEmissiveRadiance *= 1.0 - soot; }
     // What the ground and the sky throw back into the shade; the deep pink takes the most, or it goes black there.
     totalEmissiveRadiance += c * (0.05 + 0.42 * (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * sky;
     diffuseColor.rgb = c * sky;
     totalEmissiveRadiance *= mix(1.0, sky, 0.3);
-    if (k == 10.0) { diffuseColor.rgb = vec3(0.0); totalEmissiveRadiance = vInk; } // a lamp
+    if (k == 10.0) { diffuseColor.rgb = vec3(0.0); totalEmissiveRadiance = vInk * (1.0 + 0.7 * uLamps); } // a lamp
   }`;
+
+/** How far the city's lamps and windows are lit, 0 by day to 1 by night: one for all it wears. */
+export const LAMPS = { value: 0 };
 
 /** Its light, with the shadow looked up only where the sun could reach: what faces away from it is dark whatever stands there. */
 const LIT = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow(?=[^;]*getShadow\( directionalShadowMap)/, '$& && dot(geometryNormal, directLight.direction) > 0.0');
@@ -91,10 +94,11 @@ export function skinMaterial(noise, ground = null) {
   material.onBeforeCompile = (shader) => {
     fogged(shader);
     shader.uniforms.uNoise = { value: noise };
+    shader.uniforms.uLamps = LAMPS;
     if (ground) shader.uniforms.uGround = { value: ground };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 metre; attribute vec4 ink; attribute float soot; varying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMetre = metre; vSoot = soot; vInk = ink.rgb * ${INK_MOST.toFixed(1)}; vKind = ink.a * 16.0; vUp = abs(normal.y); vWorld = position;`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN).replace('#include <lights_fragment_begin>', LIT);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk; uniform float uLamps;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN).replace('#include <lights_fragment_begin>', LIT);
   };
   material.customProgramCacheKey = () => `base${Boolean(ground)}`;
   return material;
