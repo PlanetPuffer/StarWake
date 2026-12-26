@@ -36,15 +36,11 @@ const KEEP_OUT = 50, CLEAR_OF = 22; // those two go no nearer the wall than this
 const SHORT = [24, 48];    // the first tank of a squad stops this far short of a section that stands, the second behind it: the two have no room side by side where they go through
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
 const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
-<<<<<<< HEAD
 const JOINS = 6;           // the place on its lane where one just set down joins it…
 const ONWARD = 3;          // …or, driven out of a dropship, so many places past the nearest to where that leaves it
 const PLACES = [0, 2, 1];  // a squad's places in a dropship, where three stand abreast in it: its siege gun or flak tank between its tanks
 const CLEAR = 13;          // units past its ramp's end one's middle is before the dropship may shut behind it
 const DROPS = 22, TIPS = 2.5; // how fast one falls to the ground whose ramp is gone from under it (units a second), and how fast it noses down one (radians a second)
-=======
-const JOINS = 6;           // the place on its lane where one just set down joins it
->>>>>>> origin/main
 const TURN = 1.4;          // radians a second
 /** A siege gun turns its hull to within this of what it shells (radians), then digs in and lifts its barrel, and folds up again before it drives (s). The first of it is out of the 2 s its coils light in. */
 const TRUE = 0.1, DIGS = 1.2, FOLDS = 0.8;

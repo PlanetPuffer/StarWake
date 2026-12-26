@@ -148,23 +148,16 @@ async function main([file, out, flag]) {
     if (cairn) { await tab.waitForFunction(() => starwake.landWhole, null, { timeout: 90000 }); await tab.evaluate(() => yard.onCairn()); }
     else if (ROUND.place === 'space') await studio.sky('blue', 1.0);
     else await studio.ground(ROUND.place);
-<<<<<<< HEAD
-    const yaw = await tab.evaluate(() => yard.yaw());
-    const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
-    const sizes = await tab.evaluate((names) => Object.fromEntries(names.map((n) => [n, yard.size(n)])), names);
-    const draw = (shot, size) => tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size]);
-=======
     return tab;
   });
   let writer = null, part = null;
   const clear = () => { writer?.abort(); if (part) rmSync(part, { force: true }); };
   process.once('exit', clear); // (interrupted: `finally` does not run)
   try {
-    const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model)])];
+    const names = [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
     const [yaw, sizes] = await camera.use('the models', (tab) => within(LIMIT.set, 'the models to be measured',
       tab.evaluate((names) => [yard.yaw(), Object.fromEntries(names.map((n) => [n, yard.size(n)]))], names)));
     const draw = (shot, size) => camera.use(shot.things[0].name, (tab) => within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size])));
->>>>>>> origin/main
 
     const { cells, height } = layout(design, sizes, yaw), sheet = join(dir, `${title}.jpg`);
     for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
@@ -172,15 +165,10 @@ async function main([file, out, flag]) {
     console.log(`${sheet}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
 
     if (flag) {
-<<<<<<< HEAD
       const scenes = ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: posesFor(design, m.model).filter((p) => !p.model) })));
-      const seconds = scenes.reduce((sum, s) => sum + lasts(s.poses), 0), part = join(dir, `.${title}.mp4`), writer = reel(part, rateFor(seconds));
-=======
-      const scenes = ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: ROUND.poses ?? Object.entries(MODELS.find((x) => x.name === m.model).poses ?? { '': {} }).map(([label, state]) => ({ label, state })) })));
       const seconds = scenes.reduce((sum, s) => sum + lasts(s.poses), 0);
       part = join(dir, `.${title}.mp4`);
       writer = reel(part, rateFor(seconds));
->>>>>>> origin/main
       for (const s of scenes) {
         const long = lasts(s.poses);
         for (let k = 0; k < Math.round(long * FPS); k++) {
