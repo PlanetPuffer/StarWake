@@ -20,7 +20,7 @@ const stage = () => cairn ?? { at: window.studio.at, turn: window.studio.turn, y
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
 
 /**
- * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale, state, on: the index of the one it rides in, `at` then
+ * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `near` ([x, z], half): the sun's shadows drawn fine about there.
  */
@@ -33,14 +33,15 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
     used.set(t.name, n + 1);
     const m = window.studio.made(t.name, n ? `${t.name} ${n}` : t.name), own = new THREE.Quaternion().setFromEuler(new THREE.Euler(t.pitch ?? 0, t.yaw ?? 0, 0, 'YXZ'));
     m.set(t.state);
-    m.holder.scale.setScalar(t.scale ?? 1);
+    m.holder.scale.set(...(Array.isArray(t.scale) ? t.scale : Array(3).fill(t.scale ?? 1)));
     if (t.on === undefined) { m.holder.position.copy(place.at(t.at)); m.holder.quaternion.copy(place.turn).multiply(own); }
-    else { const host = stood[t.on], unit = host.model.unit ?? 1; m.holder.position.set(...t.at).multiplyScalar(unit).applyQuaternion(host.holder.quaternion).add(host.holder.position); m.holder.quaternion.copy(host.holder.quaternion).multiply(own); }
+    else { const host = stood[t.on], unit = host.model.unit ?? host.model.warship?.unit ?? 1; m.holder.position.set(...t.at).multiplyScalar(unit).sub(host.middle).applyQuaternion(host.holder.quaternion).add(host.holder.position); m.holder.quaternion.copy(host.holder.quaternion).multiply(own); }
     gfx.scene.add(m.holder);
     shown.add(m);
     stood.push(m);
     m.holder.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   }
+  window.studio.burn(stood, things[0].state?.time ?? 0);
   if (cairn) {
     const half = near?.[1] ?? 540, mid = near ? cairn.at([near[0][0], 0, near[0][1]]) : sun.target.position.clone();
     sun.position.copy(mid).add(was); sun.target.position.copy(mid); sun.target.updateMatrixWorld();

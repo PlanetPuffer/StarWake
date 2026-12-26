@@ -16,6 +16,7 @@ import { flamesOf } from '../../src/render/kitflames.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
 import { createWarship } from '../../src/render/warship.js';
+import { createWreckFire } from '../../src/render/wreckfire.js';
 import { KIT_BASE, kitState } from './check.js';
 
 const turn = new THREE.Quaternion(), ground = new THREE.Vector3(), built = new Map(), standing = [];
@@ -47,11 +48,20 @@ function build(model) {
   if (show?.kind === 'guard') return still(createGuard(show.side, show.id).object);
   if (model.warship) {
     const ship = createWarship(model.warship);
-    const set = ({ open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = {}) => {
-      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open, heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
+    const sites = new Set([...model.warship.fittings, ...model.warship.scars].filter((f) => f.wound).map((f) => f.name));
+    let hurt = new Set();
+    // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
+    const set = (state = {}) => {
+      const { open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
+      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
+      for (const name of hurt) if (!lost.has(name)) ship.mend(name);
+      for (const name of lost) if (!hurt.has(name)) ship.hurt(name);
+      hurt = lost;
       ship.pose();
     };
-    return { object: ship.object, set };
+    /** Its fires as they burn where it now stands, long alight. */
+    const fires = () => { if (!ship.fires.length) return []; ship.object.updateWorldMatrix(true, false); for (const f of ship.fires) f.age = 10; ship.update(0); return ship.fires; };
+    return { object: ship.object, set, fires };
   }
   if (model.pieces) {
     const object = new THREE.Group(), hinges = {};
@@ -86,7 +96,7 @@ function made(name, key = name) {
   if (built.has(key)) return built.get(key);
   const model = window.DESIGN.MODELS.find((m) => m.name === name);
   if (!model) throw new Error(`no model named ${name}`);
-  const { object, set } = build(model), holder = new THREE.Group(), scaled = new THREE.Group().add(object);
+  const { object, set, fires = () => [] } = build(model), holder = new THREE.Group(), scaled = new THREE.Group().add(object);
   scaled.scale.setScalar(model.unit ?? 1);
   holder.add(scaled);
   holder.updateMatrixWorld(true);
@@ -104,8 +114,16 @@ function made(name, key = name) {
   if (model.ground !== undefined) middle.y = model.ground * (model.unit ?? 1);
   scaled.position.sub(middle);
   const size = box.getSize(new THREE.Vector3());
-  built.set(key, { model, holder, set, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });
+  built.set(key, { model, holder, set, fires, middle, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });
   return built.get(key);
+}
+
+let fire = null;
+/** The fire and smoke of what of `models` (made) burns, where they stand now, at `time`. */
+function burn(models, time = 0) {
+  const all = models.flatMap((m) => m.fires());
+  if (all.length) fire ??= createWreckFire(starwake.gfx.scene, 400, new THREE.Vector3(...starwake.sim.plan.star.pos).normalize());
+  fire?.sync(all, time, 'high');
 }
 
 /** Take everything off the stage. */
@@ -120,6 +138,7 @@ function put(name, { state, spot = [0, 0, 0], yaw = 0, pitch = 0, keep = false }
   m.holder.quaternion.copy(turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')));
   if (!standing.includes(m)) standing.push(m);
   starwake.gfx.scene.add(m.holder);
+  burn(standing);
   return m;
 }
 
@@ -341,4 +360,4 @@ function frame(name, n, rate) {
   return { url: c.toDataURL('image/jpeg', 0.92), light };
 }
 
-window.studio = { made, at, turn, stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };
+window.studio = { made, burn, at, turn, stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };
