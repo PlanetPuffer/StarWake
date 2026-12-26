@@ -31,6 +31,9 @@ export const STATES = [
   { wounds: 2, smoke: 14, shade: 'dark', size: 0.5, life: 1.4, flame: 30, sparks: 1.5, pops: 0.4, panels: 0 },
   { wounds: 3, smoke: 20, shade: 'black', size: 0.65, life: 1.6, flame: 45, sparks: 3, pops: 0.9, panels: 1 },
 ];
+/** What smokes where a piece was shot off, a second: as STATES; `most`, its smoke however fast the ship flies. */
+const STUMPS = { engine: { smoke: 14, most: TRAIL_CAP, size: 0.24, life: 1.3, sparks: 1.6 }, gun: { smoke: 9, most: 16, size: 0.15, life: 0.9, sparks: 0.8 } };
+const STUMP = 0.8; // how far out along the way to a lost piece's middle its stump is
 const CHANNELS = ['smoke', 'flame', 'sparks', 'pops', 'panels'];
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -134,12 +137,34 @@ export function createDamageLook(effects) {
     }
   }
 
+  /** The stumps of what has been shot off `entry` (sim/pieces.js): each smokes, thicker behind an engine's, and spits sparks, whatever its hull. */
+  function stumps(entry, dt) {
+    const { ship, mesh } = entry, { list } = ship.pieces, speed = ship.flight.velocity.length();
+    entry.stumps ??= new Float64Array(list.length * 2);
+    list.forEach((p, k) => {
+      if (!p.off) return;
+      const look = STUMPS[p.does], size = look.size * ship.radius, carry = entry.stumps;
+      carry[k * 2] += Math.max(look.smoke, Math.min(look.most, speed / (size * TRAIL_GAP))) * dt;
+      carry[k * 2 + 1] += look.sparks * dt;
+      for (let i = 0; i < 2; i++) {
+        const n = Math.min(MOST, Math.floor(carry[k * 2 + i]));
+        carry[k * 2 + i] %= 1;
+        for (let j = 0; j < n; j++) {
+          _at.copy(p.at).multiplyScalar(STUMP).applyQuaternion(mesh.quaternion).add(mesh.position);
+          if (i) effects.sparks(_at, false);
+          else effects.damageSmoke(_at, size, look.life, 'dark');
+        }
+      }
+    });
+  }
+
   return {
     update(entry, dt) {
       const { ship } = entry, d = ship.dmg;
       if (!d) return;
       entry.mesh.userData.setHurt?.(hurtOf(d.hull / d.hullMax), dt);
       if (!shows(ship)) return;
+      if (ship.pieces?.lost > 0 && effects.room()) stumps(entry, dt);
       const look = STATES[damageState(d.hull / d.hullMax)];
       if (!look || !effects.room()) return;
       ready(entry);
