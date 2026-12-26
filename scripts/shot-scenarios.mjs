@@ -5018,6 +5018,29 @@ export const SCENARIOS = {
       ];
     },
   },
+  'cairn-visit': {
+    describe: 'a visit to your base between two sectors (--gpu): it stands on the warp map, the way in over the drop, on the strip, the build map there with the hull mended and something bought, the take-off, and the same choices again',
+    steps: ({ side, sector }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const until = (what, most = 1500) => ({ call: `(() => { const sw = starwake; for (let i = 0; i < ${most} && !(${what}); i++) sw.advance(1 / 60); return ${what} ? 'ok' : 'FAIL: ' + sw.mode + ' ' + sw.takeoff?.phase; })()` });
+      const cards = `[...document.querySelectorAll('.route-dest')].map((b) => b.getAttribute('aria-label') + b.style.left + b.style.top).join() + [...document.querySelectorAll('.route-offer-name')].map((o) => o.textContent)`;
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        { call: `(() => { const p = starwake.progress; p.credits = 6200; p.base.lots = { l3: { id: 'homes', level: 2 } }; p.base.walls = { 1: { level: 2 }, 2: { level: 1 }, 8: { level: 1, broken: true } }; Object.assign(p.base.spots, { i6: { id: 'battery', level: 1 }, w2: { id: 'flak', level: 1 }, o1: { id: 'popup', level: 1 } }); return 'ok'; })()` },
+        ...launchFromDock(sector ?? 5), ...invincible,
+        { call: `(() => { starwake.sim.player.dmg.hull *= 0.62; return starwake.warpToRoute() ? 'ok' : 'FAIL'; })()` }, { wait: 200 }, FRAMES(130),
+        { call: `(() => { window.__dealt = ${cards}; document.querySelector('.route-dest[data-base]').focus(); return 'ok'; })()` }, { wait: 1700 }, { shot: '1-map' },
+        tap('.route-dest[data-base]'), { call: `(() => { starwake.jump.finish(); starwake.loop.setPaused(true); return starwake.takeoff?.phase === 'coming' ? 'ok' : 'FAIL: ' + starwake.mode; })()` },
+        FRAMES(20), { shot: '2-out' }, FRAMES(240), { shot: '3-nearer' }, FRAMES(180), { shot: '4-close' },
+        until(`sw.takeoff?.phase === 'glide'`), FRAMES(30), { shot: '5-over-the-strip' }, FRAMES(60), { shot: '6-down' }, until(`sw.mode === 'docked'`), { wait: 200 }, { shot: '7-build-map' },
+        tap('.bm-do.mend'), tap('.bm-at[data-at="i2"]'), tap('.bm-pick[data-row="flakbattery"]'), { shot: '8-empty-spot' }, tap('.bm-row.on .bm-do'), { wait: 200 }, tap('.bm-do.all'), { wait: 300 }, { shot: '9-bought' },
+        tap('.bm-do.leave'), { wait: 100 }, { call: `(() => { starwake.loop.setPaused(true); return starwake.takeoff?.phase === 'strip' ? 'ok' : 'FAIL: ' + starwake.mode; })()` }, FRAMES(200), { shot: '10-off-again' },
+        until(`sw.takeoff?.phase === 'space'`), until(`sw.mode === 'route'`), FRAMES(100),
+        { call: `(() => ${cards} === window.__dealt && starwake.run.sector === ${sector ?? 5} ? 'ok' : 'FAIL: other cards')()` }, { wait: 800 }, { shot: '11-same-again' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode; })()` }, { wait: 300 }, { click: '#btn-details' }, { wait: 200 }, { shot: '12-run-over' },
+      ];
+    },
+  },
   cityview: {
     describe: "the hangar's View city (--gpu): the dock with its button, then the full base from over the city, turned by the arrows, close in, far out, and the dock again after Esc",
     steps: ({ side }) => {

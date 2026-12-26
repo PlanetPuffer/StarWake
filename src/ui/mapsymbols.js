@@ -4,6 +4,7 @@ import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { CAPITALS } from '../sim/capitalraid.js';
 import { bossSector } from '../sim/run.js';
 import { BOSS_NAMES, CAPITAL_NAMES } from './messages.js';
+import { BASE_NAME } from '../sim/base.js';
 import { SHAPES } from './mapshapes.js';
 
 /** A side's two tones on the map, its body's and what the light strikes, the same whoever looks at it; you are white. */
@@ -24,6 +25,12 @@ const ship = (name, tone, x, y, w, h = w, back = false) => {
   const s = SHAPES[name], k = Math.min(w / s.w, h / s.h);
   return { ship: name, tone, x, y, w: s.w * k, h: s.h * k, back };
 };
+/** Your base: its tower over the town, on its rock. Flat shapes, each a path and its colour. */
+const BASE = [
+  ['M-47 6L46 6L38 15L29 17L22 33L8 31L-2 38L-15 32L-24 34L-33 17L-43 14Z', '#6d6377'], ['M-47 6L46 6L38 11L-40 11Z', '#8f8299'],
+  ['M-37 6V-3H-27V-9H-16V-4H-9V6ZM9 6V-6H18V-12H28V-2H36V6Z', '#c9bcc4'], ['M-15 6V-1L-9 -6H9L15 -1V6Z', '#efe6da'],
+  ['M-5 -5L-8 -24L0 -42L8 -24L5 -5Z', '#efe6da'], ['M0 -30A5 7 0 0 1 0 -14A5 7 0 0 1 0 -30Z', '#ffb27a'], ['M-15 6V3H15V6ZM-37 -3V-5H-27V-3ZM18 -12V-14H28V-12Z', '#e48fb0'],
+].map(([path, fill]) => ({ path, fill, x: 0 }));
 /** `n` fighters flying as a wing about (x, y). */
 const VEE = [[14, 0], [-10, -20], [-10, 20], [-34, 0]], FIVE = [...VEE.slice(0, 3), [-34, -20], [-34, 20]];
 const wing = (name, tone, n, x, y, size, back = false) => (n > 4 ? FIVE : VEE).slice(0, n).map(([dx, dy]) => ship(name, tone, x + (back ? -dx : dx) * (size / 30), y + dy * (size / 30), size, size, back));
@@ -46,6 +53,7 @@ function boss(id, tone, x, y, w, h) {
  * The Compact's ships fly to the right and the Hegemony's to the left, whoever looks at them, as their grounds lie.
  */
 export function symbolOf(card, side) {
+  if (card.yourBase) return { kind: BASE_NAME, what: 'Your base', w: 96, h: 82, pieces: BASE };
   const { mix, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = Object.hasOwn(CAPITALS, side ?? '') ? side : null;
   const border = t.kind === 'border' && mix.kind === 'solo' && !capital && !battle;
   const turned = border ? foe === 'hegemony' || t.sides[1] === 'compact' : own ? own === 'hegemony' : foe === 'compact'; // drawn below as a Compact pilot sees it

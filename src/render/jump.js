@@ -39,7 +39,7 @@ const STILL = Object.freeze({
 });
 
 /**
- * Writes into `out` how the jump looks `t` seconds into `phase`: 'enter', 'tunnel' (or 'through', the same held for a while),
+ * Writes into `out` how the jump looks `t` seconds into `phase`: 'enter', 'tunnel' (or 'through' and 'visit', the same held for a while),
  * 'leave', 'torn' (out of the tunnel into a jump trap), 'drop' or 'fade' (a drop with nothing but the light), or null
  * for none. `calm`, for someone who asked for less motion: only fades, and a slow dim tunnel. `held`, 0 to 1: how far you have
  * gathered it yourself, holding Boost over your base: the stars stretch with it, and the jump goes on from there.
@@ -63,9 +63,9 @@ export function jumpLook(phase, t, calm, out = {}, held = 0) {
     out.stretch = near;
     out.speed = 300 + 1500 * near;
     out.rush = 1.2 * near;
-  } else if (phase === 'tunnel' || phase === 'through') {
+  } else if (phase === 'tunnel' || phase === 'through' || phase === 'visit') {
     out.cover = out.tunnel = out.pace = 1;
-    out.rush = 1.2 * Math.exp(-5 * t);
+    out.rush = phase === 'visit' ? 0 : 1.2 * Math.exp(-5 * t);
     out.pull = PULL;
   } else if (phase === 'torn') {
     const s = p * JUMP.torn, crack = TORN.crack, rip = TORN.rip;
@@ -105,7 +105,7 @@ export function jumpLook(phase, t, calm, out = {}, held = 0) {
 /**
  * The jump. `enter()` as the gate is passed; `leave(from, work, arrive)` to come out of the tunnel (`from` 'leave', or
  * 'torn' into a jump trap), or go straight through the tunnel to a sector already picked ('through', as out of a jump
- * trap, and from your base): `work` is a generator that makes the next sector in steps, and `arrive(made)`, called once
+ * trap, and from your base), or on through the one you are in to your base ('visit'): `work` is a generator that makes the next sector in steps, and `arrive(made)`, called once
  * under the whole light with what it returned, puts that on screen and says how it is seen: 'drop', 'fade' or null (at
  * once). `gather(k)`: you gather one yourself, `k` of the way (see jumpLook). `update(dt)` each frame, before the view draws with `look`; `finish()` puts the next sector on screen now, with no
  * more of the jump; `drop(scrap)` gives it up at once; what was being made is made whole and handed to `scrap` after what is under way now, if the page is still there then; `stop()` leaves nothing of it on
@@ -168,7 +168,7 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
       begin('enter');
     },
     leave(from, steps, onArrive) {
-      const [first, ...rest] = from === 'through' ? ['enter', 'through', 'leave'] : [from];
+      const [first, ...rest] = from === 'through' ? ['enter', 'through', 'leave'] : from === 'visit' ? ['visit', 'leave'] : [from];
       ahead = rest;
       begin(first);
       work = steps;
@@ -184,7 +184,7 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
       dt = Math.min(dt, LONGEST);
       t += dt;
       if (work && !made) make(WORK);
-      if (phase === 'through' && work && !ready && t < LATEST) { // the tunnel runs on
+      if ((phase === 'through' || phase === 'visit') && work && !ready && t < LATEST) { // the tunnel runs on
         draw(dt);
         return;
       }

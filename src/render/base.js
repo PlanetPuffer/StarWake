@@ -12,7 +12,7 @@
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { BASE_PLAN, LEVEL, SPOTS, STANDS, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
+import { BASE_PLAN, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
@@ -34,7 +34,7 @@ import { createSurfaceWorld, sunDirection } from './surface.js';
 /** The base as every pilot starts with it: the tower, the strip, a few houses and two flak guns by the strip. */
 export const FREE_START = Object.freeze(sceneOf(newBase()));
 /** Your ship on the strip, nose to the drop; and the still view of it, over its shoulder: the strip's end, the drop past it and the cloud below. */
-export const ON_STRIP = Object.freeze({ position: Object.freeze([285, STANDS, STRIP.z]), yaw: -Math.PI / 2 });
+export const ON_STRIP = Object.freeze({ position: Object.freeze([STAND_X, STANDS, STRIP.z]), yaw: -Math.PI / 2 });
 export const STRIP_VIEW = Object.freeze({ eye: [262, STRIP_DECK + 14, STRIP.z + 6], look: [318, STRIP_DECK - 4, STRIP.z - 1], fov: 66 });
 
 const PAINT = DEFENCE_PAINTS.base, SHIP_PAINT = { body: 0xefe6da, accent: PAINT.accent, patch: PAINT.patch, dark: PAINT.dark, glow: PAINT.glow, finish: 'worn' };
@@ -50,6 +50,7 @@ function plainShip() {
   return s.coloured(0.5);
 }
 
+const BAND = 1.6e6;
 const HIDES = -1; // drawn before the land under it, which it hides
 /** When a piece at the base is drawn: the nearest first, so what it hides costs nothing. */
 const order = ({ geometry: { boundingSphere: { center, radius } } }, { position }) => HIDES - 1 / (1 + Math.max(0, position.distanceTo(center) - radius));
@@ -79,16 +80,27 @@ export function* buildBase(gfx) {
   const passes = []; // what is drawn once on the GPU and looked up after: { map, material }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false;
-  function draw(renderer, { map, material }) {
+  function draw(renderer, { map, material, mips }, from = 0, to = map.width) {
+    map.scissorTest = to - from < map.width;
+    map.scissor.set(from, 0, to - from, map.height);
+    map.texture.generateMipmaps = mips && to >= map.width;
     quad.material = material;
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(map);
     renderer.render(quad, gfx.camera);
     renderer.setRenderTarget(was);
   }
+  /** The same a strip of BAND pixels at a time, in steps: the sky alone is twelve million of them, too many for the GPU in one frame. */
+  function* drawing(renderer, pass) {
+    const { width, height } = pass.map, wide = Math.ceil(width / Math.ceil((width * height) / BAND));
+    for (let from = 0; from < width; from += wide) {
+      draw(renderer, pass, from, Math.min(width, from + wide));
+      yield;
+    }
+  }
   /** `made` ({ map, fragment, uniforms }) drawn now, and again whenever it is lost. */
   function pass({ map, fragment, uniforms = {} }) {
-    const p = { map, material: new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, fog: false, toneMapped: false, vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vAt;\n${fragment}` }) };
+    const p = { map, mips: map.texture.generateMipmaps, material: new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, fog: false, toneMapped: false, vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vAt;\n${fragment}` }) };
     passes.push(p);
     return p;
   }
@@ -126,7 +138,7 @@ export function* buildBase(gfx) {
   top.receiveShadow = true;
   object.add(works, top);
   const skin = skinMaterial(noise.map.texture);
-  let ships = [], shown = null, awake = false, rested = false, burnt = null; // burnt: where fire has been, as last drawn
+  let ships = [], shown = null, awake = false, rested = false, painting = false, burnt = null; // burnt: where fire has been, as last drawn
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -197,7 +209,7 @@ export function* buildBase(gfx) {
   }
 
   const again = gfx.bake((renderer) => { // the canvas's context lost and back
-    if (!awake) return;
+    if (!awake && !painting) return;
     for (const p of passes) draw(renderer, p);
     renderer.shadowMap.needsUpdate = true;
   });
@@ -210,12 +222,18 @@ export function* buildBase(gfx) {
     get whole() { return world.whole; },
     /** All the land in reach of a camera at `eye` made at once, for a view drawn once and left. */
     settle(eye) { world.settle(eye[0], eye[2]); },
+    /** The same in steps. */
+    settling: (eye) => world.settling(eye[0], eye[2]),
     show(state) { inOneGo(this.showing(state)); },
     *showing(state) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
       if (fresh) yield* build(state);
-      if (rested) for (const d of bakes) d(renderer);
-      if (!awake) for (const p of passes) draw(renderer, p);
+      if (rested) for (const d of bakes) { d(renderer); yield; }
+      if (!awake) {
+        painting = true;
+        for (const p of passes) yield* drawing(renderer, p);
+        painting = false;
+      }
       else if (fresh) draw(renderer, ground);
       if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
       awake = true;

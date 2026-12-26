@@ -1,8 +1,9 @@
 // The jump between sectors broken off, in the built game in a headless Chrome with its own loop running and the mouse
-// really locked: `node tests/tools/jumpbreaks.mjs [dist/starwake.html]` (`PHASES=strip,air` only those parts of the take-off). Esc, the window left, the mouse lost, the page
+// really locked: `node tests/tools/jumpbreaks.mjs [dist/starwake.html]` (`PHASES=strip,air` only those parts of the take-off, `visit` the visits to your base alone). Esc, the window left, the mouse lost, the page
 // left, keys pressed, the quality and the window's size changed on the way; and eight jumps in a row for what they leave
 // on the GPU; then the same on the way into a jump trap and out of it (see src/sim/snare.js), and first of all the take-off (see
-// src/sim/takeoff.js), broken off on the strip, in the air, in the clouds and in space. A line a case; it exits 1 if any fails.
+// src/sim/takeoff.js), broken off on the strip, in the air, in the clouds and in space, and a visit to your base between two sectors: Esc
+// on the way, the same choices after it, what four in a row leave, and the page left at each part of one, which banks it right. A line a case; it exits 1 if any fails.
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
@@ -53,10 +54,117 @@ async function onTo(tab, phase) {
   await tab.waitForTimeout(phase === 'cloud' ? 100 : 900);
 }
 const memory = (tab) => tab.evaluate(() => { const { memory, programs } = starwake.gfx.renderer.info; return { textures: memory.textures, geometries: memory.geometries, programs: programs.length }; });
-const PHASES = process.env.PHASES?.split(',') ?? ['strip', 'air', 'cloud', 'space'];
+const PHASES = process.env.PHASES?.split(',') ?? ['strip', 'air', 'cloud', 'space', 'visit'];
+
+/** The first sector flown with 5,000 in the bank, and the warp's screen up; what it shows. */
+async function atWarp(tab) {
+  await tab.evaluate(() => { starwake.progress.credits = 5000; });
+  await quickly(tab);
+  await tab.evaluate(() => { starwake.sim.invincible = true; starwake.sim.player.dmg.hull *= 0.6; starwake.warpToRoute(); });
+  await tab.waitForTimeout(1900);
+}
+const choices = (tab) => tab.evaluate(() => [...document.querySelectorAll('.route-dest')].map((b) => b.getAttribute('aria-label') + b.style.left + b.style.top).join() + [...document.querySelectorAll('.route-offer-name')].map((o) => o.textContent));
+/** Off to the base by its number, the last on the map. */
+const toBase = async (tab) => tab.keyboard.press(`Digit${await tab.evaluate(() => document.querySelectorAll('.route-dest').length)}`);
+const part = (tab, p) => tab.waitForFunction((p) => starwake.takeoff?.phase === p && !starwake.jump.moving, p, { timeout: 30000 });
+/** Boost held till `mode`; the seconds it took. */
+async function hurried(tab, mode) {
+  const from = Date.now();
+  await tab.keyboard.down('Space');
+  await tab.waitForFunction((m) => starwake.mode === m, mode, { timeout: 30000 });
+  await tab.keyboard.up('Space');
+  return (Date.now() - from) / 1000;
+}
+const says = (ok, line) => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${line}`); };
+const buyHomes = async (tab) => { for (const at of ['.bm-at[data-at="l3"]', '.bm-pick[data-row="homes"]', '.bm-row.on .bm-do', '.bm-do.mend']) await tab.click(at); };
+
+async function visits() {
+  const watched = async () => { const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] }); tab.on('pageerror', (e) => says(false, `the page: ${e.message}`)); await toDock(tab); await atWarp(tab); return tab; };
+  const tab = await watched(), before = await choices(tab);
+  await toBase(tab);
+  await tab.waitForTimeout(100);
+  await tab.evaluate(() => document.exitPointerLock());
+  await tab.waitForFunction(() => starwake.mode === 'paused', null, { timeout: 20000 });
+  await is(tab, 'visit: Esc in the tunnel holds as you come out before the strip', { ...PAUSED, sector: 1, over: false, off: 'coming', button: 'End run' });
+  await tab.evaluate(() => document.getElementById('btn-resume').click());
+  await part(tab, 'coming');
+  await is(tab, 'visit: and Resume flies on', { mode: 'takeoff', locked: true, off: 'coming' });
+  const inn = await hurried(tab, 'docked');
+  says(inn < 3.2, `visit: Boost held is down on the strip in ${inn.toFixed(1)} s`);
+  const back = await tab.evaluate(() => starwake.gfx.camera.position.distanceTo(starwake.sim.player.flight.position) / starwake.sim.player.radius);
+  says(back > 3, `visit: the camera is well behind the ship on the strip: ${back.toFixed(1)} of its radius`);
+  await is(tab, 'visit: down, the run still in the sector left', { mode: 'docked', sector: 1, over: false, locked: false, off: null });
+  says(await tab.evaluate(() => { const was = starwake.sim.time; starwake.advance(0.1); return starwake.sim.time === was; }), 'visit: nothing moves behind the build map');
+  await buyHomes(tab);
+  const paid = await tab.evaluate(() => ({ spent: starwake.run.baseSpent, bank: starwake.progress.credits, saved: Object.keys(starwake.progress.base.lots).length, had: starwake.run.base.lots.l3?.id, offered: !!document.querySelector('.bm-do.mend') }));
+  says(paid.spent > 800 && paid.bank === 5000 && paid.saved === 0 && paid.had === 'homes' && !paid.offered, `visit: Homes and the hull bought, on the run alone: ${JSON.stringify(paid)}`);
+  await tab.keyboard.press('Escape'); // what is picked is let go
+  await tab.keyboard.press('Escape');
+  if (await tab.evaluate(() => starwake.mode === 'docked')) await tab.keyboard.press('Escape');
+  await part(tab, 'strip');
+  await is(tab, 'visit: Esc with nothing picked takes off', { mode: 'takeoff', locked: true, off: 'strip' });
+  await tab.evaluate(() => document.exitPointerLock());
+  await is(tab, 'visit: paused there it is the run that would end', { mode: 'paused', button: 'End run' });
+  await tab.evaluate(() => document.getElementById('btn-resume').click());
+  const out = await hurried(tab, 'route');
+  says(out < 3, `visit: Boost held on the strip is back at the choices in ${out.toFixed(1)} s`);
+  await tab.waitForTimeout(1300);
+  says(await choices(tab) === before, 'visit: the same choices in the same places, the same shop');
+  await is(tab, 'visit: and the same sector left', { mode: 'route', sector: 1, over: false, locked: false, off: null });
+  await toBase(tab);
+  await part(tab, 'coming');
+  await tab.evaluate(() => { starwake.settleJump(); starwake.warpToRoute(); });
+  await tab.waitForTimeout(1900);
+  says(await choices(tab) === before, "visit: the tools' way out of it, and the choices dealt again, are the same");
+  const left = [];
+  for (let i = 0; i < 4; i++) {
+    await toBase(tab);
+    await part(tab, 'coming');
+    await hurried(tab, 'docked');
+    await tab.click('.bm-do.leave');
+    await part(tab, 'strip');
+    await hurried(tab, 'route');
+    await tab.waitForTimeout(1300);
+    left.push(await memory(tab));
+  }
+  const grown = (k) => left.at(-1)[k] - left[1][k];
+  says(grown('textures') <= 2 && grown('geometries') <= 12 && await choices(tab) === before, `visit: what four in a row leave: textures ${left.map((l) => l.textures).join(' ')}; geometries ${left.map((l) => l.geometries).join(' ')}; programs ${left.map((l) => l.programs).join(' ')}`);
+  await tab.keyboard.press('Digit1');
+  await until(tab, 'playing');
+  await is(tab, 'visit: and a card picked after them is flown', { mode: 'playing', sector: 2, flown: 2, locked: true, off: null, starts: 1 });
+  says(await tab.evaluate((spent) => starwake.run.baseSpent === spent && starwake.run.base.lots.l3.id === 'homes', paid.spent), 'visit: what was bought goes on with the run');
+  await tab.context().close();
+  // The page left at each part of a second visit, 800 and the hull paid on the first.
+  for (const at of ['tunnel', 'coming', 'docked', 'strip', 'air', 'space', 'route']) {
+    const tab = await watched(), off = () => tab.click('.bm-do.leave');
+    await toBase(tab);
+    await part(tab, 'coming');
+    await hurried(tab, 'docked');
+    await buyHomes(tab);
+    await off();
+    await part(tab, 'strip');
+    await hurried(tab, 'route');
+    await tab.waitForTimeout(1300);
+    if (at !== 'route') await toBase(tab);
+    if (at === 'tunnel') await tab.waitForTimeout(200);
+    else if (at !== 'route') {
+      await part(tab, 'coming');
+      if (at !== 'coming') await hurried(tab, 'docked');
+      if (['strip', 'air', 'space'].includes(at)) { await off(); await onTo(tab, at); }
+    }
+    const [now, spent] = await tab.evaluate(() => { const spent = starwake.run.baseSpent, mode = `${starwake.mode} ${starwake.takeoff?.phase ?? ''}`; window.dispatchEvent(new Event('pagehide')); return [mode, spent]; });
+    await tab.waitForTimeout(1200);
+    const { progress, last } = await tab.evaluate(() => ({ progress: JSON.parse(localStorage.getItem('starwake:progress')), last: JSON.parse(localStorage.getItem('starwake:lastRun')) }));
+    const earned = last.fromScore + last.fromSectors + last.fromChips + last.fromTwists + last.fromRescues + last.fromWar;
+    says(spent > 800 && last.baseSpent === spent && last.credits === earned - spent && progress.credits === 5000 + last.credits && progress.base.lots.l3?.id === 'homes', `visit: the page left (${at}: ${now.trim()}): ${spent} paid once, ${progress.credits} banked`);
+    await is(tab, `visit: and the run is over`, { mode: 'summary', over: true, off: null });
+    await tab.context().close();
+  }
+}
 
 try {
-  for (const phase of PHASES) {
+  if (PHASES.includes('visit')) await visits();
+  for (const phase of PHASES.filter((p) => p !== 'visit')) {
     const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
     await toDock(tab);
     await tab.click('.dock-launch');

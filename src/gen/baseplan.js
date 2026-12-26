@@ -28,6 +28,8 @@ export const edgeX = (z) => { let x = 0; while (Math.hypot(x, z) < brink(Math.at
 export const STRIP_END = edgeX(STRIP.z) + STRIP.past, STRIP_DECK = LEVEL - STRIP.deep;
 /** How high your ship's middle stands on it. */
 export const STANDS = STRIP_DECK + 1.7;
+/** How far along the strip it stands, near its end: the drop is in sight past it. */
+export const STAND_X = 285;
 /** How far (x, z) is from the strip's middle line. */
 export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - STRIP.z);
 

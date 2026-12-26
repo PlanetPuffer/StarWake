@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { installDom, FakeElement } from './domkit.js';
 import { mergeProgress } from '../src/sim/progress.js';
 import { baseAct, breakAt } from '../src/sim/base.js';
-import { VIEW, baseMapModel, nearest } from '../src/ui/basemodel.js';
+import { VIEW, baseMapModel, mendButton, nearest } from '../src/ui/basemodel.js';
+import { createBaseVisit } from '../src/ui/basevisit.js';
 import { createBaseMap } from '../src/ui/basemap.js';
 
 installDom();
@@ -241,4 +242,42 @@ test('no spot is drawn over a lot, nor over another spot', () => {
     }
     for (const o of spots.slice(i + 1)) { const [u, v] = at(o); assert.ok(Math.hypot(x - u, y - v) > 2 * r, `${s.at} and ${o.at}`); }
   });
+});
+
+// ---------- on a visit ----------
+
+test('on a visit the map is the whole screen: the credits along the top, the hull\'s mending, Take off, and Esc takes off once there is nothing to go back from', () => {
+  const root = new FakeElement('section'), acts = [];
+  let refused = 0, left = 0;
+  root.hidden = true;
+  const screen = createBaseVisit(root, { onAct: (a) => acts.push(a), onRefused: () => refused++, onLeave: () => left++ });
+  const progress = { ...mergeProgress(null, 7), credits: 1234 }, quote = { missing: 38, points: 38, price: 271, toFull: 271 };
+  const q = (s) => root.querySelector(s), click = (s) => q(s).dispatch('click', { detail: 1 });
+  screen.show(progress, quote);
+  assert.equal(root.hidden, false);
+  assert.equal(q('.bm-credits').textContent, '1,234');
+  assert.equal(q('.bm-name').textContent, 'Cairn');
+  click('.bm-do.mend');
+  assert.deepEqual(acts, [{ do: 'mend' }]);
+  screen.show(progress, { missing: 0, points: 0, price: 0, toFull: 0 });
+  assert.equal(q('.bm-do.mend'), null, 'nothing to mend, no button');
+  screen.show(progress, { missing: 38, points: 0, price: 0, toFull: 271 });
+  click('.bm-do.mend');
+  assert.deepEqual([acts.length, refused], [1, 1], 'short of one point it is refused aloud');
+  click('.bm-at[data-at="i1"]');
+  document.activeElement.dispatch('keydown', { key: 'Escape', code: 'Escape' });
+  assert.equal(left, 0);
+  document.activeElement.dispatch('keydown', { key: 'Escape', code: 'Escape' });
+  assert.equal(left, 1);
+  click('.bm-do.leave');
+  assert.deepEqual([left, acts.length], [2, 1]);
+  screen.hide();
+  assert.equal(root.hidden, true);
+});
+
+test('the mending button says what one press gives', () => {
+  assert.equal(mendButton({ missing: 0, points: 0, price: 0, toFull: 0 }), null);
+  assert.deepEqual([mendButton({ missing: 38.4, points: 38.4, price: 1271, toFull: 1271 })].map((b) => [b.label, b.price, b.ok]), [['Mend hull', '1,271', true]]);
+  assert.deepEqual([mendButton({ missing: 38.4, points: 12, price: 90, toFull: 271 })].map((b) => [b.label, b.price, b.ok]), [['Mend 12 of 39', '90', true]]);
+  assert.deepEqual([mendButton({ missing: 38.4, points: 0, price: 0, toFull: 271 })].map((b) => [b.label, b.price, b.ok, b.short]), [['Mend hull', '271', false, true]]);
 });

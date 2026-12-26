@@ -39,6 +39,7 @@ const contested = ({ territory: t }) => t.kind === 'border' && t.sides.every((s)
  * - `open`: the strip along the top, no one's space.
  */
 export function zoneOf(card, { near, far, side }) {
+  if (card.yourBase) return 'open';
   const { kind, sides: [holder] } = card.territory;
   if (card.battle || contested(card)) return 'line';
   if (side === 'bloom' && kind === 'yours') return 'bloom';
@@ -51,6 +52,7 @@ export function zoneOf(card, { near, far, side }) {
 
 /** Where a destination in `zone` sits, in words, on a map of `view`. */
 function whereWords(card, zone, { near, aligned }) {
+  if (card.yourBase) return 'in open space, on no one\'s side';
   const holder = card.territory.sides[0];
   if (zone === 'raid' || (zone === 'yours' && card.capital)) return `deep in the ${short(holder)}'s ground`;
   switch (zone) {
@@ -73,9 +75,9 @@ export function destinationLabel(card, sector, i, view) {
   return `${i + 1} ${kind}, ${what}: ${[...cardLines(card, sector, view.aligned).map((l) => l.text), whereWords(card, zoneOf(card, view), view)].join(' · ')}`;
 }
 
-/** The route screen's keys: 1 to 4, on the digit row or the numpad, for the card at that place; −1 for any other. */
+/** The route screen's keys: 1 to 5, on the digit row or the numpad, for the card at that place, your base after the last; −1 for any other. */
 export function routeKey(code) {
-  const m = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+  const m = /^(?:Digit|Numpad)([1-5])$/.exec(code);
   return m ? Number(m[1]) - 1 : -1;
 }
 
