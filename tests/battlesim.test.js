@@ -300,6 +300,7 @@ test('a hull bar down to half is the turning point: more may be out, the Hegemon
     room = true;
     watch(SEE_LATE + FLEET_LAST.length * 1.25 * GROUP_EVERY);
     assert.ok(first[ours.id], `${said}: behind, the Compact spends its own`);
+    assert.ok(most <= FLEET_OUT_MOST, `${said}: ${most} out`);
     for (const cap of caps) {
       assert.deepEqual(last(cap).map((g) => g.job).sort(), [...FLEET_LAST].sort(), `${said}: all of ${cap.side}'s last twelve go`);
       assert.deepEqual(heads.get(cap.id), sent.get(cap.id).slice(0, heads.get(cap.id).length).map((g) => g.last), `${said}: an elite at the head of each of those, and of no other`);
@@ -321,16 +322,17 @@ test(`with ${LAST_BAYS} of its bays left a side spends its last twelve before th
   const bays = theirs.parts.filter((p) => p.role === 'bay');
   for (const p of bays) if (bays.filter((b) => b.alive).length > LAST_BAYS) breakPart(sim, p);
   assert.equal(bays.filter((b) => b.alive).length, LAST_BAYS);
-  fly(sim, 100, (ev) => {
+  fly(sim, 130, (ev) => {
     for (const cap of [ours, theirs]) {
       cap.hullBar.hp = Math.max(cap.hullBar.hp, cap.hullBar.max * 0.9);
+      for (const e of fleetOf(sim, cap)) e.dmg.hull = e.dmg.hullMax = 1e6; // none lost: each side fills the field to what it may
       most[cap.id] = Math.max(most[cap.id], fleetOf(sim, cap).length);
     }
     if (ev.type === 'reservesOut') told.push(ev.id);
   });
   assert.deepEqual(told, [theirs.id]);
   assert.ok(most[theirs.id] > FLEET_OUT && most[theirs.id] <= FLEET_OUT_MOST, `${most[theirs.id]} out`);
-  assert.ok(most[ours.id] <= FLEET_OUT, `${most[ours.id]} out`);
+  assert.equal(most[ours.id], FLEET_OUT, `${most[ours.id]} out`);
 });
 
 test(`a side with its field full spends its last twelve as its bays go too, and has room for them`, () => {

@@ -261,7 +261,7 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (!reachesSphere(pos, _end, cap.flight.position, hull.reach + reach * SQRT3)) return out;
   toLocal(cap, pos, _local);
   toLocal(cap, _end, _to);
-  const near = solidsAlong(hull, _local, _to, reach, _nearby).length; // in the hull's order, as the pushes add up
+  const near = solidsAlong(hull, _local, _to, reach, _nearby); // in the hull's order, as the pushes add up
   if (near === 0) return out; // nowhere near a solid: nothing to feel
   _dir.copy(vel).divideScalar(speed);
   const gaps = Math.min(AVOID_MOST - 1, Math.ceil((speed * lookahead) / reach));

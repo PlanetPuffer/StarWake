@@ -9376,8 +9376,8 @@ export function createSim({
     if (!nearHull(host, pos, minD)) return;
     toLocal(host, pos, _own); // once, and again once it has been pushed
     const { solids } = host.hull;
-    solidsAlong(host.hull, _own, _own, minD, _touched);
-    for (let k = 0; k < _touched.length; k++) {
+    let near = solidsAlong(host.hull, _own, _own, minD, _touched);
+    for (let k = 0; k < near; k++) {
       const solid = solids[_touched[k]];
       if (_own.distanceTo(solid.center) - solid.extent >= minD) continue;
       const gap = solidContact(host, solid, pos, _n, minD);
@@ -9387,9 +9387,9 @@ export function createSim({
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
       const from = _touched[k];
       toLocal(host, pos, _own);
-      solidsAlong(host.hull, _own, _own, minD, _touched); // where it was pushed to, the solids past this one
+      near = solidsAlong(host.hull, _own, _own, minD, _touched); // where it was pushed to, the solids past this one
       k = -1;
-      while (k + 1 < _touched.length && _touched[k + 1] <= from) k++;
+      while (k + 1 < near && _touched[k + 1] <= from) k++;
     }
   }
 

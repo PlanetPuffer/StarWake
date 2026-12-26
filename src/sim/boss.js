@@ -269,12 +269,12 @@ function leafOf(solids) {
 
 /**
  * The solids of `hull` the segment a -> b (in its own frame; a point, where they are one) comes within `pad` of, each grown by it
- * along its own axes as shipHit grows it, by their places in the hull's list, lowest first (into `out`): every solid a
- * point of it is within `pad` of is among them.
+ * along its own axes as shipHit grows it, by their places in the hull's list, lowest first (into `out`, a list kept for it, from its start): how
+ * many. Every solid a point of it is within `pad` of is among them.
  */
 export function solidsAlong(hull, a, b, pad, out) {
   const { nodes } = clustersOf(hull), grown = pad + CLUSTER_SLACK, grow = grown * SQRT3;
-  out.length = 0;
+  let found = 0; // never out.length: a list emptied and pushed to is made again
   for (let k = 0; k < nodes.length;) {
     const node = nodes[k], { solids } = node, reached = boundsEntry(node.min, node.max, a, b, pad * node.spread + CLUSTER_SLACK);
     work.solids++;
@@ -284,12 +284,12 @@ export function solidsAlong(hull, a, b, pad, out) {
     for (let n = 0; n < solids.length; n++) {
       const s = solids[n], at = node.at[n];
       if (!reachesSphere(a, b, s.center, s.extent + grow) || solidEntry(s, a, b, grown) === null) continue;
-      let j = out.push(at) - 1;
+      let j = found++;
       for (; j > 0 && out[j - 1] > at; j--) out[j] = out[j - 1];
       out[j] = at;
     }
   }
-  return out;
+  return found;
 }
 
 /** A point `local` of the ship's own frame, in the world (into `out`). */

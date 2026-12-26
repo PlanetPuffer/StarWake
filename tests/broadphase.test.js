@@ -122,7 +122,7 @@ test("a hull's distance, and the solids by a path or a point, by its clusters, a
       const gap = hullGap(ship, p), reach = rng.range(2, 40);
       assert.equal(gap, Math.min(...gaps));
       if (gap < 0) inside++;
-      const to = toLocal(ship, p.clone().add(point(rng, 60)), new Vector3()), by = solidsAlong(ship.hull, at, to, reach, []), here = solidsAlong(ship.hull, at, at, reach, []);
+      const to = toLocal(ship, p.clone().add(point(rng, 60)), new Vector3()), along = (end) => { const list = []; list.length = solidsAlong(ship.hull, at, end, reach, list); return list; }, by = along(to), here = along(at);
       for (const list of [by, here]) assert.ok(list.every((i, j) => j === 0 || i > list[j - 1]), "in the hull's order, each once");
       solids.forEach((s, i) => {
         if (gaps[i] <= reach) assert.ok(here.includes(i) && by.includes(i), 'one within reach is among them');
