@@ -2,14 +2,15 @@
 // bulging the way it goes, and strikes each ship it passes over once, past any shield. Nothing stops it. Its size, its
 // flight, whom it strikes, and the way out of it for whoever flies. organfight.js says when and at whom; render/organsound.js draws it.
 import { Vector3 } from 'three';
+import { stageOf } from './boss.js';
 
 export const SPEED = 200; // units a second: a great one's, and the least of any
 /**
  * The two kinds: `mouth`, its radius as it leaves; `size` and `grows`, its radius once it has flown `d`, size + grows·d; `bite`,
  * what it takes. It is squeezed from the mouth's width to its own within SQUEEZE.
  */
-export const GREAT = Object.freeze({ mouth: 52, size: 10, grows: 0.05, bite: 6 });
-export const SMALL = Object.freeze({ mouth: 22, size: 5.6, grows: 0.028, bite: 4 });
+export const GREAT = Object.freeze({ mouth: 52, size: 10, grows: 0.05, bite: 5 });
+export const SMALL = Object.freeze({ mouth: 22, size: 5.6, grows: 0.028, bite: 2 });
 export const SQUEEZE = 60;
 export const REACH = 1300; // it has faded once it has flown this far…
 export const LONE_REACH = 900; // …and a loose satellite's, this far
@@ -49,6 +50,20 @@ export function passes(f, flown, was, at, r) {
   return off + (_side - off) * k < wideAt(f.kind, flown + (f.flown - flown) * k) + r;
 }
 
+/**
+ * A hull that a sound has caught rings for `holds` seconds; the next to catch it while it does bites one bite deeper, and the one after that another, to `most`
+ * bites, by the fort's stage. So one missed now and then costs little, and never dodging a great deal.
+ */
+export const RINGING = Object.freeze({ holds: 6, most: Object.freeze([2, 6, 6]) });
+
+/** How many bites sound `serial` of `ship`'s takes of whoever it has just caught, by their id. The fronts of one sound bite alike. */
+function deeper(ship, id, serial) {
+  const { ringing } = ship.ai, r = ringing.get(id), most = RINGING.most[stageOf(ship) - 1];
+  const times = !(r?.left > 0) ? 1 : r.serial === serial ? r.times : Math.min(most, r.times + 1);
+  ringing.set(id, { times, serial, left: RINGING.holds });
+  return times;
+}
+
 const _was = new Vector3();
 /** Front `f` a step on: `io` as organfight.js stepSound's. A great front takes what is left to its bite of a ship its chord has caught already. */
 export function stepFront(f, ship, dt, io) {
@@ -60,7 +75,8 @@ export function stepFront(f, ship, dt, io) {
     const at = o.flight.position;
     if (!passes(f, flown, _was.copy(at).addScaledVector(o.flight.velocity, -dt), at, io.radius(o))) return;
     f.bites.set(o.id, f.kind.bite);
-    io.bite(o, f.kind.bite - had, f, ship, had === 0);
+    const times = deeper(ship, o.id, f.serial);
+    io.bite(o, times * (f.kind.bite - had), f, ship, had === 0, times);
   });
 }
 

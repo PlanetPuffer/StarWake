@@ -666,6 +666,7 @@ export function messageFor(ev, sim) {
       if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };
       if (ev.what === 'keel') return { news: news('plain', "ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE") };
       if (ev.what === 'ring') return ev.first ? { news: news('plain', "THE SOUND'S SETTING THEM OFF") } : null;
+      if (ev.what === 'bite') return ev.first && !ev.mate ? { news: news('plain', 'YOUR HULL IS RINGING · ANOTHER NOW BITES DEEPER') } : null;
       if (ev.what === 'fill') return ev.mate ? onMate(ev, sim, 'SOUND') : null;
       if (ev.what !== 'shudder') return null;
       return ev.mate ? onMate(ev, sim, 'SOUND') : ev.first ? { news: news('plain', 'ITS HORNS ARE SHAKING · CLIMB OR TURN AWAY · IT GOES PAST SHIELDS') } : null;

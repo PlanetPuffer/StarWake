@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { applyDamage, createDamageable, stepDamageable } from '../src/sim/damage.js';
 import { shipHit } from '../src/sim/boss.js';
-import { GREAT, SMALL, SPEED, createFront, passes, stepFront, wayOutOf, wideAt } from '../src/sim/organfront.js';
+import { GREAT, RINGING, SMALL, SPEED, createFront, passes, stepFront, wayOutOf, wideAt } from '../src/sim/organfront.js';
 import { PLACES, SOUND, TURNS, mouthOf } from '../src/sim/organfight.js';
 import { difficulty } from '../src/sim/run.js';
 import { bossSim } from './bossquarrykit.js';
@@ -66,7 +66,7 @@ test('it strikes what its cap passes over, bulging ahead in its middle, and noth
   // In the fight the ship's own travel in the step counts: one coming head on so fast that it is past the front when the step ends.
   const g = createFront({ kind: GREAT, from: V(), spot: V(0, 0, -300), time: 0, serial: 1 }), me = { id: 1, flight: { position: V(0, 0, -300), velocity: V(0, 0, 6000) } }, bitten = [];
   g.flown = 330;
-  stepFront(g, null, DT, { each: (fn) => fn(me), radius: () => 1, bite: (o, n) => bitten.push(n) });
+  stepFront(g, { ai: { ringing: new Map() } }, DT, { each: (fn) => fn(me), radius: () => 1, bite: (o, n) => bitten.push(n) });
   assert.deepEqual(bitten, [GREAT.bite]);
 });
 
@@ -146,6 +146,28 @@ test('a chord strikes a ship once: a satellite\'s small bite, made up to the gre
     for (let t = 0; t < 3.2; t += DT) { me.flight.position.copy(place); me.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim, { throttle: -1 })); boss.ai.wait = 9; }
     near(was - me.dmg.hull, bite * sim.difficulty.damage, 0.01, name);
     on(0);
+  }
+});
+
+test('a hull that still rings from one sound is bitten one bite deeper by the next, and deeper by the one after, to its stage\'s most; quiet again, by one', () => {
+  for (const [phase, most] of [[1, 2], [2, 6], [3, 6]]) {
+    const { sim, boss, me } = met({ me: [0, 0, -500], phase }), io = { each: (fn) => fn(me), radius: () => 4, bite: (o, n) => bites.push(n) };
+    const pass = (serial, kind = GREAT) => { const f = createFront({ kind, from: V(), spot: V(0, 0, -300), time: 0, serial }); f.flown = 295; stepFront(f, boss, 0.1, io); };
+    let bites = [];
+    me.flight.position.set(0, 0, -305);
+    me.flight.velocity.set(0, 0, 0);
+    for (let k = 1; k <= 8; k++) pass(k);
+    assert.deepEqual(bites, Array.from({ length: 8 }, (_, k) => GREAT.bite * Math.min(k + 1, most)), `stage ${phase}`);
+    bites = [];
+    pass(8, SMALL);
+    assert.deepEqual(bites, [SMALL.bite * most], 'two fronts of one sound bite alike');
+    boss.ai.wait = boss.ai.rest = Infinity;
+    me.flight.position.set(0, 0, 900); // out of every way
+    for (let t = 0; t < RINGING.holds + 0.05; t += DT) { me.flight.position.set(0, 0, 900); sim.step(DT, controls(sim, { throttle: -1 })); }
+    bites = [];
+    me.flight.position.set(0, 0, -305);
+    pass(9);
+    assert.deepEqual(bites, [GREAT.bite], 'its ringing has died away');
   }
 });
 
@@ -289,10 +311,10 @@ test('the way out: up or down out of a chord, whichever is nearer; straight off 
   assert.ok(!wayOutOf(boss, me, out), 'well out of its way');
 });
 
-test('at sector 8 one who never dodges loses 400 a minute at least, 220 of it hull, and no stage takes less than the one before; one who heeds it all has a fight in every stage', () => {
-  const [strafer, ace] = ['strafer', 'ace'].map((pilot) => [1, 2, 3].map((phase) => averaged('organ', phase, pilot, undefined, 8)));
+test('at sector 8 one who never dodges loses more hull a minute than to a Storm Fort in every stage, and no stage takes less than the one before; one who heeds it all has a fight in every stage', () => {
+  const [organ, fort, ace] = [['organ', 'strafer'], ['stormfort', 'strafer'], ['organ', 'ace']].map(([boss, pilot]) => [1, 2, 3].map((phase) => averaged(boss, phase, pilot, undefined, 8)));
   const said = (of) => of.map((r) => `${r.taken.toFixed(0)} (${r.hull.toFixed(0)})`).join(', ');
-  assert.ok(strafer.every((r, i) => r.taken >= 400 && r.taken >= (strafer[i - 1]?.taken ?? 0)) && strafer.reduce((n, r) => n + r.hull, 0) / 3 >= 220, `never dodging: ${said(strafer)}`);
+  assert.ok(organ.every((r, i) => r.hull >= 1.05 * fort[i].hull && r.taken >= 400 && r.taken >= (organ[i - 1]?.taken ?? 0)), `never dodging: ${said(organ)}; a Storm Fort: ${said(fort)}`);
   assert.ok(ace.every((r) => r.taken >= 60 && r.bitten <= 40), `heeding: ${said(ace)}`);
 });
 

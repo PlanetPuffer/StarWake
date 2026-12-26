@@ -15,7 +15,16 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2), mode = args[0], opts = {};
-for (let i = 1; i < args.length; i++) if (args[i] === '--each') opts.each = true; else opts[args[i].slice(2)] = args[++i];
+const KNOWN = ['pilots', 'sectors', 'seeds', 'ships', 'misses', 'limit', 'jobs', 'root', 'one'];
+for (let i = 1; i < args.length; i++) {
+  if (args[i] === '--each') { opts.each = true; continue; }
+  const name = args[i].slice(2), value = args[++i];
+  // Refused, not guessed at: a ship's own process that missed its `--one` would start a process for every ship, and each of those the same.
+  if (!args[i - 1].startsWith('--') || !KNOWN.includes(name) || !value || value.startsWith('--')) throw new Error(`not understood: ${args[i - 1]} ${value}`);
+  opts[name] = value;
+}
+if ('seeds' in opts && !/^\d+(-\d+)?$/.test(opts.seeds)) throw new Error(`not understood: --seeds ${opts.seeds}`);
+if (process.env.ORGANFIGHT_SHIP && !opts.one) throw new Error('a ship\'s own process starts no others');
 const root = resolve(opts.root ?? join(import.meta.dirname, '../..')), load = (path) => import(pathToFileURL(join(root, path)));
 const list = (text) => text.split(',');
 const [first, last] = (opts.seeds ?? (mode === 'held' ? '1-6' : '1-20')).split('-').map(Number), seeds = Array.from({ length: (last ?? first) - first + 1 }, (_, k) => first + k);
@@ -91,7 +100,7 @@ if (mode === 'held') {
   const { SHIPS } = await load('src/sim/progress.js'), ships = (opts.ships ?? 'all') === 'all' ? Object.keys(SHIPS) : list(opts.ships), out = {};
   const rest = [...ships], one = async () => {
     for (let ship; (ship = rest.shift()); ) await new Promise((done) => {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args, '--one', ship], { stdio: ['ignore', 'pipe', 'inherit'] });
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args, '--one', ship], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ORGANFIGHT_SHIP: ship } });
       out[ship] = '';
       child.stdout.on('data', (b) => { out[ship] += b; });
       child.on('close', done);

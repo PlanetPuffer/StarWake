@@ -8306,11 +8306,11 @@ export function createSim({
     },
     each: stormIo.each,
     radius: stormIo.radius,
-    bite(who, amount, front, by, first) {
+    bite(who, amount, front, by, first, deep) {
       const d = who.dmg, was = d.hull + d.flesh, at = who.flight.position.clone();
       hurt(who, amount * damageScale(by), at, front.dir.clone().negate(), null, null, by.id, 1, true);
       const took = was - d.hull - d.flesh;
-      if (took > 0) soundIo.emit('bite', at, who, { id: who.id, took, again: !first });
+      if (took > 0) soundIo.emit('bite', at, who, { id: who.id, took, again: !first, deep });
     },
     emit: (what, pos, who, more) => emit({ type: 'organ', what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
   };

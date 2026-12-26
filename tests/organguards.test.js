@@ -279,10 +279,32 @@ test('its racks are drawn once its doors part, a row gone with each wave; a guar
   assert.equal(sim.enemies.filter((e) => e.alive && (e.role === 'fork' || e.role === 'anvil')).length, 0);
 });
 
-test('ringing makes nothing but a few loose numbers a frame: eight guards, ten thousand frames, what is swept up counted too', async () => {
+test('your own ship\'s edges shimmer while your hull rings, and stop as it dies away', () => {
+  const ring = createOrganRing(new THREE.Group(), { calm: () => false }), you = { id: 'you', alive: true, radius: 5, flight: { position: V(40, -8, 12), quaternion: new THREE.Quaternion() } }, ringing = new Map();
+  const sim = { player: you, boss: { role: 'organ', ai: { bay: { guards: [] }, ringing } } }, draw = () => ring.sync(sim, 1.3, (s) => s.flight);
+  draw();
+  assert.ok(!ring.mesh.visible);
+  ringing.set('you', { times: 1, left: 4 });
+  draw();
+  assert.ok(ring.mesh.visible && ring.mesh.count === 12, `${ring.mesh.count}`);
+  for (let i = 0; i < ring.mesh.count; i++) {
+    const bar = new THREE.Matrix4(), at = new THREE.Vector3(), size = new THREE.Vector3();
+    ring.mesh.getMatrixAt(i, bar);
+    bar.decompose(at, new THREE.Quaternion(), size);
+    const off = at.distanceTo(you.flight.position);
+    assert.ok(off > 2 && off < 8 && size.y > 2 && size.y < 6, `a bar down its side: ${off}, ${size.toArray()}`);
+  }
+  ringing.get('you').left = -0.1;
+  draw();
+  assert.ok(!ring.mesh.visible);
+  sim.boss = null; // it has fallen
+  draw();
+});
+
+test('ringing makes nothing but a few loose numbers a frame: six guards, ten thousand frames, what is swept up counted too', async () => {
   const ring = createOrganRing(new THREE.Group(), { calm: () => false }), poseOf = (g) => g.flight;
-  const guards = Array.from({ length: 8 }, (_, i) => ({ alive: true, role: i % 2 ? 'fork' : 'anvil', ai: { rings: 3.3 }, flight: { position: V(i * 10.3, -5.1, 2.2), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.3, 0.2, 0.1)) } }));
-  const sim = { boss: { role: 'organ', ai: { bay: { guards } } } }, session = new Session();
+  const guards = Array.from({ length: 6 }, (_, i) => ({ alive: true, role: i % 2 ? 'fork' : 'anvil', ai: { rings: 3.3 }, flight: { position: V(i * 10.3, -5.1, 2.2), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.3, 0.2, 0.1)) } }));
+  const sim = { player: { id: 'you', alive: true, radius: 4, flight: guards[0].flight }, boss: { role: 'organ', ai: { bay: { guards }, ringing: new Map([['you', { times: 3, left: 4 }]]) } } }, session = new Session();
   let time = 0.5;
   const draw = () => ring.sync(sim, (time += DT), poseOf);
   for (let i = 0; i < 5000; i++) draw();

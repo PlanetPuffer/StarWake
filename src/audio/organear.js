@@ -20,7 +20,7 @@ export function createOrganEar(audio, heard) {
     wave: (ev) => audio.railsRun(heard(ev.pos)),
     ring: (ev) => audio.guardRings(heard(ev.pos)),
     glint: (ev) => audio.shellDue(heard(ev.pos, ev.mate ? undefined : YOURS)),
-    bite: (ev, sim) => { if (ev.id === sim.player.id) audio.hullRings(heard(ev.pos)); },
+    bite: (ev, sim) => { if (ev.id === sim.player.id) audio.hullRings(ev.deep, heard(ev.pos)); },
   };
   return {
     told: (ev, sim) => { HEARD[ev.what]?.(ev, sim); },

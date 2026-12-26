@@ -135,12 +135,16 @@ takes the spot shows: its mouth snaps to full brightness and the shudder's pitch
 
 | Attack | Goes for | Tell | Damage | Answer |
 |---|---|---|---|---|
-| Great blast, a chord while satellites are docked | you three in four, a wingman one in four | horns and docked satellites shudder 1 s | 6 hull, past shield (4 if only a satellite's front caught you) | climb, dive or turn; boost if you like |
-| Loose satellite's blast | the same, chosen by each satellite's turn | it shakes 1 s, its mouth snaps bright as it takes aim; off screen, an arrow at the edge | ≈4 hull, past shield | move after it aims, or shoot the satellite |
+| Great blast, a chord while satellites are docked | you three in four, a wingman one in four | horns and docked satellites shudder 1 s | 5 hull, past shield (2 if only a satellite's front caught you), and deeper while your hull rings (below) | climb, dive or turn; boost if you like |
+| Loose satellite's blast | the same, chosen by each satellite's turn | it shakes 1 s, its mouth snaps bright as it takes aim; off screen, an arrow at the edge | 2 hull, past shield, and deeper while your hull rings | move after it aims, or shoot the satellite |
 | Turret bolts | each turret picks by `pickGunMark`: whoever is near or hurting it, you first | the turret swings onto its mark | 6 a bolt; reach 500 | jink; shield takes it; shoot the turret |
 | Satellite cannon | the same rule | it swings onto its mark | 4 a bolt, one every 6 s each; reach 500 | the same |
 | Fork (guard) | as a strafer chooses (`pickQuarry`) | it lines up and comes in | twin bolts, 3 each, every 1.5 s | a fighter like any other: hull 35 |
 | Anvil (guard) | the same | its belly turret swings and glints 0.5 s | a shell, 8, every 6 s | slow: hull 90, shield 30 |
+
+*(Ruling, PR 5)* **Your hull rings.** One that a sound has caught rings for 6 s. The next to catch it while it does bites twice as deep, the one after
+that three times, and so on: to twice in the first stage, six times in the others. Six seconds clear and it is quiet again. So a sound missed now and then
+costs little, and never dodging a great deal. The fronts of one sound bite alike. It holds for a wingman as for you.
 
 Bites, turret bolts and satellite bolts grow by the boss damage scale (`damageScale`: ×1.30 at sector 6, ×1.38 at 8, ×1.54 at
 12). Guards are ordinary enemies, not mounted: their hulls and fire grow by the sector's enemy scales (fire ×1.30 from sector 6
@@ -249,6 +253,7 @@ pictures' `SOUND: MOVE` is not in the game. Comms, each once a fight as it first
 - First shudder at you: `ITS HORNS ARE SHAKING · CLIMB OR TURN AWAY · IT GOES PAST SHIELDS`
 - Satellites leave: `SATELLITES OUT · SOUND FROM THE SIDES`
 - Keel opens: `ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE`
+- First sound to catch you: `YOUR HULL IS RINGING · ANOTHER NOW BITES DEEPER`
 - First guard rings: `THE SOUND'S SETTING THEM OFF`
 
 A blast for a wingman is said as theirs every time, one line that the next replaces: `SOUND ON TALLOW`.
@@ -259,11 +264,11 @@ The bar names the stages: `HORNS`, `SATELLITES OUT`, `KEEL OPEN`.
 satellite off your screen that has chosen you gets the pale arrow at the screen's edge. A blast on its way is seen.
 
 **Sounds** (`src/audio/organ.js`; **the warning's is still to be designed**, a first idea follows): a low organ chord swelling over the 1 s of shudder; a deep thump as the front leaves; its hum
-rising in pitch as it nears; **your own hull ringing like a struck bell** when it bites; a thinner, higher voice for satellites;
+rising in pitch as it nears; **your own hull ringing like a struck bell** when it bites, harder the deeper; a thinner, higher voice for satellites;
 the jets' hiss; the keel doors' grind; a chime as a guard rings.
 
 **Look**: the mouth fills; horns shake and pump; each side jet fires for under a second against the shove (`burst` in `organ-rig.js`); the fort
-gives a little and is caught. A bitten ship's edges shimmer as a ringing guard's do. Nothing flashes; fronts are pale and
+gives a little and is caught. Your own ship's sides shimmer as a ringing guard's do, for as long as your hull rings. Nothing flashes; fronts are pale and
 see-through. With reduced motion on, the fort does not rock and the front does not ripple.
 
 # 5. How hard, how long, when, and what it pays
@@ -420,7 +425,7 @@ Anvil 4,112. For comparison the Storm Fort is 87,000 in two draws at ≈6.3 ms. 
 - guards flying ≤ 8 and ≤ ≈2,500 each, one instanced draw for each kind; satellites one for all; turrets one for all;
 - the jets use the game's own thruster draw.
 
-A frame with the keel open, eight guards, six satellites and eight fronts in the air, and one with three chords in the air, must each
+A frame with the keel open, six guards, six satellites and eight fronts in the air, and one with three chords in the air, must each
 be no dearer than the
 Dreadnought's (`gpuframe`, High and Low).
 
@@ -457,7 +462,7 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   the far fronts (5 s in flight at 600). The pairs past 600 and the turrets are the answer; the strafer's 60% test says.
 - **Too easy to stay behind** in the first stage, close in under 300: no great blast, but turrets.
 - **The frame.** The fort is half as heavy again as the Storm Fort, and the front's bending is new.
-- **Clutter**: six satellites, eight guards and up to three chords at once. Fronts are see-through; guards capped.
+- **Clutter**: six satellites, six guards and up to three chords at once. Fronts are see-through; guards capped.
 - **Two forts** in one game: kept apart by sector and by how they play.
 
 # 10. Not checked
@@ -609,7 +614,7 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
   in the damage figures above, and why the middle fight ends better was not looked into.
 - **Triangles and frame time:** the fort, its docked satellites and what hangs in its bay are 87,984 (limit 90,000; the fort's hull alone went from
   89,192 with satellites to 78,588 by not drawing what nobody sees), the racked guards 7,500 (limit 10,000). A guard in the air is some 3,700
-  (Fork) and 4,150 (Anvil) triangles in all its meshes. Keel open, eight guards, six satellites, eight fronts: 5.8 ms on High, 1.7 on Low; the
+  (Fork) and 4,150 (Anvil) triangles in all its meshes. Keel open, eight guards (six at the most since PR 5), six satellites, eight fronts: 5.8 ms on High, 1.7 on Low; the
   Dreadnought in the same run 6.0 and 1.4 (at its worst 6.3 and 1.5). The guards themselves cost nothing that run could measure; three chords and
   six loose satellites, PR 3's scene, are 6.4 and 2.1.
 - **Where it differs from the text above:**

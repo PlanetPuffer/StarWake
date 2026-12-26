@@ -52,6 +52,7 @@ export const createOrgan = () => ({
   late: 0, behind: 0, // seconds the horns', and a satellite's, next has been held for another sound (SOUND.apart): made up in the wait after it
   solo: null,         // that shudder: { t, who, sat, spot: null till it has aimed, due }
   fronts: [],         // see organfront.js
+  ringing: new Map(), // whose hull still rings from one of them, by id: { times: how deep it bit, serial: which, left: seconds more } (organfront.js RINGING)
   serial: 0,          // …and which of them it is, for how it looks
   sounded: -Infinity, loud: false, // when it last did, and whether with its great horns: then the fort gives, and its jets catch it
   since: 0, turn: 0,  // seconds since a turret last fired; which is next
@@ -292,12 +293,13 @@ export function organ(ship, sim, dt, { HOLD, ROLE_STATS, clearOf, curveAhead, re
 
 /**
  * What it has in the air, a step on, in the world, for as long as it lives. `io`: `each(fn)`, you and every wingman it may
- * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first)`, off its hull past its shield; `emit(what, pos, who, more)`; and what organwave.js stepBay asks.
+ * hit; `radius(ship)`, how near is a hit; `bite(ship, amount, front, by, first, deep)`, off its hull past its shield, so many bites `deep`; `emit(what, pos, who, more)`; and what organwave.js stepBay asks.
  */
 export function stepSound(ship, dt, io) {
   const { ai } = ship;
   for (const { what, pos, who, ...more } of ai.did) io.emit(what, pos, who, more);
   ai.did.length = 0;
+  for (const r of ai.ringing.values()) r.left -= dt;
   for (let i = ai.fronts.length - 1; i >= 0; i--) {
     const f = ai.fronts[i], { flown } = f;
     stepFront(f, ship, dt, io);

@@ -136,7 +136,7 @@ test('each takes its spot half a second into its shudder, or a tenth of one clos
     const f = boss.ai.fronts.at(-1);
     assert.ok(f.kind === SMALL && f.speed === LONE.speed && f.from.distanceTo(sat.flight.position) < 6, 'from its own place');
     assert.ok(f.from.clone().addScaledVector(f.dir, spot.distanceTo(f.from)).distanceTo(spot) < 0.1);
-    assert.ok(on(4, { held: false }).some((e) => e.type === 'organ' && e.what === 'bite' && Math.abs(e.took - SMALL.bite * sim.difficulty.damage) < 0.01), 'and it bites');
+    assert.ok(on(4, { held: false }).some((e) => e.type === 'organ' && e.what === 'bite' && Math.abs(e.took - e.deep * SMALL.bite * sim.difficulty.damage) < 0.01), 'and it bites');
   }
 });
 
@@ -296,23 +296,27 @@ test('one that has chosen you is pointed to where it stands, when what else is f
   near(out.dot(V().copy(boss.ai.solo.spot).sub(sat.flight.position).normalize()), 0, 0.05, 'square off its line');
 });
 
-test('one in four of theirs goes for a wingman, said as theirs, and a wingman gets out of the way', () => {
-  const sim = bossSim({ boss: 'organ', ahead: 700, number: 8, seed: 1 }), { boss } = sim, marks = { you: 0, mate: 0 }, meant = new Set();
+test('one in four of theirs goes for a wingman, said as theirs, and a wingman gets out of the way: six fights', () => {
+  const marks = { you: 0, mate: 0 };
   let struck = 0;
-  sim.invincible = true;
-  for (let t = 0; t < 200; t += DT) {
-    for (const w of sim.wing) w.dmg.hull = w.dmg.hullMax;
-    for (const p of boss.parts) p.dmg.hull = p.dmg.hullMax;
-    boss.dmg.hull = 0.7 * boss.dmg.hullMax;
-    const f = sim.player.flight;
-    f.position.copy(boss.flight.position).add(V(0, 40, -520).applyQuaternion(boss.flight.quaternion));
-    f.velocity.set(0, 0, 0);
-    sim.step(DT, controls(sim));
-    for (const e of sim.drainEvents()) {
-      if (is('fill')(e)) marks[e.mate ? 'mate' : 'you']++;
-      if (e.type === 'organ' && e.what === 'bite' && e.mate && boss.ai.fronts.some((x) => !x.great && x.kind !== GREAT && x.who.id === e.mate && x.bites.has(e.mate) && !meant.has(x.serial) && meant.add(x.serial))) struck++;
+  for (let seed = 1; seed <= 6; seed++) {
+    const sim = bossSim({ boss: 'organ', ahead: 700, number: 8, seed }), { boss } = sim, meant = new Set();
+    sim.invincible = true;
+    for (let t = 0; t < 100; t += DT) {
+      for (const w of sim.wing) w.dmg.hull = w.dmg.hullMax;
+      for (const p of boss.parts) p.dmg.hull = p.dmg.hullMax;
+      boss.dmg.hull = 0.7 * boss.dmg.hullMax;
+      const f = sim.player.flight;
+      f.position.copy(boss.flight.position).add(V(0, 40, -520).applyQuaternion(boss.flight.quaternion));
+      f.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      for (const e of sim.drainEvents()) {
+        if (is('fill')(e)) marks[e.mate ? 'mate' : 'you']++;
+        if (e.type === 'organ' && e.what === 'bite' && e.mate && boss.ai.fronts.some((x) => !x.great && x.kind !== GREAT && x.who.id === e.mate && x.bites.has(e.mate) && !meant.has(x.serial) && meant.add(x.serial))) struck++;
+      }
     }
   }
-  assert.ok(marks.mate >= 5 && marks.you > 1.7 * marks.mate, JSON.stringify(marks));
+  const share = marks.mate / (marks.mate + marks.you);
+  assert.ok(share > 0.17 && share < 0.33 && marks.mate >= 15, JSON.stringify(marks));
   assert.ok(struck <= marks.mate / 2, `struck by ${struck} of ${marks.mate}`);
 });
