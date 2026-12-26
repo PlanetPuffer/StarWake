@@ -77,6 +77,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   let night = DAY;
   const stocks = []; // by slot, the rounds its rack holds
+  const lost = []; // the parts shot off it, by name
   const group = new THREE.Group(), model = new THREE.Group();
   model.scale.set(mirrored && !plan.pivots?.length ? -scale : scale, scale, scale);
   group.add(model);
@@ -103,6 +104,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     v.rim = u.uRim.value.clone();
     for (let slot = 0; slot < stocks.length; slot++) if (stocks[slot] !== undefined) v.moves.stock(slot, stocks[slot]);
     v.moves.hide('drone', !docked);
+    for (const name of lost) v.moves.hide(name);
     model.add(v.object);
     return v;
   }
@@ -275,6 +277,11 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       if (is === docked) return;
       docked = is;
       for (const v of Object.values(variants)) v.moves.hide('drone', !is);
+    },
+    /** Its part `name` is shot off it (sim/pieces.js), with all that rides on it. */
+    lose(name) {
+      lost.push(name);
+      for (const v of Object.values(variants)) v.moves.hide(name);
     },
     /** The rack of secondary slot `slot` holds `count` rounds. */
     stock(slot, count) {

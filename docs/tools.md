@@ -107,7 +107,7 @@ whole. Each tool's own header says more.
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]`: **every film of the game**, from a
-  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-day`, `cairn-tour`, `ground-guns`; what a scene may use is
+  file that holds only its scenes (`scripts/film/scenes/`: `basefight`, `cairn-day`, `cairn-tour`, `ground-guns`, `ship-pieces`; what a scene may use is
   `scripts/film/kit.js`). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
   (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
@@ -231,6 +231,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
+- `node tests/tools/pieces.mjs duel|sector [--roles gunboat,frigate] [--hands average,good] [--sectors 4,8,12] [--seeds n] [--from n] [--aim middle,gun,engine] [--shares 0.7]`:
+  what the pieces shot off a gunboat and a missile frigate (sim/pieces.js) do to a fight: the same fights with them and without,
+  time, hull lost and pieces off a ship, for a change to a piece's share or what losing it does (see that file).
 - `node tests/tools/wingfire.mjs [--guns a,b] [--tier elite|rookie|regular|veteran] [--seeds n]`: what a wing lands by
   the gun it carries, paired fight by fight against the roster guns, for a gun that joins the wingmen's kits (see that
   file).
