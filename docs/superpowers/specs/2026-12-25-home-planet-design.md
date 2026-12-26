@@ -734,35 +734,66 @@ Measured: `gpuframe` on High, everything built, eight fliers and three dropships
 
 ### PR 6: how hard the ground attack is
 
-Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicles.js` and `baseguns.js`.
+Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicles.js`, `baseguns.js` and `groundcrew.js`.
 
 - **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too).
   The first comes 20 s after you, a lot every 100 s, or 48 s after the last is gone. **Two that come together land on different grounds.**
-- **Tougher**: 1.9 times an ordinary dropship's hull, vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 30, a
-  siege gun's 80 every 5 s. Fliers every 20 to 30 s, not 16 to 24.
-- **Your guns lay on what you shoot.** Their hits do 0.65 of their damage to a dropship or vehicle for 8 s after you hit it, 0.05 to the
-  rest (`SPOTTED_FIRE`, `BASE_FIRE`); a flier takes them whole. With one number no setting let the base do 15 to 30% of a fight you fly and yet
-  fall when nobody does: at 0.12 everything built won by itself in 5 to 8 fights of 10.
-- **The tower**: a hit does a quarter while you fight whoever fired it, three times its damage from a tank at its foot or a dropship over it
-  that you have left alone for 25 s. A light gun can take longer and still win; a tower nobody fights for falls in five and a half minutes.
-- **Two limits changed**: "at most 55%" is of the first five minutes; and the tower must fall inside about six.
+- **Raids on the base itself** (`RAIDS`): with each lot, a group of fliers (two groups from sector 7) comes for the tower, a gun and a building in
+  turn, not for you. Each raid drops 12 shells between them (16 at 12) of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
+  a dome stops it, smoke spoils its aim. Then they fight as the others do. One you hit turns on you for 4 s. They are what a fight costs whoever
+  flies it: an average pilot shoots nearly every dropship down before it lands, so nothing a squad does ever reached him.
+- **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
+  gun's 50 every 5 s. Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
+- **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
+  `YOUR GUNS FIRE AT WHAT YOU HIT`.
+- **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, three
+  times from a tank at its foot or a dropship over it left alone for 25 s. **Shown**: 15 s before that the comms say `TANK AT THE TOWER · DRIVE IT OFF`
+  (or `DROPSHIP`), and it pulses in a ring on the radar till you hit it. The radar over your base wears each side's mark, your guns in your colour.
+- **Defences changed**: your repair rig reaches 320, waits 1 s and mends twice as fast; your point defence fires every 1.2 s, not 0.35 (it stopped every
+  shell); rocket carriers hit 1.4 times as hard.
+- **Limits changed.** An average pilot in level III gear has twice a stock ship's fire, and wins whatever a stock ship can win 8 times in 10. So the
+  ceilings on wins are gone, and what a won fight costs is held instead: with the usual base about 1 to 2 things broken for an average pilot and 1.5 to
+  3 for a weak one, fewer than skipping it breaks, the tower ending at 50 to 85%. The weak pilot's floors are 70, 70 and 60, the average's 90, a
+  good one's in stock ships 80 at sector 5 and 70 at 8, no ship and gun under 50. "At most 55%" is of the first five minutes, and the tower must fall
+  inside about six.
 
-| Measured, seeds 801 to 824 (`tests/tools/basefight.mjs`) | 5 | 8 | 12 | Wanted |
+| Measured, 40 fights a cell, seeds 5001 on (`tests/tools/basefight.mjs`) | 5 | 8 | 12 | Wanted |
 |---|---|---|---|---|
-| Won, usual base: weak / average, of 100 | 96 / 100 | 96 / 100 | 88 / 100 | 50 / 85 to 95 |
-| Won, everything built, average | 100 | 100 | 100 | 90 to 95 |
-| The base's share of an average pilot's won fight: usual / everything | 8 / 23% | 15 / 29% | 30 / 33% | 15 to 30 / 30 to 50% |
-| A won fight's middle length, average, usual base | 148 s | 217 s | 286 s | 150 / 180 to 300 s |
-| Nobody fighting, everything built: destroyed in five minutes; the tower falls at | | 50%; 307 s | 36%; 312 s | 55%; 360 s |
+| Won, usual base: weak / average, of 100 | 100 / 100 | 98 / 100 | 90 / 100 | 70, 70, 60 / 90 |
+| Broken, usual base: weak / average (skipped: 3.2, 4.4, 4.3) | 1.8 / 1.3 | 2.6 / 1.6 | 3.7 / 1.9 | 1.5 to 3 / 1 to 2 |
+| The tower's hull at the end: weak / average | 95 / 95% | 79 / 81% | 68 / 81% | 50 to 85% |
+| Everything built, average: broken; the tower | 0.2; 100% | 0.5; 93% | 0.7; 89% | 0.5 to 1.5 |
+| The base's share of an average pilot's won fight: usual / everything | 7 / 14% | 10 / 24% | 27 / 30% | 15 to 30 / 30 to 50% |
+| A won fight's middle length, average, usual base | 145 s | 213 s | 281 s | 150 / 180 to 300 s |
+| Nobody fighting, everything built: destroyed in five minutes; the tower falls at | | 38%; 245 s | 28%; 251 s | 55%; 360 s |
 
-- **The stock ships**, a good pilot, each first gun: 88 of 100 at sector 5 (the worst 44, a Mattock's scatter gun), 88 at 8 (the worst 60).
-- **Not held: the ceilings.** An average pilot in level III gear wins every fight. What a stock ship can win 80 times in 100, one with
-  twice its fire always wins: the floors were kept.
-- **What three more of a kind are worth** to a weak pilot in a stock ship at sector 8 (69 to 72 of 100 without, 32 fights a row, so 8 either way): rocket
-  carrier 84, field gun, flak and missile battery 81, siege mortar, flak battery and beam tower 78, smoke gun and pop-up gun 72. Not seen to help:
-  shield dome 66, point defence 59, repair rig 56. Point defence does its work (78% of siege guns' shells stopped, 49% without), but
-  a fight has only some five of them.
+- **The stock ships**, a good pilot, each first gun, 40 fights a cell: 87 of 100 at sector 5 (the worst 63), 83 at 8 (the worst 60), a Mattock's
+  scatter gun both times.
+- **Not held:** at sector 5 the tower ends at 95%: a second group there cost the stock ships 20 wins in 100. The base's share at 5 and 8 is
+  under 15%: two free guns and four more shoot at an average pilot's dropships for some eight seconds each.
+- **What more of a kind is worth**, three more at sector 8, two at 12 (one of the last two), 40 fights a row: things broken by a weak pilot, 2.6 at 8 and
+  3.7 at 12 without, the tower 79 and 68%, won 98 and 90. Chance is about 0.4 of a thing, 4 of the tower's hundred, 5 of the wins.
+
+| | Broken at 8, 12 | Tower at 8, 12 | Won at 12 |
+|---|---|---|---|
+| Missile battery | 1.3, 2.0 | 82, 82% | 100 |
+| Flak gun | 2.8, 2.9 | 79, 74% | 98 |
+| Flak battery | 1.9, 3.1 | 78, 70% | 98 |
+| Shield dome | 2.0, 2.6 | 75, 69% | 93 |
+| Smoke gun | 2.1, 2.9 | 75, 70% | 98 |
+| Pop-up gun | 2.4, 3.2 | 76, 71% | 98 |
+| Field gun | 2.4, 3.9 | 74, 73% | 98 |
+| Rocket carrier | 2.7, 3.5 | 75, 74% | 98 |
+| Siege mortar | 2.3, 3.9 | 74, 71% | 93 |
+| Repair rig | 2.7, 3.4 | 76, 73% | 95 |
+| Point defence (one at 12) | 0.7, 2.4 | 86, 77% | 95 |
+| Beam tower (one at 12) | 2.0, 2.9 | 79, 71% | 93 |
+
+  **Not held: the repair rig and the siege mortar** do nothing these numbers show. A gun hit twice by a raid is broken before a rig comes, and what a rig may
+  never mend, the tower, is what every raid hurts; the mortar only adds to the base's share (45% at 12, 39 without).
 - **The scripted pilots** come round level, run down a tank at the tower first, shoot a flier that keeps by them, brake onto a
-  target and, their shield down, turn off the line of whoever hits them, as this repository's other hands do.
-- **The ground's grid reaches 840 out**, not 570: ships beyond it asked the noise at every step. The fight's step is now the busiest boss
-  fight's own (1.0 times; 2.2 before); the grid takes 40 ms longer to lay, in steps no longer than before.
+  target and, their shield down, turn off the line of whoever hits them, as this repository's other hands do. They do not know a raid from other fliers.
+- **The ground's grid reaches 840 out**, not 570: ships beyond it asked the noise at every step. The fight's step is the busiest boss
+  fight's own; the grid takes 40 ms longer to lay, in steps no longer than before.

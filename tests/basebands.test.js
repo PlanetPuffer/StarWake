@@ -1,7 +1,7 @@
 // How hard the attack on your base is, and what it costs, held to the limits of the home-planet design's §4 and §13 on few seeds, each with some room for
 // chance (the design's own number in brackets). Measured over many by tests/tools/basefight.mjs, whose hands and bases these are. Never loosen one: see
-// CLAUDE.md. The base alone and the weak pilot are in basebandsweak.test.js, everything built and the stock ships in basebandsfull.test.js, so that no
-// file takes long.
+// CLAUDE.md. The base alone and the weak pilot are in basebandsweak.test.js, everything built in basebandsfull.test.js and the stock ships in
+// basebandsstock.test.js, so that no file takes long.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BASES, usualAt } from './basefightkit.js';
