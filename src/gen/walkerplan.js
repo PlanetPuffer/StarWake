@@ -19,7 +19,8 @@ export const KNEES_TO_OPEN = 3; // this many knees gone, and the house over its 
 /**
  * What each is:
  * - `legs`: `hips` where they hang, `feet` where each foot stands ([x, z]), `thigh` and `shin` how long, `strut` how far the
- *   shin's ankle strut may run out or in, `sole` the ankle over the ground, `reach` a foot's toes, `bulk` the drawing's.
+ *   shin's ankle strut may run out or in, `sole` the ankle over the ground, `reach` a foot's toes, `bulk` the drawing's,
+ *   `tight` how far a knee folds (radians: the drawing was checked to 2.5).
  * - `gait`: `stride` a foot's step, `swing` the share of it that foot is in the air, `order` when each goes, `lift` how high.
  * - `stand` the body's middle over its feet; `low` on its knees; `wreck` dead; `belly` how far under its middle it reaches,
  *   `girth` how far out; `fall` how it lies dead (radians). `slope`: the steepest ground it walks on (degrees).
@@ -32,7 +33,7 @@ export const WALKERS = deepFreeze({
   siege: {
     id: 'siege', name: 'Siege gun', side: 'hegemony',
     stand: 78, low: 27, wreck: 13, belly: 9, girth: 42, slope: 20, fall: { pitch: -0.13, roll: 0.16 },
-    legs: { hips: pairs([42, 98, 154], 45, 5), feet: pairs([36, 96, 156], 92).map(([x, , z]) => [x, z]), thigh: 56, shin: 106, strut: 6, sole: 8, reach: 21, bulk: 1.15, knee: 11 },
+    legs: { hips: pairs([42, 98, 154], 45, 5), feet: pairs([36, 96, 156], 92).map(([x, , z]) => [x, z]), thigh: 56, shin: 106, strut: 6, sole: 8, reach: 21, bulk: 1.15, knee: 11, tight: 2.3 },
     gait: { stride: 44, swing: 0.27, order: [0, 0.5, 0.34, 0.84, 0.67, 0.17], lift: 15 },
     guns: [
       { name: 'gun', kind: 'great', at: [0, 1, -14], mouths: [[0, 0, -157]], rest: 0, arc: 0.24, dip: 0.2, lift: 0.5 },
@@ -49,7 +50,7 @@ export const WALKERS = deepFreeze({
   keep: {
     id: 'keep', name: 'Keep', side: 'rogue',
     stand: 64, low: 31, wreck: 17, belly: 20, girth: 36, slope: 25, fall: { pitch: 0.1, roll: 0.3 },
-    legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14 },
+    legs: { hips: ringOf(5, 33, 0, 0.3), feet: ringOf(5, 76, 0, 0.3).map(([x, , z]) => [x, z]), thigh: 68, shin: 88, strut: 6, sole: 10.5, reach: 24, bulk: 1.55, knee: 14, tight: 2.45 },
     gait: { stride: 36, swing: 0.2, order: [0, 0.4, 0.8, 0.2, 0.6], lift: 13 },
     guns: [
       ...ringOf(5, 34, 18, 0.3 + Math.PI / 5).map((at, i) => { const rest = -(0.3 + ((i + 0.5) / 5) * 2 * Math.PI); return { name: `turret-${i + 1}`, kind: 'turret', at, mouths: [[-3.4, 5.8, -32], [3.4, 5.8, -32]], rest: Math.atan2(Math.sin(rest), Math.cos(rest)), arc: 1.3, dip: 0.3, lift: 1.3 }; }),
@@ -63,7 +64,7 @@ export const WALKERS = deepFreeze({
   gantry: {
     id: 'gantry', name: 'Gantry', side: 'compact',
     stand: 116, low: 45, wreck: 17, belly: 14, girth: 56, slope: 15, fall: { pitch: 0.05, roll: -0.2 },
-    legs: { hips: [[64, -4, -16], [-64, -4, -16], [64, -4, 16], [-64, -4, 16]], feet: [[86, -50], [-86, -50], [86, 50], [-86, 50]], thigh: 60, shin: 102, strut: 6, sole: 8, reach: 19, bulk: 1.15, knee: 11 },
+    legs: { hips: [[64, -4, -16], [-64, -4, -16], [64, -4, 16], [-64, -4, 16]], feet: [[86, -50], [-86, -50], [86, 50], [-86, 50]], thigh: 60, shin: 102, strut: 6, sole: 8, reach: 19, bulk: 1.15, knee: 11, tight: 2.3 },
     gait: { stride: 38, swing: 0.22, order: [0, 0.5, 0.75, 0.25], lift: 14 },
     guns: [
       { name: 'beam', kind: 'beam', at: [0, -29, 0], mouths: [[0, 0, -76]], rest: 0, arc: Math.PI, dip: 0.5, lift: 0.4, under: 0.1, rail: 30 },

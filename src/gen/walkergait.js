@@ -25,7 +25,6 @@ const LEAN = 0.5;     // how much of the ground's slope the body takes, standing
 const RISE = 14, MOST = 30; // it rides this much higher at the most, coming to it this fast, where the ground rises under a hip
 const REST = 0.42;    // steps a second at the least while its feet are not where they should be
 const NEAR = 2;       // a foot this near its place stays
-const COS_TIGHT = Math.cos(2.3); // a leg in the air folds no more than this (radians): the drawing was checked to 2.5
 const STRETCH = 0.93;   // nor is one put down where it would be this near straight
 const STRAIGHT = 0.985; // a leg is never straighter than this
 const SHUFFLE = 0.12; // the body leans this share of a foot's place away from the foot in the air
@@ -165,7 +164,7 @@ export function stepGait(g, dt, ground, speed = 0, turn = 0) {
   stand(g, ground);
 }
 
-/** How much higher than it stands it must ride for no knee over a foot that is down, or about to be, to fold past TIGHT. */
+/** How much higher than it stands it must ride for no knee over a foot that is down, or about to be, to fold too far. */
 function tight(g) {
   const L = g.plan.legs, least = nearest(L) ** 2;
   let most = 0;
@@ -250,8 +249,8 @@ function slope(ground, at, reach, out) {
   out[0] = -dx / l; out[1] = 1 / l; out[2] = -dz / l;
 }
 
-/** How near its hip a leg's ankle may come: its knee bent TIGHT. */
-const nearest = ({ thigh: a, shin: b }) => Math.sqrt(a * a + b * b + 2 * a * b * COS_TIGHT);
+/** How near its hip a leg's ankle may come: its knee folded as far as it goes. */
+const nearest = ({ thigh: a, shin: b, tight }) => Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(tight));
 
 function leg(g, i, ground) {
   const L = g.plan.legs, me = g.legs[i], { hip, knee, ankle, sole } = me, fx = L.feet[i][0], fz = L.feet[i][1], fold = ease(me.fold);
@@ -268,10 +267,10 @@ function leg(g, i, ground) {
   const c = Math.cos(g.yaw), d = Math.sin(g.yaw), away = hypot2(fx, fz);
   let ox = (c * fx + d * fz) / away, oz = (c * fz - d * fx) / away;
   const up = Math.max(air, raise);
-  if (up > 0 && fold === 0) { // held up under its hip its knee would shut: it goes round, out from the body
+  if (up > 0 && fold < 1) { // held up under its hip its knee would shut: it goes round, out from the body
     const x = ankle[0] - hip[0], y = ankle[1] - hip[1], z = ankle[2] - hip[2], short = nearest(L) ** 2 - x * x - y * y - z * z;
     if (short > 0) {
-      const along = x * ox + z * oz, out = (Math.sqrt(along * along + short) - along) * Math.min(1, up * 3);
+      const along = x * ox + z * oz, out = (Math.sqrt(along * along + short) - along) * Math.min(1, up * 3) * (1 - fold);
       ankle[0] += ox * out; ankle[2] += oz * out;
     }
   }
