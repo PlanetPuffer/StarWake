@@ -59,26 +59,23 @@ function edgesOf({ planes, corners }) {
 /** How far a solid's farthest point is from its centre. */
 export const solidExtent = (s) => (s.type === 'box' ? s.half.length() : s.type === 'hull' ? Math.max(...s.corners.map((p) => hypot3(...p))) : hypot2(s.outer, s.half));
 
-/** Which face of hull `s` point `o`, in its frame, is furthest out of (or least in), as where its numbers start. */
-function faceOut({ planes }, o) {
-  let face = 0, most = -Infinity;
-  for (let i = 0; i < planes.length; i += 4) {
-    const d = planes[i] * o.x + planes[i + 1] * o.y + planes[i + 2] * o.z - planes[i + 3];
-    if (d > most) [face, most] = [i, d];
-  }
-  return face;
-}
-
 /**
  * How far `o`, in its frame, is out of hull `s` (in it, how far from its nearest face, negative): off a face, or off an
- * edge. The face it is furthest out of is the only one it can be straight over, and it is no nearer than that: Infinity,
- * its edges unmeasured, where that is `most` or farther. The way there from the nearest of it goes into `_away`.
+ * edge. The face it is furthest out of is the only one it can be straight over, and it is no nearer than any face it is
+ * out of: Infinity, the rest unmeasured, at the first that is `most` or farther. The way there from the nearest of it goes into `_away`.
  */
 function hullGapAt(s, o, most) {
-  const { planes, edges } = s, face = faceOut(s, o), d = planes[face] * o.x + planes[face + 1] * o.y + planes[face + 2] * o.z - planes[face + 3];
+  const { planes, edges } = s;
+  let face = 0, d = -Infinity;
+  for (let i = 0; i < planes.length; i += 4) {
+    const off = planes[i] * o.x + planes[i + 1] * o.y + planes[i + 2] * o.z - planes[i + 3];
+    if (off <= d) continue;
+    if (off >= most) return Infinity;
+    face = i;
+    d = off;
+  }
   _away.fromArray(planes, face);
   if (d <= 0) return d;
-  if (d >= most) return Infinity;
   if (within(planes, o.x - planes[face] * d, o.y - planes[face + 1] * d, o.z - planes[face + 2] * d)) return d;
   let least = Infinity;
   for (let i = 0; i < edges.length; i += 6) {
