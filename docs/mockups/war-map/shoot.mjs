@@ -1,19 +1,19 @@
-// node docs/mockups/war-map/shoot.mjs <out dir> <name=query[@WxH]> ...: the mockup (index.html?query) in headless Chrome, a PNG each.
+// node docs/mockups/war-map/shoot.mjs <out.jpg> sheet|sizes : the mockup in headless Chrome, onto one picture.
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../../scripts/shot-lib.mjs';
 
-const [out, ...shots] = process.argv.slice(2), page0 = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'index.html')).href;
-const browser = await chromium.launch({ executablePath: findChrome(), args: [...chromeArgs({ gpu: true }), '--allow-file-access-from-files'] });
+const [out, what = 'sheet'] = process.argv.slice(2), here = dirname(fileURLToPath(import.meta.url));
+const { outputFiles: [{ text }] } = await build({ entryPoints: [join(here, 'page.js')], bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error' });
+const browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs() });
 try {
-  for (const s of shots) {
-    const [, name, query, w = 1600, h = 900] = /^([^=]+)=([^@]*)(?:@(\d+)x(\d+))?$/.exec(s);
-    const page = await browser.newPage({ viewport: { width: Number(w), height: Number(h) } });
-    page.on('pageerror', (e) => console.log(name, String(e.stack).slice(0, 500)));
-    await page.goto(`${page0}?${query}`);
-    await page.waitForFunction(() => window.ready, null, { timeout: 20000 });
-    await page.screenshot({ path: join(out, `${name}.png`) });
-    await page.close();
-  }
+  const page = await browser.newPage({ viewport: { width: what === 'sheet' ? 1400 : 2000, height: 900 } });
+  page.on('pageerror', (e) => console.log(String(e.stack).slice(0, 600)));
+  await page.setContent('<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet"><body></body>');
+  await page.addScriptTag({ content: text.replaceAll('tunnel.jpg', `data:image/jpeg;base64,${readFileSync(join(here, 'tunnel.jpg')).toString('base64')}`) });
+  await page.evaluate((w) => window.maps[w](), what);
+  await page.screenshot({ path: out, fullPage: true, type: 'jpeg', quality: 88 });
 } finally { await browser.close(); }

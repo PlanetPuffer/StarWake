@@ -1,7 +1,0 @@
-<!doctype html><meta charset="utf-8"><title>The simple sheet: A1 above A2</title>
-<style>body{margin:0;width:1400px;background:#0b0f18;color:#fff;font:600 38px "Chakra Petch",Arial,sans-serif}p{margin:0;height:64px;line-height:64px;padding-left:18px}div{width:1400px;height:940px;background-repeat:no-repeat}</style>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&display=swap" rel="stylesheet"><body></body>
-<script>
-const dir = new URLSearchParams(location.search).get('dir'), k = 1400 / 976;
-document.body.innerHTML = [['A1', 'A1 · Simple'], ['A2', 'A2 · Simplest']].map(([n, t]) => `<p>${t}</p><div style='background-image:url("${dir}/${n}.png");background-size:${1600 * k}px;background-position:${-169 * k}px ${-86 * k}px'></div>`).join('');
-</script>
