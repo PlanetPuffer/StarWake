@@ -23,8 +23,8 @@ export const SCENES = {
   },
   sunset: {
     words: 'Sunset at its own speed', seconds: 6, rigid: true, fov: 62,
-    set: () => { attackBase(); park(v(0, 900, 1900)); hour(18.45); },
-    fly: (u) => { park(v(0, 900, 1900)); hour(18.45 + 6 * u * GAME); },
+    set: () => { attackBase(); park(v(0, 900, 1900)); hour(18.8); },
+    fly: (u) => { park(v(0, 900, 1900)); hour(18.8 + 6 * u * GAME); },
     eye: (u) => between([330, 262, 210], [300, 256, 236], u), at: () => v(-60, 250, 40),
   },
   ground: night('An attack by night', 8, 22.5, () => {
@@ -36,7 +36,7 @@ export const SCENES = {
   air: night('Their fighters by night', 8, 0.5, () => {
     let e;
     until(() => (e = fight.fliers.find((x) => x.alive && x.flight.position.y > 240 && Math.hypot(x.flight.position.x, x.flight.position.z) < 700)), 260);
-    chase(e, 80);
+    chase(e, 45);
     return e;
   }),
 };

@@ -137,12 +137,17 @@ if (o.shots) mkdirSync(o.shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 try {
   const tabs = [];
-  for (const [name, file] of o.html) tabs.push({ name, tab: await openGame(browser, file, o) });
+  for (const [name, file] of o.html) tabs.push({ name, tab: await openGame(browser, file, { ...o, passes: false }) });
   const columns = tabs.flatMap(({ name }) => o.quality.map((q) => (tabs.length > 1 ? `${name} ${q}` : q)));
   console.log(`ms a frame, best (median) of ${o.rounds}, ${o.size.join('x')} at ${o.ratio}x`);
   console.log(['scene'.padEnd(10), ...columns.map((c) => c.padStart(16))].join(''));
   for (const scene of o.scenes) {
-    for (const { tab } of tabs) await setScene(tab, o.code[scene]);
+    const day = (tab, passes) => tab.evaluate(([hour, passes]) => starwake.day?.set(hour, passes), [o.hour, passes]); // (none in a build from before it had a day)
+    for (const { tab } of tabs) {
+      await day(tab, false);
+      await setScene(tab, o.code[scene]);
+      await day(tab, o.passes);
+    }
     if (o.shots) {
       const urls = [];
       for (const { name, tab } of tabs) {

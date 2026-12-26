@@ -74,7 +74,7 @@ const SKIN = /* glsl */ `
     totalEmissiveRadiance += c * (0.05 + 0.42 * (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * sky;
     diffuseColor.rgb = c * sky;
     totalEmissiveRadiance *= mix(1.0, sky, 0.3);
-    if (k == 10.0) { diffuseColor.rgb = vec3(0.0); totalEmissiveRadiance = vInk * (1.0 + 0.7 * uLamps); } // a lamp
+    if (k == 10.0) { diffuseColor.rgb = vec3(0.0); totalEmissiveRadiance = vInk; } // a lamp: no brighter by night, or the glow of the strip hides the ship on it
   }`;
 
 /** How far the city's lamps and windows are lit, 0 by day to 1 by night: one for all it wears. */
