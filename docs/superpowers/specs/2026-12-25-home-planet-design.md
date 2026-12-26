@@ -661,3 +661,8 @@ Rulings:
 - **Not shown yet:** the count of ships (none are sold till PR 9) and `N` with the yard's mark (PR 8). The save keeps both.
 - **Mid-run the tab shows the base as saved**, with nothing to press.
 - Esc goes back a step at a time and then to the tab you came from.
+- **A section of wall is picked by its line or the small square on its longest side**, clear of its gun's spot.
+- **`Reset progress` takes what was built** with the credits; the take-offs taught stay.
+
+Measured at 1728 by 1000, ratio 2, High: `gpuframe`'s `base` 6.6 ms (main 6.6), `basecity` 10.1 (main 9.1, in turn, the machine
+busy). A purchase holds the page 40 to 80 ms, the Homes about 120, with nothing on screen moving.
