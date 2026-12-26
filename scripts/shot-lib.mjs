@@ -151,6 +151,12 @@ export function isStale(distFile, sources, mtimeOf = (p) => (statSync(p).isDirec
   return sources.some((s) => exists(s) && mtimeOf(s) > built);
 }
 
+/** Page code: the day at your base is at `hour`, from before the game draws its first picture, and stands still unless it `passes`. */
+export const holdHour = (hour, passes = false) => `Object.defineProperty(window, 'starwake', { configurable: true, set(game) {
+  Object.defineProperty(window, 'starwake', { value: game, writable: true, configurable: true, enumerable: true });
+  game.day?.set(${hour}, ${passes}); // (none in a build from before it had a day)
+} });`;
+
 /**
  * Source of a script that replaces `Math.random` with a seeded mulberry32 stream, and exposes `__shotReseed(seed)` to
  * start the stream again from `seed`. The game draws its run seeds from Math.random, so the same seed replays the same

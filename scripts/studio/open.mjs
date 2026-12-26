@@ -8,8 +8,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
-import { chromeArgs, findChrome } from '../shot-lib.mjs';
+import { startChrome } from '../chrome.mjs';
 import { SKIES, STAGE, openGame, openPage, root, setScene, toDock } from '../../tests/tools/gamepage.mjs';
 
 export { SKIES };
@@ -23,9 +22,9 @@ const LAND = (biome) => `
 /**
  * The studio with the design `module` (`MODELS`, and `FILMS` if it has them), and `before`'s models beside them under
  * their names with " (before)": `{ tab, sky(name, bearing), ground(biome), close() }`. `extra`: a page module bundled
- * beside them; `dock`: the game left in the dock, not flown into a run.
+ * beside them; `dock`: the game left in the dock, not flown into a run; `browser`: one the caller has started and will end.
  */
-export async function openStudio(module, { before = null, size = [640, 400], ratio = 1, extra = null, dock = false } = {}) {
+export async function openStudio(module, { before = null, size = [640, 400], ratio = 1, extra = null, dock = false, browser: given = null } = {}) {
   const from = (m) => JSON.stringify(resolve(m));
   // Your ship is always to hand, to set a design beside.
   const entry = `
@@ -39,7 +38,7 @@ export async function openStudio(module, { before = null, size = [640, 400], rat
   const file = join(root, 'dist', 'studio.html');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => text.replace(/<\/script/gi, '<\\/script')));
-  const browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
+  const chrome = given ? null : await startChrome(), browser = given ?? chrome.browser, close = async () => chrome?.end();
   try {
     const tab = await (dock ? openPage : openGame)(browser, file, { size, ratio });
     if (dock) await toDock(tab);
@@ -49,7 +48,7 @@ export async function openStudio(module, { before = null, size = [640, 400], rat
       // STAGE stands the warships' stage; the studio stands its own after it.
       sky: (name, bearing) => setScene(tab, `window.warships = { stand: studio.stand }; ${STAGE(SKIES[name], bearing)}`),
       ground: (biome) => setScene(tab, LAND(biome)),
-      close: () => browser.close(),
+      close,
     };
-  } catch (error) { await browser.close(); throw error; }
+  } catch (error) { await close(); throw error; }
 }

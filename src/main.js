@@ -774,7 +774,7 @@ function frame(dt, alpha, interval = null) {
     bay.update(model);
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
-  hud.setEntry(wash);
+  hud.setEntry(wash, base?.cloud);
   hud.setJumpLight(jump.look.light, jump.look.calm);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }

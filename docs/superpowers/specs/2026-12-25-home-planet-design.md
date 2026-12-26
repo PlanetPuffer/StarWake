@@ -1059,7 +1059,7 @@ trial's film, with more daylight and enemies as easy to see by night as by day.
   its dark paint takes less light, its pale paint gives off a little of its own, and a faint moonlit line runs along the edges its plates meet in. *(Ruling: a light along
   the edges alone was tried first in eight ways. Strong enough to count, it drew a wire frame on every hull; and brightening a dark ship brings it nearer the night
   sky, not farther.)* It begins as the sun gets low, whose haze takes as much from a hull as the dark does. Only enemies have it, only here, and it costs no draw.
-- **The tools hold the hour**, at noon unless told: `--hour` in `shot`, `gpuframe` and `heat`, `hour(h)` in a film. `gpuframe --passes` times a day that goes by.
+- **The tools hold the hour**, at noon unless told, from before the page's first picture (`holdHour`): `--hour` in `shot` and `gpuframe`, `hour(h)` in a film. In `heat` the day goes by, from 10 or its `--hour`, and `gpuframe --passes` times one that does.
 - **For the other planets** (`planets-ground`): `createSurfaceWorld` has `day`, its colours to start from, and `paint(light)`, which puts an hour's light on its air, clouds and water;
   `createDaylight` is what a moving sun's shadows need, once its frame (`SHADOW`, `SHADOW_MID`) is given and not the base's; `createHours(day)` works from any `day`, but its night
   and dusk are Cairn's colours. An enemy there keeps its contrast if the world has `foes`.

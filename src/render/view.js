@@ -165,7 +165,7 @@ export function* buildView(sim, gfx, base = null) {
   const { effects, poseOf } = actors;
   if (sim.space) yield* bakeStormNoise();
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
-  const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects) : null;
+  const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
   passOver(scene, actors.ships);
   yield;

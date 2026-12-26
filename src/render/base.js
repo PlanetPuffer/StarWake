@@ -130,8 +130,9 @@ export function* buildBase(gfx, clock) {
   yield;
 
   // The light goes with the hour (base/hours.js), and the shadows (base/daylight.js).
-  const hours = createHours(world.day), { foes } = hours.at(12), daylight = createDaylight(world.sun), smokeLight = { way: new THREE.Vector3(), tone: new THREE.Color() };
+  const hours = createHours(world.day), { foes } = hours.at(12), daylight = createDaylight(world.sun), smoke = { way: new THREE.Vector3(), tone: new THREE.Color() };
   let cast = false, lit = null; // whether what casts a shadow has changed; the hour as last painted
+  let cloud = '#ffffff';
   /** All of it in the light of now, for the frame about to be drawn. */
   function relight() {
     const { hour } = clock, l = hours.at(hour);
@@ -143,8 +144,9 @@ export function* buildBase(gfx, clock) {
     sky.paint(l);
     mist.paint(l);
     LAMPS.value = l.lamps;
-    smokeLight.way.copy(l.way);
-    smokeLight.tone.copy(l.smoke);
+    smoke.way.copy(l.way);
+    smoke.tone.copy(l.smoke);
+    cloud = `#${l.cloud.getHexString()}`;
   }
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
@@ -205,8 +207,8 @@ export function* buildBase(gfx, clock) {
     heartLight = halo(heart.at, heart.R);
     works.add(heartLight);
     for (const [x, y, z, R] of all('fires')) works.add(halo([x, y, z], R));
-    const smoke = all('smoke');
-    if (smoke.length) works.add(createSmoke(smoke, smokeLight, noise.map.texture));
+    const columns = all('smoke');
+    if (columns.length) works.add(createSmoke(columns, smoke, noise.map.texture));
     if (!state.fight) for (const { id, x, y, z, yaw } of all('guns')) { // (in a fight they are ships of the sim's)
       const plan = planShip(createRng(3), id), gun = buildShipMesh(plan, { ...PAINT }, { ground: true });
       gun.position.set(x, y + (GROUND[id].foot * plan.radius) / GROUND[id].reach, z);
@@ -293,6 +295,9 @@ export function* buildBase(gfx, clock) {
     },
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,
+    /** How smoke is lit now, `{ way, tone }`, and the tint of the clouds you fly into, in CSS: white by day. Both follow the hour. */
+    smoke,
+    get cloud() { return cloud; },
     rest() {
       finish();
       if (!awake) return;

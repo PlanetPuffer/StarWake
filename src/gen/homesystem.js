@@ -37,10 +37,11 @@ export function turnAt(hour) {
   const t = ((hour - 12) / 12) * Math.PI;
   return t - HOME.star.slow * Math.sin(t);
 }
-/** The way to the sun from the base at `hour`, a unit [x, y, z]: up over where the strip leads, highest over the port, down behind the tower. */
-export function sunAt(hour) {
+/** The way to the sun from the base at `hour`, a unit [x, y, z] into `out`: up over where the strip leads, highest over the port, down behind the tower. */
+export function sunAt(hour, out = [0, 0, 0]) {
   const a = turnAt(hour), c = Math.cos(lean) * Math.cos(a), s = -Math.cos(lean) * Math.sin(a), k = Math.sin(lean);
-  return [0, 1, 2].map((i) => AXIS[i] * k + HIGH[i] * c + EAST[i] * s);
+  for (let i = 0; i < 3; i++) out[i] = AXIS[i] * k + HIGH[i] * c + EAST[i] * s;
+  return out;
 }
 /** Where a way seen from the base ([x, y, z], +y up) points in the space over Cairn, whose middle lies at `below` from there. */
 export function fromBase([x, y, z], below) {

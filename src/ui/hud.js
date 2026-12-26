@@ -1553,6 +1553,7 @@ export function createHud(root) {
   const flashLevel = { left: 0, right: 0, top: 0, bottom: 0 };
   const jumpLight = el('div', 'jump-light', root);
   const entry = el('div', 'entry-wash', root);
+  let cloud = '#ffffff';
 
   const leftColumn = el('div', 'left-column', root);
   const radar = createRadar(leftColumn); // at its foot, the roster and the log over it
@@ -1823,9 +1824,10 @@ export function createHud(root) {
       setHidden(probeEl, text === null);
       if (text !== null) setText(probeEl, text);
     },
-    /** The atmosphere wash over the screen: heat at the edges, cloud in the middle, `level` 0 (none) to 1 (covered). */
-    setEntry(level) {
+    /** The atmosphere wash over the screen: heat at the edges, cloud in the middle, `level` 0 (none) to 1 (covered); over your base the cloud has the hour's `tint`. */
+    setEntry(level, tint = '#ffffff') {
       entry.style.opacity = level.toFixed(3);
+      if (tint !== cloud) entry.style.setProperty('--cloud', cloud = tint);
     },
     /** A consumable was used: the consumables flash, and a scanner pulse sweeps its ring out from the ship. */
     consumableUsed(id) {

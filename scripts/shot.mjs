@@ -29,7 +29,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { SCENARIOS } from './shot-scenarios.mjs';
-import { SHEET, USAGE, chromeArgs, findChrome, imageStats, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
+import { SHEET, USAGE, chromeArgs, findChrome, holdHour, imageStats, isStale, parseArgs, pickPort, seededRandomSource, sheetLayout, sheetTries } from './shot-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist', 'starwake.html');
@@ -205,6 +205,7 @@ async function main() {
     // The page's web fonts (Google Fonts) are refused too, so a shot looks the same online or off, and never waits on the network.
     if (!opts.fonts) await context.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.abort());
     await context.addInitScript(seededRandomSource(seed));
+    await context.addInitScript(holdHour(opts.hour));
     await context.addInitScript(`window.__shotSeed = ${seed};`);
     const page = await context.newPage();
     const problems = [];
@@ -212,7 +213,6 @@ async function main() {
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.starwake?.sim, null, { timeout: BOOT_TIMEOUT });
-    await page.evaluate((hour) => starwake.day.set(hour), opts.hour);
     const gl = await page.evaluate(() => {
       const g = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
       if (!g) return null;

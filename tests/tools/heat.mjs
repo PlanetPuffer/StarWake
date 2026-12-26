@@ -10,6 +10,7 @@
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's; one from before the
 //                       setting ignores --limit
+//   --hour H            the hour the day at your base goes on from (default 10)
 //   --sound             with the sound on (`page` has its thread), to a speaker that is only a timer
 //
 // Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down),

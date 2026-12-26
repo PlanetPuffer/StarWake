@@ -11,6 +11,7 @@ const HASH = /* glsl */ `
 
 /** How the baked sky lies in its picture: round by angle, up from just under the horizon, finest there. */
 const LOW = -0.12, SPAN = 1.7, BEND = 1.7;
+const TONES = { uHorizon: 'horizon', uMid: 'mid', uTop: 'top', uHigh: 'high', uLit: 'lit', uDark: 'dark', uGlow: 'glow' }; // its uniforms, by the light's colours (hours.js)
 const { giant } = HOME, num = (v) => v.toFixed(5), vec = (hex) => { const c = new THREE.Color(hex); return `vec3(${[c.r, c.g, c.b].map(num)})`; };
 /** The sky from the plateau: towers of cloud along the horizon, thin high cloud, stars, and the ringed giant the planet goes round. */
 export function createSky(most) {
@@ -43,8 +44,8 @@ export function createSky(most) {
       float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
       vec3 stars(vec3 d) { // they go round with the sun; one to a cell at most
         float s = sin(uTurn), c = cos(uTurn); vec3 axis = vec3(${AXIS.map(num)}); d = d * c + cross(axis, d) * s + axis * dot(axis, d) * (1.0 - c);
-        vec3 p = d * 130.0, id = floor(p); float h = hash(id); if (h < 0.94) return vec3(0.0);
-        vec3 at = id + 0.3 + 0.4 * vec3(hash(id + 7.0), hash(id + 13.0), hash(id + 29.0)); float w = max(length(fwidth(d)) * 130.0, 0.05), size = fract(h * 977.0);
+        float w = max(length(fwidth(d)) * 130.0, 0.05); vec3 p = d * 130.0, id = floor(p); float h = hash(id); if (h < 0.94) return vec3(0.0);
+        vec3 at = id + 0.3 + 0.4 * vec3(hash(id + 7.0), hash(id + 13.0), hash(id + 29.0)); float size = fract(h * 977.0);
         return mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.7), hash(id + 41.0)) * exp(-dot(p - at, p - at) / (w * w)) * (0.3 + 1.2 * pow(size, 5.0));
       }
       void main() {
@@ -75,7 +76,7 @@ export function createSky(most) {
   mesh.frustumCulled = false;
   /** Its colours in the light `l` (hours.js). */
   function paint(l) {
-    for (const [name, c] of [['uHorizon', l.horizon], ['uMid', l.mid], ['uTop', l.top], ['uHigh', l.high], ['uLit', l.lit], ['uDark', l.dark], ['uGlow', l.glow]]) uniforms[name].value.copy(c);
+    for (const name in TONES) uniforms[name].value.copy(l[TONES[name]]);
     uniforms.uSun.value.copy(l.sun); uniforms.uUp.value = l.up; uniforms.uStars.value = l.stars; uniforms.uTurn.value = l.turn;
   }
   return { map, fragment, mesh, paint };

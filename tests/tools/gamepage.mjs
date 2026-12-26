@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
-import { isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
+import { holdHour, isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -719,13 +719,13 @@ export async function openPage(browser, file, o) {
     return url.hostname === 'cdn.jsdelivr.net' && existsSync(lib) ? route.fulfill({ path: lib, contentType: 'text/javascript' }) : route.abort();
   });
   await context.addInitScript(seededRandomSource(SEED));
+  await context.addInitScript(holdHour(o.hour ?? 12, o.passes));
   for (const script of o.scripts ?? []) await context.addInitScript(script);
   const tab = await context.newPage();
   tab.on('pageerror', (e) => console.log(`page error: ${e.message}`));
   tab.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_FAILED')) console.log(`console: ${m.text()}`); });
   await tab.goto('http://localhost/');
   await tab.waitForFunction(() => window.starwake?.sim);
-  await tab.evaluate(([hour, passes]) => starwake.day?.set(hour, passes), [o.hour ?? 12, o.passes ?? false]); // (none in a build from before it had a day)
   return tab;
 }
 
