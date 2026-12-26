@@ -1054,13 +1054,18 @@ The wall, the streets and the fight were read before the review's fixes; after t
 |---|---|---|
 | Nobody firing, everything built, sector 8: destroyed in 5 min; the tower falls at | 50%; 261 s | 44%; 236 s |
 | The same, sector 12 | 33%; 256 s | 31%; 230 s |
-| Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | IDLE |
-| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | AVG |
+| Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | 24 and 24 of 24 |
+| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | all; 32, 31, 45% |
 | Average, usual base, sectors 5, 8, 12: won; the base's share | all; 5, 13, 27% | all; 5, 13, 27% |
-| The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.5, 1.9; 94, 83, 88% |
-| Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 23, 22 |
+| The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.4, 1.8; 94, 83, 88% |
+| Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 21, 22 |
 
-(The usual bases have neither school nor Beacon, so only the last enemy at the tower can change them.)
+(The usual bases have neither school nor Beacon: only what an enemy left at the tower does, and the way out below, can change them.)
+
+- **What a step costs**: with the Beacon's ships and a school the fullest attack took 2.8 to 3.1 times the prism's fight, its limit twice. Half of a step went on two things that are not these
+  works', and both are put right for all: past 840 from the tower every height was worked out from the land's noise, and since the wider top the raiders turn out there, so the ground is
+  now kept to 1,440 out, on a grid of 12 (`baseground.js`); and every ship over ground flew its way out ahead, 28 steps of it, at every step (`ai.js` `pullUp`). One found now stands for three
+  steps while the ship is further over the ground than it flies in 1.4 s, on every planet. At 0.6 s one wing in 200 flights touched the ground; at 1.4 none does. Now 1.8 times, and 1.3 to 2.0 over five such attacks: PR 9's eight ships have little room.
 
 An attack defended leaves 910 to 1,050 credits more than one skipped with a yard at any level (420 to 1,280 without): `basepace.mjs`.
 
