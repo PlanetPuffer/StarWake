@@ -245,7 +245,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's
   result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down, what is
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
-- `node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
-  sha>`: what a fleet battle's step goes on (its dearest functions, what allocates, how much there is of each thing), or
+- `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
+  sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss) goes on (its dearest functions, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.

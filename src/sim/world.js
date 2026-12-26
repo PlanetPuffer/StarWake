@@ -9691,7 +9691,7 @@ export function createSim({
     } else obstacleGrid.query(ship.flight.position, ship.radius, _near);
     for (const a of _near) {
       if (!a.alive || a.hp === Infinity || a.structure || a.hold?.host === ship || (ship.hull && !nearHull(ship, a.pos, a.radius))) continue; // its own pieces ride among its prongs; a long hull's box first
-      if (shipGap(ship, a.pos, 1) < a.radius) crumble(a);
+      if (shipGap(ship, a.pos, 1, a.radius) < a.radius) crumble(a);
     }
   }
 

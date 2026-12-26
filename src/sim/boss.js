@@ -322,20 +322,33 @@ export function toLocal(ship, p, out) {
 }
 
 /**
- * How far `p` is outside a ship with a hull (negative inside): from its nearest solid. A solid whose extent, or whose
- * cluster's box, puts it no nearer than one already measured is not measured.
+ * How far `p` is outside a ship with a hull (negative inside): from its nearest solid, or Infinity where that is `most` or
+ * farther. A solid whose extent, or whose cluster's box, puts it no nearer than one already measured, or than `most`, is
+ * not measured: ask with a `most` where only what is nearer matters.
  */
-export function hullGap(ship, p) {
+export function hullGap(ship, p, most = Infinity) {
   toLocal(ship, p, _v);
-  const { nodes } = clustersOf(ship.hull);
-  let gap = Infinity;
-  for (let k = 0; k < nodes.length;) {
-    const node = nodes[k], out = _a.copy(_v).clamp(node.min, node.max).distanceTo(_v);
-    const passed = out > Math.max(gap, 0) + CLUSTER_SLACK; // nothing in its box is nearer
-    k = passed ? node.past : k + 1;
-    if (!passed && node.solids) for (const s of node.solids) if (_v.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, _v, gap));
+  const { nodes } = clustersOf(ship.hull), gap = nearestIn(nodes, 0, _v, most);
+  return gap < most ? gap : Infinity;
+}
+
+/** How far `p`, in the hull's frame, is out of the nearest solid under `nodes[k]` (see clustersOf), or `gap` where none is nearer: its nearer half first, which most often leaves the other unmeasured. */
+function nearestIn(nodes, k, p, gap) {
+  const { solids } = nodes[k];
+  if (solids) {
+    for (const s of solids) if (p.distanceTo(s.center) - s.extent < gap) gap = Math.min(gap, solidGap(s, p, gap));
+    return gap;
   }
+  const one = k + 1, two = nodes[one].past, toOne = boxGap(nodes[one], p), toTwo = boxGap(nodes[two], p), oneFirst = toOne <= toTwo;
+  if (Math.min(toOne, toTwo) <= Math.max(gap, 0) + CLUSTER_SLACK) gap = nearestIn(nodes, oneFirst ? one : two, p, gap);
+  if (Math.max(toOne, toTwo) <= Math.max(gap, 0) + CLUSTER_SLACK) gap = nearestIn(nodes, oneFirst ? two : one, p, gap);
   return gap;
+}
+
+/** How far `p` is outside the box `min`-`max` (0 in it): nothing in it is nearer. */
+function boxGap({ min, max }, p) {
+  const x = Math.max(min.x - p.x, 0, p.x - max.x), y = Math.max(min.y - p.y, 0, p.y - max.y), z = Math.max(min.z - p.z, 0, p.z - max.z);
+  return Math.sqrt(x * x + y * y + z * z);
 }
 
 /**
@@ -534,7 +547,7 @@ export function awayFrom(ship, p, out) {
   return out;
 }
 
-/** How far `p` is outside the ship (negative inside): from its hull boxes, or its shotRadius times `scale`. */
-export function shipGap(ship, p, scale) {
-  return ship.hull ? hullGap(ship, p) : ship.flight.position.distanceTo(p) - shotRadius(ship) * scale;
+/** How far `p` is outside the ship (negative inside): from its hull (`most` as for hullGap), or its shotRadius times `scale`. */
+export function shipGap(ship, p, scale, most = Infinity) {
+  return ship.hull ? hullGap(ship, p, most) : ship.flight.position.distanceTo(p) - shotRadius(ship) * scale;
 }
