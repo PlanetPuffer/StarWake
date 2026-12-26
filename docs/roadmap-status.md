@@ -296,6 +296,8 @@ private in a commit, a PR or a doc.
 | The Compact's new capital: three armour mantles lapping down the hull, in place of the blades and the pointed nose | "Yeah let's do B" | `capital-look-design` |
 | The Talon is solid from behind | "I don't like how hollow it looks from the back" | `capital-look-design` |
 | The Talon's nose: the raked prow | "I like B for the nose" | `capital-look-design` |
+| The war map is a place: the Compact always left and blue, the Hegemony always right and orange | "It should still be the color of the side" | `war-map-design` |
+| A home planet, Cairn, on no side, that you build up and defend: nine buildings, a town that grows by itself and mends itself, 2 to 16 defending ships | "I want a home planet, now this planet is not on a side"; "I like look 2"; "Cairn is good" | `home-planet-design`; designed, its yes to build asked for |
 
 **Bosses and capital ships** (the owner, 2026-12-24)
 
@@ -334,6 +336,7 @@ mines. Much better. Ensure the bosses or anything that uses the mines get the sa
 - The old capital met in battle, and the Hive-ark's page (capital tab).
 - The rest of the cruisers, and the Bloom's cruiser.
 - The walkers; the planet ships and the airfield; the diving warship and sky fortress; the gas giant and forest.
+- The home planet, Cairn (`2026-12-25-home-planet-design.md`): eleven PRs in four stages.
 - The story's chapters and the Starwake.
 - Pieces shot off enemies, and the drawing flaws the model check lists.
 
