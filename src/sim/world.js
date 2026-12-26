@@ -7728,7 +7728,7 @@ export function createSim({
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       const life = ship.role === 'broadside' ? shellLife(ship, ENEMY_BOLT_LIFE) : ENEMY_BOLT_LIFE; // a great gun's gets there from however far
       fired = sim.projectiles.spawn({
-        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
+        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? stats.boltDamage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, life),
       });
       if (fired) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });

@@ -135,6 +135,8 @@ export const SHEET = Object.freeze({
   doorsJam: 1,
   arsenalEnds: 1,
   hornsSwell: 1,
+  satelliteSeeks: 1,
+  satelliteAims: 1,
   soundLeaves: 1,
   jetsCatch: 1,
   soundNears: 1,

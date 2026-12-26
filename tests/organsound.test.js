@@ -122,7 +122,7 @@ test('with more in the air than it can draw, those that have flown farthest are 
   assert.deepEqual([view.drawn[2].geometry.instanceCount, Math.max(...drawn), Math.min(...drawn)], [room, 995, 1000 - room - 4]);
 });
 
-// Loose numbers handed about are some 550 bytes a frame; sorting them by a list of its own, as it once did, made twice that and more.
+// Loose numbers handed about are some 150 bytes a frame, several times that where the code is not yet compiled at its best; sorting them by a list of its own, as it once did, made over 1,000.
 test('drawing it makes nothing but loose numbers: a chord in the air, ten thousand frames, what is swept up counted too', async () => {
   const { boss, draw, on } = met(), session = new Session();
   while (boss.ai.fronts.length < 7) on(DT);

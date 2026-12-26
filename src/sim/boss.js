@@ -392,7 +392,7 @@ export function pin(part) {
   const h = (m.on ?? m.host).flight;
   m.up.copy(m.normal).applyQuaternion(h.quaternion);
   f.position.copy(m.offset).applyQuaternion(h.quaternion).add(h.position).addScaledVector(m.up, part.radius * SEAT[m.kind]);
-  f.velocity.copy(h.velocity);
+  f.velocity.copy(m.vel ?? h.velocity); // its own, of one that moves about its host (organfight.js)
   f.quaternion.copy(h.quaternion).multiply(m.rest);
   if (m.spin) f.quaternion.multiply(_t.setFromAxisAngle(Y, m.spin));
 }
