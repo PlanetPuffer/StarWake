@@ -16,7 +16,7 @@ export const QUICKER = 0.2;
  *   its mark will be. Once `twice` knees are gone a second comes `again` later, its own line stopping for the last `stops`.
  * - `cone`: `to` off its mouth, `rounds` of the same barrel's, spread `spread` degrees each way, thickest in the middle.
  * - `guns`: two of its turrets, `shots` each, `every` so long. - `stamp`: a ring of dust `reach` round, below `low`.
- * - `missiles`: a pair at whoever is over it, higher above its back than out to its side.
+ * - `missiles`: a pair at whoever is higher over it than its great gun lifts, so there is no angle nothing of it reaches.
  * - `vents`: its core, once it is open: fire `reach` round for `lasts`.
  */
 export const ATTACKS = Object.freeze({
@@ -33,7 +33,7 @@ const AIMS = 1.5, SWINGS = 2.6; // its great gun is laid, and its turrets swing,
 const SLAM = 0.16;             // a raised foot comes down in the last of its warning
 const PULLED = 0.35;           // one of its great gun's is begun with its mark this much further round than the gun reaches: it turns onto it
 const HIGHER = 0.05;           // …and this much higher
-const BACK = 20;               // its back is this far over its middle
+const STEEP = 0.75;            // one with no great gun sends its missiles at whoever is seen this steeply over it (radians)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -64,8 +64,10 @@ export function createAttacks(w, io) {
   const off = (f) => f.position.distanceTo(body);
   /** How far round from its front `f` is. */
   const round = (f) => Math.abs(wrap(Math.atan2(-(f.position.x - body.x), -(f.position.z - body.z)) - gait.yaw));
+  /** Whether `f` is over all its great gun can be brought onto, or nearly. */
+  const above = (f) => Math.atan2(f.position.y - body.y, flat(f)) >= (great < 0 ? STEEP : plan.guns[great].lift + HIGHER);
   /** Whether its great gun can be brought onto `f`, or nearly: before it, and no higher than its barrel lifts. */
-  const ahead = (f) => round(f) < plan.guns[great].arc + PULLED && Math.atan2(f.position.y - body.y, flat(f)) < plan.guns[great].lift + HIGHER;
+  const ahead = (f) => round(f) < plan.guns[great].arc + PULLED && !above(f);
   const over = (f) => f.position.y - io.ground(f.position.x, f.position.z);
   const MAY = {
     shell: (f) => off(f) >= ATTACKS.shell.from && off(f) <= ATTACKS.shell.to && ahead(f),
@@ -75,7 +77,7 @@ export function createAttacks(w, io) {
     },
     guns: (f) => off(f) <= ATTACKS.guns.to,
     stamp: (f) => flat(f) <= ATTACKS.stamp.to && over(f) <= ATTACKS.stamp.low,
-    missiles: (f) => off(f) <= ATTACKS.missiles.to && f.position.y - body.y - BACK > flat(f),
+    missiles: (f) => off(f) <= ATTACKS.missiles.to && above(f),
     vents: (f) => f.position.distanceTo(core.flight.position) <= ATTACKS.vents.to,
   };
   const ANY = () => true;
