@@ -30,7 +30,7 @@ export const DROPS_MOST = 8;
 export function createBaseFight(world, { seed, sector, by, base, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), guns = createBaseGuns(world, { base });
-  const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], vehicles = [], landings = [], waves = landingWaves(drops(sector)), flying = [];
+  const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], vehicles = [], landings = [], waves = landingWaves(drops(sector));
   let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, squads = 0;
 
   const ships = createDropships({ emit, ground, clear, dropship, rng, setDown });
@@ -52,9 +52,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
   }
   /** The next group of theirs, once there is room for all of it. */
   function sendFliers() {
-    flying.length = 0;
-    for (const e of fliers) flying.push({ role: e.role, count: 1 });
-    next ??= extraGroup(rng, mix, flying);
+    next ??= extraGroup(rng, mix, fliers.map(({ role }) => ({ role, count: 1 })));
     if (fliers.length + next.count > FLIERS_MOST) return;
     const came = world.fly(next.role, next.count);
     if (came.length === 0) return; // no clear spot this step

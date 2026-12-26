@@ -252,7 +252,7 @@ export const POINTS = Object.freeze({
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
-  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, repairrig: 300, smokegun: 275,
+  battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300, popup: 275, flakbattery: 350, rocketcarrier: 325, fieldgun: 275, repairrig: 300, smokegun: 275,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
   relay: 300, tender: 250, needlefin: 30, veilwing: 260, barbshell: 220, skimmer: 60, stormfort: 3000, stormcoil: 200, speargun: 150, stormrod: 0, organ: 3500, organgun: 100, organsat: 0, organbay: 0, fork: 0, anvil: 0, ghost: 2500, nose: 200, drive: 200, veilmast: 150, tailgun: 150, ovarch: 3500, plate: 150, gland: 250, prism: 4000, lancer: 300, guard: 300, splinter: 300,
   ironmaw: 4500, capacitor: 200, pulser: 100, launcher: 150,
@@ -11067,7 +11067,7 @@ export function createSim({
    * standing or not (a slug that breaks a plate does not go on into the gland it bares).
    */
   const oneBody = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : e.mount?.under ?? e);
-  const passes = createPasses(sim, { domeStop, oneBody, unhit });
+  const passes = createPasses(sim, { fireStop, oneBody, unhit });
   const arcLeap = createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit });
   const ricochet = createRicochet(sim, { foesFor, passes, emit });
 
@@ -11165,7 +11165,11 @@ export function createSim({
   }
 
   /** Where a dome stops the fire of `owner`'s for `side` from `a` to `b` (see domeStop): an enemy's yours, your side's theirs, a gun of your base's none. */
-  const fireStop = (owner, side, a, b) => (sim.domes.length === 0 ? null : owner !== 'enemy' ? domeStop(a, b) : against(side) ? domeStop(a, b, true) : null);
+  function fireStop(owner, side, a, b) {
+    if (sim.domes.length === 0) return null;
+    if (owner !== 'enemy') return domeStop(a, b);
+    return against(side) ? domeStop(a, b, true) : null;
+  }
 
   /**
    * The point just outside `dome` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there.
@@ -11201,14 +11205,14 @@ export function createSim({
   }
 
   /**
-   * A dome just back puts out your side's fire left under it (its bolts, and its ordnance with a puff where each was):
-   * nothing of yours lives under a standing dome, and a mine there would otherwise be lifted onto its skin.
+   * A dome just back puts out the fire left under it that it stops (its bolts, and its ordnance with a puff where each
+   * was): none of that lives under a standing dome, and a mine there would otherwise be lifted onto its skin.
    */
   function fizzleUnder(dome) {
-    const under = (p) => p.distanceTo(dome.center) < dome.radius + DOME_SKIN;
-    sim.projectiles.forEachActive((b) => { if (b.owner !== 'enemy' && under(b.pos)) sim.projectiles.kill(b); });
+    const under = (o) => (dome.yours ? o.owner === 'enemy' && against(o.side ?? null) : o.owner !== 'enemy') && o.pos.distanceTo(dome.center) < dome.radius + DOME_SKIN;
+    sim.projectiles.forEachActive((b) => { if (under(b)) sim.projectiles.kill(b); });
     sim.ordnance.forEachActive((o) => {
-      if (o.owner === 'enemy' || !under(o.pos)) return;
+      if (!under(o)) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
     });

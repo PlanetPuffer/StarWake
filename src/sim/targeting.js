@@ -31,9 +31,9 @@ const FACE = 0.7;
 /** Your wing counts a part facing away from it as this many times as far. */
 export const FACING_AWAY = 3;
 
-/** Whether `e` lies under a standing dome, which stops your side's fire. */
+/** Whether `e` lies under a standing dome that stops your side's fire: none of your base's. */
 function domed(sim, e) {
-  for (const d of sim.domes) if (d.up && e.flight.position.distanceTo(d.center) < d.radius) return true;
+  for (const d of sim.domes) if (d.up && !d.yours && e.flight.position.distanceTo(d.center) < d.radius) return true;
   return false;
 }
 

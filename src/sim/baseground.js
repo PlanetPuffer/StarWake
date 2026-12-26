@@ -23,7 +23,8 @@ export function* layFloor(terrain) {
 }
 
 const LANE_HALF = 400, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on
-const LANE_ROOM = 7.2, BY_GUN = 16; // units a way keeps clear on either side of walls and houses (a rig's own room, see groundcrew.js), and of a spot's middle
+const LANE_ROOM = 5, BY_GUN = 16; // units a way keeps clear on either side of walls and houses (a rig's own room, see groundcrew.js), and of a spot's middle
+const POCKET = 60;   // squares: a smaller part, shut in between a gun, a house and the wall, is no way to anywhere
 const WAY_ENDS = 45; // and a way ends no further than this from where it was to go
 const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 /**
@@ -47,15 +48,17 @@ function layLanes() {
       }
     }
   };
-  // Each open square's `part`: 1 up, one number for all that can be driven to from it; 0 where nothing may drive.
+  // Each open square's `part`: 1 up, one number for all that can be driven to from it; 0 where nothing may drive, or only round in a pocket.
   for (let i = 0; i < part.length; i++) {
     const [x, z] = at(i);
     part[i] = drivable(x, z, LANE_ROOM) && SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > BY_GUN) ? -1 : 0;
   }
   for (let i = 0, parts = 0; i < part.length; i++) {
     if (part[i] !== -1) continue;
+    const all = [i];
     part[i] = ++parts;
-    spread(i, (k) => part[k] === -1, (k) => { part[k] = parts; });
+    spread(i, (k) => part[k] === -1, (k) => { part[k] = parts; all.push(k); });
+    if (all.length < POCKET) for (const k of all) part[k] = 0;
   }
   /** The open square nearest (x, z), of `among` alone when given. */
   const nearest = (x, z, among = 0) => {

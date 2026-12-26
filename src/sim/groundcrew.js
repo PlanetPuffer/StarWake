@@ -32,6 +32,7 @@ const STEEP = Math.sqrt(1 - DRIVE.level ** 2) / DRIVE.level; // rise over run at
 const LONG = 0.6;       // its nose and its tail stand on the ground this share of its radius from its middle
 const ROUND = 8;        // looks at the ground all round where it stops
 const ROOM = 0.8;       // two that stand on the ground keep this share of their radii apart
+const NARROW = 0.55;    // and one drives by a wall or a house of your base with this share of its own on either side of it
 const OFF_GROUND = 4;   // one that stands this far over the ground is on a roof: nothing drives to it or from it…
 const FOOT = 23;        // …but on your base's wall, a rig works from the foot of its bastion, this far out from its middle
 const WAYS = [0, 45, -45, 90, -90].flatMap((aside) => [0, 0.9, -0.9, 1.8, -1.8, 2.7].map((round) => [round, aside])); // how a rig comes at its patient: from this far round it, by way of a point this far aside
@@ -55,7 +56,7 @@ function fits(sim, ship, x, z) {
   const { terrain } = sim;
   for (const e of sim.enemies) if (e !== ship && e.alive && e.grounded && flat(e, x, z) < (e.plan.radius + ship.plan.radius) * ROOM) return false;
   const y = terrain.surfaceAt(x, z), room = ship.plan.radius * ROOM;
-  if (terrain.open && !terrain.open(x, z, room)) return false; // your base's own walls and houses
+  if (terrain.open && !terrain.open(x, z, ship.plan.radius * NARROW)) return false; // your base's own walls and houses
   _near.length = 0;
   for (const s of sim.obstacleGrid.query(_at.set(x, y + room * 0.5, z), room, _near)) if (s.alive && s.pos.distanceTo(_at) < s.radius + room) return false;
   return !terrain.liquidAt(x, z) && level(terrain, x, z);

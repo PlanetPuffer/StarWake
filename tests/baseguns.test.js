@@ -7,6 +7,8 @@ import { DT, controls } from './simkit.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { DEFENCES, ZONES } from '../src/sim/base.js';
 import { DOME_REACH, SPOTS } from '../src/gen/baseplan.js';
+import { REPAIR } from '../src/sim/groundcrew.js';
+import { closedBy } from '../src/sim/targeting.js';
 import { GUNS, LEVEL_FIRE, LEVEL_HULL, foeOf } from '../src/sim/baseguns.js';
 
 /** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
@@ -169,9 +171,12 @@ test('the guns look in turn, never all in one step', () => {
   assert.ok(most <= 1, `${most} in one step`);
 });
 
+/** One of everything sold. */
+const EVERY = { i1: 'generator', i2: 'mortar', i4: 'battery', i5: 'flakbattery', i6: 'repairrig', i7: 'smokegun', w2: 'beamtower', w4: 'fieldgun', w5: 'pointdef', o1: 'popup', o3: 'rocketcarrier' };
 test('every defence can be broken, and is then gone from the fight', () => {
   for (const [side, by] of PILOTS) {
-    const sim = baseSim({ side, by, quiet: true, base: baseWith({ i4: 'battery', w4: 'fieldgun', o1: 'popup' }) });
+    const sim = baseSim({ side, by, quiet: true, base: baseWith(EVERY) });
+    assert.deepEqual([...new Set(sim.baseFight.guns.guns.map((g) => g.ship.role))].sort(), Object.keys(DEFENCES).sort());
     for (const { at, ship } of [...sim.baseFight.guns.guns]) {
       sim.projectiles.spawn({ pos: ship.flight.position.clone().add(new Vector3(0, ship.radius + 6, 0)), vel: new Vector3(0, -420, 0), damage: 1e7, life: 1, radius: 0.6, owner: 'enemy', side: by, source: -1 });
       run(sim, [], 0.2);
@@ -255,7 +260,44 @@ test('your dome breaks under heavy fire, comes back, and falls with its generato
   assert.ok(dome.lost && !dome.up);
 });
 
+test('your dome coming back puts out their fire under it, and none of yours', () => {
+  const { sim, dome, under, by } = domed('compact', 'hegemony');
+  dome.up = false;
+  dome.down = 0.05;
+  const lay = (owner, side) => sim.ordnance.spawn({ kind: 'mine', pos: dome.center.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(), damage: 1, blast: 1, fuse: 0.1, arm: 90, life: 60, owner, side });
+  const all = [lay('player'), lay('enemy', under.side), lay('enemy', by), lay('enemy', null)];
+  assert.ok(run(sim, [], 0.3).some((e) => e.type === 'domeBack'));
+  assert.deepEqual(all.map((o) => o.active), [true, true, false, false]);
+});
+
+test('what is under your dome is still yours to aim at, and an arc of theirs does not leap in', () => {
+  const { sim, dome, under, by } = domed('compact', 'hegemony');
+  const foe = sim.spawnGround('truck', dome.center.x + 60, dome.center.z, 5, { objective: false, side: by });
+  assert.ok(foe.flight.position.distanceTo(dome.center) < dome.radius);
+  assert.equal(closedBy(sim, foe), null);
+  const out = under.flight.position.clone().sub(dome.center).setY(0).setLength(dome.radius + 12).add(dome.center).setY(under.flight.position.y + 10);
+  sim.player.flight.position.copy(out);
+  const was = layers(under), arc = () => sim.projectiles.spawn({ pos: out.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -300, 0), damage: 10, life: 1, radius: 0.6, owner: 'enemy', side: by, source: -1, leaps: 2, leap: 120, falloff: 0.75 });
+  arc();
+  run(sim, [{ ship: sim.player, at: out }], 0.2);
+  assert.equal(layers(under), was);
+  dome.up = false;
+  dome.down = 90;
+  arc();
+  run(sim, [{ ship: sim.player, at: out }], 0.2);
+  assert.ok(layers(under) < was, 'with the dome down it does');
+});
+
 // ---------- the repair rig ----------
+
+const NO_WAY = ['i2 i3', 'i2 w1', 'i3 i2', 'i3 w1', 'i3 w8']; // houses stand from the town to the wall there (the last it still drives straight to)
+test('a rig can drive from any spot in the yard to the foot of any gun there or on the wall within its reach, but between the two small yards by the strip', () => {
+  const { terrain } = baseSim({ quiet: true, base: baseWith() }), never = [];
+  for (const a of SPOTS.filter((s) => s.zone === 'inside')) {
+    for (const b of SPOTS.filter((s) => s !== a && (s.zone === 'inside' || s.zone === 'wall') && Math.hypot(s.x - a.x, s.z - a.z) < REPAIR.reach)) if (!terrain.wayTo(a.x, a.z, b.x, b.z)) never.push(`${a.id} ${b.id}`);
+  }
+  assert.deepEqual(never, NO_WAY);
+});
 
 test('your repair rig mends the guns of your base, those on the wall from its foot, and five a fight', () => {
   const sim = baseSim({ quiet: true, base: baseWith({ i7: 'repairrig', i6: 'battery', w6: 'fieldgun', o3: 'popup' }, { free: false }) }), rig = gunAt(sim, 'i7');

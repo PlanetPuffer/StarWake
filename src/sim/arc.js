@@ -10,7 +10,7 @@ const _from = new Vector3(), _to = new Vector3(), _back = new Vector3();
 
 /**
  * The leaps in `sim`: `leap(bolt, struck)` carries pool bolt `bolt`'s chain on from ship `struck`. The world hands in
- * its foes (`foesFor`), `hurt`, `domeStop`, which body a ship is a part of (`oneBody`), what a leap passes over
+ * its foes (`foesFor`), `hurt`, which body a ship is a part of (`oneBody`), what a leap passes over
  * (`passes`, see passes.js), who is credited (`credit`) and `emit`.
  */
 export function createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit }) {
