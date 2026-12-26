@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
-import { CAPITAL_LAMP_PERIOD, buildCapitalMesh, capitalSlide, lampPulse } from '../src/render/capital.js';
+import { CAPITAL_LAMP_PERIOD, buildCapitalMesh, capitalSlide, lampPulse, setShutters } from '../src/render/capital.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 
@@ -22,9 +22,9 @@ const meshesOf = (group) => {
 const HIGH = buildCapitalMesh(MERIDIAN, 'high');
 const LOW = buildCapitalMesh(MERIDIAN, 'low');
 
-test('the Meridian carrier is drawn as its hull, its lights, its windows, its bays and one draw of lamps, the size of its hull', () => {
+test('the Meridian carrier is drawn as its hull, its shutters, its lights, its windows, its bays and one draw of lamps, the size of its hull', () => {
   const meshes = meshesOf(HIGH);
-  assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'windows', 'bays']);
+  assert.deepEqual(meshes.map((m) => m.name), ['hull', 'lights', 'windows', 'bays', 'shutters']);
   assert.ok(HIGH.getObjectByName('lamps').isPoints, 'its lamps one draw of points');
   const box = meshesOf(HIGH).reduce((b, m) => b.expandByObject(m), new THREE.Box3()), hull = hullOf(MERIDIAN);
   assert.ok(Math.abs(box.max.z - box.min.z - 900) < 1.5, `drawn ${box.max.z - box.min.z} long`);
@@ -34,6 +34,7 @@ test('the Meridian carrier is drawn as its hull, its lights, its windows, its ba
 test('nothing drawn stands more than 6 off its solids: every gap drawn is one to fly through', () => {
   const ship = { hull: hullOf(MERIDIAN), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
   const p = new THREE.Vector3();
+  setShutters(HIGH, 1); // drawn back, as in any fight: shut they lie over their wells, which are hollow then too
   for (const mesh of meshesOf(HIGH)) {
     const pos = mesh.geometry.attributes.position;
     let worst = -Infinity, at = null;
@@ -43,14 +44,13 @@ test('nothing drawn stands more than 6 off its solids: every gap drawn is one to
     }
     assert.ok(worst <= 6, `${mesh.name}: a vertex at ${at.map((v) => v.toFixed(1))} stands ${worst.toFixed(2)} off the hull`);
   }
+  setShutters(HIGH, 0);
 });
 
-test('at both qualities it has its groups of windows; at high plating and panel lines, at low none of them and fewer sides', () => {
+test('at both qualities it has its groups of windows; at low plainer', () => {
   assert.equal(LOW.userData.windows, HIGH.userData.windows, 'the same windows');
-  assert.ok(HIGH.userData.plates >= 300, `${HIGH.userData.plates} plates`);
-  assert.equal(LOW.userData.plates, 0);
   const high = triangles(HIGH), low = triangles(LOW), hull = (g) => g.getObjectByName('hull').geometry.index.count;
-  assert.ok(low < high * 0.7 && hull(LOW) < hull(HIGH) * 0.6, `${low} triangles at low, ${high} at high`);
+  assert.ok(low < high * 0.7 && hull(HIGH) > 3 * 60000 && hull(LOW) < hull(HIGH) / 2, `${low} triangles at low, ${high} at high, its hull ${hull(LOW) / 3} and ${hull(HIGH) / 3}`); // its seams and plates are drawn, twice as many again at high
   assert.ok(high < 120000, `${high} triangles at high`);
 });
 

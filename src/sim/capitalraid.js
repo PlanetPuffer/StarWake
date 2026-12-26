@@ -32,7 +32,7 @@ export const CAPITAL_RAID_ODDS = 0.3;
 /** …and a run meets at most this many of them. In the Bloom's own space every such card holds the Hive-ark. */
 export const CAPITAL_RAIDS_MOST = 2;
 
-/** The roles of its parts: its point-defence turrets, the Bastion's terrace batteries, its bays, engines and ring emitters… */
+/** The roles of its parts: its point-defence turrets, the Bastion's terrace batteries, its bays, engines and shield emitters… */
 export const TURRET = 'pdturret', BATTERY = 'terracegun', BAY = 'bay', ENGINE = 'engine', EMITTER = 'emitter';
 /** …its sections' fire-control nodes, and the Bastion's coolant lines. */
 export const NODE = 'firenode', COOLANT = 'coolant';
@@ -41,7 +41,7 @@ export const IDLE_PARTS = Object.freeze(new Set([BAY, ENGINE, EMITTER, NODE, COO
 /** Its guns. */
 export const TURRETS = Object.freeze(new Set([TURRET, BATTERY]));
 /**
- * A section's steps in order, each the parts of one role in it: open it (its ring's emitters or veil glands, its
+ * A section's steps in order, each the parts of one role in it: open it (its emitters or veil glands, its
  * batteries or its coolant lines, whichever it has), silence it (its fire control), gut it (its bay, and on the
  * Hive-ark the root a burst sac bares, before the next: see hiveark.js). A step done early stays done.
  */
@@ -189,7 +189,7 @@ export function driveOf(cap) {
   return engines.length ? engines.filter(works).length / engines.length : 1;
 }
 
-/** Whether part `p` of a capital is shielded: a turret, bay or node in a section whose ring's emitters still stand. */
+/** Whether part `p` of a capital is shielded: a turret, bay or node in a section whose emitters still stand. */
 export const shielded = (p) => (p.role === TURRET || p.role === BAY || p.role === NODE) && p.mount.host.shields.has(p.mount.section);
 
 /** Whether part `p` of a capital is a bay behind its shut door (see capitaldoors.js): it takes no damage. */

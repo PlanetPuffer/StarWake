@@ -112,9 +112,9 @@ export function bay(k, side, { x, y, z, h, l, deep }, { frame = 'patch' } = {}) 
   q.into(k);
   const F = 0.62, out = 0.28, set = 0.05; // its frame's inner faces a little behind the walls', which end at it
   for (const e of [-1, 1]) k.box([out + 0.7, h + 2 * F, F], [X(0.35 - out / 2), y, z + e * (l / 2 + F / 2 + set)], { paint: frame, both: false, cut: 0.1 });
-  k.box([out + 0.9, F, l + 2 * F], [X(0.3 - out / 2), y1 + F / 2 + set, z], { paint: frame, both: false, cut: 0.1 });
+  k.box([out + 0.84, F, l + 2 * F], [X(0.3 - out / 2), y1 + F / 2 + set, z], { paint: frame, both: false, cut: 0.1 });
   k.box([out + 0.6, F * 0.8, l + 2 * F + 0.3], [X(0.3 - out / 2), y0 - F * 0.4 - set, z], { paint: 'patch', both: false, cut: 0.22 });
-  brick(k, [0.1, 0.14, l - 0.2], [X(-out - 0.12), y1 + F * 0.5, z], 'accent');
+  brick(k, [0.1, 0.14, l - 0.2], [X(-out - 0.12), y1 + F * 0.5, z], 'accent'); // half a unit proud of the hood
   for (const e of [-1, 1]) brick(k, [0.12, 0.2, 0.2], [X(-out - 0.12), y0 - F * 0.3, z + e * (l / 2)], 'lamp');
 }
 /**
@@ -192,6 +192,16 @@ export function number(k, h, digits, z, [s0, s1], w, off, { paint = 'mark', twin
     const x0 = i * w * 1.35 - all / 2, put = (a, b, u, v) => { const [e, f] = [z - side * (x0 + a), z - side * (x0 + b)], q = [[Math.min(e, f), u], [Math.max(e, f), u], [Math.max(e, f), v], [Math.min(e, f), v]].map(([p, q]) => spot(h, side, p, q, off, twin)); k.other(quad(side > 0 ? q : [q[1], q[0], q[3], q[2]]), paint); };
     const make = { t: () => put(0, w, s0, s0 + bar), b: () => put(0, w, s1 - bar, s1), m: () => put(0, w, mid - bar / 2, mid + bar / 2), lu: () => put(0, t, s0, mid), ld: () => put(0, t, mid, s1), ru: () => put(w - t, w, s0, mid), rd: () => put(w - t, w, mid, s1) };
     for (const b of STROKES[d]) make[b]();
+  });
+}
+
+/** `digits` in the same block figures on a flat plate: from its upper left corner `o`, along unit ways `u` (right) and `v` (up) as read, each `w` wide and `h` high. */
+export function figures(k, digits, o, u, v, w, h, { paint = 'mark' } = {}) {
+  const t = w * 0.26, p = (x, y) => o.map((c, i) => c + u[i] * x - v[i] * y);
+  digits.forEach((d, i) => {
+    const x = i * w * 1.35, put = (a, b, c, e) => k.other(quad([p(x + a, e), p(x + b, e), p(x + b, c), p(x + a, c)]), paint);
+    const make = { t: [0, w, 0, t], b: [0, w, h - t, h], m: [0, w, (h - t) / 2, (h + t) / 2], lu: [0, t, 0, h / 2], ld: [0, t, h / 2, h], ru: [w - t, w, 0, h / 2], rd: [w - t, w, h / 2, h] };
+    for (const b of STROKES[d]) put(...make[b]);
   });
 }
 

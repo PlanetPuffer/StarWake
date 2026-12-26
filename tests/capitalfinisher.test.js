@@ -1,4 +1,4 @@
-// A raid's two finishers (the capital raid design, §4; sim/finisher.js): the ring run and the forge.
+// A raid's two finishers (the capital raid design, §4; sim/finisher.js): the run past its shells and the forge.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -48,6 +48,9 @@ function hold(sim, cap, at, seconds) {
   return events;
 }
 
+/** A place on the lane, `dz` past the first shell's coupling. */
+const slotAt = (cap, dz) => lanePoint(cap.plan, cap.plan.shells[0].coupling.pos[2] + dz, new Vector3()).toArray();
+
 const bay = (events, type) => typed(events, type).length;
 
 test('the win and its pay land at the cripple, then the finisher opens and the gate waits', () => {
@@ -56,7 +59,7 @@ test('the win and its pay land at the cripple, then the finisher opens and the g
     assert.equal(bay(events, 'sectorClear'), 1);
     assert.equal(bay(events, 'finisherOpen'), 1);
     assert.equal(bay(events, 'gateOpen'), 0);
-    assert.equal(fin.kind, holder === 'compact' ? 'rings' : 'forge');
+    assert.equal(fin.kind, holder === 'compact' ? 'shells' : 'forge');
     assert.equal(fin.parts.length, holder === 'compact' ? 3 : 1);
     assert.ok(Math.abs(fin.jump - JUMP_TIME[cap.design]) < 1, `${fin.jump}`);
     assert.ok(cap.alive);
@@ -89,7 +92,7 @@ test('each engine of its broken holds the jump back', () => {
   assert.ok(Math.abs(fin.jump - (before + JUMP_PER_ENGINE)) < 2 * DT, `${before} → ${fin.jump}`);
 });
 
-test('the ring run: three couplings break it up from the far end, for a quarter more, then the gate', () => {
+test('the run past its shells: three couplings break it up from the far end, for a quarter more, then the gate', () => {
   const { sim, cap, fin } = open('compact');
   const score = sim.score, events = [];
   for (const [i, part] of fin.parts.entries()) {
@@ -98,7 +101,7 @@ test('the ring run: three couplings break it up from the far end, for a quarter 
     events.push(...hold(sim, cap, [230, 0, 300], 2 * DT));
     if (i < 2) assert.equal(fin.broken.filter(Boolean).length, i + 1);
   }
-  assert.equal(bay(events, 'ringTorn'), 3);
+  assert.equal(bay(events, 'shellTorn'), 3);
   assert.equal(bay(events, 'capitalFinished'), 1);
   const [done] = typed(events, 'capitalFinished');
   assert.equal(done.pay, Math.round(10 * capitalPay(8) * FINISH_SHARE));
@@ -113,7 +116,7 @@ test('the ring run: three couplings break it up from the far end, for a quarter 
   assert.ok(!sim.enemies.some((e) => e.alive && e.mount), 'nothing left mounted');
 });
 
-test('a torn ring takes its turrets and solids, and leaves the others where they were', () => {
+test('a torn shell takes its turrets and solids, and leaves the others where they were', () => {
   const { sim, cap, fin } = open('compact');
   const solids = cap.hull.solids.length;
   breakPart(sim, fin.parts[0]);
@@ -124,7 +127,7 @@ test('a torn ring takes its turrets and solids, and leaves the others where they
   for (const i of [1, 2]) assert.ok(toLocal(cap, fin.parts[i].flight.position, new Vector3()).distanceTo(new Vector3(...at[i].pos)) < 12);
 });
 
-test('a missed ring or a run too long relights the couplings still standing', () => {
+test('a missed coupling or a run too long relights the couplings still standing', () => {
   for (const how of ['miss', 'clock']) {
     const { sim, cap, fin } = open('compact');
     breakPart(sim, fin.parts[1], 5);
@@ -134,8 +137,8 @@ test('a missed ring or a run too long relights the couplings still standing', ()
     let events;
     if (how === 'clock') events = hold(sim, cap, [230, 0, 0], RUN_TIME + 1);
     else {
-      events = hold(sim, cap, [0, 100, cap.plan.rings[0].z - 25], 2 * DT);
-      events.push(...hold(sim, cap, [0, 100, cap.plan.rings[0].z + 25], 2 * DT));
+      events = hold(sim, cap, slotAt(cap, -25), 2 * DT);
+      events.push(...hold(sim, cap, slotAt(cap, 25), 2 * DT));
     }
     assert.equal(bay(events, 'relight'), 1, how);
     assert.equal(fin.run, null);
@@ -143,12 +146,12 @@ test('a missed ring or a run too long relights the couplings still standing', ()
   }
 });
 
-test('the rings flash in turn, hurting only a ship inside one', () => {
+test('the shells flash in turn, hurting only a ship in the slot under one', () => {
   const { sim, cap, fin } = open('compact');
   sim.invincible = false;
-  const inside = [0, 100, cap.plan.rings[0].z];
+  const inside = slotAt(cap, 0);
   const outside = hold(sim, cap, [700, 300, 0], FLASH_EVERY * 3 + 0.1);
-  assert.deepEqual(typed(outside, 'ringFlash').map((e) => e.ring), [0, 1, 2]);
+  assert.deepEqual(typed(outside, 'shellFlash').map((e) => e.shell), [0, 1, 2]);
   const hp = () => sim.player.dmg.hull + sim.player.dmg.shield;
   sim.player.dmg.shield = 1000;
   const before = hp();
@@ -167,27 +170,27 @@ test('a flash and a column of flame meet as much of you as a shot does', () => {
     hold(sim, cap, at(cap, p.radius), seconds);
     return before - p.dmg.hull - p.dmg.shield > 1;
   };
-  const beside = (cap, r) => [0, 100, cap.plan.rings[0].z + FLASH_DEEP + r / 2], [x, z] = COLUMNS[0], near = (cap, r) => [x - COLUMN.radius - r / 2, 60, z];
+  const beside = (cap, r) => slotAt(cap, FLASH_DEEP + r / 2), [x, z] = COLUMNS[0], near = (cap, r) => [x - COLUMN.radius - r / 2, 60, z];
   for (const [holder, at, seconds] of [['compact', beside, FLASH_EVERY * 3], ['hegemony', near, 12]]) {
     assert.equal(taken(holder, at, null, seconds), true, `${holder}'s, at its own radius`);
     assert.equal(taken(holder, at, 0.1, seconds), false, `${holder}'s, a smaller target`);
   }
 });
 
-test('the lane is 40 or more from every solid, and turns no harder than a ship can at cruise', () => {
+test('the lane is 20 or more from every solid, and turns no harder than a ship can at cruise', () => {
   const { sim, cap } = open('compact');
   let least = Infinity, sharpest = 0, last = null;
   const p = new Vector3(), world = new Vector3();
   for (let z = -LANE_END; z <= LANE_END; z += 2) {
-    lanePoint(z, p);
+    lanePoint(cap.plan, z, p);
     least = Math.min(least, hullGap(cap, hullPoint(cap, p, world)));
-    const heading = lanePoint(z + 1, new Vector3()).sub(lanePoint(z - 1, new Vector3()));
+    const heading = lanePoint(cap.plan, z + 1, new Vector3()).sub(lanePoint(cap.plan, z - 1, new Vector3()));
     const length = heading.length();
     heading.normalize();
     if (last) sharpest = Math.max(sharpest, heading.angleTo(last) / length);
     last = heading;
   }
-  assert.ok(least >= 40, `${least}`);
+  assert.ok(least >= 20, `${least}`); // the shells' lips and their fellows' stand this near it: the design asked 16
   assert.ok(sharpest * 80 <= 1.4, `${(sharpest * 80).toFixed(2)} rad/s at 80 units/s`);
 });
 
@@ -235,7 +238,7 @@ test('the same seed flies the same finisher', () => {
 test("the finisher says itself as a turning point at its opening, and its endings as news", () => {
   const { sim, events } = open('compact');
   const cards = events.filter((e) => ['sectorClear', 'finisherOpen'].includes(e.type)).map((e) => messageFor(e, sim).turn?.head);
-  assert.ok(cards.includes('RINGS OVERLOAD'), cards.join());
+  assert.ok(cards.includes('SHELLS OVERLOAD'), cards.join());
   const other = open('hegemony');
   assert.equal(messageFor(typed(other.events, 'finisherOpen')[0], other.sim).turn.head, 'FORGE OPEN');
   for (const type of ['relight', 'capitalFinished', 'capitalJumpOut']) {
@@ -276,12 +279,12 @@ test('finished at once by the debug skip, no coupling or forge stays marked', ()
 });
 
 test('its events are listed', () => {
-  for (const type of ['finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut']) assert.ok(EVENT_TYPES.includes(type), type);
+  for (const type of ['finisherOpen', 'shellTorn', 'shellFlash', 'relight', 'capitalFinished', 'capitalJumpOut']) assert.ok(EVENT_TYPES.includes(type), type);
 });
 
-test('the goal line counts the rings and the line under it the jump; then it breaks up', () => {
+test('the goal line counts the shells and the line under it the jump; then it breaks up', () => {
   const { sim, fin } = open('compact');
-  assert.equal(raidGoal(sim.raidStatus()), 'THE RING RUN · FOLLOW THE LIGHT · 0 OF 3');
+  assert.equal(raidGoal(sim.raidStatus()), 'THE SHELL RUN · FOLLOW THE LIGHT · 0 OF 3');
   assert.match(raidSteps(sim.raidStatus())[0].text, /^IT JUMPS IN 1:\d\d$/);
   fin.finish();
   assert.equal(raidGoal(sim.raidStatus()), 'MERIDIAN CARRIER BREAKING UP');

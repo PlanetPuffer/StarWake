@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { COLUMNS } from '../src/sim/finisher.js';
 import { silenced, settle } from '../src/sim/capitalraid.js';
 import { partsOf, withParts } from './capitalkit.js';
@@ -13,8 +14,8 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { FALL_TIME, RIPPLE_TIME, SLEEVE_RADIUS, SLEEVE_SPANS, createShield, ripplePoint, shieldMaterial } = await import('../src/render/shield.js');
-const { buildCapitalMesh, createCapitals, capitalSwatches, stripRing } = await import('../src/render/capital.js');
+const { FALL_TIME, RIPPLE_TIME, createShield, ripplePoint, shieldMaterial } = await import('../src/render/shield.js');
+const { buildCapitalMesh, createCapitals, capitalSwatches, stripPiece } = await import('../src/render/capital.js');
 const { createLife, lifeUniforms } = await import('../src/render/capitallife.js');
 const { DEAD_SHADE, DROOP, MAX_TURRETS, TURRET_ROLE, createTurrets, turretPose } = await import('../src/render/turrets.js');
 const { FORGE_FIRES, createFinisherView, nearShade } = await import('../src/render/finisher.js');
@@ -27,13 +28,13 @@ function down(cap, s, roles) {
 const EVERY_STEP = ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'];
 
 test('a ripple is on the sleeve, between the shot part and its shooter, within its section', () => {
-  const out = new THREE.Vector3(), hit = new THREE.Vector3(0, 100, -270);
-  ripplePoint(hit, new THREE.Vector3(0, 900, -270), 0, out);
-  assert.ok(Math.abs(Math.hypot(out.x, out.y) - SLEEVE_RADIUS) < 1e-6 && out.x === 0);
-  ripplePoint(hit, new THREE.Vector3(0, 120, -270), 0, out); // the shooter inside the sleeve: straight out from the hit
-  assert.ok(Math.abs(out.y - SLEEVE_RADIUS) < 1e-6 && out.z === -270);
-  ripplePoint(hit, new THREE.Vector3(0, 900, 900), 0, out);
-  assert.ok(out.z <= SLEEVE_SPANS[0][1], 'never past its own section');
+  const out = new THREE.Vector3(), hit = new THREE.Vector3(0, 100, -270), { shield } = CAPITAL_PLANS.meridian;
+  ripplePoint(hit, new THREE.Vector3(0, 900, -270), 0, out, shield);
+  assert.ok(Math.abs(Math.hypot(out.x, out.y) - shield.radii[0]) < 1e-6 && out.x === 0);
+  ripplePoint(hit, new THREE.Vector3(0, 120, -270), 0, out, shield); // the shooter inside the sleeve: straight out from the hit
+  assert.ok(Math.abs(out.y - shield.radii[0]) < 1e-6 && out.z === -270);
+  ripplePoint(hit, new THREE.Vector3(0, 900, 900), 0, out, shield);
+  assert.ok(out.z <= shield.spans[0][1], 'never past its own section');
 });
 
 test('the sleeve follows the sections shielded, is one mesh, and a fallen shield fades out', () => {
@@ -145,11 +146,11 @@ test('the forge stays lit through its finisher on a ship gone dark', () => {
   assert.equal(uniforms.uBurn.value, 1);
 });
 
-test('a torn ring leaves the sleeve whole', () => {
+test('a torn shell leaves the sleeve whole', () => {
   const { cap } = withParts();
   const group = buildCapitalMesh(cap.plan, 'high'), shield = createShield(cap);
   group.add(shield.mesh);
   const before = [...shield.mesh.geometry.index.array];
-  stripRing(group, cap.plan, 1);
+  stripPiece(group, cap.plan, 'shell2');
   assert.deepEqual([...shield.mesh.geometry.index.array], before);
 });

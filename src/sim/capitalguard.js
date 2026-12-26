@@ -36,7 +36,7 @@ export const OUT_TIME = 5;
 const FROM = 0.15;         // from this share of the way out
 
 /** Where its launchers of decoys stand on each design, a pair at each of `zs` on the roof `y` high (drawn by render/capitallook.js). */
-export const LAUNCHERS = Object.freeze({ meridian: { x: 38, ys: [50, 50], zs: [-34, 34] }, bastion: { x: 26, ys: [97, 113.5], zs: [-74, 77] } });
+export const LAUNCHERS = Object.freeze({ meridian: { x: 40, ys: [77, 115], zs: [-222, 68] }, bastion: { x: 26, ys: [97, 113.5], zs: [-74, 77] } });
 /** It throws decoys this many times a battle, so many at once… */
 export const DECOY_THROWS = 2;
 export const DECOYS = 3;

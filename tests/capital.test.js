@@ -9,6 +9,7 @@ import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, CAPITAL_TU
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
 import { hullBounds, hullGap, hullPoint, solidContact } from '../src/sim/boss.js';
+import { lanePoint } from '../src/sim/finisher.js';
 import { createRng } from '../src/core/rng.js';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { DT, arena, controls, openSpace, run } from './simkit.js';
@@ -97,16 +98,16 @@ test('flying into its hull pushes the ship out and hurts as a crash into rock do
   assert.ok(hullGap(cap, sim.player.flight.position) >= sim.player.radius * 0.8 - 1e-6, 'pushed back out');
 });
 
-test('it flies through the gaps inside a ring untouched', () => {
+test('it flies down the slot under its shells\' lips untouched', () => {
   const { sim, cap } = withCapital();
   sim.invincible = false;
   const hp = health(sim);
-  const ring = MERIDIAN.rings[1];
-  placePlayer(sim, cap, [0, 110, ring.z - 60], new Vector3(0, 0, 1), 60);
+  const { pos } = MERIDIAN.shells[1].coupling, [x, y] = lanePoint(MERIDIAN, pos[2], new Vector3()).toArray();
+  placePlayer(sim, cap, [x, y, pos[2] - 60], new Vector3(0, 0, 1), 60);
   const events = run(sim, 2, () => controls(sim, { throttle: 1 }));
   const local = sim.player.flight.position.clone().sub(cap.flight.position);
-  assert.ok(local.z > ring.z + 30, `through the ring: z ${local.z.toFixed(1)}`);
-  assert.ok(Math.abs(local.y - 110) < 0.5 && Math.abs(local.x) < 0.5, 'never pushed');
+  assert.ok(local.z > pos[2] + 30, `past its coupling: z ${local.z.toFixed(1)}`);
+  assert.ok(Math.abs(local.y - y) < 0.5 && Math.abs(local.x - x) < 0.5, 'never pushed');
   assert.equal(health(sim), hp);
   assert.equal(typed(events, 'hit').length, 0);
 });
@@ -142,20 +143,20 @@ test('while it is still jumping in nothing touches it: ships and shots pass thro
   assert.ok(b.active, 'the bolt flies on');
 });
 
-test('a player bolt, an enemy bolt and a missile stop on its hull; a bolt through a ring gap flies on', () => {
+test('a player bolt, an enemy bolt and a missile stop on its hull; a bolt down the slot under its lips flies on', () => {
   const { sim, cap } = withCapital();
   sim.player.flight.position.set(0, 600, 0);
   const bolt = fire(sim, at(cap, [120, 0, -310]), new Vector3(-900, 0, 0), 'player');
   const enemy = fire(sim, at(cap, [-120, 0, 320]), new Vector3(900, 0, 0), 'enemy');
-  const through = fire(sim, at(cap, [0, 110, -40]), new Vector3(0, 0, 900), 'player');
-  const m = sim.ordnance.spawn({ kind: 'missile', pos: at(cap, [0, 150, 340]), vel: new Vector3(0, -95, 0), damage: 18, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
+  const through = fire(sim, at(cap, [150, 0, -40]), new Vector3(0, 0, 900), 'player');
+  const m = sim.ordnance.spawn({ kind: 'missile', pos: at(cap, [60, 170, 250]), vel: new Vector3(0, -95, 0), damage: 18, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
   const gapped = [];
   const events = run(sim, 0.5, () => {
     if (through.active) gapped.push(through.pos.clone().sub(cap.flight.position).z);
     return controls(sim);
   });
   assert.ok(!bolt.active && !enemy.active, 'the bolts stop');
-  assert.ok(Math.max(...gapped) > 40, 'the bolt down the gap passed through the middle ring');
+  assert.ok(Math.max(...gapped) > 40, 'the bolt down the slot passed the middle shell');
   assert.ok(typed(events, 'hit').some((e) => e.targetId === null), 'a puff where one struck');
   assert.ok(!m.active, 'the missile goes off on it');
   assert.ok(typed(events, 'ordnanceHit').length >= 1);
@@ -168,11 +169,29 @@ test('the avoidance the enemies and the wing steer by feels its solids, not a sp
   const push = hullAvoidance(dart, cap, 2, 14, 4, new Vector3());
   assert.ok(push.length() > 0.1, 'pushed off the hull ahead');
   assert.ok(Math.abs(push.x) < 1e-6, 'across its path, not back');
-  dart.flight.position.copy(at(cap, [0, 110, -60]));
-  dart.flight.velocity.set(0, 0, 60); // down the gap through the middle ring
-  assert.equal(hullAvoidance(dart, cap, 2, 14, 4, new Vector3()).length(), 0, 'the gap is open');
+  dart.flight.position.copy(at(cap, [165, -4, -60]));
+  dart.flight.velocity.set(0, 0, 60); // down the slot past the middle shell
+  assert.equal(hullAvoidance(dart, cap, 2, 14, 4, new Vector3()).length(), 0, 'the slot is open');
   dart.flight.position.copy(at(cap, [0, 0, -1200]));
   assert.equal(hullAvoidance(dart, cap, 2, 14, 4, new Vector3()).length(), 0, 'far off: nothing');
+});
+
+test('a dart bound straight for the wall between two shelves of a capital, or a bay in it, turns along the hull and never meets it', () => {
+  for (const design of ['meridian', 'bastion']) for (const z of [-184, -140, -91, -40, 0, 40, 91, 140, 179]) {
+    const sim = openSpace(arena()), cap = sim.warpCapital(AT, ALONG, design);
+    run(sim, CAPITAL_ARRIVAL + DT, () => controls(sim));
+    const [, y] = cap.plan.bays[0].center, dart = sim.spawnEnemy('dart', at(cap, [440, y, z]));
+    dart.flight.velocity.set(-70, 0, 0);
+    dart.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(-1, 0, 0));
+    for (let i = 0; i < 8 / DT && dart.alive; i++) {
+      sim.player.flight.position.copy(at(cap, [-700, y, z])); // far beyond it
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      assert.ok(hullGap(cap, dart.flight.position) > dart.radius * 0.8 + 0.05, `${design}: a dart at z ${z} met the hull`);
+    }
+    assert.ok(dart.alive);
+  }
 });
 
 test('a dart flying at the player beyond it steers round its hull', () => {

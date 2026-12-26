@@ -122,7 +122,7 @@ export const QUIET = Object.freeze({
   quarterAsked: SPOKEN, quarterGiven: SPOKEN, quarterRefused: SPOKEN, calledOut: SPOKEN, challengeTaken: SPOKEN, challengePassed: SPOKEN, challengeOff: SPOKEN, challengeWon: SPOKEN, rivalHolds: SPOKEN,
   weld: "a repair rig's torches, seen: its patient's bar rises",
   convoyThrough: "its freighters' jumps are heard (convoySafe)", courierCharge: SHOWN, courierDown: 'its explosion is heard',
-  ringFlash: SHOWN, relight: SHOWN, shellAway: "its broadside is heard as it opens (broadside)", sectionShield: SHOWN, sectionDark: SHOWN, alarm: SHOWN,
+  shellFlash: SHOWN, relight: SHOWN, shellAway: "its broadside is heard as it opens (broadside)", sectionShield: SHOWN, sectionDark: SHOWN, alarm: SHOWN,
   sectionGone: "a wreck's last fade, long after the break was heard",
   bossUnseal: SHOWN, covering: SHOWN, debrisStrike: HEARD, acidMark: 'the glob is heard leaving (acidVolley)',
   chew: NONE, tractorMiss: NONE, tendrilSlip: NONE, riderTurn: NONE, riderFree: SHOWN, riderFuse: SHOWN, ward: SHOWN, burning: 'seen fuming; the spit that set it was heard', brood: SHOWN,

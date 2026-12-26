@@ -65,7 +65,7 @@ test('a main battery lies on the point of a rival nearest abeam of it, fires wit
   assert.ok(!hidden.clear && !hidden.follows, 'the citadel is in its way to port');
   for (const g of mainGuns(MERIDIAN)) {
     const lay = layOn(g, new Vector3(1100 * Math.sign(g.right.x || 1), 0, 0), axis);
-    assert.equal(lay.clear, bears(g, lay.yaw));
+    assert.equal(lay.clear, bears(g, lay.yaw, lay.elev));
   }
 });
 

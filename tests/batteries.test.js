@@ -12,8 +12,8 @@ import {
 } from '../src/render/batteries.js';
 import { LANE_TIME, layBroadside } from '../src/sim/broadside.js';
 import { hullOf, shipHit } from '../src/sim/boss.js';
-import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
-import { barrelWay, bears, mainGuns } from '../src/sim/mainguns.js';
+import { BROADSIDE_DAMAGE, BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
+import { barrelWay, bears, layOn, mainGuns } from '../src/sim/mainguns.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 const DEG = Math.PI / 180;
@@ -116,7 +116,7 @@ test('a battery in a fallen section droops and never fires; a beaten rival has t
     assert.deepEqual(uniforms.uGunPose.value[i].toArray().slice(2), [SLACK, 1], `${m.name} slack and dark`);
   });
   const fires = () => layBroadside(a, b).shells.map((s) => mains[s.gun]);
-  assert.ok(fires().length === 3 && fires().every((m) => m.pivot.z > -135), 'none of them fires');
+  assert.ok(fires().length === mains.filter((m) => m.pivot.z > -135).length && fires().every((m) => m.pivot.z > -135), 'none of them fires');
   b.hullBar.hp = 0; // its core exposed: the last shells are theirs (see finisher.js)
   lay(guns, sim, 20);
   mains.forEach((m, i) => { if (m.pivot.z > -135) assert.ok(Math.abs(guns.guns[i].yaw) > 60 * DEG); });
@@ -176,7 +176,10 @@ test('a broadside leaves the barrels that bear, in turn, and each shell is drawn
   }
   assert.equal(effects.calls.pop.length, volley.shells.length, 'a flash for each');
   assert.ok(most > 1 && most <= volley.shells.length);
-  for (const off of nearest) assert.ok(off < 11, `a shell drawn to within ${off.toFixed(0)} of its lane's end`);
+  nearest.forEach((off, k) => { // a frame's flight from it: a lane that leaves a raised barrel bends, and is faster at its end
+    const s = volley.shells[k], step = (2 * s.to.distanceTo(s.mid) * DT) / s.travel;
+    assert.ok(step < 14 && off < step + 1, `a shell drawn to within ${off.toFixed(0)} of its lane's end, a frame's flight being ${step.toFixed(0)}`);
+  });
   assert.equal(shells.count, 0, 'all landed');
 });
 
@@ -225,48 +228,49 @@ test('every main battery rests level on its deck, and the shader that poses it i
   }
 });
 
-/** A Meridian and a Bastion side by side, the Bastion rolled so that its rival stands `up` degrees over its deck. */
-function under(up) {
+/** A Meridian and a Bastion side by side, the one of `design` (the Bastion) rolled so that its rival stands `up` degrees over its deck. */
+function under(up, design = 'bastion') {
   const sim = arena();
-  const a = sim.warpCapital(new Vector3(-450, 0, -900), new Quaternion(), 'meridian', { side: 'compact', hull: 1, arrived: true });
-  const b = sim.warpCapital(new Vector3(450, 0, -900), new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), up * DEG), 'bastion', { hull: 1, arrived: true });
-  return { sim, a, b };
+  const rolled = (one, way) => (one === design ? new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), way * up * DEG) : new Quaternion());
+  const a = sim.warpCapital(new Vector3(-450, 0, -900), rolled('meridian', -1), 'meridian', { side: 'compact', hull: 1, arrived: true });
+  const b = sim.warpCapital(new Vector3(450, 0, -900), rolled('bastion', 1), 'bastion', { hull: 1, arrived: true });
+  return { sim, a, b, own: design === 'bastion' ? b : a };
 }
 
-test('a Bastion\'s guns rise after a rival overhead, to 75° and no higher; the Meridian\'s never past 14°', () => {
-  for (const up of [40, 60, 88]) {
-    const { sim, b } = under(up), mains = mainGuns(BASTION), guns = createBatteries(b, mountUniforms(BASTION));
-    b.guns.reload = 60; // between shots
+test('the guns of either ship rise after a rival overhead, to 75° and no higher', () => {
+  for (const plan of PLANS) for (const up of [40, 60, 88]) {
+    const { sim, own } = under(up, plan.design), mains = mainGuns(plan), guns = createBatteries(own, mountUniforms(plan));
+    own.guns.reload = 60; // between shots
     lay(guns, sim, 20);
     const top = mains.map((m, i) => i).filter((i) => mains[i].up.y > 0.99 && guns.guns[i].yaw !== 0);
-    assert.ok(top.length >= 3, `${top.length} on the rival ${up}° up`);
+    assert.ok(top.length >= 3, `${plan.name}: ${top.length} on the rival ${up}° up`);
     for (const i of top) {
       assert.ok(guns.guns[i].elev > Math.min(up - 12, 70) * DEG, `${mains[i].name} lies ${(guns.guns[i].elev / DEG).toFixed(0)}° up at ${up}°`);
       assert.ok(guns.guns[i].elev <= 75 * DEG + 1e-9);
     }
   }
-  const sim = arena();
-  const a = sim.warpCapital(new Vector3(-450, 0, -900), new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -60 * DEG), 'meridian', { side: 'compact', hull: 1, arrived: true });
-  sim.warpCapital(new Vector3(450, 0, -900), new Quaternion(), 'bastion', { hull: 1, arrived: true });
-  const guns = createBatteries(a, mountUniforms(MERIDIAN));
-  a.guns.reload = 0;
-  lay(guns, sim, 20);
-  assert.ok(guns.guns.some((g) => g.elev > 13 * DEG));
-  for (const g of guns.guns) assert.ok(g.elev <= 14 * DEG + 1e-9);
 });
 
-test('a Bastion\'s barrels go from level to all the way up between two broadsides', () => {
-  const { sim, b } = under(85), guns = createBatteries(b, mountUniforms(BASTION));
-  b.guns.reload = 60;
-  guns.step(sim, 0);
-  for (let t = 0; t < BROADSIDE_EVERY; t += 0.1) guns.step(sim, 0.1);
-  assert.ok(guns.guns.some((g) => g.elev > 70 * DEG));
+test("all six of the Meridian's bear on a rival abeam, overhead and under its keel, and no fewer than four on one ahead or astern", () => {
+  const along = new Vector3(0, 0, -1), bearing = (way) => mainGuns(MERIDIAN).filter((g) => layOn(g, new Vector3(...way).multiplyScalar(900), along).clear).length;
+  for (const way of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) assert.equal(bearing(way), 6, `${way}`);
+  for (const way of [[0, 0, -1], [0, 0, 1]]) assert.ok(bearing(way) >= 4, `${way}: ${bearing(way)}`);
 });
 
-test('raised, no barrel of a Bastion\'s meets its ship anywhere in its arc, and its line of fire is read at its own lift', () => {
+test('the barrels of either ship go from level to all the way up between two broadsides', () => {
+  for (const plan of PLANS) {
+    const { sim, own } = under(85, plan.design), guns = createBatteries(own, mountUniforms(plan));
+    own.guns.reload = 60;
+    guns.step(sim, 0);
+    for (let t = 0; t < BROADSIDE_EVERY; t += 0.1) guns.step(sim, 0.1);
+    assert.ok(guns.guns.some((g) => g.elev > 70 * DEG), plan.name);
+  }
+});
+
+test('raised, no barrel of either ship\'s meets its ship anywhere in its arc, and its line of fire is read at its own lift', () => {
   const frame = { position: new Vector3(), quaternion: new Quaternion() }, way = new Vector3(), side = new Vector3(), from = new Vector3(), to = new Vector3();
-  for (const g of mainGuns(BASTION)) {
-    const ship = { flight: frame, hull: hullOf({ solids: BASTION.solids.filter((s) => s.part !== 'barrels' && s.mount !== g.name) }) };
+  for (const plan of PLANS) for (const g of mainGuns(plan)) {
+    const ship = { flight: frame, hull: hullOf({ solids: plan.solids.filter((s) => s.part !== 'barrels' && s.mount !== g.name) }) };
     const meets = (yaw, elev, out, end, pad) => [0, -g.aside, g.aside].some((aside) => {
       barrelWay(g, yaw, elev, way);
       barrelWay(g, yaw + Math.PI / 2, 0, side);
@@ -285,9 +289,9 @@ test('raised, no barrel of a Bastion\'s meets its ship anywhere in its arc, and 
   assert.ok(!bears(shoulder, 90 * DEG) && bears(shoulder, 90 * DEG, 60 * DEG), 'raised, it fires over the castle');
 });
 
-test('a broadside at a rival overhead leaves the raised barrels as they are drawn, along lanes that rise with them', () => {
-  const { sim, a, b } = under(60), root = new THREE.Group(), effects = stubEffects();
-  const capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, effects, capitals), mains = mainGuns(BASTION);
+for (const plan of PLANS) test(`a broadside of the ${plan.name}'s at a rival overhead leaves the raised barrels as they are drawn, along lanes that rise with them`, () => {
+  const { sim, a, b, own } = under(60, plan.design), root = new THREE.Group(), effects = stubEffects();
+  const capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, effects, capitals), mains = mainGuns(plan);
   a.guns.reload = b.guns.reload = 60;
   const frame = () => {
     const events = run(sim, DT, () => controls(sim));
@@ -297,22 +301,24 @@ test('a broadside at a rival overhead leaves the raised barrels as they are draw
     return events;
   };
   for (let t = 0; t < 12; t += DT) frame();
-  b.guns.reload = LANE_TIME;
+  own.guns.reload = LANE_TIME;
   frame();
-  const { shells } = b.volley, up = new Vector3(0, 1, 0).applyQuaternion(b.flight.quaternion), way = new Vector3();
+  const { shells } = own.volley, up = new Vector3(0, 1, 0).applyQuaternion(own.flight.quaternion), way = new Vector3();
   const raised = shells.filter((s) => s.gun >= 0 && mains[s.gun].up.y > 0.99 && way.copy(s.mid).sub(s.from).normalize().dot(up) > Math.sin(40 * DEG));
   assert.ok(raised.length >= 3, `${raised.length} of ${shells.length} lanes rise past 40°`);
   assert.equal(shells.length, new Set(shells.map((s) => s.gun)).size, 'a shell a gun');
-  assert.ok(!shells.some((s) => mains[s.gun]?.up.y < 0), 'its keel guns, their deck between them and it, leave it to the others');
+  if (plan === BASTION) assert.ok(!shells.some((s) => mains[s.gun]?.up.y < 0), 'its keel guns, their deck between them and it, leave it to the others');
   let away = 0;
   const at = new Vector3();
-  while (b.volley) for (const { shell, type } of frame()) {
+  while (own.volley) for (const { shell, type } of frame()) {
     if (type !== 'shellAway') continue;
-    const { guns, mesh } = capitals.batteriesOf(b.id);
+    const { guns, mesh } = capitals.batteriesOf(own.id);
     assert.ok(guns.muzzle(shell.gun, at).applyQuaternion(mesh.quaternion).add(mesh.position).distanceTo(shell.from) < 10, `${mains[shell.gun].name}: ${at.distanceTo(shell.from).toFixed(1)} from its lane`);
     away++;
   }
   assert.equal(away, shells.length);
+  assert.ok(Math.abs(shells.reduce((sum, x) => sum + x.damage, 0) - BROADSIDE_DAMAGE) < 1e-6, 'the same damage as level');
+  assert.ok(own.guns.reload <= BROADSIDE_EVERY && own.guns.reload > BROADSIDE_EVERY - 4, `and the same time to the next: ${own.guns.reload.toFixed(1)} s left`);
 });
 
 test("every value a capital's shaders ask for is given to them: one left out reads as nothing, and its barrels never rise", () => {

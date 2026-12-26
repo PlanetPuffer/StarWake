@@ -103,6 +103,12 @@ const BY_CAPITAL = (pick, far) => FACE(
 const RAIDED = (capital, holder) => `if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: '${capital}', mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['${holder}'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(6);`;
 
+/** Page code: a raid on `capital` broken up, four seconds after it split, looked at from `eye` in its own frame. */
+const WRECKED = (capital, holder, eye) => `${RAIDED(capital, holder)} sw.sim.skipWave(); sw.advance(0.3);
+    const dead = sw.sim.finisher.cap; sw.sim.finisher.finish(); for (let i = 0; i < 90; i++) sw.advance(0.1);
+    if (!sw.sim.capitalWrecks.length) throw new Error('it did not break');
+    ${FACE(`dead.flight.position.clone().set(${eye}).applyQuaternion(dead.flight.quaternion).add(dead.flight.position)`, 'dead.flight.position')}`;
+
 /** Page code: the raided capital's fore section broken, every step of it. */
 const FELL_FORE = `{ const s = sw.sim, cap = s.capitals[0];
       const due = () => cap.parts.filter((p) => p.alive && (p.mount.section ?? p.mount.shields) === 0 && ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'].includes(p.role));
@@ -460,6 +466,10 @@ export const SCENES = {
       if (due().length || !cap.fallen.has(0)) throw new Error('section 0 did not fall');
       sw.advance(4); }
     ${BY_CAPITAL('(c) => !c.battle', 500)}`,
+  wrecked: WRECKED('meridian', 'compact', [330, 190, -350]), // a raided Meridian broken up, four seconds after it split, from 520 off
+  wreckedbastion: WRECKED('bastion', 'hegemony', [520, 300, -550]), // …and a raided Bastion, from 810 off
+  raidnear: `${RAIDED('meridian', 'compact')} ${BY_CAPITAL('(c) => !c.battle', 170)}`, // a raided Meridian from close by, its plate filling the screen
+  raidnearbastion: `${RAIDED('bastion', 'hegemony')} ${BY_CAPITAL('(c) => !c.battle', 270)}`, // …and a raided Bastion
   burning: `${RAIDED('bastion', 'hegemony')} ${FELL_FORE} sw.advance(12); // a raided Bastion's dead section burning, from 130 off its two bays' breaches, crews and smoke and all
     ${FACE(`(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(320, 30, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`, `(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(190, -20, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`)}`,
   falling: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a battle at its fullest, both capitals burning, the rival's core exposed and its pods streaming

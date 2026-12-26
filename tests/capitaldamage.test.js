@@ -8,6 +8,7 @@ import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { hullGap, hullOf } from '../src/sim/boss.js';
 import { settle } from '../src/sim/capitalraid.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
+import { MERIDIAN_DETAIL } from '../src/render/talonship.js';
 import { createLife, lifeUniforms } from '../src/render/capitallife.js';
 import { BURNING, BURN_OUT, CATCH, CREW, CREW_AFTER, CREW_FROM, CREW_IN, DAMPED, SLOTS, createBreaches } from '../src/render/breach.js';
 import { CRIPPLED_PODS, MAX_PODS, POD_LIFE, createPods, hatches, podWay } from '../src/render/pods.js';
@@ -150,18 +151,18 @@ test('a crew comes out to each breach but a bay\'s, stands on the hull, and leav
   }
 });
 
-test('a ring torn loose takes its breaches with it, and no other', () => {
+test('a shell torn loose takes its breaches with it, and no other', () => {
   const { sim, cap } = withParts(), root = new THREE.Group(), view = createCapitals(sim, root, { arrivalStreak: () => 0, arrivalFlash() {} });
   const emitters = partsOf(cap, 'emitter');
   view.sync(1, 'high', 0);
-  for (const p of emitters.filter((e) => Math.abs(e.mount.offset.z) < 280)) p.alive = false;
+  for (const p of emitters) p.alive = false;
   sim.time += 1;
   view.sync(1, 'high', 1);
   const { uBreach } = root.getObjectByName('hull').material.userData.uniforms;
-  const burning = () => uBreach.value.filter((b) => b.w > 0).map((b) => b.z);
-  const ring = cap.plan.rings.findIndex((r) => burning().some((z) => Math.abs(z - r.z) < 20)), others = burning().filter((z) => Math.abs(z - cap.plan.rings[ring].z) >= 20);
-  assert.ok(others.length > 0);
-  view.handle({ type: 'ringTorn', id: cap.id, ring, sections: [] });
+  const burning = () => uBreach.value.filter((b) => b.w > 0).map(({ x, y, z }) => [x, y, z]), pieceOf = (at) => MERIDIAN_DETAIL.pieceAt(at);
+  const { piece } = cap.plan.shells[1], others = burning().filter((at) => pieceOf(at) !== piece);
+  assert.ok(others.length > 0 && others.length < burning().length);
+  view.handle({ type: 'shellTorn', id: cap.id, shell: 1, piece, sections: [] });
   sim.time += 0.05;
   view.sync(1, 'high', 1.05);
   assert.deepEqual(burning(), others);

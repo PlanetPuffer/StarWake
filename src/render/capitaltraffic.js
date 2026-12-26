@@ -1,6 +1,6 @@
 // What moves round a capital ship (the living capitals design, §2 rows 5 to 7, §3 and §4): tugs with containers on their
 // lanes, shuttles in and out (into its bays; a Bastion's onto the shelves over its bays while the doors are shut), trams
-// round the Meridian's still rings and along its spine, the Bastion's gantry cranes and ore barges, its forge's steam, and
+// along the Talon's open gallery, the Bastion's gantry cranes and ore barges, its forge's steam, and
 // hull crews with a repair craft beside them. No draw of its own: the boxes are merged into the bays' mesh and the lights
 // are points in the lamps' draw (see capitallife.js), each item posed on the GPU from three uniforms the view writes
 // each frame. Show only (§5.1): in no list the HUD, the radar or a gun reads, so a shot passes through; only a ship
@@ -10,6 +10,7 @@ import { hullGap } from '../sim/boss.js';
 import { doorShut } from '../sim/capitaldoors.js';
 import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
+import { backAt } from '../gen/capitals/talonhull.js';
 
 /** The most items a ship has: the shaders' uniform arrays are this long. */
 export const MAX_CRAFT = 32;
@@ -83,13 +84,6 @@ export function poseItem(item, time, out) {
   out.scale = 1;
   out.load = 1;
   const t = time + item.phase;
-  if (item.ring) {
-    const { z, radius, speed, face } = item.ring, a = (t * speed) / radius, c = Math.cos(a), s = Math.sin(a);
-    out.at.set(c * radius, s * radius, z);
-    out.ahead.set(-s, c, 0);
-    out.up.set(0, 0, face);
-    return out;
-  }
   out.up.set(0, 1, 0);
   if (item.site) {
     out.at.fromArray(item.site.at);
@@ -129,34 +123,19 @@ const on = (kind, side, r, share, low = true, more = {}) => ({ kind, side, low, 
 
 function meridianItems(plan) {
   const items = [];
-  // Tugs, two a flank, going round a lane under the bays and inside the rings.
+  // Tugs, two a flank, going round a lane under the bays and over their lower lips.
   for (const s of [1, -1]) {
-    const lane = route([[s * 108, -34, -230], [s * 108, -34, 230], [s * 128, -44, 230], [s * 128, -44, -230]], 9, { closed: true });
+    const lane = route([[s * 136, -26, -230], [s * 136, -26, 230], [s * 158, -26, 230], [s * 158, -26, -230]], 9, { closed: true });
     for (const share of [0, 0.5]) items.push(on('tug', s, lane, share + (s < 0 ? 0.25 : 0), share === 0));
   }
   // Shuttles into four of its bays.
   [0, 3, 5, 6].forEach((k, i) => items.push(shuttle(plan, k, 11, [0.1, 0.6, 0.35, 0.85][i], i === 0 || i === 2)));
-  // Trams round each ring's two faces, evenly spaced, two cars each.
-  plan.rings.forEach((ring, i) => {
-    for (const face of [1, -1]) {
-      for (const car of [0, 1]) {
-        const radius = 178.5, speed = 10;
-        const at = ((i / 3 + (face < 0 ? 0.5 : 0)) * 2 * Math.PI * radius - 5 * car) / speed;
-        items.push({ kind: 'tram', side: 0, low: false, lamp: car === 0 ? 1 : 0, ring: { z: ring.z + face * (ring.half + 1.4), radius, speed, face }, phase: at });
-      }
-    }
-  });
-  // And along the rails on its spine's back, one each way.
-  for (const s of [1, -1]) {
-    for (const car of [0, 1]) { // the second car on the same rail, 5 behind the first, a lamp at each outer end
-      const rail = route([[s * 22, 51.6, -231 - 5 * car], [s * 22, 51.6, 236 - 5 * car]], 12, { dwell: 4, away: 4 });
-      items.push({ kind: 'tram', side: s, low: false, lamp: car ? -1 : 1, route: rail, phase: s < 0 ? rail.period / 2 : 0 });
-    }
+  // Trams along its open gallery, on rails over it and under it, two cars each.
+  for (const s of [1, -1]) for (const [y, share] of [[17.4, 0], [-20.4, 0.5]]) for (const car of [0, 1]) { // the second car 5 behind the first, a lamp at each outer end
+    const rail = route([[s * 84.4, y, -51 - 5 * car], [s * 84.4, y, 56 - 5 * car]], 6, { dwell: 4, away: 4 });
+    items.push(on('tram', s, rail, share + (s < 0 ? 0.25 : 0), false, { lamp: car ? -1 : 1 }));
   }
-  items.push(
-    crew([45, 50, -300], [0, 1, 0]), crew([-45, -50, -322], [0, -1, 0]), crew([80, 4, -292], [1, 0, 0]),
-    crew([-80, -40, 288], [-1, 0, 0]), crew([80, -40, 298], [1, 0, 0]), crew([-48, 50, 140], [0, 1, 0]),
-  );
+  items.push(...[[40, -95], [-48, 72], [60, 178], [-62, 226]].map(([x, z]) => crew([x, backAt(x, z) + 2.4, z], [0, 1, 0])), crew([146.6, -4, 334], [1, 0, 0]), crew([-146.6, -4, 318], [-1, 0, 0]));
   return items;
 }
 
@@ -185,7 +164,7 @@ function bastionItems(plan) {
 }
 
 const ITEMS = new WeakMap(); // a plan's, laid once
-/** Everything that moves round a ship of `plan`: `{ kind, side, low, phase, route | ring | site }` each. */
+/** Everything that moves round a ship of `plan`: `{ kind, side, low, phase, route | site }` each. */
 export function craftItems(plan) {
   if (!ITEMS.has(plan)) ITEMS.set(plan, plan.design === 'meridian' ? meridianItems(plan) : bastionItems(plan));
   return ITEMS.get(plan);

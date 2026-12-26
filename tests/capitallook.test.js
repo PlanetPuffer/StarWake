@@ -1,12 +1,14 @@
 // What a navy's capital shows of its improvements (src/render/capitallook.js; the capital tab's design, §9): pieces of its
-// own meshes, so no draw is added, clear of the way in and out of its bays and of its rings; dark while their part is
+// own meshes, so no draw is added, clear of the way in and out of its bays, gone with the shell they stand on when it is torn loose; dark while their part is
 // broken; and your own capital alone has them, in a battle and in a squadron sector.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
-import { buildCapitalMesh, setDark } from '../src/render/capital.js';
+import { Vector3 } from 'three';
+import { buildCapitalMesh, setDark, stripPiece } from '../src/render/capital.js';
 import { lookOf } from '../src/render/capitallook.js';
 import { hullOf } from '../src/sim/boss.js';
+import { solidGap } from '../src/sim/solids.js';
 import { LEVELS_MOST } from '../src/sim/capitalstate.js';
 import { squadron, battle } from './baykit.js';
 import { capitalsOf } from './battlekit.js';
@@ -44,12 +46,55 @@ test('the way in and out of every bay is clear, 80 out from its mouth and as wid
   }
 });
 
-test('they are no part of a ring, stand clear of every gun, and make the ship no longer', () => {
+test('what is fitted on a shell goes with it when that is torn loose, and with no other', () => {
+  const plan = CAPITAL_PLANS.meridian, { hull, lit } = lookOf('meridian', ALL), fitted = [...hull, ...lit], solids = hullOf(plan).solids;
+  // Boxes that meet are one fitting (a crane on its deck); it stands on whichever pieces of the ship its boxes touch (or their plates, up to 3 off what is solid).
+  const wide = (p) => spans(p).map(([lo, hi]) => [lo - 0.5, hi + 0.5]), group = fitted.map((_, i) => i);
+  for (let again = true; again;) {
+    again = false;
+    fitted.forEach((p, i) => fitted.forEach((q, j) => { if (group[j] > group[i] && meets(wide(p), wide(q))) { group[j] = group[i]; again = true; } }));
+  }
+  const touched = (p) => plan.solids.filter((s, i) => !s.mount && [-1, 0, 1].some((x) => [-1, 0, 1].some((y) => [-1, 0, 1].some((z) => solidGap(solids[i], new Vector3(...[x, y, z].map((k, c) => p.at[c] + k * p.half[c]))) < 3)))).map((s) => s.piece);
+  const torn = plan.shells.map((s) => s.piece), stands = fitted.map((_, i) => [...new Set(fitted.flatMap((p, j) => (group[j] === group[i] ? touched(p) : [])))]);
+  stands.forEach((pieces, i) => assert.ok(pieces.length, `${fitted[i].of} at ${fitted[i].at} stands on nothing`));
+  /** How many triangles of `mesh`'s hull and lights are drawn between the corners of `p`'s box. */
+  const drawn = (mesh, p) => {
+    const box = spans(p);
+    let n = 0;
+    mesh.traverse((o) => {
+      if (!o.userData.pieces) return;
+      const { index, attributes: { position } } = o.geometry;
+      for (let t = 0; t < index.count; t += 3) {
+        const at = [0, 1, 2].map((k) => index.getX(t + k));
+        if (new Set(at).size === 3 && at.every((v) => box.every((ends, c) => ends.some((e) => Math.abs(position.getComponent(v, c) - e) < 0.01)))) n++;
+      }
+    });
+    return n;
+  };
+  const mesh = buildCapitalMesh(plan, 'low', false, { levels: ALL, dark: [] }), whole = fitted.map((p) => drawn(mesh, p)), gone = fitted.map(() => 'the hull');
+  for (const piece of torn) {
+    stripPiece(mesh, plan, piece);
+    fitted.forEach((p, i) => {
+      const left = drawn(mesh, p);
+      if (gone[i] !== 'the hull') return;
+      if (left === 0) gone[i] = piece;
+      else assert.equal(left, whole[i], `${p.of} at ${p.at} is torn in two with ${piece}`);
+    });
+  }
+  fitted.forEach((p, i) => {
+    assert.ok(whole[i] > 0, `${p.of} at ${p.at} is drawn`);
+    assert.equal(gone[i], gone[group[i]], `${p.of} at ${p.at} and what it is joined to come away together`);
+    const hull = stands[i].some((piece) => !torn.includes(piece));
+    assert.ok(hull ? gone[i] === 'the hull' : stands[i].includes(gone[i]), `${p.of} at ${p.at} stands on ${stands[i].join(' and ')} and goes with ${gone[i]}`);
+  });
+  for (const piece of torn) assert.ok(gone.includes(piece), `something is fitted on ${piece}`);
+});
+
+test('they stand clear of every gun, and make the ship no longer', () => {
   for (const design of NAVY) {
     const plan = CAPITAL_PLANS[design], { hull, lit } = lookOf(design, ALL), { min, max } = hullOf(plan);
     for (const p of [...hull, ...lit]) {
       const [x, y, z] = spans(p);
-      for (const r of plan.rings) assert.ok(z[0] > r.z + 20 || z[1] < r.z - 20, `${design}: ${p.of} at ${p.at} goes with the ring at ${r.z}`);
       assert.ok(z[0] > min.z && z[1] < max.z);
       for (const m of plan.mounts) {
         const reach = m.pos.map((v, i) => { const e = m.size * (1 - Math.abs(m.up[i])); const o = 1.5 * m.size * m.up[i]; return [v - e + Math.min(0, o), v + e + Math.max(0, o)]; });

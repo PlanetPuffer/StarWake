@@ -5,45 +5,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
-// Enough of a 2D canvas for the engine glow texture (see actors.test.js); there is no WebGL in node.
-const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
-const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
-globalThis.document ??= { createElement: canvas, createElementNS: canvas };
-
-const { createView } = await import('../src/render/view.js');
+const { AWAY, shown } = await import('./deathkit.js');
 const { BASTION } = await import('../src/gen/capitalplan.js');
-const { hullPoint, toLocal } = await import('../src/sim/boss.js');
+const { toLocal } = await import('../src/sim/boss.js');
 const { BREAKUP_BLASTS, BREAKUP_TIME, SECTION_KICK } = await import('../src/sim/capitalbreak.js');
 const { CORE_WINDOW } = await import('../src/sim/capitalfight.js');
 const { FORGE_REACH, JUMP_TIME } = await import('../src/sim/finisher.js');
 const { HULK_FADE, HULK_LIFE } = await import('../src/sim/wreck.js');
 const { battleSector, capitalsOf, fly, launched } = await import('./battlekit.js');
 const { breakPart, fell, raidSector, typed, watch } = await import('./capitalkit.js');
-const { controls, DT } = await import('./simkit.js');
+const { DT } = await import('./simkit.js');
 
 const { Vector3 } = THREE;
-/** Where you wait in its frame, clear of its pieces and of the gate. */
-const AWAY = [700, 300, 0];
 const PIECES = ['bow', 'fore', 'furnace', 'after', 'castle'];
-
-/** `sim` flown and drawn: `step(seconds, at)` holds you at `at` in `cap`'s frame, keeping every event with the second it came; `sections()` the pieces drawn. */
-function shown(sim, cap) {
-  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(70, 1.5, 0.5, 20000), renderer: { domElement: { height: 800 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} };
-  const view = createView(sim, gfx), facing = new THREE.Quaternion(), events = [];
-  let time = 0;
-  const step = (seconds, at) => {
-    for (let i = 0; i < Math.round(seconds / DT); i++) {
-      hullPoint(cap, new Vector3(...at), sim.player.flight.position);
-      sim.player.flight.velocity.set(0, 0, 0);
-      view.beforeStep();
-      sim.step(DT, controls(sim));
-      time += DT;
-      for (const e of view.frame(DT, 1, facing)) events.push({ ...e, t: time });
-    }
-  };
-  const named = (name) => { const out = []; gfx.scene.traverse((o) => { if (o.name === name) out.push(o); }); return out; };
-  return { step, events, at: () => time, sections: () => named('section'), whole: () => named('capital').length };
-}
 
 /** The forge of the finisher open, broken by one shot of yours from in over it, a step from its end. */
 function shootForge(sim) {

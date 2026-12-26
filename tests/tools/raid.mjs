@@ -26,7 +26,8 @@ const WANDER = 1.2, CALM = 0.35;       // degrees (one standard deviation, each 
 const HOLD = 260;                      // the range it shoots from, less for a gun that reaches less…
 const CLOSE = 70;                      // …and the scatter gun's, up close
 const NEAR = 25, BREAK = 1.5, PRESS = 3; // this near the hull it breaks off, for this long, then presses in this long however near
-const STALE = 4;                       // firing this long with nothing off its mark, it takes another line
+const STALE = 4;                       // firing this long with nothing off its mark, it takes another line…
+const LOST = 12, IN = 160;             // …and this long without a hit, still blocked, it comes in down that line from this far out
 const VIEW = (38 * Math.PI) / 180;     // a launch this near where you point is in view
 
 const args = process.argv.slice(2), opts = {};
@@ -202,7 +203,8 @@ function fly(design, name, seed, sector) {
           _a.normalize();
           const round = _a.angleTo(want) > 0.6;
           if (round) _a.lerp(want, 0.45).normalize();
-          goal.copy(cap.flight.position).addScaledVector(_b, round ? along : along + (wantAlong - along) * 0.6).addScaledVector(_a, 290);
+          if (!round && stale > LOST) goal.copy(spot).addScaledVector(out, IN); // hung over something that overhangs the spot: in along the clear line itself
+          else goal.copy(cap.flight.position).addScaledVector(_b, round ? along : along + (wantAlong - along) * 0.6).addScaledVector(_a, 290);
         }
         goal.sub(f.position).normalize();
         boost = range > 500;

@@ -46,7 +46,7 @@ function posed(v, pose) {
 function rounds(plan, seen) {
   const own = boxes(plan), pose = craftPose();
   craftItems(plan).forEach((item, i) => {
-    const period = item.route?.period ?? (item.ring ? (2 * Math.PI * item.ring.radius) / item.ring.speed : 1);
+    const period = item.route?.period ?? 1;
     for (let t = 0; t < period; t += 0.25) {
       poseItem(item, t, pose);
       if (pose.scale > 0) for (const v of own.get(i)) seen(item, posed(v, pose), pose);
@@ -54,7 +54,7 @@ function rounds(plan, seen) {
   });
 }
 
-test('nothing of its traffic ever enters a solid: not a craft on its lane, a tram on its ring, a crane or a crew', () => {
+test('nothing of its traffic ever enters a solid: not a craft on its lane, a tram on its rail, a crane or a crew', () => {
   for (const plan of PLANS) {
     const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
     let worst = null;
