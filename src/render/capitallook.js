@@ -27,6 +27,12 @@ const craneWall = (design, tall = 22, arm = 25) => (s, x, y, z) => ({
   hull: [box('hull', [s * (x + 21), y + (tall - 26) / 2, z + 25], [20, (tall + 26) / 2, 3]), box('trim', [s * (x + 24), y + arm, z + 3], [4, 0.12 * arm, 25]), box('stripe', [s * (x + 24), y + arm, z - 23], [5, 0.16 * arm, 2])],
   lit: [box(DECK_LAMP[design], [s * (x + 21), y + 12, z + 21.8], [16, 0.8, 0.4])],
 });
+/** …the Bastion's shorter, for the shelf over its bays: a dark frame with four slabs hung on it, each through to both its faces. */
+const slabbedWall = (s, x, y, z) => {
+  const { hull: [wall, ...crane], lit } = craneWall('bastion', 20, 20.5)(s, x, y, z), { at: [ax, ay, az], half: [hx, hy, hz] } = wall;
+  const slabs = [-1, 1].flatMap((i) => [-1, 1].map((k) => box('hull', [ax + i * hx * 0.49, ay + k * hy * 0.49, az], [hx * 0.45, hy * 0.45, hz + 0.8])));
+  return { hull: [{ ...wall, color: 'trim' }, ...slabs, ...crane], lit };
+};
 /** The launch rails run this far out of a mouth, a small lamp at each of these along them (they run in turn as you launch: see capitalcrew.js). */
 export const RAIL_OUT = 80;
 export const RAIL_LAMPS = Object.freeze(Array.from({ length: 7 }, (_, i) => 5 + 12 * i));
@@ -111,7 +117,7 @@ const LOOKS = Object.freeze({
     ],
   },
   bastion: { // round its shelves: decks and crane walls under them, armour and gantries on them
-    bays: [landingDeck('bastion'), craneWall('bastion', 20, 20.5), rails('bastion')].map((make) => atBays(make, 147, -24, [-196, -124, 128, 200])),
+    bays: [landingDeck('bastion'), slabbedWall, rails('bastion')].map((make) => atBays(make, 147, -24, [-196, -124, 128, 200])),
     defences: [[], [], racks('bastion')],
     engines: [[...atBays(deckPlate, 168, 26, [-196, -124, 128, 200]), ...quarterArmour(152, -56, 20, [306, 352])], launchers('bastion')],
     decks: [

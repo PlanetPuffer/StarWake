@@ -11,6 +11,7 @@ import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { STORMFORT } from '../../src/gen/warships/stormfort.js';
 import { ORGAN, ORGAN_PAINTS } from '../../src/gen/warships/organ.js';
+import { capitalPerks } from '../../src/sim/capitalstate.js';
 import { createWarship } from '../../src/render/warship.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createWreckFire } from '../../src/render/wreckfire.js';
@@ -59,6 +60,16 @@ function boss(name) {
   for (const part of b.parts) part.arrival = 0;
   b.flight.quaternion.copy(S.turn);
   b.flight.velocity.set(0, 0, 0);
+}
+
+/** Capital `design` whole and at rest on the stage, `levels` what it is improved to (sim/capitalstate.js; what flies round it is not put out). */
+function capital(design, levels = {}) {
+  const { sim } = starwake;
+  sim.capitals.length = 0;
+  const cap = sim.warpCapital(at([0, 0, 0]), S.turn.clone(), design, { arrived: true });
+  cap.improved = capitalPerks({ broken: [], levels }).improved;
+  cap.flight.velocity.set(0, 0, 0);
+  return cap;
 }
 
 /** The Ghost a run meets, flown along `path(t)` (where it is and how it is turned, `{ at, turn }`, of the stage) for `seconds`, in `mind` (its mode and the rest) all the while, you held at `me` looking at `look`. */
@@ -116,4 +127,4 @@ function snap(from) {
   return starwake.gfx.renderer.domElement.toDataURL('image/jpeg', 0.94);
 }
 
-window.warships = { THREE, PAINTS: { organ: ORGAN_PAINTS }, S, stand, put, cruiser, boss, ghost, set, hold, view, snap };
+window.warships = { THREE, PAINTS: { organ: ORGAN_PAINTS }, S, stand, put, cruiser, boss, capital, ghost, set, hold, view, snap };

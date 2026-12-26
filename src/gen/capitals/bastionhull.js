@@ -59,7 +59,7 @@ export const GUNS = Object.freeze([
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
 /** Its small guns, four a section. */
 export const POINTS = Object.freeze(both([
-  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[12.47, 1.6, -0.6], [0.99, 0.14, 0]], // …the third pair on the middle claws
+  [[10.1, 6.01, -23.6], [0.5, 1, 0]], [[9.1, 6.72, 26.6], [0.7, 1, 0]], [[12.6, -1.2, -0.6], [1, -0.09, 0]], // …the third pair on the middle claws
   [[10.03, -6.77, -20], [0.5, -1, 0]], [[10.53, -6.66, 20], [0.5, -1, 0]], [[8.5, -7.53, 0], [0, -1, 0]],
 ]));
 /** Its terrace batteries, each over a pair of its bays. */
@@ -69,4 +69,4 @@ export const NODES = Object.freeze([{ at: [0, 0.69, -42.78], up: [0, 0.7, -0.75]
 /** Its two coolant stacks, in the cleft at opposite ends. */
 export const COOLANT = Object.freeze([{ at: [-6.2, 4.4, -4.6], up: [0, 1, 0] }, { at: [6.2, 4.4, 4.6], up: [0, 1, 0] }]);
 /** The stations of the casemate under a terrace battery at `[x, y, z]`, to starboard. */
-export const casemateKeys = ([x, y, z]) => [[z - 6.2, 0.8, 0.4, 3.2, x - 1.9, y - 1.9], [z - 2.7, 2.7, 0.1, 4.4, x - 0.5, y - 0.1], [z + 2.7, 2.7, 0.1, 4.4, x - 0.5, y - 0.1], [z + 5.4, 1.1, 0.4, 3.2, x - 1.8, y - 1.7]];
+export const casemateKeys = ([x, y, z]) => [[z - 6.15, 0.8, 0.4, 3.2, x - 1.9, y - 1.9], [z - 2.7, 2.7, 0.1, 4.4, x - 0.5, y - 0.1], [z + 2.7, 2.7, 0.1, 4.4, x - 0.5, y - 0.1], [z + 5.4, 1.1, 0.4, 3.2, x - 1.8, y - 1.7]];

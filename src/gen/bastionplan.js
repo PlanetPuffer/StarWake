@@ -162,12 +162,12 @@ export const BASTION = freeze({
   core: [0, 30, 0], // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the cleft
   strobes: [[0, 2, -447], [0, 306, 287], [0, 66, 420]],
   colors: {
-    hull: 0x848485, stripe: 0xb85c1c, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x575b60,
+    hull: 0x8c8c8d, stripe: 0xc4621c, engine: 0xffc860, bay: 0x15171b, bayGlow: 0x3a2a14, trim: 0x63676c,
     gun: 0x7a7d80, panel: 0x2c2f33, window: 0xffd89a, port: 0xff4636, starboard: 0x3cff78, marker: 0xffb050,
     forge: 0xff7a26, door: 0x6c6f73,
   },
   // Its plates' paints, by the ship kit's names: iron, and its orange kept to a few bands.
-  paints: { body: 0x848485, accent: 0xb85c1c, patch: 0x575b60, dark: 0x303338, metal: 0x8a8a88, mark: 0xcfd3d6, glass: 0x0b0d10, soot: 0x08080a, vein: 0xffc070, lamp: 0xffa21e, heat: 0xff5a10, fire: 0xff7a1c },
-  fill: 0.43,
+  paints: { body: 0x8c8c8d, accent: 0xc4621c, patch: 0x63676c, dark: 0x3e4247, metal: 0x8a8a88, mark: 0xcfd3d6, glass: 0x0b0d10, soot: 0x08080a, vein: 0xffc070, lamp: 0xffa21e, heat: 0xff5a10, fire: 0xff7a1c },
+  fill: 0.49,
   partColors: { body: 0xd07a2c, accent: 0x7a2420, dark: 0x1c1d20, glow: 0xffa21e, rim: 0xffa21e }, // its orange and oxblood on its iron, lit amber
 });

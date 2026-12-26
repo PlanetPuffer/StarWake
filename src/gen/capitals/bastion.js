@@ -108,7 +108,7 @@ function castle(k) {
   slabs(k, A, [19.6, 31.4], 3, [2.12, 2.94], { rise: 0.36, salt: 3 }); slabs(k, A, [19.6, 31.4], 3, [1.1, 1.9], { rise: 0.3, salt: 7, dress: false }); slabs(k, A, [16.2, 19.2], 1, [1.1, 2.94], { rise: 0.32, salt: 5, dress: false }); slabs(k, A, [31.8, 34.8], 1, [1.1, 2.94], { rise: 0.32, salt: 6, dress: false });
   slabs(k, B, [21.9, 29.9], 2, [2.12, 2.94], { rise: 0.3, salt: 4, lugs: false }); slabs(k, B, [21.9, 29.9], 2, [1.1, 1.9], { rise: 0.26, salt: 8, dress: false }); slabs(k, B, [19.7, 21.7], 1, [1.1, 2.94], { rise: 0.26, salt: 5, dress: false, lugs: false });
   slabs(k, C, [23.1, 28.3], 2, [2.12, 2.94], { rise: 0.22, salt: 14, dress: false, lugs: false });
-  for (const z of [23.4, 27.5]) { k.plate(A, [z - 0.4, z + 0.4], [1.0, 2.98], { rise: 0.8, both: true, paint: 'body' }); } // buttresses
+  for (const z of [23.46, 27.5]) { k.plate(A, [z - 0.4, z + 0.4], [1.0, 2.98], { rise: 0.8, both: true, paint: 'body' }); } // buttresses
   k.plate(B, [25.6, 26.3], [1.0, 2.98], { rise: 0.6, both: true, paint: 'body' });
   for (const [a, b] of [[19.8, 21.6], [22.0, 25.5], [26.4, 29.8]]) k.plate(B, [a, b], [2.03, 2.4], { rise: 0.56, both: true, paint: 'accent' }); // a band of orange round its second deck
   ports(k, A, [20.2, 22.8], 2.5, 0.43); ports(k, A, [24.2, 26.8], 2.72, 0.43); ports(k, B, [22.4, 25.2], 2.72, 0.37); ports(k, B, [26.8, 29.4], 2.72, 0.37);

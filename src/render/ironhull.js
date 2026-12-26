@@ -2,6 +2,7 @@
 // mesh (capital.js), which goes on burning, darkening by section and turning its guns; and over that mesh's material the
 // panel lines, worn edges, dirt and soot that the bosses wear (worn.js). The kit's paints and folds ride on each corner.
 import * as THREE from 'three';
+import { UNIT } from '../gen/capitals/loft.js';
 import { SLOTS } from '../gen/shipkit/kit.js';
 import { panelMap } from './kitship.js';
 import { FINISH } from './warship.js';
@@ -35,6 +36,22 @@ export function asIron(g) {
   for (let v = 0; v < n; v++) own.aFinish.set([255 * rough, 255 * metal, 0, 0], 4 * v);
   for (const [name, array] of Object.entries(own)) if (!g.attributes[name]) g.setAttribute(name, new THREE.BufferAttribute(array, SIZES[name], ironNormalized(name)));
   return g;
+}
+
+/** `g`, a plain block in the ship's frame, as a plate of its own: panel lines laid flat on each face, worn along its edges. A new geometry. */
+export function asPlate(g) {
+  const out = g.toNonIndexed(), { position: p, normal } = out.attributes, n = p.count, finish = FINISH.body.map((v) => 255 * v), at = [0, 1, 2].map(() => new THREE.Vector3());
+  const uv = new Float32Array(2 * n), aEdge = new Float32Array(3 * n), aFinish = new Uint8Array(4 * n);
+  for (let v = 0; v < n; v += 3) {
+    const [x, y, z] = [0, 1, 2].map((c) => Math.abs(normal.getComponent(v, c))), across = x > Math.max(y, z) ? [2, 1] : y > z ? [0, 2] : [0, 1];
+    at.forEach((a, i) => { a.fromBufferAttribute(p, v + i); aFinish.set(finish, 4 * (v + i)); uv.set(across.map((c) => (a.getComponent(c) / UNIT) * PLATES), 2 * (v + i)); });
+    const sides = at.map((_, i) => at[(i + 1) % 3].distanceTo(at[(i + 2) % 3])), area = sides[0] * sides[1] * sides[2] / Math.max(...sides); // a face's half: twice its area
+    // A corner tells how far off the side across from it is; the longest is the face's own diagonal, no edge of it.
+    sides.forEach((side, i) => { for (let k = 0; k < 3; k++) aEdge[3 * (v + k) + i] = side === Math.max(...sides) ? OPEN : k === i ? area / side : 0; });
+  }
+  for (const [name, array, size] of [['uv', uv, 2], ['aEdge', aEdge, 3], ['aFinish', aFinish, 4]]) out.setAttribute(name, new THREE.BufferAttribute(array, size, ironNormalized(name)));
+  out.setIndex(Array.from({ length: n }, (_, i) => i));
+  return asIron(out);
 }
 
 /**
@@ -78,7 +95,7 @@ export function ironMaterial(material, sources) {
   }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
-      .replace('uFill * (', 'uFill * mix( vLit, 1.0, 0.25 ) * (')
+      .replace('uFill * (', 'uFill * mix( vLit, 1.0, 0.5 ) * (')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.3 + 0.7 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit;');
   };
   material.customProgramCacheKey = () => 'ironplates';

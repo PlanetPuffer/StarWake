@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { inOneGo } from '../core/steps.js';
 import { BASTION_DETAIL, bastionHulk } from './bastionship.js';
-import { asIron, ironMaterial } from './ironhull.js';
+import { asIron, asPlate, ironMaterial } from './ironhull.js';
 import { HIVE_DETAIL, createBreath, createIris, growthMaterial, hulkPieces } from './hiveark.js';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -410,7 +410,8 @@ export function capitalSwatches() {
   const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
   const grown = ['high', 'low'].map((quality) => new THREE.Mesh(box, growthMaterial(hullMaterial(0, 'hiveark', uniforms), quality)));
   const iron = new THREE.Mesh(asIron(box.clone()), ironMaterial(hullMaterial(0, 'bastion', uniforms), []));
-  object.add(iron, hull, doors, lights, windows, bays, lamps, flames, sleeve, ...grown);
+  const ironDoors = new THREE.InstancedMesh(iron.geometry, ironMaterial(doorMaterial(0xffffff, 0, 'bastion', uniforms), []), 1);
+  object.add(iron, ironDoors, hull, doors, lights, windows, bays, lamps, flames, sleeve, ...grown);
   return {
     object,
     dispose() {
@@ -488,6 +489,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
   const skin = quadBatch(), uniforms = lifeUniforms(plan, ship.hull), pieces = lookOf(plan.design, improved?.levels ?? {});
+  const worn = Boolean(plan.paints) && high; // its plate worn as the bosses' (see ironhull.js)
   if (detail.prepare) yield* detail.prepare(quality);
   // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.
   const own = Boolean(plan.living || plan.drawn); // its hull is its own to draw, not its solids'
@@ -509,18 +511,17 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   hullPieces.push(
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
-    ...pieces.hull.map((p) => lookPiece(p, colors)),
+    ...pieces.hull.map((p) => (worn ? asPlate(lookPiece(p, colors)) : lookPiece(p, colors))),
     skin.geometry(),
   );
   yield;
-  const soot = plan.paints && high ? detail.soot() : null; // its plate worn as the bosses' (see ironhull.js)
-  for (const g of [...hullPieces, ...nearGuns, ...farGuns]) if (soot) asIron(g); else plain(g);
+  for (const g of [...hullPieces, ...nearGuns, ...farGuns]) if (worn) asIron(g); else plain(g);
   for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
   for (const g of hullPieces) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   const group = new THREE.Group();
   group.name = 'capital';
   const paintwork = hullMaterial(plan.fill, plan.design, uniforms);
-  const hull = hullMesh(farGuns, hullPieces, nearGuns, soot ? ironMaterial(paintwork, soot) : paintwork);
+  const hull = hullMesh(farGuns, hullPieces, nearGuns, worn ? ironMaterial(paintwork, detail.soot()) : paintwork);
   yield;
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
@@ -554,7 +555,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
     group.add(growth);
     yield;
   }
-  const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
+  const doors = plan.doors.length ? doorMesh(plan, uniforms, worn) : null;
   if (doors) group.add(doors);
   const flames = flameMesh(plan);
   flames.userData.specs = plan.engines;
@@ -603,9 +604,10 @@ function bayInsides(plan, pd, high, uniforms, reach) {
  * Its bay doors: each door two halves, upper and lower, one instanced mesh. Each is drawn a layer short of its mouth's
  * plane (see setDoors), so sliding open it passes a layer behind its decks' flanks, not in their plane.
  */
-function doorMesh(plan, uniforms) {
+function doorMesh(plan, uniforms, worn) {
   const [hx, hy, hz] = plan.doors[0].half;
-  const mesh = new THREE.InstancedMesh(block(hx - LAYER / 2, hy / 2, hz), doorMaterial(plan.colors.door, plan.fill, plan.design, uniforms), plan.doors.length * 2);
+  const leaf = block(hx - LAYER / 2, hy / 2, hz), paintwork = doorMaterial(plan.colors.door, plan.fill, plan.design, uniforms);
+  const mesh = new THREE.InstancedMesh(worn ? asPlate(leaf) : leaf, worn ? ironMaterial(paintwork, []) : paintwork, plan.doors.length * 2);
   mesh.name = 'doors';
   mesh.frustumCulled = false;
   mesh.userData.specs = plan.doors;

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, capitalSwatches } from '../src/render/capital.js';
+import { asPlate } from '../src/render/ironhull.js';
 
 /** How much light a paint gives back, 0 to 1 (its luminance). */
 const light = (hex) => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
@@ -57,4 +58,18 @@ test("a hidden swatch holds each of a capital's shaders, so its arrival compiles
   for (const name of ['hull', 'doors']) assert.ok(held.has(key(group.getObjectByName(name))), name);
   assert.equal(swatches.object.visible, false);
   swatches.dispose();
+});
+
+test('its doors and what is built on at its bays are plate as its hull is: panel lines laid on every face, edges to wear, at High', () => {
+  const doors = buildCapitalMesh(BASTION, 'high').getObjectByName('doors').geometry.attributes;
+  for (const [name, size] of [['uv', 2], ['aEdge', 3], ['aFinish', 4]]) assert.equal(doors[name].itemSize, size, name);
+  const g = asPlate(new THREE.BoxGeometry(4, 18, 40)), { aEdge, uv, position } = g.attributes;
+  for (let v = 0; v < position.count; v++) { // no corner of a face is far off the nearest edge it can wear; the diagonal is none
+    const off = [0, 1, 2].map((c) => aEdge.getComponent(v, c));
+    assert.equal(off.filter((d) => d > 60).length, 1, 'one side of each triangle is its face\'s diagonal');
+    assert.ok(Math.min(...off) < 1e-6, 'a corner lies on an edge');
+  }
+  let widest = 0;
+  for (let v = 0; v < uv.count; v++) widest = Math.max(widest, Math.abs(uv.getX(v)));
+  assert.ok(widest > 4, 'its panels are of a size with the hull\'s, not one across it');
 });
