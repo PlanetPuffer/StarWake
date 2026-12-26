@@ -1438,6 +1438,8 @@ export function createHud(root) {
   // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
   const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
   const lockArrow = svg('polygon', { class: 'arrow arrow-lock', points: '0,-11 8,8 0,4 -8,8' }, overlay);
+  const seenBy = { camera: null, width: 0, height: 0 }; // this frame's, for offScreen
+  const offScreen = (at) => !onScreen(projectToScreen(at, seenBy.camera, seenBy.width, seenBy.height), seenBy.width, seenBy.height);
   const soundArrow = svg('polygon', { class: 'arrow arrow-sound', points: '0,-11 8,8 0,4 -8,8' }, overlay); // to an Organ's sound for you, off your screen
   // Each missile homing on you: a red diamond round it in view, a red edge arrow out of it; urgent in its last second.
   const missileMarks = Array.from({ length: MISSILE_MARKS }, () => ({
@@ -2243,9 +2245,10 @@ export function createHud(root) {
       lockArrow.style.display = locker && !lockSeen ? '' : 'none';
       if (lockSeen) setAttr(lockChevron, 'transform', `translate(${ls.x},${ls.y - 22 - bracketSize(view.poseOf(locker).position.distanceTo(camera.position)) / 2})`);
       else if (locker) edgeArrow(lockArrow, ls, cx, cy);
-      const loud = p.alive ? soundFor(sim, p, _sound) : null, ss = loud && projectToScreen(loud, camera, width, height), unseen = loud !== null && !onScreen(ss, width, height);
-      soundArrow.style.display = unseen ? '' : 'none';
-      if (unseen) edgeArrow(soundArrow, ss, cx, cy);
+      seenBy.camera = camera; seenBy.width = width; seenBy.height = height;
+      const loud = p.alive ? soundFor(sim, p, _sound, offScreen) : null;
+      soundArrow.style.display = loud ? '' : 'none';
+      if (loud) edgeArrow(soundArrow, projectToScreen(loud, camera, width, height), cx, cy);
 
       const mostArrows = sim.boss?.role === 'arsenal' ? WAVE_ARROWS : MISSILE_MARKS;
       let pointing = 0;

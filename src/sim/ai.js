@@ -33,7 +33,7 @@ import { createCourse, roomAlong, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
-import { createOrgan, organ } from './organfight.js';
+import { createOrgan, createSat, organ } from './organfight.js';
 import { createStormfort, stormfort } from './stormfortfight.js';
 import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
@@ -318,7 +318,7 @@ export const ROLE_STATS = {
   stormrod: { class: 'structure', moored: true, hull: 45, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // one of its walls', which flies as the wall has it (stormwall.js)
   // The Organ: a fort that is a bank of horns, which holds its ground, its face to you, and comes after you when you are
   // far off (organfight.js); its hull and knee are its form's (boss.js BOSS_FORMS). Its turrets, which fire in turns, and the sound
-  // satellites in its berths guard nothing.
+  // satellites, each with a small cannon, guard nothing.
   organ: {
     class: 'structure', big: true, shield: 0, fireInterval: Infinity,
     holds: true, // its engines hold it against the bodies' pull
@@ -326,7 +326,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 12, minSpeed: 0, accel: 12, pitchRate: 0.1, yawRate: 0.2, rollRate: 0.2, alignRate: 0.5, climbMost: (25 * Math.PI) / 180 },
   },
   organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
-  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 2.5, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
   // veil masts can be shot off it, and guard nothing.
   ghost: {
@@ -735,30 +735,33 @@ export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
 const CURVE_SCAN = 0.25;   // leadCurve looks for the first meeting this often along the target's circle…
 const CURVE_HORIZON = 10; // …this far ahead…
 const CURVE_HALVES = 16;  // …then halves the step it lies in this many times
+const STILL = Object.freeze(new Vector3());
 const _spin = new Vector3();
 const _across = new Vector3();
+const _apart = new Vector3();
 
 /**
  * Where to aim so a projectile at `speed` meets a target turning steadily: its velocity turning at the rate and about
  * the axis its acceleration `targetAccel` turns it now (both absolute), so it flies a circle. The first time within
  * CURVE_HORIZON at which the shot could be where the target is (found every CURVE_SCAN, then halved down), and the
  * target's place then. A target that isn't turning gets the straight lead (see leadTarget); null when it can't be met.
+ * `carried`: the shooter's own velocity, for a shot that flies on with it: taken off the aim, straight, as only the target turns.
  */
-export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, out) {
+export function leadCurve(shooterPos, targetPos, targetVel, targetAccel, speed, out, carried = STILL) {
   const w = turnRate(targetVel, targetAccel);
-  if (w < 1e-6) return leadTarget(shooterPos, targetPos, targetVel, speed, out);
+  if (w < 1e-6) return leadTarget(shooterPos, targetPos, _apart.copy(targetVel).sub(carried), speed, out);
   let lo = 0, hi = 0;
   for (let t = CURVE_SCAN; t <= CURVE_HORIZON + 1e-9; t += CURVE_SCAN) {
-    if (curveShort(shooterPos, targetPos, targetVel, w, speed, t, out) <= 0) { hi = t; break; }
+    if (curveShort(shooterPos, targetPos, targetVel, w, speed, t, out, carried) <= 0) { hi = t; break; }
     lo = t;
   }
   if (hi === 0) return null;
   for (let k = 0; k < CURVE_HALVES; k++) {
     const mid = (lo + hi) / 2;
-    if (curveShort(shooterPos, targetPos, targetVel, w, speed, mid, out) <= 0) hi = mid;
+    if (curveShort(shooterPos, targetPos, targetVel, w, speed, mid, out, carried) <= 0) hi = mid;
     else lo = mid;
   }
-  return curveAt(targetPos, targetVel, w, hi, out);
+  return curveAt(targetPos, targetVel, w, hi, out).addScaledVector(carried, -hi);
 }
 
 /**
@@ -788,8 +791,8 @@ const curveAt = (targetPos, targetVel, w, t, out) =>
   out.copy(targetPos).addScaledVector(targetVel, Math.sin(w * t) / w).addScaledVector(_across, (1 - Math.cos(w * t)) / w);
 
 /** How far short of that place a shot at `speed` falls at `t` (`out` is scratch). */
-const curveShort = (shooterPos, targetPos, targetVel, w, speed, t, out) =>
-  curveAt(targetPos, targetVel, w, t, out).distanceTo(shooterPos) - speed * t;
+const curveShort = (shooterPos, targetPos, targetVel, w, speed, t, out, carried) =>
+  curveAt(targetPos, targetVel, w, t, out).addScaledVector(carried, -t).distanceTo(shooterPos) - speed * t;
 
 /** Pitch/yaw toward a world direction in the ship's own frame, banking into the turn. */
 export function steerToward(flight, worldDir) {
@@ -2009,6 +2012,12 @@ function organgun(ship, sim, dt) {
   return fires && ai.on ? FIRE : HOLD;
 }
 
+/** An Organ's satellite's own small cannon: on whom a turret would be, round their turn as the fort reads it, past the fort's own hull. */
+function organsat(ship, sim, dt) {
+  const { host } = ship.mount;
+  return turret(ship, sim, dt, (who) => host.ai.read.get(who.id)?.turn ?? null) === FIRE && clearOf(ship, host) ? FIRE : HOLD;
+}
+
 export const GRAZE = 0.5; // a line of fire passes its own hull this much clear: the ship moves a little between the look and the shot
 
 /** Whether a gun of `ship`'s, as its barrels lie, fires clear of `host`'s hull: the turn goes to the next one that does. */
@@ -2406,7 +2415,7 @@ function track(ship, sim, dt, t = target(sim), turn = null) {
     const from = pivotPoint(ship, k, _c);
     if (turn) {
       const mouth = gunPoint(ship, ship.gunIndex % ship.plan.guns.length, _a), along = barrel(ship, k, _b);
-      if (!leadCurve(mouth, t.position, _rel, turn, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
+      if (!leadCurve(mouth, t.position, t.velocity, turn, boltSpeed(ship, sim), _aim, ship.flight.velocity)) _aim.copy(t.position);
       const over = mouth.sub(from); // how far that barrel lies off the mount's middle
       _aim.sub(over.addScaledVector(along, -over.dot(along)));
     } else if (!leadTarget(from, t.position, _rel, boltSpeed(ship, sim), _aim)) _aim.copy(t.position);
@@ -2848,6 +2857,7 @@ function roleState(role, rng) {
   if (role === 'ghost') return createGhost();
   if (role === 'stormfort') return createStormfort();
   if (role === 'organ') return createOrgan();
+  if (role === 'organsat') return createSat();
   if (role === 'leviathan') {
     return {
       axis: randomUnit(rng, new Vector3()), mode: 'weave', timer: rng.range(4, 6), clock: rng.range(0, WEAVE_PERIOD), spit: SPIT_FIRST,
@@ -2900,7 +2910,7 @@ const BEHAVIOURS = {
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
-  organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat: () => HOLD,
+  organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat,
   droneswarm: () => HOLD, commanddrone: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,

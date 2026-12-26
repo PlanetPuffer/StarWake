@@ -13,6 +13,15 @@ export const ORGAN_SOUNDS = Object.freeze({
     }
     if (voice !== 'horns') for (const f of THIN) k.buzz('sine', f * 0.985, f, 2, 0.5, t, 1.04, voice === 'chord' ? 0.022 : 0.045, out, { a: 0.85 });
   } },
+  /** A loose satellite's mouth filling, the `takes` seconds till it has its spot: its thin voices sliding up… */
+  satelliteSeeks: { bus: 'warn', takes: 1, dur: (takes) => takes + 0.06, play(k, t, out, takes) {
+    for (const f of THIN) k.buzz('triangle', f * 0.5, f * 0.94, 7, 0.5, t, takes, 0.04, out, { a: 0.4 * takes });
+  } },
+  /** …and from the moment it has it they hold, a third higher and harder, till it sings (`takes` seconds): move now. */
+  satelliteAims: { bus: 'warn', takes: 1, dur: (takes) => takes + 0.08, duck: 'warn', hold: 0.3, play(k, t, out, takes) {
+    k.tone('sine', 1760, 1760, t, 0.07, 0.1, out, { a: 0.004 });
+    for (const f of THIN) for (const off of [0.997, 1.003]) k.tone('triangle', f * 1.26 * off, f * 1.26 * off, t, takes, 0.035, out, { a: 0.02, rel: 0.06 });
+  } },
   /** Sound leaving it: a deep thump out of the great horns and the air it shoves; a satellite's alone is small and high. */
   soundLeaves: { bus: 'blasts', takes: 1, dur: (great) => (great ? 1.3 : 0.5), play(k, t, out, great) {
     k.tone('thump', great ? 76 : 190, great ? 27 : 84, t, great ? 0.8 : 0.3, great ? 0.46 : 0.2, out, { slide: great ? 0.3 : 0.12 });

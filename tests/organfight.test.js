@@ -24,7 +24,10 @@ function met({ me = [0, 0, -500], vel = [0, 0, 0], guns = false, phase = 1 } = {
   sim.player.dmg.hull = sim.player.dmg.hullMax = 1e4;
   boss.flight.quaternion.identity();
   boss.flight.position.set(0, 0, 0);
-  for (const p of boss.parts) if (p.role === 'organgun' && !guns) p.alive = false;
+  for (const p of boss.parts) {
+    if (p.role === 'organgun' && !guns) p.alive = false;
+    if (p.role === 'organsat') p.fireCooldown = Infinity; // their own cannons: organloose.test.js
+  }
   boss.phase = phase;
   const f = sim.player.flight, events = [];
   f.position.set(...me);

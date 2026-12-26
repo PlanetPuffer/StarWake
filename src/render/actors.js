@@ -935,7 +935,7 @@ export function* buildActors(sim, root) {
       fins.update(ships.values());
       droneSwarm.update(alpha, dt, (1 - alpha) * stepDt);
       turrets.update(ships.values(), dt);
-      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position);
+      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil, poseOf(sim.player).position, poseOf);
       late = (1 - alpha) * stepDt;
       stormlight.sync(sim, time, late, poseOf);
 
