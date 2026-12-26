@@ -1,0 +1,159 @@
+// A great walker fought by scripted hands on its own ground, for walkerfight.test.js and tools/walkerfight.mjs (not a test file):
+// the pilot dives at the knee nearest them, breaks off, comes round, and at the core once it is open. They fly as handskit.js's
+// hands do and answer the share of its warnings that they `notice`, `late` by so many seconds. The other fliers and the ground's
+// own guns are cleared away. Read the comparisons, not the seconds.
+import { Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { leadTarget } from '../src/sim/ai.js';
+import { hullGap } from '../src/sim/boss.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { shipStats, trackIds } from '../src/sim/progress.js';
+import { ATTACKS } from '../src/sim/walkerattacks.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { createSim } from '../src/sim/world.js';
+import { HANDS } from './handskit.js';
+import { DT, controls } from './simkit.js';
+
+const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
+/** Who fights it: `hands` (handskit.js HANDS), the share of its warnings they `notice` and how `late` they answer. `never` dodges. */
+export const FIGHTERS = Object.freeze({
+  never: Object.freeze({ hands: 'average', notice: 0, late: 0 }),
+  average: Object.freeze({ hands: 'average', notice: 0.6, late: 0.5 }),
+  good: Object.freeze({ hands: 'good', notice: 0.9, late: 0.3 }),
+});
+/** Their gear's level in sector `sector`. */
+const levelIn = (who, sector) => (who === 'good' ? 5 : sector >= 12 ? 4 : 3);
+/** Seeds whose surfaces at sectors 5 to 18 have a siege gun. */
+export const GROUNDS = Object.freeze({ desert: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7] });
+
+/** A `biome` surface in sector `sector` with walker `walker` on it and nothing else that fights; flown in `ship` with `primary` and `secondary` at `level`. */
+export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'siege', level = 3, primary = 'pulse', secondary = 'seeker', ship = 'wayfarer', side = null, whole = false }) {
+  const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
+  const sim = createSim({
+    seed, environment: 'belt', surface: { biome, walker }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
+    loadout: mergeLoadout({ primary: { id: primary, level }, secondaries: secondary ? [{ id: secondary, level }] : [], shield: { id: 'standard', level }, modules: [] }),
+  });
+  if (!sim.walker) return null;
+  if (!whole) for (const e of sim.enemies) if (!sim.walker.has(e)) e.alive = false;
+  if (!whole) sim.spawnTimer = Infinity;
+  sim.drainEvents();
+  return sim;
+}
+
+const PAST = 420, ABOUT = 125, AWAY = 900;
+/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step. */
+export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, ...with_ }) {
+  const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
+  const sim = walkerGround({ seed, sector, level: levelIn(who, sector), ...with_ });
+  if (!sim) return null;
+  const w = sim.walker, p = sim.player, f = p.flight, rng = createRng(seed).fork(`walker ${who} ${go}`), phase = [0, 1, 2, 3].map(() => rng.range(0, 6.28));
+  const start = w.body.flight.position, all = p.dmg.hullMax + p.dmg.shieldMax, by = {};
+  // In from where its fight begins, facing it.
+  f.position.copy(start).addScaledVector(new Vector3(rng.range(-1, 1), 0, rng.range(-1, 1)).normalize(), 700);
+  f.position.y = sim.terrain.surfaceAt(f.position.x, f.position.z) + 140;
+  const want = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), flee = new Vector3();
+  const aim = want.copy(start).sub(f.position).normalize().clone();
+  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim);
+  let foe = null, away = false, low = 1, woke = null, turn = null;
+  const warned = []; // { name, at }: noticed, and answered from then on
+  const dist = (e) => e.flight.position.distanceTo(f.position);
+  /** The way out of `name`, into `flee`, and how long it is flown. */
+  const answer = (name) => {
+    const mid = w.body.flight.position;
+    forwardOf(f.quaternion, nose);
+    if (name === 'shell' || name === 'cone') { // across its line, the way they already go
+      const [l] = w.attacks.lines;
+      if (name === 'shell' && l) rel.copy(l.to).sub(l.from).normalize(); else rel.copy(f.position).sub(mid).normalize();
+      flee.copy(nose).addScaledVector(rel, -nose.dot(rel));
+      if (flee.lengthSq() < 0.04) flee.crossVectors(rel, UP);
+      flee.normalize();
+      if (nose.angleTo(flee) < 20 * DEG) flee.applyAxisAngle(rel, 0.8);
+      return name === 'shell' ? 1.1 : 0.9;
+    }
+    rel.copy(f.position).sub(mid).setY(0).normalize();
+    if (name === 'stamp') flee.copy(nose).setY(0).normalize().setY(1.1).normalize();
+    else flee.copy(rel).setY(name === 'vents' ? 0.4 : -0.5).normalize(); // (the missiles: down off its back)
+    return 1.4;
+  };
+  for (let i = 0; i < seconds / DT; i++) {
+    if (!foe?.alive || (away && i % 45 === 0)) {
+      foe = w.open ? w.core : null;
+      if (!foe) for (const k of w.knees) if (k.alive && (!foe || dist(k) < dist(foe))) foe = k;
+    }
+    const d = dist(foe);
+    if (d < ABOUT && !away) {
+      away = true;
+      out.copy(foe.flight.position).sub(w.body.flight.position).setY(0).normalize().multiplyScalar(rng.range(0.4, 1.2)).add(rel.copy(f.velocity).setY(0).normalize()).normalize().setY(0.35).normalize();
+    } else if (d > PAST) away = false;
+    if (away) want.copy(out);
+    else {
+      if (!leadTarget(f.position, foe.flight.position, rel.copy(f.velocity).negate(), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
+      want.sub(f.position).normalize();
+      side.crossVectors(want, UP).normalize();
+      const wave = (a, b, k) => (Math.sin(a * sim.time + phase[k]) + Math.sin(b * sim.time + phase[k + 1])) / 2;
+      want.addScaledVector(side, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(UP, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
+    }
+    while (warned.length && warned[0].at <= sim.time) {
+      const { name } = warned.shift(), long = answer(name);
+      if (f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) < 110) flee.setY(Math.abs(flee.y) + 0.25).normalize(); // never at the ground
+      turn = { way: flee.clone(), till: sim.time + long };
+    }
+    if (turn?.till <= sim.time) turn = null;
+    if (turn) want.copy(turn.way);
+    let height = Infinity;
+    for (const t of [0, 0.4, 0.8, 1.3, 1.9, 2.7]) height = Math.min(height, f.position.y + f.velocity.y * t - sim.terrain.surfaceAt(f.position.x + f.velocity.x * t, f.position.z + f.velocity.z * t));
+    if (height < 45) want.setY(Math.max(want.y, height < 18 ? 1.8 : 0.6)).normalize();
+    for (const t of [0.35, 0.7, 1.1, 1.5]) { // nor into it
+      if (hullGap(w.body, rel.copy(f.position).addScaledVector(f.velocity, t)) > 14) continue;
+      want.copy(rel).sub(start).setY(0).normalize().setY(0.8).normalize();
+      break;
+    }
+    aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
+    const off = forwardOf(f.quaternion, nose).angleTo(want), hull = p.dmg.hull + p.dmg.shield, lit = { ...w.attacks.lit }, stopped = w.attacks.still();
+    const s = p.secondaries[p.selected], fire = !away && !turn && d < reach && off < cone * DEG;
+    sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 18 && (Boolean(turn) || d > 600), fire, secondary: !away && d < reach && s && s.phase !== 'locked' }));
+    if (w.mode === 'fight') woke ??= sim.time;
+    // What begins now they notice, or not: the shell as its line stops.
+    for (const name of ['cone', 'stamp', 'missiles', 'vents']) if (lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + late });
+    if (!stopped && w.attacks.still() && !w.core.ai.marks?.shell?.on && rng.chance(notice)) warned.push({ name: 'shell', at: sim.time + Math.min(late, ATTACKS.shell.hold) * 0.6 });
+    const events = sim.drainEvents();
+    see?.(sim, events);
+    for (const e of events) if (e.type === 'playerHit') by.hits = (by.hits ?? 0) + 1;
+    const now = p.dmg.hull + p.dmg.shield;
+    if (now < hull) { const from = sim.hurtYou.at > sim.time - 2 * DT ? 'walker' : 'crash'; by[from] = (by[from] ?? 0) + hull - now; log?.(sim, hull - now, from); }
+    low = Math.min(low, now / all);
+    if (!p.alive || !w.core.alive) break;
+    if (dist(w.core) > AWAY) away = false;
+  }
+  return { won: !w.core.alive, died: !p.alive, time: sim.time - (woke ?? 0), low, by, sim };
+}
+
+/**
+ * How much of a whole shield and hull a ship circling at one place loses in a minute there: `out` from its middle, `round` from
+ * its front (radians), `up` over the ground, in a circle 40 round at 45 a second, never dodging. `down`: with it on its knees.
+ */
+export function heldAt({ out, round, up, down = false, seed = 1, sector = 5, seconds = 60 }) {
+  const sim = walkerGround({ seed, sector, level: 3 });
+  const w = sim.walker, p = sim.player, f = p.flight, { gait } = w, rest = { x: gait.pos[0], z: gait.pos[2] };
+  const all = p.dmg.hullMax + p.dmg.shieldMax, a = gait.yaw + round, x = rest.x - Math.sin(a) * out, z = rest.z - Math.cos(a) * out, y = Math.max(sim.terrain.surfaceAt(x, z), sim.terrain.surfaceAt(x + 30, z), sim.terrain.surfaceAt(x - 30, z)) + up;
+  let lost = 0;
+  w.takes(w.core, 'player');
+  if (down) for (let k = 0; k < 3; k++) w.down(Object.assign(w.knees[k * 2], { alive: false }), 'player');
+  const R = 40, V = 45;
+  for (let t = -3; t < seconds; t += DT) {
+    const c = (t * V) / R, dir = new Vector3(-Math.sin(c), 0, Math.cos(c));
+    f.position.set(x + Math.cos(c) * R, y, z + Math.sin(c) * R);
+    f.velocity.copy(dir).multiplyScalar(V);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), dir);
+    const was = p.dmg.hull + p.dmg.shield;
+    p.dmg.regenTimer = 9; // counted whole
+    sim.step(DT, controls(sim, { aimDir: dir, aimUp: UP }));
+    if (t >= 0 && sim.hurtYou.at === sim.time) lost += Math.max(0, was - p.dmg.hull - p.dmg.shield); // (its legs, flown into, are not its fire)
+    p.dmg.hull = p.dmg.hullMax;
+    p.dmg.shield = p.dmg.shieldMax;
+    p.alive = true;
+    sim.drainEvents();
+  }
+  return lost / all;
+}

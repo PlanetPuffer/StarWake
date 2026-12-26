@@ -24,6 +24,7 @@ export const HORIZON = Object.freeze({ every: Object.freeze([17, 24]), lays: 3, 
 const PAY = 0.5, KNEES = 0.4;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
+const TURNS = [WALK.turn, 9 * DEG]; // it turns on you this fast, and drags itself round on its knees (radians a second)
 const TOLD = 5; // seconds after you arrive that you are told of it
 const CLEAR = 13;    // its barrel is held this far over the ground under it
 const FEEL = [60, 90, 120, 146, 171]; // felt this far along it
@@ -221,15 +222,15 @@ export function createWalker(world, beat, side) {
   }
   const aside = ({ flight: { position: p } }) => Math.abs(wrap(Math.atan2(-(p.x - mid.x), -(p.z - mid.z)) - gait.yaw)) > HORIZON.aside;
 
-  /** Turned on you: it stands, turns on the spot to whom it is at, and attacks. */
+  /** Turned on you: it stands, turns on the spot to whom it is at (on its knees it drags itself round), and attacks. */
   function fights(dt) {
     const p = sim.player;
     away = p.alive && p.flight.position.distanceTo(mid) < WAKES.far ? 0 : away + dt;
     if (away >= WAKES.forgets) return calm();
     const { attacks } = w, { prey } = attacks;
     let turn = 0;
-    if (prey && !attacks.still()) turn = clamp(1.5 * wrap(Math.atan2(-(prey.flight.position.x - mid.x), -(prey.flight.position.z - mid.z)) - gait.yaw), -WALK.turn, WALK.turn);
-    stepGait(gait, dt, ground, 0, w.open ? 0 : turn);
+    if (prey && !attacks.still()) turn = clamp(1.5 * wrap(Math.atan2(-(prey.flight.position.x - mid.x), -(prey.flight.position.z - mid.z)) - gait.yaw), -TURNS[+w.open], TURNS[+w.open]);
+    stepGait(gait, dt, ground, 0, turn);
     attacks.step(dt, Math.min(gait.broken, KNEES_TO_OPEN));
   }
 

@@ -1,0 +1,38 @@
+// How a great walker's fight goes (docs/superpowers/specs/2026-12-24-planet-fights-design.md, "How hard"), and whether there is a
+// safe spot round it:
+//
+//   node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 0] [--biomes desert,ice]
+//     [--ships wayfarer,gunship] [--guns pulse,rail] [--seconds 300] [--by]
+//   node tests/tools/walkerfight.mjs --spots [--sectors 5] [--down]
+//
+// The first flies scripted pilots at it (tests/walkerkit.js) and prints, a line for each kind of pilot, ship, gun and sector: the
+// share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
+// `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 20 places loses in a
+// minute, in whole shields and hulls, standing or (`--down`) on its knees. Long sets go on GitHub: `npm run remote -- walkerfight`.
+import { GROUNDS, fightWalker, heldAt } from '../walkerkit.js';
+
+const args = process.argv.slice(2), has = (name) => args.includes(`--${name}`);
+const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
+const list = (name, fallback) => opt(name, fallback).split(',');
+const middle = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; }, mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
+const pc = (x) => `${Math.round(100 * x)}%`.padStart(5);
+
+if (has('spots')) {
+  for (const sector of list('sectors', '5').map(Number)) for (const down of has('down') ? [true] : [false]) {
+    console.log(`sector ${sector}, ${down ? 'on its knees' : 'standing'}: whole shields and hulls lost a minute`);
+    for (const [out, up] of [[30, 200], [150, 40], [150, 200], [400, 80], [800, 350]]) console.log(`  ${String(out).padStart(3)} out ${String(up).padStart(3)} up  ${[0, 90, 180, 270].map((d) => heldAt({ out, up, round: (d * Math.PI) / 180, down, sector }).toFixed(2).padStart(6)).join('')}   (ahead, left, behind, right)`);
+  }
+} else {
+  const biomes = list('biomes', 'desert,ice'), fights = Number(opt('fights', 24)), from = Number(opt('from', 0));
+  console.log('pilot    ship         gun          sector   won  died  open   lowest  seconds');
+  for (const who of list('who', 'never,average,good')) for (const ship of list('ships', 'wayfarer')) for (const primary of list('guns', 'pulse')) for (const sector of list('sectors', '5,8,12').map(Number)) {
+    const runs = [];
+    for (let i = from; i < from + fights; i++) {
+      const biome = biomes[i % biomes.length], seeds = GROUNDS[biome], n = Math.floor(i / biomes.length);
+      const r = fightWalker({ who, sector, biome, seed: seeds[n % seeds.length], turn: n, ship, primary, seconds: Number(opt('seconds', 300)) });
+      if (r) runs.push(r);
+    }
+    const won = runs.filter((r) => r.won);
+    console.log(`${who.padEnd(8)} ${ship.padEnd(12)} ${primary.padEnd(12)} ${String(sector).padStart(6)} ${pc(won.length / runs.length)} ${pc(runs.filter((r) => r.died).length / runs.length)} ${pc(runs.filter((r) => !r.won && !r.died).length / runs.length)}   ${pc(middle(won.map((r) => r.low)))}   ${middle(runs.map((r) => r.time)).toFixed(0).padStart(5)}   (${runs.length} fights)${has('by') ? `  ${JSON.stringify(Object.fromEntries(['walker', 'crash', 'hits'].map((k) => [k, Math.round(mean(runs.map((r) => r.by[k] ?? 0)))])))}` : ''}`);
+  }
+}

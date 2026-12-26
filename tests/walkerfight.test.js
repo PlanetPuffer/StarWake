@@ -129,6 +129,7 @@ test('every attack shows itself for its whole warning, however many parts are go
   const rests = {};
   for (const gone of [0, 2, 3]) {
     const sim = ground(), { walker: w } = sim, shown = {}, falls = {}, at = { far: by(sim, 420, 0.05, 90), near: by(sim, 95, 0.05, 45), top: by(sim, 40, 1, 330) };
+    w.takes(w.core, 'player');
     for (let k = 0; k < gone; k++) strike(sim, w.knees[k], 1e5);
     hold(sim, 3, () => at.far);
     for (const place of Object.values(at)) {

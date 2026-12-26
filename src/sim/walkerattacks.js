@@ -14,14 +14,14 @@ export const QUICKER = 0.2;
  * Seconds of `rest` and of `warn`, damage before the sector's share, and how far off each is begun (`from`, `to`):
  * - `shell`: a line follows its mark and stops for the last `hold` of the warning, then one shell down it, to burst `blast` wide where
  *   its mark will be. Once `twice` knees are gone a second comes `again` later, its own line stopping for the last `stops`.
- * - `cone`: `rounds` of the same barrel's, spread `spread` degrees each way.
+ * - `cone`: `to` off its mouth, `rounds` of the same barrel's, spread `spread` degrees each way, thickest in the middle.
  * - `guns`: two of its turrets, `shots` each, `every` so long. - `stamp`: a ring of dust `reach` round, below `low`.
  * - `missiles`: a pair at whoever is over it, higher above its back than out to its side.
  * - `vents`: its core, once it is open: fire `reach` round for `lasts`.
  */
 export const ATTACKS = Object.freeze({
-  shell: Object.freeze({ from: 150, to: 1000, rest: 4.4, warn: 2.6, hold: 0.7, speed: 600, blast: 24, damage: 32, twice: 2, again: 0.9, stops: 0.4 }),
-  cone: Object.freeze({ from: 0, to: 260, rest: 4, warn: 1.1, rounds: 16, spread: 9, speed: 230, damage: 9 }),
+  shell: Object.freeze({ from: 150, to: 1000, rest: 4.4, warn: 2.6, hold: 0.7, speed: 600, blast: 30, damage: 44, twice: 2, again: 0.9, stops: 0.4 }),
+  cone: Object.freeze({ from: 0, to: 260, rest: 4, warn: 1.1, rounds: 16, spread: 9, speed: 320, size: 1.4, damage: 9 }),
   guns: Object.freeze({ to: 500, rest: 3, warn: 0.5, shots: 4, every: 0.14, speed: 240, spread: 1, damage: 6 }),
   stamp: Object.freeze({ to: 120, low: 95, rest: 6, warn: 1.3, reach: 150, speed: 130, damage: 24 }),
   missiles: Object.freeze({ to: 450, rest: 7, warn: 1.2, damage: 10 }),
@@ -29,9 +29,10 @@ export const ATTACKS = Object.freeze({
 });
 /** Woken, each has this much of its rest behind it. */
 const READY = 0.6;
-const AIMS = 0.9, SWINGS = 2.6; // its great gun is laid, and its turrets swing, this fast (radians a second)
+const AIMS = 1.5, SWINGS = 2.6; // its great gun is laid, and its turrets swing, this fast (radians a second)
 const SLAM = 0.16;             // a raised foot comes down in the last of its warning
 const PULLED = 0.35;           // one of its great gun's is begun with its mark this much further round than the gun reaches: it turns onto it
+const HIGHER = 0.05;           // …and this much higher
 const BACK = 20;               // its back is this far over its middle
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -63,11 +64,15 @@ export function createAttacks(w, io) {
   const off = (f) => f.position.distanceTo(body);
   /** How far round from its front `f` is. */
   const round = (f) => Math.abs(wrap(Math.atan2(-(f.position.x - body.x), -(f.position.z - body.z)) - gait.yaw));
-  const ahead = (f) => round(f) < plan.guns[great].arc + PULLED * (w.open ? 0 : 1);
+  /** Whether its great gun can be brought onto `f`, or nearly: before it, and no higher than its barrel lifts. */
+  const ahead = (f) => round(f) < plan.guns[great].arc + PULLED && Math.atan2(f.position.y - body.y, flat(f)) < plan.guns[great].lift + HIGHER;
   const over = (f) => f.position.y - io.ground(f.position.x, f.position.z);
   const MAY = {
     shell: (f) => off(f) >= ATTACKS.shell.from && off(f) <= ATTACKS.shell.to && ahead(f),
-    cone: (f) => off(f) <= ATTACKS.cone.to && ahead(f),
+    cone: (f) => {
+      mouth(great, 0);
+      return _from.distanceTo(f.position) <= ATTACKS.cone.to && ahead(f);
+    },
     guns: (f) => off(f) <= ATTACKS.guns.to,
     stamp: (f) => flat(f) <= ATTACKS.stamp.to && over(f) <= ATTACKS.stamp.low,
     missiles: (f) => off(f) <= ATTACKS.missiles.to && f.position.y - body.y - BACK > flat(f),
@@ -111,6 +116,9 @@ export function createAttacks(w, io) {
     _way.set(_dir[0], _dir[1], _dir[2]);
   }
 
+  /** Where `who` will be in `t` seconds as they fly now, into `_to`: you round the turn you are in. */
+  const soon = (who, t) => curveAhead(who.flight.position, who.flight.velocity, who === sim.player ? read.turn : sim.zero, t, _to);
+
   /** A red line of its great gun's, `t` before its shot, that stops for the last `stops`. */
   const line = (t, stops) => attacks.lines.push({ from: new Vector3(), to: new Vector3(), t, stops, stopped: false, far: ATTACKS.shell.from });
 
@@ -126,8 +134,7 @@ export function createAttacks(w, io) {
     mouth(great, 0);
     l.from.copy(_from);
     if (!l.stopped && who) {
-      const { position, velocity } = who.flight, flies = Math.max(0, l.t) + l.from.distanceTo(position) / S.speed;
-      curveAhead(position, velocity, who === sim.player ? read.turn : sim.zero, flies, _to);
+      soon(who, Math.max(0, l.t) + l.from.distanceTo(who.flight.position) / S.speed);
       l.far = clamp(l.from.distanceTo(_to), 60, S.to * 1.1);
       lay(great, _to, AIMS, dt);
       mouth(great, 0);
@@ -155,13 +162,13 @@ export function createAttacks(w, io) {
     const who = meant('cone');
     lit.cone += dt;
     if (who) {
-      const { position, velocity } = who.flight;
-      if (!leadTarget(w.body.flight.position, position, velocity, C.speed, _to)) _to.copy(position);
+      mouth(great, 0);
+      soon(who, Math.max(0, C.warn - lit.cone) + _from.distanceTo(who.flight.position) / C.speed);
       lay(great, _to, AIMS, dt);
     }
     if (lit.cone < C.warn) return;
     mouth(great, 0);
-    for (let i = 0; i < C.rounds; i++) io.bolt(_from, io.spread(_way, C.spread, _to), C);
+    for (let i = 0; i < C.rounds; i++) io.bolt(_from, io.spread(_way, (C.spread * (i + 1)) / C.rounds, _to), C); // thickest at its middle
     io.tell('fired', _from, null, { gun: 'cone' });
     done('cone');
   }
@@ -304,8 +311,8 @@ export function createAttacks(w, io) {
     pace = 1 + QUICKER * broken;
     readTurn(read, io.seen() ? sim.player.flight : NOBODY, dt);
     if (great >= 0) {
+      cones(dt); // near enough for it, before a shell
       shells(dt);
-      cones(dt);
     }
     guns(dt);
     stamps(dt);

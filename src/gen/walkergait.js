@@ -113,7 +113,7 @@ export const lies = (g) => g.dying >= GROAN + FALL;
 /** Leg `i`'s own place in its step, 0 to 1: it is in the air for the last `swing` of it. */
 const due = (g, i) => { const u = g.phase + g.plan.gait.order[i]; return u - Math.floor(u); };
 
-/** `dt` on: the body `speed` along its heading and turning `turn` a second (it does neither once it is down). */
+/** `dt` on: the body `speed` along its heading and turning `turn` a second (once it is down it goes nowhere, and dead it does neither). */
 export function stepGait(g, dt, ground, speed = 0, turn = 0) {
   const { gait, legs: L } = g.plan, down = g.broken >= KNEES_TO_OPEN || g.dead, share = wide(g);
   if (down) speed = 0;
