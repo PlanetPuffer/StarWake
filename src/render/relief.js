@@ -83,7 +83,7 @@ export function bakeRelief(renderer) {
  */
 const wild = (over) => Object.freeze({ level: 1, cracks: { color: [0, 0, 0], strength: 0 }, beds: [0, 0], drift: [0, 1], shine: [0, 0, 0], ...over });
 export const RELIEF = Object.freeze({
-  rocky: wild({ soft: 0.9, rock: 1.5, line: 0.26, tint: [2.3, 2.05, 1.85], level: 0.78, cover: { color: [0.115, 0.14, 0.045], share: 0.55, strength: 0.85, grows: true }, fill: 0.36, beds: [21, 0.34] }),
+  rocky: wild({ soft: 0.9, rock: 1.5, line: 0.26, tint: [2.4, 2.15, 1.9], level: 0.8, cover: { color: [0.115, 0.14, 0.045], share: 0.55, strength: 0.85, grows: true }, fill: 0.46, beds: [21, 0.34] }),
   ice: wild({ soft: 0.85, rock: 1.1, line: 0.13, tint: [0.9, 1.25, 1.45], level: 0.92, cover: { color: [0.13, 0.36, 0.55], share: 0.42, strength: 0.82 }, cracks: { color: [0.62, 0.82, 0.95], strength: 0.55 }, fill: 0.13, beds: [9, 0.3], drift: [2.4, 26], shine: [0.05, 0.6, 0.3] }),
   desert: wild({ soft: 0.5, rock: 1.5, line: 0.3, tint: [1.35, 1.2, 1.1], cover: { color: [0.62, 0.4, 0.22], share: 0.3, strength: 0.5 }, cracks: { color: [0.2, 0.1, 0.05], strength: 0.4 }, fill: 0.28, beds: [15, 0.4], drift: [1.1, 30] }),
   lava: wild({ soft: 1.1, rock: 1.6, line: 0.2, tint: [2.0, 1.6, 1.45], level: 0.84, cover: { color: [0.062, 0.035, 0.029], share: 0.4, strength: 0.8 }, fill: 0.36, shine: [0.03, 0.09, 0.1] }),

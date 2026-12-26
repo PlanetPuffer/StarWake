@@ -8,6 +8,7 @@ the plan as it was agreed, with the trial's figures; the trial itself is `origin
 
 - `1-planets-today.jpg`: every planet as it is, and Cairn to hold them against.
 - `2-before-and-after.jpg`: the same places before and after, six planets.
+- `3-built.jpg`: all seven grounds before and after, as built.
 - `film.mjs`: every ground flown low and up to a target (`npm run film -- docs/mockups/planets-touch-up/film.mjs <out>`; `--html <build> --words Today` for another build).
 - `npm run shot -- grounds --gpu` takes every planet from the same five places (`GROUNDS=rocky,ice`, `VIEWS=low,fight` for some).
 

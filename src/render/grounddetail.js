@@ -400,7 +400,8 @@ groundDetail${fires ? ' that burns' : ''}`;
     f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
     if (worn) f = patch(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	if (uFine > 0.5) normal = normalize(normal - mat3(viewMatrix) * bump);
-	totalEmissiveRadiance += skyFill(diffuseColor.rgb, uFill * (0.65 + 0.35 * vDetailNormal.y));
+	// Most on the faces, which are what stands in the shade: the level always has the sun, and targets stand out from it.
+	totalEmissiveRadiance += skyFill(diffuseColor.rgb, uFill * (1.1 - 0.35 * vDetailNormal.y));
 	if (uFine > 0.5 && gloss > 0.0) totalEmissiveRadiance += shine(normal, normalize(vViewPosition));`);
     shader.fragmentShader = f;
   };
