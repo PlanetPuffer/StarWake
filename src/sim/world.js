@@ -6048,7 +6048,8 @@ export function createSim({
   function damageScale(ship) {
     if (ship?.ai?.power) return ship.ai.power; // a gun of your base's (see baseguns.js), or a dropship over it
     const role = (ship?.mount?.host ?? ship)?.role ?? '';
-    return Object.hasOwn(BOSS_PHASES, role) || role === 'walkercore' ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
+    if (role === 'walkercore') return sim.walker.hits;
+    return Object.hasOwn(BOSS_PHASES, role) ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
   }
 
   /**

@@ -24,6 +24,8 @@ export const HORIZON = Object.freeze({ every: Object.freeze([17, 24]), lays: 3, 
 const PAY = 0.5, KNEES = 0.4;
 /** Its whole pay in sector `s`, in credits. */
 export const walkerPay = (s) => Math.round(objectivePay(s) * PAY);
+/** What its attacks hit for in sector `s`, times ATTACKS' own damage. */
+export const walkerHits = (s) => 1.4;
 const TURNS = [WALK.turn, 9 * DEG]; // it turns on you this fast, and drags itself round on its knees (radians a second)
 const TOLD = 5; // seconds after you arrive that you are told of it
 const CLEAR = 13;    // its barrel is held this far over the ground under it
@@ -73,6 +75,7 @@ export function createWalker(world, beat, side) {
     knees: facts.targets.filter((t) => t.leg !== null).map((t) => world.part('walkerknee', t.radius)),
     core: null, attacks: null, step, has, takes, down, left,
     mode: 'work', get open() { return gait.broken >= KNEES_TO_OPEN; },
+    hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
     opensAt: 0, // how much is `left` as its core opens
     settled: false, // it lies where it fell
     kicked: -Infinity, // when its great gun last fired

@@ -42,11 +42,12 @@ export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'sie
 }
 
 const PAST = 420, ABOUT = 125, AWAY = 900;
-/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step. */
-export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, ...with_ }) {
+/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its sector's. */
+export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, ...with_ }) {
   const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
   const sim = walkerGround({ seed, sector, level: levelIn(who, sector), ...with_ });
   if (!sim) return null;
+  if (hits) sim.walker.hits = hits;
   const w = sim.walker, p = sim.player, f = p.flight, rng = createRng(seed).fork(`walker ${who} ${go}`), phase = [0, 1, 2, 3].map(() => rng.range(0, 6.28));
   const start = w.body.flight.position, all = p.dmg.hullMax + p.dmg.shieldMax, by = {};
   // In from where its fight begins, facing it.
