@@ -191,6 +191,6 @@ test('the hull still hides some of its small guns from a ship close in: the shot
     hidden += blocked;
     most = Math.max(most, blocked / ways);
   }
-  assert.ok(hidden / all > 0.1, `${(hidden / all).toFixed(2)} of the ways to them are shielded`);
-  assert.ok(most > 0.2, `the best hidden from ${most.toFixed(2)}`);
+  assert.ok(hidden / all > 0.18, `${(hidden / all).toFixed(2)} of the ways to them are shielded`);
+  assert.ok(most > 0.25, `the best hidden from ${most.toFixed(2)}`);
 });

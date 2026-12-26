@@ -333,7 +333,7 @@ The four battle tests that were red: the weak hands' share is counted over forty
 | Raid: times and damage taken, in their bands | Bands: see the pull request. **Not level with the old ship:** the scatter gun takes 133 from small guns where it took 62 |
 | Battle: the `NEXT` mark | Holds |
 | Battle: main batteries, 9, damage and rate, lanes, flank places, turrets | Holds, **but about 6 bear a volley where 8 did, and none on a rival straight below** |
-| Battle: the lift to 75° (was a gap) | Holds, with a test (`batteries`) |
+| Battle: the lift to 75° (was a gap) | Holds: `batteries` tests the rise and the clear lines of fire. No test asks for the damage and rate at full lift; neither number changed |
 | Battle: batteries with nothing to fire at; repairs and crews; opening from your bay; the jump in and away; steering round bodies | Holds |
 | Battle: your squadron covered by its small guns | Holds; bolts landed are still measured by `coverlanded` only (the gap stays) |
 | Battle: the hull is cover and can be flown into | Flown into: holds. **Cover against its small guns close in is less than the old ship gave** (about 17 hits a raid against 8); a floor is now tested (`bastionplan`) |
@@ -343,6 +343,11 @@ The four battle tests that were red: the weak hands' share is counted over forty
 | Capital tab: what is bought stays bought | Holds: the save names the side, not the hull. **No test opens an old save into a battle with the new ship** (the gap stays in part) |
 | Capital tab: every upgrade and where it stands | Holds by its tests (shown, clear of bays and guns, dark when broken). The places in the design's column were not each checked again |
 | Its life; its page and card; its music | Holds |
+| Its cost: the frame, its depth, no hitch as it loads or breaks | Holds (`capitalperf`, `capitaldepth`, `bastiondeath`). `gpuframe` at step 2 on one M2 Pro: 5.6 to 7.4 ms a frame on High, the limit 12 |
+| Death in a raid, moment by moment; five pieces at its joints | Holds (`bastiondeath`, `capitalfinisher`, `capitalfinisherview`, `capitaldamage`) |
+| Death in a fleet battle: the core, the finisher, the last shells | Holds (`bastiondeath`, `battlefinisher`, `battlefall`, `capitalcripple`) |
+| A test that follows a death from end to end (was a gap) | Holds (`bastiondeath`) |
+| A film of the whole death, raid and battle, beside the old one | A film is with the pull request. **Not checked that it covers both deaths beside the old ship's** |
 | One picture or film of each row | **Not done:** the pull request's sheet and film show the ship, not every row |
 
 ### Open
