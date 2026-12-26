@@ -6,8 +6,9 @@
 // `struck`, each hit) and steps it after the fight (`step`); it only reads the sim and emits `callout` events, on its own
 // stream, so it changes nothing of the fight.
 import { backgroundOf } from './background.js';
-import { aboutRival, asking, rankKnown } from './facts.js';
+import { aboutRival, asking, mayNotice, noticed, rankKnown } from './facts.js';
 import { EXCHANGES, RANK_HAILS, RANK_LINES, RIVAL_CALLS } from './rivals.js';
+import { STARWAKE } from './starwake.js';
 import { nameOf } from '../radio.js';
 import { ago, deedWith } from '../memory.js';
 import { ACE_FLYING } from '../pilots.js';
@@ -23,6 +24,10 @@ const SILENCE_AFTER = 5, WARD_AFTER = 6;
 const STORY_AFTER = 5, SWEAR_AFTER = 3;
 /** The echo comes this long after the Bloom takes them, and a mate answers it this long after. */
 const ECHO_AFTER = 2, ECHOED_AFTER = 3;
+/** The echo knows the Starwake, of those it might, this often. */
+const FOUND = 0.15;
+/** A capital ship speaks of the Starwake this long into its sector, or after it comes. */
+const CAPITAL_AFTER = [8, 16];
 /** What waits for the air is asked for again this many seconds on, not every frame. */
 const RETRY = 0.25;
 /** A source's blow counts as what killed a ship only this fresh. */
@@ -56,6 +61,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
   const inbox = [];
   let pending = [];           // `{ at, until, ask }`: asked from `at` until it says yes, or `until`
   let started = false;
+  const sighted = new Set();  // the capital ships that have seen the Starwake (see seesYou)
 
   const notes = () => sim.radio.notes ?? {};
   const sector = () => sim.sector ?? 0;
@@ -226,6 +232,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (!line) return false;
     const { turns, ...said } = line;
     const theirs = line.id === s.pilot.id, hailing = hail && theirs;
+    noticed(sim, line);
     if (RANK_LINES.has(line.text)) (notes().rankedIn ??= []).push(sector());
     emit({
       type: 'callout', ...said, ...(theirs ? marks(s) : {}), ...(turns ? { talk: { id, last: false } } : {}), ...(hailing ? { hail: true } : {}),
@@ -255,6 +262,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       const sets = b.sets ?? (b.category === 'mate' ? b.relations : [{ facts: b.facts, names: b.names }]);
       // One you let go has their head start to tell; anyone else may speak of your rank in place of their line.
       if (b.category !== 'owed' && mayRank()) b.facts.add('ranked');
+      if (mayNotice(sim) && b.category !== 'owed') b.facts.add('starwake').add(b.category === 'score' || b.category === 'turned' ? 'knows' : 'starwake');
       talk = open(s, 'hail', b.facts, sets.map((x) => ({ ...x, names: { ...x.names, foe: nameOf(foe) } })), b.counts, b.names, s.lead && b.category !== 'own');
       if (talk && !talk.exchange) due('silence', () => !here(s) || Boolean(say(s, 'silence', b.facts, { counts: b.counts })), SILENCE_AFTER);
       return Boolean(talk);
@@ -352,6 +360,20 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (foe) later(SWEAR_AFTER, 20, () => !foe.ship.alive || squadSays('swear', voices().filter((x) => x === w), foe.ship.pilot));
   }
 
+  /** Capital ship `cap` has something to say of the Starwake, under its own name: yours or theirs (none of the Bloom's speaks). */
+  function seesYou(cap) {
+    sighted.add(cap);
+    if (cap.side === 'bloom' || !mayNotice(sim)) return;
+    const yours = cap.side === sim.player.side, name = cap.plan.design;
+    const by = { id: `capital ${name}`, callsign: name.toUpperCase(), habit: null, traits: { nerve: 0.5, aggression: 0.5 } };
+    due(yours ? 'capitalSees' : 'capitalWarns', () => {
+      if (!cap.alive || !mayNotice(sim)) return true;
+      const line = noticed(sim, sim.radio.say({ what: yours ? 'capitalSees' : 'capitalWarns', from: [{ pilot: by }] }, sim.time));
+      if (line) emit({ type: 'callout', ...line, ...(yours ? {} : { side: cap.side, foe: true }) });
+      return Boolean(line);
+    }, rng.range(...CAPITAL_AFTER));
+  }
+
   /** The Bloom has taken mate `w` for good: their last line comes back, and somebody hears it for what it is. */
   function echo(w) {
     const { id, callsign } = w.mate;
@@ -359,7 +381,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       if (!w.alive || !notes().lastSaid?.[id]) return true;
       const last = sim.radio.echo(id, sim.time);
       if (!last) return false;
-      emit({ type: 'callout', what: 'echo', id, name: nameOf(callsign), text: broken(last.text), echo: true });
+      const found = mayNotice(sim) && rng.chance(FOUND) ? noticed(sim, { text: STARWAKE.echo }).text : null; // now and then the ship itself answers
+      emit({ type: 'callout', what: 'echo', id, name: nameOf(callsign), text: found ?? broken(last.text), echo: true });
       later(ECHOED_AFTER, 10, () => {
         const from = voices();
         if (from.length === 0) return true;
@@ -477,6 +500,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
         started = true;
         ward();
       }
+      if (sim.trail) for (const cap of sim.capitals) if (!sighted.has(cap)) seesYou(cap);
       for (const ev of inbox) handle(ev);
       inbox.length = 0;
       watch();

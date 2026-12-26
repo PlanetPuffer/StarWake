@@ -175,7 +175,7 @@ import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batterie
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
-import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
+import { NO_AIR, asking, killsOf, aboutRival, mayNotice, noticed } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
@@ -2649,7 +2649,9 @@ export function createSim({
     const { trail, time } = sim;
     stepTrail(trail, player.alive && !player.landing ? player.flight : null, time, dt);
     const mend = (s) => {
-      if (s.alive && inTrail(trail, s.flight.position, shotRadius(s), time) && mendIn(trail, s, time, dt)) emit({ type: 'trailMend', id: s.id, pos: s.flight.position.clone() });
+      if (!s.alive || !inTrail(trail, s.flight.position, shotRadius(s), time) || !mendIn(trail, s, time, dt)) return;
+      emit({ type: 'trailMend', id: s.id, pos: s.flight.position.clone() });
+      if (s.mate && mayNotice(sim)) callout('mending', [s]);
     };
     for (const w of sim.wing) mend(w);
     for (const f of sim.freighters) mend(f);
@@ -6320,7 +6322,7 @@ export function createSim({
    */
   function callout(what, from, about = {}) {
     const heard = from.filter((w) => w.alive && w.mate && !w.mate.reserve && w.pilot && w.side === player.side);
-    const line = heard.length > 0 ? sim.radio.say({ what, from: heard, ...about, is: asking({ sim, air, ...about }) }, sim.time) : null;
+    const line = heard.length > 0 ? noticed(sim, sim.radio.say({ what, from: heard, ...about, is: asking({ sim, air, ...about }) }, sim.time)) : null;
     if (line) emit({ type: 'callout', ...line });
     return line;
   }

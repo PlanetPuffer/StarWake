@@ -455,3 +455,24 @@ in the game reaches it yet: its numbers, the healing hull, the wake, its place i
   on it), and the breath in the hangar, which belongs with the dock in step 2.
 
 It is the only ship at the kit's limit of 28 moving parts, with a docked drone: one more on it needs that limit looked at first.
+
+### PR 7, step 2: it flies
+
+Its numbers are `SHIPS.starwake` (`progress.js`), its healing `mend` (`damage.js`), its wake `src/sim/trail.js` and `src/render/trail.js`,
+its chord `setChord` (`audio.js`), its lines `src/sim/voices/starwake.js`. The flag the story will set is `progress.voyage.ship`
+(`giveShip`, `voyage.js`). Tab+W flies it, Shift+W gives it in the dock.
+
+*(Rulings)*
+
+- **How strong it is, compared like for like.** Everything bought and guns at their best, against a Wayfarer of the same side with the
+  same, it is worth 2.28 (Compact 2.26, Hegemony 2.27, Bloom 2.27), inside the 2.0 to 2.6 asked for; the Gunship is worth 1.81, the
+  others 0.91 to 1.17. With the shop's first guns alone the same sum reads about 3, for its guns are then most of the difference.
+- **Its numbers:** speed 1.38, turn 1.62, boost 1.48, hull 3.2, shield 1.8, fire rate 1.16, range 1.2, damage 1.39; hit size 4.5.
+- **It is no ship to buy.** `SHIP_IDS` stays the ten sold; `FLOWN_IDS` adds it. The shop shows the Wayfarer while you fly it.
+- **Its best is its own** (`bestGiven`), so no score of it stands over another ship's.
+- **The war gets the ceiling.** Six cleared rival sectors a run already end a war in five runs and a run may clear many more, so a run
+  in it pushes the line by 30 at most (`GIVEN_PUSH`), five runs at the least; the run-over screen says so. No other ship is held.
+- **The radio** speaks of it once in a sector and twice in a run at most: a rival's line and a mate's take the place of a hail or an
+  arrival line, and the calls of a mended mate and of a capital ship wait for the air. An unnamed pilot says nothing.
+- **The Bloom grows nothing on it**, and its jets are sized as a ship of its hit size, not of its bounds.
+- **What its moving parts allocate** (2.3 KB a frame) is the code all kit ships share, every part's `move`: in `docs/backlog.md`.

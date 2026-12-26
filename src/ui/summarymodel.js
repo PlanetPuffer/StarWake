@@ -31,6 +31,7 @@ const MOVERS = {
   rivalLet: ['rival let go', 'rivals let go'],
   ourPilots: ['pilot of yours', 'pilots of yours'],
   theirPilots: ['rival pilot', 'rival pilots'],
+  oneShip: ['ship can only push so far', 'ships can only push so far'], // the Starwake's ceiling (campaign.js GIVEN_PUSH)
 };
 
 /** A count with its noun: `1 run`, `8 runs`. */

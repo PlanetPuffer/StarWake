@@ -15,6 +15,10 @@ import { createSim } from '../src/sim/world.js';
 import { shipChoices, shipSheet, viewAfter } from '../src/ui/dockmodel.js';
 import { shopCategories } from '../src/ui/hangar.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
+import { GIVEN_PUSH, LINE_END, bankWar, mergeWar, mergeWarLine, shiftOf } from '../src/sim/campaign.js';
+import { LINE_MAX } from '../src/sim/radio.js';
+import { mayNotice, noticed } from '../src/sim/voices/facts.js';
+import { STARWAKE_WORDS } from '../src/sim/voices/starwake.js';
 import { armedCost, flying } from './curvekit.js';
 import { DT, controls, openSpace } from './simkit.js';
 
@@ -177,4 +181,42 @@ test('a run it flew in keeps a best of its own, and pays in full', () => {
   assert.equal(plain.progress.best, 700);
   assert.equal('bestGiven' in plain.progress || 'given' in plain.summary, false);
   assert.equal(plain.summary.credits, summary.credits);
+});
+
+const pilotOf = (id, side = 'compact') => ({ id, callsign: id.toUpperCase(), habit: 'wingmate', traits: { nerve: 0.5, aggression: 0.5 }, seed: 5, side });
+test('the radio notices it: once a sector, twice a run, and never when another ship is flown', () => {
+  const ask = (sim) => { // a wing arrives, over and over, with only the Starwake to speak of
+    const w = { pilot: pilotOf('kite'), mate: { id: 'kite', kills: 0 } };
+    const heard = [];
+    for (let k = 0; k < 60; k++) {
+      const line = noticed(sim, sim.radio.say({ what: 'arrive', from: [w], is: (f) => f === 'starwake' && mayNotice(sim) }, sim.time + k * 100));
+      if (line && STARWAKE_WORDS.has(line.text)) heard.push(line.text);
+    }
+    return heard.length;
+  };
+  const sim = createSim({ seed: 5, ship: shipStats(given()) });
+  assert.equal(mayNotice(sim), true);
+  assert.equal(ask(sim), 1, 'once here');
+  assert.equal(mayNotice(sim), false);
+  sim.radio.notes.noticedIn = [4, 5];
+  assert.equal(mayNotice(sim), false, 'twice in the run already');
+  assert.equal(ask(createSim({ seed: 5 })), 0);
+  for (const text of STARWAKE_WORDS) assert.ok(text.length <= LINE_MAX, text);
+});
+
+test('one pilot in the Starwake ends no war in fewer than five runs, and no other ship is held back', () => {
+  const runsToWin = (most) => {
+    let at = 0, runs = 0;
+    while (at < LINE_END) [at, runs] = [shiftOf(at, { rivalCleared: 30 }, 30, [], most).to, runs + 1];
+    return runs;
+  };
+  assert.equal(runsToWin(GIVEN_PUSH), 5);
+  assert.equal(runsToWin(undefined), 1);
+  const war = mergeWar(null), side = war.campaign.sides[0], tally = { rivalCleared: 30 };
+  const bank = (given) => bankWar(war, { side, sector: 30, seed: 1, given, war: { line: 0, squadron: [], hires: [] } }, tally).line;
+  const held = bank(true), free = bank(false);
+  assert.ok(held.to < free.to);
+  assert.deepEqual(held.reasons.find((r) => r.key === 'oneShip'), { key: 'oneShip', count: 1, move: 30 - 150 });
+  assert.equal(free.reasons.some((r) => r.key === 'oneShip'), false);
+  assert.deepEqual(mergeWarLine(held).reasons, held.reasons, 'kept with the summary');
 });
