@@ -985,6 +985,7 @@ Rulings:
   the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
   siege gun are at it).
 
+<<<<<<< HEAD
 ### The dropships in the fight
 
 **Built.** An attack's dropships are `planLander` (`gen/shipplan.js`: radius 45, foot 17), worn and lit as big ships are, solid by their own hull, flying or landed; the older dropship is the Bloom
@@ -1015,6 +1016,8 @@ inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 
 - **No leg or gun is shot off**, as no other vehicle's is. Shot down, it lies burnt as they do.
 - **Cost**: 6,546 and 7,822 triangles near, 2,856 and 3,414 far (their tanks 6,444 and 4,840 near, 2,190 and 2,128 far); one comes alone.
 
+=======
+>>>>>>> origin/main
 ### The top wider: more room for the ground battle
 
 The owner, 26 December, after a film round Cairn: "A little small on the ground battle area."

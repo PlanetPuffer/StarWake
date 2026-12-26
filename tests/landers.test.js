@@ -66,6 +66,22 @@ for (const [side, by] of NAVIES) {
   });
 }
 
+test('they come in from any side, as every dropship does, not only from beyond where the guns and you reach, and turn on their way down to face their load\'s way', () => {
+  let aside = 0, most = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const { sim, k, ship } = first('compact', 'hegemony', 'glide', { seed }), nose = new Vector3(), way = new Vector3(), was = ship.flight.quaternion.clone();
+    const point = (q, out) => out.set(0, 0, -1).applyQuaternion(q);
+    if (point(k.came, nose).dot(point(k.facing, way)) < 0.5) aside++;
+    fly(sim, 0.5);
+    assert.ok(point(ship.flight.quaternion, nose).dot(ship.flight.velocity.clone().setY(0).normalize()) > 0.99, 'nose first over the most of its way');
+    was.copy(ship.flight.quaternion);
+    fly(sim, 40, { until: () => k.phase === 'unload', each: () => { most = Math.max(most, was.angleTo(ship.flight.quaternion) / DT); was.copy(ship.flight.quaternion); } });
+    assert.ok(point(ship.flight.quaternion, nose).dot(point(k.facing, way)) > 0.999, 'it stands as its load drives out');
+  }
+  assert.ok(aside >= 4, `${aside} of 12 come in over another side than its load's way`);
+  assert.ok(most > 0.1 && most < 0.6, `it turns ${most.toFixed(2)} radians a second at most`);
+});
+
 /** A shot of yours of `damage` at part `name` of `ship`, from outside it. */
 function hit(sim, ship, name, damage) {
   const { at } = DROPSHIPS[ship.lander.side].targets[name], from = new Vector3(...at), out = name === 'deck' ? new Vector3(0, -1, 0) : name === 'jaw' ? new Vector3(0, 0, -1) : new Vector3(Math.sign(at[0]) || 0, at[0] ? 0.3 : 1, 0).normalize();

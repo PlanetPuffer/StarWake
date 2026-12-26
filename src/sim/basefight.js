@@ -73,13 +73,13 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
   let sent = 0, due = RAIDS.groups(sector), laid = false;
   const driven = createVehicles({ sim, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng }), vehicles = driven.list;
 
-  /** Its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open on the ground till the last is out. */
-  function comesFrom(k) {
+  /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
+  function faces(k, out) {
     k.way = driven.wayFrom(k.on.id);
     const [[ax, az], [bx, bz]] = WAYS[k.way].points;
-    return Math.atan2(az - bz, ax - bx);
+    return out.set(bx - ax, 0, bz - az);
   }
-  const stand = { opens: OPENS, shut: SHUT, pose: setAct, inside: (k) => k.squad.some(driven.aboard), from: comesFrom };
+  const stand = { opens: OPENS, shut: SHUT, pose: setAct, inside: (k) => k.squad.some(driven.aboard), faces };
   const ships = createDropships({ emit, ground, clear, rng, setDown, stand, dropship(at, facing) { const ship = dropship(at, facing); fitOut(ship, by, driven.load()); return ship; } });
   function setDown(k) {
     k.squad = driven.setDown(k.on.id, k.spot, k.ship.lander.cargo, k.ship, k.way);
