@@ -292,6 +292,30 @@ function shipAtBase() {
   return at;
 }
 
+let standing = false; // whether a purchase is being stood on your base
+/**
+ * What the hangar just bought for your base, stood there a part of a frame at a time, and drawn once it is whole. Bought
+ * while one is under way, it waits its turn: starting at once would finish the other in one go.
+ */
+function standBought() {
+  if (standing) return;
+  standing = true;
+  let of = progress.base, steps = base.showing(sceneOf(of));
+  const more = () => {
+    if (workOn(steps, 4).done) {
+      if (of === progress.base) {
+        standing = false;
+        if (mode === 'hangar') frame(0, 1);
+        return;
+      }
+      of = progress.base;
+      steps = base.showing(sceneOf(of));
+    }
+    requestAnimationFrame(more);
+  };
+  requestAnimationFrame(more);
+}
+
 /** Your ship there, behind the title and the hangar. */
 function showBackdrop(state = sceneOf(progress.base)) {
   if (opening) raiseBackdrop(true);
@@ -1631,6 +1655,7 @@ const city = createCityView(document.getElementById('cityview'), {
 });
 function viewCity() {
   if (opening) raiseBackdrop(true);
+  base.finish(); // a purchase still being stood there
   setMode('cityview');
   dock.setWatched(false); // its ship stands still while unseen
   city.open(STRIP_VIEW);
@@ -1787,9 +1812,8 @@ const dock = createDock(document.getElementById('dock'), {
     progress = r.progress;
     soundAct(act, progress.base);
     saveProgress();
-    base.show(sceneOf(progress.base));
-    frame(0, 1); // what was built stands behind the dock
     dock.refresh(progress, loadouts);
+    standBought();
   },
   onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
     if (liveRun()) return;
