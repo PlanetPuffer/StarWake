@@ -102,7 +102,7 @@ test('a turret turns and lifts until its barrels are on you, over it as well as 
     wait(sim, me, 6);
     const on = boss.parts.filter((t) => barrel(t, 0, V()).angleTo(V(...me).sub(t.flight.position)) < 0.06);
     assert.ok(on.length >= 1, `${on.length} on you at ${me}`);
-    assert.ok(!sim.projectiles.list?.some((b) => b.owner !== 'player'));
+    sim.projectiles.forEachActive((b) => assert.equal(b.owner, 'player'));
   }
 });
 

@@ -478,14 +478,14 @@ Each is green alone, and **no run meets it until the last** (`BOSS_DRAW` 0, a de
 - **Cost:** 89,888 triangles at rest with its satellites and turrets in (limit 90,000). 5.9 ms a frame on High and 1.4 on Low, as the
   Storm Fort; 6.2 filling the view (limit 12).
 - **Rulings made while building:**
-  - It breaks into four, not three: its heart (horns, tower, stern) stays, and the blade, the cheek and the keel leave it, some four
+  - It breaks into four, not three: its heart (horns, tower, stern) is the fourth and drifts off slower, and the blade, the cheek and the keel leave it some four
     times as fast as another warship's pieces, or it would not be seen on something so big. Its satellites burst through the fall.
   - The rig takes 28 moving parts a ship and the turrets need 26, so the docked satellites' own small cannons are drawn still. PR 3
     draws the loose ones as their own.
-  - Three turrets stand elsewhere than in the mockup or farther out, and one moved from under the prow to over it, so that none's
-    barrels touch the hull and at least one bears on you from every way round.
+  - One turret moved from under the prow to over it, the one at the blade's tip stands some 47 farther out and three stand 2 or 3
+    higher than in the mockup, so that none's barrels touch the hull and at least one bears on you from every way round.
   - Low down, some turrets have the fort itself in their way on one side. PR 2 must check the line past the hull before one fires.
   - The side jets leave aft, as drawn: they are seen from beside and behind it, hardly from in front.
   - A horn is solid straight across its mouth: a shot into it bursts there.
 - **Left to later PRs:** every attack and the satellites as targets (2), loose satellites (3), guards and the bay (4), the draw, the
-  guide and the numbers (5). The mockup's `organ-waves.js`, `guards.js` and `satellite.js` are in for them.
+  guide and the numbers (5). The stages' names go on its bar (`BOSS_PHASE_NOTES`) as each does what it says. The mockup's `organ-waves.js`, `guards.js` and `satellite.js` are in for them.

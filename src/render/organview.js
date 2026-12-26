@@ -5,9 +5,11 @@ import { JETS } from '../gen/warships/organlayout.js';
 
 const REST = 0.4; // the lamps of its horns and its satellites glow so much at rest
 
+const LAMPS = ['horns', ...SAT_ENDS.map((_, i) => `sat-${i + 1}`)];
+
 /** The Organ's `fittings` (warship.js, by name) this frame. */
 export function poseOrgan(fittings) {
-  for (const [name, state] of Object.entries(fittings)) if (name === 'horns' || name.startsWith('sat-')) state.heat = state.gone ? 0 : REST;
+  for (const name of LAMPS) fittings[name].heat = REST;
 }
 
 /** Its end, `t` seconds in (breakup.js): its horns go dark, and its satellites burst one after another. */
@@ -30,10 +32,9 @@ const TWIST = JETS.map(({ p, n }) => p[0] * n[2] - p[2] * n[0]).map((t, _, all) 
 export function bankLevels(spin, time, out) {
   const turning = Math.abs(spin) > TURNS, side = turning ? Math.sign(spin) : Math.floor(time / TRIM) % 2 ? 1 : -1;
   const drive = turning ? burst(time % PUSH) : TRIMMED * burst(time % TRIM), held = turning ? CAUGHT * burst((time % PUSH) - CATCH) : 0;
-  let n = 0;
-  JETS.forEach(({ count }, i) => {
+  for (let i = 0, n = 0; i < JETS.length; i++) {
     const twist = TWIST[i] * side, level = Math.min(1, 1.6 * Math.abs(twist)) * (twist > 0 ? drive : held);
-    for (let k = 0; k < count; k++) out[n++] = level;
-  });
+    for (let k = 0; k < JETS[i].count; k++) out[n++] = level;
+  }
   return out;
 }

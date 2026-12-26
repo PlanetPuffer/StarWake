@@ -1,6 +1,6 @@
 // The Organ (docs/superpowers/specs/2026-12-25-organ-design.md): a fortress that is a bank of nine flared horns, nested like
-// pipes and crowned by the tallest, set in slanted armour: a long blade raked up and back on its left, a short cheek on its
-// right, six sound satellites in berths along the two, a command tower, a deep keel with the bay in it and a fang before it,
+// pipes and crowned by the tallest, set in slanted armour: a long blade raked up and back on its right, a short cheek on its
+// left, six sound satellites in berths along the two, a command tower, a deep keel with the bay in it and a fang before it,
 // a ram, and a drawn-out stern. `ORGAN` is its design, as render/warship.js builds it; what the sim flies is planned from the
 // same places (`organPlan`). Where everything stands: organlayout.js. What it is built of: organparts.js.
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
@@ -85,7 +85,7 @@ const pieceOf = (p) => {
 export const SAT_ENDS = BERTHS.map((_, i) => 0.25 + 0.32 * i);
 /** …while blasts walk the bank from the small horns to the great one, `[when, where, how big]`; then a great one at each place it breaks. */
 const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6])].sort((a, b) => a[0] - b[0]);
-export const REACHES = 357; // the ball that holds it, about its middle
+export const REACHES = 357; // the ball that holds its hull, about its middle; the turret at the blade's tip stands a little out of it
 
 /** What it is planned from, for shipplan.js to finish: a mount for each turret, in their order, and its side jets, each bank's nozzles in turn. */
 export function organPlan() {
@@ -208,7 +208,6 @@ function tower(k, mass) {
   antenna(k, [3, 20, 24.5], [3.5, 31, 28], { r: 0.28, wide: 1.8 });
 }
 
-
 /** The pylon under a turret, from the face it stands on out to its ring. */
 function pylon(k, mass, m) {
   const out = m.p.map((v, i) => v - m.n[i] * (PIVOT + 0.4) * m.s), back = add(m.from, mul(sub(m.from, out), 0.25));
@@ -217,9 +216,6 @@ function pylon(k, mass, m) {
   mass([hex(back, 3), hex(out, 1.7 * m.s)], { salt: Math.round(m.p[0] + m.p[1]), cell: 3.6, rise: 0.14 });
   k.rod(sub(out, mul(d, 0.3)), add(out, mul(d, 0.25)), 2.25 * m.s, { seg: 6, paint: 'metal' });
 }
-
-
-
 
 const LEAF_OPEN = 1.52, BAY_OPEN = 2.45; // how far (radians) a berth's door leaf is drawn back along its wall, and a door of the bay swings out
 /** Turret `i`: its ring, which stays; what turns about its foot's way out, and what lifts on that, about its trunnions. Its fitting's `yaw`, `pitch` and `kick` are the sim's part's. */
