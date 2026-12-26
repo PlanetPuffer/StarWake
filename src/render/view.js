@@ -200,7 +200,7 @@ export function* buildView(sim, gfx, base = null) {
   let time = 0;
 
   let solids = null; // what the camera keeps out of over the base (basesolids.js), once it is known…
-  let aloft = false; // …and whether the ship has been clear of it all, the camera too
+  let aloft = false; // …and whether the ship has been clear of it all, the camera too; null while it comes down on the strip
   let gone = null; // seconds since the ship was set flying from the base, or null while it stands
   /** The base's still camera, or `t` (0 to 1) of the way from it to where the camera is. */
   function stillCamera(t) {
@@ -265,7 +265,7 @@ export function* buildView(sim, gfx, base = null) {
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
       updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
-      if (solids && !aloft) aloft = openBehind(camera, p.position, solids.clear) === 1; // till it is well off the strip the deck is no wall behind it
+      if (solids && aloft === false) aloft = openBehind(camera, p.position, solids.clear) === 1; // till it is well off the strip the deck is no wall behind it
       if (aloft) drawIn(camera, rig, p.position, solids.clear, dt);
       if (base && (gone === null || gone < LEAVE_TIME)) stillCamera(gone === null ? 0 : (gone += dt) / LEAVE_TIME);
       if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
@@ -347,7 +347,12 @@ export function* buildView(sim, gfx, base = null) {
       if (look) landmark?.paint(look);
     },
     /** The ship standing at the base is flown from here on, and seen from behind: the camera comes round to it, or with `calm` is there at once. */
-    fly(calm) { gone = calm ? LEAVE_TIME : 0; },
+    fly(calm) {
+      gone = calm ? LEAVE_TIME : 0;
+      aloft = false;
+    },
+    /** It comes down on the strip: the deck is no wall behind it, till it has flown off again. */
+    land() { aloft = null; },
     /** What stands there is `known` (basesolids.js): the camera keeps out of it. */
     mind(known) { solids = known; },
     beforeStep() {

@@ -11,7 +11,6 @@ import { createBaseMap } from './basemap.js';
 export function createBaseVisit(root, { onAct, onRefused, onLeave }) {
   const map = createBaseMap({ onAct, onRefused, onLeave });
   return {
-    get isOpen() { return !root.hidden; },
     show(progress, quote) {
       const opens = root.hidden;
       if (opens) map.reset();

@@ -578,7 +578,7 @@ export function glideAlong(t, ease) {
 }
 
 /** The glide's share of the turn from the ship's at the mouth to the deck's, at `t` of GLIDE_TIME: eased in and out. */
-export function glideShare(t) {
+function glideShare(t) {
   const s = Math.min(1, Math.max(0, t / GLIDE_TIME));
   return s * s * (3 - 2 * s);
 }

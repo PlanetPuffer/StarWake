@@ -92,6 +92,7 @@ async function visits() {
   const inn = await hurried(tab, 'docked');
   says(inn < 3.2, `visit: Boost held is down on the strip in ${inn.toFixed(1)} s`);
   await is(tab, 'visit: down, the run still in the sector left', { mode: 'docked', sector: 1, over: false, locked: false, off: null });
+  says(await tab.evaluate(() => { const was = starwake.sim.time; starwake.advance(0.1); return starwake.sim.time === was; }), 'visit: nothing moves behind the build map');
   await buyHomes(tab);
   const paid = await tab.evaluate(() => ({ spent: starwake.run.baseSpent, bank: starwake.progress.credits, saved: Object.keys(starwake.progress.base.lots).length, had: starwake.run.base.lots.l3?.id, offered: !!document.querySelector('.bm-do.mend') }));
   says(paid.spent > 800 && paid.bank === 5000 && paid.saved === 0 && paid.had === 'homes' && !paid.offered, `visit: Homes and the hull bought, on the run alone: ${JSON.stringify(paid)}`);

@@ -80,7 +80,10 @@ export function* buildBase(gfx) {
   const passes = []; // what is drawn once on the GPU and looked up after: { map, material }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false;
-  function draw(renderer, { map, material }) {
+  function draw(renderer, { map, material, mips }, from = 0, to = map.width) {
+    map.scissorTest = to - from < map.width;
+    map.scissor.set(from, 0, to - from, map.height);
+    map.texture.generateMipmaps = mips && to >= map.width;
     quad.material = material;
     const was = renderer.getRenderTarget();
     renderer.setRenderTarget(map);
@@ -89,19 +92,15 @@ export function* buildBase(gfx) {
   }
   /** The same a strip of BAND pixels at a time, in steps: the sky alone is twelve million of them, too many for the GPU in one frame. */
   function* drawing(renderer, pass) {
-    const { map } = pass, { generateMipmaps } = map.texture, bands = Math.ceil((map.width * map.height) / BAND), wide = Math.ceil(map.width / bands);
-    map.scissorTest = true;
-    for (let i = 0; i < bands; i++) {
-      map.scissor.set(i * wide, 0, wide, map.height);
-      map.texture.generateMipmaps = generateMipmaps && i === bands - 1;
-      draw(renderer, pass);
+    const { width, height } = pass.map, wide = Math.ceil(width / Math.ceil((width * height) / BAND));
+    for (let from = 0; from < width; from += wide) {
+      draw(renderer, pass, from, Math.min(width, from + wide));
       yield;
     }
-    map.scissorTest = false;
   }
   /** `made` ({ map, fragment, uniforms }) drawn now, and again whenever it is lost. */
   function pass({ map, fragment, uniforms = {} }) {
-    const p = { map, material: new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, fog: false, toneMapped: false, vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vAt;\n${fragment}` }) };
+    const p = { map, mips: map.texture.generateMipmaps, material: new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, fog: false, toneMapped: false, vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vAt;\n${fragment}` }) };
     passes.push(p);
     return p;
   }
@@ -139,7 +138,7 @@ export function* buildBase(gfx) {
   top.receiveShadow = true;
   object.add(works, top);
   const skin = skinMaterial(noise.map.texture);
-  let ships = [], shown = null, awake = false, rested = false, burnt = null; // burnt: where fire has been, as last drawn
+  let ships = [], shown = null, awake = false, rested = false, painting = false, burnt = null; // burnt: where fire has been, as last drawn
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); if (m.geometry !== farShape) m.geometry?.dispose(); if (m.material !== farPaint) m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -210,7 +209,7 @@ export function* buildBase(gfx) {
   }
 
   const again = gfx.bake((renderer) => { // the canvas's context lost and back
-    if (!awake) return;
+    if (!awake && !painting) return;
     for (const p of passes) draw(renderer, p);
     renderer.shadowMap.needsUpdate = true;
   });
@@ -230,7 +229,11 @@ export function* buildBase(gfx) {
       const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
       if (fresh) yield* build(state);
       if (rested) for (const d of bakes) { d(renderer); yield; }
-      if (!awake) for (const p of passes) yield* drawing(renderer, p);
+      if (!awake) {
+        painting = true;
+        for (const p of passes) yield* drawing(renderer, p);
+        painting = false;
+      }
       else if (fresh) draw(renderer, ground);
       if (fresh || !awake) renderer.shadowMap.needsUpdate = true;
       awake = true;

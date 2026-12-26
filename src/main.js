@@ -759,7 +759,7 @@ function recordFrame(interval, frameMs, events) {
 }
 
 function step(dt) {
-  if (mode === 'route' || mode === 'jump') return; // the sim waits in the warp while the route is chosen and the next sector made
+  if (mode === 'route' || mode === 'jump' || mode === 'docked') return; // the sim waits in the warp while the route is chosen and the next sector made, and on your strip
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   if (mode === 'takeoff') {
@@ -1088,8 +1088,8 @@ const makeFirst = () => (takeoff.next ? makeNext('sector', makeSector(takeoff.ne
 
 const TAKEOFF_EVENTS = {
   dash: makeFirst, // Boost held on the strip: straight to the first sector, or back to the warp
-  rush() {},
-  glide() {},
+  rush: () => view.land(),
+  glide: () => view.land(),
   landed: dockAtBase,
   lift() {
     audio.liftOff();
@@ -1175,8 +1175,9 @@ function enterRoute(more = []) {
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
   jump.enter();
-  sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
-  dealt = { cards: [...routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), ...more], map: routeMapView(progress, run, sim, sightings, way) };
+  const left = behind();
+  sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
+  dealt = { cards: [...routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left)), ...more], map: routeMapView(progress, run, left, sightings, way) };
   showRoute();
 }
 
@@ -1963,13 +1964,10 @@ window.starwake = {
   jump,
   /** Debug (the tools): a take-off or a jump under way over at once, the sector it was off to on screen. */
   settleJump: () => held(() => {
-    if (takeoff && mode === 'takeoff') startRun();
+    if (takeoff && mode === 'takeoff') TAKEOFF_EVENTS.away();
     jump.finish();
   }),
   get takeoff() { return takeoff?.flown ?? null; },
-  /** Debug (the tools): to your base from the warp's screen, as picked there; and off it again from its build map. */
-  visitBase: () => mode === 'route' && (visitBase(), true),
-  leaveBase: () => mode === 'docked' && (leaveBase(), true),
   /** Debug (the tools): whether all the land behind the hangar is there. */
   get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
