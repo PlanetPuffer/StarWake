@@ -97,6 +97,21 @@ test('with one place on you, the last you hit has it, no more often than SWAP, a
   assert.deepEqual(hit(a), [a]);
 });
 
+test('a third one hit, two drawn off a mate on you, takes the place of the one longest there and keeps it', () => {
+  const side = createSide(ids(5)), members = ids(5).map((i) => member(i)), v = view(members, [mate(20)]);
+  const comes = (o) => [...o.orders].filter(([, x]) => (!x.quarry && !x.spare) || x.quarry === 1000).map(([id]) => id).sort();
+  const pickers = on(run(side, v, 1), 20);
+  for (const m of members) m.hitByYou = pickers.includes(m.id);
+  assert.deepEqual(comes(stepSide(side, v, DT)), pickers.toSorted());
+  const third = members.find((m) => !pickers.includes(m.id));
+  for (const m of members) m.hitByYou = m === third;
+  stepSide(side, v, DT);
+  third.hitByYou = false;
+  const after = comes(run(side, v, 1));
+  assert.equal(after.length, 2);
+  assert.ok(after.includes(third.id), 'not taken back');
+});
+
 test('with one place on you and one sworn to you in it, a cover whose chaser you are does not make it two', () => {
   const side = createSide(ids(4), DUEL_NERVE_GREEN), members = ids(4).map((i) => member(i, i === 1 ? { sworn: 1000, stubborn: true } : {})), v = view(members, [mate(20)]);
   run(side, v, 1);
