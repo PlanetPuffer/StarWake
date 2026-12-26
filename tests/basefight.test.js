@@ -1,6 +1,7 @@
 // The attack on your base from first dropship to last: who comes, what it pays, how it is won and lost, and what it leaves broken.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LANDINGS } from '../src/gen/baseplan.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { fall, keysOf, thingAt } from '../src/sim/base.js';
 import { breaks, drawBroken, drops, guardOf } from '../src/sim/baseattack.js';
@@ -154,7 +155,7 @@ test('on the screen: what is left at the top, and the run-over words', () => {
 test('a hit on the tower is worth little while you fight whoever fired it, more from one you have not hit, and twelve times as much from one at the tower you have left alone', () => {
   const { fought, unfought, after, alone } = ON_TOWER, at = (ship) => towerFire(ship, 100);
   assert.deepEqual([at(undefined), at({}), at({ spottedAt: 101 - after }), at({ atTower: 99 - after }), at({ atTower: 101 - after }), at({ atTower: 10, spottedAt: 101 - after }), at({ atTower: 10, spottedAt: 20 })], [unfought, unfought, fought, alone, fought, fought, alone]);
-  const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), lost = (since) => {
+  const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', LANDINGS[0]), lost = (since) => {
     const had = tower.dmg.hull, from = tower.flight.position.clone().add(new Vector3(200, 100, 0));
     tank.ship.atTower = sim.time - since;
     sim.projectiles.spawn({ pos: from, vel: new Vector3(-600, 0, 0), damage: 10, owner: 'enemy', source: tank.ship.id, side: 'hegemony', life: 1, radius: 1 });
@@ -204,7 +205,7 @@ test('the comms say once that your guns fire at what you hit, as the first of th
 });
 
 test('a tank left alone at the tower is told of, and stands out on the radar, well before its hits count three times', () => {
-  const sim = baseSim({ quiet: true }), [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), { ship } = tank, blips = createBlips();
+  const sim = baseSim({ quiet: true }), [tank] = sim.baseFight.driven.setDown('east', LANDINGS[0]), { ship } = tank, blips = createBlips();
   const pulsing = () => blips.slice(0, radarBlips(sim, { position: new Vector3(0, 500, 0), quaternion: sim.player.flight.quaternion }, [], blips)).filter((b) => b.warned).length;
   ship.stun = Infinity;
   ship.dmg.hull = ship.dmg.hullMax = 1e9;
@@ -228,7 +229,7 @@ test('the HUD rings what your guns lay on, in your side\'s colour, for as long a
   document.body.toggleAttribute = () => {};
   Object.assign(globalThis.window, { innerWidth: 1280, innerHeight: 720 });
   const { createHud } = await import('../src/ui/hud.js'), { SIDE_MARKS } = await import('../src/ui/sidemarks.js');
-  const sim = baseSim({ quiet: true }), [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), root = document.createElement('div'), hud = createHud(root), camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
+  const sim = baseSim({ quiet: true }), [tank] = sim.baseFight.driven.setDown('east', LANDINGS[0]), root = document.createElement('div'), hud = createHud(root), camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
   camera.position.copy(tank.ship.flight.position).add(new Vector3(0, 80, 200));
   camera.lookAt(tank.ship.flight.position);
   camera.updateMatrixWorld(true);
@@ -245,7 +246,7 @@ test('the HUD rings what your guns lay on, in your side\'s colour, for as long a
 });
 
 test('a shot on the tower is worth the same whether whoever fired it still lives or you have shot it down', () => {
-  const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 });
+  const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', LANDINGS[0]);
   const lost = () => {
     const had = tower.dmg.hull;
     sim.projectiles.spawn({ pos: tower.flight.position.clone().add(new Vector3(200, 100, 0)), vel: new Vector3(-600, 0, 0), damage: 10, owner: 'enemy', source: tank.ship.id, side: 'hegemony', life: 1, radius: 1 });

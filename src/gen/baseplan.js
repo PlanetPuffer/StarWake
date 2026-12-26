@@ -18,9 +18,9 @@ export const LEVEL = 200, LOWER = 100;
 export const STRIP = Object.freeze({ z: 268, from: -205, past: 80, half: 8, deep: 9 });
 
 /** 1 on the strip's side of the mountain (its drop), 0 on the three sides where an enemy lands. */
-const stripSide = (a) => { const d = ((a / DEG + 540) % 360) - 180; return smooth(15, 36, d) * smooth(150, 122, d); };
-/** How far out the plateau's top reaches at angle `a`, and the lower table under it. */
-export const brink = (a) => mix(508 + 44 * Math.max(0, baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 200, 3)), 384 + 44 * baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 220, 3), stripSide(a));
+const stripSide = (a) => { const d = ((a / DEG + 540) % 360) - 180; return smooth(8, 32, d) * smooth(158, 126, d); };
+/** How far out the plateau's top reaches at angle `a`, near by on the strip's side and far on the three where an enemy lands, and the lower table under it. */
+export const brink = (a) => mix(672 + 44 * Math.max(0, baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 200, 3)), 384 + 44 * baseNoise(Math.cos(a) * 300, Math.sin(a) * 300, 220, 3), stripSide(a));
 export const lowerBrink = (a) => brink(a) + 74 + 34 * baseNoise(Math.cos(a) * 500, Math.sin(a) * 500, 210, 3);
 /** How far along x the plateau reaches at this z. */
 export const edgeX = (z) => { let x = 0; while (Math.hypot(x, z) < brink(Math.atan2(z, x))) x += 2; return x; };
@@ -34,7 +34,7 @@ export const STAND_X = 285;
 export const offStrip = (x, z) => Math.hypot(Math.max(0, STRIP.from - x), z - STRIP.z);
 
 /** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */
-export const LANDINGS = Object.freeze([['east', 412, -8, [2, 3, 4]], ['north', 62, -372, [4, 5, 6]], ['west', -424, 8, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
+export const LANDINGS = Object.freeze([['east', 552, -40, [2, 3, 4]], ['north', 88, -540, [4, 5, 6]], ['west', -556, 12, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
 /** The plateau's top as it grew, and how high each landing ground, made level for a dropship's length, lies on it. */
 const grownTop = (x, z) => LEVEL + 5 * baseNoise(x, z, 90, 3) * smooth(285, 340, Math.hypot(x, z)) + 0.5 * baseNoise(x, z, 30, 2);
 const LEVELLED = LANDINGS.map(({ x, z, r }) => ({ x, z, r, y: grownTop(x, z) }));
@@ -52,9 +52,9 @@ export function topAt(x, z) {
 function land(x, z) {
   const d = Math.hypot(x, z), a = Math.atan2(z, x);
   const valley = -10 + 60 * smooth(0.02, 0.4, Math.abs(baseNoise(x, z, 900, 3, broad))) + 34 * baseNoise(x, z, 340, 4);
-  const other = baseNoise(x + 2600, z - 700, 620, 3, broad) - 0.75 * smooth(1080, 700, d);
+  const other = baseNoise(x + 2600, z - 700, 620, 3, broad) - 0.75 * smooth(1160, 830, d);
   const far = Math.max(valley, valley + 125 * smooth(0.16, 0.2, other) + 70 * smooth(0.34, 0.37, other));
-  if (d > 700) return far; // past the lower table, whose brink is within it
+  if (d > 820) return far; // past the lower table, whose brink is within it
   const lower = smooth(lowerBrink(a) - 8, lowerBrink(a) - 30, d), upper = smooth(brink(a) - 14, brink(a) - 36, d);
   return mix(mix(far, LOWER + 5 * baseNoise(x, z, 120, 3), lower), LEVEL - 26, upper);
 }
@@ -128,35 +128,41 @@ export const grownBy = ({ lots, walls, spots }) => [lots, walls, spots].reduce((
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
 export const TOWN_FOOT = 142;
-const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
-/** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be. */
-export function bare(x, z, w) {
-  if (x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) return false;
-  if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
-  for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
-  return offWall(x, z) > 13 + w;
-}
-
-const SHUT = Object.freeze([...WALL.map(([x, z]) => [x, z, 22]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 20])]);
-/** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot or what fills the town. */
-export function drivable(x, z, w) {
-  if ((x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) || x * x + z * z < (TOWN_FOOT + w) ** 2 || Math.hypot(x, z) > brink(Math.atan2(z, x)) - 20 - w) return false;
-  for (const [p, q, r] of SHUT) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
-  return offWall(x, z) > 11 + w;
-}
-
 /**
  * The ways an enemy's vehicles drive, laid by hand over open ground: from a landing ground to a section of the wall, through
  * it, and on between the lots to the tower's foot. `breach`: which of the points stands in the wall's line, where a whole
  * section stops them (a gate's middle, where it has one). None goes to section 1: the strip's cutting lies before it.
  */
 export const WAYS = Object.freeze([
-  ['east', 2, 3, [[412, -8], [315, 69], [271, 153], [248, 134], [231, 119], [195, 57], [135, 57]]],
-  ['east', 3, 2, [[412, -8], [309, 36], [279, 31], [257, 28], [195, 57], [135, 57]]],
-  ['east', 4, 2, [[412, -8], [303, -94], [276, -80], [257, -70], [189, -33], [141, -33]]],
-  ['north', 4, 2, [[62, -372], [191, -216], [175, -191], [163, -172], [165, -117], [123, -75]]],
-  ['north', 5, 2, [[62, -372], [28, -271], [25, -241], [23, -219], [-15, -171], [-15, -141]]],
-  ['north', 6, 3, [[62, -372], [-63, -285], [-117, -260], [-106, -232], [-99, -211], [-87, -159], [-69, -129]]],
-  ['west', 7, 2, [[-424, 8], [-326, 7], [-296, 5], [-274, 4], [-177, -3], [-141, -3]]],
-  ['west', 8, 2, [[-424, 8], [-289, 121], [-266, 102], [-249, 89], [-231, -3], [-141, -3]]],
+  ['east', 2, 3, [[552, -40], [302, 152], [271, 153], [248, 134], [231, 119], [195, 57], [135, 57]]],
+  ['east', 3, 2, [[552, -40], [309, 36], [279, 31], [257, 28], [195, 57], [135, 57]]],
+  ['east', 4, 2, [[552, -40], [303, -94], [276, -80], [257, -70], [189, -33], [141, -33]]],
+  ['north', 4, 2, [[88, -540], [191, -216], [175, -191], [163, -172], [173, -138], [165, -112], [123, -75]]],
+  ['north', 5, 2, [[88, -540], [28, -271], [25, -241], [23, -219], [-15, -171], [-15, -141]]],
+  ['north', 6, 3, [[88, -540], [-125, -296], [-117, -260], [-106, -232], [-99, -211], [-87, -159], [-69, -129]]],
+  ['west', 7, 2, [[-556, 12], [-326, 7], [-296, 5], [-274, 4], [-177, -3], [-141, -3]]],
+  ['west', 8, 2, [[-556, 12], [-289, 121], [-266, 102], [-249, 89], [-231, -3], [-141, -3]]],
 ].map(([from, section, breach, points]) => Object.freeze({ from, section, breach, points })));
+const LANE = 32; // units either side of a way outside the wall that are kept bare: the lane furthest off its middle (sim/vehicles.js), and half of who drives it
+/** Whether (x, z) is within `by` of a way outside the wall. */
+const onWay = (x, z, by) => WAYS.some(({ breach, points }) => points.some(([ax, az], i) => {
+  if (i >= breach) return false;
+  const ex = points[i + 1][0] - ax, ez = points[i + 1][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+  return (x - ax - t * ex) ** 2 + (z - az - t * ez) ** 2 < by * by;
+}));
+const TAKEN = Object.freeze([...LANDINGS.map(({ x, z, r }) => [x, z, r + 14]), ...SPOTS.map(({ x, z, r }) => [x, z, r + 5]), ...WALL.map(([x, z]) => [x, z, 22]), ...GATES.map((i) => [...gateAt(i), 36]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 19]), ...PADS.map(([x, z]) => [x, z, 14])]);
+/** Whether a thing `w` across the half may grow or lie at (x, z) on the plateau's top: nothing stands there, bought or yet to be, or drives by. */
+export function bare(x, z, w) {
+  if (x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) return false;
+  if (x * x + z * z < (TOWN_FOOT + 4 + w) ** 2) return false;
+  for (const [p, q, r] of TAKEN) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
+  return offWall(x, z) > 13 + w && !onWay(x, z, LANE + w);
+}
+
+const SHUT = Object.freeze([...WALL.map(([x, z]) => [x, z, 22]), ...LOTS.map(({ x, z }) => [x, z, 31]), ...FILL.map(({ x, z }) => [x, z, 20])]);
+/** Whether something `w` across the half that drives may be at (x, z): on the plateau, and not in the strip's cutting, the town, the wall or its banks, a lot or what fills the town. */
+export function drivable(x, z, w) {
+  if ((x < STRIP_END && offStrip(x, z) < STRIP.half + 25 + w) || x * x + z * z < (TOWN_FOOT + w) ** 2) return false;
+  for (const [p, q, r] of SHUT) if ((x - p) ** 2 + (z - q) ** 2 < (r + w) ** 2) return false;
+  return offWall(x, z) > 11 + w && Math.hypot(x, z) < brink(Math.atan2(z, x)) - 20 - w; // (the brink last: its noise costs the most)
+}
