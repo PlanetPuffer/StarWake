@@ -1,4 +1,4 @@
-// The Compact's capital: an ivory hull behind a heavy armoured prow, and three great scythes that grow out of its stern and
+// The Compact's capital: an ivory hull behind one of two armoured noses (NOSES), and three great scythes that grow out of its stern and
 // sweep forward to free points, two over its shoulders and one under its keel. In the ship kit's units.
 import { curve, hash, keyed, mix, SIDES, soup, strap } from '../shapes.js';
 import { bay, brick, clutter, emitter, fireNode, gallery, pipes, windows } from '../parts.js';
@@ -110,6 +110,37 @@ function prow(k) {
   });
 }
 
+/**
+ * A claw: a long wedge that carries the scythes' line forward. Its back curves over and down to the tip, its underside hollows up
+ * behind it. Four courses of plate lap toward the tip, each leaning back at the foot, and close on a forged steel edge.
+ */
+const CLAW = [[0, 1], [0.2, 0.9], [1, 0.08], [0.98, -0.24], [0.36, -0.9], [0, -1]];
+const LINE = [[-45, 0.5, 1.3, 1.2, 0, -3.9], [-41, 1.75, 2.8, 2.3, 0, -2.7], [-36, 3.6, 4.2, 3.7, 0, -1.7], [-30, 5.6, 5.3, 5.3, 0, -1.0], [-22.8, 7.6, 5.7, 6.6, 0, -0.8]]; // [z, half width, up, down, x, y]
+const lineAt = (z) => { let i = 0; while (i < LINE.length - 2 && z > LINE[i + 1][0]) i++; const [a, b] = [LINE[i], LINE[i + 1]], t = (z - a[0]) / (b[0] - a[0]); return a.map((v, j) => mix(v, b[j], t)); };
+const LEAN = ([x, y, z]) => [x, y, z + 0.42 * Math.max(0, Math.min(1, (z + 45) / 7, (-22.8 - z) / 7)) * (0.5 - y)];
+function claw(k) {
+  const grown = (z, d) => { const [, w, t, b, x, y] = lineAt(z); return [z, w + d, t + d * 0.8, b + d * 0.8, x, y]; };
+  k.turned(LEAN, () => {
+    k.hull(LINE.map(([z]) => grown(z, -0.5)), { section: CLAW, paint: 'dark', ends: ['dark', 'dark'] });
+    const courses = [[-43.6, -39.6], [-40.4, -34.6], [-35.4, -28.8], [-29.6, -22.8]].map(([z0, z1], i) => {
+      const d = 0.05 + 0.4 * i, mids = LINE.map((q) => q[0]).filter((z) => z > z0 + 1 && z < z1 - 0.3);
+      return k.hull([[z0, ...grown(z0, d - 0.3).slice(1)], ...[z0 + 0.4, ...mids, z1].map((z) => grown(z, d))], { section: CLAW, cuts: [z0 + 0.8], paint: (z) => (z < z0 + 0.8 ? 'dark' : 'patch'), ends: ['dark', 'patch'] });
+    });
+    courses.forEach((h, i) => {
+      const z0 = h.z0 + (i === 3 ? 2.2 : 0.85), z1 = h.z1 - 0.25;
+      for (const [j, [s0, s1]] of [[0.05, 0.95], [1.04, 1.96], [2.05, 2.95], [3.04, 3.96], [4.05, 4.94]].entries()) slabs(k, h, [z0, z1], i ? 2 : 1, [s0, s1], { rise: 0.24, lap: 0.08, gap: 0.18, salt: 50 + i * 7 + j, lugs: false, dress: i > 0 && (j === 1 || j === 3) });
+      if (i === 3) k.plate(h, [h.z0 + 0.8, h.z0 + 2.0], [-4.94, 4.94], { rise: 0.36, paint: 'accent' }); // its one band of blue
+    });
+    // The edge: a bare forging round the tip (matte: polished, it flares like a lamp), and a steel spine run back from it, over and under.
+    k.hull([[-45.0, 0.16, 0.9, 0.9, 0, -4.1], [-44.4, 0.6, 1.6, 1.5, 0, -3.9], [-43.2, 1.12, 2.3, 1.95, 0, -3.35], [-41.8, 1.2, 2.5, 2.0, 0, -3.0]], { section: [[0, 1], [0.55, 0.92], [1, 0.3], [1, -0.4], [0.5, -0.94], [0, -1]], paint: 'patch', ends: ['patch', 'dark'] });
+    courses.slice(0, 3).forEach((h, i) => { for (const q of [[0, 0.86 - i * 0.2], [4.3 + i * 0.2, 5]]) k.plate(h, [h.z0 + 0.3, h.z1 - 0.1], q, { rise: 0.5, both: true, paint: 'metal' }); });
+    windows(k, courses[2], -34, -29.6, 1.99, { on: 0.5, salt: 3, tall: 0.05 }); windows(k, courses[3], -27, -23.4, 1.99, { on: 0.5, salt: 6, tall: 0.05 });
+    for (const s of SIDES) { const at = courses[2].at(-31.6, s * 0.7, 0.2); tinyGun(k, at, [s * 0.2, 1, 0], -s * 0.6); }
+  });
+}
+/** The ship's two noses, for the owner to choose one. */
+export const NOSES = { prow, claw };
+
 // --- The hull --------------------------------------------------------------------------------------------------------
 
 const FLANK = [[0, 1], [0.6, 1], [1, 0.52], [1, -0.52], [0.6, -1], [0, -1]];
@@ -173,10 +204,10 @@ function stern(k) {
   for (const s of SIDES) for (const y of [-1, 1]) k.rod([s * 3.1, y * 1.7, 42.3], [s * 4.6, y * 0.9, 43.2], 0.24, { seg: 5, paint: 'metal' });
 }
 
-/** The whole ship, a section at a time. */
-export function* talon(k) {
+/** The whole ship with nose `nose`, a section at a time. */
+export function* talon(k, nose) {
   yield* hull(k);
-  prow(k);
+  NOSES[nose](k);
   yield;
   for (const s of SIDES) {
     scythe(k, SCYTHE[s], 15, { edge: -s, salt: 3 });

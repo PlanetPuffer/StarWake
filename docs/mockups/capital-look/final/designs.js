@@ -3,7 +3,7 @@
 import { UNIT } from '../shapes.js';
 import { axe, batteries, partsOf } from './axe.js';
 import { BOWS } from './bows.js';
-import { batteries as compactGuns, parts as compactParts, talon } from './talon.js';
+import { NOSES, batteries as compactGuns, parts as compactParts, talon } from './talon.js';
 
 const worlds = (p) => p.map((v) => v * UNIT);
 const fittingsOf = (guns) => guns.map(({ name, at, up, u, rest }) => ({ name, kind: 'gun', at: worlds(at), normal: up, size: u * UNIT, yaw: 0, rest }));
@@ -19,11 +19,11 @@ const COMPACT = {
 };
 
 export const DESIGNS = {
-  'talon-prow': {
-    id: 'talon-prow', name: 'Talon', unit: UNIT, length: 900, fittings: fittingsOf(compactGuns), scars: [], parts: compactParts, side: 'compact',
+  ...Object.fromEntries(Object.keys(NOSES).map((nose) => [`talon-${nose}`, {
+    id: `talon-${nose}`, name: 'Talon', unit: UNIT, length: 900, fittings: fittingsOf(compactGuns), scars: [], parts: compactParts, side: 'compact',
     soot: [{ at: [81, 0, -138], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }, { at: [81, 0, 137], r: 24, along: [0, 0, 1], long: 80, dark: 0.3 }],
-    draw: talon, look: COMPACT,
-  },
+    * draw(k) { yield* talon(k, nose); }, look: COMPACT,
+  }])),
   // The three fronts, and the first with more orange on it: a band round its castle, the frames of its bays.
   ...Object.fromEntries([...Object.keys(BOWS).map((bow) => [`axe-${bow}`, bow, false]), ['axe-warm', 'glacis', true]].map(([id, bow, warm]) => [id, {
     id, name: 'Axe', unit: UNIT, length: 900, fittings: fittingsOf(batteries(bow)), scars: [], parts: partsOf(bow), side: 'hegemony',

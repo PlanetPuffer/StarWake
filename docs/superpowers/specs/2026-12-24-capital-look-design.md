@@ -66,22 +66,28 @@ more places painted: a band round the castle's second deck, and the frames of it
 # The Talon's final drawing *(Owner, 2026-12-25)*
 
 **A nose of its own.** *(Owner)* Yes to one change: its bow was almost the Vigil's, a sharp point with a blue tip, so from far off it passed
-for a larger Vigil. The point is gone. In its place is an armoured prow: three courses of flat plate, each standing proud of the one
-ahead with a dark gap between, closed on an upright stem whose foot is ahead of its head, and one raked band of blue from deck to
-foot (`talon-nose.jpg`: old, new, and the Vigil at the same scale). Only one was drawn to the end; a rounder helm was tried first and
-read as a railway engine. The Vigil keeps its point and its blue tip.
+for a larger Vigil. Two are drawn on the same ship, for the owner to choose one (`talon-two-noses.jpg`, side by side). Neither has a needle
+point or a blue tip; each has one raked band of blue. The Vigil keeps both. *(Proposal)* **The claw.**
+
+| | What it is | For | Against |
+|---|---|---|---|
+| **Claw** (`talon-claw`) | A long wedge whose back curves over and down to the tip and whose underside hollows up behind it. Four courses of plate lap toward a bare metal edge, with a steel spine over and under | Carries the line of the scythes to the front, so the ship is one shape. Far from the Axe's bow | It tapers, as the Vigil's does: what tells them apart is the hook, the grey edge, the band and the scythes |
+| **Blunt** (`talon-prow`) | Three courses of flat plate on an upright stem whose foot is ahead of its head | The heaviest; nothing like the Vigil (`talon-nose.jpg`) | It stops the ship short, against the sweep of the scythes, and is near the Axe's own bow |
+
+With either the ship is 900 long, every part stands in the same place, and the finisher's room and the cost are the same. The figures and
+pictures below were taken with the blunt one, and so was the film.
 
 The three scythes, the sails, the hangar gallery, the tower and the three engines stay as chosen (`talon.jpg`). What it gained:
 
-- **The bosses' finish:** their renderer, worn metal, plate of one size all over. Ivory with blue only on the scythes' bevels, the prow's band, the
+- **The bosses' finish:** their renderer, worn metal, plate of one size all over. Ivory with blue only on the scythes' bevels, the nose's band, the
   engines' rings and small marks. The scythes end in long bare grey points, and their edges are steel.
-- **Size, at the same 900 long:** 430 across (the sketch was 408) and 443 high to the masthead (379); the bow at its blue band is more than twice as deep as the
+- **Size, at the same 900 long:** 430 across (the sketch was 408) and 443 high to the masthead (379); the blunt bow at its blue band is more than twice as deep as the
   sketch's. Two decks under its forward guns, a tower of four decks, handrails, tiny guns and ports say how big it is.
 - **All six main batteries lift to 75 degrees** (`talon-guns-raised.jpg`), checked as the Axe's are: two forward, one aft, one under the keel,
   one on each upper scythe. The two forward ones stand 31 and 39 world units higher than in the sketch, to fire over the prow.
 - **Room for its finisher:** a run round the hull at 120 from the axis keeps 21 units clear (the sketch had 16).
 
-What moves: the forward fire control 48 world units, up and aft onto the prow's deck; everything else by 14 or less. The parts are the same in
+What moves: the forward fire control 48 world units, up and aft onto the nose's deck; everything else by 14 or less. The parts are the same in
 number and kind as in the sketch: 18 small guns, 8 bays, 6 emitters, 3 fire controls, 3 engines.
 
 Cost, five rounds as before: 6.4 ms at best (median 6.5) with 74k triangles of its own, where the sketch had 50k; the Axe with the added orange 6.7 (6.9).
@@ -227,5 +233,5 @@ version, since both ships and one finisher change and no save does.
 
 - Whether the finishers are fair to fly, and whether raid times hold: nothing here was flown in the sim.
 - A battle's frame time, and any machine but one M2 Pro.
-- The Axe's front: three are drawn and the owner has not chosen yet. Nor has the owner seen the Talon's prow or the added orange.
+- The Axe's front: three are drawn and the owner has not chosen yet. Nor has the owner chosen the Talon's nose or seen the added orange.
 - A main battery turned right round, on either ship: the drawing check swings it about 90 degrees each way.

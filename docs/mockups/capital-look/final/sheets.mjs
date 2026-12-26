@@ -29,6 +29,7 @@ export const SHEETS = {
 Object.assign(SHEETS, {
   'talon': three('talon-prow', 'TALON'),
   'talon-nose': { cols: 1, cells: [at('bow', 'talon', 'THE OLD NOSE'), at('bow', 'talon-prow', 'THE NEW NOSE'), at('bow', 'vigil', 'THE VIGIL CRUISER, SAME SCALE', { ships: [['vigil', [0, 0, -250]]] })] },
+  'talon-two-noses': { cols: 2, cells: [['quarter', 'FROM THE FRONT'], ['side', 'FROM THE SIDE'], ['below', 'FROM BELOW AND BEHIND']].flatMap(([view, words]) => [at(view, 'talon-prow', `BLUNT: ${words}`), at(view, 'talon-claw', `CLAW: ${words}`)]) },
   'talon-guns-raised': { cols: 1, cells: [
     at('quarter', 'talon-prow', 'MAIN GUNS RAISED: FORWARD', { eye: [-60, 330, -520], look: [0, 70, -130], fov: 48, me: [-30, 190, -400], to: [0, 130, 100], lift: UP }),
     at('quarter', 'talon-prow', 'MAIN GUNS RAISED: SHOULDER AND KEEL', { eye: [640, 60, -330], look: [30, 20, 60], fov: 46, me: [420, 40, -200], to: [0, 130, 100], lift: UP }),
@@ -36,7 +37,7 @@ Object.assign(SHEETS, {
   'axe-more-orange': { cols: 1, cells: [at('quarter', 'axe-glacis', 'BEFORE'), at('quarter', 'axe-warm', 'AFTER: MORE ORANGE'), at('side', 'axe-warm', 'AFTER, FROM THE SIDE')] },
 });
 /** Every big ship side-on at one scale, bow to the right: from so far off that near and far are the same size. `[name, words, along, up, where its words go (under its middle)]` */
-const [TALL, WIDE, FAR] = [1720, 1590, 9000], ROW = [['talon-prow', 'TALON, 900 LONG', -305, 560, -290], ['axe-warm', 'AXE, 900 LONG', -305, -10, -275], ['hiveark', 'HIVE-ARK, 900 LONG', -305, -560, -225], ['stormfort', 'STORM FORT', 505, 650, -175], ['dreadnought', 'DREADNOUGHT', 505, 330, -135], ['carrier', 'CARRIER', 505, 40, -150], ['maelstrom', 'MAELSTROM', 505, -240, -125]], YOU = [395, -545], CLOSE = 40;
+const [TALL, WIDE, FAR] = [1720, 1590, 9000], ROW = [['talon-prow', 'TALON, 900 LONG', -305, 560, -290], ['axe-warm', 'AXE, 900 LONG', -305, -10, -275], ['hiveark', 'HIVE-ARK, 880 LONG', -305, -560, -225], ['stormfort', 'STORM FORT', 505, 650, -175], ['dreadnought', 'DREADNOUGHT', 505, 330, -135], ['carrier', 'CARRIER', 505, 40, -150], ['maelstrom', 'MAELSTROM', 505, -240, -125]], YOU = [395, -545], CLOSE = 40;
 SHEETS['line-up'] = { cols: 1, size: [1200, Math.round((1200 * TALL) / WIDE)], cells: [{
   label: 'ALL AT ONE SCALE', ships: ROW.map(([name, , along, up]) => [name, [0, up, -along]]), near: FAR - 800, eye: [FAR, 0, 0], look: [0, 0, 0], fov: (2 * Math.atan(TALL / 2 / FAR) * 180) / Math.PI, bearing: 0.9, me: [0, YOU[1], -YOU[0]], to: [0, YOU[1], -YOU[0] - 400],
   tags: [...ROW.map(([, words, along, up, under]) => [words, along, up + under]), ['YOUR FIGHTER', 505, -700], [`(and ${CLOSE} times larger)`, 505, -745]].map(([words, a, u]) => [words, 0.5 + a / WIDE, 0.5 - u / TALL]), ring: [0.5 + YOU[0] / WIDE, 0.5 - YOU[1] / TALL], inset: { eye: [FAR, YOU[1], -YOU[0]], look: [0, YOU[1], -YOU[0]], near: FAR - 800, fov: (2 * Math.atan(TALL / 2 / FAR / CLOSE) * 180) / Math.PI, at: [0.5 + 575 / WIDE, 0.5 - YOU[1] / TALL] },
