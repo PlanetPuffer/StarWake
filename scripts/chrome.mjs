@@ -36,7 +36,7 @@ export async function startChrome() {
   exitOnSignals();
   let pid = null; // (Playwright tells it only to its log)
   const browser = await chromium.launch({
-    executablePath: findChrome(), args: chromeArgs({ gpu: true }), timeout: scaled(LIMIT.launch) * 1000,
+    executablePath: findChrome(), args: chromeArgs({ gpu: true }), timeout: Math.round(scaled(LIMIT.launch) * 1000),
     handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
     logger: { isEnabled: (name) => name === 'browser', log: (name, severity, message) => { pid ??= Number(/^<launched> pid=(\d+)/.exec(message)?.[1]) || null; } },
   });
