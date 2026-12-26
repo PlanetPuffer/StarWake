@@ -285,24 +285,24 @@ The Bastion's plan, drawing and solids are one set of stations (`src/gen/capital
 - **Lightness.** Middle L* of the half over the backdrop: 47 to 53 on its lit sides, 32 on its shaded side (it was 26; the Arsenal reads 32 and the Dreadnought 19). It gives off 0.49 of its own paint for that, so its shaded side is now the lighter of the two capitals': a test that held it darker than the Meridian went, as the approved picture is a light ship.
 - **Barrels are 45 to 68 long** (they were 60 and up): longer ones would cross the claws.
 - **The step.** Every push out of a hull, way round one and distance to one weighs only the solids by it, held in boxes in halves of halves. Over 24 battles with everything bought a step costs what it did (+0.2%, each within 1.5), 1.94 times the prism's with either ship; one battle's step differs by up to a tenth either way, as its fight goes elsewhere.
-- **Its batteries come first.** A bombing run goes for the nearest gun that faces it. The middle small guns stood square to the side and were hit first, so in 58 of 120 battles with repairs to buy nothing but small guns broke, and no repair is sold for those (none of 120 with the old ship). The terrace batteries now lean out 7°, the middle small guns hang under the claws' roots, and in 120 of 120 a battery falls, first at about 52 s (the old ship's 57 s).
-- **Its small guns lean less.** Leaning with their plates and facing abeam they landed twice what the old ship's did in a raid: half-upgraded ships took 125 from them where they took 62, over 60 raids. Now 86; stock is level (125 and 109).
-- **What that costs: open, for a ruling.** With its batteries hit first again, an average pilot flying for the Hegemony wins fewer battles: the table's fourth and fifth rows. The two pull against each other: with the terraces upright it won 75 of 240 (margin -0.059); with the small guns back as they were and the terraces leaning, 79 (-0.076). No band holds this; its parts fall 10 to 20 s sooner than the old ship's, its engines among them.
+- **Its batteries come first.** A bombing run goes for the nearest gun that faces it. The middle small guns stood square to the side and were hit first, so in 58 of 120 battles with repairs to buy nothing but small guns broke, and no repair is sold for those (none of 120 with the old ship). The terrace batteries now lean out 7°, the middle small guns hang under the claws' roots, and in 119 of 120 a battery falls (nothing did in the last), first at about 53 s (the old ship's 57 s).
+- **Its small guns lean less.** Leaning with their plates and facing abeam they landed twice what the old ship's did in a raid: half-upgraded ships took 125 from them where they took 62, over 60 raids. Now 94: nearer, not level (stock 125 against 109).
+- **What that costs: open, for a ruling.** The Hegemony's pilots win fewer battles than with the old ship, and than as step 1 was first built (the table's rows for average and weak hands). The fleet war design (§8) aims at 50 to 55% for average hands and 30% for weak; the tests hold only the two sides together. Other places tried, average hands: the terraces upright and only the small guns moved, 75 of 240 (margin -0.059); the terraces leaning and the small guns as first built, 79 (-0.076). So either move costs, and the two together no more than one (a margin is good to 0.012). Its parts fall 10 to 20 s sooner than the old ship's, its engines among them.
 
 | Gate | Old ship | Step 1 as first built | Now |
 |---|---|---|---|
-| Raid, stock / half / maxed / missiles / scatter, seconds | 140 / 92 / 93 / 87 / 114 | 131 / 97 / 92 / 91 / 116 | 130 / 97 / 92 / 90 / 115 |
-| Taken from its small guns, the same five | 109 / 62 / 47 / 39 / 62 | 172 / 125 / 101 / 101 / 109 | 125 / 86 / 70 / 70 / 109 |
+| Raid, stock / half / maxed / missiles / scatter, seconds | 140 / 92 / 93 / 87 / 114 | 131 / 97 / 92 / 91 / 116 | 130 / 97 / 92 / 90 / 116 |
+| Taken from its small guns, the same five | 109 / 62 / 47 / 39 / 62 | 172 / 125 / 101 / 101 / 109 | 125 / 94 / 70 / 70 / 109 |
 | Battles with orders and repairs bought where only small guns broke | 0 of 120 | 58 of 120 | 0 of 120 |
-| Won by the Hegemony, average hands | 107 of 240, margin -0.021 | 145 of 360, margin -0.039 | 67 of 240, margin -0.086 |
-| Won by the Hegemony, weak hands | 48 of 240, margin -0.176 | not counted by side | 16 of 240, margin -0.243 |
-| Won by the Compact, average hands | 161 of 240, margin +0.068 | 41 of 60 | 163 of 240, margin +0.083 |
-| Won by the Compact, weak hands | 99 of 240, margin -0.103 | not counted by side | 98 of 240, margin -0.073 |
-| Nobody flying, the Hegemony | 21 of 60, margin -0.010 | 22 of 60, margin -0.011 | 17 of 60, margin -0.023 |
-| Nobody flying, the Compact | 36 of 60, margin +0.008 | 42 of 60, margin +0.013 | 44 of 60, margin +0.022 |
-| Cover landed a second, pilot braked (24 seeds) | 1.36 | 1.32 | 1.38 |
-| A battle in which an Aegis comes out, nobody flying | 104 of 120 | 103 of 120 | 105 of 120 |
+| Won by the Hegemony, average hands | 107 of 240, margin -0.021 | 145 of 360, margin -0.039 | 80 of 240, margin -0.063 |
+| Won by the Hegemony, weak hands | 48 of 240, margin -0.176 | not counted by side | 16 of 240, margin -0.243 * |
+| Won by the Compact, average hands | 161 of 240, margin +0.068 | 41 of 60 | 163 of 240, margin +0.083 * |
+| Won by the Compact, weak hands | 99 of 240, margin -0.103 | not counted by side | 98 of 240, margin -0.073 * |
+| Nobody flying, the Hegemony | 21 of 60, margin -0.010 | 22 of 60, margin -0.011 | 12 of 60, margin -0.026 |
+| Nobody flying, the Compact | 36 of 60, margin +0.008 | 42 of 60, margin +0.013 | 51 of 60, margin +0.032 |
+| Cover landed a second, pilot braked (24 seeds) | 1.36 | 1.32 | 1.38 * |
+| A battle in which an Aegis comes out, nobody flying | 104 of 120 | 103 of 120 | 102 of 120 |
 
-("Now" was measured with its four lower small guns leaning 14°; they lean 19° since, as at 14° their feet flickered against the plate. "Step 1 as first built": taken and time in a raid with the terraces leaning already.)
+(* measured with its four lower small guns leaning 14°, where the average hands of the Hegemony won 67 of 240, margin -0.086; they lean 19° since, as at 14° their feet flickered against the plate. "Step 1 as first built": raids with the terraces leaning already. Nobody flying holds its bands: every margin asked under 0.15, their mean under 0.1.)
 
-The four battle tests that were red: the weak hands' share is counted over forty battles (`battleweak`), as of eight they win none one time in seventeen; the turning point's and the last bays' tests make the room for a group instead of waiting on the fight for it, and hold every group of both sides' last twelve to the rule; the marks' test sends the Aegis itself, as it comes out no less often than it did; the repairs' passes as it stood.
+The four battle tests that were red: the weak hands' share is counted over forty battles (`battleweak`), as of eight they win none one time in seventeen; the turning point's test makes the room for a group instead of waiting on the fight for it, and holds every group of both sides' last twelve to the rule; the last bays' lets both sides fill the field to what they may; the marks' test sends the Aegis itself, as it comes out no less often than it did; the repairs' passes as it stood.
