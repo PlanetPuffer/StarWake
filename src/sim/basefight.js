@@ -10,7 +10,6 @@ import { FORCE, breaks, drawBroken, guardOf } from './baseattack.js';
 import { createBaseGuns } from './baseguns.js';
 import { createBaseStands } from './basestands.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
-import { FLIER_GAP } from './landingforce.js';
 import { extraGroup, roleMix } from './run.js';
 import { createVehicles } from './vehicles.js';
 
@@ -20,20 +19,30 @@ export const FLIERS_MOST = 8;
 export const VEHICLES_MOST = 12;
 const SQUAD = 3;
 /** Its dropships' domes hit this much as hard as those that land on a Bloom pilot's ground: up to eight of them stay to fight here. */
-export const DROPSHIP_FIRE = 0.35;
+export const DROPSHIP_FIRE = 0.6;
+/** They are armoured for an attack: this many times the hull and shield of one of those. */
+export const DROPSHIP_HULL = 2.1;
 /** You come out of the clouds here: past the drop, the town before you. */
 export const FIGHT_START = Object.freeze([0, 460, 900]);
-const FIRST = 12, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
-const WAVE_GAP = 75;                   // s between two lots of dropships…
-const REST = 35;                       // …or this long after the last of the lot before is gone, if that is sooner
+const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; the first fliers
+const FLIERS_EVERY = [20, 30];          // s between two groups of fliers: the dropships and what they set down are the fight
+const WAVE_GAP = 100;                  // s between two lots of dropships…
+const REST = 48;                       // …or this long after the last of the lot before is gone, if that is sooner
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
+/**
+ * What a hit on the tower by `ship` is worth at `now`: little (`fought`) while you fight them, however long it takes you, so a light gun can win too;
+ * and a lot (`alone`) by a tank at its foot or a dropship over it (`atTower`, since when) that you have not hit for `after` seconds, nor since it
+ * came there: the tower nobody comes back for falls fast.
+ */
+export const ON_TOWER = Object.freeze({ fought: 0.25, after: 25, alone: 3 });
+export const towerFire = (ship, now) => (now - Math.max(ship?.atTower ?? Infinity, ship?.spottedAt ?? -Infinity) > ON_TOWER.after ? ON_TOWER.alone : ON_TOWER.fought);
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 const SPREAD = 34; // units: two landings on one ground stand this far either side of its middle
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / 2)));
+export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 4 + Math.floor((s - 4) / 2)));
 export const DROPS_MOST = 8;
 
 /**
@@ -60,6 +69,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
     const { ship } = k;
     if (k.phase !== 'landed' || ship.presses || !ship.alive || !alone(k)) return;
     ship.presses = stands.tower;
+    ship.atTower = sim.time;
     ship.bound = new Vector3(...PRESS);
   }
 
@@ -79,7 +89,7 @@ export function createBaseFight(world, { seed, sector, by, base, quiet = false }
     if (came.length === 0) return; // no clear spot this step
     fliers.push(...came);
     next = null;
-    gap = rng.range(...FLIER_GAP);
+    gap = rng.range(...FLIERS_EVERY);
   }
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
   /** How many dropships are up, down or still to come. */

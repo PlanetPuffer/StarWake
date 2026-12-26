@@ -9,7 +9,7 @@ import { DEFENCES, ZONES } from '../src/sim/base.js';
 import { DOME_REACH, SPOTS } from '../src/gen/baseplan.js';
 import { REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
-import { GUNS, LEVEL_FIRE, LEVEL_HULL, foeOf } from '../src/sim/baseguns.js';
+import { BASE_FIRE, GUNS, LEVEL_FIRE, LEVEL_HULL, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
 
 /** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
 const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
@@ -329,4 +329,24 @@ test('your repair rig mends the guns of your base, those on the wall from its fo
   run(sim, [], 25);
   assert.equal(gun.alive, false);
   assert.ok(!sim.enemies.includes(gun) && rig.ai.left === 3, 'it never raises what is broken');
+});
+
+test("your guns hit a dropship or a vehicle hardest for a while after you have hit it, and a flier as hard as ever", () => {
+  const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }) }), [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }).map((v) => hold(v.ship)), flier = foeAt(sim, 'hegemony', true, 400, 200).ship;
+  const lost = (e, from) => {
+    const had = layers(e);
+    sim.projectiles.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 14, 0)), vel: new Vector3(0, -900, 0), damage: 100, life: 1, radius: 1, ...from });
+    e.stun = Infinity;
+    run(sim, [], 0.1);
+    return had - layers(e);
+  };
+  const guns = { owner: 'enemy', side: sim.player.side, source: 1e6 }, yours = { owner: 'player' };
+  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE) < 1e-6);
+  const whole = lost(flier, guns);
+  lost(tank, yours);
+  lost(flier, yours);
+  assert.ok(Math.abs(lost(tank, guns) - 100 * SPOTTED_FIRE) < 1e-6);
+  assert.ok(Math.abs(lost(flier, guns) - whole) < 1e-6);
+  run(sim, [], SPOTTED_FOR + 0.5);
+  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE) < 1e-6);
 });

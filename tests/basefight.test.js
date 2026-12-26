@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { fall, keysOf, thingAt } from '../src/sim/base.js';
 import { breaks, drawBroken, guardOf } from '../src/sim/baseattack.js';
-import { FLIERS_MOST, VEHICLES_MOST, drops } from '../src/sim/basefight.js';
+import { FLIERS_MOST, ON_TOWER, VEHICLES_MOST, drops, towerFire } from '../src/sim/basefight.js';
 import { battlePay } from '../src/sim/bosspay.js';
 import { createRng } from '../src/core/rng.js';
 import { createRun, endRun, extraGroup, mergeSummary, roleMix } from '../src/sim/run.js';
@@ -145,4 +145,19 @@ test('on the screen: what is left at the top, and the run-over words', () => {
   assert.match(m.hero.under.flat().join(' '), /The Hegemony ransacked it .* half the usual price\. They will not be back for 6 sectors\./);
   assert.equal(m.base.fell, true);
   assert.deepEqual(mergeSummary(JSON.parse(JSON.stringify(summary))).base, summary.base);
+});
+
+test('a hit on the tower is worth little while you fight whoever fired it, and twelve times that from one at the tower you have left alone', () => {
+  const { fought, after, alone } = ON_TOWER, at = (ship) => towerFire(ship, 100);
+  assert.deepEqual([at(undefined), at({}), at({ atTower: 99 - after }), at({ atTower: 101 - after }), at({ atTower: 10, spottedAt: 101 - after }), at({ atTower: 10, spottedAt: 20 })], [fought, fought, alone, fought, fought, alone]);
+  const sim = baseSim({ quiet: true }), { tower } = sim.baseFight.stands, [tank] = sim.baseFight.driven.setDown('east', { x: 412, z: -8 }), lost = (since) => {
+    const had = tower.dmg.hull, from = tower.flight.position.clone().add(new Vector3(200, 100, 0));
+    tank.ship.atTower = sim.time - since;
+    sim.projectiles.spawn({ pos: from, vel: new Vector3(-600, 0, 0), damage: 10, owner: 'enemy', source: tank.ship.id, side: 'hegemony', life: 1, radius: 1 });
+    fly(sim, 0.5);
+    return had - tower.dmg.hull;
+  };
+  tank.ship.stun = Infinity;
+  const soft = lost(1), hard = lost(after + 1);
+  assert.ok(soft > 0 && Math.abs(hard / soft - alone / fought) < 1e-6, `${soft}, ${hard}`);
 });

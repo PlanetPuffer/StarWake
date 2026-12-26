@@ -128,5 +128,14 @@ test('a flak track fires at you in bursts with rests, and a tank at whoever is n
 test('squads: two tanks, then a siege gun or a flak track in turn; the three jobs in turn; the hulls and speeds of the table', () => {
   assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktrack', 'siegegun']);
   assert.deepEqual(JOBS.map(([first]) => first), ['tower', 'gun', 'building']);
-  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[90, 9, 200], [65, 7, 420], [65, 9, 450]]);
+  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[150, 9, 200], [110, 7, 420], [110, 9, 450]]);
+});
+
+test("a tank at the end of its way, at the tower's foot, fires on the tower whatever its squad came for", () => {
+  const { sim, squads } = field({ from: ['east', 'north', 'west'] }), tanks = squads.flatMap((squad) => squad.filter((v) => v.kind === 'tank')), there = (v) => !v.lane.points[v.next];
+  sim.baseFight.stands.tower.dmg.hull = sim.baseFight.stands.tower.dmg.hullMax = 1e6;
+  assert.deepEqual([...new Set(tanks.map((v) => v.job[0]))], ['tower', 'gun', 'building']);
+  run(sim, 200, { until: () => tanks.every(there) });
+  run(sim, 5);
+  for (const v of tanks) assert.deepEqual([there(v), v.aim?.kind], [true, 'tower'], v.job[0]);
 });
