@@ -214,11 +214,11 @@ test('a sound under way comes though its horns\' mark goes unseen, and an EMP on
 
 test('its turrets fire one bolt at a time, in turn, by its stage, far faster at a ship close to its horns; and none when none bears', () => {
   for (const [phase, me, every] of [[1, [0, 0, -480], 2], [2, [0, 0, -480], 1.6], [3, [0, 0, -480], 1.4], [1, [0, 0, -280], TURNS.near]]) {
-    const { on } = met({ guns: true, me, phase });
+    const { boss, on } = met({ guns: true, me, phase }), its = new Set(boss.parts.map((p) => p.id)); // not its guards' (organguards.test.js)
     on(4);
     const shots = [], by = new Set();
     const heard = on(16);
-    for (const e of heard) if (e.type === 'shot' && e.owner === 'enemy') { shots.push(e); by.add(e.id); }
+    for (const e of heard) if (e.type === 'shot' && its.has(e.id)) { shots.push(e); by.add(e.id); }
     near(shots.length, 16 / every, 1.6, `stage ${phase} at ${me}`);
     assert.ok(by.size >= 2, `${by.size} of them take turns`);
   }

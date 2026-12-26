@@ -21,14 +21,14 @@ const burns = (at, out, r, long, smoke = 0) => ({ at: world(at), out, r, long, s
 const axes = (m) => { const q = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m)); return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => new Vector3(...v).applyQuaternion(q).toArray()); };
 const put = (m, p) => new Vector3(...p).applyMatrix4(m).toArray();
 /**
- * In the order the sim has a part at each: its turrets; its satellites (`open` shuts the doors over the empty berth); then
- * what only works: the drivers in its horns (`open` pumps them), the doors of the bay in its keel, and what shows where it breaks.
+ * In the order the sim has a part at each: its turrets; its satellites (`open` shuts the doors over the empty berth); the bay in
+ * its keel (`open` swings its doors, `heat` lights it); then what only works: the drivers in its horns (`open` pumps them), and what shows where it breaks.
  */
 const FITTINGS = [
   ...MOUNTS.map((m, i) => ({ name: `gun-${i + 1}`, kind: 'organgun', at: world(m.p), normal: m.n, frame: axes(mountAt(m)), size: [26, 26], wound: burns(sub(m.p, mul(m.n, 1.6 * m.s)), m.n, 12, 18, i % 3 ? 0 : 140) })),
   ...BERTHS.map((b, i) => { const m = berthAt(b), out = mul(axes(m)[2], -1); return { name: `sat-${i + 1}`, kind: 'organsat', at: world(put(m, SEAT)), normal: out, size: [60, 60], wound: burns(put(m, [0, 0, 2.5]), out, 18, 24) }; }),
+  { name: 'bay', kind: 'organbay', at: world([0, (BAY.sill + BAY.roof) / 2, (BAY.fore + BAY.aft) / 2]), normal: [0, 1, 0], size: [76, 88], wound: null },
   { name: 'horns', kind: 'horns', at: world(HORNS[0].at), normal: [0, 0, -1], size: [200, 180], wound: null },
-  { name: 'bay', kind: 'keel', at: world([0, BAY.sill, (BAY.fore + BAY.aft) / 2]), normal: [0, -1, 0], size: [76, 88], wound: null },
   ...[['blade', [21, 2, 4], [1, 0.3, 0]], ['cheek', [-20, 0, 4], [-1, 0.2, 0]], ['keel', [0, -13.4, 6], [0, -1, 0.3]]].map(([name, at, out]) => ({ name: `break-${name}`, kind: 'break', at: world(at), normal: out, size: [90, 90], wound: burns(at, unit(out), 30, 40, 240) })),
 ];
 /** Where its hull itself opens as it is worn down. */
@@ -87,7 +87,7 @@ export const SAT_ENDS = BERTHS.map((_, i) => 0.25 + 0.32 * i);
 const RUNS = [...HORNS.toReversed().map((h, i) => [0.12 + 0.25 * i, world(put(hornAt(h), [0, 0, 2])), i === HORNS.length - 1 ? 16 : 8 + (i % 3)]), ...BERTHS.map((b, i) => [SAT_ENDS[i], world(put(berthAt(b), SEAT)), 6, MOUNTS.length + i])].sort((a, b) => a[0] - b[0]);
 export const REACHES = 357; // the ball that holds its hull, about its middle; the turret at the blade's tip stands a little out of it
 
-/** What it is planned from, for shipplan.js to finish: a mount for each turret and then each satellite, in their order, and its side jets, each bank's nozzles in turn. */
+/** What it is planned from, for shipplan.js to finish: a mount for each turret, each satellite, in their order, and the bay, and its side jets, each bank's nozzles in turn. */
 export function organPlan() {
   return {
     design: 'organ', reach: REACHES, warship: 1, solids: SOLIDS, breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [...PIECES.slice(1).map((_, i) => FITTINGS.at(i - 3).at), world([0, 2, 0])], large: 14 },
@@ -107,7 +107,13 @@ export const organSat = () => ({
   guns: SIDES.map((y) => add(SAT_PIVOT, [0, y * MUZZLE.apart * SATGUN.s * SAT_UNIT, -MUZZLE.ahead * SATGUN.s * SAT_UNIT])),
   pivots: [{ at: SAT_PIVOT, guns: [0, 1], yaw: [-1.4, 1.4], pitch: [-0.5, 1.4], rate: [1.6, 1.2], kick: 0.5 * SATGUN.s * SAT_UNIT }],
 });
-const RADII = { organgun: GUN.radius, organsat: SAT_RADIUS };
+/** The bay as the sim has it once it is open: the hollow in its keel, from its sill to its roof. */
+export const BAY_RADIUS = 30;
+export const organBay = () => {
+  const half = [BAY.half, (BAY.roof - BAY.sill) / 2, (BAY.aft - BAY.fore) / 2].map((v) => v * UNIT);
+  return { design: 'organbay', reach: BAY_RADIUS, engines: [], guns: [], parts: [part('bay', 'box', half.map((v) => 2 * v), [0, 0, 0])], solids: [{ type: 'box', center: [0, 0, 0], half, turn: null }] };
+};
+const RADII = { organgun: GUN.radius, organsat: SAT_RADIUS, organbay: BAY_RADIUS };
 export const organGun = () => ({
   design: 'organgun', reach: GUN.radius, engines: [],
   parts: [part('turret', 'chamfer', [18, 18, 18], [0, 0, 0]), part('barrel', 'box', [4, 12, 26], [0, 0, -22])],

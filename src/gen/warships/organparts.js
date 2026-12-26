@@ -60,7 +60,7 @@ export function antenna(k, a, b, { r = 0.11, bars = 3, wide = 0.8, across = [1, 
 }
 
 /** A crystal of eight flat faces about `p`, `r` across and `l` long along z. */
-function crystal(k, [x, y, z], r, l, paint = 'lamp') {
+export function crystal(k, [x, y, z], r, l, paint = 'lamp') {
   const ring = (dz, q) => [[x + q, y, z + dz], [x, y + q, z + dz], [x - q, y, z + dz], [x, y - q, z + dz]];
   skinned(k, [ring(-l, 0.03), ring(0, r), ring(l, 0.03)], () => paint, [paint, paint]);
 }
@@ -73,7 +73,7 @@ function plate(lists, [a, b, c, d], [u0, u1], [v0, v1], paint, rise, sink = 0.05
 }
 const lay = (k, lists) => { for (const [paint, list] of Object.entries(lists)) quads(k, list, paint, list.map(flatMap)); };
 /** One such plate on `q`, on the side of it that looks along `out`. */
-function slabOn(k, q, u, v, paint, rise, out) {
+export function slabOn(k, q, u, v, paint, rise, out) {
   const lists = {}, n = cross(sub(q[2], q[0]), sub(q[3], q[1]));
   plate(lists, n.reduce((s, x, i) => s + x * out[i], 0) < 0 ? [q[1], q[0], q[3], q[2]] : q, u, v, paint, rise);
   lay(k, lists);
@@ -102,8 +102,8 @@ export function armour(k, q, inside, salt = 0, { cell = 3, rise = 0.24, stripe =
   lay(k, lists);
 }
 
-/** The board about `c`, `s` as big, singing toward -z: its leaves, their pale reeds, the rim, and the horn before it. */
-function board(k, c, s = 1) {
+/** The board about `c`, `s` as big, singing toward -z: its leaves, their pale reeds, the rim, and the horn before it; a small one has no reeds. */
+export function board(k, c, s = 1, { reeds = true } = {}) {
   const at = ([x, y, z]) => [c[0] + x * s, c[1] + y * s, c[2] + z * s];
   const mid = [0, 0, 0.5], tips = [[0, 3.1, -0.9], [2.75, 0.2, -0.45], [0, -2.5, -0.55], [-2.75, 0.2, -0.45]];
   for (let i = 0; i < 4; i++) {
@@ -116,7 +116,7 @@ function board(k, c, s = 1) {
     skinned(k, [loop(-0.22), loop(0.06)], () => 'dark', ['patch', 'patch']);
     // Reeds across the leaf, parallel to its outer edge, the longest outermost.
     const on = (t, u) => [0, 1, 2].map((j) => P[0][j] + (P[1][j] - P[0][j]) * t * (1 - u) + (P[2][j] - P[0][j]) * t * u + n[j] * 0.13 * s);
-    for (const [t, paint] of [[0.34, 'flesh'], [0.55, 'flesh'], [0.76, 'flesh']]) k.rod(on(t, 0.14), on(t, 0.86), 0.12 * s, { seg: 4, paint });
+    if (reeds) for (const [t, paint] of [[0.34, 'flesh'], [0.55, 'flesh'], [0.76, 'flesh']]) k.rod(on(t, 0.14), on(t, 0.86), 0.12 * s, { seg: 4, paint });
     // The rim in the accent, the back plate and its rib.
     k.rod(at(a), at(b), 0.2 * s, { seg: 4, paint: 'accent' });
     const B = loop(-0.22);
