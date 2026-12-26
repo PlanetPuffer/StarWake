@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { hullEntry } from './boss.js';
 import { nearestFoe } from './broadphase.js';
 
-const _from = new Vector3(), _to = new Vector3(), _back = new Vector3();
+const _from = new Vector3(), _to = new Vector3(), _back = new Vector3(), _way = new Vector3();
 
 /**
  * The leaps in `sim`: `leap(bolt, struck)` carries pool bolt `bolt`'s chain on from ship `struck`. The world hands in
@@ -30,7 +30,7 @@ export function createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit })
       _to.copy(next.flight.position);
       _back.copy(_from).sub(_to).normalize();
       emit({ type: 'arc', owner: b.owner, seed: seed + k, from: _from.clone(), to: _to.clone() });
-      hurt(next, b.damage * share, hullEntry(next, _from) ?? _to.clone(), _back, credit(b.owner), b.damageKind, b.source);
+      hurt(next, b.damage * share, hullEntry(next, _from) ?? _to.clone(), _back, credit(b.owner), b.damageKind, b.source, 1, false, _way.copy(_to).sub(_from));
       _from.copy(_to);
     }
     bolt = null;

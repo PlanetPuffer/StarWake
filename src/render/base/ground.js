@@ -6,7 +6,7 @@ import { NOISE_GLSL } from '../glsl.js';
 import { GRID, HALF, LOOKS, REACH } from './shade.js';
 import { KIND, TAU } from './soup.js';
 
-const SIZE = 2048, BRINKS = 1024;
+const SIZE = 2560, BRINKS = 1024;
 const f1 = (v) => v.toFixed(4), vec = (...v) => `vec${v.length}(${v.map(f1).join(', ')})`, rgb = (hex) => vec(...new THREE.Color(hex).toArray());
 /** The laid ways as [x, z, u, v] from end to end: one round inside the wall, one from each gate, one along the strip's side. */
 const RING = WALL.map(([x, z], i) => { const [u, v] = WALL[(i + 1) % WALL.length]; return [x * 0.905, z * 0.905, u * 0.905, v * 0.905]; });
@@ -55,16 +55,16 @@ export function createGroundPicture(top) {
       c = mix(c, sqrt(${rgb(0xd6c7b4)}), 0.6 * laid);
       c = mix(c, sqrt(${rgb(0xa89a8b)}), way);
       c = mix(c, mix(sqrt(${rgb(0xcdbfad)}), sqrt(${rgb(0xbfb09f)}), joint), slab);
-      if (d < 560.0) c *= 1.0 - 0.686 * (1.0 - open(vec3(p.x, ${f1(LEVEL + 0.5)}, p.y)));
+      c *= 1.0 - 0.686 * (1.0 - open(vec3(p.x, ${f1(LEVEL + 0.5)}, p.y)));
       gl_FragColor = vec4(c, 1.0);
     }`;
   return { map, fragment, uniforms: { uTop: { value: heights }, uEdge: { value: edge } }, heights, edge };
 }
 
-/** The plateau's top as a mesh for skinMaterial: finer only where the strip is cut into it. */
+/** The plateau's top as a mesh for skinMaterial: finer only where the strip is cut into it, and somewhat where it reaches far out. */
 export function groundShape() {
-  const N = 200, M = 34, near = (a) => a > 0.55 && a < 2.62, turns = [0];
-  while (turns.at(-1) < TAU - 1e-6) { const a = turns.at(-1); turns.push(Math.min(TAU, a + (near(a) ? 0.5 : 1) * (TAU / N))); }
+  const N = 200, M = 34, near = (a) => a > 0.5 && a < 2.62, turns = [0];
+  while (turns.at(-1) < TAU - 1e-6) { const a = turns.at(-1); turns.push(Math.min(TAU, a + (near(a) ? 0.5 : 0.8) * (TAU / N))); }
   const steps = Array.from({ length: M + 1 }, (_, j) => (j < 4 ? j * 0.11 : 0.44 + (0.56 * (j - 4)) / (M - 4))), pos = [], index = [], n = M + 1;
   for (const a of turns) { const out = brink(a); for (const k of steps) { const x = Math.cos(a) * k * out, z = Math.sin(a) * k * out; pos.push(x, topAt(x, z), z); } }
   for (let i = 0; i < turns.length - 1; i++) for (let j = 0; j < M; j++) { const v = i * n + j; index.push(v, v + 1, v + n, v + 1, v + n + 1, v + n); }
