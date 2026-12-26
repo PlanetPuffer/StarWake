@@ -146,3 +146,27 @@ for (const [side, by] of NAVIES) {
     assert.ok(far() < 260 && tower.dmg.hull < was - 0.03 * tower.dmg.hullMax, `tower from ${was} to ${tower.dmg.hull} of ${tower.dmg.hullMax} in 30 s`);
   });
 }
+
+for (const [side, by, engine] of [[...NAVIES[0], 'engine'], [...NAVIES[1], 'fan']]) {
+  test(`${by}: ${engine} shot off, it comes in slower and hangs low on that side, stands level, and flies slower after`, () => {
+    const whole = first(by, side, 'glide'), torn = first(by, side, 'glide');
+    for (const { ship } of [whole, torn]) tough(ship);
+    const top = torn.ship.params.maxSpeed, name = Object.keys(DROPSHIPS[by].targets).find((n) => n.startsWith(engine));
+    assert.deepEqual(hit(torn.sim, torn.ship, name, 500), [name]);
+    fly(whole.sim, 0.2);
+    for (const { sim } of [whole, torn]) fly(sim, 5);
+    assert.ok(torn.k.t < whole.k.t - 0.5, `${torn.k.t.toFixed(1)} s along its glide against ${whole.k.t.toFixed(1)}`);
+    const down = new Vector3(Math.sign(DROPSHIPS[by].targets[name].at[0]), 0, 0).applyQuaternion(torn.ship.flight.quaternion).y;
+    assert.ok(down < -0.08 && down > -0.35, `its side ${down.toFixed(2)}`);
+    fly(torn.sim, 40, { until: () => torn.k.phase === 'unload' });
+    assert.ok(new Vector3(0, 1, 0).applyQuaternion(torn.ship.flight.quaternion).y > 0.9999, 'level on its legs');
+    assert.ok(torn.ship.params.maxSpeed < top && whole.ship.params.maxSpeed === top);
+  });
+}
+
+test('it is told of as it sets down, once', () => {
+  const { sim, k, ship } = first('hegemony', 'compact', 'settle'), told = fly(sim, 60, { until: () => k.phase === 'landed' }).filter((e) => e.type === 'dropshipDown');
+  assert.equal(told.length, 1);
+  assert.equal(told[0].id, ship.id);
+  assert.ok(Math.abs(told[0].pos.y - ship.plan.foot - sim.terrain.surfaceAt(k.spot.x, k.spot.z)) < 1);
+});

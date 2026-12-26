@@ -1049,6 +1049,7 @@ export function* buildActors(sim, root) {
     },
     /** Where the stars are bent as seen from `eye` (backdrop.js), into `out`: whether they are. */
     bends: warships.bends,
+    struck: wreckage.struck,
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
       for (const child of group.children) child.visible = child === p;

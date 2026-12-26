@@ -343,6 +343,8 @@ export function* buildView(sim, gfx, base = null) {
     effects,
     cruisers,
     poseOf,
+    /** The wrecks that came down on the ground this frame, each `{ pos, size }`: whoever hears them empties it. */
+    struck: actors.struck,
     /** On screen from now on, in place of the view that was. */
     enter() {
       gfx.scene = scene;

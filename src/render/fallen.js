@@ -32,7 +32,6 @@ const HEAT = 0.55;                 // the plate glows this far round a hearth, b
 const LIES = { gap: 0.3, askew: [0.15, 0.4], hearths: 3, trail: 46, tongue: 0.5, for: 26 };
 const LARGE = 30;                  // one bigger than this that lies on your base's ground glows only close about its hearths
 const FALLS = 22;                  // a dropship shot down in the air falls this fast (u/s²), and strikes the ground
-const STRUCK = [];                 // where this frame's did, `{ pos, size }`
 const STILL = 4;                   // slower than this as it fell (u/s), its smoke streams up instead of behind it
 
 const _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3();
@@ -65,7 +64,7 @@ function heated(geometry, hearths, reach) {
  * The fallen under `group`, lit by the star at `sun`: `add(id, pieces, wreck, pos, size)` leaves ship `id`'s, `size`
  * across, of its `pieces` (`{ geometry, center, reach }`, in its frame) in an `explode` event's `wreck` at `pos`, and
  * returns those it did not keep; `raise(id)` takes one away at once; `update(dt, capitals, quality)`;
- * `count`; `dispose()`. `also`: what else burns with them, in the one draw (its `fires` each frame, of `most` tongues and trails).
+ * `count`; `struck`, those that came down on the ground this frame, each `{ pos, size }`; `dispose()`. `also`: what else burns with them, in the one draw (its `fires` each frame, of `most` tongues and trails).
  */
 export function createFallen(group, sun, also = { fires: [], most: 0 }) {
   const material = burntMaterial(RENT, { fill: FILL, heat: true });
@@ -79,6 +78,7 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
   // One more than stay, as the oldest goes while the newest comes; and more than one may be going.
   const fire = createWreckFire(group, (MAX_FALLEN + 4) * (HEARTHS[1] * TONGUES + 2) + also.most, sun);
   const all = [], burning = []; // oldest first; and all that burns this frame
+  const struck = []; // those that came down on the ground this frame, `{ pos, size }`
   let looked = 0, time = 0;
 
   function drop(i) {
@@ -96,11 +96,12 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
     if (over + f.vel.y * dt > 0) return;
     p.y = ground(p.x, p.z) + f.drops;
     f.vel.set(0, 0, 0);
-    STRUCK.push({ pos: p.clone(), size: f.size });
+    struck.push({ pos: p.clone(), size: f.size });
   }
 
   return {
     get count() { return all.length; },
+    struck,
     add(id, pieces, wreck, pos, size) {
       const big = Math.min(1, Math.max(0, (size / BIG_WRECK - 1) * 2)), lies = wreck.lies ?? null;
       const kept = [...pieces].sort((a, b) => b.reach - a.reach).slice(0, Math.round(between(PIECES, big)));
@@ -144,9 +145,9 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
       const i = all.findIndex((f) => f.id === id);
       if (i >= 0) drop(i);
     },
-    /** A frame `dt` on over the ground `ground(x, z)` (null: space): returns those that struck it. */
+    /** A frame `dt` on over the ground `ground(x, z)` (null: space). */
     update(dt, capitals, quality, ground = null) {
-      STRUCK.length = 0;
+      struck.length = 0;
       time += dt;
       material.userData.time.value = time % 1000;
       if (all.length) {
@@ -175,7 +176,6 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
       burning.length = 0;
       burning.push(...all, ...also.fires);
       fire.sync(burning, time, quality);
-      return STRUCK;
     },
     dispose() {
       while (all.length) drop(0);

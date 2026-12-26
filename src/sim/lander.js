@@ -12,6 +12,8 @@ export const SHUT = STAGES.open[0];
 /** Of its hull, what a part takes of the hits that land on it before it comes off. */
 export const HOLDS = Object.freeze({ gun: 0.12, engine: 0.22, fan: 0.18, jaw: 0.3, deck: 0.4 });
 const NEAR = 3; // units off a part a hit still counts for it
+/** One engine or fan off, it flies this much slower and hangs this low on that side (radians); each more, as much again. */
+const LIMPS = { slower: 0.2, hangs: 0.16 };
 const DODGES = { yaw: 0.8, pitch: 0.28 }; // radians: a gun on its middle line does not fire this near straight ahead and this low while its jaw stands up before it
 /** Which part lets its load out, by who built it: with that gone it neither opens nor shuts. */
 export const RAMP = Object.freeze({ hegemony: 'jaw', compact: 'deck' });
@@ -26,7 +28,7 @@ function hullFor(side, pose, off) {
 
 /** `ship`, just made, is `side`'s dropship with `cargo` aboard (vehicles.js `load`): in the air, shut. */
 export function fitOut(ship, side, cargo) {
-  ship.lander = { side, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo };
+  ship.lander = { side, act: 0, pose: null, shed: 0, off: new Set(), took: {}, cargo, pace: 1, hang: new Quaternion() };
   setAct(ship, 0);
 }
 
@@ -41,7 +43,7 @@ export function setAct(ship, act) {
   });
 }
 
-const _p = new Vector3(), _q = new Quaternion();
+const NOSE = new Vector3(0, 0, -1), _p = new Vector3(), _q = new Quaternion();
 /** What of `ship` a hit at `pos` lands on that can come off it, or null. */
 export function partAt(ship, pos) {
   const { side, pose, off } = ship.lander, { solids, targets } = DROPSHIPS[side];
@@ -52,6 +54,14 @@ export function partAt(ship, pos) {
   }
   return null;
 }
+/** `ship` without the engines or fans that are off it: its `pace` as it is flown down and up and its own speed after, and how it `hang`s in the air. */
+function limp(ship) {
+  const { lander, params } = ship, { targets } = DROPSHIPS[lander.side], gone = [...lander.off].filter((name) => name.startsWith('engine') || name.startsWith('fan'));
+  const pace = Math.max(0.4, 1 - LIMPS.slower * gone.length), side = gone.reduce((sum, name) => sum + Math.sign(targets[name].at[0]), 0);
+  ship.params = { ...params, maxSpeed: (params.maxSpeed * pace) / lander.pace };
+  lander.pace = pace;
+  lander.hang.setFromAxisAngle(NOSE, LIMPS.hangs * side);
+}
 const holdOf = (name) => HOLDS[Object.keys(HOLDS).find((kind) => name.includes(kind))];
 
 /** A hit of `amount` on `ship`'s hull at `pos`: the part it brings off, or null. The hull has taken it whole besides. */
@@ -61,6 +71,7 @@ export function tear(ship, pos, amount) {
   lander.took[name] = (lander.took[name] ?? 0) + amount;
   if (lander.took[name] < holdOf(name) * ship.dmg.hullMax) return null;
   lander.off.add(name);
+  if (name.startsWith('engine') || name.startsWith('fan')) limp(ship);
   setAct(ship, lander.act); // its solids and its guns without it
   return name;
 }

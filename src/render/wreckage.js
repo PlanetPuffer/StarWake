@@ -151,6 +151,8 @@ export function createWreckage(group, effects, sun, warships) {
     get visual() { return visual.length; },
     get hulks() { return hulks.length; },
     get fallen() { return fallen.count; },
+    /** Those that came down on the ground this frame: each `{ pos, size }`. */
+    struck: fallen.struck,
     raise: fallen.raise,
     /** The parts `ev.takes` of ship `entry` fly off it, shot off at `ev.pos`, `ev.from` in its own frame. */
     tear(entry, { takes, from, pos, size }) {
@@ -189,7 +191,8 @@ export function createWreckage(group, effects, sun, warships) {
       });
     },
     update(dt, ground, capitals = [], quality = 'high') {
-      for (const { pos, size } of fallen.update(dt, capitals, quality, ground)) { effects.explosion(pos, size * 0.4); effects.debris(pos, size * 0.6); }
+      fallen.update(dt, capitals, quality, ground);
+      for (const { pos, size } of fallen.struck) { effects.explosion(pos, size * 0.4); effects.debris(pos, size * 0.6); }
       for (let i = visual.length - 1; i >= 0; i--) {
         const c = visual[i];
         c.life -= dt;
