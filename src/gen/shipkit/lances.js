@@ -34,7 +34,7 @@ function body(b, back = 7) {
 }
 
 /** A rail along z at x from its tip `m` to `z`, `w` wide and `h` high, its tip drawn out to a hooked point. */
-export const rail = ({ hull }, x, y, m, z, w, h) => hull([[m, 0.05, 0.1, 0.16, x + w * 0.5, y], [m + 1.5, w * 0.42, h * 0.5, h * 0.42, x + w * 0.2, y], [m + 3, w * 0.5, h * 0.5, h * 0.5, x, y], [z, w * 0.55, h * 0.6, h * 0.55, x, y]],
+const rail = ({ hull }, x, y, m, z, w, h) => hull([[m, 0.05, 0.1, 0.16, x + w * 0.5, y], [m + 1.5, w * 0.42, h * 0.5, h * 0.42, x + w * 0.2, y], [m + 3, w * 0.5, h * 0.5, h * 0.5, x, y], [z, w * 0.55, h * 0.6, h * 0.55, x, y]],
   { section: 'fold', both: true, cuts: [m + 2.2], paint: (q) => (q < m + 2.2 ? 'accent' : 'body'), ends: ['metal', 'dark'] });
 
 const TANK = { foot: [0, 3.4, 1.4], gun: [0, 4.1, -1.6], tip: -13.2, light: [0, 5.5, 2.2], lightSize: 1.25 };

@@ -6,7 +6,6 @@
 // `act` lifts the Hegemony's missiles. The Compact's is drawn in units of its own, SIZE of the world's each.
 import { TAU } from './groundparts.js';
 import { drawLeg, four } from './legs.js';
-import { rail } from './lances.js';
 import { bench, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
 
 const one = { both: false };
@@ -76,7 +75,7 @@ function packs(b) {
     vent([0.8, 0.6], [x + 0.77, y, z + 0.1], { rot: [0, -Math.PI / 2, 0], slats: 3 });
     for (const q of PACK.throats) drum([x, y + q], [[z + 1.1, 0.34, 0.34, 'dark'], [z + 1.9, 0.44, 0.38, 'metal'], [z + 1.9, 0.34, 0.3, 'soot'], [z + 1.3, 0.28, 0.24, 'fire', 0.5], [z + 1.3, 0.001, 0.001, 'fire', 0.9]], { ring: 'square', seg: 8, both: true });
     bl([0.2, 0.9, 0.3], [x + 0.72, y, z + 1.0], { paint: 'patch' });
-  });
+  }, { far: true, name: 'jet' });
 }
 
 const TURRET = { foot: [0, 6, 0.5], gun: [0, 8.6, 0.3], out: 2.75, tip: -8.6, light: [0, 9.9, -0.5], lightSize: 1.05 }; // high enough for its guns to go round over its knees
@@ -113,22 +112,22 @@ function breaker(k) {
 const SIZE = 0.72;
 /** How it walks, as BREAKER. */
 const STRIDER = Object.freeze({
-  size: SIZE, bones: [9.5, 14], step: 13, down: 0.78, beat: [0, 0.5, 0.75, 0.25], lift: 3.4, dip: 0.22, crouch: 1.75, push: 3.6,
+  size: SIZE, bones: [9.5, 14], step: 13, down: 0.78, beat: [0, 0.5, 0.75, 0.25], lift: 3.4, dip: 0.22, crouch: 2.4, push: 5,
   legs: four({ hip: [2.5, 6.4, -3.4], foot: [12, 0, -9], fold: [3.35, 0.9, -3.9] }, { hip: [2.5, 6.4, 3.8], foot: [11.8, 0, 10], fold: [3.35, 0.9, 4.4] }),
 });
 const LANCE = { foot: [0, 7.8, 2.4], gun: [0, 9.6, 2.9], tip: -19.6, coils: 4, light: [0, 11.9, 2.8], lightSize: 1.5, draws: 1.3 };
 const POD = { at: [5, 7.0, -0.1], r: 1.75, mouth: 3.1, stowed: 1.3 }; // where a jet is hung, how wide, how far down its mouth is, and radians it lies back when it does not burn
 
-/** A blade of a bone from `p` to `q` in its leg's plane: `keys` [share of its length, half thick, over, under, bowed out by], blue from `blue` on; `on(L)` draws more on it, x along it. */
-function blade({ leaning, along, hull }, p, q, a, keys, blue, on) {
+/** A blade of a bone from `p` to `q` in its leg's plane: `keys` [share of its length, half thick, over, under, bowed out by], blue from `blue` on, which makes it smooth; `on(L)` draws more on it, x along it. */
+function blade({ fine, leaning, along, hull }, p, q, a, keys, blue, on) {
   const L = Math.hypot(q[0] - p[0], q[1] - p[1]), at = (t) => (t - 0.5) * L;
   leaning([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0], a, () => {
-    along(() => hull(keys.map(([t, w, u, d, bow]) => [at(t), w, u, d, 0, bow]), { section: 'fold', smooth: true, steps: 2, cuts: blue < 1 ? [at(blue)] : [], paint: (z) => (z > at(blue) ? 'accent' : 'body'), ends: ['dark', 'dark'] }));
+    along(() => hull((fine ? keys : keys.filter((_, i) => i !== 1 && i !== 3 && i !== 5)).map(([t, w, u, d, bow]) => [at(t), w, u, d, 0, bow]), { section: 'fold', smooth: blue < 1, steps: 2, cuts: blue < 1 ? [at(blue)] : [], paint: (z) => (z > at(blue) ? 'accent' : 'body'), ends: ['dark', 'dark'] }));
     on(L);
   });
 }
 /** A joint: a drum across the leg, a lit ring in its face. */
-const joint = ({ rod }, [x, y], r, w) => { rod([x, y, -w], [x, y, w], r, { ...one, seg: 12, paint: 'dark' }); rod([x, y, -w - 0.1], [x, y, w + 0.1], r * 0.62, { ...one, seg: 10, paint: 'lamp' }); rod([x, y, -w - 0.16], [x, y, w + 0.16], r * 0.36, { ...one, seg: 8, paint: 'accent' }); };
+const joint = ({ rod, detail }, [x, y], r, w) => { rod([x, y, -w], [x, y, w], r, { ...one, seg: 10, paint: 'dark' }); detail(() => { rod([x, y, -w - 0.1], [x, y, w + 0.1], r * 0.62, { ...one, seg: 8, paint: 'lamp' }); rod([x, y, -w - 0.16], [x, y, w + 0.16], r * 0.36, { ...one, seg: 6, paint: 'accent' }); }); };
 
 const sickle = (b, n) => drawLeg(b, STRIDER, n, {
   thigh: (p, q, a) => {
@@ -147,7 +146,7 @@ function striderBody(b) {
   const { hull, plate, bl, box, drum, rod, fin, wing, vent, row, detail, hose } = b;
   const h = hull([[-9.8, 0.06, 0.1, 0.14, 0, 5.7], [-7.4, 1.1, 0.5, 0.5, 0, 6.0], [-3.2, 2.5, 0.95, 0.9, 0, 6.4], [2.0, 2.8, 1.1, 1.0, 0, 6.5], [6.6, 1.8, 0.85, 0.7, 0, 6.7], [9.0, 0.7, 0.4, 0.35, 0, 7.0]], { section: 'fold', smooth: true, steps: 3, ends: ['dark', 'dark'], cuts: [-8.6], paint: (z, s) => (z < -8.6 ? 'accent' : s > 3.4 ? 'dark' : 'body') });
   for (const [z, paint] of [[[-7.0, -4.6], 'body'], [[-4.3, -2.2], 'patch'], [[3.6, 6.2], 'body']]) plate(h, z, [0, 2.5], { rise: 0.1, lift: 0.16, both: true, slant: 0.6, paint });
-  hull([[-14.0, 0.05, 0.1, 0.14, 1.5, 5.2], [-11.6, 0.34, 0.4, 0.36, 2.0, 5.5], [-7.6, 0.46, 0.55, 0.45, 2.3, 5.9], [-4.6, 0.3, 0.4, 0.3, 2.0, 6.1]], { section: 'fold', smooth: true, both: true, cuts: [-11.6], paint: (z) => (z < -11.6 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
+  hull([[-14.0, 0.05, 0.1, 0.14, 1.5, 5.2], [-11.6, 0.34, 0.4, 0.36, 2.0, 5.5], [-7.6, 0.46, 0.55, 0.45, 2.3, 5.9], [-4.6, 0.3, 0.4, 0.3, 2.0, 6.1]], { section: 'fold', smooth: true, steps: 2, both: true, cuts: [-11.6], paint: (z) => (z < -11.6 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
   bl([0.9, 0.24, 0.2], [0.72, 6.3, -7.72], { paint: 'lamp', rot: [0, -0.7, -0.2] });
   fin([[0, -2.4], [2.6, 1.0], [6.0, 6.2], [5.6, 7.4], [2.0, 4.2], [0, 2.6]], 0.36, [1.5, 7.0, 4.6], 0.62, { paint: 'body', edge: 'accent' });
   wing([[1.4, 6.7, 3.4, 7.6, 0.9], [4.8, 6.5, 6.8, 9.4, 0.55], [7.4, 6.0, 11.2, 12.0, 0.12]], { paint: (i) => (i > 0 ? 'accent' : 'body') });
@@ -162,14 +161,14 @@ function striderBody(b) {
 function pods(b) {
   const { move, drum, rod, box } = b, [x, y, z] = POD.at, r = POD.r, m = y - POD.mouth;
   move(POD.at, posed((turn, _, s) => { turn[0] = -POD.stowed * (1 - s.jet); }), () => {
-    drum([x, 0], [[m + 0.95 * r, 0.001, 0.001, 'fire', 0.9], [m + 0.95 * r, 0.6 * r, 0.6 * r, 'fire', 0.5], [m, 0.9 * r, 0.9 * r, 'soot'], [m, 1.04 * r, 1.04 * r, 'accent'], [m + 0.24 * r, 1.04 * r, 1.04 * r, 'metal'], [m + r, 0.84 * r, 0.84 * r, 'dark'], [m + 1.2 * r, 0.9 * r, 0.9 * r, 'lamp'], [m + 1.32 * r, 0.96 * r, 0.96 * r, 'body'], [m + 2.4 * r, 0.8 * r, 0.8 * r, 'body'], [m + 2.4 * r, 0.62 * r, 0.62 * r, 'soot'], [m + 2.35 * r, 0.001, 0.001, 'soot']], { seg: 18, both: true, stand: [0, z] });
+    drum([x, 0], [[m + 0.95 * r, 0.001, 0.001, 'fire', 0.9], [m + 0.95 * r, 0.6 * r, 0.6 * r, 'fire', 0.5], [m, 0.9 * r, 0.9 * r, 'soot'], [m, 1.04 * r, 1.04 * r, 'accent'], [m + 0.24 * r, 1.04 * r, 1.04 * r, 'metal'], [m + r, 0.84 * r, 0.84 * r, 'dark'], [m + 1.2 * r, 0.9 * r, 0.9 * r, 'lamp'], [m + 1.32 * r, 0.96 * r, 0.96 * r, 'body'], [m + 2.4 * r, 0.8 * r, 0.8 * r, 'body'], [m + 2.4 * r, 0.62 * r, 0.62 * r, 'soot'], [m + 2.35 * r, 0.001, 0.001, 'soot']], { seg: 14, both: true, stand: [0, z] });
     rod([x, m + 2.3 * r, z], [x, m + 2.6 * r, z], 0.45, { both: true, seg: 8, paint: 'accent' }); box([0.3, 1.5, 0.8], [x + 0.93 * r, m + 1.9 * r, z], { cut: 0.08, paint: 'patch' });
   }, { far: true, name: 'jet' });
 }
 
 function strider(k) {
   const b = bench(k), { hull, plate, bl, box, drum, rod, fin, move } = b, [, y, z] = LANCE.gun;
-  k.place([0, 0, 0], SIZE, () => {
+  k.place([0, 0, 0], SIZE, () => { // (in it what is drawn on both sides is one part: kit.js `place`)
     striderBody(b); pods(b);
     STRIDER.legs.forEach((_, n) => sickle(b, n));
     move(LANCE.foot, yaws(0), () => {
@@ -184,19 +183,21 @@ function strider(k) {
         move([0, y, -1], posed((_, slide, s) => { slide[2] = SIZE * Math.max(1.6 * s.turrets[0].kick, LANCE.draws * s.tuck); }), () => {
           rod([0, y, 0.6], [0, y, -7.2], 0.5, { ...one, seg: 10, paint: 'metal' });
           for (let i = 0; i < LANCE.coils; i++) coil(b, i, y, -1.9 - i * 1.4, 1.02);
-          for (const q of [-7.6, -10.6, -13.4]) { box([2.5, 1.3, 0.75], [0, y, q], { ...one, paint: 'dark', cut: 0.22 }); bl([0.9, 0.18, 0.46], [0, y + 0.72, q], { ...one, paint: 'accent' }); }
-          move([0.72, y, -7.2], posed((turn, _, s) => { turn[1] = -0.03 * s.charge; }), () => rail(b, 0.72, y, LANCE.tip, -7.2, 0.5, 0.96));
+          for (const q of [-7.6, -10.6, -13.4]) { bl([2.5, 1.3, 0.75], [0, y, q], { ...one, cut: 0.22 }); bl([0.9, 0.18, 0.46], [0, y + 0.72, q], { ...one, paint: 'accent' }); }
+          for (const e of [1, -1]) move([0.72 * e, y, -7.2], posed((turn, _, s) => { turn[1] = -0.03 * e * s.charge; }), () => rail(b, e, y));
           bl([0.79, 0.48, 9.8], [0, y, -12.4], { ...one, paint: 'vein', top: [0.7, 1] });
         });
       });
     });
   });
 }
+/** The rail of its gun on side `e`, its tip drawn out to a hooked point. */
+const rail = ({ hull }, e, y) => { const m = LANCE.tip; hull([[m, 0.05, 0.1, 0.16, 0.97 * e, y], [m + 1.5, 0.21, 0.48, 0.4, 0.82 * e, y], [m + 3, 0.25, 0.48, 0.48, 0.72 * e, y], [-7.2, 0.275, 0.58, 0.53, 0.72 * e, y]], { section: 'fold', cuts: [m + 2.2], paint: (q) => (q < m + 2.2 ? 'accent' : 'body'), ends: ['metal', 'dark'] }); };
 /** Coil `i` of its gun at z = `q`, `r` round: dark, with a ring that lights as it is charged. */
 function coil({ drum, load }, i, y, q, r) {
-  const ring = (z0, z1, out, paint) => drum([0, y], [[z0, r - 0.56, r - 0.56, paint], [z0, out, out, paint], [z1, out, out, paint], [z1, r - 0.56, r - 0.56, paint]], { ...one, seg: 14 });
-  ring(q - 0.46, q - 0.2, r + 0.06, 'dark'); ring(q + 0.2, q + 0.46, r + 0.06, 'dark');
-  load(0, i, () => ring(q - 0.17, q + 0.17, r + 0.2, 'vein'));
+  const ring = (z0, z1, inside, out, paint) => drum([0, y], [[z0, inside, inside, paint], [z0, out, out, paint], [z1, out, out, paint], [z1, inside, inside, paint]], { ...one, seg: 12 });
+  ring(q - 0.46, q + 0.46, r - 0.56, r, 'dark');
+  load(0, i, () => ring(q - 0.17, q + 0.17, r - 0.04, r + 0.2, 'vein'));
 }
 
 // ---------- as the others ask of them (vehicles.js) ----------
