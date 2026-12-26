@@ -138,7 +138,7 @@ test('a chord: every docked satellite\'s front at its own place, edge to edge ro
 });
 
 test('a chord strikes a ship once: a satellite\'s small bite, made up to the great one\'s if that catches it too', () => {
-  for (const [name, off, bite] of [['both', 0, 7], ['a satellite alone', 1, 4]]) {
+  for (const [name, off, bite] of [['both', 0, GREAT.bite], ['a satellite alone', 1, SMALL.bite]]) {
     const { sim, boss, until, me, on } = met({ me: [0, 0, -500] });
     until('sound');
     const [great, ...small] = boss.ai.fronts, f = small.find((x) => x.dir.x > great.dir.x), was = me.dmg.hull;
@@ -212,8 +212,8 @@ test('a sound under way comes though its horns\' mark goes unseen, and an EMP on
   assert.deepEqual(boss.ai.fronts.map((f) => f.kind), [GREAT]);
 });
 
-test('its turrets fire one bolt at a time, in turn, by its stage, far faster at a ship close to its horns; and none when none bears', () => {
-  for (const [phase, me, every] of [[1, [0, 0, -480], 2], [2, [0, 0, -480], 1.6], [3, [0, 0, -480], 1.4], [1, [0, 0, -280], TURNS.near]]) {
+test('its turrets fire one bolt at a time, in turn, far faster at a ship close to its horns; and none when none bears', () => {
+  for (const [phase, me, every] of [[1, [0, 0, -480], TURNS.every], [3, [0, 0, -480], TURNS.every], [1, [0, 0, -280], TURNS.near]]) {
     const { boss, on } = met({ guns: true, me, phase }), its = new Set(boss.parts.map((p) => p.id)); // not its guards' (organguards.test.js)
     on(4);
     const shots = [], by = new Set();
@@ -287,6 +287,13 @@ test('the way out: up or down out of a chord, whichever is nearer; straight off 
   boss.ai.song = null;
   me.flight.position.set(0, 300, -500);
   assert.ok(!wayOutOf(boss, me, out), 'well out of its way');
+});
+
+test('at sector 8 one who never dodges loses 400 a minute at least, 220 of it hull, and no stage takes less than the one before; one who heeds it all has a fight in every stage', () => {
+  const [strafer, ace] = ['strafer', 'ace'].map((pilot) => [1, 2, 3].map((phase) => averaged('organ', phase, pilot, undefined, 8)));
+  const said = (of) => of.map((r) => `${r.taken.toFixed(0)} (${r.hull.toFixed(0)})`).join(', ');
+  assert.ok(strafer.every((r, i) => r.taken >= 400 && r.taken >= (strafer[i - 1]?.taken ?? 0)) && strafer.reduce((n, r) => n + r.hull, 0) / 3 >= 220, `never dodging: ${said(strafer)}`);
+  assert.ok(ace.every((r) => r.taken >= 60 && r.bitten <= 40), `heeding: ${said(ace)}`);
 });
 
 test('a pilot who heeds it loses at most 40 of hull a minute to sound at sector 8, one sound in five striking; one who never dodges is struck by seven in ten', () => {

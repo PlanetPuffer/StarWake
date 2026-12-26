@@ -51,6 +51,9 @@ const turnOf = (m) => new Quaternion().setFromRotationMatrix(new Matrix4().extra
 const SOLIDS = [
   span([-17, 19], [-8, 9], [-4, 16]), span([-12, 14], [-11.5, 12.6], [-4, 16]), span([-9, 12], [-5, 10], [16, 24]), span([-4, 8], [9, 18], [-1, 12]),
   ...HORNS.map((h) => solid(put(hornAt(h), [0, 0, (h.deep + 3) / 2]), [h.w * 0.44, h.h * 0.44, (h.deep + 3) / 2], turnOf(hornAt(h)))),
+  // What lies between the horns and beside the keel, where a ship would else be caught (tests/organ.test.js).
+  span([-16, 19], [-6, 12], [-12, -4]), span([-5, 10], [8, 19], [-10.5, -1]), span([-10, 14], [-12.5, -6], [-11, -4]),
+  span([-17, -9], [-14.4, -7], [-5, 13]), span([11, 17], [-13, -7], [-5, 13]), span([-9, 12], [-7, -5], [16, 24]), span([-4, 8], [10, 12], [16, 25]),
   // The blade, the cheek and the collars of their berths.
   span([15, 24], [-9, 10], [-5.5, 13.5]), span([24, 32], [-6, 11], [-4, 13]), span([32, 40], [-2, 13], [-2.5, 13]), span([40, 48], [4, 15.5], [0.5, 13]), span([48, 52], [10.5, 17], [4.5, 13.5]), span([52, 57], [14.5, 18], [8, 13.5]),
   span([-24, -15], [-11, 10], [-5.5, 13.5]), span([-32, -24], [-11, 7], [-3.5, 12.5]), span([-39, -32], [-9, 2.5], [-0.5, 11.5]), span([-45, -39], [-9.5, -2.5], [3, 11]),

@@ -61,6 +61,24 @@ test('it is drawn in at most 90,000 triangles at rest, its docked satellites, it
   assert.ok(shape.parts.length <= 26 && sats.parts.length <= 18);
 });
 
+test('no crevice of its hull shuts a ship in: wherever one fits against it there are ways straight out', () => {
+  const { solids } = hullOf(plan), ROOM = 2.6, STEP = 5, p = V(), at = V(), gap = (q) => Math.min(...solids.map((s) => solidGap(s, q)));
+  const ways = Array.from({ length: 60 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 60, a = i * 2.39996, r = Math.sqrt(1 - y * y); return V(r * Math.cos(a), y, r * Math.sin(a)); });
+  const caught = [];
+  for (let x = -200; x <= 240; x += STEP) for (let y = -60; y <= 160; y += STEP) for (let z = -110; z <= 220; z += STEP) { // over its keel, whose bay is a hollow
+    const room = gap(p.set(x, y, z));
+    if (room < ROOM || room > 9) continue;
+    let out = 0;
+    for (const way of ways) {
+      let clear = true;
+      for (let d = 4; clear && d <= 60; d += 4) clear = gap(at.copy(p).addScaledVector(way, d)) >= ROOM;
+      if (clear && ++out > 1) break;
+    }
+    if (out < 2) caught.push(p.toArray());
+  }
+  assert.ok(caught.length <= 3, `${caught.length}: ${caught.slice(0, 6).join(' | ')}`);
+});
+
 test('what a shot hits of it is what is drawn: its hull lies on its solids, but for spars and rims', () => {
   const { solids } = hullOf(plan), p = V();
   let far = 0, n = 0;
@@ -166,7 +184,7 @@ test('runs draw it from sector 6, as often as the Storm Fort; it has a place on 
   assert.equal(BOSS_DRAW.organ, BOSS_DRAW.stormfort);
   assert.ok(!bossPool(5).includes('organ') && bossPool(6).includes('organ'));
   assert.ok(bossPay('organ', 6) > bossPay('ovarch', 6) && bossPay('organ', 6) < bossPay('prism', 6), `${bossPay('organ', 6)}`);
-  assert.deepEqual(BOSS_FORMS.organ.map((f) => [f.from, f.hull, f.knee]), [[1, 2000, 0.02], [8, 3900, 0.018]]);
+  assert.deepEqual(BOSS_FORMS.organ.map((f) => [f.from, f.hull, f.knee]), [[1, 2000, 0.02], [8, 4000, 0.019], [12, 3600, 0.018]]);
   for (const paints of Object.values(ORGAN_PAINTS)) assert.ok(!('body' in paints), 'its hull is its own in any paint');
 });
 

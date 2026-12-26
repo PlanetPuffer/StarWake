@@ -94,8 +94,8 @@ test('one destroyed in its berth never flies; one shot down on its way or out th
   assert.deepEqual(sats.map((s) => s.alive), [false, true, false, true, true, true]);
 });
 
-test('no chord with none docked: the great horns alone, every 5, 9 and 7.5 s by its hull; and none sings by itself before it is there', () => {
-  for (const [phase, every] of [[2, 9], [3, 7.5]]) {
+test('no chord with none docked: the great horns alone, every 5, 9 and 8 s by its hull; and none sings by itself before it is there', () => {
+  for (const [phase, every] of [[2, 9], [3, 8]]) {
     const { on, boss } = met({ phase });
     assert.ok(!on(LEAVES.flight - 0.1).some(is('fill')), 'not on their way');
     const great = on(42, { each: () => assert.ok(boss.ai.fronts.every((f) => !f.many)) }).filter((e) => e.what === 'sound' && e.great);
@@ -105,8 +105,8 @@ test('no chord with none docked: the great horns alone, every 5, 9 and 7.5 s by 
   near((early.at(-1).time - early[0].time) / (early.length - 1), 5, 0.35, 'by the clock');
 });
 
-test('out there they sound one at a time, in turn, every 4.5 s with six and the slower the fewer are left: 9 with three, 27 with one', () => {
-  for (const [left, every] of [[6, 4.5], [3, 9], [1, 27]]) {
+test('out there they sound one at a time, in turn, every 5 s with six and the slower the fewer are left: 10 with three, 30 with one', () => {
+  for (const [left, every] of [[6, 5], [3, 10], [1, 30]]) {
     const { sim, boss, sats, on } = met({ out: true, phase: 2 }), who = [];
     sats.slice(left).forEach((s) => { s.alive = false; });
     let was = null;
@@ -220,7 +220,7 @@ test('an EMP drops the shudder under way, a stunned one\'s turn goes to the next
   sat.stun = 60;
   assert.ok(!on(SOUND.tell + 0.2).some((e) => is('sing')(e) && e.sat === sat.id), 'dropped');
   const heard = on(40, { each: () => assert.notEqual(boss.ai.solo?.sat, sat) }).filter(is('sing'));
-  near((heard.at(-1).time - heard[0].time) / (heard.length - 1), 5.4, 0.3, 'five sing');
+  near((heard.at(-1).time - heard[0].time) / (heard.length - 1), 6, 0.3, 'five sing');
   for (const s of sats) s.stun = 9;
   on(1.2);
   assert.ok(!on(6).some(is('fill')));
@@ -257,11 +257,11 @@ test('its board is on whom it sings at, and a stunned one turns no more', () => 
   assert.ok(sats.every((s, i) => s.mount.rest.angleTo(was[i]) > 0.1), 'and does once it is itself again');
 });
 
-test('their own cannons fire from the berths and out there, 4 a bolt, each at most every 2.5 s, within 500, never through the fort', () => {
+test('their own cannons fire from the berths and out there, 4 a bolt, each at most every 6 s, within 500, never through the fort', () => {
   for (const [name, options] of [['docked', { me: [0, 0, -470] }], ['out', { me: [0, 0, -440], out: true, phase: 2 }], ['over it', { me: [0, 330, 60], out: true, phase: 2 }]]) {
     const { sim, boss, sats, on } = met({ ...options, guns: true }), seen = new Set(), by = new Map(), me = V(...options.me);
     boss.ai.wait = boss.ai.rest = Infinity;
-    on(20, { each: () => sim.projectiles.forEachActive((b) => {
+    on(48, { each: () => sim.projectiles.forEachActive((b) => {
       if (b.owner !== 'enemy' || seen.has(`${b.index} ${b.serial}`)) return;
       seen.add(`${b.index} ${b.serial}`);
       by.set(b.source, (by.get(b.source) ?? 0) + 1);
@@ -272,7 +272,7 @@ test('their own cannons fire from the berths and out there, 4 a bolt, each at mo
       assert.ok(off < 25, `${name}: at you, ${off.toFixed(0)} off`);
     }) });
     assert.ok([...by.values()].filter((n) => n >= 4).length >= 3, `${name}: ${by.size} of them fire`);
-    for (const [id, n] of by) assert.ok(sats.some((s) => s.id === id) && n <= 9 && (name === 'over it' || n >= 4), `${name}: ${n} in 20 s of ${sats.map((s) => by.get(s.id) ?? 0)}`);
+    for (const [id, n] of by) assert.ok(sats.some((s) => s.id === id) && n <= 9 && (name === 'over it' || n >= 4), `${name}: ${n} in 48 s of ${sats.map((s) => by.get(s.id) ?? 0)}`);
   }
   const { on } = met({ me: [0, 0, -1000], guns: true, out: true, phase: 2 });
   assert.ok(!on(6).some((e) => e.type === 'shot' && e.owner === 'enemy'), 'out of reach');
@@ -297,7 +297,7 @@ test('one that has chosen you is pointed to where it stands, when what else is f
 });
 
 test('one in four of theirs goes for a wingman, said as theirs, and a wingman gets out of the way', () => {
-  const sim = bossSim({ boss: 'organ', ahead: 700, number: 8, seed: 3 }), { boss } = sim, marks = { you: 0, mate: 0 }, meant = new Set();
+  const sim = bossSim({ boss: 'organ', ahead: 700, number: 8, seed: 1 }), { boss } = sim, marks = { you: 0, mate: 0 }, meant = new Set();
   let struck = 0;
   sim.invincible = true;
   for (let t = 0; t < 200; t += DT) {

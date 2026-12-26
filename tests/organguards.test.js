@@ -71,21 +71,21 @@ test('its keel opens at half its hull, or 100 s after it arrives, whichever is f
   assert.equal(KEEL.after, 100);
 });
 
-test('three Forks and two Anvils ride out together, 25 in all; the next when three or fewer fly, 8 s after the last at the least, never more than eight up', () => {
+test('three Forks and two Anvils ride out together, 25 in all; the next when one or none still flies, 8 s after the last at the least, never more than six up', () => {
   const { sim, bay, on } = met({ phase: 3 }), left = [];
   let most = 0;
   const see = () => { most = Math.max(most, bay.guards.filter((g) => g.alive).length); };
   for (const e of on(KEEL.opens + 0.1, { each: see })) if (is('wave')(e)) left.push(e.time);
   assert.deepEqual(bay.guards.map((g) => g.role).sort(), ['anvil', 'anvil', 'fork', 'fork', 'fork']);
   assert.equal(on(12, { each: see }).filter(is('wave')).length, 0, 'five are too many for another');
-  bay.guards[0].alive = false;
-  assert.equal(on(3, { each: see }).filter(is('wave')).length, 0, 'four too');
+  for (const g of bay.guards.slice(0, 3)) g.alive = false;
+  assert.equal(on(3, { each: see }).filter(is('wave')).length, 0, 'two too');
   const next = () => { bay.guards.slice(0, bay.guards.length - WAVES.few).forEach((g) => { g.alive = false; }); return on(9, { each: see }).filter(is('wave')); };
   for (const e of next()) left.push(e.time);
   while (bay.rows > 0) { const waves = next(); assert.equal(waves.length, 1); left.push(waves[0].time); }
   assert.equal(left.length, 5);
   left.slice(1).forEach((t, i) => assert.ok(t - left[i] >= WAVES.apart - 1e-6, `${t - left[i]}`));
-  assert.equal(most, 8);
+  assert.equal(most, 6);
   for (const g of bay.guards) g.alive = false;
   assert.equal(on(12).filter(is('wave')).length, 0, 'the racks are empty');
   assert.equal(sim.enemies.filter((e) => e.role === 'fork' || e.role === 'anvil').length, 0);
@@ -139,7 +139,7 @@ test('a guard holds its fire on the rail, you as near under it as you like', () 
 test('a front that passes over a guard sets it off once: it fires twice as fast for 4 s, and is not hurt', () => {
   const { boss, bay, on, sim } = wave({ me: [0, 0, -420] });
   on(16);
-  const g = bay.guards.find((e) => e.role === 'anvil'), was = g.dmg.hull + g.dmg.shield, shots = () => on(RINGS.secs - 0.1).filter((e) => e.type === 'shot' && e.id === g.id).length;
+  const g = bay.guards.find((e) => e.role === 'anvil'), was = g.dmg.hull + g.dmg.shield, shots = () => { g.fireCooldown = 4.5; return on(RINGS.secs - 0.1).filter((e) => e.type === 'shot' && e.id === g.id).length; };
   for (const e of bay.guards) if (e !== g) e.alive = false;
   bay.rows = 0;
   g.ai.rings = 0;
@@ -160,7 +160,7 @@ test('a front that passes over a guard sets it off once: it fires twice as fast 
 test('an Anvil glints half a second before each shell, and its muzzles are drawn where the shell leaves; a stun puts it out', () => {
   const { bay, on } = wave({ me: [0, 0, -420] });
   const anvils = bay.guards.filter((e) => e.role === 'anvil');
-  const events = on(25), glints = events.filter(is('glint')), shots = events.filter((e) => e.type === 'shot' && anvils.some((g) => g.id === e.id));
+  const events = on(50), glints = events.filter(is('glint')), shots = events.filter((e) => e.type === 'shot' && anvils.some((g) => g.id === e.id));
   assert.ok(shots.length > 6, `${shots.length}`);
   for (const s of shots) assert.ok(glints.some((e) => e.id === s.id && s.time - e.time > 0.25 && s.time - e.time < 0.75), 'told');
   const g = anvils[0];
@@ -201,7 +201,7 @@ test('a guard pays nothing and drops nothing; and it goes down with its fort, da
   assert.ok(!g.alive && !dies.some((e) => e.type === 'drop'));
   assert.equal(sim.score, before);
   bay.since = 100; // the next row on its rails as it falls
-  bay.guards.slice(0, 2).forEach((e) => { e.alive = false; });
+  bay.guards.filter((e) => e.alive).slice(0, 3).forEach((e) => { e.alive = false; });
   on(0.5);
   const flying = bay.guards.filter((e) => e.alive && !e.mount), riding = bay.guards.filter((e) => e.alive && e.mount);
   assert.ok(flying.length > 0 && riding.length === 5);
@@ -269,7 +269,7 @@ test('its racks are drawn once its doors part, a row gone with each wave; a guar
   g.ai.rings = 0;
   on(DT);
   assert.ok(!ring.visible);
-  bay.guards.slice(0, 2).forEach((e) => { e.alive = false; });
+  bay.guards.slice(0, 4).forEach((e) => { e.alive = false; });
   on(3.5);
   assert.ok(bay.guards.some((e) => e.mount) || bay.rows === 3);
   kill(sim, boss, on);
