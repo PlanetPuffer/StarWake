@@ -73,10 +73,10 @@ export function createSky(most) {
   }));
   mesh.renderOrder = 5; // after all that is solid: only where it shows
   mesh.frustumCulled = false;
-  /** Its colours in the light `l` (hours.js) at `hour`. */
-  function paint(l, hour) {
+  /** Its colours in the light `l` (hours.js). */
+  function paint(l) {
     for (const [name, c] of [['uHorizon', l.horizon], ['uMid', l.mid], ['uTop', l.top], ['uHigh', l.high], ['uLit', l.lit], ['uDark', l.dark], ['uGlow', l.glow]]) uniforms[name].value.copy(c);
-    uniforms.uSun.value.copy(l.sun); uniforms.uUp.value = l.up; uniforms.uStars.value = l.stars; uniforms.uTurn.value = (hour / 24) * Math.PI * 2;
+    uniforms.uSun.value.copy(l.sun); uniforms.uUp.value = l.up; uniforms.uStars.value = l.stars; uniforms.uTurn.value = l.turn;
   }
   return { map, fragment, mesh, paint };
 }

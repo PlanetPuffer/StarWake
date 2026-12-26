@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { LEVEL } from '../../gen/baseplan.js';
 
 /** The picture its shadows are drawn from: `half` of what it takes in, all of the top at any hour, as wide as it is long under a low sun. */
-export const SHADOW = Object.freeze({ size: [5376, 3072], half: [756, 376], bias: -0.0016, radius: 1.6, near: 285, far: 1715, off: 1000 });
+export const SHADOW = Object.freeze({ size: [5376, 3072], half: [756, 376], bias: -0.0016, radius: 1.6, near: 260, far: 1740, off: 1000 });
 /** The middle of what it takes in. */
 export const SHADOW_MID = Object.freeze([14, LEVEL - 20, -140]);
 const MOVED = 1e-5; // rad: less, and nothing is drawn again. By night the light stands still

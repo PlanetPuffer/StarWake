@@ -23,8 +23,8 @@ export const SCENES = {
   },
   sunset: {
     words: 'Sunset at its own speed', seconds: 6, rigid: true, fov: 62,
-    set: () => { attackBase(); park(v(0, 900, 1900)); hour(18.55); },
-    fly: (u) => { park(v(0, 900, 1900)); hour(18.55 + 6 * u * GAME); },
+    set: () => { attackBase(); park(v(0, 900, 1900)); hour(18.45); },
+    fly: (u) => { park(v(0, 900, 1900)); hour(18.45 + 6 * u * GAME); },
     eye: (u) => between([330, 262, 210], [300, 256, 236], u), at: () => v(-60, 250, 40),
   },
   ground: night('An attack by night', 8, 22.5, () => {

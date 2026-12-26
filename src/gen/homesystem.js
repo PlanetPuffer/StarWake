@@ -8,8 +8,8 @@ const freeze = (o) => { for (const v of Object.values(o)) if (v && typeof v === 
 const unit = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); };
 
 export const HOME = freeze({
-  /** Its star: `noon`, where it stands highest from the base (+x is where the strip leads, +y up); `pole`, how high the pole its round goes about stands: the higher, the longer the day. */
-  star: { color: 0xffdcb0, noon: { azimuth: -8 * DEG, elevation: 36 * DEG }, pole: 62 * DEG },
+  /** Its star: `noon`, where it stands highest from the base (+x is where the strip leads, +y up); `pole`, how high the pole its round goes about stands; `slow`, how much slower it goes round at noon, and faster at midnight, than on the whole: that makes the day longer than the night, and leaves every hour's light as it looks. */
+  star: { color: 0xffdcb0, noon: { azimuth: -8 * DEG, elevation: 36 * DEG }, pole: 40 * DEG, slow: 0.49 },
   day: 720, // seconds from noon to noon, the sun up for seven minutes of the twelve
   /** The giant from the base, `far` units off in the space over it: the way to it, half its width in radians, how its rings lie (`turn` round the way to it, `flat`, from and to in its own half widths), its colours. */
   giant: { way: unit([-0.16, 0.098, -0.98]), size: 0.075, far: 4500, rings: { turn: 0.347, flat: 4.6, from: 1.36, to: 2.08 }, colors: [0xb8957c, 0x86696c, 0xd6bb9c], ring: 0xcbb3ac },
@@ -32,9 +32,14 @@ const SOUTH = [Math.sin(noon.azimuth), 0, Math.cos(noon.azimuth)], EAST = [SOUTH
 /** The way to the pole the sun and the stars go round, a unit [x, y, z]. */
 export const AXIS = Object.freeze([-SOUTH[0] * Math.cos(pole), Math.sin(pole), -SOUTH[2] * Math.cos(pole)]);
 const HIGH = [SOUTH[0] * Math.sin(pole), Math.cos(pole), SOUTH[2] * Math.sin(pole)];
+/** How far round its circle the sun has gone at `hour`, in radians from where it stands at noon, and the stars with it. */
+export function turnAt(hour) {
+  const t = ((hour - 12) / 12) * Math.PI;
+  return t - HOME.star.slow * Math.sin(t);
+}
 /** The way to the sun from the base at `hour`, a unit [x, y, z]: up over where the strip leads, highest over the port, down behind the tower. */
 export function sunAt(hour) {
-  const a = ((hour - 12) / 24) * Math.PI * 2, c = Math.cos(lean) * Math.cos(a), s = -Math.cos(lean) * Math.sin(a), k = Math.sin(lean);
+  const a = turnAt(hour), c = Math.cos(lean) * Math.cos(a), s = -Math.cos(lean) * Math.sin(a), k = Math.sin(lean);
   return [0, 1, 2].map((i) => AXIS[i] * k + HIGH[i] * c + EAST[i] * s);
 }
 /** Where a way seen from the base ([x, y, z], +y up) points in the space over Cairn, whose middle lies at `below` from there. */

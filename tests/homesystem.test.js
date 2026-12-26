@@ -18,7 +18,7 @@ test('the sun stands at noon where the base plan has it, rises over the strip an
   const { azimuth, elevation } = HOME.star.noon, noon = sunAt(12);
   [Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation)].forEach((v, i) => near(noon[i], v));
   for (let h = 0; h < 24; h += 0.5) { near(dot(sunAt(h), sunAt(h)), 1); assert.ok(sunAt(h)[1] <= noon[1] + 1e-9); }
-  assert.ok(sunAt(7)[0] > 0.8 && sunAt(17)[0] < -0.8 && sunAt(0)[1] < -0.3);
+  assert.ok(sunAt(6)[0] > 0.7 && sunAt(18)[0] < -0.7 && sunAt(0)[1] < -0.8);
   near(hourAt(HOME.day * 3.5), 12);
 });
 

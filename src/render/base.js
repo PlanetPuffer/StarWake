@@ -137,10 +137,10 @@ export function* buildBase(gfx, clock) {
     const { hour } = clock, l = hours.at(hour);
     daylight.update(gfx.renderer, l, cast);
     cast = false;
-    if (lit !== null && Math.abs(hour - lit) < 0.004) return; // a sixteenth of a degree: nothing to see
+    if (lit !== null && Math.abs(hour - lit) < 0.004) return; // under a tenth of a degree: nothing to see
     lit = hour;
     world.paint(l);
-    sky.paint(l, hour);
+    sky.paint(l);
     mist.paint(l);
     LAMPS.value = l.lamps;
     smokeLight.way.copy(l.way);
