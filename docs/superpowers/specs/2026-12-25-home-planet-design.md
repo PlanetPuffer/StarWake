@@ -1035,3 +1035,4 @@ The scripted pilots shoot most dropships down in the air, so they gain little by
 
 **Frames** (`gpuframe`, High, ms a frame, the best of 12 to 14 in turn, before and now): from out over the drop 7.5, 7.4; over the city 7.8, 7.7; at the wall 7.3, 7.4; in the streets
 6.7, 6.7; the fight at its fullest, from over the strip 8.2, 8.3 and over the town 8.6, 8.3.
+The wall, the streets and the fight were read before the review's fixes; after them, on a busy machine, each was again the same as before within the noise.
