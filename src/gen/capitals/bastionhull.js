@@ -58,7 +58,7 @@ export const GUNS = Object.freeze([
 ]);
 const both = (list) => list.flatMap(([[x, y, z], [a, b, c]]) => SIDES.map((s) => ({ at: [s * x, y, z], up: [s * a + 0, b, c] })));
 /**
- * Its small guns, four a section. They lean out less than the plates they stand on, and none faces abeam: square to it they
+ * Its small guns, four a section. They lean out no further than their feet need, and none faces abeam: square to it they
  * landed twice on a raider what the old ship's did (see the spec's "Built").
  */
 export const POINTS = Object.freeze(both([
