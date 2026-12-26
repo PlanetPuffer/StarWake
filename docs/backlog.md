@@ -1877,9 +1877,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## A duel that lasts (branch `duel-length`)
 
-- A strong pilot wins 95% of rookie duels and an average or weak one reaches the time limit in most rookie and regular
-  duels: toughness and fire cannot part them further. It would take a change to how rookies fly, or to how the limit is
-  judged.
+- An average or weak pilot reaches the time limit in most rookie and regular duels: toughness and fire cannot part them
+  further. It would take a change to how the limit is judged. (A strong pilot's 95% of rookie duels is mended: see the
+  spec's "Built: tougher rookies".)
+- **An average pilot's duel rate has a thin margin**: about 44% over 1,152 duels against a floor of 40, on a test of 96
+  (`tests/duelrates.test.js`, 51% on its seeds). A change that only draws differently could fail it: measure 288 a roster
+  (`npm run remote -- duelfight`) before believing it.
 - A good pilot's veteran duel is 78 s in the middle, not 2 minutes, and 29% of them end with you dead.
 - A strong pilot's rivals are 5.52 of 8 fit after 30 runs, a whisker over §5's floor of 5.5.
 
@@ -1942,9 +1945,6 @@ it), and add new deferred findings here in the PR that defers them.
 - **The hit that jams a gear restores its hull, so it starts no chain** (nor does any hit answered by a refill).
 - **Over bright ground (ice) your arcs stay pale.** Each arc has a rim in its side's colour, which keeps allies' blue
   and enemies' red clear; your own leaps' glow still washes toward lilac white, and your strike on nothing is faint.
-- **A good pilot's duel rate sits near its limit.** 76.4% on main and 75.0% with this gun over 768 duels each (limit
-  80): the rookie duels, at 96 to 97%, hold it up. `tests/duelratesgood.test.js` now judges it on 288 duels, not 96, the
-  limits unchanged. Tougher rookies are the real mend, their own change.
 
 ## The Brood, PR 1
 
