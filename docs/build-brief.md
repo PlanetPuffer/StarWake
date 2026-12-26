@@ -18,6 +18,7 @@ Owner's decisions to carry (from chat, not yet in the spec):
 - <decision, or "none">
 
 Likely files: <paths>. Out of scope: <what not to touch>.
+Films by `npm run film`, design rounds by `npm run round` (docs/tools.md), never a script of your own.
 
 Tests: those your change can reach (docs/build-rules.md). The full suite runs as the PR lands; do not start one.
 Report in at most 25 lines, in this order: PR, what works now, numbers against target, tests, what was not checked,
