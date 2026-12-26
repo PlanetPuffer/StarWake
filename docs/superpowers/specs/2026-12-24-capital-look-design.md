@@ -410,11 +410,22 @@ A maxed raid is slower at the bays: 27 to 29 s are spent on them against 16 to 1
 - The crane over each bay floated 3 off its wall. A lit pane of a gallery that straddles two shells stayed behind when its gallery was torn off.
 - `capitalguard`: no fault of the ship's. The dart the test holds over a platform was shot dead by the rest of the fleet, by chance of the battle: it passed and failed by turns from commit to commit. `enemysquad` was a fault of the test's too: it could lay its rival low again in the step it came back whole. `gateclear` flew you out through the gate half way. `battlehud` asked for the words of the rings.
 
-@@NUMBERS@@
+| Measure | Old ship | Now |
+|---|---|---|
+| Main batteries that bear abeam / ahead / astern / above / below, of 6 | 6 / 6 / 3 / 4 / 4 | 6 / 4 / 4 / 6 / 6 |
+| `raidband`: a gunned Meridian against its band | within | within (1.026 / 0.906 / 0.906, as before this step) |
+| A finisher flown with stock guns, ten ships, 2 seeds each | 5 of 10 finish both, 37 to 44 s; the rest 1 of 2 | 10 of 10 finish both, 15 to 22 s (the Tendership 56) |
+| The finisher lane's least distance to a solid | 40.3 | 21.4 |
+| GPU, High, ms a frame (limit 12): battle / full battle / raid / raided close by | 6.4 / 7.2 / 6.1 / 6.3 | 6.3 / 6.7 / 6.1 / 6.6 |
+| GPU, High: broken up (`wrecked`) / both ships burning (`falling`) | 5.3 / 5.8 | 5.5 / 5.7 |
+| Its mesh built, ms (in Node, a second time) | 35 | 91 (the Bastion 73) |
+| Its lines of fire read as the game loads, ms | 11 | 31 to 35 |
+
+**Not measured yet on the final ship:** fleet battles at 240 a side, the five raids, `improvedwins`, small-gun cover close in. The runs are under way; the figures in step 3 are from before the guns rose.
 
 ### What must not be lost, row by row (the Talon)
 
-"Holds" means the row's tests pass on this ship.
+"Holds" means the row's tests passed on this ship when last run; the whole set of capital tests has not come back yet for the final head.
 
 | The design's row | Now |
 |---|---|
