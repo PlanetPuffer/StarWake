@@ -40,7 +40,7 @@ import { createPrismMind, flyPrism } from './prismfight.js';
 import { carrierState, giveUpRepair, packUp, repairrig, rigState, rocketcarrier } from './groundcrew.js';
 import { breakOff, createIronmaw, createLauncher, ironmaw, launcher } from './ironmawfight.js';
 import { veiled } from './smoke.js';
-import { FIELD_GUN, fieldgun, screen, siege } from './baseguns.js';
+import { FIELD_GUN, fieldgun, flakLow, screen, siege } from './baseguns.js';
 import { flakBatteryState, flakbattery, giveUp, popup, popupState, smokeGunState, smokegun, spoilSmoke, spoilWall } from './groundguns.js';
 
 /**
@@ -470,6 +470,7 @@ export const ROLE_STATS = {
   radar: { class: 'structure', big: true, hull: 100, shield: 0, fireInterval: Infinity, calls: true, flight: FLIGHT_DEFAULTS },
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, and the alien world's crawling sac.
   // The world drives each along its road (see sim/convoys.js); none fires (a flak gun rides the last).
+  vehicle: CONVOY_STATS, // an attacker's on your base's ground (see vehicles.js)
   truck: CONVOY_STATS,
   railcar: CONVOY_STATS,
   crawler: { ...CONVOY_STATS, class: 'creature', creature: true },
@@ -2434,11 +2435,12 @@ function hangOff(ship, sim, range, params) {
 
 /**
  * A flak gun turns its mount after the player above it, and fires once its barrel is on them; a spitter on your side
- * after the ship landingforce.js has it on, and holds with none.
+ * after the ship landingforce.js has it on, and holds with none. One of your base's shells what is on the ground (see baseguns.js flakLow).
  */
 function flak(ship, sim, dt) {
   const q = sideQuarry(ship, sim);
   if (!q && ship.friendly) return HOLD;
+  if (q?.grounded && ship.role === 'flak') return flakLow(ship, sim, dt, HELM);
   const t = q?.flight ?? target(sim);
   return sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
 }
@@ -2979,7 +2981,7 @@ const BEHAVIOURS = {
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),
-  truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
+  vehicle: () => HOLD, truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
     ship.ai.flash = Math.max(0, ship.ai.flash - dt);
     return HOLD;

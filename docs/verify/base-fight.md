@@ -1,7 +1,6 @@
 ## The attack on your base, the whole fight (base-fight)
 
-In a run, press Tab+A: a base under attack (not your own save's). N leaves it. I makes you invincible. Its vehicles are stand-ins (a truck)
-until their own designs are picked.
+In a run, press Tab+A: a base under attack (not your own save's). N leaves it. I makes you invincible.
 
 - [ ] Two dropships come down on two sides of the town, and you cannot be at both.
 - [ ] Hit a dropship or tank: your guns turn to it, a ring shows it, and the comms say so once.

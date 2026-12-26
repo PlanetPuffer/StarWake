@@ -160,6 +160,7 @@ function* buildSwarm({ swarm }) {
   return { users: 0, geometry, flames: null, parts: [] };
 }
 
+const FULL_TURN = 1.75; // an attacker's vehicle's sweep, whose long gun goes all the way round
 const SWEEP = 1.5;  // its guns, lids and jaws reach past where they are drawn as they turn and lift: its sphere allows that much
 
 /** `spec`'s defence (ground.js), as `build` gives it: no engines, its shots leaving where its plan says. */
@@ -176,7 +177,7 @@ function* buildGround({ ground }, fine) {
   const geometry = yield* k.finishSteps();
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  geometry.boundingSphere.radius *= SWEEP;
+  geometry.boundingSphere.radius *= GROUND[ground].vehicle ? FULL_TURN : SWEEP;
   // What burns, burns as bright in a mouth as on a roof: it is not shaded as paint is.
   const { slot, lit } = geometry.attributes;
   for (let v = 0; v < slot.count; v++) if (slot.getX(v) === FIRE) lit.setX(v, WARNING_LIT);
@@ -337,8 +338,9 @@ export function wantPilot(pilot) {
   want(spec, true);
 }
 
-/** Ask for the raiders that `groups` (`{ role, side, host }`, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say, and the parts they carry; each in every layout its plan may have. */
+/** Ask for the raiders that `groups` (`{ role, side, host }`, or `{ vehicle, side }`, a kind that drives on your base, as sim/run.js planWaves gives them: `host` who built what the Bloom now flies) bring, built by `holder` where a group does not say, and the parts they carry; each in every layout its plan may have. */
 export function wantRaiders(groups, holder) {
+  for (const { vehicle, side } of groups) if (vehicle) for (const fine of [false, true]) want({ ground: `${side} ${vehicle}` }, fine);
   for (const { role: named, side, host } of groups) for (const role of [named, CARRIED[named]]) {
     if (!RAIDER_ROLES.includes(role)) continue;
     const sides = buildersFor(role), builder = sides.length === 1 ? sides[0] : host ?? side ?? holder, growth = Boolean(host) && role === named; // (no growth is planned over a part)
