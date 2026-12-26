@@ -14,6 +14,7 @@ import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
+import { mergeBase, newBase } from './base.js';
 import { mergeHeard } from './voices/heard.js';
 import { mergeCapitals } from './capitalstate.js';
 import { mergeVoyage, newVoyage } from './voyage.js';
@@ -288,6 +289,7 @@ export function startingProgress(shipSeed) {
     war: newWar(shipSeed), // the war's campaign and its history (see campaign.js)
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
     battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
+    base: newBase(), // your base's own (see base.js)
     heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
     voyage: newVoyage(), // how far you are in the Starwake's story (see voyage.js)
     capitals: {}, // `{ [side]: { broken, levels } }`: the broken parts of each navy's capital you have hurt, and the levels of those you have improved (see capitalstate.js); one not here is as built
@@ -307,7 +309,7 @@ export function resetProgress(progress, shipSeed) {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage },
+    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage }, base: { ...progress.base },
     ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
@@ -473,6 +475,7 @@ export function mergeProgress(saved, shipSeed) {
     elites: mergeElites(src.elites),
     sideDefeats: mergeSideDefeats(src.sideDefeats),
     battlesWon: mergeSideCounts(src.battlesWon, SIM_SIDES),
+    base: mergeBase(src.base),
     heard: mergeHeard(src.heard),
     voyage: mergeVoyage(src.voyage),
     capitals: mergeCapitals(src.capitals),
