@@ -387,7 +387,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (key === shownKey) return;
     shownKey = key;
     const staging = { id, variant: shown, phase, pilot, ship, loadout: draft, tuning };
-    if (pilot || shown) preview.play((compile) => createShowView({ ...staging, compile }));
+    if (pilot || shown) preview.play((compile, bake) => createShowView({ ...staging, compile, bake }));
     else preview.clear();
   }
 
