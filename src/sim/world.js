@@ -971,7 +971,7 @@ export function createSim({
       // Its make:
       look: undefined, draws: undefined, elite: undefined, kit: undefined, fusion: undefined, sockets: undefined,
       spec: undefined, shipId: undefined, built: undefined, gun: undefined, bolted: undefined, trail: undefined,
-      aegis: undefined, burn: undefined,
+      aegis: undefined, burn: undefined, pieces: undefined,
       // A host's:
       parts: undefined, phase: undefined, debris: undefined,
       // A fleet's and a bay's:
