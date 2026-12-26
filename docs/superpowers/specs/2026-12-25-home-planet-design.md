@@ -610,7 +610,9 @@ gone from `jump.js`. Three sounds: the engines lighting, the lift, the cloud. Ru
 - **Drawing it:** the nearest pieces first, and no shadow looked up where the sun cannot reach. High, 1728 by 1000 at ratio 2, best of
   six with other builds running: strip 6.5 ms, over the wall 7.4, low among the buildings 6.8, from out over the drop 7.8. Low: 2.7 at
   most. An empty picture of that size takes 5.4.
-- **Late frames** (`jumpframes --launch`, each launch the first of its browser, in turn with main's; other builds running): LOWRES
+- **Late frames** (`jumpframes --launch`, each launch the first of its browser, in turn with main's; other builds running): eight
+  flights low over the city, 17 ms at worst in six and 33 in two, our code taking 2 ms of those frames; eight with Boost held, 17 in
+  five and 33 in three. Main's launch beside them: 17 to 150.
   What held frames up was the next scene in the making, which was given a few ms of ours a frame and nobody counted the GPU's: up
   to 11 new programs sent in one frame, some 2 to 8 ms each in its process, and what draws first with a program done all at once as
   the cloud began to close. Now at most two programs go in a frame and a sky's or a planet's noise takes one of its own
