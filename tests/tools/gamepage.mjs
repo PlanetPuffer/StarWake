@@ -189,7 +189,7 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
     }
   }`);
 
-/** Page code: your base with everything built, attacked at the most the ground fight has in the air and on it, eight fliers, three dropships and the Beacon's four ships, seen from `eye` to `at`. */
+/** Page code: your base with everything built, attacked at the most the ground fight has in the air and on it, eight fliers, three dropships and the Beacon's three ships, seen from `eye` to `at`. */
 const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed').length;
@@ -200,7 +200,7 @@ const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: 
       if (fight.fliers.length < 5 || low() < 2) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
       fight.stands.tower.dmg.hull = 0.45 * fight.stands.tower.dmg.hullMax; sw.advance(0.25); mend(fight.stands.tower);
       for (let t = 0; t < 8; t++) sw.advance(0.25);
-      if (fight.ships.ships.length < 4) throw new Error('the Beacon brought ' + fight.ships.ships.length);
+      if (fight.ships.ships.length < 3) throw new Error('the Beacon brought ' + fight.ships.ships.length);
       const [k] = fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed'), p = k.ship.flight.position.clone();
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
       s.spawnEnemy('dropship', p.add({ x: -60, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });

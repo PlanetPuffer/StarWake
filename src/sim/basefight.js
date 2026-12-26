@@ -50,7 +50,7 @@ const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling
  * and a lot (`alone`) by a tank at its foot or a dropship over it (`atTower`, since when) that you have not hit for `after` seconds, nor since it
  * came there: the tower nobody comes back for falls fast.
  */
-export const ON_TOWER = Object.freeze({ fought: 0.25, unfought: 1.3, after: 25, alone: 3 });
+export const ON_TOWER = Object.freeze({ fought: 0.25, unfought: 1.3, after: 25, alone: 6 });
 export function towerFire(ship, now) {
   if (now - Math.max(ship?.atTower ?? -Infinity, ship?.spottedAt ?? -Infinity) <= ON_TOWER.after) return ON_TOWER.fought;
   return ship?.atTower === undefined ? ON_TOWER.unfought : ON_TOWER.alone;

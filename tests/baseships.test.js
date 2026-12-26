@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BASE_SHIP_PAINT } from '../src/gen/palettes.js';
+import { messageFor } from '../src/ui/messages.js';
 import { BEACON_SHIPS, SCHOOL, newBase } from '../src/sim/base.js';
 import { guardOf } from '../src/sim/baseattack.js';
 import { BASE_SHIP_FIRE, KEEPS } from '../src/sim/baseships.js';
@@ -27,6 +28,7 @@ test('as the tower falls under half the Beacon brings 1, 2 or 3 ships, once, and
     hit(sim, 0.49);
     fly(sim, 0.5);
     assert.equal(sim.baseFight.ships.ships.length, BEACON_SHIPS[level]);
+    assert.equal(messageFor(sim.drainEvents().find((e) => e.type === 'baseShips'), sim).news.text, ['', 'BEACON LIT · 1 SHIP COMES TO CAIRN', 'BEACON LIT · 2 SHIPS COME TO CAIRN', 'BEACON LIT · 3 SHIPS COME TO CAIRN'][level]);
     hit(sim, 1);
     fly(sim, 0.2);
     hit(sim, 0.3);
