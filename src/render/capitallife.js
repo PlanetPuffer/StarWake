@@ -717,12 +717,15 @@ export function capitalState(cap, sim, memory) {
 }
 
 /**
- * Whether `cap` is in a fight, its shutters drawn back off its emitters: from when a foe first comes to it, or it is raided, until it
- * is at rest and no rival capital is left (`was`: whether it was a moment ago). One without its parts too: its hull is solid as they lie drawn back.
+ * Whether `cap`'s shutters are drawn back off its emitters: its hull is solid as they lie open, so from when a foe first comes to it, or
+ * it is raided, until it is at rest and no rival capital is left (`was`: whether they were a moment ago), and whenever you are
+ * within WATCH_RANGE of its hull: further than your fastest boost covers while they run. One without its parts too.
  */
-export function fights(cap, sim, state, was) {
+export function drawnBack(cap, sim, state, was) {
   if (cap.arrival > 0) return false;
-  return state !== 'rest' || (was && sim.capitals.some((c) => c !== cap && c.alive && c.side !== cap.side));
+  if (state !== 'rest' || (was && sim.capitals.some((c) => c !== cap && c.alive && c.side !== cap.side))) return true;
+  const { position } = sim.player.flight;
+  return nearHull(cap, position, WATCH_RANGE) && hullGap(cap, position) <= WATCH_RANGE;
 }
 
 /** Whether `cap` is damaged (over its state): its bar under DAMAGED_BAR, or DAMAGED_PARTS of its parts down. */

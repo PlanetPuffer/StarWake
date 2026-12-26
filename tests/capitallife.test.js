@@ -7,8 +7,10 @@ import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { createCapital } from '../src/sim/capital.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import {
-  BAY_FAR, FALL_DARK, LAMP, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, LOOKS, buildBays, capitalState, createLife, damaged, fights, lampList, lifeMemory, lifeUniforms,
+  BAY_FAR, FALL_DARK, LAMP, POWER_DOWN, SECTIONS, BROADSIDE_HOLD, STATION_HOLD, LOOKS, buildBays, capitalState, createLife, damaged, drawnBack, lampList, lifeMemory, lifeUniforms,
 } from '../src/render/capitallife.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
 import { hullOf } from '../src/sim/boss.js';
 import { raidSector, withParts } from './capitalkit.js';
@@ -117,9 +119,35 @@ test('damaged is its bar under 70%, or a fifth of its parts down', () => {
 test('your own ship, its parts not carried, draws its shutters back too when a foe comes to it: its hull is solid with them open', () => {
   const { sim, cap } = scene(MERIDIAN);
   assert.ok(!cap.parts, 'your ship in a squadron sector');
-  assert.equal(fights(cap, sim, 'rest', false), false);
-  assert.equal(fights(cap, sim, 'watch', false), true);
-  assert.equal(fights(cap, sim, 'stations', false), true);
+  sim.capitals = [cap];
+  sim.player.flight.position.set(0, 5000, 0);
+  assert.equal(drawnBack(cap, sim, 'rest', false), false);
+  assert.equal(drawnBack(cap, sim, 'watch', false), true);
+  assert.equal(drawnBack(cap, sim, 'stations', false), true);
+});
+
+test('at rest the shutters are open before you can be at them, at any speed a ship boosts to; shut far off, and in the dock\'s picture', () => {
+  const best = shipStats({ ...startingProgress(1), fleet: { wayfarer: { tracks: Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, 5])) } } });
+  const fastest = TUNING_DEFAULTS.boostSpeed * best.speed * best.boostSpeed * 1.25; // a quarter over for what modules and perks add
+  /** The shutters' share open as you come straight down on the ship's back from `far` off, `gap` short of its hull. */
+  const come = (far, gap, options) => {
+    const { sim, cap } = scene(MERIDIAN), at = sim.player.flight.position;
+    sim.capitals = [cap];
+    Object.assign(sim, { ship: { side: cap.side } });
+    const root = new THREE.Group(), view = createCapitals(sim, root, { arrivalStreak: () => 0, arrivalFlash() {} }, options), dt = 1 / 60;
+    let share = 0;
+    for (at.set(0, cap.hull.max.y + far, 0); at.y > cap.hull.max.y + gap; at.y -= fastest * dt) {
+      view.beforeStep();
+      sim.time += dt;
+      view.sync(1, 'high', sim.time);
+      share = root.getObjectByName('shutters').userData.share;
+    }
+    return share;
+  };
+  assert.equal(come(3000, 0), 1);
+  assert.equal(come(3000, 1500), 0, 'cruising far off');
+  assert.equal(come(300, 299), 1, 'begun beside it');
+  assert.equal(come(300, 0, { atRest: true }), 0, 'in the dock');
 });
 
 /** A capital's life stepped with its uniforms: `at(seconds)` steps to that sim time, a tenth at a time. */
