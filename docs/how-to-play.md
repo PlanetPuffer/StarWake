@@ -436,6 +436,7 @@ required targets.
 **Your base, Cairn.** Every run takes off from it, whoever you fly for. Build there with your credits, from the hangar's
 Cairn tab or on a visit between two sectors (it is the last number on the warp map).
 
+- **Each defence that shoots says what it hits**, beside its name: ground, air or both; point defence stops shells and missiles.
 - **Homes** say how many defences you may have. The **Power station** allows beam towers and shield domes, the **Workshop** repair
   rigs and cheaper fixing, and the **Radar station** tells you more of an attack before it comes: how many, where they land, and at
   level III a sector sooner. **Armour** for the tower is bought on the tower itself.

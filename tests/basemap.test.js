@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { installDom, FakeElement } from './domkit.js';
 import { mergeProgress } from '../src/sim/progress.js';
 import { baseAct, breakAt } from '../src/sim/base.js';
-import { VIEW, baseMapModel, mendButton, nearest } from '../src/ui/basemodel.js';
+import { GUNS } from '../src/sim/baseguns.js';
+import { DEFENCES } from '../src/sim/base.js';
+import { VIEW, baseMapModel, hitsOf, mendButton, nearest } from '../src/ui/basemodel.js';
 import { createBaseVisit } from '../src/ui/basevisit.js';
 import { createBaseMap } from '../src/ui/basemap.js';
 
@@ -49,6 +51,22 @@ test('a click on a spot lists what may stand there with its price; a row picked 
   assert.deepEqual(s.acts, [{ do: 'buy', at: 'o1', id: 'popup' }]);
   assert.equal(s.progress.credits, 500);
   assert.match(s.text(), /Pop-up gun.*Level I.*Improve/);
+});
+
+test('each defence that shoots says whether it hits ground, air or both, as the guns have it: in the list and on its panel', () => {
+  for (const id of Object.keys(DEFENCES)) {
+    const gun = GUNS[id], words = hitsOf(id)?.words ?? null;
+    if (id === 'pointdef') assert.equal(words, 'STOPS SHELLS AND MISSILES');
+    else assert.equal(words, gun ? `HITS ${gun.ground && gun.air ? 'GROUND AND AIR' : gun.ground ? 'GROUND' : 'AIR'}` : null, id);
+    assert.equal(hitsOf(id)?.marks.length ?? 0, gun ? Number(gun.ground) + Number(gun.air) : 0, id);
+  }
+  assert.deepEqual(['smokegun', 'repairrig', 'generator', 'homes'].map(hitsOf), [null, null, null, null]);
+  const s = opened(99999);
+  s.clickOn(s.at('o1'));
+  assert.match(s.text(), /Field gun\s*HITS GROUND/);
+  s.clickOn(s.q('.bm-pick[data-row="popup"]'));
+  s.clickOn(s.q('.bm-row.on').querySelector('.bm-do'));
+  assert.match(s.text(), /Pop-up gun\s*HITS GROUND AND AIR/);
 });
 
 test('every defence and the four buildings that do something yet are offered; what needs a building says which', () => {

@@ -2,6 +2,7 @@
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
 import { BASE_NAME, BUILDINGS, ON_SALE, WORKSHOP_OFF, allowed, allowsAt, countOf, fixAll, keysOf, movesFor, placeOf, thingAt, tryAct } from '../sim/base.js';
+import { GUNS } from '../sim/baseguns.js';
 import { STAND_HULL } from '../sim/basestands.js';
 import { SIDES } from '../sim/sides.js';
 import { scoreText } from './figures.js';
@@ -11,16 +12,16 @@ export const VIEW = Object.freeze([-565, -412, 1130, 806]);
 
 /** Each thing's name and what it does, in a line. */
 export const THINGS = Object.freeze({
-  flak: ['Flak gun', 'Keeps fliers and dropships busy.'],
-  fieldgun: ['Field gun', 'One straight shot at vehicles, the cheap answer to tanks.'],
+  flak: ['Flak gun', 'Fires fast and keeps them busy.'],
+  fieldgun: ['Field gun', 'One straight shot at a time, the cheap answer to tanks.'],
   popup: ['Pop-up gun', 'Hides between shots, so it is hard to break.'],
   pointdef: ['Point defence', 'Shoots down what is fired at its part of the base.'],
   smokegun: ['Smoke gun', 'Lays a cloud over what is shelled, so guns lose it.'],
   mortar: ['Siege mortar', 'Shells troops over the wall as they gather.'],
   repairrig: ['Repair rig', 'Makes five repairs a fight, on the tower too from most of the yard.'],
-  rocketcarrier: ['Rocket carrier', 'Fires a lane of rockets at vehicles, then moves.'],
-  battery: ['Missile battery', 'Hits dropships far out.'],
-  flakbattery: ['Flak battery', 'A wall of bursts across a landing ground.'],
+  rocketcarrier: ['Rocket carrier', 'Fires a lane of rockets, then moves.'],
+  battery: ['Missile battery', 'Missiles that reach far out.'],
+  flakbattery: ['Flak battery', 'A wall of bursts over a landing ground.'],
   beamtower: ['Beam tower', 'The longest, hardest single shot.'],
   generator: ['Shield dome', 'Covers a third of the town until worn down.'],
   homes: ['Homes', 'More room for defences, and the town grows.'],
@@ -81,20 +82,28 @@ function nextLine(t) {
   return level === 2 ? 'Level II: a quarter more hull, 15% more fire.' : 'Level III: half more hull, 30% more fire.';
 }
 
+/** What a defence hits, `{ words, marks }`, read from the guns' own table, or null for one that does not shoot. */
+export function hitsOf(id) {
+  if (id === 'pointdef') return { words: 'STOPS SHELLS AND MISSILES', marks: [] };
+  const { ground, air } = GUNS[id] ?? {};
+  if (!ground && !air) return null;
+  return { words: `HITS ${[ground && 'GROUND', air && 'AIR'].filter(Boolean).join(' AND ')}`, marks: [ground && 'vehicle', air && 'ship'].filter(Boolean) };
+}
+
 /** What may be bought for the empty place `at`, of what is sold. */
 function offers(progress, at) {
   const kind = placeOf(at);
   return ON_SALE.filter((id) => id !== 'wall' && id !== 'tower').flatMap((id) => {
     const r = tryAct(progress.base, { do: 'buy', at, id }, progress.credits);
     if (r.why?.zone || r.why?.built || (kind === 'lot') !== Object.hasOwn(BUILDINGS, id)) return [];
-    return [{ id, name: THINGS[id][0], line: Object.hasOwn(BUILDINGS, id) ? `${THINGS[id][1]} Level I: ${givesAt(id, 1)}.` : THINGS[id][1], ...button(progress, { do: 'buy', at, id }, 'Buy') }];
+    return [{ id, name: THINGS[id][0], hits: hitsOf(id), line: Object.hasOwn(BUILDINGS, id) ? `${THINGS[id][1]} Level I: ${givesAt(id, 1)}.` : THINGS[id][1], ...button(progress, { do: 'buy', at, id }, 'Buy') }];
   }).sort((a, b) => tryAct(progress.base, a.act).cost - tryAct(progress.base, b.act).cost);
 }
 
-/** The panel for what is picked: `{ title, sub, line, then, rows, broken, buttons, note }`. */
+/** The panel for what is picked: `{ title, hits, sub, line, then, rows, broken, buttons, note }`. */
 function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, foe) {
   const { base } = progress;
-  const panel = { title: '', sub: '', line: '', then: '', rows: [], broken: [], buttons: [], note: '' };
+  const panel = { title: '', hits: null, sub: '', line: '', then: '', rows: [], broken: [], buttons: [], note: '' };
   if (move) return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.' };
   if (!pick) {
     const coming = foe && { line: `The ${SIDES[foe.by].short} is coming. ${foe.drops ? `${foe.drops} dropships.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
@@ -129,7 +138,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     };
   }
   const out = {
-    ...panel, title: nameOf(base, pick), line: THINGS[t.id][1],
+    ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: THINGS[t.id][1],
     sub: [t.broken && 'Broken', `Level ${ROMAN[t.level]}`, zoneOf(pick)].filter(Boolean).join(' · '),
   };
   if (readOnly) return out;

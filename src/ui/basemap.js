@@ -103,6 +103,13 @@ function sign(svg, id, broken, transform = '') {
   node('path', { d: SIGNS[id][0], fill: broken ? '#5d5664' : ROSE }, g);
   node('path', { d: SIGNS[id][1], fill: broken ? '#8f8794' : INK }, g);
 }
+/** The marks beside what a defence hits: a vehicle and a ship. */
+const MARKS = Object.freeze({ vehicle: 'M-10 2H10L8 8H-8ZM-6 -4H3V2H-6ZM3 -2H11V0H3Z', ship: 'M0 -10L3 -1L10 4V7L2 5L0 9L-2 5L-10 7V4L-3 -1Z' });
+function hitsTag(parent, { words, marks }) {
+  const tag = make('small', 'bm-hits', parent);
+  for (const m of marks) node('path', { d: MARKS[m] }, node('svg', { viewBox: '-12 -12 24 24', 'aria-hidden': 'true' }, tag));
+  make('span', null, tag, words);
+}
 const icon = (parent, id, broken = false) => sign(node('svg', { viewBox: '-13 -13 26 26', class: 'bm-icon', 'aria-hidden': 'true' }, parent), id, broken);
 
 /** One place's button: its sign and level, a ring or a square while empty. */
@@ -176,6 +183,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
 
     const side = make('div', 'bm-panel', root);
     make('h3', null, side, panel.title);
+    if (panel.hits) hitsTag(side, panel.hits);
     if (panel.sub) make('p', 'bm-sub', side, panel.sub);
     if (panel.line) make('p', 'bm-line', side, panel.line);
     for (const r of panel.rows) {
@@ -184,13 +192,15 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       b.setAttribute('data-row', r.id);
       b.setAttribute('aria-expanded', String(r.id === row));
       icon(b, r.id);
-      make('span', null, b, r.name);
+      const name = make('span', null, b, r.name);
+      if (r.hits) hitsTag(name, r.hits);
       make('em', null, b, r.ok ? r.price : r.why);
       if (r.id === row) {
         make('p', null, box, r.line);
         actButton(box, r, 'main');
       }
     }
+    side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
     for (const t of panel.broken) {
       const box = make('div', 'bm-broken', side);
       const b = make('button', 'bm-go', box);

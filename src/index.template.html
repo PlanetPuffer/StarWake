@@ -726,13 +726,16 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm button[aria-disabled="true"] { cursor: not-allowed; }
 .bm-row { display: grid; margin: 0 -10px; }
 .bm-row.on { background: #232b3e; box-shadow: inset 3px 0 var(--accent); padding-bottom: 8px; }
-.bm-pick, .bm-go { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; padding: 7px 10px; text-align: left; background: none; border: 0; }
+.bm-pick, .bm-go { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; padding: 4px 10px; text-align: left; line-height: 1.25; background: none; border: 0; }
 .bm-pick:hover, .bm-go:hover { background: #1d2435; }
 .bm-pick em { font-style: normal; color: #ffd49a; }
 .bm-row.no .bm-pick { opacity: 0.55; }
 .bm-row.no em { color: var(--ink); }
 .bm-row p { margin: 0 10px 8px 48px; }
 .bm-row .bm-do { justify-self: start; margin-left: 48px; }
+.bm-hits { display: flex; align-items: center; gap: 5px; font-size: 11px; letter-spacing: 0.06em; color: #a79fb0; }
+.bm-hits svg { width: 14px; height: 14px; fill: currentColor; }
+.bm-panel h3 + .bm-hits { margin-bottom: 4px; }
 .bm-icon { width: 28px; height: 28px; }
 .bm-broken { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 0 -10px; }
 .bm-broken .bm-do { margin-right: 10px; }
